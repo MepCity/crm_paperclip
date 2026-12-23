@@ -1,18 +1,26 @@
 import type { OrgContext } from "@crm/core";
 import { NotFoundError } from "@crm/core/errors";
 import { createMailService, type MailServiceOptions } from "@crm/core/mail/service";
-import type { MailParticipant, MailRecordModule } from "@crm/core/mail/types";
+import {
+  type ConversationPage,
+  DELIVERY_UNKNOWN,
+  type MailParticipant,
+  type MailRecordModule,
+  type OutboxItem,
+  type WaitingMail,
+} from "@crm/core/mail/types";
+import type { MailConversationsResponse } from "@/lib/mail/http-port";
 import { getRecordService } from "@/lib/records";
 import type { EmailConversation, EmailFolder } from "@/modules/emails/inbox/view-model";
-import { getMailState } from "./state";
+import { mailStates } from "./state";
 
-export interface MailReadSource extends MailServiceOptions {
-  /** Interim body/read-state adapter, consulted only after core authorizes a message. */
-  readContent(messageId: string): Promise<{ body: string; unread: boolean }>;
-}
+/** How many conversations a page has, and how much text; one more is always read. */
+const PAGE_SIZE = 50;
+const PAGE_BYTES = 4_000_000;
+const READ_AT_ONCE = 10;
 
-async function fixtureSource(ctx: OrgContext): Promise<MailReadSource> {
-  const { repository, content } = await getMailState(ctx);
+async function mailSource(ctx: OrgContext): Promise<MailServiceOptions> {
+  const { repository } = await mailStates.open(ctx);
   return {
     repository,
     recordAddressLookup: { findByAddress: async () => [] },
@@ -32,13 +40,10 @@ async function fixtureSource(ctx: OrgContext): Promise<MailReadSource> {
         throw error;
       }
     },
-    async readContent(id) {
-      return content.get(id) ?? { body: "", unread: false };
-    },
   };
 }
 
-export const mailReadSource = { create: fixtureSource };
+export const mailReadSource = { create: mailSource };
 
 export const isOwnConnected = (
   ctx: OrgContext,
@@ -62,87 +67,115 @@ const recordModules: Record<MailRecordName, MailRecordModule> = {
 /** A converted lead's emails belong to its contact. Safe to repeat: a second run finds no links. */
 export async function moveLeadMailToContact(ctx: OrgContext, leadId: string, contactId: string) {
   const { repository } = await mailReadSource.create(ctx);
-  const { links } = await repository.read(ctx.orgId);
-  for (const link of links) {
-    if (link.module !== "leads" || link.recordId !== leadId) continue;
-    // Add before removing, so a failure in between never leaves a message unlinked.
-    await repository.putLink({ ...link, module: "contacts", recordId: contactId });
-    await repository.removeLink(ctx.orgId, link.messageId, "leads", leadId);
-  }
+  await repository.moveLinks(
+    ctx.orgId,
+    { module: "leads", recordId: leadId },
+    { module: "contacts", recordId: contactId },
+  );
 }
+
+const stateOf = ({ status, lastError }: OutboxItem): EmailConversation["state"] =>
+  status === "queued"
+    ? "scheduled"
+    : status === "sending"
+      ? "sending"
+      : lastError === DELIVERY_UNKNOWN
+        ? "unknown"
+        : "failed";
 
 export async function listMailConversations(
   ctx: OrgContext,
   scope: EmailFolder | { module: MailRecordName; recordId: string },
-) {
+  after?: string,
+): Promise<MailConversationsResponse> {
   const source = await mailReadSource.create(ctx);
-  const target = typeof scope === "string" ? null : scope;
-  if (target && !(await source.canReadRecord(ctx, recordModules[target.module], target.recordId))) {
+  const { repository } = source;
+  const target =
+    typeof scope === "string"
+      ? null
+      : { module: recordModules[scope.module], recordId: scope.recordId };
+  if (target && !(await source.canReadRecord(ctx, target.module, target.recordId)))
     throw new NotFoundError();
-  }
-  const snapshot = await source.repository.read(ctx.orgId);
-  const connected = snapshot.mailboxes.some((box) => isOwnConnected(ctx, box));
-  if (!connected) return { connected: false, data: [] };
-  // Drafts have their own routes (`mail/drafts`); scheduled mail has no read model yet.
-  if (scope === "drafts" || scope === "scheduled") return { connected: true, data: [] };
+  const boxes = await repository.mailboxesOf(ctx.orgId, ctx.userId);
+  if (!boxes.some((box) => isOwnConnected(ctx, box))) return { connected: false, data: [] };
+  // Drafts have their own routes (`mail/drafts`).
+  if (scope === "drafts") return { connected: true, data: [] };
+
   const service = createMailService(ctx, source);
-  const groups = new Map<string, EmailConversation>();
-  const linkedIds = new Set(
-    snapshot.links
-      .filter(
-        (link) =>
-          target &&
-          link.organizationId === ctx.orgId &&
-          link.module === recordModules[target.module] &&
-          link.recordId === target.recordId,
-      )
-      .map((link) => link.messageId),
-  );
-  const rows = (await service.listMessages()).filter((m) =>
-    target ? linkedIds.has(m.id) : m.folder === scope,
-  );
-  rows.sort(
-    (a, b) =>
-      Date.parse(a.sentAt ?? a.receivedAt ?? "1970-01-01T00:00:00Z") -
-        Date.parse(b.sentAt ?? b.receivedAt ?? "1970-01-01T00:00:00Z") || a.id.localeCompare(b.id),
-  );
-  for (const row of rows) {
-    const sender = row.from[0];
-    if (!sender) throw new Error("Mail message is missing its sender.");
-    const content = await source.readContent(row.id);
-    // Separate singleton/thread keys avoid collisions; never combine different mailboxes.
-    const key = JSON.stringify([
-      row.mailboxId,
-      row.threadId === null ? "message" : "thread",
-      row.threadId ?? row.id,
-    ]);
-    const previous = groups.get(key);
-    const message = {
-      id: row.id,
-      from: address(sender),
-      to: row.to.map(address),
-      cc: row.cc.map(address),
-      date: row.sentAt ?? row.receivedAt ?? "1970-01-01T00:00:00Z",
-      body: content.body,
-      attachments: (await service.listAttachments(row.id)).map((a) => ({
-        id: a.id,
-        name: a.name,
-        sizeLabel: sizeLabel(a.size),
+  const page = { limit: PAGE_SIZE, ...(after === undefined ? {} : { after }) };
+  let found: ConversationPage;
+  const waiting = new Map<string, WaitingMail>();
+  if (scope === "scheduled") {
+    const list = await service.listWaiting(page);
+    for (const mail of list.waiting) waiting.set(mail.message.id, mail);
+    found = {
+      ...list,
+      conversations: list.waiting.map(({ message, place }) => ({
+        mailboxId: message.mailboxId,
+        messages: [message],
+        place,
       })),
     };
-    groups.set(key, {
-      id: row.threadId ?? row.id,
-      folder: row.folder === "draft" ? "drafts" : row.folder,
-      subject: row.subject,
-      snippet: row.summary,
-      unread: content.unread || (previous?.unread ?? false),
-      messages: [...(previous?.messages ?? []), message],
-    });
+  } else {
+    found = await service.listConversations(
+      target ?? { folder: scope === "sent" ? "sent" : "inbox" },
+      page,
+    );
+    const drafts = found.conversations.flatMap(({ messages }) =>
+      messages.filter(({ folder }) => folder === "draft").map(({ id }) => id),
+    );
+    if (drafts.length)
+      for (const mail of await repository.waitingOf(ctx.orgId, drafts))
+        waiting.set(mail.message.id, mail);
   }
-  const data = [...groups.values()].sort((a, b) => {
-    const latest = (c: EmailConversation) =>
-      Date.parse(c.messages.at(-1)?.date ?? "1970-01-01T00:00:00Z");
-    return latest(b) - latest(a) || a.id.localeCompare(b.id);
-  });
-  return { connected: true, data };
+
+  const data: EmailConversation[] = [];
+  let bytes = 0;
+  let next = found.next;
+  for (let start = 0; start < found.conversations.length; start += READ_AT_ONCE) {
+    if (bytes > PAGE_BYTES) {
+      next = found.conversations[start - 1]?.place ?? null;
+      break;
+    }
+    const groups = found.conversations.slice(start, start + READ_AT_ONCE);
+    const ids = groups.flatMap(({ messages }) => messages.map(({ id }) => id));
+    const contents = await repository.contents(ctx.orgId, ids);
+    const files = await repository.attachments(ctx.orgId, ids);
+    for (const { messages } of groups) {
+      const last = messages.at(-1);
+      if (!last) continue;
+      const mail = waiting.get(last.id);
+      data.push({
+        id: scope === "scheduled" ? last.id : (last.threadId ?? last.id),
+        folder: scope === "scheduled" ? scope : last.folder === "draft" ? "drafts" : last.folder,
+        subject: last.subject,
+        snippet: last.summary,
+        unread: messages.some(({ id }) => contents.get(id)?.unread),
+        ...(mail ? { state: stateOf(mail.item) } : {}),
+        messages: messages.map((row) => {
+          const sender = row.from[0];
+          if (!sender) throw new Error("Mail message is missing its sender.");
+          const body = contents.get(row.id)?.body ?? "";
+          bytes += body.length;
+          return {
+            id: row.id,
+            from: address(sender),
+            to: row.to.map(address),
+            cc: row.cc.map(address),
+            date: waiting.get(row.id)?.at ?? row.sentAt ?? row.receivedAt ?? "1970-01-01T00:00:00Z",
+            body,
+            attachments: files
+              .filter((file) => file.organizationId === ctx.orgId && file.messageId === row.id)
+              .map(({ id, name, size }) => ({ id, name, sizeLabel: sizeLabel(size) })),
+          };
+        }),
+      });
+    }
+  }
+  return {
+    connected: true,
+    data,
+    ...(next === null ? {} : { next }),
+    ...(found.total === null || found.total === data.length ? {} : { total: found.total }),
+  };
 }

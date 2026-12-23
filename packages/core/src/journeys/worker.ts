@@ -14,7 +14,7 @@ import {
   type JobQueue,
   jobKey,
 } from "../jobs";
-import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
+import { connectedMailbox, createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
@@ -383,10 +383,7 @@ export async function executeActionEffect(
       {
         const outbox = createMailOutbox({ ...ctx, userId: ownerId }, deps.outboxOptions);
         const mailRepo = deps.mailRepository ?? deps.outboxOptions.repository;
-        const mailSnapshot = await mailRepo.read(ctx.orgId);
-        const userMailbox = mailSnapshot.mailboxes.find(
-          (m) => m.ownerUserId === ownerId && m.status === "connected",
-        );
+        const userMailbox = await connectedMailbox(mailRepo, ctx.orgId, ownerId);
         if (!userMailbox) {
           return { outcome: "skipped", outcomeReason: "no_mail_account" };
         }

@@ -1,6 +1,6 @@
 import type { OrgContext } from "@crm/core";
 import { isOwnConnected } from "./service";
-import { getMailState } from "./state";
+import { mailStates } from "./state";
 
 export type ComposeMailboxItem = {
   id: string;
@@ -27,9 +27,9 @@ export async function listConnectedMailboxes(
   if (!email?.includes("@")) {
     return [];
   }
-  const { repository } = await getMailState(ctx);
-  const data = await repository.read(ctx.orgId);
-  const matching = data.mailboxes.filter((box) => isOwnConnected(ctx, box));
+  const { repository } = await mailStates.open(ctx);
+  const boxes = await repository.mailboxesOf(ctx.orgId, ctx.userId);
+  const matching = boxes.filter((box) => isOwnConnected(ctx, box));
   matching.sort((a, b) => a.id.localeCompare(b.id));
   const name = actor?.name?.trim();
   return matching.map((box) => {

@@ -150,6 +150,7 @@
     "./mail/email-html": "./src/mail/email-html.ts",
     "./mail/service": "./src/mail/service.ts",
     "./mail/repository": "./src/mail/repository.ts",
+    "./mail/storage": "./src/mail/storage.ts",
     "./mail/types": "./src/mail/types.ts",
     "./jobs": "./src/jobs/index.ts",
     "./functions": "./src/functions/index.ts",

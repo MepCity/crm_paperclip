@@ -24,9 +24,19 @@ vi.mock("@crm/core", async (original) => ({
 }));
 
 import { getSession } from "@crm/core";
+import type { MailRepository } from "@crm/core/mail/types";
 import { GET } from "@/app/crm/v2.2/mail/conversations/route";
+import { keepMailInMemory } from "./memory-state";
 import { createMailSeed } from "./seed";
 import { mailReadSource } from "./service";
+
+keepMailInMemory();
+
+/** The messages whose text has been read so far. */
+function readsOf(repository: MailRepository) {
+  const contents = vi.spyOn(repository, "contents");
+  return () => contents.mock.calls.flatMap(([, ids]) => ids);
+}
 
 const request = (folder = "inbox", headers = { "X-CRM-ORG": "example" }) =>
   GET(new Request(`http://crm.test/crm/v2.2/mail/conversations?folder=${folder}`, { headers }), {});
@@ -35,12 +45,11 @@ afterEach(() => vi.restoreAllMocks());
 describe("mail conversation read route", () => {
   beforeEach(() => {
     vi.spyOn(mailReadSource, "create").mockImplementation(async () => {
-      const { repository, content } = await createMailSeed(ctx, { includeMessages: true });
+      const { repository } = await createMailSeed(ctx, { includeMessages: true });
       return {
         repository,
         recordAddressLookup: { findByAddress: async () => [] },
         canReadRecord: async () => true,
-        readContent: async (id) => content.get(id) ?? { body: "", unread: false },
       };
     });
   });
@@ -110,7 +119,6 @@ describe("mail conversation read route", () => {
         ...seed,
         recordAddressLookup: { findByAddress: async () => [] },
         canReadRecord: () => false,
-        readContent: async () => ({ body: "", unread: false }),
       });
       expect(await (await request()).json()).toEqual({ connected: false, data: [] });
     },
@@ -151,18 +159,17 @@ describe("mail conversation read route", () => {
         });
       }
     }
-    const readContent = vi.fn(async (_id: string) => ({ body: "Authorized body", unread: false }));
+    const readContent = readsOf(repository);
     let allowed = true;
     vi.spyOn(mailReadSource, "create").mockResolvedValue({
       repository,
       recordAddressLookup: { findByAddress: async () => [] },
       canReadRecord: (_ctx, _module, id) => allowed && id === "shared",
-      readContent,
     });
     const { data } = await (await request()).json();
     expect(data.map((c: { id: string }) => c.id)).toEqual(["shared", "thread-demo"]);
-    expect(readContent.mock.calls.flat()).not.toContain("private");
-    expect(readContent.mock.calls.flat()).not.toContain("unreadable");
+    expect(readContent()).not.toContain("private");
+    expect(readContent()).not.toContain("unreadable");
     allowed = false;
     expect((await (await request()).json()).data.map((c: { id: string }) => c.id)).toEqual([
       "thread-demo",
@@ -186,16 +193,15 @@ describe("mail conversation read route", () => {
         ],
       };
     };
-    const readContent = vi.fn(async (_id: string) => ({ body: "Example", unread: false }));
+    const readContent = readsOf(seed.repository);
     vi.spyOn(mailReadSource, "create").mockResolvedValue({
       ...seed,
       recordAddressLookup: { findByAddress: async () => [] },
       canReadRecord: () => true,
-      readContent,
     });
     const { data } = await (await request()).json();
     expect(data).toHaveLength(1);
-    expect(readContent.mock.calls.flat().some((id) => id.startsWith("foreign-"))).toBe(false);
+    expect(readContent().some((id) => id.startsWith("foreign-"))).toBe(false);
   });
 });
 
@@ -210,12 +216,11 @@ const recordRequest = (query = "module=Leads&recordId=record-example") =>
 async function recordSource() {
   const seed = await createMailSeed(ctx, { includeMessages: true });
   const canReadRecord = vi.fn(() => true);
-  const readContent = vi.fn(async (_id: string) => ({ body: "Example body", unread: false }));
+  const readContent = readsOf(seed.repository);
   vi.spyOn(mailReadSource, "create").mockResolvedValue({
     ...seed,
     recordAddressLookup: { findByAddress: async () => [] },
     canReadRecord,
-    readContent,
   });
   return { ...seed, canReadRecord, readContent };
 }
@@ -256,7 +261,7 @@ describe("record-linked mail conversations", () => {
     expect(await (await recordRequest()).json()).toEqual({ connected: false, data: [] });
     canReadRecord.mockReturnValue(false);
     expect((await recordRequest()).status).toBe(404);
-    expect(readContent).not.toHaveBeenCalled();
+    expect(readContent()).toEqual([]);
   });
   it("matches both module and record id on links", async () => {
     const { repository } = await recordSource();
@@ -307,7 +312,7 @@ describe("record-linked mail conversations", () => {
     canReadRecord.mockReturnValue(false);
     const response = await recordRequest();
     expect(response.status).toBe(404);
-    expect(readContent).not.toHaveBeenCalled();
+    expect(readContent()).toEqual([]);
   });
   it("checks real fixture record existence", async () => {
     expect((await recordRequest("module=Deals&recordId=missing-record")).status).toBe(404);
@@ -365,6 +370,6 @@ describe("record-linked mail conversations", () => {
     };
     const { data } = await (await recordRequest()).json();
     expect(data.map((r: { id: string }) => r.id)).toEqual(["shared-linked"]);
-    expect(readContent.mock.calls.flat()).toEqual(["shared-linked"]);
+    expect(readContent()).toEqual(["shared-linked"]);
   });
 });
