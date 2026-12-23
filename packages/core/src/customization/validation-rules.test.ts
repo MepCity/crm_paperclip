@@ -62,6 +62,14 @@ const lead = (extra: RecordInput = {}): RecordInput => ({
   Company: "Example",
   ...extra,
 });
+/** The newest record is the automatic master, so every write gets a moment of its own. */
+const tickingClock = () => {
+  let moment = Date.parse("2026-01-05T09:00:00Z");
+  return () => {
+    moment += 1000;
+    return new Date(moment);
+  };
+};
 const refused = {
   code: "validation",
   message: MESSAGE,
@@ -190,12 +198,12 @@ describe("validation rules", () => {
 
   it("stop a merge that would break them and turn an automatic one into a conflict", async () => {
     const t = setup();
-    const records = t.records();
-    const master = await records.create("Leads", lead({ Email: "a@example.test", City: "Izmir" }));
+    const records = t.records(t.ctx, { now: tickingClock() });
     const other = await records.create(
       "Leads",
       lead({ Email: "a@example.test", Annual_Revenue: 10 }),
     );
+    const master = await records.create("Leads", lead({ Email: "a@example.test", City: "Izmir" }));
     await t.save();
     await expect(
       records.merge("Leads", {
@@ -211,6 +219,22 @@ describe("validation rules", () => {
     expect(result.conflicts).toHaveLength(1);
     // Without the value that breaks the rule the merge goes through.
     await records.merge("Leads", { masterId: master.id, duplicateIds: [other.id], values: {} });
+  });
+
+  it("let an automatic merge keep a value its master already had", async () => {
+    const t = setup();
+    const records = t.records(t.ctx, { now: tickingClock() });
+    await records.create("Leads", lead({ Email: "a@example.test", City: "Izmir" }));
+    const master = await records.create(
+      "Leads",
+      lead({ Email: "a@example.test", Annual_Revenue: 10 }),
+    );
+    await t.save();
+    expect((await records.deduplicate("Leads", ["Email"])).mergedGroups).toBe(1);
+    expect((await records.get("Leads", master.id)).fields).toMatchObject({
+      Annual_Revenue: 10,
+      City: "Izmir",
+    });
   });
 
   it("stop the whole conversion of a lead when a new record breaks them", async () => {

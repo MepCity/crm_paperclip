@@ -1,9 +1,15 @@
 export type { OrgContext } from "../tenancy/types";
 export type { CallStatus, MeetingParticipant } from "./activity-types";
+export {
+  AUTO_NUMBER_TOKENS,
+  type AutoNumberFormat,
+  autoNumberText,
+} from "./auto-number-format";
+export { orderedFormulas } from "./calculated";
 export { commentsText, isCommentList, type RecordComment, recordComments } from "./comments";
 export { isValidPhone, isValidWebsite } from "./contact-values";
 export type * from "./contract";
-export { fieldFractionDigits, lookupTargetModules } from "./contract";
+export { fieldFractionDigits, isCalculated, isSystemGiven, lookupTargetModules } from "./contract";
 export type { CriteriaGroupOperator, CriteriaRow, PatternProblem } from "./criteria-pattern";
 export {
   CriteriaPatternError,
@@ -27,6 +33,18 @@ export type * from "./custom-views";
 export { MAX_VIEW_CRITERIA, VIEW_ACCESS } from "./custom-views";
 export { fieldDefaultValue, NOW_DEFAULT, TODAY_DEFAULT } from "./field-defaults";
 export { campaignMemberStatuses } from "./fixture/campaign-members/picklists";
+export {
+  compileFormula,
+  FORMULA_ERRORS,
+  FORMULA_FUNCTIONS,
+  FORMULA_RETURN_TYPES,
+  FormulaError,
+  type FormulaErrorKey,
+  type FormulaFormat,
+  formulaTypeOf,
+  MAX_FORMULA_LENGTH,
+  MAX_REFRESHING_FORMULAS,
+} from "./formula";
 export type * from "./history";
 export { isJsonArray, isJsonObject } from "./json";
 export type * from "./kanban-views";
@@ -51,7 +69,19 @@ export type { PriceBookTerms, PriceRange, ProductPriceBooks } from "./price-book
 export { PRICE_RANGES_FIELD, PRICING_MODELS, priceBookUnitPrice } from "./price-books";
 export type * from "./record-links";
 export type * from "./recycle-bin";
+export {
+  canRollUp,
+  MAX_ROLLUP_CRITERIA,
+  NO_ROLLUP_MODULES,
+  ROLLUP_FUNCTIONS,
+  type RollupFormat,
+  type RollupFunction,
+  rollupDependents,
+  rollupTakes,
+  rollupType,
+} from "./rollup";
 export { roundMoneyTwoDecimals } from "./rounding";
+export { sameValue } from "./same-value";
 export type * from "./tags";
 export type { TaxDefinition } from "./tax";
 export { findTax, organisationTaxes, taxLabel } from "./tax";

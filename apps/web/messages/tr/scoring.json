@@ -45,7 +45,7 @@
   "running": "Çalışıyor: {done} / {total}",
   "ran": "{time} tarihinde çalıştırıldı",
   "fieldRules": "Alan kuralları",
-  "fieldRulesHint": "Kayıt, koşullarını karşıladığı her alan kuralının puanını alır.",
+  "fieldRulesHint": "Kayıt, koşullarını karşıladığı her alan kuralının puanını alır. Formül ve özet alanları sunulmaz, çünkü kayıt değişmeden de değişebilirler.",
   "fieldRule": "Alan kuralı {count}",
   "addFieldRule": "+ Alan kuralı ekle",
   "removeFieldRule": "{count}. alan kuralını kaldır",

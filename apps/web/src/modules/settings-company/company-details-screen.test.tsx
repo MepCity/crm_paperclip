@@ -44,7 +44,9 @@ describe("CompanyDetailsScreen", () => {
     expect(screen.getByRole("link", { name: "Currencies" }).getAttribute("href")).toBe(
       "/crm/demo/settings/currencies",
     );
-    expect(screen.getByRole("button", { name: "Fiscal Year" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("link", { name: "Fiscal Year" }).getAttribute("href")).toMatch(
+      /settings\/fiscal-year$/,
+    );
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByText("Country")).toBeNull();
     expect(screen.queryByText("Date Format")).toBeNull();

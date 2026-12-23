@@ -21,7 +21,7 @@ export async function requireSettingsOrg(orgSlug: string, key: AdminKey) {
  */
 export async function canViewFeature(
   ctx: Awaited<ReturnType<typeof requireOrgContext>>,
-  feature: Extract<FeatureKey, "reports" | "analytics" | "cadences" | "journeys">,
+  feature: Extract<FeatureKey, "reports" | "analytics" | "cadences" | "journeys" | "forecasts">,
 ): Promise<boolean> {
   const snapshot = await getAccessSnapshot(ctx);
   return snapshot.profileKind === "administrator" || snapshot.permissions.features[feature].view;

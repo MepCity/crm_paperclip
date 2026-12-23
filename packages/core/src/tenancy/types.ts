@@ -1,5 +1,5 @@
 import type { Database, schema } from "@crm/db";
-import type { PersonalFormat } from "../format";
+import type { FiscalYearSettings, PersonalFormat } from "../format";
 
 export type OrgRole = "admin" | "member";
 export type OrgContext = {
@@ -12,6 +12,10 @@ export type OrgContext = {
   accessVersion?: number | null;
   /** Zone this user works in: their own, else the organization's. Absent in system contexts. */
   timeZone?: string;
+  /** The organization's fiscal year. Absent while it is the calendar year, and in system contexts. */
+  fiscalYear?: FiscalYearSettings;
+  /** The organization's own zone, without the user's choice. Absent in system contexts. */
+  orgTimeZone?: string;
   /** Formats this user chose over the organization's. Absent in system contexts. */
   format?: PersonalFormat;
 };

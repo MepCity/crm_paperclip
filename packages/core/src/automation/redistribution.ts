@@ -11,7 +11,7 @@ const MAX_TRIES = 50;
 export interface RedistributionDeps {
   thresholds: Pick<ThresholdService, "waiting" | "checked">;
   /** Writes as the system; workflow rules hear of the new owner. */
-  records: Pick<RecordService, "update" | "getModule">;
+  records: Pick<RecordService, "get" | "update" | "getModule">;
   calendar: ThresholdCalendar;
   workDays: WorkDays;
   members: readonly string[];
@@ -109,8 +109,17 @@ async function toRule(step: Step, within: boolean): Promise<boolean> {
   const { deps, threshold, waiting, definitions } = step;
   const { ruleId } = waiting.overflow;
   const tried = new Set<string>();
+  // The rule may ask for a score or a formula, which the stored record does not hold.
+  const fields = await deps.records.get(threshold.module, waiting.record.id).then(
+    (record) => record.fields,
+    (error: unknown) => {
+      if (isAppError(error)) return null;
+      throw error;
+    },
+  );
+  if (!fields) return false;
   while (tried.size < MAX_TRIES) {
-    const pick = await deps.pick(threshold.module, ruleId, waiting.record.fields, definitions);
+    const pick = await deps.pick(threshold.module, ruleId, fields, definitions);
     if (!pick) return false;
     if (tried.has(pick.userId)) {
       await pick.release();

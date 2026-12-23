@@ -252,7 +252,8 @@
       "attachments": "Eklentiler",
       "feeds": "Akışlar",
       "cadences": "Cadence’ler",
-      "journeys": "Journey’ler"
+      "journeys": "Journey’ler",
+      "forecasts": "Öngörüler"
     },
     "actions": {
       "view": "Görüntüle",
@@ -384,6 +385,8 @@
       "groups": "Gruplar",
       "data_sharing": "Veri Paylaşım Ayarları",
       "company_details": "Şirket Ayrıntıları",
+      "fiscal_year": "Mali Yıl",
+      "forecasts": "Öngörüler",
       "business_hours": "Çalışma Saatleri",
       "holidays": "Tatiller",
       "currencies": "Para Birimleri",
@@ -401,6 +404,7 @@
       "assignment_rules": "Atama Kuralları",
       "assignment_thresholds": "Atama Eşikleri",
       "scoring_rules": "Puanlama Kuralları",
+      "blueprints": "Şemalar",
       "cadences": "Kadanslar",
       "approval_processes": "Onay Süreçleri",
       "review_processes": "İnceleme Süreçleri",

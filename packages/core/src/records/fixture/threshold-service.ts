@@ -12,6 +12,7 @@ import {
 } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { RecordData } from "../contract";
+import { isStored } from "../scoring";
 import {
   type AssignmentThreshold,
   MAX_THRESHOLDS,
@@ -47,6 +48,8 @@ const TEXTS = {
   thresholdUserIsAssignee: "Some of these users are the default assignee of this module.",
   thresholdMember: "Some of these people are no longer members of the organization.",
   thresholdCriteria: "Complete the conditions.",
+  thresholdCalculated:
+    "Formula and rollup fields and scores cannot be used here: they can change without the record.",
   thresholdOrder: "Choose a field that records can be sorted by.",
   thresholdModuleFixed: "The module of an assignment threshold cannot be changed.",
   thresholdLimit: "An organization can have at most 200 assignment thresholds.",
@@ -171,10 +174,13 @@ export class ThresholdService {
     )
       add("defaultAssigneeId", "thresholdAssigneeLimited");
     const fields = this.fields(store, value.module);
-    if (value.backlog?.criteria && criteriaProblem(value.backlog.criteria, fields))
-      add("backlog.criteria", "thresholdCriteria");
-    if (value.exemption && criteriaProblem(value.exemption, fields))
-      add("exemption", "thresholdCriteria");
+    const calculated = (name: string) => fields.has(name) && !isStored(fields.get(name));
+    const check = (path: string, criteria: ThresholdInput["exemption"]) => {
+      if (criteria?.rows.some(({ field }) => calculated(field))) add(path, "thresholdCalculated");
+      else if (criteria && criteriaProblem(criteria, fields)) add(path, "thresholdCriteria");
+    };
+    check("backlog.criteria", value.backlog?.criteria ?? null);
+    check("exemption", value.exemption);
     const { redistribution } = value;
     if (
       redistribution?.after.kind === "users" &&
@@ -183,6 +189,7 @@ export class ThresholdService {
       add("redistribution.after", "thresholdMember");
     if (redistribution?.orderBy) {
       const { field, order } = redistribution.orderBy;
+      if (calculated(field)) add("redistribution.orderBy", "thresholdCalculated");
       try {
         sortRecords([], { field, order }, fields);
       } catch {

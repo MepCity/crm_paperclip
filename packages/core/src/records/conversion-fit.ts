@@ -1,4 +1,4 @@
-import type { FieldDefinition } from "./contract";
+import { type FieldDefinition, isCalculated } from "./contract";
 
 const TEXT = new Set(["text", "textarea", "email", "phone", "website", "bigint", "autonumber"]);
 const PLAIN_TEXT = new Set(["text", "textarea"]);
@@ -8,6 +8,8 @@ const NUMBERS = new Set(["integer", "currency", "double"]);
 export function conversionFits(source: FieldDefinition, target: FieldDefinition): boolean {
   const { dataType: from } = source;
   const { dataType: to } = target;
+  // The lead holds no value of its own for a calculated field.
+  if (isCalculated(source) || isCalculated(target)) return false;
   if (target.acceptsJsonArray || source.acceptsJsonArray)
     return (
       from === "multiselectpicklist" && to === "multiselectpicklist" && optionsFit(source, target)

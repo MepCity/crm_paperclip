@@ -19,6 +19,7 @@ import { SYSTEM_FIELD_PREFIX } from "../currencies";
 import { canonicalJson } from "../same-value";
 import {
   isScorable,
+  isStored,
   MAX_ACTIVE_RULES_PER_MODULE,
   MAX_RULES_PER_MODULE,
   PEOPLE_MODULES,
@@ -42,6 +43,8 @@ const TEXTS = {
   scoringPoints: "Enter whole points from -100 to 100, but not 0.",
   scoringRulesMissing: "Add at least one field rule or signal rule.",
   scoringCriteria: "Complete the conditions of this rule.",
+  scoringCalculated:
+    "Formula and rollup fields and scores cannot give points: they can change without the record.",
   scoringCriteriaLimit: "A scoring rule can have at most 30 conditions.",
   scoringRepeated: "The same conditions are already used in this scoring rule.",
   scoringSignalsPeople: "Only leads and contacts have signals.",
@@ -189,10 +192,10 @@ export class ScoringService {
     if (!result.success) throw new ValidationError(schemaProblems(result.error.issues));
     const rule = result.data;
     const problems: Problems = {};
-    const fields = new Map(
-      this.fields(store, rule.module)
-        .fields.filter(isScorable)
-        .map((field) => [field.apiName, field]),
+    const known = this.fields(store, rule.module).fields;
+    const fields = new Map(known.filter(isScorable).map((field) => [field.apiName, field]));
+    const calculated = new Set(
+      known.filter((field) => !isStored(field)).map(({ apiName }) => apiName),
     );
     if (!rule.fieldRules.length && !rule.signalRules.length)
       problems.rules = [text("scoringRulesMissing")];
@@ -200,7 +203,12 @@ export class ScoringService {
     rule.fieldRules.forEach(({ criteria }, index) => {
       const at = `fieldRules.${index}.criteria`;
       const key = canonicalJson(criteria);
-      if (criteriaProblem(criteria, fields) || criteria.rows.some((row) => !fields.has(row.field)))
+      if (criteria.rows.some((row) => calculated.has(row.field)))
+        problems[at] = [text("scoringCalculated")];
+      else if (
+        criteriaProblem(criteria, fields) ||
+        criteria.rows.some((row) => !fields.has(row.field))
+      )
         problems[at] = [text("scoringCriteria")];
       else if (seen.has(key)) problems[at] = [text("scoringRepeated")];
       seen.add(key);
@@ -408,7 +416,7 @@ export class ScoringService {
           store.history,
         ];
         if (!index.basis.length || basis.some((value, at) => value !== index.basis[at])) {
-          index.counts = signalCounts(rule.module, store.modules, store.history);
+          index.counts = signalCounts(rule.module, store.modules, store.history.values());
           index.basis = basis;
         }
       }

@@ -167,7 +167,7 @@ export const setupCategories: readonly SetupCategory[] = [
     id: "process-management",
     icon: GitBranch,
     items: [
-      { id: "blueprint", disabled: true },
+      { id: "blueprint", href: (slug) => `/crm/${slug}/settings/blueprint` },
       {
         id: "approval-processes",
         href: (slug) => `/crm/${slug}/settings/approval-processes`,

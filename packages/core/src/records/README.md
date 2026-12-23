@@ -61,6 +61,8 @@ combinations raise `ValidationError` keyed by `filters` on both `list` and `coun
 | This Week / Previous Week | datetime | `equal`, `PERIOD` name `THIS_WEEK` / `PREVIOUS_WEEK` |
 | This Month / Previous Month | datetime | `equal`, `PERIOD` name `THIS_MONTH` / `PREVIOUS_MONTH` |
 | This Year / Previous Year / Next Year | datetime | `equal`, `PERIOD` name `THIS_YEAR` / `PREVIOUS_YEAR` / `NEXT_YEAR` |
+| Current / Previous / Next FY | datetime | `equal`, `PERIOD` name `CURRENT_FY` / `PREVIOUS_FY` / `NEXT_FY` |
+| Current / Previous / Next FQ | datetime | `equal`, `PERIOD` name `CURRENT_FQ` / `PREVIOUS_FQ` / `NEXT_FQ` |
 
 Interim boundaries and empty-value behavior:
 
@@ -87,9 +89,11 @@ Interim boundaries and empty-value behavior:
   start Monday 00:00 UTC. Months/years use calendar boundaries, including year
   rollover and leap days. Till Yesterday is before today's UTC midnight; Starting
   tomorrow includes tomorrow's UTC midnight and all later dates.
+- Fiscal years and quarters follow the fiscal year of the organization; the other year
+  periods always mean the calendar year.
 - Null or unparseable datetimes never match date tokens. TODAY retains its existing
   UTC-day boundary. Runtime clocks resolve tokens on each query.
-- Role/group membership, blocked email, fiscal periods, system filters and
+- Role/group membership, blocked email, system filters and
   related-module filters are not introduced except for the interim Campaign system filter. `multi_module_lookup` keeps only
   empty / not-empty panel predicates.
 
@@ -933,10 +937,12 @@ reports them.
   point scores) with its first rule. They are ordinary fields for views, filters, sorting, reports
   and the API, but no write may name them.
 - Every record keeps the points per rule in the hidden key `$scores`. The engine settles them at the
-  end of the atomic write that changed the record, its activity or its campaign, so a score is never
-  behind. A rule that is switched off keeps its last points; a deleted one loses them at once.
+  end of the atomic write that changed the record, its activity or its campaign, before the
+  blueprints look at it, so a score is never behind. A rule that is switched off keeps its last points; a deleted one loses them at once.
 - Records from before a rule are empty until `run`, which works in steps of 500 between other writes
   and remembers its place; `resume` goes on after a restart.
+- Formulas and rollups may use a score. A rule may not use them or a score: their values change with
+  the clock or with other records, without a write that would settle the points.
 - A score that changes because of an activity starts no workflow rule and adds no history.
 
 ## Assignment thresholds
@@ -945,4 +951,5 @@ reports them.
 `assignment` (an assignment rule chose the owner) is placed within them; `assignmentPermit` answers
 the same question for warnings. Counts are kept per person and quarter of an hour, so a period can
 begin in any time zone. A record over the limit carries the hidden key `$overflow` until somebody
-else owns it. See [ADR 0013](../../../../docs/adr/0013-automation-rule-engine.md).
+else owns it. Its conditions follow the fiscal year of the organization and, like scoring rules,
+refuse calculated fields and scores. See [ADR 0013](../../../../docs/adr/0013-automation-rule-engine.md).

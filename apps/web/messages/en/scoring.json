@@ -45,7 +45,7 @@
   "running": "Running: {done} of {total}",
   "ran": "Run on {time}",
   "fieldRules": "Field rules",
-  "fieldRulesHint": "A record gets the points of every field rule whose conditions it meets.",
+  "fieldRulesHint": "A record gets the points of every field rule whose conditions it meets. Formula and rollup fields are not offered, because they can change without the record.",
   "fieldRule": "Field rule {count}",
   "addFieldRule": "+ Add field rule",
   "removeFieldRule": "Remove field rule {count}",

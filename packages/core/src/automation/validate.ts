@@ -16,7 +16,7 @@ import { criteriaFromPattern, PatternError, type RuleCriteria } from "./pattern"
 type Problems = Record<string, string[]>;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-function parse<T>(schema: z.ZodType<T>, input: unknown): T {
+export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
   const problems: Problems = {};
@@ -27,7 +27,7 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   throw new ValidationError(problems);
 }
 
-function finish(problems: Problems): void {
+export function finish(problems: Problems): void {
   if (Object.keys(problems).length) throw new ValidationError(problems as FieldErrors);
 }
 
@@ -83,6 +83,16 @@ function valueProblem(
   }
 }
 
+/** Why the module's fields do not fit an action. */
+export function actionProblem(
+  action: RuleAction,
+  fields: ReadonlyMap<string, FieldDefinition>,
+): string | null {
+  if (action.kind === "field_update") return valueProblem(fields.get(action.field), action.value);
+  if (action.kind === "webhook" && action.fields.some((name) => !fields.has(name))) return "field";
+  return null;
+}
+
 const AFTER_DELETE: readonly RuleAction["kind"][] = [
   "create_task",
   "notification",
@@ -112,10 +122,7 @@ export function parseWorkflow(
     actions.forEach((action, index) => {
       const at = `${path}.${index}`;
       if (deleting && !AFTER_DELETE.includes(action.kind)) add(at, "deleted_record");
-      if (action.kind === "field_update")
-        add(at, valueProblem(fields.get(action.field), action.value));
-      if (action.kind === "webhook" && action.fields.some((name) => !fields.has(name)))
-        add(at, "field");
+      add(at, actionProblem(action, fields));
     });
   rule.branches.forEach((branch, index) => {
     const at = `branches.${index}`;

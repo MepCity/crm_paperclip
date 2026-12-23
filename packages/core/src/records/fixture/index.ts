@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { childRecordLevel } from "../../access/evaluate";
 import { ATTACHMENT_PARENT_MODULES } from "../../attachments/modules";
+import { AUTOMATION_MODULES } from "../../automation/model";
+import {
+  type BlueprintEvent,
+  type RecordChange,
+  settleProcesses,
+  type TransitionWrite,
+} from "../../blueprints/process";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
 import { refusalText } from "../../customization/refusals";
 import { viewWithApiNames } from "../../customization/resolver";
@@ -38,6 +45,7 @@ import {
   selectActivitySummary,
   validateActivityFilter,
 } from "../activities";
+import { formulasOf, hiddenWithFormulas, withFormulas } from "../calculated";
 import { validateCampaignFilter } from "../campaigns";
 import { isCommentList } from "../comments";
 import type {
@@ -64,6 +72,7 @@ import type {
   RelatedModuleFilter,
   SortSpec,
 } from "../contract";
+import { isCalculated } from "../contract";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
@@ -92,6 +101,7 @@ import {
   relatedParentIds,
   validateRelatedModules,
 } from "../related-module-filters";
+import { rollupFields, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import {
@@ -111,6 +121,7 @@ import {
   type TaxDefinition,
   taxLabel,
 } from "../tax";
+import { DEFAULT_WEEK_START } from "../thresholds";
 import { brokenRules, isEmptyValue, ruleFields } from "../validation-rules";
 import type {
   RecordMoves,
@@ -175,6 +186,7 @@ import {
   referenceFieldNames,
   restoreRestrictedRefs,
 } from "./restricted-refs";
+import { fieldsByName, MAX_STAGED_SCANS, pointsAt, rollupsOf, rowsByParent } from "./rollups";
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
 import { projectedScores, recordScores, SCORES_KEY, settleScores } from "./scoring";
@@ -215,6 +227,11 @@ const stringFieldNames = (bundle: FixtureModuleBundle) =>
       )
       .map((field) => field.apiName),
   );
+
+const isBlueprintModule = (module: string) =>
+  (AUTOMATION_MODULES as readonly string[]).includes(module);
+const hasDeleted = (store: FixtureModuleStore, id: string) =>
+  store.deletedRecords?.has(id) ?? false;
 
 /** The message belongs to the organization: it is shown as typed, in every language. */
 const ruleMessage = (message: string) => errorText("validationRule", message, { message });
@@ -386,6 +403,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   listRoleIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
   userNames?: () => Promise<ReadonlyMap<string, string>>;
+  /** The blueprint transition the one update of this service takes. */
+  transition?: TransitionWrite & { event: NonNullable<RecordWriteEvent["transition"]> };
   /** Approval lock and submission observer (ADR 0018 §5). Omitted for system writes. */
   writeObserver?: RecordWriteObserver;
 }
@@ -463,7 +482,10 @@ function effectiveBundle(
         effective.fields.some((field) => field.apiName === apiName),
       ),
       ...fields.flatMap((field) =>
-        field.custom && SEARCHED_TYPES.has(field.dataType) ? [field.apiName] : [],
+        // The search reads stored values, and a calculated one is not stored.
+        field.custom && SEARCHED_TYPES.has(field.dataType) && !isCalculated(field)
+          ? [field.apiName]
+          : [],
       ),
     ],
     added: fields.filter((field) => !baseline.has(field.apiName)),
@@ -710,6 +732,9 @@ export function createFixtureRecordService(
 
   const clock = () => options?.now?.() ?? new Date();
   const timeZone = ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE;
+  const { fiscalYear } = ctx;
+  /** What records hold for everyone is worked out in the organization's zone, not the reader's. */
+  const orgTimeZone = ctx.orgTimeZone ?? timeZone;
   const store = readyStore(ctx, clock);
   if (!store)
     return deferredService(FIXTURE_SERVICE_SHAPE, async () => {
@@ -761,6 +786,7 @@ export function createFixtureRecordService(
   const kanbanViews = createFixtureKanbanViews(ctx, bundleFor, state);
   let transactionOriginal: Map<string, FixtureModuleStore> | undefined;
   let hookCopies = new Set<string>();
+  let stagedScans = 0;
   const moduleStore = (module: string) => {
     moduleExists(module);
     const moduleState = state.modules.get(module);
@@ -908,11 +934,33 @@ export function createFixtureRecordService(
       hiddenTarget,
       mode,
     );
+  /** The hidden fields of a module and the calculated ones that would tell something of them. */
+  const concealed = (
+    module: string,
+    hiddenOf: (module: string) => ReadonlySet<string>,
+    canView: (module: string) => boolean,
+  ): ReadonlySet<string> => {
+    const hidden = hiddenOf(module);
+    if (!Object.hasOwn(fixtureModules, module)) return hidden;
+    const { fields } = bundleFor(module).metadata;
+    const rollups = fields.filter(({ rollup }) => {
+      if (!rollup) return false;
+      if (!canView(rollup.module)) return true;
+      const children = bundleFor(rollup.module).metadata.fields;
+      const unseen = hiddenWithFormulas(hiddenOf(rollup.module), children, rollup.module);
+      return rollupFields(rollup).some((name) => unseen.has(name));
+    });
+    return hiddenWithFormulas(
+      rollups.length ? new Set([...hidden, ...rollups.map((field) => field.apiName)]) : hidden,
+      fields,
+      module,
+    );
+  };
   const accessFor = () =>
     // One snapshot per service instance (one request); undefined = system actor.
     (checkerPromise ??= options?.access
       ? options.access().then((snapshot) => {
-          reader = createRecordAccessChecker(snapshot, childLevel);
+          reader = createRecordAccessChecker(snapshot, childLevel, concealed);
           return reader;
         })
       : Promise.resolve(undefined));
@@ -960,7 +1008,7 @@ export function createFixtureRecordService(
       validationRules,
       resolveRead(module, after, now, false),
       before && resolveRead(module, before, now, false),
-      { userId: ctx.userId, now, timeZone },
+      { userId: ctx.userId, now, timeZone, fiscalYear },
       new Map(fields.map((field) => [field.apiName, field])),
     );
     if (!broken.length) return;
@@ -989,7 +1037,7 @@ export function createFixtureRecordService(
       layoutRules,
       resolveRead(module, after, now, false),
       before && resolveRead(module, before, now, false),
-      { userId: ctx.userId, now, timeZone },
+      { userId: ctx.userId, now, timeZone, fiscalYear },
       new Map(fields.map((field) => [field.apiName, field])),
     ).filter(
       (name) =>
@@ -1033,7 +1081,13 @@ export function createFixtureRecordService(
     };
   };
   /** `masked` is off only for internal hand-offs (write observers). */
-  const resolveRead = (module: string, stored: RecordData, now = clock(), masked = true) => {
+  const resolveRead = (
+    module: string,
+    stored: RecordData,
+    now = clock(),
+    masked = true,
+    rollups = true,
+  ): RecordData => {
     const bundle = bundleFor(module);
     const record = withScores(module, stored);
     if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
@@ -1068,8 +1122,83 @@ export function createFixtureRecordService(
       bundle.metadata.fields,
       referenceModules,
     );
-    return masked ? mask(module, resolved) : resolved;
+    return withCalculated(module, masked ? mask(module, resolved) : resolved, now, masked, rollups);
   };
+  /**
+   * Works the calculated fields out from the values of a resolved record. They are never stored,
+   * so they fit after every kind of write, a restore and a changed definition. For a reader they
+   * come from what the reader may see.
+   */
+  const withCalculated = (
+    module: string,
+    record: RecordData,
+    now: Date,
+    masked: boolean,
+    rollups = true,
+  ): RecordData => {
+    const { fields } = bundleFor(module).metadata;
+    const formulas = formulasOf(fields, module);
+    const summed = rollups ? rollupsOf(fields) : [];
+    if (!formulas.length && !summed.length) return record;
+    const skip = masked ? reader?.hiddenFields(module) : undefined;
+    return {
+      ...record,
+      fields: withFormulas(
+        summed.length ? withRollups(module, record, summed, now, masked, skip) : record.fields,
+        formulas,
+        {
+          now: now.getTime(),
+          timeZone: orgTimeZone,
+          ...(skip ? { skip } : {}),
+        },
+      ),
+    };
+  };
+  /** Records of `module` that name a record in `field`. */
+  const namedIn = (module: string, field: string, parent: string, id: string) => {
+    const committed = (transactionOriginal ?? state.modules).get(module)?.records;
+    const current = state.modules.get(module)?.records;
+    // Inside a write the rows still change, so they are looked through one by one. A write of very
+    // many records takes what was stored before it; every later read is exact again.
+    if (current && current !== committed && ++stagedScans <= MAX_STAGED_SCANS)
+      return [...current.values()].filter((row) => pointsAt(row.fields[field], parent, id));
+    return committed ? (rowsByParent(committed, field, parent).get(id) ?? []) : [];
+  };
+  const withRollups = (
+    module: string,
+    record: RecordData,
+    summed: readonly FieldDefinition[],
+    now: Date,
+    masked: boolean,
+    skip: ReadonlySet<string> | undefined,
+  ) => {
+    const fields = { ...record.fields };
+    const viewer = masked ? reader : undefined;
+    const times = { now: now.toISOString(), today: zonedDay(now, orgTimeZone) };
+    const runtime = { userId: ctx.userId, now, timeZone: orgTimeZone };
+    for (const field of summed) {
+      const { rollup } = field;
+      if (!rollup || skip?.has(field.apiName)) continue;
+      const known = fieldsByName(bundleFor(rollup.module).metadata.fields);
+      const { criteria } = rollup;
+      const children: RecordData["fields"][] = [];
+      for (const row of namedIn(rollup.module, rollup.field, module, record.id)) {
+        if (viewer && !viewer.visible(rollup.module, row.fields)) continue;
+        if (masked && options?.canReadRecord?.(rollup.module, row.id) === false) continue;
+        if (rollup.function === "count" && !criteria) {
+          children.push(row.fields);
+          continue;
+        }
+        const child = resolveRead(rollup.module, row, now, masked, false);
+        if (!criteria || matches(child, criteria, runtime, known)) children.push(child.fields);
+      }
+      fields[field.apiName] = rollupValue(field, children, record.fields, times);
+    }
+    return fields;
+  };
+  /** An unmasked record as this reader sees it. */
+  const shownRecord = (module: string, record: RecordData) =>
+    withCalculated(module, mask(module, withScores(module, record)), clock(), true);
   /** Records from before the second currency are amounts in the home currency. */
   const currencyBefore = (bundle: EffectiveBundle): Record<string, FieldValue> =>
     bundle.metadata.fields.some((field) => field.apiName === CURRENCY_FIELD && !field.custom)
@@ -1214,6 +1343,8 @@ export function createFixtureRecordService(
     scoringRules: state.scoringRules,
     thresholds: state.thresholds,
     tallies: state.tallies,
+    blueprints: state.blueprints,
+    blueprintRecords: state.blueprintRecords,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
@@ -1289,6 +1420,9 @@ export function createFixtureRecordService(
     kind,
     record: copy(withScores(module, record)),
     previous: previous && withScores(module, previous, true),
+    ...(options?.transition?.recordId === record.id && options.transition.module === module
+      ? { transition: options.transition.event }
+      : {}),
     label: String(record.fields[bundleFor(module).displayNameField] ?? ""),
   });
   /**
@@ -1305,6 +1439,7 @@ export function createFixtureRecordService(
       state.deletions = deletions;
       state.history = history;
       state.sequence = sequence;
+      state.blueprintRecords = before.blueprintRecords;
       return;
     }
     const [firstModule] = committed.modules.keys();
@@ -1484,7 +1619,7 @@ export function createFixtureRecordService(
     );
     const acc = await accessFor();
     const now = clock();
-    const runtimeCtx = { userId: ctx.userId, now, timeZone };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
     const readable = (childModule: string, record: RecordData | undefined) =>
       record !== undefined &&
       options?.canReadRecord?.(childModule, record.id) !== false &&
@@ -1539,6 +1674,9 @@ export function createFixtureRecordService(
     state.currencies,
     state.scoringRules,
     bundleFor(module).metadata,
+    ...rollupsOf(bundleFor(module).metadata.fields).flatMap(({ rollup }) =>
+      rollup ? [state.modules.get(rollup.module), bundleFor(rollup.module).metadata] : [],
+    ),
   ];
   const scanOnce = (
     key: string | undefined,
@@ -1656,7 +1794,7 @@ export function createFixtureRecordService(
       ? await relatedModuleMatcher(module, query.relatedModules)
       : undefined;
     const activities = query.activityFilter ? linkedActivities(module, now) : undefined;
-    const runtimeCtx = { userId: ctx.userId, now, timeZone };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
     const hiddenFields = acc?.hiddenFields(module);
     // A search that found records by a hidden value would tell what the value is.
     const searched = listSearchMatcher(
@@ -1734,16 +1872,54 @@ export function createFixtureRecordService(
     state.transact(() => atomicNow(operation, write));
   const atomicNow = <T>(operation: FixtureHistoryOperation, write: () => T): T =>
     schema.commit(ctx.orgId, () => atomicWrite(operation, write));
+  /** Moves the records of this commit through their blueprints, or refuses the commit. */
+  const settleBlueprints = (
+    previous: ReadonlyMap<string, FixtureModuleStore>,
+    { mechanism }: FixtureHistoryOperation,
+  ): readonly BlueprintEvent[] => {
+    const now = clock();
+    const changes: RecordChange[] = [];
+    for (const [module, current] of state.modules) {
+      const prior = previous.get(module);
+      if (prior === current || !isBlueprintModule(module)) continue;
+      for (const id of new Set([...(prior?.records.keys() ?? []), ...current.records.keys()])) {
+        const before = prior?.records.get(id);
+        const after = current.records.get(id);
+        if (before !== after)
+          changes.push({ module, id, before, after, recoverable: hasDeleted(current, id) });
+      }
+      // A purge takes records out of the recycle bin, where they are no rows any more.
+      for (const id of prior?.deletedRecords?.keys() ?? [])
+        if (!current.records.has(id) && !hasDeleted(current, id))
+          changes.push({ module, id, before: undefined, after: undefined, recoverable: false });
+    }
+    if (!changes.length) return [];
+    const { records, events } = settleProcesses({
+      state,
+      changes,
+      mechanism,
+      manual: followsRules,
+      transition: options?.transition,
+      fieldsOf: (module) =>
+        new Map(bundleFor(module).metadata.fields.map((field) => [field.apiName, field])),
+      read: (module, record) => resolveRead(module, record, now, false),
+      runtime: { userId: ctx.userId, now, timeZone },
+    });
+    state.blueprintRecords = records;
+    return events;
+  };
   const atomicWrite = <T>(operation: FixtureHistoryOperation, write: () => T): T => {
     const previous = state.modules;
     const previousDeletions = state.deletions;
     const previousLinks = state.links;
     const previousTallies = state.tallies;
+    const previousMembers = state.blueprintRecords;
     state.deletions = new Map(previousDeletions);
     const staged = new Map(previous);
     state.modules = staged;
     transactionOriginal = previous;
     hookCopies = new Set();
+    stagedScans = 0;
     try {
       const result = write();
       for (const [module, current] of state.modules) {
@@ -1826,6 +2002,42 @@ export function createFixtureRecordService(
       );
       if (operation.mechanism === "link")
         events.push(...linkHistory(previousLinks, state.links, commit, operationId, nextOrdinal()));
+      const settling = {
+        before: previous,
+        after: state.modules,
+        fieldsOf: (module: string) => bundleFor(module).metadata.fields,
+        writable: (module: string) => moduleStore(module).records,
+      };
+      // Before the blueprints, whose conditions may ask for a score.
+      const known = state.history;
+      settleScores({
+        ...settling,
+        history: {
+          *[Symbol.iterator]() {
+            yield* known.values();
+            yield* events;
+          },
+        },
+        rules: state.scoringRules,
+      });
+      if (operation.mechanism !== "rollback")
+        for (const { module, recordId, payload } of settleBlueprints(previous, operation)) {
+          const ref = { module, recordId };
+          events.push({
+            id: randomUUID(),
+            schemaVersion: 1,
+            stream: ref,
+            subject: ref,
+            kind: "blueprint_action",
+            ...commit,
+            source: "blueprint",
+            operationId,
+            ordinal: nextOrdinal(),
+            mechanism: "blueprint",
+            changes: [],
+            payload,
+          });
+        }
       const nextHistory = new Map(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);
@@ -1841,27 +2053,21 @@ export function createFixtureRecordService(
       }
       state.history = nextHistory;
       if (events.length) state.sequence++;
-      const settling = {
-        before: previous,
-        after: state.modules,
-        fieldsOf: (module: string) => bundleFor(module).metadata.fields,
-        writable: (module: string) => moduleStore(module).records,
-      };
       state.tallies = settleAssignments({
         ...settling,
         thresholds: state.thresholds,
         tallies: state.tallies,
         mechanism: operation.mechanism,
         now: clock(),
-        timeZone,
+        calendar: { timeZone, weekStartsOn: DEFAULT_WEEK_START, fiscalYear },
       });
-      settleScores({ ...settling, history: state.history, rules: state.scoringRules });
       return result;
     } catch (error) {
       state.modules = previous;
       state.deletions = previousDeletions;
       state.links = previousLinks;
       state.tallies = previousTallies;
+      state.blueprintRecords = previousMembers;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -2117,7 +2323,7 @@ export function createFixtureRecordService(
     if (sourceTimes?.modifiedTime && "Modified_Time" in fields)
       fields.Modified_Time = sourceTimes.modifiedTime;
     if (bundle.autoNumberField) assignAutoNumber(moduleState, bundle.autoNumberField, fields);
-    assignAddedAutoNumbers(moduleState, bundle.added, fields);
+    assignAddedAutoNumbers(moduleState, bundle.added, fields, new Date(stamp), orgTimeZone);
     settleCurrency(bundle, fields, undefined);
     const context = copiedLines ? { ...hookContext, copiedLines } : hookContext;
     if (options !== undefined) {
@@ -2306,7 +2512,7 @@ export function createFixtureRecordService(
       undefined,
       () => ({ deleted: [duplicates], restored: [] }),
     );
-    const shown = mask(module, withScores(module, merged));
+    const shown = shownRecord(module, merged);
     return mergeAccess ? mergeAccess.project(module, shown) : shown;
   };
   /** Groups with their links unmasked, for the server's own use; answers go through `shownGroups`. */
@@ -2337,7 +2543,10 @@ export function createFixtureRecordService(
 
   /** Links the caller cannot see look restricted; `matching` already dropped hidden fields. */
   const shownGroups = (module: string, groups: readonly DuplicateGroup[]) =>
-    groups.map((group) => ({ ...group, records: group.records.map((row) => mask(module, row)) }));
+    groups.map((group) => ({
+      ...group,
+      records: group.records.map((row) => shownRecord(module, row)),
+    }));
   const findDuplicateGroups = async (
     module: string,
     fields: readonly string[],
@@ -2758,7 +2967,7 @@ export function createFixtureRecordService(
         query.filters,
         new Map([...projected].filter(([name]) => query.columns.includes(name))),
       );
-    const runtime = { userId: ctx.userId, now: clock(), timeZone };
+    const runtime = { userId: ctx.userId, now: clock(), timeZone, fiscalYear };
     return copy(
       evaluatePortalSelect(
         {
@@ -2996,6 +3205,16 @@ export function createFixtureRecordService(
             const name = state.modules.get(module)?.records.get(recordId)?.fields[displayNameField];
             const readable = !historyAccess?.hiddenFields(module).has(displayNameField);
             return { ...(readable && typeof name === "string" ? { name } : {}), payload: null };
+          }
+          if (event.kind === "blueprint_action") {
+            // The states are values of the field, so they are as hidden as it is.
+            const field = event.payload?.field;
+            if (
+              typeof field !== "string" ||
+              historyAccess?.hiddenFields(event.subject.module).has(field)
+            )
+              return null;
+            return { payload: event.payload };
           }
           // Only the reviewed submission's form name; other payloads may hold hidden values.
           const webform = event.payload?.webform;
@@ -3442,10 +3661,7 @@ export function createFixtureRecordService(
         bundleFor(module).metadata.fields.map((field) => [field.apiName, field]),
       );
       const now = clock();
-      if (
-        id !== undefined &&
-        isExempt(threshold, recordFor(module, id), fields, now, calendar.timeZone)
-      )
+      if (id !== undefined && isExempt(threshold, recordFor(module, id), fields, now, calendar))
         return { ...free, reason: "exempt" };
       return permitOf(threshold, ownerId, {
         tallies: state.tallies,
@@ -3499,7 +3715,7 @@ export function createFixtureRecordService(
           const existingRecord = moduleState.records.get(existingId);
           if (existingRecord) {
             const writer = await accessFor();
-            const shown = mask(module, withScores(module, existingRecord));
+            const shown = shownRecord(module, existingRecord);
             return copy(writer ? writer.project(module, shown) : shown);
           }
         }
@@ -3564,7 +3780,7 @@ export function createFixtureRecordService(
           replayed ? [] : [{ module, kind: "create" as const, record, previous: undefined }],
         createOpts,
       );
-      const shown = () => mask(module, withScores(module, created));
+      const shown = () => shownRecord(module, created);
       if (replayed) return writer ? writer.project(module, shown()) : shown();
       return writer ? writer.project(module, shown()) : shown();
     },
@@ -3650,7 +3866,7 @@ export function createFixtureRecordService(
         options,
       );
       const viewer = await accessFor();
-      const shown = mask(module, withScores(module, updatedRecord));
+      const shown = shownRecord(module, updatedRecord);
       return viewer ? viewer.project(module, shown) : shown;
     },
     async validateUpdate(module: string, input: RecordInput) {

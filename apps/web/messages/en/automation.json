@@ -147,6 +147,9 @@
   "message": "Message",
   "mergeHint": "Use {example} to insert a field value.",
   "body": "Text",
+  "emailTemplate": "Email template",
+  "noEmailTemplate": "None, write the text here",
+  "unknownEmailTemplate": "A template you cannot open, or one that was deleted",
   "mailHint": "No mail account is connected: the rule records this email as not sent.",
   "url": "URL",
   "method": "Method",
@@ -179,7 +182,8 @@
     "field": "Field changed",
     "delete": "Record deleted",
     "note": "Note added",
-    "date": "Date reached"
+    "date": "Date reached",
+    "transition": "Blueprint transition"
   },
   "runStatus": {
     "scheduled": "Scheduled",
@@ -216,7 +220,8 @@
     "unreachable": "only the last one may apply to all records",
     "deleted_record": "not possible for a deleted record",
     "before_trigger": "choose a later time",
-    "assignment_rule": "choose an existing assignment rule"
+    "assignment_rule": "choose an existing assignment rule",
+    "email_template": "choose an active email template of this module"
   },
   "error": "The rule could not be saved. Try again.",
   "conflict": "A rule with this name already exists, or somebody else changed this rule meanwhile.",

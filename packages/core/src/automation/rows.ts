@@ -51,7 +51,7 @@ export interface StoredRun extends AutomationRun {
 
 export const runRow = (row: Row): StoredRun => ({
   id: String(row.id),
-  ruleId: String(row.rule_id),
+  ruleId: row.rule_id === null ? null : String(row.rule_id),
   ruleName: String(row.rule_name),
   module: String(row.module),
   recordId: String(row.record_id),

@@ -1,10 +1,14 @@
 import { type ApiFetchFn, apiFetch } from "@/lib/api/client/fetch";
+import { uploadFile } from "@/lib/api/client/upload";
+import { readFile } from "@/modules/emails/email-images";
 import type {
   EmailTemplateContent,
   EmailTemplateFolder,
   EmailTemplateItem,
   EmailTemplatesPort,
   MergeField,
+  RenderedTemplate,
+  TemplateFile,
   TemplatePreview,
   TemplateSharing,
 } from "./port";
@@ -45,7 +49,11 @@ export function createHttpTemplatesPort(
   const at = (id: string, rest = "") => `${BASE}/${encodeURIComponent(id)}${rest}`;
   const folder = (id: string) => `${BASE}/folders/${encodeURIComponent(id)}`;
   const content = (body: unknown) =>
-    read<EmailTemplateContent>(body, ["id", "name", "module", "subject", "bodyHtml"]);
+    read<EmailTemplateContent>(
+      body,
+      ["id", "name", "module", "subject", "bodyHtml"],
+      ["attachments"],
+    );
   return {
     async list() {
       const body = await fetcher(BASE);
@@ -99,8 +107,16 @@ export function createHttpTemplatesPort(
         ["subject", "bodyHtml"],
         ["records"],
       ),
+    uploadAttachment: async (file) =>
+      read<TemplateFile>(await uploadFile(orgSlug, `${BASE}/files`, file), ["id", "name"]),
+    uploadImage: async (file) =>
+      read<{ imageId: string }>(await uploadFile(orgSlug, `${BASE}/files?use=image`, file), [
+        "imageId",
+      ]),
+    readAttachment: (id) => readFile(orgSlug, `${BASE}/files/${encodeURIComponent(id)}`),
+    readImage: (id) => readFile(orgSlug, `/crm/v2.2/mail/images/${encodeURIComponent(id)}`),
     render: async (id, record) =>
-      read<{ subject: string; bodyHtml: string }>(
+      read<RenderedTemplate>(
         await fetcher(at(id, "/render"), {
           method: "POST",
           body: { record: record && { module: record.module, recordId: record.id } },

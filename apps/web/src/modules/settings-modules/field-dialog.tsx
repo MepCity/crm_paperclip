@@ -2,8 +2,10 @@
 
 import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
 import { PICKLIST_COLORS } from "@crm/core/customization/field-types";
+import { AUTO_NUMBER_TOKENS, autoNumberText } from "@crm/core/records";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
+import type { ValueUser } from "@/components/records/criteria/value-input";
 import { FieldInput } from "@/components/records/form/field-input";
 import { picklistColor } from "@/components/records/picklist-color";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
@@ -11,6 +13,7 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import { useFormat } from "@/lib/format-context";
 import {
   type DraftOption,
   defaultValueField,
@@ -19,11 +22,14 @@ import {
   type FieldDraft,
   type FieldKind,
   newOption,
+  type RelatedModule,
   settingsOf,
   withKind,
 } from "./field-draft";
 import { fieldSections } from "./fields-api";
 import { SETTINGS_MODULES } from "./fields-model";
+import { FormulaEditor } from "./formula-editor";
+import { RollupEditor } from "./rollup-editor";
 
 const input = "mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm";
 const button = "rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted";
@@ -35,6 +41,8 @@ export function FieldDialog({
   draft,
   onChange,
   fields,
+  related = [],
+  users,
   layout,
   busy,
   failure,
@@ -46,6 +54,8 @@ export function FieldDialog({
   draft: FieldDraft;
   onChange: (draft: FieldDraft) => void;
   fields: readonly CustomizationField[];
+  related?: readonly RelatedModule[];
+  users?: readonly ValueUser[];
   layout: LayoutDefinition;
   busy: boolean;
   failure: { stale: boolean; message: string } | null;
@@ -57,6 +67,7 @@ export function FieldDialog({
   const copy = useSettingsLabel();
   const display = useMetadataDisplayAdapter();
   const titleId = useId();
+  const { timeZone } = useFormat();
   const [checked, setChecked] = useState(false);
   const settings = settingsOf(draft.kind, draft.field);
   const text = (key: string, values?: Record<string, string | number>) =>
@@ -64,7 +75,7 @@ export function FieldDialog({
   const set = (change: Partial<FieldDraft>) => onChange({ ...draft, ...change });
 
   const invalid =
-    draftError(draft, fields) ??
+    draftError(draft, fields, module, related) ??
     (settings.required && draft.required && !draft.section
       ? { key: "settings.fieldEditor.errors.requiredUnused" as MessageKey }
       : null);
@@ -77,7 +88,7 @@ export function FieldDialog({
       : null;
 
   const check = (
-    name: "required" | "readOnly" | "unique" | "quickCreate" | "onCreation",
+    name: "required" | "readOnly" | "unique" | "quickCreate" | "onCreation" | "renumber",
     label: string,
   ) => (
     <label className="flex items-center gap-2 text-sm text-text">
@@ -103,6 +114,26 @@ export function FieldDialog({
         onChange={(event) => set({ [name]: event.target.value })}
         className={input}
       />
+    </label>
+  );
+
+  const pick = <Name extends "radioStyle" | "radioShow">(
+    name: Name,
+    values: readonly FieldDraft[Name][],
+  ) => (
+    <label className="block text-sm text-text">
+      {text(name)}
+      <select
+        value={draft[name]}
+        onChange={(event) => set({ [name]: event.target.value })}
+        className={input}
+      >
+        {values.map((value) => (
+          <option key={value} value={value}>
+            {text(`${name}s.${value}`)}
+          </option>
+        ))}
+      </select>
     </label>
   );
 
@@ -141,14 +172,11 @@ export function FieldDialog({
                 onChange={(event) => onChange(withKind(draft, event.target.value as FieldKind))}
                 className={input}
               >
-                {FIELD_KINDS.map((kind) => (
+                {FIELD_KINDS.filter((kind) => kind !== "rollup" || related.length).map((kind) => (
                   <option key={kind} value={kind}>
                     {text(`kinds.${kind}`)}
                   </option>
                 ))}
-                <option value="formula" disabled>
-                  {text("kinds.formula")}
-                </option>
               </select>
             </label>
           )}
@@ -186,11 +214,47 @@ export function FieldDialog({
           ) : null}
           {settings.maxLength ? entry("maxLength", 5, true) : null}
           {settings.decimals ? entry("decimals", 1, true) : null}
-          {settings.autoNumber && !draft.field ? (
-            <div className="grid grid-cols-3 gap-3">
-              {entry("prefix", 50)}
-              {entry("start", 9, true)}
-              {entry("suffix", 50)}
+          {settings.autoNumber ? (
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-3 gap-3">
+                {entry("prefix", 50)}
+                {entry("start", 9, true)}
+                {entry("suffix", 50)}
+              </div>
+              <p className="text-sm text-text-muted">
+                {text("numberDates", { tokens: AUTO_NUMBER_TOKENS.join(" ") })}
+              </p>
+              <p className="text-sm text-text">
+                {text("preview")}:{" "}
+                <output>{autoNumberText(draft, draft.start.trim(), new Date(), timeZone)}</output>
+              </p>
+              {check("renumber", text("renumber"))}
+            </div>
+          ) : null}
+          {settings.formula ? (
+            <FormulaEditor
+              module={module}
+              draft={draft}
+              onChange={set}
+              fields={fields}
+              text={text}
+              decimals={entry("decimals", 1, true)}
+            />
+          ) : null}
+          {settings.rollup ? (
+            <RollupEditor
+              draft={draft}
+              onChange={set}
+              related={related}
+              users={users}
+              text={text}
+              decimals={entry("decimals", 1, true)}
+            />
+          ) : null}
+          {settings.radio ? (
+            <div className="grid grid-cols-2 gap-3">
+              {pick("radioStyle", ["radio", "group"])}
+              {pick("radioShow", ["all", "selected"])}
             </div>
           ) : null}
           {settings.stageOptions ? (
@@ -222,7 +286,7 @@ export function FieldDialog({
             {settings.required ? check("required", text("required")) : null}
             {settings.readOnly ? check("readOnly", text("readOnly")) : null}
             {settings.unique ? check("unique", text("unique")) : null}
-            {settings.autoNumber ? null : check("quickCreate", text("quickCreate"))}
+            {settings.quickCreate ? check("quickCreate", text("quickCreate")) : null}
           </div>
         </div>
         <div className="border-t border-border px-5 py-4">
@@ -341,14 +405,25 @@ function OptionsEditor({
           );
         })}
       </ol>
-      <button
-        type="button"
-        className={`mt-2 flex items-center gap-1 ${button}`}
-        onClick={() => onChange([...options, newOption()])}
-      >
-        <Plus className="size-4" aria-hidden="true" />
-        {text("addOption")}
-      </button>
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          className={`flex items-center gap-1 ${button}`}
+          onClick={() => onChange([...options, newOption()])}
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          {text("addOption")}
+        </button>
+        <button
+          type="button"
+          className={button}
+          onClick={() =>
+            onChange([...options].sort((a, b) => a.label.localeCompare(b.label, "tr")))
+          }
+        >
+          {text("sortOptions")}
+        </button>
+      </div>
     </fieldset>
   );
 }

@@ -188,7 +188,10 @@
     "hours24": "24 saat",
     "unitedStates": "Amerika Birleşik Devletleri",
     "kilometers": "Kilometre (km)",
-    "salutationFirstLast": "Hitap, Adı, Soyadı"
+    "salutationFirstLast": "Hitap, Adı, Soyadı",
+    "radio": "Radyo Düğmesi",
+    "formula": "Formül",
+    "rollupSummary": "Özet Alan"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",
@@ -243,7 +246,9 @@
       "lookup": "Arama (Kayıt Bağlantısı)",
       "ownerlookup": "Kullanıcı",
       "autonumber": "Otomatik Numara",
-      "formula": "Formül (henüz kullanılamıyor)"
+      "formula": "Formül",
+      "radio": "Radyo Düğmesi",
+      "rollup": "Özet Alan"
     },
     "section": "Bölüm",
     "required": "Zorunlu",
@@ -280,7 +285,11 @@
       "defaultValue": "Varsayılan değer alana uymuyor.",
       "stale": "Bu sayfa açıldıktan sonra alanlar değişti. Son tanımı yüklemek için yenileyin, sonra tekrar kaydedin; girdikleriniz korunur.",
       "save": "Değişiklik kaydedilemedi.",
-      "requiredUnused": "Zorunlu bir alanı düzenin bir bölümüne yerleştirin."
+      "requiredUnused": "Zorunlu bir alanı düzenin bir bölümüne yerleştirin.",
+      "radioLimit": "Radyo alanında en fazla {max} seçenek olabilir.",
+      "rollupModule": "İlişkili bir modül seçin.",
+      "rollupField": "Özetlenecek alanı seçin.",
+      "rollupCriteria": "Koşulları tamamlayın."
     },
     "refresh": "Yenile",
     "editField": "{field} alanını düzenle",
@@ -311,7 +320,60 @@
       "red": "Kırmızı",
       "pink": "Pembe",
       "purple": "Mor"
-    }
+    },
+    "numberDates": "Ön ek ve son ek, kaydın oluşturulduğu günü taşıyabilir: {tokens}",
+    "preview": "Önizleme",
+    "renumber": "Mevcut kayıtları da bu biçimde yeniden numarala",
+    "radioStyle": "Biçim",
+    "radioStyles": {
+      "radio": "Radyo düğmeleri",
+      "group": "Grup düğmeleri"
+    },
+    "radioShow": "Kayıt sayfasında gösterilen",
+    "radioShows": {
+      "all": "Tüm seçenekler",
+      "selected": "Yalnızca seçilen"
+    },
+    "sortOptions": "Alfabetik sırala",
+    "returnType": "Dönüş türü",
+    "returnTypes": {
+      "double": "Ondalık",
+      "currency": "Para Birimi",
+      "text": "Metin",
+      "date": "Tarih",
+      "datetime": "Tarih/Saat",
+      "boolean": "Evet/Hayır"
+    },
+    "formulaFields": "Alan ekle",
+    "formulaFunctions": "İşlev ekle",
+    "formulaChoose": "Seçin...",
+    "expression": "Formül",
+    "formulaHelp": "Metinler tek tırnak içine yazılır. Sonuç, bir kayıt her değiştiğinde, mevcut kayıtlar için de yeniden hesaplanır.",
+    "checkSyntax": "Sözdizimini denetle",
+    "syntaxRight": "Formül doğru.",
+    "blank": "Formülde kullanılan bir alan boşsa",
+    "blanks": {
+      "empty": "Sonuç boş olur",
+      "zero": "0 veya boş metin sayılır"
+    },
+    "autoRefresh": "Now() son kayıt zamanı yerine şu anki zamanı göstersin",
+    "rollupModule": "İlişkili modül",
+    "rollupFunction": "İşlev",
+    "rollupFunctions": {
+      "count": "Sayı",
+      "sum": "Toplam",
+      "average": "Ortalama",
+      "maximum": "En büyük",
+      "minimum": "En küçük",
+      "earliest": "En erken",
+      "latest": "En geç",
+      "recent": "En son geçen",
+      "upcoming": "Sıradaki"
+    },
+    "rollupField": "Özetlenecek alan",
+    "rollupCriteria": "Yalnızca uyan kayıtlar",
+    "rollupNested": "Bu koşullar API ile yazılmış ve olduğu gibi kalır.",
+    "rollupHelp": "Her kullanıcı, görebildiği ilişkili kayıtların sonucunu görür."
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",
@@ -493,5 +555,49 @@
     "edit": "{name} tatilini düzenle",
     "remove": "{name} tatilini sil",
     "removeMessage": "Bu gün yeniden normal çalışma günü olur."
+  },
+  "fiscalYear": {
+    "type": "Mali Yıl Türü",
+    "standard": "Standart Mali Yıl",
+    "custom": "Özel Mali Yıl",
+    "standardHelp": "Seçtiğiniz aydan başlayan on iki takvim ayı.",
+    "customHelp": "Tam haftalardan oluşan çeyrek ve dönemlerle 52 hafta.",
+    "begins": "Mali Yıl şu tarihte başlar",
+    "setBy": "Ayarlayan",
+    "notSet": "Henüz ayarlanmadı",
+    "setByAt": "{name}, {time}",
+    "manage": "Mali Yılı Yönet",
+    "format": "Biçim",
+    "quarterBased": "Çeyrek Yıla Dayalı",
+    "yearBased": "Yıla Dayalı",
+    "quarterHelp": "Bir yılda 13 haftalık 4 çeyrek vardır; bir çeyreğin dönemleri {weeks} haftadır.",
+    "yearHelp": "Bir yılda 4 haftalık 13 dönem vardır; çeyreklerde {periods} dönem bulunur.",
+    "startMonth": "Başlangıç ayı",
+    "startDate": "Başlangıç Tarihi",
+    "day": "Gün",
+    "yearName": "Mali yıl belirleme kriteri",
+    "start": "Başlangıç Yılı",
+    "end": "Bitiş Yılı",
+    "yearNameHelp": "{from} tarihinde başlayan çeyrek {quarter} olarak gösterilir.",
+    "periodNumbers": "Dönem görüntüleme seçeneği",
+    "byYear": "Yıla Göre Sayı",
+    "byQuarter": "Çeyrek Yıla Göre Sayı",
+    "surplus": "Fazladan haftalar",
+    "surplusHelp": "Yıl 364 gün olduğundan her yıl biraz daha erken başlar. Gelecek dönemlerden birine eklenen hafta biriken günleri karşılar.",
+    "addSurplus": "Fazladan Hafta Ekle",
+    "surplusFor": "Fazladan haftanın ekleneceği dönem",
+    "removeSurplus": "{period} fazladan haftasını kaldır",
+    "preview": "Takvimde Önizle",
+    "previousYear": "Önceki yıl",
+    "nextYear": "Sonraki yıl",
+    "period": "Dönem",
+    "days": "Tarihler",
+    "weeks": "Hafta",
+    "weekCount": "{count}",
+    "effect": "Raporlar, panolar ve filtreler çeyrek ve mali yıllarda bu ayarı kullanır.",
+    "saved": "Mali yıl kaydedildi.",
+    "deletesTitle": "Öngörüler silinsin mi?",
+    "deletes": "Bugünkü mali yıla göre kurulmuş {count, plural, one {# öngörü} other {# öngörü}}, bitmiş ve arşivlenmiş olanlar dahil, kalıcı olarak silinecek. Bu geri alınamaz.",
+    "deletesConfirm": "Kaydet ve Sil"
   }
 }

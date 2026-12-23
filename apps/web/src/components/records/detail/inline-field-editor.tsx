@@ -42,6 +42,7 @@ export function InlineFieldEditor({
   lookupOwnerNames,
 }: InlineFieldEditorProps) {
   const t = useUiTranslations();
+  const opensMenu = field.dataType === "picklist" && !field.radio;
   const format = useFormat();
   const validationTexts = useValidationTexts();
   const inline = useInlineEdit();
@@ -65,7 +66,7 @@ export function InlineFieldEditor({
   };
   useEffect(() => {
     mounted.current = true;
-    if (autoFocus && field.dataType !== "picklist" && field.dataType !== "ownerlookup") {
+    if (autoFocus && !opensMenu && field.dataType !== "ownerlookup") {
       root.current?.querySelector<HTMLElement>("input, textarea")?.focus();
     }
     // Overlay Escape can stop propagation before React's portal capture handler.
@@ -86,7 +87,7 @@ export function InlineFieldEditor({
       document.removeEventListener("keydown", handleEscape, true);
       mounted.current = false;
     };
-  }, [field.dataType, autoFocus]);
+  }, [field.dataType, opensMenu, autoFocus]);
 
   async function save() {
     if (inFlight.current || disabled) return;
@@ -140,7 +141,7 @@ export function InlineFieldEditor({
           // An open lookup list takes Enter to pick its highlighted record.
           !event.target.hasAttribute("aria-activedescendant") &&
           field.dataType !== "ownerlookup" &&
-          field.dataType !== "picklist"
+          !opensMenu
         ) {
           event.preventDefault();
           event.target.blur();
@@ -161,8 +162,8 @@ export function InlineFieldEditor({
           }}
           users={users}
           hideLabel
-          inline={field.dataType === "picklist"}
-          defaultOpen={field.dataType === "picklist"}
+          inline={opensMenu}
+          defaultOpen={opensMenu}
           errorMessage={error}
           disabled={busy}
           dateOnly={dateOnly}

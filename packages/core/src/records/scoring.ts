@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { criteriaSchema } from "../automation/model";
-import type { FieldDefinition, FieldValue } from "./contract";
+import { type FieldDefinition, type FieldValue, isCalculated } from "./contract";
 
 /**
  * Scoring rules. Client-safe.
@@ -162,12 +162,17 @@ const NOT_STORED: ReadonlySet<string> = new Set([
   "Overall_Sales_Duration",
 ]);
 
+/** Whether the record itself holds the value, not a formula, a rollup or its scoring rules. */
+export const isStored = (field: FieldDefinition | undefined): boolean =>
+  field !== undefined && !isCalculated(field) && !isScoreField(field.apiName);
+
 /**
  * Fields a field rule may ask about: values stored in the record itself, so that a score can only
- * change when the record does. Names of linked records and the scores themselves are left out.
+ * change when the record does. Formulas and rollups change with the clock and with other records, so
+ * they are left out like the names of linked records and the scores themselves.
  */
 export const isScorable = (field: FieldDefinition): boolean =>
   COMPARED_TYPES.has(field.dataType) &&
   (!field.acceptsJsonArray || field.dataType === "multiselectpicklist") &&
   !NOT_STORED.has(field.apiName) &&
-  !isScoreField(field.apiName);
+  isStored(field);

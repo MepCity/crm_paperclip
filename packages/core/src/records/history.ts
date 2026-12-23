@@ -9,7 +9,8 @@ export type HistorySource =
   | "journey"
   | "recurrence"
   | "portal"
-  | "automation";
+  | "automation"
+  | "blueprint";
 export type HistoryEventKind =
   | "record_created"
   | "fields_updated"
@@ -23,7 +24,9 @@ export type HistoryEventKind =
   | "record_converted"
   | "record_restored"
   /** A step of an approval or review; the payload names the process and the action. */
-  | "approval_action";
+  | "approval_action"
+  /** A step in a blueprint: entered, moved on, completed or left; the payload has the states. */
+  | "blueprint_action";
 export interface HistoryRef {
   module: string;
   recordId: string;

@@ -6,6 +6,7 @@ import { isJsonObject } from "../json";
 import { sameValue } from "../same-value";
 import {
   addScores,
+  isStored,
   PEOPLE_MODULES,
   type RecordRuleScore,
   type ScoreParts,
@@ -75,7 +76,7 @@ function signalsOf(module: string, { fields }: RecordData): readonly ScoringSign
 export function signalCounts(
   people: string,
   modules: Modules,
-  history: ReadonlyMap<string, RecordHistoryEvent>,
+  history: Iterable<RecordHistoryEvent>,
   only?: ReadonlySet<string>,
 ): ReadonlyMap<string, SignalCounts> {
   const counts = new Map<string, SignalCounts>();
@@ -90,7 +91,7 @@ export function signalCounts(
       for (const id of peopleOf(module, record, people))
         for (const signal of signalsOf(module, record)) count(id, signal);
   // A submission either created the person or was merged into them; the history keeps both.
-  for (const { stream, source, kind, mechanism } of history.values())
+  for (const { stream, source, kind, mechanism } of history)
     if (
       stream.module === people &&
       ((source === "webform" && kind === "record_created") || mechanism === "webform_merge")
@@ -126,8 +127,11 @@ export function ruleScore(
   let positive = 0;
   let negative = 0;
   for (const { tree, points } of fieldRulesOf(rule)) {
-    // A condition on a field that was deleted since cannot be met.
-    if (!names(tree).every((name) => fields.has(name)) || !matches(record, tree, runtime, fields))
+    // A condition on a field that was deleted or became a calculated one since cannot be met.
+    if (
+      !names(tree).every((name) => isStored(fields.get(name))) ||
+      !matches(record, tree, runtime, fields)
+    )
       continue;
     if (points > 0) positive += points;
     else negative += points;
@@ -178,7 +182,7 @@ const EMPTY: ReadonlyMap<string, SignalCounts> = new Map();
 export function settleScores(input: {
   before: Modules;
   after: Modules;
-  history: ReadonlyMap<string, RecordHistoryEvent>;
+  history: Iterable<RecordHistoryEvent>;
   rules: Rules;
   fieldsOf(module: string): readonly FieldDefinition[];
   /** Gives a map of the module's records that this commit may write to. */

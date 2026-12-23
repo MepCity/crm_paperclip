@@ -46,12 +46,17 @@ export async function pickOwner(
     const record = { id: "", fields: { ...input.fields } };
     const [organization] = rowsOf(
       await tx.execute(
-        sql`SELECT time_zone, business_hours FROM organizations WHERE id = ${orgId}`,
+        sql`SELECT time_zone, business_hours, fiscal_year FROM organizations WHERE id = ${orgId}`,
       ),
     );
     const calendar = calendarOf(organization);
     const chosen = { ruleId: rule.id, calendar };
-    const runtime = { userId: input.userId, now: input.now, timeZone: calendar.timeZone };
+    const runtime = {
+      userId: input.userId,
+      now: input.now,
+      timeZone: calendar.timeZone,
+      fiscalYear: calendar.fiscalYear,
+    };
     const entry = rule.entries.find(({ criteria }) => {
       const tree = criteriaTree(criteria);
       return !tree || matches(record, tree, runtime, byName);

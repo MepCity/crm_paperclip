@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { ApprovalService } from "../approvals";
 import { addTestFields } from "../customization/test-fields";
+import { EmailTemplateStore } from "../mail/templates";
 import { getNotificationService } from "../notifications";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
@@ -11,7 +12,7 @@ import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, addTestMember, createTestOrganization } from "../testing";
 import { allView } from "../transfer/import";
 import { pickOwner } from "./assignment";
-import { automationTx } from "./database";
+import { automationTx, thresholdCalendar } from "./database";
 import { AutomationEngine, MAX_CHAIN } from "./engine";
 import {
   type AssignmentRuleInput,
@@ -383,6 +384,57 @@ describe("workflow rules", () => {
         ],
       },
     ]);
+  });
+
+  it("lets an e-mail use a template the person may use, of the rule's module", async () => {
+    const { ctx, rules, lead } = await setup();
+    const store = new EmailTemplateStore(ctx);
+    const make = (values: object) =>
+      store.create({ module: "Leads", name: "Welcome", subject: "Hi", ...values });
+    const welcome = await make({ bodyHtml: '<div data-block="page"></div>' });
+    const using = (templateId?: string) =>
+      rule({
+        branches: only({
+          kind: "email",
+          recipients: [{ kind: "record_owner" }],
+          subject: "",
+          body: "",
+          ...(templateId ? { templateId } : {}),
+        }),
+      });
+    const saved = await rules.saveWorkflow(ctx, using(welcome.id));
+    expect(saved.branches[0]?.actions[0]).toMatchObject({ templateId: welcome.id });
+    expect((await store.get(welcome.id)).isAssociated).toBe(true);
+    await lead();
+    // Still honest: a template does not make the message sent.
+    expect(await rules.runs(ctx, saved.id)).toMatchObject([
+      { status: "not_sent", actions: [{ state: "not_sent", reason: "no_mail_account" }] },
+    ]);
+
+    const other = await addAccessTestMember(ctx, { profile: "administrator" });
+    const wrong = [
+      (await make({ module: "Deals" })).id,
+      (await make({ status: "draft" })).id,
+      crypto.randomUUID(),
+      (await new EmailTemplateStore(other.ctx).create({ module: "Leads", name: "Private" })).id,
+    ];
+    for (const id of wrong)
+      await expect(rules.saveWorkflow(ctx, { ...using(id), name: "Other" })).rejects.toMatchObject({
+        fieldErrors: { "branches.0.actions": ["email_template"] },
+      });
+    await expect(rules.saveWorkflow(ctx, using())).rejects.toMatchObject({ code: "validation" });
+
+    // Another administrator can change the rule without seeing its template.
+    const renamed = await rules.saveWorkflow(
+      other.ctx,
+      { ...using(welcome.id), name: "Renamed" },
+      saved,
+    );
+    expect(renamed.name).toBe("Renamed");
+    await store.delete(welcome.id);
+    await expect(rules.saveWorkflow(ctx, using(welcome.id), renamed)).rejects.toMatchObject({
+      fieldErrors: { "branches.0.actions": ["email_template"] },
+    });
   });
 
   it("never reports e-mail or a switched-off webhook as sent", async () => {
@@ -944,6 +996,50 @@ describe("assignment rules", () => {
       expect(parallel.filter((result) => result?.userId === person)).toHaveLength(4);
     await rules.setActive(ctx, "assignment", saved.id, false);
     expect(await pick("Bursa")).toBeNull();
+  });
+
+  it("reads the fiscal year and the calendar of the organization together", async () => {
+    const { ctx, rules, records } = await setup();
+    const { id: person } = (await addAccessTestMember(ctx, { role: "Manager" })).user;
+    // The fiscal year starts in April, the week on Sunday.
+    await automationTx(ctx.orgId, (tx) =>
+      tx.execute(sql`UPDATE organizations SET time_zone = 'Asia/Tokyo',
+        fiscal_year = ${JSON.stringify({ kind: "standard", startMonth: 4, yearName: "start" })}::jsonb,
+        business_hours = ${JSON.stringify({ weekStartsOn: 0 })}::jsonb WHERE id = ${ctx.orgId}`),
+    );
+    const saved = await rules.saveAssignment(
+      ctx,
+      assignment({
+        module: "Deals",
+        entries: [
+          {
+            id: "this-year",
+            criteria: equals("Closing_Date", "2027-01-01"),
+            recipients: [{ kind: "user", id: person }],
+          },
+        ],
+      }),
+    );
+    await automationTx(ctx.orgId, (tx) =>
+      tx.execute(sql`UPDATE assignment_rules SET entries =
+        jsonb_set(entries, '{0,criteria,rows,0,value}', '{"token":"PERIOD","name":"CURRENT_FY"}')
+        WHERE id = ${saved.id}`),
+    );
+    const { fields } = await records().getModule("Deals");
+    const pick = (Closing_Date: string) =>
+      pickOwner(ctx.orgId, {
+        module: "Deals",
+        ruleId: saved.id,
+        fields: { Closing_Date },
+        definitions: fields,
+        userId: ctx.userId,
+        now: new Date("2026-12-23T09:00:00Z"),
+      });
+    const chosen = await pick("2027-02-01");
+    expect(chosen?.userId).toBe(person);
+    expect(chosen?.chosen.calendar).toEqual(await thresholdCalendar(ctx.orgId));
+    expect(chosen?.chosen.calendar).toMatchObject({ timeZone: "Asia/Tokyo", weekStartsOn: 0 });
+    expect(await pick("2026-02-01")).toBeNull();
   });
 
   it("expands roles, and a workflow rule can use it for manual records", async () => {

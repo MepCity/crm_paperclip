@@ -1,3 +1,4 @@
+import type { FiscalYearSettings } from "@crm/core/format";
 import type { FieldDefinition, FieldValue, ModuleMetadata } from "@crm/core/records";
 import { type LayoutState, layoutState } from "@crm/core/records/layout-rules";
 import { brokenRules, ruleFields } from "@crm/core/records/validation-rules";
@@ -5,6 +6,7 @@ import { brokenRules, ruleFields } from "@crm/core/records/validation-rules";
 export interface RuleContext {
   userId: string;
   timeZone: string;
+  fiscalYear?: FiscalYearSettings | undefined;
 }
 
 /**
@@ -16,7 +18,7 @@ export function ruleMessages(
   written: ReadonlySet<string>,
   after: Readonly<Record<string, FieldValue>>,
   before: Readonly<Record<string, FieldValue>> | undefined,
-  { userId, timeZone }: RuleContext,
+  { userId, timeZone, fiscalYear }: RuleContext,
 ): Record<string, string> {
   const rules = (metadata.validationRules ?? []).filter((rule) =>
     ruleFields(rule).every((name) => written.has(name)),
@@ -26,7 +28,7 @@ export function ruleMessages(
     rules,
     { id: "", fields: after },
     before && { id: "", fields: before },
-    { userId, timeZone, now: new Date() },
+    { userId, timeZone, ...(fiscalYear ? { fiscalYear } : {}), now: new Date() },
     new Map(metadata.fields.map((field) => [field.apiName, field])),
   ))
     messages[field] = messages[field] ? `${messages[field]} ${message}` : message;
@@ -39,13 +41,13 @@ const NOTHING: LayoutState = { hidden: new Set(), required: new Set() };
 export function recordLayoutState(
   metadata: Pick<ModuleMetadata, "layoutRules" | "fields">,
   values: Readonly<Record<string, FieldValue>>,
-  { userId, timeZone }: RuleContext,
+  { userId, timeZone, fiscalYear }: RuleContext,
 ): LayoutState {
   if (!metadata.layoutRules?.length) return NOTHING;
   return layoutState(
     metadata.layoutRules,
     { id: "", fields: values },
-    { userId, timeZone, now: new Date() },
+    { userId, timeZone, ...(fiscalYear ? { fiscalYear } : {}), now: new Date() },
     new Map(metadata.fields.map((field) => [field.apiName, field])),
   );
 }

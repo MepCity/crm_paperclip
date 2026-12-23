@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { listOrganizationIds, systemOrgContext } from "@crm/core";
+import { listOrganizationIds, organizationSystemContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import {
   createReminderHandler,
@@ -20,10 +20,12 @@ import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { getAutomation } from "@/lib/automation";
 import { journeyDeps } from "@/lib/journeys";
 import { scoringRules } from "@/lib/scoring-rules";
+import { forecasts } from "@/server/forecasts/service";
 import { openedMailState } from "@/server/mail/state";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
 import { jobCatalog, jobQueue } from "./queue";
 import { activityAutomation, automationRecords } from "./records";
+import { runEach } from "./recovery";
 import { redistributeRecords } from "./redistribution";
 
 const POLL_MS = 2_000;
@@ -68,7 +70,7 @@ export const jobHandlers = (): JobHandler[] => [
  * members of cadence views, and removes old finished jobs. Every part can be repeated safely.
  */
 async function reconcile(orgId: string, deep: boolean): Promise<void> {
-  const ctx = systemOrgContext(orgId);
+  const ctx = await organizationSystemContext(orgId);
   await sweepDueEnrollments(ctx, { deps: cadenceDeps });
   await sweepDueJourneyActions(ctx, { deps: journeyDeps });
   await sweepAudienceCustomViews(ctx, {
@@ -77,11 +79,15 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   });
   await getAutomation().recover(orgId);
   await reportSchedules.recover(orgId);
-  await redistributeRecords(ctx);
   // Not awaited: many records take a while, and the other organizations wait for this pass.
   void scoringRules(ctx)
     .resume()
     .catch((error: unknown) => console.error("automation: scoring stopped", error));
+  await runEach({
+    // A forecast keeps the numbers of the moment its period ended.
+    "forecast freeze": () => forecasts().freezeDue(ctx),
+    redistribution: () => redistributeRecords(ctx),
+  });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);
     await pruneJobs(orgId);

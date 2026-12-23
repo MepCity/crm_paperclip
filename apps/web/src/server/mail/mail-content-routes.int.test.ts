@@ -1,6 +1,6 @@
 import path from "node:path";
 import { setOrganizationTimeZone } from "@crm/core";
-import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
+import { cloneProfile, listProfiles, putFieldPermissions, updateProfile } from "@crm/core/access";
 import { addTestFields, everyField } from "@crm/core/customization/test-fields";
 import { mergeToken } from "@crm/core/mail/merge";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
@@ -302,4 +302,164 @@ it("offers and fills every kind of field an organization added", async () => {
   expect(text).toContain("a label / K-7/26");
   expect(text).toContain("x label");
   expect(text).toContain("z label");
+});
+
+const PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.alloc(16, 1),
+]);
+/** Requests with raw bytes in one of the two directions. */
+async function raw(
+  headersOf: Headers,
+  method: "GET" | "POST",
+  key: string,
+  params: Record<string, string> = {},
+  file?: { name: string; bytes: Buffer },
+  query = "",
+): Promise<Response> {
+  const route = await import(/* @vite-ignore */ path.join(routes, key, "route.ts"));
+  const headers = new Headers(headersOf);
+  headers.set("X-CRM-ORG", org.ctx.orgSlug);
+  headers.set("Origin", origin);
+  if (file) {
+    headers.set("X-File-Name", encodeURIComponent(file.name));
+    headers.set("Content-Length", String(file.bytes.byteLength));
+  }
+  return route[method](
+    new Request(`${origin}/crm/v2.2/x${query}`, {
+      method,
+      headers,
+      body: file ? new Uint8Array(file.bytes) : undefined,
+    }),
+    { params: Promise.resolve(params) },
+  );
+}
+
+it("stores the files of a template and gives them only to people who see it", async () => {
+  const logo = { name: "logo.png", bytes: PNG };
+  const refused = await raw(member.headers, "POST", `${TEMPLATES}/files`, {}, logo);
+  expect(refused.status).toBe(403);
+  const image = await raw(org.admin.headers, "POST", `${TEMPLATES}/files`, {}, logo, "?use=image");
+  expect(image.status).toBe(200);
+  const { imageId } = (await image.json()).data;
+  const page = { name: "page.png", bytes: Buffer.from("<script>alert(1)</script>") };
+  expect(
+    (await raw(org.admin.headers, "POST", `${TEMPLATES}/files`, {}, page, "?use=image")).status,
+  ).toBe(400);
+  const list = { name: "Fiyat.txt", bytes: Buffer.from("fiyat") };
+  const attached = await raw(org.admin.headers, "POST", `${TEMPLATES}/files`, {}, list);
+  const fileId = (await attached.json()).data.id as string;
+
+  const created = await call(
+    org.admin.headers,
+    "POST",
+    TEMPLATES,
+    {},
+    {
+      ...body,
+      name: "Tasarım",
+      bodyHtml: `<div data-block="page"><img src="cid:${imageId}" onerror="x()"><form action="https://evil.test"><input name="a"></form><a href="javascript:x()">k</a></div><script>x()</script>`,
+      attachmentIds: [fileId],
+    },
+  );
+  const templateId = created.body.data.id as string;
+  expect(created.body.data.bodyHtml).toBe(
+    `<div data-block="page"><img src="cid:${imageId}" alt=""><a>k</a></div>`,
+  );
+  const readImage = (who: Headers) => raw(who, "GET", "mail/images/[imageId]", { imageId });
+  const readFile = (who: Headers) => raw(who, "GET", `${TEMPLATES}/files/[fileId]`, { fileId });
+  const shown = await readImage(org.admin.headers);
+  expect(shown.headers.get("content-disposition")).toContain("attachment");
+  expect(Buffer.from(await shown.arrayBuffer()).equals(PNG)).toBe(true);
+  expect(await (await readFile(org.admin.headers)).text()).toBe("fiyat");
+  expect((await readImage(member.headers)).status).toBe(404);
+  expect((await readFile(member.headers)).status).toBe(404);
+
+  const draftId = crypto.randomUUID();
+  const copyFiles = () =>
+    call(
+      member.headers,
+      "POST",
+      "mail/drafts/[draftId]/template_files",
+      { draftId },
+      {
+        templateId,
+      },
+    );
+  await call(member.headers, "PUT", "mail/drafts/[draftId]", { draftId }, { bodyHtml: "" });
+  expect((await copyFiles()).status).toBe(404);
+  await call(
+    org.admin.headers,
+    "PUT",
+    `${TEMPLATES}/[templateId]/sharing`,
+    { templateId },
+    {
+      visibility: "public",
+    },
+  );
+  expect((await copyFiles()).body.data).toMatchObject([{ name: "Fiyat.txt" }]);
+  expect((await readImage(member.headers)).status).toBe(200);
+});
+
+it("never puts a hidden field in the text or in a link", async () => {
+  const standard = (await listProfiles(org.ctx)).find((row) => row.kind === "standard");
+  const profile = await cloneProfile(org.ctx, {
+    sourceProfileId: standard?.id as string,
+    name: "No website",
+  });
+  await updateProfile(org.ctx, {
+    profileId: profile.id,
+    permissions: {
+      ...profile.permissions,
+      admin: { ...profile.permissions.admin, manageTemplates: true },
+    },
+  });
+  await putFieldPermissions(org.ctx, {
+    profileId: profile.id,
+    module: "Leads",
+    fields: [{ field: "Website", access: "hidden" }],
+  });
+  const reader = await addAccessTestMember(org.ctx, { profile: profile.id });
+  const record = await getRecordService(org.ctx).create("Leads", {
+    Last_Name: "Ada",
+    Company: "Mep",
+    Website: "https://gizli.example/adres",
+    Owner: reader.ctx.userId,
+  });
+  const website = mergeToken("Leads", "Website");
+  const input = {
+    module: "Leads",
+    name: "Bağlantı",
+    subject: `Site ${website}`,
+    bodyHtml: `<p>${mergeToken("Leads", "Last_Name")} ${website}</p><a href="${website}">git</a>`,
+  };
+  const created = await call(org.admin.headers, "POST", TEMPLATES, {}, input);
+  const params = { templateId: created.body.data.id as string };
+  await call(org.admin.headers, "PUT", `${TEMPLATES}/[templateId]/sharing`, params, {
+    visibility: "public",
+  });
+  const target = { record: { module: "Leads", recordId: record.id } };
+  const render = (who: Headers) =>
+    call(who, "POST", `${TEMPLATES}/[templateId]/render`, params, target);
+  expect((await render(org.admin.headers)).body.data.bodyHtml).toContain(
+    'href="https://gizli.example/adres"',
+  );
+  const answers = [
+    await render(reader.headers),
+    await call(
+      reader.headers,
+      "POST",
+      `${TEMPLATES}/preview`,
+      {},
+      {
+        ...input,
+        recordId: record.id,
+      },
+    ),
+  ];
+  for (const answer of answers) {
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    expect(answer.body.data.bodyHtml).toContain("Ada");
+    expect(JSON.stringify(answer.body)).not.toContain("gizli");
+  }
 });

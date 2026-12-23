@@ -1,6 +1,7 @@
 import { criteriaTree } from "../../automation/model";
 import type { Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
 import { isJsonObject } from "../json";
+import { isStored } from "../scoring";
 import {
   type AssignmentPermit,
   type AssignmentThreshold,
@@ -90,13 +91,13 @@ function fits(
   record: RecordData,
   fields: Fields,
   now: Date,
-  timeZone: string,
+  { timeZone, fiscalYear }: ThresholdCalendar,
 ): boolean {
-  // A condition on a field that was deleted since cannot be met.
+  // A condition on a field that was deleted or became a calculated one since cannot be met.
   return (
     tree !== null &&
-    names(tree).every((name) => fields.has(name)) &&
-    matches(record, tree, { userId: "", now, timeZone }, fields)
+    names(tree).every((name) => isStored(fields.get(name))) &&
+    matches(record, tree, { userId: "", now, timeZone, fiscalYear }, fields)
   );
 }
 
@@ -105,8 +106,8 @@ export const isExempt = (
   record: RecordData,
   fields: Fields,
   now: Date,
-  timeZone: string,
-) => fits(criteriaTree(threshold.exemption), record, fields, now, timeZone);
+  calendar: ThresholdCalendar,
+) => fits(criteriaTree(threshold.exemption), record, fields, now, calendar);
 
 /** Whether the person may get one more record, exemptions aside. */
 export function permitOf(
@@ -141,7 +142,7 @@ export function permitOf(
         record.id !== input.recordId &&
         record.fields.Converted__s !== true &&
         Date.parse(String(record.fields.Created_Time)) <= oldest &&
-        (!tree || fits(tree, record, input.fields, input.now, calendar.timeZone))
+        (!tree || fits(tree, record, input.fields, input.now, calendar))
       )
         backlog++;
   }
@@ -189,7 +190,7 @@ export function placeWithinThreshold(input: {
   const { channel, calendar } = assignment;
   if (channel === "workflow" && !threshold.applyTo.workflow) return null;
   if (channel === "api" && !threshold.applyTo.api) return null;
-  if (isExempt(threshold, record, input.fields, now, calendar.timeZone)) return null;
+  if (isExempt(threshold, record, input.fields, now, calendar)) return null;
   if (permitOf(threshold, userId, { ...input, calendar, recordId: record.id }).allow) return null;
   if (assignment.strict) return "refused";
   const holderId = [threshold.defaultAssigneeId, assignment.fallbackOwnerId, input.writerId].find(
@@ -219,7 +220,7 @@ export function settleAssignments(input: {
   tallies: Tallies;
   mechanism: string;
   now: Date;
-  timeZone: string;
+  calendar: ThresholdCalendar;
   fieldsOf(module: string): readonly FieldDefinition[];
   writable(module: string): Map<string, RecordData>;
 }): Tallies {
@@ -246,7 +247,7 @@ export function settleAssignments(input: {
       const threshold = thresholdOf(thresholds, module, owner);
       if (!threshold) continue;
       fields ??= new Map(input.fieldsOf(module).map((field) => [field.apiName, field]));
-      if (isExempt(threshold, record, fields, now, input.timeZone)) continue;
+      if (isExempt(threshold, record, fields, now, input.calendar)) continue;
       const key = tallyKey(module, owner);
       tallies = new Map(tallies).set(key, counted(tallies.get(key), now.getTime(), now.getTime()));
     }

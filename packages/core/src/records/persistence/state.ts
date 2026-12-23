@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { RecordStoreChanges, RecordStoreEntry, StoredRecordEntry } from "@crm/db/record-store";
+import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
+import { withSamples } from "../../blueprints/samples";
 import type { StoredCustomization } from "../../customization/memory";
 import type { RecordData } from "../contract";
 import type { StoredCurrency } from "../currencies";
@@ -96,6 +98,8 @@ function changedCollections(
     scoringRules,
     thresholds,
     tallies,
+    blueprints,
+    blueprintRecords,
     events,
     ...unknown
   } = after;
@@ -119,6 +123,8 @@ function changedCollections(
   add("scoring_rule", "", before?.scoringRules ?? NONE, scoringRules);
   add("threshold", "", before?.thresholds ?? NONE, thresholds);
   add("assignment_tally", "", before?.tallies ?? NONE, tallies);
+  add("blueprint", "", before?.blueprints ?? NONE, blueprints);
+  add("blueprint_record", "", before?.blueprintRecords ?? NONE, blueprintRecords);
   add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
     add(
@@ -209,6 +215,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     scoringRules: new Map(),
     thresholds: new Map(),
     tallies: new Map(),
+    blueprints: new Map(),
+    blueprintRecords: new Map(),
     events: new Map(),
   };
   const customization = new Map<string, StoredCustomization>();
@@ -218,6 +226,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const scoringRules = new Map<string, ScoringRule>();
   const thresholds = new Map<string, AssignmentThreshold>();
   const tallies = new Map<string, AssignmentTally>();
+  const blueprints = new Map<string, StoredBlueprint>();
+  const blueprintRecords = new Map<string, BlueprintMembership>();
   for (const { kind, module, key, data } of entries) {
     const value = decodeValue(data);
     if (kind === "history") state.history.set(key, value as never);
@@ -231,6 +241,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "scoring_rule") scoringRules.set(key, value as ScoringRule);
     else if (kind === "threshold") thresholds.set(key, value as AssignmentThreshold);
     else if (kind === "assignment_tally") tallies.set(key, value as AssignmentTally);
+    else if (kind === "blueprint") blueprints.set(key, value as StoredBlueprint);
+    else if (kind === "blueprint_record") blueprintRecords.set(key, value as BlueprintMembership);
     else if (kind === "event") state.events.set(key, value as never);
     else if (kind === "sequence") state.sequence = value as number;
     else {
@@ -261,5 +273,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     scoringRules,
     thresholds,
     tallies,
+    // Organizations from before blueprints get the samples too; a stored one wins.
+    blueprints: withSamples(blueprints),
+    blueprintRecords,
   };
 }

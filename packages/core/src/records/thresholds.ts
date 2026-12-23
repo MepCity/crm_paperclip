@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { criteriaSchema } from "../automation/model";
-import { addDays, startOfZonedDay, zonedDay } from "../format";
+import { addDays, type FiscalYearSettings, startOfZonedDay, zonedDay } from "../format";
 
 /**
  * Assignment thresholds. Client-safe.
@@ -92,6 +92,8 @@ export interface AssignmentThreshold extends ThresholdInput {
 export interface ThresholdCalendar {
   timeZone: string;
   weekStartsOn: number;
+  /** Decides the fiscal years and quarters of conditions; the calendar year when omitted. */
+  fiscalYear?: FiscalYearSettings | undefined;
 }
 /** Weeks begin on Monday until the organization saves its business hours. */
 export const DEFAULT_WEEK_START = 1;

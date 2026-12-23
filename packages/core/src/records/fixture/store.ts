@@ -1,4 +1,5 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
+import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
 import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
@@ -62,6 +63,10 @@ export interface RecordState {
   thresholds: ReadonlyMap<string, AssignmentThreshold>;
   /** What people with a threshold were given lately, by module and person. */
   tallies: Tallies;
+  /** Processes records move through, by id. */
+  blueprints: ReadonlyMap<string, StoredBlueprint>;
+  /** Records inside a blueprint, by `module:recordId`. */
+  blueprintRecords: ReadonlyMap<string, BlueprintMembership>;
   events: Map<string, PendingWrites>;
 }
 
@@ -229,6 +234,18 @@ export class FixtureStore {
   set tallies(value) {
     this.current.tallies = value;
   }
+  get blueprints() {
+    return this.current.blueprints;
+  }
+  set blueprints(value) {
+    this.current.blueprints = value;
+  }
+  get blueprintRecords() {
+    return this.current.blueprintRecords;
+  }
+  set blueprintRecords(value) {
+    this.current.blueprintRecords = value;
+  }
   get events() {
     return this.current.events;
   }
@@ -262,10 +279,18 @@ export class FixtureStore {
     if (!unit) return false;
     if (unit.notice && unit.notice.observer !== observer)
       throw new Error("The writes of one commit report to one observer.");
-    const { orgId, orgSlug, orgName, userId, role, timeZone } = actor;
+    const { orgId, orgSlug, orgName, userId, role, timeZone, orgTimeZone } = actor;
     const entry = unit.notice?.entry ?? {
       id: crypto.randomUUID(),
-      actor: { orgId, orgSlug, orgName, userId, role, ...(timeZone ? { timeZone } : {}) },
+      actor: {
+        orgId,
+        orgSlug,
+        orgName,
+        userId,
+        role,
+        ...(timeZone ? { timeZone } : {}),
+        ...(orgTimeZone ? { orgTimeZone } : {}),
+      },
       ...(observer.origin ? { origin: observer.origin } : {}),
       writes: [],
       deletions: [],

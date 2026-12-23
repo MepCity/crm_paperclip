@@ -35,6 +35,14 @@ async function pickProduct(page: Page, row: number, name: string) {
   await page.locator(".line-items__menu-item", { hasText: name }).click();
 }
 
+/** Both taxes start at 0 %; the three lines need a VAT that changes the totals. */
+export async function setVat(page: Page, orgSlug: string): Promise<void> {
+  await page.goto(`/crm/${orgSlug}/settings/taxes`);
+  await page.getByRole("textbox", { name: "Rate 2 (%)" }).fill("20");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Taxes saved")).toBeVisible();
+}
+
 /** Fills three lines (percent + amount discount, VAT) plus header discount and adjustment. */
 export async function fillThreeLines(page: Page): Promise<void> {
   for (const [i, line] of LINES.entries()) {

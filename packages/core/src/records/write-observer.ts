@@ -1,3 +1,4 @@
+import type { RuleAction } from "../automation/model";
 import type { RecordData } from "./contract";
 
 /** A user write on one record. */
@@ -13,6 +14,13 @@ export interface RecordWriteEvent {
   previous: RecordData | undefined;
   /** The record's display name at write time. */
   label: string;
+  /** The blueprint transition this write is, with the work that follows it. */
+  transition?: {
+    blueprintId: string;
+    blueprintName: string;
+    name: string;
+    actions: readonly RuleAction[];
+  };
   /** An import with source times or a quote's invoice: only `complete` observers hear of it. */
   quiet?: true;
 }
