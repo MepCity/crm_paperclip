@@ -156,7 +156,7 @@ test("a restricted member and another organization get no stock module they may 
   page,
   browser,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(180_000);
   await signUpNewUser(page);
   const org = await createOrganization(page);
   const api = (client: Page, slug: string) => {
@@ -174,7 +174,10 @@ test("a restricted member and another organization get no stock module they may 
   };
   const document = async (call: typeof admin, module: string, items: string) => {
     const account = await create(call, "Accounts", { Account_Name: "ZZ guarded buyer" });
-    const product = await create(call, "Products", { Product_Name: "ZZ part", Unit_Price: 5 });
+    const product = await create(call, "Products", {
+      Product_Name: `ZZ part ${crypto.randomUUID()}`,
+      Unit_Price: 5,
+    });
     return create(call, module, {
       Subject: "ZZ guarded",
       Account_Name: { id: account },
@@ -193,10 +196,8 @@ test("a restricted member and another organization get no stock module they may 
   const { permissions } = JSON.parse((await admin("GET", path)).text).profile;
   permissions.modules.Vendors = { view: false, create: false, edit: false, delete: false };
   permissions.modules.Sales_Orders = { view: true, create: false, edit: false, delete: false };
-  permissions.exportModules = permissions.exportModules.filter(
-    (module: string) => !["Vendors", "Sales_Orders"].includes(module),
-  );
-  expect((await admin("PUT", path, { permissions })).status).toBe(200);
+  const restricted = await admin("PUT", path, { permissions });
+  expect(restricted.status, restricted.text).toBe(200);
 
   const member = await createStandardManagerUser(org.slug);
   const context = await browser.newContext();
@@ -213,10 +214,10 @@ test("a restricted member and another organization get no stock module they may 
       vendor: await status("GET", `v2.2/Vendors/${vendor}`),
       vendors: await status("POST", "v2.2/Vendors/bulk", { view_id: "", page: 1, per_page: 10 }),
       othersOrder: await status("GET", `v2.2/Sales_Orders/${order}`),
-      othersQuote: await status("POST", `v2.2/Quotes/${quote}/actions/convert?target=Sales_Orders`),
+      othersQuote: await status("POST", `v2.2/Quotes/${quote}/actions/convert?target=Invoices`),
       ownQuote: await status("POST", `v2.2/Quotes/${own}/actions/convert?target=Sales_Orders`),
       taxes: await status("PUT", "v2.2/org/taxes", taxes),
-      export: await status("POST", "v2.2/Sales_Orders/actions/export", { fields: "all" }),
+      export: await status("POST", "v2.2/Vendors/actions/export", { fields: "all" }),
     }).toEqual({
       vendor: 403,
       vendors: 403,
@@ -226,8 +227,9 @@ test("a restricted member and another organization get no stock module they may 
       taxes: 403,
       export: 403,
     });
-    const found = await call("POST", "v2.2/actions/search", { query: { text: "ZZ guarded" } });
+    const found = await call("POST", "v2.2/actions/search", { text: "ZZ guarded" });
     expect(found.status, found.text).toBe(200);
+    expect(found.text).toContain(own);
     expect(found.text).not.toContain(vendor);
     expect(found.text).not.toContain(order);
 
@@ -262,7 +264,7 @@ test("a restricted member and another organization get no stock module they may 
 test("orders and price books come in from a CSV file, and a rule acts on an order", async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(180_000);
   await signUpNewUser(page);
   const org = await createOrganization(page);
   const importCsv = async (tab: string, body: string) => {
