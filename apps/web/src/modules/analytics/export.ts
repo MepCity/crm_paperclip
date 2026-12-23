@@ -2,8 +2,16 @@ import type { DashboardComponent } from "@crm/core/dashboards/types";
 import type { FormatOptions } from "@crm/core/format";
 import type { XlsxRow } from "@crm/core/transfer/xlsx";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { componentTitle, createComponentPresenter, dayRange, type Translate } from "./labels";
+import {
+  comparedName,
+  componentTitle,
+  createComponentPresenter,
+  dayRange,
+  measureName,
+  type Translate,
+} from "./labels";
 import type { ComponentResult, MeasureInfo } from "./port";
+import { STAGE_KINDS } from "./stages";
 
 /** One line per number on the dashboard, so the file can be sorted and filtered. */
 export function dashboardRows(
@@ -53,6 +61,37 @@ export function dashboardRows(
           });
       continue;
     }
+    if (result.state === "comparator") {
+      for (const line of result.lines.filter((item) => !item.hidden))
+        for (const [index, column] of result.columns.entries())
+          rows.push({
+            cells: [
+              `${title}: ${line.title}`,
+              period,
+              measure(line.module, line.measure),
+              comparedName(result, column, t, display, format),
+              line.cells[index]?.amount ?? null,
+            ],
+          });
+      continue;
+    }
+    if (result.state === "stage") {
+      const presenter = createComponentPresenter(result, t, display, format);
+      const { summary, field } = result;
+      const add = (measured: string, group: string | null, value: number, bold = false) =>
+        rows.push({ cells: [title, period, measured, group, value], bold });
+      for (const row of summary.rows) {
+        const name = presenter.group({ field, unit: null }, { key: row.stage, value: row.stage });
+        for (const kind of STAGE_KINDS) add(t(`dashboards.stages.${kind}`), name, row.counts[kind]);
+        add(t("dashboards.stages.won"), name, row.won);
+        add(t("dashboards.stages.lost"), name, row.lost);
+        add(t("dashboards.stages.total"), name, row.total, true);
+      }
+      add(t("dashboards.stages.won"), t("dashboards.total"), summary.won, true);
+      add(t("dashboards.stages.lost"), t("dashboards.total"), summary.lost, true);
+      add(t("dashboards.count"), t("dashboards.total"), summary.records, true);
+      continue;
+    }
     if (result.state === "cohort") {
       const presenter = createComponentPresenter(result, t, display, format);
       const measured = measure(result.module, result.measure);
@@ -66,8 +105,28 @@ export function dashboardRows(
             column: presenter.column(result, column),
           });
           rows.push({ cells: [title, period, measured, group, cell.amount] });
+          if (result.against)
+            rows.push({
+              cells: [
+                title,
+                period,
+                measure(result.module, result.against),
+                group,
+                cell.against ?? null,
+              ],
+            });
         }
         rows.push({ cells: [title, period, measured, name, row.amount], bold: true });
+        for (const [index, info] of (result.metrics ?? []).entries())
+          rows.push({
+            cells: [
+              title,
+              period,
+              measure(result.module, info),
+              name,
+              row.metrics?.[index] ?? null,
+            ],
+          });
       }
       rows.push({
         cells: [title, period, measured, t("dashboards.total"), result.amount],
@@ -75,23 +134,41 @@ export function dashboardRows(
       });
       continue;
     }
-    const { grouping } = result;
-    const measured = measure(result.module, result.measure);
+    const { grouping, split } = result;
+    const measured = result.ratio
+      ? result.ratio
+          .map((part) => measureName(part.module, part.measure, t, display, format))
+          .join(" / ")
+      : measure(result.module, result.measure);
     if (grouping) {
       const presenter = createComponentPresenter(result, t, display, format);
       for (const point of result.points)
         rows.push({
           cells: [title, period, measured, presenter.group(grouping, point), point.amount],
         });
-      if (result.second)
-        for (const [index, point] of result.points.entries())
+      for (const other of [result.second, result.size])
+        for (const [index, point] of other ? result.points.entries() : [])
           rows.push({
             cells: [
               title,
               period,
-              measure(result.module, result.second.measure),
+              other ? measure(result.module, other.measure) : null,
               presenter.group(grouping, point),
-              result.second.amounts[index] ?? null,
+              other?.amounts[index] ?? null,
+            ],
+          });
+      for (const line of (split && result.series) ?? [])
+        for (const point of line.points)
+          rows.push({
+            cells: [
+              title,
+              period,
+              measured,
+              t("dashboards.cell", {
+                row: split ? presenter.group(split, line) : "",
+                column: presenter.group(grouping, point),
+              }),
+              point.amount,
             ],
           });
       if (result.rest)
