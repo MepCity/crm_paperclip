@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { getAccessSnapshot } from "../access/context";
 import { iso, isoOrNull, isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
 import { peopleNames } from "../automation/people";
+import { isDatabaseFailure } from "../database-failure";
 import {
   type AppError,
   ConflictError,
@@ -12,7 +13,7 @@ import {
   ValidationError,
 } from "../errors";
 import { zonedDay } from "../format";
-import { type JobQueue, jobKey } from "../jobs";
+import { JobExecutionError, type JobQueue, jobKey } from "../jobs";
 import { memberContext, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
@@ -31,7 +32,13 @@ import {
   type RunSource,
   type StoredFunction,
 } from "./model";
-import { type ErrorForCode, type FunctionRecords, type FunctionTools, recordGate } from "./records";
+import {
+  type ErrorForCode,
+  type FunctionRecords,
+  type FunctionTools,
+  type RecordGate,
+  recordGate,
+} from "./records";
 import { type CodeOutcome, runCode } from "./sandbox";
 import { argumentValues, secretMask, UnusableValueError } from "./values";
 
@@ -166,6 +173,8 @@ export class Functions {
   private readonly background = new Set<string>();
   /** Runs of this process, which are not lost however long they take. */
   private readonly running = new Set<string>();
+  /** Queued runs that the database cut off before they changed anything, with their values. */
+  private readonly untouched = new Map<string, Claimed["values"]>();
 
   constructor(private readonly options: FunctionsOptions) {}
 
@@ -642,8 +651,9 @@ export class Functions {
       );
     this.background.add(orgId);
     try {
+      if (this.untouched.has(runId)) await this.queueAgain(orgId, runId);
       const run = await this.claim(orgId, runId);
-      if (run) await this.execute(orgId, run, signal);
+      if (run) await this.execute(orgId, run, signal, true);
     } finally {
       this.background.delete(orgId);
     }
@@ -721,16 +731,40 @@ export class Functions {
     return source === "button" || (await isFunctionAdmin(ctx)) ? ctx : null;
   }
 
-  private async execute(orgId: string, run: Claimed, signal?: AbortSignal): Promise<void> {
+  /** Back to where it was before it was claimed. Throws while the database still fails. */
+  private async queueAgain(orgId: string, runId: string): Promise<void> {
+    await withOrg(systemOrgContext(orgId), (tx) =>
+      tx.execute(sql`UPDATE function_runs SET status = 'queued', started_at = NULL,
+          input = ${JSON.stringify(this.untouched.get(runId))}::jsonb
+        WHERE organization_id = ${orgId} AND id = ${runId} AND status = 'running'`),
+    );
+    this.untouched.delete(runId);
+  }
+
+  /** A queued run that changed nothing is not over because the database failed: it runs again. */
+  private async runLater(orgId: string, run: Claimed, cause: unknown): Promise<never> {
+    this.untouched.set(run.id, run.values);
+    await this.queueAgain(orgId, run.id);
+    throw new JobExecutionError({ code: "database_unavailable", retryable: true }, cause);
+  }
+
+  private async execute(
+    orgId: string,
+    run: Claimed,
+    signal?: AbortSignal,
+    queued = false,
+  ): Promise<void> {
     this.running.add(run.id);
     const used = { calls: 0, writes: 0 };
     const secrets: Record<string, unknown> = {};
     let outcome: CodeOutcome = { ok: false, reason: "engine_error", log: [], computeMs: 0 };
+    let gate: RecordGate | undefined;
+    let database: unknown;
     try {
       const ctx = await this.person(orgId, run);
       if (!ctx) outcome = { ok: false, reason: "no_access", log: [], computeMs: 0 };
       else {
-        const gate = recordGate({
+        gate = recordGate({
           person: () => this.person(orgId, run),
           // A run of its own starts a new chain with every write; one that a rule started stays
           // in the chain of that rule. Either way the function has one turn in it.
@@ -759,15 +793,27 @@ export class Functions {
           call: gate.call,
           signal,
         });
-        Object.assign(used, gate.used);
-        Object.assign(secrets, gate.secrets);
       }
     } catch (error) {
       console.error("A function could not be run", error);
+      database = error;
     } finally {
       this.running.delete(run.id);
     }
-    await this.finish(orgId, run, outcome, used, secrets);
+    Object.assign(used, gate?.used);
+    Object.assign(secrets, gate?.secrets);
+    database = gate?.database ?? (isDatabaseFailure(database) ? database : undefined);
+    if (database && queued) {
+      if (!gate?.changed) return this.runLater(orgId, run, database);
+      // What it did before stays and is not done twice.
+      outcome = { ...outcome, ok: false, reason: "interrupted" };
+    }
+    try {
+      await this.finish(orgId, run, outcome, used, secrets);
+    } catch (error) {
+      if (!queued || gate?.changed || !isDatabaseFailure(error)) throw error;
+      await this.runLater(orgId, run, error);
+    }
   }
 
   private async finish(
@@ -825,6 +871,7 @@ export class Functions {
   /** Shows on the run that it was cut off. What it wrote before that stays; it is not repeated. */
   async interrupted(orgId: string, runId: string): Promise<void> {
     if (!isUuid(runId) || this.running.has(runId)) return;
+    if (this.untouched.has(runId)) return this.queueAgain(orgId, runId);
     const [row] = await withOrg(systemOrgContext(orgId), async (tx) =>
       rowsOf(
         await tx.execute(sql`UPDATE function_runs SET status = 'failed', reason = 'interrupted',

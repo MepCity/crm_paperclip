@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
 import { getDb } from "../database";
 import { systemOrgContext, withOrg } from "../tenancy";
 import {
+  deferredDelay,
   type EnqueueJob,
   type Job,
   type JobCatalog,
@@ -238,6 +239,23 @@ export class PostgresJobQueue implements JobQueue {
     const failure = safeFailure(new JobExecutionError(input));
     return this.change(fence, (row) => {
       const error = { lastErrorCode: failure.code, lastErrorAt: this.at() };
+      const wait = failure.retryable
+        ? deferredDelay(failure.code, {
+            code: row.lastErrorCode,
+            runAt: row.runAt.getTime(),
+            errorAt: row.lastErrorAt?.getTime() ?? null,
+          })
+        : undefined;
+      if (wait !== undefined)
+        return {
+          status: "queued",
+          attempts: row.attempts - 1,
+          runAt: new Date((this.clock?.() ?? Date.now()) + wait),
+          lockedBy: null,
+          leaseToken: null,
+          leaseExpiresAt: null,
+          ...error,
+        };
       if (!failure.retryable || row.attempts >= row.maxAttempts)
         return { ...this.finished("failed"), ...error };
       const now = this.clock?.() ?? Date.now();

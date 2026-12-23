@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import type { OrgContext } from "@crm/core";
 import { type AccessSnapshot, getAccessSnapshot } from "@crm/core/access";
@@ -26,6 +27,7 @@ import {
   mailSyncJobDefinition,
 } from "@crm/core/mail";
 import type { RecordService } from "@crm/core/records";
+import { schemaGate } from "@crm/core/schema-gate";
 import { HandlerRegistry, Worker } from "./worker";
 
 export interface SignalSource {
@@ -277,6 +279,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.info(
       "Starting ephemeral worker: jobs do not survive a restart; fake mail_send and mail_sync handlers; no provider access.",
     );
-    startEphemeralWorker();
+    // Without a database there is nothing to compare.
+    if (!process.env.DATABASE_URL) startEphemeralWorker();
+    else
+      void readdir(new URL("../../../packages/db/migrations", import.meta.url)).then((names) =>
+        schemaGate(names.filter((name) => name.endsWith(".sql")).sort()).whenReady(
+          () => void startEphemeralWorker(),
+          { keepAlive: true },
+        ),
+      );
   }
 }

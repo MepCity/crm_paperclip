@@ -276,7 +276,7 @@ export function StorageScreen({
           <Total
             label={t("dataAdmin.storage.used")}
             value={bytes(mail.bytes)}
-            more={t("dataAdmin.storage.draftCount", { count: count(mail.count) })}
+            more={t("dataAdmin.storage.mailCount", { count: count(mail.count) })}
           />
           <UseTable
             name={t("dataAdmin.storage.user")}

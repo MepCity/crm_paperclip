@@ -1,0 +1,710 @@
+import { type SQL, sql } from "drizzle-orm";
+import { ConflictError, NotFoundError, parseInput, ValidationError } from "../errors";
+import { systemOrgContext, withOrg } from "../tenancy";
+import type { Transaction } from "../tenancy/types";
+import { emailImageIds } from "./email-html";
+import { placeToken, readPlace } from "./paging";
+import { normalizeMailAddress } from "./service";
+import {
+  DELIVERY_UNKNOWN,
+  MAILBOX_DISCONNECTED,
+  type MailAttachmentMeta,
+  type MailboxAccount,
+  type MailContent,
+  type MailConversation,
+  type MailMessage,
+  type MailParticipant,
+  type MailRecordLink,
+  type MailRecordRef,
+  type MailRepository,
+  type MailThread,
+  mailAttachmentMetaSchema,
+  mailboxAccountSchema,
+  mailboxSyncStateSchema,
+  mailMessageSchema,
+  mailRecordLinkSchema,
+  mailThreadSchema,
+  type OutboxItem,
+  type OutboxState,
+  outboxItemSchema,
+  type WaitingMail,
+} from "./types";
+
+type Row = Record<string, unknown>;
+const json = (value: unknown) => sql`${JSON.stringify(value)}::jsonb`;
+const texts = (values: readonly string[]) =>
+  sql`(SELECT jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`;
+const textArray = (values: readonly string[]) => sql`ARRAY${texts(values)}`;
+const refsOf = (refs: readonly MailRecordRef[]) =>
+  sql`(SELECT x->>'module', x->>'recordId' FROM jsonb_array_elements(${JSON.stringify(refs)}::jsonb) AS x)`;
+/** The exact stored moment, as a page token can carry it. */
+const moment = (at: SQL) => sql`to_char(${at} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const iso = (value: unknown) => (value === null ? null : new Date(String(value)).toISOString());
+const orNull = (value: unknown) => (value === null ? null : String(value));
+
+const db = <T>(organizationId: string, work: (tx: Transaction) => Promise<T>) =>
+  withOrg(systemOrgContext(organizationId), work);
+const rowsOf = async (organizationId: string, query: SQL) =>
+  (await db(organizationId, (tx) => tx.execute(query))).rows as Row[];
+
+const codeOf = (error: unknown) => {
+  const found = error as { code?: string; cause?: { code?: string } };
+  return found?.code ?? found?.cause?.code;
+};
+/** `23505`: the id is taken. `23503`: what the row belongs to does not exist. */
+async function written(organizationId: string, query: SQL, taken: string): Promise<Row[]> {
+  try {
+    return await rowsOf(organizationId, query);
+  } catch (error) {
+    if (codeOf(error) === "23505") throw new ConflictError(taken);
+    if (codeOf(error) === "23503") throw new NotFoundError();
+    throw error;
+  }
+}
+
+const mailboxOf = (row: Row): MailboxAccount => ({
+  organizationId: String(row.organization_id),
+  id: String(row.id),
+  ownerUserId: String(row.owner_user_id),
+  provider: row.provider as MailboxAccount["provider"],
+  status: row.status as MailboxAccount["status"],
+  credentialRef: orNull(row.credential_ref),
+  lastSyncAt: iso(row.last_sync_at),
+  lastError: orNull(row.last_error),
+  syncWindowDays: Number(row.sync_window_days),
+  folders: row.folders as MailboxAccount["folders"],
+});
+const threadOf = (row: Row): MailThread => ({
+  organizationId: String(row.organization_id),
+  id: String(row.id),
+  mailboxId: String(row.mailbox_id),
+  source: row.source as MailThread["source"],
+  providerThreadKey: orNull(row.provider_thread_key),
+});
+// JSONB does not keep the order of names, and a repeated send compares the two texts.
+const people = (value: unknown) =>
+  (value as MailParticipant[]).map(({ address, name }) => ({
+    address,
+    ...(name === undefined ? {} : { name }),
+  }));
+const messageOf = (row: Row): MailMessage => ({
+  organizationId: String(row.organization_id),
+  id: String(row.id),
+  mailboxId: String(row.mailbox_id),
+  threadId: orNull(row.thread_id),
+  providerMessageKey: String(row.provider_message_key),
+  messageIdHeader: orNull(row.message_id_header),
+  inReplyTo: orNull(row.in_reply_to),
+  references: row.reference_ids as string[],
+  subject: String(row.subject),
+  from: people(row.from_list),
+  to: people(row.to_list),
+  cc: people(row.cc_list),
+  bcc: people(row.bcc_list),
+  sentAt: iso(row.sent_at),
+  receivedAt: iso(row.received_at),
+  folder: row.folder as MailMessage["folder"],
+  summary: String(row.summary),
+  bodyRef: orNull(row.body_ref),
+  sharedByOwner: row.shared_by_owner === true,
+});
+const attachmentOf = (row: Row): MailAttachmentMeta => ({
+  organizationId: String(row.organization_id),
+  id: String(row.id),
+  messageId: String(row.message_id),
+  name: String(row.name),
+  size: Number(row.size),
+  contentType: String(row.content_type),
+  storage: row.storage as MailAttachmentMeta["storage"],
+  blobRef: orNull(row.blob_ref),
+});
+const linkOf = (row: Row): MailRecordLink => ({
+  organizationId: String(row.organization_id),
+  messageId: String(row.message_id),
+  module: row.module as MailRecordLink["module"],
+  recordId: String(row.record_id),
+  source: row.source as MailRecordLink["source"],
+  ambiguous: row.ambiguous === true,
+});
+const outboxOf = (row: Row): OutboxItem => ({
+  organizationId: String(row.organization_id),
+  id: String(row.id),
+  mailboxId: String(row.mailbox_id),
+  messageId: String(row.message_id),
+  status: row.status as OutboxItem["status"],
+  attempts: Number(row.attempts),
+  nextAttemptAt: iso(row.next_attempt_at),
+  lastError: orNull(row.last_error),
+  scheduledAt: iso(row.scheduled_at),
+});
+
+const waits = sql`(o.status IN ('queued', 'sending', 'failed')
+  OR (o.status = 'cancelled' AND o.last_error = ${MAILBOX_DISCONNECTED}))`;
+const dueAt = sql`coalesce(o.scheduled_at, o.created_at)`;
+const stateIs = (state: OutboxState) =>
+  state === "unknown"
+    ? sql`(status = 'failed' AND last_error = ${DELIVERY_UNKNOWN})`
+    : sql`status = ${state}`;
+
+/** What `draft:<draft>:<file>` in a message that is being sent stands for (the compose window). */
+const DRAFT_FILE = /^draft:([0-9a-f-]{36}):([0-9a-f-]{36})$/;
+
+const waitingOf = (rows: readonly Row[]): WaitingMail[] =>
+  rows.map((row) => {
+    const item = outboxOf(row.item as Row);
+    return {
+      item,
+      message: messageOf(row),
+      at: new Date(String(row.due)).toISOString(),
+      place: placeToken([String(row.due), item.id, item.mailboxId]),
+    };
+  });
+
+/**
+ * Mailboxes in PostgreSQL (ADR 0009 Addendum B). Every statement names the organization, and row
+ * level security holds it there. Inside `withOrg` it joins the caller's transaction, so a message
+ * and the job that sends it are stored together.
+ */
+export function createPostgresMailRepository(): MailRepository {
+  return {
+    transaction(organizationId, key, work) {
+      return db(organizationId, async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`mail:${organizationId}:${key}`}, 0))`,
+        );
+        return work();
+      });
+    },
+
+    async createMailbox(input) {
+      const row = parseInput(mailboxAccountSchema, input);
+      const [stored] = await written(
+        row.organizationId,
+        sql`INSERT INTO mail_mailboxes (organization_id, id, owner_user_id, provider, status,
+            credential_ref, last_sync_at, last_error, sync_window_days, folders)
+          VALUES (${row.organizationId}, ${row.id}, ${row.ownerUserId}, ${row.provider},
+            ${row.status}, ${row.credentialRef}, ${row.lastSyncAt}, ${row.lastError},
+            ${row.syncWindowDays}, ${textArray(row.folders)})
+          RETURNING *`,
+        "A personal mailbox already exists.",
+      );
+      return mailboxOf(stored as Row);
+    },
+    async findMailbox(organizationId, mailboxId) {
+      const [row] = await rowsOf(
+        organizationId,
+        sql`SELECT * FROM mail_mailboxes
+          WHERE organization_id = ${organizationId} AND id = ${mailboxId}`,
+      );
+      return row && mailboxOf(row);
+    },
+    async mailboxesOf(organizationId, ownerUserId) {
+      const rows = await rowsOf(
+        organizationId,
+        // Compared as text: a system context has no user id at all.
+        sql`SELECT * FROM mail_mailboxes WHERE organization_id = ${organizationId}
+          AND owner_user_id::text = ${ownerUserId} ORDER BY id`,
+      );
+      return rows.map(mailboxOf);
+    },
+    async getSyncState(organizationId, mailboxId, folder) {
+      const [row] = await rowsOf(
+        organizationId,
+        sql`SELECT s.* FROM mail_mailboxes b LEFT JOIN mail_sync_states s
+            ON s.organization_id = b.organization_id AND s.mailbox_id = b.id AND s.folder = ${folder}
+          WHERE b.organization_id = ${organizationId} AND b.id = ${mailboxId}`,
+      );
+      if (!row) throw new NotFoundError();
+      return parseInput(mailboxSyncStateSchema, {
+        organizationId,
+        mailboxId,
+        folder,
+        cursor: orNull(row.cursor),
+        lastSyncedAt: iso(row.last_synced_at),
+        lastError: orNull(row.last_error),
+      });
+    },
+    async putSyncState(input) {
+      const row = parseInput(mailboxSyncStateSchema, input);
+      await written(
+        row.organizationId,
+        sql`INSERT INTO mail_sync_states
+            (organization_id, mailbox_id, folder, cursor, last_synced_at, last_error)
+          VALUES (${row.organizationId}, ${row.mailboxId}, ${row.folder}, ${row.cursor},
+            ${row.lastSyncedAt}, ${row.lastError})
+          ON CONFLICT (organization_id, mailbox_id, folder) DO UPDATE SET cursor = excluded.cursor,
+            last_synced_at = excluded.last_synced_at, last_error = excluded.last_error`,
+        "",
+      );
+      return row;
+    },
+    async setMailboxStatus(organizationId, mailboxId, status, lastError) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`UPDATE mail_mailboxes SET status = ${status}, last_error = ${lastError}
+          WHERE organization_id = ${organizationId} AND id = ${mailboxId} RETURNING id`,
+      );
+      if (!rows.length) throw new NotFoundError();
+    },
+
+    async putThread(input) {
+      const row = parseInput(mailThreadSchema, input);
+      const [stored] = await written(
+        row.organizationId,
+        sql`INSERT INTO mail_threads AS t
+            (organization_id, id, mailbox_id, source, provider_thread_key)
+          VALUES (${row.organizationId}, ${row.id}, ${row.mailboxId}, ${row.source},
+            ${row.providerThreadKey})
+          ON CONFLICT (organization_id, id) DO UPDATE SET source = excluded.source,
+            provider_thread_key = excluded.provider_thread_key
+            WHERE t.mailbox_id = excluded.mailbox_id
+          RETURNING *`,
+        "",
+      );
+      if (!stored) throw new ConflictError("A thread cannot move between mailboxes.");
+      return threadOf(stored);
+    },
+    async upsertMessage(input) {
+      const row = parseInput(mailMessageSchema, input);
+      const addresses = [...new Set(row.from.map((p) => normalizeMailAddress(p.address)))];
+      // Only the owner action may publish mail; connector input cannot bypass Q8.
+      const [stored] = await written(
+        row.organizationId,
+        sql`INSERT INTO mail_messages (organization_id, id, mailbox_id, thread_id,
+            provider_message_key, message_id_header, in_reply_to, reference_ids, subject, from_list,
+            to_list, cc_list, bcc_list, from_addresses, sent_at, received_at, folder, summary,
+            body_ref)
+          SELECT ${row.organizationId}, ${row.id}, b.id, ${row.threadId}, ${row.providerMessageKey},
+            ${row.messageIdHeader}, ${row.inReplyTo}, ${json(row.references)}, ${row.subject},
+            ${json(row.from)}, ${json(row.to)}, ${json(row.cc)}, ${json(row.bcc)},
+            ${textArray(addresses)}, ${row.sentAt}::timestamptz, ${row.receivedAt}::timestamptz,
+            ${row.folder}, ${row.summary}, ${row.bodyRef}
+          FROM mail_mailboxes b
+          WHERE b.organization_id = ${row.organizationId} AND b.id = ${row.mailboxId}
+            AND (${row.threadId}::text IS NULL OR EXISTS (SELECT FROM mail_threads t
+              WHERE t.organization_id = b.organization_id AND t.mailbox_id = b.id
+                AND t.id = ${row.threadId}))
+          ON CONFLICT (organization_id, mailbox_id, provider_message_key) DO NOTHING
+          RETURNING *`,
+        "A message with this ID already exists.",
+      );
+      if (stored) return messageOf(stored);
+      const [known] = await rowsOf(
+        row.organizationId,
+        sql`SELECT * FROM mail_messages WHERE organization_id = ${row.organizationId}
+          AND mailbox_id = ${row.mailboxId} AND provider_message_key = ${row.providerMessageKey}`,
+      );
+      if (!known) throw new NotFoundError();
+      return messageOf(known);
+    },
+    async findMessage(organizationId, messageId) {
+      const [row] = await rowsOf(
+        organizationId,
+        sql`SELECT * FROM mail_messages
+          WHERE organization_id = ${organizationId} AND id = ${messageId}`,
+      );
+      return row && messageOf(row);
+    },
+    async conversations(organizationId, { viewerId, scope, readable, limit, after }) {
+      const own = sql`(SELECT id FROM mail_mailboxes
+        WHERE organization_id = ${organizationId} AND owner_user_id::text = ${viewerId})`;
+      const columns = sql`m.id, m.mailbox_id, m.conversation`;
+      // Two halves, so that a member's own mail is read from its index alone.
+      const included =
+        "folder" in scope
+          ? sql`
+            SELECT ${columns}, m.at FROM mail_messages m
+              WHERE m.organization_id = ${organizationId} AND m.folder = ${scope.folder}
+                AND m.mailbox_id IN ${own}
+            ${
+              readable.length
+                ? sql`UNION ALL SELECT ${columns}, m.at FROM mail_messages m
+                  WHERE m.organization_id = ${organizationId} AND m.folder = ${scope.folder}
+                    AND m.shared_by_owner AND m.mailbox_id NOT IN ${own}
+                    AND EXISTS (SELECT FROM mail_links l WHERE l.organization_id = ${organizationId}
+                      AND l.message_id = m.id AND (l.module, l.record_id) IN ${refsOf(readable)})`
+                : sql``
+            }`
+          : sql`
+            SELECT ${columns},
+              CASE WHEN m.folder = 'draft' THEN coalesce(${dueAt}, m.at) ELSE m.at END AS at
+            FROM mail_links l
+            JOIN mail_messages m ON m.organization_id = l.organization_id AND m.id = l.message_id
+            LEFT JOIN mail_outbox o ON o.organization_id = m.organization_id
+              AND o.message_id = m.id AND m.folder = 'draft'
+            WHERE l.organization_id = ${organizationId} AND l.module = ${scope.module}
+              AND l.record_id = ${scope.recordId}
+              AND (m.shared_by_owner OR m.mailbox_id IN ${own}) AND (o.id IS NULL OR ${waits})`;
+      const start = after === undefined ? undefined : readPlace(after);
+      const rows = await rowsOf(
+        organizationId,
+        sql`WITH included AS (${included}),
+          groups AS (
+            SELECT mailbox_id, conversation, max(at) AS latest FROM included GROUP BY 1, 2
+          ),
+          page AS (
+            SELECT *, ${start ? sql`NULL::bigint` : sql`count(*) OVER ()`} AS total FROM groups
+            ${
+              start
+                ? sql`WHERE latest < ${start[0]}::timestamptz OR (latest = ${start[0]}::timestamptz
+                  AND (conversation COLLATE "C", mailbox_id COLLATE "C") > (${start[1]}, ${start[2]}))`
+                : sql``
+            }
+            ORDER BY latest DESC, conversation COLLATE "C", mailbox_id COLLATE "C"
+            LIMIT ${limit + 1}
+          )
+          SELECT m.*, p.total, ${moment(sql`p.latest`)} AS latest
+          FROM page p
+          JOIN included i ON i.mailbox_id = p.mailbox_id AND i.conversation = p.conversation
+          JOIN mail_messages m ON m.organization_id = ${organizationId} AND m.id = i.id
+          ORDER BY p.latest DESC, p.conversation COLLATE "C", p.mailbox_id COLLATE "C",
+            i.at, m.id COLLATE "C"`,
+      );
+      const groups = new Map<string, MailConversation>();
+      for (const row of rows) {
+        const place: [string, string, string] = [
+          String(row.latest),
+          String(row.conversation),
+          String(row.mailbox_id),
+        ];
+        const key = JSON.stringify(place.slice(1));
+        const group = groups.get(key) ?? {
+          mailboxId: place[2],
+          messages: [],
+          place: placeToken(place),
+        };
+        group.messages.push(messageOf(row));
+        groups.set(key, group);
+      }
+      const all = [...groups.values()];
+      return {
+        conversations: all.slice(0, limit),
+        next: all.length > limit ? (all[limit - 1]?.place ?? null) : null,
+        total: start ? null : Number(rows[0]?.total ?? 0),
+      };
+    },
+    async sharedRecords(organizationId, viewerId, folder) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`SELECT DISTINCT l.module, l.record_id FROM mail_messages m
+          JOIN mail_mailboxes b ON b.organization_id = m.organization_id AND b.id = m.mailbox_id
+          JOIN mail_links l ON l.organization_id = m.organization_id AND l.message_id = m.id
+          WHERE m.organization_id = ${organizationId} AND m.folder = ${folder}
+            AND m.shared_by_owner AND b.owner_user_id::text <> ${viewerId}`,
+      );
+      return rows.map((row) => ({
+        module: row.module as MailRecordRef["module"],
+        recordId: String(row.record_id),
+      }));
+    },
+    async hasReply(organizationId, { module, recordId, address, since }) {
+      const late = sql`m.organization_id = ${organizationId} AND m.folder = 'inbox'
+        AND (m.received_at IS NULL OR m.received_at >= ${since.toISOString()}::timestamptz)`;
+      const [row] = await rowsOf(
+        organizationId,
+        sql`SELECT EXISTS (SELECT FROM mail_links l JOIN mail_messages m
+            ON m.organization_id = l.organization_id AND m.id = l.message_id
+            WHERE l.organization_id = ${organizationId} AND l.module = ${module}
+              AND l.record_id = ${recordId} AND ${late})
+          OR ${
+            address === null
+              ? sql`false`
+              : sql`EXISTS (SELECT FROM mail_messages m
+                WHERE m.from_addresses @> ${textArray([normalizeMailAddress(address)])} AND ${late})`
+          } AS found`,
+      );
+      return row?.found === true;
+    },
+    async setShared(organizationId, messageId, shared) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`UPDATE mail_messages SET shared_by_owner = ${shared}
+          WHERE organization_id = ${organizationId} AND id = ${messageId} RETURNING id`,
+      );
+      if (!rows.length) throw new NotFoundError();
+    },
+    async setUnread(organizationId, messageId, unread) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`UPDATE mail_messages SET unread = ${unread}
+          WHERE organization_id = ${organizationId} AND id = ${messageId} RETURNING id`,
+      );
+      if (!rows.length) throw new NotFoundError();
+    },
+    async putBody(organizationId, mailboxId, ref, { body, bodyHtml }) {
+      await db(organizationId, async (tx) => {
+        const box = await tx.execute(sql`SELECT owner_user_id FROM mail_mailboxes
+          WHERE organization_id = ${organizationId} AND id = ${mailboxId}`);
+        if (!box.rows[0]) throw new NotFoundError();
+        await tx.execute(sql`
+          INSERT INTO mail_bodies (organization_id, mailbox_id, ref, body, body_html)
+          VALUES (${organizationId}, ${mailboxId}, ${ref}, ${body}, ${bodyHtml ?? null})
+          ON CONFLICT DO NOTHING`);
+        const images = emailImageIds(bodyHtml ?? "");
+        if (!images.length) return;
+        // The draft goes once the message is accepted, so its images get a second reference.
+        await tx.execute(sql`
+          INSERT INTO mail_body_images (organization_id, mailbox_id, ref, blob_id, name)
+          SELECT DISTINCT ON (a.blob_id) a.organization_id, ${mailboxId}, ${ref}, a.blob_id, a.name
+          FROM mail_draft_attachments a JOIN mail_drafts d
+            ON d.organization_id = a.organization_id AND d.id = a.draft_id
+          WHERE a.organization_id = ${organizationId}
+            AND d.owner_user_id = ${String(box.rows[0].owner_user_id)}
+            AND a.blob_id::text IN ${texts(images)}
+          ON CONFLICT DO NOTHING`);
+      });
+    },
+    async contents(organizationId, messageIds) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`SELECT m.id, m.unread, b.body, b.body_html FROM mail_messages m
+          LEFT JOIN mail_bodies b ON b.organization_id = m.organization_id
+            AND b.mailbox_id = m.mailbox_id AND b.ref = m.body_ref
+          WHERE m.organization_id = ${organizationId} AND m.id IN ${texts(messageIds)}`,
+      );
+      return new Map(
+        rows.map((row): [string, MailContent] => [
+          String(row.id),
+          {
+            body: String(row.body ?? ""),
+            ...(row.body_html === null ? {} : { bodyHtml: String(row.body_html) }),
+            unread: row.unread === true,
+          },
+        ]),
+      );
+    },
+
+    async putAttachment(input) {
+      const row = parseInput(mailAttachmentMetaSchema, input);
+      return db(row.organizationId, async (tx) => {
+        const draft = DRAFT_FILE.exec(row.blobRef ?? "");
+        // The file of the sender's own draft, or the one another copy of the message holds already.
+        const found = draft
+          ? await tx.execute(sql`
+              SELECT coalesce(
+                (SELECT a.blob_id FROM mail_attachments a JOIN mail_messages o
+                  ON o.organization_id = a.organization_id AND o.id = a.message_id
+                  WHERE a.organization_id = m.organization_id AND o.mailbox_id = m.mailbox_id
+                    AND a.blob_ref = ${row.blobRef} AND a.blob_id IS NOT NULL
+                    AND o.provider_message_key = ${`outbox:${draft[1]}`} LIMIT 1),
+                (SELECT a.blob_id FROM mail_draft_attachments a JOIN mail_drafts d
+                  ON d.organization_id = a.organization_id AND d.id = a.draft_id
+                  JOIN mail_mailboxes b ON b.organization_id = m.organization_id
+                    AND b.id = m.mailbox_id AND b.owner_user_id = d.owner_user_id
+                  WHERE a.organization_id = m.organization_id AND NOT a.inline
+                    AND d.id::text = ${draft[1]} AND a.id::text = ${draft[2]})
+              ) AS blob_id
+              FROM mail_messages m
+              WHERE m.organization_id = ${row.organizationId} AND m.id = ${row.messageId}`)
+          : null;
+        const blobId = found?.rows[0]?.blob_id ?? null;
+        // A message must not leave without a file its writer sees in it.
+        if (found?.rows.length && !blobId)
+          throw new ValidationError({ attachments: ["This file is no longer there."] });
+        const [stored] = await written(
+          row.organizationId,
+          sql`INSERT INTO mail_attachments AS a (organization_id, id, message_id, position, name,
+              size, content_type, storage, blob_ref, blob_id)
+            VALUES (${row.organizationId}, ${row.id}, ${row.messageId},
+              (SELECT coalesce(max(position), 0) + 1 FROM mail_attachments
+                WHERE organization_id = ${row.organizationId} AND message_id = ${row.messageId}),
+              ${row.name}, ${row.size}, ${row.contentType}, ${row.storage}, ${row.blobRef}, ${blobId})
+            ON CONFLICT (organization_id, id) DO UPDATE SET name = excluded.name,
+              size = excluded.size, content_type = excluded.content_type,
+              storage = excluded.storage, blob_ref = excluded.blob_ref,
+              blob_id = CASE WHEN a.blob_ref = excluded.blob_ref
+                THEN coalesce(excluded.blob_id, a.blob_id) ELSE excluded.blob_id END
+              WHERE a.message_id = excluded.message_id
+            RETURNING *`,
+          "",
+        );
+        if (!stored) throw new ConflictError("An attachment cannot move between messages.");
+        return attachmentOf(stored);
+      });
+    },
+    async attachments(organizationId, messageIds) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`SELECT * FROM mail_attachments WHERE organization_id = ${organizationId}
+          AND message_id IN ${texts(messageIds)} ORDER BY message_id, position, id`,
+      );
+      return rows.map(attachmentOf);
+    },
+
+    async putLink(input) {
+      const row = parseInput(mailRecordLinkSchema, input);
+      const [stored] = await written(
+        row.organizationId,
+        // Automatic relinking must not replace a deliberate manual association.
+        sql`INSERT INTO mail_links AS l
+            (organization_id, message_id, module, record_id, source, ambiguous)
+          VALUES (${row.organizationId}, ${row.messageId}, ${row.module}, ${row.recordId},
+            ${row.source}, ${row.ambiguous})
+          ON CONFLICT (organization_id, message_id, module, record_id) DO UPDATE SET
+            ambiguous = CASE WHEN l.source = 'manual' AND excluded.source = 'auto'
+              THEN l.ambiguous ELSE excluded.ambiguous END,
+            source = CASE WHEN l.source = 'manual' THEN l.source ELSE excluded.source END
+          RETURNING *`,
+        "",
+      );
+      return linkOf(stored as Row);
+    },
+    async links(organizationId, messageIds) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`SELECT * FROM mail_links WHERE organization_id = ${organizationId}
+          AND message_id IN ${texts(messageIds)} ORDER BY message_id, module, record_id`,
+      );
+      return rows.map(linkOf);
+    },
+    async removeLink(organizationId, messageId, module, recordId) {
+      await rowsOf(
+        organizationId,
+        sql`DELETE FROM mail_links WHERE organization_id = ${organizationId}
+          AND message_id = ${messageId} AND module = ${module} AND record_id = ${recordId}`,
+      );
+    },
+    async moveLinks(organizationId, from, to) {
+      await db(organizationId, async (tx) => {
+        const old = sql`organization_id = ${organizationId} AND module = ${from.module}
+          AND record_id = ${from.recordId}`;
+        await tx.execute(sql`
+          INSERT INTO mail_links (organization_id, message_id, module, record_id, source, ambiguous)
+          SELECT organization_id, message_id, ${to.module}, ${to.recordId}, source, ambiguous
+          FROM mail_links WHERE ${old} ON CONFLICT DO NOTHING`);
+        await tx.execute(sql`DELETE FROM mail_links WHERE ${old}`);
+      });
+    },
+
+    async putOutboxItem(input) {
+      const row = parseInput(outboxItemSchema, input);
+      const [stored] = await written(
+        row.organizationId,
+        sql`INSERT INTO mail_outbox AS o (organization_id, id, mailbox_id, message_id, status,
+            attempts, next_attempt_at, last_error, scheduled_at)
+          SELECT m.organization_id, ${row.id}, m.mailbox_id, m.id, ${row.status}, ${row.attempts}::int,
+            ${row.nextAttemptAt}::timestamptz, ${row.lastError}, ${row.scheduledAt}::timestamptz
+          FROM mail_messages m WHERE m.organization_id = ${row.organizationId}
+            AND m.id = ${row.messageId} AND m.mailbox_id = ${row.mailboxId}
+          ON CONFLICT (organization_id, id) DO UPDATE SET status = excluded.status,
+            attempts = excluded.attempts, next_attempt_at = excluded.next_attempt_at,
+            last_error = excluded.last_error, scheduled_at = excluded.scheduled_at
+            WHERE o.message_id = excluded.message_id
+          RETURNING *`,
+        "",
+      );
+      if (stored) return outboxOf(stored);
+      if (await this.findOutboxItem(row.organizationId, row.id))
+        throw new ConflictError("An outbox item cannot move between messages.");
+      throw new NotFoundError();
+    },
+    async findOutboxItem(organizationId, id) {
+      const [row] = await rowsOf(
+        organizationId,
+        sql`SELECT * FROM mail_outbox WHERE organization_id = ${organizationId} AND id = ${id}`,
+      );
+      return row && outboxOf(row);
+    },
+    async moveOutboxItem(organizationId, id, from, change) {
+      const set = [
+        sql`status = ${change.status}`,
+        ...(change.attempts === undefined ? [] : [sql`attempts = ${change.attempts}`]),
+        ...(change.lastError === undefined ? [] : [sql`last_error = ${change.lastError}`]),
+      ];
+      const [row] = await rowsOf(
+        organizationId,
+        sql`UPDATE mail_outbox SET ${sql.join(set, sql`, `)}
+          WHERE organization_id = ${organizationId} AND id = ${id}
+            AND (${sql.join(from.map(stateIs), sql` OR `)})
+          RETURNING *`,
+      );
+      return row && outboxOf(row);
+    },
+    async waiting(organizationId, { ownerUserId, limit, after }) {
+      const start = after === undefined ? undefined : readPlace(after);
+      const rows = await rowsOf(
+        organizationId,
+        sql`WITH waiting AS (
+            SELECT o.id, o.message_id, ${dueAt} AS due FROM mail_outbox o
+            JOIN mail_mailboxes b ON b.organization_id = o.organization_id AND b.id = o.mailbox_id
+            WHERE o.organization_id = ${organizationId} AND o.status <> 'sent'
+              AND b.owner_user_id::text = ${ownerUserId} AND ${waits}
+          ), page AS (
+            SELECT *, ${start ? sql`NULL::bigint` : sql`count(*) OVER ()`} AS total FROM waiting
+            ${
+              start
+                ? sql`WHERE (due, id COLLATE "C") > (${start[0]}::timestamptz, ${start[1]})`
+                : sql``
+            }
+            ORDER BY due, id COLLATE "C" LIMIT ${limit + 1}
+          )
+          SELECT m.*, to_jsonb(o) AS item, p.total, ${moment(sql`p.due`)} AS due
+          FROM page p
+          JOIN mail_outbox o ON o.organization_id = ${organizationId} AND o.id = p.id
+          JOIN mail_messages m ON m.organization_id = ${organizationId} AND m.id = p.message_id
+          ORDER BY p.due, p.id COLLATE "C"`,
+      );
+      const waiting = waitingOf(rows.slice(0, limit));
+      return {
+        waiting,
+        next: rows.length > limit ? (waiting.at(-1)?.place ?? null) : null,
+        total: start ? null : Number(rows[0]?.total ?? 0),
+      };
+    },
+    async waitingOf(organizationId, messageIds) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`SELECT m.*, to_jsonb(o) AS item, ${moment(dueAt)} AS due FROM mail_outbox o
+          JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
+          WHERE o.organization_id = ${organizationId}
+            AND o.message_id IN ${texts(messageIds)} AND ${waits}`,
+      );
+      return waitingOf(rows);
+    },
+  };
+}
+
+/**
+ * Takes an erased person out of all mailboxes (ADR 0042): every message on one of their records or
+ * with their address in it, as with drafts. Gives the files nobody refers to any more, for the
+ * caller to delete once this is committed.
+ */
+export async function forgetInMail(
+  tx: Transaction,
+  orgId: string,
+  gone: readonly { module: string; id: string }[],
+  email: string,
+): Promise<string[]> {
+  const refs = JSON.stringify(
+    gone.map(({ module, id }) => ({ module: module.toLowerCase(), recordId: id })),
+  );
+  const holds = (text: SQL) => sql`strpos(lower(${text}), ${email.toLowerCase()}) > 0`;
+  const { rows } = await tx.execute(sql`
+    WITH found AS (
+      SELECT m.id, m.mailbox_id, m.body_ref FROM mail_messages m
+      WHERE m.organization_id = ${orgId} AND (
+        EXISTS (SELECT FROM mail_links l WHERE l.organization_id = ${orgId}
+          AND l.message_id = m.id AND (l.module, l.record_id) IN
+            (SELECT x->>'module', x->>'recordId' FROM jsonb_array_elements(${refs}::jsonb) AS x))
+        OR (${email} <> '' AND (
+          ${holds(sql`concat_ws(' ', m.subject, m.summary, m.from_list, m.to_list, m.cc_list, m.bcc_list)`)}
+          OR EXISTS (SELECT FROM mail_bodies b WHERE b.organization_id = ${orgId}
+            AND b.mailbox_id = m.mailbox_id AND b.ref = m.body_ref
+            AND ${holds(sql`concat_ws(' ', b.body, b.body_html)`)}))))
+    ), messages AS (
+      DELETE FROM mail_messages m USING found f
+      WHERE m.organization_id = ${orgId} AND m.id = f.id
+    ), bodies AS (
+      DELETE FROM mail_bodies b USING found f
+      WHERE b.organization_id = ${orgId} AND b.mailbox_id = f.mailbox_id AND b.ref = f.body_ref
+        AND NOT EXISTS (SELECT FROM mail_messages m WHERE m.organization_id = ${orgId}
+          AND m.mailbox_id = b.mailbox_id AND m.body_ref = b.ref
+          AND m.id NOT IN (SELECT id FROM found))
+    )
+    SELECT a.blob_id FROM mail_attachments a JOIN found f ON f.id = a.message_id
+      WHERE a.organization_id = ${orgId} AND a.blob_id IS NOT NULL
+    UNION SELECT i.blob_id FROM mail_body_images i
+      JOIN found f ON f.mailbox_id = i.mailbox_id AND f.body_ref = i.ref
+      WHERE i.organization_id = ${orgId}`);
+  return rows.map((row) => String(row.blob_id));
+}

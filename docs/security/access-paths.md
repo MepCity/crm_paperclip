@@ -108,9 +108,9 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 ### 2.9 Mail — 19 handlers
 | Entry point | Op | Guard |
 |---|---|---|
-| `v2.2/mail/conversations` GET | read inbox / per-record mail | S + mailbox owner (`server/mail/service.ts:68`) + `canReadRecord` for record-scoped reads |
-| `v2.2/mail/mailboxes` GET | connected mailboxes | S + owner filter (`server/mail/mailboxes.ts:34`) |
-| `v2.2/mail/messages` POST | compose / send | S + mailbox owner (`server/mail/write.ts:50`) |
+| `v2.2/mail/conversations` GET | read inbox / per-record mail | S + mailbox owner (`listMailConversations`) + `canReadRecord` for record-scoped reads |
+| `v2.2/mail/mailboxes` GET | connected mailboxes | S + owner filter (`listConnectedMailboxes`) |
+| `v2.2/mail/messages` POST | compose / send | S + mailbox owner (`composeMail`) |
 | `v2.2/mail/messages/[id]/links` POST, DELETE | link/unlink mail to CRM record | S + owner |
 | `v2.2/mail/messages/[id]/sharing` PATCH | sharing | S + owner |
 | `v2.2/mail/drafts`, `[draftId]`, `[draftId]/attachments`, `[attachmentId]` | own drafts and their files | S + author in `MailDraftStore`; a linked record must be readable and its module's email permission granted |
@@ -182,7 +182,7 @@ Unguarded beyond S (no module/record/field/owner/admin check): all of Records, T
 - **Records:** every module that has an owner uses the field API name `Owner` (value = member user id, a string) and `Created_By`, `Modified_By`, `Created_Time`, `Modified_Time` as managed fields (`packages/core/src/records/fixture/metadata.ts:23,221`; `registry.ts:88-100,249`). Defaulting: `Owner` = `ctx.userId` on create (`fixture/index.ts:218,875`), inherited from the lead on conversion (`:1047`), validated against org members (`:492`), changed through `changeOwner` (`:1602`). Records live in memory in fixture state (JSON field bag), so **there is no database column and no index**. A DB-backed record store must add an indexed `owner_id` (and `created_by`) column per record table with `organization_id` leading composite indexes.
 - Modules without an `Owner` field in metadata (check per module before enforcing "owner" rules): notes, attachments and line items inherit the parent record; activity modules use `Owner` as well.
 - **Chat:** `chat_members.role = 'owner'`, `chat_conversations.created_by` (`packages/db/migrations/0007_chat.sql`).
-- **Mail:** `mailbox.ownerUserId` (in-memory repository, `server/mail/*`); documents: `document_nodes.created_by` of the team folder.
+- **Mail:** `mail_mailboxes.owner_user_id` (`packages/db/migrations/0250_mailboxes.sql`); documents: `document_nodes.created_by` of the team folder.
 - **Tenancy:** `invitations.invited_by` (indexed by organisation+email, not by inviter).
 - **Definitions:** `report_definitions` and `assignment_shells` have `organization_id` only; check `packages/db/migrations/0006_definition_stores.sql` for any creator column (none used for access today).
 

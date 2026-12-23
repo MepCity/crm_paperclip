@@ -25,10 +25,11 @@ export const GET = apiRoute(
           recordId: [t("app.mail.invalidRecordQuery")],
         });
       }
-      return listMailConversations(ctx, {
-        module: query.module as MailRecordName,
-        recordId: query.recordId,
-      });
+      return listMailConversations(
+        ctx,
+        { module: query.module as MailRecordName, recordId: query.recordId },
+        query.after,
+      );
     }
     const folder = emailFolders.find((item) => item.id === query.folder)?.id;
     if (!folder) {
@@ -43,7 +44,7 @@ export const GET = apiRoute(
         { status: 400, headers: { "Cache-Control": "no-store" } },
       );
     }
-    return listMailConversations(ctx, folder);
+    return listMailConversations(ctx, folder, query.after);
   },
   { permission: { memberOnly: "Mailbox ownership rules apply in the mail service (ADR 0009)." } },
 );

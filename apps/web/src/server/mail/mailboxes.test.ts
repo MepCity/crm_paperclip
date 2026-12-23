@@ -32,7 +32,7 @@ vi.mock("@crm/core", async (original) => ({
 import { getSession } from "@crm/core";
 import { GET } from "@/app/crm/v2.2/mail/mailboxes/route";
 import { POST } from "@/app/crm/v2.2/mail/messages/route";
-import { getMailState } from "./state";
+import { keepMailInMemory } from "./memory-state";
 import { mailWriteSource } from "./write";
 
 const getMailboxes = (headers: Record<string, string> = { "X-CRM-ORG": "example" }, query = "") =>
@@ -87,6 +87,8 @@ const makeBox = (
   folders: ["inbox", "sent"] as ("draft" | "inbox" | "sent")[],
   ...overrides,
 });
+
+const getMailState = keepMailInMemory();
 
 beforeEach(async () => {
   vi.stubEnv("APP_URL", "http://localhost:3000");
@@ -276,7 +278,6 @@ describe("POST /crm/v2.2/mail/messages forged mailboxId validation", () => {
       ...state,
       recordAddressLookup: { findByAddress: async () => [] },
       canReadRecord: vi.fn(async () => true),
-      readContent: async () => ({ body: "", unread: false }),
     });
 
     const res = await postMessage("forged-other-user");
@@ -303,7 +304,6 @@ describe("POST /crm/v2.2/mail/messages forged mailboxId validation", () => {
       ...state,
       recordAddressLookup: { findByAddress: async () => [] },
       canReadRecord: vi.fn(async () => true),
-      readContent: async () => ({ body: "", unread: false }),
     });
 
     expect((await postMessage("non-existent-box")).status).toBe(404);
@@ -329,7 +329,6 @@ describe("POST /crm/v2.2/mail/messages forged mailboxId validation", () => {
       ...state,
       recordAddressLookup: { findByAddress: async () => [] },
       canReadRecord: vi.fn(async () => true),
-      readContent: async () => ({ body: "", unread: false }),
     });
 
     const res = await postMessage("disconnected-box");

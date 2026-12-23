@@ -235,7 +235,13 @@
     "sendAnyway": "Yine de gönder",
     "signature": "İmza",
     "noSignature": "İmzasız",
-    "messagesIn": "{folder} iletileri"
+    "messagesIn": "{folder} iletileri",
+    "loadMore": "Daha fazla yükle",
+    "stateScheduled": "Zamanlandı",
+    "stateSending": "Gönderiliyor…",
+    "stateFailed": "Gönderilemedi",
+    "stateUnknown": "Teslim durumu bilinmiyor",
+    "stateUnknownHelp": "Bu ileti gönderilirken bağlantı koptu; ulaşmış da olabilir, ulaşmamış da. Kendiliğinden yeniden gönderilmez."
   },
   "calendar": {
     "calendar": "Takvim",

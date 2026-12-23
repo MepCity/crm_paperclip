@@ -14,7 +14,8 @@ export function demoRecordsEnabled(env: Record<string, string | undefined>): boo
   return env.CRM_DEMO_RECORDS ? env.CRM_DEMO_RECORDS === "1" : env.NODE_ENV !== "production";
 }
 
-export function installApplicationRecordPersistence(): void {
+/** Returns what finishes the writes the last process left; call it once the database is ready. */
+export function installApplicationRecordPersistence(): () => void {
   const repository = recordStoreFromEnvironment();
   installRecordPersistence(
     createRecordPersistence({
@@ -26,5 +27,5 @@ export function installApplicationRecordPersistence(): void {
   );
   installRecordRestrictions(processingRestrictions);
   // Not awaited: requests are served meanwhile and open their organization themselves.
-  void recoverPendingWrites({ repository, organizations: listOrganizationIds });
+  return () => void recoverPendingWrites({ repository, organizations: listOrganizationIds });
 }

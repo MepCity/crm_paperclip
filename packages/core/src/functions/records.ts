@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CONNECTION_LIMITS } from "../connections/model";
+import { isDatabaseFailure } from "../database-failure";
 import { type AppError, isAppError } from "../errors";
 import type { Criteria, RecordData, RecordInput, RecordService } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
@@ -86,6 +87,10 @@ export interface RecordGate {
   used: { calls: number; writes: number };
   /** Values the code read under a secret name: its log and result must not show them. */
   secrets: Record<string, unknown[]>;
+  /** Whether it asked for anything that stays: a write or a call to another service. */
+  changed: boolean;
+  /** The database failure that stopped the run; the code is not told and cannot go on. */
+  database?: unknown;
 }
 
 /** `$access` says what the person may do, not what the record holds. */
@@ -151,10 +156,19 @@ export function recordGate(deps: {
   const secrets: Record<string, unknown[]> = {};
   let requests = 0;
   const refusal = (code: string, message: string) => JSON.stringify({ error: { code, message } });
-  return {
+  const broke = (error: unknown): never => {
+    if (isDatabaseFailure(error)) {
+      gate.database = error;
+      throw new StopRunError("engine_error");
+    }
+    throw error;
+  };
+  const gate: RecordGate = {
     used,
     secrets,
+    changed: false,
     async call(text) {
+      if (gate.database) throw new StopRunError("engine_error");
       if (used.calls >= limits.calls) throw new StopRunError("call_limit");
       used.calls++;
       let request: Request;
@@ -179,8 +193,9 @@ export function recordGate(deps: {
       }
       if (request[0] === "invokeUrl" && ++requests > CONNECTION_LIMITS.requestsPerRun)
         throw new StopRunError("call_limit");
-      const ctx = await deps.person();
+      const ctx = await deps.person().catch(broke);
       if (!ctx) throw new StopRunError("no_access");
+      if (WRITES.has(request[0]) || request[0] === "invokeUrl") gate.changed = true;
       try {
         const value = await perform(ctx, deps.records(ctx), deps.tools, request);
         // Every value it ever had in this run: a replaced key may still open the other service.
@@ -191,6 +206,7 @@ export function recordGate(deps: {
           ? refusal("too_large", "The answer is too large. Ask for fewer records or fields.")
           : answer;
       } catch (error) {
+        if (isDatabaseFailure(error)) return broke(error);
         if (isAppError(error)) {
           const { message, fields: places } = await deps.describeError(ctx, error);
           // The log shows only the message, and code has no form that could mark its fields.
@@ -211,4 +227,5 @@ export function recordGate(deps: {
       }
     },
   };
+  return gate;
 }
