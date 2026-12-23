@@ -8,7 +8,7 @@ export const GET = accessRoute(async ({ ctx }) => ({
 }));
 
 export const PUT = accessRoute(async ({ ctx, request }) => {
-  const body = await jsonBody(request);
+  const body = await jsonBody(request, ["module_defaults"]);
   return {
     module_defaults: await access.putModuleDefaults(ctx, {
       defaults: body.module_defaults as { module: string; level: access.DefaultAccess }[],

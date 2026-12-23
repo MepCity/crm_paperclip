@@ -1,11 +1,25 @@
 import type { OrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { CustomizationService, type InMemorySchemaCoordinator } from "@crm/core/customization";
+import { fieldUses } from "@crm/core/records/field-uses";
 import {
   fixtureCustomizationPort,
   fixtureSchemaCoordinator,
 } from "@crm/core/records/fixture/metadata-projection";
+import { type MessageKey, translator } from "@/i18n/catalogs";
+import { requestLanguage } from "@/i18n/request";
+import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
 import { moduleNameGuard } from "./made-modules";
+
+async function readyReports() {
+  const t = translator(await requestLanguage());
+  return new Map(
+    READY_MADE_REPORTS.map(({ id, input }) => [
+      id,
+      { name: t(`reports.readyMade.${id}` as MessageKey), module: input.module },
+    ]),
+  );
+}
 
 /** The process-wide coordinator of fields, layouts and record writes (ADR 0011, ADR 0020). */
 export const getCustomizationCoordinator = (): InMemorySchemaCoordinator =>
@@ -19,5 +33,6 @@ export function getCustomizationService(ctx: OrgContext): CustomizationService {
     undefined,
     getAccessSnapshot,
     moduleNameGuard(ctx.orgId),
+    (module, fieldId) => fieldUses(ctx, module, fieldId, { readyReports }),
   );
 }

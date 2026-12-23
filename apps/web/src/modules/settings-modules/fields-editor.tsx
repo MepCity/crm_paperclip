@@ -2,9 +2,10 @@
 
 import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState, useTransition } from "react";
+import { type ReactNode, useId, useState, useTransition } from "react";
 import type { ValueUser } from "@/components/records/criteria/value-input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -20,7 +21,9 @@ import {
   type RelatedModule,
 } from "./field-draft";
 import {
+  type FieldUse,
   fieldSections,
+  loadFieldUses,
   sectionOf,
   sendFieldCommand,
   withFieldPlaced,
@@ -167,12 +170,70 @@ export function useFieldDialog(
   };
 }
 
+/** A field that something uses stays; the person sees where it has to go first. */
+function FieldUsesDialog({
+  field,
+  uses,
+  onClose,
+}: {
+  field: string;
+  uses: readonly FieldUse[];
+  onClose: () => void;
+}) {
+  const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
+  const titleId = useId();
+  const text = (key: string, values?: Record<string, string>) =>
+    t(`settings.fieldEditor.${key}` as MessageKey, values);
+  const shown = ({ name, module }: FieldUse) =>
+    [module && display.getModulePlural(module), name].filter(Boolean).join(": ");
+  return (
+    <TopAlignedModal
+      isOpen
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      panelStyle={{ width: "32rem", maxWidth: "100vw" }}
+      aria-labelledby={titleId}
+    >
+      <div className="flex max-h-[80vh] flex-col gap-3 p-5 text-sm text-text">
+        <h2 id={titleId} className="text-base font-semibold">
+          {text("usesTitle", { field })}
+        </h2>
+        <p>{text("usesMessage")}</p>
+        <dl className="min-h-0 overflow-y-auto">
+          {[...new Set(uses.map(({ kind }) => kind))].map((kind) => (
+            <div key={kind} className="mb-2">
+              <dt className="font-semibold">{text(`uses.${kind}`)}</dt>
+              {uses
+                .filter((use) => use.kind === kind)
+                .map((use) => (
+                  <dd key={shown(use)} className="ml-4 break-words">
+                    {shown(use)}
+                  </dd>
+                ))}
+            </div>
+          ))}
+        </dl>
+        <div className="flex justify-end">
+          <button type="button" className={button} onClick={onClose}>
+            {text("usesClose")}
+          </button>
+        </div>
+      </div>
+    </TopAlignedModal>
+  );
+}
+
 export function useFieldEditor(orgSlug: string, module: string, data: FieldEditorData) {
   const t = useUiTranslations();
   const copy = useSettingsLabel();
   const display = useMetadataDisplayAdapter();
   const editor = useFieldDialog(orgSlug, module, data);
   const [deleting, setDeleting] = useState<CustomizationField | null>(null);
+  const [answer, setAnswer] = useState<{ fieldId: string; uses: FieldUse[] | null }>();
+  /** Undefined until the server has answered; null when it could not: it is asked again on delete. */
+  const uses = answer && answer.fieldId === deleting?.id ? answer.uses : undefined;
   const text = (key: string, values?: Record<string, string>) =>
     t(`settings.fieldEditor.${key}` as MessageKey, values);
   const reason = ({ stale, message }: Failure) =>
@@ -228,6 +289,10 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
             onClick={() => {
               editor.clear();
               setDeleting(field);
+              setAnswer(undefined);
+              void loadFieldUses(orgSlug, module, field.id).then((found) =>
+                setAnswer({ fieldId: field.id, uses: found }),
+              );
             }}
           >
             {text("delete")}
@@ -278,8 +343,15 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
   const dialog: ReactNode = (
     <>
       {editor.dialog}
+      {deleting && uses?.length ? (
+        <FieldUsesDialog
+          field={display.getFieldLabel(module, deleting)}
+          uses={uses}
+          onClose={() => setDeleting(null)}
+        />
+      ) : null}
       <ConfirmDialog
-        isOpen={deleting !== null}
+        isOpen={deleting !== null && !uses?.length}
         onOpenChange={(open) => {
           if (open) return;
           editor.clear();
@@ -288,11 +360,11 @@ export function useFieldEditor(orgSlug: string, module: string, data: FieldEdito
         title={text("deleteTitle", {
           field: deleting ? display.getFieldLabel(module, deleting) : "",
         })}
-        message={`${text("deleteMessage")} ${text("deleteUsed")}`}
+        message={uses === undefined ? text("usesChecking") : text("deleteMessage")}
         confirmLabel={text("deleteConfirm")}
         cancelLabel={t("common.actions.cancel")}
         tone="danger"
-        busy={editor.busy}
+        busy={editor.busy || uses === undefined}
         errorMessage={deleting && editor.failure ? reason(editor.failure) : null}
         onConfirm={async () => {
           if (!deleting) return;

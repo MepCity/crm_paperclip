@@ -44,6 +44,7 @@ export async function getEligibleFieldsForModule(
     required: Boolean(f.required),
     readOnly: Boolean(f.readOnly),
     picklistOptions: f.picklist,
+    defaultValue: f.defaultValue,
     dependsOn: fieldDependencies?.find(({ child }) => child === f.apiName),
   }));
 }

@@ -14,7 +14,7 @@ describe("portal client errors", () => {
         { status: 422 },
       ),
     );
-    await expect(createPortalRecord("acme", "Cases", {})).rejects.toThrow(
+    await expect(createPortalRecord("acme", "Cases", {}, "en")).rejects.toThrow(
       "Case Origin: This field cannot be edited.",
     );
   });

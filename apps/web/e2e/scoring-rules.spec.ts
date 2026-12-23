@@ -18,7 +18,7 @@ test("a scoring rule gives its points to a new lead", async ({ page }) => {
   await page.getByRole("combobox", { name: "Field 1" }).selectOption({ label: "Company" });
   await page.getByRole("combobox", { name: "Operator 1" }).selectOption("contains");
   await page.getByRole("textbox", { name: "Value 1" }).fill("Steel");
-  await page.getByRole("spinbutton", { name: "Points" }).fill("30");
+  await page.getByRole("textbox", { name: "Points" }).fill("30");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/scoring-rules\/(?!new)[0-9a-f-]+$/);
 

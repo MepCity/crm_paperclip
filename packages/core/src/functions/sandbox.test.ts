@@ -4,7 +4,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type CodeTask, runCode, runnerArguments } from "./sandbox";
+import { type CodeTask, requireClosedNetwork, runCode, runnerArguments } from "./sandbox";
 
 const QUICK = { computeMs: 400 };
 const run = (code: string, more: Partial<CodeTask> = {}) =>
@@ -421,6 +421,11 @@ describe("the process around the engine", () => {
       ...Array(6).fill("ERR_ACCESS_DENIED"),
       expect.stringMatching(/^ERR_(DLOPEN_DISABLED|ACCESS_DENIED)$/),
     ]);
+  });
+
+  it("does not start where Node leaves the network open", () => {
+    expect(() => requireClosedNetwork("24.12.0")).toThrow("Node.js 25");
+    expect(() => requireClosedNetwork("26.0.0")).not.toThrow();
   });
 
   it("cannot open a connection, not even to this machine", async () => {

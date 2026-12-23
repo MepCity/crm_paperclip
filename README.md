@@ -5,8 +5,8 @@ Internal CRM, built as an experiment to reach feature parity with our reference 
 
 ## Requirements
 
-- Node.js 24 or newer
-- Corepack (ships with Node.js): `corepack enable`
+- Node.js 26 or newer
+- Corepack (no longer ships with Node.js): `npm install -g corepack`, then `corepack enable`
 
 No Docker and no system PostgreSQL are needed. `pnpm install` downloads PostgreSQL 18 binaries
 (`embedded-postgres`), and the first end-to-end run downloads Chromium for Playwright.

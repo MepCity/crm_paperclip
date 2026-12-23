@@ -39,6 +39,23 @@ function setup() {
   const records = createFixtureRecordService(ctx, { system: true });
   return { ctx, records, scoring: new ScoringService(ctx) };
 }
+/** Somebody whose profile hides one field of leads. */
+const readerWithout = (ctx: OrgContext, field: string) =>
+  createFixtureRecordService(ctx, {
+    access: async () =>
+      buildAccessSnapshot({
+        orgId: ctx.orgId,
+        userId: ctx.userId,
+        version: 1,
+        profile: { id: "p", kind: "standard", permissions: standardPermissions() },
+        fieldRows: [{ module: "Leads", field, access: "hidden" }],
+        roles: [{ id: "r", name: "CEO", parentRoleId: null, shareWithPeers: false }],
+        members: [{ userId: ctx.userId, roleId: "r", profileId: "p" }],
+        groupMembers: [],
+        defaults: [{ module: "Leads", level: "public_read" }],
+        rules: [],
+      }),
+  });
 const settled = async (scoring: ScoringService, id: string) => {
   for (;;) {
     const { run } = await scoring.get(id);
@@ -275,21 +292,7 @@ describe("scoring rules", () => {
     const { ctx, records, scoring } = setup();
     await scoring.save(rule());
     const { id } = await records.create("Leads", lead());
-    const reader = createFixtureRecordService(ctx, {
-      access: async () =>
-        buildAccessSnapshot({
-          orgId: ctx.orgId,
-          userId: ctx.userId,
-          version: 1,
-          profile: { id: "p", kind: "standard", permissions: standardPermissions() },
-          fieldRows: [{ module: "Leads", field: "Score", access: "hidden" }],
-          roles: [{ id: "r", name: "CEO", parentRoleId: null, shareWithPeers: false }],
-          members: [{ userId: ctx.userId, roleId: "r", profileId: "p" }],
-          groupMembers: [],
-          defaults: [{ module: "Leads", level: "public_read" }],
-          rules: [],
-        }),
-    });
+    const reader = readerWithout(ctx, "Score");
     expect((await reader.get("Leads", id)).fields).not.toHaveProperty("Score");
     expect(await reader.ruleScores("Leads", id)).toEqual([]);
     await expect(
@@ -298,6 +301,15 @@ describe("scoring rules", () => {
         filters: { field: "Score", comparator: "greater_than", value: 1 },
       }),
     ).rejects.toThrow(ForbiddenError);
+  });
+
+  it("shows the whole score to who may not see a field that gives points", async () => {
+    const { ctx, records, scoring } = setup();
+    await scoring.save(rule());
+    const { id } = await records.create("Leads", lead());
+    const { fields } = await readerWithout(ctx, "Email").get("Leads", id);
+    expect(fields).not.toHaveProperty("Email");
+    expect(fields).toMatchObject({ Score: 15, Negative_Score: -5 });
   });
 
   it("tells the write observer the new and the old score", async () => {

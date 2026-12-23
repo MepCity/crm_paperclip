@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdirSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { OrgContext } from "@crm/core";
@@ -219,6 +220,23 @@ it("starts again from nothing after a restart in the middle", async () => {
   });
   expect((await backups.overview(ctx)).backups[0]?.status).toBe("ready");
   expect(await readdir(own)).toEqual([id]);
+});
+
+it("leaves the folder of a backup alone that begins while old ones are removed", async () => {
+  const { ctx } = org;
+  const home = path.join(folder, "backups", ctx.orgId);
+  await mkdir(path.join(home, "old"), { recursive: true });
+  const service = createBackupService({
+    jobQueue: new PostgresJobQueue(jobCatalog),
+    source: backupSource,
+    // Asked in the middle of the work: another process starts its backup now.
+    now: () => {
+      mkdirSync(path.join(home, "new.draft"), { recursive: true });
+      return new Date();
+    },
+  });
+  await service.clean(ctx.orgId);
+  expect(await readdir(home)).toEqual(["new.draft"]);
 });
 
 it("runs on its schedule, one at a time, and removes old archives", async () => {

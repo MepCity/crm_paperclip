@@ -63,6 +63,9 @@ export interface PortalSelectResult {
 
 export const PORTAL_MAX_PER_PAGE = 50;
 
+/** What a case from a portal starts with, unless the visitor may choose it. */
+export const PORTAL_CASE_START = { Status: "New", Case_Origin: "Web" } as const;
+
 /** The only modules a portal may read (ADR 0019a §3); the portal matrix mirrors this list. */
 export const PORTAL_READ_MODULES: ReadonlySet<string> = new Set([
   "Contacts",

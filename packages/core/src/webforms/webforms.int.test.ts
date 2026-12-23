@@ -1,7 +1,12 @@
 import { schema } from "@crm/db";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { addTestFields, everyField, retireTestField } from "../customization/test-fields";
+import {
+  addTestFields,
+  everyField,
+  mapTestFields,
+  retireTestField,
+} from "../customization/test-fields";
 import { getDb } from "../database";
 import { ForbiddenError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
@@ -10,6 +15,7 @@ import { createTestOrganization } from "../testing";
 import { createRenderToken, generateChallenge, resolvePublicForm, submitWebform } from "./index";
 import { createWebformService } from "./service";
 import type { WebformField } from "./types";
+import { webformSettingsSchema } from "./validation";
 
 describe("webforms backend integration", () => {
   it("manages lifecycle, publish/supersede immutability, and public key regeneration", async () => {
@@ -940,4 +946,76 @@ describe("webforms backend integration", () => {
     await retireTestField(ctx, "Leads", "Memo");
     expect(await submit({ Memo: "late" })).toMatchObject({ outcome: "accepted" });
   });
+
+  it.each(["none", "all"] as const)(
+    "refuses a pair of lists that do not go together, with approval %s",
+    async (approval) => {
+      const { ctx } = await createTestOrganization();
+      await mapTestFields(ctx, "Contacts", ["Salutation", "Lead_Source"], {
+        "Mr.": ["Cold Call"],
+        "Mrs.": ["Partner"],
+      });
+      const service = createWebformService();
+      const form = await service.createForm(ctx, { name: "Pairs", module: "Contacts" });
+      const field = (fieldApiName: string, extra = {}): WebformField => ({
+        fieldApiName,
+        label: fieldApiName,
+        required: false,
+        hidden: false,
+        ...extra,
+      });
+      const publish = async (salutation: Partial<WebformField>, source: Partial<WebformField>) => {
+        await service.updateDraft(ctx, form.id, {
+          fields: [
+            field("Last_Name", { required: true }),
+            field("Salutation", salutation),
+            field("Lead_Source", source),
+          ],
+          settings: { ...webformSettingsSchema.parse({}), ownerRef: ctx.userId, approval },
+        });
+        const published = await service.publish(ctx, form.id);
+        const { publicKey } = await service.regeneratePublicKey(ctx, form.id);
+        return (data: Record<string, unknown>) =>
+          submitWebform({
+            publicKey,
+            data: {
+              _token: createRenderToken({
+                orgId: ctx.orgId,
+                formId: form.id,
+                versionId: published.publishedVersion?.id ?? "",
+                issuedAt: Date.now() - 5000,
+              }),
+              _hp: "",
+              Last_Name: "Visitor",
+              ...data,
+            },
+            origin: "https://example.com",
+            ip: "192.168.1.75",
+          });
+      };
+      const taken = approval === "all" ? "pending_approval" : "accepted";
+
+      const both = await publish({}, {});
+      const wrong = await both({ Salutation: "Mr.", Lead_Source: "Partner" });
+      expect(wrong).toMatchObject({
+        outcome: "invalid",
+        errors: { Lead_Source: [expect.any(String)] },
+      });
+      expect((await both({ Salutation: "Mr.", Lead_Source: "Cold Call" })).outcome).toBe(taken);
+
+      // The parent is the form's own, so the visitor's page never offered this one.
+      const hiddenParent = await publish({ hidden: true, defaultValue: "Mrs." }, {});
+      expect((await hiddenParent({ Lead_Source: "Cold Call" })).outcome).toBe("invalid");
+
+      // A default the visitor cannot see gives way instead of blocking them.
+      const hiddenChild = await publish({}, { hidden: true, defaultValue: "Partner" });
+      const accepted = await hiddenChild({ Salutation: "Mr." });
+      expect(accepted.outcome).toBe(taken);
+      if (accepted.recordId) {
+        const { fields } = await createFixtureRecordService(ctx).get("Contacts", accepted.recordId);
+        expect(fields).toMatchObject({ Salutation: "Mr." });
+        expect(fields.Lead_Source ?? null).toBeNull();
+      }
+    },
+  );
 });
