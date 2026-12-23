@@ -18,6 +18,9 @@ export const TASKS_FORM_OMITTED_FIELDS = [
   "Last_Activity_Time",
   "Tag",
   "id",
+  // Entered in the plan of the project, where the milestones and the other tasks are known.
+  "Start_Date__s",
+  "Milestone__s",
 ] as const;
 
 /**

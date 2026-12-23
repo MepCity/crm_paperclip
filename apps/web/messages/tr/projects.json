@@ -1,0 +1,85 @@
+{
+  "empty": {
+    "heading": "Satış ve proje yönetimi tek yerde",
+    "text": "Kazanılan bir satış fırsatıyla iş başlar. İşi burada, ait olduğu müşterinin yanında planlayın.",
+    "start": "Başlarken",
+    "connect": {
+      "heading": "Bağlanın",
+      "text": "Kazanılan bir satış fırsatından ya da bir firmadan proje oluşturun; müşteri, fırsat ve iş bir arada kalsın."
+    },
+    "track": {
+      "heading": "İzleyin",
+      "text": "Görevleri, kilometre taşlarını ve tarihleri panoda, zaman çizelgesinde ya da listede görün."
+    },
+    "deliver": {
+      "heading": "Teslim edin",
+      "text": "Zamanında bitirin, harcanan saatleri bütçelenen saatlerle karşılaştırın."
+    }
+  },
+  "changeFailed": "Değişiklik kaydedilemedi.",
+  "plan": {
+    "view": "Planı göster",
+    "board": "Pano",
+    "timeline": "Zaman Çizelgesi",
+    "list": "Liste",
+    "newTask": "Yeni Görev",
+    "editTask": "Görevi Düzenle",
+    "newMilestone": "Yeni Kilometre Taşı",
+    "editMilestone": "Kilometre Taşını Düzenle",
+    "newTaskIn": "{name} için yeni görev",
+    "editNamed": "{name}: düzenle",
+    "deleteNamed": "{name}: sil",
+    "moveUp": "{name}: yukarı taşı",
+    "moveDown": "{name}: aşağı taşı",
+    "markDone": "{name} tamamlandı",
+    "noMilestone": "Kilometre taşı yok",
+    "dependsOn": "Beklediği Görevler",
+    "dependsOnNone": "Görev yok",
+    "done": "Bitti",
+    "doneOf": "{all} görevden {done} tanesi tamamlandı",
+    "length": "Süre",
+    "days": "{count} gün",
+    "actions": "İşlemler",
+    "empty": "Plan boş. Başlamak için bir görev ya da kilometre taşı ekleyin.",
+    "noDates": "Henüz tarih yok",
+    "keys": "Bir çubuğu sürükleyin ya da seçip ok tuşlarını kullanın: ← → taşır, Shift ile ← → bitişini değiştirir, Esc geri alır.",
+    "bar": "{name}, {start} – {end}",
+    "milestoneOn": "Kilometre taşı {name}, {day}",
+    "moved": "{name} artık {start} – {end} arasında.",
+    "movedAlong": "Onu bekleyen {count} görev de kaydı.",
+    "deleteTask": "Görevi Sil",
+    "deleteTaskText": "“{name}” ve zaman kayıtları geri dönüşüm kutusuna taşınır.",
+    "deleteMilestone": "Kilometre Taşını Sil",
+    "deleteMilestoneText": "“{name}” silinir. Görevleri projede kalır, kilometre taşı olmadan."
+  },
+  "time": {
+    "new": "Yeni Zaman Kaydı",
+    "edit": "Zaman Kaydını Düzenle",
+    "newFor": "{name} için zaman kaydı ekle",
+    "hours": "Saat",
+    "minutes": "Dakika",
+    "duration": "Süre",
+    "length": "{hours} sa {minutes} dk",
+    "yes": "Evet",
+    "no": "Hayır",
+    "ofBudget": "Bütçelenen {budget} saatin {spent} saati harcandı",
+    "spent": "{spent} saat harcandı",
+    "billable": "{hours} saati faturalanabilir",
+    "over": "bütçe {hours} saat aşıldı",
+    "empty": "Henüz zaman kaydı yok.",
+    "delete": "Zaman Kaydını Sil",
+    "deleteText": "Zaman kaydı silinir ve projenin toplamları değişir."
+  },
+  "template": {
+    "from": "Şablondan Yeni Proje",
+    "create": "Proje Oluştur",
+    "one": "Şablon",
+    "none": "Şablonsuz",
+    "holds": "{milestones, plural, one {1 kilometre taşı} other {# kilometre taşı}}, {tasks, plural, one {1 görev} other {# görev}}, {days, plural, one {1 gün} other {# gün}}",
+    "delete": "Bu şablonu sil",
+    "deleteText": "“{name}” silinsin mi? Bu şablondan oluşturulan projeler olduğu gibi kalır.",
+    "save": "Şablon Olarak Kaydet",
+    "saveText": "Kilometre taşları ve görevler ilk güne olan uzaklıklarıyla saklanır. Kişiler, durumlar ve zaman kayıtları alınmaz.",
+    "saved": "Şablon kaydedildi."
+  }
+}
