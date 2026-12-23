@@ -17,10 +17,13 @@ import { errorText, NotFoundError } from "../../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../../format";
 import type { Criteria, ModuleMetadata, ModuleReadProjection } from "../contract";
 import { isSystemFieldId } from "../currencies";
+import type { FieldDependency } from "../field-dependencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
+import { PIPELINE_FIELD, STAGE_FIELD_ID } from "../pipelines";
 import { renameCriteria } from "../validation-rules";
 import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
+import { withStageChanges } from "./deals/stage-changes";
 import { bundleOf, hasModule, withMadeParents } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
@@ -168,7 +171,18 @@ const recordStateStorage: CustomizationStorage = {
       renumber?.fieldIds ?? [],
       renumber?.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE,
     );
-    if (next !== current) store.modules = new Map(store.modules).set(module, next);
+    const stages = (fields: EffectiveModuleDefinition["fields"]) =>
+      fields.find((field) => field.id === STAGE_FIELD_ID)?.picklist ?? [];
+    const settled =
+      module === "Deals"
+        ? withStageChanges(
+            next,
+            stages(before.fields),
+            stages(after.fields),
+            !before.pipelines.length && after.pipelines.length > 0,
+          )
+        : next;
+    if (settled !== current) store.modules = new Map(store.modules).set(module, settled);
   },
   transact(orgId, work) {
     const store = loadedStore(orgId);
@@ -231,9 +245,9 @@ export function fixtureCustomizationPort(): InMemoryCustomizationAdapter {
 export function activeRules(
   effective: Pick<
     EffectiveModuleDefinition,
-    "fields" | "layouts" | "validationRules" | "layoutRules"
+    "fields" | "layouts" | "validationRules" | "layoutRules" | "fieldDependencies" | "pipelines"
   >,
-): Pick<ModuleMetadata, "validationRules" | "layoutRules"> {
+): Pick<ModuleMetadata, "validationRules" | "layoutRules" | "fieldDependencies"> {
   const names = new Map(effective.fields.map((field) => [field.id, field.apiName]));
   const name = (id: string) => names.get(id) ?? id;
   const validationRules = effective.validationRules.flatMap((rule) =>
@@ -272,9 +286,22 @@ export function activeRules(
         ]
       : [],
   );
+  const fieldDependencies: FieldDependency[] = effective.fieldDependencies.map(
+    ({ parent, child, values }) => ({ parent: name(parent), child: name(child), values }),
+  );
+  if (effective.pipelines.length)
+    fieldDependencies.push({
+      parent: PIPELINE_FIELD,
+      child: "Stage",
+      values: Object.fromEntries(
+        effective.pipelines.map(({ storedValue, stages }) => [storedValue, stages]),
+      ),
+      ordered: true,
+    });
   return {
     ...(validationRules.length ? { validationRules } : {}),
     ...(layoutRules.length ? { layoutRules } : {}),
+    ...(fieldDependencies.length ? { fieldDependencies } : {}),
   };
 }
 
@@ -290,10 +317,24 @@ export async function readFixtureModuleProjection(
     const baselineIds = new Set(
       bundle.metadata.fields.map((field) => baselineFieldId(field.apiName)),
     );
+    const stages =
+      module === "DealHistory"
+        ? (
+            await (port ?? fixtureCustomizationPort())
+              .readEffective(orgId, "Deals")
+              .catch((error: unknown) => {
+                // A port of single modules may not know the deals.
+                if (error instanceof NotFoundError) return undefined;
+                throw error;
+              })
+          )?.fields.find((field) => field.id === STAGE_FIELD_ID)?.picklist
+        : undefined;
     const active = effective.fields
       .filter((field) => field.lifecycle === "active")
       .map(({ lifecycle: _, ...field }) => ({
         ...field,
+        // The history of stages calls them what the deals call them now.
+        ...(stages && field.picklist ? { picklist: stages } : {}),
         custom: !baselineIds.has(field.id) && !isSystemFieldId(field.id),
       }));
     const fields = withMadeParents(module, active, loadedStore(orgId)?.made);

@@ -5,6 +5,7 @@ import {
   type ForecastSource,
 } from "@crm/core/forecasts";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { saveForecastCategories } from "@crm/core/records/pipeline-service";
 import { getCustomizationCoordinator } from "@/lib/customization";
 
 /**
@@ -25,6 +26,7 @@ export const forecastSource: ForecastSource = {
       filters: { field: "Closing_Date", comparator: "between", value: [from, to] },
       fields,
     }),
+  setStageCategories: saveForecastCategories,
   currency: async (ctx) => (await allRecords(ctx).getHomeCurrency()).isoCode,
 };
 
