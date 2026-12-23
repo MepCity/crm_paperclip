@@ -10,9 +10,10 @@ import {
   mentions,
   namesOf,
   pageOf,
+  withholdsValue,
 } from "./items";
 import { type ItemPage, type ItemRight, kindInfo } from "./kinds";
-import { hasMark, unmarked } from "./marks";
+import { hasMark, type JsonObject, unmarked } from "./marks";
 
 export type ChangeAction = "added" | "changed" | "removed";
 /** Why a change cannot be deployed as it is. `items` are names, never values. */
@@ -134,7 +135,10 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
       conflict,
       needs: [...needs],
       obstacles,
-      incomplete: copy ? hasMark(unmarked(copy.value, knownSecrets(real, salt))) : false,
+      incomplete: copy
+        ? hasMark(unmarked(copy.value, knownSecrets(real, salt))) ||
+          (!real && withholdsValue(copy.kind, (copy.value.row ?? {}) as JsonObject))
+        : false,
     };
   });
 }

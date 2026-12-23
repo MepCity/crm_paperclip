@@ -339,6 +339,7 @@ export const sandboxTableContracts: readonly TableContract[] = [
   "sandbox_users",
   "sandbox_baseline",
   "sandbox_deployments",
+  "configuration_transfers",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 export const motivatorTableContracts: readonly TableContract[] = [

@@ -15,6 +15,7 @@ import {
   sweepDueEnrollments,
 } from "@crm/core/cadences";
 import { CIRCUIT_JOB_KIND, createCircuitHandlers } from "@crm/core/circuits";
+import { forgetExpiredTransfers } from "@crm/core/copy-customization";
 import { createFunctionHandlers, FUNCTION_RUN_JOB_KIND } from "@crm/core/functions";
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
@@ -199,6 +200,9 @@ export function startAutomation(): Runtime {
       await exportFiles
         .sweep()
         .catch((error: unknown) => console.error("automation: export files not swept", error));
+    await forgetExpiredTransfers().catch((error: unknown) =>
+      console.error("automation: expired copies stayed", error),
+    );
     try {
       for (const orgId of await listOrganizationIds()) {
         if (stopped) return;

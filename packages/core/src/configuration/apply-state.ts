@@ -2,6 +2,7 @@ import { type StoredBlueprint, stateOf, transitionsFrom } from "../blueprints/mo
 import { emptySnapshot } from "../customization/resolver";
 import type { CustomizationField, CustomizationSnapshot } from "../customization/types";
 import { AppError, isAppError } from "../errors";
+import type { RecordData } from "../records/contract";
 import { bundleOf, madeModulesOf } from "../records/fixture/made/store";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import type { FixtureStore } from "../records/fixture/store";
@@ -87,6 +88,43 @@ function drop(draft: Draft, item: Item): void {
     const list = RULES[kind as keyof typeof RULES];
     const rules = (draft[list] ?? []) as readonly Rule[];
     Object.assign(draft, { [list]: rules.filter(({ id }) => id !== partKey(item)) });
+  }
+}
+
+/** What records hold in fields that are gone; a later field of the same name starts empty. */
+function forgetValues(store: FixtureStore, removed: readonly Item[]): void {
+  const names = new Map<string, string[]>();
+  for (const { kind, module, value } of removed) {
+    const field = value.field as unknown as CustomizationField | null | undefined;
+    if (kind === "field" && module && field)
+      names.set(module, [...(names.get(module) ?? []), field.apiName]);
+  }
+  for (const [module, gone] of names) {
+    const state = store.modules.get(module);
+    if (!state) continue;
+    const cleared = (records: Map<string, RecordData>): Map<string, RecordData> => {
+      const next = new Map(records);
+      for (const [id, record] of records) {
+        if (!gone.some((name) => name in record.fields)) continue;
+        const fields = Object.fromEntries(
+          Object.entries(record.fields).filter(([name]) => !gone.includes(name)),
+        );
+        next.set(id, { ...record, fields });
+      }
+      return next;
+    };
+    store.modules = new Map(store.modules).set(module, {
+      ...state,
+      records: cleared(state.records),
+      ...(state.deletedRecords ? { deletedRecords: cleared(state.deletedRecords) } : {}),
+      ...(state.addedAutoNumbers
+        ? {
+            addedAutoNumbers: Object.fromEntries(
+              Object.entries(state.addedAutoNumbers).filter(([name]) => !gone.includes(name)),
+            ),
+          }
+        : {}),
+    });
   }
 }
 
@@ -242,5 +280,6 @@ function applyEntries(store: FixtureStore, write: StateWrite): void {
 /** Changes the record state inside the running commit of the store. */
 export function applyState(store: FixtureStore, write: StateWrite): void {
   applyModules(store, write);
+  forgetValues(store, write.remove);
   applyEntries(store, write);
 }

@@ -6,6 +6,12 @@ import {
   TABLE_KINDS,
   type TableKind,
 } from "@crm/core/configuration/kinds";
+import {
+  createTransferKey,
+  receiveConfiguration,
+  sendConfiguration,
+  transferOverview,
+} from "@crm/core/copy-customization";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { createSandbox, deleteSandbox, deployChanges, sandboxChanges } from "@crm/core/sandbox";
 import { createTestOrganization } from "@crm/core/testing";
@@ -48,7 +54,7 @@ const DATA_TABLES = `
   calendar_preferences calendar_processed_messages calendar_unavailability chat_conversations
   chat_members chat_messages chat_presence chat_stars chat_thread_reads circuit_runs
   circuit_steps compliance_consents compliance_erasures compliance_history compliance_links
-  compliance_records compliance_requests connected_records content_blobs custom_view_user_state
+  compliance_records compliance_requests configuration_transfers connected_records content_blobs custom_view_user_state
   dashboard_user_state data_backup_log data_backup_schedules data_backups document_nodes
   document_shares document_versions email_template_favorites feed_comments feed_follows
   feed_likes feed_mentions feed_posts forecast_targets forecasts function_runs home_page_users
@@ -293,4 +299,21 @@ it("copies one item of every kind and deploys each of them", async () => {
   for (const { name } of tables) expect(await content(inside.orgId, name), name).toEqual([]);
   for (const table of TABLE_KINDS.flatMap(tablesOf))
     expect((await content(ctx.orgId, table)).length, table).toBe(before.get(table)?.length);
+});
+
+it("takes one item of every kind over to another organization", async () => {
+  const source = await createTestOrganization();
+  const target = await createTestOrganization();
+  ids.clear();
+  await fill(source.ctx.orgId, source.ctx.userId);
+  await sendConfiguration(source.ctx, (await createTransferKey(target.ctx)).key);
+  const { incoming } = await transferOverview(target.ctx);
+  expect(incoming?.source?.preview.leftOut).toEqual([]);
+  await receiveConfiguration(target.ctx, incoming?.source?.sentAt ?? "");
+  for (const table of TABLE_KINDS.flatMap(tablesOf)) {
+    const arrived = await content(target.ctx.orgId, table);
+    expect(arrived.length, table).toBe((await content(source.ctx.orgId, table)).length);
+    // Nobody of the source is named anywhere.
+    expect(JSON.stringify(arrived), table).not.toContain(source.ctx.userId);
+  }
 });
