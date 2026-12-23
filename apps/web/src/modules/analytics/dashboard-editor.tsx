@@ -20,6 +20,8 @@ import { SettingsDialog } from "./settings-dialog";
 import { ComponentPalette, useComponentForms } from "./use-component-forms";
 
 export interface EditorContext {
+  /** Everybody in the organization, for comparing people. */
+  people: ShareSubjects["users"];
   folders: readonly string[];
   subjects: ShareSubjects;
   reports: readonly ReportSourceOption[];
@@ -132,6 +134,8 @@ export function DashboardEditor({
     onChange: setComponents,
     reports: context.reports,
     modules: context.modules,
+    people: context.people,
+    roles: context.subjects.roles,
     actions,
   });
 

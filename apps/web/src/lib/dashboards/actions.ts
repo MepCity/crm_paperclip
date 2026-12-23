@@ -14,9 +14,9 @@ import { requireActionPermission } from "@/lib/access/action-guard";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { componentTitle } from "@/modules/analytics/labels";
-import type { DashboardRun } from "@/modules/analytics/port";
+import type { ComponentFilters, DashboardRun } from "@/modules/analytics/port";
 import { ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
-import { dashboardPort, findDashboard, runComponents } from "./dashboards";
+import { checkFilters, dashboardPort, findDashboard, runComponents } from "./dashboards";
 
 const failed = (code: "forbidden" | "not_found" | "validation" | "unavailable") =>
   ({ ok: false, error: { code } }) as const;
@@ -41,15 +41,23 @@ async function runStored(
   id: string,
   period: DashboardPeriod | null | undefined,
   componentId?: string,
+  filters?: ComponentFilters,
 ): Promise<DefinitionResult<DashboardRun>> {
   const dashboard = await findDashboard(ctx, id);
   if (!dashboard) return failed("not_found");
   const components = componentId
     ? dashboard.components.filter((component) => component.id === componentId)
     : dashboard.components;
+  const chosen = await checkFilters(ctx, dashboard.components, filters);
+  if (!chosen) return failed("validation");
   return {
     ok: true,
-    value: await runComponents(ctx, components, period === undefined ? dashboard.period : period),
+    value: await runComponents(
+      ctx,
+      components,
+      period === undefined ? dashboard.period : period,
+      chosen,
+    ),
   };
 }
 
@@ -58,11 +66,12 @@ export async function runDashboard(
   id: string,
   period?: DashboardPeriod | null,
   componentId?: string,
+  filters?: ComponentFilters,
 ): Promise<DefinitionResult<DashboardRun>> {
   return act(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "view" }),
-    (ctx) => runStored(ctx, id, period, componentId),
+    (ctx) => runStored(ctx, id, period, componentId, filters),
   );
 }
 
@@ -71,11 +80,12 @@ export async function exportDashboard(
   orgSlug: string,
   id: string,
   period?: DashboardPeriod | null,
+  filters?: ComponentFilters,
 ): Promise<DefinitionResult<DashboardRun>> {
   return act(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "export" }),
-    (ctx) => runStored(ctx, id, period),
+    (ctx) => runStored(ctx, id, period, undefined, filters),
   );
 }
 
@@ -116,6 +126,31 @@ export async function dashboardFields(orgSlug: string, module: string) {
         ok: true as const,
         value: {
           fields: metadata.fields,
+          users: members.map((member) => ({ id: member.userId, name: member.name })),
+        },
+      };
+    },
+  );
+}
+
+/** Only the fields the author chose, and of those only what this person may see. */
+export async function dashboardFilterFields(orgSlug: string, id: string, componentId: string) {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "view" }),
+    async (ctx) => {
+      const dashboard = await findDashboard(ctx, id);
+      const component = dashboard?.components.find((item) => item.id === componentId);
+      if (!component?.filter) return failed("not_found");
+      const { fields: chosen } = component.filter;
+      const [metadata, members] = await Promise.all([
+        getRecordService(ctx).getModule(component.module),
+        listMembers(ctx),
+      ]);
+      return {
+        ok: true as const,
+        value: {
+          fields: metadata.fields.filter((field) => chosen.includes(field.apiName)),
           users: members.map((member) => ({ id: member.userId, name: member.name })),
         },
       };

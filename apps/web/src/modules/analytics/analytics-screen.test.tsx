@@ -53,6 +53,7 @@ vi.mock("@crm/core/access", async (original) => ({
   ...(await original<object>()),
   getAccessSnapshot: async () => backend().snapshot(),
   listRoleNames: async () => [{ id: "r", name: "CEO" }],
+  listMemberRoles: async () => backend().members.map(({ userId }) => ({ userId, roleId: "r" })),
 }));
 
 beforeEach(() => {
@@ -156,12 +157,17 @@ describe("dashboards", () => {
   it("builds an anomaly detector, a cohort and a quadrant, and names what they show", async () => {
     const user = (await open("org-overview")) as User;
     await user.click(screen.getByRole("button", { name: "Create Dashboard" }));
-    const add = async (type: string, fill: (form: HTMLElement) => Promise<void>) => {
+    const add = async (
+      type: string,
+      style: string | null,
+      fill: (form: HTMLElement) => Promise<void>,
+    ) => {
       await user.click(screen.getByRole("button", { name: type }));
+      if (style) await user.click(await screen.findByRole("button", { name: style }));
       const form = await screen.findByRole("dialog", { name: /^Add / });
       await user.selectOptions(within(form).getByLabelText("Module"), "Leads");
       await waitFor(() =>
-        expect(within(form).getByLabelText("Calculation")).toHaveProperty("disabled", false),
+        expect(within(form).getAllByLabelText(/Calculation/)[0]).toHaveProperty("disabled", false),
       );
       await fill(form);
       const done = within(form).getByRole("button", { name: "Done" });
@@ -170,26 +176,32 @@ describe("dashboards", () => {
       await within(preview).findAllByRole("img", { name: /: / }, { timeout: 3000 });
       await user.click(done);
     };
-    // Nobody could say what these do, so they stay switched off instead of pretending.
-    for (const kind of ["Comparator", "Zone", "Stage"])
-      expect(screen.getByRole("button", { name: kind }).getAttribute("aria-disabled")).toBe("true");
-    await add("Anomaly Detector", async (form) => {
+    await add("Anomaly Detector", null, async (form) => {
       expect(within(form).queryByLabelText("Chart type")).toBeNull();
-      const dates = within(within(form).getByLabelText("Date and period")).getAllByRole("option");
+      const dates = within(within(form).getByLabelText("Date field")).getAllByRole("option");
       expect(dates.map((option) => option.textContent)).toContain("Created Time");
       expect(dates.map((option) => option.textContent)).not.toContain("Lead Source");
-    });
-    await add("Cohort", async (form) => {
-      await user.selectOptions(within(form).getByLabelText("Rows"), "Lead_Source");
+      // The duration has no default, and a year has too many days.
       expect(within(form).getByRole("button", { name: "Done" })).toHaveProperty("disabled", true);
-      await user.selectOptions(within(form).getByLabelText("Columns"), "Lead_Status");
+      await user.selectOptions(within(form).getByLabelText("Anomaly duration"), "this_year");
+      const daily = within(form).getByRole("option", { name: "Daily" });
+      expect(daily).toHaveProperty("disabled", true);
     });
-    await add("Quadrant", async (form) => {
+    await add("Cohort", "Standard, by group", async (form) => {
+      await user.selectOptions(within(form).getByLabelText("Cohort analysis for"), "Lead_Source");
+      expect(within(form).getByRole("button", { name: "Done" })).toHaveProperty("disabled", true);
+      await user.selectOptions(within(form).getByLabelText("Duration until"), "Modified_Time");
+      await user.selectOptions(within(form).getByLabelText("Duration interval"), "year");
+    });
+    await add("Quadrant", "Standard, points", async (form) => {
       await user.selectOptions(within(form).getByLabelText("Grouping"), "Lead_Source");
       // Twice the record count is one measure, not two.
       expect(within(form).getByRole("button", { name: "Done" })).toHaveProperty("disabled", true);
-      await user.selectOptions(within(form).getByLabelText("Calculation"), "sum");
-      await user.selectOptions(within(form).getByLabelText("Field to calculate"), "Annual_Revenue");
+      await user.selectOptions(within(form).getByLabelText("Y axis: Calculation"), "sum");
+      await user.selectOptions(
+        within(form).getByLabelText("Y axis: Field to calculate"),
+        "Annual_Revenue",
+      );
     });
     const name = screen.getByRole("textbox", { name: "Dashboard name" });
     await user.clear(name);
@@ -199,7 +211,13 @@ describe("dashboards", () => {
     const { id } = await stored();
     await open(id);
     expect(screen.getByText("Leads: Record Count by Created Time")).toBeTruthy();
-    // Cells add up to their row, rows to the whole.
+    // Cells add up to their row, but for the records the note names.
+    const outside = Number(
+      screen
+        .getByText(/outside the shown durations: \d/)
+        .textContent?.match(/durations: (\d+)/)?.[1],
+    );
+    let missing = 0;
     const table = screen.getByRole("table");
     const number = (text: string | null) => Number((text || "0").replaceAll(".", ""));
     const rows = within(table).getAllByRole("row").slice(1);
@@ -208,8 +226,11 @@ describe("dashboards", () => {
         .getAllByRole("cell")
         .map((cell) => cell.textContent);
       const shown = (row === rows.at(-1) ? cells.slice(1) : cells).map(number);
-      expect(shown.slice(0, -1).reduce((sum, value) => sum + value, 0)).toBe(shown.at(-1));
+      const sum = shown.slice(0, -1).reduce((total, value) => total + value, 0);
+      if (row !== rows.at(-1)) missing += (shown.at(-1) ?? 0) - sum;
+      else expect((shown.at(-1) ?? 0) - sum).toBe(outside);
     }
+    expect(missing).toBe(outside);
     const link = within(table).getAllByRole("link")[0] as HTMLAnchorElement;
     const params = Object.fromEntries(new URL(link.href).searchParams);
     const request = readRecordsRequest(params);
@@ -223,6 +244,131 @@ describe("dashboards", () => {
     ).toBeGreaterThan(1);
     await open(id, "tr");
     expect(within(screen.getByRole("table")).getAllByText("Toplam")).toHaveLength(2);
+  });
+
+  it("builds a zone, a comparator and a stage component by clicking", async () => {
+    const user = (await open("org-overview")) as User;
+    await user.click(screen.getByRole("button", { name: "Create Dashboard" }));
+    const start = async (type: string, style: string) => {
+      await user.click(screen.getByRole("button", { name: type }));
+      await user.click(await screen.findByRole("button", { name: style }));
+      return within(await screen.findByRole("dialog", { name: /^Add / }));
+    };
+    type Form = Awaited<ReturnType<typeof start>>;
+    const finish = async (form: Form) => {
+      const done = form.getByRole("button", { name: "Done" });
+      await waitFor(() => expect(done).toHaveProperty("disabled", false));
+      const preview = within(form.getByRole("region", { name: "Chart preview" }));
+      await preview.findAllByRole("img", { name: /: / }, { timeout: 3000 });
+      await user.click(done);
+    };
+    const ready = (element: () => HTMLElement) =>
+      waitFor(() => expect(element()).toHaveProperty("disabled", false));
+
+    const zone = await start("Zone", "Advanced, bubbles");
+    await user.selectOptions(zone.getByLabelText("Module"), "Leads");
+    await ready(() => zone.getByLabelText("X axis: Calculation"));
+    await user.selectOptions(zone.getByLabelText("X axis: Calculation"), "sum");
+    await user.selectOptions(zone.getByLabelText("X axis: Field to calculate"), "Annual_Revenue");
+    await user.selectOptions(zone.getByLabelText("Grouping"), "Lead_Source");
+    await user.click(zone.getByLabelText("Display as shortened numbers"));
+    expect(zone.getByText("Example: 1,6 K")).toBeTruthy();
+    await user.type(zone.getByLabelText("Component Name"), "Zones");
+    await finish(zone);
+
+    const comparator = await start("Comparator", "Elegant");
+    const add = () => comparator.getByRole("button", { name: /Add your first parameter/ });
+    expect(add()).toHaveProperty("disabled", true);
+    await user.click(comparator.getByRole("button", { name: /Choose what to compare/ }));
+    // The person who builds it can compare themselves too.
+    await user.click(await screen.findByRole("option", { name: /Ada Admin/ }));
+    await user.click(screen.getByRole("option", { name: /Mia Member/ }));
+    await user.keyboard("{Escape}");
+    await ready(add);
+    await user.click(add());
+    expect(comparator.getByRole("button", { name: "Done" })).toHaveProperty("disabled", true);
+    await user.type(comparator.getByLabelText("Parameter name"), "All leads");
+    await user.selectOptions(comparator.getByLabelText("Module"), "Leads");
+    await ready(() => comparator.getByRole("button", { name: "Save parameter" }));
+    await user.click(comparator.getByRole("button", { name: "Save parameter" }));
+    await user.type(comparator.getByLabelText("Component Name"), "People");
+    await finish(comparator);
+
+    const stage = await start("Stage", "Tabular");
+    await user.selectOptions(stage.getByLabelText("Module"), "Deals");
+    await ready(() => stage.getByLabelText("Define count of"));
+    await user.selectOptions(stage.getByLabelText("Define count of"), "Stage");
+    // The picklist of deals says itself what wins and loses.
+    expect(stage.getByText(/All closed won stages: Closed Won/)).toBeTruthy();
+    await user.type(stage.getByLabelText("Component Name"), "Stages");
+    await finish(stage);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    const { id } = await stored();
+    expect((await currentView(id)).components.map(({ type, style }) => [type, style])).toEqual([
+      ["zone", "advanced"],
+      ["comparator", "elegant"],
+      ["stage", "table"],
+    ]);
+    await open(id, "tr");
+    const people = within(screen.getByRole("region", { name: "People" }));
+    expect(people.getByRole("columnheader", { name: "Ada Admin" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: /Bölge [1-4]\/4$/ }).length).toBeGreaterThan(1);
+    const stages = within(screen.getByRole("region", { name: "Stages" }));
+    expect(stages.getByRole("columnheader", { name: "Durduruldu" })).toBeTruthy();
+    expect(stages.getByText(/Genel kazanma oranı/)).toBeTruthy();
+  });
+
+  it("filters one component for the person who looks, within the chosen fields", async () => {
+    const row = await createDashboard("Sources");
+    const actions = await import("@/lib/dashboards/actions");
+    const { toInput } = await import("./dashboard-editor");
+    const view = await currentView(row.id);
+    const [component] = view.components;
+    if (!component) throw new Error("No component");
+    const input = {
+      ...toInput(view),
+      access: "everyone" as const,
+      components: [{ ...component, filter: { fields: ["Lead_Source"], criteria: null } }],
+    };
+    const saved = await actions.saveDashboard("org", input, {
+      id: row.id,
+      expectedRevision: view.revision as number,
+    });
+    expect(saved.ok).toBe(true);
+    backend().signInAs("member");
+    const user = (await open(row.id)) as User;
+    const card = () => within(screen.getByRole("region", { name: "Sources" }));
+    await user.click(card().getByRole("button", { name: "Filter Sources" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /Component filter/ }));
+    // Only editors keep a filter for everybody.
+    expect(dialog.queryByRole("button", { name: /save for everyone/ })).toBeNull();
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+
+    backend().signInAs("admin");
+    const partner = { field: "Lead_Source", comparator: "equal", value: "Partner" } as const;
+    const run = (criteria: object) =>
+      actions.runDashboard("org", row.id, undefined, component.id, {
+        [component.id]: { criteria },
+      } as never);
+    const narrowed = await run(partner);
+    if (!narrowed.ok) throw new Error("Not computed");
+    expect(narrowed.value.results).toMatchObject([
+      { state: "ready", points: [{ key: "Partner" }] },
+    ]);
+    // Nobody can ask for a field the author did not offer.
+    expect(await run({ ...partner, field: "Company" })).toEqual({
+      ok: false,
+      error: { code: "validation" },
+    });
+    backend().signInAs("member");
+    // The offered fields are only those this person may see.
+    const offer = await actions.dashboardFilterFields("org", row.id, component.id);
+    expect(offer.ok && offer.value.fields.map((field) => field.apiName)).toEqual(["Lead_Source"]);
+    backend().hiddenFields.add("Leads.Lead_Source");
+    const hidden = await actions.dashboardFilterFields("org", row.id, component.id);
+    expect(hidden.ok && hidden.value.fields).toEqual([]);
   });
 
   it("stores moving, resizing, copying and deleting components", async () => {

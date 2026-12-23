@@ -1,24 +1,21 @@
 "use client";
 
-import type {
-  DashboardComponent,
-  DashboardComponentType,
-  DashboardMeasure,
+import {
+  COHORT_PERIODS,
+  type DashboardComponent,
+  type DashboardComponentType,
+  type DashboardMeasure,
+  type DashboardStages,
+  type DashboardStyle,
+  isFilterField,
+  isSingleValue,
+  stylesOf,
 } from "@crm/core/dashboards/types";
 import { isReportDate } from "@crm/core/definitions/report-fields";
 import { REPORT_CHART_TYPES } from "@crm/core/definitions/types";
-import type { FieldDefinition } from "@crm/core/records";
-import { useEffect, useId, useRef, useState } from "react";
+import type { Criteria } from "@crm/core/records";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
-import {
-  type CriteriaDraft,
-  criteriaFromDraft,
-  draftFromCriteria,
-  EMPTY_CRITERIA,
-  isDraftComplete,
-} from "@/components/records/criteria/criteria-draft";
-import { CriteriaEditor } from "@/components/records/criteria/criteria-editor";
-import type { ValueUser } from "@/components/records/criteria/value-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DecimalField, type DecimalValue } from "@/components/ui/decimal-field";
@@ -29,6 +26,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { REPORT_MODULES } from "@/modules/reports/report-actions";
+import { AnomalyFields } from "./anomaly-fields";
 import {
   FormRow,
   GroupingFields,
@@ -37,37 +35,137 @@ import {
   OrderFields,
   useFieldChoices,
 } from "./chart-fields";
+import { CohortFields } from "./cohort-fields";
+import { ComparatorFields, newComparison } from "./comparator-fields";
 import { ComponentView } from "./component-view";
+import {
+  CriteriaPart,
+  FilterFieldsChoice,
+  isUsableCriteria,
+  type Patch,
+  ShortNumberFields,
+  useModuleFields,
+} from "./form-parts";
+import { type MeasureSlot, measureSlots, styleLabel } from "./labels";
 import { PeriodSelect } from "./period-select";
-import type { ComponentResult, DashboardActions, ReportSourceOption } from "./port";
+import { CategoryFields, PlaneFields } from "./plane-fields";
+import type { ComponentResult, DashboardActions, ReportSourceOption, ShareSubjects } from "./port";
+import { StageFields } from "./stage-fields";
 
 export const CHART_TYPES = REPORT_CHART_TYPES;
 const PREVIEW_DELAY = 400;
-const isSingle = (type: DashboardComponentType) => type === "kpi" || type === "target";
 const newId = () => crypto.randomUUID();
 
-export function newComponent(type: DashboardComponentType): DashboardComponent {
+const CREATED = "Created_Time";
+/** What starts over with the module: fields of the old one mean nothing in the new one. */
+function freshParts(
+  type: DashboardComponentType,
+  style: DashboardStyle | undefined,
+  module: string,
+): Patch {
+  const plane = type === "quadrant" || type === "zone";
+  const dated = module !== "" && (type === "anomaly" || (type === "cohort" && style === "basic"));
   return {
-    id: newId(),
-    type,
-    title: "",
-    reportId: null,
-    module: "",
     criteria: null,
     measure: { function: "count" },
-    dateField: "Created_Time",
-    grouping: null,
-    ...(type === "quadrant" ? { second: { function: "count" } } : {}),
-    order: "group",
-    limit: null,
-    period: null,
-    compare: false,
-    target: null,
-    rows: [],
-    width: type === "kpi" ? 3 : type === "cohort" ? 12 : 6,
-    height: type === "kpi" ? 2 : 3,
+    dateField: CREATED,
+    // The date everything has is a start for finding unusual periods.
+    grouping: dated ? { field: CREATED, direction: "asc", unit: "month" } : null,
+    breakdown: undefined,
+    second: plane ? { function: "count" } : undefined,
+    size: plane && style === "advanced" ? { function: "count" } : undefined,
+    borders: undefined,
+    categories: undefined,
+    elapsed:
+      type === "cohort"
+        ? { from: CREATED, to: "", unit: "day", first: 1, last: COHORT_PERIODS }
+        : undefined,
+    against: undefined,
+    metrics: undefined,
+    ratio: undefined,
+    split: undefined,
+    stages: type === "stage" ? { field: "", won: [], lost: [], days: 1 } : undefined,
+    filter: undefined,
   };
 }
+/** Leaves out the optional parts a patch takes away. */
+function patched(component: DashboardComponent, patch: Patch): DashboardComponent {
+  const next = { ...component, ...patch };
+  return Object.fromEntries(
+    Object.entries(next).filter(([, value]) => value !== undefined),
+  ) as unknown as DashboardComponent;
+}
+
+export function newComponent(
+  type: DashboardComponentType,
+  style: DashboardStyle | undefined = stylesOf(type)[0],
+): DashboardComponent {
+  const wide = type === "cohort" || type === "comparator" || type === "stage";
+  return patched(
+    {
+      id: newId(),
+      type,
+      title: "",
+      reportId: null,
+      module: "",
+      criteria: null,
+      measure: { function: "count" },
+      dateField: CREATED,
+      grouping: null,
+      order: "group",
+      limit: null,
+      period: null,
+      compare: false,
+      target: null,
+      rows: [],
+      width: type === "kpi" ? 3 : wide ? 12 : 6,
+      height: type === "kpi" ? 2 : 3,
+    },
+    {
+      ...freshParts(type, style, ""),
+      style,
+      ...(type === "comparator" ? { comparison: newComparison("users") } : {}),
+    },
+  );
+}
+/** The same component in another look, with the parts that look needs. */
+function withStyle(
+  component: DashboardComponent,
+  style: DashboardStyle,
+  isDate: (field: string) => boolean,
+): Patch {
+  const { type, grouping, categories, size, metrics } = component;
+  const advanced = style === "advanced";
+  if (type === "quadrant" || type === "zone")
+    return { style, size: advanced ? (size ?? { function: "count" }) : undefined };
+  if (type !== "cohort") return { style };
+  const fits = !grouping || advanced || (style === "basic") === isDate(grouping.field);
+  return {
+    style,
+    metrics: advanced ? metrics : undefined,
+    ...(fits ? {} : { grouping: null }),
+    categories: fits ? categories : undefined,
+  };
+}
+
+/** Values a number field of the form holds while nothing usable is typed. */
+const isTyped = (list: readonly number[]) => list.every((value) => Number.isFinite(value));
+const ascends = (list: readonly number[]) =>
+  isTyped(list) && list.every((value, index) => index === 0 || value > (list[index - 1] as number));
+const areCategoriesReady = (list: NonNullable<DashboardComponent["categories"]>) =>
+  new Set(list.map(({ name }) => name.trim())).size === list.length &&
+  list.every(
+    (item) =>
+      item.name.trim() !== "" &&
+      ("values" in item
+        ? item.values.length > 0
+        : (item.from !== null || item.to !== null) &&
+          isTyped([item.from ?? 0, item.to ?? 0]) &&
+          (item.from === null || item.to === null || item.from < item.to)),
+  );
+const areStagesReady = ({ field, won, lost, days, eachDays }: DashboardStages) =>
+  field !== "" && won.length + lost.length > 0 && isTyped([days, ...Object.values(eachDays ?? {})]);
+
 export const copyComponent = (component: DashboardComponent, title: string) => ({
   ...component,
   id: newId(),
@@ -136,6 +234,8 @@ export function ComponentDialog({
   fromReport = false,
   reports,
   modules = REPORT_MODULES,
+  people,
+  roles,
   actions,
   onDone,
   onCancel,
@@ -145,6 +245,9 @@ export function ComponentDialog({
   fromReport?: boolean;
   reports: readonly ReportSourceOption[];
   modules?: readonly string[];
+  /** Who a comparator can put side by side. */
+  people: ShareSubjects["users"];
+  roles: ShareSubjects["roles"];
   actions: Pick<DashboardActions, "fields" | "preview">;
   onDone(component: DashboardComponent): void;
   onCancel(): void;
@@ -154,91 +257,105 @@ export function ComponentDialog({
   const format = useFormat();
   const titleId = useId();
   const [draft, setDraft] = useState(initial);
-  /** Null: stored conditions are nested and stay as they are. */
-  const [criteria, setCriteria] = useState<CriteriaDraft | null>(() =>
-    draftFromCriteria(initial.criteria, format.timeZone),
-  );
   const [limit, setLimit] = useState<DecimalValue>(initial.limit);
   const [target, setTarget] = useState<DecimalValue>(initial.target);
-  const [fields, setFields] = useState<readonly FieldDefinition[]>([]);
-  const [users, setUsers] = useState<readonly ValueUser[]>([]);
-  const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [dated, setDated] = useState(initial.period !== null);
+  /** Parts of the form with conditions somebody has not finished. */
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const onIncomplete = useCallback(
+    (key: string, incomplete: boolean) =>
+      setPending((current) => {
+        if (current.has(key) === incomplete) return current;
+        const next = new Set(current);
+        if (incomplete) next.add(key);
+        else next.delete(key);
+        return next;
+      }),
+    [],
+  );
   const [preview, setPreview] = useState<ComponentResult | "error" | undefined>();
   const latest = useRef(0);
 
-  const { module, measure, grouping, type, breakdown, second } = draft;
+  const { module, measure, grouping, type, breakdown, second, elapsed, stages, comparison } = draft;
   const isChart = (CHART_TYPES as readonly string[]).includes(type);
   const useReport = fromReport || draft.reportId !== null;
-  const single = isSingle(type);
+  const single = isSingleValue(type);
   const monitor = type === "monitor";
-  const update = (patch: Partial<DashboardComponent>) =>
-    setDraft((current) => ({ ...current, ...patch }));
+  const comparator = type === "comparator";
+  const stage = type === "stage";
+  const plane = type === "quadrant" || type === "zone";
+  /** One module and one measure, as most kinds have. */
+  const simple = !monitor && !comparator;
+  const update = (patch: Patch) => setDraft((current) => patched(current, patch));
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the list of a module is read once.
-  useEffect(() => {
-    if (!module || monitor) return;
-    let active = true;
-    setStatus("loading");
-    setFields([]);
-    actions
-      .fields(module)
-      .then((result) => {
-        if (!active) return;
-        if (result.ok) {
-          setFields(result.value.fields);
-          setUsers(result.value.users);
-        }
-        setStatus(result.ok ? "idle" : "error");
-      })
-      .catch(() => active && setStatus("error"));
-    return () => {
-      active = false;
-    };
-  }, [module]);
-
+  /** Every line of a comparator may count another module; fields are shared only within one. */
+  const shared = !comparator || comparison?.by === "picklist" || draft.rows.length > 0;
+  const own = useModuleFields(
+    actions,
+    monitor || !shared || draft.rows.some((row) => row.module !== module) ? "" : module,
+  );
+  const { fields, users, status } = own;
+  const other = useModuleFields(actions, draft.ratio?.module ?? "");
   const { labelOf, find, byLabel, options } = useFieldChoices(module, fields);
 
-  /** A new module starts over: fields of the old one mean nothing in it. */
   const chooseModule = (next: string, reportId: string | null = null) => {
-    update({
-      module: next,
-      reportId,
-      criteria: null,
-      measure: { function: "count" },
-      dateField: "Created_Time",
-      // The date everything has is a start for finding unusual periods.
-      grouping:
-        type === "anomaly" && next
-          ? { field: "Created_Time", direction: "asc", unit: "month" }
-          : null,
-      ...(type === "quadrant" ? { second: { function: "count" } } : {}),
-    });
-    setDraft(({ breakdown: _, ...kept }) => kept);
-    setCriteria(EMPTY_CRITERIA);
+    update({ module: next, reportId, ...freshParts(type, draft.style, next) });
+    setPending(new Set());
+    if (stage) setDated(false);
   };
 
   const numberOr = (value: DecimalValue, accepts: (value: number) => boolean) =>
     value === null || (typeof value === "number" && accepts(value));
-  const limitOk = isChartLimit(limit);
-  const targetOk = numberOr(target, (n) => n > 0);
+  const isKnown = (shown: DashboardMeasure | undefined, list = fields) =>
+    shown === undefined ||
+    shown.function === "count" ||
+    list.some(({ apiName }) => apiName === shown.field);
+  const usable = (criteria: Criteria | null, list = fields) =>
+    isUsableCriteria(criteria, list, format.timeZone);
+  const sameMeasures = plane && JSON.stringify(second) === JSON.stringify(measure);
+  const { ratio, against, metrics = [], borders, short, filter } = draft;
+  const slots = monitor || type === "anomaly" ? [] : measureSlots(draft);
+  const parametersReady =
+    comparator &&
+    draft.rows.length > 0 &&
+    (comparison?.values.length ?? 0) >= 2 &&
+    (comparison?.by !== "picklist" || comparison.field !== "");
+  const measuresReady =
+    module !== "" &&
+    status === "idle" &&
+    fields.length > 0 &&
+    (!useReport || draft.reportId !== null) &&
+    [measure, second, draft.size, against?.measure, ...metrics.map((item) => item.measure)].every(
+      (item) => isKnown(item),
+    ) &&
+    [draft.criteria, against?.criteria ?? null, ...metrics.map((item) => item.criteria)].every(
+      (item) => usable(item),
+    ) &&
+    (single || stage || find(grouping?.field) !== undefined) &&
+    // The same grouping or number twice says nothing.
+    (type !== "cohort" ||
+      (elapsed
+        ? find(elapsed.from) !== undefined && find(elapsed.to) !== undefined
+        : find(breakdown?.field) !== undefined && breakdown?.field !== grouping?.field)) &&
+    !sameMeasures &&
+    (!borders || (ascends(borders.x) && ascends(borders.y))) &&
+    (!draft.categories || areCategoriesReady(draft.categories)) &&
+    (!stages || (find(stages.field) !== undefined && areStagesReady(stages))) &&
+    // Older detectors work without a duration; new ones say what they judge.
+    (type !== "anomaly" || draft.period !== null || !isNew) &&
+    (!draft.split || find(draft.split.field) !== undefined) &&
+    (!ratio ||
+      (other.fields.length > 0 &&
+        isKnown(ratio.measure, other.fields) &&
+        usable(ratio.criteria, other.fields))) &&
+    isChartLimit(limit) &&
+    numberOr(target, (n) => n > 0);
   const complete =
     monitor ||
-    (module !== "" &&
-      status === "idle" &&
-      fields.length > 0 &&
-      (!useReport || draft.reportId !== null) &&
-      (measure.function === "count" || find(measure.field) !== undefined) &&
-      (single || find(grouping?.field) !== undefined) &&
-      // The same grouping or number twice says nothing.
-      (type !== "cohort" ||
-        (find(breakdown?.field) !== undefined && breakdown?.field !== grouping?.field)) &&
-      (type !== "quadrant" ||
-        (second !== undefined &&
-          (second.function === "count" || find(second.field) !== undefined) &&
-          JSON.stringify(second) !== JSON.stringify(measure))) &&
-      (criteria === null || isDraftComplete(criteria, fields)) &&
-      limitOk &&
-      targetOk);
+    (pending.size === 0 &&
+      (comparator ? parametersReady : measuresReady) &&
+      (!filter || filter.fields.length > 0) &&
+      (!short || short.measures.some((slot) => slots.some((item) => item.slot === slot))));
   const measureText = (shown: DashboardMeasure = measure) => {
     const field = shown.function === "count" ? undefined : find(shown.field);
     return shown.function === "count" || !field
@@ -246,6 +363,9 @@ export function ComponentDialog({
       : t(`reports.aggregate.${shown.function}`, { field: labelOf(field) });
   };
   const autoTitle = () => {
+    if (comparator) return draft.rows.map((row) => row.title).join(", ");
+    const steps = find(stages?.field);
+    if (steps) return `${display.getModulePlural(module)}: ${labelOf(steps)}`;
     const by = single ? undefined : find(grouping?.field);
     const across = find(breakdown?.field);
     return by
@@ -258,11 +378,21 @@ export function ComponentDialog({
   const finished: DashboardComponent = {
     ...draft,
     title: draft.title.trim() || (complete && !monitor ? autoTitle().slice(0, 255) : ""),
-    criteria: criteria ? criteriaFromDraft(criteria) : draft.criteria,
     grouping: single ? null : grouping,
     compare: type === "kpi" && draft.compare,
     limit: single || typeof limit !== "number" ? null : limit,
     target: type === "target" && typeof target === "number" ? target : null,
+    ...(draft.categories
+      ? { categories: draft.categories.map((item) => ({ ...item, name: item.name.trim() })) }
+      : {}),
+    ...(short
+      ? {
+          short: {
+            ...short,
+            measures: short.measures.filter((at) => slots.some((item) => item.slot === at)),
+          },
+        }
+      : {}),
   };
 
   // Everything but the title changes the numbers or the drawing.
@@ -286,6 +416,38 @@ export function ComponentDialog({
     return () => clearTimeout(timer);
   }, [asked]);
 
+  const part = { draft, fields, users, onChange: update, onIncomplete };
+  const conditions = simple && fields.length > 0 && (
+    <CriteriaPart
+      key={`criteria ${module}`}
+      module={module}
+      fields={fields}
+      users={users}
+      criteria={draft.criteria}
+      onChange={(criteria, ready) => {
+        onIncomplete("own", !ready);
+        if (ready) update({ criteria });
+      }}
+    />
+  );
+  /** Names of the measures by their place, for shortened numbers. */
+  const slotLabel = ({ slot, measure: shown }: MeasureSlot) =>
+    comparator
+      ? (draft.rows[slot]?.title ?? "")
+      : plane
+        ? t(
+            slot === 0
+              ? "dashboards.form.yMeasure"
+              : slot === 1
+                ? "dashboards.form.xMeasure"
+                : "dashboards.form.size",
+          )
+        : type === "cohort" && slot > 1
+          ? t("dashboards.form.metric", { count: slot - 1 })
+          : slot === 1
+            ? t("dashboards.form.againstMeasure")
+            : measureText(shown);
+  const styles = type === "cohort" && !elapsed ? [] : stylesOf(type);
   const typeLabel = t(`dashboards.types.${type}`);
   return (
     <TopAlignedModal
@@ -318,7 +480,7 @@ export function ComponentDialog({
               </div>
             </FormRow>
             {monitor && <p className="text-text-muted">{t("dashboards.form.monitorHint")}</p>}
-            {!monitor && useReport && (
+            {simple && useReport && (
               <FormRow label={t("dashboards.form.report")}>
                 <select
                   className={controlClass}
@@ -341,7 +503,7 @@ export function ComponentDialog({
                 </span>
               </FormRow>
             )}
-            {!monitor && !useReport && (
+            {simple && !useReport && (
               <FormRow label={t("dashboards.form.module")}>
                 <select
                   className={controlClass}
@@ -360,95 +522,149 @@ export function ComponentDialog({
                 </select>
               </FormRow>
             )}
-            {!monitor && (
+            {comparator && (
+              <ComparatorFields
+                draft={draft}
+                own={own}
+                modules={modules}
+                people={people}
+                roles={roles}
+                actions={actions}
+                measureText={(row) =>
+                  `${display.getModulePlural(row.module)}, ${
+                    row.measure.function === "count"
+                      ? t("dashboards.count")
+                      : t(`reports.function.${row.measure.function}`)
+                  }`
+                }
+                onChange={update}
+                onIncomplete={onIncomplete}
+              />
+            )}
+            {stage && (
+              <StageFields
+                key={`stage ${module}`}
+                draft={draft}
+                fields={fields}
+                dated={dated}
+                onDated={setDated}
+                onChange={update}
+              />
+            )}
+            {type === "anomaly" && (
               <>
-                <MeasureFields
-                  module={module}
-                  fields={fields}
-                  measure={measure}
-                  onChange={(next) => update({ measure: next })}
+                <AnomalyFields
+                  {...part}
+                  key={`anomaly ${module}`}
+                  second={other}
+                  modules={modules}
                 />
-                {type === "quadrant" && (
-                  <MeasureFields
-                    label={t("dashboards.form.second")}
-                    module={module}
-                    fields={fields}
-                    measure={draft.second ?? { function: "count" }}
-                    onChange={(next) => update({ second: next })}
-                  />
-                )}
-                {type === "anomaly" && (
-                  <GroupingFields
-                    label={t("dashboards.form.dates")}
-                    module={module}
-                    fields={fields}
-                    grouping={grouping}
-                    accepts={isReportDate}
-                    onChange={(next) => update({ grouping: next, dateField: next.field })}
-                  />
-                )}
-                {!single && type !== "anomaly" && (
-                  <>
-                    <GroupingFields
-                      {...(type === "cohort" ? { label: t("dashboards.form.rows") } : {})}
-                      module={module}
-                      fields={fields}
-                      grouping={grouping}
-                      onChange={(next) => update({ grouping: next })}
-                    />
-                    {type === "cohort" && (
-                      <GroupingFields
-                        label={t("dashboards.form.columns")}
-                        module={module}
-                        fields={fields}
-                        grouping={breakdown ?? null}
-                        onChange={(next) => update({ breakdown: next })}
-                      />
-                    )}
-                    <OrderFields
-                      order={draft.order}
-                      grouping={grouping}
-                      limit={limit}
-                      onChange={update}
-                      onLimit={setLimit}
-                    />
-                  </>
-                )}
-                {(type === "anomaly" || type === "cohort" || type === "quadrant") && (
-                  <p className="text-sm text-text-muted">{t(`dashboards.form.${type}Hint`)}</p>
-                )}
-                {type === "target" && (
-                  <FormRow label={t("dashboards.form.target")}>
-                    <DecimalField
-                      label={t("dashboards.form.target")}
-                      hideLabel
-                      value={target}
-                      minValue={0}
-                      onChange={setTarget}
-                    />
-                  </FormRow>
-                )}
+                <p className="text-sm text-text-muted">{t("dashboards.form.anomalyHint")}</p>
               </>
             )}
-            <FormRow label={t("dashboards.period")}>
-              <PeriodSelect
-                label={t("dashboards.period")}
-                emptyLabel={t("dashboards.noPeriod")}
-                value={draft.period}
-                onChange={(period) => update({ period })}
+            {elapsed && (
+              <CohortFields {...part} key={`cohort ${module}`}>
+                {conditions}
+              </CohortFields>
+            )}
+            {plane && (
+              <>
+                <PlaneFields {...part} key={`${module} ${type}`} />
+                <GroupingFields
+                  module={module}
+                  fields={fields}
+                  grouping={grouping}
+                  onChange={(next) =>
+                    update({
+                      grouping: next,
+                      ...(next.field === grouping?.field ? {} : { categories: undefined }),
+                    })
+                  }
+                />
+                <CategoryFields {...part} key={`category ${grouping?.field}`} />
+                {sameMeasures && module && (
+                  <p role="status" className="text-sm">
+                    {t("dashboards.form.sameMeasures")}
+                  </p>
+                )}
+                <p className="text-sm text-text-muted">
+                  {t(type === "zone" ? "dashboards.form.zoneHint" : "dashboards.form.quadrantHint")}
+                </p>
+              </>
+            )}
+            {simple && !stage && !plane && !elapsed && type !== "anomaly" && (
+              <MeasureFields
+                module={module}
+                fields={fields}
+                measure={measure}
+                onChange={(next) => update({ measure: next })}
               />
-              {!monitor && type !== "anomaly" && (
-                <select
-                  className={controlClass}
-                  aria-label={t("dashboards.form.dateField")}
-                  disabled={!fields.length}
-                  value={draft.dateField}
-                  onChange={(event) => update({ dateField: event.target.value })}
-                >
-                  {options(byLabel((field) => isReportDate(field)))}
-                </select>
+            )}
+            {(isChart || breakdown) && (
+              <GroupingFields
+                {...(breakdown ? { label: t("dashboards.form.rows") } : {})}
+                module={module}
+                fields={fields}
+                grouping={grouping}
+                onChange={(next) => update({ grouping: next })}
+              />
+            )}
+            {breakdown && (
+              <>
+                <GroupingFields
+                  label={t("dashboards.form.columns")}
+                  module={module}
+                  fields={fields}
+                  grouping={breakdown}
+                  onChange={(next) => update({ breakdown: next })}
+                />
+                <p className="text-sm text-text-muted">{t("dashboards.form.cohortHint")}</p>
+              </>
+            )}
+            {(isChart || breakdown || initial.limit !== null) && !single && (
+              <OrderFields
+                order={draft.order}
+                grouping={grouping}
+                limit={limit}
+                onChange={update}
+                onLimit={setLimit}
+              />
+            )}
+            {type === "target" && (
+              <FormRow label={t("dashboards.form.target")}>
+                <DecimalField
+                  label={t("dashboards.form.target")}
+                  hideLabel
+                  value={target}
+                  minValue={0}
+                  onChange={setTarget}
+                />
+              </FormRow>
+            )}
+            {type !== "anomaly" &&
+              !stage &&
+              comparison?.by !== "time" &&
+              comparison?.by !== "custom" && (
+                <FormRow label={t("dashboards.period")}>
+                  <PeriodSelect
+                    label={t("dashboards.period")}
+                    emptyLabel={t("dashboards.noPeriod")}
+                    value={draft.period}
+                    onChange={(period) => update({ period })}
+                  />
+                  {simple && (
+                    <select
+                      className={controlClass}
+                      aria-label={t("dashboards.form.dateField")}
+                      disabled={!fields.length}
+                      value={draft.dateField}
+                      onChange={(event) => update({ dateField: event.target.value })}
+                    >
+                      {options(byLabel((field) => isReportDate(field)))}
+                    </select>
+                  )}
+                </FormRow>
               )}
-            </FormRow>
             {type === "kpi" && (
               <FormRow label="">
                 <Checkbox
@@ -458,33 +674,22 @@ export function ComponentDialog({
                 />
               </FormRow>
             )}
-            {!monitor && fields.length > 0 && (
-              <section
-                aria-label={t("modules.observedFlows.criteriaFilter")}
-                className="space-y-3 rounded border border-border p-4"
-              >
-                <h3 className="font-semibold">{t("modules.observedFlows.criteriaFilter")}</h3>
-                {criteria ? (
-                  <CriteriaEditor
-                    module={module}
-                    fields={fields}
-                    users={users}
-                    draft={criteria}
-                    onChange={setCriteria}
-                  />
-                ) : (
-                  <>
-                    <p>{t("modules.definitionWrites.complexFilter")}</p>
-                    <Button
-                      variant="secondary"
-                      size="compact"
-                      onPress={() => setCriteria(EMPTY_CRITERIA)}
-                    >
-                      {t("reports.builder.replaceFilters")}
-                    </Button>
-                  </>
-                )}
-              </section>
+            {!elapsed && conditions}
+            {slots.length > 0 && (
+              <ShortNumberFields
+                short={short}
+                measures={slots.map((slot) => ({ slot: slot.slot, label: slotLabel(slot) }))}
+                onChange={(next) => update({ short: next })}
+              />
+            )}
+            {!monitor && (!ratio || ratio.module === module) && (
+              <FilterFieldsChoice
+                module={module}
+                fields={fields}
+                filter={filter}
+                accepts={isFilterField}
+                onChange={(next) => update({ filter: next })}
+              />
             )}
           </div>
           <div className="lg:col-span-2">
@@ -502,11 +707,32 @@ export function ComponentDialog({
                 ))}
               </select>
             )}
+            {styles.length > 0 && (
+              <select
+                className={`${controlClass} mb-4 block`}
+                aria-label={t("dashboards.styles.label")}
+                value={draft.style ?? styles[0]}
+                onChange={(event) =>
+                  update(
+                    withStyle(draft, event.target.value as DashboardStyle, (name) => {
+                      const field = find(name);
+                      return field !== undefined && isReportDate(field);
+                    }),
+                  )
+                }
+              >
+                {styles.map((style) => (
+                  <option key={style} value={style}>
+                    {styleLabel(type, style, t)}
+                  </option>
+                ))}
+              </select>
+            )}
             <section
               aria-label={t("modules.observedFlows.chartPreview")}
               className="flex h-80 flex-col rounded border border-border p-4"
             >
-              {!module && !monitor ? (
+              {!module && simple ? (
                 <p className="m-auto text-center text-text-muted">
                   {t("modules.observedFlows.selectAModuleToDisplayAVisualPreview")}
                 </p>
