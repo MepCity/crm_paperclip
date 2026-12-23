@@ -78,6 +78,7 @@ import type {
   RecordId,
   RecordInput,
   RecordReader,
+  RecordScanner,
   RecordService,
   RecordViewReader,
   RecordWriteOptions,
@@ -665,6 +666,7 @@ export type FixtureRecordService = RecordService &
   > &
   ModuleMetadataReader &
   RecordReader &
+  RecordScanner &
   RecordViewReader & {
     readonly attachmentLifecycle: AttachmentLifecycle;
     readonly history: RecordHistoryService;
@@ -720,6 +722,7 @@ const FIXTURE_SERVICE_SHAPE = {
   list: "call",
   readAll: "call",
   openView: "call",
+  scan: "call",
   count: "call",
   summarize: "call",
   get: "call",
@@ -4055,6 +4058,24 @@ export function createFixtureRecordService(
             yield record;
             const wait = turn();
             if (wait) await wait;
+          }
+        },
+      };
+    },
+    async scan(module, { ids } = {}) {
+      assertWebformCanRead();
+      assertCadenceCanAccess(module);
+      bundleFor(module);
+      assertModuleView(await accessFor(), module);
+      const { read } = await listReader(module, { viewId: "" }, false);
+      const { records } = moduleStore(module);
+      const wanted = ids ? [...ids] : [...records.keys()];
+      wanted.sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+      return {
+        *[Symbol.iterator]() {
+          for (const id of wanted) {
+            const stored = records.get(id);
+            yield (stored && read(stored)) ?? null;
           }
         },
       };

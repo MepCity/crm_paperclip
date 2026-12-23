@@ -84,7 +84,12 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
 };
 
 /** Pages that no permission of a profile opens to anybody but administrators. */
-const ADMINISTRATOR_PAGES: readonly string[] = ["functions", "schedules", "variables"];
+const ADMINISTRATOR_PAGES: readonly string[] = [
+  "functions",
+  "schedules",
+  "variables",
+  "queries",
+];
 
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
 export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
@@ -547,6 +552,14 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell.variables,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/crmvariables`,
+    match: "prefix",
+    group: "Developer Hub",
+  },
+  {
+    id: "queries",
+    label: english.shell.queries,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/queries`,
     match: "prefix",
     group: "Developer Hub",
   },

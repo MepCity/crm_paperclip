@@ -16,6 +16,7 @@ import { resolveLanguage } from "@/i18n/resolve-language";
 import { noteSettings } from "@/server/audit-log/record";
 import { jobQueue } from "@/server/automation/queue";
 import { inWords } from "@/server/developer/problems";
+import { queryFromCode } from "@/server/developer/queries";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { errorLocalizer } from "./api/error-language";
 import { getAutomation } from "./automation";
@@ -47,6 +48,7 @@ const tools: FunctionTools = {
       await noteSettings(ctx, { area: "variables", action: "updated", targetId: id, targetName });
     return variableForCode(ctx, name);
   },
+  query: queryFromCode,
 };
 
 /** The sentence and field messages the person who runs the code would see in a form. */

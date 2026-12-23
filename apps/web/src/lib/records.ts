@@ -14,6 +14,7 @@ import type {
   RecordLinkService,
   RecordReader,
   RecordService,
+  RecordScanner,
   RecordViewReader,
   TagService,
 } from "@crm/core/records";
@@ -73,7 +74,7 @@ export function getRecordService(
     /** Set while a member takes a transition: the write it allows and the access it lends. */
     blueprint?: TransitionRecordsOptions;
   } = {},
-): RecordService & ModuleMetadataReader & RecordReader & RecordViewReader {
+): RecordService & ModuleMetadataReader & RecordReader & RecordScanner & RecordViewReader {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
     ...(layoutRules === undefined ? {} : { layoutRules }),

@@ -70,6 +70,7 @@ const LIBRARY = `(function (hostLog, hostCall, limits) {
     create: (module, fields) => call("create", module, fields),
     update: (module, id, fields) => call("update", module, id, fields),
     getVariable: (name) => call("getVariable", name),
+    query: (name, params) => call("query", name, params ?? {}),
     setVariable: (name, value) => call("setVariable", name, value ?? null),
   }));
   fixed("log", log);

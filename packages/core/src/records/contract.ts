@@ -241,6 +241,19 @@ export interface RecordViewReader {
   ): Promise<AsyncIterable<RecordData> & { total: number }>;
 }
 
+/** Many records of a module one after the other, for work that looks at each of them once. */
+export interface RecordScanner {
+  /**
+   * Every record the person may see, without the fields hidden from them, by rising id; with `ids`
+   * those records alone. Null stands for a record that is not theirs to see, so that the loop can
+   * let other work in between; reading stops with the loop.
+   */
+  scan(
+    module: ModuleApiName,
+    query?: { ids?: ReadonlySet<string> },
+  ): Promise<Iterable<RecordData | null>>;
+}
+
 export interface RecordData {
   id: RecordId;
   /** Keys are field API names, including owner and creation/modification fields. */

@@ -111,6 +111,8 @@
     "./functions/model": "./src/functions/model.ts",
     "./functions/recurrence": "./src/functions/recurrence.ts",
     "./functions/runner": "./src/functions/runner.mjs",
+    "./queries": "./src/queries/index.ts",
+    "./queries/model": "./src/queries/model.ts",
     "./variables": "./src/variables/index.ts",
     "./variables/model": "./src/variables/model.ts",
     "./report-schedules": "./src/report-schedules.ts",

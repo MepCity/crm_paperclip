@@ -45,9 +45,11 @@ const query = z.strictObject({
     .default(FUNCTION_LIMITS.perPage),
 });
 const plainValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+type PlainValue = z.infer<typeof plainValue>;
 const requestSchema = z.union([
   z.tuple([z.literal("getVariable"), name]),
   z.tuple([z.literal("setVariable"), name, plainValue]),
+  z.tuple([z.literal("query"), name, z.record(name, z.union([plainValue, z.array(plainValue)]))]),
   z.tuple([z.literal("get"), name, id]),
   z.tuple([z.literal("search"), name, query]),
   z.tuple([z.literal("create"), name, fields]),
@@ -59,6 +61,12 @@ type Request = z.infer<typeof requestSchema>;
 export interface FunctionTools {
   getVariable: (ctx: OrgContext, name: string) => Promise<unknown>;
   setVariable: (ctx: OrgContext, name: string, value: unknown) => Promise<unknown>;
+  /** A stored query, answered with the rights of the person. */
+  query: (
+    ctx: OrgContext,
+    name: string,
+    params: Record<string, PlainValue | PlainValue[]>,
+  ) => Promise<unknown>;
 }
 
 export interface ErrorForCode {
@@ -87,6 +95,8 @@ async function perform(
       return tools?.getVariable(ctx, request[1]);
     case "setVariable":
       return tools?.setVariable(ctx, request[1], request[2]);
+    case "query":
+      return tools?.query(ctx, request[1], request[2]);
     case "get":
       return plain(await records.get(request[1], request[2]));
     case "create":

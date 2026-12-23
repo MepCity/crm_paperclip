@@ -33,3 +33,20 @@ Developer Hub. What was neither seen nor documented is marked "guess".
 - Deleting or renaming one warns with the functions and templates that name it (a search in their
   text), and does not refuse (guess).
 - Open: texts of workflow rules and web hooks do not know variables.
+
+## Queries
+
+- The text is the query language of the reference: `SELECT … FROM … WHERE … GROUP BY … ORDER BY …
+  LIMIT …`, with `{{name}}` for a value given at the run. Our own parser turns it into a tree of plain
+  values; the record engine answers the tree. **No part of a text becomes SQL.** A simple text can
+  be edited as a form too; the text is what is stored.
+- A query runs with the rights of the person who tests it or whom the function runs for, for every
+  record and every field, on related modules too. A field somebody may not see is an unknown field:
+  the message does not tell that it exists.
+- Limits: 5 seconds, 2,000 rows (200 without `LIMIT`), 1 MB, 50 fields, 25 conditions, two related
+  modules by a path such as `Account_Name.Industry`, 200 queries for an organization, two runs at a
+  time. The runner gives way to other requests every few milliseconds, also over 50,000 records.
+- Conditions meet empty values as the filters of lists do: `!=`, `not in` and `not like` are true for
+  them. Empty values come last in every order (guess). Sums of money are in the home currency.
+- `crm.query("Api_Name", { name: value })` reads in a function and counts as one record request.
+- Only administrators keep queries. Other databases as a source are not offered.

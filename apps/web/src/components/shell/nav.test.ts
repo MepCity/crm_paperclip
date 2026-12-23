@@ -261,6 +261,7 @@ describe("settingsNav", () => {
       "google-extensions",
       "functions",
       "variables",
+      "queries",
     ]);
     const [general, members] = settingsNav;
     const calendarBooking = settingsNav.find((link) => link.id === "calendar-booking");

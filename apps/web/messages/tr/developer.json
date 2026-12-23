@@ -91,7 +91,7 @@
     "back": "Sorgular",
     "mode": "Yazma biçimi",
     "modes": {
-      "form": "Form",
+      "form": "Form ile",
       "text": "Sorgu metni"
     },
     "textOnly": "Bu metin formda gösterilemez; metin olarak düzenleyin.",
