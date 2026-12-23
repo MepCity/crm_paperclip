@@ -68,6 +68,7 @@ function validateField(
   value: FieldValue | undefined,
   label: string,
   texts: ValidationTexts,
+  saved?: FieldValue,
 ): string | undefined {
   if (skippedField(field)) return undefined;
   const normalized = normalizeFormValue(field, value);
@@ -78,12 +79,15 @@ function validateField(
   // Typed text that was never matched to a record must not be dropped by the save.
   if (field.dataType === "lookup" && typeof normalized === "string") return texts.lookup(label);
 
-  if (field.dataType === "email") {
+  // Like the server: a value stored before a rule existed never blocks an edit of another field.
+  const untouched = saved !== undefined && textValue(value) === textValue(saved);
+
+  if (field.dataType === "email" && !untouched) {
     const text = textValue(value);
     if (text && !isEmailFormatValid(text)) return texts.format(label);
   }
 
-  if (field.dataType === "phone" || field.dataType === "website") {
+  if ((field.dataType === "phone" || field.dataType === "website") && !untouched) {
     const text = textValue(value);
     if (text && !(field.dataType === "phone" ? isValidPhone(text) : isValidWebsite(text)))
       return texts.format(label);
@@ -132,12 +136,15 @@ export function validateRecordForm(
   values: Record<string, FieldValue | undefined>,
   resolveLabel: (field: FieldDefinition) => string,
   formatEmpty?: ((label: string) => string) | ValidationTexts,
+  /** The values the record already has; absent while creating. */
+  saved?: Readonly<Record<string, FieldValue | undefined>>,
 ): Record<string, string> {
   const texts = textsFor(formatEmpty);
   const errors: Record<string, string> = {};
   for (const field of fields) {
-    const message = validateField(field, values[field.apiName], resolveLabel(field), texts);
-    if (message) errors[field.apiName] = message;
+    const name = field.apiName;
+    const message = validateField(field, values[name], resolveLabel(field), texts, saved?.[name]);
+    if (message) errors[name] = message;
   }
   // A repeat, and a reminder counted from the due date, mean nothing without that date.
   const due = fields.find((field) => field.apiName === "Due_Date" && !skippedField(field));

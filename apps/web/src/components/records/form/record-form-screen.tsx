@@ -557,6 +557,7 @@ function LoadedRecordForm({
       values,
       (field) => labelsByField.get(field.apiName) ?? field.label,
       validationTexts,
+      editing ? baseline : undefined,
     );
     const checked = validateRanges(
       rules.ranges,
