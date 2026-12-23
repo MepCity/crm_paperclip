@@ -255,7 +255,8 @@
       "journeys": "Journeys",
       "appointments": "Appointments",
       "forecasts": "Forecasts",
-      "priceRules": "Price Rules"
+      "priceRules": "Price Rules",
+      "productRules": "Product Configurator"
     },
     "actions": {
       "view": "View",
@@ -419,7 +420,8 @@
       "review_processes": "Review Processes",
       "journeys": "Journeys",
       "recycle_bin": "Recycle Bin",
-      "price_rules": "Price Rules"
+      "price_rules": "Price Rules",
+      "product_rules": "Product Configurator"
     }
   },
   "loginHistory": {

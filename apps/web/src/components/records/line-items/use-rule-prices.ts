@@ -75,7 +75,7 @@ export function useRulePrices({
         unused.current = true;
         return;
       }
-      const next = withRulePrices(latest.current.rows, ready, answer.lines, format);
+      const next = withRulePrices(latest.current.rows, ready, answer, format);
       const known = new Set(ready.map((row) => row.key));
       answered.current = JSON.stringify([
         rowsToValue(

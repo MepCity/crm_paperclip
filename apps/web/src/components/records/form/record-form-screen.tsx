@@ -1,7 +1,13 @@
 "use client";
 
 import { isAppError, NotFoundError } from "@crm/core/errors";
-import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@crm/core/records";
+import type {
+  FieldDefinition,
+  FieldValue,
+  LinesPreview,
+  ModuleMetadata,
+  RecordData,
+} from "@crm/core/records";
 import { CURRENCY_FIELD, lookupTargetModules } from "@crm/core/records";
 import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
@@ -62,8 +68,10 @@ import {
   LINE_ITEM_HEADER_FIELDS,
   LineItemsField,
   pickLineItemExtras,
+  ReviewLinesDialog,
   rowsFromValue,
   storedLineItemExtras,
+  suggestedLines,
   validateLineItems,
 } from "../line-items";
 import { type SeriesScope, SeriesScopeDialog } from "../series/series-scope-dialog";
@@ -410,6 +418,15 @@ function LoadedRecordForm({
   const [lookupModules, setLookupModules] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const refreshModuleLists = useRefreshModuleListData(config.module);
+  /** Set while somebody looks at what the product rules do to the lines before saving. */
+  const [lineReview, setLineReview] = useState<
+    | (Pick<LinesPreview, "changes" | "suggestions"> & {
+        andNew: boolean;
+        scope: SeriesScope | undefined;
+        offered: ReadonlySet<string>;
+      })
+    | null
+  >(null);
   const [seriesQuestion, setSeriesQuestion] = useState<{ andNew: boolean } | null>(null);
   const [refreshingSchema, setRefreshingSchema] = useState(false);
   const [schemaChanged, setSchemaChanged] = useState(false);
@@ -970,7 +987,54 @@ function LoadedRecordForm({
     return () => cancelAnimationFrame(frame);
   }, [wizardScreen]);
 
-  async function save(andNew: boolean, scope?: SeriesScope) {
+  /** What the product rules will do to the lines, unless there is nothing to look at. */
+  async function linesToReview(
+    given: typeof values,
+    offered: ReadonlySet<string>,
+    shown: LinesPreview["changes"],
+  ): Promise<Pick<LinesPreview, "changes" | "suggestions"> | null> {
+    if (!subformField || !recordService?.previewLines) return null;
+    const answer = await recordService
+      .previewLines(config.module, linesDocument(given, true))
+      // Saving says what is wrong.
+      .catch(() => null);
+    const suggestions = (answer?.suggestions ?? []).filter(
+      ({ product }) => !offered.has(product.id),
+    );
+    const changes = answer?.changes ?? [];
+    const news = changes.length > 0 && JSON.stringify(changes) !== JSON.stringify(shown);
+    return answer && (news || suggestions.length) ? { changes: answer.changes, suggestions } : null;
+  }
+
+  /** The document as saving it now would send it. */
+  function linesDocument(given: typeof values, withLines: boolean) {
+    return {
+      id: editing?.id,
+      cloneFrom: intent === "clone" ? sourceRecord?.id : undefined,
+      input: {
+        ...formPayload(
+          fields.filter((one) => (withLines || one !== subformField) && !isHidden(one.apiName)),
+          given,
+          editing ? baseline : undefined,
+        ),
+        ...pickLineItemExtras(given),
+      },
+    };
+  }
+
+  /** `reviewed` says that somebody has seen what the product rules do, and what they added. */
+  async function save(
+    andNew: boolean,
+    scope?: SeriesScope,
+    reviewed?: {
+      values: typeof values;
+      offered: ReadonlySet<string>;
+      /** The changes somebody has seen; saving goes on when no others come up. */
+      shown: LinesPreview["changes"];
+      done: boolean;
+    },
+  ) {
+    const given = reviewed?.values ?? values;
     if (writeInFlight.current) return;
     if (!runClientValidation()) return;
     writeInFlight.current = true;
@@ -997,13 +1061,21 @@ function LoadedRecordForm({
     setFailedFill(null);
     let leaving = false;
     try {
+      const offered = reviewed?.offered ?? new Set<string>();
+      const review = reviewed?.done
+        ? null
+        : await linesToReview(given, offered, reviewed?.shown ?? []);
+      if (review) {
+        setLineReview({ ...review, andNew, scope, offered });
+        return;
+      }
       const payload = formPayload(
         fields.filter((field) => !isHidden(field.apiName)),
-        values,
+        given,
         editing ? baseline : undefined,
       );
       const input = subformField
-        ? { ...payload, ...pickLineItemExtras(values), ...headerPayload(values) }
+        ? { ...payload, ...pickLineItemExtras(given), ...headerPayload(given) }
         : payload;
       const saved = editing
         ? await update.mutateAsync({ id: editing.id, input })
@@ -1103,14 +1175,7 @@ function LoadedRecordForm({
             document={{
               id: editing?.id,
               cloneFrom: intent === "clone" ? sourceRecord?.id : undefined,
-              input: () => ({
-                ...formPayload(
-                  fields.filter((one) => one !== subformField && !isHidden(one.apiName)),
-                  values,
-                  editing ? baseline : undefined,
-                ),
-                ...pickLineItemExtras(values),
-              }),
+              input: () => linesDocument(values, false).input,
             }}
           />
         </div>
@@ -1723,6 +1788,43 @@ function LoadedRecordForm({
           onChoose={(scope) => {
             setSeriesQuestion(null);
             void save(seriesQuestion.andNew, scope);
+          }}
+        />
+      ) : null}
+      {lineReview && subformField ? (
+        <ReviewLinesDialog
+          // What was added may call for more, which is looked at on its own.
+          key={lineReview.offered.size}
+          changes={lineReview.changes}
+          suggestions={lineReview.suggestions}
+          onCancel={() => setLineReview(null)}
+          onContinue={(chosen) => {
+            const { andNew, scope } = lineReview;
+            setLineReview(null);
+            const offered = new Set([
+              ...lineReview.offered,
+              ...lineReview.suggestions.map(({ product }) => product.id),
+            ]);
+            if (!chosen.length) {
+              void save(andNew, scope, { values, offered, shown: lineReview.changes, done: true });
+              return;
+            }
+            const lines = values[subformField.apiName];
+            const next = {
+              ...values,
+              [subformField.apiName]: [
+                ...(Array.isArray(lines) ? lines : []),
+                ...suggestedLines(chosen),
+              ] as FieldValue,
+            };
+            setValues(next);
+            setLinesVersion((version) => version + 1);
+            void save(andNew, scope, {
+              values: next,
+              offered,
+              shown: lineReview.changes,
+              done: false,
+            });
           }}
         />
       ) : null}

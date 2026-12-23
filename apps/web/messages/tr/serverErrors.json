@@ -392,6 +392,16 @@
     "cpqFixed": "Bir kuralın modülü ve türü değiştirilemez.",
     "cpqLimit": "Bir kuruluşta bir türden en fazla 500 kural olabilir.",
     "cpqMissing": "Bu kural artık yok.",
-    "cpqStale": "Bu kuralı başkası değiştirdi. Sayfayı yenileyin."
+    "cpqStale": "Bu kuralı başkası değiştirdi. Sayfayı yenileyin.",
+    "cpqQuantity": "0’dan büyük, en fazla 9 ondalıklı bir sayı girin.",
+    "cpqFormulaAny": "Formül için ürünleri tek tek seçin.",
+    "cpqContradiction": "Aynı kural bir ürünü hem ekleyip hem dışlayamaz.",
+    "cpqCircle": "Bu ürünler birbirini sonsuza kadar gerektirir: {products}.",
+    "cpqLimits": "En az miktar en çok miktardan büyük olamaz.",
+    "cpqNoAction": "Kuralın yapacağı en az bir eylem seçin.",
+    "cpqCompanions": "En fazla 50 ürün seçin.",
+    "cpqExcluded": "{product} ile {other} aynı belgede olamaz ({rule}).",
+    "cpqTooFew": "{product}: en az {limit} birim olmalı ({rule}).",
+    "cpqTooMany": "{product}: en çok {limit} birim olabilir ({rule})."
   }
 }

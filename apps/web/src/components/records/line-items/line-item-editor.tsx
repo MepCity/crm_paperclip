@@ -28,7 +28,7 @@ import { formatMoney } from "./money";
 import { DiscountPopup, TaxPopup } from "./popups";
 import { PriceBookPicker } from "./price-book-picker";
 import { ProductPicker } from "./product-picker";
-import { RuleName } from "./rule-name";
+import { ProductRuleName, RuleName } from "./rule-name";
 import type { TaxesState } from "./use-taxes";
 
 export interface LineItemEditorProps {
@@ -267,6 +267,7 @@ export function LineItemEditor({
                         rates: undefined,
                         priceBook: null,
                         rule: null,
+                        productRule: null,
                       });
                     }}
                   />
@@ -280,6 +281,7 @@ export function LineItemEditor({
                     value={row.description}
                     onChange={(event) => patch(index, { description: event.target.value })}
                   />
+                  {row.productRule && <ProductRuleName rule={row.productRule} />}
                   {rowError(index, "Product_Name") && (
                     <p className="line-items__error" role="alert">
                       {rowError(index, "Product_Name")}

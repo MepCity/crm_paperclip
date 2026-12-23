@@ -37,7 +37,8 @@ export type FeatureKey =
   | "cadences"
   | "journeys"
   | "forecasts"
-  | "priceRules";
+  | "priceRules"
+  | "productRules";
 export type AdminKey =
   | "userManagement"
   | "moduleCustomization"

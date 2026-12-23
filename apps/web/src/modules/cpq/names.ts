@@ -13,9 +13,6 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type MetadataDisplayAdapter, useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 
-/** Each module has this one layout; its id is part of a rule, for the day there are more. */
-export const layoutIdOf = (module: string) => `${module}:layout:default`;
-
 export const linesLabel = (display: MetadataDisplayAdapter, module: CpqModule): string =>
   display.getFieldLabel(module, {
     apiName: LINES_FIELD[module],

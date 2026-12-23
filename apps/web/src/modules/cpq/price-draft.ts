@@ -15,7 +15,7 @@ import {
   conditionCriteria,
   conditionDraft,
 } from "@/modules/automation-rules/draft";
-import { layoutIdOf } from "./names";
+import { layoutIdOf } from "./kinds";
 
 export interface RangeDraft {
   key: number;
@@ -58,7 +58,7 @@ export const newProduct = (productId: string | null): ProductDraft => ({
   condition: null,
   price: { base: "", method: "", value: null, ranges: [newRange(1)] },
 });
-const conditionOf = (criteria: PriceRuleInput["criteria"]) =>
+export const conditionOf = (criteria: PriceRuleInput["criteria"]) =>
   criteria && conditionDraft(criteria as RuleCriteria);
 export const criteriaOf = (condition: ConditionDraft | null) =>
   condition?.rows.length ? conditionCriteria(condition) : null;

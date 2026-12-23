@@ -17,8 +17,8 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { controlClass, Labeled } from "@/modules/automation-rules/controls";
-import { cpqPath } from "./kinds";
-import { layoutIdOf, linesLabel } from "./names";
+import { cpqPath, layoutIdOf } from "./kinds";
+import { linesLabel } from "./names";
 
 function Choose<T extends string>({
   label,

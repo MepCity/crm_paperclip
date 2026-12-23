@@ -255,7 +255,8 @@
       "journeys": "Journey’ler",
       "appointments": "Randevular",
       "forecasts": "Öngörüler",
-      "priceRules": "Fiyat Kuralları"
+      "priceRules": "Fiyat Kuralları",
+      "productRules": "Ürün Yapılandırıcısı"
     },
     "actions": {
       "view": "Görüntüle",
@@ -419,7 +420,8 @@
       "review_processes": "İnceleme Süreçleri",
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
-      "price_rules": "Fiyat Kuralları"
+      "price_rules": "Fiyat Kuralları",
+      "product_rules": "Ürün Yapılandırıcısı"
     }
   },
   "loginHistory": {

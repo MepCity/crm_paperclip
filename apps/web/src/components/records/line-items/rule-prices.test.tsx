@@ -15,7 +15,7 @@ vi.mock("./use-taxes", () => ({
 }));
 afterEach(cleanup);
 
-const TURKISH = { ...DEFAULT_FORMAT, numberFormat: "1.234.567,89" } as typeof DEFAULT_FORMAT;
+const TURKISH = { ...DEFAULT_FORMAT, decimalSeparator: ",", groupSeparator: "." };
 const RULE = { id: "r", name: "Hacim", field: "List_Price" as const };
 type Line = { Quantity: number; List_Price: number; Price_Rule?: unknown };
 
@@ -24,6 +24,9 @@ const service = (rules = true) => {
   const previewLines = vi.fn(
     async (_module: string, { input }: { input: { Items?: unknown } }) => ({
       rules,
+      from: [0],
+      changes: [],
+      suggestions: [],
       lines: ((input as Record<string, unknown>).Quoted_Items as Line[]).map((line) => ({
         ...line,
         List_Price: line.Quantity >= 10 ? 90 : 100,

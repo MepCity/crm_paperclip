@@ -392,6 +392,16 @@
     "cpqFixed": "The module and the type of a rule cannot be changed.",
     "cpqLimit": "An organization can have at most 500 rules of a kind.",
     "cpqMissing": "This rule no longer exists.",
-    "cpqStale": "Somebody else changed this rule. Reload the page."
+    "cpqStale": "Somebody else changed this rule. Reload the page.",
+    "cpqQuantity": "Enter a number above 0 with at most 9 decimals.",
+    "cpqFormulaAny": "A formula needs named products.",
+    "cpqContradiction": "A product cannot be excluded and added by the same rule.",
+    "cpqCircle": "These products would require each other for ever: {products}.",
+    "cpqLimits": "The smallest number of units cannot be above the largest.",
+    "cpqNoAction": "Choose at least one thing the rule does.",
+    "cpqCompanions": "Choose at most 50 products.",
+    "cpqExcluded": "{product} and {other} cannot be in one document ({rule}).",
+    "cpqTooFew": "{product}: at least {limit} units ({rule}).",
+    "cpqTooMany": "{product}: at most {limit} units ({rule})."
   }
 }

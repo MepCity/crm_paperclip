@@ -1,5 +1,6 @@
 import { type FormatOptions, formatNumberInput, parseNumberInput } from "@crm/core/format";
-import type { LinePriceRule } from "@crm/core/records/cpq";
+import type { LinesPreview } from "@crm/core/records";
+import type { LinePriceRule, LineProductRule, LineSuggestion } from "@crm/core/records/cpq";
 import {
   computeLineItemTotals,
   type DocumentTotals,
@@ -33,6 +34,8 @@ export interface LineRow {
   priceBook?: { module: string; id: string; name?: string } | null;
   /** The price rule that set the price or the discount, as the service last said. */
   rule?: LinePriceRule | null;
+  /** The product rule that brought the row. */
+  productRule?: LineProductRule | null;
   /** The product and quantity the row is stored with; such a row keeps what is typed into it. */
   stored?: { product: string; quantity: number };
 }
@@ -126,6 +129,7 @@ export function rowsFromValue(value: unknown, format: FormatOptions): LineRow[] 
       rates: ratesOf(taxes),
       priceBook: (entry.Price_Book_Name as LineRow["priceBook"]) ?? null,
       rule: (entry.Price_Rule as LineRow["rule"]) ?? null,
+      productRule: (entry.Product_Rule as LineRow["productRule"]) ?? null,
       stored: storedLine(entry),
     } satisfies LineRow;
   });
@@ -146,13 +150,17 @@ const storedLine = (entry: Json): LineRow["stored"] => {
 export function withRulePrices(
   rows: readonly LineRow[],
   sent: readonly LineRow[],
-  lines: readonly LineItemTotals[],
+  { lines, from }: Pick<LinesPreview, "lines" | "from">,
   format: FormatOptions,
 ): LineRow[] {
-  const answers = new Map(sent.map((row, index) => [row.key, { row, line: lines[index] }]));
+  const answers = new Map(
+    sent.map((row, index) => [row.key, { row, line: lines[from.indexOf(index)] }]),
+  );
   return rows.map((row) => {
     const { row: asked, line } = answers.get(row.key) ?? {};
     if (asked !== row || !line) return row;
+    // A product rule will set another quantity on saving; its price is not that of this one.
+    if (line.Quantity !== parseNumber(row.quantity, format)) return row;
     const rule = line.Price_Rule ?? null;
     if (!rule && !row.rule) return row;
     const percent = line.Discount_Percentage;
@@ -170,6 +178,18 @@ export function withRulePrices(
     };
   });
 }
+
+/** The rows a form adds for the suggestions somebody chose. */
+export const suggestedLines = (chosen: readonly LineSuggestion[]): Json[] =>
+  chosen.map(({ rule, product, quantity, description, unitPrice, taxes }) => ({
+    Product_Name: { module: "Products", ...product },
+    Description: description,
+    Quantity: quantity,
+    List_Price: unitPrice,
+    Line_Tax: taxes,
+    // The service looks up what the rule says about the product.
+    Product_Rule: { ...rule, kind: "suggested", for: "" },
+  }));
 
 const ratesOf = (taxes: readonly { name: string; percentage?: number }[]): TaxRates =>
   Object.fromEntries(
@@ -222,6 +242,7 @@ export function rowsToValue(
       Price_Book_Name: row.priceBook ?? null,
     };
     if (row.rule) entry.Price_Rule = row.rule;
+    if (row.productRule) entry.Product_Rule = row.productRule;
     if (row.id) entry.id = row.id;
     const discount = parseNumber(row.discountValue, format) ?? 0;
     if (row.discountMode === "percent") {

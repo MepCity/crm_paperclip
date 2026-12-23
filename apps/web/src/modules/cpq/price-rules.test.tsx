@@ -55,7 +55,7 @@ const rule = (values: Partial<PriceRule> = {}): PriceRule => ({
   ...values,
 });
 const ALL = { create: true, edit: true, delete: true };
-const TURKISH = { ...DEFAULT_FORMAT, numberFormat: "1.234.567,89" } as typeof DEFAULT_FORMAT;
+const TURKISH = { ...DEFAULT_FORMAT, decimalSeparator: ",", groupSeparator: "." };
 
 afterEach(cleanup);
 beforeEach(() => {

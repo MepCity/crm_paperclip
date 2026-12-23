@@ -1,6 +1,5 @@
 "use client";
 
-import type { FieldDefinition } from "@crm/core/records";
 import {
   CPQ_LIMITS,
   PRICE_BASES,
@@ -9,19 +8,10 @@ import {
   type PriceRule,
   type PriceRuleType,
 } from "@crm/core/records/cpq";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import {
-  leaveOpenForms,
-  useChanged,
-  useUnsavedChanges,
-} from "@/components/records/form/use-unsaved-changes";
-import { Badge } from "@/components/ui/badge";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DecimalInput } from "@/components/ui/decimal-field";
 import { Icons } from "@/components/ui/icon";
-import { Link } from "@/components/ui/link";
-import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -31,23 +21,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { currencySymbol } from "@/lib/records/record-format";
 import { controlClass, Labeled, WholeNumber } from "@/modules/automation-rules/controls";
-import type { Named } from "@/modules/automation-rules/types";
-import { Problems } from "@/modules/scoring-rules/problems";
-import { type CpqResult, saveCpqRule } from "./actions";
-import { cpqPath } from "./kinds";
-import { linesLabel, useLineFields } from "./names";
-import {
-  ChooseProducts,
-  DocumentCriteria,
-  OptionalCriteria,
-  type ProductNames,
-  Radio,
-  Step,
-} from "./parts";
+import { DocumentCriteria, Radio, Step } from "./parts";
 import {
   draftOfPriceRule,
   inputOfPriceRule,
@@ -56,9 +33,9 @@ import {
   newRange,
   type PriceDraft,
   type PriceRuleDraft,
-  type ProductDraft,
   shownRangeProblems,
 } from "./price-draft";
+import { ProductsStep, type RuleFormProps, RuleFrame, useProductNames } from "./rule-frame";
 
 const RANGE_TEXT = {
   whole: "serverErrors.messages.cpqRangeWhole",
@@ -237,225 +214,74 @@ export function PriceRuleForm({
   productNames,
   users,
   readOnly,
-}: {
-  orgSlug: string;
-  rule?: PriceRule;
-  /** What the popup asked, for a new rule. */
-  start?: PriceRuleDraft;
-  documentFields: readonly FieldDefinition[];
-  productFields: readonly FieldDefinition[];
-  productNames: ProductNames;
-  users: readonly Named[];
-  readOnly: boolean;
-}) {
+}: RuleFormProps<PriceRule, PriceRuleDraft>) {
   const t = useUiTranslations();
-  const router = useRouter();
-  const display = useMetadataDisplayAdapter();
   const [draft, setDraft] = useState<PriceRuleDraft>(() =>
     rule ? draftOfPriceRule(rule) : (start as PriceRuleDraft),
   );
-  const [names, setNames] = useState(productNames);
-  const [result, setResult] = useState<CpqResult | null>(null);
-  const [calling, setCalling] = useState(false);
-  const [refreshing, refresh] = useTransition();
-  const [changed, keep] = useChanged(draft);
-  const unsaved = useUnsavedChanges(changed);
-  const lineFields = useLineFields(productFields);
-  const list = cpqPath(orgSlug, "price");
+  const names = useProductNames(productNames);
   const { module, type, field, products } = draft;
   const set = (patch: Partial<PriceRuleDraft>) => setDraft((now) => ({ ...now, ...patch }));
-  const any = products[0]?.productId === null;
-  const nameOf = (id: string | null) =>
-    id === null ? t("cpq.anyProduct") : (names[id] ?? t("cpq.productGone"));
-  const setProduct = (index: number, patch: Partial<ProductDraft>) =>
-    set({ products: products.map((one, at) => (at === index ? { ...one, ...patch } : one)) });
-  const busy = calling || refreshing;
-  const complete = isComplete(draft);
-
-  async function save() {
-    setCalling(true);
-    setResult(null);
-    const outcome = await saveCpqRule(
-      orgSlug,
-      "price",
-      inputOfPriceRule(draft),
-      rule && { id: rule.id, revision: rule.revision },
-    ).catch((): CpqResult => ({ status: "error", message: t("cpq.error") }));
-    setCalling(false);
-    setResult(outcome);
-    if (outcome.status !== "success") return;
-    keep(draft);
-    if (rule) refresh(() => router.refresh());
-    else void unsaved.settle().then(() => router.push(list));
-  }
-  const title = t(rule ? "cpq.price.edit" : "cpq.price.create");
-  const facts = [
-    [t("cpq.price.type"), t(`cpq.price.types.${type}`)],
-    [t("cpq.price.field"), t(`cpq.price.fields.${field}`)],
-    ...(type === "volume" ? [[t("cpq.price.unit"), t("cpq.price.quantity")]] : []),
-    [t("cpq.module"), display.getModulePlural(module)],
-    [t("cpq.layout"), t("cpq.standardLayout")],
-    [t("cpq.subform"), linesLabel(display, module)],
-  ];
   return (
-    <section
-      aria-label={title}
-      className="min-h-screen space-y-6 rounded-lg border border-border bg-surface p-6 shadow-xs"
+    <RuleFrame
+      orgSlug={orgSlug}
+      kind="price"
+      rule={rule}
+      draft={draft}
+      onChange={set}
+      input={() => inputOfPriceRule(draft)}
+      complete={isComplete(draft)}
+      readOnly={readOnly}
+      facts={[
+        [t("cpq.price.type"), t(`cpq.price.types.${type}`)],
+        [t("cpq.price.field"), t(`cpq.price.fields.${field}`)],
+        ...(type === "volume" ? [[t("cpq.price.unit"), t("cpq.price.quantity")] as const] : []),
+      ]}
+      place={(path) => {
+        const index = /^products\.(\d+)/.exec(path)?.[1];
+        return index === undefined
+          ? undefined
+          : names.nameOf(products[Number(index)]?.productId ?? null);
+      }}
     >
-      {unsaved.dialog}
-      <Link href={list}>{t("cpq.back")}</Link>
-      <div className="flex items-center gap-3">
-        <h2 className="font-semibold text-text text-xl">{title}</h2>
-        <Badge>{t(draft.active ? "cpq.active" : "cpq.inactive")}</Badge>
-      </div>
-      <Problems
-        state={result}
-        place={(path) => {
-          const index = /^products\.(\d+)/.exec(path)?.[1];
-          return index === undefined
-            ? undefined
-            : nameOf(products[Number(index)]?.productId ?? null);
-        }}
-      />
-      {result?.status === "success" && rule && !changed && (
-        <p role="status" className="text-sm text-text">
-          {t("cpq.saved")}
-        </p>
+      {(locked) => (
+        <>
+          <ProductsStep
+            products={products}
+            names={names}
+            fields={productFields}
+            users={users}
+            noAny={type === "volume"}
+            locked={locked}
+            create={newProduct}
+            onChange={(next) => set({ products: next })}
+          />
+          <DocumentCriteria
+            module={module}
+            fields={documentFields}
+            users={users}
+            value={draft.condition}
+            onChange={(condition) => set({ condition })}
+          />
+          <Step title={t(`cpq.price.set.${field}`)}>
+            <p className="text-md text-text-muted">{t(`cpq.price.setHint.${field}`)}</p>
+            {products.map((product, index) => (
+              <PriceEditor
+                key={product.productId ?? "any"}
+                name={names.nameOf(product.productId)}
+                type={type}
+                field={field}
+                value={product.price}
+                onChange={(price) =>
+                  set({
+                    products: products.map((one, at) => (at === index ? { ...one, price } : one)),
+                  })
+                }
+              />
+            ))}
+          </Step>
+        </>
       )}
-      {readOnly && <p className="text-md text-text-muted">{t("cpq.readOnly")}</p>}
-      <dl className="flex flex-wrap gap-x-8 gap-y-2 text-md">
-        {facts.map(([label, text]) => (
-          <div key={label}>
-            <dt className="text-sm text-text-muted">{label}</dt>
-            <dd className="text-text">{text}</dd>
-          </div>
-        ))}
-      </dl>
-      {/* `disabled` reaches every control of the rule for whoever may only read it. */}
-      <fieldset disabled={readOnly || busy} className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Labeled label={`${t("cpq.name")} *`}>
-            <input
-              className={controlClass}
-              maxLength={CPQ_LIMITS.name}
-              value={draft.name}
-              onChange={(event) => set({ name: event.target.value })}
-            />
-          </Labeled>
-          <Labeled label={t("cpq.description")}>
-            <textarea
-              rows={2}
-              className={controlClass}
-              maxLength={CPQ_LIMITS.description}
-              value={draft.description}
-              onChange={(event) => set({ description: event.target.value })}
-            />
-          </Labeled>
-        </div>
-        <Switch
-          label={t("cpq.active")}
-          isSelected={draft.active}
-          isDisabled={readOnly || busy}
-          onChange={(active) => set({ active })}
-        />
-        <Step title={t("cpq.products")}>
-          <div className="flex flex-wrap gap-6">
-            <Radio
-              name="which-products"
-              label={t("cpq.specificProducts")}
-              checked={!any}
-              onChange={() => set({ products: [] })}
-            />
-            <Radio
-              name="which-products"
-              label={t("cpq.anyProduct")}
-              checked={any}
-              disabled={type === "volume"}
-              onChange={() => set({ products: [newProduct(null)] })}
-            />
-          </div>
-          {!any && (
-            <ChooseProducts
-              label={t("cpq.chooseProducts")}
-              value={products.flatMap(({ productId }) => productId ?? [])}
-              names={names}
-              most={CPQ_LIMITS.products}
-              disabled={readOnly || busy}
-              onChange={(ids, chosen) => {
-                setNames({ ...names, ...chosen });
-                set({
-                  products: ids.map(
-                    (id) => products.find(({ productId }) => productId === id) ?? newProduct(id),
-                  ),
-                });
-              }}
-            />
-          )}
-          {products.map(({ productId, condition }, index) => {
-            const name = nameOf(productId);
-            return (
-              <div key={productId ?? "any"} className="space-y-2 rounded-md bg-surface-subtle p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-md text-text">{name}</span>
-                  {productId !== null && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t("cpq.removeProduct", { name })}
-                      onPress={() => set({ products: products.filter((_, at) => at !== index) })}
-                    >
-                      <Icons.close aria-hidden className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-                <OptionalCriteria
-                  label={t("cpq.conditionOf", { name })}
-                  addLabel={t("cpq.condition")}
-                  removeLabel={t("cpq.removeCriteria")}
-                  module=""
-                  fields={lineFields}
-                  users={users}
-                  value={condition}
-                  onChange={(next) => setProduct(index, { condition: next })}
-                />
-              </div>
-            );
-          })}
-        </Step>
-        <DocumentCriteria
-          module={module}
-          fields={documentFields}
-          users={users}
-          value={draft.condition}
-          onChange={(condition) => set({ condition })}
-        />
-        <Step title={t(`cpq.price.set.${field}`)}>
-          <p className="text-md text-text-muted">{t(`cpq.price.setHint.${field}`)}</p>
-          {products.map((product, index) => (
-            <PriceEditor
-              key={product.productId ?? "any"}
-              name={nameOf(product.productId)}
-              type={type}
-              field={field}
-              value={product.price}
-              onChange={(price) => setProduct(index, { price })}
-            />
-          ))}
-        </Step>
-      </fieldset>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" onPress={() => leaveOpenForms(() => router.push(list))}>
-          {t("cpq.close")}
-        </Button>
-        {!readOnly && (
-          <Button isDisabled={busy || !complete} onPress={() => void save()}>
-            {t("cpq.save")}
-          </Button>
-        )}
-        {!readOnly && !complete && (
-          <span className="text-sm text-text-muted">{t("cpq.incomplete")}</span>
-        )}
-      </div>
-    </section>
+    </RuleFrame>
   );
 }

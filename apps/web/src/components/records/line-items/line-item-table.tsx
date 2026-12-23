@@ -1,13 +1,14 @@
 "use client";
 
 import { formatNumberInput } from "@crm/core/format";
+import type { LineProductRule } from "@crm/core/records/cpq";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { currencySymbol } from "@/lib/records/record-format";
 import { formatMoney } from "./money";
-import { LineRuleName } from "./rule-name";
+import { LineRuleName, ProductRuleName } from "./rule-name";
 import "./line-items.css";
 
 export interface LineItemTableProps {
@@ -96,6 +97,9 @@ export function LineItemTable({
                 </td>
                 <td className="line-items__col-product">
                   {(item.Product_Name as { name?: string } | null)?.name ?? ""}
+                  {item.Product_Rule ? (
+                    <ProductRuleName rule={item.Product_Rule as LineProductRule} />
+                  ) : null}
                   {typeof item.Description === "string" && item.Description ? (
                     <p className="line-items__description-text">{item.Description}</p>
                   ) : null}
