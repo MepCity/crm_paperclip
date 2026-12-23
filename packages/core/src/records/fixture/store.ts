@@ -12,6 +12,7 @@ import type { MadeModule } from "../made-modules";
 import type { ScoringRule } from "../scoring";
 import type { Segmentation } from "../segmentation";
 import type { TaxDefinition } from "../tax";
+import type { Territory, TerritoryRun, TerritorySettings } from "../territories";
 import type { AssignmentThreshold } from "../thresholds";
 import type {
   RecordMoves,
@@ -69,6 +70,11 @@ export interface RecordState extends LockState {
   booking: ReadonlyMap<string, BookingPreferences>;
   scoringRules: ReadonlyMap<string, ScoringRule>;
   segmentations: ReadonlyMap<string, Segmentation>;
+  territories: ReadonlyMap<string, Territory>;
+  /** Under the key `settings`; no entry means that territories were never used. */
+  territorySettings: ReadonlyMap<string, TerritorySettings>;
+  /** The last run of the territory rules over stored records, under the key `run`. */
+  territoryRun: ReadonlyMap<string, TerritoryRun>;
   thresholds: ReadonlyMap<string, AssignmentThreshold>;
   /** What people with a threshold were given lately, by module and person. */
   tallies: Tallies;
@@ -260,6 +266,24 @@ export class FixtureStore {
   }
   set segmentations(value) {
     this.current.segmentations = value;
+  }
+  get territories() {
+    return this.current.territories;
+  }
+  set territories(value) {
+    this.current.territories = value;
+  }
+  get territorySettings() {
+    return this.current.territorySettings;
+  }
+  set territorySettings(value) {
+    this.current.territorySettings = value;
+  }
+  get territoryRun() {
+    return this.current.territoryRun;
+  }
+  set territoryRun(value) {
+    this.current.territoryRun = value;
   }
   get thresholds() {
     return this.current.thresholds;

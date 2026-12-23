@@ -104,6 +104,7 @@
     "massUpdateValidationRule": "Alan bir doğrulama kuralına bağlı olduğu için toplu güncellenemez.",
     "usedByValidationRule": "\"{field}\" alanının doğrulama kuralında kullanılıyor.",
     "usedByLocking": "Kayıt kilitleme yapılandırmasının bir kuralında kullanılıyor.",
+    "usedByTerritories": "Şu bölgelerin kurallarında kullanılıyor: {territories}.",
     "recordLockedFields": "Bu kayıt kilitli. Yalnızca kilidin açık bıraktığı alanlar değiştirilebilir.",
     "recordLockedAction": "Bu kayıt kilitli olduğu için bu işlem yapılamaz.",
     "moduleNotLockable": "Bu modülün kayıtları kilitlenemez.",

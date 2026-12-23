@@ -1,4 +1,5 @@
 import { ForbiddenError } from "../errors";
+import { actingManager, territoriesAbove } from "../records/territories";
 import { MANAGED_SYSTEM_FIELDS, type ModuleApiName } from "./catalogue";
 import { descendantRoleIds, resolveGroupUsers } from "./groups";
 import {
@@ -6,6 +7,7 @@ import {
   type AccessData,
   type AccessLevel,
   type AccessSnapshot,
+  type AccessTerritoryRow,
   type DefaultAccess,
   type FieldAccessMode,
   type ModuleAction,
@@ -96,6 +98,8 @@ export function recordLevel(
   snapshot: AccessSnapshot,
   module: string,
   ownerId: string | null | undefined,
+  /** The territories the record is in. They can only add to what its owner gives. */
+  territoryIds: readonly string[] = [],
 ): AccessLevel {
   if (snapshot.profileKind === "administrator") return "read_write_delete";
   const admin = snapshot.permissions.admin;
@@ -106,6 +110,8 @@ export function recordLevel(
     if (ownerId === snapshot.userId) return "read_write_delete";
     level = maxLevel(level, ownerLevels(snapshot, module).get(ownerId) ?? "none");
   }
+  for (const id of territoryIds)
+    level = maxLevel(level, snapshot.territoryLevels?.get(id) ?? "none");
   return maxLevel(level, snapshot.defaults.get(module) ?? "none");
 }
 
@@ -123,9 +129,13 @@ export function canOnRecord(
   module: string,
   action: Exclude<ModuleAction, "create">,
   ownerId: string | null | undefined,
+  territoryIds?: readonly string[],
 ): boolean {
   const op: RecordOperation = action === "view" ? "read" : action === "edit" ? "edit" : "delete";
-  return can(snapshot, module, action) && levelAllows(recordLevel(snapshot, module, ownerId), op);
+  return (
+    can(snapshot, module, action) &&
+    levelAllows(recordLevel(snapshot, module, ownerId, territoryIds), op)
+  );
 }
 
 /**
@@ -172,7 +182,8 @@ function resolveSubject(
   data: AccessData,
   usersByRole: ReadonlyMap<string, readonly string[]>,
 ): Set<string> {
-  if (kind === "group") return resolveGroupUsers(id, data.groupMembers, data.roles, usersByRole);
+  if (kind === "group")
+    return resolveGroupUsers(id, data.groupMembers, data.roles, usersByRole, data.territories);
   const users = new Set(usersByRole.get(id) ?? []);
   if (kind === "role_and_subordinates") {
     for (const r of descendantRoleIds(data.roles, id)) {
@@ -180,6 +191,35 @@ function resolveSubject(
     }
   }
   return users;
+}
+
+/**
+ * What territories give the viewer (ADR 0038): everybody in one its permission, its manager at
+ * least read and write, and the people of the territories above it read. The manager above runs a
+ * territory without one.
+ */
+function territoryRights(
+  data: AccessData,
+): Pick<AccessSnapshot, "territoryLevels" | "managedTerritoryIds"> {
+  if (!data.territories?.length) return {};
+  const members = new Set(data.members.map(({ userId }) => userId));
+  if (!members.has(data.userId)) return {};
+  const nodes = new Map(data.territories.map((territory) => [territory.id, territory]));
+  const levels = new Map<string, AccessLevel>();
+  const managed = new Set<string>();
+  const belongs = ({ managerId, memberIds }: AccessTerritoryRow) =>
+    managerId === data.userId || memberIds.includes(data.userId);
+  for (const territory of data.territories) {
+    const above = territoriesAbove(nodes, territory.id);
+    let level: AccessLevel = "none";
+    if (belongs(territory)) level = territory.permission;
+    else if (above.some(belongs)) level = "read";
+    const runs = actingManager(nodes, territory.id, (id) => members.has(id)) === data.userId;
+    if (runs) level = maxLevel(level, maxLevel(territory.permission, "read_write"));
+    if (level !== "none") levels.set(territory.id, level);
+    if (runs || above.some(({ managerId }) => managerId === data.userId)) managed.add(territory.id);
+  }
+  return { territoryLevels: levels, managedTerritoryIds: managed };
 }
 
 /** Pure snapshot construction (ADR 0017 §4.3 and §5). */
@@ -243,6 +283,8 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
     ownerLevelsByModule.set(module, levels);
   }
 
+  const territories = territoryRights(data);
+
   return {
     orgId: data.orgId,
     userId: data.userId,
@@ -262,5 +304,6 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
       ),
     ),
     managesRoles: subordinateRoles.size > 0,
+    ...territories,
   };
 }

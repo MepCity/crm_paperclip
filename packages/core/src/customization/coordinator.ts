@@ -27,6 +27,8 @@ export interface SchemaRecordSource {
   usedBy?(apiName: string): readonly string[];
   /** Whether a rule for locking records asks for the field. */
   locksBy?(apiName: string): boolean;
+  /** Names of the territories whose rules ask for the field. */
+  territoriesBy?(apiName: string): readonly string[];
 }
 
 /** A field of the module, or a column of a subform, which has no identity of its own. */
@@ -146,6 +148,14 @@ export class InMemorySchemaCoordinator {
             );
           if (source.locksBy?.(field.apiName))
             throw refusal(field.apiName, "Used by a record locking rule.", "usedByLocking");
+          const territories = source.territoriesBy?.(field.apiName) ?? [];
+          if (territories.length)
+            throw refusal(
+              field.apiName,
+              `Used by the rules of these territories: ${territories.join(", ")}.`,
+              "usedByTerritories",
+              { territories: territories.join(", ") },
+            );
         }
       }
       this.assertRollups(orgId, module, after);

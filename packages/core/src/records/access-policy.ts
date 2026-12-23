@@ -4,6 +4,7 @@ import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from 
 import { errorText, ForbiddenError, NotFoundError } from "../errors";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
 import { sameValue } from "./same-value";
+import { isTerritoryModule, TERRITORY_FIELD } from "./territories";
 
 export type AdminKey =
   | "userManagement"
@@ -55,6 +56,8 @@ export interface RecordAccessChecker {
   admin(name: AdminKey): boolean;
   /** Module-list tool permission (`tools.convert`, `tools.findAndMerge`, ...). */
   tool(name: ModuleTool, module: string): boolean;
+  /** Whether the viewer may put records in this territory and take them out by hand. */
+  managesTerritory(id: string): boolean;
   /** Hidden fields are refused; read-only fields only when the value changes (403 `field_forbidden`). */
   assertWrite(
     module: string,
@@ -104,6 +107,15 @@ export type ChildLevelResolver = (
   levelOf: (module: string, fields: Readonly<Record<string, FieldValue>>) => AccessLevel,
 ) => AccessLevel | undefined;
 
+/** The territories in the values of a record as the record service returns it. */
+export const recordTerritories = (
+  module: string,
+  fields: Readonly<Record<string, FieldValue>>,
+): readonly string[] => {
+  const value = isTerritoryModule(module) ? fields[TERRITORY_FIELD] : undefined;
+  return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
+};
+
 export function createRecordAccessChecker(
   snapshot: AccessSnapshot,
   resolveChild?: ChildLevelResolver,
@@ -115,6 +127,11 @@ export function createRecordAccessChecker(
   ) => ReadonlySet<string>,
   /** Records of others that the viewer may read for their own work. */
   readable?: (module: string, id: string) => boolean,
+  /** The territories that count for a stored record; a record that was read carries them itself. */
+  territoriesOf: (
+    module: string,
+    fields: Readonly<Record<string, FieldValue>>,
+  ) => readonly string[] = recordTerritories,
 ): RecordAccessChecker {
   const hiddenCache = new Map<string, ReadonlySet<string>>();
   const readOnlyCache = new Map<string, ReadonlySet<string>>();
@@ -136,7 +153,12 @@ export function createRecordAccessChecker(
     if (child) return child;
     // Never a full grant for a module outside the catalogue (MEP-1516).
     if (!isCatalogueModule(catalogueNameOf(module))) return "none";
-    const own = recordLevel(snapshot, catalogueNameOf(module), ownerOf(fields));
+    const own = recordLevel(
+      snapshot,
+      catalogueNameOf(module),
+      ownerOf(fields),
+      snapshot.territoryLevels?.size ? territoriesOf(module, fields) : undefined,
+    );
     return own === "none" && typeof fields.id === "string" && readable?.(module, fields.id)
       ? "read"
       : own;
@@ -170,6 +192,8 @@ export function createRecordAccessChecker(
         catalogueNameOf(module),
       );
     },
+    managesTerritory: (id) =>
+      snapshot.profileKind === "administrator" || snapshot.managedTerritoryIds?.has(id) === true,
     assertWrite(module, input, stored) {
       const hidden = checker.hiddenFields(module);
       const readOnly = checker.readOnlyFields(module);

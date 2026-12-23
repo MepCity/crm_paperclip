@@ -104,6 +104,7 @@
     "massUpdateValidationRule": "Field cannot be updated as it is associated with a validation rule",
     "usedByValidationRule": "Used by the validation rule of \"{field}\".",
     "usedByLocking": "Used by a rule of the record locking configuration.",
+    "usedByTerritories": "Used by the rules of these territories: {territories}.",
     "recordLockedFields": "This record is locked. Only the fields its lock leaves open can be changed.",
     "recordLockedAction": "This record is locked, so this action is not possible.",
     "moduleNotLockable": "Records of this module cannot be locked.",
