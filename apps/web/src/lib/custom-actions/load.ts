@@ -27,7 +27,7 @@ export async function loadActionSettings(
 ): Promise<ActionSettingsData> {
   const [fields, profiles, names] = await Promise.all([
     addressFieldsOf(ctx.orgId, module),
-    actionProfiles(ctx),
+    actionProfiles(ctx, module),
     userNameMap(ctx),
   ]);
   return {

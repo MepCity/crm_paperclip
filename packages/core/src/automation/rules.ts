@@ -1,4 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
+import { assertSetupOpen, openSetups } from "../access/team-setup";
 import { isAdmin, isUuid, pgCode, requireProcessAdmin, rowsOf } from "../approvals/shared";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { EmailTemplateStore } from "../mail/templates";
@@ -111,6 +112,7 @@ export class AutomationRules {
     const module = (input as { module?: unknown } | null)?.module;
     if (typeof module !== "string") throw new ValidationError({ module: ["invalid"] });
     try {
+      await assertSetupOpen(ctx, [module]);
       return await this.options.fields(ctx, module);
     } catch (error) {
       if (error instanceof NotFoundError) throw new ValidationError({ module: ["invalid"] });
@@ -118,22 +120,24 @@ export class AutomationRules {
     }
   }
 
-  listWorkflows(ctx: OrgContext): Promise<StoredWorkflowRule[]> {
-    return this.managed(ctx, async (tx) =>
+  async listWorkflows(ctx: OrgContext): Promise<StoredWorkflowRule[]> {
+    const rows = await this.managed(ctx, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT * FROM workflow_rules WHERE organization_id = ${ctx.orgId}
           ORDER BY module, position, id`),
       ).map(workflowRow),
     );
+    return openSetups(ctx, rows);
   }
 
-  listAssignments(ctx: OrgContext): Promise<StoredAssignmentRule[]> {
-    return this.managed(ctx, async (tx) =>
+  async listAssignments(ctx: OrgContext): Promise<StoredAssignmentRule[]> {
+    const rows = await this.managed(ctx, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT * FROM assignment_rules WHERE organization_id = ${ctx.orgId}
           ORDER BY updated_at DESC, id`),
       ).map(assignmentRow),
     );
+    return openSetups(ctx, rows);
   }
 
   /** Names of the rules somebody without setup rights may choose, for imports and web forms. */
@@ -173,6 +177,7 @@ export class AutomationRules {
         )
       : [];
     if (!row) throw new NotFoundError("Rule not found.");
+    await assertSetupOpen(ctx, [String(row.module)], () => new NotFoundError("Rule not found."));
     return row;
   }
 
@@ -345,6 +350,7 @@ export class AutomationRules {
 
   /** `ids` must be all workflow rules of the module, in the order they should run. */
   async reorder(ctx: OrgContext, module: string, ids: readonly string[]): Promise<void> {
+    await assertSetupOpen(ctx, [module]);
     await this.managed(ctx, async (tx) => {
       const current = rowsOf(
         await tx.execute(sql`SELECT id FROM workflow_rules
@@ -391,7 +397,7 @@ export class AutomationRules {
       ctx.orgId,
       rows.map((row) => String(row.id)),
     );
-    return rows.map((row) => {
+    return (await openSetups(ctx, rows.map(runRow))).map((stored) => {
       const {
         snapshot: _s,
         scheduledId: _i,
@@ -399,7 +405,7 @@ export class AutomationRules {
         rootId: _r,
         path: _p,
         ...run
-      } = runRow(row);
+      } = stored;
       return {
         ...run,
         actions: run.actions.map((step, index) => ({

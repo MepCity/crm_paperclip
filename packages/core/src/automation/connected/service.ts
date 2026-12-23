@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { assertSetupOpen, closedSetups } from "../../access/team-setup";
 import { isUuid, pgCode, requireProcessAdmin, rowsOf } from "../../approvals/shared";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../../errors";
 import { EmailTemplateStore } from "../../mail/templates";
@@ -51,6 +52,12 @@ const itemsOf = (definition: ConnectedDefinition | null) =>
     ),
   );
 
+/** Every module a workflow connects, as it runs and as it is being edited. */
+const modulesOf = ({ module, published, draft }: ConnectedWorkflow): string[] => [
+  module,
+  ...[published, draft].flatMap((version) => version?.modules.map((part) => part.module) ?? []),
+];
+
 /** Setup of connected workflows (ADR 0038). Every call checks the caller's profile. */
 export class ConnectedWorkflows {
   constructor(
@@ -80,12 +87,14 @@ export class ConnectedWorkflows {
       : [];
     if (!row) throw missing();
     const workflow = connectedRow(row);
+    await assertSetupOpen(ctx, modulesOf(workflow), missing);
     if (revision !== undefined && workflow.revision !== revision) throw stale();
     return workflow;
   }
 
-  list(ctx: OrgContext): Promise<ListedConnected[]> {
-    return this.managed(ctx, async (tx) =>
+  async list(ctx: OrgContext): Promise<ListedConnected[]> {
+    const closed = await closedSetups(ctx);
+    const listed = await this.managed(ctx, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT w.*, (SELECT count(DISTINCT c.group_id) FROM connected_records c
             WHERE c.organization_id = w.organization_id AND c.workflow_id = w.id) AS groups
@@ -93,6 +102,7 @@ export class ConnectedWorkflows {
           ORDER BY lower(w.name), w.id`),
       ).map((row) => ({ ...connectedRow(row), groups: Number(row.groups) })),
     );
+    return listed.filter((workflow) => !modulesOf(workflow).some((module) => closed.has(module)));
   }
 
   get(ctx: OrgContext, id: string): Promise<ConnectedWorkflow> {
@@ -100,11 +110,12 @@ export class ConnectedWorkflows {
   }
 
   /** An empty draft; a module can be the primary one of a single workflow. */
-  create(
+  async create(
     ctx: OrgContext,
     input: { name: string; description: string; module: string },
   ): Promise<ConnectedWorkflow> {
     const head = parse(connectedHeadSchema, input);
+    await assertSetupOpen(ctx, [input.module], () => new ValidationError({ module: ["invalid"] }));
     if (!isAutomationModule(input.module)) throw new ValidationError({ module: ["invalid"] });
     return this.managed(ctx, async (tx) => {
       await tx.execute(
@@ -165,6 +176,11 @@ export class ConnectedWorkflows {
   ): Promise<ConnectedWorkflow> {
     const head = parse(connectedHeadSchema, input.head);
     const definition = parse(connectedDefinitionSchema, input.definition);
+    await assertSetupOpen(
+      ctx,
+      definition.modules.map(({ module }) => module),
+      () => new ValidationError({ modules: ["invalid"] }),
+    );
     const current = await this.get(ctx, id);
     if (publish) {
       const fields = new Map(
@@ -257,7 +273,8 @@ export class ConnectedWorkflows {
   }
 
   /** What the workflow did, the newest first. */
-  runs(ctx: OrgContext, id: string, limit = 50): Promise<AutomationRun[]> {
+  async runs(ctx: OrgContext, id: string, limit = 50): Promise<AutomationRun[]> {
+    await this.get(ctx, id);
     return this.managed(ctx, async (tx) =>
       isUuid(id)
         ? rowsOf(

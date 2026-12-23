@@ -1,5 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { profileChoices } from "../access/made-modules";
+import { assertSetupOpen, openSetups } from "../access/team-setup";
 import { isUuid, pgCode, rowsOf } from "../approvals/shared";
 import { parse } from "../automation/validate";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
@@ -73,6 +74,7 @@ export class KioskSetup {
       ? await withOrg(ctx, (tx) => this.rows(tx, ctx, sql`id = ${id}`))
       : [];
     if (!kiosk) throw kioskMissing();
+    await assertSetupOpen(ctx, [kiosk.module], kioskMissing);
     return kiosk;
   }
 
@@ -113,7 +115,7 @@ export class KioskSetup {
       withOrg(ctx, (tx) => this.rows(tx, ctx)),
       this.uses(ctx),
     ]);
-    return kiosks.map((kiosk) => ({ ...kiosk, uses: uses(kiosk.id) }));
+    return (await openSetups(ctx, kiosks)).map((kiosk) => ({ ...kiosk, uses: uses(kiosk.id) }));
   }
 
   async get(ctx: OrgContext, id: string): Promise<Kiosk> {
@@ -173,6 +175,7 @@ export class KioskSetup {
   async create(ctx: OrgContext, raw: unknown): Promise<Kiosk> {
     await this.options.assertManager(ctx);
     const input = parse(createKioskSchema, raw);
+    await assertSetupOpen(ctx, [input.module]);
     if (input.module) await this.options.records(ctx).getModule(input.module);
     return this.insert(ctx, { ...input, draft: emptyKiosk() });
   }

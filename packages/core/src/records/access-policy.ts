@@ -2,6 +2,7 @@ import { catalogueNameOf, isCatalogueModule, profileModuleOf } from "../access/c
 import { can, fieldAccess, isClosedTeamModule, levelAllows, recordLevel } from "../access/evaluate";
 import type { TeamChildAction } from "../access/team-model";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
+import { configures } from "../access-gate";
 import { errorText, ForbiddenError, NotFoundError } from "../errors";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
 import { sameValue } from "./same-value";
@@ -57,6 +58,8 @@ export interface RecordAccessChecker {
   canView(module: string): boolean;
   /** Whether the module exists for the viewer at all; a team module only does for its people. */
   knows(module: string): boolean;
+  /** Whether the viewer changes how the module works: its fields, its locking. */
+  configures(module: string): boolean;
   /** Whether the module is a team module, where only its own profiles decide. */
   isTeamModule(module: string): boolean;
   /** Notes and files on records of a team module, which each of its profiles has or has not. */
@@ -201,6 +204,7 @@ export function createRecordAccessChecker(
     can: (module, action) => can(snapshot, catalogueNameOf(module), action),
     canView: (module) => moduleViewAllowed(snapshot, module),
     knows: (module) => !isClosedTeamModule(snapshot, module),
+    configures: (module) => configures(snapshot, module),
     isTeamModule: (module) => snapshot.teamModules?.has(module) === true,
     childAllowed: (parentModule, action) =>
       snapshot.teamModules?.get(parentModule)?.actions.has(action) ?? true,
