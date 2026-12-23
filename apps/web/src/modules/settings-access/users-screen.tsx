@@ -13,6 +13,10 @@ import {
   MemberAccessPickers,
 } from "@/components/members/member-access-cells";
 import { RemoveMemberButton } from "@/components/members/remove-member-button";
+import {
+  type CreateResetLinkAction,
+  ResetPasswordButton,
+} from "@/components/members/reset-password-button";
 import { type ChangeRoleAction, RoleControl } from "@/components/members/role-control";
 import { type MemberRole, translatedRoleLabel } from "@/components/members/roles";
 import { Alert } from "@/components/ui/alert";
@@ -78,6 +82,7 @@ export function UsersScreen({
   inviteOptions,
   onChangeRole,
   onRemove,
+  onResetPassword,
 }: {
   orgSlug: string;
   users: readonly UserRow[];
@@ -90,6 +95,7 @@ export function UsersScreen({
   inviteOptions?: InviteAccessOptions;
   onChangeRole?: ChangeRoleAction;
   onRemove?: RemoveUserAction;
+  onResetPassword?: CreateResetLinkAction;
 }) {
   const router = useRouter();
   const t = useUiTranslations();
@@ -284,6 +290,12 @@ export function UsersScreen({
             profileName={nameOf(access?.profiles ?? [], access?.byUser[selected.userId]?.profileId)}
             onChangeRole={onChangeRole}
             onRemove={onRemove}
+            onResetPassword={
+              // One's own password and the owner's are never reset from here.
+              canManage && selected.userId !== currentUserId && selected.userId !== ownerId
+                ? onResetPassword
+                : undefined
+            }
             report={setError}
           />
         ) : null}
@@ -351,6 +363,7 @@ function UserDetail({
   profileName,
   onChangeRole,
   onRemove,
+  onResetPassword,
   report,
 }: {
   user: UserRow;
@@ -363,6 +376,7 @@ function UserDetail({
   profileName: string;
   onChangeRole?: ChangeRoleAction;
   onRemove?: RemoveUserAction;
+  onResetPassword?: CreateResetLinkAction;
   report: (message: string | null) => void;
 }) {
   const t = useUiTranslations();
@@ -391,6 +405,9 @@ function UserDetail({
               >
                 <Icons.fieldEdit aria-hidden="true" className="h-4 w-4" />
               </Button>
+            ) : null}
+            {onResetPassword ? (
+              <ResetPasswordButton userId={user.userId} name={user.name} action={onResetPassword} />
             ) : null}
           </div>
           {roleName ? <p className="text-md text-text-muted">{roleName}</p> : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useActionState, useState } from "react";
+import { type ReactNode, useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Form, SubmitButton } from "@/components/ui/form";
@@ -10,6 +10,7 @@ import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import type { InvitationActionState } from "./invitation-state";
+import { OneTimeLink } from "./one-time-link";
 import { MEMBER_ROLES, translatedRoleLabel } from "./roles";
 
 export type CreateInvitationAction = (
@@ -61,7 +62,7 @@ function InviteMemberForm({
   const [state, formAction] = useActionState(action, initialInvitationState);
 
   if (state.status === "success") {
-    return <InvitationLink inviteUrl={state.inviteUrl} onClose={onClose} />;
+    return <OneTimeLink url={state.inviteUrl} onClose={onClose} />;
   }
 
   const actionState: ActionState = state;
@@ -107,28 +108,5 @@ function InviteMemberForm({
       ) : null}
       <SubmitButton>{t("access.members.createInvitation")}</SubmitButton>
     </Form>
-  );
-}
-
-function InvitationLink({ inviteUrl, onClose }: { inviteUrl: string; onClose: () => void }) {
-  const t = useUiTranslations();
-  const [copied, setCopied] = useState(false);
-
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="break-all text-sm text-text">{inviteUrl}</p>
-      <Button
-        variant="secondary"
-        onPress={() => {
-          void navigator.clipboard.writeText(inviteUrl).then(() => setCopied(true));
-        }}
-      >
-        {copied ? t("access.members.copied") : t("access.members.copyLink")}
-      </Button>
-      <p className="text-sm text-text-muted">{t("access.members.linkOnce")}</p>
-      <Button variant="ghost" onPress={onClose}>
-        {t("common.actions.close")}
-      </Button>
-    </div>
   );
 }
