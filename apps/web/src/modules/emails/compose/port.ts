@@ -1,6 +1,10 @@
 import type { ComposeMail } from "../../../../../../packages/core/src/mail/outbox";
 
-export type ComposeMailInput = Omit<ComposeMail, "bodyRef"> & { body: string };
+export type ComposeMailInput = Omit<ComposeMail, "bodyRef"> & {
+  body: string;
+  /** The message as it was designed; `body` is its text. */
+  bodyHtml?: string;
+};
 /** Without a connected account there is no mailbox to name; the server then refuses. */
 export type UnconnectedMailInput = Omit<ComposeMailInput, "mailboxId" | "from">;
 export interface MailComposePort {

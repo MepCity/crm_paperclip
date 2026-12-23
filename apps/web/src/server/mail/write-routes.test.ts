@@ -88,6 +88,19 @@ afterEach(() => {
 });
 
 describe("mail write HTTP routes", () => {
+  it("keeps the design of a message, cleaned, beside its text", async () => {
+    const bodyHtml = '<div data-block="page"><b>Hi</b><script>x()</script></div>';
+    const sent = await call("POST", { ...payload(), bodyHtml });
+    expect(sent.status).toBe(200);
+    const { id } = (await sent.json()).data;
+    expect(state.content.get(id)).toMatchObject({
+      body: "Example body",
+      bodyHtml: '<div data-block="page"><b>Hi</b></div>',
+    });
+    // The same key with another design is another message.
+    expect((await call("POST", { ...payload(), bodyHtml: "<i>Hi</i>" })).status).toBe(400);
+  });
+
   it("queues once, stores body privately and returns the same result on replay", async () => {
     const first = await call();
     expect(first.status).toBe(200);

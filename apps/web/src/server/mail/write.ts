@@ -8,6 +8,8 @@ import {
   parseInput,
   ValidationError,
 } from "@crm/core/errors";
+import { emailBodySchema } from "@crm/core/mail";
+import { sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { composeMailSchema, createMailOutbox } from "@crm/core/mail/outbox";
 import { parseRecipientList } from "@crm/core/mail/recipient-list";
 import { assertRecipientAllowed } from "@crm/core/mail/recipient-policy";
@@ -23,6 +25,8 @@ const composeRequest = composeMailSchema.omit({ bodyRef: true }).extend({
   body: z.string().refine((value) => Buffer.byteLength(value, "utf8") <= MAX_BODY_BYTES, {
     message: "The body exceeds the 1 MB limit.",
   }),
+  /** The same message with its design; `body` is its text. */
+  bodyHtml: emailBodySchema.optional(),
   to: recipients.default([]),
   cc: recipients.default([]),
   bcc: recipients.default([]),
@@ -90,11 +94,14 @@ export async function composeMail(ctx: OrgContext, input: unknown) {
       return { ...recipient, address: normalized.address };
     });
   };
-  const { body, ...fields } = parsed;
+  const { body, bodyHtml: design, ...fields } = parsed;
+  const bodyHtml = design && sanitizeEmailHtml(design);
   const compose = { ...fields, to: normalize("to"), cc: normalize("cc"), bcc: normalize("bcc") };
   return source.exclusive(async () => {
     // Content-addressed within a tenant store: replay keeps the same private reference.
-    const bodyRef = createHash("sha256").update(body).digest("hex");
+    const bodyRef = createHash("sha256")
+      .update(bodyHtml ? `${body}\n${bodyHtml}` : body)
+      .digest("hex");
     const existed = source.bodies.has(bodyRef);
     source.bodies.set(bodyRef, body);
     try {
@@ -110,7 +117,11 @@ export async function composeMail(ctx: OrgContext, input: unknown) {
             process.env.MAIL_TEST_RECIPIENT ? [process.env.MAIL_TEST_RECIPIENT] : [],
           ),
       }).compose({ ...compose, bodyRef });
-      source.content.set(item.messageId, { body, unread: false });
+      source.content.set(item.messageId, {
+        body,
+        ...(bodyHtml ? { bodyHtml } : {}),
+        unread: false,
+      });
       return { data: { id: item.messageId, status: item.status, scheduledAt: item.scheduledAt } };
     } catch (error) {
       if (!existed) source.bodies.delete(bodyRef);
