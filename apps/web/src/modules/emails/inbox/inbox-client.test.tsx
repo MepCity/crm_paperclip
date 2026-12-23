@@ -241,3 +241,102 @@ test("says of a waiting message whether it is scheduled, was refused or may have
     expect(texts[index]).toContain(text);
   expect(screen.getByRole("note").textContent).toContain("not sent again");
 });
+
+test("opening marks own mail as read for good, and the controls keep the list in step", async () => {
+  const [own] = inboxFixture.conversations;
+  if (!own) throw new Error("Missing fixture");
+  const messages = own.messages.slice(-1);
+  const calls: unknown[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_path: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") calls.push(JSON.parse(String(init.body)));
+      return Response.json({ data: [] });
+    }),
+  );
+  window.history.pushState({}, "", "/crm/test-org/tab/Emails");
+  query.value = `folder=inbox&message=${own.id}`;
+  const load = vi.fn<InboxLoader>().mockResolvedValue({
+    connected: true,
+    conversations: [{ ...own, messages, unread: true }],
+  });
+  try {
+    render(<InboxClient load={load} />);
+    const row = () =>
+      within(screen.getByRole("list", { name: "Inbox messages" })).getByRole("button");
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as unread" }));
+    // It stays unread although it is still open.
+    expect(await screen.findByRole("button", { name: "Mark as read" })).toBeTruthy();
+    expect(row().textContent).toContain("Unread");
+    fireEvent.click(screen.getByRole("button", { name: "Star" }));
+    expect(await screen.findByRole("button", { name: "Remove star" })).toBeTruthy();
+    expect(within(row()).getByRole("img", { name: "Starred" })).toBeTruthy();
+    const ids = messages.map(({ id }) => id);
+    expect(calls).toEqual([
+      { ids, unread: false },
+      { ids, unread: true },
+      { ids, starred: true },
+    ]);
+  } finally {
+    window.history.pushState({}, "", "/");
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a waiting message gets another time or goes back to the drafts", async () => {
+  const [sample] = inboxFixture.conversations;
+  if (!sample) throw new Error("Missing fixture");
+  const [message] = sample.messages;
+  if (!message) throw new Error("Missing fixture");
+  const waiting = {
+    ...sample,
+    folder: "scheduled" as const,
+    unread: false,
+    state: "scheduled" as const,
+    messages: [{ ...message, date: "2099-05-01T09:30:00Z" }],
+  };
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (init?.method && init.method !== "GET")
+        calls.push([init.method, path, init.body].filter(Boolean).join(" "));
+      return Response.json({ data: init?.method === "DELETE" ? { draftId: "d-1" } : [] });
+    }),
+  );
+  window.history.pushState({}, "", "/crm/test-org/tab/Emails");
+  query.value = `folder=scheduled&message=${sample.id}`;
+  const load = vi
+    .fn<InboxLoader>()
+    .mockResolvedValueOnce({ connected: true, conversations: [waiting] })
+    .mockResolvedValueOnce({ connected: true, conversations: [waiting] })
+    .mockResolvedValue({ connected: true, conversations: [] });
+  try {
+    render(<InboxClient load={load} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change time" }));
+    let dialog = screen.getByRole("dialog", { name: "Change sending time" });
+    const time = within(dialog).getByLabelText("Time") as HTMLInputElement;
+    // The time zone of the reader, three hours ahead.
+    expect(time.value).toBe("12:30");
+    fireEvent.change(time, { target: { value: "13:15" } });
+    await act(async () =>
+      fireEvent.click(within(dialog).getByRole("button", { name: "Change time" })),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel sending" }));
+    dialog = screen.getByRole("alertdialog", { name: "Do not send this message?" });
+    await act(async () =>
+      fireEvent.click(within(dialog).getByRole("button", { name: "Move to Drafts" })),
+    );
+    expect(await screen.findByRole("heading", { name: "No messages in Scheduled" })).toBeTruthy();
+    const path = `/crm/v2.2/mail/messages/${message.id}/schedule`;
+    expect(calls).toEqual([
+      `PUT ${path} {"scheduledAt":"2099-05-01T10:15:00.000Z"}`,
+      `DELETE ${path}`,
+    ]);
+  } finally {
+    window.history.pushState({}, "", "/");
+    vi.unstubAllGlobals();
+  }
+});

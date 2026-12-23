@@ -460,3 +460,25 @@ test("another signature never replaces written words, and a stored draft gets no
   await screen.findByRole("combobox", { name: "Signature" });
   expect(message().textContent).toBe("");
 });
+
+test("sends at the chosen time, and asks for a time only when somebody is to get it", async () => {
+  const { port, onSent } = setup();
+  fillSubjectAndText();
+  fireEvent.click(screen.getByRole("button", { name: "Schedule…" }));
+  expect(screen.getByRole("alert").textContent).toBe("Add at least one recipient.");
+  fill("To", "first@example.com");
+  fireEvent.click(screen.getByRole("button", { name: "Schedule…" }));
+  const dialog = await screen.findByRole("dialog", { name: "Schedule message" });
+  expect(within(dialog).getByText(/^Time zone: /)).toBeTruthy();
+  const time = within(dialog).getByLabelText("Time");
+  fireEvent.change(time, { target: { value: "" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Schedule" }));
+  expect(within(dialog).getByRole("alert").textContent).toBe("Choose a time in the future.");
+  expect(port.send).not.toHaveBeenCalled();
+  fireEvent.change(time, { target: { value: "23:59" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Schedule" }));
+  await waitFor(() => expect(onSent).toHaveBeenCalled());
+  const [input] = vi.mocked(port.send).mock.calls[0] ?? [];
+  expect(input?.scheduledAt).toMatch(/:59:00\.000Z$/);
+  expect(Date.parse(input?.scheduledAt ?? "")).toBeGreaterThan(Date.now());
+});
