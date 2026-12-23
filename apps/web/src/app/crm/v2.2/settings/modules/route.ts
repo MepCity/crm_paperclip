@@ -1,6 +1,7 @@
 import { getAccessSnapshot, toClientPermissions } from "@crm/core/access";
 import { ValidationError } from "@crm/core/errors";
 import type { MadeModuleSummary } from "@crm/core/records/made-modules";
+import { onlyKeys } from "@/lib/api/only-keys";
 import { apiRoute, errorLanguage } from "@/lib/api/server";
 import { getMadeModules } from "@/lib/made-modules";
 import { jsonBody } from "@/server/access/route";
@@ -38,11 +39,15 @@ export const GET = apiRoute(
 /** Body: `{ modules: [{ singular_label, plural_label, profiles: [{ id }] }] }`, one module a time. */
 export const POST = apiRoute(
   async ({ ctx, request }) => {
-    const { modules } = await jsonBody(request);
+    const { modules } = await jsonBody(request, ["modules"]);
     const [module] = Array.isArray(modules) && modules.length === 1 ? modules : [];
     if (!module || typeof module !== "object")
       throw new ValidationError({ modules: ["Send one module."] });
-    const { singular_label, plural_label, profiles = [] } = module as Record<string, unknown>;
+    const {
+      singular_label,
+      plural_label,
+      profiles = [],
+    } = onlyKeys(module as Record<string, unknown>, ["singular_label", "plural_label", "profiles"]);
     const ids = Array.isArray(profiles)
       ? profiles.map((profile: { id?: unknown } | null) => profile?.id)
       : [undefined];
@@ -61,11 +66,11 @@ export const POST = apiRoute(
 
 /**
  * Body: `{ modules: [{ api_name, visible? }] }`. Shows or hides made modules; the ones named take
- * their places in the menu in the order they are sent.
+ * their places in the menu in the order they are sent. Names change with `PATCH` on one module.
  */
 export const PUT = apiRoute(
   async ({ ctx, request }) => {
-    const { modules } = await jsonBody(request);
+    const { modules } = await jsonBody(request, ["modules"]);
     const entries = Array.isArray(modules) ? (modules as Record<string, unknown>[]) : [];
     if (
       !entries.length ||
@@ -76,6 +81,7 @@ export const PUT = apiRoute(
       )
     )
       throw new ValidationError({ modules: ["Send the API name of each module."] });
+    for (const entry of entries) onlyKeys(entry, ["api_name", "visible"]);
     const service = getMadeModules(ctx);
     await service.arrange(
       entries.map(({ api_name, visible }) => ({

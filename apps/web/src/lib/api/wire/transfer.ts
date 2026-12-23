@@ -9,6 +9,7 @@ import type {
 } from "@crm/core";
 import { AppError } from "@crm/core/errors";
 import { canImport } from "@crm/core/transfer/types";
+import { onlyKeys } from "../only-keys";
 import { invalid, object } from "./codec";
 
 export { TRANSFER_MODULES } from "@crm/core/transfer/types";
@@ -49,11 +50,14 @@ function moduleOf(input: TransferInput): TransferModule {
 }
 const idOf = (input: TransferInput, key: string) => input.params[key] || invalid(key);
 
-async function jsonBody(input: TransferInput): Promise<Record<string, unknown>> {
+async function jsonBody(
+  input: TransferInput,
+  keys: readonly string[],
+): Promise<Record<string, unknown>> {
   const text = await input.request.text();
   if (!text) return invalid("data", "Send a JSON body.");
   try {
-    return object(JSON.parse(text), "data");
+    return onlyKeys(object(JSON.parse(text), "data"), keys);
   } catch (error) {
     if (error instanceof AppError) throw error;
     return invalid("data", "Send valid JSON.");
@@ -127,7 +131,9 @@ function strings(value: unknown, key: string): string[] {
 }
 
 function decodeSettings(value: unknown): ImportSettings {
-  const body = object(value, "settings");
+  const body = onlyKeys(object(value, "settings"), [
+    ...["mode", "matchField", "ignoreEmptyOnUpdate", "assignmentRuleId", "mapping", "defaults"],
+  ]);
   if (body.mode !== "add" && body.mode !== "update" && body.mode !== "both") invalid("mode");
   if (body.matchField !== undefined && typeof body.matchField !== "string") invalid("matchField");
   if (typeof body.ignoreEmptyOnUpdate !== "boolean") invalid("ignoreEmptyOnUpdate");
@@ -240,7 +246,7 @@ export const transferOperations = {
     path: "/crm/v2.2/{module}/actions/import",
     async run(service, input) {
       const module = moduleOf(input);
-      const body = await jsonBody(input);
+      const body = await jsonBody(input, ["uploadId", "settings"]);
       if (typeof body.uploadId !== "string" || !body.uploadId) invalid("uploadId");
       return service.runImport(
         input.ctx,
@@ -255,7 +261,10 @@ export const transferOperations = {
     path: "/crm/v2.2/{module}/actions/export",
     async run(service, input) {
       const module = moduleOf(input);
-      return service.runExport(input.ctx, decodeExport(module, await jsonBody(input)));
+      return service.runExport(
+        input.ctx,
+        decodeExport(module, await jsonBody(input, ["viewId", "ids", "fields"])),
+      );
     },
   },
   sampleCsv: {

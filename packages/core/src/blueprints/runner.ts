@@ -81,7 +81,7 @@ export interface BlueprintRunnerOptions {
 
 const recordKey = { module: z.string().min(1).max(100), recordId: z.string().min(1).max(100) };
 const fieldValue: z.ZodType<FieldValue> = z.json() as never;
-const formSchema = z.object({
+const formSchema = z.strictObject({
   ...recordKey,
   blueprintId: z.string().min(1).max(64),
   version: z.number().int(),
