@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { apiFetch } from "@/lib/api/client/fetch";
 import { NotificationBell } from "./notification-bell";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -49,6 +50,27 @@ vi.mock("@/lib/api/client/fetch", () => ({
               },
             },
             {
+              id: "n5",
+              kind: "signal",
+              signalId: "s1",
+              actor: null,
+              seenAt: "x",
+              readAt: null,
+              createdAt: "2026-12-23T06:00:00.000Z",
+              subject: {},
+              signal: {
+                id: "s1",
+                source: "call_missed",
+                custom: null,
+                record: { module: "Contacts", id: "3", name: "Ada Yılmaz" },
+                cause: { module: "Calls", id: "4", name: "Call back" },
+                subject: "",
+                message: "",
+                actions: [],
+                raisedAt: "2026-12-23T06:00:00.000Z",
+              },
+            },
+            {
               id: "n4",
               kind: "review_decided",
               actor: { id: "u2", name: "Boss" },
@@ -86,4 +108,15 @@ test("approval and review notifications are sentences, never their internal kind
   expect(screen.getByRole("button", { name: /Boss rejected your record/ })).toBeTruthy();
   expect(screen.getByRole("button", { name: /Boss approved your record in review/ })).toBeTruthy();
   expect(screen.queryByText(/approval_|review_/)).toBeNull();
+});
+
+test("a signal names the record, and the tab asks for signals only", async () => {
+  const user = userEvent.setup();
+  render(<NotificationBell orgSlug="org" />);
+  await user.click(screen.getByRole("button", { name: "Notifications" }));
+  const item = await screen.findByRole("button", { name: /Missed call/ });
+  expect(item.textContent).toContain("Ada Yılmaz · Call back");
+  await user.click(screen.getByRole("button", { name: "Signals" }));
+  expect(vi.mocked(apiFetch)).toHaveBeenCalledWith("org", "/crm/v2.2/notifications?kind=signal");
+  expect(screen.getByRole("button", { name: "Choose signals" })).toBeTruthy();
 });

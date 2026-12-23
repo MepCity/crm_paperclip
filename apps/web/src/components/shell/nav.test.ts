@@ -261,6 +261,7 @@ describe("settingsNav", () => {
       "cadences",
       "approval-processes",
       "review-processes",
+      "signals",
       "commandcenter",
       "google-extensions",
       "functions",

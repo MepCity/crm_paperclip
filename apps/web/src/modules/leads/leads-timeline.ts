@@ -1,7 +1,7 @@
 import type { TimelineFilterOption, TimelineSubtab } from "@/components/records/detail/timeline";
 import { type CrmTranslate, englishCrm } from "./crm-i18n";
 
-/** Timeline subtabs; Contacts adds Interactions next to History. */
+/** Timeline subtabs; people add Interactions, the signals of the record. */
 export function buildTimelineSubtabs(
   t: CrmTranslate,
   withInteractions = false,
@@ -31,7 +31,10 @@ export function buildLeadsTimelineSourceOptions(t: CrmTranslate): readonly Timel
   ];
 }
 
-export const LEADS_TIMELINE_SUBTABS: readonly TimelineSubtab[] = buildTimelineSubtabs(englishCrm);
+export const LEADS_TIMELINE_SUBTABS: readonly TimelineSubtab[] = buildTimelineSubtabs(
+  englishCrm,
+  true,
+);
 
 export const LEADS_TIMELINE_MODULE_OPTIONS: readonly TimelineFilterOption[] =
   buildLeadsTimelineModuleOptions(englishCrm);

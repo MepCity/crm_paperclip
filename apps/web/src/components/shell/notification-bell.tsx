@@ -3,7 +3,7 @@
 import { formatDate, formatDateTime } from "@crm/core/format";
 import type { NotificationItem, NotificationPage } from "@crm/core/notifications";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
@@ -11,6 +11,8 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { SignalChoices } from "@/modules/signals/signal-choices";
+import { SignalContent, SignalLinks, signalName } from "@/modules/signals/signal-content";
 
 const BASE = "/crm/v2.2/notifications";
 const POLL_MS = 30_000;
@@ -55,6 +57,8 @@ const UNTITLED_KEYS: Partial<
 };
 
 function targetHref(orgSlug: string, item: NotificationItem): string | null {
+  if (item.signal)
+    return moduleRecordPath(orgSlug, item.signal.record.module, item.signal.record.id);
   const { recordModule, recordId } = item.subject;
   if (typeof recordModule === "string" && typeof recordId === "string")
     return moduleRecordPath(orgSlug, recordModule, recordId);
@@ -62,6 +66,8 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   if (item.subject.postId) return `/crm/${orgSlug}/tab/Feeds`;
   return null;
 }
+
+const TABS = ["all", "signals"] as const;
 
 /** Top-bar bell: unseen badge polled every 30 s while the tab is visible; list opens in a popover. */
 export function NotificationBell({ orgSlug }: { orgSlug: string }) {
@@ -71,6 +77,11 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
   const [unseen, setUnseen] = useState(0);
   const [items, setItems] = useState<NotificationItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState<(typeof TABS)[number]>("all");
+  const [choosing, setChoosing] = useState(false);
+  const [next, setNext] = useState<string | null>(null);
+  /** Which question is the newest one; an answer to an older one is dropped. */
+  const asked = useRef(0);
 
   const refreshCount = useCallback(async () => {
     try {
@@ -89,12 +100,19 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
     return () => clearInterval(timer);
   }, [refreshCount]);
 
-  async function onOpenChange(open: boolean) {
-    if (!open) return;
+  async function load(view: (typeof TABS)[number], cursor?: string) {
+    asked.current += 1;
+    const question = asked.current;
     setFailed(false);
+    const query = new URLSearchParams({
+      ...(view === "signals" ? { kind: "signal" } : {}),
+      ...(cursor ? { cursor } : {}),
+    }).toString();
     try {
-      const page = (await apiFetch(orgSlug, BASE)) as NotificationPage;
-      setItems(page.items);
+      const page = (await apiFetch(orgSlug, query ? `${BASE}?${query}` : BASE)) as NotificationPage;
+      if (question !== asked.current) return;
+      setItems((known) => [...(cursor ? (known ?? []) : []), ...page.items]);
+      setNext(page.nextCursor ?? null);
       if (page.items.some((i) => !i.seenAt)) {
         await apiFetch(orgSlug, `${BASE}/actions/seen`, {
           method: "POST",
@@ -103,8 +121,13 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
       }
       await refreshCount();
     } catch {
-      setFailed(true);
+      if (question === asked.current) setFailed(true);
     }
+  }
+
+  function onOpenChange(open: boolean) {
+    setChoosing(false);
+    if (open) void load(tab);
   }
 
   async function open(item: NotificationItem) {
@@ -138,10 +161,42 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
         ) : null}
       </Button>
       <Popover title={t("shell.notifications")} placement="bottom end" contentClassName="w-80">
-        {failed ? (
+        <div className="mb-2 flex items-center gap-1 border-b border-border">
+          {TABS.map((one) => (
+            <button
+              key={one}
+              type="button"
+              aria-pressed={!choosing && tab === one}
+              className={`border-b-2 px-3 py-1 text-md ${!choosing && tab === one ? "border-primary font-semibold text-text" : "border-transparent text-text-muted"}`}
+              onClick={() => {
+                setChoosing(false);
+                setTab(one);
+                setItems(null);
+                void load(one);
+              }}
+            >
+              {t(`signals.${one}`)}
+            </button>
+          ))}
+          <Button
+            variant="icon"
+            size="compact"
+            className="ml-auto"
+            aria-label={t("signals.choices")}
+            aria-pressed={choosing}
+            onPress={() => setChoosing(!choosing)}
+          >
+            <Icons.settings className="size-4" aria-hidden />
+          </Button>
+        </div>
+        {choosing ? (
+          <SignalChoices orgSlug={orgSlug} onDone={() => setChoosing(false)} />
+        ) : failed ? (
           <p className="text-md text-text-muted">{t("feeds.bellError")}</p>
-        ) : items === null ? null : items.length === 0 ? (
-          <p className="text-md text-text-muted">{t("feeds.bellEmpty")}</p>
+        ) : items === null ? null : items.length === 0 && !next ? (
+          <p className="text-md text-text-muted">
+            {t(tab === "signals" ? "signals.none" : "feeds.bellEmpty")}
+          </p>
         ) : (
           <ul className="flex max-h-96 flex-col overflow-auto">
             {items.map((item) => {
@@ -162,14 +217,17 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                     onClick={() => void open(item)}
                     className={`w-full rounded-md px-2 py-2 text-left text-md hover:bg-surface-hover ${item.readAt ? "text-text-muted" : "font-semibold text-text"}`}
                   >
-                    {key
-                      ? t(key, {
-                          actor: item.actor?.name ?? "",
-                          title: typeof title === "string" ? title : "",
-                        })
-                      : item.kind === "workflow_rule"
-                        ? String(item.subject.message ?? "")
-                        : item.kind}
+                    {item.signal
+                      ? signalName(t, item.signal.source, item.signal.custom)
+                      : key
+                        ? t(key, {
+                            actor: item.actor?.name ?? "",
+                            title: typeof title === "string" ? title : "",
+                          })
+                        : item.kind === "workflow_rule"
+                          ? String(item.subject.message ?? "")
+                          : item.kind}
+                    {item.signal ? <SignalContent orgSlug={orgSlug} signal={item.signal} /> : null}
                     {item.kind === "workflow_rule" ? (
                       <span className="block text-sm font-normal text-text-muted">
                         {t("feeds.bellWorkflowRule", {
@@ -196,9 +254,21 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                       </span>
                     )}
                   </button>
+                  {item.signal?.actions.length ? (
+                    <div className="px-2 pb-2">
+                      <SignalLinks signal={item.signal} />
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
+            {next ? (
+              <li className="p-2">
+                <Button variant="ghost" size="sm" onPress={() => void load(tab, next)}>
+                  {t("signals.more")}
+                </Button>
+              </li>
+            ) : null}
           </ul>
         )}
       </Popover>
