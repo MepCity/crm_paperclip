@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { assertNoPageErrors, expect, test } from "./support/test";
@@ -97,20 +98,26 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   const customizeBtn = rail.getByRole("button", { name: "Customize queue", exact: true });
   await expect(customizeBtn).toBeVisible();
   await customizeBtn.click();
-  await expect(page.getByRole("status")).toHaveText("Queue management is unavailable.");
+  const customize = page.getByRole("dialog", { name: "Customize queues - My Workqueue" });
+  await expect(customize.getByRole("checkbox", { name: "Show My Leads" })).toBeChecked();
+  await customize.getByRole("button", { name: "Cancel" }).click();
 
-  // W10: Left: Suggested queue (WD06)
-  const suggestedBtn = rail.getByRole("button", { name: "Suggested queue", exact: true });
-  await expect(suggestedBtn).toBeVisible();
-  await suggestedBtn.click();
-  await expect(page.getByRole("status")).toHaveText("Queue creation is unavailable.");
+  // W10: Left: add a queue (WD06)
+  const newQueue = page.getByRole("dialog", { name: "New queue" });
+  /** The button opens the window for a new queue, on the module of its section. */
+  const opensNewQueue = async (button: Locator, module: string) => {
+    await button.click();
+    await expect(newQueue.getByLabel("Module")).toHaveValue(module);
+    await newQueue.getByRole("button", { name: "Cancel" }).click();
+    await expect(newQueue).toBeHidden();
+  };
+  await opensNewQueue(rail.getByRole("button", { name: "Add queue", exact: true }), "");
 
   // W11, W12, W13: Leads section in documented order (WD05, WD06)
   await expect(rail.getByRole("heading", { name: "Leads", exact: true })).toBeVisible();
   const addLeadsBtn = rail.getByRole("button", { name: "Add Leads queue", exact: true });
   await expect(addLeadsBtn).toBeVisible();
-  await addLeadsBtn.click();
-  await expect(page.getByRole("status")).toHaveText("Queue creation is unavailable.");
+  await opensNewQueue(addLeadsBtn, "Leads");
   const myLeadsBtn = rail.getByRole("button", { name: /^My Leads \d+$/, exact: true });
   const recentLeadsBtn = rail.getByRole("button", {
     name: /^Leads assigned in the last 3 hours \d+$/,
@@ -123,8 +130,7 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(rail.getByRole("heading", { name: "Contacts", exact: true })).toBeVisible();
   const addContactsBtn = rail.getByRole("button", { name: "Add Contacts queue", exact: true });
   await expect(addContactsBtn).toBeVisible();
-  await addContactsBtn.click();
-  await expect(page.getByRole("status")).toHaveText("Queue creation is unavailable.");
+  await opensNewQueue(addContactsBtn, "Contacts");
   const myContactsBtn = rail.getByRole("button", { name: /^My Contacts \d+$/, exact: true });
   const recentContactsBtn = rail.getByRole("button", {
     name: /^Contacts assigned in the last 3 hours \d+$/,
@@ -137,8 +143,7 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(rail.getByRole("heading", { name: "Deals", exact: true })).toBeVisible();
   const addDealsBtn = rail.getByRole("button", { name: "Add Deals queue", exact: true });
   await expect(addDealsBtn).toBeVisible();
-  await addDealsBtn.click();
-  await expect(page.getByRole("status")).toHaveText("Queue creation is unavailable.");
+  await opensNewQueue(addDealsBtn, "Deals");
   const myDealsBtn = rail.getByRole("button", { name: /^My Deals \d+$/, exact: true });
   const closingDealsBtn = rail.getByRole("button", {
     name: /^Deals Closing This Month \d+$/,
@@ -151,8 +156,7 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(rail.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
   const addCampaignsBtn = rail.getByRole("button", { name: "Add Campaigns queue", exact: true });
   await expect(addCampaignsBtn).toBeVisible();
-  await addCampaignsBtn.click();
-  await expect(page.getByRole("status")).toHaveText("Queue creation is unavailable.");
+  await opensNewQueue(addCampaignsBtn, "Campaigns");
   const myCampaignsBtn = rail.getByRole("button", {
     name: /^My Active Campaigns \d+$/,
     exact: true,
@@ -255,8 +259,8 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(taskLink).toBeVisible();
   const taskHref = await taskLink.getAttribute("href");
   expect(taskHref).toMatch(new RegExp(`^/crm/${slug}/tab/Tasks/`));
-  expect(writes).toEqual([]);
-  // Destination record pages have their own read POST contract; the queue itself is GET-only.
+  // Only the chosen queue is remembered; reading the queues writes nothing.
+  expect(new Set(writes)).toEqual(new Set(["PUT /crm/v2.2/work_queues/preferences"]));
   await taskLink.click();
   await expect(page).toHaveURL(taskHref ?? "");
 
@@ -303,6 +307,46 @@ test("Workqueue keeps developer controls hidden and aligns queue labels, icons a
       path: `${process.env.WORKQUEUE_SCREENSHOT_DIR}/workqueue-local.png`,
       scale: "css",
     });
+  }
+  assertNoPageErrors(pageErrors);
+});
+
+test("a queue somebody makes stays after a reload and in another browser", async ({
+  page,
+  browser,
+  pageErrors,
+}) => {
+  await signUpNewUser(page);
+  const { slug } = await createOrganization(page);
+  await page.goto(`/crm/${slug}/workqueue`);
+  await page.getByRole("button", { name: "Get Started" }).click();
+  const rail = page.getByRole("complementary", { name: "Workqueue queues" });
+  await rail.getByRole("button", { name: "Add queue", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New queue" });
+  await dialog.getByLabel("Module").selectOption("Vendors");
+  await dialog.getByLabel("List view").selectOption({ label: "All Vendors" });
+  await dialog.getByLabel("Queue name").fill("Suppliers");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const region = page.getByRole("region", { name: "Suppliers queue" });
+  await expect(region).toBeVisible();
+  const total = await rail.getByRole("button", { name: /^Suppliers \d+$/ }).innerText();
+  await region.getByRole("button", { name: "Vendor Name" }).click();
+  await expect(page).toHaveURL(/sort=-?Vendor_Name/);
+  await expect(region.getByRole("columnheader", { name: /^Vendor Name/ })).toHaveAttribute(
+    "aria-sort",
+    /ascending|descending/,
+  );
+
+  // No address parameters: the stored choice opens the queue.
+  const context = await browser.newContext({ storageState: await page.context().storageState() });
+  try {
+    const other = await context.newPage();
+    await other.goto(`/crm/${slug}/workqueue`);
+    await other.getByRole("button", { name: "Get Started" }).click();
+    await expect(other.getByRole("region", { name: "Suppliers queue" })).toBeVisible();
+    await expect(other.getByRole("button", { name: /^Suppliers \d+$/ })).toHaveText(total);
+  } finally {
+    await context.close();
   }
   assertNoPageErrors(pageErrors);
 });

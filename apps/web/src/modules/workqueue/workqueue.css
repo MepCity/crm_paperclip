@@ -138,3 +138,20 @@
 .workqueue-table th button {
   padding: 2px 6px;
 }
+
+.workqueue-table .workqueue-sort {
+  padding: 0;
+  text-align: left;
+}
+
+.workqueue-table .workqueue-sort:hover {
+  text-decoration: underline;
+}
+
+.workqueue-table th[aria-sort="ascending"] .workqueue-sort::after {
+  content: " ↑" / "";
+}
+
+.workqueue-table th[aria-sort="descending"] .workqueue-sort::after {
+  content: " ↓" / "";
+}
