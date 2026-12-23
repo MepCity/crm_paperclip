@@ -72,7 +72,7 @@ export interface FunctionTools {
   ) => Promise<unknown>;
   /** A request to an outside service through a connection. */
   invokeUrl: (ctx: OrgContext, request: Record<string, unknown>) => Promise<unknown>;
-  /** A signal of the administrator's own about a person the run may see (ADR 0038). */
+  /** A signal of the administrator's own about a person the run may see (ADR 0039). */
   raiseSignal: (ctx: OrgContext, signal: Record<string, unknown>) => Promise<unknown>;
 }
 

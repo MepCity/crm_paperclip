@@ -255,7 +255,7 @@ export interface WebformAutomation {
     defer: (work: () => Promise<void>) => void,
   ): RecordWriteObserver;
   /**
-   * Raises the signal of a submission in the caller's transaction (ADR 0038). False while the
+   * Raises the signal of a submission in the caller's transaction (ADR 0039). False while the
    * signal is switched off: then the form's own notice tells the owner.
    */
   signal?(

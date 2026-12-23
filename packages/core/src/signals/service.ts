@@ -129,7 +129,7 @@ const notFound = () => new NotFoundError(errorText("signalNotFound", "Signal not
 type Raised = z.output<typeof raisedSignalSchema>;
 export const parseRaised = (raw: unknown): Raised => parseInput(raisedSignalSchema, raw);
 
-/** The signals of an organization: their settings, raising and delivering them (ADR 0038). */
+/** The signals of an organization: their settings, raising and delivering them (ADR 0039). */
 export class Signals {
   /** The last delivery that is on the queue, by organization, so that a burst asks only once. */
   private readonly awaited = new Map<string, number>();

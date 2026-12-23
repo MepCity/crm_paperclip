@@ -1,4 +1,4 @@
--- Signals: what customers did, told to the owner of the record (ADR 0038). A signal is stored once
+-- Signals: what customers did, told to the owner of the record (ADR 0039). A signal is stored once
 -- in `signals`; who hears of it is a row of `notifications`, the one list behind the bell.
 
 -- Signals an administrator made; the REST API and functions raise them by their namespace.

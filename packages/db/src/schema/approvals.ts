@@ -164,7 +164,7 @@ export const notifications = pgTable(
     kind: text("kind").notNull(),
     actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
     subject: jsonb("subject").notNull().default(sql`'{}'::jsonb`),
-    /** Set for `signal`; the row goes with its signal (ADR 0038). */
+    /** Set for `signal`; the row goes with its signal (ADR 0039). */
     signalId: uuid("signal_id"),
     createdAt: ts("created_at").notNull().defaultNow(),
     seenAt: ts("seen_at"),

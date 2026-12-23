@@ -14,7 +14,7 @@ export const NOTIFICATION_KINDS = [
   "journey_notification",
   "activity_reminder",
   "data_backup",
-  /** What a customer did (ADR 0038); its row names the signal, which holds the content. */
+  /** What a customer did (ADR 0039); its row names the signal, which holds the content. */
   "signal",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

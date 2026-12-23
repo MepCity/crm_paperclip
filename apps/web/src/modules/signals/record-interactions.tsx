@@ -11,7 +11,7 @@ const VIEWS = ["all", "signals", "follow_ups"] as const;
 /** Cadences are the planned follow-ups; everything else came from the customer or a colleague. */
 const isFollowUp = ({ source }: SignalView) => source.startsWith("cadence_");
 
-/** The "Interactions" part of a record's timeline: its signals, newest first (ADR 0038). */
+/** The "Interactions" part of a record's timeline: its signals, newest first (ADR 0039). */
 export function RecordInteractions({
   orgSlug,
   module,

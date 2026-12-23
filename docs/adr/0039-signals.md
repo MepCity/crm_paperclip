@@ -1,4 +1,4 @@
-# ADR 0038 — Signals
+# ADR 0039 — Signals
 
 - Status: Accepted
 - Date: 2026-12-23

@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { module: string; recordId: string };
 
-/** What customers did, on the page of one record (ADR 0038). */
+/** What customers did, on the page of one record (ADR 0039). */
 export const GET = apiRoute<Params>(
   ({ ctx, params, query }) =>
     recordSignals(

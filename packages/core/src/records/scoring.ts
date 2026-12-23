@@ -28,7 +28,7 @@ export const SCORING_SIGNALS = [
   "appointment_booked",
   "case_created",
 ] as const;
-/** Also a signal an administrator made (ADR 0038), by the key `custom:<id>`. */
+/** Also a signal an administrator made (ADR 0039), by the key `custom:<id>`. */
 export type ScoringSignal = (typeof SCORING_SIGNALS)[number] | `custom:${string}`;
 export const isCustomSignal = (signal: string): signal is `custom:${string}` =>
   signal.startsWith("custom:");

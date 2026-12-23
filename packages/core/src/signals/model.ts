@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Signals: what customers did, told to the owner of the record (ADR 0038). Client-safe: the
+ * Signals: what customers did, told to the owner of the record (ADR 0039). Client-safe: the
  * catalogue of the built-in signals and the shapes that the pages and the server share.
  */
 export const BUILT_IN_SIGNALS = [

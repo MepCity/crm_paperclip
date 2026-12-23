@@ -68,7 +68,7 @@ export function ScoringEditor({
   /** Fields that a condition may ask about. */
   fields: readonly FieldDefinition[];
   users: readonly Named[];
-  /** Signals of the administrator's own (ADR 0038); a rule can count them as well. */
+  /** Signals of the administrator's own (ADR 0039); a rule can count them as well. */
   raised?: readonly { id: ScoringSignal; label: string }[];
   rule?: ScoringRule;
   start?: { name: string; description: string };

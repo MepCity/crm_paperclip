@@ -41,7 +41,7 @@ export interface CadenceWorkerDeps {
   accessSnapshotProvider: (ctx: OrgContext, userId: string) => Promise<AccessSnapshot>;
   timeZone?: string;
   jobQueue?: JobQueue;
-  /** Tells the owner of the record how a cadence ended (ADR 0038); joins the transaction. */
+  /** Tells the owner of the record how a cadence ended (ADR 0039); joins the transaction. */
   signal?: (
     orgId: string,
     source: "cadence_finished" | "cadence_left",
