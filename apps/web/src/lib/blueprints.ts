@@ -1,9 +1,11 @@
 import { listMembers } from "@crm/core";
 import { BlueprintRunner, BlueprintSetup } from "@crm/core/blueprints";
+import { enabledKiosks } from "@crm/core/kiosks";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { getAutomationRules } from "./automation";
 import { getCustomizationCoordinator } from "./customization";
+import { getKioskRunner } from "./kiosks";
 import { getRecordService } from "./records";
 
 let setup: BlueprintSetup | undefined;
@@ -17,6 +19,7 @@ export const getBlueprintSetup = (): BlueprintSetup =>
       (await getAutomationRules().listAssignments(ctx))
         .filter((rule) => rule.module === module)
         .map(({ id }) => id),
+    kiosks: enabledKiosks,
   }));
 
 let runner: BlueprintRunner | undefined;
@@ -31,4 +34,5 @@ export const getBlueprintRunner = (): BlueprintRunner =>
         schema: getCustomizationCoordinator(),
         listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
       }),
+    kiosks: (ctx, ids, record, since) => getKioskRunner().finished(ctx, ids, record, since),
   }));

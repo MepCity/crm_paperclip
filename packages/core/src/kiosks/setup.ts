@@ -18,6 +18,7 @@ import {
   type KioskPlace,
   type KioskUse,
   kioskHeadSchema,
+  kioskModules,
   placeInputSchema,
 } from "./model";
 import { kioskOf, placeOf } from "./store";
@@ -45,15 +46,11 @@ export async function moduleFields(
   definition: KioskDefinition,
   module: string | null,
 ): Promise<FieldsOf> {
-  const names = new Set(module ? [module] : []);
-  for (const element of definition.elements) {
-    if (element.kind === "screen")
-      for (const item of element.items) if (item.kind === "records") names.add(item.module);
-    if (element.kind === "action" && "module" in element.action) names.add(element.action.module);
-  }
   const known = new Map(
     await Promise.all(
-      [...names].map(async (name) => [name, (await records.getModule(name)).fields] as const),
+      kioskModules(definition, module).map(
+        async (name) => [name, (await records.getModule(name)).fields] as const,
+      ),
     ),
   );
   return (name) => known.get(name) ?? [];

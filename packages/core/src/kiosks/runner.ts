@@ -14,12 +14,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
-import type {
-  FieldDefinition,
-  FieldValue,
-  RecordData,
-  RecordInput,
-} from "../records/contract";
+import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../records/contract";
 import type { FixtureRecordService } from "../records/fixture";
 import { validateInput, validateValueRules } from "../records/fixture/validation";
 import type { TagService } from "../records/tags";
@@ -61,8 +56,9 @@ export interface KioskRunnerOptions {
     ctx: OrgContext,
   ): Pick<
     FixtureRecordService,
-    "get" | "getModule" | "create" | "update" | "changeOwner" | "readAll" | "atomically"
-  >;
+    "get" | "getModule" | "create" | "update" | "changeOwner" | "readAll"
+  > &
+    Partial<Pick<FixtureRecordService, "atomically">>;
   tags(ctx: OrgContext): TagService;
   people(ctx: OrgContext): Promise<ReadonlyMap<string, { name: string; email: string }>>;
   webhook: WebhookSender;

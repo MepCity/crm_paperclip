@@ -379,6 +379,17 @@ export function inputField(input: KioskInput, apiName = input.id): FieldDefiniti
   };
 }
 
+/** The modules a kiosk works with. */
+export function kioskModules({ elements }: KioskDefinition, module: string | null): string[] {
+  const names = new Set(module ? [module] : []);
+  for (const element of elements) {
+    if (element.kind === "screen")
+      for (const item of element.items) if (item.kind === "records") names.add(item.module);
+    if (element.kind === "action" && "module" in element.action) names.add(element.action.module);
+  }
+  return [...names];
+}
+
 export type FieldsOf = (module: string) => readonly FieldDefinition[];
 
 /** Names of the parts of a reference; the screens give them in the interface language. */
