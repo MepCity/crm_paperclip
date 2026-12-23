@@ -2695,13 +2695,15 @@ export function createFixtureRecordService(
         // Resolve every target after asynchronous membership checks, before any write.
         const bundle = bundleFor(module);
         const records = [...new Set(ids)].map((id) => recordFor(module, id));
-        for (const record of records) assertWritable(module, record, "update", input);
+        const inputOf = (record: RecordData) =>
+          typeof change === "function" ? change(record) : change;
+        for (const record of records) assertWritable(module, record, "update", inputOf(record));
         previous = observer ? records.map(copy) : [];
         const stamp = clock().toISOString();
         const moduleState = moduleStore(module);
         const overrides = new Map<string, Record<string, FieldValue>>();
         const updates = records.map((record) => {
-          const input = typeof change === "function" ? change(record) : change;
+          const input = inputOf(record);
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),
             ...input,
