@@ -5,7 +5,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import {
   cloneProfile,
   createGroup,
+  createRole,
   deleteGroup,
+  deleteRole,
   listProfiles,
   listRoles,
   updateGroup,
@@ -214,7 +216,6 @@ describe("who may set policies", () => {
     await policy("Strict", strict.id, { secondFactor: { required: true }, addresses: [HERE] });
     for (const change of [
       () => updateGroup(mine, { groupId: strict.id, members: [] }),
-      () => deleteGroup(mine, { groupId: strict.id }),
       () => updateGroup(mine, { groupId: free.id, members: people(user.id) }),
       () => updateGroup(mine, { groupId: strict.id, members: people(user.id, ctx.userId) }),
     ])
@@ -223,6 +224,34 @@ describe("who may set policies", () => {
     await updateGroup(mine, { groupId: strict.id, members: people(user.id, colleague.id) });
     await updateGroup(mine, { groupId: strict.id, name: "Office", members: people(user.id) });
     await updateGroup(ctx, { groupId: strict.id, members: [] });
+  });
+
+  it("keeps the roles and groups a policy is for", async () => {
+    const { ctx } = await createTestOrganization();
+    const root = (await listRoles(ctx)).find(({ parentRoleId }) => parentRoleId === null);
+    const above = root?.id ?? "";
+    const role = await createRole(ctx, { name: "Field", parentRoleId: above });
+    const group = await createGroup(ctx, { name: "Field", members: [] });
+    const id = await saveSecurityPolicy(
+      ctx,
+      null,
+      {
+        name: "Field",
+        assignees: [
+          { kind: "role_and_subordinates", id: role.id },
+          { kind: "group", id: group.id },
+        ],
+        rules: { secondFactor: { required: true } },
+      },
+      HERE,
+    );
+    const removeRole = () => deleteRole(ctx, { roleId: role.id, transferRoleId: above });
+    const removeGroup = () => deleteGroup(ctx, { groupId: group.id });
+    await expect(removeRole()).rejects.toMatchObject({ messageKey: "roleInSecurityPolicy" });
+    await expect(removeGroup()).rejects.toMatchObject({ messageKey: "groupInSecurityPolicy" });
+    await deleteSecurityPolicy(ctx, id, HERE);
+    await removeRole();
+    await removeGroup();
   });
 
   it("takes each part from the first policy that has it, the default one last", async () => {

@@ -3,6 +3,7 @@ import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   ConflictError,
+  type ErrorText,
   errorText,
   ForbiddenError,
   NotFoundError,
@@ -697,6 +698,22 @@ export async function updateRole(
  * Deletes a role. Its users, child roles and the group members / sharing-rule subjects that
  * pointed at it move to the transfer role (ADR 0017 §9). The top role cannot be deleted.
  */
+/**
+ * A policy that lost its role or group would silently hold for nobody; handing it to another role
+ * could shut people out. So an administrator decides about the policy first.
+ */
+async function assertNoPolicyNames(
+  tx: Transaction,
+  orgId: string,
+  id: string,
+  refusal: ErrorText,
+): Promise<void> {
+  const { rows } = await tx.execute(sql`
+    SELECT 1 FROM security_policies WHERE organization_id = ${orgId}
+      AND assignees @> ${JSON.stringify([{ id }])}::jsonb LIMIT 1`);
+  if (rows.length) throw new ConflictError(refusal);
+}
+
 export async function deleteRole(
   ctx: OrgContext,
   input: { roleId: string; transferRoleId: string },
@@ -706,6 +723,15 @@ export async function deleteRole(
     const row = await loadRole(tx, ctx.orgId, values.roleId);
     if (row.parentRoleId === null) throw new ConflictError("The top role cannot be deleted.");
     assertRoleBelow(actor, state.roles, row.id);
+    await assertNoPolicyNames(
+      tx,
+      ctx.orgId,
+      row.id,
+      errorText(
+        "roleInSecurityPolicy",
+        "A security policy is for this role. Change the policy first.",
+      ),
+    );
     if (values.transferRoleId === row.id) {
       throw new ValidationError({ transferRoleId: ["Choose a different role."] });
     }
@@ -1061,6 +1087,15 @@ export async function deleteGroup(ctx: OrgContext, input: { groupId: string }): 
     if ((rules?.total ?? 0) > 0 || (nested?.total ?? 0) > 0) {
       throw new ConflictError("This group is used by a sharing rule or another group.");
     }
+    await assertNoPolicyNames(
+      tx,
+      ctx.orgId,
+      groupId,
+      errorText(
+        "groupInSecurityPolicy",
+        "A security policy is for this group. Change the policy first.",
+      ),
+    );
     await tx
       .delete(schema.accessGroups)
       .where(
