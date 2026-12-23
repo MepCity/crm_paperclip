@@ -5,11 +5,10 @@ import { getSignals } from "@/lib/signals";
 
 export const dynamic = "force-dynamic";
 
-const permission = { memberOnly: "What the signed-in person wants to hear of; nobody else's." };
 const body = z.strictObject({ muted: z.array(z.string().min(1).max(60)).max(200) });
 
 export const GET = apiRoute(async ({ ctx }) => ({ signals: await getSignals().choices(ctx) }), {
-  permission,
+  permission: { memberOnly: "What the signed-in person wants to hear of; nobody else's." },
 });
 
 export const PUT = apiRoute(
@@ -21,5 +20,5 @@ export const PUT = apiRoute(
       });
     return { signals: await getSignals().saveMuted(ctx, sent.data.muted) };
   },
-  { permission },
+  { permission: { memberOnly: "Changes only what the signed-in person wants to hear of." } },
 );

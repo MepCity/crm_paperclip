@@ -78,6 +78,7 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
   const [items, setItems] = useState<NotificationItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState<(typeof TABS)[number]>("all");
+  const [shown, setShown] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [next, setNext] = useState<string | null>(null);
   /** Which question is the newest one; an answer to an older one is dropped. */
@@ -126,6 +127,7 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
   }
 
   function onOpenChange(open: boolean) {
+    setShown(open);
     setChoosing(false);
     if (open) void load(tab);
   }
@@ -139,11 +141,15 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
       (list) =>
         list?.map((i) => (i.id === item.id ? { ...i, readAt: i.readAt ?? "read" } : i)) ?? null,
     );
-    if (href) router.push(href);
+    // The panel would cover the page it leads to.
+    if (href) {
+      setShown(false);
+      router.push(href);
+    }
   }
 
   return (
-    <PopoverTrigger onOpenChange={onOpenChange}>
+    <PopoverTrigger isOpen={shown} onOpenChange={onOpenChange}>
       <Button
         variant="icon"
         size="compact"

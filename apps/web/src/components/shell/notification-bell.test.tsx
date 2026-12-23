@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { apiFetch } from "@/lib/api/client/fetch";
@@ -119,4 +119,7 @@ test("a signal names the record, and the tab asks for signals only", async () =>
   await user.click(screen.getByRole("button", { name: "Signals" }));
   expect(vi.mocked(apiFetch)).toHaveBeenCalledWith("org", "/crm/v2.2/notifications?kind=signal");
   expect(screen.getByRole("button", { name: "Choose signals" })).toBeTruthy();
+  // Following it closes the panel, which would cover the record.
+  await user.click(await screen.findByRole("button", { name: /Missed call/ }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
