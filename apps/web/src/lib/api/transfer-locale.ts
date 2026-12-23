@@ -1,11 +1,16 @@
 import type { OrgContext, TransferLocale } from "@crm/core";
+import { defaultLanguage } from "@crm/core/default-language";
 import type { FieldDefinition } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { openModules } from "@crm/core/records/made";
 import { isMadeModule } from "@crm/core/records/made-modules";
+import type { NameTranslations } from "@crm/core/translations/model";
 import { english, type MessageKey, translator, turkish } from "@/i18n/catalogs";
+import { renamedModules } from "@/i18n/module-names";
+import { shownModuleNames, translatedField } from "@/i18n/name-translations";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
 import { readSavedLanguage } from "@/server/personal-settings/language";
+import { shownTranslations } from "@/server/translations/names";
 
 const englishFields = english.metadata.fields as Record<string, string>;
 const turkishFields = turkish.metadata.fields as Record<string, string>;
@@ -90,16 +95,33 @@ const moduleAliases: Record<string, Record<string, string[]>> = {
   },
 };
 
-export function createTransferLocale(language: UiLanguage): TransferLocale {
+/**
+ * With `translations`, headers carry the organization's own words. A file is understood with
+ * either wording, and its values stay the original ones, so it can always be imported again.
+ */
+export function createTransferLocale(
+  language: UiLanguage,
+  translations: NameTranslations | null = null,
+): TransferLocale {
   const t = translator(language);
+  /** Two columns with one header could not be told apart when the file comes back. */
+  const shared = (module: string, text: string) =>
+    Object.values(translations?.fields[module] ?? {}).filter((entry) => entry[1] === text).length >
+    1;
+  const ownLabel = (module: string, field: FieldDefinition) => {
+    const text = translatedField(translations, module, field);
+    return text === undefined || shared(module, text) ? undefined : text;
+  };
   return {
     language,
-    fieldLabel: (_module, field) => builtInLabel(language, field),
+    fieldLabel: (module, field) => ownLabel(module, field) ?? builtInLabel(language, field),
     moduleLabel: (module) => t(`metadata.modules.${module}.plural` as MessageKey),
     fieldAliases: (module, field) => {
       const turkishLabel = builtInLabel("tr", field);
-      if ("custom" in field && field.custom) return [];
-      const aliases = [turkishLabel, ...referenceWording(turkishLabel)];
+      const translated = ownLabel(module, field);
+      const own = translated === undefined ? [] : [translated];
+      if ("custom" in field && field.custom) return own;
+      const aliases = [...own, turkishLabel, ...referenceWording(turkishLabel)];
       const scalar: Record<string, string[]> = {
         Employees: ["Çalışan Sayısı"],
         Ticker_Symbol: ["İMKB Kodu", "Hisse Senedi Sembolü"],
@@ -136,22 +158,23 @@ export function createTransferLocale(language: UiLanguage): TransferLocale {
   };
 }
 
-/** Uses the signed-in user's saved interface language; English when it cannot be read. */
+/** Uses the signed-in user's saved interface language; the default one when it cannot be read. */
 export async function transferLocale(ctx: OrgContext): Promise<TransferLocale> {
-  let language: UiLanguage = "en";
+  let language: UiLanguage;
   try {
     language = resolveLanguage(await readSavedLanguage(ctx.userId));
   } catch {
-    language = "en";
+    language = defaultLanguage();
   }
-  const locale = createTransferLocale(language);
+  const translations = await shownTranslations(ctx, language);
+  const locale = createTransferLocale(language, translations);
   await openModules(ctx);
-  const own = fixtureCustomizationPort().moduleNames(ctx.orgId);
+  const names = renamedModules(fixtureCustomizationPort().moduleNames(ctx.orgId));
+  const own = shownModuleNames(names, translations);
   return {
     ...locale,
     // Only the organization can name a module it made.
     moduleLabel: (module) =>
-      (isMadeModule(module) && own.get(module)?.pluralLabel) ||
-      (locale.moduleLabel?.(module) ?? module),
+      (isMadeModule(module) && own?.[module]?.plural) || (locale.moduleLabel?.(module) ?? module),
   };
 }

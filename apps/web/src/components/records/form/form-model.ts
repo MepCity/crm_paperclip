@@ -5,7 +5,15 @@ import type {
   RecordData,
   RecordInput,
 } from "@crm/core/records";
-import { fieldDefaultValue, isSystemGiven } from "@crm/core/records";
+import {
+  fieldDefaultValue,
+  isBlankRow,
+  isSubform,
+  isSystemGiven,
+  type SubformRow,
+  subformColumns,
+  subformRows,
+} from "@crm/core/records";
 import type { ComponentType } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 
@@ -110,13 +118,36 @@ export function numberEntry(value: FieldValue | undefined): number | string | nu
   return typeof value === "string" && value !== "" ? value : numberValue(value);
 }
 
+const LISTS: ReadonlySet<string> = new Set([
+  "multiselectpicklist",
+  "multiselectlookup",
+  "imageupload",
+  "fileupload",
+]);
+
+/** The rows somebody filled in, with nothing but what can be entered. */
+function enteredRows(field: FieldDefinition, value: FieldValue): FieldValue {
+  const columns = subformColumns(field).filter((column) => !column.readOnly);
+  const rows = subformRows(value).flatMap((row) => {
+    const cells = Object.fromEntries(
+      columns.flatMap(({ apiName, ...column }) => {
+        const cell = normalizeFormValue({ apiName, ...column }, row[apiName] as FieldValue);
+        return cell === null ? [] : [[apiName, cell]];
+      }),
+    ) as SubformRow;
+    return isBlankRow(cells) ? [] : [{ ...(row.id ? { id: row.id } : {}), ...cells }];
+  });
+  return rows.length ? (rows as FieldValue) : null;
+}
+
 export function normalizeFormValue(
   field: FieldDefinition,
   value: FieldValue | undefined,
 ): FieldValue {
   if (value === undefined || value === "" || (field.dataType === "picklist" && value === "-None-"))
     return null;
-  if (field.dataType === "multiselectpicklist" && Array.isArray(value) && value.length === 0) {
+  if (isSubform(field)) return enteredRows(field, value);
+  if (LISTS.has(field.dataType) && Array.isArray(value) && value.length === 0) {
     return null;
   }
   // A `bigint` value is digit text from the service to the payload: a JavaScript number would round

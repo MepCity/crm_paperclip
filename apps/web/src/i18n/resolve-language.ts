@@ -1,10 +1,12 @@
-export type UiLanguage = "en" | "tr";
+import { defaultLanguage, type InterfaceLanguage } from "@crm/core/default-language";
+
+export type UiLanguage = InterfaceLanguage;
 
 export function supportedLanguage(value: unknown): UiLanguage | undefined {
   return value === "en" || value === "tr" ? value : undefined;
 }
 
-/** Organization defaults are reserved and deliberately disabled until specified. */
+/** The saved preference, otherwise the default language of this server. */
 export function resolveLanguage(savedPreference: unknown): UiLanguage {
-  return supportedLanguage(savedPreference) ?? "en";
+  return supportedLanguage(savedPreference) ?? defaultLanguage();
 }

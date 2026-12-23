@@ -13,6 +13,7 @@ export function useValidationTexts(): ValidationTexts {
     () => ({
       empty: (label) => t("records.form.fieldRequired", { field: label }),
       format: (label) => t("recordUi.validation.invalidValue", { field: label }),
+      uploading: (label) => t("recordUi.files.wait", { field: label }),
       lookup: (label) => t("recordUi.validation.chooseExistingRecord", { field: label }),
     }),
     [language],

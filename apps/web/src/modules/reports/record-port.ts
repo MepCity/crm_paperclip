@@ -129,9 +129,11 @@ export async function executeReport(
   const hiddenFilter =
     criteriaFields(input.criteria).some((name) => !visible.has(name)) ||
     parts.some(({ relation, fields }) =>
-      relation.type === "parent"
-        ? !linksTo(own.get(relation.link), relation.module)
-        : !linksTo(fields.get(relation.link), input.module),
+      relation.type === "subform"
+        ? !own.get(relation.link)?.subform
+        : relation.type === "parent"
+          ? !linksTo(own.get(relation.link), relation.module)
+          : !linksTo(fields.get(relation.link), input.module),
     );
   if (hiddenFilter) notes.add("hiddenFilter");
   if (readyMade?.untracked.length) notes.add("untracked");
@@ -152,8 +154,13 @@ export async function executeReport(
     ),
   ];
   // Amounts are read with the currency and rate of the record they stand in.
-  const beside = (path: string, name: string) =>
-    path.slice(0, path.length - splitPath(path).field.length) + name;
+  const subforms = new Set(parts.flatMap((p) => (p.relation.type === "subform" ? [p.key] : [])));
+  const beside = (path: string, name: string) => {
+    const { relation, field } = splitPath(path);
+    // The rows of a subform have the currency of their record.
+    if (relation !== null && subforms.has(relation)) return name;
+    return path.slice(0, path.length - field.length) + name;
+  };
   const moneyPaths = new Set(
     paths.filter((path) => {
       const field = visible.get(path);
@@ -247,7 +254,7 @@ export async function executeReport(
       key,
       type: relation.type,
       module: relation.module,
-      linkField: (relation.type === "parent" ? own : fields).get(relation.link) ?? null,
+      linkField: (relation.type === "child" ? fields : own).get(relation.link) ?? null,
     })),
     systemReport: Boolean(readyMade),
     columns: [...columns, ...(readyMade?.untracked ?? []).map((label) => ({ label, field: null }))],

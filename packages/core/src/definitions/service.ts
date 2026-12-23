@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { adminPermitted } from "../access-gate";
 import type { AssignmentRule, ReadResult } from "../automation/types";
-import type { Criteria } from "../records/contract";
+import type { Criteria, FieldDefinition } from "../records/contract";
 import { validateCriteria } from "../records/fixture/query";
 import type { OrgContext } from "../tenancy/types";
 import { isReportDate, isReportGroupable, isReportNumber } from "./report-fields";
@@ -11,6 +11,7 @@ import {
   MAX_CHILD_RELATIONS,
   MAX_PARENT_RELATIONS,
   relatedField,
+  relationFields,
   relationKey,
 } from "./report-relations";
 import {
@@ -51,7 +52,7 @@ const criteriaShape: z.ZodType<Criteria> = z.lazy(() =>
 ) as never;
 const relationShape = z
   .object({
-    type: z.enum(["parent", "child"]),
+    type: z.enum(["parent", "child", "subform"]),
     module: text.refine(isRelatedReportModule),
     link: text,
     include: z.enum(["all", "matching"]),
@@ -74,7 +75,7 @@ const report = shell
       .refine(
         (list) =>
           list.filter(({ type }) => type === "parent").length <= MAX_PARENT_RELATIONS &&
-          list.filter(({ type }) => type === "child").length <= MAX_CHILD_RELATIONS,
+          list.filter(({ type }) => type !== "parent").length <= MAX_CHILD_RELATIONS,
       )
       .optional(),
   })
@@ -148,12 +149,18 @@ export async function validateReportDefinition(
     }
   };
   const own = await read(input.module);
-  const fields = new Map(own);
+  const fields = new Map<string, FieldDefinition>(own);
   for (const relation of related) {
     const known = await read(relation.module);
-    const [from, to] = relation.type === "parent" ? [own, relation.module] : [known, input.module];
-    if (!linksTo(from.get(relation.link), to)) reject("validation");
-    for (const field of known.values()) {
+    if (relation.type === "subform") {
+      const rows = own.get(relation.link);
+      if (relation.module !== input.module || !rows?.subform) reject("validation");
+    } else {
+      const [from, to] =
+        relation.type === "parent" ? [own, relation.module] : [known, input.module];
+      if (!linksTo(from.get(relation.link), to)) reject("validation");
+    }
+    for (const field of relationFields(relation, [...known.values()])) {
       const joined = relatedField(relationKey(relation), field);
       fields.set(joined.apiName, joined);
     }

@@ -13,12 +13,14 @@ import { ManageTagsClient } from "@/components/records/tags/manage-tags-client";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { usePermissions } from "@/lib/access";
 import { moduleListDefaultPath, moduleRecordPath } from "@/lib/crm-paths";
+import type { WizardDraftItem, WizardUse } from "@/server/wizards";
 import { ConvertedLeadGate } from "./leads/converted-lead-gate";
 import { LeadConvertScreen } from "./leads/lead-convert-screen";
 import { ModuleFormClient } from "./module-form-client";
 import { ModuleListClient } from "./module-list-client";
 import { ModuleRecordDetail } from "./module-record-detail";
 import { resolveModuleScreen } from "./registry";
+import { WizardDrafts } from "./wizards/wizard-drafts";
 
 export type ModuleRouteKind =
   | "list"
@@ -63,6 +65,8 @@ interface ModuleRouteProps {
   currentUserId: string;
   orgName?: string;
   createPrefill?: Readonly<Record<string, FieldValue>>;
+  wizards?: WizardUse;
+  drafts?: readonly WizardDraftItem[];
   /** Given to the list, whose timeline can leave the days off out. */
   workCalendar?: WorkCalendar;
 }
@@ -92,6 +96,8 @@ function ModuleRoute({
   currentUserId,
   orgName = "",
   createPrefill,
+  wizards,
+  drafts,
   workCalendar,
 }: ModuleRouteProps) {
   const definition = resolveModuleScreen(moduleTab);
@@ -121,7 +127,16 @@ function ModuleRoute({
   }
   if (kind === "drafts") {
     const listHref = moduleListDefaultPath(orgSlug, definition.tab);
-    return <DraftsPage onBack={() => router.push(listHref)} />;
+    return drafts ? (
+      <WizardDrafts
+        orgSlug={orgSlug}
+        tab={definition.tab}
+        module={definition.apiName}
+        drafts={drafts}
+      />
+    ) : (
+      <DraftsPage onBack={() => router.push(listHref)} />
+    );
   }
   if (kind === "submissions")
     return (
@@ -178,6 +193,7 @@ function ModuleRoute({
       orgSlug={orgSlug}
       currentUserId={currentUserId}
       createPrefill={createPrefill}
+      wizards={wizards}
       recordId={kind === "edit" ? recordId : undefined}
       cloneSourceId={kind === "clone" ? recordId : undefined}
     />

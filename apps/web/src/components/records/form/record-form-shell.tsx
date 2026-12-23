@@ -17,6 +17,8 @@ export interface RecordFormShellProps {
   formAriaLabel: string;
   actionLabels: RecordFormShellActionLabels;
   titleAccessory?: ReactNode;
+  /** Stands beside Cancel instead of the two save buttons. */
+  actions?: ReactNode;
   onCancel?: () => void;
   onSaveAndNew?: () => void;
   onSave?: () => void;
@@ -33,6 +35,7 @@ export function RecordFormShell({
   formAriaLabel,
   actionLabels,
   titleAccessory,
+  actions,
   onCancel,
   onSaveAndNew,
   onSave,
@@ -66,26 +69,30 @@ export function RecordFormShell({
           >
             {actionLabels.cancel}
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="formAction"
-            className="record-form-strip__action record-form-strip__action--save-new"
-            isDisabled={disabled}
-            onPress={onSaveAndNew}
-          >
-            {actionLabels.saveAndNew}
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            size="formAction"
-            className="record-form-strip__action record-form-strip__action--save"
-            isDisabled={disabled}
-            onPress={onSave}
-          >
-            {actionLabels.save}
-          </Button>
+          {actions ?? (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="formAction"
+                className="record-form-strip__action record-form-strip__action--save-new"
+                isDisabled={disabled}
+                onPress={onSaveAndNew}
+              >
+                {actionLabels.saveAndNew}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="formAction"
+                className="record-form-strip__action record-form-strip__action--save"
+                isDisabled={disabled}
+                onPress={onSave}
+              >
+                {actionLabels.save}
+              </Button>
+            </>
+          )}
         </div>
       </header>
       {errorBanner}

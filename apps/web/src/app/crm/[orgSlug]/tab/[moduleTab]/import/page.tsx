@@ -22,7 +22,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
   return {
     title: t("records.transfer.title", {
       module:
-        (await ownModulePlural(context.orgId, definition.apiName)) ??
+        (await ownModulePlural(context, definition.apiName)) ??
         t(`metadata.modules.${definition.apiName}.plural` as MessageKey),
     }),
   };

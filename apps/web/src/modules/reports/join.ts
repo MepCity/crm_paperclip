@@ -3,10 +3,12 @@ import {
   criteriaFields,
   REPORT_JOIN_LINKS,
   type ReportRelation,
+  relationFields,
   relationKey,
   splitPath,
 } from "@crm/core/definitions/report-relations";
 import type { Criteria, FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
+import { subformRows } from "@crm/core/records";
 import { isAllDayValue } from "@crm/core/records/activities";
 import { type CriteriaRuntime, matches } from "@crm/core/records/criteria";
 import { isRestrictedId } from "@crm/core/records/restricted";
@@ -81,7 +83,7 @@ export async function readJoinedRows(
     ]);
     wanted.set(key, names);
     if (fields.has("All_day")) names.add("All_day");
-    if (relation.type === "parent") wanted.get(null)?.add(relation.link);
+    if (relation.type !== "child") wanted.get(null)?.add(relation.link);
   }
   if (ownFields.has("All_day")) wanted.get(null)?.add("All_day");
   for (const path of [...paths, ...conditions.flatMap(criteriaFields)]) {
@@ -94,10 +96,18 @@ export async function readJoinedRows(
       ...(own ? { filters: own } : {}),
     }),
     ...parts.map(({ key, relation }) =>
-      service.readAll(relation.module, { fields: [...(wanted.get(key) ?? [])] }),
+      relation.type === "subform"
+        ? []
+        : service.readAll(relation.module, { fields: [...(wanted.get(key) ?? [])] }),
     ),
   ]);
   const lookups = parts.map(({ relation }, index) => {
+    if (relation.type === "subform")
+      return (record: RecordData): readonly (RecordData | null)[] => {
+        const rows = subformRows(record.fields[relation.link]);
+        if (!rows.length) return relation.include === "all" ? [null] : [];
+        return rows.map((fields) => ({ id: record.id, fields }));
+      };
     const found = new Map<string, RecordData[]>();
     const links = REPORT_JOIN_LINKS[relation.module] ?? [];
     for (const record of related[index] ?? []) {
@@ -201,5 +211,5 @@ export const joinPart = (
 ): JoinPart => ({
   relation,
   key: relationKey(relation),
-  fields: new Map(fields.map((field) => [field.apiName, field])),
+  fields: new Map(relationFields(relation, fields).map((field) => [field.apiName, field])),
 });

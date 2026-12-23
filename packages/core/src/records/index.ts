@@ -5,7 +5,7 @@ export {
   type AutoNumberFormat,
   autoNumberText,
 } from "./auto-number-format";
-export { orderedFormulas } from "./calculated";
+export { orderedFormulas, withFormulas } from "./calculated";
 export { commentsText, isCommentList, type RecordComment, recordComments } from "./comments";
 export { isValidPhone, isValidWebsite } from "./contact-values";
 export type * from "./contract";
@@ -33,6 +33,17 @@ export type * from "./custom-views";
 export { MAX_VIEW_CRITERIA, VIEW_ACCESS } from "./custom-views";
 export { fieldDefaultValue, NOW_DEFAULT, TODAY_DEFAULT } from "./field-defaults";
 export type { FieldDependency } from "./field-dependencies";
+export {
+  fileNames,
+  IMAGE_TYPES,
+  isFileField,
+  MAX_FIELD_FILE_BYTES,
+  MAX_FIELD_IMAGES,
+  maxFilesOf,
+  type RecordFile,
+  recordFiles,
+  type UploadFormat,
+} from "./files";
 export { campaignMemberStatuses } from "./fixture/campaign-members/picklists";
 export {
   compileFormula,
@@ -66,6 +77,14 @@ export {
   productLineDefaults,
 } from "./line-items";
 export { baselineFieldId, baselineLayoutId } from "./metadata";
+export {
+  isMultiLookup,
+  type LinkedList,
+  linkedListName,
+  linkedRefs,
+  MAX_LINKED_RECORDS,
+  MAX_MULTI_LOOKUPS,
+} from "./multi-lookup";
 export type { PriceBookTerms, PriceRange, ProductPriceBooks } from "./price-books";
 export { PRICE_RANGES_FIELD, PRICING_MODELS, priceBookUnitPrice } from "./price-books";
 export type * from "./record-links";
@@ -78,11 +97,29 @@ export {
   type RollupFormat,
   type RollupFunction,
   rollupDependents,
+  rollupSource,
   rollupTakes,
   rollupType,
 } from "./rollup";
 export { roundMoneyTwoDecimals } from "./rounding";
 export { sameValue } from "./same-value";
+export {
+  DEFAULT_SUBFORM_ROWS,
+  isBlankRow,
+  isSubform,
+  MAX_FIXED_ROWS,
+  MAX_SUBFORM_COLUMNS,
+  MAX_SUBFORM_ROWS,
+  NO_SUBFORM_MODULES,
+  SUBFORM_COLUMN_TYPES,
+  SUBFORM_TITLE_TYPES,
+  type SubformColumn,
+  type SubformFormat,
+  type SubformRow,
+  type SubformRowChange,
+  subformColumns,
+  subformRows,
+} from "./subform";
 export type * from "./tags";
 export type { TaxDefinition } from "./tax";
 export { findTax, organisationTaxes, taxLabel } from "./tax";

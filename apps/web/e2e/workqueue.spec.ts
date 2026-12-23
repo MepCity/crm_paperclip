@@ -102,12 +102,12 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   const customizeBtn = rail.getByRole("button", { name: "Customize queue", exact: true });
   await expect(customizeBtn).toBeVisible();
   await customizeBtn.click();
-  const customize = page.getByRole("dialog", { name: "Customize queues - My Workqueue" });
+  const customize = page.getByRole("dialog", { name: "Manage Order - My Workqueue" });
   await expect(customize.getByRole("checkbox", { name: "Show My Leads" })).toBeChecked();
   await customize.getByRole("button", { name: "Cancel" }).click();
 
   // W10: Left: add a queue (WD06)
-  const newQueue = page.getByRole("dialog", { name: "New queue" });
+  const newQueue = page.getByRole("dialog", { name: "Create New Queue" });
   /** The button opens the window for a new queue, on the module of its section. */
   const opensNewQueue = async (button: Locator, module: string) => {
     await button.click();
@@ -328,7 +328,7 @@ test("a queue somebody makes stays after a reload and in another browser", async
   await page.getByRole("button", { name: "Get Started" }).click();
   const rail = page.getByRole("complementary", { name: "Workqueue queues" });
   await rail.getByRole("button", { name: "Add queue", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "New queue" });
+  const dialog = page.getByRole("dialog", { name: "Create New Queue" });
   await dialog.getByLabel("Module").selectOption("Vendors");
   await dialog.getByLabel("List view").selectOption({ label: "All Vendors" });
   await dialog.getByLabel("Queue name").fill("Suppliers");

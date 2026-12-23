@@ -72,7 +72,7 @@ export type ReportNote =
 /** A module joined to the report's own; fields of it are named by `relatedPath(key, …)`. */
 export interface ReportRelationInfo {
   key: string;
-  type: "parent" | "child";
+  type: "parent" | "child" | "subform";
   module: string;
   /** Null when this person may not see the link. */
   linkField: FieldDefinition | null;

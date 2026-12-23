@@ -60,11 +60,13 @@ export type RuleRecordsFactory = (
 /** Changes nobody made on purpose; they never count as an edit. */
 const BOOKKEEPING = new Set(["Modified_Time", "Modified_By", "Last_Activity_Time", "Tag"]);
 
+const isReference = (value: unknown): value is { module: string; id: string } =>
+  typeof value === "object" && value !== null && "module" in value && "id" in value;
 const comparable = (value: unknown): unknown => {
   if (value === undefined || value === null || value === "") return null;
   // A stored reference and the same reference read back differ only in the name.
-  if (typeof value === "object" && !Array.isArray(value) && "id" in value)
-    return String((value as { id: unknown }).id);
+  if (Array.isArray(value)) return value.map((item) => (isReference(item) ? item.id : item));
+  if (typeof value === "object" && "id" in value) return String((value as { id: unknown }).id);
   return value;
 };
 

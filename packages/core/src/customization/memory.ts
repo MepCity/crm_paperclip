@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ConflictError, errorText, NotFoundError } from "../errors";
 import { lookupTargetModules } from "../records/contract";
 import type { CustomLookup } from "../records/made-modules";
+import { subformColumns } from "../records/subform";
 import { emptySnapshot, immutable, invalid, resolveEffectiveModule } from "./resolver";
 import { baselineSchema, parse, patchSchema } from "./schema";
 import type {
@@ -141,7 +142,10 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
             .filter(
               (field) =>
                 field.lifecycle === "active" &&
-                (lookupTargetModules(field).includes(target) || field.rollup?.module === target),
+                ([field, ...subformColumns(field)].some((one) =>
+                  lookupTargetModules(one).includes(target),
+                ) ||
+                  field.rollup?.module === target),
             )
             .map(({ label }) => ({ module, label })),
     );

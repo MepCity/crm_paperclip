@@ -1,13 +1,10 @@
 "use client";
 
 import type { CustomizationField, LayoutDefinition } from "@crm/core/customization";
-import { PICKLIST_COLORS } from "@crm/core/customization/field-types";
-import { AUTO_NUMBER_TOKENS, autoNumberText } from "@crm/core/records";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { AUTO_NUMBER_TOKENS, autoNumberText, NO_SUBFORM_MODULES } from "@crm/core/records";
 import { useId, useState } from "react";
 import type { ValueUser } from "@/components/records/criteria/value-input";
 import { FieldInput } from "@/components/records/form/field-input";
-import { picklistColor } from "@/components/records/picklist-color";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -16,13 +13,11 @@ import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
 import { useMadeModules } from "@/lib/made-modules-context";
 import {
-  type DraftOption,
   defaultValueField,
   draftError,
   FIELD_KINDS,
   type FieldDraft,
   type FieldKind,
-  newOption,
   type RelatedModule,
   settingsOf,
   withKind,
@@ -30,11 +25,13 @@ import {
 import { fieldSections } from "./fields-api";
 import { SETTINGS_MODULES } from "./fields-model";
 import { FormulaEditor } from "./formula-editor";
+import { MaxFilesSelect } from "./max-files-select";
+import { OptionsEditor } from "./options-editor";
 import { RollupEditor } from "./rollup-editor";
+import { SubformEditor } from "./subform-editor";
 
 const input = "mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm";
 const button = "rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-muted";
-const icon = "rounded p-1 text-text-muted hover:bg-surface-muted disabled:opacity-30";
 
 /** Creates or edits one field. The caller sends the change and says whether it was accepted. */
 export function FieldDialog({
@@ -81,12 +78,13 @@ export function FieldDialog({
     (settings.required && draft.required && !draft.section
       ? { key: "settings.fieldEditor.errors.requiredUnused" as MessageKey }
       : null);
+  const column = invalid && "column" in invalid ? `${invalid.column}: ` : "";
   const message = failure
     ? failure.stale
       ? text("errors.stale")
       : failure.message || text("errors.save")
     : checked && invalid
-      ? t(invalid.key, "values" in invalid ? invalid.values : undefined)
+      ? column + t(invalid.key, "values" in invalid ? invalid.values : undefined)
       : null;
 
   const check = (
@@ -103,7 +101,15 @@ export function FieldDialog({
     </label>
   );
   const entry = (
-    name: "label" | "tooltip" | "maxLength" | "decimals" | "prefix" | "start" | "suffix",
+    name:
+      | "label"
+      | "relatedLabel"
+      | "tooltip"
+      | "maxLength"
+      | "decimals"
+      | "prefix"
+      | "start"
+      | "suffix",
     limit?: number,
     numeric = false,
   ) => (
@@ -145,7 +151,7 @@ export function FieldDialog({
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
-      panelStyle={{ width: "36rem", maxWidth: "100vw" }}
+      panelStyle={{ width: settings.subform ? "52rem" : "36rem", maxWidth: "100vw" }}
       aria-labelledby={titleId}
     >
       <form
@@ -174,7 +180,11 @@ export function FieldDialog({
                 onChange={(event) => onChange(withKind(draft, event.target.value as FieldKind))}
                 className={input}
               >
-                {FIELD_KINDS.filter((kind) => kind !== "rollup" || related.length).map((kind) => (
+                {FIELD_KINDS.filter(
+                  (kind) =>
+                    (kind !== "rollup" || related.length) &&
+                    (kind !== "subform" || !NO_SUBFORM_MODULES.has(module)),
+                ).map((kind) => (
                   <option key={kind} value={kind}>
                     {text(`kinds.${kind}`)}
                   </option>
@@ -216,8 +226,10 @@ export function FieldDialog({
               </select>
             </label>
           ) : null}
+          {settings.relatedLabel ? entry("relatedLabel", 100) : null}
           {settings.maxLength ? entry("maxLength", 5, true) : null}
           {settings.decimals ? entry("decimals", 1, true) : null}
+          <MaxFilesSelect draft={draft} onChange={set} text={text} />
           {settings.autoNumber ? (
             <div className="flex flex-col gap-2">
               <div className="grid grid-cols-3 gap-3">
@@ -253,6 +265,15 @@ export function FieldDialog({
               users={users}
               text={text}
               decimals={entry("decimals", 1, true)}
+            />
+          ) : null}
+          {settings.subform ? (
+            <SubformEditor
+              module={module}
+              draft={draft.subform}
+              existing={Boolean(draft.field)}
+              onChange={(subform) => set({ subform })}
+              text={text}
             />
           ) : null}
           {settings.radio ? (
@@ -324,110 +345,3 @@ export function FieldDialog({
 
 const copyKind = (text: (key: string) => string, kind: string) =>
   (FIELD_KINDS as readonly string[]).includes(kind) ? text(`kinds.${kind}`) : null;
-
-function OptionsEditor({
-  options,
-  onChange,
-  text,
-}: {
-  options: readonly DraftOption[];
-  onChange: (options: DraftOption[]) => void;
-  text: (key: string, values?: Record<string, string | number>) => string;
-}) {
-  const move = (from: number, to: number) => {
-    const next = [...options];
-    next.splice(to, 0, ...next.splice(from, 1));
-    onChange(next);
-  };
-  return (
-    <fieldset className="rounded-md border border-border p-3">
-      <legend className="px-1 text-sm text-text">{text("options")}</legend>
-      <ol className="flex flex-col gap-1.5">
-        {options.map((option, index) => {
-          const name = option.label || text("option", { number: index + 1 });
-          return (
-            <li key={option.key} className="flex items-center gap-1">
-              <input
-                aria-label={text("option", { number: index + 1 })}
-                value={option.label}
-                maxLength={120}
-                onChange={(event) =>
-                  onChange(
-                    options.map((o) => (o === option ? { ...o, label: event.target.value } : o)),
-                  )
-                }
-                className="flex-1 rounded-md border border-border bg-surface px-2 py-1 text-sm"
-              />
-              <span
-                aria-hidden="true"
-                className="size-3 rounded-full border border-border"
-                style={{ backgroundColor: picklistColor(option.color) }}
-              />
-              <select
-                aria-label={text("colorOf", { name })}
-                value={option.color ?? ""}
-                onChange={(event) => {
-                  const color = PICKLIST_COLORS.find((value) => value === event.target.value);
-                  onChange(options.map((o) => (o === option ? { ...o, color } : o)));
-                }}
-                className="rounded-md border border-border bg-surface px-1 py-1 text-sm"
-              >
-                <option value="">{text("colors.none")}</option>
-                {PICKLIST_COLORS.map((color) => (
-                  <option key={color} value={color}>
-                    {text(`colors.${color}`)}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className={icon}
-                disabled={index === 0}
-                aria-label={text("moveUp", { name })}
-                onClick={() => move(index, index - 1)}
-              >
-                <ArrowUp className="size-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={icon}
-                disabled={index === options.length - 1}
-                aria-label={text("moveDown", { name })}
-                onClick={() => move(index, index + 1)}
-              >
-                <ArrowDown className="size-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={icon}
-                aria-label={text("remove", { name })}
-                onClick={() => onChange(options.filter((o) => o !== option))}
-              >
-                <Trash2 className="size-4" aria-hidden="true" />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-2 flex gap-2">
-        <button
-          type="button"
-          className={`flex items-center gap-1 ${button}`}
-          onClick={() => onChange([...options, newOption()])}
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          {text("addOption")}
-        </button>
-        <button
-          type="button"
-          className={button}
-          onClick={() =>
-            onChange([...options].sort((a, b) => a.label.localeCompare(b.label, "tr")))
-          }
-        >
-          {text("sortOptions")}
-        </button>
-      </div>
-    </fieldset>
-  );
-}

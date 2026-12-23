@@ -105,10 +105,10 @@ export function InventoryRecordPrint({
   orgFormat,
 }: InventoryRecordPrintProps) {
   const t = useUiTranslations();
-  const singular = useMetadataDisplayAdapter().getModuleSingular(
-    definition.apiName,
-    definition.singularLabel,
-  );
+  const display = useMetadataDisplayAdapter();
+  const singular = display.getModuleSingular(definition.apiName, definition.singularLabel);
+  const textOf = (field: string, key: MessageKey) =>
+    display.getFieldText(definition.apiName, field, key);
   const document = isPrintedDocument(definition.apiName)
     ? DOCUMENTS[definition.apiName]
     : DOCUMENTS.Invoices;
@@ -119,7 +119,9 @@ export function InventoryRecordPrint({
   const recordNumber = (fields[document.number] as string | null) ?? undefined;
   const subject = (fields.Subject as string) ?? "";
   const dates = Object.entries(document.dates).flatMap(([name, label]) =>
-    fields[name] ? [{ label, value: formatDate(fields[name] as string, orgFormat) }] : [],
+    fields[name]
+      ? [{ label: textOf(name, label), value: formatDate(fields[name] as string, orgFormat) }]
+      : [],
   );
 
   const account = referenceName(fields.Account_Name);
@@ -140,13 +142,13 @@ export function InventoryRecordPrint({
 
   const taxRow = tax > 0 && (
     <tr key="tax">
-      <td className="text-text-muted">{t("records.print.tax")}</td>
+      <td className="text-text-muted">{textOf("Tax", "records.print.tax")}</td>
       <td style={{ textAlign: "right" }}>{formatCurrency(tax, currency, orgFormat)}</td>
     </tr>
   );
   const discountRow = discount > 0 && (
     <tr key="discount">
-      <td className="text-text-muted">{t("records.print.discount")}</td>
+      <td className="text-text-muted">{textOf("Discount", "records.print.discount")}</td>
       <td style={{ textAlign: "right" }}>{formatCurrency(discount, currency, orgFormat)}</td>
     </tr>
   );
@@ -166,7 +168,7 @@ export function InventoryRecordPrint({
           </div>
           {dates.map(({ label, value }) => (
             <div key={label} className="mt-1 text-sm text-text-muted">
-              <span className="font-semibold">{t(label)}: </span>
+              <span className="font-semibold">{label}: </span>
               {value}
             </div>
           ))}
@@ -177,19 +179,25 @@ export function InventoryRecordPrint({
         <div className="mb-4 text-sm">
           {account && (
             <div>
-              <span className="font-semibold">{t("records.print.accountName")}: </span>
+              <span className="font-semibold">
+                {textOf("Account_Name", "records.print.accountName")}:{" "}
+              </span>
               {account}
             </div>
           )}
           {vendor && (
             <div>
-              <span className="font-semibold">{t("records.print.vendorName")}: </span>
+              <span className="font-semibold">
+                {textOf("Vendor_Name", "records.print.vendorName")}:{" "}
+              </span>
               {vendor}
             </div>
           )}
           {contact && (
             <div>
-              <span className="font-semibold">{t("records.print.contactName")}: </span>
+              <span className="font-semibold">
+                {textOf("Contact_Name", "records.print.contactName")}:{" "}
+              </span>
               {contact}
             </div>
           )}
@@ -198,12 +206,12 @@ export function InventoryRecordPrint({
 
       <div className="print-page__addresses">
         <AddressBlock
-          title={t("records.print.billingAddress")}
+          title={textOf("Billing_Address", "records.print.billingAddress")}
           lines={billing}
           empty={t("records.print.noBillingAddress")}
         />
         <AddressBlock
-          title={t("records.print.shippingAddress")}
+          title={textOf("Shipping_Address", "records.print.shippingAddress")}
           lines={shipping}
           empty={t("records.print.noShippingAddress")}
         />
@@ -261,7 +269,7 @@ export function InventoryRecordPrint({
         <table className="print-page__totals-table">
           <tbody>
             <tr>
-              <td className="text-text-muted">{t("records.print.subTotal")}</td>
+              <td className="text-text-muted">{textOf("Sub_Total", "records.print.subTotal")}</td>
               <td style={{ textAlign: "right" }}>
                 {formatCurrency(subTotal, currency, orgFormat)}
               </td>
@@ -271,14 +279,16 @@ export function InventoryRecordPrint({
               : [taxRow, discountRow]}
             {adjustment !== 0 && (
               <tr>
-                <td className="text-text-muted">{t("records.print.adjustment")}</td>
+                <td className="text-text-muted">
+                  {textOf("Adjustment", "records.print.adjustment")}
+                </td>
                 <td style={{ textAlign: "right" }}>
                   {formatCurrency(adjustment, currency, orgFormat)}
                 </td>
               </tr>
             )}
             <tr style={{ fontWeight: 600 }}>
-              <td>{t("records.print.grandTotal")}</td>
+              <td>{textOf("Grand_Total", "records.print.grandTotal")}</td>
               <td style={{ textAlign: "right" }}>
                 {formatCurrency(grandTotal, currency, orgFormat)}
               </td>
@@ -290,7 +300,7 @@ export function InventoryRecordPrint({
       {terms && (
         <div className="print-page__terms">
           <h3 className="font-semibold text-sm uppercase text-text-muted mb-1">
-            {t("records.print.terms")}
+            {textOf("Terms_and_Conditions", "records.print.terms")}
           </h3>
           <p className="whitespace-pre-wrap text-sm">{terms}</p>
         </div>
