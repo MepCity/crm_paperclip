@@ -130,7 +130,8 @@
     "function": "Run a function",
     "saved": "Saved action",
     "create_record": "Create connected record",
-    "update_records": "Update connected records"
+    "update_records": "Update connected records",
+    "circuit": "Start circuit"
   },
   "field": "Field",
   "value": "Value",
@@ -216,7 +217,9 @@
     "function_waiting": "the function waits for its turn or is running",
     "function_failed": "the function failed; its history has the details",
     "function_gone": "the function is gone or not meant for workflows",
-    "action_gone": "the saved action is gone"
+    "action_gone": "the saved action is gone",
+    "circuit_gone": "the circuit is gone or switched off",
+    "too_many_runs": "too many circuits were running; it was not started"
   },
   "problems": "Check these parts of the rule:",
   "problem": {
@@ -237,7 +240,9 @@
     "saved_action": "choose a saved action of this module",
     "saved_kind": "this kind of saved action does not work here",
     "taken": "this name is already in use",
-    "in_use": "this cannot change while it is in use"
+    "in_use": "this cannot change while it is in use",
+    "circuit": "choose a published circuit; blueprints can use one as a saved action only",
+    "circuit_admin": "only administrators can choose a circuit"
   },
   "error": "The rule could not be saved. Try again.",
   "conflict": "A rule with this name already exists, or somebody else changed this rule meanwhile.",
@@ -261,7 +266,8 @@
       "functions": "Functions",
       "others": "Others",
       "rules": "Inside Rules",
-      "failures": "Failures"
+      "failures": "Failures",
+      "circuits": "Circuits"
     },
     "about": {
       "alerts": "Sends an email to the people you choose when a rule runs.",
@@ -271,7 +277,8 @@
       "functions": "Runs a function when a rule runs, with the rights of the administrator who chose it. Only administrators can add these.",
       "others": "In-app notifications, tags and owner assignments.",
       "rules": "Actions written directly inside a rule. When you make one reusable, its rule keeps doing the same.",
-      "failures": "The latest actions that failed or were not sent."
+      "failures": "The latest actions that failed or were not sent.",
+      "circuits": "Starts a circuit when a rule runs. The circuit uses the rights of whoever published it and gets the module and the id of the record. Only administrators can add one."
     },
     "new": {
       "email": "New Email Notification",
@@ -281,7 +288,8 @@
       "function": "New Function Action",
       "notification": "New Action",
       "add_tags": "New Action",
-      "assign_owner": "New Action"
+      "assign_owner": "New Action",
+      "circuit": "New Circuit Action"
     },
     "name": "Name",
     "kind": "Kind",
@@ -291,8 +299,7 @@
     "use": {
       "workflow": "Workflow rule",
       "blueprint": "Blueprint",
-      "connected": "Connected workflow",
-      "circuit": "Circuit"
+      "connected": "Connected workflow"
     },
     "usedHint": "{count, plural, one {This action is used in # place. A change applies there too.} other {This action is used in # places. A change applies in all of them.}}",
     "runAs": "Runs with the rights of {name}",

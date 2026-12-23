@@ -388,7 +388,10 @@
       "attachment_added": "Ek eklendi",
       "attachment_deleted": "Ek silindi",
       "password_link_created": "Parola sıfırlama bağlantısı oluşturuldu",
-      "password_reset": "Parola bağlantıyla sıfırlandı"
+      "password_reset": "Parola bağlantıyla sıfırlandı",
+      "run_started": "Çalıştırıldı",
+      "run_stopped": "Çalıştırma durduruldu",
+      "run_continued": "Çalıştırma sürdürüldü"
     },
     "areas": {
       "users": "Kullanıcılar",
@@ -432,7 +435,8 @@
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
       "functions": "İşlevler",
-      "schedules": "Programlar"
+      "schedules": "Programlar",
+      "circuits": "Devreler"
     }
   },
   "loginHistory": {

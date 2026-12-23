@@ -6,6 +6,7 @@ import automationEn from "../../messages/en/automation.json" with { type: "json"
 import blueprintsEn from "../../messages/en/blueprints.json" with { type: "json" };
 import canvasEn from "../../messages/en/canvas.json" with { type: "json" };
 import chatEn from "../../messages/en/chat.json" with { type: "json" };
+import circuitsEn from "../../messages/en/circuits.json" with { type: "json" };
 import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
 import connectedEn from "../../messages/en/connected.json" with { type: "json" };
@@ -39,6 +40,7 @@ import automationTr from "../../messages/tr/automation.json" with { type: "json"
 import blueprintsTr from "../../messages/tr/blueprints.json" with { type: "json" };
 import canvasTr from "../../messages/tr/canvas.json" with { type: "json" };
 import chatTr from "../../messages/tr/chat.json" with { type: "json" };
+import circuitsTr from "../../messages/tr/circuits.json" with { type: "json" };
 import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
 import connectedTr from "../../messages/tr/connected.json" with { type: "json" };
@@ -100,6 +102,7 @@ export const english = {
   thresholds: thresholdsEn,
   kiosks: kiosksEn,
   webTabs: webTabsEn,
+  circuits: circuitsEn,
   connected: connectedEn,
 };
 export const turkish = {
@@ -135,6 +138,7 @@ export const turkish = {
   thresholds: thresholdsTr,
   kiosks: kiosksTr,
   webTabs: webTabsTr,
+  circuits: circuitsTr,
   connected: connectedTr,
 };
 export type Messages = typeof english;

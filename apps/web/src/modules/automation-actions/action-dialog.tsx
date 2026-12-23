@@ -203,8 +203,11 @@ export function ActionDialog({
           />
         )}
         {choices ? (
-          action.kind === "function" && !choices.functions ? (
-            <p className="text-sm text-text-muted">{t("automation.problem.function_admin")}</p>
+          (action.kind === "function" && !choices.functions) ||
+          (action.kind === "circuit" && !choices.circuits) ? (
+            <p className="text-sm text-text-muted">
+              {t(`automation.problem.${action.kind}_admin`)}
+            </p>
           ) : (
             <div className="flex flex-wrap items-start gap-4">
               <ActionFields full action={action} choices={choices} onChange={setAction} />

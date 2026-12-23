@@ -7,6 +7,7 @@ export const ACTION_TABS = {
   "field-updates": ["field_update"],
   webhooks: ["webhook"],
   functions: ["function"],
+  circuits: ["circuit"],
   others: ["notification", "add_tags", "assign_owner"],
   rules: [],
   failures: [],

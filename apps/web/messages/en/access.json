@@ -388,7 +388,10 @@
       "attachment_added": "Attachment added",
       "attachment_deleted": "Attachment deleted",
       "password_link_created": "Password reset link created",
-      "password_reset": "Password reset with a link"
+      "password_reset": "Password reset with a link",
+      "run_started": "Run",
+      "run_stopped": "Run stopped",
+      "run_continued": "Run continued"
     },
     "areas": {
       "users": "Users",
@@ -432,7 +435,8 @@
       "journeys": "Journeys",
       "recycle_bin": "Recycle Bin",
       "functions": "Functions",
-      "schedules": "Schedules"
+      "schedules": "Schedules",
+      "circuits": "Circuits"
     }
   },
   "loginHistory": {

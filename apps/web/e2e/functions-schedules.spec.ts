@@ -78,7 +78,7 @@ test("an administrator writes, tests and schedules a function; a member sees non
   await page.getByRole("button", { name: "Delete Nightly report" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(
-    page.getByText(/A schedule, a workflow rule or a saved action runs this function/),
+    page.getByText(/A schedule, a workflow rule, a saved action or a circuit runs this function/),
   ).toBeVisible();
 
   await page.goto(`${settings}/users`);

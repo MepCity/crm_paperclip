@@ -30,12 +30,12 @@ export interface RuleUsage {
   lastRunAt: string | null;
 }
 
-/** How the functions these runs started are doing, by run and step. */
+/** How the functions and circuits these runs started are doing, by run and step. */
 async function functionSteps(
   tx: Transaction,
   orgId: string,
   runIds: readonly string[],
-): Promise<Map<string, Pick<RunAction, "state" | "reason" | "functionRunId">>> {
+): Promise<Map<string, Pick<RunAction, "functionRunId" | "circuitRunId"> & Partial<RunAction>>> {
   if (!runIds.length) return new Map();
   const ids = sql.join(
     runIds.map((id) => sql`${id}::uuid`),
@@ -45,19 +45,33 @@ async function functionSteps(
     await tx.execute(sql`SELECT id, automation_run_id, automation_step, status FROM function_runs
       WHERE organization_id = ${orgId} AND automation_run_id IN (${ids})`),
   );
-  return new Map(
-    rows.map((row) => [
-      `${row.automation_run_id}:${row.automation_step}`,
-      {
-        functionRunId: String(row.id),
-        ...(row.status === "failed"
-          ? { state: "failed" as const, reason: "function_failed" as const }
-          : row.status === "done"
-            ? { state: "done" as const }
-            : { state: "started" as const, reason: "function_waiting" as const }),
-      },
-    ]),
+  const circuits = rowsOf(
+    await tx.execute(sql`SELECT id, automation_run_id, automation_step FROM circuit_runs
+      WHERE organization_id = ${orgId} AND automation_run_id IN (${ids})`),
   );
+  return new Map<string, Pick<RunAction, "functionRunId" | "circuitRunId"> & Partial<RunAction>>([
+    ...circuits.map(
+      (row) =>
+        [
+          `${row.automation_run_id}:${row.automation_step}`,
+          { circuitRunId: String(row.id) },
+        ] as const,
+    ),
+    ...rows.map(
+      (row) =>
+        [
+          `${row.automation_run_id}:${row.automation_step}`,
+          {
+            functionRunId: String(row.id),
+            ...(row.status === "failed"
+              ? { state: "failed" as const, reason: "function_failed" as const }
+              : row.status === "done"
+                ? { state: "done" as const }
+                : { state: "started" as const, reason: "function_waiting" as const }),
+          },
+        ] as const,
+    ),
+  ]);
 }
 
 type Branches = StoredWorkflowRule["branches"];

@@ -15,6 +15,7 @@ import { jobQueue } from "@/server/automation/queue";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { errorLocalizer } from "./api/error-language";
 import { getAutomation } from "./automation";
+import { getCircuits } from "./circuits";
 import { getCustomizationCoordinator } from "./customization";
 import { recordWriteObserver } from "./records";
 
@@ -56,7 +57,8 @@ function own() {
       records: personRecords,
       jobQueue,
       describeError,
-      onFinished: async (orgId, { ok, automation }) => {
+      onFinished: async (orgId, { ok, automation, circuitStepId }) => {
+        if (circuitStepId) await getCircuits().engine.functionEnded(orgId, circuitStepId);
         if (!ok && automation) await getAutomation().functionFailed(orgId, automation.runId);
       },
     });

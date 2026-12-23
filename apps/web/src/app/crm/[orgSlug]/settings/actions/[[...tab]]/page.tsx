@@ -4,6 +4,7 @@ import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getActionLibrary, getAutomationRules } from "@/lib/automation";
+import { getCircuits } from "@/lib/circuits";
 import { getFunctions } from "@/lib/functions";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
@@ -23,7 +24,7 @@ export default async function ActionsPage({
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   if (!isActionTab(tab) || rest.length) notFound();
   const library = getActionLibrary();
-  const [actions, inline, failures, users, templates, functions, assignmentRules, t] =
+  const [actions, inline, failures, users, templates, functions, circuits, assignmentRules, t] =
     await Promise.all([
       library.list(ctx),
       tab === "rules" ? library.inline(ctx) : [],
@@ -33,6 +34,7 @@ export default async function ActionsPage({
       isFunctionAdmin(ctx).then((admin) =>
         admin ? getFunctions().choices(ctx, "automation") : [],
       ),
+      getCircuits().choices(ctx),
       getAutomationRules().listAssignments(ctx),
       getUiTranslations(),
     ]);
@@ -64,6 +66,7 @@ export default async function ActionsPage({
           users,
           templates: named(templates),
           functions: named(functions),
+          circuits: named(circuits),
           assignmentRules: named(assignmentRules),
           fields,
         }}

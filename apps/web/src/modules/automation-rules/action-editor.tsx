@@ -29,6 +29,7 @@ const KINDS = [
   "email",
   "webhook",
   "function",
+  "circuit",
 ] as const;
 const AFTER_DELETE: readonly string[] = ["create_task", "notification", "email", "webhook"];
 const MERGE_EXAMPLE = { example: "$" + "{Last_Name}" };
@@ -363,6 +364,21 @@ export function ActionFields({
       );
     case "function":
       return <FunctionFields action={action} choices={choices} onChange={onChange} />;
+    case "circuit":
+      return (
+        <Choice
+          label={t("circuits.kind.circuit")}
+          value={action.circuitId}
+          options={[
+            { id: "", label: t("circuits.chooseCircuit") },
+            ...(choices.circuits ?? []).map(({ id, name }) => ({ id, label: name })),
+            ...(action.circuitId && !choices.circuits?.some(({ id }) => id === action.circuitId)
+              ? [{ id: action.circuitId, label: t("automation.unknown") }]
+              : []),
+          ]}
+          onChange={(circuitId) => onChange({ ...action, circuitId })}
+        />
+      );
   }
 }
 
@@ -394,7 +410,7 @@ export function ActionList({
   actions: readonly ActionDraft[];
   choices: EditorChoices;
   deleting: boolean;
-  /** Blueprints cannot run functions. */
+  /** Blueprints cannot run functions or circuits of their own. */
   functions?: boolean;
   /** Offers these kinds alone. */
   only?: readonly RuleAction["kind"][];
@@ -406,6 +422,7 @@ export function ActionList({
       only.includes(kind) &&
       (!deleting || AFTER_DELETE.includes(kind)) &&
       (kind !== "function" || (functions && choices.functions !== undefined)) &&
+      (kind !== "circuit" || (functions && choices.circuits !== undefined)) &&
       (kind !== "create_task" || taskParentField(choices.module) !== undefined),
   );
   const saved = (choices.savedActions ?? []).filter(({ kind }) =>

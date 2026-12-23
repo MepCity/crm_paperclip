@@ -180,6 +180,13 @@ const plain = (list: readonly ArgumentDraft[]) =>
     value: value as FunctionCode["arguments"][number]["value"],
   }));
 
+/** Where the page of whatever starts a function is. */
+const USE_PATH = {
+  schedule: "schedules",
+  workflow: "workflow-rules",
+  circuit: "circuits",
+} as const;
+
 export function FunctionEditor({
   orgSlug,
   stored,
@@ -337,15 +344,13 @@ export function FunctionEditor({
                       {t(
                         kind === "action"
                           ? "automation.kind.saved"
-                          : `functions.sources.${kind === "schedule" ? "schedule" : "automation"}`,
+                          : `functions.sources.${kind === "workflow" ? "automation" : kind}`,
                       )}
                       :{" "}
                     </span>
                     <Link
                       href={`${settings}/${
-                        kind === "action"
-                          ? "actions/functions"
-                          : `${kind === "schedule" ? "schedules" : "workflow-rules"}/${id}`
+                        kind === "action" ? "actions/functions" : `${USE_PATH[kind]}/${id}`
                       }`}
                     >
                       {name}

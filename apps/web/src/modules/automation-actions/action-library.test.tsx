@@ -61,6 +61,7 @@ const show = (tab: ActionTab, language: "en" | "tr" = "en") =>
             users: [],
             templates: [],
             functions: [],
+            circuits: [],
             assignmentRules: [],
             fields: { Leads: { City: "City" } },
           }}

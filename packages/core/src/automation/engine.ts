@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
 import { isUuid, rowsOf } from "../approvals/shared";
+import type { CircuitStarter } from "../circuits/service";
 import { isAppError } from "../errors";
 import type { JobQueue } from "../jobs";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
@@ -47,6 +48,8 @@ export interface AutomationEngineOptions {
   webhook?: WebhookSender;
   /** Without it, actions that run a function fail. */
   functions?: FunctionStarter;
+  /** Without it, actions that start a circuit fail. */
+  circuits?: CircuitStarter;
   now?: () => Date;
   /** Zone of calendar days and times of day in rules; by default the organization's own. */
   timeZone?: (orgId: string) => Promise<string>;
@@ -866,6 +869,7 @@ export class AutomationEngine {
               now: this.now(),
               webhook: this.options.webhook ?? sendWebhook,
               functions: this.options.functions,
+              circuits: this.options.circuits,
               beforeSend: () => {
                 step.state = "started";
                 return save();

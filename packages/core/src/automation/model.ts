@@ -207,6 +207,8 @@ export const actionSchema = z.discriminatedUnion("kind", [
     /** The administrator with whose rights it runs. Set when the rule is saved, never by a request. */
     runAs: id.optional(),
   }),
+  /** It gets the module and the id of the record, and runs for whoever published it. */
+  z.object({ kind: z.literal("circuit"), circuitId: z.uuid() }),
 ]);
 
 /** An action kept on the Actions page; it is read when a run starts, so a change reaches every user. */
@@ -303,7 +305,7 @@ export type StoredAction = SavedActionInput & Stored;
 
 /** Something that names a saved action. */
 export interface ActionUse {
-  kind: "workflow" | "blueprint" | "connected" | "circuit";
+  kind: "workflow" | "blueprint" | "connected";
   id: string;
   name: string;
 }
@@ -346,6 +348,9 @@ export type RunReason =
   | "function_waiting"
   | "function_failed"
   | "function_gone"
+  /** The circuit was deleted or switched off, or too many runs are under way. */
+  | "circuit_gone"
+  | "too_many_runs"
   /** The saved action was deleted while something still named it. */
   | "action_gone"
   | "error";
@@ -360,6 +365,8 @@ export interface RunAction {
   detail?: string;
   /** The run in the function's own history. */
   functionRunId?: string;
+  /** The run in the history of circuits. */
+  circuitRunId?: string;
 }
 export type RunTrigger =
   | "create"

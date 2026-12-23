@@ -72,16 +72,19 @@ export interface FinishedRun {
   ok: boolean;
   reason: FunctionRunReason | null;
   automation: { runId: string; step: number } | null;
+  /** The step of a circuit that waits for it. */
+  circuitStepId: string | null;
 }
 export interface QueuedRun {
   functionId: string;
-  source: Extract<RunSource, "schedule" | "automation">;
+  source: Extract<RunSource, "schedule" | "automation" | "circuit">;
   userId: string;
   values: Record<string, unknown>;
   chain?: FunctionChain;
   record?: { module: string; id: string };
   schedule?: { id: string; due: Date };
   automation?: { runId: string; step: number };
+  circuitStepId?: string;
 }
 
 export const STEP = "function:";
@@ -143,6 +146,7 @@ interface Claimed {
   chain: FunctionChain;
   record: { module: string; id: string } | null;
   automation: FinishedRun["automation"];
+  circuitStepId: string | null;
 }
 
 /** Whether this person may write and run functions: administrators only. */
@@ -198,7 +202,9 @@ export class Functions {
             OR EXISTS (SELECT 1 FROM workflow_rules w WHERE w.organization_id = f.organization_id
               AND ${namesFunction(sql`f.id`)})
             OR EXISTS (SELECT 1 FROM automation_actions a WHERE a.organization_id = f.organization_id
-              AND a.config->>'functionId' = f.id::text) AS used
+              AND a.config->>'functionId' = f.id::text)
+            OR EXISTS (SELECT 1 FROM circuits c WHERE c.organization_id = f.organization_id
+              AND ${circuitNames("functionId", sql`f.id`)}) AS used
           FROM functions f LEFT JOIN LATERAL (
             SELECT created_at, status FROM function_runs
             WHERE organization_id = f.organization_id AND function_id = f.id
@@ -382,6 +388,8 @@ export class Functions {
           WHERE organization_id = ${orgId} AND ${namesFunction(sql`${id}::uuid`)}
         UNION ALL SELECT 'action', id, name FROM automation_actions
           WHERE organization_id = ${orgId} AND config->>'functionId' = ${id}
+        UNION ALL SELECT 'circuit', id, name FROM circuits
+          WHERE organization_id = ${orgId} AND ${circuitNames("functionId", sql`${id}::uuid`)}
         ORDER BY 1, 3`),
     ).map((row) => ({
       kind: row.kind as FunctionUse["kind"],
@@ -405,7 +413,7 @@ export class Functions {
         throw new ConflictError(
           errorText(
             "functionInUse",
-            "A schedule, a workflow rule or a saved action runs this function. Remove it there first.",
+            "A schedule, a workflow rule, a saved action or a circuit runs this function. Remove it there first.",
           ),
         );
       await tx.execute(
@@ -541,6 +549,7 @@ export class Functions {
         chain: { rootId: null, path: [] },
         record: record ?? null,
         automation: null,
+        circuitStepId: null,
       });
       return withOrg(ctx, (tx) => this.readRun(tx, ctx.orgId, id));
     });
@@ -576,13 +585,14 @@ export class Functions {
     const [row] = rowsOf(
       await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, source, status,
           user_id, input, arguments, schedule_id, due_at, automation_run_id, automation_step,
-          record_module, record_id, root_id, path, created_at)
+          record_module, record_id, root_id, path, created_at, circuit_step_id)
         VALUES (${orgId}, ${run.functionId}, ${run.source}, 'queued', ${run.userId},
           ${JSON.stringify(run.values)}::jsonb, ${JSON.stringify(this.shown(run.values))}::jsonb,
           ${run.schedule?.id ?? null}, ${run.schedule?.due.toISOString() ?? null},
           ${run.automation?.runId ?? null}, ${run.automation?.step ?? null},
           ${run.record?.module ?? null}, ${run.record?.id ?? null}, ${run.chain?.rootId ?? null},
-          ${JSON.stringify(run.chain?.path ?? [])}::jsonb, ${this.now().toISOString()})
+          ${JSON.stringify(run.chain?.path ?? [])}::jsonb, ${this.now().toISOString()},
+          ${run.circuitStepId ?? null})
         ON CONFLICT DO NOTHING RETURNING id`),
     );
     if (!row) return false;
@@ -663,6 +673,7 @@ export class Functions {
         automation: row.automation_run_id
           ? { runId: String(row.automation_run_id), step: Number(row.automation_step) }
           : null,
+        circuitStepId: row.circuit_step_id ? String(row.circuit_step_id) : null,
       };
     });
   }
@@ -774,7 +785,7 @@ export class Functions {
 
   private async report(
     orgId: string,
-    run: Pick<Claimed, "id" | "fn" | "automation">,
+    run: Pick<Claimed, "id" | "fn" | "automation" | "circuitStepId">,
     reason: FunctionRunReason | null,
   ): Promise<void> {
     try {
@@ -784,6 +795,7 @@ export class Functions {
         ok: reason === null,
         reason,
         automation: run.automation,
+        circuitStepId: run.circuitStepId,
       });
     } catch (error) {
       console.error("The end of a function run was not passed on", error);
@@ -810,6 +822,7 @@ export class Functions {
           automation: row.automation_run_id
             ? { runId: String(row.automation_run_id), step: Number(row.automation_step) }
             : null,
+          circuitStepId: row.circuit_step_id ? String(row.circuit_step_id) : null,
         },
         "interrupted",
       );
@@ -864,6 +877,11 @@ const SELECT_RUNS = sql`SELECT r.*, f.name AS function_name, s.name AS schedule_
 /** Whether the branches of a workflow rule name this function anywhere. */
 const namesFunction = (id: SQL) => sql`jsonb_path_exists(branches,
   '$.**.functionId ? (@ == $id)', jsonb_build_object('id', ${id}::text))`;
+
+/** Whether a circuit names something, in what runs or in what is being edited. */
+export const circuitNames = (key: "functionId" | "circuitId", id: SQL) => sql`jsonb_path_exists(
+  jsonb_build_array(published, draft), ${`$.**.${key} ? (@ == $id)`}::jsonpath,
+  jsonb_build_object('id', ${id}::text))`;
 
 const sameCode = (a: FunctionCode, b: FunctionCode) =>
   a.code === b.code && JSON.stringify(normal(a)) === JSON.stringify(normal(b));

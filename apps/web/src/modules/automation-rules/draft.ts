@@ -102,5 +102,7 @@ export function newAction(kind: RuleAction["kind"]): RuleAction {
       return { kind, method: "POST", url: "", fields: [] };
     case "function":
       return { kind, functionId: "", arguments: [] };
+    case "circuit":
+      return { kind, circuitId: "" };
   }
 }

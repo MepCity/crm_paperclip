@@ -144,6 +144,16 @@ export function ExecutionLog({
                           </Link>
                         </>
                       )}
+                      {step.circuitRunId && (
+                        <>
+                          {" "}
+                          <Link
+                            href={`/crm/${orgSlug}/settings/circuits/runs/${step.circuitRunId}`}
+                          >
+                            {t("circuits.log")}
+                          </Link>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>

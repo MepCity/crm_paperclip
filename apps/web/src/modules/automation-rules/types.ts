@@ -29,6 +29,8 @@ export interface EditorChoices {
   savedActions?: readonly (Named & { kind: RuleAction["kind"] })[];
   /** Functions written for workflow rules; only administrators, who may choose them, get any. */
   functions?: readonly Pick<StoredFunction, "id" | "name" | "arguments">[];
+  /** Published circuits, for administrators as well. */
+  circuits?: readonly Named[];
 }
 
 /** Failed calls name the problem; `fields` maps a place in the rule to error codes. */

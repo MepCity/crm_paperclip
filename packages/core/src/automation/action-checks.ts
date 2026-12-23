@@ -46,7 +46,8 @@ export async function checkTargets(
 
 /**
  * Only administrators choose what a function runs for, and it then has their rights. An action
- * that stays as it was keeps its person, whoever saves the rest. Sets `runAs`.
+ * that stays as it was keeps its person, whoever saves the rest. Sets `runAs`. The same goes for
+ * circuits, which belong to whoever published them.
  */
 export async function checkFunctions(
   tx: Transaction,
@@ -54,6 +55,22 @@ export async function checkFunctions(
   actions: readonly PlacedAction[],
   before: readonly ActionItem[],
 ): Promise<void> {
+  const circuits = actions.flatMap(({ action, at }) =>
+    action.kind === "circuit" ? [{ id: action.circuitId, at }] : [],
+  );
+  const known = new Set(
+    before.flatMap((action) => (action.kind === "circuit" ? [action.circuitId] : [])),
+  );
+  for (const { id, at } of circuits) {
+    if (known.has(id)) continue;
+    // It runs in the name of whoever published it, so not everybody may start one.
+    if (!(await isAdmin(tx, ctx))) throw new ValidationError({ [at]: ["circuit_admin"] });
+    const [row] = rowsOf(
+      await tx.execute(sql`SELECT published IS NOT NULL AS published FROM circuits
+        WHERE organization_id = ${ctx.orgId} AND id = ${id} FOR KEY SHARE`),
+    );
+    if (row?.published !== true) throw new ValidationError({ [at]: ["circuit"] });
+  }
   const all = actions.flatMap(({ action, at }) =>
     action.kind === "function" ? [{ action, at }] : [],
   );
@@ -131,8 +148,11 @@ export async function checkSaved(
     if (row?.module !== module) throw new ValidationError({ [at]: ["saved_action"] });
     const kind = row.kind as RuleAction["kind"];
     if (only && !only.includes(kind)) throw new ValidationError({ [at]: ["saved_kind"] });
-    if (kind !== "function" || kept.has(action.actionId)) continue;
+    if ((kind !== "function" && kind !== "circuit") || kept.has(action.actionId)) continue;
     admin ??= await isAdmin(tx, ctx);
-    if (!admin) throw new ValidationError({ [at]: ["function_admin"] });
+    if (!admin)
+      throw new ValidationError({
+        [at]: [kind === "circuit" ? "circuit_admin" : "function_admin"],
+      });
   }
 }

@@ -30,6 +30,7 @@ export const AUDIT_AREAS = [
   "workflow_rules",
   "actions",
   "connected_workflows",
+  "circuits",
   "assignment_rules",
   "assignment_thresholds",
   "scoring_rules",
@@ -63,6 +64,9 @@ export const AUDIT_ACTIONS = [
   "attachment_deleted",
   "password_link_created",
   "password_reset",
+  "run_started",
+  "run_stopped",
+  "run_continued",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -39,6 +39,7 @@ export interface ActionNames {
   users: readonly Named[];
   templates: readonly Named[];
   functions: readonly Named[];
+  circuits: readonly Named[];
   assignmentRules: readonly Named[];
   /** Field labels per module. */
   fields: Readonly<Record<string, Readonly<Record<string, string>>>>;
@@ -48,7 +49,6 @@ const USE_PATH: Record<ActionUse["kind"], string> = {
   workflow: "workflow-rules",
   blueprint: "blueprint",
   connected: "connected-workflow",
-  circuit: "circuits",
 };
 
 export function UsesList({ orgSlug, uses }: { orgSlug: string; uses: readonly ActionUse[] }) {
@@ -110,6 +110,8 @@ function useActionText(names: ActionNames) {
         return `${action.method} ${action.url}`;
       case "function":
         return find(names.functions, action.functionId);
+      case "circuit":
+        return find(names.circuits, action.circuitId);
       case "notification":
         return action.message;
       case "add_tags":

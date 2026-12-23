@@ -333,7 +333,8 @@ export class ActionLibrary {
       if (!current || current.revision !== revision) throw stale();
       const action = placeOf(current.branches, place);
       if (!action || action.kind === "saved") throw stale();
-      if (action.kind === "function" && !(await isAdmin(tx, ctx))) throw new ForbiddenError();
+      if ((action.kind === "function" || action.kind === "circuit") && !(await isAdmin(tx, ctx)))
+        throw new ForbiddenError();
       const saved = await this.store(
         tx,
         ctx,

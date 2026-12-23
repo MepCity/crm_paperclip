@@ -130,6 +130,8 @@ const PROBLEMS = [
   "function",
   "function_admin",
   "function_arguments",
+  "circuit",
+  "circuit_admin",
 ] as const;
 
 export function Problem({
