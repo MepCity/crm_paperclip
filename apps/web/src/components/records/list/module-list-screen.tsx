@@ -17,6 +17,7 @@ import type {
   SortSpec,
   SystemFiltersValue,
 } from "@crm/core/records";
+import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { notesParentModules } from "@crm/core/records/note-parents";
 import { IMPORT_MODULES, TRANSFER_MODULES } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -520,6 +521,8 @@ function ModuleListScreenLoaded({
     () => combineCriteriaAnd([appliedCriteria, firstLetterCriteria(config.linkField, applied.letter)]),
     [appliedCriteria, config.linkField, applied.letter],
   );
+  // Read for the mark of locked rows; it is no column.
+  const lockable = isLockable(moduleQuery.data?.fields ?? []);
   const listQuery = useMemo(() => {
     if (columnApiNames.length === 0) return null;
     // Row presentation may need a field that is not a visible column.
@@ -528,6 +531,7 @@ function ModuleListScreenLoaded({
         ...columnApiNames,
         ...(config.allDayField ? [config.allDayField] : []),
         ...(presentation === "split" ? [config.linkField] : []),
+        ...(lockable ? [LOCK_FIELD] : []),
       ]),
     ];
     const base = listQueryFromSearchState(viewId, queryFields, searchState, eligibleSortFields);
@@ -547,6 +551,7 @@ function ModuleListScreenLoaded({
     config.activityRibbon,
     config.linkField,
     presentation,
+    lockable,
     eligibleSortFields,
     listCriteria,
     searchState,
@@ -914,7 +919,7 @@ function ModuleListScreenLoaded({
   /** Module 6 interim print page: hands the current query over and opens the print route. */
   function openPrintDefaultView() {
     if (!listQuery) return;
-    writePrintListQuery(orgSlug, config.module, listQuery);
+    writePrintListQuery(orgSlug, config.module, { ...listQuery, fields: columnApiNames });
     router.push(moduleListPrintPath(orgSlug, config.module, viewId));
   }
 

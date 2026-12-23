@@ -65,6 +65,8 @@ export interface RecordHeaderProps {
   titleGlyph?: import("@/components/ui/icon").Icon;
   titleHref?: string;
   titleSuffix?: string;
+  /** Marks a locked record, and names the mark. */
+  lockedLabel?: string;
 }
 
 export function RecordHeader({
@@ -88,6 +90,7 @@ export function RecordHeader({
   titleGlyph: TitleGlyph,
   titleHref,
   titleSuffix,
+  lockedLabel,
 }: RecordHeaderProps) {
   const recordLabel = useRecordLabel();
   const language = useUiLanguage();
@@ -128,6 +131,13 @@ export function RecordHeader({
             <Icons.recordPortrait className="h-full w-full" />
           )}
         </div>
+      ) : null}
+      {lockedLabel ? (
+        <Icons.lock
+          role="img"
+          aria-label={lockedLabel}
+          className="ml-2 size-4 shrink-0 text-warning"
+        />
       ) : null}
       <div className={`min-w-0 flex-1 ${showPortrait ? "ml-(--size-record-title-gap)" : ""} mr-3`}>
         <h1

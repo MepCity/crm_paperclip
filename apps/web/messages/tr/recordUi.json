@@ -422,5 +422,29 @@
   "validation": {
     "invalidValue": "Lütfen geçerli bir {field} girin.",
     "chooseExistingRecord": "{field} için mevcut bir kayıt seçin."
+  },
+  "lock": {
+    "lock": "Kilitle",
+    "unlock": "Kilidi Aç",
+    "lockTitle": "Kaydı kilitle",
+    "reason": "Kilitleme nedeni",
+    "locked": "Kayıt kilitli",
+    "details": "Ayrıntılar",
+    "lockedOn": "Kilitlenme zamanı",
+    "lockedBy": "Kilitleyen",
+    "rule": "Kural",
+    "criteria": "Ölçütler",
+    "editableFields": "Değiştirilebilen alanlar",
+    "restricted": "Kısıtlanmış eylemler",
+    "none": "Yok",
+    "legacy": "Bu kayıt, kayıt kilitleme yapılandırılmadan önce kilitlenmiş.",
+    "ruleEnds": "Kayıt kurala uymadığında kilidi açılır.",
+    "unlockTitle": "Bu kaydın kilidi açılsın mı?",
+    "unlockMessage": "Kaydı düzenleyebilen herkes onu yeniden değiştirebilir.",
+    "failed": "Kilit değiştirilemedi.",
+    "lockedDone": "Kayıt kilitlendi",
+    "unlockedDone": "Kaydın kilidi açıldı",
+    "icon": "Kilitli kayıt",
+    "formNote": "Bu kayıt kilitli. Yalnızca kilidin açık bıraktığı alanlar değiştirilebilir."
   }
 }

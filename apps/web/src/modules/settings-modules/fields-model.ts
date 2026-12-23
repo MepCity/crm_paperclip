@@ -101,7 +101,12 @@ export const SIDEBAR_MODULES = [
 ];
 
 /** The pages of one module's configuration; the path below `/settings/modules/<module>`. */
-export type ModulePage = "layouts" | "layout-rules" | "validation-rules" | "fields";
+export type ModulePage =
+  | "layouts"
+  | "layout-rules"
+  | "validation-rules"
+  | "fields"
+  | "locking-configuration";
 
 /** A tab without a page is one the reference has and this CRM does not. */
 export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
@@ -109,12 +114,19 @@ export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
   { name: "Layout Rules", page: "layout-rules" },
   { name: "Validation Rules", page: "validation-rules" },
   { name: "Fields", page: "fields" },
-  { name: "Record Locking Configuration" },
+  { name: "Record Locking Configuration", page: "locking-configuration" },
   { name: "Map Dependency Fields" },
   { name: "Links" },
   { name: "Buttons" },
   { name: "Summary" },
 ];
+
+/** Modules without the lock field; their records cannot be locked. */
+const NEVER_LOCKED: ReadonlySet<string> = new Set(["Events", "Calls", "Campaigns"]);
+
+/** Whether the configuration of this module has this page. */
+export const hasModulePage = (module: string, page: ModulePage): boolean =>
+  page !== "locking-configuration" || !NEVER_LOCKED.has(module);
 
 export const TYPE_LABELS: Record<FieldDataType, string> = {
   multireminder: "Reminder",

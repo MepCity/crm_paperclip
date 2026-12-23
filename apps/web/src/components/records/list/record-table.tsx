@@ -8,6 +8,7 @@ import type {
   RecordData,
   SortSpec,
 } from "@crm/core/records";
+import { LOCK_FIELD } from "@crm/core/records/locking";
 import { type ReactNode, useState } from "react";
 import { AlphabetFilter } from "@/components/ui/alphabet-filter";
 import { Button } from "@/components/ui/button";
@@ -400,6 +401,13 @@ export function RecordTable({
                             relatedToPictogram={relatedToPictogram && field.apiName === "What_Id"}
                           />
                         </div>
+                        {field.apiName === openField && record.fields[LOCK_FIELD] === true ? (
+                          <Icons.lock
+                            role="img"
+                            aria-label={t("recordUi.lock.icon")}
+                            className="ms-1 mt-0.5 h-3.5 w-3.5 shrink-0 text-text-muted"
+                          />
+                        ) : null}
                         {phoneCallModule &&
                         field.dataType === "phone" &&
                         record.fields[field.apiName] ? (
