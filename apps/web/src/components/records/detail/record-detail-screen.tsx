@@ -425,8 +425,13 @@ export function RecordDetailScreen({
   async function openDeleteDialog() {
     setDeleteError(null);
     if (hasSeries(moduleApiName)) {
-      // Without an answer the plain question is asked: it deletes this occurrence only.
-      setSeries(await fetchSeries(orgSlug, moduleApiName, recordId).catch(() => null));
+      try {
+        setSeries(await fetchSeries(orgSlug, moduleApiName, recordId));
+      } catch {
+        // Without the answer nobody would be asked whether the later occurrences go too.
+        toast({ variant: "danger", title: t("records.series.unknownChange") });
+        return;
+      }
     }
     setDeleteOpen(true);
   }

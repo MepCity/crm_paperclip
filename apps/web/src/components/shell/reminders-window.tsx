@@ -37,7 +37,7 @@ export function RemindersWindow({
 
   const load = useCallback(async () => {
     try {
-      const page = (await apiFetch(orgSlug, DUE)) as NotificationPage | null;
+      const page = (await apiFetch(orgSlug, DUE, { background: true })) as NotificationPage | null;
       setItems(page?.items ?? []);
     } catch {
       // The window keeps what it showed; the next poll tries again.

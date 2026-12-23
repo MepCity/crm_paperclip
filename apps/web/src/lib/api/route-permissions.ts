@@ -31,10 +31,10 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   },
   "POST /crm/v2.2/{module}/actions/duplicate_groups": record("view"),
   "POST /crm/v2.2/{module}/actions/merge": tool("findAndMerge", "edit"),
-  // A document only has to be readable; the service checks that its target may be created.
+  // A document needs edit, like its page; the service checks that its target may be created.
   "POST /crm/v2.2/{module}/{recordId}/actions/convert": ({ params }) =>
     ["Quotes", "Sales_Orders"].includes(params?.module ?? "")
-      ? record("view")
+      ? record("edit")
       : {
           allOf: [
             { moduleList: "convert", module: M },

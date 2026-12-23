@@ -387,7 +387,7 @@ export function RecordPageFrame({
         >
           <div
             data-record-tab-row
-            className="flex shrink-0 items-start gap-3 h-(--size-record-tab-row-height) px-3 pt-(--size-record-tab-top)"
+            className="flex shrink-0 flex-wrap items-start gap-x-3 min-h-(--size-record-tab-row-height) px-3 pt-(--size-record-tab-top)"
           >
             {railControl ? (
               <div data-record-rail-control className="shrink-0 size-(--size-record-toggle-slot)">

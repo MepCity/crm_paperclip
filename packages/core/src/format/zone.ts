@@ -36,8 +36,45 @@ export function isValidTimeZone(timeZone: unknown): timeZone is string {
   }
 }
 
-/** The clock reading in `timeZone` at `instant`, encoded as if it were a UTC timestamp. */
+const OFFSET_BLOCK_MS = 6 * 3_600_000;
+const OFFSET_BLOCKS = 20_000;
+/** Years in which every clock reading is a plain Gregorian one. */
+const OFFSETS_FROM = Date.UTC(1900, 0, 1);
+const OFFSETS_UNTIL = Date.UTC(2200, 0, 1);
+/** By zone: milliseconds ahead of UTC in a block of six hours; null when the clock changes in it. */
+const blockOffsets = new Map<string, Map<number, number | null>>();
+
+function blockOffset(block: number, timeZone: string): number | null {
+  let known = blockOffsets.get(timeZone);
+  if (!known) {
+    known = new Map();
+    blockOffsets.set(timeZone, known);
+  }
+  let offset = known.get(block);
+  if (offset === undefined) {
+    const start = block * OFFSET_BLOCK_MS;
+    const end = start + OFFSET_BLOCK_MS - 1;
+    const first = readWallClock(start, timeZone) - start;
+    offset = readWallClock(end, timeZone) - end === first ? first : null;
+    if (known.size >= OFFSET_BLOCKS) known.clear();
+    known.set(block, offset);
+  }
+  return offset;
+}
+
+/**
+ * The clock reading in `timeZone` at `instant`, encoded as if it were a UTC timestamp. Lists read
+ * it for every date of every record and `Intl` is slow, so the offset is asked once per six hours.
+ */
 export function wallClockAsUtc(instant: number, timeZone: string): number {
+  if (instant >= OFFSETS_FROM && instant < OFFSETS_UNTIL) {
+    const offset = blockOffset(Math.floor(instant / OFFSET_BLOCK_MS), timeZone);
+    if (offset !== null) return instant + offset;
+  }
+  return readWallClock(instant, timeZone);
+}
+
+function readWallClock(instant: number, timeZone: string): number {
   const parts: Record<string, number> = {};
   for (const part of formatterFor(timeZone).formatToParts(instant))
     if (part.type !== "literal") parts[part.type] = Number(part.value);

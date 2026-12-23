@@ -44,19 +44,27 @@ export default function PortalModuleListPage() {
   const moduleConfig = session?.userType?.modules?.[moduleParam];
   const isEnabled = Boolean(moduleConfig?.enabled);
 
+  // The loader reads the shown search and sort through a ref: depending on them made the load
+  // effect send a search or sort a second time once its answer arrived.
+  const shown = useRef({ search, pageInfo });
+  shown.current = { search, pageInfo };
+  // Only the newest request may change the table; an older answer arriving late is dropped.
+  const requestNumber = useRef(0);
   const loadData = useCallback(
     async (
       page = 1,
-      searchQuery = search,
-      sortBy = pageInfo.sort_by,
-      sortOrder = pageInfo.sort_order,
+      searchQuery = shown.current.search,
+      sortBy = shown.current.pageInfo.sort_by,
+      sortOrder = shown.current.pageInfo.sort_order,
     ) => {
+      const request = ++requestNumber.current;
+      const latest = () => request === requestNumber.current;
       setLoading(true);
       setError(null);
       try {
         const res = await fetchPortalRecords(slug, moduleParam, {
           page,
-          per_page: pageInfo.per_page,
+          per_page: shown.current.pageInfo.per_page,
           search: searchQuery || undefined,
           sort_by: sortBy,
           sort_order: sortOrder,
@@ -70,9 +78,11 @@ export default function PortalModuleListPage() {
           delete rowData.fields;
           return rowData;
         });
+        if (!latest()) return;
         setRecords(rows);
         setPageInfo(res.info);
       } catch (err) {
+        if (!latest()) return;
         if (err instanceof PortalApiError && err.status === 404) {
           setNotFound(true);
         } else {
@@ -81,10 +91,10 @@ export default function PortalModuleListPage() {
           );
         }
       } finally {
-        setLoading(false);
+        if (latest()) setLoading(false);
       }
     },
-    [slug, moduleParam, search, pageInfo.sort_by, pageInfo.sort_order, pageInfo.per_page],
+    [slug, moduleParam],
   );
 
   useEffect(() => {

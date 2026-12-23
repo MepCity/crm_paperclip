@@ -544,7 +544,7 @@ Form and record-detail entries are reuse references; the Deals form and detail h
 | Filter / sort | DL-03–DL-04, DL-15–DL-27, DL-65–DL-69 | M4 / M3 / M2 / M5 / M7 / M10 / P3 | Accounts / Contacts reused; Deals field filters |
 | View modes | DL-05–DL-11 | M4 | Accounts reused; active Kanban retained |
 | Create / create menu | DL-12–DL-13 | M4 / M6 | Accounts reused; opener only |
-| Actions | DL-14 (menu not observed) | M4 / M6 / M11 / ? | Accounts reused where evidenced; menu rows only |
+| Actions | DL-14 (board menu seen in m6-csv-deals-actions: Mass Transfer to Export Deals, eight rows) | M4 / M6 / M11 / ? | Accounts reused where evidenced; menu rows only |
 | Board selector / setup | DL-70–DL-71 | M4 | Deals-specific; not operated |
 | Stage summaries | DL-72–DL-77 | M4 | Deals-specific; visible three headings, count/probability/amount |
 | Deal / Account / Contact links | DL-78–DL-80 | M4 / M3 / M2 | Accounts / Contacts links reused in card positions |

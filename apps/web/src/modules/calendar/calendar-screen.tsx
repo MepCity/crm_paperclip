@@ -34,6 +34,7 @@ import { Popover } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import { useModulePermission } from "@/lib/access";
 import { useClientRecordService } from "@/lib/api/client/provider";
 import { moduleCreatePath, moduleRecordEditPath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
@@ -130,6 +131,7 @@ export function CalendarScreen({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const canImport = useModulePermission("Events", "create");
   async function exportCalendar() {
     setOptionsOpen(false);
     try {
@@ -338,9 +340,14 @@ export function CalendarScreen({
               change.end ?? shiftWall(item.end, wallMinute(change.start) - wallMinute(item.start)),
           };
     if (item.recurring) {
-      const series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId).catch(
-        () => null,
-      );
+      let series: Awaited<ReturnType<typeof fetchSeries>>;
+      try {
+        series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId);
+      } catch {
+        // Without the answer nobody would be asked whether the later occurrences move too.
+        setNotice({ tone: "error", text: t("records.series.unknown") });
+        return;
+      }
       if (series?.upcoming) {
         setMoved((current) => ({ ...current, [item.id]: displayed }));
         setSeriesQuestion({ action: "edit", item, patch });
@@ -369,10 +376,18 @@ export function CalendarScreen({
   }
   async function askDelete(item: CalendarItem) {
     setOpened(null);
-    const series = item.recurring
-      ? await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId).catch(() => null)
-      : null;
-    if (series?.upcoming) setSeriesQuestion({ action: "delete", item });
+    let later = false;
+    if (item.recurring) {
+      try {
+        const series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId);
+        later = Boolean(series?.upcoming);
+      } catch {
+        // Without the answer nobody would be asked whether the later occurrences go too.
+        setNotice({ tone: "error", text: t("records.series.unknownChange") });
+        return;
+      }
+    }
+    if (later) setSeriesQuestion({ action: "delete", item });
     else setDeleting(item);
   }
   async function complete(item: CalendarItem) {
@@ -593,16 +608,18 @@ export function CalendarScreen({
                 >
                   {t("modules.calendar.settings")}
                 </Button>
-                <Button
-                  variant="ghost"
-                  className="justify-start"
-                  onPress={() => {
-                    setOptionsOpen(false);
-                    setImportOpen(true);
-                  }}
-                >
-                  {t("modules.calendar.import")}
-                </Button>
+                {canImport && (
+                  <Button
+                    variant="ghost"
+                    className="justify-start"
+                    onPress={() => {
+                      setOptionsOpen(false);
+                      setImportOpen(true);
+                    }}
+                  >
+                    {t("modules.calendar.import")}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   className="justify-start"

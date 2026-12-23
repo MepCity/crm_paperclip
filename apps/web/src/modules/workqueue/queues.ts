@@ -386,10 +386,13 @@ export async function loadQueueCounts(
   history: RecordHistoryService,
   now = new Date(),
   options: LoadQueueOptions = {},
+  /** A queue whose rows are read anyway brings its own count. */
+  except?: QueueId,
 ): Promise<Partial<Record<QueueId, number | null>>> {
   const bundles = new Map<string, ModuleBundle>();
+  const counted = queueDefinitions.filter((queue) => queue.id !== except);
   const entries = await Promise.all(
-    queueDefinitions.map(async (queue) => {
+    counted.map(async (queue) => {
       try {
         const { view } = await queueView(service, queue, bundles);
         const { count } = await readQueue(service, history, queue, view.id, 1, now, options, true);
@@ -402,6 +405,25 @@ export async function loadQueueCounts(
     }),
   );
   return Object.fromEntries(entries);
+}
+
+/** The screen: the opened queue, null when the reader may not open it, and the count of each. */
+export async function loadWorkqueue(
+  service: RecordService,
+  history: RecordHistoryService,
+  selected: QueueId,
+  page: number,
+  now = new Date(),
+  options: LoadQueueOptions = {},
+): Promise<{ opened: QueueData | null; counts: Partial<Record<QueueId, number | null>> }> {
+  const [others, opened] = await Promise.all([
+    loadQueueCounts(service, history, now, options, selected),
+    loadQueue(service, history, selected, page, now, options).catch((error: unknown) => {
+      if (isAppError(error) && error.code === "forbidden") return null;
+      throw error;
+    }),
+  ]);
+  return { opened, counts: { ...others, [selected]: opened?.count ?? null } };
 }
 
 /** Every queue at once (tests and tools); the page loads one queue and the counts. */

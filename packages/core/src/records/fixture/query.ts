@@ -2,6 +2,7 @@ import { errorText, ValidationError } from "../../errors";
 import { wallClockAsUtc, zonedDay } from "../../format";
 import { compareText, containsText, foldCase, sameText, searchKey } from "../../text";
 import { isAllDayValue, storedInstant } from "../activities";
+import { commentsText, isCommentList } from "../comments";
 import type {
   Comparator,
   Criteria,
@@ -227,7 +228,11 @@ function comparatorFits(
           value.every((id) => typeof id === "string" && id.length > 0))
     );
   }
-  if (field.acceptsJsonArray || field.dataType === "ALARM" || field.dataType === "RRULE")
+  if (
+    (field.acceptsJsonArray && !isCommentList(field)) ||
+    field.dataType === "ALARM" ||
+    field.dataType === "RRULE"
+  )
     return false;
   if (isCriteriaToken(value) && value.token === "CURRENTTIME")
     return (
@@ -323,6 +328,12 @@ function comparatorFits(
     acceptsFieldValue(field, value as FieldValue)
   );
 }
+
+/** Comments are matched and sorted by their words; other values stay as they are. */
+const plainText = (
+  field: FieldDefinition | undefined,
+  value: FieldValue | undefined,
+): FieldValue => (field && isCommentList(field) ? commentsText(value) : (value ?? null));
 
 /** Fields holding several choices: a criterion matches when one of them is among its values. */
 const isChoiceList = (field: FieldDefinition | undefined) =>
@@ -537,7 +548,7 @@ export function matches(
     const any = ids.some((id) => wanted.includes(id));
     return criteria.comparator === "not_equal" ? !any : any;
   }
-  const raw = record.fields[criteria.field] ?? null;
+  const raw = plainText(fields.get(criteria.field), record.fields[criteria.field]);
   if (isChoiceList(fields.get(criteria.field))) {
     const chosen = Array.isArray(raw) ? raw : [];
     if (criteria.comparator === "is_empty") return chosen.length === 0;
@@ -717,6 +728,8 @@ export function listSearchMatcher(
 }
 
 function compareDecimal(left: string, right: string): number {
+  // Whole numbers of the same length sort as text, which is much cheaper on a long list.
+  if (left.length === right.length) return left < right ? -1 : left > right ? 1 : 0;
   const a = BigInt(left);
   const b = BigInt(right);
   return a < b ? -1 : a > b ? 1 : 0;
@@ -736,7 +749,12 @@ export function sortRecords(
     return copy;
   }
   const field = fields.get(sort.field);
-  if (!field || field.acceptsJsonArray || field.dataType === "ALARM" || field.dataType === "RRULE")
+  if (
+    !field ||
+    (field.acceptsJsonArray && !isCommentList(field)) ||
+    field.dataType === "ALARM" ||
+    field.dataType === "RRULE"
+  )
     throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
   // Ties keep the default id-descending order. Array.sort is stable.
   copy.sort((a, b) => compareDecimal(b.id, a.id));
@@ -757,8 +775,8 @@ export function sortRecords(
     return value;
   };
   copy.sort((a, b) => {
-    const left = normalize(a.fields[sort.field] ?? null);
-    const right = normalize(b.fields[sort.field] ?? null);
+    const left = normalize(plainText(field, a.fields[sort.field]));
+    const right = normalize(plainText(field, b.fields[sort.field]));
     if (left === null) return right === null ? 0 : 1;
     if (right === null) return -1;
     const comparison =

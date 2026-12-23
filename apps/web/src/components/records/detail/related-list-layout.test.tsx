@@ -69,4 +69,27 @@ describe("related list layout", () => {
       hidden: ["notes"],
     });
   });
+
+  it("keeps the place and the hidden state of lists this record does not show", async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <OrganizeRelatedListsDialog
+        isOpen
+        lists={lists}
+        layout={{
+          order: ["notes", "surveys", "contacts", "deals", "attachments", "visits"],
+          hidden: ["surveys"],
+        }}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Deals" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({
+      order: ["notes", "surveys", "contacts", "deals", "attachments", "visits"],
+      hidden: ["deals", "surveys"],
+    });
+  });
 });

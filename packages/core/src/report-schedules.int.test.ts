@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JobCatalog, PostgresJobQueue } from "./jobs";
+import { type Job, JobCatalog, PostgresJobQueue } from "./jobs";
 import { runDueJobs } from "./jobs/testing";
 import {
   createReportScheduleHandler,
@@ -7,6 +7,7 @@ import {
   nextRunAfter,
   reportScheduleJobDefinitions,
 } from "./report-schedules";
+import { setOrganizationTimeZone } from "./tenancy";
 import { createTestOrganization } from "./testing";
 
 describe("report schedules", () => {
@@ -77,6 +78,67 @@ describe("report schedules", () => {
         active: true,
       }),
     ).rejects.toThrow();
+  });
+
+  const setUp = async (isReportOpen?: () => Promise<boolean>) => {
+    const { ctx } = await createTestOrganization();
+    await setOrganizationTimeZone(ctx, { timeZone: "Europe/Istanbul" });
+    const time = { now: Date.parse("2026-12-23T08:00:00.000Z") };
+    const catalog = new JobCatalog(reportScheduleJobDefinitions);
+    const jobQueue = new PostgresJobQueue(catalog, () => time.now);
+    const deps = { jobQueue, now: () => new Date(time.now), isReportOpen };
+    const store = createReportScheduleStore(deps);
+    const handler = createReportScheduleHandler(deps);
+    const saved = await store.save(ctx, "report-1", {
+      frequency: "daily",
+      time: "12:00",
+      recipients: ["boss@example.com"],
+      active: true,
+    });
+    const run = () =>
+      runDueJobs({ queue: jobQueue, catalog, handlers: [handler], organizationId: ctx.orgId });
+    return { ctx, time, store, handler, saved, run };
+  };
+
+  it("leaves out the runs of a report in the bin and goes on once it is back", async () => {
+    let open = false;
+    const { ctx, time, store, run } = await setUp(async () => open);
+    time.now = Date.parse("2026-12-23T09:00:01.000Z");
+    await run();
+    expect(await store.get(ctx, "report-1")).toMatchObject({
+      runs: [],
+      nextRunAt: "2026-12-24T09:00:00.000Z",
+    });
+    open = true;
+    time.now = Date.parse("2026-12-24T09:00:01.000Z");
+    await run();
+    expect((await store.get(ctx, "report-1"))?.runs).toHaveLength(1);
+  });
+
+  it("plans the next run after one that failed for good", async () => {
+    const { ctx, time, store, handler, saved, run } = await setUp();
+    const dueAt = saved?.nextRunAt ?? "";
+    time.now = Date.parse(dueAt) + 1000;
+    await handler.onFailed?.({
+      organizationId: ctx.orgId,
+      payload: { reportRef: "report-1", dueRef: String(Date.parse(dueAt) / 1000) },
+      lastErrorCode: "internal",
+    } as unknown as Job);
+    expect(await store.get(ctx, "report-1")).toMatchObject({
+      runs: [{ dueAt, outcome: "failed" }],
+      nextRunAt: "2026-12-24T09:00:00.000Z",
+    });
+    time.now = Date.parse("2026-12-24T09:00:01.000Z");
+    await run();
+    expect((await store.get(ctx, "report-1"))?.runs).toHaveLength(2);
+  });
+
+  it("moves the planned run when the organization changes its time zone", async () => {
+    const { ctx, store, saved } = await setUp();
+    expect(saved?.nextRunAt).toBe("2026-12-23T09:00:00.000Z");
+    await setOrganizationTimeZone(ctx, { timeZone: "Europe/Berlin" });
+    await store.recover(ctx.orgId);
+    expect((await store.get(ctx, "report-1"))?.nextRunAt).toBe("2026-12-23T11:00:00.000Z");
   });
 
   it("places weekly and monthly runs on their day in the organization's zone", () => {

@@ -143,6 +143,9 @@ export interface ModuleZeroStateConfig {
   importLaterModule?: ModuleKey;
 }
 
+/** A row of the list's Actions menu; `tableOnly` rows are not offered on the stage board. */
+export type ListMenuAction = Omit<MenuAction, "onAction"> & { tableOnly?: boolean };
+
 export interface ModuleListScreenConfig {
   module: ModuleApiName;
   defaultPresentation?: "table" | "board";
@@ -192,14 +195,14 @@ export interface ModuleListScreenConfig {
   rowTools?: readonly ("edit" | "ellipsis" | "note")[];
   /** Screen inventory absent from field metadata; omitted for the original Leads screen. */
   inventory?: {
-    actions: readonly Omit<MenuAction, "onAction">[];
+    actions: readonly ListMenuAction[];
     createItems?: readonly MenuAction[];
   };
   /**
    * Toolbar Actions menu of a screen that carries no other inventory, as the original Leads
    * list does; `inventory.actions` wins when both are given.
    */
-  toolbarActions?: readonly Omit<MenuAction, "onAction">[];
+  toolbarActions?: readonly ListMenuAction[];
   /** Create opens this dialog over the list instead of the create page (Meetings). */
   renderCreateControl?: (props: {
     orgSlug: string;
@@ -216,6 +219,13 @@ export interface ModuleListScreenConfig {
 }
 
 const MAX_EXPORT_SELECTION = 500;
+
+/**
+ * The view a person chose and whose list has not opened yet. It becomes their last used view
+ * only when that list opens: a sort or page change made before then cancels the move, and a
+ * view stored as used anyway would open in place of the list they kept reading after a reload.
+ */
+let chosenView: { module: string; id: string } | null = null;
 
 /** Panel rows that are ticked for an applied filter. */
 function activeFilterItemIds(applied: AppliedListFilter, groups: readonly FilterGroup[]): string[] {
@@ -388,8 +398,14 @@ function ModuleListScreenLoaded({
   const view = viewQuery.data;
   const changeViewState = useChangeViewState(config.module);
   // Only a view somebody chose becomes their last used one; opening a page stores nothing.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: marked once, when the chosen list opens
+  useEffect(() => {
+    if (chosenView?.module !== config.module || chosenView.id !== routeViewId) return;
+    chosenView = null;
+    changeViewState?.(routeViewId, { used: true });
+  }, [routeViewId]);
   const openView = (id: string) => {
-    changeViewState?.(id, { used: true });
+    chosenView = { module: config.module, id };
     const params = new URLSearchParams();
     if (hasBoard && requestedPresentation) params.set("presentation", presentation);
     router.push(withSearchParams(config.paths.customList(orgSlug, config.module, id), params));
@@ -656,6 +672,7 @@ function ModuleListScreenLoaded({
 
   function navigate(next: ListSearchState) {
     if (!listBasePath) return;
+    chosenView = null;
     const params = searchParamsFromListState(next);
     if (hasBoard && requestedPresentation) params.set("presentation", presentation);
     const href = withSearchParams(listBasePath, params);
@@ -960,8 +977,8 @@ function ModuleListScreenLoaded({
     (id !== "mass-transfer" || allow.changeOwner) &&
     (id !== "mass-convert" || allow.convert) &&
     (id !== "drafts" || allow.create);
-  const toolbarActions = (config.inventory?.actions ?? config.toolbarActions)?.filter((item) =>
-    toolbarActionAllowed(item.id),
+  const toolbarActions = (config.inventory?.actions ?? config.toolbarActions)?.filter(
+    (item) => toolbarActionAllowed(item.id) && !(item.tableOnly && presentation === "board"),
   );
   const transferModule = isTransferModule(config.module) ? config.module : null;
   const exportSelectedTooLarge = pageSelectedIds.length > MAX_EXPORT_SELECTION;
@@ -1328,6 +1345,7 @@ function ModuleListScreenLoaded({
               phoneCallModule={config.phoneCall ? config.module : undefined}
               linkWebsite={config.linkWebsite}
               numericDates={config.listVariant === "activities"}
+              module={config.module}
               rowTools={config.rowTools}
               relatedToPictogram={config.relatedToPictogram}
               allDayField={config.allDayField}

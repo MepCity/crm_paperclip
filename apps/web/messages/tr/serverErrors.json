@@ -121,6 +121,8 @@
     "conversionTarget": "Bu kayıt o modüle dönüştürülemez.",
     "alreadyConverted": "Bu kayıt daha önce dönüştürülmüş.",
     "invalidEmail": "Geçerli bir e-posta adresi girin.",
+    "invalidPhone": "Geçerli bir telefon numarası girin.",
+    "invalidWebsite": "Geçerli bir web adresi girin.",
     "coordinateRange": "-{limit} ile {limit} arasında bir değer girin.",
     "parentAccountLoop": "Bir firma kendisinin ya da kendi üst firmalarının üst firması olamaz.",
     "duplicateProductName": "Bu adla bir ürün zaten var.",

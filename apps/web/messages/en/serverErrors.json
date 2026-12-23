@@ -121,6 +121,8 @@
     "conversionTarget": "This record cannot be converted to that module.",
     "alreadyConverted": "This record has already been converted.",
     "invalidEmail": "Enter a valid e-mail address.",
+    "invalidPhone": "Enter a valid phone number.",
+    "invalidWebsite": "Enter a valid web address.",
     "coordinateRange": "Enter a value between -{limit} and {limit}.",
     "parentAccountLoop": "An account cannot be its own parent or the parent of its parent accounts.",
     "duplicateProductName": "A product with this name already exists.",

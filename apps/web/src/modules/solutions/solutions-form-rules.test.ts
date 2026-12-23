@@ -31,7 +31,7 @@ test("Solutions form rules configure owner, defaults, required and omitted field
 
   expect(solutionsFormRules.omitted).toContain("Connected_To__s");
   expect(solutionsFormRules.omitted).toContain("Published");
-  expect(solutionsFormRules.omitted).toContain("Add_Comment");
+  expect(solutionsFormRules.omitted).not.toContain("Add_Comment");
   expect(solutionsFormRules.omitted).toContain("Comments");
   expect(solutionsFormRules.omitted).toContain("No_of_comments");
   expect(solutionsFormRules.omitted).toContain("Tag");

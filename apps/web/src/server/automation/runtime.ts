@@ -20,7 +20,7 @@ import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { getAutomation } from "@/lib/automation";
 import { journeyDeps } from "@/lib/journeys";
 import { openedMailState } from "@/server/mail/state";
-import { reportSchedules } from "@/server/reports/schedules";
+import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
 import { jobCatalog, jobQueue } from "./queue";
 import { activityAutomation, automationRecords } from "./records";
 
@@ -58,7 +58,7 @@ export const jobHandlers = (): JobHandler[] => [
   createReminderHandler(activityAutomation),
   createSeriesHandler(activityAutomation),
   ...createAutomationHandlers(getAutomation()),
-  createReportScheduleHandler({ jobQueue }),
+  createReportScheduleHandler({ jobQueue, isReportOpen }),
 ];
 
 /**

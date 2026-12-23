@@ -539,6 +539,33 @@ describe("useChatSource writes", () => {
     expect(markRead).toHaveBeenCalledTimes(2);
   });
 
+  test("the starred list waits for a star that is still being saved", async () => {
+    let saved = false;
+    let finish = () => {};
+    const api = fakeApi({
+      star: vi.fn(
+        () =>
+          new Promise<never>((resolve) => {
+            finish = () => {
+              saved = true;
+              resolve(undefined as never);
+            };
+          }),
+      ),
+      starred: vi.fn(async () => (saved ? [wireMessage(1, "starred msg")] : [])),
+    });
+    const { result } = setup(api);
+    await flush();
+    await act(async () => {
+      const star = result.current.starMessage("c1", "m1", true);
+      const load = result.current.loadStarred();
+      await Promise.resolve();
+      finish();
+      await Promise.all([star, load]);
+    });
+    expect(result.current.starred.map((message) => message.id)).toEqual(["m1"]);
+  });
+
   test("starMessage updates starred list reactively and rolls back on failure", async () => {
     const starMock = vi
       .fn<ChatApi["star"]>()

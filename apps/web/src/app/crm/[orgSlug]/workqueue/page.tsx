@@ -1,11 +1,10 @@
-import { isAppError } from "@crm/core/errors";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import { parseWorkqueuePeriod } from "@/modules/workqueue/periods";
-import { isQueueId, loadQueue, loadQueueCounts, type QueueData } from "@/modules/workqueue/queues";
+import { isQueueId, loadWorkqueue, type QueueData } from "@/modules/workqueue/queues";
 import { Workqueue } from "@/modules/workqueue/workqueue";
 
 export const generateMetadata = titleMetadata("shell.workqueue");
@@ -30,13 +29,7 @@ export default async function WorkqueuePage({
   const now = new Date();
   const options = { period, timeZone: ctx.timeZone ?? "UTC" };
   // Only the chosen queue is read; the others are counted, each on its own.
-  const [counts, opened] = await Promise.all([
-    loadQueueCounts(service, history, now, options),
-    loadQueue(service, history, selected, page, now, options).catch((error: unknown) => {
-      if (isAppError(error) && error.code === "forbidden") return null;
-      throw error;
-    }),
-  ]);
+  const { counts, opened } = await loadWorkqueue(service, history, selected, page, now, options);
   const queues: QueueData[] = opened ? [opened] : [];
   const accessDenied = opened === null;
   const t = await getUiTranslations();

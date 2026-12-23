@@ -3,6 +3,7 @@
 import { ArrowLeft, ArrowRight, BarChart2, Clock, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -57,6 +58,9 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const [changed, keep] = useChanged([states, transitions]);
+  const unsaved = useUnsavedChanges(changed);
+
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -67,13 +71,14 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
       const initialStates = activeVer?.states ?? [];
       setStates(initialStates);
       setTransitions(activeVer?.transitions ?? []);
+      keep([initialStates, activeVer?.transitions ?? []]);
       setSelectedStateId((prev) => prev ?? initialStates[0]?.id ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load journey");
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, journeyId]);
+  }, [orgSlug, journeyId, keep]);
 
   useEffect(() => {
     loadData();
@@ -266,6 +271,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
         states,
         transitions,
       });
+      keep([states, transitions]);
       setJourney(updated);
       setSuccessMessage(t("modules.journeys.editor.draftSaved"));
       setTimeout(() => setSuccessMessage(null), 3000);
@@ -285,6 +291,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
         states,
         transitions,
       });
+      keep([states, transitions]);
       const published = await publishJourney(orgSlug, journeyId);
       setJourney(published);
       setSuccessMessage(t("modules.journeys.editor.publish"));
@@ -319,6 +326,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
     try {
       setDeleting(true);
       await deleteJourney(orgSlug, journeyId);
+      await unsaved.settle();
       router.push(`/crm/${orgSlug}/settings/commandcenter/journey-builder`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete journey");
@@ -382,6 +390,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
 
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] w-full overflow-hidden bg-background">
+      {unsaved.dialog}
       {/* Top Header Bar */}
       <div className="flex items-center justify-between px-6 py-3 border-b border-border bg-card shrink-0">
         <div className="flex items-center gap-4">

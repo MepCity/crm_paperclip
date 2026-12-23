@@ -4,6 +4,11 @@ import type { MailSignature } from "@crm/core";
 import { sanitizeNoteHtml } from "@crm/core/records/note-html";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import { NoteColorPicker } from "@/components/records/notes/note-color-picker";
 import { NoteFormatToolbar } from "@/components/records/notes/note-format-toolbar";
 import { NoteLinkPopover } from "@/components/records/notes/note-link-popover";
@@ -143,6 +148,8 @@ function SignatureForm({
     fields: Record<string, string[] | undefined>;
   } | null>(null);
   const editor = useRef<RichTextEditorHandle>(null);
+  const [changed] = useChanged(draft);
+  const unsaved = useUnsavedChanges(changed);
   const set = (part: Partial<Draft>) => {
     setFailure(null);
     setDraft((current) => ({ ...current, ...part }));
@@ -152,7 +159,10 @@ function SignatureForm({
     setPending(true);
     const result = await onSave(draft).catch(() => null);
     setPending(false);
-    if (result?.status === "success") return onClose(true);
+    if (result?.status === "success") {
+      await unsaved.settle();
+      return onClose(true);
+    }
     setFailure({
       message: result?.status === "error" ? result.message : t("settings.saveError"),
       fields: (result?.status === "error" && result.fieldErrors) || {},
@@ -168,6 +178,7 @@ function SignatureForm({
         void save();
       }}
     >
+      {unsaved.dialog}
       <TextField
         label={t("modules.observedFlows.signatureName")}
         value={draft.name}
@@ -211,7 +222,11 @@ function SignatureForm({
         <Button type="submit" isPending={pending}>
           {t("common.actions.save")}
         </Button>
-        <Button variant="secondary" isDisabled={pending} onPress={() => onClose(false)}>
+        <Button
+          variant="secondary"
+          isDisabled={pending}
+          onPress={() => leaveOpenForms(() => onClose(false))}
+        >
           {t("common.actions.cancel")}
         </Button>
       </div>

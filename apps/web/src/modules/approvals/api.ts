@@ -43,6 +43,7 @@ export async function fetchQueue(
     record?: string;
     process?: string;
     submitter?: string;
+    owner?: string;
     from?: string;
     to?: string;
     sort?: string;

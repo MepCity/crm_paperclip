@@ -352,6 +352,9 @@ export function useChatSource({
     [api],
   );
 
+  /** Star changes on their way, and how many were ever sent. */
+  const starWritesRef = useRef({ open: new Set<Promise<unknown>>(), sent: 0 });
+
   const starMessage = useCallback(
     async (conversationId: string, messageId: string, star: boolean) => {
       const existing = stateRef.current.messages[conversationId]?.[messageId];
@@ -370,7 +373,11 @@ export function useChatSource({
         );
       }
       try {
-        await api.star(messageId, star);
+        const writes = starWritesRef.current;
+        const write = api.star(messageId, star);
+        writes.sent += 1;
+        writes.open.add(write);
+        await write.finally(() => writes.open.delete(write));
       } catch (error) {
         if (existing) update((s) => upsertMessage(s, existing));
         if (!star) update((s) => setStarred(s, previousStarred));
@@ -497,8 +504,16 @@ export function useChatSource({
   }, [api]);
 
   const loadStarred = useCallback(async () => {
+    // The star shows before the server has it: a list read in between would miss the message.
+    const writes = starWritesRef.current;
     try {
-      const rows = await api.starred();
+      let rows: Awaited<ReturnType<typeof api.starred>>;
+      let sent: number;
+      do {
+        await Promise.allSettled([...writes.open]);
+        sent = writes.sent;
+        rows = await api.starred();
+      } while (sent !== writes.sent);
       update((s) => setStarred(s, rows));
     } catch {
       // best effort

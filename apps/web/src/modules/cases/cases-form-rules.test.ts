@@ -33,9 +33,11 @@ test("Cases form rules configure owner, defaults, omitted fields, and titles", (
     expect(casesFormRules.omitted).toContain(name);
   }
   expect(casesFormRules.omitted).not.toContain("Case_Number");
-  for (const name of ["Add_Comment", "Comments", "No_of_comments"]) {
+  for (const name of ["Comments", "No_of_comments"]) {
     expect(casesFormRules.omitted).toContain(name);
   }
+  // Metadata keeps it off the create form; the edit form offers it.
+  expect(casesFormRules.omitted).not.toContain("Add_Comment");
   expect(casesFormRules.readOnlyFields).toContain("Case_Number");
   expect(CASES_FORM_INFORMATION_COLUMNS[0][0]).toBe("Case_Number");
   expect(CASES_FORM_INFORMATION_COLUMNS[1][0]).toBe("Owner");

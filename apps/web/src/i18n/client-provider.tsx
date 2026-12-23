@@ -4,11 +4,21 @@ import { useRouter } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
 import { UiProvider } from "@/components/ui/ui-provider";
+import { hasUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { catalog, type MessageKey, type MessageValues, SAFE_ERROR, translator } from "./catalogs";
 import { type ModuleNames, withModuleNames } from "./module-names";
 import type { UiLanguage } from "./resolve-language";
 
 const LanguageContext = createContext<UiLanguage>("en");
+
+async function sessionLives(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/auth/get-session", { cache: "no-store" });
+    return response.ok && Boolean(await response.json());
+  } catch {
+    return false;
+  }
+}
 
 export function LanguageProvider({
   language,
@@ -20,11 +30,19 @@ export function LanguageProvider({
   const router = useRouter();
   useEffect(() => {
     document.documentElement.lang = language;
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
+    let mounted = true;
+    // After the session ended a refresh moves to sign-in and takes typed work with it, so with
+    // such work on the page the session is asked first.
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      if (hasUnsavedWork() && !(await sessionLives())) return;
+      if (mounted) router.refresh();
     };
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    return () => {
+      mounted = false;
+      window.removeEventListener("focus", refresh);
+    };
   }, [language, router]);
   const messages = useMemo(() => catalog(language).messages, [language]);
   return (
@@ -61,10 +79,16 @@ export function useUiLanguage() {
   return useContext(LanguageContext);
 }
 
-/** Safe shared wrapper, including English ICU fallback under the English plural rules. */
+/**
+ * Safe shared wrapper, including English ICU fallback under the English plural rules.
+ * The function keeps its identity until the language changes: effects and memos depend on it,
+ * and a new function per render made them run again after every answer they caused.
+ */
 export function useUiTranslations() {
   const language = useUiLanguage();
   const names = useModuleNames();
-  const translate = useMemo(() => withModuleNames(translator(language), names), [language, names]);
-  return (key: MessageKey, values?: MessageValues) => translate(key, values);
+  return useMemo(() => {
+    const translate = withModuleNames(translator(language), names);
+    return (key: MessageKey, values?: MessageValues) => translate(key, values);
+  }, [language, names]);
 }

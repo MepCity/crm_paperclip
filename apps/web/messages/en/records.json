@@ -96,6 +96,7 @@
     "cloneTitle": "Clone {module}",
     "refreshFields": "Refresh fields",
     "fillFailed": "{field}: the chosen record could not be read, so nothing was filled in from it. Choose it again or fill in the fields yourself.",
+    "sessionExpired": "Your session has ended. Your draft has been kept: sign in again in another tab, then save.",
     "refreshError": "Unable to refresh the fields. Your draft has been kept. Try again.",
     "currencyInfo": "Currency information",
     "unsavedTitle": "You have not saved your changes.",
@@ -832,7 +833,9 @@
     "deleteMessage": "This activity repeats. Which ones do you want to delete?",
     "onlyThis": "Only this one",
     "thisAndLater": "This and the later ones",
-    "partial": "This one was saved, but the later ones could not all be changed."
+    "partial": "This one was saved, but the later ones could not all be changed.",
+    "unknown": "Nothing was saved: it could not be checked whether this activity repeats. Please try again.",
+    "unknownChange": "Nothing was changed: it could not be checked whether this activity repeats. Please try again."
   },
   "lookup": {
     "unmatched": "No matching record for \"{text}\". Choose a record for {field} from the list.",

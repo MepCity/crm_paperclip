@@ -283,6 +283,7 @@ describe("MyJobsScreen", () => {
     await user.type(screen.getByLabelText("Record Name"), "Mega");
     await user.type(screen.getByLabelText("Approval Process Name"), "Satış");
     await user.selectOptions(screen.getByLabelText("Requester Name"), "u2");
+    await user.selectOptions(screen.getByLabelText("Record Owner"), "u2");
     // Typing alone asks nothing; Apply does.
     expect(api.fetchQueue).not.toHaveBeenLastCalledWith(
       "test-org",
@@ -297,6 +298,7 @@ describe("MyJobsScreen", () => {
         record: "Mega",
         process: "Satış",
         submitter: "u2",
+        owner: "u2",
         sort: "record_asc",
       }),
       expect.any(AbortSignal),
@@ -306,5 +308,6 @@ describe("MyJobsScreen", () => {
     const last = vi.mocked(api.fetchQueue).mock.lastCall?.[1];
     expect(last?.record).toBeUndefined();
     expect(last?.submitter).toBeUndefined();
+    expect(last?.owner).toBeUndefined();
   });
 });

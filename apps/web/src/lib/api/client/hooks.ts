@@ -25,6 +25,7 @@ import type {
 import { RESTRICTED_PREFIX } from "@crm/core/records/restricted";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { readDefaultViewId } from "./default-view";
 import type { OrgMember, ViewSummary } from "./http-record-service";
 import { createHttpTransferClient, type TransferClient } from "./http-transfer-service";
 import { useClientRecordService, useOrgSlug } from "./provider";
@@ -68,12 +69,18 @@ export function useModuleProjection(module: ModuleApiName, options?: { enabled?:
   });
 }
 
+/** How long a loaded view list counts as fresh for screen parts mounting after it. */
+const VIEWS_FRESH_MS = 10_000;
+
 export function useViews(module: ModuleApiName, options?: { enabled?: boolean }) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   return useQuery({
     queryKey: apiKeys.views(orgSlug, module),
     queryFn: () => service.listViewSummaries(module),
+    // Screen parts that mount one after another read the same list; every view change here
+    // invalidates it, so a fresh answer is not asked for again on each mount.
+    staleTime: VIEWS_FRESH_MS,
     enabled: options?.enabled ?? true,
   });
 }
@@ -178,8 +185,7 @@ export function useAccountChildren(
       "account-children",
     ],
     queryFn: async () => {
-      const views = await service.listViews(module);
-      const viewId = (views.find((view) => view.isDefault) ?? views[0])?.id ?? "";
+      const viewId = (await readDefaultViewId(service, module)) ?? "";
       const found: ModuleRecordReference[] = [];
       for (let page = 1; found.length < ACCOUNT_CHILD_LIMIT; page += 1) {
         const result = await service.list(module, { viewId, page, perPage: 100, filters });

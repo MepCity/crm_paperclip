@@ -36,6 +36,7 @@ import {
   validateActivityFilter,
 } from "../activities";
 import { validateCampaignFilter } from "../campaigns";
+import { isCommentList } from "../comments";
 import type {
   ActorRef,
   ConversionTarget,
@@ -57,6 +58,7 @@ import type {
   RecordService,
   RecordWriteOptions,
   RelatedModuleFilter,
+  SortSpec,
 } from "../contract";
 import {
   CURRENCY_FIELD,
@@ -108,6 +110,7 @@ import {
   removeAttachmentIds,
 } from "./attachments/hooks";
 import { assignAddedAutoNumbers, assignAutoNumber } from "./auto-number";
+import { mergeComments } from "./comment-rules";
 import { leadConvertMapping } from "./convert-mapping";
 import { transferLeadRelations } from "./convert-related";
 import { currenciesOf } from "./currency-service";
@@ -692,19 +695,16 @@ export function createFixtureRecordService(
         );
   state.memberIds.add(ctx.userId);
 
-  const referenceModules = (): Map<string, FixtureReferenceModule> => {
-    const entries: [string, FixtureReferenceModule][] = [];
-    for (const [name, bundle] of Object.entries(fixtureModules)) {
-      entries.push([
-        name,
-        {
-          displayNameField: bundle.displayNameField,
-          getRecord: (id: string) => state.modules.get(name)?.records.get(id),
-        },
-      ]);
-    }
-    return new Map(entries);
-  };
+  // Reads the current records at every call, so one map serves the whole service.
+  const referenceModules = new Map<string, FixtureReferenceModule>(
+    Object.entries(fixtureModules).map(([name, bundle]) => [
+      name,
+      {
+        displayNameField: bundle.displayNameField,
+        getRecord: (id: string) => state.modules.get(name)?.records.get(id),
+      },
+    ]),
+  );
 
   const moduleExists = (module: string) => {
     moduleBundle(module);
@@ -936,7 +936,7 @@ export function createFixtureRecordService(
         ? projectTags(moduleStore(module), bundle.readRecord?.(activeRecord, now) ?? activeRecord)
         : (bundle.readRecord?.(activeRecord, now) ?? activeRecord),
       bundle.metadata.fields,
-      referenceModules(),
+      referenceModules,
     );
     return masked ? mask(module, resolved) : resolved;
   };
@@ -1007,7 +1007,7 @@ export function createFixtureRecordService(
   };
   const validateReferences = (module: string, input: RecordInput) => {
     const bundle = bundleFor(module);
-    resolveRecordReferences({ id: "", fields: input }, bundle.metadata.fields, referenceModules(), {
+    resolveRecordReferences({ id: "", fields: input }, bundle.metadata.fields, referenceModules, {
       requireRegisteredTargets: true,
     });
   };
@@ -1390,6 +1390,56 @@ export function createFixtureRecordService(
     return (id: string) =>
       linked.every(({ presence, parents }) => (presence === "with") === parents.has(id));
   };
+  /**
+   * The last scans of this service, which lives as long as one request. A caller that walks the
+   * pages of a list, or lists and counts the same records, reads the module once instead of once
+   * per page. Every commit replaces the collections in `basis`, so a write is seen at once; the
+   * age limit keeps criteria such as "now" right for a service that lives longer.
+   */
+  const scans = new Map<string, { basis: readonly unknown[]; at: number; rows: RecordData[] }>();
+  const SCANS_KEPT = 4;
+  const SCAN_AGE_MS = 5_000;
+  const scanBasis = (module: string): readonly unknown[] => [
+    state.modules,
+    state.history,
+    state.currencies,
+    bundleFor(module).metadata,
+  ];
+  const scanOnce = (
+    key: string | undefined,
+    module: string,
+    now: Date,
+    scan: () => RecordData[],
+  ) => {
+    if (key === undefined) return scan();
+    const basis = scanBasis(module);
+    const known = scans.get(key);
+    const age = known ? now.getTime() - known.at : 0;
+    if (known && age >= 0 && age < SCAN_AGE_MS && known.basis.every((part, i) => part === basis[i]))
+      return known.rows;
+    const rows = scan();
+    scans.delete(key);
+    scans.set(key, { basis, at: now.getTime(), rows });
+    for (const oldest of scans.keys()) {
+      if (scans.size <= SCANS_KEPT) break;
+      scans.delete(oldest);
+    }
+    return rows;
+  };
+  /** The rows of one scan in one order; the pages of a list share it like the scan itself. */
+  const orders = new WeakMap<readonly RecordData[], Map<string, readonly RecordData[]>>();
+  const inOrder = (
+    rows: RecordData[],
+    sort: SortSpec,
+    fields: ReadonlyMap<string, FieldDefinition>,
+  ): readonly RecordData[] => {
+    const key = `${sort.field} ${sort.order}`;
+    const known = orders.get(rows) ?? new Map<string, readonly RecordData[]>();
+    const ordered = known.get(key) ?? sortRecords(rows, sort, fields);
+    orders.set(rows, known.set(key, ordered));
+    return ordered;
+  };
+  /** Shared between callers: the result and its records are read, never changed. */
   const matching = async (
     module: string,
     query: Pick<
@@ -1405,7 +1455,7 @@ export function createFixtureRecordService(
     applyView = true,
     now = clock(),
     found?: (record: RecordData) => boolean,
-  ) => {
+  ): Promise<RecordData[]> => {
     const bundle = bundleFor(module);
     const acc = await accessFor();
     acc?.assertCriteria(module, query.filters);
@@ -1478,36 +1528,52 @@ export function createFixtureRecordService(
       query.search,
       bundle.searchFields.filter((name) => !hiddenFields?.has(name)),
     );
-    const storedRows = [...moduleStore(module).records.values()];
-    bundle.orderRows?.(storedRows);
-    // The search runs before the read projection, which costs far more than the prepared keys.
-    return storedRows
-      .filter((record) => !acc || acc.visible(module, record.fields))
-      .filter((record) => module !== "Notes" || noteParentVisible(record.fields))
-      .filter((record) => module !== "Attachments" || record.fields.$state === "ready")
-      .filter(
-        (record) =>
-          !systemFilters || matchesSystemFilters(module, record, systemFilters, systemEvents),
-      )
-      .filter((record) => (!searched || searched(record)) && (!found || found(record)))
-      .map((record) => resolveRead(module, record, now))
-      .filter(
-        (record) =>
-          ((!systemFilters && !relatedRows) ||
-            options?.canReadRecord?.(module, record.id) !== false) &&
-          (!viewFilter || matches(record, viewFilter, runtimeCtx, fieldMap)) &&
-          (!query.filters || matches(record, query.filters, runtimeCtx, fieldMap)) &&
-          (!relatedRows || relatedRows(record.id)) &&
-          (!campaignMembers || campaignMembers.has(record.id)) &&
-          (!query.activityFilter ||
-            matchesActivityFilter(
-              activities?.get(record.id) ?? [],
-              query.activityFilter,
-              now,
-              timeZone,
-            )),
-      )
-      .map((record) => (acc ? acc.project(module, record) : record));
+    // `found` and `canReadRecord` are the caller's own code and may answer differently next time.
+    const key =
+      found || options?.canReadRecord
+        ? undefined
+        : JSON.stringify([
+            module,
+            viewFilter,
+            query.filters,
+            query.search,
+            query.activityFilter,
+            query.campaignFilter,
+            query.systemFilters,
+            query.relatedModules,
+          ]);
+    return scanOnce(key, module, now, () => {
+      const storedRows = [...moduleStore(module).records.values()];
+      bundle.orderRows?.(storedRows);
+      // The search runs before the read projection, which costs far more than the prepared keys.
+      return storedRows
+        .filter((record) => !acc || acc.visible(module, record.fields))
+        .filter((record) => module !== "Notes" || noteParentVisible(record.fields))
+        .filter((record) => module !== "Attachments" || record.fields.$state === "ready")
+        .filter(
+          (record) =>
+            !systemFilters || matchesSystemFilters(module, record, systemFilters, systemEvents),
+        )
+        .filter((record) => (!searched || searched(record)) && (!found || found(record)))
+        .map((record) => resolveRead(module, record, now))
+        .filter(
+          (record) =>
+            ((!systemFilters && !relatedRows) ||
+              options?.canReadRecord?.(module, record.id) !== false) &&
+            (!viewFilter || matches(record, viewFilter, runtimeCtx, fieldMap)) &&
+            (!query.filters || matches(record, query.filters, runtimeCtx, fieldMap)) &&
+            (!relatedRows || relatedRows(record.id)) &&
+            (!campaignMembers || campaignMembers.has(record.id)) &&
+            (!query.activityFilter ||
+              matchesActivityFilter(
+                activities?.get(record.id) ?? [],
+                query.activityFilter,
+                now,
+                timeZone,
+              )),
+        )
+        .map((record) => (acc ? acc.project(module, record) : record));
+    });
   };
   const validateIds = (ids: readonly string[]) => {
     if (ids.length < 1 || ids.length > 500)
@@ -1940,6 +2006,7 @@ export function createFixtureRecordService(
           Modified_By: ctx.userId,
           Modified_Time: clock().toISOString(),
         };
+        if (bundle.metadata.fields.some(isCommentList)) mergeComments(fields, group);
         settleCurrency(bundle, fields, master.fields);
         bundle.applyRules?.(fields, normalized, copy(master.fields), hookContext);
         fields[bundle.displayNameField] = bundle.fullName(fields);
@@ -2802,7 +2869,7 @@ export function createFixtureRecordService(
             fields: [errorText("knownFields", "Choose known field API names.")],
           });
         const fieldMap = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
-        const targets = referenceModules();
+        const targets = referenceModules;
         const now = clock();
         const { readRecord } = bundle;
         const found = globalSearchMatcher(
@@ -2949,7 +3016,7 @@ export function createFixtureRecordService(
       const applied = query.sort ?? view.sort ?? DEFAULT_LIST_SORT;
       const now = clock();
       (await accessFor())?.assertCriteria(module, undefined, applied);
-      const rows = sortRecords(await matching(module, query, true, now), applied, fieldMap);
+      const rows = inOrder(await matching(module, query, true, now), applied, fieldMap);
       const start = (query.page - 1) * query.perPage;
       const activities = query.includeActivitySummary ? linkedActivities(module, now) : undefined;
       const activitySummaries = Object.fromEntries(

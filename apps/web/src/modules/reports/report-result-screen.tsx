@@ -8,6 +8,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { usePermissions } from "@/lib/access";
 import { useFormat } from "@/lib/format-context";
 import type { ReportListItem, ReportResult } from "./port";
 import {
@@ -45,8 +46,14 @@ export function ReportResultScreen({
   const [favorite, setFavorite] = useState(item.favorite);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const { schedule, saveSchedule, removeSchedule } = actions;
+  const maySchedule = usePermissions()?.features.reports.schedule ?? true;
   const scheduleActions =
-    schedule && saveSchedule && removeSchedule && item.canManage && item.systemFolder === null
+    maySchedule &&
+    schedule &&
+    saveSchedule &&
+    removeSchedule &&
+    item.canManage &&
+    item.systemFolder === null
       ? { schedule, saveSchedule, removeSchedule }
       : null;
   const [busy, setBusy] = useState(false);

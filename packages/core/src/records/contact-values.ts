@@ -1,29 +1,31 @@
 /**
- * Rules for phone and website values the record form checks before saving (A1-23). The
- * reference's own rule was not observed; these keep obviously broken values out (data safety).
- * The record engine does not apply them: the shared record contract suite writes free text such
- * as "AlphaBeta" into Phone and Website to test text filters (same limit as e-mail, P23 N6).
+ * Rules for phone and website values, the same on every write path (form, API, import, mass
+ * update). Both follow the patterns the reference documents for its record API.
  *
- * A phone number holds digits with the usual separators — spaces, `+ ( ) - . /` — and may end
- * with an extension (`x12`, `ext. 12`); it has at least three digits.
+ * A phone number is made of groups of ASCII letters and digits. A group may be led by a `.` or
+ * `-` and one space, or stand in parentheses; a `+` may lead the number. An extension follows
+ * after `,` or `;` and further parts after `#`. Letters are accepted ("555 0100 x12",
+ * "555 0100 dahili 12"), other characters such as `!` and `/` are not. JavaScript has no atomic
+ * groups, so each is written as a captured lookahead with a back reference; this keeps the match
+ * linear.
  */
-const PHONE = /^\+?[\d\s().\-/]*\d[\d\s().\-/]*(?:\s*(?:x|ext\.?)\s*\d+)?$/i;
+const PHONE =
+  /^\+?(?![.-])(?:(?=((?:[.-]? ?[\da-zA-Z]+)+|(?: ?\((?![.-])(?:[ .-]?[\da-zA-Z]+)+\)(?!\.)(?:[ -]?[\da-zA-Z]+)?)+))\1)+(?=((?:(?:,*;?[\da-zA-Z]+)+(?:(?:#[\da-zA-Z]+)+)?)?))\2[#;]?$/;
 
 export function isValidPhone(value: string): boolean {
   const text = value.trim();
-  if (text === "") return true;
-  return PHONE.test(text) && (text.match(/\d/g)?.length ?? 0) >= 3;
+  return text === "" || PHONE.test(text);
 }
 
 /**
- * A website is a host name with a dot (or `localhost`), optionally with `http://` or `https://`,
- * a port, a path, a query and a fragment; no spaces and no other scheme.
+ * A website is a host with at least one dot, optionally led by `http://`, `https://`, `ftp://` or
+ * `www.` (small or capital letters) and followed by a path or a query. Any other scheme has a `:` in the host and is refused.
  */
 const WEBSITE =
-  /^(?:https?:\/\/)?(?:localhost|(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[\p{L}]{2,63})(?::\d{1,5})?(?:[/?#]\S*)?$/u;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are refused.
+  /^(?:(?:https?|ftp):\/\/)?[^\x00-\x19\x22-\x27\x2A-\x2C\x2E\x2F\x3A-\x3F\x5B-\x5E\x60\x7B\x7D-\x7F]+(?:\.[^\x00-\x19\x22\x24-\x2C\x2E\x2F\x3C\x3E\x40\x5B-\x5E\x60\x7B\x7D-\x7F]+)+(?:[/?].*)?$/i;
 
 export function isValidWebsite(value: string): boolean {
   const text = value.trim();
-  if (text === "") return true;
-  return WEBSITE.test(text);
+  return text === "" || WEBSITE.test(text);
 }

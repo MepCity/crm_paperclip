@@ -92,6 +92,7 @@
       "to": "To",
       "process": "Approval Process Name",
       "requester": "Requester Name",
+      "owner": "Record Owner",
       "apply": "Apply",
       "clear": "Clear"
     },

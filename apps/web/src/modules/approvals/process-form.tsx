@@ -13,6 +13,7 @@ import {
   newRow,
 } from "@/components/records/criteria/criteria-draft";
 import { CriteriaEditor } from "@/components/records/criteria/criteria-editor";
+import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
@@ -177,6 +178,19 @@ function ProcessForm({
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
+  const [changed] = useChanged([
+    name,
+    module,
+    trigger,
+    active,
+    filtered,
+    draft,
+    steps,
+    reviewFields,
+    onApprove,
+    onReject,
+  ]);
+  const unsaved = useUnsavedChanges(changed);
   const metadata = useModule(module);
   const fields = metadata.data?.fields ?? [];
   const reviewable = fields.filter(
@@ -237,6 +251,7 @@ function ProcessForm({
         onReject: updateActions(onReject),
         active,
       });
+      await unsaved.settle();
       router.push(processListPath(orgSlug, kind));
     } catch (error) {
       setErrors([errorText(error, t("approvals.saveError"))]);
@@ -253,6 +268,7 @@ function ProcessForm({
       className="flex max-w-4xl flex-col gap-6"
       data-testid={`${kind}-process-form`}
     >
+      {unsaved.dialog}
       <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
         <div>
           <h1 className="text-xl font-bold text-text">

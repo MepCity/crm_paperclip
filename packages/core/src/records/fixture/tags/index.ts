@@ -30,6 +30,7 @@ export function recordTags(store: FixtureModuleStore, id: string): Tag[] {
 }
 export function projectTags(store: FixtureModuleStore, record: RecordData): RecordData {
   const tags = recordTags(store, record.id).map(({ id, name }) => ({ id, name }));
+  if (!tags.length && record.fields.Tag === null) return record;
   return { ...record, fields: { ...record.fields, Tag: tags.length ? tags : null } };
 }
 export function removeRecordTags(store: FixtureModuleStore, ids: readonly string[]): void {

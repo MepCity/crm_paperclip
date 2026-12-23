@@ -26,6 +26,8 @@ export type RecordServiceContractPanelFiltersScenario = {
   seedTextFields: readonly string[];
   /** Text fields that only store e-mail addresses; seeded and filtered with address values. */
   emailFields?: readonly string[];
+  /** Text fields that accept only a web address. */
+  websiteFields?: readonly string[];
   seedNumberFields: readonly string[];
   picklistField: string;
   picklistRowStatuses: readonly (string | null)[];
@@ -179,6 +181,7 @@ export const leadsRecordServiceContractModule: RecordServiceContractModuleDefini
       booleanField: "Email_Opt_Out",
       seedTextFields: ["First_Name", "Email", "Phone", "Website", "Description"],
       emailFields: ["Email"],
+      websiteFields: ["Website"],
       seedNumberFields: ["Annual_Revenue", "No_of_Employees", "Latitude"],
       picklistField: "Lead_Status",
       picklistRowStatuses: ["Contacted", "Junk Lead", null, "Contacted"],
@@ -228,7 +231,7 @@ export const contactsRecordServiceContractModule: RecordServiceContractModuleDef
     tenantOther: "Other Title",
   },
   sortFields: ["Last_Name", "Title"],
-  duplicatePermittedField: "Phone",
+  duplicatePermittedField: "Description",
   expectedUniqueFields: ["Email"],
   typeValidationCases: [
     ["Last_Name", 3],
@@ -508,7 +511,7 @@ export const casesRecordServiceContractModule: RecordServiceContractModuleDefini
     updated: "Contract updated",
     tenantOther: "Other tenant",
   },
-  duplicatePermittedField: "Add_Comment",
+  duplicatePermittedField: "Description",
   sortFields: ["Subject", "Status"],
   expectedUniqueFields: [],
   typeValidationCases: [
@@ -536,7 +539,7 @@ export const solutionsRecordServiceContractModule: RecordServiceContractModuleDe
     updated: "Contract updated",
     tenantOther: "Other tenant",
   },
-  duplicatePermittedField: "Add_Comment",
+  duplicatePermittedField: "Answer",
   sortFields: ["Solution_Title", "Status"],
   expectedUniqueFields: [],
   typeValidationCases: [

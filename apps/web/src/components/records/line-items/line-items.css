@@ -3,6 +3,10 @@
   margin-block: var(--space-3);
   width: 100%;
 }
+/* A detail page narrower than the money columns scrolls the table, never the page. */
+.line-items__scroll {
+  overflow-x: auto;
+}
 .line-items__table {
   width: 100%;
   border-collapse: collapse;

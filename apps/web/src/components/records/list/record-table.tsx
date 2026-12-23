@@ -16,6 +16,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { type RecordAccess, recordAllows, useModulePermission } from "@/lib/access";
 import { recordFormat } from "@/lib/records/record-format";
 import { PhoneCallButton } from "../phone-call-button";
 import { RowActionsMenu } from "../row-actions-menu";
@@ -29,6 +30,8 @@ export interface RecordTableProps {
   activitySummaries?: ListResult["activitySummaries"];
   /** Module of the rows; a populated phone cell then offers Call, which logs a call. */
   phoneCallModule?: ModuleApiName;
+  /** The records' module: row tools the reader has no right to are left out. */
+  module?: ModuleApiName;
   linkWebsite?: boolean;
   /** Columns in screen order. Labels come from the field, not from a module. */
   columns: readonly FieldDefinition[];
@@ -116,6 +119,7 @@ export function RecordTable({
   badgeColumn = true,
   activitySummaries,
   phoneCallModule,
+  module,
   linkWebsite = false,
   columns,
   records,
@@ -142,6 +146,15 @@ export function RecordTable({
 }: RecordTableProps) {
   const t = useUiTranslations();
   const empty = records.length === 0;
+  const canEdit = useModulePermission(module, "edit");
+  const toolsFor = (record: RecordData & { $access?: RecordAccess }) =>
+    canEdit && recordAllows(record.$access, "edit")
+      ? rowTools
+      : rowTools.filter((tool) => tool !== "edit");
+  // A view without the name column still needs a way into its records.
+  const openField = columns.some((field) => field.apiName === linkField)
+    ? linkField
+    : columns.find((field) => field.dataType === "text")?.apiName;
 
   const selected = new Set(selectedIds);
   const pageIds = records.map((record) => record.id);
@@ -273,7 +286,7 @@ export function RecordTable({
                   >
                     {laterInventory ? (
                       <div className="flex pt-(--size-list-checkbox-offset) opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
-                        {rowTools.map((tool) =>
+                        {toolsFor(record).map((tool) =>
                           tool === "note" ? (
                             <Button
                               key={tool}
@@ -297,6 +310,8 @@ export function RecordTable({
                             </Link>
                           ) : tool === "ellipsis" ? (
                             <RowActionsMenu
+                              module={module}
+                              record={record}
                               key={tool}
                               label={t("recordUi.list.recordActions")}
                               recordHref={rowHref(record)}
@@ -376,7 +391,7 @@ export function RecordTable({
                             }
                             field={field}
                             value={record.fields[field.apiName] ?? null}
-                            href={field.apiName === linkField ? rowHref(record) : undefined}
+                            href={field.apiName === openField ? rowHref(record) : undefined}
                             linkWebsite={linkWebsite}
                             ownerNames={ownerNames}
                             format={recordFormat(format, record.fields)}

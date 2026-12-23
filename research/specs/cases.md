@@ -602,7 +602,7 @@ These are CTO gate inputs, not questions sent to the board. Every proposal below
 | Overview, Timeline and opened Timeline filter | No record; shared detail specs only | Reuse shared tabs provisionally; do not invent Cases filter options or empty wording |
 | Field placement and section presentation | KD-M1 layout membership; no detail image | Use metadata fields in section order; keep read-only and editable presentations separate |
 | Description, Internal Comments, Solution | KD-M1 textarea types; KD-D1 purposes | Reuse textarea display pattern; exact rendering unresolved |
-| Comment entry, history and count | KD-M1 Add_Comment, Comments, No_of_comments; KD-D1 field purpose | Keep comment submission separate from internal notes; count-update and history behaviour unresolved |
+| Comment entry, history and count | KD-M1 Add_Comment, Comments, No_of_comments; KD-D1 field purpose | Keep comment submission separate from internal notes. Metadata: `Add_Comment` is absent on create, `Comments` is a read-only JSON array. Provisional: a saved Add Comment joins Comments with author and time, raises No. of comments and empties the entry field |
 | All 18 related cards: header, count, columns, row controls, empty states | KD-M1 list membership only; KD-D1 covers a subset generically | Reuse shared card per type; confirm visibility/order/columns at gate |
 | Solutions relationship or Find Solution | No Solutions list in KD-M1; KD-D1 workflow only | Keep Solution text field; add no relationship card without further evidence |
 | Close/status/escalate and approval/locking | KD-M1 Status and Locked__s; no visible controls | No dedicated action inferred from a field or metadata list |

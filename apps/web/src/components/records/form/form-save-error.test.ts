@@ -51,6 +51,9 @@ test("formSaveBannerMessage returns app messages and generic text for unknown fa
   ).toBe("This record is locked while an approval is pending.");
   expect(formSaveBannerMessage(new ValidationError({ Email: ["Taken."] }))).toBeNull();
   expect(formSaveBannerMessage(new UnauthenticatedError())).toBeNull();
+  expect(formSaveBannerMessage(new UnauthenticatedError(), "Session ended.")).toBe(
+    "Session ended.",
+  );
   expect(formSaveBannerMessage(new UnexpectedApiError(502))).toBe(FORM_SAVE_GENERIC_ERROR_MESSAGE);
   expect(formSaveBannerMessage(new TypeError("Failed to fetch"))).toBe(
     FORM_SAVE_GENERIC_ERROR_MESSAGE,

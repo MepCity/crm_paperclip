@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useModule, useUsers } from "@/lib/api/client/hooks";
+import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import {
@@ -89,6 +90,7 @@ export function MeetingInformationDialog({
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
+  useUnsavedWork(true);
 
   const [expanded, setExpanded] = useState(false);
   const windowFields = useMemo(() => {
@@ -186,7 +188,7 @@ export function MeetingInformationDialog({
     } catch (error) {
       const fieldMessages = formSaveFieldErrors(error);
       if (fieldMessages) setErrors(fieldMessages);
-      else setBanner(formSaveBannerMessage(error));
+      else setBanner(formSaveBannerMessage(error, t("records.form.sessionExpired")));
     }
   }
 

@@ -3,6 +3,7 @@ import {
   addDays,
   isValidTimeZone,
   startOfZonedDay,
+  wallClockAsUtc,
   zonedDateTime,
   zonedDateTimeToInstant,
   zoneOffsetLabel,
@@ -19,6 +20,40 @@ test("a night in Istanbul belongs to the next UTC day", () => {
     date: "2026-12-24",
     time: "01:00",
   });
+});
+
+test("the clock reading is right on both sides of every change of the clocks", () => {
+  const reference = (at: number, timeZone: string) => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }).formatToParts(at);
+    const part = (type: string) => parts.find((entry) => entry.type === type)?.value;
+    return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}:${part("second")}.000Z`;
+  };
+  // Istanbul stayed on summer time in 2016; Monrovia moved by 44 min 30 s in 1972; Lord Howe by 30.
+  for (const [zone, change] of [
+    [NY, "2026-03-08T07:00:00Z"],
+    [NY, "2026-11-01T06:00:00Z"],
+    [IST, "2016-03-27T01:00:00Z"],
+    [IST, "2016-10-30T01:00:00Z"],
+    ["Africa/Monrovia", "1972-01-07T00:44:30Z"],
+    ["Australia/Lord_Howe", "2026-04-04T15:00:00Z"],
+    ["Asia/Kolkata", "1969-12-31T18:30:00Z"],
+  ] as const)
+    for (const minutes of [-1440, -361, -31, -0.05, 0, 0.05, 29, 361, 1440]) {
+      const at = Date.parse(change) + minutes * 60_000;
+      expect(new Date(wallClockAsUtc(at, zone)).toISOString()).toBe(reference(at, zone));
+    }
+  expect(wallClockAsUtc(Date.parse("2026-06-01T00:00:00.123Z"), IST)).toBe(
+    Date.parse("2026-06-01T03:00:00.123Z"),
+  );
 });
 
 test("New York follows daylight saving time", () => {

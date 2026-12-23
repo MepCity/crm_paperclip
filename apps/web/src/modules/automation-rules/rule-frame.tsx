@@ -3,6 +3,11 @@
 import type { RuleKind } from "@crm/core/automation";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState, useTransition } from "react";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -27,6 +32,7 @@ export function RuleFrame({
   existing,
   head,
   onHead,
+  draft,
   onSave,
   children,
 }: {
@@ -36,6 +42,8 @@ export function RuleFrame({
   existing: { id: string; revision: number } | undefined;
   head: RuleHead;
   onHead: (head: RuleHead) => void;
+  /** What the rule's own editor holds besides the head. */
+  draft: unknown;
   onSave: () => Promise<RuleResult<string>>;
   children: ReactNode;
 }) {
@@ -47,6 +55,9 @@ export function RuleFrame({
   // Saving again needs the revision that the refreshed page brings.
   const [refreshing, refresh] = useTransition();
   const saving = calling || refreshing;
+  const values = [head, draft];
+  const [changed, keep] = useChanged(values);
+  const unsaved = useUnsavedChanges(changed);
   const [deleting, setDeleting] = useState(false);
   const list = `/crm/${orgSlug}/settings/${kind}-rules`;
   const run = async <T,>(work: () => Promise<RuleResult<T>>, done: (value: T) => void) => {
@@ -65,6 +76,7 @@ export function RuleFrame({
       aria-label={title}
       className="min-h-screen space-y-6 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
+      {unsaved.dialog}
       <Link href={list}>{t("automation.back")}</Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-xl font-semibold text-text">
@@ -80,15 +92,17 @@ export function RuleFrame({
                 variant="secondary"
                 isDisabled={saving}
                 onPress={() =>
-                  run(
-                    () =>
-                      cloneRule(
-                        orgSlug,
-                        kind,
-                        existing.id,
-                        t("automation.copyOf", { name: head.name }),
-                      ),
-                    (id) => router.push(`${list}/${id}`),
+                  leaveOpenForms(() =>
+                    run(
+                      () =>
+                        cloneRule(
+                          orgSlug,
+                          kind,
+                          existing.id,
+                          t("automation.copyOf", { name: head.name }),
+                        ),
+                      (id) => router.push(`${list}/${id}`),
+                    ),
                   )
                 }
               >
@@ -99,15 +113,20 @@ export function RuleFrame({
               </Button>
             </>
           )}
-          <Button variant="secondary" isDisabled={saving} onPress={() => router.push(list)}>
+          <Button
+            variant="secondary"
+            isDisabled={saving}
+            onPress={() => leaveOpenForms(() => router.push(list))}
+          >
             {t("automation.cancel")}
           </Button>
           <Button
             isDisabled={saving}
             onPress={() =>
               run(onSave, (id) => {
+                keep(values);
                 if (existing) refresh(() => router.refresh());
-                else router.replace(`${list}/${id}`);
+                else void unsaved.settle().then(() => router.replace(`${list}/${id}`));
               })
             }
           >
@@ -157,7 +176,7 @@ export function RuleFrame({
           onConfirm={() =>
             run(
               () => deleteRule(orgSlug, kind, existing.id),
-              () => router.push(list),
+              () => void unsaved.settle().then(() => router.push(list)),
             )
           }
         />

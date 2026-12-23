@@ -266,6 +266,19 @@ test("uses the interface-language texts for empty, format and lookup errors", ()
   });
 });
 
+test("a stored value that breaks a newer rule does not block an edit of another field", () => {
+  const fields = [field("Phone", "Phone", "phone"), field("Email", "Email", "email")];
+  const saved = { Phone: "0212/555 01 01", Email: "old address" };
+  const label = (item: { label: string }) => item.label;
+  expect(validateRecordForm(fields, { ...saved }, label, undefined, saved)).toEqual({});
+  expect(
+    Object.keys(
+      validateRecordForm(fields, { Phone: "0212/555", Email: "x" }, label, undefined, saved),
+    ),
+  ).toEqual(["Phone", "Email"]);
+  expect(Object.keys(validateRecordForm(fields, saved, label))).toEqual(["Phone", "Email"]);
+});
+
 test("phone and website values that break the rules are refused on their field", () => {
   const phone = field("Phone", "Phone", "phone");
   const website = field("Website", "Website", "website");

@@ -3,7 +3,7 @@ import { ForbiddenError } from "@crm/core/errors";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it, vi } from "vitest";
 import { parseWorkqueuePeriod, periodDays } from "./periods";
-import { loadQueue, loadQueueCounts, loadQueues, queueDefinitions } from "./queues";
+import { loadQueue, loadQueueCounts, loadQueues, loadWorkqueue, queueDefinitions } from "./queues";
 
 describe("workqueue read model", () => {
   it("reads only the chosen queue and counts the others on their own", async () => {
@@ -34,7 +34,62 @@ describe("workqueue read model", () => {
     // Plain queues are counted without reading their rows.
     expect(list.mock.calls.some(([module]) => module === "Deals")).toBe(false);
     expect(counts.leads).toBe(leads.count);
+    // The screen shows the same numbers, and a queue that is refused is closed, not counted.
+    expect(await loadWorkqueue(service, service.history, "leads", 1)).toEqual({
+      opened: leads,
+      counts,
+    });
+    const refused = await loadWorkqueue(service, service.history, "campaigns", 1);
+    expect(refused).toEqual({ opened: null, counts });
     expect(counts.deals).toBe((await loadQueue(service, service.history, "deals", 1)).count);
+  });
+
+  it("reads the leads twice at most, however many came in lately", async () => {
+    const ctx = {
+      orgId: randomUUID(),
+      orgSlug: "queue-scans",
+      orgName: "Queue scans",
+      userId: "queue-user",
+      role: "admin" as const,
+    };
+    const start = new Date("2026-10-24T12:00:00.000Z");
+    let now = start;
+    const service = createFixtureRecordService(ctx, {
+      now: () => now,
+      listMemberIds: async () => ["queue-user", "other-user"],
+    });
+    const ids: string[] = [];
+    await service.atomically(async () => {
+      for (let index = 0; index < 250; index++) {
+        const input = { Last_Name: `Lately ${index}`, Company: "Scan Co", Owner: "other-user" };
+        ids.push((await service.create("Leads", input)).id);
+      }
+    });
+    now = new Date("2026-10-25T12:00:00.000Z");
+    await service.changeOwner("Leads", ids, "queue-user");
+    const [lead = ""] = ids;
+    const { events } = await service.history.list("Leads", lead, { perPage: 25 });
+    const walked = vi.spyOn(Map.prototype, "values");
+    /** How often the collection holding `key` was read from end to end. */
+    const reads = (key: string) =>
+      walked.mock.contexts.filter((map) => (map as Map<unknown, unknown>).has(key)).length;
+    // All leads of the reader, and those changed lately: one read each, not one per 100 rows.
+    const { counts, opened } = await loadWorkqueue(
+      service,
+      service.history,
+      "recent-leads",
+      3,
+      now,
+    );
+    const leadReads = reads(lead);
+    const eventReads = reads(events[0]?.id ?? "");
+    walked.mockRestore();
+    expect(leadReads).toBeGreaterThan(0);
+    expect(leadReads).toBeLessThanOrEqual(2);
+    expect(eventReads).toBeLessThanOrEqual(1);
+    expect(counts["recent-leads"]).toBe(250);
+    expect(opened?.count).toBe(250);
+    expect(opened?.result.records).toHaveLength(10);
   });
 
   it("uses matching counts and pages and keeps Tasks owned, open and due", async () => {

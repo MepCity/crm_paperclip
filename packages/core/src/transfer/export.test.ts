@@ -25,8 +25,9 @@ const parse = (body: string) =>
   });
 
 async function setup() {
+  const orgId = randomUUID();
   const records = createFixtureRecordService({
-    orgId: randomUUID(),
+    orgId,
     orgSlug: "export-test",
     orgName: "Example",
     userId: "example-user",
@@ -44,7 +45,7 @@ async function setup() {
   );
   if (!view) throw new Error("All Accounts fixture view is required.");
   const record = await records.create("Accounts", { Account_Name: "Export Example" });
-  return { records, metadata, fields, field, record, view };
+  return { orgId, records, metadata, fields, field, record, view };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -102,6 +103,43 @@ describe("exportFields", () => {
 });
 
 describe("exportRecords", () => {
+  it("reads a long view once and writes every row in its order", async () => {
+    const { orgId, records, fields } = await setup();
+    await records.atomically(async () => {
+      for (let index = 0; index < 230; index++)
+        await records.create("Accounts", { Account_Name: `Long ${index}` });
+    });
+    const view = (await records.listViews("Accounts"))[0];
+    if (!view) throw new Error("A view is required.");
+    const expected: string[] = [];
+    for (let page = 1; ; page++) {
+      const result = await records.list("Accounts", { viewId: view.id, page, perPage: 100 });
+      expected.push(...result.records.map((record) => record.id));
+      if (!result.moreRecords) break;
+    }
+    // Another service, as another request has it.
+    const fresh = createFixtureRecordService({
+      orgId,
+      orgSlug: "export-test",
+      orgName: "Example",
+      userId: "example-user",
+      role: "admin",
+    });
+    const [id = ""] = expected;
+    const walked = vi.spyOn(Map.prototype, "values");
+    const { body, rowCount } = await exportRecords(
+      fresh,
+      { ...request, viewId: view.id },
+      fields,
+      limits,
+    );
+    const reads = walked.mock.contexts.filter((map) => (map as Map<unknown, unknown>).has(id));
+    walked.mockRestore();
+    expect(reads).toHaveLength(1);
+    expect(rowCount).toBe(expected.length);
+    expect(parse(body).rows.map((row) => row[0])).toEqual(expected);
+  });
+
   it("rejects simultaneous selected IDs and view scope before reading records", async () => {
     const { records, fields, record } = await setup();
     const get = vi.spyOn(records, "get");

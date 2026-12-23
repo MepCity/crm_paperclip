@@ -17,6 +17,7 @@
     "./portals": "./src/portals/index.ts",
     "./portals/matrix": "./src/portals/matrix.ts",
     "./format": "./src/format/index.ts",
+    "./time-zone": "./src/time-zone.ts",
     "./transfer/csv": "./src/transfer/csv.ts",
     "./transfer/xlsx": "./src/transfer/xlsx.ts",
     "./text": "./src/text/index.ts",

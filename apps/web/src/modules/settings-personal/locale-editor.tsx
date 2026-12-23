@@ -11,6 +11,11 @@ import {
 } from "@crm/core/format";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { TimeZoneSelect, timeZoneLabel } from "@/components/ui/time-zone-select";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
@@ -43,6 +48,8 @@ export function LocaleEditor({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const router = useRouter();
+  const [changed] = useChanged({ language, draft });
+  const unsaved = useUnsavedChanges(changed);
   const countries = useMemo(() => countryOptions(current), [current]);
   const inherited = (value: string) => t("settings.personal.organizationDefault", { value });
   const hours = (clock: number) =>
@@ -62,6 +69,7 @@ export function LocaleEditor({
       }
       const saved = await onSaveFormat(draft);
       if (saved.status !== "success") throw new Error("SaveFailed");
+      await unsaved.settle();
       router.refresh();
       onClose();
     } catch {
@@ -81,6 +89,7 @@ export function LocaleEditor({
   );
   return (
     <div className="flex flex-col gap-3 text-sm">
+      {unsaved.dialog}
       <div className="grid grid-cols-[200px_minmax(0,28rem)] gap-x-6 gap-y-3">
         {row(
           "ui-language",
@@ -202,7 +211,7 @@ export function LocaleEditor({
         <Button onPress={() => void save()} isPending={pending}>
           {t("common.actions.save")}
         </Button>
-        <Button variant="secondary" isDisabled={pending} onPress={onClose}>
+        <Button variant="secondary" isDisabled={pending} onPress={() => leaveOpenForms(onClose)}>
           {t("common.actions.cancel")}
         </Button>
       </div>

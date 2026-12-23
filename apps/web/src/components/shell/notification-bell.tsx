@@ -71,7 +71,9 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
 
   const refreshCount = useCallback(async () => {
     try {
-      const r = (await apiFetch(orgSlug, `${BASE}/unseen_count`)) as { count: number };
+      const r = (await apiFetch(orgSlug, `${BASE}/unseen_count`, { background: true })) as {
+        count: number;
+      };
       setUnseen(r.count);
     } catch {}
   }, [orgSlug]);

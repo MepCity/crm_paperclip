@@ -2,7 +2,7 @@ import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository, type RecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { RecordLockedForApprovalError } from "../errors";
+import { RecordLockedForApprovalError, ValidationError } from "../errors";
 import {
   createFixtureRecordService,
   createFixtureRecycleBinService,
@@ -76,6 +76,18 @@ describe("approval locks on stored records", () => {
     await approvals.decide(s.approver, request?.id ?? "", "approve");
     forgetRecordStoresForTests();
     expect((await edit()).fields.Company).toBe("Changed");
+  });
+
+  it("are found by the present owner of their record", async () => {
+    const s = await setup();
+    const owned = async (owner: string) =>
+      (await approvals.listQueue(s.approver, { type: "approval", owner })).items.length;
+    expect(await owned(s.submitter.userId)).toBe(1);
+    expect(await owned(s.admin.userId)).toBe(0);
+    await s.records(s.admin).update("Leads", s.lead.id, { Owner: s.admin.userId });
+    expect(await owned(s.submitter.userId)).toBe(0);
+    expect(await owned(s.admin.userId)).toBe(1);
+    await expect(owned("someone")).rejects.toBeInstanceOf(ValidationError);
   });
 
   const bin = (s: Awaited<ReturnType<typeof setup>>) =>

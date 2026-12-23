@@ -6,7 +6,7 @@ import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { importEvents } from "./calendar-transfer";
-import { ICS_MAX_BYTES, IcsError, type IcsEvent, parseIcs } from "./ics";
+import { ICS_MAX_BYTES, IcsError, type IcsEvent, readIcs } from "./ics";
 
 export function CalendarImportDialog({
   isOpen,
@@ -25,17 +25,20 @@ export function CalendarImportDialog({
 }) {
   const t = useUiTranslations();
   const [events, setEvents] = useState<IcsEvent[] | null>(null);
+  const [unreadable, setUnreadable] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (isOpen) {
       setEvents(null);
+      setUnreadable(0);
       setMessage(null);
     }
   }, [isOpen]);
 
   async function choose(file: File | undefined) {
     setEvents(null);
+    setUnreadable(0);
     setMessage(null);
     if (!file) return;
     if (file.size > ICS_MAX_BYTES) {
@@ -43,7 +46,9 @@ export function CalendarImportDialog({
       return;
     }
     try {
-      setEvents(parseIcs(await file.text(), timeZone));
+      const read = readIcs(await file.text(), timeZone);
+      setEvents(read.events);
+      setUnreadable(read.unreadable);
     } catch (error) {
       setMessage(
         t(
@@ -61,8 +66,18 @@ export function CalendarImportDialog({
     try {
       const result = await importEvents(service, events, ownerId);
       setEvents(null);
-      setMessage(t("modules.calendar.importDone", result));
+      setMessage(
+        [
+          t("modules.calendar.importDone", { ...result }),
+          ...(result.firstOnly
+            ? [t("modules.calendar.importFirstOnly", { count: result.firstOnly })]
+            : []),
+        ].join(" "),
+      );
       onImported();
+    } catch {
+      // The chosen file stays, so the same button tries again; what was added is then skipped.
+      setMessage(t("modules.calendar.importFailed"));
     } finally {
       setBusy(false);
     }
@@ -95,6 +110,11 @@ export function CalendarImportDialog({
           {events ? (
             <p className="mt-3 text-sm">
               {t("modules.calendar.importFound", { count: events.length })}
+            </p>
+          ) : null}
+          {unreadable ? (
+            <p className="mt-1 text-sm">
+              {t("modules.calendar.importUnreadable", { count: unreadable })}
             </p>
           ) : null}
           {message ? (

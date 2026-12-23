@@ -264,7 +264,7 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
   await expect(campaignSource).toBeVisible();
   await expect(list.locator('[data-later-module="M7"]')).toHaveCount(0);
 
-  // DL-14: Actions menu (10 items in reference order)
+  // DL-14: Actions menu on the table (the board leaves out client script, sheet and print)
   await list.getByRole("button", { name: "Actions", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
     "Mass Transfer",
@@ -272,6 +272,7 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
     "Mass Update",
     "Manage Tags",
     "Drafts",
+    "Mass Email",
     "Deduplicate Deals",
     "Create Client Script",
     "Export Deals",

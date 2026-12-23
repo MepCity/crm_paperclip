@@ -7,6 +7,7 @@ import {
   profilePermissionsWriteSchema,
   standardPermissions,
 } from "./catalogue";
+import { toClientPermissions } from "./client";
 import {
   assertCan,
   assertFieldUsable,
@@ -319,4 +320,16 @@ describe("visibleOwnerIds (query predicate input)", () => {
     expect(mgr).toMatchObject({ all: false });
     if (!mgr.all) expect(new Set(mgr.owners)).toEqual(new Set(["u-manager", "u-rep"]));
   });
+});
+
+it("the browser payload answers for meetings under the screens' name and the catalogue's", () => {
+  const permissions = structuredClone(standardPermissions());
+  permissions.modules.Meetings = { view: true, create: false, edit: false, delete: false };
+  const { modules } = toClientPermissions(snap("u-rep", { permissions, kind: "standard" }), [
+    "Events",
+    "Calls",
+  ]);
+  expect(modules.Events).toMatchObject({ view: true, create: false, edit: false });
+  expect(modules.Meetings).toEqual(modules.Events);
+  expect(modules.Calls?.create).toBe(true);
 });

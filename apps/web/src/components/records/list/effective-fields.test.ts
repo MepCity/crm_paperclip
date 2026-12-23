@@ -43,4 +43,22 @@ describe("active list fields", () => {
       criteria: { field: "Retired", comparator: "equal", value: "old" },
     });
   });
+
+  it("keeps the name parts a view lists although a record page shows only the full name", () => {
+    const hidden = (name: string) => ({
+      ...field(name),
+      views: { ...field(name).views, view: false },
+    });
+    const fields = [
+      hidden("Last_Name"),
+      hidden("First_Name"),
+      hidden("Internal"),
+      field("Company"),
+    ];
+    expect(
+      effectiveColumns(["Last_Name", "First_Name", "Internal", "Company"], fields).map(
+        (column) => column.apiName,
+      ),
+    ).toEqual(["Last_Name", "First_Name", "Company"]);
+  });
 });
