@@ -9,7 +9,7 @@
 
 export const SHELL_BACKGROUND_PATH_PATTERNS: readonly RegExp[] = [
   /^\/crm\/v[\d.]+\/chat\/(sync|contacts|presence)/,
-  /^\/crm\/v[\d.]+\/(Events|Calls|Tasks)\/bulk$/,
+  /^\/crm\/v[\d.]+\/(Events|Calls|Tasks|Appointments__s)\/bulk$/,
   /^\/crm\/v[\d.]+\/notifications\/unseen_count$/,
   // The reminders window reads the due reminders on every page (DAVRANISLAR §2).
   /^\/crm\/v[\d.]+\/notifications$/,
