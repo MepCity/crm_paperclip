@@ -19,6 +19,7 @@ import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { nextFullHour } from "@/lib/records/datetime-parts";
+import { useDependentFields } from "@/lib/records/dependent-fields";
 import { buildCallsFormDefaults, CALLS_FORM_FALLBACK_COLUMNS } from "./calls-form-rules";
 
 export function renderCallsCreateControl(props: {
@@ -129,6 +130,7 @@ export function CallCreateDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   useUnsavedWork(true);
+  const dependent = useDependentFields(metadata.data && adapter.adaptModule(metadata.data));
   const sections = Object.entries(CALLS_FORM_FALLBACK_COLUMNS)
     .filter(([title]) => (scheduled ? title !== "Outcome Of Outgoing Call" : true))
     .map(([title, columns]) => ({
@@ -228,7 +230,10 @@ export function CallCreateDialog({
                             id={`call-create-${field.apiName}`}
                             hideLabel
                             variant="activity"
-                            field={{ ...adapter.adaptField("Calls", field), label: label(field) }}
+                            field={{
+                              ...dependent.offered(adapter.adaptField("Calls", field), values),
+                              label: label(field),
+                            }}
                             value={values[field.apiName] ?? null}
                             users={ownerOptions}
                             disabled={
@@ -238,9 +243,16 @@ export function CallCreateDialog({
                             }
                             errorMessage={errors[field.apiName]}
                             onChange={(value) => {
-                              setValues((previous) => ({ ...previous, [field.apiName]: value }));
+                              const cleared = dependent.cleared(values, {
+                                [field.apiName]: value,
+                              });
+                              setValues((previous) => ({
+                                ...previous,
+                                [field.apiName]: value,
+                                ...cleared.writes,
+                              }));
                               setErrors((previous) => {
-                                const next = { ...previous };
+                                const next = { ...previous, ...cleared.notes };
                                 delete next[field.apiName];
                                 return next;
                               });

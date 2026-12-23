@@ -153,7 +153,7 @@ export function InlineFieldEditor({
       <div className="detail-inline-control">
         <FieldInput
           id={controlId}
-          field={activeCurrencies(field, format, value)}
+          field={activeCurrencies(inline?.offered?.(field) ?? field, format, value)}
           value={draft}
           onChange={(next) => {
             setDraft(next);

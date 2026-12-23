@@ -54,17 +54,19 @@ export function recordLayoutState(
 
 /**
  * The fields a refused write has to be completed with, when the layout rules are what asks for
- * them; null for every other refusal.
+ * them, or when they were emptied because they do not fit their parent field any more; null for
+ * every other refusal.
  */
 export function askedFields(
-  metadata: Pick<ModuleMetadata, "layoutRules" | "fields">,
+  metadata: Pick<ModuleMetadata, "layoutRules" | "fieldDependencies" | "fields">,
   refused: readonly string[],
 ): readonly FieldDefinition[] | null {
-  const askable = new Set(
-    metadata.layoutRules?.flatMap((rule) =>
+  const askable = new Set([
+    ...(metadata.layoutRules ?? []).flatMap((rule) =>
       rule.conditions.flatMap((condition) => condition.requireFields),
     ),
-  );
+    ...(metadata.fieldDependencies ?? []).map(({ child }) => child),
+  ]);
   if (!refused.length || !refused.every((name) => askable.has(name))) return null;
   return metadata.fields.filter((field) => refused.includes(field.apiName));
 }

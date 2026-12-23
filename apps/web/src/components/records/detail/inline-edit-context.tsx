@@ -9,6 +9,8 @@ export interface InlineEditContextValue {
   activate: (id: string | null) => void;
   eligible: (field: FieldDefinition) => boolean;
   save: (input: RecordInput) => Promise<void>;
+  /** The field with only the options the record's other values allow. */
+  offered?: (field: FieldDefinition) => FieldDefinition;
   users?: readonly OwnerOption[];
   ownerNames?: Readonly<Record<string, string>>;
   recordPath?: (module: string, id: string) => string;
@@ -20,6 +22,7 @@ export function InlineEditProvider({
   children,
   eligible,
   save,
+  offered,
   users,
   ownerNames,
   recordPath,
@@ -27,6 +30,7 @@ export function InlineEditProvider({
   children: ReactNode;
   eligible: InlineEditContextValue["eligible"];
   save: InlineEditContextValue["save"];
+  offered?: InlineEditContextValue["offered"];
   users?: readonly OwnerOption[];
   ownerNames?: Readonly<Record<string, string>>;
   recordPath?: (module: string, id: string) => string;
@@ -41,6 +45,7 @@ export function InlineEditProvider({
         activate,
         eligible,
         save,
+        offered,
         users,
         ownerNames: resolvedOwnerNames,
         recordPath,

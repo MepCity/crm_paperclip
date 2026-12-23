@@ -11,6 +11,11 @@ export async function customizedNames(orgId: string, module: string): Promise<Na
     ...definition.fields.map((field) => [field.id, field.label] as const),
     ...definition.validationRules.map((rule) => [rule.id, rule.message] as const),
     ...definition.layoutRules.map((rule) => [rule.id, rule.name] as const),
+    ...definition.fieldDependencies.map(({ id, parent, child }) => {
+      const label = (field: string) =>
+        definition.fields.find((candidate) => candidate.id === field)?.label ?? field;
+      return [id, `${label(parent)} → ${label(child)}`] as const;
+    }),
   ]);
 }
 
