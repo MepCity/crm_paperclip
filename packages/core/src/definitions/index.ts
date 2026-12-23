@@ -1,2 +1,2 @@
-export { createDefinitionPorts, validateReportDefinition } from "./service";
+export { createDefinitionPorts, validateReportChart, validateReportDefinition } from "./service";
 export type * from "./types";

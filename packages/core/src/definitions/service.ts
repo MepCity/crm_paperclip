@@ -22,7 +22,10 @@ import {
   type OrganizationAddress,
   type OrganizationAddressPort,
   REPORT_AGGREGATES,
+  REPORT_CHART_ORDERS,
+  REPORT_CHART_TYPES,
   REPORT_DATE_UNITS,
+  type ReportChart,
   type ReportDefinition,
   type ReportDefinitionPort,
   type ReportInput,
@@ -74,6 +77,19 @@ const report = shell
           list.filter(({ type }) => type === "child").length <= MAX_CHILD_RELATIONS,
       )
       .optional(),
+  })
+  .strict();
+export const reportMeasureShape = z.union([
+  z.object({ function: z.literal("count") }).strict(),
+  z.object({ function: z.enum(REPORT_AGGREGATES), field: text }).strict(),
+]);
+const chartShape = z
+  .object({
+    type: z.enum(REPORT_CHART_TYPES),
+    measure: reportMeasureShape,
+    grouping: reportGroupShape,
+    order: z.enum(REPORT_CHART_ORDERS),
+    limit: z.number().int().min(1).max(100).nullable(),
   })
   .strict();
 const address = z
@@ -170,6 +186,29 @@ export async function validateReportDefinition(
   return { ...input, ...(related.length ? { related } : {}) } as ReportInput;
 }
 
+/** The chart follows the same rules as a grouping and a summary of its report. */
+export async function validateReportChart(
+  customization: DefinitionDependencies["customization"],
+  ctx: OrgContext,
+  source: Pick<ReportInput, "module" | "related">,
+  raw: unknown,
+): Promise<ReportChart> {
+  const chart = parse(chartShape, raw) as ReportChart;
+  await validateReportDefinition(customization, ctx, {
+    name: "chart",
+    description: "",
+    folder: "",
+    module: source.module,
+    columns: [chart.grouping.field],
+    criteria: null,
+    grouping: [chart.grouping],
+    aggregates: chart.measure.function === "count" ? [] : [chart.measure],
+    sort: null,
+    ...(source.related ? { related: source.related } : {}),
+  });
+  return chart;
+}
+
 export function createDefinitionPorts(deps: DefinitionDependencies): {
   reports: ReportDefinitionPort;
   automation: AssignmentDefinitionPort;
@@ -228,7 +267,21 @@ export function createDefinitionPorts(deps: DefinitionDependencies): {
         if (!uuid.safeParse(id).success) reject("not_found");
         const revision = parse(z.number().int().positive(), options?.expectedRevision);
         await own(ctx, await repo.get(ctx, "report_definitions", id));
-        return repo.updateReport(ctx, { ...(await validateReport(ctx, raw)), id }, revision);
+        const updated = await repo.updateReport(
+          ctx,
+          { ...(await validateReport(ctx, raw)), id },
+          revision,
+        );
+        // A chart of a module the report no longer reads has nothing left to draw.
+        const chart = await repo.reportChart(ctx, id);
+        if (chart) {
+          const fits = await safe(() =>
+            validateReportChart(deps.customization, ctx, updated, chart),
+          );
+          if (!fits.ok && fits.error.code === "validation")
+            await repo.setReportChart(ctx, id, null);
+        }
+        return updated;
       }),
     listDeleted: (ctx) =>
       safe(async () => {
@@ -261,6 +314,28 @@ export function createDefinitionPorts(deps: DefinitionDependencies): {
     markViewed: (ctx, reportId) =>
       safe(async () => {
         await repo.setReportState(ctx, parse(reportKey, reportId), { viewed: true });
+        return null;
+      }),
+    chart: (ctx, reportId) => safe(() => repo.reportChart(ctx, parse(reportKey, reportId))),
+    setChart: (ctx, { id, builtIn }, chart) =>
+      safe(async () => {
+        await writer(ctx);
+        let source = builtIn;
+        if (builtIn) {
+          if (ctx.role !== "admin") reject("forbidden");
+        } else {
+          if (!uuid.safeParse(id).success) reject("not_found");
+          const row = (await repo.get(ctx, "report_definitions", id)) as ReportDefinition | null;
+          await own(ctx, row);
+          source = row ?? undefined;
+        }
+        await repo.setReportChart(
+          ctx,
+          parse(reportKey, id),
+          chart === null || !source
+            ? null
+            : await validateReportChart(deps.customization, ctx, source, chart),
+        );
         return null;
       }),
   };

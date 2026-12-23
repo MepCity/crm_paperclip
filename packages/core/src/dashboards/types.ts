@@ -1,8 +1,9 @@
 import type {
   CreateOptions,
   DefinitionResult,
-  ReportAggregateFunction,
+  ReportChartOrder,
   ReportGroup,
+  ReportMeasure,
 } from "../definitions/types";
 import type { Criteria } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
@@ -45,9 +46,7 @@ export type DashboardPeriodName = (typeof DASHBOARD_PERIODS)[number];
 /** Both ends of a custom period are calendar days that belong to it. */
 export type DashboardPeriod = DashboardPeriodName | { from: string; to: string };
 
-export type DashboardMeasure =
-  | { function: "count" }
-  | { function: ReportAggregateFunction; field: string };
+export type DashboardMeasure = ReportMeasure;
 
 /** The records one number is computed from. */
 export interface DashboardQuery {
@@ -60,7 +59,7 @@ export interface DashboardQuery {
 export interface DashboardMonitorRow extends DashboardQuery {
   title: string;
 }
-export type DashboardOrder = "group" | "value_desc" | "value_asc";
+export type DashboardOrder = ReportChartOrder;
 export interface DashboardComponent extends DashboardQuery {
   /** Unique within its dashboard. */
   id: string;

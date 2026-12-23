@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OrgContext } from "../tenancy/types";
 import { createDefinitionPorts } from "./service";
-import type { DefinitionDependencies, DefinitionResult, ReportInput } from "./types";
+import type { DefinitionDependencies, DefinitionResult, ReportChart, ReportInput } from "./types";
 
 export const context: OrgContext = {
   orgId: "00000000-0000-7000-8000-000000000001",
@@ -368,6 +368,64 @@ export function definitionContract(label: string, setup: () => Promise<Definitio
       expect(unwrap(await p.reports.states({ ...context, userId: "somebody" }))).toEqual([]);
       unwrap(await p.reports.setFavorite(context, "sample-report-1", false));
       expect(unwrap(await p.reports.states(context))).toMatchObject([{ favorite: false }]);
+    });
+    it("keeps one chart per report, for those who may change the report", async () => {
+      const p = createDefinitionPorts({ ...(await setup()), canManageReports: async () => true });
+      const { id } = unwrap(
+        await p.reports.create(
+          context,
+          { ...reportInput, name: "Charted" },
+          { idempotencyKey: "c1" },
+        ),
+      );
+      const chart: ReportChart = {
+        type: "pie",
+        measure: { function: "count" },
+        grouping: { field: "Lead_Source", direction: "asc" },
+        order: "value_desc",
+        limit: 5,
+      };
+      expect(unwrap(await p.reports.chart(context, id))).toBeNull();
+      unwrap(await p.reports.setChart(context, { id }, chart));
+      expect(unwrap(await p.reports.chart(context, id))).toEqual(chart);
+      expect(unwrap(await p.reports.chart(otherContext, id))).toBeNull();
+      const byMonth = {
+        ...chart,
+        grouping: { field: "Created_Time", direction: "asc" as const, unit: "month" as const },
+      };
+      unwrap(await p.reports.setChart(context, { id }, byMonth));
+      expect(unwrap(await p.reports.chart(context, id))).toEqual(byMonth);
+      for (const wrong of [
+        { ...chart, grouping: { field: "Nothing", direction: "asc" } },
+        { ...chart, grouping: { field: "Created_Time", direction: "asc" } },
+        { ...chart, measure: { function: "sum", field: "Last_Name" } },
+        { ...chart, limit: 0 },
+        { ...chart, type: "kpi" },
+      ])
+        expect(await p.reports.setChart(context, { id }, wrong as ReportChart)).toMatchObject({
+          error: { code: "validation" },
+        });
+      const member = { ...context, userId: "report-manager", role: "member" as const };
+      const builtIn = { id: "sample-report-1", builtIn: { module: "Leads" } };
+      for (const [ctx, target, code] of [
+        [member, { id }, "forbidden"],
+        [member, builtIn, "forbidden"],
+        [otherContext, { id }, "not_found"],
+        [context, { id: "sample-report-1" }, "not_found"],
+      ] as const)
+        expect(await p.reports.setChart(ctx, target, chart)).toMatchObject({ error: { code } });
+      unwrap(await p.reports.setChart(context, builtIn, chart));
+      expect(unwrap(await p.reports.chart(member, "sample-report-1"))).toEqual(chart);
+      // An edit keeps a chart that still fits and drops one that does not.
+      const edited = { ...reportInput, name: "Charted", id };
+      unwrap(await p.reports.update(context, edited, { expectedRevision: 1 }));
+      expect(unwrap(await p.reports.chart(context, id))).toEqual(byMonth);
+      unwrap(await p.reports.setChart(context, { id }, chart));
+      const moved = { ...edited, module: "Accounts", columns: ["Account_Name"] };
+      unwrap(await p.reports.update(context, moved, { expectedRevision: 2 }));
+      expect(unwrap(await p.reports.chart(context, id))).toBeNull();
+      unwrap(await p.reports.setChart(context, builtIn, null));
+      expect(unwrap(await p.reports.chart(context, "sample-report-1"))).toBeNull();
     });
     it("rejects unknown fields, wrong criteria types and impossible grouping or aggregates", async () => {
       const p = createDefinitionPorts(await setup());

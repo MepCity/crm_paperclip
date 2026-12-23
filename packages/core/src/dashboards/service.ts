@@ -4,10 +4,11 @@ import {
   parse,
   reject,
   reportGroupShape,
+  reportMeasureShape,
   safe,
   validateReportDefinition,
 } from "../definitions/service";
-import { REPORT_AGGREGATES } from "../definitions/types";
+import { REPORT_CHART_ORDERS } from "../definitions/types";
 import { isRecordDay } from "../format";
 import type { OrgContext } from "../tenancy/types";
 import {
@@ -47,10 +48,7 @@ const query = z
     module: text,
     // Checked by the report rules below.
     criteria: z.json().nullable(),
-    measure: z.union([
-      z.object({ function: z.literal("count") }).strict(),
-      z.object({ function: z.enum(REPORT_AGGREGATES), field: text }).strict(),
-    ]),
+    measure: reportMeasureShape,
     dateField: text,
   })
   .strict();
@@ -61,7 +59,7 @@ const component = query
     title: text,
     reportId: z.uuid().nullable(),
     grouping: reportGroupShape.nullable(),
-    order: z.enum(["group", "value_desc", "value_asc"]),
+    order: z.enum(REPORT_CHART_ORDERS),
     limit: z.number().int().min(1).max(100).nullable(),
     period: period.nullable(),
     compare: z.boolean(),

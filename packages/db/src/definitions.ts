@@ -2,6 +2,7 @@ import type {
   DefinitionFamily,
   DefinitionRepository,
   DefinitionRow,
+  ReportChart,
   ReportDefinition,
   ReportInput,
 } from "../../core/src/definitions/types";
@@ -225,6 +226,27 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
           viewedAt: r.viewed_at ? (r.viewed_at as Date).toISOString() : null,
         })),
       ),
+    reportChart: (ctx, reportId) =>
+      run(ctx, async (tx) => {
+        const { rows } = await tx.query(
+          "select chart from report_charts where organization_id=$1 and report_id=$2",
+          [ctx.orgId, reportId],
+        );
+        return (rows[0]?.chart as ReportChart | undefined) ?? null;
+      }),
+    setReportChart: (ctx, reportId, chart) =>
+      run(ctx, async (tx) => {
+        if (chart)
+          await tx.query(
+            "insert into report_charts (organization_id,report_id,chart,updated_by) values ($1,$2,$3,$4) on conflict (organization_id,report_id) do update set chart=excluded.chart,updated_by=excluded.updated_by,updated_at=now()",
+            [ctx.orgId, reportId, JSON.stringify(chart), ctx.userId],
+          );
+        else
+          await tx.query("delete from report_charts where organization_id=$1 and report_id=$2", [
+            ctx.orgId,
+            reportId,
+          ]);
+      }),
     setReportState: (ctx, reportId, change) =>
       run(ctx, async (tx) => {
         await tx.query(
