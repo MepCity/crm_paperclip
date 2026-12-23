@@ -469,7 +469,8 @@
     "Segment__s": "Segment",
     "Recency_Score__s": "Recency Score",
     "Frequency_Score__s": "Frequency Score",
-    "Monetary_Score__s": "Monetary Score"
+    "Monetary_Score__s": "Monetary Score",
+    "Territories": "Territories"
   },
   "sections": {
     "Lead Information": "Lead Information",

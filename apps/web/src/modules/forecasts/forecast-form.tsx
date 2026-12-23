@@ -283,6 +283,7 @@ export function ForecastForm({
           <p className="text-sm text-text-muted">{t("forecasts.targetsHelp")}</p>
           <HierarchyTable
             root={root}
+            hierarchy={settings.hierarchy}
             measure={draft.measure}
             currency={currency}
             categories={settings.categories}

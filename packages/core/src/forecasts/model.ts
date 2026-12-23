@@ -2,6 +2,8 @@ import type { Criteria, PicklistOption } from "../records/contract";
 
 /** Top-down splits the company's target; bottom-up adds up what people propose. */
 export type ForecastModel = "top_down" | "bottom_up";
+/** What the rows are: roles with their people, or territories with theirs. */
+export type ForecastHierarchy = "roles" | "territories";
 export type ForecastMeasure = "revenue" | "quantity";
 export const REVENUE_FIELDS = ["Amount", "Expected_Revenue"] as const;
 export type RevenueField = (typeof REVENUE_FIELDS)[number];
@@ -20,6 +22,8 @@ export const isCustomCategory = (id: OpenCategory) => id === "custom_1" || id ==
 
 export interface ForecastSettingsInput {
   model: ForecastModel;
+  /** Roles when absent, and always while territory management is off. */
+  hierarchy?: ForecastHierarchy;
   /** The field that deal revenue is read from; null while revenue is not forecast. */
   revenueField: RevenueField | null;
   /** Whether the number of deals is forecast. */
@@ -103,6 +107,8 @@ export interface ForecastDeal {
   id: string;
   name: string;
   owner: string;
+  /** The territory it is in; absent in forecasts by role. */
+  territory?: string | null;
   /** Name of the stage; `stageValue` is what the deal stores. */
   stage: string;
   stageValue: string;
@@ -135,11 +141,16 @@ export function mergeFigures(parts: readonly CategoryFigures[]): CategoryFigures
 }
 
 /** The figures of every owner. */
-export function ownerFigures(deals: readonly ForecastDeal[]): Record<string, CategoryFigures> {
+export function ownerFigures(
+  deals: readonly ForecastDeal[],
+  /** The row a deal counts in, when that is not its owner's. */
+  rowOf: (deal: ForecastDeal) => string = (deal) => deal.owner,
+): Record<string, CategoryFigures> {
   const byOwner = new Map<string, Map<ForecastCategory, number[]>>();
   for (const deal of deals) {
-    const own = byOwner.get(deal.owner) ?? new Map<ForecastCategory, number[]>();
-    byOwner.set(deal.owner, own);
+    const row = rowOf(deal);
+    const own = byOwner.get(row) ?? new Map<ForecastCategory, number[]>();
+    byOwner.set(row, own);
     const values = own.get(deal.category) ?? [];
     own.set(deal.category, values);
     values.push(deal.value ?? 0);

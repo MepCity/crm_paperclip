@@ -41,6 +41,7 @@ import {
   withinOwnRights,
 } from "./rank";
 import { bumpAccessVersion } from "./seed";
+import { loadTerritories } from "./store";
 import {
   DEFAULT_ACCESS_VALUES,
   type DefaultAccess,
@@ -827,7 +828,14 @@ export async function deleteRole(
 // ------------------------------------------------------------------ groups
 
 const memberRef = z.object({
-  kind: z.enum(["user", "role", "role_and_subordinates", "group"]),
+  kind: z.enum([
+    "user",
+    "role",
+    "role_and_subordinates",
+    "group",
+    "territory",
+    "territory_and_subordinates",
+  ]),
   id: uuid,
 });
 
@@ -884,6 +892,42 @@ async function assertMemberRefs(
   await check("user", users);
   await check("role", roles);
   await check("group", groups);
+  const territories = ids(["territory", "territory_and_subordinates"]);
+  if (territories.length) {
+    const known = new Set((await loadTerritories(tx, orgId)).map((territory) => territory.id));
+    // One that the group held before the territories were switched off may stay in it.
+    const kept = new Set((await groupMembersOf(tx, orgId, groupId)).map((member) => member.id));
+    if (territories.some((id) => !known.has(id) && !kept.has(id)))
+      throw new ValidationError({ members: ["A selected member does not exist."] });
+  }
+}
+
+/** Names of the groups that hold the people of this territory. */
+export async function groupsWithTerritory(ctx: OrgContext, id: string): Promise<string[]> {
+  return read(ctx, async (tx) => {
+    const rows = await tx
+      .selectDistinct({ name: schema.accessGroups.name })
+      .from(schema.accessGroups)
+      .innerJoin(
+        schema.accessGroupMembers,
+        and(
+          eq(schema.accessGroupMembers.organizationId, schema.accessGroups.organizationId),
+          eq(schema.accessGroupMembers.groupId, schema.accessGroups.id),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.accessGroups.organizationId, ctx.orgId),
+          inArray(schema.accessGroupMembers.memberKind, [
+            "territory",
+            "territory_and_subordinates",
+          ]),
+          eq(schema.accessGroupMembers.memberId, parseInput(uuid, id)),
+        ),
+      )
+      .orderBy(asc(schema.accessGroups.name));
+    return rows.map((row) => row.name);
+  });
 }
 
 async function groupMembersOf(

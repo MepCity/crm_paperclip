@@ -73,6 +73,7 @@ export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   "review-processes": "review-processes",
   cadences: "cadences",
   profiles: "profiles",
+  "territory-management": "territory-management",
   "login-history": "login-history",
   "audit-log": "audit-log",
   roles: "roles",

@@ -145,6 +145,12 @@ import {
   type TaxDefinition,
   taxLabel,
 } from "../tax";
+import {
+  isTerritoryModule,
+  type RecordTerritoryService,
+  TERRITORY_FIELD,
+  TERRITORY_FIELD_ID,
+} from "../territories";
 import { DEFAULT_WEEK_START } from "../thresholds";
 import { brokenRules, isEmptyValue, ruleFields } from "../validation-rules";
 import type {
@@ -230,6 +236,8 @@ import { type RecordState, undone } from "./store";
 import { checkRows, currentRows, normalizedRows, relinkedRows, withHiddenLinks } from "./subforms";
 import { relatedFilterHistory } from "./system-filter-history";
 import { fixtureTagService, projectTags } from "./tags";
+import { TERRITORY_KEY, territoryEngine, withFormerNames } from "./territories";
+import { fixtureTerritoryRecords } from "./territory-records";
 import {
   isExempt,
   OVERFLOW_KEY,
@@ -490,6 +498,23 @@ const SEARCHED_TYPES: ReadonlySet<string> = new Set([
   "autonumber",
 ]);
 
+const isTerritoryField = (field: FieldDefinition) =>
+  "id" in field && field.id === TERRITORY_FIELD_ID;
+/** What the engine keeps in a record for itself. */
+const SERVER_KEYS: ReadonlySet<string> = new Set([
+  SCORES_KEY,
+  SIGNALS_KEY,
+  OVERFLOW_KEY,
+  SEGMENT_KEY,
+  TERRITORY_KEY,
+]);
+
+/** Stored records as they are read, while the territories in them are the same list. */
+const territoryCopies = new WeakMap<
+  RecordData,
+  { ids: readonly string[] | null; bundle: EffectiveBundle; copy: RecordData }
+>();
+
 function effectiveBundle(
   bundle: FixtureModuleBundle,
   schema: InMemorySchemaCoordinator,
@@ -547,9 +572,12 @@ function effectiveBundle(
           : [],
       ),
     ],
-    added: fields.filter((field) => !baseline.has(field.apiName)),
+    // Every read gives the territories their value anyway (`withScores`).
+    added: fields.filter((field) => !baseline.has(field.apiName) && !isTerritoryField(field)),
     constrained: fields.filter((field) => {
       const original = baseline.get(field.apiName);
+      // The engine alone writes the territories, and a restored record may name a deleted one.
+      if (isTerritoryField(field)) return false;
       return (
         !original ||
         (["maxLength", "picklist"] as const).some(
@@ -697,6 +725,10 @@ export type FixtureRecordService = RecordService &
     readonly links: RecordLinkService;
     readonly recycleBin: RecycleBinService;
     readonly locking: RecordLockingService;
+    readonly territories: RecordTerritoryService & {
+      /** Works the rules out for these records again; for the system alone. */
+      settle(module: string, ids: readonly string[]): Promise<void>;
+    };
     /** Portal reads; only with a portal actor (ADR 0019a §4). */
     readonly portalSelect: (query: PortalSelectQuery) => PortalSelectResult;
   };
@@ -772,6 +804,7 @@ const FIXTURE_SERVICE_SHAPE = {
   ],
   links: ["list", "add", "remove"],
   recycleBin: ["list", "restore", "purge", "empty"],
+  territories: ["of", "choices", "assign", "settle"],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
 
@@ -912,6 +945,11 @@ export function createFixtureRecordService(
   };
   const bookingPreferences = () => state.booking.get("preferences") ?? DEFAULT_BOOKING_PREFERENCES;
   const readSettings = () => ({ preferences: bookingPreferences(), timeZone });
+  const territories = territoryEngine(
+    state,
+    (module) => bundleFor(module).metadata.fields,
+    () => transactionOriginal !== undefined,
+  );
   const kanbanViews = createFixtureKanbanViews(ctx, bundleFor, state);
   let transactionOriginal: Map<string, FixtureModuleStore> | undefined;
   let hookCopies = new Set<string>();
@@ -1121,7 +1159,13 @@ export function createFixtureRecordService(
     // One snapshot per service instance (one request); undefined = system actor.
     (checkerPromise ??= options?.access
       ? options.access().then((snapshot) => {
-          reader = createRecordAccessChecker(snapshot, childLevel, concealed, sharedByAppointment);
+          reader = createRecordAccessChecker(
+            snapshot,
+            childLevel,
+            concealed,
+            sharedByAppointment,
+            territories.territoriesOf,
+          );
           return reader;
         })
       : Promise.resolve(undefined));
@@ -1294,21 +1338,34 @@ export function createFixtureRecordService(
    */
   const withScores = (module: string, record: RecordData, own = false): RecordData => {
     const bundle = bundleFor(module);
+    const territorial = isTerritoryModule(module) && territories.settings() !== undefined;
+    const ids = territorial ? territoryValue(module, record, own) : null;
+    // A list looks at every record, so what is stored is copied once and not for every reader.
+    const known = territorial ? territoryCopies.get(record) : undefined;
+    if (known && known.ids === ids && known.bundle === bundle) return known.copy;
     const marked =
       Object.hasOwn(record.fields, SCORES_KEY) ||
       Object.hasOwn(record.fields, SIGNALS_KEY) ||
       Object.hasOwn(record.fields, OVERFLOW_KEY) ||
-      Object.hasOwn(record.fields, SEGMENT_KEY);
+      Object.hasOwn(record.fields, SEGMENT_KEY) ||
+      Object.hasOwn(record.fields, TERRITORY_KEY);
     const scores = hasScores(bundle);
     const segment = hasSegment(bundle);
-    if (!marked && !scores && !segment) return record;
-    const {
-      [SCORES_KEY]: points,
-      [SIGNALS_KEY]: _raised,
-      [OVERFLOW_KEY]: _waits,
-      [SEGMENT_KEY]: _segment,
-      ...fields
-    } = record.fields;
+    const placed = isTerritoryModule(module) && Object.hasOwn(record.fields, TERRITORY_FIELD);
+    if (!marked && !scores && !segment && !placed && !territorial) return record;
+    const points = record.fields[SCORES_KEY];
+    const fields: Record<string, FieldValue> = {};
+    for (const name in record.fields)
+      if (!SERVER_KEYS.has(name)) fields[name] = record.fields[name] as FieldValue;
+    // Without the feature the field is not there, whatever is stored.
+    if (territorial) fields[TERRITORY_FIELD] = ids?.length ? [...ids] : null;
+    else if (placed) delete fields[TERRITORY_FIELD];
+    if (!scores && !segment) {
+      const copy = { ...record, fields };
+      if (territorial && state.modules.get(module)?.records.get(record.id) === record)
+        territoryCopies.set(record, { ids, bundle, copy });
+      return copy;
+    }
     const source =
       points === undefined && !own ? state.modules.get(module)?.records.get(record.id) : record;
     return {
@@ -1319,6 +1376,11 @@ export function createFixtureRecordService(
         ...(segment ? projectedSegment(module, record, state.segmentations) : {}),
       },
     };
+  };
+  /** Settled at the end of a commit, like the points above. */
+  const territoryValue = (module: string, record: RecordData, own: boolean) => {
+    const settled = own ? undefined : state.modules.get(module)?.records.get(record.id);
+    return territories.territoriesOf(module, (settled ?? record).fields);
   };
   /** `masked` is off only for internal hand-offs (write observers). */
   const resolveRead = (
@@ -1706,6 +1768,9 @@ export function createFixtureRecordService(
     booking: state.booking,
     scoringRules: state.scoringRules,
     segmentations: state.segmentations,
+    territories: state.territories,
+    territorySettings: state.territorySettings,
+    territoryRun: state.territoryRun,
     thresholds: state.thresholds,
     tallies: state.tallies,
     blueprints: state.blueprints,
@@ -2131,6 +2196,10 @@ export function createFixtureRecordService(
     state.booking,
     state.scoringRules,
     state.segmentations,
+    // Changed rules can end an assignment before the run over the stored records has reached it.
+    state.territories,
+    state.territorySettings,
+    state.territoryRun,
     bundleFor(module).metadata,
     ...rollupsOf(bundleFor(module).metadata.fields).flatMap(({ rollup }) =>
       rollup ? [state.modules.get(rollup.module), bundleFor(rollup.module).metadata] : [],
@@ -2326,9 +2395,12 @@ export function createFixtureRecordService(
       );
   };
   /** Resolves once the write is stored; plain memory stays synchronous. */
-  const atomic = <T>(operation: FixtureHistoryOperation, write: () => T): T | Promise<T> =>
+  type EngineOperation = FixtureHistoryOperation & {
+    territories?: { module: string; ids: readonly string[] };
+  };
+  const atomic = <T>(operation: EngineOperation, write: () => T): T | Promise<T> =>
     state.transact(() => atomicNow(operation, write));
-  const atomicNow = <T>(operation: FixtureHistoryOperation, write: () => T): T =>
+  const atomicNow = <T>(operation: EngineOperation, write: () => T): T =>
     schema.commit(ctx.orgId, () => atomicWrite(operation, write));
   /** Moves the records of this commit through their blueprints, or refuses the commit. */
   const settleBlueprints = (
@@ -2366,7 +2438,7 @@ export function createFixtureRecordService(
     state.blueprintRecords = records;
     return events;
   };
-  const atomicWrite = <T>(operation: FixtureHistoryOperation, write: () => T): T => {
+  const atomicWrite = <T>(operation: EngineOperation, write: () => T): T => {
     const previous = state.modules;
     const previousDeletions = state.deletions;
     const previousLinks = state.links;
@@ -2400,6 +2472,12 @@ export function createFixtureRecordService(
           );
         }
       }
+      // Before the history, which tells the territories a record came to or left.
+      territories.settle({
+        before: previous,
+        writable: (module) => moduleStore(module).records,
+        ...(operation.territories ? { again: operation.territories } : {}),
+      });
       const commit = {
         sequence: state.sequence + 1,
         occurredAt: clock().toISOString(),
@@ -2432,7 +2510,12 @@ export function createFixtureRecordService(
       const events = historyBatch(
         previous,
         state.modules,
-        Object.fromEntries(moduleNamesOf(state.made).map((name) => [name, bundleFor(name)])),
+        Object.fromEntries(
+          moduleNamesOf(state.made).map((name) => [
+            name,
+            withFormerNames(bundleFor(name), territories.settings()),
+          ]),
+        ),
         { ...operation, operationId },
         commit,
       );
@@ -2714,6 +2797,40 @@ export function createFixtureRecordService(
       if (module === APPOINTMENTS && record.fields.Status !== "Cancelled")
         assertMemberFree(record, moduleStore(module).records);
       if (module === SERVICES) assertUniqueName(module, record.id, record.fields, true);
+    },
+  });
+  /** The mark is written like an entered value; the end of the commit turns it into territories. */
+  const territoryRecords = fixtureTerritoryRecords({
+    engine: territories,
+    state,
+    system: options?.system === true,
+    access: accessFor,
+    userId: ctx.userId,
+    now: clock,
+    record: recordFor,
+    assertReadable: async (module, id) => {
+      await service.get(module, id);
+    },
+    assertEditable: async (module, ids) => {
+      assertWebformCanMutate();
+      if (isCadenceActor || isJourneyActor)
+        throw new ForbiddenError(undefined, "permission_denied");
+      validateIds(ids);
+      await assertRecordLevel(module, ids, "edit");
+      await assertUnlocked(module, ids, "update");
+    },
+    write: (module, ids, marks) =>
+      writeBatch(module, ids, (record) => ({ [TERRITORY_KEY]: marks(record) }), "territories"),
+    settle: (module, ids) =>
+      atomic({ module, mechanism: "territory_rules", territories: { module, ids } }, () => {}),
+    writable: (module, record) => {
+      try {
+        assertWritable(module, record);
+        return true;
+      } catch (error) {
+        if (!isAppError(error)) throw error;
+        return false;
+      }
     },
   });
   const writeBatch = (
@@ -3676,6 +3793,7 @@ export function createFixtureRecordService(
         return copy(next);
       });
     },
+    territories: territoryRecords,
     locking: {
       setup: (module) => recordLocking.setup(module),
       configure: (module, input) => recordLocking.configure(module, input),

@@ -22,6 +22,7 @@ export const AUDIT_AREAS = [
   "record_locking",
   "canvas",
   "home_pages",
+  "territories",
   "teamspaces",
   "segmentation",
   "web_tabs",

@@ -45,6 +45,7 @@ import {
   type SeriesInfo,
 } from "@/components/records/series/use-series";
 import { RecordTags } from "@/components/records/tags/record-tags";
+import { TerritoryCard } from "@/components/records/territories/territory-card";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -645,6 +646,7 @@ export function RecordDetailScreen({
   );
   const ruleScores = (
     <>
+      <TerritoryCard module={moduleApiName} record={record} />
       <SegmentCard module={moduleApiName} record={record} />
       <RuleScores module={moduleApiName} record={record} />
     </>

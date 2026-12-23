@@ -2,6 +2,7 @@
 
 import {
   type ForecastCategory,
+  type ForecastHierarchy,
   type ForecastMeasure,
   type ForecastSettingsInput,
   openCategories,
@@ -22,6 +23,7 @@ const number = "px-3 py-2 text-right whitespace-nowrap tabular-nums";
 /** The targets of the hierarchy and, for a forecast that exists, how far they are reached. */
 export function HierarchyTable({
   root,
+  hierarchy,
   measure,
   currency,
   categories,
@@ -33,6 +35,7 @@ export function HierarchyTable({
 }: {
   /** With the typed targets in place. */
   root: ForecastNode;
+  hierarchy: ForecastHierarchy | undefined;
   measure: ForecastMeasure;
   currency: string;
   categories: ForecastSettingsInput["categories"];
@@ -77,7 +80,7 @@ export function HierarchyTable({
           style={{ paddingLeft: `${depth * 1.25 + 0.75}rem` }}
         >
           <span className="inline-flex items-center gap-2">
-            {node.kind === "user" || node.kind === "former" ? (
+            {["user", "former", "others"].includes(node.kind) ? (
               <Icons.circleUser className="size-4 shrink-0" aria-hidden />
             ) : (
               <Icons.briefcase className="size-4 shrink-0" aria-hidden />
@@ -154,7 +157,9 @@ export function HierarchyTable({
       <table className={`${dealsHref ? "w-full" : ""} border-collapse text-md`}>
         <thead className="border-b border-border text-sm text-text-muted">
           <tr>
-            <th className="px-3 py-2 text-left font-normal">{t("forecasts.row")}</th>
+            <th className="px-3 py-2 text-left font-normal">
+              {t(hierarchy === "territories" ? "forecasts.territoryRow" : "forecasts.row")}
+            </th>
             {heads.map((head) => (
               <th key={head} className="px-3 py-2 text-right font-normal">
                 {head}

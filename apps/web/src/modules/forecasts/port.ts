@@ -19,7 +19,7 @@ export interface ForecastActions {
   remove(id: string): Promise<ForecastResult>;
   setTargets(id: string, targets: Record<string, number | null>): Promise<ForecastResult>;
   lock(id: string, locked: boolean): Promise<ForecastResult>;
-  propose(id: string, value: number): Promise<ForecastResult>;
+  propose(id: string, value: number, node: string): Promise<ForecastResult>;
   decide(
     id: string,
     input: { node: string; approve: boolean; proposed: number },
