@@ -1,3 +1,4 @@
+import { serializeXlsx, XLSX_MIME } from "@crm/core/transfer/xlsx";
 import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
@@ -90,6 +91,49 @@ test.describe("CSV import and export", () => {
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("link", { name: "ImportOne" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "ImportTwo" })).toHaveCount(0);
+  });
+
+  test("Deals: a spreadsheet keeps its dates and numbers, and gives back what was not taken", async ({
+    page,
+  }) => {
+    await signUpNewUser(page);
+    const org = await createOrganization(page);
+    await createRecord(page, "Accounts", org.slug, { Account_Name: "Sheet Account" });
+    await openImport(page, org.slug, "Deals");
+    const row = (name: string) => ({
+      cells: [name, "Sheet Account", { date: "2026-12-31" }, 1234.5, "Qualification"],
+    });
+    const file = serializeXlsx("Deals", [
+      { cells: ["Deal Name", "Account Name", "Closing Date", "Amount", "Stage"] },
+      row("From a sheet"),
+      row(""),
+    ]);
+    await page.getByTestId("csv-input").setInputFiles({
+      name: "deals.xlsx",
+      mimeType: XLSX_MIME,
+      buffer: Buffer.from(file),
+    });
+    await expect(page.getByText("Character encoding")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("How should records be handled?")).toBeVisible();
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(page.getByTestId("count-added")).toHaveText("1", { timeout: 15_000 });
+    await expect(page.getByTestId("count-failed")).toHaveText("1");
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download skipped and failed rows (XLSX)" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("deals-not-imported.xlsx");
+
+    const response = await page.request.get("/crm/v2.2/Deals?per_page=5", {
+      headers: { "X-CRM-ORG": org.slug },
+    });
+    const body = (await response.json()) as { data: Record<string, unknown>[] };
+    expect(body.data.find((deal) => deal.Deal_Name === "From a sheet")).toMatchObject({
+      Closing_Date: "2026-12-31",
+      Amount: 1234.5,
+    });
   });
 
   test("Contacts: Update mode matches by Email", async ({ page }) => {

@@ -209,3 +209,32 @@ describe("number formats", () => {
     expect(lookOf(code)).toBe(look);
   });
 });
+
+it("lets other work in while it reads a large file", async () => {
+  const rows = Array.from({ length: 5_000 }, (_, index) =>
+    textRow(index + 2, ...Array.from({ length: 20 }, (_, column) => `Değer ${index}-${column}`)),
+  ).join("");
+  const file = one(textRow(1, ..."ABCDEFGHIJKLMNOPQRST") + rows);
+  let turns = 0;
+  let longest = 0;
+  let last = performance.now();
+  let reading = true;
+  const other = () => {
+    turns++;
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+    if (reading) setImmediate(other);
+  };
+  setImmediate(other);
+  const table = await readXlsx(file, {
+    maxColumns: 500,
+    maxRows: 5_000,
+    unpackedBytes: 100_000_000,
+    characters: 10_000_000,
+  });
+  reading = false;
+  expect(table.rows).toHaveLength(5_000);
+  expect(turns).toBeGreaterThan(5);
+  // One piece of work is a few milliseconds; the rest is room for a busy machine.
+  expect(longest).toBeLessThan(500);
+});

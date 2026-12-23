@@ -64,7 +64,7 @@ function setup(client: Partial<ImportWizardClient> = {}) {
 }
 
 const csv = () => new File(["Email\na@b.test"], "a.csv", { type: "text/csv" });
-const input = () => screen.getByTestId("import-file") as HTMLInputElement;
+const input = () => screen.getByTestId("csv-input") as HTMLInputElement;
 const next = () => screen.getByRole("button", { name: "Next" });
 
 async function toStep2(user: ReturnType<typeof userEvent.setup>) {

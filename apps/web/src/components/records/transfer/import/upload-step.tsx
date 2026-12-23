@@ -134,7 +134,7 @@ export function UploadStep(props: UploadStepProps) {
             type="file"
             accept={types.join(",")}
             hidden
-            data-testid="import-file"
+            data-testid="csv-input"
             onChange={(e) => {
               accept(e.target.files?.[0]);
               e.target.value = "";
