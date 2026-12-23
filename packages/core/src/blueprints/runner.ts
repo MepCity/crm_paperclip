@@ -99,6 +99,8 @@ export type FormItem =
       required: boolean;
       readOnly: boolean;
       value: FieldValue;
+      /** The value comes from the draft and is not on the record yet. */
+      drafted?: true;
     }
   | Exclude<DuringItem, { kind: "field" }>;
 
@@ -263,6 +265,7 @@ export class BlueprintRunner {
             required,
             readOnly,
             value: (typed ? draft.values[item.field] : record.fields[item.field]) ?? null,
+            ...(typed ? { drafted: true as const } : {}),
           },
         ];
       });

@@ -320,7 +320,7 @@ export class AutomationRules {
               count(*) FILTER (WHERE status = 'failed') AS failed,
               count(*) FILTER (WHERE status = 'not_sent') AS not_sent,
               max(finished_at) AS last_run
-            FROM automation_runs WHERE organization_id = ${ctx.orgId}
+            FROM automation_runs WHERE organization_id = ${ctx.orgId} AND rule_id IS NOT NULL
               AND status NOT IN ('scheduled', 'skipped') GROUP BY rule_id`),
         ).map((row) => [
           String(row.rule_id),

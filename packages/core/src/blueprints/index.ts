@@ -9,6 +9,7 @@ export {
   type OfferedTransition,
   type TakeTransitionInput,
   type TransitionForm,
+  type TransitionRecordsOptions,
 } from "./runner";
 export { isSample } from "./samples";
 export {
