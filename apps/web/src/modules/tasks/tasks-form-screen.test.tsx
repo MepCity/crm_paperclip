@@ -10,6 +10,12 @@ import { render } from "@/test/render";
 import { tasksScreenDefinition } from "./definition";
 import { TASKS_FORM_INFORMATION_COLUMNS, tasksFormRules } from "./tasks-form-rules";
 
+// The series question goes to the server directly, and there is none here: no task repeats.
+vi.mock("@/components/records/series/use-series", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchSeries: async () => null,
+}));
+
 let counter = 0;
 function harness(record?: RecordData) {
   const ctx = {
