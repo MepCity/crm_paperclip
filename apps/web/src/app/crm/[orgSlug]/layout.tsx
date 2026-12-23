@@ -7,6 +7,7 @@ import {
   isCatalogueModule,
   toClientPermissions,
 } from "@crm/core/access";
+import { motivatorEnabled } from "@crm/core/motivator";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { idleLimit } from "@crm/core/security";
@@ -116,6 +117,7 @@ export default async function OrganizationLayout({
                   user={{ id: user.id, name: user.name, email: user.email }}
                   inviteAction={boundInviteAction}
                   canInvite={canInvite}
+                  motivator={await motivatorEnabled(org)}
                   feedsAccess={{
                     view: admin || feedsFeature.view,
                     post: admin || feedsFeature.post,

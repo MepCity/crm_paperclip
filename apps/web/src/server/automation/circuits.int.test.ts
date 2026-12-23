@@ -1,4 +1,5 @@
-import { withOrg } from "@crm/core";
+import { type OrgContext, removeMember, withOrg } from "@crm/core";
+import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
 import {
   CIRCUIT_LIMITS,
   type CircuitDefinition,
@@ -14,6 +15,7 @@ import { addAccessTestMember, createTestOrganization, runDueJobs } from "@crm/co
 import { sql } from "@crm/db";
 import { describe, expect, it } from "vitest";
 import { getActionLibrary, getAutomation, getAutomationRules } from "@/lib/automation";
+import { getBlueprintSetup } from "@/lib/blueprints";
 import { getCircuits } from "@/lib/circuits";
 import { getFunctions, personRecords } from "@/lib/functions";
 import { getRecordService } from "@/lib/records";
@@ -103,6 +105,19 @@ async function setup() {
     });
   const functionRuns = () => getFunctions().runs(ctx);
   return { ctx, circuits, write, make, work, test, run, lead, functionRuns };
+}
+/** Somebody who manages automation without being an administrator. */
+async function manager(ctx: OrgContext) {
+  const standard = (await listProfiles(ctx)).find(({ kind }) => kind === "standard");
+  const { id, permissions } = await cloneProfile(ctx, {
+    sourceProfileId: standard?.id ?? "",
+    name: "Automation",
+  });
+  await updateProfile(ctx, {
+    profileId: id,
+    permissions: { ...permissions, admin: { ...permissions.admin, manageAutomation: true } },
+  });
+  return (await addAccessTestMember(ctx, { profile: id })).ctx;
 }
 const problems = (work: Promise<unknown>) =>
   work.then(
@@ -548,5 +563,179 @@ describe("circuits", () => {
     expect((await getCircuits().list(ctx))[0]?.uses).toEqual([
       { kind: "action", id: saved.id, name: "Go" },
     ]);
+  });
+
+  it("does not repeat what was cut off inside a path or a circuit either", async () => {
+    const { ctx, circuits, make, test, work, write, functionRuns } = await setup();
+    const fn = await write("return 5");
+    const onFailure = { retries: 3, delaySeconds: 1, fallback: null };
+    const inner = await make(circuit(state("function", "f", { functionId: fn })));
+    const cutOff = async (definition: CircuitDefinition) => {
+      const before = new Set((await functionRuns()).map(({ id }) => id));
+      const runId = await test(definition, { items: [1] });
+      await circuits.engine.advance(ctx.orgId, runId);
+      for (const child of await circuits.runs(ctx, { circuitId: inner.id, status: "running" }))
+        await circuits.engine.advance(ctx.orgId, child.id);
+      const started = (await functionRuns()).filter(({ id }) => !before.has(id));
+      expect(started).toHaveLength(1);
+      await getFunctions().interrupted(ctx.orgId, started[0]?.id ?? "");
+      await work(60_000);
+      expect(await circuits.run(ctx, runId)).toMatchObject({
+        status: "failed",
+        reason: "interrupted",
+      });
+      expect(await functionRuns()).toHaveLength(before.size + 1);
+      // Somebody decides, and it goes on inside where it stopped.
+      await circuits.retry(ctx, runId);
+      await work(120_000);
+      expect(await circuits.run(ctx, runId)).toMatchObject({ status: "done" });
+      expect(await functionRuns()).toHaveLength(before.size + 2);
+    };
+    await cutOff(
+      circuit(
+        state("batch", "each", { start: "f", onFailure }),
+        state("function", "f", { functionId: fn }),
+      ),
+    );
+    await cutOff(circuit(state("circuit", "c", { circuitId: inner.id, onFailure })));
+  });
+
+  it("is put into a blueprint by administrators only, as into a rule", async () => {
+    const { ctx, make } = await setup();
+    const member = await manager(ctx);
+    const made = await make(circuit(state("pass", "p")));
+    const { id: actionId } = await getActionLibrary().save(ctx, {
+      module: "Leads",
+      name: "Go",
+      description: "",
+      action: { kind: "circuit", circuitId: made.id },
+    });
+    const head = { name: "Process", description: "" };
+    const definition = {
+      criteria: null,
+      continuous: false,
+      states: ["", "Contacted"].map((value) => ({ value, x: 0, y: 0 })),
+      transitions: [
+        {
+          id: "call",
+          name: "Call",
+          color: "blue",
+          description: "",
+          common: false,
+          fromAll: false,
+          from: [""],
+          to: "Contacted",
+          x: 0,
+          y: 0,
+          before: { owners: [{ kind: "record_owner" }], criteria: null },
+          during: [],
+          after: [{ kind: "saved", actionId }],
+        },
+      ],
+    };
+    const blueprints = getBlueprintSetup();
+    const draft = await blueprints.create(member, {
+      ...head,
+      module: "Leads",
+      field: "Lead_Status",
+      criteria: null,
+      continuous: false,
+    });
+    const publish = (by: OrgContext, revision: number) =>
+      blueprints.publish(by, draft.id, revision, { head, definition });
+    expect(await problems(publish(member, draft.revision))).toEqual({
+      "transitions.0.after.0": ["circuit_admin"],
+    });
+    const { blueprint } = await publish(ctx, draft.revision);
+    // What an administrator put there may stay when somebody else changes the rest.
+    expect(await problems(publish(member, blueprint.revision))).toBe("allowed");
+  });
+
+  it("gives nobody more than the rights of the person of the run", async () => {
+    const { ctx, circuits, make, run, write, lead, work } = await setup();
+    const member = await manager(ctx);
+    const secret = await lead();
+    const look = circuit(state("record", "r", { recordPath: "$.id" }));
+    expect(await run(look, { id: secret.id }, member)).toMatchObject({
+      status: "failed",
+      reason: "record_unavailable",
+    });
+    // An administrator's circuit inside one's own does not lend the administrator's rights.
+    const inner = await make(circuit(state("function", "f", { functionId: await write("1") })));
+    const outer = await run(circuit(state("circuit", "c", { circuitId: inner.id })), {}, member);
+    expect(outer).toMatchObject({ status: "failed", reason: "circuit_failed" });
+    expect((await circuits.runs(ctx, { circuitId: inner.id }))[0]).toMatchObject({
+      status: "failed",
+      reason: "no_access",
+    });
+    // Whoever published it has left: a rule still starts it, and it reads nothing any more.
+    const published = await make(look, member);
+    await getAutomationRules().saveWorkflow(ctx, {
+      module: "Leads",
+      name: "Start",
+      description: "",
+      active: true,
+      trigger: { kind: "record", on: "create", repeat: false },
+      branches: [
+        { criteria: null, actions: [{ kind: "circuit", circuitId: published.id }], scheduled: [] },
+      ],
+    });
+    await removeMember(ctx, { userId: member.userId });
+    await lead();
+    await getAutomation().idle();
+    await work();
+    expect((await circuits.runs(ctx, { circuitId: published.id }))[0]).toMatchObject({
+      status: "failed",
+      reason: "no_access",
+    });
+  });
+
+  it("keeps every table to its organization, whatever a query forgets", async () => {
+    const { ctx, run, make } = await setup();
+    await make(circuit(state("pass", "p")));
+    await run(circuit(state("pass", "p")));
+    const { ctx: other } = await createTestOrganization();
+    const count = (at: OrgContext, table: string) =>
+      withOrg(at, async (tx) => {
+        // The role of the application; the tests connect with one that sees every row.
+        await tx.execute(sql`SET LOCAL ROLE crm_app`);
+        return (await tx.execute(sql`SELECT 1 FROM ${sql.identifier(table)}`)).rows.length;
+      });
+    const own = ["circuits", "circuit_runs", "circuit_steps"];
+    for (const table of own) expect(await count(ctx, table)).toBeGreaterThan(0);
+    for (const table of [
+      ...own,
+      "automation_actions",
+      "connected_workflows",
+      "connected_records",
+      "signals",
+      "signal_definitions",
+      "signal_settings",
+      "signal_preferences",
+    ])
+      expect([table, await count(other, table)]).toEqual([table, 0]);
+  });
+
+  it("publishes one of two versions that arrive together", async () => {
+    const { ctx, circuits } = await setup();
+    const { id, revision } = await circuits.create(ctx, { name: "Race", description: "" });
+    const head = { name: "Race", description: "" };
+    const outcomes = await Promise.all(
+      ["a", "b", "c"].map((name) =>
+        problems(
+          circuits.publish(ctx, id, revision, { head, definition: circuit(state("pass", name)) }),
+        ),
+      ),
+    );
+    expect(outcomes.sort()).toEqual(["allowed", "conflict", "conflict"]);
+    expect((await circuits.get(ctx, id)).version).toBe(1);
+  });
+
+  it("leaves out characters that cannot be stored", async () => {
+    const { ctx, circuits, make } = await setup();
+    const made = await make(circuit(state("pass", "p", { value: { a: "x\0y\ud800" } })));
+    expect((await circuits.get(ctx, made.id)).published?.states[0]).toMatchObject({
+      value: { a: "xy" },
+    });
   });
 });

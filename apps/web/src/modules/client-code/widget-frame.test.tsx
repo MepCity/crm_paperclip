@@ -46,6 +46,7 @@ describe("what a widget sends", () => {
 
 describe("the frame of a widget", () => {
   let port: MessagePort | undefined;
+  let inside: HTMLIFrameElement;
   const received: { type?: string; id?: string }[] = [];
   const onClose = vi.fn();
 
@@ -60,6 +61,23 @@ describe("the frame of a widget", () => {
       internal: true,
     });
     callAsPerson.mockResolvedValue({ value: 7 });
+    const post = vi.fn((_text: string, _origin: string, ports: MessagePort[]) => {
+      port = ports[0];
+      port?.addEventListener("message", ({ data }) => received.push(JSON.parse(data)));
+      port?.start();
+    });
+    vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue({
+      postMessage: post,
+    } as unknown as Window);
+    // The test page does not load what stands in `srcdoc`.
+    const pages = new WeakMap<HTMLIFrameElement, Document>();
+    vi.spyOn(HTMLIFrameElement.prototype, "contentDocument", "get").mockImplementation(function (
+      this: HTMLIFrameElement,
+    ) {
+      const page = pages.get(this) ?? new DOMParser().parseFromString(this.srcdoc, "text/html");
+      pages.set(this, page);
+      return page;
+    });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <WidgetFrame
@@ -71,26 +89,31 @@ describe("the frame of a widget", () => {
         />
       </QueryClientProvider>,
     );
+    // The widget is one frame further in than the page around it.
     const frame = await screen.findByTitle<HTMLIFrameElement>("Map (widget)");
-    const post = vi.fn((_text: string, _origin: string, ports: MessagePort[]) => {
-      port = ports[0];
-      port?.addEventListener("message", ({ data }) => received.push(JSON.parse(data)));
-      port?.start();
-    });
-    Object.defineProperty(frame, "contentWindow", { value: { postMessage: post } });
-    fireEvent.load(frame);
+    if (!received.length) fireEvent.load(frame);
     await waitFor(() => expect(received).toHaveLength(1));
+    inside = frame.contentDocument?.querySelector("iframe") as HTMLIFrameElement;
   });
-  afterEach(() => port?.close());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    port?.close();
+  });
   const send = (message: object) => act(async () => port?.postMessage(JSON.stringify(message)));
 
   it("has no origin and learns where it stands", () => {
-    const frame = screen.getByTitle("Map (widget)");
-    expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+    expect(inside.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+    expect(new URL(inside.src).pathname).toBe("/crm/v2.2/widget_files/key/index.html");
     expect(received[0]).toEqual({
       type: "page",
       page: { kind: "button", module: "Leads", recordId: "5", language: "en" },
     });
+  });
+
+  it("may only move within its own folder", () => {
+    const policy = inside.ownerDocument.querySelector("meta")?.content;
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toMatch(/frame-src http:\/\/[^ ;]+\/crm\/v2\.2\/widget_files\/key\/$/);
   });
 
   it("asks for records, shows messages as text and closes", async () => {
@@ -116,7 +139,7 @@ describe("the frame of a widget", () => {
   });
 
   it("closes the channel when the frame goes elsewhere", async () => {
-    fireEvent.load(screen.getByTitle("Map (widget)"));
+    await act(async () => inside.dispatchEvent(new Event("load")));
     expect(await screen.findByText(/left its page/)).toBeTruthy();
     await send({ type: "call", id: "1", request: ["get", "Leads", "5"] });
     expect(callAsPerson).not.toHaveBeenCalled();

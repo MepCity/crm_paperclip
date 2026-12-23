@@ -11,6 +11,7 @@ import type {
 import { ForbiddenError } from "@crm/core/errors";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
 import { requireActionPermission } from "@/lib/access/action-guard";
+import { throughChannel } from "@/lib/access/channel";
 import { requireOrgContext } from "@/lib/session";
 import type { ReportListItem, ReportResult } from "@/modules/reports/port";
 import { definitionMetadata, definitionPorts } from "./ports";
@@ -269,7 +270,7 @@ export async function exportReport(
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "export" }),
     async (ctx) => {
       const { EXPORT_ROWS } = await import("@/modules/reports/record-port");
-      return stored(ctx, id, filter, EXPORT_ROWS);
+      return throughChannel("export", () => stored(ctx, id, filter, EXPORT_ROWS));
     },
   );
 }

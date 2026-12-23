@@ -44,6 +44,8 @@ export interface BlueprintSetupOptions {
     ctx: OrgContext,
     module: string,
   ) => Promise<readonly { id: string; kind: RuleAction["kind"] }[]>;
+  /** Whether the caller may bring in what runs with the rights of somebody else. */
+  isAdmin?: (ctx: OrgContext) => Promise<boolean>;
   /** Kiosks that are switched on; a transition may ask for one of its own module or of none. */
   kiosks?: (ctx: OrgContext) => Promise<readonly { id: string; module: string | null }[]>;
   now?: () => Date;
@@ -277,7 +279,11 @@ export class BlueprintSetup {
     });
   }
 
-  private async assertActions(ctx: OrgContext, module: string, definition: BlueprintDefinition) {
+  private async assertActions(
+    ctx: OrgContext,
+    { module, published }: StoredBlueprint,
+    definition: BlueprintDefinition,
+  ) {
     const problems: Record<string, string[]> = {};
     const named = (action: ActionItem) =>
       action.kind === "assign_owner" && action.to.kind === "rule" ? action.to.id : null;
@@ -289,6 +295,15 @@ export class BlueprintSetup {
     )
       ? ((await this.options.savedActions?.(ctx, module)) ?? [])
       : [];
+    // A circuit runs in the name of whoever published it: as in rules, only administrators
+    // choose one, and others may leave it where it is.
+    const kept = new Set(
+      published?.transitions.flatMap(({ after }) =>
+        after.flatMap((action) => (action.kind === "saved" ? [action.actionId] : [])),
+      ),
+    );
+    const admin =
+      !saved.some(({ kind }) => kind === "circuit") || (await this.options.isAdmin?.(ctx)) === true;
     definition.transitions.forEach(({ after, during }, index) => {
       after.forEach((action, position) => {
         const rule = named(action);
@@ -299,6 +314,8 @@ export class BlueprintSetup {
         // Nobody is named there with whose rights a function would run.
         if (!kind || kind === "function")
           problems[`transitions.${index}.after.${position}`] = [kind ? "function" : "saved_action"];
+        else if (kind === "circuit" && !admin && !kept.has(action.actionId))
+          problems[`transitions.${index}.after.${position}`] = ["circuit_admin"];
       });
       if (!isAttachmentParent(module) && during.some((i) => i.kind === "attachment"))
         problems[`transitions.${index}.during`] = ["attachment"];
@@ -349,7 +366,7 @@ export class BlueprintSetup {
     const { module, field } = target;
     const fields = await this.processFields(ctx, target);
     assertPublishable(definition, field, [...fields.values()]);
-    await this.assertActions(ctx, module, definition);
+    await this.assertActions(ctx, target, definition);
     await this.assertKiosks(ctx, module, definition);
     let released = 0;
     const blueprint = await this.change(ctx, id, revision, (current) => {

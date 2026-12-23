@@ -30,6 +30,7 @@ export function AppShell({
   inviteAction,
   canInvite = false,
   feedsAccess = { view: true, post: true },
+  motivator = false,
 }: {
   orgSlug: string;
   organizations: readonly ShellOrganization[];
@@ -41,8 +42,11 @@ export function AppShell({
   canInvite?: boolean;
   /** `features.feeds` of the viewer; without `view` the Feeds entry is hidden. */
   feedsAccess?: { view: boolean; post: boolean };
+  /** Whether the organization has Motivator switched on. */
+  motivator?: boolean;
 }) {
-  const navConfig = feedsAccess.view ? shellNav : navWithoutLink(shellNav, "feeds");
+  const withFeeds = feedsAccess.view ? shellNav : navWithoutLink(shellNav, "feeds");
+  const navConfig = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
   const t = useUiTranslations();
   const pathname = usePathname();
   const isCalendar = pathname === `/crm/${orgSlug}/calendar`;
@@ -119,7 +123,7 @@ export function AppShell({
           </div>
           {isCalendar ? (
             <nav aria-label={t("shell.navigation")} className="flex flex-col gap-3 py-4">
-              {shellNav.links.map((link) => (
+              {navConfig.links.map((link) => (
                 <Link
                   key={link.id}
                   href={link.href(orgSlug)}
@@ -138,7 +142,9 @@ export function AppShell({
                           ? "shell.workqueue"
                           : link.id === "reports"
                             ? "shell.reports"
-                            : "shell.analytics",
+                            : link.id === "motivator"
+                              ? "shell.motivator"
+                              : "shell.analytics",
                     )}
                   </span>
                 </Link>

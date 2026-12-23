@@ -11,6 +11,7 @@ import circuitsEn from "../../messages/en/circuits.json" with { type: "json" };
 import clientCodeEn from "../../messages/en/clientCode.json" with { type: "json" };
 import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
+import complianceEn from "../../messages/en/compliance.json" with { type: "json" };
 import connectedEn from "../../messages/en/connected.json" with { type: "json" };
 import cpqEn from "../../messages/en/cpq.json" with { type: "json" };
 import criteriaEn from "../../messages/en/criteria.json" with { type: "json" };
@@ -28,6 +29,7 @@ import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
 import loadErrorsEn from "../../messages/en/loadErrors.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
+import motivatorEn from "../../messages/en/motivator.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
 import recordsEn from "../../messages/en/records.json" with { type: "json" };
 import recordToolsEn from "../../messages/en/recordTools.json" with { type: "json" };
@@ -60,6 +62,7 @@ import circuitsTr from "../../messages/tr/circuits.json" with { type: "json" };
 import clientCodeTr from "../../messages/tr/clientCode.json" with { type: "json" };
 import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
+import complianceTr from "../../messages/tr/compliance.json" with { type: "json" };
 import connectedTr from "../../messages/tr/connected.json" with { type: "json" };
 import cpqTr from "../../messages/tr/cpq.json" with { type: "json" };
 import criteriaTr from "../../messages/tr/criteria.json" with { type: "json" };
@@ -77,6 +80,7 @@ import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
 import loadErrorsTr from "../../messages/tr/loadErrors.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
+import motivatorTr from "../../messages/tr/motivator.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
 import recordsTr from "../../messages/tr/records.json" with { type: "json" };
 import recordToolsTr from "../../messages/tr/recordTools.json" with { type: "json" };
@@ -107,6 +111,8 @@ export const english = {
   functions: functionsEn,
   dataModel: dataModelEn,
   developer: developerEn,
+  compliance: complianceEn,
+  motivator: motivatorEn,
   metadata: metadataEn,
   records: recordsEn,
   modules: modulesEn,
@@ -158,6 +164,8 @@ export const turkish = {
   functions: functionsTr,
   dataModel: dataModelTr,
   developer: developerTr,
+  compliance: complianceTr,
+  motivator: motivatorTr,
   metadata: metadataTr,
   records: recordsTr,
   modules: modulesTr,
