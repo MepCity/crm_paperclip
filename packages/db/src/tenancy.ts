@@ -187,6 +187,7 @@ const identityTables = new Set([
   "memberships",
   "invitations",
   "public_endpoint_keys",
+  "password_reset_links",
 ]);
 
 function unsafe(): never {
