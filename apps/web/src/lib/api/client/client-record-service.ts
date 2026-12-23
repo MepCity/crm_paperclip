@@ -1,4 +1,5 @@
 import type { ModuleApiName, RecordService } from "@crm/core/records";
+import { retireService } from "@crm/core/records/retire-service";
 import type { ClientRecordService, ViewSummary } from "./http-record-service";
 
 /** Wraps a port `RecordService` with browser-only helpers for tests and fixtures. */
@@ -14,6 +15,7 @@ export function createClientRecordService(
     merge: (module, input) => records.merge(module, input),
     deduplicate: (module, fields) => records.deduplicate(module, fields),
     getHomeCurrency: () => records.getHomeCurrency(),
+    retireService: (id, input) => retireService(records, id, input),
     ...extensions,
     async listViewSummaries(module: ModuleApiName): Promise<readonly ViewSummary[]> {
       const views = await records.listViews(module);

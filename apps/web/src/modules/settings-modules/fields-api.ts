@@ -12,6 +12,7 @@ const PATHS = {
   layouts: "/crm/v2.1/settings/layouts",
   module: "/crm/v2.2/settings/modules",
   layoutRules: "/crm/v2.2/settings/layout_rules",
+  fieldDependencies: "/crm/v2.2/settings/map_dependency",
   validationRules: "/crm/v2.2/settings/validation_rules",
   mapping: "/crm/v2.2/settings/conversion_mapping",
 };
@@ -65,7 +66,10 @@ const IMAGE_SECTION = / Image$/;
 
 /** Sections that can take a field, in layout order. */
 export function fieldSections(layout: LayoutDefinition) {
-  return layout.sections.filter((section) => !IMAGE_SECTION.test(section.label));
+  return layout.sections.filter(
+    (section) =>
+      !IMAGE_SECTION.test(section.label) && !section.fields.includes("field:Record_Image"),
+  );
 }
 
 /** The section a field is drawn in; empty when it is unused. */

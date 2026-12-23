@@ -58,6 +58,8 @@ export const SETTINGS_MODULES = {
   Cases: "Cases",
   Vendors: "Vendors",
   "Price Books": "Price_Books",
+  Services: "Services__s",
+  Appointments: "Appointments__s",
   Solutions: "Solutions",
 } as const;
 export type AllowedSettingsModule = (typeof SETTINGS_MODULES)[keyof typeof SETTINGS_MODULES];
@@ -96,12 +98,20 @@ export const SIDEBAR_MODULES = [
   "Campaigns",
   "Vendors",
   "Price Books",
+  "Services",
+  "Appointments",
   "Cases",
   "Solutions",
 ];
 
 /** The pages of one module's configuration; the path below `/settings/modules/<module>`. */
-export type ModulePage = "layouts" | "layout-rules" | "validation-rules" | "fields";
+export type ModulePage =
+  | "layouts"
+  | "layout-rules"
+  | "validation-rules"
+  | "fields"
+  | "map-dependency"
+  | "preferences";
 
 /** A tab without a page is one the reference has and this CRM does not. */
 export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
@@ -110,11 +120,14 @@ export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
   { name: "Validation Rules", page: "validation-rules" },
   { name: "Fields", page: "fields" },
   { name: "Record Locking Configuration" },
-  { name: "Map Dependency Fields" },
+  { name: "Map Dependency Fields", page: "map-dependency" },
   { name: "Links" },
   { name: "Buttons" },
   { name: "Summary" },
 ];
+
+/** Modules with a page of preferences of their own. */
+export const PREFERENCE_MODULES: readonly string[] = ["Services__s", "Appointments__s"];
 
 export const TYPE_LABELS: Record<FieldDataType, string> = {
   multireminder: "Reminder",

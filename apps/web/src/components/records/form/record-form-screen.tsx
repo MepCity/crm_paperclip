@@ -5,7 +5,7 @@ import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@c
 import { CURRENCY_FIELD, lookupTargetModules } from "@crm/core/records";
 import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { Alert } from "@/components/ui/alert";
@@ -35,6 +35,7 @@ import {
   dateTimePartsToIso,
   isoToDateTimeParts,
 } from "@/lib/records/datetime-parts";
+import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
@@ -69,6 +70,7 @@ import {
   applySectionColumnOverrides,
   buildFormModel,
   defaultFormValues,
+  type FormInputProps,
   type FormMode,
   type FormRules,
   formFields,
@@ -290,7 +292,13 @@ function LoadedRecordForm({
     typeof rules.defaultValues === "function"
       ? rules.defaultValues(metadata, { timeZone: orgFormat.timeZone })
       : rules.defaultValues;
+  const dependent = useDependentFields(metadata);
   const emptyValues = () => {
+    const started = startedValues();
+    // A default that the default of its parent does not offer is not a value to start with.
+    return { ...started, ...dependent.cleared(started, started).writes };
+  };
+  const startedValues = () => {
     const started = initialFormValues(fields, {
       ...defaultFormValues(fields, orgFormat.timeZone),
       [rules.owner]: currentUserId,
@@ -515,11 +523,13 @@ function LoadedRecordForm({
         );
       });
     }
+    const cleared = dependent.cleared(values, writes);
+    Object.assign(writes, cleared.writes);
     setValues((previous) => ({ ...previous, ...writes }));
     setErrors((previous) => {
       const next = { ...previous };
       for (const key of Object.keys(writes)) delete next[key];
-      return next;
+      return { ...next, ...cleared.notes };
     });
     void fillFromLookup(name, value);
   }
@@ -585,9 +595,14 @@ function LoadedRecordForm({
     };
     const filled = select(latest);
     if (!filled.length) return;
-    setValues((previous) => ({ ...previous, ...Object.fromEntries(select(previous)) }));
+    const cleared = dependent.cleared(latest, Object.fromEntries(filled));
+    setValues((previous) => ({
+      ...previous,
+      ...Object.fromEntries(select(previous)),
+      ...cleared.writes,
+    }));
     setErrors((previous) => {
-      const next = { ...previous };
+      const next = { ...previous, ...cleared.notes };
       for (const key of Object.keys(next))
         if (filled.some(([field]) => key === field || key.startsWith(`${field}[`)))
           delete next[key];
@@ -595,7 +610,12 @@ function LoadedRecordForm({
     });
     if (filled.some(([key]) => key === itemsField)) setLinesVersion((version) => version + 1);
     // What the form filled on its own while opening is no change of the user's.
-    if (opening) setDirtyBaseline((previous) => ({ ...previous, ...Object.fromEntries(filled) }));
+    if (opening)
+      setDirtyBaseline((previous) => ({
+        ...previous,
+        ...Object.fromEntries(filled),
+        ...cleared.writes,
+      }));
     if (!replacing)
       for (const [key, next] of filled) void fillFromLookup(key, next, opening, depth + 1);
   }
@@ -995,6 +1015,19 @@ function LoadedRecordForm({
           }}
         />
       );
+    } else if (rules.inputs?.[field.apiName]) {
+      const Input = rules.inputs[field.apiName] as ComponentType<FormInputProps>;
+      input = (
+        <Input
+          id={id}
+          field={{ ...field, label }}
+          value={values[field.apiName] ?? null}
+          values={values}
+          onChange={(next) => change(field.apiName, next)}
+          errorMessage={errors[field.apiName]}
+          disabled={saving || field.readOnly}
+        />
+      );
     } else if (rules.durationFields?.includes(field.apiName)) {
       input = (
         <DurationInput
@@ -1018,7 +1051,14 @@ function LoadedRecordForm({
           variant={config.variant}
           lookupModule={lookupModule}
           suppressPolymorphicPrefix={rules.suppressLookupPrefix?.includes(field.apiName)}
-          field={{ ...activeCurrencies(field, orgFormat, values[field.apiName]), label }}
+          field={{
+            ...dependent.offered(
+              activeCurrencies(field, orgFormat, values[field.apiName]),
+              // The form does not have to show the parent of a field.
+              { ...(intent === "edit" ? sourceRecord?.fields : {}), ...values },
+            ),
+            label,
+          }}
           value={isState && emptyCountry ? null : (values[field.apiName] ?? null)}
           onChange={(next) => change(field.apiName, next)}
           errorMessage={errors[field.apiName]}

@@ -16,6 +16,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/api/client/hooks", () => ({
   useUsers: () => ({ data: [{ userId: "u1", name: "Ada", email: "ada@example.com" }] }),
   useUserNames: () => ({}),
+  useRecord: () => ({ data: undefined }),
   useModule: () => ({
     data: {
       apiName: "Tasks",

@@ -7,6 +7,7 @@ import {
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { REQUESTED_PATH_HEADER } from "./requested-path";
 
 export const getSession = cache(async () => readSession(new Headers(await headers())));
 
@@ -22,8 +23,14 @@ export const requireOrgContext = cache(async (orgSlug: string) => {
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     if (error instanceof UnauthenticatedError) {
-      redirect(`/sign-in?next=${encodeURIComponent(`/crm/${orgSlug}`)}`);
+      redirect(`/sign-in?next=${encodeURIComponent(await requestedPath(`/crm/${orgSlug}`))}`);
     }
     throw error;
   }
 });
+
+/** The address being opened when it lies under `home`, otherwise `home` itself. */
+async function requestedPath(home: string): Promise<string> {
+  const path = (await headers()).get(REQUESTED_PATH_HEADER) ?? "";
+  return path.startsWith(`${home}/`) || path.startsWith(`${home}?`) ? path : home;
+}

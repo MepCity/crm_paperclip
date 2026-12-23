@@ -160,6 +160,8 @@ describe("shellNav", () => {
       "vendors",
       "cases",
       "my-jobs",
+      "services",
+      "appointments",
     ]);
   });
 
@@ -181,6 +183,7 @@ describe("shellNav", () => {
       "cases",
       "my-jobs",
       "services",
+      "appointments",
     ]);
   });
 
@@ -245,6 +248,7 @@ describe("settingsNav", () => {
       "import-history",
       "export-history",
       "modules-and-fields",
+      "pipelines",
       "workflow-rules",
       "assignment-rules",
       "scoring-rules",

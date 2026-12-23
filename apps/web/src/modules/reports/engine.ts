@@ -121,7 +121,10 @@ function compare(
     if (order) return order;
   }
   const text = (value: FieldValue) => {
-    if (field.dataType === "ownerlookup") return ownerNames[String(value)] ?? String(value);
+    if (field.dataType === "ownerlookup")
+      return (Array.isArray(value) ? value : [value])
+        .map((id) => ownerNames[String(id)] ?? String(id))
+        .join(", ");
     const target = reference(value);
     if (target) return String(target.name ?? target.id ?? "");
     return Array.isArray(value) ? value.map(String).join(", ") : String(value);

@@ -1,11 +1,12 @@
 import { z } from "zod";
 import {
-  AUTOMATION_MODULES,
   actionSchema,
+  automationModuleSchema,
   criteriaSchema,
   isRuleWritable,
 } from "../automation/model";
 import type { FieldDefinition, FieldValue } from "../records/contract";
+import { PIPELINE_FIELD } from "../records/pipelines";
 
 /**
  * A blueprint is a process a record moves through: the values of one pick list are its states,
@@ -92,8 +93,10 @@ export const headSchema = z.object({
 });
 
 export const createSchema = headSchema.extend({
-  module: z.enum(AUTOMATION_MODULES),
+  module: automationModuleSchema,
   field: z.string().min(1).max(100),
+  /** For the stage of deals: the pipeline whose deals the blueprint takes. */
+  pipeline: z.string().min(1).max(120).optional(),
   criteria: criteriaSchema.nullable(),
   continuous: z.boolean(),
 });
@@ -118,6 +121,8 @@ export interface StoredBlueprint extends BlueprintHead {
   layoutId: string;
   /** API name of the pick list whose values are the states. */
   field: string;
+  /** Stored name of the pipeline whose deals it takes; only for the stage of deals. */
+  pipeline?: string;
   /** Off: no new record enters. Records already inside finish unless they were taken out. */
   enabled: boolean;
   position: number;
@@ -177,7 +182,11 @@ export const transitionsFrom = (
 
 /** Pick lists of a module that can be a process: one value, editable on the record form. */
 export const isProcessField = (field: FieldDefinition): boolean =>
-  field.dataType === "picklist" && isRuleWritable(field) && Boolean(field.picklist?.length);
+  field.dataType === "picklist" &&
+  isRuleWritable(field) &&
+  Boolean(field.picklist?.length) &&
+  // A pipeline is the place of a process, not one of its states.
+  (field.custom || field.apiName !== PIPELINE_FIELD);
 
 /** Fields that can be asked for in a transition; the state itself is moved by the process. */
 export const isDuringField = (field: FieldDefinition, processField: string): boolean =>

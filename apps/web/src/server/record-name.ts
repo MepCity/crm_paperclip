@@ -11,6 +11,8 @@ const NAME_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Products: ["Product_Name"],
   Vendors: ["Vendor_Name"],
   Price_Books: ["Price_Book_Name"],
+  Services__s: ["Service_Name"],
+  Appointments__s: ["Appointment_Name"],
   Events: ["Event_Title", "Subject"],
 };
 

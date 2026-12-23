@@ -5,6 +5,7 @@ import {
   fixtureCustomizationPort,
   fixtureSchemaCoordinator,
 } from "@crm/core/records/fixture/metadata-projection";
+import { moduleNameGuard } from "./made-modules";
 
 /** The process-wide coordinator of fields, layouts and record writes (ADR 0011, ADR 0020). */
 export const getCustomizationCoordinator = (): InMemorySchemaCoordinator =>
@@ -17,5 +18,6 @@ export function getCustomizationService(ctx: OrgContext): CustomizationService {
     true,
     undefined,
     getAccessSnapshot,
+    moduleNameGuard(ctx.orgId),
   );
 }

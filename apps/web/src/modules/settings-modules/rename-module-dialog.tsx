@@ -116,7 +116,7 @@ export function RenameModuleDialog({
         </label>
         <p className="text-sm text-text-muted">{text("help")}</p>
         {error ? (
-          <p role="alert" className="text-sm text-error">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         ) : null}

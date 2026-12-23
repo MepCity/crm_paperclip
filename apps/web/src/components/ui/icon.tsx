@@ -30,6 +30,7 @@ import {
   History,
   Home,
   Info,
+  LayoutGrid,
   Loader2,
   Lock,
   LogOut,
@@ -513,6 +514,7 @@ function RecordLookupIcon({ module, ...props }: SVGProps<SVGSVGElement> & { modu
 
 export const Icons = {
   briefcase: thin(Briefcase),
+  grid: thin(LayoutGrid),
   activity: thin(Activity),
   messageSquare: thin(MessageSquare),
   newspaper: thin(Newspaper),
@@ -607,6 +609,7 @@ export const Icons = {
   settingsSliders: SettingsSlidersIcon,
   columns: thin(Columns3),
   eye: EyeIcon,
+  eyeOff: EyeOffIcon,
   refresh: RefreshIcon,
   ellipsis: EllipsisIcon,
   timelinePencil: TimelinePencilIcon,
@@ -694,6 +697,16 @@ function EyeIcon(props: SVGProps<SVGSVGElement>) {
     <ListGlyph {...props}>
       <path d="M2.75 12.5C5.5 8.75 8.5 7 12 7s6.5 1.75 9.25 5.5C18.5 16.25 15.5 18 12 18s-6.5-1.75-9.25-5.5Z" />
       <circle cx="12" cy="12.4" r="2.6" />
+    </ListGlyph>
+  );
+}
+/** The same eye, struck through. */
+function EyeOffIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <ListGlyph {...props}>
+      <path d="M2.75 12.5C5.5 8.75 8.5 7 12 7s6.5 1.75 9.25 5.5C18.5 16.25 15.5 18 12 18s-6.5-1.75-9.25-5.5Z" />
+      <circle cx="12" cy="12.4" r="2.6" />
+      <path d="M4.5 20 19.5 5" />
     </ListGlyph>
   );
 }

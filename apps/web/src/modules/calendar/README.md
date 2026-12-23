@@ -26,7 +26,7 @@ Evidence limits / open questions:
   unavailable) and takes the full hour it falls in; working hours default to 09:00–17:00
   until the organization sets its business hours (company settings) or the user their own. Holidays
   of the organization show as days off for everyone; reminders still come at the exact time chosen.
-  Appointments do not exist here, so that entry is disabled. "Mark as unavailable" stores a period
+  A new appointment opens its own window; dragging one opens Reschedule, which asks why. "Mark as unavailable" stores a period
   with a comment (`calendar_unavailability`); every member sees it under All Users, only its owner
   removes it. It does not block or warn about meetings in that period.
   What a drag, an all-day click or a click on a month day opens there is unknown; here they

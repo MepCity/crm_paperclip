@@ -50,6 +50,7 @@ const keys: Record<string, keyof typeof english.shell> = {
   "import-history": "import-history",
   "export-history": "export-history",
   "modules-and-fields": "modules-and-fields",
+  pipelines: "pipelines",
   "workflow-rules": "workflow-rules",
   "assignment-rules": "assignment-rules",
   "scoring-rules": "scoring-rules",
@@ -78,6 +79,8 @@ const keys: Record<string, keyof typeof english.shell> = {
   Invoices: "invoice",
   Vendors: "vendor",
   Price_Books: "priceBook",
+  Services__s: "service",
+  Appointments__s: "appointment",
   Sales_Orders: "salesOrder",
   Purchase_Orders: "purchaseOrder",
 };

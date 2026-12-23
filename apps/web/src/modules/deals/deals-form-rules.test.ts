@@ -142,6 +142,8 @@ test("exports spec 7-row column order for Deal Information", () => {
   expect(DEALS_FORM_INFORMATION_COLUMNS[1]).toEqual([
     "Amount",
     "Closing_Date",
+    // Placed only once the organization has pipelines.
+    "Pipeline",
     "Stage",
     DEALS_FORM_REASON_FOR_LOSS,
     "Probability",

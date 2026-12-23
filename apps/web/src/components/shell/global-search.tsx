@@ -18,12 +18,9 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useGlobalSearch } from "@/lib/api/client/hooks";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
+import { useModuleScreens } from "@/lib/made-modules-context";
 import { formatModuleSearchSecondaryLine } from "@/modules/global-search-format";
-import {
-  getModuleScreens,
-  resolveModuleLaterKey,
-  resolveModuleScreenByApiName,
-} from "@/modules/registry";
+import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import {
   readSearchHistory,
   rememberSearchRecord,
@@ -268,9 +265,10 @@ function ModuleChooser({
   const [query, setQuery] = useState("");
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
+  const screens = useModuleScreens();
   const entries = [
     { apiName: "", pluralLabel: t("records.chrome.allModules") },
-    ...getModuleScreens().map((screen) => ({
+    ...screens.map((screen) => ({
       apiName: screen.apiName,
       pluralLabel: adapter.getModulePlural(screen.apiName, screen.pluralLabel),
     })),

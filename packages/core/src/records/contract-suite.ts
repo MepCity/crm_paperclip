@@ -408,7 +408,7 @@ export function describeRecordServiceContract(
     });
     for (const field of sortFields as readonly [string, string])
       for (const order of ["asc", "desc"] as const) {
-        it.skipIf(!sortWithNumeric)(`sorts own nonempty ${field} values ${order}`, async () => {
+        it.skipIf(!numericSortField)(`sorts own nonempty ${field} values ${order}`, async () => {
           if (!numericSortField) throw new Error("Numeric sort scenario is required.");
           const marker = `Sort-${randomUUID()}`;
           const records: RecordData[] = [];
@@ -603,43 +603,51 @@ export function describeRecordServiceContract(
         expect(await service.get(moduleApiName, created.id)).toEqual(updated);
       }
     });
-    it("creates and updates Owner using organization members, with a context default", async () => {
-      const secondMember = await makeService({ ...ctx, userId: "second-member" });
-      await secondMember.getModule(moduleApiName);
-      const created = await service.create(moduleApiName, input({ [sys.owner]: "second-member" }));
-      expect(created.fields[sys.owner]).toBe("second-member");
-      expect(created.fields[sys.createdBy]).toBe(ctx.userId);
-      const updated = await service.update(moduleApiName, created.id, {
-        [sys.owner]: ctx.userId,
-      });
-      expect(updated.fields[sys.owner]).toBe(ctx.userId);
-      expect(updated.fields[sys.createdBy]).toBe(ctx.userId);
-      expect(updated.fields[sys.modifiedBy]).toBe(ctx.userId);
-      expect((await service.create(moduleApiName, input())).fields[sys.owner]).toBe(ctx.userId);
-      const foreign = await makeService({ ...context(), userId: "foreign-member" });
-      // A known user in another organization must not qualify for this one.
-      await foreign.create(moduleApiName, input({ [sys.owner]: "foreign-member" }));
-      await validation(
-        service.create(moduleApiName, input({ [sys.owner]: "foreign-member" })),
-        sys.owner,
-      );
-      await validation(
-        service.update(moduleApiName, created.id, { [sys.owner]: "foreign-member" }),
-        sys.owner,
-      );
-      const invalidOwners: FieldValue[] = [null, "", 3];
-      if (ownerInvalidConnectedReference) invalidOwners.push(ownerInvalidConnectedReference);
-      for (const Owner of invalidOwners) {
-        await validation(service.create(moduleApiName, input({ [sys.owner]: Owner })), sys.owner);
+    it.skipIf(moduleOptional?.limitedOwners)(
+      "creates and updates Owner using organization members, with a context default",
+      async () => {
+        const secondMember = await makeService({ ...ctx, userId: "second-member" });
+        await secondMember.getModule(moduleApiName);
+        const created = await service.create(
+          moduleApiName,
+          input({ [sys.owner]: "second-member" }),
+        );
+        expect(created.fields[sys.owner]).toBe("second-member");
+        expect(created.fields[sys.createdBy]).toBe(ctx.userId);
+        const updated = await service.update(moduleApiName, created.id, {
+          [sys.owner]: ctx.userId,
+        });
+        expect(updated.fields[sys.owner]).toBe(ctx.userId);
+        expect(updated.fields[sys.createdBy]).toBe(ctx.userId);
+        expect(updated.fields[sys.modifiedBy]).toBe(ctx.userId);
+        expect((await service.create(moduleApiName, input())).fields[sys.owner]).toBe(ctx.userId);
+        const elsewhere = context();
+        await (await makeService(elsewhere)).getModule(moduleApiName);
+        const foreign = await makeService({ ...elsewhere, userId: "foreign-member" });
+        // A known user in another organization must not qualify for this one.
+        await foreign.create(moduleApiName, input({ [sys.owner]: "foreign-member" }));
         await validation(
-          service.update(moduleApiName, created.id, { [sys.owner]: Owner }),
+          service.create(moduleApiName, input({ [sys.owner]: "foreign-member" })),
           sys.owner,
         );
-      }
-      expect(await service.get(moduleApiName, created.id)).toEqual(updated);
-      for (const name of [sys.createdBy, sys.modifiedBy])
-        await validation(service.update(moduleApiName, created.id, { [name]: ctx.userId }), name);
-    });
+        await validation(
+          service.update(moduleApiName, created.id, { [sys.owner]: "foreign-member" }),
+          sys.owner,
+        );
+        const invalidOwners: FieldValue[] = [null, "", 3];
+        if (ownerInvalidConnectedReference) invalidOwners.push(ownerInvalidConnectedReference);
+        for (const Owner of invalidOwners) {
+          await validation(service.create(moduleApiName, input({ [sys.owner]: Owner })), sys.owner);
+          await validation(
+            service.update(moduleApiName, created.id, { [sys.owner]: Owner }),
+            sys.owner,
+          );
+        }
+        expect(await service.get(moduleApiName, created.id)).toEqual(updated);
+        for (const name of [sys.createdBy, sys.modifiedBy])
+          await validation(service.update(moduleApiName, created.id, { [name]: ctx.userId }), name);
+      },
+    );
     it("mass updates one eligible field and applies ordinary update validation", async () => {
       const massField = moduleOptional?.massUpdateScenario?.field ?? markerField;
       const massValue = moduleOptional?.massUpdateScenario?.value ?? "Mass Updated";
@@ -701,24 +709,27 @@ export function describeRecordServiceContract(
       expect((await service.get(moduleApiName, first.id)).fields[massField]).toBe(massValue);
     });
 
-    it("changes ownership only to an active organization member", async () => {
-      await makeService({ ...ctx, userId: "batch-owner" });
-      const first = await service.create(moduleApiName, input());
-      const second = await service.create(moduleApiName, input());
-      await service.changeOwner(moduleApiName, [first.id, second.id], "batch-owner");
-      for (const id of [first.id, second.id]) {
-        const record = await service.get(moduleApiName, id);
-        expect(record.fields[sys.owner]).toBe("batch-owner");
-        expect(record.fields[sys.modifiedBy]).toBe(ctx.userId);
-        expect(record.fields[sys.createdBy]).toBe(ctx.userId);
-      }
-      for (const owner of ["unknown-user", ""])
-        await validation(
-          service.changeOwner(moduleApiName, [first.id, second.id], owner),
-          sys.owner,
-        );
-      expect((await service.get(moduleApiName, first.id)).fields[sys.owner]).toBe("batch-owner");
-    });
+    it.skipIf(moduleOptional?.limitedOwners)(
+      "changes ownership only to an active organization member",
+      async () => {
+        await makeService({ ...ctx, userId: "batch-owner" });
+        const first = await service.create(moduleApiName, input());
+        const second = await service.create(moduleApiName, input());
+        await service.changeOwner(moduleApiName, [first.id, second.id], "batch-owner");
+        for (const id of [first.id, second.id]) {
+          const record = await service.get(moduleApiName, id);
+          expect(record.fields[sys.owner]).toBe("batch-owner");
+          expect(record.fields[sys.modifiedBy]).toBe(ctx.userId);
+          expect(record.fields[sys.createdBy]).toBe(ctx.userId);
+        }
+        for (const owner of ["unknown-user", ""])
+          await validation(
+            service.changeOwner(moduleApiName, [first.id, second.id], owner),
+            sys.owner,
+          );
+        expect((await service.get(moduleApiName, first.id)).fields[sys.owner]).toBe("batch-owner");
+      },
+    );
 
     if (moduleOptional?.lockedRecords) {
       const lockedField = moduleOptional.lockedRecords.field;

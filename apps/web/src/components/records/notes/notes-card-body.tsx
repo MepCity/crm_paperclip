@@ -1,12 +1,14 @@
 "use client";
 
-import { ATTACHMENT_PARENT_MODULES } from "@crm/core/attachments/modules";
+import { isAttachmentParent } from "@crm/core/attachments/modules";
 import { isAppError } from "@crm/core/errors";
 import type { Criteria, FieldValue, ModuleApiName, RecordData } from "@crm/core/records";
+import { MADE_NAME_FIELD } from "@crm/core/records/made-modules";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import {
   useAccountChildren,
@@ -42,6 +44,7 @@ const NAME_FIELDS = [
   "Solution_Title",
   "Last_Name",
   "Company",
+  MADE_NAME_FIELD,
 ];
 
 export interface NotesCardBodyProps {
@@ -54,12 +57,12 @@ function text(value: FieldValue | undefined): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
-function parentLabel(module: string, record: RecordData): string {
+function parentLabel(moduleName: string, record: RecordData): string {
   for (const name of NAME_FIELDS) {
     const value = text(record.fields[name]);
-    if (value) return `${module}: ${value}`;
+    if (value) return `${moduleName}: ${value}`;
   }
-  return module;
+  return moduleName;
 }
 
 function toolbar(exec: (command: string, value?: string, text?: string) => void) {
@@ -127,9 +130,10 @@ function NotesPageLoader({
 }
 
 export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesCardBodyProps) {
-  const canAttach = ATTACHMENT_PARENT_MODULES.includes(parentModule);
+  const canAttach = isAttachmentParent(parentModule);
   const copy = useUtilityLabel();
   const t = useStableTranslations();
+  const display = useMetadataDisplayAdapter();
   const views = useViews("Notes");
   const userNames = useUserNames();
   const viewId = useMemo(
@@ -230,7 +234,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
   const hasMore =
     pageCount === 1 ? page1MoreRecords : Boolean(extraPages.get(pageCount)?.moreRecords);
   const items = useMemo<NoteListItem[]>(() => {
-    const label = parentLabel(parentModule, parentRecord);
+    const label = parentLabel(display.getModulePlural(parentModule), parentRecord);
     const href = recordPath(parentModule, parentRecord.id);
     return records.map((record) => {
       const at = record.fields.Parent_Id;
@@ -246,7 +250,9 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
         id: record.id,
         title: text(record.fields.Note_Title),
         body: <NoteContent html={text(record.fields.Note_Content) ?? ""} />,
-        parentLabel: under ? [under.title, under.child.name].filter(Boolean).join(": ") : label,
+        parentLabel: under
+          ? [display.getModulePlural(under.title), under.child.name].filter(Boolean).join(": ")
+          : label,
         parentHref: under ? recordPath(under.title, under.child.id) : href,
         createdAt: text(record.fields.Created_Time) ?? new Date(0).toISOString(),
         attachments: (
@@ -257,7 +263,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
         canDelete: true,
       };
     });
-  }, [records, userNames, parentModule, parentRecord, recordPath, uploadErrors, parents]);
+  }, [records, userNames, parentModule, parentRecord, recordPath, uploadErrors, parents, display]);
 
   const fail = useCallback(
     (e: unknown) => {

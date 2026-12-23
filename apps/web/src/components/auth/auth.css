@@ -1,0 +1,356 @@
+/*
+ * Signed-out pages. The navy, the rounded corners and the type are those of the CRM inside; the
+ * form is a building of the city, so it stands on the street instead of floating in the middle.
+ */
+.auth-page {
+  --auth-street: 4rem;
+  --auth-gutter: clamp(1.25rem, 5vw, 6rem);
+  --auth-ink: var(--color-rail-item-active-text);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  grid-template: "brand" auto "tower" 1fr "street" auto / minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--color-rail-surface);
+  color: var(--auth-ink);
+}
+
+.auth-brand {
+  grid-area: brand;
+  padding: 1.75rem var(--auth-gutter) 7.5rem;
+}
+.auth-brand h1 {
+  /* Optical: the stem of the first letter lines up with the text below. */
+  margin-left: -0.03em;
+  max-width: 14em;
+  font-size: clamp(2.25rem, 1.5rem + 3.2vw, 5.25rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.auth-brand h1[data-size="medium"] {
+  font-size: clamp(1.875rem, 1.25rem + 2.4vw, 3.75rem);
+}
+.auth-brand h1[data-size="long"] {
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.75rem);
+  line-height: 1.1;
+}
+.auth-brand p {
+  max-width: 28em;
+  margin-top: 0.875rem;
+  color: var(--color-rail-text);
+  font-size: clamp(1rem, 0.9rem + 0.45vw, 1.3125rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* The city stands on the white building below it on narrow screens and on the street on wide ones. */
+.auth-city {
+  position: relative;
+  z-index: -1;
+  grid-area: brand;
+  align-self: end;
+  width: 100%;
+  height: 7rem;
+}
+.auth-city-back {
+  fill: color-mix(in srgb, var(--color-rail-surface), var(--color-rail-surface-raised) 38%);
+}
+.auth-city-front {
+  fill: var(--color-rail-surface-raised);
+}
+.auth-city-dark {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-rail-surface-raised), var(--color-rail-surface) 45%);
+  stroke-width: 16;
+}
+.auth-city-lit [data-tone="pale"] {
+  fill: var(--color-rail-text);
+}
+.auth-city-lit [data-tone="blue"] {
+  fill: var(--color-accent-blue);
+}
+.auth-city-lit [data-tone="amber"] {
+  fill: var(--color-accent-yellow);
+}
+.auth-city-lit [data-tone="green"] {
+  fill: var(--color-monogram);
+}
+.auth-city-lit [data-tone="orange"] {
+  fill: var(--color-accent-orange);
+}
+.auth-city-line,
+.auth-city-flow {
+  fill: none;
+  stroke: var(--color-accent-blue);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+.auth-city-flow {
+  stroke: var(--auth-ink);
+  stroke-dasharray: 0.8 3.2;
+  opacity: 0;
+}
+.auth-city-joint {
+  fill: var(--color-rail-surface);
+  stroke: var(--color-accent-blue);
+  stroke-width: 5;
+}
+
+.auth-tower {
+  grid-area: tower;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.auth-room {
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: 2rem var(--auth-gutter) 2.25rem;
+}
+.auth-facade {
+  display: none;
+}
+.auth-street {
+  grid-area: street;
+  display: flex;
+  align-items: center;
+  min-height: var(--auth-street);
+  padding: 0.5rem var(--auth-gutter);
+  background: color-mix(in srgb, var(--color-rail-surface), var(--color-text-strong) 32%);
+}
+
+/* The form becomes a building of its own width, standing on the street. */
+@media (min-width: 40rem) {
+  .auth-page {
+    grid-template: "brand" auto "tower" 1fr "street" auto / minmax(0, 1fr);
+  }
+  .auth-brand {
+    justify-self: center;
+    width: min(27.5rem, 100%);
+    padding: 3.5rem 0 2.5rem;
+  }
+  .auth-city {
+    grid-area: tower;
+    height: min(26rem, 60%);
+  }
+  .auth-tower {
+    justify-self: center;
+    width: min(27.5rem, 100%);
+    min-height: 34rem;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+  .auth-room {
+    padding: 2.5rem 2.5rem 2rem;
+  }
+  /* The floors between the form and the street: as many whole rows of windows as fit. */
+  .auth-facade {
+    --auth-window: color-mix(in srgb, var(--color-bg), var(--color-border) 30%);
+    display: block;
+    flex: 1;
+    margin: 0 2.5rem 2rem;
+    background:
+      linear-gradient(to right, var(--auth-window) 1.25rem, transparent 1.25rem) 0 0 /
+      calc((100% + 1.25rem) / 9);
+    mask:
+      linear-gradient(to bottom, black 1.625rem, transparent 1.625rem) 0 0 / 100% 3rem repeat space;
+  }
+}
+
+@media (min-width: 64rem) {
+  .auth-page {
+    /* Brand and form keep to a readable distance on very wide screens; the city goes on. */
+    --auth-side: max(clamp(2.5rem, 7vw, 9rem), calc((100vw - 84rem) / 2));
+    grid-template:
+      "brand tower ." 1fr
+      "street street street" auto / minmax(0, 1fr) 27.5rem var(--auth-side);
+  }
+  .auth-brand {
+    justify-self: start;
+    align-self: start;
+    width: auto;
+    /* On tall screens the name stays level with the top of the form's building. */
+    padding: max(clamp(3rem, 15vh, 10rem), 100dvh - 55.5rem) 3rem 2rem var(--auth-side);
+  }
+  .auth-city {
+    grid-area: 1 / 1 / 2 / -1;
+    height: min(56dvh, 46rem);
+  }
+  .auth-tower {
+    justify-self: stretch;
+    align-self: end;
+    width: auto;
+    min-height: min(82dvh, 54rem);
+  }
+  .auth-street {
+    padding-inline: var(--auth-side);
+  }
+}
+
+/* Inside the building. */
+.auth-title {
+  margin-bottom: 1.5rem;
+}
+.auth-title h2 {
+  color: var(--color-rail-surface);
+  font-size: 1.75rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.auth-title p {
+  margin-top: 0.5rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+}
+.auth-form .auth-submit {
+  width: 100%;
+  min-height: 2.75rem;
+  height: auto;
+  margin-top: 0.25rem;
+  font-size: var(--text-lg);
+  white-space: normal;
+}
+.auth-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.auth-note {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.auth-aside {
+  margin-top: 1.5rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.auth-aside p + p {
+  margin-top: 0.5rem;
+}
+.auth-page .auth-link {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+.auth-text {
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  line-height: 1.55;
+}
+.auth-text + .auth-text {
+  margin-top: 0.75rem;
+}
+
+.auth-language {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.auth-language button {
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-rail-text);
+  font-size: var(--text-md);
+  outline: none;
+}
+.auth-language button:hover {
+  color: var(--auth-ink);
+}
+.auth-language button[aria-pressed="true"] {
+  border-color: var(--color-rail-border);
+  background: var(--color-rail-item-active);
+  color: var(--auth-ink);
+  font-weight: var(--font-weight-semibold);
+}
+.auth-language button:focus-visible {
+  outline: 2px solid var(--auth-ink);
+  outline-offset: 2px;
+}
+
+/* One entrance: the line is laid through the city and the lights come on along it. */
+@media (prefers-reduced-motion: no-preference) {
+  .auth-city-line {
+    stroke-dasharray: 100;
+    animation: auth-line 1.3s cubic-bezier(0.5, 0, 0.2, 1) backwards;
+  }
+  .auth-city-lit rect {
+    animation: auth-light 260ms ease-out backwards;
+  }
+  .auth-city-joint {
+    animation: auth-light 260ms 1.1s ease-out backwards;
+  }
+  /* While the server checks the password, the line carries it to the door. */
+  .auth-page:has(.auth-submit[data-pending]) .auth-city-flow {
+    opacity: 1;
+    animation: auth-flow 700ms linear infinite;
+  }
+}
+@keyframes auth-line {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes auth-light {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes auth-flow {
+  from {
+    stroke-dashoffset: 4;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .auth-brand p,
+  .auth-language button {
+    color: var(--auth-ink);
+  }
+  .auth-title p,
+  .auth-aside {
+    color: var(--color-text);
+  }
+}
+@media (forced-colors: active) {
+  .auth-city,
+  .auth-facade {
+    display: none;
+  }
+  .auth-tower,
+  .auth-submit {
+    border: 1px solid;
+  }
+  .auth-language button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+@media print {
+  .auth-city,
+  .auth-street {
+    display: none;
+  }
+}

@@ -1,5 +1,11 @@
-import type { FieldValue, RecordData, RecordInput, RecordWriteOptions } from "../contract";
-
+import type { BookingCalendar, BookingPreferences } from "../booking";
+import type {
+  FieldValue,
+  PicklistOption,
+  RecordData,
+  RecordInput,
+  RecordWriteOptions,
+} from "../contract";
 import type { Tag } from "../tags";
 import type { TaxDefinition } from "../tax";
 
@@ -28,8 +34,35 @@ export interface FixtureHookContext {
   taxes?: () => readonly TaxDefinition[];
   /** Products a price book is limited to; none means every product. */
   priceBookProducts?: (bookId: string) => readonly string[];
+  /** The options a pick list has now, with what the organization made of them. */
+  fieldOptions?: (module: string, apiName: string) => readonly PicklistOption[] | undefined;
+  /** What services and appointments are checked against. */
+  booking?: () => BookingRules;
   /** Stored lines this write copies from another record (conversion); taxes and prices stay. */
   copiedLines?: readonly unknown[];
+}
+
+export interface BookingRules {
+  /** Rows of a module for reading only; `moduleStore` copies them for hooks that change rows. */
+  records: (module: string) => ReadonlyMap<string, RecordData>;
+  now: Date;
+  /** Rows of a file, which may tell of work that is already done. */
+  imported: boolean;
+  preferences: BookingPreferences;
+  calendar: BookingCalendar;
+  /** Whether the user still belongs to the organization. */
+  isMember: (userId: string) => boolean;
+}
+
+export function bookingRules(ctx: FixtureHookContext): BookingRules {
+  if (!ctx.booking) throw new Error("This write has no booking rules.");
+  return ctx.booking();
+}
+
+/** What a computed value may depend on besides the record and the clock. */
+export interface ReadSettings {
+  preferences: BookingPreferences;
+  timeZone: string;
 }
 
 export interface FixtureModuleHooks {
@@ -42,7 +75,7 @@ export interface FixtureModuleHooks {
   ) => void;
   /** Required fields that may stay empty for this record's field values. */
   optionalFields?: (fields: Readonly<Record<string, FieldValue>>) => readonly string[];
-  readRecord?: (record: RecordData, now: Date) => RecordData;
+  readRecord?: (record: RecordData, now: Date, settings?: ReadSettings) => RecordData;
   afterWrite?: (
     record: RecordData,
     previous: RecordData | undefined,
