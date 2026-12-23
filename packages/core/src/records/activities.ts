@@ -8,6 +8,7 @@ import type {
   RecordData,
 } from "./contract";
 import { isJsonArray } from "./json";
+import { isMadeModule } from "./made-modules";
 
 export const activityRules: Readonly<Record<string, { kind: ActivityKind; dateField: string }>> = {
   Tasks: { kind: "task", dateField: "Due_Date" },
@@ -28,9 +29,13 @@ export const activityParentModules = new Set([
   "Vendors",
 ]);
 
+/** Whether tasks, meetings and calls can belong to a record of the module. */
+export const isActivityParent = (module: string): boolean =>
+  activityParentModules.has(module) || isMadeModule(module);
+
 /** Shared parent identity matching for activity reads and cascading deletion. */
 export function activityParentIds(module: ModuleApiName, record: RecordData): string[] {
-  return activityParentModules.has(module) ? activityLinkIds(module, record) : [];
+  return isActivityParent(module) ? activityLinkIds(module, record) : [];
 }
 
 /** The records of `module` an activity names in Who_Id / What_Id, whatever the module. */

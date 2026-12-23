@@ -6,6 +6,7 @@ import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "..
 import type { OrgContext } from "../../tenancy/types";
 import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
+import type { MadeModule } from "../made-modules";
 import type { TaxDefinition } from "../tax";
 import type {
   RecordMoves,
@@ -49,6 +50,8 @@ export interface RecordState {
   kanban: Map<string, ModuleKanbanState>;
   /** Fields, layouts, labels and conversion mapping of the organization, by module. */
   customization: ReadonlyMap<string, StoredCustomization>;
+  /** Modules the administrators made, by API name; a deleted one stays as a tombstone. */
+  made: ReadonlyMap<string, MadeModule>;
   views: ReadonlyMap<string, CustomView>;
   /** By ISO code; empty until the home currency is confirmed. */
   currencies: ReadonlyMap<string, StoredCurrency>;
@@ -184,6 +187,12 @@ export class FixtureStore {
   }
   set customization(value) {
     this.current.customization = value;
+  }
+  get made() {
+    return this.current.made;
+  }
+  set made(value) {
+    this.current.made = value;
   }
   get views() {
     return this.current.views;

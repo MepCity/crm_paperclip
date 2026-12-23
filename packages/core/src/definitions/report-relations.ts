@@ -1,4 +1,5 @@
 import type { Criteria, FieldDefinition } from "../records/contract";
+import { isMadeModule } from "../records/made-modules";
 
 /** Record modules a report can be built on, by the record service's API name. */
 export const REPORT_MODULES = [
@@ -31,7 +32,8 @@ export const REPORT_JOIN_LINKS: Readonly<Record<string, readonly string[]>> = {
   Contact_Roles: ["Deal", "Contact"],
 };
 const RELATED_MODULES: readonly string[] = [...REPORT_MODULES, ...Object.keys(REPORT_JOIN_LINKS)];
-export const isRelatedReportModule = (module: string) => RELATED_MODULES.includes(module);
+export const isRelatedReportModule = (module: string) =>
+  RELATED_MODULES.includes(module) || isMadeModule(module);
 
 /** As the reference CRM limits them. */
 export const MAX_PARENT_RELATIONS = 5;

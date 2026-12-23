@@ -38,6 +38,8 @@
     "./attachments": "./src/attachments/index.ts",
     "./attachments/modules": "./src/attachments/modules.ts",
     "./records": "./src/records/index.ts",
+    "./records/made-modules": "./src/records/made-modules.ts",
+    "./records/made": "./src/records/fixture/made/index.ts",
     "./records/currency-service": "./src/records/fixture/currency-service.ts",
     "./records/line-items": "./src/records/line-items.ts",
     "./records/tax": "./src/records/tax.ts",

@@ -1,5 +1,6 @@
 import { ValidationError } from "../errors";
 import type { FieldValue, RelatedFilterModule, RelatedModuleFilter } from "./contract";
+import { isMadeModule } from "./made-modules";
 
 export const MAX_RELATED_MODULE_FILTERS = 3;
 export const MAX_RELATED_MODULE_CRITERIA = 5;
@@ -165,6 +166,12 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
     TASKS,
   ],
 };
+
+/** A made module holds what every record can hold. */
+export const relatedFilterRowsOf = (module: string): readonly RelatedFilterRow[] =>
+  (Object.hasOwn(relatedFilterRows, module)
+    ? relatedFilterRows[module]
+    : isMadeModule(module) && RECORD_ROWS) || [];
 
 /** The records of `parentModule` that one link field of a child names. */
 export function relatedParentIds(parentModule: string, value: FieldValue | undefined): string[] {

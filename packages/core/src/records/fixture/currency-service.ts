@@ -15,9 +15,9 @@ import {
   type StoredCurrency,
   SYSTEM_FIELD_PREFIX,
 } from "../currencies";
+import { moduleBundleOf, moduleNamesOf } from "./made/store";
 import { fixtureSchemaCoordinator } from "./metadata-projection";
 import { openRecordStore, readyStore } from "./open-store";
-import { fixtureModules } from "./registry";
 import type { FixtureStore } from "./store";
 
 /** Documents with line items and taxes stay in the home currency. */
@@ -248,7 +248,8 @@ export class CurrencyService {
       displayValue: code,
       storedValue: code,
     }));
-    for (const [module, bundle] of Object.entries(fixtureModules)) {
+    for (const module of moduleNamesOf(store.made)) {
+      const bundle = moduleBundleOf(store.made, module);
       if (
         bundle.childModule ||
         bundle.readOnly ||

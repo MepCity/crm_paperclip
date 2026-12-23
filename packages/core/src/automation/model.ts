@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FieldDefinition } from "../records/contract";
+import { isMadeModule, type MadeModuleName } from "../records/made-modules";
 import { criteriaFromPattern, type RuleCriteria } from "./pattern";
 
 /** Record modules a rule can watch, by the API name the record service uses. */
@@ -22,25 +23,31 @@ export const AUTOMATION_MODULES = [
   "Cases",
   "Solutions",
 ] as const;
-export type AutomationModule = (typeof AUTOMATION_MODULES)[number];
+export type AutomationModule = (typeof AUTOMATION_MODULES)[number] | MadeModuleName;
+/** Whether rules can watch the module; that the organization has it, its record service says. */
+export const isAutomationModule = (module: unknown): module is AutomationModule =>
+  typeof module === "string" &&
+  ((AUTOMATION_MODULES as readonly string[]).includes(module) || isMadeModule(module));
+export const automationModuleSchema = z.custom<AutomationModule>(isAutomationModule);
 
+const TASK_PARENT_FIELD: Readonly<Record<string, "Who_Id" | "What_Id">> = {
+  Leads: "Who_Id",
+  Contacts: "Who_Id",
+  Accounts: "What_Id",
+  Deals: "What_Id",
+  Products: "What_Id",
+  Quotes: "What_Id",
+  Sales_Orders: "What_Id",
+  Purchase_Orders: "What_Id",
+  Invoices: "What_Id",
+  Vendors: "What_Id",
+  Campaigns: "What_Id",
+  Cases: "What_Id",
+  Solutions: "What_Id",
+};
 /** Tasks are not made for tasks, and an activity cannot be the parent of a task. */
-export const TASK_PARENT_FIELD: Readonly<Partial<Record<AutomationModule, "Who_Id" | "What_Id">>> =
-  {
-    Leads: "Who_Id",
-    Contacts: "Who_Id",
-    Accounts: "What_Id",
-    Deals: "What_Id",
-    Products: "What_Id",
-    Quotes: "What_Id",
-    Sales_Orders: "What_Id",
-    Purchase_Orders: "What_Id",
-    Invoices: "What_Id",
-    Vendors: "What_Id",
-    Campaigns: "What_Id",
-    Cases: "What_Id",
-    Solutions: "What_Id",
-  };
+export const taskParentField = (module: string): "Who_Id" | "What_Id" | undefined =>
+  isMadeModule(module) ? "What_Id" : TASK_PARENT_FIELD[module];
 
 const id = z.string().min(1).max(64);
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -197,7 +204,7 @@ const branchSchema = z
   });
 
 export const workflowInputSchema = z.object({
-  module: z.enum(AUTOMATION_MODULES),
+  module: automationModuleSchema,
   name: text(120),
   description: z.string().trim().max(4000),
   active: z.boolean(),
@@ -206,7 +213,7 @@ export const workflowInputSchema = z.object({
 });
 
 export const assignmentInputSchema = z.object({
-  module: z.enum(AUTOMATION_MODULES),
+  module: automationModuleSchema,
   name: text(255),
   description: z.string().trim().max(4000),
   active: z.boolean(),
