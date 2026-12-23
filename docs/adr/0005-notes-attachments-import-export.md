@@ -235,10 +235,26 @@ mutation/checkpoint idempotency contract are explicitly deferred until ADR 0002
 (MEP-40), under a separately reviewed follow-up. Do not run a worker over fixture
 maps or describe process memory as durable storage.
 
+**Amendment (2026-12-23), durable history.** The transfer still runs inside its
+request, but its history does not depend on the process any more:
+
+- Jobs, row results and the ids Undo deletes are in PostgreSQL (`transfer_imports`,
+  `transfer_exports`, ADR 0020). A job whose process died is shown as failed, reason
+  "interrupted"; it is not continued.
+- Export files lie in `MEP_EXPORTS_DIR`, by default `exports` next to the attachments,
+  as `<organization>/<export>.csv.gz`; a file gets that name only once it is complete.
+  The budget of 256 MB and the seven days are unchanged. A download checks the
+  permission and the fields again.
+- The history says why a file is gone: dropped for newer ones, missing on the server,
+  or erased after a permanent deletion (ADR 0033). It then offers a new export instead
+  of a download.
+- The automation runtime removes expired jobs and files every minute, and files of
+  organizations that no longer exist about every ten.
+
 Configurable initial budgets are decimal 25 MB per input file, 500 columns and
 5,000 import data rows excluding the header. Export permits 200,000 rows
 of a view (as in the reference for CSV) and at most 500 selected IDs; the rows are
-written in turns with other requests and the file is kept compressed in memory, the
+written in turns with other requests and the file is kept compressed on disk, the
 oldest files going first once an organization's files pass 256 MB. Exact boundaries pass; one over fails with
 an explicit code and no silent truncation. Input budgets and malformed CSV fail
 preflight before any write; an oversized export has a failed job and no file.
@@ -267,8 +283,8 @@ matches fail rather than choosing one target.
 
 Uploads are scoped to organization and initiating user for 30 minutes, with five
 pending uploads per organization (oldest evicted). Consumed uploads are removed.
-History and export bodies live in organization-scoped process memory for seven
-days, newest first, and are lost on restart. Cleanup occurs on access. Persist
+History and export files are kept for seven days, newest first (amended below:
+they survive a restart). Persist
 only safe row numbers, field names/codes and aggregate counters in job results;
 public result rows contain only skipped/error outcomes, never raw cell values.
 Undo deletes only IDs created by that import through `RecordService`, rechecks
@@ -341,8 +357,7 @@ page titles follow the interface language. No customer values are included in fi
 - Runner and durable idempotency: deferred until ADR 0002; no automatic recovery.
 - Snapshot: best effort accepted. Export permission: current read permission;
   separate export profiles await the permissions module.
-- Retention: seven days in process memory accepted, including undo eligibility;
-  durable audit retention is deferred with persistent storage.
+- Retention: seven days, including undo eligibility, in durable storage (amended below).
 
 ## Consequences and acceptance work after approval
 

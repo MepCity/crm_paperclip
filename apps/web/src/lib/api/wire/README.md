@@ -271,7 +271,11 @@ not imitated. Operations live in `wire/transfer.ts` (`transferOperations`).
   `bad_encoding`, `upload_expired`, `mapping_duplicate_field`, `mapping_missing_required`,
   `mapping_system_field`, `match_field_required`, `invalid_match_field`,
   `export_too_large`, `field_not_allowed`, `not_undoable`. Row codes appear inside jobs.
-- The service is one process-local instance (`getTransferService`); history is lost on restart.
+- `ExportJob.scope` is `{ kind: "selected", count }` or `{ kind: "view", id, name, … }`; the client words
+  it. `ExportJob.file` says whether there is something to download (`stored`) or why not. A job is
+  `running` until its result is stored; one whose server stopped becomes `failed` / `interrupted`.
+- History and files are stored (ADR 0020, ADR 0005 §3); only an uploaded file that waits for its
+  import is in the memory of the process.
 - Client: `createHttpTransferClient(orgSlug)` (`TransferClient`) and the `useTransferClient`,
   `useImportHistory`, `useExportHistory` hooks.
 

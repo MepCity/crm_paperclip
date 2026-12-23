@@ -86,6 +86,21 @@ rules of deletion.
 5. Everything is deleted for good except reports, which go to the deleted reports like everywhere else.
    `admin_tool_deletions` keeps the history by feature and time; the audit log gets an entry too.
 
+### Imports and exports of the last seven days
+
+Their history and the export files (ADR 0005 §3, ADR 0020) are copies next to the records, so:
+
+- **Permanent deletion** (one record, or emptying the bin) removes the stored export files of the
+  modules concerned: a file is not searched for the record, it goes as a whole. The names of deleted
+  records can still stand in files of *other* modules that referred to them, and in an export that
+  was running at that moment, for at most seven days. Backups keep them for the same time.
+- The history itself holds no cell of a file: row numbers, field names, codes and record ids, the name
+  of the uploaded file, and people by id only. Their names are looked up when the history is shown.
+- **Organization:** the rows go with it (`ON DELETE CASCADE`), its files within seven days. The
+  application itself deletes neither organizations nor users today.
+- **Backup** does not contain the history or the files, and the storage page does not count them, as
+  with the backups themselves.
+
 ## Consequences
 
 - "Last used" of a workflow rule is its last run; of a view or report the last time anybody opened it.
