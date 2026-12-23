@@ -1,5 +1,6 @@
+import { createStandardManagerUser } from "@crm/core/testing";
 import type { Page } from "@playwright/test";
-import { signUpNewUser } from "./support/auth";
+import { signIn, signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
 import { money } from "./support/line-items";
 import { createOrganization } from "./support/org";
@@ -149,4 +150,172 @@ test("an administrator edits the taxes and a product offers them", async ({ page
   await open(page, org.slug, "Products", "Product");
   await page.getByRole("button", { name: /^Tax\b/ }).click();
   await expect(page.getByText("Reduced - 8 %")).toBeVisible();
+});
+
+test("a restricted member and another organization get no stock module they may not use", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const api = (client: Page, slug: string) => {
+    const headers = { "X-CRM-ORG": slug, Origin: new URL(client.url()).origin };
+    return async (method: string, path: string, data?: unknown) => {
+      const response = await client.request.fetch(`/crm/${path}`, { method, headers, data });
+      return { status: response.status(), text: await response.text() };
+    };
+  };
+  const admin = api(page, org.slug);
+  const create = async (call: typeof admin, module: string, fields: unknown) => {
+    const { status, text: body } = await call("POST", `v2.2/${module}`, { data: [fields] });
+    expect(status, body).toBeLessThan(300);
+    return (JSON.parse(body) as { data: { details: { id: string } }[] }).data[0]?.details.id ?? "";
+  };
+  const document = async (call: typeof admin, module: string, items: string) => {
+    const account = await create(call, "Accounts", { Account_Name: "ZZ guarded buyer" });
+    const product = await create(call, "Products", { Product_Name: "ZZ part", Unit_Price: 5 });
+    return create(call, module, {
+      Subject: "ZZ guarded",
+      Account_Name: { id: account },
+      [items]: [{ Product_Name: { module: "Products", id: product }, Quantity: 1, List_Price: 5 }],
+    });
+  };
+  const vendor = await create(admin, "Vendors", { Vendor_Name: "ZZ guarded vendor" });
+  const order = await document(admin, "Sales_Orders", "Ordered_Items");
+  const quote = await document(admin, "Quotes", "Quoted_Items");
+
+  const profiles = JSON.parse((await admin("GET", "v9/settings/profiles")).text).profiles as {
+    id: string;
+    kind: string;
+  }[];
+  const path = `v9/settings/profiles/${profiles.find((one) => one.kind === "standard")?.id}`;
+  const { permissions } = JSON.parse((await admin("GET", path)).text).profile;
+  permissions.modules.Vendors = { view: false, create: false, edit: false, delete: false };
+  permissions.modules.Sales_Orders = { view: true, create: false, edit: false, delete: false };
+  permissions.exportModules = permissions.exportModules.filter(
+    (module: string) => !["Vendors", "Sales_Orders"].includes(module),
+  );
+  expect((await admin("PUT", path, { permissions })).status).toBe(200);
+
+  const member = await createStandardManagerUser(org.slug);
+  const context = await browser.newContext();
+  const user = await context.newPage();
+  const strangerContext = await browser.newContext();
+  const stranger = await strangerContext.newPage();
+  try {
+    await signIn(user, member);
+    const call = api(user, org.slug);
+    const own = await document(call, "Quotes", "Quoted_Items");
+    const taxes = { taxes: [{ name: "Vat", percentage: 1 }] };
+    const status = async (...request: Parameters<typeof call>) => (await call(...request)).status;
+    expect({
+      vendor: await status("GET", `v2.2/Vendors/${vendor}`),
+      vendors: await status("POST", "v2.2/Vendors/bulk", { view_id: "", page: 1, per_page: 10 }),
+      othersOrder: await status("GET", `v2.2/Sales_Orders/${order}`),
+      othersQuote: await status("POST", `v2.2/Quotes/${quote}/actions/convert?target=Sales_Orders`),
+      ownQuote: await status("POST", `v2.2/Quotes/${own}/actions/convert?target=Sales_Orders`),
+      taxes: await status("PUT", "v2.2/org/taxes", taxes),
+      export: await status("POST", "v2.2/Sales_Orders/actions/export", { fields: "all" }),
+    }).toEqual({
+      vendor: 403,
+      vendors: 403,
+      othersOrder: 404,
+      othersQuote: 404,
+      ownQuote: 403,
+      taxes: 403,
+      export: 403,
+    });
+    const found = await call("POST", "v2.2/actions/search", { query: { text: "ZZ guarded" } });
+    expect(found.status, found.text).toBe(200);
+    expect(found.text).not.toContain(vendor);
+    expect(found.text).not.toContain(order);
+
+    await user.goto(`/crm/${org.slug}/tab/Quotes/${own}`);
+    await user.getByRole("button", { name: "Convert" }).first().click();
+    await expect(user.getByRole("menuitem", { name: "Invoice", exact: true })).toBeVisible();
+    await expect(user.getByRole("menuitem", { name: "Sales Order", exact: true })).toHaveCount(0);
+    await user.goto(moduleListDefaultPath(org.slug, "Vendors"));
+    await expect(user.getByTestId("access-denied")).toBeVisible();
+    await expect(user.getByRole("link", { name: "Vendors", exact: true })).toHaveCount(0);
+    await user.goto(`/crm/${org.slug}/tab/SalesOrders/${order}/print`);
+    await expect(user.locator("body")).not.toContainText("ZZ guarded");
+    await user.goto(`/crm/${org.slug}/settings/taxes`);
+    await expect(user.getByRole("button", { name: "Add tax" })).toHaveCount(0);
+
+    await signUpNewUser(stranger);
+    const other = api(stranger, (await createOrganization(stranger)).slug);
+    expect((await other("GET", `v2.2/Vendors/${vendor}`)).status).toBe(404);
+    expect((await other("GET", `v2.2/Sales_Orders/${order}`)).status).toBe(404);
+    expect(
+      (await other("POST", `v2.2/Sales_Orders/${order}/actions/convert?target=Invoices`)).status,
+    ).toBe(404);
+    const outside = api(stranger, org.slug);
+    expect((await outside("GET", "v2.2/org/taxes")).status).toBeGreaterThanOrEqual(400);
+    expect((await outside("PUT", "v2.2/org/taxes", taxes)).status).toBeGreaterThanOrEqual(400);
+  } finally {
+    await context.close();
+    await strangerContext.close();
+  }
+});
+
+test("orders and price books come in from a CSV file, and a rule acts on an order", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const importCsv = async (tab: string, body: string) => {
+    await page.goto(`/crm/${org.slug}/tab/${tab}/import`);
+    await expect(page.getByRole("heading", { name: /^Import / }).first()).toBeVisible();
+    await page
+      .getByTestId("csv-input")
+      .setInputFiles({ name: "stock.csv", mimeType: "text/csv", buffer: Buffer.from(body) });
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("radio", { name: /Add as new/ }).check({ force: true });
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(page.getByTestId("count-added")).toHaveText("1", { timeout: 15_000 });
+    await expect(page.getByTestId("count-failed")).toHaveText("0");
+  };
+  await importCsv("Vendors", "Vendor Name,Email\nZZ csv vendor,v@example.test\n");
+  await importCsv("PriceBooks", "Price Book Name,Active,Pricing Model\nZZ csv book,true,Flat\n");
+  await importCsv(
+    "PurchaseOrders",
+    "Subject,Vendor Name,Status\nZZ csv order,ZZ csv vendor,Created\n",
+  );
+
+  await page.goto(`/crm/${org.slug}/settings/workflow-rules`);
+  await page.getByRole("button", { name: "Create Rule", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Module" }).selectOption("Sales_Orders");
+  await dialog.getByRole("textbox", { name: "Rule Name" }).fill("Large orders");
+  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  const condition = page.getByRole("region", { name: "Condition 1", exact: true });
+  await condition.getByRole("radio", { name: "Records matching certain conditions" }).check();
+  await condition.getByRole("combobox", { name: "Field 1" }).selectOption("Grand_Total");
+  await condition
+    .getByRole("combobox", { name: "Operator 1" })
+    .selectOption({ label: "is greater than" });
+  await condition.getByLabel("Value 1").fill("100");
+  await condition
+    .getByRole("combobox", { name: "Instant actions: + Add action" })
+    .selectOption("field_update");
+  await condition.getByRole("combobox", { name: "Field", exact: true }).selectOption("Description");
+  await condition.getByRole("textbox", { name: "Value", exact: true }).fill("Set by the rule");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/workflow-rules\/[0-9a-f-]{36}$/);
+
+  for (const [subject, quantity, described] of [
+    ["ZZ small", "1", false],
+    ["ZZ large", "20", true],
+  ] as const) {
+    await open(page, org.slug, "SalesOrders", "Sales Order");
+    await text(page, "Subject").fill(subject);
+    await pickFirst(page, "Account Name");
+    await addLine(page, 1, quantity, "10");
+    await save(page, org.slug, "SalesOrders");
+    await expect(page.getByRole("heading", { name: subject })).toBeVisible();
+    await expect(page.getByText("Set by the rule")).toHaveCount(described ? 1 : 0);
+  }
 });
