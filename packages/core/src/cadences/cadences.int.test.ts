@@ -1,10 +1,10 @@
 import { schema } from "@crm/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import type { AccessSnapshot } from "../access/types";
 import { getDb } from "../database";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
-import { fence, InMemoryJobQueue } from "../jobs";
+import { fence, HandlerRegistry, InMemoryJobQueue, Worker } from "../jobs";
 import type { MailRepository } from "../mail";
 import type { RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
@@ -1875,5 +1875,71 @@ describe("cadences backend integration", () => {
       endDate: "2020-01-02",
     });
     expect(pastReport.summary.enrolled).toBe(0);
+  });
+});
+
+describe("a database that fails a cadence step", () => {
+  it("keeps the enrollment going and makes the task once, later", async () => {
+    const { ctx } = await createTestOrganization();
+    const service = createCadenceService();
+    const records = createFixtureRecordService(ctx);
+    const lead = await records.create("Leads", { Last_Name: "Lead", Company: "Mep" });
+    const cadence = await service.createCadence(ctx, { name: "Database", module: "Leads" });
+    await service.updateCadenceDraft(ctx, cadence.id, {
+      steps: [
+        {
+          id: "step-db",
+          kind: "task",
+          delay: { amount: 0, unit: "minutes" },
+          subject: "Task",
+          priority: "Normal",
+          dueOffsetDays: 0,
+        },
+      ],
+    });
+    await service.publish(ctx, cadence.id);
+    const enrollment = await service.enrollRecord(ctx, {
+      cadenceId: cadence.id,
+      recordModule: "Leads",
+      recordId: lead.id,
+    });
+    let down = true;
+    let made = 0;
+    const create = records.create.bind(records);
+    records.create = async (...input) => {
+      if (down) await getDb().execute(sql`SELECT * FROM no_such_table`);
+      made++;
+      return create(...input);
+    };
+    let now = Date.now() + 60_000;
+    const catalog = createCadenceJobCatalog();
+    const queue = new InMemoryJobQueue(catalog, () => now);
+    await sweepDueEnrollments(ctx, { jobQueue: queue, deps: makeCadenceDeps(records) });
+    const worker = new Worker({
+      queue,
+      catalog,
+      workerId: "cadence-db",
+      pollMs: 20,
+      handlers: new HandlerRegistry([
+        createCadenceStepHandler(makeCadenceDeps(records, { jobQueue: queue })),
+      ]),
+    });
+    const state = async () => {
+      const [row] = await getDb()
+        .select()
+        .from(schema.cadenceEnrollments)
+        .where(eq(schema.cadenceEnrollments.id, enrollment.id));
+      return row?.state;
+    };
+    const deferred = vi.spyOn(queue, "fail");
+    worker.start();
+    await expect.poll(() => deferred.mock.calls.length).toBeGreaterThan(0);
+    expect(deferred.mock.calls[0]?.[1]).toEqual({ code: "database_unavailable", retryable: true });
+    expect(await state()).toBe("active");
+    down = false;
+    now += 60_000;
+    await expect.poll(state).toBe("completed");
+    expect(made).toBe(1);
+    await worker.stop();
   });
 });

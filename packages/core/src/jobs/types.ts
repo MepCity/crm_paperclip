@@ -113,8 +113,25 @@ export class JobExecutionError extends Error {
     super("Job execution failed", { cause });
   }
 }
-/** How long a job waits after the database failed it. */
-export const DATABASE_RETRY_MS = 30_000;
+/**
+ * Failures that are not the job's: the database was away or behind the code, or this worker is
+ * older than the job. No attempt is used up; the wait doubles from 30 seconds up to the cap.
+ */
+const DEFERRED_CAPS: Partial<Record<JobErrorCode, number>> = {
+  database_unavailable: 3_600_000,
+  handler_missing: 300_000,
+};
+const FIRST_WAIT_MS = 30_000;
+/** Undefined for every other failure. `last` is what the job's row still says about the one before. */
+export function deferredDelay(
+  code: JobErrorCode,
+  last: { code: string | null; runAt: number; errorAt: number | null },
+): number | undefined {
+  const cap = DEFERRED_CAPS[code];
+  if (cap === undefined) return undefined;
+  const before = last.code === code && last.errorAt !== null ? last.runAt - last.errorAt : 0;
+  return Math.min(cap, Math.max(FIRST_WAIT_MS, Math.round(before / 1000) * 2000));
+}
 export function safeFailure(error: unknown): JobFailure {
   if (error instanceof JobExecutionError) {
     const result = z
@@ -130,7 +147,13 @@ export function safeFailure(error: unknown): JobFailure {
         code,
         retryable:
           retryable &&
-          ["transient", "rate_limited", "lease_expired", "database_unavailable"].includes(code),
+          [
+            "transient",
+            "rate_limited",
+            "lease_expired",
+            "database_unavailable",
+            "handler_missing",
+          ].includes(code),
         ...(retryAfter === undefined ? {} : { retryAfter }),
       };
     }

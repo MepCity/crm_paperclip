@@ -1,14 +1,23 @@
-import { isDatabaseFailure } from "../database-failure";
+import { databaseFailureCode, isDatabaseFailure } from "../database-failure";
 import {
   fence,
   type Job,
   type JobCatalog,
   JobContractError,
   JobExecutionError,
+  type JobFailure,
   type JobFence,
   type JobQueue,
   safeFailure,
 } from "./types";
+
+/** How a thrown value counts against its job. */
+export function jobFailure(error: unknown): JobFailure {
+  if (error instanceof JobContractError) return { code: "invalid_payload", retryable: false };
+  return isDatabaseFailure(error)
+    ? { code: "database_unavailable", retryable: true }
+    : safeFailure(error);
+}
 
 export interface HandlerContext {
   readonly organizationId: string;
@@ -57,6 +66,13 @@ export class InMemoryMailboxGate implements JobGate {
     };
   }
 }
+export type WorkerEvent =
+  | "queue_unavailable"
+  | "ownership_lost"
+  | "forced_stop"
+  | "job_failed"
+  /** A job waits and uses up no attempt; the detail names it and says why, for the operator. */
+  | "job_deferred";
 export interface WorkerOptions {
   queue: JobQueue;
   catalog: JobCatalog;
@@ -70,7 +86,7 @@ export interface WorkerOptions {
   gate?: JobGate;
   cleanup?: () => void | Promise<void>;
   /** Safe classifications only; raw thrown values never leave the worker. */
-  onEvent?: (event: "queue_unavailable" | "ownership_lost" | "forced_stop" | "job_failed") => void;
+  onEvent?: (event: WorkerEvent, detail?: string) => void;
 }
 
 export class Worker {
@@ -121,9 +137,9 @@ export class Worker {
     if (this.loop || this.stopping) throw new Error("Worker already started or stopped");
     this.loop = this.poll();
   }
-  private event(event: "queue_unavailable" | "ownership_lost" | "forced_stop" | "job_failed") {
+  private event(event: WorkerEvent, detail?: string) {
     try {
-      this.options.onEvent?.(event);
+      this.options.onEvent?.(event, detail);
     } catch {
       /* Observers cannot interrupt cleanup. */
     }
@@ -171,7 +187,10 @@ export class Worker {
     const { queue, handlers } = this.options;
     for (const job of (await queue.unsettledFailures?.(20)) ?? []) {
       try {
-        await handlers.get(job.kind, job.payloadVersion)?.onFailed?.(job);
+        const handler = handlers.get(job.kind, job.payloadVersion);
+        // A newer worker may know how to show it; after a day nobody is going to.
+        if (!handler && (job.finishedAt ?? 0) > Date.now() - 86_400_000) continue;
+        await handler?.onFailed?.(job);
         await queue.settle?.(job);
         this.event("job_failed");
       } catch {
@@ -217,12 +236,15 @@ export class Worker {
     controller.signal.addEventListener("abort", () => clearInterval(heartbeat), { once: true });
     const canWrite = () => !lost && !this.forced && !controller.signal.aborted;
     try {
-      this.options.catalog.validate(job.kind, job.payloadVersion, job.payload);
       const handler = this.options.handlers.get(job.kind, job.payloadVersion);
       if (!handler) {
-        await this.options.queue.fail(owned, { code: "handler_missing", retryable: false });
+        // During a rolling update a newer instance queued it: that one, or this one once it is
+        // replaced, does the work.
+        this.event("job_deferred", `${job.kind}@${job.payloadVersion} ${job.id} handler_missing`);
+        await this.options.queue.fail(owned, { code: "handler_missing", retryable: true });
         return;
       }
+      this.options.catalog.validate(job.kind, job.payloadVersion, job.payload);
       const context: HandlerContext = {
         organizationId: job.organizationId,
         job,
@@ -253,15 +275,9 @@ export class Worker {
       await handler.run(context);
       if (canWrite() && !(await this.options.queue.succeed(owned))) lose();
     } catch (error) {
-      if (canWrite())
-        await this.options.queue.fail(
-          owned,
-          error instanceof JobContractError
-            ? { code: "invalid_payload", retryable: false }
-            : isDatabaseFailure(error)
-              ? { code: "database_unavailable", retryable: true }
-              : safeFailure(error),
-        );
+      const database = databaseFailureCode(error);
+      if (database) this.event("job_deferred", `${job.kind} ${job.id} database ${database}`);
+      if (canWrite()) await this.options.queue.fail(owned, jobFailure(error));
     } finally {
       clearInterval(heartbeat);
       await release?.();
