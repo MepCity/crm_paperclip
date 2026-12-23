@@ -101,7 +101,13 @@ describe("SetupScreen", () => {
     render(
       <PermissionsProvider
         permissions={
-          { modules: {}, tools: {}, features: {}, admin } as unknown as ClientPermissions
+          {
+            profile: { kind: "standard" },
+            modules: {},
+            tools: {},
+            features: {},
+            admin,
+          } as unknown as ClientPermissions
         }
       >
         <SetupScreen orgSlug="demo" />
@@ -114,6 +120,8 @@ describe("SetupScreen", () => {
       "Templates",
       "Approval Processes",
       "Cadences",
+      "Functions",
+      "Schedules",
     ]) {
       expect(screen.queryByRole("link", { name })).toBeNull();
       expect(screen.getByText(name).title).toBe("Your profile does not allow opening this page.");
