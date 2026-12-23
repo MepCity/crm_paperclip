@@ -132,7 +132,8 @@ export function ServiceRetireDialog({
       fields={["Not_In_Use_From", "Cancellation_Reason", "Cancellation_Note"]}
       onClose={onClose}
       onSubmit={async () => {
-        const result = await service.retireService?.(record.id, {
+        if (!service.retireService) throw new Error("Retiring a service needs the server.");
+        const result = await service.retireService(record.id, {
           from: from ?? "",
           pending: cancelling ? "cancel" : "keep",
           ...(cancelling ? { reason: reason ?? "", note } : {}),
@@ -142,7 +143,7 @@ export function ServiceRetireDialog({
         toast({
           variant: "success",
           title: t("commerce.booking.retired"),
-          ...(result?.cancelled
+          ...(result.cancelled
             ? { message: t("commerce.booking.retiredCancelled", { count: result.cancelled }) }
             : {}),
         });

@@ -190,7 +190,8 @@
     "kilometers": "Kilometers (km)",
     "salutationFirstLast": "Salutation First Name Last Name",
     "services": "Services",
-    "appointments": "Appointments"
+    "appointments": "Appointments",
+    "modulePreferences": "Preferences"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",

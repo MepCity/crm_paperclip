@@ -88,7 +88,7 @@ function mount(
           view: "day",
           date: "2026-01-31",
           mine: true,
-          kinds: ["meeting", "call", "task"],
+          kinds: ["meeting", "call", "task", "appointment"],
           ...location,
         }}
         initialPreferences={DEFAULT_CALENDAR_PREFERENCES}
@@ -178,7 +178,9 @@ test("draws meetings, calls and tasks, filters types and opens an item with its 
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: /^Call: Follow up/ })).toBeNull(),
   );
-  expect(window.location.search).toBe("?view=day&date=2026-01-31&types=meeting%2Ctask");
+  expect(window.location.search).toBe(
+    "?view=day&date=2026-01-31&types=meeting%2Ctask%2Cappointment",
+  );
   const task = screen.getByRole("button", { name: /^Task: Send offer/ });
   task.focus();
   await user.keyboard("{Enter}");
@@ -207,7 +209,7 @@ test("a slot click asks for the activity and opens its form with the full hour",
   expect(choices.map((item) => [item.textContent, item.getAttribute("aria-disabled")])).toEqual([
     ["New meeting", null],
     ["Schedule a call", null],
-    ["New appointment", "true"],
+    ["New appointment", null],
     ["Mark as unavailable", null],
   ]);
   // Escape leaves without a form.

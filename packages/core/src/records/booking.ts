@@ -16,6 +16,9 @@ import type { FieldValue } from "./contract";
 export const SERVICES = "Services__s";
 export const APPOINTMENTS = "Appointments__s";
 
+/** Modules an appointment can be made for. */
+export const APPOINTMENT_PARENTS = ["Contacts", "Leads", "Accounts", "Vendors"] as const;
+
 export const AVAILABILITY_TYPES = [
   "Every Business Day",
   "Specific Date Range",

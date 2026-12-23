@@ -312,7 +312,9 @@
     "otherUsersViews": "Diğer Kullanıcıların Görünümleri",
     "organizeDetails": "{module} Detaylarını Düzenle",
     "createFromImage": "Görüntüden Oluştur",
-    "createFromImageUnavailable": "Görüntüden kayıt oluşturma kullanılamıyor."
+    "createFromImageUnavailable": "Görüntüden kayıt oluşturma kullanılamıyor.",
+    "openAppointments": "Açık Randevular",
+    "closedAppointments": "Kapalı Randevular"
   },
   "calls": {
     "schedule": "Çağrı zamanla",

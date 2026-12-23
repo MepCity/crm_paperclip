@@ -103,10 +103,13 @@ export function ReasonFields({
 export function AppointmentDialog({
   record,
   action,
+  start: chosen,
   onClose,
 }: {
   record: RecordData;
   action: AppointmentAction;
+  /** The time a reschedule starts from, such as where it was dragged to. */
+  start?: string;
   onClose: () => void;
 }) {
   const t = useUiTranslations();
@@ -118,7 +121,9 @@ export function AppointmentDialog({
   const service = useRecord(SERVICES, action === "complete" ? (serviceId ?? "") : "");
   const [reason, setReason] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [start, setStart] = useState<string | null>(String(fields.Appointment_Start_Time));
+  const [start, setStart] = useState<string | null>(
+    chosen ?? String(fields.Appointment_Start_Time),
+  );
   const [jobSheet, setJobSheet] = useState(String(fields.Job_Sheet ?? ""));
   const withJobSheet =
     settings.data?.preferences.useJobSheet === true &&

@@ -312,7 +312,9 @@
     "otherUsersViews": "Other Users' Views",
     "organizeDetails": "Organize {module} Details",
     "createFromImage": "Create from Image",
-    "createFromImageUnavailable": "Creating records from an image is not available."
+    "createFromImageUnavailable": "Creating records from an image is not available.",
+    "openAppointments": "Open Appointments",
+    "closedAppointments": "Closed Appointments"
   },
   "calls": {
     "schedule": "Schedule a call",

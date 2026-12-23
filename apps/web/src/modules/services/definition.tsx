@@ -81,7 +81,7 @@ export function serviceCommands(record: RecordData, actions: Actions): RecordCom
 export const servicesScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: "Services__s",
-    navigation: { id: "services", icon: Icons.briefcase },
+    navigation: { id: "services", icon: Icons.userRound },
     title: { field: "Service_Name", label: fields.Service_Name },
     searchColumns: ["Service_Name", "Duration", "Price", "Status", "Owner"],
     sortFieldLabels: [
