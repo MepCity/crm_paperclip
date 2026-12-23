@@ -1,7 +1,8 @@
 "use client";
 
 import type { Criteria, FieldValue, ModuleRecordReference, RecordId } from "@crm/core/records";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -44,10 +45,11 @@ export function ContactRolesCardBody({
   accountPath,
 }: ContactRolesCardBodyProps) {
   const t = useUiTranslations();
+  const [page, setPage] = useState(1);
   const filter = useMemo(() => contactRolesOfDeal(dealId), [dealId]);
   const roles = useRecordList(
     "Contact_Roles",
-    { viewId: "all-contact-roles", page: 1, perPage: LIST_PAGE_SIZE, filters: filter },
+    { viewId: "all-contact-roles", page, perPage: LIST_PAGE_SIZE, filters: filter },
     { enabled: true },
   );
   const contactViews = useViews("Contacts");
@@ -97,7 +99,7 @@ export function ContactRolesCardBody({
   if (roles.isError || (hasContacts && (contactViews.isError || contacts.isError))) {
     return <RelatedRecordsListError />;
   }
-  if (roleRows.length === 0)
+  if (roleRows.length === 0 && page === 1)
     return (
       <EmptyState>
         <UiText k="records.chrome.noRecords" />
@@ -168,6 +170,7 @@ export function ContactRolesCardBody({
           })}
         </tbody>
       </table>
+      <RelatedListPager page={page} moreRecords={roles.data?.moreRecords} onPageChange={setPage} />
     </div>
   );
 }

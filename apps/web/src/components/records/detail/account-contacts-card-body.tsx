@@ -1,8 +1,9 @@
 "use client";
 
 import type { Criteria, RecordData, RecordId } from "@crm/core/records";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { PhoneCallButton } from "@/components/records/phone-call-button";
 import { Link } from "@/components/ui/link";
@@ -44,13 +45,14 @@ export function AccountContactsCardBody({
     () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? null,
     [viewsQuery.data],
   );
+  const [page, setPage] = useState(1);
   const filter = useMemo(() => accountContactsFilter(accountRecord.id), [accountRecord.id]);
   const listQuery = useMemo(
     () =>
       defaultViewId
-        ? { viewId: defaultViewId, page: 1, perPage: LIST_PAGE_SIZE, filters: filter }
-        : { viewId: "pending", page: 1, perPage: LIST_PAGE_SIZE },
-    [defaultViewId, filter],
+        ? { viewId: defaultViewId, page, perPage: LIST_PAGE_SIZE, filters: filter }
+        : { viewId: "pending", page, perPage: LIST_PAGE_SIZE },
+    [defaultViewId, filter, page],
   );
   const list = useRecordList("Contacts", listQuery, { enabled: defaultViewId !== null });
   const fieldsByName = useMemo(
@@ -71,7 +73,7 @@ export function AccountContactsCardBody({
     return <RelatedRecordsListError />;
   }
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && page === 1) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         {recordLabel("No records found")}
@@ -154,6 +156,7 @@ export function AccountContactsCardBody({
           ))}
         </tbody>
       </table>
+      <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
     </div>
   );
 }

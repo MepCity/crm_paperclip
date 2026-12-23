@@ -9,7 +9,8 @@ import type {
 } from "@crm/core/records";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -48,14 +49,22 @@ export function CampaignMembersCardBody({
   const t = useUiTranslations();
   const recordLabel = useRecordLabel();
   const router = useRouter();
+  const [page, setPage] = useState(1);
   const filter = useMemo<Criteria>(
-    () => ({ field: "Campaign", comparator: "equal", value: campaignRecord.id }),
-    [campaignRecord.id],
+    () => ({
+      groupOperator: "and",
+      group: [
+        { field: "Campaign", comparator: "equal", value: campaignRecord.id },
+        // Leads and contacts share the list, so a page must hold only this card's kind.
+        { field: memberKind, comparator: "is_not_empty", value: null },
+      ],
+    }),
+    [campaignRecord.id, memberKind],
   );
 
   const membersQuery = useRecordList(
     "Campaign_Members",
-    { viewId: "all-campaign-members", page: 1, perPage: LIST_PAGE_SIZE, filters: filter },
+    { viewId: "all-campaign-members", page, perPage: LIST_PAGE_SIZE, filters: filter },
     { enabled: Boolean(campaignRecord.id) },
   );
 
@@ -127,7 +136,7 @@ export function CampaignMembersCardBody({
     return <RelatedRecordsListError />;
   }
 
-  if (matchingMemberRows.length === 0) {
+  if (matchingMemberRows.length === 0 && page === 1) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         {recordLabel("No records found")}
@@ -229,6 +238,11 @@ export function CampaignMembersCardBody({
           })}
         </tbody>
       </table>
+      <RelatedListPager
+        page={page}
+        moreRecords={membersQuery.data?.moreRecords}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

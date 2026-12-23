@@ -2,7 +2,7 @@ import type { RelatedListControlDefinition } from "@/modules/types";
 import type { RecordRecipient } from "../compose/record-compose";
 import type { EmailConversation } from "../inbox/view-model";
 
-export type EmailParentModule = "Leads" | "Contacts" | "Accounts" | "Deals";
+export type EmailParentModule = "Leads" | "Contacts" | "Accounts" | "Deals" | "Quotes" | "Invoices";
 
 export type EmailTabKey = "mails" | "drafts" | "scheduled";
 

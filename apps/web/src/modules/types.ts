@@ -287,6 +287,8 @@ export interface ModuleScreenDefinition {
       onDelete: () => void;
       onFindMergeDuplicates?: () => void;
       onPrintPreview?: () => void;
+      /** Opens the print page with the browser's own print window, which can write a PDF file. */
+      onExportPdf?: () => void;
       onEnrollCadence?: () => void;
     }) => RecordMenuGroup[];
     deleteTitle: string;

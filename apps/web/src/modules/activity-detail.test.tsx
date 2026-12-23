@@ -8,7 +8,6 @@ vi.mock("@/lib/api/client/hooks", () => ({
   useRecord: () => ({ data: { id: "c1", fields: { Full_Name: "Ada" } } }),
   useModule: () => ({ data: { fields: [] } }),
   useViews: () => ({ data: [{ id: "v", isDefault: true }] }),
-  useRecordList: () => ({ data: { records: [] } }),
   useAllRecordPages: () => empty,
   useUsers: () => empty,
 }));

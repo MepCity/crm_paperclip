@@ -180,6 +180,7 @@ describe("file policy", () => {
     ["a.pdf", "application/pdf", pad([0x25, 0x50, 0x44, 0x46, 0x2d])],
     ["a.txt", "text/plain", text("héllo")],
     ["a.csv", "text/csv", text("a,b\n1,2")],
+    ["a.csv", "text/csv", bytes(0xde, 0x61, 0x68, 0x69, 0x6e, 0x3b, 0xdd, 0x7a, 0x6d, 0x69, 0x72)],
     ["a.png", "image/png", png],
     ["a.jpg", "image/jpeg", pad([0xff, 0xd8, 0xff])],
     ["a.jpeg", "image/jpeg", pad([0xff, 0xd8, 0xff])],
@@ -218,6 +219,7 @@ describe("file policy", () => {
     ["exe", "a.exe", undefined, pad([0x4d, 0x5a]), "type_not_allowed"],
     ["exe as png", "a.png", undefined, pad([0x4d, 0x5a]), "malformed"],
     ["invalid utf-8", "a.txt", undefined, bytes(0xff, 0xfe, 0x41), "malformed"],
+    ["png as csv", "a.csv", "text/csv", png, "malformed"],
     ["empty", "a.txt", undefined, new Uint8Array(0), "malformed"],
     [
       "macro docx",

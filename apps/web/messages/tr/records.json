@@ -10,6 +10,7 @@
     "moreOptions": "Diğer Seçenekler",
     "findMergeDuplicates": "Yinelenenleri Bul ve Birleştir",
     "printPreview": "Baskı Önizleme",
+    "exportToPdf": "PDF'e Aktar",
     "massDelete": "Toplu Sil",
     "massUpdate": "Toplu Güncelleştir",
     "changeOwner": "Kayıt Sahibini Değiştir",
@@ -878,7 +879,8 @@
     "subTotal": "Ara Toplam",
     "adjustment": "Düzeltme",
     "grandTotal": "Genel Toplam",
-    "terms": "Şartlar ve Koşullar"
+    "terms": "Şartlar ve Koşullar",
+    "pdfHint": "Dosyayı almak için yazdırma penceresinde hedef olarak “PDF olarak kaydet” seçin."
   },
   "salesSummary": {
     "leadConversionTime": "Müşteri Adayı Dönüştürme Süresi: {value}",

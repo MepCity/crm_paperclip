@@ -1,14 +1,13 @@
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
+import { emailsCard } from "../emails/record-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type { RelatedListDefinition, RelatedListRailChromeDefinition } from "../types";
 
 /**
- * Related lists with a backing feature (ADR 0016 section 9): Notes, Attachments, Tasks,
- * Events, Calls (Open / Closed Activities) and Emails. Cards are drawn generically until
- * the server-side parent-module support for Invoices lands; Review Processes, Locking
- * Information, Checklists and the history lists stay out.
+ * Related lists in the reference order; Open / Closed Activities fold the task, meeting and call
+ * lists. Review Processes, Locking Information and Checklists stay out.
  */
 export const invoicesRelatedListRail: RelatedListRailChromeDefinition = {
   organizeAriaLabel: "Organize Invoices Details",
@@ -30,6 +29,14 @@ export const invoicesRelatedLists: readonly RelatedListDefinition[] = [
     emptyStateText: english.records.chrome.noRecords,
   },
   {
+    id: "connected-records",
+    title: english.metadata.relatedLists.connectedRecords,
+    moduleKey: "P3",
+    order: 1.2,
+    targetId: "related-list-connected-records",
+    emptyStateText: english.records.chrome.noRecords,
+  },
+  {
     id: "attachments",
     renderCard: attachmentsCard("Invoices"),
     title: english.metadata.relatedLists.attachments,
@@ -48,6 +55,14 @@ export const invoicesRelatedLists: readonly RelatedListDefinition[] = [
     moduleKey: "M5",
     order: 3,
     targetId: "related-list-open-activities",
+    upperControls: [
+      {
+        id: "add-new",
+        label: english.records.chrome.addNew,
+        type: "split-button",
+        moduleKey: "M5",
+      },
+    ],
     emptyStateText: english.records.chrome.noRecords,
   },
   {
@@ -61,6 +76,7 @@ export const invoicesRelatedLists: readonly RelatedListDefinition[] = [
   },
   {
     id: "emails",
+    renderCard: emailsCard("Invoices"),
     title: english.metadata.relatedLists.emails,
     moduleKey: "M10",
     order: 5,

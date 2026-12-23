@@ -67,8 +67,10 @@ export function moduleRecordPrintPath(
   orgSlug: string,
   moduleApiName: string,
   recordId: string,
+  options: { pdf?: boolean } = {},
 ): string {
-  return moduleTabPath(orgSlug, moduleApiName, recordId, "print");
+  const path = moduleTabPath(orgSlug, moduleApiName, recordId, "print");
+  return options.pdf ? `${path}?pdf=1` : path;
 }
 
 export function moduleListPrintPath(

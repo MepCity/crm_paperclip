@@ -181,14 +181,46 @@ describe("createTextValidator", () => {
     expectPolicyError(() => validator.write(new Uint8Array([0x61, 0, 0x62])), "malformed");
   });
 
-  it("rejects an invalid UTF-8 sequence", () => {
+  // "Şahin;İstanbul’un ığdır ÇÖĞÜ" as Windows-1254.
+  const turkish = [
+    0xde, 0x61, 0x68, 0x69, 0x6e, 0x3b, 0xdd, 0x73, 0x74, 0x61, 0x6e, 0x62, 0x75, 0x6c, 0x92, 0x75,
+    0x6e, 0x20, 0xfd, 0xf0, 0x64, 0xfd, 0x72, 0x20, 0xc7, 0xd6, 0xd0, 0xdc,
+  ];
+
+  it.each([1, 3, 100])("accepts Windows-1254 text in chunks of %d bytes", (length) => {
     const validator = createTextValidator();
-    expectPolicyError(() => validator.write(new Uint8Array([0xc3, 0x28])), "malformed");
+    for (let at = 0; at < turkish.length; at += length)
+      validator.write(new Uint8Array(turkish.slice(at, at + length)));
+    expect(() => validator.end()).not.toThrow();
   });
 
-  it("rejects a truncated multi-byte character only when ended", () => {
+  it("accepts Windows-1254 text whose only Turkish letter is the last one", () => {
     const validator = createTextValidator();
-    expect(() => validator.write(new Uint8Array([0xe2, 0x82]))).not.toThrow();
+    validator.write(new Uint8Array([0x41, 0x74, 0x65, 0xfe]));
+    expect(() => validator.end()).not.toThrow();
+  });
+
+  it.each([
+    ["a control character", [0xde, 0x61, 0x02]],
+    ["a control character before the first Turkish letter", [0x02, 0x61, 0xde, 0x61]],
+    ["a code outside the code page", [0xde, 0x61, 0x81, 0x61]],
+    ["a PDF", [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3]],
+    ["a JPEG", [0xff, 0xd8, 0xff, 0xe1, 0x41, 0x41]],
+    ["a GIF", [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0xde, 0x61]],
+    ["UTF-16 text", [0xff, 0xfe, 0x5e, 0x61]],
+  ])("rejects %s that is not UTF-8, however it is split", (_name, data) => {
+    for (const length of [1, 100])
+      expectPolicyError(() => {
+        const validator = createTextValidator();
+        for (let at = 0; at < data.length; at += length)
+          validator.write(new Uint8Array(data.slice(at, at + length)));
+        validator.end();
+      }, "malformed");
+  });
+
+  it("rejects UTF-8 text cut inside a character only when ended", () => {
+    const validator = createTextValidator();
+    expect(() => validator.write(new Uint8Array([...encode("é"), 0xe2, 0x82]))).not.toThrow();
     expectPolicyError(() => validator.end(), "malformed");
   });
 });

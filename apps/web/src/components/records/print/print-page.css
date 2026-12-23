@@ -143,23 +143,29 @@
 }
 
 @media print {
-  body * {
-    visibility: hidden;
+  /* Only the document prints: the application around it takes no room and cuts nothing off. */
+  body:has(.print-page) *:not(:has(.print-page), .print-page, .print-page *) {
+    display: none;
   }
 
-  .print-page,
-  .print-page * {
-    visibility: visible;
+  body:has(.print-page),
+  body *:has(.print-page) {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
   }
 
   .print-page {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: 100%;
     padding: 0;
   }
 
   .print-page__toolbar-actions,
+  .print-page__pdf-hint,
   .print-page__actions {
     display: none;
   }

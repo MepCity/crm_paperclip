@@ -2,19 +2,22 @@ import { Icons } from "@/components/ui/icon";
 import { toast } from "@/components/ui/toast";
 import { english } from "@/i18n/catalogs";
 import { moduleRecordPath } from "@/lib/crm-paths";
-import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
+import {
+  buildDocumentBusinessCardFields,
+  buildDocumentDetailSections,
+  buildDocumentMoreMenuGroups,
+} from "../document-detail";
 import { documentLanguageText } from "../document-language-text";
 import type { ModuleScreenDefinition } from "../types";
 import { QUOTES_LIST_CURRENCY_CODE, quotesListPageConfig } from "./list-config";
 import { buildQuotesFilterGroups } from "./list-filters";
 import { findInvoicesFromQuote } from "./quote-invoices";
-import { buildQuotesBusinessCardFields, buildQuotesDetailSections } from "./quotes-detail-sections";
 import {
   QUOTES_DELETE_CONFIRM_MESSAGE,
   QUOTES_DELETE_CONFIRM_TITLE,
@@ -26,8 +29,8 @@ import { quotesRecordHeaderIdentity } from "./quotes-record-header";
 import { quotesRelatedListRail, quotesRelatedLists } from "./quotes-related-lists";
 
 /**
- * Registered in `registry.ts`. The more-options menu and the timeline are temporary
- * Accounts bindings. The line-item table is integrated separately (ADR 0016).
+ * Registered in `registry.ts`. The timeline is a temporary
+ * Accounts binding. The line-item table is integrated separately (ADR 0016).
  */
 export const quotesScreenDefinition: ModuleScreenDefinition = {
   apiName: "Quotes",
@@ -115,12 +118,12 @@ export const quotesScreenDefinition: ModuleScreenDefinition = {
         href: editHref,
       },
     ],
-    businessCard: buildQuotesBusinessCardFields,
-    sections: buildQuotesDetailSections,
+    businessCard: buildDocumentBusinessCardFields,
+    sections: buildDocumentDetailSections,
     inlineEditable: isQuoteInlineEditable,
     lastUpdate: formatQuotesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Quote"),
+    moreOptions: (handlers) => buildDocumentMoreMenuGroups(handlers, "Quote"),
     deleteTitle: QUOTES_DELETE_CONFIRM_TITLE,
     deleteMessage: QUOTES_DELETE_CONFIRM_MESSAGE,
     relatedLists: quotesRelatedLists,

@@ -5,7 +5,6 @@ import type { HeaderConfirmRequest } from "../types";
 import { quotesScreenDefinition } from "./definition";
 import { quotesListPageConfig } from "./list-config";
 import { buildQuotesFilterGroups } from "./list-filters";
-import { buildQuotesDetailSections } from "./quotes-detail-sections";
 import { QUOTES_FORM_SYSTEM_FIELDS, quotesFormRules } from "./quotes-form-rules";
 import { isQuoteInlineEditable } from "./quotes-inline-edit";
 import { quotesRecordHeaderIdentity } from "./quotes-record-header";
@@ -93,12 +92,13 @@ test("detail sections skip the subform field", () => {
     ],
   };
   const record: RecordData = { id: "r1", fields: { Subject: "A", Items: [] } };
-  const sections = buildQuotesDetailSections(metadata, record);
+  const sections = quotesScreenDefinition.detail.sections(metadata, record);
   expect(sections[0]?.fields.map((f) => f.field.apiName)).toEqual(["Subject"]);
 });
 
 test("inline edit excludes system and subform fields", () => {
   expect(isQuoteInlineEditable(field("Quote_Number"))).toBe(false);
+  expect(isQuoteInlineEditable(field("Billing_Address"))).toBe(false);
   expect(isQuoteInlineEditable(field("Items", { dataType: "subform" }))).toBe(false);
   expect(QUOTES_FORM_SYSTEM_FIELDS).toContain("Grand_Total");
   expect(isQuoteInlineEditable(field("Subject"))).toBe(true);
@@ -109,14 +109,17 @@ test("record header uses the subject", () => {
   expect(quotesRecordHeaderIdentity({ id: "1", fields: {} }).title).toBe("");
 });
 
-test("related lists are limited to features with a backing implementation", () => {
+test("related lists follow the reference order", () => {
   expect(quotesRelatedLists.map((l) => l.title)).toEqual([
     "Notes",
+    "Connected Records",
     "Attachments",
     "Open Activities",
     "Closed Activities",
     "Emails",
   ]);
+  const open = quotesRelatedLists.find((list) => list.id === "open-activities");
+  expect(open?.upperControls?.map((control) => control.id)).toEqual(["add-new"]);
 });
 
 test("header commands include convert with invoice menu, print preview, and edit", async () => {
