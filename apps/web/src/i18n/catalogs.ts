@@ -17,10 +17,12 @@ import recordsEn from "../../messages/en/records.json" with { type: "json" };
 import recordToolsEn from "../../messages/en/recordTools.json" with { type: "json" };
 import recordUiEn from "../../messages/en/recordUi.json" with { type: "json" };
 import reportsEn from "../../messages/en/reports.json" with { type: "json" };
+import scoringEn from "../../messages/en/scoring.json" with { type: "json" };
 import serverErrorsEn from "../../messages/en/serverErrors.json" with { type: "json" };
 import settingsEn from "../../messages/en/settings.json" with { type: "json" };
 import setupEn from "../../messages/en/setup.json" with { type: "json" };
 import shellEn from "../../messages/en/shell.json" with { type: "json" };
+import thresholdsEn from "../../messages/en/thresholds.json" with { type: "json" };
 import workEn from "../../messages/en/work.json" with { type: "json" };
 import accessTr from "../../messages/tr/access.json" with { type: "json" };
 import appTr from "../../messages/tr/app.json" with { type: "json" };
@@ -40,10 +42,12 @@ import recordsTr from "../../messages/tr/records.json" with { type: "json" };
 import recordToolsTr from "../../messages/tr/recordTools.json" with { type: "json" };
 import recordUiTr from "../../messages/tr/recordUi.json" with { type: "json" };
 import reportsTr from "../../messages/tr/reports.json" with { type: "json" };
+import scoringTr from "../../messages/tr/scoring.json" with { type: "json" };
 import serverErrorsTr from "../../messages/tr/serverErrors.json" with { type: "json" };
 import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
 import setupTr from "../../messages/tr/setup.json" with { type: "json" };
 import shellTr from "../../messages/tr/shell.json" with { type: "json" };
+import thresholdsTr from "../../messages/tr/thresholds.json" with { type: "json" };
 import workTr from "../../messages/tr/work.json" with { type: "json" };
 import type { UiLanguage } from "./resolve-language";
 
@@ -71,6 +75,8 @@ export const english = {
   work: workEn,
   serverErrors: serverErrorsEn,
   recordTools: recordToolsEn,
+  scoring: scoringEn,
+  thresholds: thresholdsEn,
 };
 export const turkish = {
   common: commonTr,
@@ -96,6 +102,8 @@ export const turkish = {
   work: workTr,
   serverErrors: serverErrorsTr,
   recordTools: recordToolsTr,
+  scoring: scoringTr,
+  thresholds: thresholdsTr,
 };
 export type Messages = typeof english;
 type Paths<T> = {

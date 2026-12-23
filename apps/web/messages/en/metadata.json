@@ -414,7 +414,13 @@
     "Note_Title": "Note Title",
     "Note_Content": "Note Content",
     "Parent_Id": "Parent ID",
-    "Related_Module": "Related Module"
+    "Related_Module": "Related Module",
+    "Score": "Score",
+    "Positive_Score": "Positive Score",
+    "Negative_Score": "Negative Score",
+    "Touch_Point_Score": "Touch Point Score",
+    "Touch_Point_Positive_Score": "Positive Touch Point Score",
+    "Touch_Point_Negative_Score": "Negative Touch Point Score"
   },
   "sections": {
     "Lead Information": "Lead Information",

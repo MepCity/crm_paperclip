@@ -399,6 +399,8 @@
       "ads": "Reklamlar",
       "workflow_rules": "İş Akışı Kuralları",
       "assignment_rules": "Atama Kuralları",
+      "assignment_thresholds": "Atama Eşikleri",
+      "scoring_rules": "Puanlama Kuralları",
       "cadences": "Kadanslar",
       "approval_processes": "Onay Süreçleri",
       "review_processes": "İnceleme Süreçleri",
