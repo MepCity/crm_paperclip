@@ -82,6 +82,7 @@ import {
 } from "../currencies";
 import type { ViewSharing } from "../custom-views";
 import { fieldDefaultValue } from "../field-defaults";
+import { isFileField, type RecordFile } from "../files";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
@@ -153,6 +154,7 @@ import {
   pointsAtGroupMember,
   searchableText,
 } from "./discovery";
+import { filesOf, settledFiles } from "./files";
 import { type FixtureHistoryPermissions, fixtureHistoryReader } from "./history-read";
 import { fixtureHistoryStore } from "./history-store";
 import { type FixtureHistoryOperation, historyBatch } from "./history-write";
@@ -254,7 +256,9 @@ const normalizeInput = (
       throw new ValidationError({ [field.apiName]: ["Invalid field type."] });
   }
   const choices = new Set(
-    fields.filter((field) => field.dataType === "multiselectpicklist").map((f) => f.apiName),
+    fields
+      .filter((field) => field.dataType === "multiselectpicklist" || isFileField(field))
+      .map((f) => f.apiName),
   );
   const links = new Set(fields.filter(isMultiLookup).map((field) => field.apiName));
   /** Something that is no reference stays in the list and is refused with it. */
@@ -409,6 +413,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   now?: () => Date;
   /** Live membership source; defaults to authorized contexts opened in this fixture org. */
   listMemberIds?: () => Promise<readonly string[]>;
+  /** The files among `ids` that the caller uploaded; without it a write can add none. */
+  uploadedFiles?: (ids: readonly string[]) => Promise<readonly RecordFile[]>;
   /** The organization's role ids; a view is shared only with roles that exist (P22 #5). */
   listRoleIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
@@ -1331,6 +1337,28 @@ export function createFixtureRecordService(
     );
     const wrong = Object.assign({}, ...errors);
     if (Object.keys(wrong).length) throw new ValidationError(wrong);
+  };
+  const uploads = new Map<string, RecordFile>();
+  /** Reads what the caller uploaded, as a write itself runs without waiting. */
+  const loadUploads = async (module: string, input: RecordInput) => {
+    const ids = filesOf(bundleFor(module).metadata.fields, input).map((file) => file.id);
+    if (!ids.length || !options?.uploadedFiles) return;
+    for (const file of await options.uploadedFiles([...new Set(ids)])) uploads.set(file.id, file);
+  };
+  /** The files of the input, known from the records of `sources` or uploaded by the caller. */
+  const withFiles = (
+    module: string,
+    input: RecordInput,
+    sources: readonly { module: string; fields: RecordData["fields"] }[] = [],
+    stored?: RecordData["fields"],
+  ): RecordInput => {
+    const { fields } = bundleFor(module).metadata;
+    if (!fields.some((field) => isFileField(field) || isSubform(field))) return input;
+    const known = new Map(uploads);
+    for (const source of sources)
+      for (const file of filesOf(bundleFor(source.module).metadata.fields, source.fields))
+        known.set(file.id, file);
+    return settledFiles(fields, input, known, stored);
   };
   const assertModuleWritable = (module: string) => {
     if (bundleFor(module).readOnly) throw new ForbiddenError("This module is read-only.");
@@ -2434,10 +2462,17 @@ export function createFixtureRecordService(
       input.masterId,
       "update",
     ).input;
-    const normalized = normalizeInput(
+    const entered = normalizeInput(
       { ...values, ...sourced },
       stringFieldNames(bundle),
       bundle.metadata.fields,
+    );
+    await loadUploads(module, entered);
+    const normalized = withFiles(
+      module,
+      entered,
+      group.map((id) => ({ module, fields: recordFor(module, id).fields })),
+      recordFor(module, input.masterId).fields,
     );
     validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
     validateReferences(module, normalized);
@@ -2702,6 +2737,21 @@ export function createFixtureRecordService(
       if (currency && currencyBefore(bundle)[CURRENCY_FIELD]) defaults[CURRENCY_FIELD] = currency;
       return { ...defaults, Owner: lead.fields.Owner ?? ctx.userId, ...target.create };
     };
+    const convertedFiles = (
+      module: string,
+      entered: RecordInput,
+      lead: RecordData,
+      existing?: RecordData,
+    ) =>
+      withFiles(
+        module,
+        entered,
+        [
+          { module: "Leads", fields: lead.fields },
+          ...(existing ? [{ module, fields: existing.fields }] : []),
+        ],
+        existing?.fields,
+      );
     const linkFields = (
       module: "Accounts" | "Contacts" | "Deals",
       account: FieldValue | undefined,
@@ -2720,11 +2770,13 @@ export function createFixtureRecordService(
       if ("reuseId" in target) {
         const existing = recordFor(module, target.reuseId);
         if (!target.update) continue;
-        const normalized = normalizeInput(
+        const entered = normalizeInput(
           concealUnreadable(module, target.update),
           stringFields,
           bundle.metadata.fields,
         );
+        await loadUploads(module, entered);
+        const normalized = convertedFiles(module, entered, sourceLead, existing);
         validateInput(
           normalized,
           true,
@@ -2735,12 +2787,14 @@ export function createFixtureRecordService(
         await validateUsers(module, normalized);
         continue;
       }
-      const normalized = normalizeInput(
+      const entered = normalizeInput(
         // Only what the caller typed: links the lead itself holds come along unseen.
         explicitInput(module, sourceLead, { create: concealUnreadable(module, target.create) }),
         stringFields,
         bundle.metadata.fields,
       );
+      await loadUploads(module, entered);
+      const normalized = convertedFiles(module, entered, sourceLead);
       const linked = {
         ...linkFields(
           module,
@@ -2795,10 +2849,15 @@ export function createFixtureRecordService(
                 ([name]) => existing.fields[name] == null && mayLink(module, name),
               ),
             );
-            const normalized = normalizeInput(
-              { ...newLinks, ...explicitInput(module, lead, target) },
-              stringFieldNames(bundle),
-              bundle.metadata.fields,
+            const normalized = convertedFiles(
+              module,
+              normalizeInput(
+                { ...newLinks, ...explicitInput(module, lead, target) },
+                stringFieldNames(bundle),
+                bundle.metadata.fields,
+              ),
+              lead,
+              existing,
             );
             const fields: Record<string, FieldValue> = {
               ...copy(existing.fields),
@@ -2822,10 +2881,14 @@ export function createFixtureRecordService(
               observed.push({ module, kind: "edit", record, previous: copy(existing) });
             }
           } else {
-            const normalized = normalizeInput(
-              { ...links, ...explicitInput(module, lead, target) },
-              stringFieldNames(bundle),
-              bundle.metadata.fields,
+            const normalized = convertedFiles(
+              module,
+              normalizeInput(
+                { ...links, ...explicitInput(module, lead, target) },
+                stringFieldNames(bundle),
+                bundle.metadata.fields,
+              ),
+              lead,
             );
             record = insertRecord(module, normalized);
             if (module === "Deals" && conversionDays !== null) {
@@ -3746,13 +3809,19 @@ export function createFixtureRecordService(
       if (source !== undefined) await assertRecordLevel(module, [source], "read");
       const restored =
         source === undefined ? undefined : restoreRefs(module, safe, source, "clone");
-      const normalized = dropIgnored(
+      const entered = dropIgnored(
         bundle,
         normalizeInput(
           withDefaults(restored?.input ?? safe, bundle.metadata.fields, clock(), timeZone),
           stringFields,
           bundle.metadata.fields,
         ),
+      );
+      await loadUploads(module, entered);
+      const normalized = withFiles(
+        module,
+        entered,
+        source === undefined ? [] : [{ module, fields: recordFor(module, source).fields }],
       );
       validateInput(
         normalized,
@@ -3812,10 +3881,13 @@ export function createFixtureRecordService(
       const stringFields = stringFieldNames(bundle);
       const safe = concealUnreadable(module, input);
       const restored = restoreRefs(module, safe, id, "update");
-      const normalized = dropIgnored(
+      const entered = dropIgnored(
         bundle,
         normalizeInput(restored.input, stringFields, bundle.metadata.fields),
       );
+      await loadUploads(module, entered);
+      const current = recordFor(module, id).fields;
+      const normalized = withFiles(module, entered, [{ module, fields: current }], current);
       validateInput(
         normalized,
         true,
@@ -4107,4 +4179,5 @@ export function createFixtureRecycleBinService(
   return createFixtureRecordService(context, options).recycleBin;
 }
 
+export { filesOf } from "./files";
 export { openRecordStore } from "./open-store";

@@ -5,6 +5,7 @@ import type { Criteria, FieldDefinition, ListView } from "../records/contract";
 import { isCalculated } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
+import { isFileField, MAX_FILE_FIELDS, maxFilesOf } from "../records/files";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
@@ -329,6 +330,26 @@ function assertMultiLookups(fields: readonly CustomizationField[], module: strin
 }
 
 /** Every subform has usable columns, and every fixed row a value for each given column. */
+/** Whether the field says how many files it holds, within what its type allows. */
+const uploadFits = (field: Pick<FieldDefinition, "dataType" | "upload">) =>
+  isFileField(field)
+    ? field.upload !== undefined && field.upload.maxFiles <= maxFilesOf(field.dataType)
+    : field.upload === undefined;
+
+function assertFileFields(fields: readonly CustomizationField[]): void {
+  for (const [dataType, key] of [
+    ["imageupload", "imageFieldLimit"],
+    ["fileupload", "fileFieldLimit"],
+  ] as const)
+    if (fields.filter((field) => field.dataType === dataType).length > MAX_FILE_FIELDS)
+      throw refusal("dataType", "Too many file fields.", key, { max: String(MAX_FILE_FIELDS) });
+  for (const field of fields)
+    if (!uploadFits(field))
+      throw refusal("upload", "Unusable number of files.", "uploadLimit", {
+        max: String(maxFilesOf(field.dataType)),
+      });
+}
+
 function assertSubforms(fields: readonly CustomizationField[], module: string): void {
   const subforms = fields.filter(isSubform);
   if (!subforms.length) return;
@@ -358,6 +379,7 @@ function assertSubforms(fields: readonly CustomizationField[], module: string): 
         (!formula || (FORMULA_RETURN_TYPES as readonly string[]).includes(dataType)) &&
         !(formula && (column.required || column.maxLength || formula.autoRefresh)) &&
         (!given || (fixed && dataType === "picklist" && !column.required)) &&
+        uploadFits(column) &&
         (!column.percent || dataType === "double") &&
         (column.decimalPlaces === undefined || DECIMAL_TYPES.has(dataType));
       if (!fits)
@@ -439,10 +461,13 @@ export function resolveEffectiveModule(
     )
       invalid("A lookup field needs exactly one target module.", "lookupTarget");
     if (
-      (multiple || field.dataType === "multiselectpicklist" || field.dataType === "subform") !==
+      (multiple ||
+        field.dataType === "multiselectpicklist" ||
+        field.dataType === "subform" ||
+        isFileField(field)) !==
       (field.acceptsJsonArray === true)
     )
-      invalid("Only multi-select fields and subforms hold lists.");
+      invalid("Only multi-select fields, subforms and files hold lists.");
     if (multiple !== (field.relatedLabel !== undefined))
       invalid("A multi-select lookup needs a label in the related module.");
     if ((field.dataType === "subform") !== (field.subform !== undefined))
@@ -450,6 +475,7 @@ export function resolveEffectiveModule(
         max: String(MAX_SUBFORM_COLUMNS),
       });
     if (field.subform && field.massUpdate) invalid("A subform has no mass update.");
+    if (isFileField(field) && field.massUpdate) invalid("Files have no mass update.");
     if (multiple && field.massUpdate) invalid("A multi-select lookup has no mass update.");
     if (["picklist", "multiselectpicklist"].includes(field.dataType) && !field.picklist?.length)
       invalid("A pick list needs at least one option.", "optionsMissing");
@@ -535,6 +561,7 @@ export function resolveEffectiveModule(
         rollup,
         relatedLabel,
         subform,
+        upload,
       } = field;
       fields.push({
         id,
@@ -561,12 +588,14 @@ export function resolveEffectiveModule(
         ...(rollup ? { rollup } : {}),
         ...(relatedLabel ? { relatedLabel } : {}),
         ...(subform ? { subform } : {}),
+        ...(upload ? { upload } : {}),
       });
     }
   }
   assertFormulas(fields, allFields, baseline.apiName);
   assertMultiLookups(fields, baseline.apiName);
   assertSubforms(fields, baseline.apiName);
+  assertFileFields(fields);
   const active = new Map(fields.map((field) => [field.id, field]));
   const layouts = overlay.layouts ?? baseline.layouts;
   unique(

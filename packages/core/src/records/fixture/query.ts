@@ -21,6 +21,7 @@ import type {
   RecordData,
   SortSpec,
 } from "../contract";
+import { isFileField } from "../files";
 import { isMultiLookup, linkedRefs, singleLookup } from "../multi-lookup";
 import { storedSearchKeys } from "./discovery";
 import { leadsMetadata } from "./metadata";
@@ -234,6 +235,8 @@ function comparatorFits(
   comparator: Comparator,
   value: CriteriaValue,
 ): boolean {
+  if (isFileField(field))
+    return (comparator === "is_empty" || comparator === "is_not_empty") && value === null;
   if (isMultiLookup(field)) return comparatorFits(singleLookup(field), comparator, value);
   if (isChoiceList(field)) {
     if (comparator === "is_empty" || comparator === "is_not_empty") return value === null;

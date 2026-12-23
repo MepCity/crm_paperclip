@@ -16,6 +16,7 @@ import type {
   RecordData,
   RecordService,
 } from "../records/contract";
+import { isFileField } from "../records/files";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { OrgContext } from "../tenancy/types";
@@ -70,6 +71,7 @@ export const writable = (field: FieldDefinition) =>
   !field.readOnly &&
   !managed.has(field.apiName) &&
   field.dataType !== "subform" &&
+  !isFileField(field) &&
   (field.views.create || field.views.edit);
 const TIME_FIELDS = new Set(["Created_Time", "Modified_Time"]);
 /** Writable fields plus the two system timestamps, which an import may carry over. */

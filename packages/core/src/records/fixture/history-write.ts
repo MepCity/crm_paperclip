@@ -7,6 +7,7 @@ import type {
   ModuleRecordReference,
   RecordData,
 } from "../contract";
+import { fileNames, isFileField } from "../files";
 import type {
   HistoryChange,
   HistoryEventKind,
@@ -50,6 +51,7 @@ function display(value: FieldValue, field: FieldDefinition): string | null {
     return linkedRefs(value)
       .map((ref) => ref.name ?? ref.id)
       .join(", ");
+  if (isFileField(field)) return fileNames(value);
   // The newest comment is what a change of the list added.
   if (isCommentList(field)) return recordComments(value).at(-1)?.text ?? null;
   if (typeof value === "object") {

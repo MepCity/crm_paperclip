@@ -70,6 +70,22 @@ export const everyField: NewField[] = [
     lookup: { module: "Accounts" },
     relatedLabel: "Partner of",
   },
+  {
+    ...{ ...fieldBase, massUpdate: false },
+    apiName: "Photos",
+    label: "Photos",
+    dataType: "imageupload",
+    acceptsJsonArray: true,
+    upload: { maxFiles: 3 },
+  },
+  {
+    ...{ ...fieldBase, massUpdate: false },
+    apiName: "Papers",
+    label: "Papers",
+    dataType: "fileupload",
+    acceptsJsonArray: true,
+    upload: { maxFiles: 2 },
+  },
   { ...fieldBase, apiName: "Engineer", label: "Engineer", dataType: "ownerlookup" },
   {
     ...fieldBase,

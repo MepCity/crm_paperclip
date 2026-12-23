@@ -1,4 +1,5 @@
 import { type FieldDefinition, isCalculated } from "./contract";
+import { isFileField } from "./files";
 import { isMultiLookup } from "./multi-lookup";
 import { isSubform, subformColumns } from "./subform";
 
@@ -13,6 +14,13 @@ export function conversionFits(source: FieldDefinition, target: FieldDefinition)
   // The lead holds no value of its own for a calculated field.
   if (isCalculated(source) || isCalculated(target)) return false;
   if (isSubform(source) || isSubform(target)) return rowsFit(source, target);
+  if (isFileField(source) || isFileField(target))
+    // A picture is a file, but not every file is a picture.
+    return (
+      isFileField(source) &&
+      (from === to || to === "fileupload") &&
+      (target.upload?.maxFiles ?? 0) >= (source.upload?.maxFiles ?? 0)
+    );
   if (isMultiLookup(source) && isMultiLookup(target))
     return source.lookup?.module === target.lookup?.module;
   if (target.acceptsJsonArray || source.acceptsJsonArray)

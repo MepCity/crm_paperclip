@@ -1,6 +1,7 @@
 import type { OrgContext } from "../tenancy/types";
 import type { AutoNumberFormat } from "./auto-number-format";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
+import type { UploadFormat } from "./files";
 import type { FormulaFormat } from "./formula";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
@@ -46,7 +47,10 @@ export type FieldDataType =
   | "subform"
   | "multiselectpicklist"
   /** Several records of one other module; stored with the record that names them. */
-  | "multiselectlookup";
+  | "multiselectlookup"
+  /** Pictures and files that belong to the record; stored as `RecordFile`s. */
+  | "imageupload"
+  | "fileupload";
 
 /** A reference to a record in one of the connected modules. */
 export type ModuleRecordReference = {
@@ -148,6 +152,8 @@ export interface FieldDefinition {
   relatedLabel?: string;
   /** Columns and rules of a list of rows the organization added. */
   subform?: SubformFormat;
+  /** How many files an image or file field holds. */
+  upload?: UploadFormat;
   /** Added by the organization: its label is shown as typed, in every language. */
   custom?: boolean;
 }

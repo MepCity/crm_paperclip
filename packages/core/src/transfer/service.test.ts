@@ -1539,6 +1539,33 @@ describe("organization numbers and zone", () => {
     expect(copy?.fields).toMatchObject({ ...values, Note: "N-2", Number: "K-8/26" });
   });
 
+  it("writes the names of files and never takes them from a file", async () => {
+    const s = setup();
+    await addTestFields(
+      s.ctx,
+      "Leads",
+      everyField.filter((field) => field.apiName === "Papers"),
+    );
+    const known = ["offer.pdf", "plan.pdf"].map((name) => ({
+      ...{ id: `file-${name}`, name, size: 1, type: "application/pdf" },
+    }));
+    const lead = await createFixtureRecordService(s.ctx, {
+      uploadedFiles: async () => known,
+    }).create("Leads", { Last_Name: "Files", Company: "Example", Papers: known });
+    const job = await s.service.runExport(s.ctx, {
+      ...{ module: "Leads", ids: [lead.id] },
+      fields: { include: ["Last_Name", "Company", "Papers"] },
+    });
+    const file = await s.service.downloadExport(s.ctx, job.id);
+    const { headers, rows } = parseCsv(await csvBytes(file.body), {
+      ...{ charset: "UTF-8", maxColumns: 200, maxRows: 10 },
+    });
+    const at = headers.indexOf("Papers");
+    expect(rows[0]?.[at]).toBe("offer.pdf, plan.pdf");
+    const upload = await s.preview("Leads", [...headers], [[...(rows[0] ?? [])]]);
+    expect(upload.suggestedMapping[at]?.field).toBeNull();
+  });
+
   it("leaves out linked records that are not all known", async () => {
     const s = setup();
     await addTestFields(

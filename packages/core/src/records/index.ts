@@ -32,6 +32,17 @@ export {
 export type * from "./custom-views";
 export { MAX_VIEW_CRITERIA, VIEW_ACCESS } from "./custom-views";
 export { fieldDefaultValue, NOW_DEFAULT, TODAY_DEFAULT } from "./field-defaults";
+export {
+  fileNames,
+  IMAGE_TYPES,
+  isFileField,
+  MAX_FIELD_FILE_BYTES,
+  MAX_FIELD_IMAGES,
+  maxFilesOf,
+  type RecordFile,
+  recordFiles,
+  type UploadFormat,
+} from "./files";
 export { campaignMemberStatuses } from "./fixture/campaign-members/picklists";
 export {
   compileFormula,

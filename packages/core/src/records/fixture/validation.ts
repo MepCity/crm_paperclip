@@ -7,6 +7,7 @@ import {
   lookupTargetModules,
   type RecordInput,
 } from "../contract";
+import { isFileField, recordFiles } from "../files";
 import { isJsonArray, isJsonObject } from "../json";
 import { isMultiLookup, MAX_LINKED_RECORDS, singleLookup } from "../multi-lookup";
 import { OPEN_PICKLIST_FIELDS } from "../picklist-policy";
@@ -41,6 +42,7 @@ export function acceptsFieldValue(field: FieldDefinition, value: FieldValue): bo
       value.length <= MAX_LINKED_RECORDS &&
       value.every((item) => item !== null && acceptsFieldValue(singleLookup(field), item))
     );
+  if (isFileField(field)) return Array.isArray(value) && recordFiles(value).length === value.length;
   if (field.acceptsJsonArray) return isJsonArray(value);
   if (Array.isArray(value)) return false;
   switch (field.dataType) {
@@ -122,7 +124,8 @@ export function validateInput(
       (!partial || present) &&
       (value == null ||
         (typeof value === "string" && !value.trim()) ||
-        (["subform", "multiselectpicklist", "multiselectlookup"].includes(field.dataType) &&
+        ((["subform", "multiselectpicklist", "multiselectlookup"].includes(field.dataType) ||
+          isFileField(field)) &&
           Array.isArray(value) &&
           value.length === 0))
     ) {

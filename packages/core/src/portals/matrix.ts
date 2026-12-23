@@ -55,6 +55,9 @@ const NEVER_EXPOSED_TYPES = new Set([
   "profileimage",
   // A portal has no proof for each of the linked records.
   "multiselectlookup",
+  // Their files are opened through the CRM only.
+  "imageupload",
+  "fileupload",
   "multireminder",
   "ALARM",
   "RRULE",
@@ -185,6 +188,8 @@ export function validatePortalModules(input: unknown): PortalModules {
       if (
         NEVER_EXPOSED.has(def.apiName) ||
         NEVER_EXPOSED_TYPES.has(def.dataType) ||
+        // Its rows can name records the portal has no proof for.
+        def.subform !== undefined ||
         // Its value could tell a field the portal does not show.
         isCalculated(def)
       ) {

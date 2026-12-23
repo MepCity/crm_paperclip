@@ -15,6 +15,7 @@ import type {
   RecordService,
   RecordViewReader,
 } from "../records/contract";
+import { fileNames, isFileField } from "../records/files";
 import { isMultiLookup, linkedRefs } from "../records/multi-lookup";
 import { serializeCsv, serializeRow } from "./csv";
 import { type ExportFile, exportFileWriter } from "./export-file";
@@ -133,6 +134,7 @@ export async function exportRecords(
           )
           .join(OPTION_SEPARATOR),
       ];
+    if (isFileField(field)) return [fileNames(value)];
     if (isCommentList(field)) return [commentsText(value) ?? ""];
     if (typeof value === "number" && context.numberFormat)
       return [formatNumberInput(value, context.numberFormat)];

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ValidationError } from "../errors";
 import type { Criteria } from "../records/contract";
+import { MAX_FIELD_IMAGES } from "../records/files";
 import { ROLLUP_FUNCTIONS } from "../records/rollup";
 import { MAX_SUBFORM_ROWS, SUBFORM_COLUMN_TYPES } from "../records/subform";
 import { RULE_OCCASIONS } from "../records/validation-rules";
@@ -32,6 +33,8 @@ const dataType = z.enum([
   "subform",
   "multiselectpicklist",
   "multiselectlookup",
+  "imageupload",
+  "fileupload",
 ]);
 const option = z.strictObject({
   displayValue: id,
@@ -50,6 +53,7 @@ const formula = z.strictObject({
   blank: z.enum(["empty", "zero"]),
   autoRefresh: z.literal(true).optional(),
 });
+const upload = z.strictObject({ maxFiles: z.int().min(1).max(MAX_FIELD_IMAGES) });
 const subform = z.strictObject({
   type: z.enum(["standard", "fixed"]),
   columns: z
@@ -67,6 +71,7 @@ const subform = z.strictObject({
         formula: formula.optional(),
         tooltip: z.string().max(255).optional(),
         given: z.literal(true).optional(),
+        upload: upload.optional(),
       }),
     )
     .min(1),
@@ -118,6 +123,7 @@ export const propertiesSchema = z.strictObject({
     })
     .optional(),
   subform: subform.optional(),
+  upload: upload.optional(),
   relatedLabel: z.string().trim().min(1).max(100).optional(),
 });
 export const conversionMappingSchema = z.partialRecord(
@@ -246,6 +252,7 @@ export const baselineSchema = z.strictObject({
           "rollup",
           "relatedLabel",
           "subform",
+          "upload",
         ]),
       ),
       serverValue: z.boolean(),

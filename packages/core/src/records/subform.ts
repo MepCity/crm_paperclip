@@ -7,6 +7,7 @@ import type {
   ModuleApiName,
   PicklistOption,
 } from "./contract";
+import { isFileField, type UploadFormat } from "./files";
 import type { FormulaFormat } from "./formula";
 import { isJsonObject } from "./json";
 
@@ -25,6 +26,8 @@ export interface SubformColumn {
   /** Worked out from the other columns of the row. */
   formula?: FormulaFormat;
   tooltip?: string;
+  /** How many files a cell holds. */
+  upload?: UploadFormat;
   /** Its values are set by the fixed rows. */
   given?: true;
 }
@@ -76,6 +79,7 @@ export const SUBFORM_COLUMN_TYPES = [
   "boolean",
   "lookup",
   "ownerlookup",
+  "fileupload",
 ] as const satisfies readonly FieldDataType[];
 /** Columns whose value can name a row. A linked record is left out, as not everybody may see it. */
 export const SUBFORM_TITLE_TYPES: ReadonlySet<string> = new Set([
@@ -104,7 +108,9 @@ export function subformColumns({ subform }: SubformField): readonly FieldDefinit
     subform.columns.map(
       ({ required, given, ...column }): FieldDefinition => ({
         ...column,
-        ...(column.dataType === "multiselectpicklist" ? { acceptsJsonArray: true } : {}),
+        ...(column.dataType === "multiselectpicklist" || isFileField(column)
+          ? { acceptsJsonArray: true }
+          : {}),
         required: required === true,
         readOnly: given === true || column.formula !== undefined,
         unique: false,

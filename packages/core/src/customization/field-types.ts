@@ -22,6 +22,8 @@ export const ADDABLE_FIELD_TYPES = [
   "ownerlookup",
   "autonumber",
   "subform",
+  "imageupload",
+  "fileupload",
 ] as const satisfies readonly FieldDataType[];
 /** The reference lets a radio field offer no more options than this. */
 export const MAX_RADIO_OPTIONS = 3;
@@ -54,5 +56,7 @@ export const DEFAULTLESS_TYPES: ReadonlySet<string> = new Set([
   "ownerlookup",
   "autonumber",
   "subform",
+  "imageupload",
+  "fileupload",
   "profileimage",
 ]);
