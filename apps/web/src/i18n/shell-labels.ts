@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { english, type MessageKey } from "./catalogs";
 import { useUiTranslations } from "./client-provider";
 
@@ -74,8 +75,12 @@ const keys: Record<string, keyof typeof english.shell> = {
 };
 export function useShellLabel() {
   const t = useUiTranslations();
-  return (id: string, label: string) => {
-    const key = keys[id];
-    return key && english.shell[key] === label ? t(`shell.${key}` as MessageKey) : label;
-  };
+  // Stable until the language changes, so it can sit in effect and memo dependencies.
+  return useMemo(
+    () => (id: string, label: string) => {
+      const key = keys[id];
+      return key && english.shell[key] === label ? t(`shell.${key}` as MessageKey) : label;
+    },
+    [t],
+  );
 }

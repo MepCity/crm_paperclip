@@ -220,6 +220,7 @@ export function createHttpRecordService({
 }: HttpRecordServiceOptions): HttpRecordService {
   const moduleState = new Map<ModuleApiName, ModuleLoadState>();
   const bundles = new Map<ModuleApiName, Map<string, ModuleWireBundle>>();
+  const viewReads = new Map<string, Promise<ListView>>();
 
   function invalidate(module: ModuleApiName): void {
     moduleState.delete(module);
@@ -419,10 +420,18 @@ export function createHttpRecordService({
       return summaries;
     },
 
-    async getView(module: ModuleApiName, viewId: string): Promise<ListView> {
+    getView(module: ModuleApiName, viewId: string): Promise<ListView> {
+      // Screen parts that ask for the same view at once share one request; later reads ask again.
+      const key = `${module}\u0000${viewId}`;
+      const pending = viewReads.get(key);
+      if (pending) return pending;
       const path = operationPath(operations.view, { module, viewId });
-      const body = (await request(`${path}${queryString({ module })}`)) as WireViewResponse;
-      return decodeView(requiredWire(body.custom_views[0], "View"));
+      const read = (async () => {
+        const body = (await request(`${path}${queryString({ module })}`)) as WireViewResponse;
+        return decodeView(requiredWire(body.custom_views[0], "View"));
+      })().finally(() => viewReads.delete(key));
+      viewReads.set(key, read);
+      return read;
     },
 
     async createView(module, input) {

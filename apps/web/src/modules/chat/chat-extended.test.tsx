@@ -240,6 +240,30 @@ describe("MEP-1421: Threads destination & pane", () => {
     expect(markThreadRead).toHaveBeenCalledTimes(1);
   });
 
+  test("a reply that arrives in the open pane marks the thread read again", () => {
+    const markThreadRead = vi.fn(async () => {});
+    const loadReplies = vi.fn(async () => {});
+    const reply = { ...sampleMessage, id: "reply-1", body: "First reply" };
+    const view = (replies: (typeof sampleMessage)[]) => (
+      <ThreadPane
+        rootMessage={sampleMessage}
+        dataSource={createMockDataSource({
+          repliesOf: () => replies,
+          membersOf: () => [],
+          loadReplies,
+          markThreadRead,
+        })}
+        conversationId="conv-1"
+        onClose={vi.fn()}
+      />
+    );
+    const { rerender } = render(view([]));
+    rerender(view([]));
+    expect(markThreadRead).toHaveBeenCalledTimes(1);
+    rerender(view([reply]));
+    expect(markThreadRead).toHaveBeenCalledTimes(2);
+  });
+
   test("renders threads list with root snippet, replies count, and unread state", async () => {
     const ds = createMockDataSource({
       threads: [sampleMessage],

@@ -60,6 +60,25 @@ afterEach(() => {
 });
 
 describe("record hooks", () => {
+  it("asks for the view list once when a second screen part mounts after the answer", async () => {
+    const service = createService();
+    const summaries = vi.spyOn(service, "listViewSummaries");
+    const { result, rerender } = renderHook(
+      ({ inner }: { inner: boolean }) => {
+        const outer = useViews("Leads");
+        // The list screen mounts its loaded part, which reads the views again, once they arrive.
+        const second = useViews("Leads", { enabled: inner });
+        return { outer, second };
+      },
+      { wrapper: wrapper(service), initialProps: { inner: false } },
+    );
+    await waitFor(() => expect(result.current.outer.isSuccess).toBe(true));
+    rerender({ inner: true });
+    await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(summaries).toHaveBeenCalledTimes(1);
+  });
+
   it("loads and refreshes every page of an all-pages list", async () => {
     const service = createService();
     const views = await service.listViews("Leads");

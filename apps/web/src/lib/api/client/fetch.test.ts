@@ -224,6 +224,22 @@ describe("apiFetch", () => {
     expect(assign).toHaveBeenCalledWith("/sign-in?next=%2Fcrm%2Facme%2FLeads%3Fpage%3D2");
   });
 
+  it("keeps a write's page on 401 so a half-filled form is not lost", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", {
+      location: { pathname: "/crm/acme/tab/Leads/create", search: "", assign },
+    });
+    const encoded = encodeError(new UnauthenticatedError());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(encoded.body), { status: encoded.status })),
+    );
+    await expect(
+      apiFetch(orgSlug, "/crm/v2.2/Leads", { method: "POST", body: { data: [] } }),
+    ).rejects.toBeInstanceOf(UnauthenticatedError);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it("propagates fetch abort", async () => {
     vi.stubGlobal(
       "fetch",

@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { type ReactNode, useState } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider, useUiTranslations } from "./client-provider";
@@ -57,5 +57,19 @@ describe("language provider", () => {
     expect(document.documentElement.lang).toBe("tr");
     fireEvent.focus(window);
     expect(refresh).toHaveBeenCalledOnce();
+  });
+  it("keeps the translator identity between renders so effects depending on it run once", () => {
+    let language: "en" | "tr" = "en";
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <LanguageProvider language={language}>{children}</LanguageProvider>
+    );
+    const { result, rerender } = renderHook(() => useUiTranslations(), { wrapper });
+    const first = result.current;
+    rerender();
+    expect(result.current).toBe(first);
+    language = "tr";
+    rerender();
+    expect(result.current).not.toBe(first);
+    expect(result.current("common.actions.save")).toBe("Kaydet");
   });
 });

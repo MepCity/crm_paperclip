@@ -217,6 +217,13 @@ export interface ModuleListScreenConfig {
 
 const MAX_EXPORT_SELECTION = 500;
 
+/**
+ * The view a person chose and whose list has not opened yet. It becomes their last used view
+ * only when that list opens: a sort or page change made before then cancels the move, and a
+ * view stored as used anyway would open in place of the list they kept reading after a reload.
+ */
+let chosenView: { module: string; id: string } | null = null;
+
 /** Panel rows that are ticked for an applied filter. */
 function activeFilterItemIds(applied: AppliedListFilter, groups: readonly FilterGroup[]): string[] {
   const systemRow = (kind: "activities" | "campaigns", fallback: string) =>
@@ -388,8 +395,14 @@ function ModuleListScreenLoaded({
   const view = viewQuery.data;
   const changeViewState = useChangeViewState(config.module);
   // Only a view somebody chose becomes their last used one; opening a page stores nothing.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: marked once, when the chosen list opens
+  useEffect(() => {
+    if (chosenView?.module !== config.module || chosenView.id !== routeViewId) return;
+    chosenView = null;
+    changeViewState?.(routeViewId, { used: true });
+  }, [routeViewId]);
   const openView = (id: string) => {
-    changeViewState?.(id, { used: true });
+    chosenView = { module: config.module, id };
     const params = new URLSearchParams();
     if (hasBoard && requestedPresentation) params.set("presentation", presentation);
     router.push(withSearchParams(config.paths.customList(orgSlug, config.module, id), params));
@@ -656,6 +669,7 @@ function ModuleListScreenLoaded({
 
   function navigate(next: ListSearchState) {
     if (!listBasePath) return;
+    chosenView = null;
     const params = searchParamsFromListState(next);
     if (hasBoard && requestedPresentation) params.set("presentation", presentation);
     const href = withSearchParams(listBasePath, params);
