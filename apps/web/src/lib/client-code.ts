@@ -1,5 +1,5 @@
 import type { OrgContext } from "@crm/core";
-import { CLIENT_CODE_LIMITS, ClientScripts } from "@crm/core/client-code";
+import { CLIENT_CODE_LIMITS, ClientScripts, StaticResources } from "@crm/core/client-code";
 import { errorText, ForbiddenError, ValidationError } from "@crm/core/errors";
 import { recordGate } from "@crm/core/functions";
 import { z } from "zod";
@@ -13,6 +13,9 @@ export const getClientScripts = (): ClientScripts =>
     fields: async (ctx, module) =>
       (await getRecordService(ctx).getModule(module)).fields.map(({ apiName }) => apiName),
   }));
+
+const resources = new StaticResources();
+export const getStaticResources = (): StaticResources => resources;
 
 const WINDOW_MS = 60_000;
 const turns = new Map<string, number[]>();

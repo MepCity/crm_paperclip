@@ -432,6 +432,14 @@
     "clientScriptLimit": "En fazla {max} istemci komut dosyanız olabilir.",
     "clientScriptsPerPage": "Bir sayfada en fazla {max} komut dosyası açık olabilir.",
     "clientCodeBusy": "Komut dosyaları ve pencere öğeleri çok fazla istek gönderdi. Bir dakika sonra yeniden deneyin.",
-    "clientCodeOff": "Bu komut dosyası ya da pencere öğesi kapatıldı."
+    "clientCodeOff": "Bu komut dosyası ya da pencere öğesi kapatıldı.",
+    "staticResourceNotFound": "Statik kaynak bulunamadı.",
+    "staticResourceType": "Adı .js ile biten bir dosya seçin.",
+    "staticResourceSize": "Dosya en fazla {max} MB olabilir.",
+    "staticResourceText": "Dosya UTF-8 metin değil.",
+    "staticResourceEmpty": "Dosya boş.",
+    "staticResourceLimit": "En fazla {max} statik kaynağınız olabilir.",
+    "staticResourceUsed": "Dosyayı şu komut dosyaları kullanıyor: {names}.",
+    "clientScriptFiles": "Bir sayfanın komut dosyaları en fazla {max} dosya yükleyebilir."
   }
 }

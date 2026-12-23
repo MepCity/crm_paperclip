@@ -23,6 +23,7 @@ import { Versions } from "@/modules/functions/function-editor";
 import type { Result } from "@/modules/functions/result";
 import { DialogFrame, NO_ANSWER, panelClass, Refusal } from "@/modules/functions/shared";
 import { loadScriptVersion, loadScriptVersions, restoreScript, saveScript } from "./actions";
+import { ResourceChoice } from "./resource-choice";
 import { ScriptDetails } from "./script-details";
 
 const FORM_HELP = [
@@ -53,6 +54,7 @@ const inputOf = (script: ScriptInput): ScriptInput => ({
   event: script.event,
   field: script.field,
   code: script.code,
+  resourceIds: script.resourceIds,
 });
 
 export function ScriptEditor({
@@ -60,11 +62,13 @@ export function ScriptEditor({
   stored,
   versions: firstVersions,
   users,
+  resources,
 }: {
   orgSlug: string;
   stored: ClientScript;
   versions: readonly CodeVersion[];
   users: readonly Named[];
+  resources: readonly Named[];
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -129,7 +133,13 @@ export function ScriptEditor({
       </div>
       <Refusal
         result={saved}
-        place={(path) => (path === "code" ? t("functions.code") : undefined)}
+        place={(path) =>
+          path === "code"
+            ? t("functions.code")
+            : path.startsWith("resourceIds")
+              ? t("clientCode.resources.title")
+              : undefined
+        }
       />
       {saved?.ok && !changed && (
         <p role="status" className="text-sm text-text">
@@ -155,25 +165,32 @@ export function ScriptEditor({
           />
           <Alert variant="info">{t("clientCode.scripts.readable")}</Alert>
         </div>
-        <section aria-label={t("functions.help")} className="space-y-2 text-sm">
-          <h3 className="text-lg font-semibold text-text">{t("functions.help")}</h3>
-          <p className="text-text-muted">{t("clientCode.scripts.helpText")}</p>
-          <dl className="space-y-2">
-            {help.map(([id, sample]) => (
-              <div key={id}>
-                <dt className="break-words font-mono text-text">{sample}</dt>
-                <dd className="text-text-muted">{t(`clientCode.help.${id}`)}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="text-text-muted">
-            {t("clientCode.scripts.limits", {
-              seconds: CLIENT_CODE_LIMITS.eventMs / 1000,
-              calls: CLIENT_CODE_LIMITS.calls,
-              changes: CLIENT_CODE_LIMITS.changes,
-            })}
-          </p>
-        </section>
+        <div className="space-y-6">
+          <ResourceChoice
+            resources={resources}
+            chosen={draft.resourceIds}
+            onChange={(resourceIds) => setDraft({ ...draft, resourceIds })}
+          />
+          <section aria-label={t("functions.help")} className="space-y-2 text-sm">
+            <h3 className="text-lg font-semibold text-text">{t("functions.help")}</h3>
+            <p className="text-text-muted">{t("clientCode.scripts.helpText")}</p>
+            <dl className="space-y-2">
+              {help.map(([id, sample]) => (
+                <div key={id}>
+                  <dt className="break-words font-mono text-text">{sample}</dt>
+                  <dd className="text-text-muted">{t(`clientCode.help.${id}`)}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-text-muted">
+              {t("clientCode.scripts.limits", {
+                seconds: CLIENT_CODE_LIMITS.eventMs / 1000,
+                calls: CLIENT_CODE_LIMITS.calls,
+                changes: CLIENT_CODE_LIMITS.changes,
+              })}
+            </p>
+          </section>
+        </div>
       </div>
       <Versions
         versions={versions}
@@ -193,7 +210,7 @@ export function ScriptEditor({
           existing={draft}
           onClose={() => setDetails(false)}
           onDone={async (input) => {
-            setDraft({ ...input, code: draft.code });
+            setDraft({ ...input, code: draft.code, resourceIds: draft.resourceIds });
             setDetails(false);
             return { ok: true, value: null };
           }}

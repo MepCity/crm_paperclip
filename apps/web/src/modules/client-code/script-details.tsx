@@ -28,6 +28,7 @@ const NEW: ScriptInput = {
   event: "load",
   field: null,
   code: "",
+  resourceIds: [],
 };
 
 /** Name, page, module and event of a script; the editor opens next. */

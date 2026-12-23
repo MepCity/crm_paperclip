@@ -21,7 +21,8 @@
     "syntax": "The script cannot be read.",
     "time": "The script took too long and was ended.",
     "flood": "The script did something it is not allowed to do and was ended.",
-    "start": "The script could not be started."
+    "start": "The script could not be started.",
+    "files": "A file of the script could not be loaded."
   },
   "texts": {
     "over": "The event has already ended.",
@@ -93,5 +94,31 @@
     "deleteTitle": "Delete this script?",
     "deleteText": "\"{name}\" is deleted with its versions. This cannot be undone.",
     "restoreText": "Its code and details become the newest version. The versions in between are kept. Changes that are not saved are lost."
+  },
+  "resources": {
+    "title": "Static Resources",
+    "intro": "JavaScript files that client scripts load before their own code. What a file puts on globalThis is there for the script.",
+    "search": "Search files",
+    "create": "New Resource",
+    "edit": "Edit Resource",
+    "empty": "No static resources yet.",
+    "noMatch": "No file matches.",
+    "name": "Name",
+    "description": "Description",
+    "file": "File",
+    "fileHint": "One .js file, at most {max} MB. It runs without a page, network and timers, like the scripts.",
+    "newFile": "New file",
+    "newFileHint": "Leave this empty to keep the current file.",
+    "version": "Version",
+    "usedBy": "Used By",
+    "unused": "Not used",
+    "download": "Download",
+    "downloadOf": "Download {name}",
+    "editOf": "Edit {name}",
+    "versionsOf": "Versions of {name}",
+    "deleteTitle": "Delete this file?",
+    "deleteText": "\"{name}\" is deleted with its versions. This cannot be undone.",
+    "choiceHint": "They run before the code, from top to bottom. The scripts of one page can load at most {max} files.",
+    "choiceEmpty": "There are no static resources yet."
   }
 }

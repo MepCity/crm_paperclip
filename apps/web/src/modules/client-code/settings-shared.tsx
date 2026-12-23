@@ -22,7 +22,7 @@ export function CodeTabs({
   const t = useUiTranslations();
   return (
     <nav aria-label={t("clientCode.tabs")} className="flex gap-6 border-b border-border text-md">
-      {(["scripts"] as const).map((tab) => (
+      {(["scripts", "resources"] as const).map((tab) => (
         <Link
           key={tab}
           href={`/crm/${orgSlug}/settings/${CODE_PAGES[tab]}`}

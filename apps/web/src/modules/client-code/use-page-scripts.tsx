@@ -12,7 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { callAsPerson, fetchPageScripts, reportFailure } from "./api";
+import { callAsPerson, fetchPageScripts, fetchResource, reportFailure } from "./api";
 import { type ScriptChange, ScriptFrame, type ScriptOutcome, type ScriptSight } from "./frame";
 
 const TONES = ["info", "success", "warning", "danger"] as const;
@@ -156,14 +156,17 @@ export function usePageScripts({
   );
 
   const frameOf = useCallback(
-    (script: PageScript) => {
+    async (script: PageScript) => {
       const open = frames.current.get(script.id);
       if (open) return open;
+      const resources: string[] = [];
+      for (const { id, version } of script.resources)
+        resources.push(await fetchResource(orgSlug ?? "", id, version));
       const { t: text } = latest.current;
       const frame = new ScriptFrame(
         {
           code: script.code,
-          resources: [],
+          resources,
           texts: {
             over: text("clientCode.texts.over"),
             changes: text("clientCode.texts.changes"),
@@ -178,7 +181,7 @@ export function usePageScripts({
       frames.current.set(script.id, frame);
       return frame;
     },
-    [fail],
+    [fail, orgSlug],
   );
 
   const run = useCallback(
@@ -186,8 +189,15 @@ export function usePageScripts({
       script: PageScript,
       options: Parameters<PageScripts["fire"]>[1],
     ): Promise<ScriptOutcome> => {
+      const frame = await frameOf(script).catch(() => null);
+      if (!frame)
+        return { ok: false, failure: { reason: "files", message: "", line: null }, ended: false };
+      if (gone.current) {
+        frame.close();
+        return { ok: true, stop: null };
+      }
       const sight = options.see();
-      return frameOf(script).fire(
+      return frame.fire(
         sight,
         { name: script.event, ...options.detail },
         {

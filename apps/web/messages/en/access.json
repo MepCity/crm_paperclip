@@ -423,7 +423,8 @@
       "recycle_bin": "Recycle Bin",
       "functions": "Functions",
       "schedules": "Schedules",
-      "client_scripts": "Client Scripts"
+      "client_scripts": "Client Scripts",
+      "static_resources": "Static Resources"
     }
   },
   "loginHistory": {

@@ -432,6 +432,14 @@
     "clientScriptLimit": "You can have at most {max} client scripts.",
     "clientScriptsPerPage": "At most {max} scripts can be on for one page.",
     "clientCodeBusy": "Scripts and widgets asked for too much. Try again in a minute.",
-    "clientCodeOff": "This script or widget has been switched off."
+    "clientCodeOff": "This script or widget has been switched off.",
+    "staticResourceNotFound": "Static resource not found.",
+    "staticResourceType": "Choose a file whose name ends with .js.",
+    "staticResourceSize": "The file may have at most {max} MB.",
+    "staticResourceText": "The file is not a UTF-8 text.",
+    "staticResourceEmpty": "The file is empty.",
+    "staticResourceLimit": "You can have at most {max} static resources.",
+    "staticResourceUsed": "These scripts use the file: {names}.",
+    "clientScriptFiles": "The scripts of one page can load at most {max} files."
   }
 }

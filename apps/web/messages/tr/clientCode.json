@@ -21,7 +21,8 @@
     "syntax": "Komut dosyası okunamıyor.",
     "time": "Komut dosyası çok uzun sürdü ve sonlandırıldı.",
     "flood": "Komut dosyası izin verilmeyen bir şey yaptı ve sonlandırıldı.",
-    "start": "Komut dosyası başlatılamadı."
+    "start": "Komut dosyası başlatılamadı.",
+    "files": "Komut dosyasının bir dosyası yüklenemedi."
   },
   "texts": {
     "over": "Olay çoktan sona erdi.",
@@ -93,5 +94,31 @@
     "deleteTitle": "Komut dosyası silinsin mi?",
     "deleteText": "\"{name}\", sürümleriyle birlikte silinir. Bu işlem geri alınamaz.",
     "restoreText": "Kodu ve ayrıntıları en yeni sürüm olur. Aradaki sürümler saklanır. Kaydedilmemiş değişiklikler kaybolur."
+  },
+  "resources": {
+    "title": "Statik Kaynaklar",
+    "intro": "İstemci komut dosyalarının kendi kodlarından önce yüklediği JavaScript dosyaları. Dosyanın globalThis üzerine koyduğu her şeyi komut dosyası kullanabilir.",
+    "search": "Dosya ara",
+    "create": "Yeni Kaynak",
+    "edit": "Kaynağı Düzenle",
+    "empty": "Henüz statik kaynak yok.",
+    "noMatch": "Eşleşen dosya yok.",
+    "name": "Ad",
+    "description": "Açıklama",
+    "file": "Dosya",
+    "fileHint": "Tek bir .js dosyası, en fazla {max} MB. Komut dosyaları gibi sayfasız, ağsız ve zamanlayıcısız çalışır.",
+    "newFile": "Yeni dosya",
+    "newFileHint": "Şimdiki dosyayı korumak için boş bırakın.",
+    "version": "Sürüm",
+    "usedBy": "Kullanan",
+    "unused": "Kullanılmıyor",
+    "download": "İndir",
+    "downloadOf": "{name} dosyasını indir",
+    "editOf": "{name} kaynağını düzenle",
+    "versionsOf": "{name} sürümleri",
+    "deleteTitle": "Dosya silinsin mi?",
+    "deleteText": "\"{name}\", sürümleriyle birlikte silinir. Bu işlem geri alınamaz.",
+    "choiceHint": "Koddan önce, yukarıdan aşağıya çalışırlar. Bir sayfanın komut dosyaları en fazla {max} dosya yükleyebilir.",
+    "choiceEmpty": "Henüz statik kaynak yok."
   }
 }

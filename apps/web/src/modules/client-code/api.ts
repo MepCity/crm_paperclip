@@ -1,6 +1,36 @@
-import type { PageScript, ScriptFailure, ScriptPage } from "@crm/core/client-code/model";
-import { apiFetch } from "@/lib/api/client/fetch";
+import {
+  CLIENT_CODE_LIMITS,
+  type PageScript,
+  type ScriptFailure,
+  type ScriptPage,
+} from "@crm/core/client-code/model";
+import { apiFetch, CRM_ORG_HEADER } from "@/lib/api/client/fetch";
 import type { CallAnswer } from "./frame";
+
+/** How long a page waits for the files of a script. */
+const FILE_MS = 10_000;
+const files = new Map<string, Promise<string>>();
+
+/** The text of a static resource; pages opened later in this tab use it again. */
+export function fetchResource(orgSlug: string, id: string, version: number): Promise<string> {
+  const key = `${orgSlug}/${id}/${version}`;
+  const known = files.get(key);
+  if (known) return known;
+  const reading = fetch(`/crm/v2.2/client_code/resources/${encodeURIComponent(id)}`, {
+    credentials: "same-origin",
+    headers: { [CRM_ORG_HEADER]: orgSlug },
+    signal: AbortSignal.timeout(FILE_MS),
+  }).then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.text();
+  });
+  files.set(key, reading);
+  // The newest few: they are large.
+  if (files.size > CLIENT_CODE_LIMITS.resourcesPerPage)
+    files.delete(files.keys().next().value ?? "");
+  reading.catch(() => files.delete(key));
+  return reading;
+}
 
 export const fetchPageScripts = async (orgSlug: string, module: string, page: ScriptPage) =>
   (

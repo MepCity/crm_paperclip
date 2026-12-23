@@ -62,6 +62,16 @@ const config: NextConfig = {
         ],
       },
       {
+        // The same for script files, which only ever run inside a sandbox (ADR 0034).
+        source: "/crm/v2.2/client_code/resources/:id",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "sandbox; default-src 'none'; frame-ancestors 'none'",
+          },
+        ],
+      },
+      {
         source: "/portal/:path*",
         headers: [
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
