@@ -309,11 +309,11 @@ export class MadeModuleService {
     };
   }
 
-  /** Deletes the module, its records and its settings for good; nothing of it can be restored. */
-  async delete(module: string): Promise<void> {
+  /** Deletes the module, its records and its settings for good; answers with its last name. */
+  async delete(module: string): Promise<string> {
     await this.assertAllowed();
     const store = await storeOf(this.ctx, this.now);
-    await store.transact(() => {
+    const lastName = await store.transact(() => {
       const entry = existing(store, module);
       const [pointer] = fixtureCustomizationPort().pointersTo(this.ctx.orgId, module);
       if (pointer)
@@ -324,19 +324,37 @@ export class MadeModuleService {
             { field: pointer.label },
           ),
         );
+      const { plural } = summaryOf(
+        fixtureCustomizationPort().moduleNames(this.ctx.orgId),
+        module,
+        entry,
+      );
       removeModuleState(store, module);
       // The number stays taken, so an old address never opens another module.
       store.made = new Map(store.made).set(module, {
         ...entry,
         deletedTime: this.now().toISOString(),
+        lastName: plural,
         pending: { step: "cleanup" },
       });
+      return plural;
     });
     await this.finish(store);
+    return lastName;
   }
 }
 
 /** API names of the made modules, hidden ones included, for code that lists modules. */
+/** Names of the modules deleted for good, for the audit log. */
+export async function deletedModuleNames(ctx: OrgContext): Promise<Record<string, string>> {
+  await openModules(ctx);
+  return Object.fromEntries(
+    [...(loadedStore(ctx.orgId)?.made ?? [])].flatMap(([name, { lastName }]) =>
+      lastName ? [[name, lastName]] : [],
+    ),
+  );
+}
+
 export async function madeModuleNames(ctx: OrgContext): Promise<MadeModuleName[]> {
   await openModules(ctx);
   return madeModulesSync(ctx.orgId)

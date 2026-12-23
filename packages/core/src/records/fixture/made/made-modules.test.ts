@@ -7,7 +7,7 @@ import type { OrgContext } from "../../../tenancy/types";
 import { MAX_MODULE_NAME } from "../../made-modules";
 import { createFixtureRecordService } from "../index";
 import { fixtureCustomizationPort, fixtureSchemaCoordinator } from "../metadata-projection";
-import { MadeModuleService } from "./service";
+import { deletedModuleNames, MadeModuleService } from "./service";
 
 const steps = {
   assertProfiles: vi.fn(async () => {}),
@@ -188,7 +188,8 @@ describe("arranging and deleting made modules", () => {
       messageKey: "moduleNotFound",
     });
     steps.cleanup.mockClear();
-    await service(ctx).delete(module);
+    expect(await service(ctx).delete(module)).toBe("Projects");
+    expect(await deletedModuleNames(ctx)).toEqual({ [module]: "Projects" });
     expect(steps.cleanup).toHaveBeenCalledWith(ctx, module);
     expect(await order(ctx)).not.toContain(module);
     await expect(records.get(module, id)).rejects.toThrow();

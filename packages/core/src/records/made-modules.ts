@@ -44,6 +44,8 @@ export interface MadeModule {
   createdTime: string;
   /** Set when the module was deleted for good: the number is never given out again. */
   deletedTime?: string;
+  /** Its plural when it was deleted, for the lines of the audit log about it. */
+  lastName?: string;
   pending?: MadeModuleStep;
 }
 
