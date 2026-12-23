@@ -412,6 +412,13 @@
       "moved": "Moved in the blueprint {blueprint}: {from} → {to}",
       "completed": "Completed the blueprint {blueprint} at {to}",
       "left": "Left the blueprint {blueprint}"
+    },
+    "rowsChanged": "{field}: {changes}",
+    "rows": {
+      "added": "row {row} added",
+      "removed": "row {row} deleted",
+      "changed": "row {row} changed",
+      "moved": "row {row} moved"
     }
   },
   "cards": {
@@ -422,5 +429,17 @@
   "validation": {
     "invalidValue": "Please enter a valid {field}.",
     "chooseExistingRecord": "Choose an existing record for {field}."
+  },
+  "subform": {
+    "number": "S.No.",
+    "cell": "{field}, row {n}",
+    "moveUp": "Move row {n} up",
+    "moveDown": "Move row {n} down",
+    "cloneRow": "Clone row {n}",
+    "removeRow": "Delete row {n}",
+    "addRow": "Add row",
+    "addMany": "Add {field}",
+    "full": "This list holds at most {max} rows.",
+    "rows": "Rows: {count}"
   }
 }

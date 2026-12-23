@@ -14,7 +14,9 @@ import {
   type HistoryChange,
   isCommentList,
   isMultiLookup,
+  isSubform,
   linkedRefs,
+  subformRows,
 } from "@crm/core/records";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { translator } from "@/i18n/catalogs";
@@ -72,6 +74,13 @@ export function valueText(
       isRestrictedId(ref.id) && format.language === "tr" ? "Erişim yok" : ref.name || ref.id,
     );
     return names.length ? names.join(", ") : null;
+  }
+
+  if (isSubform(field)) {
+    const count = subformRows(value).length;
+    return count
+      ? translator(format.language === "tr" ? "tr" : "en")("recordUi.subform.rows", { count })
+      : null;
   }
 
   if (field.dataType === "currency" && typeof value === "number") {

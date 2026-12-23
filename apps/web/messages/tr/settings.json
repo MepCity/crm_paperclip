@@ -249,7 +249,8 @@
       "formula": "Formül",
       "radio": "Radyo Düğmesi",
       "rollup": "Özet Alan",
-      "multiselectlookup": "Çoklu Kayıt Bağlantısı"
+      "multiselectlookup": "Çoklu Kayıt Bağlantısı",
+      "subform": "Alt Form"
     },
     "section": "Bölüm",
     "required": "Zorunlu",
@@ -291,7 +292,11 @@
       "rollupModule": "İlişkili bir modül seçin.",
       "rollupField": "Özetlenecek alanı seçin.",
       "rollupCriteria": "Koşulları tamamlayın.",
-      "relatedLabel": "Bağlanan modüldeki alan etiketini girin."
+      "relatedLabel": "Bağlanan modüldeki alan etiketini girin.",
+      "subformColumns": "Doldurulacak en az bir alan ekleyin; toplam en çok {max} alan olabilir.",
+      "subformMaxRows": "1 ile {max} arasında bir satır sayısı girin.",
+      "subformGiven": "Değerleri satırlarla gelen bir seçim listesi belirleyin.",
+      "subformRows": "1 ile {max} arasında satır ekleyin ve her birine değer seçin."
     },
     "refresh": "Yenile",
     "editField": "{field} alanını düzenle",
@@ -376,7 +381,27 @@
     "rollupCriteria": "Yalnızca uyan kayıtlar",
     "rollupNested": "Bu koşullar API ile yazılmış ve olduğu gibi kalır.",
     "rollupHelp": "Her kullanıcı, görebildiği ilişkili kayıtların sonucunu görür.",
-    "relatedLabel": "Bağlanan modüldeki alan etiketi"
+    "relatedLabel": "Bağlanan modüldeki alan etiketi",
+    "subformType": "Alt form türü",
+    "subformTypes": {
+      "standard": "Satırlar gerektikçe eklenir",
+      "fixed": "Her kayıtta doldurulacak aynı satırlar bulunur"
+    },
+    "subformColumnsTitle": "Satırdaki alanlar",
+    "subformColumn": "Alan {number}",
+    "subformAddColumn": "Alan ekle",
+    "subformMaxRows": "Bir kayıttaki en çok satır",
+    "subformReorder": "Satırların sırası değiştirilebilir",
+    "subform_bulkAdd": "Birden çok satırı şununla ekle",
+    "subform_bulkAddNone": "Kapalı",
+    "subform_title": "Zaman çizelgesinde satırın adı",
+    "subform_titleNone": "Satır numarası",
+    "subformGiven": "Değeri her satırla birlikte gelir",
+    "subformRowsTitle": "Satırlar",
+    "subformRowValue": "{field}, {number}. satır",
+    "subformAddRow": "Satır ekle",
+    "subformRemoveRow": "{number}. satırı kaldır",
+    "subformRowsOf": "{name} satırları"
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",

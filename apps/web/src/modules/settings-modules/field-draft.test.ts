@@ -8,6 +8,7 @@ import {
   FIELD_KINDS,
   type FieldDraft,
   fieldOf,
+  newColumn,
   newDraft,
   newOption,
   withKind,
@@ -16,6 +17,12 @@ import {
 import { apiNameFromLabel } from "./fields-model";
 
 const choices = [newOption("Kuzey"), newOption("Güney")];
+const column = (label: string, kind: (typeof FIELD_KINDS)[number], more = {}, given = false) =>
+  newColumn({ ...withKind(newDraft("", "Accounts", true), kind), label, ...more }, given);
+const rowsOf = (...columns: ReturnType<typeof column>[]) => ({
+  ...newDraft("s", "").subform,
+  columns,
+});
 const drafted = (kind: (typeof FIELD_KINDS)[number]) => ({
   ...withKind(newDraft("s", "Products"), kind),
   label: "Bölge",
@@ -23,6 +30,7 @@ const drafted = (kind: (typeof FIELD_KINDS)[number]) => ({
   relatedLabel: "Linked",
   expression: "1 + 2",
   rollup: { ...newDraft("s", "").rollup, module: "Deals", field: "Account_Name" },
+  subform: rowsOf(column("Görev", "text")),
 });
 const stored = (draft: FieldDraft): CustomizationField => ({
   ...fieldOf(draft, []),
@@ -140,6 +148,103 @@ describe("field draft", () => {
     };
     expect(problem(`\${${other.apiName}}`, [area, other])).toBe("formulaCycle");
     expect(draftError({ ...drafted("formula"), returnType: "text" }, [])?.key).toContain("Return");
+  });
+
+  it("lays out a subform, keeps the identity of its columns and says which one is wrong", () => {
+    const [hours, rate] = [column("Saat", "double"), column("Ücret", "currency")];
+    const amount = column("Tutar", "formula", {
+      ...{ expression: `\${Saat} * \${Ucret}`, returnType: "currency" },
+    });
+    const customer = column("Müşteri", "lookup");
+    const task = column("Görev", "text", { required: true, maxLength: "20" });
+    const subform = {
+      ...rowsOf(task, hours, rate, amount, customer),
+      ...{ maxRows: "9", bulkAdd: customer.key, title: task.key },
+    };
+    const work = stored({ ...drafted("subform"), subform });
+    expect(work).toMatchObject({
+      ...{ dataType: "subform", acceptsJsonArray: true, massUpdate: false },
+      subform: {
+        ...{ type: "standard", maxRows: 9, reorder: true, bulkAdd: "Musteri", title: "Gorev" },
+        columns: [
+          { apiName: "Gorev", label: "Görev", required: true, maxLength: 20 },
+          { apiName: "Saat", dataType: "double", decimalPlaces: 2 },
+          { apiName: "Ucret", dataType: "currency" },
+          { apiName: "Tutar", dataType: "currency", formula: { blank: "empty" } },
+          { apiName: "Musteri", lookup: { module: "Accounts" } },
+        ],
+      },
+    });
+    const opened = draftOf(work, "s");
+    expect(changesOf(opened, work)).toEqual({});
+    const [first, ...others] = opened.subform.columns;
+    if (!first) throw new Error("columns");
+    const renamed = { ...first, draft: { ...first.draft, label: "İş" } };
+    const removed = { ...opened.subform, removed: ["Saat"] };
+    const changed = changesOf(
+      { ...opened, subform: { ...removed, columns: [renamed, ...others, column("Saat", "text")] } },
+      work,
+    ).subform;
+    expect(changed?.columns[0]).toMatchObject({ apiName: "Gorev", label: "İş" });
+    expect(changed?.columns.at(-1)?.apiName).toBe("Saat1");
+    const problem = (next: Partial<typeof subform>) =>
+      draftError({ ...opened, subform: { ...opened.subform, ...next } }, []);
+    expect(problem({ columns: [...others, column("", "text")] })).toEqual({
+      ...{ key: "settings.fieldEditor.errors.label", column: "5" },
+    });
+    expect(problem({ columns: opened.subform.columns.slice(2) })).toMatchObject({
+      ...{ key: "serverErrors.messages.formulaField", column: "Tutar" },
+    });
+    expect(problem({ maxRows: "101" })?.key).toContain("subformMaxRows");
+    expect(problem({ columns: [] })?.key).toContain("subformColumns");
+  });
+
+  it("names the rows of a fixed subform by the options of its pick lists", () => {
+    const quarter = column("Çeyrek", "picklist", { options: choices }, true);
+    const target = column("Hedef", "integer");
+    const [north, south] = choices;
+    const row = (id: string, option = "") => ({ id, values: { [quarter.key]: option } });
+    const subform = {
+      ...{ ...rowsOf(quarter, target), type: "fixed" as const },
+      rows: [row("a", south?.key), row("b", north?.key)],
+    };
+    const plan = stored({ ...drafted("subform"), subform });
+    expect(plan.subform).toMatchObject({
+      ...{ type: "fixed", maxRows: 2, reorder: false },
+      columns: [{ apiName: "Ceyrek", given: true }, { apiName: "Hedef" }],
+      rows: [
+        { id: "a", values: { Ceyrek: "Güney" } },
+        { id: "b", values: { Ceyrek: "Kuzey" } },
+      ],
+    });
+    expect(changesOf(draftOf(plan, "s"), plan)).toEqual({});
+    const problem = (next: Partial<typeof subform>) =>
+      draftError({ ...drafted("subform"), subform: { ...subform, ...next } }, [])?.key;
+    expect(problem({})).toBeUndefined();
+    expect(problem({ rows: [row("a")] })).toContain("subformRows");
+    expect(problem({ rows: [] })).toContain("subformRows");
+    expect(problem({ columns: [target] })).toContain("subformGiven");
+    expect(problem({ columns: [quarter] })).toContain("subformColumns");
+  });
+
+  it("adds up the rows of a subform and tells them from a lookup to the module itself", () => {
+    const amount = stored({ ...drafted("currency"), label: "Amount" });
+    const related = [
+      { module: "Accounts", links: ["Work"], subform: "Work", fields: [amount] },
+      { module: "Accounts", links: ["Parent_Account"], fields: [] },
+    ];
+    const draft = { ...drafted("rollup"), rollup: newDraft("s", "").rollup };
+    const change = { module: "Accounts", field: "Work", function: "sum" as const };
+    const sum = { ...draft, ...withRollup(draft, change, related) };
+    const done = { ...sum, ...withRollup(sum, { aggregate: amount.apiName }, related) };
+    const total = stored(done);
+    expect(total).toMatchObject({
+      dataType: "currency",
+      rollup: { ...change, aggregate: amount.apiName, subform: true },
+    });
+    expect(changesOf(draftOf(total, "s"), total)).toEqual({});
+    const parent = withRollup(done, { field: "Parent_Account" }, related);
+    expect(parent.rollup).toMatchObject({ subform: false, aggregate: "" });
   });
 
   it("keeps the kind of result of a stored rollup and its conditions", () => {

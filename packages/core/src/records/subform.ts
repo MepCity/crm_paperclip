@@ -43,6 +43,8 @@ export interface SubformFormat {
   /** The column that names a row in the timeline, instead of its number. */
   title?: string;
   rows?: readonly { id: string; values: Readonly<Record<string, string>> }[];
+  /** Columns taken out earlier. The rows still hold their values, so no other gets their name. */
+  removed?: readonly string[];
 }
 
 /** Limits of the reference CRM. */

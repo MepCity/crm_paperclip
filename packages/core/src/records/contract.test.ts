@@ -105,6 +105,7 @@ describe("record port type boundary", () => {
       "subformColumns",
       "subformRows",
       "taxLabel",
+      "withFormulas",
     ]);
   });
 

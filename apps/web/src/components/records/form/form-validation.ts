@@ -4,8 +4,11 @@ import {
   coordinateRange,
   type FieldDefinition,
   type FieldValue,
+  isSubform,
   isValidPhone,
   isValidWebsite,
+  subformColumns,
+  subformRows,
 } from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 import { normalizeFormValue, textValue } from "./form-model";
@@ -145,6 +148,20 @@ export function validateRecordForm(
     const name = field.apiName;
     const message = validateField(field, values[name], resolveLabel(field), texts, saved?.[name]);
     if (message) errors[name] = message;
+    else if (isSubform(field) && !field.readOnly) {
+      const before = new Map(subformRows(saved?.[name]).map((row) => [row.id, row]));
+      for (const [index, row] of subformRows(normalizeFormValue(field, values[name])).entries())
+        for (const [column, text] of Object.entries(
+          validateRecordForm(
+            subformColumns(field),
+            row as Record<string, FieldValue>,
+            ({ label }) => label,
+            formatEmpty,
+            before.get(row.id) as Record<string, FieldValue> | undefined,
+          ),
+        ))
+          errors[`${name}[${index}].${column}`] = text;
+    }
   }
   // A repeat, and a reminder counted from the due date, mean nothing without that date.
   const due = fields.find((field) => field.apiName === "Due_Date" && !skippedField(field));

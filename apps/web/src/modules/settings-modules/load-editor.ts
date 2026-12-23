@@ -2,12 +2,13 @@ import { listMembers, type OrgContext } from "@crm/core";
 import { type EffectiveModuleDefinition, schemaRevision } from "@crm/core/customization";
 import {
   canRollUp,
+  isSubform,
   lookupTargetModules,
   NO_ROLLUP_MODULES,
   rollupDependents,
 } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
-import type { RelatedModule } from "./field-draft";
+import { columnField, type RelatedModule } from "./field-draft";
 import type { FieldEditorData } from "./fields-editor";
 import { SETTINGS_MODULES } from "./fields-model";
 
@@ -38,6 +39,15 @@ async function relatedModules(orgId: string, module: string): Promise<RelatedMod
   return found.filter(({ links }) => links.length);
 }
 
+/** The subforms of the module itself, whose rows a field can add up. */
+const ownSubforms = (module: string, effective: EffectiveModuleDefinition): RelatedModule[] =>
+  active(effective)
+    .filter(isSubform)
+    .map(({ apiName, label, subform }) => ({
+      ...{ module, links: [apiName], subform: label },
+      fields: subform.columns.map(columnField),
+    }));
+
 /** What the field dialog needs; undefined when the module has no layout to edit. */
 export async function loadFieldEditor(
   ctx: OrgContext,
@@ -58,7 +68,7 @@ export async function loadFieldEditor(
       layout,
       fields: active(effective),
       retired: [...port.retiredFields(ctx.orgId, module)],
-      related,
+      related: [...ownSubforms(module, effective), ...related],
       users: members
         .map(({ userId, name, email }) => ({ id: userId, name: name || email }))
         .sort((a, b) => a.name.localeCompare(b.name, "tr")),

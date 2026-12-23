@@ -5,7 +5,7 @@ export {
   type AutoNumberFormat,
   autoNumberText,
 } from "./auto-number-format";
-export { orderedFormulas } from "./calculated";
+export { orderedFormulas, withFormulas } from "./calculated";
 export { commentsText, isCommentList, type RecordComment, recordComments } from "./comments";
 export { isValidPhone, isValidWebsite } from "./contact-values";
 export type * from "./contract";

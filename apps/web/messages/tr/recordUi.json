@@ -412,6 +412,13 @@
       "moved": "{blueprint} şemasında ilerledi: {from} → {to}",
       "completed": "{blueprint} şemasını tamamladı: {to}",
       "left": "{blueprint} şemasından çıktı"
+    },
+    "rowsChanged": "{field}: {changes}",
+    "rows": {
+      "added": "{row} numaralı satır eklendi",
+      "removed": "{row} numaralı satır silindi",
+      "changed": "{row} numaralı satır değişti",
+      "moved": "{row} numaralı satır taşındı"
     }
   },
   "cards": {
@@ -422,5 +429,17 @@
   "validation": {
     "invalidValue": "Lütfen geçerli bir {field} girin.",
     "chooseExistingRecord": "{field} için mevcut bir kayıt seçin."
+  },
+  "subform": {
+    "number": "Sıra No",
+    "cell": "{field}, {n}. satır",
+    "moveUp": "{n}. satırı yukarı taşı",
+    "moveDown": "{n}. satırı aşağı taşı",
+    "cloneRow": "{n}. satırı çoğalt",
+    "removeRow": "{n}. satırı sil",
+    "addRow": "Satır ekle",
+    "addMany": "{field} ekle",
+    "full": "Bu listede en çok {max} satır olabilir.",
+    "rows": "Satır: {count}"
   }
 }

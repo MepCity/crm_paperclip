@@ -836,6 +836,55 @@ describe("named reference wire contract", () => {
     expect(decodeInput({ Partners: fields.Partners }, metadata)).toEqual(fields);
   });
 
+  it("carries the columns and rows of a subform, and what adds them up", () => {
+    const base = {
+      ...{ required: false, readOnly: false, massUpdate: false, unique: false },
+      views: { view: true, create: true, edit: true, quickCreate: false },
+    };
+    const work: FieldDefinition = {
+      ...{ ...base, apiName: "Work", label: "Work", dataType: "subform", acceptsJsonArray: true },
+      subform: {
+        ...{ type: "standard", maxRows: 9, reorder: true, bulkAdd: "Customer", title: "Task" },
+        columns: [
+          { apiName: "Task", label: "Task", dataType: "text", required: true, maxLength: 20 },
+          { apiName: "Share", label: "Share", dataType: "double", decimalPlaces: 1, percent: true },
+          {
+            ...{ apiName: "Kind", label: "Kind", dataType: "picklist", tooltip: "Which one" },
+            picklist: [{ displayValue: "Development", storedValue: "dev" }],
+          },
+          {
+            ...{ apiName: "Customer", label: "Customer", dataType: "lookup" },
+            lookup: { module: "Accounts" },
+          },
+          {
+            ...{ apiName: "Twice", label: "Twice", dataType: "double" },
+            formula: { expression: "2", blank: "zero" },
+          },
+        ],
+      },
+    };
+    const fixed: FieldDefinition = {
+      ...{ ...base, apiName: "Plan", label: "Plan", dataType: "subform", acceptsJsonArray: true },
+      subform: {
+        ...{ type: "fixed", maxRows: 1, reorder: false },
+        columns: [{ apiName: "Quarter", label: "Quarter", dataType: "text", given: true }],
+        rows: [{ id: "r1", values: { Quarter: "Q1" } }],
+      },
+    };
+    const total: FieldDefinition = {
+      ...{ ...base, apiName: "Total", label: "Total", dataType: "double", readOnly: true },
+      rollup: {
+        module: "Leads",
+        field: "Work",
+        subform: true,
+        function: "sum",
+        aggregate: "Twice",
+      },
+    };
+    for (const definition of [work, fixed, total])
+      expect(decodeField(json(encodeField(definition)))).toEqual(definition);
+  });
+
   it("publishes and round-trips date metadata", () => {
     const definition = field("Birthday", "date");
     expect(encodeField(definition).data_type).toBe("date");

@@ -25,7 +25,10 @@ export function buildInventoryDetailSections(
 ): DetailSection[] {
   const byName = new Map(module.fields.map((field) => [field.apiName, field]));
   return module.layout.flatMap((section) => {
-    const items = section.fields.find((name) => byName.get(name)?.dataType === "subform");
+    const items = section.fields.find((name) => {
+      const field = byName.get(name);
+      return field?.dataType === "subform" && !field.subform;
+    });
     if (items) {
       if (!Object.hasOwn(record.fields, items)) return [];
       return [

@@ -1,8 +1,13 @@
 import type { OrgContext } from "@crm/core";
 import { isRuleWritable } from "@crm/core/automation/model";
-import { addTestFields, everyField } from "@crm/core/customization/test-fields";
+import { addTestFields, everyField, fieldBase } from "@crm/core/customization/test-fields";
 import { isReportGroupable, isReportNumber } from "@crm/core/definitions/report-fields";
-import type { FieldDefinition, FieldValue, ModuleMetadata } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  type FieldValue,
+  type ModuleMetadata,
+  NO_SUBFORM_MODULES,
+} from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -171,6 +176,51 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
       expect(missing(names(used), ["Memo", "Choices", "Partners"])).toEqual([]);
       expect(missing(names(added.filter(isRuleWritable)), [...GIVEN, "Partners"])).toEqual([]);
     });
+  },
+);
+
+it.each(
+  moduleScreens
+    .filter(({ apiName }) => !NO_SUBFORM_MODULES.has(apiName))
+    .map((definition) => [definition.apiName, definition] as const),
+)(
+  "a subform added to %s is on its form and record page and nowhere else",
+  async (apiName, screenOf) => {
+    const org = { ...ctx, orgId: "added-subforms" };
+    await addTestFields(org, apiName, [
+      {
+        ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true },
+        ...{ apiName: "Work", label: "Work", dataType: "subform" },
+        subform: {
+          ...{ type: "standard", maxRows: 5, reorder: true },
+          columns: [{ apiName: "Task", label: "Task", dataType: "text" }],
+        },
+      },
+    ]);
+    const module = await createFixtureRecordService(org).getModule(apiName);
+    const field = module.fields.find(
+      (candidate) => candidate.apiName === "Work",
+    ) as FieldDefinition;
+    const work = [{ id: "r", Task: "Build" }];
+    const rules = resolveFormRules(screenOf.form.rules, { mode: "create", metadata: module });
+    const sections = buildFormModel(module, "create", rules, rules.readOnlyFields);
+    expect(formFields(module, sections, "create", rules)).toContainEqual(field);
+    expect(
+      screenOf.detail
+        .sections(module, { id: "1", fields: { Work: work } })
+        .flatMap((section) => section.fields),
+    ).toContainEqual(expect.objectContaining({ field, value: work }));
+    expect(valueText(field, work, {}, format)).toBe("Satır: 1");
+    expect(quickCreateFields(module)).not.toContainEqual(field);
+    expect(massUpdateFieldsInLayoutOrder(module)).not.toContainEqual(field);
+    expect(comparatorsFor(field)).toEqual([]);
+    expect(isRuleWritable(field)).toBe(false);
+    expect(isReportGroupable(field) || isReportNumber(field)).toBe(false);
+    const { filterGroups, linkField } = screenOf.list;
+    const items = effectiveFilterGroups(filterGroups, module.fields, linkField, "")
+      .flatMap((group) => group.items)
+      .map((item) => item.id);
+    expect(items).not.toContain("Work");
   },
 );
 

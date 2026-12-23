@@ -4,6 +4,8 @@ import type { FormatOptions } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { type ReactNode, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { SubformTable } from "../subform/subform-table";
 import "./detail-cards.css";
 import { DetailFieldRow } from "./detail-field-row";
 
@@ -100,9 +102,11 @@ function SectionFields({
   format: FormatOptions;
   onEdit?: (apiName: string) => void;
 }) {
-  const fullWidth = fields.filter((entry) => entry.column === "full");
-  const left = fields.filter((entry) => entry.column === "left");
-  const right = fields.filter((entry) => entry.column === "right");
+  const adapter = useMetadataDisplayAdapter();
+  const single = fields.filter((entry) => !entry.field.subform);
+  const fullWidth = single.filter((entry) => entry.column === "full");
+  const left = single.filter((entry) => entry.column === "left");
+  const right = single.filter((entry) => entry.column === "right");
   const hasColumns = left.length > 0 || right.length > 0;
 
   return (
@@ -145,6 +149,23 @@ function SectionFields({
           }
         />
       ))}
+      {fields
+        .filter((entry) => entry.field.subform)
+        .map(({ field, value }) => {
+          const title = adapter.getNamedLabel(field.label, field.custom);
+          return (
+            <div key={field.apiName} className="subform-detail" data-detail-field={field.apiName}>
+              <h4 className="subform__title">{title}</h4>
+              <SubformTable
+                field={field}
+                title={title}
+                value={value}
+                ownerNames={ownerNames}
+                format={format}
+              />
+            </div>
+          );
+        })}
     </>
   );
 }

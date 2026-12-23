@@ -231,6 +231,16 @@
     "multiLookupSelf": "Only one multi-select lookup can point to its own module.",
     "linkedToItself": "A record cannot be linked to itself.",
     "linkedOtherWay": "These records are already linked the other way round.",
-    "linkLimit": "Choose at most {max} records."
+    "linkLimit": "Choose at most {max} records.",
+    "subformModule": "This module cannot have subforms.",
+    "subformLimit": "A module can have at most {max} subforms.",
+    "subformColumns": "Add between 1 and {max} fields to the subform.",
+    "subformColumnTaken": "Each field of the subform needs its own name, also different from the removed ones.",
+    "subformColumn": "Complete the field \"{field}\" of the subform.",
+    "subformColumnType": "The type of the field \"{field}\" of the subform cannot be changed.",
+    "subformType": "The type of a subform cannot be changed.",
+    "subformRows": "Add between 1 and {max} rows, and choose a value for each of them.",
+    "subformChoice": "Choose fields of the subform.",
+    "subformRowLimit": "At most {max} rows can be entered."
   }
 }

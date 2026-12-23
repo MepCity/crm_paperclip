@@ -422,6 +422,11 @@ describe("a subform", () => {
     expect(await change({ ...standard, columns: columnsLeft })).toBeNull();
     const [row] = await rowsOf(service, id);
     expect(row).not.toHaveProperty("Kind");
+    // The rows still hold what the column was told, so another cannot take its name.
+    const again = { apiName: "kind", label: "Kind", dataType: "integer" } as const;
+    expect(await change({ ...standard, columns: [...columnsLeft, again], removed: [] })).toBe(
+      "subformColumnTaken",
+    );
     await service.delete("Accounts", [id]);
     const { entries } = await service.recycleBin.list({ module: "Accounts" });
     expect(await errorsOf(service.recycleBin.restore(entries.map((entry) => entry.id)))).toEqual(

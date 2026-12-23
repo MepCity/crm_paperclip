@@ -343,7 +343,8 @@ function assertSubforms(fields: readonly CustomizationField[], module: string): 
         max: String(MAX_SUBFORM_COLUMNS),
       });
     const names = columns.map((column) => column.apiName.toLowerCase());
-    if (new Set([...names, "id"]).size !== names.length + 1)
+    const gone = new Set(["id", ...(subform.removed ?? []).map((name) => name.toLowerCase())]);
+    if (new Set(names).size !== names.length || names.some((name) => gone.has(name)))
       throw refusal("subform", "Repeated column.", "subformColumnTaken");
     const fixed = subform.type === "fixed";
     for (const column of columns) {

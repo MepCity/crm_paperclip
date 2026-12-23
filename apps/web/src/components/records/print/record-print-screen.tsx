@@ -3,7 +3,8 @@
 import { NotFoundError } from "@crm/core/errors";
 import type { RecordId } from "@crm/core/records";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
-import { FieldValueView } from "@/components/records/detail/field-value";
+import { FieldValueView, type FieldValueViewProps } from "@/components/records/detail/field-value";
+import { SubformTable } from "@/components/records/subform/subform-table";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
@@ -13,6 +14,14 @@ import type { ModuleScreenDefinition } from "@/modules/types";
 import { InventoryRecordPrint, isPrintedDocument } from "./inventory-record-print";
 import { PrintToolbar } from "./print-toolbar";
 import "./print-page.css";
+
+function PrintedValue(props: FieldValueViewProps) {
+  return props.field.subform ? (
+    <SubformTable {...props} title={props.field.label} />
+  ) : (
+    <FieldValueView {...props} />
+  );
+}
 
 /** Interim rule: sections in the detail-screen order, label–value in two columns. */
 export function RecordPrintScreen({
@@ -83,13 +92,17 @@ export function RecordPrintScreen({
                 <div
                   key={entry.field.apiName}
                   className="print-page__field"
-                  style={entry.column === "full" ? { gridColumn: "1 / -1" } : undefined}
+                  style={
+                    entry.column === "full" || entry.field.subform
+                      ? { gridColumn: "1 / -1" }
+                      : undefined
+                  }
                 >
                   <dt className="print-page__label">
                     {metadata.getFieldLabel(definition.apiName, entry.field)}
                   </dt>
                   <dd className="print-page__value">
-                    <FieldValueView
+                    <PrintedValue
                       field={entry.field}
                       value={entry.value}
                       ownerNames={ownerNames}

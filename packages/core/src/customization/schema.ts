@@ -75,6 +75,7 @@ const subform = z.strictObject({
   bulkAdd: id.optional(),
   title: id.optional(),
   rows: z.array(z.strictObject({ id, values: z.record(id, id) })).optional(),
+  removed: z.array(id).optional(),
 });
 const flags = z.strictObject({
   view: z.boolean(),

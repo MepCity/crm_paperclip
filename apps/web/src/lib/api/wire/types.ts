@@ -3,6 +3,7 @@ import type {
   FieldDataType,
   FieldValue,
   RollupFunction,
+  SubformFormat,
   ViewAccess,
   ViewCategory,
 } from "@crm/core/records";
@@ -47,7 +48,10 @@ export type WireField = {
     function: RollupFunction;
     aggregate_field?: { api_name: string };
     criteria?: WireCriteria;
+    /** The related rows are those of a subform of the module itself. */
+    subform?: true;
   };
+  subform?: WireSubform;
   radio?: { style: "radio" | "group"; show: "all" | "selected" };
   decimal_place?: number;
   pick_list_values?: readonly {
@@ -72,6 +76,33 @@ export type WireModule = {
   business_card_fields: readonly { api_name: string }[];
   /** Lists that multi-select lookups of other modules add to a record page. */
   linked_lists?: readonly { module: string; field: string; label: string }[];
+};
+export type WireSubform = {
+  type: "standard" | "fixed";
+  max_rows: number;
+  allow_reorder: boolean;
+  bulk_add_field?: { api_name: string };
+  title_field?: { api_name: string };
+  fields: readonly {
+    api_name: string;
+    field_label: string;
+    data_type: FieldDataType;
+    system_mandatory: boolean;
+    /** The rows of a fixed subform bring the value with them. */
+    given: boolean;
+    length?: number;
+    decimal_place?: number;
+    percent?: true;
+    tooltip?: string;
+    lookup?: { module: { api_name: string } };
+    formula?: { expression: string; blank: "empty" | "zero" };
+    pick_list_values?: readonly {
+      display_value: string;
+      actual_value: string;
+      color?: string;
+    }[];
+  }[];
+  rows?: SubformFormat["rows"];
 };
 export type WireValidationRule = {
   id: string;

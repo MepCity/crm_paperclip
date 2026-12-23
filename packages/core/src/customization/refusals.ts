@@ -22,7 +22,8 @@ export const REFUSAL_TEXTS = {
   subformModule: "This module cannot have subforms.",
   subformLimit: "A module can have at most {max} subforms.",
   subformColumns: "Add between 1 and {max} fields to the subform.",
-  subformColumnTaken: "Each field of the subform needs its own name.",
+  subformColumnTaken:
+    "Each field of the subform needs its own name, also different from the removed ones.",
   subformColumn: 'Complete the field "{field}" of the subform.',
   subformColumnType: 'The type of the field "{field}" of the subform cannot be changed.',
   subformType: "The type of a subform cannot be changed.",

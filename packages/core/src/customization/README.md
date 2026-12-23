@@ -29,6 +29,12 @@ over the built-in definitions. ADR 0011 describes the model, ADR 0020 how it is 
   the field. The other module needs no field: `relatedLabel` titles the related list that its
   record pages get, and a change made there edits the record that keeps the list. A link to a
   record in the recycle bin is not shown and comes back with it.
+- A subform (`records/subform.ts`) keeps a list of rows in the record that has it, so they are saved
+  and undone with the record. `subform.columns` are checked and shown like fields. Rows nobody
+  filled in are dropped; a fixed subform has the same rows in every record. What adds rows up is a
+  rollup summary with `subform: true`, and only that can be filtered, listed and used in rules. A
+  column that is taken out stays in the rows unseen, and its name is not given out again. Product
+  lines of documents are of the same data type but have no `subform`.
 - A system-required field stays required, a system-owned field stays read-only and a built-in
   length can only be made shorter. A required field has to be placed in the layout.
 - One default layout per module. Array positions are the order of sections, columns and fields. A

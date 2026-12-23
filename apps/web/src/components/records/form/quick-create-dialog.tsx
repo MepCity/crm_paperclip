@@ -34,6 +34,8 @@ export function quickCreateFields(metadata: ModuleMetadata): FieldDefinition[] {
   return metadata.fields.filter(
     (field) =>
       !field.readOnly &&
+      // Rows are written in the full form.
+      !(field.subform && !field.required) &&
       // The new record belongs to the person who makes it; other people are fields like any other.
       (field.dataType !== "ownerlookup" || field.custom) &&
       (field.views.quickCreate || (field.required && field.views.create)),

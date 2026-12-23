@@ -51,6 +51,7 @@ import {
 } from "../line-items";
 import { type SeriesScope, SeriesScopeDialog } from "../series/series-scope-dialog";
 import { applyToSeries, fetchSeries, hasSeries } from "../series/use-series";
+import { SubformField } from "../subform/subform-field";
 import { buildCloneInput } from "./build-clone-input";
 import {
   AddressFieldGroups,
@@ -132,7 +133,7 @@ function addressParentForField(
 
 /** Rows of products; the ranges of a price book are also rows, but not lines of a document. */
 const hasProductLines = (field: FieldDefinition) =>
-  field.dataType === "subform" && field.apiName !== PRICE_RANGES_FIELD;
+  field.dataType === "subform" && !field.subform && field.apiName !== PRICE_RANGES_FIELD;
 
 function RecordNotFound({ error }: { error: Error }) {
   return (
@@ -517,7 +518,9 @@ function LoadedRecordForm({
     setValues((previous) => ({ ...previous, ...writes }));
     setErrors((previous) => {
       const next = { ...previous };
-      for (const key of Object.keys(writes)) delete next[key];
+      for (const key of Object.keys(next))
+        if (key in writes || Object.keys(writes).some((written) => key.startsWith(`${written}[`)))
+          delete next[key];
       return next;
     });
     void fillFromLookup(name, value);
@@ -855,6 +858,24 @@ function LoadedRecordForm({
         </div>
       );
     }
+    if (field.subform)
+      return (
+        <div key={field.apiName} data-form-field={field.apiName} data-form-type="subform">
+          <SubformField
+            key={linesVersion}
+            field={{ ...field, required: isRequired(field) }}
+            title={label}
+            value={values[field.apiName] ?? null}
+            disabled={saving}
+            errors={errors}
+            onChange={(next) => change(field.apiName, next)}
+            users={users}
+            ownerNames={ownerNames}
+            currency={values}
+            currencyPrefix={recordCurrencySymbol(orgFormat, values) ?? config.currencyPrefix}
+          />
+        </div>
+      );
     if (field.dataType === "subform") {
       return (
         <div key={field.apiName} data-form-field={field.apiName} data-form-type="subform">
@@ -1186,10 +1207,15 @@ function LoadedRecordForm({
         {sections.map((section) => {
           if (rules.omittedSections?.includes(section.label)) return null;
           if (dynamic?.hiddenSections?.includes(section.label)) return null;
-          const columns = section.columns.map((column) =>
+          const placed = section.columns.map((column) =>
             column.filter((field) => byName.has(field.apiName)),
           );
-          const sectionFields = columns.flat();
+          const sectionFields = placed.flat();
+          // The rows of a subform need the whole width, below the other fields.
+          const columns = placed.map((column) => column.filter((field) => !field.subform));
+          const subforms = sectionFields
+            .filter((field) => field.subform)
+            .map((field) => row(field, "full"));
           if (sectionFields.length && sectionFields.every((field) => isHidden(field.apiName)))
             return null;
           const sectionFieldNames = new Set(sectionFields.map((field) => field.apiName));
@@ -1273,6 +1299,7 @@ function LoadedRecordForm({
                     }
                   }}
                 />
+                {subforms}
               </FormSection>
             );
           }
@@ -1290,6 +1317,7 @@ function LoadedRecordForm({
                   right={columns[1]?.map((field) => row(field, "right"))}
                 />
               )}
+              {subforms}
             </FormSection>
           );
         })}

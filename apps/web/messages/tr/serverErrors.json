@@ -231,6 +231,16 @@
     "multiLookupSelf": "Yalnızca bir çoklu kayıt bağlantısı kendi modülünü gösterebilir.",
     "linkedToItself": "Bir kayıt kendisine bağlanamaz.",
     "linkedOtherWay": "Bu kayıtlar zaten ters yönde bağlı.",
-    "linkLimit": "En fazla {max} kayıt seçin."
+    "linkLimit": "En fazla {max} kayıt seçin.",
+    "subformModule": "Bu modülde alt form olamaz.",
+    "subformLimit": "Bir modülde en çok {max} alt form olabilir.",
+    "subformColumns": "Bir alt formda 1 ile {max} arasında alan olmalıdır.",
+    "subformColumnTaken": "Alt formdaki her alanın adı, kaldırılmış olanlardan da farklı olmalıdır.",
+    "subformColumn": "Alt formdaki \"{field}\" alanını tamamlayın.",
+    "subformColumnType": "Alt formdaki \"{field}\" alanının türü değiştirilemez.",
+    "subformType": "Alt formun türü değiştirilemez.",
+    "subformRows": "Sabit bir alt formda, her verilen alanı dolu 1 ile {max} arasında satır olmalıdır.",
+    "subformChoice": "Alt formda doldurulacak bir alan bulunmalı ve ayarları kendi alanlarını göstermelidir.",
+    "subformRowLimit": "En çok {max} satır girilebilir."
   }
 }

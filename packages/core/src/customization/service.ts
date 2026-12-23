@@ -4,6 +4,7 @@ import { ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
+import type { SubformFormat } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
@@ -11,7 +12,13 @@ import { CustomizationConflictError, type InMemoryCustomizationAdapter } from ".
 import { refusal, refusalText } from "./refusals";
 import { invalid } from "./resolver";
 import { parse } from "./schema";
-import type { ConversionMapping, CustomizationPatch, LayoutDefinition, RuleStamp } from "./types";
+import type {
+  ConversionMapping,
+  CustomizationPatch,
+  EffectiveModuleDefinition,
+  LayoutDefinition,
+  RuleStamp,
+} from "./types";
 
 interface Stamp {
   by: string;
@@ -41,6 +48,24 @@ function saveRule<Rule extends RuleStamp & { id: string }>(
   const next = { ...input, id: ruleId, createdBy, createdTime, ...modified(stamp) } as Rule;
   return { id: ruleId, rules: rules.map((rule) => (rule.id === ruleId ? next : rule)) };
 }
+
+/** The server keeps the list of removed columns; what a caller says about it is not used. */
+const withRemoved = (next: SubformFormat, before?: SubformFormat): SubformFormat => {
+  const { removed: _, ...given } = next;
+  const kept = new Set(next.columns.map((column) => column.apiName));
+  const gone = (before?.columns ?? []).map(({ apiName }) => apiName).filter((n) => !kept.has(n));
+  const removed = [...(before?.removed ?? []), ...gone];
+  return removed.length ? { ...given, removed } : given;
+};
+const withRemovedColumns = (
+  { fields }: EffectiveModuleDefinition,
+  { fieldId, properties }: Extract<CustomizationCommand, { type: "field.patch" }>,
+) => {
+  const before = fields.find((field) => field.id === fieldId)?.subform;
+  return properties.subform && before
+    ? { ...properties, subform: withRemoved(properties.subform, before) }
+    : properties;
+};
 
 /** Authenticated command boundary. The caller supplies a freshly resolved OrgContext. */
 export class CustomizationService {
@@ -155,7 +180,14 @@ export class CustomizationService {
     switch (command.type) {
       case "field.create": {
         const id = randomUUID();
-        patch.addFields = [{ ...command.field, id, lifecycle: "active" }];
+        patch.addFields = [
+          {
+            ...command.field,
+            ...(command.field.subform ? { subform: withRemoved(command.field.subform) } : {}),
+            id,
+            lifecycle: "active",
+          },
+        ];
         // A create can place the generated identity using the new API name only.
         if (patch.layouts)
           patch.layouts = patch.layouts.map((layout) => ({
@@ -173,7 +205,7 @@ export class CustomizationService {
         break;
       }
       case "field.patch":
-        patch.fieldPatches = { [command.fieldId]: command.properties };
+        patch.fieldPatches = { [command.fieldId]: withRemovedColumns(current, command) };
         if (command.renumber) renumber(command.fieldId);
         targetIds.push(command.fieldId);
         break;

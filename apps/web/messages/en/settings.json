@@ -249,7 +249,8 @@
       "formula": "Formula",
       "radio": "Radio",
       "rollup": "Rollup Summary",
-      "multiselectlookup": "Multi-Select Lookup"
+      "multiselectlookup": "Multi-Select Lookup",
+      "subform": "Subform"
     },
     "section": "Section",
     "required": "Required",
@@ -291,7 +292,11 @@
       "rollupModule": "Choose a related module.",
       "rollupField": "Choose the field to sum up.",
       "rollupCriteria": "Complete the conditions.",
-      "relatedLabel": "Enter the field label for the linked module."
+      "relatedLabel": "Enter the field label for the linked module.",
+      "subformColumns": "Add at least one field to fill in, and at most {max} in all.",
+      "subformMaxRows": "Enter a number of rows between 1 and {max}.",
+      "subformGiven": "Choose a pick list whose values the rows bring with them.",
+      "subformRows": "Add 1 to {max} rows and choose a value for each."
     },
     "refresh": "Refresh",
     "editField": "Edit {field}",
@@ -376,7 +381,27 @@
     "rollupCriteria": "Only records that match",
     "rollupNested": "These conditions were made with the API and stay as they are.",
     "rollupHelp": "Each user sees the result of the related records that they may see.",
-    "relatedLabel": "Field label in the linked module"
+    "relatedLabel": "Field label in the linked module",
+    "subformType": "Kind of subform",
+    "subformTypes": {
+      "standard": "Rows are added as needed",
+      "fixed": "Every record has the same rows to fill in"
+    },
+    "subformColumnsTitle": "Fields of a row",
+    "subformColumn": "Field {number}",
+    "subformAddColumn": "Add field",
+    "subformMaxRows": "Most rows in a record",
+    "subformReorder": "Rows can be put in another order",
+    "subform_bulkAdd": "Add several rows at once through",
+    "subform_bulkAddNone": "Off",
+    "subform_title": "Name of a row in the timeline",
+    "subform_titleNone": "Row number",
+    "subformGiven": "Every row brings its value with it",
+    "subformRowsTitle": "Rows",
+    "subformRowValue": "{field}, row {number}",
+    "subformAddRow": "Add row",
+    "subformRemoveRow": "Remove row {number}",
+    "subformRowsOf": "Rows of {name}"
   },
   "layoutEditor": {
     "back": "Back to Layouts",
