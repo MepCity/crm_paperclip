@@ -43,6 +43,7 @@ import settingsEn from "../../messages/en/settings.json" with { type: "json" };
 import setupEn from "../../messages/en/setup.json" with { type: "json" };
 import shellEn from "../../messages/en/shell.json" with { type: "json" };
 import signalsEn from "../../messages/en/signals.json" with { type: "json" };
+import teamModulesEn from "../../messages/en/teamModules.json" with { type: "json" };
 import teamspacesEn from "../../messages/en/teamspaces.json" with { type: "json" };
 import territoriesEn from "../../messages/en/territories.json" with { type: "json" };
 import thresholdsEn from "../../messages/en/thresholds.json" with { type: "json" };
@@ -94,6 +95,7 @@ import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
 import setupTr from "../../messages/tr/setup.json" with { type: "json" };
 import shellTr from "../../messages/tr/shell.json" with { type: "json" };
 import signalsTr from "../../messages/tr/signals.json" with { type: "json" };
+import teamModulesTr from "../../messages/tr/teamModules.json" with { type: "json" };
 import teamspacesTr from "../../messages/tr/teamspaces.json" with { type: "json" };
 import territoriesTr from "../../messages/tr/territories.json" with { type: "json" };
 import thresholdsTr from "../../messages/tr/thresholds.json" with { type: "json" };
@@ -150,6 +152,7 @@ export const english = {
   homePages: homePagesEn,
   segmentation: segmentationEn,
   territories: territoriesEn,
+  teamModules: teamModulesEn,
   teamspaces: teamspacesEn,
   uiBuilder: uiBuilderEn,
   webTabs: webTabsEn,
@@ -203,6 +206,7 @@ export const turkish = {
   homePages: homePagesTr,
   segmentation: segmentationTr,
   territories: territoriesTr,
+  teamModules: teamModulesTr,
   teamspaces: teamspacesTr,
   uiBuilder: uiBuilderTr,
   webTabs: webTabsTr,

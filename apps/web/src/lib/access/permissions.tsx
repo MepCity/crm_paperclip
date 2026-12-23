@@ -59,3 +59,10 @@ export function useToolPermission(key: keyof ClientPermissions["tools"]): boolea
   const permissions = usePermissions();
   return permissions ? permissions.tools[key] : true;
 }
+
+/** Whether the setup of a module opens: in a team module only its administrators change it. */
+export function configuresModule(permissions: ClientPermissions | null, module: string): boolean {
+  if (!permissions || permissions.profile.kind === "administrator") return true;
+  const team = permissions.teamModules?.[module];
+  return team ? team.profile === "administrator" : permissions.admin.moduleCustomization;
+}

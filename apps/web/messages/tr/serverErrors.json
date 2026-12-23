@@ -736,7 +736,19 @@
     "trustedDomainNotFound": "Alan bulunamadı.",
     "trustedDomainAdministratorsOnly": "Güvenilir alanları yalnızca yöneticiler görebilir ve değiştirebilir.",
     "trustedDomainTooMany": "En fazla {count} güvenilir alan olabilir.",
-    "trustedDomainTaken": "Bu alan zaten listede."
+    "trustedDomainTaken": "Bu alan zaten listede.",
+    "teamModuleReview": "Gözden geçirme süreçleri ekip modülleriyle çalışmaz.",
+    "teamModuleTeamspace": "İçinde bulunduğunuz bir Teamspace seçin.",
+    "teamModuleChanged": "Modülü bu arada başka biri değiştirdi. Sayfayı yeniden açın.",
+    "teamModuleField": "\"{field}\" alanı kısıtlanamaz.",
+    "teamModuleUsers": "Bir ekip modülünde en fazla {max} kullanıcı olabilir.",
+    "teamModuleAdministrators": "Bir ekip modülünde en fazla {max} yönetici olabilir.",
+    "teamModuleLastAdministrator": "Ekip modülünün en az bir yöneticisi olmalıdır.",
+    "teamModuleOutside": "Teamspace dışındaki kişiler bu modülde yalnızca talep eden olabilir.",
+    "teamspaceTeamModule": "Ekip modülü kendi Teamspace'inde kalır.",
+    "teamspaceHasModules": "Bu Teamspace'in ekip modülleri var. Önce onları silin.",
+    "lookupTeamModule": "Kuruluş modülleri, ekip modülünün kayıtlarına bağlanamaz.",
+    "startingField": "Bu türdeki alanlar modül oluşturulduktan sonra eklenebilir."
   },
   "0": "Bu dışa aktarmanın dosyası artık saklanmıyor."
 }

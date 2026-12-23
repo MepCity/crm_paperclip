@@ -7,7 +7,12 @@ export type ModuleSummary = {
   /** Present for a module whose names, fields and layout can be changed. */
   editor?: { module: string; revision: string };
   /** Present for a module the organization made. */
-  made?: { hidden: boolean; profiles: readonly string[] };
+  made?: {
+    hidden: boolean;
+    profiles: readonly string[];
+    /** Set for a team module; the name is empty for the ready-made teamspace. */
+    team?: { teamspace: string };
+  };
 };
 
 /** The modules of the settings list, in menu order. */

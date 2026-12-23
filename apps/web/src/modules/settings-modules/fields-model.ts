@@ -114,7 +114,10 @@ export type ModulePage =
   | "map-dependency"
   | "preferences"
   | "custom-link"
-  | "buttons";
+  | "buttons"
+  /** These two only for a team module. */
+  | "profiles"
+  | "users";
 
 /** A tab without a page is one the reference has and this CRM does not. */
 export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
@@ -128,6 +131,9 @@ export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
   { name: "Buttons", page: "buttons" },
   { name: "Summary" },
 ];
+
+/** The pages a team module has besides; their names are messages of `teamModules`. */
+export const TEAM_MODULE_TABS = ["profiles", "users"] as const satisfies readonly ModulePage[];
 
 /** Modules without the lock field; their records cannot be locked. */
 const NEVER_LOCKED: ReadonlySet<string> = new Set(["Events", "Calls", "Campaigns"]);

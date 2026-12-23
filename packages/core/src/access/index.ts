@@ -12,5 +12,11 @@ export * from "./store";
 export * from "./team-admin";
 export * from "./team-model";
 export * from "./team-people";
-export { assertSetupOpen, closedModules, closedSetups, openSetups } from "./team-setup";
+export {
+  assertSetupOpen,
+  closedModules,
+  closedSetups,
+  isTeamModule,
+  openSetups,
+} from "./team-setup";
 export * from "./types";

@@ -736,7 +736,19 @@
     "trustedDomainNotFound": "Domain not found.",
     "trustedDomainAdministratorsOnly": "Only administrators can see and change trusted domains.",
     "trustedDomainTooMany": "There can be at most {count} trusted domains.",
-    "trustedDomainTaken": "This domain is already listed."
+    "trustedDomainTaken": "This domain is already listed.",
+    "teamModuleReview": "Review processes do not work with team modules.",
+    "teamModuleTeamspace": "Choose a teamspace you are in.",
+    "teamModuleChanged": "Somebody else changed this module. Open it again.",
+    "teamModuleField": "The field \"{field}\" cannot be restricted.",
+    "teamModuleUsers": "A team module can have at most {max} users.",
+    "teamModuleAdministrators": "A team module can have at most {max} administrators.",
+    "teamModuleLastAdministrator": "A team module needs an administrator.",
+    "teamModuleOutside": "People outside the teamspace can only be requesters of this module.",
+    "teamspaceTeamModule": "A team module stays in its own teamspace.",
+    "teamspaceHasModules": "This teamspace has team modules. Delete them first.",
+    "lookupTeamModule": "Modules of the organization cannot look up records of a team module.",
+    "startingField": "Fields of this type can be added after the module is created."
   },
   "0": "The file of this export is not kept any more."
 }

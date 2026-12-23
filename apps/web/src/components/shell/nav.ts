@@ -134,6 +134,11 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
 
 /** Hidden, not disabled: a link without permission is not rendered. No payload = everything shown. */
 export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions | null): boolean {
+  // Only for somebody who makes requests in a module of another team.
+  if (link.id === "my-requests")
+    return Object.values(permissions?.teamModules ?? {}).some(
+      ({ profile }) => profile === "requester",
+    );
   if (!permissions) return true;
   if (ADMINISTRATOR_PAGES.includes(link.id)) return permissions.profile.kind === "administrator";
   if (link.module && permissions.modules[link.module]?.view === false) return false;
@@ -326,6 +331,14 @@ export const shellNav: NavConfig = {
       href: (slug) => moduleTabPath(slug, "Dashboards"),
       match: "prefix",
       iconAccentToken: "--color-accent-purple",
+    },
+    {
+      id: "my-requests",
+      label: english.shell["my-requests"],
+      icon: Icons.file,
+      href: (slug) => `/crm/${slug}/my-requests`,
+      match: "prefix",
+      iconAccentToken: "--color-accent-blue",
     },
     // Shown while the organization has it switched on.
     {

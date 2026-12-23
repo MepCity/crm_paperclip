@@ -27,8 +27,10 @@ import { english, type MessageKey, translator } from "@/i18n/catalogs";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import { useAdminPermission } from "@/lib/access";
 import { useFormat } from "@/lib/format-context";
 import { CreateModuleDialog } from "./create-module-dialog";
+import { TEAM_MODULE_TABS } from "./fields-model";
 import { MadeModuleActions, MadeModuleStatus } from "./made-module-actions";
 import type { ModuleSummary } from "./port";
 import { RenameModuleDialog } from "./rename-module-dialog";
@@ -42,6 +44,8 @@ const heads = [
   "Last Modified",
   "Status",
 ];
+
+const KINDS = ["all", "organization", "team"] as const;
 
 const MODULE_ICONS: Record<string, LucideIcon> = {
   Home,
@@ -68,6 +72,9 @@ export function SettingsModulesScreen({
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
   const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<(typeof KINDS)[number]>("all");
+  const canCreate = useAdminPermission("moduleCustomization");
+  const canCreateTeam = useAdminPermission("createTeamModule");
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
 
@@ -85,7 +92,9 @@ export function SettingsModulesScreen({
   }));
   const q = foldCase(query.trim());
   const shown = rows.filter(
-    (r) => !q || foldCase(r.name).includes(q) || foldCase(r.original).includes(q),
+    (r) =>
+      (kind === "all" || (kind === "team") === Boolean(r.made?.team)) &&
+      (!q || foldCase(r.name).includes(q) || foldCase(r.original).includes(q)),
   );
   const madeOrder = rows.filter((row) => row.made).map((row) => row.apiName);
   const renamed = rows.find((row) => row.apiName === renaming);
@@ -136,6 +145,18 @@ export function SettingsModulesScreen({
               className="w-72 rounded-md border border-border bg-surface py-2 pl-8 pr-3 text-sm focus:border-primary focus:outline-hidden"
             />
           </div>
+          <select
+            aria-label={t("teamModules.list.filter")}
+            value={kind}
+            onChange={(event) => setKind(event.target.value as typeof kind)}
+            className="rounded-md border border-border bg-surface px-2 py-2 text-sm"
+          >
+            {KINDS.map((one) => (
+              <option key={one} value={one}>
+                {t(`teamModules.list.${one}`)}
+              </option>
+            ))}
+          </select>
           <span className="flex items-center gap-1.5 text-sm text-text-muted">
             <span aria-hidden="true" data-testid="legend-custom" className="relative size-4">
               <LayoutGrid className="size-4 text-text-muted" />
@@ -148,13 +169,15 @@ export function SettingsModulesScreen({
             {copy("Team Module")}
           </span>
           <div className="ml-auto flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text"
-            >
-              {copy("Create New Module")}
-            </button>
+            {(canCreate || canCreateTeam) && (
+              <button
+                type="button"
+                onClick={() => setCreating(true)}
+                className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text"
+              >
+                {copy("Create New Module")}
+              </button>
+            )}
           </div>
         </div>
         <div className="max-h-[640px] overflow-auto rounded-lg border border-border">
@@ -180,7 +203,11 @@ export function SettingsModulesScreen({
                   <tr key={r.apiName} className="border-b border-border last:border-0">
                     <td className="px-4 py-4">
                       <span className="flex items-center gap-2">
-                        <ModuleIcon apiName={r.apiName} made={Boolean(r.made)} />
+                        <ModuleIcon
+                          apiName={r.apiName}
+                          made={Boolean(r.made)}
+                          team={Boolean(r.made?.team)}
+                        />
                         {r.editor ? (
                           <>
                             <Link
@@ -212,11 +239,29 @@ export function SettingsModulesScreen({
                       </span>
                     </td>
                     <td className="px-4 py-4">{r.original}</td>
-                    <td className="px-4 py-4 text-accent-blue">1 {copy("Teamspace")}</td>
+                    <td className="px-4 py-4 text-accent-blue">
+                      {r.made?.team
+                        ? r.made.team.teamspace || t("teamspaces.defaultName")
+                        : `1 ${copy("Teamspace")}`}
+                    </td>
                     <td className="px-4 py-4">
-                      {r.made
-                        ? r.made.profiles.map((name) => accessName(name, t)).join(", ")
-                        : copy("All Profiles")}
+                      {r.made?.team ? (
+                        <span className="flex flex-col">
+                          {TEAM_MODULE_TABS.map((page) => (
+                            <Link
+                              key={page}
+                              href={`/crm/${orgSlug}/settings/modules/${r.apiName}/${page}`}
+                              className="text-accent-blue"
+                            >
+                              {t(`teamModules.${page}.title`)}
+                            </Link>
+                          ))}
+                        </span>
+                      ) : r.made ? (
+                        r.made.profiles.map((name) => accessName(name, t)).join(", ")
+                      ) : (
+                        copy("All Profiles")
+                      )}
                     </td>
                     <td className="px-4 py-4">
                       {r.lastModifiedAt ? (
@@ -293,8 +338,8 @@ export function SettingsModulesScreen({
   );
 }
 
-function ModuleIcon({ apiName, made }: { apiName: string; made: boolean }) {
-  const Icon = MODULE_ICONS[apiName] ?? LayoutGrid;
+function ModuleIcon({ apiName, made, team }: { apiName: string; made: boolean; team: boolean }) {
+  const Icon = team ? Network : (MODULE_ICONS[apiName] ?? LayoutGrid);
   return (
     <span
       data-testid="module-icon"
@@ -302,7 +347,7 @@ function ModuleIcon({ apiName, made }: { apiName: string; made: boolean }) {
       className="flex size-6 items-center justify-center rounded-md bg-surface-muted text-text-muted"
     >
       <Icon className="size-4" />
-      {made ? <Settings className="-ml-1.5 size-2 self-end" /> : null}
+      {made && !team ? <Settings className="-ml-1.5 size-2 self-end" /> : null}
     </span>
   );
 }

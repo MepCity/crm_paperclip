@@ -4,6 +4,10 @@ import type { OrgContext } from "../tenancy/types";
 import { getAccessSnapshot } from "./context";
 import { closedTeamModules } from "./evaluate";
 
+/** Whether the module belongs to a team instead of the whole organization. */
+export const isTeamModule = async (ctx: OrgContext, module: string): Promise<boolean> =>
+  (await getAccessSnapshot(ctx)).teamModules?.has(module) ?? false;
+
 /** The team modules somebody does not open, for lists that name modules without their records. */
 export async function closedModules(ctx: OrgContext): Promise<ReadonlySet<string>> {
   return ctx.role === "admin"
