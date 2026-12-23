@@ -1354,7 +1354,7 @@ function ModuleListScreenLoaded({
           }}
           title={deleteTitle}
           message={deleteMessage}
-          details={<DeleteNote module={config.module} />}
+          details={<DeleteNote module={config.module} ids={pageSelectedIds} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"

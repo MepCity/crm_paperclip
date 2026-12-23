@@ -618,6 +618,14 @@ export const operations = {
       return ok(encodeWriteResult(ids, "record deleted"));
     },
   },
+  deletePreview: {
+    method: "POST",
+    path: "/crm/v2.2/{module}/actions/delete_preview",
+    async run({ records }, input) {
+      const ids = idsOf(object(await bodyOf(input), "ids"));
+      return ok((await records.previewDelete?.(moduleOf(input), ids)) ?? { related: [] });
+    },
+  },
   massDelete: {
     method: "POST",
     path: "/crm/v2.2/{module}/actions/mass_delete",

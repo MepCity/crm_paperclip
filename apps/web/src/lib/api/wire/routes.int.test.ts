@@ -70,6 +70,7 @@ const handlers = [
   [operations.create, () => import("@/app/crm/v2.2/[module]/route")],
   [operations.update, () => import("@/app/crm/v2.2/[module]/[recordId]/route")],
   [operations.delete, () => import("@/app/crm/v2.2/[module]/[recordId]/route")],
+  [operations.deletePreview, () => import("@/app/crm/v2.2/[module]/actions/delete_preview/route")],
   [operations.massDelete, () => import("@/app/crm/v2.2/[module]/actions/mass_delete/route")],
   [operations.massUpdate, () => import("@/app/crm/v2.2/[module]/actions/mass_update/route")],
   [operations.changeOwner, () => import("@/app/crm/v2.2/[module]/actions/change_owner/route")],

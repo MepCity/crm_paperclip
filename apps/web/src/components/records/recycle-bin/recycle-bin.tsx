@@ -17,6 +17,8 @@ export interface RecycleBinRow {
   deletedBy: string;
   /** Display-ready text supplied by the caller's locale formatter. */
   deletedTime: string;
+  /** Records that were deleted with this one and return with it. */
+  relatedCount?: number;
 }
 
 export interface RecycleBinProps {
@@ -226,8 +228,13 @@ export function RecycleBin({
                     }
                   />
                 </td>
-                <td id={`${rowId}-${row.id}-name`} className="px-3 py-3">
-                  {row.name}
+                <td className="px-3 py-3">
+                  <span id={`${rowId}-${row.id}-name`}>{row.name}</span>
+                  {row.relatedCount ? (
+                    <span className="ml-2 text-text-muted">
+                      {t("records.utilities.binRelated", { count: row.relatedCount })}
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-3 py-3">
                   {row.type === "Notes"

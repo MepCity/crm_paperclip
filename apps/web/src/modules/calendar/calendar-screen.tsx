@@ -974,7 +974,7 @@ export function CalendarScreen({
           isOpen
           title={t("modules.calendar.deleteTitle", { title: titleOf(deleting) })}
           message={t("modules.calendar.deleteMessage")}
-          details={<DeleteNote module={CALENDAR_MODULE[deleting.kind]} />}
+          details={<DeleteNote module={CALENDAR_MODULE[deleting.kind]} ids={[deleting.recordId]} />}
           confirmLabel={t("modules.calendar.delete")}
           cancelLabel={t("modules.calendar.cancel")}
           tone="danger"

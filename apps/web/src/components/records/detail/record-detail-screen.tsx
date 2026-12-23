@@ -768,7 +768,7 @@ export function RecordDetailScreen({
               ? t("records.detail.deleteMessage", { name: title })
               : rules.deleteMessage
           }
-          details={<DeleteNote module={moduleApiName} />}
+          details={<DeleteNote module={moduleApiName} ids={[recordId]} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"
