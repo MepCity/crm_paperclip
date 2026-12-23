@@ -277,7 +277,7 @@ export function ComparatorFields({
   const comparison = draft.comparison ?? newComparison("users");
   const { rows, module } = draft;
   const [open, setOpen] = useState<number | null>(null);
-  const { byLabel, labelOf, find } = useFieldChoices(module, own.fields);
+  const { byLabel, labelOf, find, valuesOf } = useFieldChoices(module, own.fields);
   const set = (next: DashboardComparison, patch: Parameters<typeof onChange>[0] = {}) =>
     onChange({ comparison: next, ...patch });
   const edit = (index: number | null) => {
@@ -365,10 +365,7 @@ export function ComparatorFields({
             options={
               comparison.by === "users" || comparison.by === "roles"
                 ? lists[comparison.by].map(({ id, name }) => ({ id, label: name }))
-                : (chosen?.picklist ?? []).map((option) => ({
-                    id: option.storedValue,
-                    label: option.displayValue,
-                  }))
+                : valuesOf(chosen)
             }
             value={comparison.values as readonly string[]}
             onChange={(values) => set({ ...comparison, values } as DashboardComparison)}

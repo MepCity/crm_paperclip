@@ -1,4 +1,4 @@
-import { getWorkCalendar } from "@crm/core";
+import { getWorkCalendar, type OrgContext } from "@crm/core";
 import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { notFound, redirect } from "next/navigation";
@@ -9,11 +9,14 @@ import { RecordDeletedMessage } from "@/components/shell/not-found-message";
 import { PageTitle } from "@/components/shell/page-title";
 import type { MessageKey } from "@/i18n/catalogs";
 import { renamedModules } from "@/i18n/module-names";
+import { shownModuleNames } from "@/i18n/name-translations";
+import { requestLanguage } from "@/i18n/request";
 import { requireOwnModule } from "@/lib/access/own-module";
 import { moduleListCustomPath, moduleTabPath } from "@/lib/crm-paths";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
+import { shownTranslations } from "@/server/translations/names";
 import { loadWizardDrafts, loadWizardUse } from "@/server/wizards";
 import { resolveCreatePrefillParams } from "./create-prefill-params";
 import { ModuleRouteClient, type ModuleRouteKind } from "./module-route-client";
@@ -51,16 +54,22 @@ export function moduleTitleKey(apiName: string): MessageKey {
   return `metadata.modules.${apiName}.plural` as MessageKey;
 }
 
-/** The plural the organization gave a module; undefined while it has the built-in one. */
-export async function ownModulePlural(orgId: string, module: string): Promise<string | undefined> {
+/** The plural the organization gave a module, or its translation; undefined while it has the built-in one. */
+export async function ownModulePlural(
+  org: OrgContext,
+  module: string,
+): Promise<string | undefined> {
   const customization = fixtureCustomizationPort();
-  await customization.open(orgId);
-  return renamedModules(customization.moduleNames(orgId))[module]?.plural;
+  await customization.open(org.orgId);
+  return shownModuleNames(
+    renamedModules(customization.moduleNames(org.orgId)),
+    await shownTranslations(org, await requestLanguage()),
+  )?.[module]?.plural;
 }
 
 export async function modulePageMetadata({ params }: RouteProps) {
   const { definition, context: org } = await requireModulePage(await params);
-  const own = await ownModulePlural(org.orgId, definition.apiName);
+  const own = await ownModulePlural(org, definition.apiName);
   if (own) return { title: own };
   return titleMetadata(moduleTitleKey(definition.apiName), definition.pageTitle)();
 }

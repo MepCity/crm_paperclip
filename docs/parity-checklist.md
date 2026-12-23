@@ -1912,3 +1912,16 @@ Behaviour that was neither seen nor documented is marked "guess".
 | P2-WZ-07 | Using it: choice beside the form title for create and edit, steps, back without loss, drafts under Actions › Drafts | Done. A draft belongs to one person, at most 100 each (guess); switching off or deleting a wizard deletes its drafts after a warning (guess) | `wizard-form.test.tsx`, `server/wizards.int.test.ts` |
 | P2-WZ-08 | Saving goes through the record service like the standard form; the server recomputes the rules and accepts only what the way to the button asks; one save per form | Done | `server/wizards.int.test.ts` |
 | P2-WZ-09 | Access per profile, default per profile for new records, copy (starts switched off), switch off, delete | Done; the defaults are a tab of the list (guess) | `wizard-list.test.tsx`, `server/wizards.int.test.ts` |
+
+## Phase 2 — Translations
+
+Observed: the settings page with its two tabs and its empty history. The rest follows the public
+help; rows marked "guess" were neither seen nor documented.
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-TR-01 | Switch, languages, export of translated, untranslated or all names | Done. Only the languages the interface has (English and Turkish) are offered | `modules/settings-translations/translations-screen.test.tsx`, `service.int.test.ts` |
+| P2-TR-02 | Import in one write; a bad, huge or foreign file changes nothing and names the line | Done. Text or zip, at most 20 MB, 255 characters a name | `packages/core/src/translations/file.test.ts` |
+| P2-TR-03 | Import history of 60 days, with undo | Done. Undo keeps what a later import changed (guess) | `service.int.test.ts` |
+| P2-TR-04 | Translated names of modules, layouts, sections, fields, picklist values and related lists | Done through one adapter, made modules included; stored values, rules and the API keep the original | `server/translations/names.test.ts`, `i18n/picklist-names.test.ts` |
+| P2-TR-05 | Names that exist only in code: views, record page headings, line item columns, timeline sentences, tooltips; also public web forms, portals and e-mail merge | Left out | none |

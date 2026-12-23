@@ -53,6 +53,7 @@ export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   "import-history": "import-history",
   "export-history": "export-history",
   "modules-and-fields": "modules-and-fields",
+  translations: "translations",
   pipelines: "pipelines",
   "workflow-rules": "workflow-rules",
   "assignment-rules": "assignment-rules",
