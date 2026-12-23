@@ -26,7 +26,7 @@ export interface ForecastSettingsInput {
   quantity: boolean;
   /** Names of the custom categories, and new names of the built-in ones. */
   categories: Partial<Record<OpenCategory, string>>;
-  /** Open category per stored stage value; a stage without one keeps its own category. */
+  /** Open category per stored stage value; kept at the stage itself, not in these settings. */
   stages: Record<string, OpenCategory>;
 }
 export interface ForecastSettings extends ForecastSettingsInput {
@@ -44,22 +44,31 @@ export const NO_EFFECT: ForecastEffect = { deleted: 0, archived: 0 };
 export const openCategories = (names: ForecastSettingsInput["categories"]): OpenCategory[] =>
   OPEN_CATEGORIES.filter((id) => !isCustomCategory(id) || names[id]);
 
+/** What a stage stores for each category; the settings of pipelines write the same names. */
+export const STAGE_FORECAST: Readonly<Record<OpenCategory, string>> = {
+  pipeline: "Pipeline",
+  best_case: "Best Case",
+  committed: "Committed",
+  custom_1: "Custom 1",
+  custom_2: "Custom 2",
+};
 const OWN_CATEGORY: Readonly<Record<string, OpenCategory>> = {
-  "best case": "best_case",
-  committed: "committed",
+  ...Object.fromEntries(
+    OPEN_CATEGORIES.map((id) => [STAGE_FORECAST[id].toLowerCase(), id] as const),
+  ),
   commit: "committed",
 };
 /** The category of a deal stage. Won and lost stages always have the same one. */
 export function stageCategory(
-  settings: Pick<ForecastSettingsInput, "categories" | "stages">,
+  settings: Pick<ForecastSettingsInput, "categories">,
   option: PicklistOption | undefined,
 ): ForecastCategory {
   const stage = option?.stage;
   if (stage?.category === "Closed Won") return "closed";
   if (stage?.category === "Closed Lost") return "omitted";
-  const chosen = option && settings.stages[option.storedValue];
-  if (chosen && openCategories(settings.categories).includes(chosen)) return chosen;
-  return OWN_CATEGORY[stage?.forecastCategory.toLowerCase() ?? ""] ?? "pipeline";
+  const own = OWN_CATEGORY[stage?.forecastCategory.toLowerCase() ?? ""];
+  // A custom category without a name is switched off.
+  return own && openCategories(settings.categories).includes(own) ? own : "pipeline";
 }
 
 export type ForecastUnit = "period" | "quarter";

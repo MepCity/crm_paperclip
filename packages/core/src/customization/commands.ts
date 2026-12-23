@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ADDABLE_FIELD_TYPES } from "./field-types";
 import {
   conversionMappingSchema,
+  fieldDependencySchema,
   fieldSchema,
   layoutRuleSchema,
   layoutSchema,
@@ -104,6 +105,13 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("layoutRule.activate"), ruleId: id, active: z.boolean() }),
   z.strictObject({ type: z.literal("layoutRule.delete"), ruleId: id }),
+  z.strictObject({
+    type: z.literal("fieldDependency.save"),
+    /** Absent for a new mapping. */
+    ruleId: id.optional(),
+    rule: fieldDependencySchema.pick({ parent: true, child: true, values: true }),
+  }),
+  z.strictObject({ type: z.literal("fieldDependency.delete"), ruleId: id }),
 ]);
 export const customizationRequestSchema = z.strictObject({
   expectedRevision: z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/),

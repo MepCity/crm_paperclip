@@ -10,16 +10,19 @@ import { PortalShell } from "./portal-shell";
 import type { PortalSessionInfo } from "./types";
 
 const mockPush = vi.fn();
+const mockReplace = vi.fn();
+let pathname = "/portal/customer-portal";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: mockPush,
+    replace: mockReplace,
   }),
   useParams: () => ({
     slug: "customer-portal",
     module: "Cases",
     id: "case-123",
   }),
-  usePathname: () => "/portal/customer-portal",
+  usePathname: () => pathname,
 }));
 
 const mockLoginPortal = vi.fn();
@@ -94,6 +97,7 @@ const sampleSession: PortalSessionInfo = {
 function renderWithPortalContext(
   ui: React.ReactNode,
   session: PortalSessionInfo | null = sampleSession,
+  facts: { portalName?: string; canMail?: boolean } = {},
 ) {
   const logout = vi.fn().mockImplementation(async () => {
     await mockLogoutPortal("customer-portal");
@@ -104,6 +108,7 @@ function renderWithPortalContext(
     <PortalContext.Provider
       value={{
         slug: "customer-portal",
+        ...facts,
         session,
         loading: false,
         refresh: vi.fn(),
@@ -118,7 +123,8 @@ function renderWithPortalContext(
 describe("External Portal Components", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    window.location.hash = "";
+    window.history.replaceState(null, "", "/portal/customer-portal");
+    pathname = "/portal/customer-portal";
   });
 
   afterEach(() => {
@@ -163,6 +169,63 @@ describe("External Portal Components", () => {
       await waitFor(() => {
         expect(mockLogoutPortal).toHaveBeenCalledWith("customer-portal");
       });
+    });
+  });
+
+  describe("signed-out pages", () => {
+    it("send a visitor without a session to sign in, with the page they wanted", () => {
+      pathname = "/portal/customer-portal/Cases/7";
+      window.history.replaceState(null, "", pathname);
+      renderWithPortalContext(<PortalShell>child</PortalShell>, null);
+      expect(mockReplace).toHaveBeenCalledWith(
+        "/portal/customer-portal/login?next=%2Fportal%2Fcustomer-portal%2FCases%2F7",
+      );
+    });
+
+    it("show the portal's own name and no second sign-in button", () => {
+      pathname = "/portal/customer-portal/login";
+      renderWithPortalContext(
+        <PortalShell>
+          <PortalLoginPage />
+        </PortalShell>,
+        null,
+        { portalName: "Acme Customer Portal" },
+      );
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Acme Customer Portal");
+      expect(screen.queryByTestId("portal-login-nav-link")).toBeNull();
+      expect(screen.queryByText(/MepCity/)).toBeNull();
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it("open the wanted page after signing in, but only one of this portal", async () => {
+      for (const [next, target] of [
+        ["/portal/customer-portal/Cases", "/portal/customer-portal/Cases"],
+        ["https://evil.example.test", "/portal/customer-portal"],
+      ] as const) {
+        window.history.replaceState(null, "", `?next=${encodeURIComponent(next)}`);
+        mockLoginPortal.mockResolvedValueOnce({ user: {} });
+        renderWithPortalContext(<PortalLoginPage />, null);
+        fireEvent.change(screen.getByTestId("portal-login-email"), {
+          target: { value: "a@example.com" },
+        });
+        fireEvent.change(screen.getByTestId("portal-login-password"), { target: { value: "x" } });
+        fireEvent.click(screen.getByTestId("portal-login-submit"));
+        await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith(target));
+        cleanup();
+      }
+    });
+
+    it("promise no email when none can be sent", () => {
+      renderWithPortalContext(<PortalResetPage />, null, { canMail: false });
+      expect(screen.getByTestId("portal-reset-unavailable")).toBeDefined();
+      expect(screen.queryByTestId("portal-reset-request-form")).toBeNull();
+    });
+
+    it("take the token out of the address", async () => {
+      window.location.hash = "#t=token123";
+      renderWithPortalContext(<PortalAcceptPage />, null);
+      expect(await screen.findByTestId("portal-accept-form")).toBeDefined();
+      expect(window.location.hash).toBe("");
     });
   });
 

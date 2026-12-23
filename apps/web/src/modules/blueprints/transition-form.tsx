@@ -13,8 +13,9 @@ import { Button } from "@/components/ui/button";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { useModule, useUserNames, useUsers } from "@/lib/api/client/hooks";
+import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { errorText } from "@/modules/approvals/error-text";
 import { controlClass } from "@/modules/automation-rules/controls";
@@ -65,6 +66,7 @@ export function TransitionForm({
   const metadata = useModule(module as ModuleApiName).data;
   const users = useUsers().data ?? [];
   const ownerNames = useUserNames();
+  const record = useRecord(module as ModuleApiName, recordId).data;
   const items = transition.form.filter((item): item is FieldItem => item.kind === "field");
   const [values, setValues] = useState<Record<string, FieldValue>>(() =>
     Object.fromEntries(items.flatMap(({ field, value }) => (field ? [[field, value]] : []))),
@@ -89,6 +91,9 @@ export function TransitionForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<"take" | "draft" | null>(null);
 
+  const dependent = useDependentFields(metadata && display.adaptModule(metadata));
+  /** The form does not have to show the parent of a field. */
+  const known = { ...record?.fields, ...values };
   const byName = new Map(
     (metadata ? display.adaptModule(metadata).fields : []).map((field) => [field.apiName, field]),
   );
@@ -241,11 +246,12 @@ export function TransitionForm({
       return (
         <div key={item.id} data-form-field={name}>
           <FieldInput
-            field={activeCurrencies(field, format, values[name] ?? null)}
+            field={dependent.offered(activeCurrencies(field, format, values[name] ?? null), known)}
             value={values[name] ?? null}
             onChange={(next) => {
-              setValues((all) => ({ ...all, [name]: next }));
-              clear(name);
+              const cleared = dependent.cleared(values, { [name]: next });
+              setValues((all) => ({ ...all, [name]: next, ...cleared.writes }));
+              setErrors(({ [name]: _gone, ...rest }) => ({ ...rest, ...cleared.notes }));
             }}
             users={users.map((user) => ({ id: user.userId, name: user.name, email: user.email }))}
             errorMessage={errors[name]}

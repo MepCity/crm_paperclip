@@ -52,6 +52,14 @@ export function projectMetadataForViewer<
       .filter((field) => !hidden.has(field.apiName))
       .map((field) => (readOnly.has(field.apiName) ? { ...field, readOnly: true } : field)),
     layout,
+    // The server still holds a child to a parent that this viewer cannot see.
+    ...(metadata.fieldDependencies
+      ? {
+          fieldDependencies: metadata.fieldDependencies.filter(
+            ({ parent, child }) => !hidden.has(parent) && !hidden.has(child),
+          ),
+        }
+      : {}),
     // The server still applies such a rule; its condition would tell about the hidden field.
     ...(metadata.validationRules
       ? {

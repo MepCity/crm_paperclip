@@ -2,6 +2,7 @@ import { criteriaTree } from "../automation/model";
 import { ConflictError, errorText, ForbiddenError, ValidationError } from "../errors";
 import type { FieldDefinition, JsonObject, RecordData } from "../records/contract";
 import { type CriteriaRuntime, matches } from "../records/fixture/query";
+import { PIPELINE_FIELD } from "../records/pipelines";
 import { sameValue } from "../records/same-value";
 import { isEmptyValue } from "../records/validation-rules";
 import {
@@ -33,6 +34,10 @@ export interface ActiveProcess {
   transitions: readonly BlueprintTransition[];
 }
 
+/** A blueprint of a pipeline holds only the deals of that pipeline. */
+const inPipeline = ({ pipeline }: StoredBlueprint, record: RecordData) =>
+  pipeline === undefined || record.fields[PIPELINE_FIELD] === pipeline;
+
 const isClosed = (record: RecordData) => record.fields.Converted__s === true;
 
 /**
@@ -49,6 +54,7 @@ export function processOf(
   const blueprint = membership && blueprints.get(membership.blueprintId);
   const definition = blueprint?.published;
   if (!membership || !definition || isClosed(record) || !fields.has(blueprint.field)) return null;
+  if (!inPipeline(blueprint, record)) return null;
   const state = stateOf(record.fields[blueprint.field]);
   const transitions = transitionsFrom(definition, state);
   return transitions.length ? { blueprint, definition, membership, state, transitions } : null;
@@ -73,12 +79,14 @@ export function entryFor(
 
 /** Whether a record can enter: it meets the criteria and a transition leads on from its value. */
 export function accepts(
-  { published, field, excluded }: StoredBlueprint,
+  blueprint: StoredBlueprint,
   record: RecordData,
   fields: FieldMap,
   runtime: CriteriaRuntime,
 ): boolean {
+  const { published, field, excluded } = blueprint;
   if (!published || !fields.has(field) || excluded?.includes(record.id)) return false;
+  if (!inPipeline(blueprint, record)) return false;
   if (!transitionsFrom(published, stateOf(record.fields[field])).length) return false;
   const tree = criteriaTree(published.criteria);
   return !tree || matches(record, tree, runtime, fields);
@@ -316,14 +324,15 @@ export function settleProcesses(input: {
           ...(ticked.length ? { checklist: ticked } : {}),
         });
       } else {
-        if (was === is) {
+        const moved = !inPipeline(blueprint, after);
+        if (was === is && !moved) {
           if (isClosed(after)) {
             note("left");
             write().delete(key);
           }
           continue;
         }
-        if (held && input.manual && byHand(mechanism)) {
+        if (held && was !== is && input.manual && byHand(mechanism)) {
           const text = errorText(
             "recordInBlueprint",
             `This field is changed only through the blueprint "${blueprint.name}" the record is in.`,
@@ -333,7 +342,11 @@ export function settleProcesses(input: {
         }
         note("moved");
       }
-      if (transitionsFrom(published, is).length && !isClosed(after)) {
+      if (
+        transitionsFrom(published, is).length &&
+        !isClosed(after) &&
+        inPipeline(blueprint, after)
+      ) {
         const { drafts: _drafts, ...rest } = membership;
         write().set(key, { ...rest, since: now });
       } else {
