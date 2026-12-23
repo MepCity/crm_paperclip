@@ -366,7 +366,7 @@ export function BlockEditor({
     >
       <section
         aria-label={t("modules.templates.blocks.palette")}
-        className="sticky top-4 w-40 shrink-0 space-y-2"
+        className="sticky top-16 w-40 shrink-0 space-y-2"
       >
         <h3 className="font-semibold">{t("modules.templates.blocks.palette")}</h3>
         {PALETTE.map(({ type, icon: Icon }) => (
@@ -394,7 +394,7 @@ export function BlockEditor({
           {list(null, blocks)}
         </section>
       </div>
-      <div className="sticky top-4 w-64 shrink-0">
+      <div className="sticky top-16 w-64 shrink-0">
         {chosen ? (
           <BlockSettings
             key={chosen.block.id}

@@ -96,7 +96,7 @@ export function FormatToolbar({
     <div
       role="toolbar"
       aria-label={t("modules.observedFlows.templateFormatting")}
-      className="relative flex flex-wrap items-center gap-2 border border-border bg-surface-muted p-2"
+      className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border border-border bg-surface-muted p-2"
     >
       <MenuTrigger>
         <Button variant="ghost" size="compact" isDisabled={isDisabled}>

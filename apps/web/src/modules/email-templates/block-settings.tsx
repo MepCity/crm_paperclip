@@ -44,10 +44,16 @@ export function BlockSettings({
   /** Changes the block as it is by then: an upload or a dialog may have taken a while. */
   const set = (values: Partial<Record<string, unknown>>) =>
     onChange((current) => ({ ...current, ...values }) as Block);
-  const upload = useImageUpload(port, (imageId, file) =>
+  const upload = useImageUpload(port, (imageId, file, width) =>
     onChange((current) =>
       current.type === "image"
-        ? { ...current, imageId, alt: current.alt || file.name.replace(/\.\w+$/, "") }
+        ? {
+            ...current,
+            imageId,
+            alt: current.alt || file.name.replace(/\.\w+$/, ""),
+            // A small logo is not blown up.
+            width: Math.max(10, Math.min(current.width, width ?? current.width)),
+          }
         : current,
     ),
   );

@@ -137,7 +137,7 @@ export function TemplateCreate({
                             type="button"
                             aria-label={name}
                             onClick={() => open(blocks)}
-                            className="h-64 w-full overflow-hidden rounded-lg border border-border p-3 text-left align-top hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                            className="flex h-64 w-full flex-col overflow-hidden rounded-lg border border-border p-3 hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
                           >
                             {id === "blank" ? null : <LayoutThumbnail blocks={blocks} />}
                           </button>

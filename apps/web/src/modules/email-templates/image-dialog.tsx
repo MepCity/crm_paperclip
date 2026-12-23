@@ -15,10 +15,17 @@ import { type EmailTemplatesPort, TEMPLATE_IMAGE_MAX_BYTES } from "./port";
 const REFUSED: MessageKey = "modules.templates.imageRefused";
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];
 
+/** The image's own width; null when this browser cannot tell. */
+async function imageWidth(file: File): Promise<number | null> {
+  if (typeof createImageBitmap !== "function") return null;
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  return bitmap?.width ?? null;
+}
+
 /** Uploads one image as soon as it is chosen. */
 export function useImageUpload(
   port: EmailTemplatesPort,
-  onUploaded: (imageId: string, file: File) => void,
+  onUploaded: (imageId: string, file: File, width: number | null) => void,
 ): { button: ReactNode; error: MessageKey | null; pending: boolean } {
   const t = useUiTranslations();
   const input = useRef<HTMLInputElement>(null);
@@ -32,7 +39,8 @@ export function useImageUpload(
     setPending(true);
     setError(null);
     try {
-      onUploaded((await port.uploadImage(file)).imageId, file);
+      const width = await imageWidth(file);
+      onUploaded((await port.uploadImage(file)).imageId, file, width);
     } catch (failure) {
       setError(documentErrorKey(failure, "upload"));
     } finally {

@@ -262,11 +262,7 @@ export function TemplateEditor({
         </div>
         <span className="rounded bg-surface/20 px-2">{display.getModulePlural(module)}</span>
         <div className="ml-auto flex items-center gap-3">
-          <Button
-            variant="ghost"
-            className="text-rail-item-active-text"
-            onPress={() => setDialog("attachments")}
-          >
+          <Button variant="rail" onPress={() => setDialog("attachments")}>
             {t("modules.observedFlows.attachments")}
             {files.length > 0 ? ` (${files.length})` : null}
           </Button>

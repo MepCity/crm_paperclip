@@ -23,7 +23,7 @@ export interface EmailTemplateItem {
   lastUsedAt: string | null;
   isFavorite: boolean;
   isMine: boolean;
-  /** A cadence has an email step that uses it. */
+  /** An email of a cadence or a workflow rule uses it. */
   isAssociated: boolean;
 }
 
