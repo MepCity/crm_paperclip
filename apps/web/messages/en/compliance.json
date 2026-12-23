@@ -255,7 +255,7 @@
   },
   "erase": {
     "title": "Erase Person for Good",
-    "text": "These records with the same email address will be erased, together with their notes, attachments, timelines and copies in the recycle bin. This cannot be undone.",
+    "text": "These records with the same email address will be erased, together with their notes, attachments, timelines and copies in the recycle bin. The export files kept for the last 7 days are removed as well. This cannot be undone.",
     "inBin": "in the recycle bin",
     "stays": "What stays",
     "stay": {

@@ -255,7 +255,7 @@
   },
   "erase": {
     "title": "Kişiyi Kalıcı Olarak Sil",
-    "text": "Aynı e-posta adresini taşıyan şu kayıtlar; notları, ekleri, zaman çizelgeleri ve geri dönüşüm kutusundaki halleriyle birlikte silinecek. Bu işlem geri alınamaz.",
+    "text": "Aynı e-posta adresini taşıyan şu kayıtlar; notları, ekleri, zaman çizelgeleri ve geri dönüşüm kutusundaki halleriyle birlikte silinecek. Son 7 günün saklanan dışa aktarma dosyaları da kaldırılır. Bu işlem geri alınamaz.",
     "inBin": "geri dönüşüm kutusunda",
     "stays": "Silinmeyenler",
     "stay": {
