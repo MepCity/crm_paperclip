@@ -50,7 +50,7 @@ export function LeadStatusRibbonSection({
       onValueChange(next);
       setErrorMessage(null);
       try {
-        await beforeSave?.({ Lead_Status: next });
+        if (beforeSave) await beforeSave({ Lead_Status: next });
         await update.mutateAsync({ id: recordId, input: { Lead_Status: next } });
       } catch (error) {
         onValueChange(previous);
