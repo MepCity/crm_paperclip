@@ -33,6 +33,9 @@ export interface AccountsRelatedListHandlers {
   onDealsAssign?: () => void;
   onDealsNew?: () => void;
   onCasesNew?: () => void;
+  onCasesAssign?: () => void;
+  onQuotesAssign?: () => void;
+  onInvoicesAssign?: () => void;
   onQuotesNew?: () => void;
   onInvoicesNew?: () => void;
   onSalesOrdersNew?: () => void;
@@ -401,7 +404,9 @@ export function createAccountsRelatedLists(
           id: "assign-quotes",
           label: t("records.chrome.assign"),
           type: "button",
-          moduleKey: "P2",
+          ...(handlers.onQuotesAssign
+            ? { onAction: handlers.onQuotesAssign }
+            : { moduleKey: "P2" }),
         },
         {
           id: "new-quote",
@@ -460,7 +465,9 @@ export function createAccountsRelatedLists(
           id: "assign-invoices",
           label: t("records.chrome.assign"),
           type: "button",
-          moduleKey: "P2",
+          ...(handlers.onInvoicesAssign
+            ? { onAction: handlers.onInvoicesAssign }
+            : { moduleKey: "P2" }),
         },
         {
           id: "new-invoice",
@@ -531,6 +538,7 @@ export function createAccountsRelatedLists(
           label: t("records.chrome.assign"),
           type: "button",
           moduleKey: "M3",
+          onAction: handlers.onCasesAssign,
         },
         {
           id: "new-case",

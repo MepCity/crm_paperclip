@@ -106,5 +106,6 @@
   "all": "Tümü",
   "choices": "{label} seçenekleri",
   "fieldValue": "{field} değeri",
-  "none": "Hiçbiri"
+  "none": "Hiçbiri",
+  "laterModuleReason": "Bu CRM'de henüz kullanılamıyor."
 }

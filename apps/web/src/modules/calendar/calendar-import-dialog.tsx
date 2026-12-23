@@ -1,0 +1,122 @@
+"use client";
+
+import type { RecordService } from "@crm/core/records";
+import { useEffect, useState } from "react";
+import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { Button } from "@/components/ui/button";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { importEvents } from "./calendar-transfer";
+import { ICS_MAX_BYTES, IcsError, type IcsEvent, parseIcs } from "./ics";
+
+export function CalendarImportDialog({
+  isOpen,
+  onClose,
+  onImported,
+  service,
+  ownerId,
+  timeZone,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onImported: () => void;
+  service: RecordService;
+  ownerId: string;
+  timeZone: string;
+}) {
+  const t = useUiTranslations();
+  const [events, setEvents] = useState<IcsEvent[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (isOpen) {
+      setEvents(null);
+      setMessage(null);
+    }
+  }, [isOpen]);
+
+  async function choose(file: File | undefined) {
+    setEvents(null);
+    setMessage(null);
+    if (!file) return;
+    if (file.size > ICS_MAX_BYTES) {
+      setMessage(t("modules.calendar.importTooLarge"));
+      return;
+    }
+    try {
+      setEvents(parseIcs(await file.text(), timeZone));
+    } catch (error) {
+      setMessage(
+        t(
+          error instanceof IcsError && error.reason === "tooManyEvents"
+            ? "modules.calendar.importTooMany"
+            : "modules.calendar.importNotCalendar",
+        ),
+      );
+    }
+  }
+
+  async function run() {
+    if (!events) return;
+    setBusy(true);
+    try {
+      const result = await importEvents(service, events, ownerId);
+      setEvents(null);
+      setMessage(t("modules.calendar.importDone", result));
+      onImported();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <ModalOverlay
+      isOpen={isOpen}
+      isDismissable={!busy}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4"
+    >
+      <Modal className="w-full max-w-md rounded-lg border border-border bg-surface p-6 shadow-lg outline-none">
+        <Dialog className="outline-none" data-testid="calendar-import">
+          <Heading slot="title" className="text-lg font-semibold text-text">
+            {t("modules.calendar.importTitle")}
+          </Heading>
+          <p className="mt-1 text-sm text-text-muted">{t("modules.calendar.importHint")}</p>
+          <label className="mt-4 flex flex-col gap-1 text-sm">
+            <span>{t("modules.calendar.importFile")}</span>
+            <input
+              type="file"
+              accept=".ics,text/calendar"
+              disabled={busy}
+              onChange={(event) => void choose(event.target.files?.[0])}
+            />
+          </label>
+          {events ? (
+            <p className="mt-3 text-sm">
+              {t("modules.calendar.importFound", { count: events.length })}
+            </p>
+          ) : null}
+          {message ? (
+            <p role="status" className="mt-3 text-sm">
+              {message}
+            </p>
+          ) : null}
+          <div className="mt-6 flex justify-end gap-2">
+            <Button variant="secondary" isDisabled={busy} onPress={onClose}>
+              {t("common.actions.close")}
+            </Button>
+            <Button
+              variant="primary"
+              isDisabled={!events || events.length === 0 || busy}
+              isPending={busy}
+              onPress={() => void run()}
+            >
+              {t("modules.calendar.importRun")}
+            </Button>
+          </div>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}

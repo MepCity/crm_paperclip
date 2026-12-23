@@ -50,7 +50,7 @@ export function reportsOf(
       // Saved reports are visible to the whole organization: "shared" are the ones of others.
       return present.filter((item) => item.createdBy && item.createdBy.id !== userId);
     case "scheduled":
-      return [];
+      return present.filter((item) => item.scheduled);
     default:
       return present;
   }

@@ -142,10 +142,12 @@
   background-color: var(--color-form-portrait);
 }
 
+/* A1-20: on narrower windows the inputs give up width instead of leaving the card. */
 .record-form-grid {
   display: flex;
   align-items: flex-start;
   gap: 0;
+  min-width: 0;
 }
 
 .record-form-column {

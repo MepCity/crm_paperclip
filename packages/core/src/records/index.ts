@@ -1,5 +1,6 @@
 export type { OrgContext } from "../tenancy/types";
 export type { CallStatus, MeetingParticipant } from "./activity-types";
+export { isValidPhone, isValidWebsite } from "./contact-values";
 export type * from "./contract";
 export { fieldFractionDigits, lookupTargetModules } from "./contract";
 export type { CriteriaGroupOperator, CriteriaRow, PatternProblem } from "./criteria-pattern";

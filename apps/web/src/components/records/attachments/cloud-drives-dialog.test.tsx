@@ -55,6 +55,10 @@ test("renders consent links as inactive buttons with aria-disabled", () => {
 
   expect(termsBtn.getAttribute("aria-disabled")).toBe("true");
   expect(privacyBtn.getAttribute("aria-disabled")).toBe("true");
+  for (const button of [termsBtn, privacyBtn])
+    expect(button.getAttribute("aria-description")).toBe(
+      "Cloud drives are not connected in this CRM, so the provider's pages are not offered.",
+    );
 });
 
 test("shows unselectable 'No files selected' box in footer", () => {

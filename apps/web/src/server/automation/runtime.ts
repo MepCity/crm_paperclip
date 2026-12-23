@@ -16,9 +16,11 @@ import {
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createInMemoryMailRepository } from "@crm/core/mail/repository";
+import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { getAutomation } from "@/lib/automation";
 import { journeyDeps } from "@/lib/journeys";
 import { openedMailState } from "@/server/mail/state";
+import { reportSchedules } from "@/server/reports/schedules";
 import { jobCatalog, jobQueue } from "./queue";
 import { activityAutomation, automationRecords } from "./records";
 
@@ -56,6 +58,7 @@ export const jobHandlers = (): JobHandler[] => [
   createReminderHandler(activityAutomation),
   createSeriesHandler(activityAutomation),
   ...createAutomationHandlers(getAutomation()),
+  createReportScheduleHandler({ jobQueue }),
 ];
 
 /**
@@ -71,6 +74,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     recordService: automationRecords(ctx, { name: "Cadence", step: "cadence:audience" }),
   });
   await getAutomation().recover(orgId);
+  await reportSchedules.recover(orgId);
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);
     await pruneJobs(orgId);

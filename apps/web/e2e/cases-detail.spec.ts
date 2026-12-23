@@ -76,7 +76,7 @@ test.describe("Cases record detail (provisional rules, MEP-863)", () => {
     const notesLink = rail.getByRole("link", { name: "Notes" });
     await expect(notesLink).not.toHaveAttribute("data-later-module");
     await notesLink.click();
-    const addNote = rail.getByRole("button", { name: "Add" });
+    const addNote = rail.getByRole("button", { name: "Add", exact: true });
     await expect(addNote).not.toHaveAttribute("data-later-module");
     await addNote.click();
     await expect(notesCard.getByTestId("note-composer")).toBeVisible();

@@ -99,7 +99,7 @@ export function Link({
               laterModule ??
               ((domProps as Record<string, unknown>)["data-later-module"] as string | undefined)
             }
-            title={laterModule ? undefined : domProps.title}
+            title={domProps.title}
           />
         )
       }

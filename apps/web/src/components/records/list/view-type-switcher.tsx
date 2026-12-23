@@ -2,6 +2,7 @@
 
 import type { ComponentType, SVGProps } from "react";
 import { Icons } from "@/components/ui/icon";
+import { useLaterModuleReason } from "@/components/ui/later-module";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 
@@ -82,6 +83,8 @@ export function ViewTypeSwitcher({
   tileIds?: readonly string[];
 } = {}) {
   const t = useUiTranslations();
+  const laterReason = useLaterModuleReason();
+  const unavailable = { title: laterReason, "aria-description": laterReason };
   return (
     <div
       className="flex items-center gap-(--size-list-view-switcher-gap)"
@@ -102,6 +105,7 @@ export function ViewTypeSwitcher({
             )}
             aria-pressed={active}
             aria-disabled={enabled || active ? undefined : true}
+            {...(enabled || active ? {} : unavailable)}
             onClick={enabled && target ? () => onPresentationChange?.(target) : undefined}
             data-active={active}
             className={TILE_BASE}
@@ -114,6 +118,7 @@ export function ViewTypeSwitcher({
         type="button"
         aria-label={t("recordUi.viewTypes.more")}
         aria-disabled={true}
+        {...unavailable}
         data-active={false}
         className={TILE_BASE}
       >

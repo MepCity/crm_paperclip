@@ -114,7 +114,7 @@ test("Link with laterModule renders active appearance without anchor, takes focu
   expect(link.hasAttribute("href")).toBe(false);
   expect(link.getAttribute("aria-disabled")).toBe("true");
   expect(link.getAttribute("data-later-module")).toBe("M3");
-  expect(link.hasAttribute("title")).toBe(false);
+  expect(link.getAttribute("title")).toBe("Not available in this CRM yet.");
   expect(link.hasAttribute("data-disabled")).toBe(false);
   expect(link.classList.contains("opacity-50")).toBe(false);
   expect(link.classList.contains("cursor-not-allowed")).toBe(false);

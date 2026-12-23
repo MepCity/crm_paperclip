@@ -116,3 +116,12 @@ test("disables every control that has nothing to do yet", () => {
     .map((button) => button.getAttribute("aria-label"));
   expect(enabled).toEqual(["Back", "Hide criteria"]);
 });
+
+test("every disabled drafts control says why it cannot be used", () => {
+  render(<DraftsPage onBack={() => {}} />);
+  for (const name of ["Field selector", "Add criterion", "Help", "Information"]) {
+    const control = screen.getByRole("button", { name });
+    expect(control.getAttribute("title")).toBe("Not available in this CRM yet.");
+    expect(control.getAttribute("aria-description")).toBe("Not available in this CRM yet.");
+  }
+});

@@ -2,6 +2,7 @@
 
 import type { Ref } from "react";
 import { useCallback, useRef } from "react";
+import { useUiTranslations } from "@/i18n/client-provider";
 
 export type ModuleKey =
   | "M3"
@@ -55,6 +56,8 @@ export interface UseLaterModuleOptions {
    * arrows can still navigate between menu rows.
    */
   blockSubmenuArrows?: boolean;
+  /** A more precise reason than "not available yet", such as a missing permission. */
+  reason?: string;
 }
 
 const BLOCKED_EVENT_TYPES = [
@@ -133,18 +136,28 @@ function blockLaterModuleEvent(e: Event, blockMenuArrows = false, blockSubmenuAr
   }
 }
 
+/** English reason a later-module control shows when no translated reason is passed. */
+export const LATER_MODULE_REASON = "Not available in this CRM yet.";
+
+/** The translated reason an unavailable control gives by hover and to screen readers. */
+export function useLaterModuleReason(): string {
+  const t = useUiTranslations();
+  return t("common.laterModuleReason");
+}
+
 /**
  * Returns DOM attributes for a later-module control:
  * - `aria-disabled="true"`
  * - `data-later-module="<key>"`
- * - `title={undefined}` (no description or tooltip)
+ * - `title` and `aria-description` with the reason, so the control is never silent
  */
-export function laterModuleProps(laterModule?: ModuleKey) {
+export function laterModuleProps(laterModule?: ModuleKey, reason: string = LATER_MODULE_REASON) {
   if (!laterModule) return {};
   return {
     "aria-disabled": "true" as const,
     "data-later-module": laterModule,
-    title: undefined,
+    title: reason,
+    "aria-description": reason,
   };
 }
 
@@ -159,6 +172,8 @@ export function useLaterModule<E extends HTMLElement = HTMLElement>(
   options?: UseLaterModuleOptions,
 ) {
   const cleanupRef = useRef<(() => void) | null>(null);
+  const defaultReason = useLaterModuleReason();
+  const reason = options?.reason ?? defaultReason;
 
   return useCallback(
     (node: E | null) => {
@@ -170,6 +185,8 @@ export function useLaterModule<E extends HTMLElement = HTMLElement>(
       if (node && laterModule) {
         node.setAttribute("aria-disabled", "true");
         node.setAttribute("data-later-module", laterModule);
+        node.setAttribute("title", reason);
+        node.setAttribute("aria-description", reason);
 
         const shouldBlockMenuArrows =
           Boolean(options?.blockMenuArrows) || node.tagName === "BUTTON";
@@ -198,6 +215,6 @@ export function useLaterModule<E extends HTMLElement = HTMLElement>(
         }
       }
     },
-    [laterModule, forwardedRef, options?.blockMenuArrows, options?.blockSubmenuArrows],
+    [laterModule, reason, forwardedRef, options?.blockMenuArrows, options?.blockSubmenuArrows],
   );
 }

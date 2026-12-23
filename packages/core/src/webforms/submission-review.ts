@@ -80,6 +80,10 @@ export interface SubmissionQuery {
   module?: string;
   formId?: string;
   state?: "waiting" | "decided";
+  /** Unique submissions, or those held as a duplicate of an existing record (DAVRANISLAR §13). */
+  kind?: "unique" | "duplicate";
+  /** Only submissions whose record would belong to this user. */
+  ownerId?: string;
   page?: number;
   perPage?: number;
 }
@@ -225,8 +229,12 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
       const owners = new Map<string, string>();
       const result: { row: Row; canDecide: boolean }[] = [];
       for (const row of rows) {
-        const { visible, canDecide } = await rights(tx, access, row, owners);
-        if (visible) result.push({ row, canDecide });
+        const { visible, canDecide, owner } = await rights(tx, access, row, owners);
+        if (!visible) continue;
+        if (query.ownerId !== undefined && owner !== query.ownerId) continue;
+        const duplicate = row.submission.outcome === "duplicate_pending_approval";
+        if (query.kind !== undefined && duplicate !== (query.kind === "duplicate")) continue;
+        result.push({ row, canDecide });
       }
       return { access, rows: result };
     });

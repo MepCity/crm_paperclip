@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { useLaterModuleReason } from "@/components/ui/later-module";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -44,6 +45,7 @@ export function TemplateCreate({
   onClose: () => void;
 }) {
   const t = useUiTranslations();
+  const laterReason = useLaterModuleReason();
   const display = useMetadataDisplayAdapter();
   const titleId = useId();
   const [step, setStep] = useState<"module" | "gallery" | "editor">("module");
@@ -155,6 +157,8 @@ export function TemplateCreate({
                         <div
                           aria-disabled="true"
                           data-later-module="M10"
+                          title={laterReason}
+                          aria-description={laterReason}
                           className="h-64 rounded-lg border border-border p-3 opacity-50"
                         >
                           <div aria-hidden className="h-full bg-surface-muted p-3">

@@ -13,6 +13,8 @@ import { recordFormat } from "@/lib/records/record-format";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { formatFieldValue } from "../field-format";
+import { PhoneCallButton } from "../phone-call-button";
+import { RowActionsMenu } from "../row-actions-menu";
 import { NOTES_CARD_COLUMNS } from "./constants";
 
 export interface AdvancedSearchCardProps {
@@ -151,13 +153,13 @@ export function AdvancedSearchCard({
               >
                 {/* S-38: Row action icon button */}
                 <td className="w-8 px-2 py-2.5">
-                  <button
-                    type="button"
-                    aria-label={t("recordUi.search.rowActions")}
-                    className="flex size-6 items-center justify-center rounded text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-surface-hover hover:text-text"
-                  >
-                    <Icons.ellipsis className="size-3.5" />
-                  </button>
+                  {definition ? (
+                    <RowActionsMenu
+                      label={t("recordUi.search.rowActions")}
+                      recordHref={moduleRecordPath(orgSlug, tabName, record.id)}
+                      className="flex size-6 items-center justify-center rounded text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-surface-hover hover:text-text"
+                    />
+                  ) : null}
                 </td>
 
                 {/* Data columns */}
@@ -246,22 +248,19 @@ export function AdvancedSearchCard({
                     );
                   }
 
-                  // S-39: Phone icon with laterModule="M5"
+                  // S-39: Phone icon; it logs a call for parties a call can have
                   if (fieldDef?.dataType === "phone" || col === "Phone" || col === "Mobile") {
                     const text = val ? String(val) : "";
                     return (
                       <td key={col} className="px-3 py-2.5 whitespace-nowrap text-text">
                         <span>{text || "—"}</span>
                         {text ? (
-                          <Button
-                            variant="icon"
-                            size="compact"
-                            aria-label={t("recordUi.common.call")}
-                            laterModule="M5"
+                          <PhoneCallButton
+                            module={module}
+                            record={record}
                             className="inline-flex items-center ml-1.5 text-text-muted hover:text-text"
-                          >
-                            <Icons.phone className="size-3.5 inline" />
-                          </Button>
+                            iconClassName="size-3.5 inline"
+                          />
                         ) : null}
                       </td>
                     );

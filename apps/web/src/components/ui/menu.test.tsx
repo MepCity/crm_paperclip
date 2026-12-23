@@ -139,7 +139,7 @@ test("MenuItem with laterModule renders active appearance, retains focus, stays 
   const laterItem = screen.getByRole("menuitem", { name: "Later Action" });
   expect(laterItem.getAttribute("aria-disabled")).toBe("true");
   expect(laterItem.getAttribute("data-later-module")).toBe("M3");
-  expect(laterItem.hasAttribute("title")).toBe(false);
+  expect(laterItem.getAttribute("title")).toBe("Not available in this CRM yet.");
   expect(laterItem.hasAttribute("data-disabled")).toBe(false);
   expect(laterItem.classList.contains("opacity-50")).toBe(false);
   expect(laterItem.classList.contains("cursor-not-allowed")).toBe(false);

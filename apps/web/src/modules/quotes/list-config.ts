@@ -45,6 +45,8 @@ export const quotesListPageConfig: ModuleListScreenConfig = {
     // The reference Quotes menu offers no mass transfer, delete or update (live check, list menu).
     actions: [
       { id: "tags", label: english.records.actions.manageTags },
+      { id: "drafts", label: english.records.chrome.drafts },
+      { id: "client-script", label: english.records.chrome.clientScript, laterModule: "M11" },
       { id: "export", label: english.commerce.labels.exportQuotes },
       { id: "print", label: english.records.chrome.printView, submenuIndicator: true },
     ],

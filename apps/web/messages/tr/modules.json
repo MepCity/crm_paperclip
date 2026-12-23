@@ -326,7 +326,19 @@
     "settingsFailed": "Takvim ayarları kaydedilemedi. Yeniden deneyin.",
     "defaultView": "Varsayılan görünüm",
     "useBusinessHours": "Kuruluşun çalışma saatlerini kullan",
-    "holiday": "{day} · {name}"
+    "holiday": "{day} · {name}",
+    "import": "İçe Aktar",
+    "export": "Dışarı Aktar",
+    "importTitle": "Takvim içe aktar",
+    "importHint": "En çok 1 MB'lık bir iCalendar (.ics) dosyası seçin. Etkinlikleri toplantılarınız olur; zaten olanlar atlanır.",
+    "importFile": "Takvim dosyası",
+    "importTooLarge": "Dosya 1 MB'tan büyük.",
+    "importNotCalendar": "Bu bir iCalendar dosyası değil.",
+    "importTooMany": "Dosyada 500'den fazla etkinlik var.",
+    "importFound": "{count, plural, one {# etkinlik bulundu.} other {# etkinlik bulundu.}}",
+    "importRun": "İçe Aktar",
+    "importDone": "{created} eklendi, {skipped} takviminizde zaten vardı, {failed} eklenemedi.",
+    "exportFailed": "Toplantılarınız dışarı aktarılamadı."
   },
   "setup": {
     "setup": "Ayarlar",
@@ -1507,7 +1519,13 @@
       "failed": "Karar kaydedilemedi.",
       "page": "Sayfa {page} / {pages}",
       "previous": "Önceki",
-      "next": "Sonraki"
+      "next": "Sonraki",
+      "allUsers": "Tüm Kullanıcılar",
+      "ownerFilter": "Kayıt sahibi",
+      "kindFilter": "Gönderiler",
+      "kindAll": "Tümü",
+      "kindUnique": "Benzersiz",
+      "kindDuplicate": "Yinelenen"
     }
   },
   "cadences": {

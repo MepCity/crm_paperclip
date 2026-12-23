@@ -11,6 +11,7 @@ import { PreferenceProvider } from "@/lib/preferences";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
 import { LiveChatBottomBar } from "./chat-bottom-bar";
 import { CreateRecordsMenu } from "./create-records";
+import { AccessibilityApplier, AccessibilityButton, HelpButton } from "./footer-tools";
 import { GlobalSearch } from "./global-search";
 import { navLinkIconClassName, navWithoutLink, shellNav } from "./nav";
 import { Navigation } from "./navigation";
@@ -259,6 +260,7 @@ export function AppShell({
               variant="icon"
               size="compact"
               laterModule="P3"
+              unavailableReason={t("shell.announcementsUnavailable")}
               aria-label={t("shell.announcements")}
             >
               <Icons.megaphone aria-hidden className="size-4" />
@@ -272,18 +274,11 @@ export function AppShell({
               <Icons.clock aria-hidden className="size-4" />
             </Button>
             <RecentItemsButton orgSlug={orgSlug} />
-            <Button
-              variant="icon"
-              size="compact"
-              laterModule="P3"
-              aria-label={t("shell.accessibility")}
-            >
-              <Icons.accessibility aria-hidden className="size-4" />
-            </Button>
-            <Button variant="primary" size="compact" laterModule="P3">
-              <Icons.help aria-hidden className="size-4" />
-              {t("shell.help")}
-            </Button>
+            <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+              <AccessibilityApplier />
+              <AccessibilityButton />
+              <HelpButton />
+            </PreferenceProvider>
           </div>
         </footer>
         <RemindersWindow orgSlug={orgSlug} openRequest={remindersRequest} />

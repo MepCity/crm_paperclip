@@ -1,11 +1,15 @@
 import type { FieldDefinition, RecordData, SortSpec } from "@crm/core/records";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { ApiProvider } from "@/lib/api/client/provider";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { render } from "@/test/render";
 import { RecordTable, type RecordTableProps } from "./record-table";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 afterEach(cleanup);
 
@@ -381,7 +385,7 @@ test("the alphabetical control works alongside linkFieldLabel", () => {
   expect(header.getAttribute("aria-label")).toBe("Lead Name");
 });
 
-test("renders handset icon for populated phone cells when phoneLaterModule is provided", () => {
+test("renders a Call control for populated phone cells that opens the Log a Call form", async () => {
   const phoneColumn: FieldDefinition = {
     apiName: "Phone",
     views: { view: true, create: true, edit: true, quickCreate: true },
@@ -393,33 +397,36 @@ test("renders handset icon for populated phone cells when phoneLaterModule is pr
     unique: false,
   };
   render(
-    <RecordTable
-      columns={[phoneColumn]}
-      records={[{ id: "rec-1", fields: { Phone: "555-0100" } }]}
-      linkField="Phone"
-      rowHref={() => "/records/rec-1"}
-      selectedIds={[]}
-      onSelectedIdsChange={vi.fn()}
-      sortableFields={new Set()}
-      onSortChange={vi.fn()}
-      wrapText={false}
-      emptyMessage="No records"
-      phoneLaterModule="M5"
-      format={DEFAULT_FORMAT}
-      footer={{
-        total: 1,
-        page: 1,
-        pageSize: 10,
-        recordCount: 1,
-        moreRecords: false,
-        previousHref: null,
-        nextHref: null,
-      }}
-    />,
+    <ApiProvider orgSlug="acme">
+      <RecordTable
+        columns={[phoneColumn]}
+        records={[{ id: "rec-1", fields: { Phone: "555-0100" } }]}
+        linkField="Phone"
+        rowHref={() => "/records/rec-1"}
+        selectedIds={[]}
+        onSelectedIdsChange={vi.fn()}
+        sortableFields={new Set()}
+        onSortChange={vi.fn()}
+        wrapText={false}
+        emptyMessage="No records"
+        phoneCallModule="Accounts"
+        format={DEFAULT_FORMAT}
+        footer={{
+          total: 1,
+          page: 1,
+          pageSize: 10,
+          recordCount: 1,
+          moreRecords: false,
+          previousHref: null,
+          nextHref: null,
+        }}
+      />
+    </ApiProvider>,
   );
   const callBtn = screen.getByRole("button", { name: "Call" });
-  expect(callBtn.getAttribute("data-later-module")).toBe("M5");
-  expect(callBtn.getAttribute("aria-disabled")).toBe("true");
+  expect(callBtn.getAttribute("data-later-module")).toBeNull();
+  fireEvent.click(callBtn);
+  expect(push).toHaveBeenCalledWith("/crm/acme/tab/Calls/create");
 });
 
 test("renders website cells as links only when linkWebsite is true", () => {
@@ -658,4 +665,39 @@ test("formats timestamp summaries in the configured time zone", () => {
     />,
   );
   expect(screen.getByRole("img", { name: "Open call, Oct 14, 2026" })).toBeTruthy();
+});
+
+test("the row more actions open the record's edit and clone forms", async () => {
+  const user = userEvent.setup();
+  push.mockClear();
+  render(
+    <RecordTable
+      laterInventory
+      columns={[]}
+      records={[{ id: "rec-7", fields: {} }]}
+      linkField="Last_Name"
+      rowHref={() => "/crm/acme/tab/Contacts/rec-7"}
+      selectedIds={[]}
+      onSelectedIdsChange={vi.fn()}
+      sortableFields={new Set()}
+      onSortChange={vi.fn()}
+      wrapText={false}
+      emptyMessage="No records"
+      format={DEFAULT_FORMAT}
+      footer={{
+        total: 1,
+        page: 1,
+        pageSize: 10,
+        recordCount: 1,
+        moreRecords: false,
+        previousHref: null,
+        nextHref: null,
+      }}
+    />,
+  );
+  const more = screen.getByRole("button", { name: "Record actions" });
+  expect(more.getAttribute("aria-disabled")).toBeNull();
+  await user.click(more);
+  await user.click(await screen.findByRole("menuitem", { name: "Clone" }));
+  expect(push).toHaveBeenCalledWith("/crm/acme/tab/Contacts/rec-7/clone");
 });

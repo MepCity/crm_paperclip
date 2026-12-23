@@ -53,17 +53,9 @@ describe("convertLead", () => {
     const deal = (await events(service, "Deals", result.dealId as string)).find(
       (event) => event.operationId === op,
     );
-    const accountEvents = (await events(service, "Accounts", account.id)).filter(
+    const reused = (await events(service, "Accounts", account.id)).find(
       (event) => event.operationId === op,
     );
-    const reused = accountEvents.find((event) => event.subject.module === "Accounts");
-    // The new contact and deal are listed on the account's timeline as added records.
-    expect(
-      accountEvents
-        .filter((event) => event.kind === "related_record_added")
-        .map((event) => event.subject.module)
-        .sort(),
-    ).toEqual(["Contacts", "Deals"]);
     expect(contact?.kind).toBe("record_created");
     expect(deal?.kind).toBe("record_created");
     expect(reused?.kind).toBe("fields_updated");
@@ -77,16 +69,12 @@ describe("convertLead", () => {
     const service = make();
     const lead = await service.create("Leads", { Last_Name: "Reuse", Company: "Example" });
     const account = await service.create("Accounts", { Account_Name: "Quiet" });
-    const own = async () =>
-      (await events(service, "Accounts", account.id)).filter(
-        (event) => event.subject.module === "Accounts",
-      );
-    const before = (await own()).length;
+    const before = (await events(service, "Accounts", account.id)).length;
     await service.convertLead(lead.id, {
       account: { reuseId: account.id },
       contact: { create: { Last_Name: "Reuse" } },
     });
-    expect((await own()).length).toBe(before);
+    expect((await events(service, "Accounts", account.id)).length).toBe(before);
   });
 
   it("rolls back every write and history event on failure", async () => {

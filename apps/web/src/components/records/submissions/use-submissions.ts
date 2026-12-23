@@ -17,6 +17,8 @@ export interface SubmissionListFilter {
   formId?: string;
   state?: "waiting" | "decided";
   page?: number;
+  kind?: "unique" | "duplicate";
+  ownerId?: string;
 }
 
 export function useSubmissions({
@@ -24,6 +26,8 @@ export function useSubmissions({
   formId,
   state = "waiting",
   page = 1,
+  kind,
+  ownerId,
 }: SubmissionListFilter) {
   const orgSlug = useOrgSlug();
   const params = new URLSearchParams({
@@ -33,6 +37,8 @@ export function useSubmissions({
   });
   if (module) params.set("module", module);
   if (formId) params.set("form_id", formId);
+  if (kind) params.set("kind", kind);
+  if (ownerId) params.set("owner_id", ownerId);
   const query = params.toString();
   return useQuery({
     queryKey: [...submissionsKey(orgSlug), "list", query],

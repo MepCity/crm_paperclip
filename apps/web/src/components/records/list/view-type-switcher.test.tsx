@@ -57,3 +57,15 @@ test("tileIds draws only the given tiles in order; omitted draws all six", () =>
   render(<ViewTypeSwitcher />);
   expect(screen.getAllByRole("button")).toHaveLength(7);
 });
+
+test("presentations that are not built say why by hover and to screen readers", () => {
+  render(<ViewTypeSwitcher />);
+  for (const name of ["Chart presentation", "More presentations"]) {
+    const tile = screen.getByRole("button", { name });
+    expect(tile.getAttribute("title")).toBe("Not available in this CRM yet.");
+    expect(tile.getAttribute("aria-description")).toBe("Not available in this CRM yet.");
+  }
+  expect(
+    screen.getByRole("button", { name: "List presentation" }).getAttribute("title"),
+  ).toBeNull();
+});

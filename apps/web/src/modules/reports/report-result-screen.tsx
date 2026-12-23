@@ -20,6 +20,7 @@ import {
 } from "./present";
 import { type ReportItemActions, reportErrorKey } from "./report-actions";
 import { reportPath, reportTitle } from "./report-paths";
+import { ReportScheduleDialog } from "./report-schedule-dialog";
 import { ReportTable, useReportPresenter } from "./report-table";
 import { relativeUpdate } from "./updated";
 
@@ -42,6 +43,12 @@ export function ReportResultScreen({
   const [now, setNow] = useState(() => Date.parse(initialResult.updatedAt));
   const [details, setDetails] = useState(true);
   const [favorite, setFavorite] = useState(item.favorite);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const { schedule, saveSchedule, removeSchedule } = actions;
+  const scheduleActions =
+    schedule && saveSchedule && removeSchedule && item.canManage && item.systemFolder === null
+      ? { schedule, saveSchedule, removeSchedule }
+      : null;
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
@@ -171,6 +178,11 @@ export function ReportResultScreen({
               {t("reports.clone")}
             </Button>
           )}
+          {scheduleActions && (
+            <Button variant="secondary" isDisabled={busy} onPress={() => setScheduleOpen(true)}>
+              {t("reports.schedule")}
+            </Button>
+          )}
           {item.canManage && (
             <>
               <Button variant="secondary" isDisabled={busy} onPress={() => setDeleting(true)}>
@@ -212,6 +224,14 @@ export function ReportResultScreen({
         )}
       </div>
       <ReportTable result={result} details={details} />
+      {scheduleActions ? (
+        <ReportScheduleDialog
+          reportId={item.id}
+          isOpen={scheduleOpen}
+          onClose={() => setScheduleOpen(false)}
+          actions={scheduleActions}
+        />
+      ) : null}
       <ConfirmDialog
         isOpen={deleting}
         onOpenChange={setDeleting}

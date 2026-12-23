@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { laterModuleProps, resolveLaterModule } from "@/components/ui/later-module";
+import {
+  laterModuleProps,
+  resolveLaterModule,
+  useLaterModuleReason,
+} from "@/components/ui/later-module";
 import { Link } from "@/components/ui/link";
 import { SplitButton } from "@/components/ui/split-button";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -79,6 +83,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
   const t = useUiTranslations();
   const permissions = usePermissions();
   const adapter = useMetadataDisplayAdapter();
+  const laterReason = useLaterModuleReason();
   const recordLabel = (label: string) => {
     const key = Object.hasOwn(CONTROL_LABELS, label) ? CONTROL_LABELS[label] : undefined;
     return key ? t(key) : baseLabel(label);
@@ -369,7 +374,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => !tabLater && setActiveSubtab(tab.id)}
-                    {...(tabLater ? laterModuleProps(tabLater) : {})}
+                    {...(tabLater ? laterModuleProps(tabLater, laterReason) : {})}
                     className={`pb-2 text-md transition-colors ${
                       isSelected
                         ? "border-b-2 border-primary text-primary font-semibold"

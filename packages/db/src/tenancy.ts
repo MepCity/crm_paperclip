@@ -138,6 +138,12 @@ export const recentItemTableContracts: readonly TableContract[] = [
   { name: "recent_items", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Report schedules and the record of each run (A5-20). */
+export const reportScheduleTableContracts: readonly TableContract[] = [
+  { name: "report_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "report_schedule_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Durable job queue (ADR 0010); claims cross organizations only through its three functions. */
 export const jobTableContracts: readonly TableContract[] = [
   { name: "jobs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -231,6 +237,7 @@ export async function assertRuntimeCatalog(
     ...automationTableContracts,
     ...customViewTableContracts,
     ...recentItemTableContracts,
+    ...reportScheduleTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
     ...documentTableContracts,

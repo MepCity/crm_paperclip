@@ -55,6 +55,8 @@ export interface ButtonProps extends AriaButtonProps {
   variant?: keyof typeof buttonStyles;
   size?: keyof typeof buttonSizes;
   laterModule?: ModuleKey;
+  /** With `laterModule`: the reason shown instead of "not available yet". */
+  unavailableReason?: string;
 }
 
 export function Button({
@@ -64,11 +66,15 @@ export function Button({
   children,
   isPending,
   laterModule,
+  unavailableReason,
   ref: forwardedRef,
   onPress,
   ...props
 }: ButtonProps) {
-  const laterRef = useLaterModule(laterModule, forwardedRef, { blockMenuArrows: true });
+  const laterRef = useLaterModule(laterModule, forwardedRef, {
+    blockMenuArrows: true,
+    reason: unavailableReason,
+  });
   const wasPendingRef = useRef(isPending ?? false);
   if (isPending) wasPendingRef.current = true;
 
@@ -87,7 +93,7 @@ export function Button({
   return (
     <AriaButton
       {...props}
-      {...(laterModule ? laterModuleProps(laterModule) : {})}
+      {...(laterModule ? laterModuleProps(laterModule, unavailableReason) : {})}
       ref={laterRef}
       onPress={laterModule ? undefined : onPress}
       isPending={isPending}

@@ -28,8 +28,12 @@ test("laterModuleProps returns aria-disabled and data-later-module when key prov
   expect(laterModuleProps("M3")).toEqual({
     "aria-disabled": "true",
     "data-later-module": "M3",
-    title: undefined,
+    title: "Not available in this CRM yet.",
+    "aria-description": "Not available in this CRM yet.",
   });
+  expect(laterModuleProps("P3", "Bu CRM'de henüz kullanılamıyor.").title).toBe(
+    "Bu CRM'de henüz kullanılamıyor.",
+  );
 });
 
 test("useLaterModule blocks events and retains keyboard focus", async () => {
@@ -98,4 +102,21 @@ test("useLaterModule allows arrow keys on non-button elements while blocking Ent
   await user.keyboard(" ");
   // Space is blocked so onKeyDown on element is not triggered
   expect(onKeyDown).toHaveBeenCalledTimes(2);
+});
+
+test("useLaterModule gives the control a readable reason by hover and to screen readers", () => {
+  function TestControl() {
+    const ref = useLaterModule("P3");
+    return (
+      <button type="button" ref={ref}>
+        Announcements
+      </button>
+    );
+  }
+
+  render(<TestControl />);
+  const button = screen.getByRole("button", { name: "Announcements" });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(button.getAttribute("title")).toBe("Not available in this CRM yet.");
+  expect(button.getAttribute("aria-description")).toBe("Not available in this CRM yet.");
 });

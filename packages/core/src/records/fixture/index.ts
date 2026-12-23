@@ -131,6 +131,7 @@ import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
 import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
+import { lookupRelationHistory } from "./lookup-relation-history";
 import {
   fixtureSchemaCoordinator,
   readFixtureModuleProjection,
@@ -158,7 +159,7 @@ import {
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
 import { type RecordState, undone } from "./store";
-import { ACCOUNT_CHILD_MODULES, relatedFilterHistory } from "./system-filter-history";
+import { relatedFilterHistory } from "./system-filter-history";
 import { fixtureTagService, projectTags } from "./tags";
 import { assertUniqueFieldValues, projectRecordsWithOverrides } from "./unique";
 import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
@@ -1596,6 +1597,17 @@ export function createFixtureRecordService(
           (event) => event.kind !== "note_added" || !noteIds.has(event.subject.recordId),
         ),
       );
+      events.push(
+        ...lookupRelationHistory(
+          previous,
+          state.modules,
+          events,
+          Object.fromEntries(Object.keys(fixtureModules).map((name) => [name, bundleFor(name)])),
+          commit,
+          operationId,
+          events.length,
+        ),
+      );
       if (operation.mechanism === "link")
         events.push(...linkHistory(previousLinks, state.links, commit, operationId, events.length));
       const nextHistory = new Map(state.history);
@@ -2677,11 +2689,11 @@ export function createFixtureRecordService(
             options?.canReadField?.("Attachments", "File_Name") !== false
           )
             return { name: event.subject.name ?? undefined, payload: null };
+          // Links and lookups that make a record related to this one name that record.
           if (
             event.mechanism === "link" ||
-            (event.stream.module === "Accounts" &&
-              ACCOUNT_CHILD_MODULES.has(event.subject.module) &&
-              (event.kind === "related_record_added" || event.kind === "related_record_removed"))
+            ((event.kind === "related_record_added" || event.kind === "related_record_removed") &&
+              typeof event.payload?.field === "string")
           ) {
             const { module, recordId } = event.subject;
             const { displayNameField } = bundleFor(module);
