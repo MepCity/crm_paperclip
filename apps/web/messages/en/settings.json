@@ -790,6 +790,7 @@
       "assignmentRules": "{count, plural, one {# assignment rule} other {# assignment rules}}",
       "blueprints": "{count, plural, one {# blueprint} other {# blueprints}}",
       "approvalProcesses": "{count, plural, one {# approval or review process} other {# approval and review processes}}",
+      "wizards": "{count, plural, one {# wizard with its drafts} other {# wizards with their drafts}}",
       "reports": "{count, plural, one {# report} other {# reports}}",
       "dashboardComponents": "{count, plural, one {# dashboard component} other {# dashboard components}}"
     }

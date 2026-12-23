@@ -22,6 +22,7 @@ import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { Choice, controlClass } from "@/modules/automation-rules/controls";
 import { ExecutionLog } from "@/modules/automation-rules/execution-log";
 import type { Named } from "@/modules/automation-rules/types";
@@ -58,6 +59,7 @@ export function WizardList({
   const router = useRouter();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(WIZARD_MODULES);
   const [module, setModule] = useState("");
   const [status, setStatus] = useState<"" | "on" | "off">("");
   const [search, setSearch] = useState("");
@@ -95,7 +97,7 @@ export function WizardList({
       (!status || item.enabled === (status === "on")) &&
       (!wanted || item.name.toLocaleLowerCase("tr").includes(wanted)),
   );
-  const moduleOptions = WIZARD_MODULES.map((id) => ({
+  const moduleOptions = modules.map((id) => ({
     id: id as string,
     label: display.getModulePlural(id),
   }));
