@@ -50,6 +50,7 @@ vi.mock("@crm/core/records/fixture/metadata-projection", async (importOriginal) 
 const browserLanguage = vi.hoisted(() => ({ value: "en" }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "accept-language": browserLanguage.value }),
+  cookies: async () => new Map(),
 }));
 vi.mock("@/components/shell/page-title", () => ({
   PageTitle: ({ title }: { title: string }) => <h1>{title}</h1>,

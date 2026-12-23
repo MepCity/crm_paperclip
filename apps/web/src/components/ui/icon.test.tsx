@@ -91,6 +91,7 @@ const expectedIcons = [
   "settingsSliders",
   "columns",
   "eye",
+  "eyeOff",
   "refresh",
   "ellipsis",
   "timelineGeneric",

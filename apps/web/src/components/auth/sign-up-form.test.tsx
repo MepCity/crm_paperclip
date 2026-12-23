@@ -11,6 +11,7 @@ const navigation = vi.hoisted(() => ({
 
 const auth = vi.hoisted(() => ({
   signUp: vi.fn(),
+  saveLanguage: vi.fn(async () => {}),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -19,6 +20,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/auth-client", () => ({
   signUp: auth.signUp,
+  saveLanguage: auth.saveLanguage,
 }));
 
 afterEach(cleanup);
@@ -27,6 +29,7 @@ beforeEach(() => {
   navigation.push.mockReset();
   navigation.refresh.mockReset();
   auth.signUp.mockReset();
+  auth.saveLanguage.mockClear();
 });
 
 async function fillValid(user: ReturnType<typeof userEvent.setup>) {
@@ -137,4 +140,20 @@ test("navigates to next and refreshes after success", async () => {
   const submitted = auth.signUp.mock.calls[0]?.[0] as { password?: string };
   expect(submitted.password).toBe("long-password");
   expect(document.body.textContent).not.toContain("long-password");
+});
+
+test("a new account starts in the language picked before signing up, and only then", async () => {
+  const user = userEvent.setup();
+  auth.signUp.mockResolvedValue({ ok: true } satisfies AuthResult);
+  const { unmount } = render(<SignUpForm next="/" />);
+  await fillValid(user);
+  await user.click(screen.getByRole("button", { name: "Sign up" }));
+  await waitFor(() => expect(navigation.push).toHaveBeenCalled());
+  expect(auth.saveLanguage).not.toHaveBeenCalled();
+  unmount();
+
+  render(<SignUpForm next="/" chosenLanguage="tr" />);
+  await fillValid(user);
+  await user.click(screen.getByRole("button", { name: "Sign up" }));
+  await waitFor(() => expect(auth.saveLanguage).toHaveBeenCalledWith("tr"));
 });
