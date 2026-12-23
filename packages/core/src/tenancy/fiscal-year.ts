@@ -2,7 +2,8 @@ import { schema } from "@crm/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../database";
-import { errorText, NotFoundError, parseInput, ValidationError } from "../errors";
+import { ConflictError, errorText, NotFoundError, parseInput, ValidationError } from "../errors";
+import { deleteForecasts, forecastsOfOtherCalendar } from "../forecasts/fiscal-change";
 import { zonedDay } from "../format";
 import {
   anchoredFiscalYear,
@@ -17,7 +18,7 @@ import {
   periodsPerYear,
 } from "../format/fiscal-year";
 import { requireCurrentAdmin, withOrg } from "./index";
-import type { OrgContext } from "./types";
+import type { OrgContext, Transaction } from "./types";
 
 export type FiscalYearRecord = {
   settings: FiscalYearSettings;
@@ -132,22 +133,48 @@ export function sameFiscalCalendar(a: FiscalYearSettings, b: FiscalYearSettings)
   return days(a) === days(b);
 }
 
+/** The checked settings an input leads to, and the forecasts that would lose their period. */
+async function plan(tx: Transaction, ctx: OrgContext, input: FiscalYearInput, now: Date) {
+  await requireCurrentAdmin(tx, ctx);
+  const [org] = await tx
+    .select(columns)
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, ctx.orgId))
+    .for("update");
+  if (!org) throw new NotFoundError();
+  const before = org.settings ?? CALENDAR_FISCAL_YEAR;
+  const settings = resolveFiscalYear(input, before, zonedDay(now, org.timeZone));
+  const forecasts = sameFiscalCalendar(before, settings)
+    ? []
+    : await forecastsOfOtherCalendar(tx, ctx.orgId, before, settings);
+  return { settings, forecasts };
+}
+
+/** How many forecasts saving this fiscal year deletes. */
+export async function previewFiscalYear(
+  ctx: OrgContext,
+  value: FiscalYearInput,
+  now: Date = new Date(),
+): Promise<number> {
+  const input = parseInput(fiscalYearInput, value);
+  return withOrg(ctx, async (tx) => (await plan(tx, ctx, input, now)).forecasts.length);
+}
+
+/** Saves the fiscal year; `agreed` is the number of deleted forecasts the person was told. */
 export async function saveFiscalYear(
   ctx: OrgContext,
   value: FiscalYearInput,
   now: Date = new Date(),
+  agreed = 0,
 ): Promise<FiscalYearRecord> {
   const input = parseInput(fiscalYearInput, value);
   return withOrg(ctx, async (tx) => {
-    await requireCurrentAdmin(tx, ctx);
-    const [org] = await tx
-      .select(columns)
-      .from(schema.organizations)
-      .where(eq(schema.organizations.id, ctx.orgId))
-      .for("update");
-    if (!org) throw new NotFoundError();
-    const before = org.settings ?? CALENDAR_FISCAL_YEAR;
-    const settings = resolveFiscalYear(input, before, zonedDay(now, org.timeZone));
+    const { settings, forecasts } = await plan(tx, ctx, input, now);
+    if (forecasts.length !== agreed)
+      throw new ConflictError(
+        errorText("forecastEffect", "The forecasts have changed in the meantime. Check again."),
+      );
+    await deleteForecasts(tx, ctx.orgId, forecasts);
     const [saved] = await tx
       .update(schema.organizations)
       .set({

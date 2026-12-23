@@ -40,6 +40,7 @@ import {
 export {
   type FiscalYearRecord,
   getFiscalYear,
+  previewFiscalYear,
   saveFiscalYear,
 } from "./fiscal-year";
 export {

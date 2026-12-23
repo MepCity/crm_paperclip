@@ -252,7 +252,8 @@
       "attachments": "Eklentiler",
       "feeds": "Akışlar",
       "cadences": "Cadence’ler",
-      "journeys": "Journey’ler"
+      "journeys": "Journey’ler",
+      "forecasts": "Öngörüler"
     },
     "actions": {
       "view": "Görüntüle",

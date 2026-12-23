@@ -242,6 +242,7 @@ describe("record routes apply record-level access", () => {
           ...permissions.features,
           cadences: { view: true, manage: true },
           journeys: { view: true },
+          forecasts: { view: true },
         },
         admin: {
           ...permissions.admin,

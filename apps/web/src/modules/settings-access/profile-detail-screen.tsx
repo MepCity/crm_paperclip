@@ -151,6 +151,7 @@ const FEATURE_KEYS: Record<keyof Perms["features"], MessageKey> = {
   feeds: "access.permissions.features.feeds",
   cadences: "access.permissions.features.cadences",
   journeys: "access.permissions.features.journeys",
+  forecasts: "access.permissions.features.forecasts",
 };
 
 const ACTION_KEYS: Record<string, MessageKey> = {

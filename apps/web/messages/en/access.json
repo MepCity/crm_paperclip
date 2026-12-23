@@ -252,7 +252,8 @@
       "attachments": "Attachments",
       "feeds": "Feeds",
       "cadences": "Cadences",
-      "journeys": "Journeys"
+      "journeys": "Journeys",
+      "forecasts": "Forecasts"
     },
     "actions": {
       "view": "View",

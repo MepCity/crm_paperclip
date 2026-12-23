@@ -111,6 +111,7 @@ const cadencesFeature = z.object({
 const journeysFeature = z.object({
   view: z.boolean().default(false),
 });
+const forecastsFeature = z.object({ view: z.boolean() });
 const attachmentsFeature = z.object({
   view: z.boolean(),
   create: z.boolean(),
@@ -140,6 +141,8 @@ export const profilePermissionsSchema = z.object({
     cadences: cadencesFeature.default({ view: true, manage: false }),
     // Profiles stored before Journeys shipped have no key: view defaults to false (ADR 0019 §4).
     journeys: journeysFeature.default({ view: false }),
+    // Profiles stored before Forecasts shipped have no key: view defaults to true.
+    forecasts: forecastsFeature.default({ view: true }),
   }),
   importModules: moduleList,
   exportModules: moduleList,
@@ -263,6 +266,7 @@ export function administratorPermissions(opts?: {
             feeds: { view: true, post: true },
             cadences: { view: true, manage: true },
             journeys: { view: true },
+            forecasts: { view: true },
           },
     importModules: all(),
     exportModules: all(),
