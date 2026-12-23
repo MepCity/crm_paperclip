@@ -1,0 +1,70 @@
+.ui-builder-stage {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.ui-builder-stage .ce-page {
+  padding: 24px;
+}
+.ui-builder-sheet {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.ui-builder-trial {
+  max-width: 1100px;
+  margin: 0 auto 10px;
+  color: var(--ce-muted);
+}
+.ui-builder-refusal > div {
+  border-radius: 0;
+  background: #5b1d22;
+  color: #ffe1e1;
+}
+.ui-builder-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+}
+.ui-builder-item .ce-line {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.ui-builder-panel h3 {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.ui-builder-panel a {
+  color: var(--ce-accent);
+  text-decoration: underline;
+}
+.ui-builder-panel code {
+  overflow-wrap: anywhere;
+}
+.ui-builder-item,
+.ui-builder-action {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 10px 10px;
+  border: 1px solid var(--ce-line);
+  border-radius: 6px;
+}
+.ui-builder-item > :not(summary) {
+  margin-top: 8px;
+}
+.ui-builder-action {
+  margin-bottom: 10px;
+  padding-top: 10px;
+}
+.ui-builder-link {
+  align-self: flex-start;
+  padding: 4px 0;
+  color: var(--ce-accent);
+  text-align: start;
+}
+.ce-preview:disabled {
+  opacity: 0.4;
+}

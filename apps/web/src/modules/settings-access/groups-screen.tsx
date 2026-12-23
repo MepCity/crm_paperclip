@@ -28,18 +28,24 @@ type Directory = {
   groups: GroupDetail[];
   roles: RoleNode[];
   members: MemberAccessRow[];
+  territories: readonly { id: string; name: string }[];
 };
+
+const NO_TERRITORIES: Directory["territories"] = [];
 
 const KINDS: readonly { id: GroupMemberRef["kind"]; labelKey: MessageKey }[] = [
   { id: "user", labelKey: "access.kinds.user" },
   { id: "role", labelKey: "access.kinds.role" },
   { id: "role_and_subordinates", labelKey: "access.kinds.roleAndSubordinates" },
   { id: "group", labelKey: "access.kinds.group" },
+  { id: "territory", labelKey: "access.kinds.territory" },
+  { id: "territory_and_subordinates", labelKey: "access.kinds.territoryAndSubordinates" },
 ];
 
 function optionsFor(kind: GroupMemberRef["kind"], dir: Directory, selfId?: string) {
   if (kind === "user") return dir.members.map((m) => ({ id: m.userId, name: m.name }));
   if (kind === "group") return dir.groups.filter((g) => g.id !== selfId);
+  if (kind === "territory" || kind === "territory_and_subordinates") return dir.territories;
   return dir.roles;
 }
 
@@ -114,7 +120,9 @@ function GroupDialog({
             <div className="flex items-end gap-2">
               <Select
                 label={t("access.groups.memberType")}
-                items={KINDS}
+                items={KINDS.filter(
+                  ({ id }) => dir.territories.length > 0 || !id.startsWith("territory"),
+                )}
                 selectedKey={kind}
                 onSelectionChange={(key) => {
                   setKind(String(key) as GroupMemberRef["kind"]);
@@ -175,7 +183,14 @@ function GroupDialog({
   );
 }
 
-export function GroupsScreen({ orgSlug }: { orgSlug: string }) {
+export function GroupsScreen({
+  orgSlug,
+  territories = NO_TERRITORIES,
+}: {
+  orgSlug: string;
+  /** Empty while territory management is off. */
+  territories?: Directory["territories"];
+}) {
   const t = useUiTranslations();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const load = useCallback(
@@ -183,8 +198,9 @@ export function GroupsScreen({ orgSlug }: { orgSlug: string }) {
       groups: await api.listGroups(),
       roles: accessNames(await api.listRoles(), t),
       members: await api.listMembers(),
+      territories,
     }),
-    [api, t],
+    [api, t, territories],
   );
   const [state, reload] = useLoad(load);
   const [deleteError, setDeleteError] = useState<string | null>(null);

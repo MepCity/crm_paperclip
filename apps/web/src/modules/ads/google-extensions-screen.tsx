@@ -13,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import {
   type AdsTreeResponse,
   createAdGroup,
@@ -111,11 +112,11 @@ export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps)
       setExpandedCampaigns((prev) => ({ ...expC, ...prev }));
       setExpandedGroups((prev) => ({ ...expG, ...prev }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load data.");
+      setError(messageOr(err, t("loadErrors.ads.load")));
     } finally {
       setLoading(false);
     }
-  }, [orgSlug]);
+  }, [orgSlug, t]);
 
   useEffect(() => {
     void loadData();
@@ -217,7 +218,7 @@ export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps)
       setCampaignModal({ open: false, mode: "create" });
       await loadData();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Error saving campaign.");
+      setFormError(messageOr(err, t("loadErrors.ads.saveCampaign")));
     } finally {
       setFormSubmitting(false);
     }
@@ -243,7 +244,7 @@ export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps)
       setGroupModal({ open: false, mode: "create", campaignId: "" });
       await loadData();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Error saving ad group.");
+      setFormError(messageOr(err, t("loadErrors.ads.saveGroup")));
     } finally {
       setFormSubmitting(false);
     }
@@ -272,7 +273,7 @@ export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps)
       setKeywordModal({ open: false, mode: "create", campaignId: "", groupId: "" });
       await loadData();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Error saving keyword.");
+      setFormError(messageOr(err, t("loadErrors.ads.saveKeyword")));
     } finally {
       setFormSubmitting(false);
     }
@@ -299,7 +300,7 @@ export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps)
       setItemModal({ open: false, mode: "create", campaignId: "", groupId: "" });
       await loadData();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Error saving text ad.");
+      setFormError(messageOr(err, t("loadErrors.ads.saveAd")));
     } finally {
       setFormSubmitting(false);
     }

@@ -23,14 +23,26 @@ export function FieldsScreen({
   module,
   rows,
   editor,
+  field,
 }: {
   orgSlug: string;
   module: string;
   rows: FieldRow[];
   /** Present only for an admin on an editing-enabled deployment. */
   editor?: FieldEditorData;
+  /** API name of the field a link leads to; the list starts with that one. */
+  field?: string;
 }) {
-  return <FieldsScreenBody orgSlug={orgSlug} module={module} rows={rows} editor={editor} />;
+  return (
+    <FieldsScreenBody
+      key={field}
+      orgSlug={orgSlug}
+      module={module}
+      rows={rows}
+      editor={editor}
+      field={field}
+    />
+  );
 }
 
 const NO_EDITOR: FieldEditorData = {
@@ -45,17 +57,19 @@ function FieldsScreenBody({
   module,
   rows,
   editor,
+  field,
 }: {
   orgSlug: string;
   module: string;
   rows: FieldRow[];
   editor?: FieldEditorData;
+  field?: string;
 }) {
   const copy = useSettingsLabel();
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const edit = useFieldEditor(orgSlug, module, editor ?? NO_EDITOR);
-  const [query, setQuery] = useState("");
+  const [typed, setQuery] = useState<string | null>(null);
   const current = settingsModuleLabel(module);
   const sortedRows = useMemo(
     () =>
@@ -89,6 +103,7 @@ function FieldsScreenBody({
         }),
     [rows, module, display, copy, t],
   );
+  const query = typed ?? sortedRows.find(({ apiName }) => apiName === field)?.label ?? "";
   const shown = useMemo(() => filterFieldRows(sortedRows, query), [sortedRows, query]);
 
   return (

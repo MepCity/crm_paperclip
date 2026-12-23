@@ -442,10 +442,15 @@ test("validation and unsaved dialog visuals match record-detail tokens", async (
   const companyField = page.locator("[data-form-field=Company]");
   const message = companyField.getByText("Company cannot be empty.", { exact: true });
   const frame = companyField.locator(".record-input-frame");
-  const frameBox = await frame.boundingBox();
-  const messageBox = await message.boundingBox();
-  if (!frameBox || !messageBox) throw new Error("Missing validation geometry");
-  expectWithin1(messageBox.y - (frameBox.y + frameBox.height), 4);
+  await expect(message).toBeVisible();
+  // Both at once: the page may still be scrolling to the first field with an error.
+  const gap = await companyField.evaluate((field, text) => {
+    const shown = [...field.querySelectorAll("*")].filter((one) => one.textContent === text).at(-1);
+    const box = field.querySelector(".record-input-frame");
+    if (!shown || !box) throw new Error("Missing validation geometry");
+    return shown.getBoundingClientRect().top - box.getBoundingClientRect().bottom;
+  }, "Company cannot be empty.");
+  expectWithin1(gap, 4);
   await expect(message).toHaveCSS("color", "rgb(255, 93, 90)");
   await expectType(page, message, "--text-sm", "--font-weight-normal");
   await expect(frame).toHaveCSS("border-top-color", "rgb(255, 93, 90)");

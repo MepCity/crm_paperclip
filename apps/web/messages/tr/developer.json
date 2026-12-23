@@ -286,7 +286,8 @@
       "variable": "Bir değişkeni verir",
       "updateVariable": "Bir değişkeni değiştirir",
       "deleteVariable": "Bir değişkeni siler",
-      "variableGroups": "Değişken gruplarını verir"
+      "variableGroups": "Değişken gruplarını verir",
+      "raiseSignals": "Müşteri adayları ve kişiler için sinyal oluşturur"
     }
   }
 }

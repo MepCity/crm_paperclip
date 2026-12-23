@@ -157,7 +157,7 @@
   "domains": {
     "title": "Güvenilir Alan",
     "intro": "Yöneticilerin yazdığı kodun, örneğin istemci komut dosyalarının ve sorguların, bu CRM dışında istek gönderebileceği adresler. Başka bir adrese gönderilen istek hata verir.",
-    "today": "Şu anda burada böyle bir istek gönderebilen bir şey yok: yöneticilerin yazdığı kod bu CRM dışındaki hiçbir adrese ulaşamaz. Liste saklanır, henüz bir etkisi yoktur. Web sekmelerini, web kancalarını ve e-postayı sınırlamaz.",
+    "today": "Liste saklanır, henüz bir etkisi yoktur. Komut dosyaları bu CRM dışındaki hiçbir adrese ulaşamaz; pencere öğesi ise kendisine girilen adreslere ulaşır. Web sekmeleri, web kancaları ve e-posta da sınırlanmaz.",
     "new": "Yeni Güvenilir Alan",
     "edit": "Güvenilir Alanı Düzenle",
     "empty": "Henüz güvenilir alan yok.",

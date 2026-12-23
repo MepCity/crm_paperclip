@@ -33,6 +33,12 @@ type ListDataRequestSpec = {
 };
 
 const LIST_OPEN_DATA_REQUESTS: readonly ListDataRequestSpec[] = [
+  // The client scripts an administrator made for the list.
+  {
+    method: "GET",
+    path: /^\/crm\/v2\.2\/client_code\/scripts$/,
+    queryNames: ["module", "page"],
+  },
   { method: "GET", path: /^\/crm\/v2\.2\/settings\/modules\/Leads$/, queryNames: [] },
   { method: "GET", path: /^\/crm\/v2\.2\/settings\/fields$/, queryNames: ["module"] },
   { method: "GET", path: /^\/crm\/v2\.1\/settings\/layouts$/, queryNames: ["module"] },
@@ -1706,6 +1712,9 @@ test.describe("Leads list page", () => {
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible();
     const panel = dialog.locator("xpath=..");
+    // The panel grows once the server has counted the related records, so measure it after that.
+    const note = dialog.locator("p").last();
+    await expect(note).toContainText("related records now");
     const panelBox = requireBox(await panel.boundingBox(), "confirm panel");
     const dialogWidth = px(await tokenLength(page, "--size-dialog-width"));
     expectEdge(panelBox.width, dialogWidth);
@@ -1726,8 +1735,6 @@ test.describe("Leads list page", () => {
     await expect(message).toHaveCSS("color", await tokenColor(page, "--color-confirm-dialog-body"));
     // The next paragraph names what is deleted together with the record, the last one how many.
     await expect(dialog.locator("p").nth(1)).toContainText("related records will also be deleted");
-    const note = dialog.locator("p").last();
-    await expect(note).toContainText("related records now");
     const cancel = dialog.getByRole("button", { name: "Cancel" });
     const confirmDelete = dialog.getByRole("button", { name: "Delete" });
     const titleBox = requireBox(await title.boundingBox(), "confirm title");

@@ -157,7 +157,7 @@
   "domains": {
     "title": "Trusted Domain",
     "intro": "The addresses outside this CRM that code written by administrators, such as client scripts and queries, may send requests to. A request to any other address fails.",
-    "today": "At present nothing here can send such a request: no code of administrators reaches an address outside this CRM. The list is kept and has no effect yet. It does not limit web tabs, webhooks or e-mail.",
+    "today": "The list is kept and has no effect yet. Scripts reach no address outside this CRM; a widget reaches the addresses entered in the widget itself. Web tabs, webhooks and e-mail are not limited either.",
     "new": "New Trusted Domain",
     "edit": "Edit Trusted Domain",
     "empty": "No trusted domains yet.",

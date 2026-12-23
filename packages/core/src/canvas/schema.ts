@@ -61,6 +61,71 @@ const children = z.array(id).max(CANVAS_LIMITS.parts);
 const gap = int(0, 80);
 const columns = int(1, 6);
 
+/** What the parts of an interface component are called in its expressions. */
+export const ELEMENT_KEY = /^[a-z][A-Za-z0-9_]{0,29}$/;
+const key = z.string().regex(ELEMENT_KEY);
+/** A text that can hold expressions: `{{ search.value }}`. */
+const template = z.string().max(CANVAS_LIMITS.text);
+const moduleName = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,99}$/);
+/** Empty while nobody has chosen yet; publishing asks for it. */
+const choice = <T extends z.ZodType>(schema: T) => z.union([schema, z.literal("")]);
+
+export const elementActionSchema = z.discriminatedUnion("do", [
+  z.object({ do: z.literal("run"), query: choice(key) }).strict(),
+  z.object({ do: z.literal("set"), input: choice(key), value: template }).strict(),
+  z.object({ do: z.literal("message"), text: template }).strict(),
+  z.object({ do: z.literal("create"), module: choice(moduleName) }).strict(),
+  z.object({ do: z.literal("record"), module: choice(moduleName), record: template }).strict(),
+  z.object({ do: z.literal("link"), address: template }).strict(),
+  z.object({ do: z.literal("close") }).strict(),
+]);
+export const INPUT_KINDS = ["text", "textarea", "number", "date", "checkbox", "select"] as const;
+/** Parts that only an interface component has: they hold values and show answers of queries. */
+export const elementSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("input"),
+      key,
+      label: textSchema,
+      input: z.enum(INPUT_KINDS),
+      options: z.array(z.string().trim().min(1).max(120)).max(100),
+      start: template,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("table"),
+      key,
+      query: choice(key),
+      /** None shows every column of the answer. */
+      columns: z
+        .array(z.object({ field: z.string().min(1).max(200), title: textSchema }).strict())
+        .max(20),
+      rows: int(1, 100),
+      empty: textSchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("list"),
+      key,
+      module: choice(moduleName),
+      /** Null is the view the module opens with. */
+      view: z.string().min(1).max(100).nullable(),
+      rows: int(1, 50),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("button"),
+      label: textSchema,
+      look: z.enum(["primary", "secondary", "link"]),
+      icon: z.enum(CANVAS_ICONS).optional(),
+      actions: z.array(elementActionSchema).max(5),
+    })
+    .strict(),
+]);
+
 export const partSchemas = {
   section: z
     .object({
@@ -144,6 +209,7 @@ export const partSchemas = {
     .strict(),
   related: z.object({ ...base, type: z.literal("related"), list: reference }).strict(),
   block: z.object({ ...base, type: z.literal("block"), block: z.enum(CANVAS_BLOCKS) }).strict(),
+  element: z.object({ ...base, type: z.literal("element"), element: elementSchema }).strict(),
 } as const;
 
 export const partSchema = z.discriminatedUnion("type", [
@@ -162,6 +228,7 @@ export const partSchema = z.discriminatedUnion("type", [
   partSchemas.button,
   partSchemas.related,
   partSchemas.block,
+  partSchemas.element,
 ]);
 
 /**

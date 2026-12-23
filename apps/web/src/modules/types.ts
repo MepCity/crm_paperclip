@@ -153,6 +153,8 @@ export interface StatusRibbonSectionProps {
   onValueChange: (value: string | null | undefined) => void;
   /** The viewer may not change the record (record access or a pending approval). */
   readOnly?: boolean;
+  /** Asked before a change is saved; throws to refuse it. */
+  beforeSave?: (input: RecordInput) => Promise<void>;
 }
 
 export type ModuleRecordDetailPaths = {

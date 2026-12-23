@@ -1,0 +1,74 @@
+.ui-component {
+  min-width: 0;
+  color: var(--color-text);
+}
+.ui-component-input,
+.ui-component-check {
+  display: flex;
+  gap: 4px;
+  font-size: 13px;
+}
+.ui-component-input {
+  flex-direction: column;
+  min-width: 160px;
+}
+.ui-component-input > span {
+  color: var(--color-text-muted);
+}
+.ui-component-check {
+  align-items: center;
+  gap: 8px;
+}
+.ui-component-rows {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  font-size: 13px;
+}
+.ui-component-scroll {
+  overflow-x: auto;
+}
+.ui-component-rows table {
+  width: 100%;
+  text-align: left;
+}
+.ui-component-rows th,
+.ui-component-rows td {
+  padding: 8px 10px;
+}
+.ui-component-rows th:first-child {
+  width: 36px;
+}
+.ui-component-rows th {
+  background: var(--color-surface-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ui-component-rows tbody tr {
+  border-top: 1px solid var(--color-border);
+}
+.ui-component-rows tr[data-selected] {
+  background: var(--color-surface-muted);
+}
+.ui-component-rows > p {
+  padding: 10px;
+  color: var(--color-text-muted);
+}
+.ui-component-rows > p[data-failed] {
+  color: var(--color-danger);
+}
+.ui-component-busy {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+}
+.ui-component-pages {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--color-border);
+}

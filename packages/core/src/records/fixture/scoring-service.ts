@@ -32,7 +32,7 @@ import {
 } from "../scoring";
 import { fixtureSchemaCoordinator } from "./metadata-projection";
 import { openRecordStore, readyStore } from "./open-store";
-import { scored, signalCounts } from "./scoring";
+import { SIGNAL_MODULES, scored, settleScores, signalCounts, withRaisedSignals } from "./scoring";
 import type { FixtureStore } from "./store";
 
 type Problems = Record<string, ErrorText[]>;
@@ -375,6 +375,41 @@ export class ScoringService {
     }
   }
 
+  /**
+   * Counts signals an administrator made for the people they were raised for, and renews their
+   * scores. For the server itself; the same signal may be told again.
+   */
+  async countSignals(
+    signals: readonly { id: string; source: string; module: string; recordId: string }[],
+  ): Promise<void> {
+    const people = signals.filter(({ module }) => PEOPLE_MODULES.has(module));
+    if (!people.length) return;
+    const store = await this.open();
+    await store.transact(() => {
+      const before = store.modules;
+      const modules = new Map(before);
+      for (const module of new Set(people.map((signal) => signal.module))) {
+        const state = before.get(module);
+        if (!state) continue;
+        const records = new Map(state.records);
+        for (const signal of people) {
+          const record = signal.module === module ? records.get(signal.recordId) : undefined;
+          if (record) records.set(record.id, withRaisedSignals(record, [signal]));
+        }
+        modules.set(module, { ...state, records });
+      }
+      settleScores({
+        before,
+        after: modules,
+        history: store.history.values(),
+        rules: store.scoringRules,
+        fieldsOf: (module) => this.fields(store, module).fields,
+        writable: (module) => modules.get(module)?.records as Map<string, RecordData>,
+      });
+      store.modules = modules;
+    });
+  }
+
   /** Small commits with a pause after each, so other people's requests go in between. */
   private async finish(store: FixtureStore, id: string): Promise<void> {
     const module = store.scoringRules.get(id)?.module;
@@ -410,9 +445,7 @@ export class ScoringService {
       );
       if (rule.signalRules.length) {
         const basis = [
-          ...["Calls", "Events", "Tasks", "Campaign_Members"].map(
-            (name) => store.modules.get(name)?.records,
-          ),
+          ...[...SIGNAL_MODULES, rule.module].map((name) => store.modules.get(name)?.records),
           store.history,
         ];
         if (!index.basis.length || basis.some((value, at) => value !== index.basis[at])) {

@@ -5,10 +5,12 @@ import { expect, test } from "./support/test";
 
 const modules = ["Accounts", "Leads", "Tasks", "Calls", "Solutions", "Cases"] as const;
 
-test("the Create chevron opens on the first click, however soon after load", async ({ page }) => {
-  await signUpNewUser(page);
-  const org = await createOrganization(page);
-  for (const module of modules) {
+for (const module of modules) {
+  test(`the Create chevron of ${module} opens on the first click, however soon after load`, async ({
+    page,
+  }) => {
+    await signUpNewUser(page);
+    const org = await createOrganization(page);
     for (const delay of [0, 150, 600]) {
       await page.goto(moduleListDefaultPath(org.slug, module));
       const list = page.locator(".module-list-page");
@@ -23,8 +25,8 @@ test("the Create chevron opens on the first click, however soon after load", asy
       await page.keyboard.press("Escape");
       await expect(page.getByRole("menu")).toHaveCount(0);
     }
-  }
-});
+  });
+}
 
 test("the Create chevron stays open while the list reloads behind it", async ({ page }) => {
   await signUpNewUser(page);

@@ -21,6 +21,7 @@ import type {
 import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { isNoteParent } from "@crm/core/records/note-parents";
+import { TERRITORY_FIELD } from "@crm/core/records/territories";
 import { isTransferModule } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -32,6 +33,8 @@ import { DeleteNote } from "@/components/records/delete-note";
 import { writePrintListQuery } from "@/components/records/print/print-list-handoff";
 import { supportsListPrint } from "@/components/records/print/print-modules";
 import { WaitingSubmissionsNotice } from "@/components/records/submissions/waiting-submissions-notice";
+import { AssignTerritoriesDialog } from "@/components/records/territories/assign-territories-dialog";
+import { TerritoryMenu } from "@/components/records/territories/territory-menu";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -55,6 +58,7 @@ import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
 import { ListCanvasContext, useListCanvas } from "@/modules/canvas/list/use-list-canvas";
+import { useListScripts } from "@/modules/client-code/use-view-scripts";
 import { MassBasisDialog } from "@/modules/compliance/mass-basis";
 import { usePrivacyModule } from "@/modules/compliance/use-privacy";
 import {
@@ -358,7 +362,7 @@ function ModuleListScreenLoaded({
   const singularLabel = adapter.getModuleSingular(config.module, config.singularLabel);
   const pluralLabel = adapter.getModulePlural(config.module, config.pluralLabel);
   const orgFormat = useFormat();
-  const customButtons = useCustomButtons(orgSlug, config.module);
+  const [customButtons, buttonWindow] = useCustomButtons(orgSlug, config.module);
   const router = useRouter();
   const refreshModuleListData = useRefreshModuleListData(config.module);
   const searchParams = useSearchParams();
@@ -426,6 +430,7 @@ function ModuleListScreenLoaded({
   const [massUpdateOpen, setMassUpdateOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [changeOwnerOpen, setChangeOwnerOpen] = useState(false);
+  const [territoriesOpen, setTerritoriesOpen] = useState(false);
   const [selectionTagsOpen, setSelectionTagsOpen] = useState(false);
   const [dedupOpen, setDedupOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -462,7 +467,9 @@ function ModuleListScreenLoaded({
     chosenView = null;
     changeViewState?.(routeViewId, { used: true });
   }, [routeViewId]);
-  const openView = (id: string) => {
+  const openView = async (id: string) => {
+    const name = shownViews.find((item) => item.id === id)?.name ?? "";
+    if (!(await scripts.mayOpen({ id, name }))) return;
     chosenView = { module: config.module, id };
     const params = new URLSearchParams();
     if (requestedPresentation) params.set("presentation", presentation);
@@ -539,8 +546,15 @@ function ModuleListScreenLoaded({
 
   /** Panel criteria and the header's first-letter choice restrict the list together (Interim). */
   const listCriteria = useMemo(
-    () => combineCriteriaAnd([appliedCriteria, firstLetterCriteria(config.linkField, applied.letter)]),
-    [appliedCriteria, config.linkField, applied.letter],
+    () =>
+      combineCriteriaAnd([
+        appliedCriteria,
+        firstLetterCriteria(config.linkField, applied.letter),
+        applied.territories
+          ? { field: TERRITORY_FIELD, comparator: "equal", value: applied.territories }
+          : undefined,
+      ]),
+    [appliedCriteria, config.linkField, applied.letter, applied.territories],
   );
   // Read for the mark of locked rows; it is no column.
   const lockable = isLockable(moduleQuery.data?.fields ?? []);
@@ -689,6 +703,10 @@ function ModuleListScreenLoaded({
     [moduleQuery.data],
   );
 
+  // The field exists only while territory management is on and for who may see it.
+  const hasTerritories =
+    moduleQuery.data?.fields.some(({ apiName }) => apiName === TERRITORY_FIELD) ?? false;
+
   const ownerField = useMemo(
     () => moduleQuery.data?.fields.find((field) => field.dataType === "ownerlookup") ?? null,
     [moduleQuery.data?.fields],
@@ -737,6 +755,15 @@ function ModuleListScreenLoaded({
     orgSlug,
     viewId,
   ]);
+
+  const scripts = useListScripts({
+    orgSlug,
+    module: config.module,
+    userId: currentUserId,
+    view,
+    columns,
+    records: listQuery && !list.isPlaceholderData ? list.data?.records : undefined,
+  });
 
   /**
    * The list state for an action to build on. After a change the address is ahead of the last
@@ -835,11 +862,13 @@ function ModuleListScreenLoaded({
       related: relatedModules ?? null,
       relatedDrafts: relatedDrafts ?? {},
       letter: addressFilter().letter,
+      territories: addressFilter().territories,
     });
   }
 
   function clearPanelFilters() {
-    applyListFilter({ ...NO_LIST_FILTER, letter: addressFilter().letter });
+    const { letter, territories } = addressFilter();
+    applyListFilter({ ...NO_LIST_FILTER, letter, territories });
   }
 
   function handleFilterSelectionChange(next: string[]) {
@@ -901,7 +930,7 @@ function ModuleListScreenLoaded({
   const listSettled = list.isSuccess && !list.isPlaceholderData && !list.isFetching;
   const countSettled = count.isSuccess && !count.isFetching;
   const hasActiveFilter =
-    hasPanelFilter(applied) || applied.letter !== null;
+    hasPanelFilter(applied) || applied.letter !== null || applied.territories !== null;
   const awaitingFilteredPair =
     hasActiveFilter && !(listSettled && countSettled && !hasFilterValidationError);
   const useAcceptedSnapshot =
@@ -1068,6 +1097,7 @@ function ModuleListScreenLoaded({
   const flags = permissions?.modules[config.module];
   const allow = {
     create: flags ? flags.create : true,
+    edit: flags ? flags.edit : true,
     import: flags ? flags.import : true,
     export: flags ? flags.export : true,
     massUpdate: flags ? flags.massUpdate : true,
@@ -1197,6 +1227,12 @@ function ModuleListScreenLoaded({
         label: t("records.actions.changeOwner"),
         onAction: () => setChangeOwnerOpen(true),
       },
+    hasTerritories &&
+      allow.edit && {
+        id: "territories",
+        label: t("territories.assignTitle"),
+        onAction: () => setTerritoriesOpen(true),
+      },
     ["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) &&
       allow.enrollCadence && {
         id: "cadences",
@@ -1267,6 +1303,7 @@ function ModuleListScreenLoaded({
         viewId={viewId}
         {...viewActions.actions}
       />
+      {scripts.notices}
       {selectionActive && ["table", "board", "split", "sheet"].includes(presentation) ? (
         <SelectionBar
           onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
@@ -1281,11 +1318,20 @@ function ModuleListScreenLoaded({
         >
         <ListToolbar
           extraActions={
-            <ButtonRow
-              buttons={customButtons.at("list")}
-              size="listToolbar"
-              onPress={(button) => customButtons.press(button, { recordIds: [] })}
-            />
+            <>
+              {hasTerritories && (
+                <TerritoryMenu
+                  module={config.module}
+                  chosen={applied.territories}
+                  onChange={(territories) => applyListFilter({ ...addressFilter(), territories })}
+                />
+              )}
+              <ButtonRow
+                buttons={customButtons.at("list")}
+                size="listToolbar"
+                onPress={(button) => customButtons.press(button, { recordIds: [] })}
+              />
+            </>
           }
           presentations={config.presentations}
           actionsMenuWidth={config.actionsMenuWidth}
@@ -1348,6 +1394,7 @@ function ModuleListScreenLoaded({
           />
         </div>
       ) : null}
+      {buttonWindow}
       {quickCreateOpen
         ? config.quickCreate?.({
             orgSlug,
@@ -1386,6 +1433,17 @@ function ModuleListScreenLoaded({
           ownerField={ownerField}
           users={ownerOptions}
           onSuccess={clearSelection}
+        />
+      ) : null}
+      {territoriesOpen ? (
+        <AssignTerritoriesDialog
+          module={config.module}
+          recordIds={pageSelectedIds}
+          onClose={() => setTerritoriesOpen(false)}
+          onDone={() => {
+            setTerritoriesOpen(false);
+            clearSelection();
+          }}
         />
       ) : null}
       {createTasksOpen ? (

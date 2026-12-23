@@ -88,7 +88,10 @@ export const setupCategories: readonly SetupCategory[] = [
         href: (slug) => `/crm/${slug}/settings/compliance`,
         aliases: ["GDPR", "KVKK"],
       },
-      { id: "territory-management", disabled: true },
+      {
+        id: "territory-management",
+        href: (slug) => `/crm/${slug}/settings/territories`,
+      },
       { id: "trusted-domain", href: (slug) => `/crm/${slug}/settings/trusted-domain` },
       { id: "support-access", href: (slug) => `/crm/${slug}/settings/support-access` },
       { id: "sso-saml", disabled: true },
@@ -173,7 +176,7 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "workflow-rules",
         href: (slug) => `/crm/${slug}/settings/workflow-rules`,
       },
-      { id: "actions", disabled: true },
+      { id: "actions", href: (slug) => `/crm/${slug}/settings/actions` },
       { id: "schedules", href: (slug) => `/crm/${slug}/settings/schedules` },
       {
         id: "assignment-rules",
@@ -203,14 +206,18 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "review-processes",
         href: (slug) => `/crm/${slug}/settings/review-processes`,
       },
-      { id: "connected-workflow", disabled: true, badge: "sparkles" },
+      {
+        id: "connected-workflow",
+        href: (slug) => `/crm/${slug}/settings/connected-workflow`,
+        badge: "sparkles",
+      },
     ],
   },
   {
     id: "experience-center",
     icon: LayoutGrid,
     items: [
-      { id: "signals", disabled: true },
+      { id: "signals", href: (slug) => `/crm/${slug}/settings/sales-signals` },
       {
         id: "commandcenter",
         href: (slug) => `/crm/${slug}/settings/commandcenter/journey-builder`,
@@ -270,13 +277,13 @@ export const setupCategories: readonly SetupCategory[] = [
       { id: "apis-sdks", href: (slug) => `/crm/${slug}/settings/api` },
       { id: "connections", href: (slug) => `/crm/${slug}/settings/connections` },
       { id: "variables", href: (slug) => `/crm/${slug}/settings/crmvariables` },
-      { id: "circuits", disabled: true },
+      { id: "circuits", href: (slug) => `/crm/${slug}/settings/circuits` },
       { id: "functions", href: (slug) => `/crm/${slug}/settings/functions` },
-      { id: "widgets", disabled: true },
-      { id: "data-model", disabled: true },
-      { id: "ui-builder", disabled: true },
+      { id: "widgets", href: (slug) => `/crm/${slug}/settings/widgets` },
+      { id: "data-model", href: (slug) => `/crm/${slug}/settings/data-model` },
+      { id: "ui-builder", href: (slug) => `/crm/${slug}/settings/ui-builder` },
       { id: "queries", href: (slug) => `/crm/${slug}/settings/queries` },
-      { id: "client-script", disabled: true },
+      { id: "client-script", href: (slug) => `/crm/${slug}/settings/client-script` },
       { id: "cloud-solutions", disabled: true },
     ],
   },
@@ -302,9 +309,18 @@ export const setupCategories: readonly SetupCategory[] = [
     id: "cpq",
     icon: Calculator,
     items: [
-      { id: "product-configurator", disabled: true },
-      { id: "price-rules", disabled: true },
-      { id: "guided-selling", disabled: true },
+      {
+        id: "product-configurator",
+        href: (slug) => `/crm/${slug}/settings/product-configurator`,
+      },
+      {
+        id: "price-rules",
+        href: (slug) => `/crm/${slug}/settings/price-rules`,
+      },
+      {
+        id: "guided-selling",
+        href: (slug) => `/crm/${slug}/settings/guided-selling`,
+      },
     ],
   },
 ];

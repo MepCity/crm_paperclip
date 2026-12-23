@@ -172,6 +172,9 @@ export const profilePermissionsSchema = z.object({
     appointments: appointmentsFeature.default({ complete: true, reschedule: true, cancel: true }),
     // Profiles stored before Forecasts shipped have no key: view defaults to true.
     forecasts: forecastsFeature.default({ view: true }),
+    // Rules around the product lines of documents: only administrators until a profile says otherwise.
+    priceRules: crudFeature.default(NO_ACTIONS),
+    productRules: crudFeature.default(NO_ACTIONS),
   }),
   importModules: moduleList,
   exportModules: moduleList,
@@ -219,9 +222,15 @@ export type ProfilePermissions = z.infer<typeof profilePermissionsSchema>;
 /** Strict schema for writes: unknown keys are rejected. */
 export const profilePermissionsWriteSchema = profilePermissionsSchema.strict();
 
-/** Read path: unknown keys are dropped (zod objects strip by default). */
-export function parseStoredPermissions(value: unknown): ProfilePermissions {
-  return profilePermissionsSchema.parse(value);
+/**
+ * Read path: unknown keys are dropped (zod objects strip by default). An administrator's profile
+ * is never edited, so a right that is younger than the stored profile is one they have.
+ */
+export function parseStoredPermissions(value: unknown, kind?: string): ProfilePermissions {
+  const permissions = profilePermissionsSchema.parse(value);
+  if (kind !== "administrator") return permissions;
+  const { priceRules, productRules } = administratorPermissions().features;
+  return { ...permissions, features: { ...permissions.features, priceRules, productRules } };
 }
 
 const all = (): ModuleApiName[] => [...OWNED_MODULES];
@@ -305,6 +314,8 @@ export function administratorPermissions(opts?: {
             journeys: { view: true },
             appointments: { complete: true, reschedule: true, cancel: true },
             forecasts: { view: true },
+            priceRules: { ...full },
+            productRules: { ...full },
           },
     importModules: all(),
     exportModules: all(),
@@ -401,6 +412,8 @@ export function standardPermissions(opts?: {
       ...base.features,
       cadences: { view: true, manage: false },
       journeys: { view: false },
+      priceRules: { ...NO_ACTIONS },
+      productRules: { ...NO_ACTIONS },
     },
     tools: {
       ...base.tools,

@@ -1,6 +1,6 @@
 import { listMembers } from "@crm/core";
 import { profileChoices } from "@crm/core/access";
-import { NotFoundError } from "@crm/core/errors";
+import { isAppError } from "@crm/core/errors";
 import { emptyKiosk, kioskModules } from "@crm/core/kiosks/model";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
@@ -11,6 +11,7 @@ import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { KioskEditor } from "@/modules/kiosks/kiosk-editor";
+import { kioskPlaces } from "@/server/custom-actions/kiosk-places";
 
 export const generateMetadata = titleMetadata("kiosks.title");
 
@@ -23,13 +24,13 @@ export default async function KioskPage({
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
   const setup = getKioskSetup();
   const kiosk = await setup.get(ctx, kioskId).catch((error: unknown) => {
-    if (error instanceof NotFoundError) notFound();
+    if (isAppError(error) && error.code === "not_found") notFound();
     throw error;
   });
   const records = getRecordService(ctx);
   const modules = kioskModules(kiosk.draft ?? kiosk.published ?? emptyKiosk(), kiosk.module);
   const [places, members, profiles, fields] = await Promise.all([
-    setup.places(ctx, kioskId),
+    kioskPlaces(ctx, kiosk),
     listMembers(ctx),
     profileChoices(ctx),
     Promise.all(

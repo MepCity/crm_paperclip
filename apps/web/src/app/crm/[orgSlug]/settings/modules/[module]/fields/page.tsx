@@ -18,8 +18,10 @@ export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function ModuleFieldsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string; module: string }>;
+  searchParams: Promise<{ field?: string | string[] }>;
 }) {
   const { orgSlug, module } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
@@ -52,6 +54,7 @@ export default async function ModuleFieldsPage({
         module={name}
         rows={editorRows ?? fieldRowsFromMetadata(meta)}
         editor={editor}
+        field={[(await searchParams).field].flat()[0]}
       />
     </>
   );

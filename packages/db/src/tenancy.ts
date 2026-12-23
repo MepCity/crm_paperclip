@@ -127,6 +127,12 @@ export const automationTableContracts: readonly TableContract[] = [
   { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "assignment_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "assignment_turns", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "automation_actions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "connected_workflows", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "connected_records", privileges: ["SELECT", "INSERT"] },
+  { name: "circuits", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "circuit_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "circuit_steps", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "automation_runs", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "automation_settings", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
@@ -183,6 +189,14 @@ export const developerTableContracts: readonly TableContract[] = [
   { name: "connections", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "api_usage", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
+
+/** What customers did, and who hears of it (ADR 0039). */
+export const signalTableContracts: readonly TableContract[] = [
+  "signal_definitions",
+  "signal_settings",
+  "signal_preferences",
+  "signals",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Changes of settings and sign-ins; append-only for the application. */
 export const securityTableContracts: readonly TableContract[] = [
@@ -264,6 +278,22 @@ export const kioskTableContracts: readonly TableContract[] = [
   "kiosks",
   "kiosk_places",
   "kiosk_runs",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+export const uiComponentTableContracts: readonly TableContract[] = [
+  { name: "ui_components", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "ui_component_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "ui_component_places", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const clientCodeTableContracts: readonly TableContract[] = [
+  "client_code_settings",
+  "client_scripts",
+  "client_script_versions",
+  "static_resources",
+  "static_resource_versions",
+  "widgets",
+  "widget_versions",
+  "widget_files",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 export const wizardTableContracts: readonly TableContract[] = [
   { name: "wizards", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -369,6 +399,7 @@ export async function assertRuntimeCatalog(
     ...reportScheduleTableContracts,
     ...functionTableContracts,
     ...developerTableContracts,
+    ...signalTableContracts,
     ...forecastTableContracts,
     ...securityPolicyTableContracts,
     ...customActionTableContracts,
@@ -376,6 +407,8 @@ export async function assertRuntimeCatalog(
     ...homePageTableContracts,
     ...teamspaceTableContracts,
     ...kioskTableContracts,
+    ...uiComponentTableContracts,
+    ...clientCodeTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,
     ...dataAdminTableContracts,

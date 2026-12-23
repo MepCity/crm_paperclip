@@ -2,7 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   leaveOpenForms,
   useChanged,
@@ -17,6 +17,7 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import { createHttpTemplatesPort } from "@/modules/email-templates/http-port";
 import type { EmailTemplateItem } from "@/modules/email-templates/port";
 import {
@@ -42,6 +43,9 @@ interface CadenceEditorScreenProps {
 
 export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenProps) {
   const t = useUiTranslations();
+  // Loading depends on the record only: new names of modules must not load over unsaved changes.
+  const tRef = useRef(t);
+  tRef.current = t;
   const router = useRouter();
 
   const [cadence, setCadence] = useState<CadenceDetail | null>(null);
@@ -92,7 +96,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
       setExitRules(activeVer?.exitRules ?? []);
       keep([activeVer?.steps ?? [], activeVer?.exitRules ?? []]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load cadence");
+      setError(messageOr(err, tRef.current("loadErrors.cadences.load")));
     } finally {
       setLoading(false);
     }
@@ -283,7 +287,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
       setSuccessMessage(t("modules.cadences.editor.draftSaved"));
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save draft");
+      setError(messageOr(err, t("loadErrors.cadences.saveDraft")));
     } finally {
       setSavingDraft(false);
     }
@@ -304,7 +308,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
       setSuccessMessage(t("modules.cadences.editor.publish"));
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to publish cadence");
+      setError(messageOr(err, t("loadErrors.cadences.publish")));
     } finally {
       setPublishing(false);
     }
@@ -323,7 +327,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
         setCadence(activated);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to toggle status");
+      setError(messageOr(err, t("loadErrors.cadences.status")));
     } finally {
       setTogglingStatus(false);
     }
@@ -336,7 +340,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
       await unsaved.settle();
       router.push(`/crm/${orgSlug}/settings/cadences`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete cadence");
+      setError(messageOr(err, t("loadErrors.cadences.delete")));
       setDeleting(false);
     }
   };

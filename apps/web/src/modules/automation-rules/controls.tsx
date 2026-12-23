@@ -97,6 +97,8 @@ function place(t: Translate, path: string): string {
       if (part === "recipients") names.push(t("automation.recipients"));
       if (part === "entries") names.push(t("automation.rule"));
       if (part === "url") names.push(t("automation.url"));
+      if (part === "module") names.push(t("automation.module"));
+      if (part === "field") names.push(t("automation.field"));
       if (part === "tags") names.push(t("automation.tags"));
       if (part === "subject") names.push(t("automation.subject"));
       if (part === "message") names.push(t("automation.message"));
@@ -122,12 +124,26 @@ const PROBLEMS = [
   "deleted_record",
   "before_trigger",
   "assignment_rule",
+  "email_template",
+  "saved_action",
+  "saved_kind",
+  "taken",
+  "in_use",
   "function",
   "function_admin",
   "function_arguments",
+  "circuit",
+  "circuit_admin",
 ] as const;
 
-export function Problem({ result }: { result: RuleResult<unknown> | null }) {
+export function Problem({
+  result,
+  title,
+}: {
+  result: RuleResult<unknown> | null;
+  /** Stands above the list instead of "the rule". */
+  title?: string;
+}) {
   const t = useUiTranslations();
   if (!result || result.ok) return null;
   const problems = Object.entries(result.fields ?? {});
@@ -135,7 +151,7 @@ export function Problem({ result }: { result: RuleResult<unknown> | null }) {
     <div role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">
       {result.code === "invalid" && problems.length ? (
         <>
-          <p className="font-semibold">{t("automation.problems")}</p>
+          <p className="font-semibold">{title ?? t("automation.problems")}</p>
           <ul className="list-disc pl-5">
             {problems.map(([path, codes]) => {
               const code = codes[0] ?? "invalid";

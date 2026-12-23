@@ -18,7 +18,13 @@ export type SharingLevel = Exclude<AccessLevel, "none">;
 export type RecordOperation = "read" | "edit" | "delete";
 
 export type SubjectKind = "role" | "role_and_subordinates" | "group";
-export type GroupMemberKind = "user" | "role" | "role_and_subordinates" | "group";
+export type GroupMemberKind =
+  | "user"
+  | "role"
+  | "role_and_subordinates"
+  | "group"
+  | "territory"
+  | "territory_and_subordinates";
 
 export const ACCESS_LEVELS: readonly AccessLevel[] = [
   "none",
@@ -52,6 +58,14 @@ export type AccessSharingRuleRow = {
 };
 export type AccessFieldRow = { module: string; field: string; access: StoredFieldAccess };
 
+export type AccessTerritoryRow = {
+  id: string;
+  parentId: string | null;
+  managerId: string | null;
+  memberIds: readonly string[];
+  permission: "read" | "read_write_delete";
+};
+
 /** Raw rows of one organisation: the input of the pure snapshot builder. */
 export type AccessData = {
   orgId: string;
@@ -64,6 +78,8 @@ export type AccessData = {
   groupMembers: readonly AccessGroupMemberRow[];
   defaults: readonly { module: string; level: DefaultAccess }[];
   rules: readonly AccessSharingRuleRow[];
+  /** Absent or empty while the organisation does not use territories. */
+  territories?: readonly AccessTerritoryRow[];
 };
 
 /** Everything the engine needs to decide for one user in one organisation (ADR 0017 §5). */
@@ -89,6 +105,10 @@ export type AccessSnapshot = {
   groupIds?: ReadonlySet<string>;
   /** Whether other roles report to the viewer's role, held by somebody or not. */
   managesRoles?: boolean;
+  /** Territory id -> level on the records in it (ADR 0040); without an entry it gives nothing. */
+  territoryLevels?: ReadonlyMap<string, AccessLevel>;
+  /** Territories whose records the viewer may put in and take out by hand. */
+  managedTerritoryIds?: ReadonlySet<string>;
 };
 
 /** The permission payload sent to the browser (ADR 0017 §8). No record data. */

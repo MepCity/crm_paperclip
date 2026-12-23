@@ -135,6 +135,12 @@
     "block": "Sayfa parçası",
     "sealed": "Size görünmez"
   },
+  "elements": {
+    "input": "Giriş alanı",
+    "table": "Sorgu tablosu",
+    "list": "Modül listesi",
+    "button": "Düğme"
+  },
   "blocks": {
     "title": "Kayıt adı",
     "status": "Durum çubuğu",

@@ -42,6 +42,8 @@ const hookContext = {
   priceBookProducts: expect.any(Function),
   booking: expect.any(Function),
   taxes: expect.any(Function),
+  cpq: expect.any(Function),
+  amountDecimals: expect.any(Function),
   fieldOptions: expect.any(Function),
   timeZone: "Europe/Istanbul",
 };

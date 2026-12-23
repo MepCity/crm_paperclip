@@ -13,16 +13,20 @@ import {
   sweepAudienceCustomViews,
   sweepDueEnrollments,
 } from "@crm/core/cadences";
+import { createCircuitHandlers } from "@crm/core/circuits";
 import { createFunctionHandlers } from "@crm/core/functions";
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createInMemoryMailRepository } from "@crm/core/mail/repository";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { getAutomation } from "@/lib/automation";
+import { getCircuits } from "@/lib/circuits";
 import { getFunctionSchedules, getFunctions } from "@/lib/functions";
 import { journeyDeps } from "@/lib/journeys";
 import { scoringRules } from "@/lib/scoring-rules";
 import { segmentations } from "@/lib/segmentations";
+import { getSignals } from "@/lib/signals";
+import { territories } from "@/lib/territories";
 import { backups } from "@/server/data-admin/backups";
 import { forecasts } from "@/server/forecasts/service";
 import { openedMailState } from "@/server/mail/state";
@@ -56,6 +60,14 @@ const cadenceDeps: CadenceWorkerDeps = {
     ...noMail,
     read: async (orgId) => ((await openedMailState(orgId))?.repository ?? noMail).read(orgId),
   },
+  signal: (orgId, source, { id, generation, recordModule, recordId }) =>
+    getSignals().raise(orgId, [
+      {
+        source,
+        key: `cadence:${id}:${generation}:${source}`,
+        record: { module: recordModule, id: recordId },
+      },
+    ]),
   accessSnapshotProvider: (ctx, userId) =>
     getAccessSnapshot({ ...ctx, userId, accessVersion: undefined }),
 };
@@ -70,6 +82,8 @@ export const jobHandlers = (): JobHandler[] => [
   createReportScheduleHandler({ jobQueue, isReportOpen }),
   backups.handler(),
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
+  ...createCircuitHandlers(getCircuits().engine),
+  getSignals().handler(),
 ];
 
 /**
@@ -88,6 +102,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   await reportSchedules.recover(orgId);
   await getFunctions().recover(orgId);
   await getFunctionSchedules().recover(orgId);
+  await getCircuits().engine.recover(orgId);
   // Not awaited: many records take a while, and the other organizations wait for this pass.
   void scoringRules(ctx)
     .resume()
@@ -95,6 +110,9 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   void segmentations(ctx)
     .resume()
     .catch((error: unknown) => console.error("automation: segmentation stopped", error));
+  void territories(ctx)
+    .resume()
+    .catch((error: unknown) => console.error("automation: territory rules stopped", error));
   await runEach({
     // A forecast keeps the numbers of the moment its period ended.
     "forecast freeze": () => forecasts().freezeDue(ctx),
@@ -102,10 +120,13 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     redistribution: () => redistributeRecords(ctx),
     "data backup": () => backups.runDue(orgId),
     "backup cleanup": () => backups.clean(orgId),
+    // What a restart left without a job.
+    signals: () => getSignals().deliver(orgId),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);
     await pruneJobs(orgId);
+    await getSignals().clean(orgId);
   }
 }
 

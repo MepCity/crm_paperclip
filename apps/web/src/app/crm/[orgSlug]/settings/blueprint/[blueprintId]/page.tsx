@@ -1,5 +1,5 @@
 import type { AutomationModule } from "@crm/core/automation";
-import { NotFoundError } from "@crm/core/errors";
+import { isAppError } from "@crm/core/errors";
 import { enabledKiosks } from "@crm/core/kiosks";
 import { offeredField } from "@crm/core/records/field-dependencies";
 import { PIPELINE_FIELD } from "@crm/core/records/pipelines";
@@ -25,7 +25,7 @@ export default async function BlueprintPage({
   const blueprint = await getBlueprintSetup()
     .get(ctx, blueprintId)
     .catch((error: unknown) => {
-      if (error instanceof NotFoundError) notFound();
+      if (isAppError(error) && error.code === "not_found") notFound();
       throw error;
     });
   const [choices, kiosks, { fieldDependencies }, t] = await Promise.all([

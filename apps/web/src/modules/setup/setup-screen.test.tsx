@@ -116,6 +116,7 @@ describe("SetupScreen", () => {
       "Profiles",
       "Templates",
       "Approval Processes",
+      "Actions",
       "Cadences",
       "Functions",
       "Schedules",

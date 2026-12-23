@@ -24,6 +24,7 @@
   "hierarchy": "Şuna dayalı hiyerarşi",
   "roles": "Roller",
   "territory": "Bölge",
+  "noTerritories": "Bölge yönetimi kapalı ya da henüz bölge yok.",
   "enable": "Öngörü türünü etkinleştirin",
   "measure": {
     "revenue": "Satış Fırsatı Geliri",
@@ -81,6 +82,8 @@
   "company": "Şirket",
   "former": "Eski üyeler",
   "scope": "Hiyerarşim",
+  "others": "Bölge dışındaki kişiler",
+  "unassigned": "Bölgesiz",
   "state": {
     "upcoming": "Gelecek",
     "active": "Güncel",
@@ -95,6 +98,7 @@
   "gapPercent": "Fark %",
   "open": "Açık Fırsatlar",
   "row": "Rol ya da kullanıcı",
+  "territoryRow": "Bölge ya da kullanıcı",
   "count": "{count, plural, one {# fırsat} other {# fırsat}}",
   "mismatch": "Alttaki hedeflerin toplamı {target} değil, {split}.",
   "mismatchTitle": "Hedefler tutmuyor",
@@ -108,6 +112,7 @@
   "unlock": "Hedeflerin Kilidini Aç",
   "exportCsv": "CSV Dışa Aktar",
   "propose": "Hedefim",
+  "proposeFor": "{name} için hedefim",
   "submit": "Gönder",
   "proposed": "Önerilen: {value}",
   "status": {

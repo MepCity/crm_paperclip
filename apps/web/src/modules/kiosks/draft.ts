@@ -9,16 +9,9 @@ import {
   withOutlet,
 } from "@crm/core/kiosks/model";
 import type { FieldDefinition } from "@crm/core/records";
+import { freePlace } from "@/components/flow/layout";
 
-/** Size of a drawn element: a head, then one row for every line that leaves it. */
-export const NODE = { width: 220, head: 44, row: 26 } as const;
-export const nodeHeight = (element: KioskElement) =>
-  NODE.head + outletsOf(element).length * NODE.row;
-
-export const canvasSize = ({ elements }: KioskDefinition) => ({
-  width: Math.max(900, ...elements.map(({ x }) => x + NODE.width + 160)),
-  height: Math.max(600, ...elements.map((element) => element.y + nodeHeight(element) + 120)),
-});
+const boxOf = (element: KioskElement) => ({ ...element, outlets: outletsOf(element) });
 
 /** The next free id of a kind: `input3` after `input2`. Ids appear in texts, so they are short. */
 export function nextId(definition: KioskDefinition, prefix: string): string {
@@ -111,21 +104,6 @@ export const newButton = (definition: KioskDefinition, label: string): KioskButt
   next: null,
 });
 
-/** The first place to the right of `from`, or below the others, where nothing is drawn yet. */
-function freePlace(definition: KioskDefinition, from: KioskElement | undefined) {
-  const start = from ? { x: from.x + NODE.width + 80, y: from.y } : { x: 40, y: 40 };
-  const covered = (x: number, y: number) =>
-    definition.elements.some(
-      (element) =>
-        Math.abs(element.x - x) < NODE.width + 20 &&
-        y < element.y + nodeHeight(element) + 20 &&
-        element.y < y + NODE.head + 3 * NODE.row,
-    );
-  let { x, y } = start;
-  while (covered(x, y)) y += 40;
-  return { x, y };
-}
-
 /**
  * Adds an element. It follows the selected one when that still has a line that leads nowhere;
  * inside a loop it leads back to it, so that the rounds are complete from the start.
@@ -137,7 +115,10 @@ export function addElement(
   after: string | null,
 ): { definition: KioskDefinition; id: string } {
   const from = definition.elements.find(({ id }) => id === after);
-  let element = { ...emptyElement(definition, kind, texts), ...freePlace(definition, from) };
+  let element = {
+    ...emptyElement(definition, kind, texts),
+    ...freePlace(definition.elements.map(boxOf), from),
+  };
   const outlet = from && outletsOf(from).find(({ to }) => !to);
   if (from?.kind === "loop" && outlet?.id === "body") {
     const [first] = outletsOf(element).slice(-1);

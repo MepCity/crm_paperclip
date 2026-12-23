@@ -9,6 +9,7 @@ import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
 import { fetchJourneyInstances, fetchJourneyTransitionLog } from "./api";
 import type {
@@ -86,11 +87,11 @@ export function ParticipatingRecordsTab({
       setInstances(data.instances);
       setTotal(data.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load participating records");
+      setError(messageOr(err, t("loadErrors.journeys.records")));
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, journeyId, stateFilter, statusFilter, entryDateFilter, deadlineFilter, timeZone]);
+  }, [orgSlug, journeyId, stateFilter, statusFilter, entryDateFilter, deadlineFilter, timeZone, t]);
 
   useEffect(() => {
     loadInstances();
@@ -105,7 +106,7 @@ export function ParticipatingRecordsTab({
       const data = await fetchJourneyTransitionLog(orgSlug, journeyId, inst.id);
       setLogs(data);
     } catch (err) {
-      setLogsError(err instanceof Error ? err.message : "Failed to load transition logs");
+      setLogsError(messageOr(err, t("loadErrors.journeys.logs")));
     } finally {
       setLogsLoading(false);
     }

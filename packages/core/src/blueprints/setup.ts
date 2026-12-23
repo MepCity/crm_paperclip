@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { isAttachmentParent } from "../attachments/modules";
-import type { RuleAction } from "../automation/model";
+import type { ActionItem, RuleAction } from "../automation/model";
 import { criteriaTree } from "../automation/model";
 import { finish, parse } from "../automation/validate";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
@@ -39,6 +39,11 @@ export interface BlueprintSetupOptions {
   records: (ctx: OrgContext) => Pick<FixtureRecordService, "getModule" | "readAll">;
   /** Ids of the module's assignment rules an action may name. */
   assignmentRules: (ctx: OrgContext, module: string) => Promise<readonly string[]>;
+  /** Actions kept by themselves that the module's transitions may name. */
+  savedActions?: (
+    ctx: OrgContext,
+    module: string,
+  ) => Promise<readonly { id: string; kind: RuleAction["kind"] }[]>;
   /** Kiosks that are switched on; a transition may ask for one of its own module or of none. */
   kiosks?: (ctx: OrgContext) => Promise<readonly { id: string; module: string | null }[]>;
   now?: () => Date;
@@ -274,16 +279,26 @@ export class BlueprintSetup {
 
   private async assertActions(ctx: OrgContext, module: string, definition: BlueprintDefinition) {
     const problems: Record<string, string[]> = {};
-    const named = (action: RuleAction) =>
+    const named = (action: ActionItem) =>
       action.kind === "assign_owner" && action.to.kind === "rule" ? action.to.id : null;
     const rules = definition.transitions.some(({ after }) => after.some(named))
       ? await this.options.assignmentRules(ctx, module)
+      : [];
+    const saved = definition.transitions.some(({ after }) =>
+      after.some(({ kind }) => kind === "saved"),
+    )
+      ? ((await this.options.savedActions?.(ctx, module)) ?? [])
       : [];
     definition.transitions.forEach(({ after, during }, index) => {
       after.forEach((action, position) => {
         const rule = named(action);
         if (rule && !rules.includes(rule))
           problems[`transitions.${index}.after.${position}`] = ["assignment_rule"];
+        if (action.kind !== "saved") return;
+        const kind = saved.find(({ id }) => id === action.actionId)?.kind;
+        // Nobody is named there with whose rights a function would run.
+        if (!kind || kind === "function")
+          problems[`transitions.${index}.after.${position}`] = [kind ? "function" : "saved_action"];
       });
       if (!isAttachmentParent(module) && during.some((i) => i.kind === "attachment"))
         problems[`transitions.${index}.during`] = ["attachment"];

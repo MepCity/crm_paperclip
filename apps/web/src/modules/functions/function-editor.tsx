@@ -28,6 +28,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import type { Named } from "@/modules/automation-rules/types";
+import { buttonsPath } from "@/modules/custom-actions/buttons-screen";
 import {
   loadFunctionRuns,
   loadFunctionVersion,
@@ -57,6 +58,10 @@ const HELP = [
   [
     "invokeUrl",
     'crm.invokeUrl({ connection: "Api_Name", url: "https://…", type: "GET", parameters: {} }).body',
+  ],
+  [
+    "raiseSignal",
+    'crm.raiseSignal({ signal_namespace: "shop.order", id: contactId, subject: "…", message: "…" })',
   ],
   ["log", "log(value)"],
   ["context", "context.user, context.now, context.today, context.timeZone, context.record"],
@@ -100,7 +105,7 @@ function RunDialog({
   );
 }
 
-function Versions({
+export function Versions({
   versions,
   current,
   users,
@@ -185,6 +190,13 @@ const plain = (list: readonly ArgumentDraft[]) =>
     // The server checks what the form holds.
     value: value as FunctionCode["arguments"][number]["value"],
   }));
+
+/** Where the page of whatever starts a function is. */
+const USE_PATH = {
+  schedule: "schedules",
+  workflow: "workflow-rules",
+  circuit: "circuits",
+} as const;
 
 export function FunctionEditor({
   orgSlug,
@@ -337,13 +349,22 @@ export function FunctionEditor({
             <h3 className="text-lg font-semibold text-text">{t("functions.uses")}</h3>
             {uses.length ? (
               <ul className="space-y-1">
-                {uses.map(({ kind, id, name }) => (
+                {uses.map(({ kind, id, name, module }) => (
                   <li key={`${kind}:${id}`}>
                     <span className="text-text-muted">
-                      {t(`functions.sources.${kind === "schedule" ? "schedule" : "automation"}`)}:{" "}
+                      {t(
+                        kind === "action"
+                          ? "automation.kind.saved"
+                          : `functions.sources.${kind === "workflow" ? "automation" : kind}`,
+                      )}
+                      :{" "}
                     </span>
                     <Link
-                      href={`${settings}/${kind === "schedule" ? "schedules" : "workflow-rules"}/${id}`}
+                      href={
+                        kind === "button"
+                          ? `${buttonsPath(orgSlug, module ?? "")}/${id}`
+                          : `${settings}/${kind === "action" ? "actions/functions" : `${USE_PATH[kind]}/${id}`}`
+                      }
                     >
                       {name}
                     </Link>

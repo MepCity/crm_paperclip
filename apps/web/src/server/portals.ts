@@ -21,6 +21,7 @@ import {
   serializePortalCookie,
 } from "@crm/core/portals";
 import { combineWriteObservers } from "@crm/core/records/write-observer";
+import { signalWriteObserver } from "@crm/core/signals";
 import { getClientIp } from "@crm/core/webforms";
 import { localizedFieldErrors } from "@/lib/api/error-language";
 import { getApprovals } from "@/lib/approvals";
@@ -28,6 +29,7 @@ import { assignOwner, getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
 import { getJourneys } from "@/lib/journeys";
 import { visitorLanguage } from "@/lib/public-language";
+import { getSignals } from "@/lib/signals";
 
 /**
  * Portal composition (ADR 0019a). Portal handlers read only the portal cookie; member
@@ -74,6 +76,7 @@ export function getPortalData(): PortalDataService {
         getJourneys().writeObserver(ctx),
         portalContactDeleteObserver(ctx),
         getAutomation().observer(ctx),
+        signalWriteObserver(ctx, getSignals().raise, { portal: true }),
       ),
     assignOwner: (orgId, module, ruleId, fields) =>
       assignOwner(systemOrgContext(orgId), module, ruleId, fields),

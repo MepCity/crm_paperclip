@@ -26,7 +26,9 @@
     "user": "User",
     "role": "Role",
     "roleAndSubordinates": "Role and subordinates",
-    "group": "Group"
+    "group": "Group",
+    "territory": "Territory",
+    "territoryAndSubordinates": "Territory and those below it"
   },
   "modules": {
     "Quotes": "Quotes",
@@ -264,7 +266,9 @@
       "cadences": "Cadences",
       "journeys": "Journeys",
       "appointments": "Appointments",
-      "forecasts": "Forecasts"
+      "forecasts": "Forecasts",
+      "priceRules": "Price Rules",
+      "productRules": "Product Configurator"
     },
     "actions": {
       "view": "View",
@@ -395,6 +399,9 @@
       "unlocked": "Unlocked",
       "password_link_created": "Password reset link created",
       "password_reset": "Password reset with a link",
+      "run_started": "Run",
+      "run_stopped": "Run stopped",
+      "run_continued": "Run continued",
       "second_factor_enabled": "Two-step sign-in turned on",
       "second_factor_disabled": "Two-step sign-in turned off",
       "second_factor_removed": "Two-step sign-in turned off by an administrator",
@@ -421,6 +428,7 @@
       "record_locking": "Record Locking",
       "canvas": "Canvas",
       "segmentation": "Segmentation",
+      "territories": "Territories",
       "teamspaces": "Teamspaces",
       "home_pages": "Home Pages",
       "web_tabs": "Web Tabs",
@@ -435,6 +443,8 @@
       "portals": "Portals",
       "ads": "Ads",
       "workflow_rules": "Workflow Rules",
+      "actions": "Actions",
+      "connected_workflows": "Connected Workflows",
       "assignment_rules": "Assignment Rules",
       "assignment_thresholds": "Assignment Thresholds",
       "scoring_rules": "Scoring Rules",
@@ -445,18 +455,27 @@
       "review_processes": "Review Processes",
       "journeys": "Journeys",
       "recycle_bin": "Recycle Bin",
+      "price_rules": "Price Rules",
+      "product_rules": "Product Configurator",
+      "guided_flows": "Guided Selling",
       "data_backup": "Data Backup",
       "sample_data": "Sample Data",
       "admin_tools": "Admin Tools",
       "functions": "Functions",
       "schedules": "Schedules",
+      "circuits": "Circuits",
+      "client_scripts": "Client Scripts",
+      "static_resources": "Static Resources",
+      "widgets": "Widgets",
       "security_policies": "Security Policies",
       "trusted_domains": "Trusted Domains",
       "variables": "Variables",
       "queries": "Queries",
       "connections": "Connections",
       "compliance": "Compliance Settings",
-      "motivator": "Motivator"
+      "motivator": "Motivator",
+      "ui_components": "UI Builder",
+      "signals": "Signals"
     }
   },
   "loginHistory": {

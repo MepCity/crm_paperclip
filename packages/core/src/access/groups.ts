@@ -1,5 +1,6 @@
 import { ValidationError } from "../errors";
-import type { AccessGroupMemberRow, AccessRoleRow } from "./types";
+import { territoryBranch } from "../records/territories";
+import type { AccessGroupMemberRow, AccessRoleRow, AccessTerritoryRow } from "./types";
 
 export const MAX_GROUP_DEPTH = 5;
 
@@ -34,6 +35,7 @@ export function resolveGroupUsers(
   groupMembers: readonly AccessGroupMemberRow[],
   roles: readonly AccessRoleRow[],
   usersByRole: ReadonlyMap<string, readonly string[]>,
+  territories: readonly AccessTerritoryRow[] = [],
 ): Set<string> {
   const users = new Set<string>();
   const seenGroups = new Set<string>([groupId]);
@@ -49,6 +51,16 @@ export function resolveGroupUsers(
         for (const u of usersByRole.get(member.memberId) ?? []) users.add(u);
         for (const r of descendantRoleIds(roles, member.memberId)) {
           for (const u of usersByRole.get(r) ?? []) users.add(u);
+        }
+      } else if (member.kind === "territory" || member.kind === "territory_and_subordinates") {
+        const branch =
+          member.kind === "territory"
+            ? new Set([member.memberId])
+            : territoryBranch(territories, member.memberId);
+        for (const { id, managerId, memberIds } of territories) {
+          if (!branch.has(id)) continue;
+          if (managerId) users.add(managerId);
+          for (const u of memberIds) users.add(u);
         }
       } else if (!seenGroups.has(member.memberId)) {
         seenGroups.add(member.memberId);

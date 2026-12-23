@@ -32,6 +32,7 @@ const tab = (id: string, name: string): WebTab => ({
   id,
   name,
   url: "https://site.test/",
+  widgetId: null,
   parameters: [],
   profileIds: [],
   folder: "root",
@@ -45,7 +46,7 @@ const tab = (id: string, name: string): WebTab => ({
 describe("web tab editor", () => {
   it("previews the address and saves what was chosen", async () => {
     saveWebTab.mockResolvedValue({ status: "success" });
-    render(<WebTabEditor orgSlug="acme" profiles={profiles} values={values} />);
+    render(<WebTabEditor orgSlug="acme" profiles={profiles} values={values} widgets={[]} />);
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toHaveProperty("disabled", true);
     await userEvent.type(screen.getByLabelText("Tab Name *"), "Site");
@@ -62,6 +63,7 @@ describe("web tab editor", () => {
       {
         name: "Site",
         url: "https://site.test/?a=1",
+        widgetId: null,
         parameters: [{ name: "who", value: { kind: "merge", value: "user.email" } }],
         profileIds: ["s"],
         folder: "root",
@@ -71,8 +73,8 @@ describe("web tab editor", () => {
   });
 
   it("names what is wrong and shows the sources that do not work yet", async () => {
-    render(<WebTabEditor orgSlug="acme" profiles={profiles} values={values} />);
-    expect(screen.getByRole("option", { name: "Widget" })).toHaveProperty("disabled", true);
+    render(<WebTabEditor orgSlug="acme" profiles={profiles} values={values} widgets={[]} />);
+    expect(screen.getByRole("option", { name: "Widget" })).toHaveProperty("disabled", false);
     expect(screen.getByRole("option", { name: "Component" })).toHaveProperty("disabled", true);
     await userEvent.type(screen.getByLabelText("Tab Name *"), "Site");
     await userEvent.type(screen.getByLabelText("Link *"), "ftp://site.test");
@@ -82,13 +84,45 @@ describe("web tab editor", () => {
     expect(saveWebTab).not.toHaveBeenCalled();
   });
 
+  it("saves a chosen widget instead of an address", async () => {
+    saveWebTab.mockResolvedValue({ status: "success" });
+    render(
+      <WebTabEditor
+        orgSlug="acme"
+        profiles={profiles}
+        values={values}
+        widgets={[{ id: "w1", name: "Map" }]}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("Tab Name *"), "Places");
+    await userEvent.selectOptions(screen.getByLabelText("Source"), "widget");
+    expect(screen.queryByLabelText("Link *")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+    await userEvent.selectOptions(screen.getByLabelText("Widget *"), "w1");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(saveWebTab.mock.calls[0]?.[1]).toMatchObject({
+      url: "",
+      widgetId: "w1",
+      parameters: [],
+    });
+    await waitFor(() => expect(push).toHaveBeenCalled());
+  });
+
   it("keeps the form when the server refuses", async () => {
     saveWebTab.mockResolvedValue({
       status: "error",
       message: "Invalid",
       fieldErrors: { name: ["Another web tab already has this name."] },
     });
-    render(<WebTabEditor orgSlug="acme" tab={tab("1", "Site")} profiles={[]} values={values} />);
+    render(
+      <WebTabEditor
+        orgSlug="acme"
+        tab={tab("1", "Site")}
+        profiles={[]}
+        values={values}
+        widgets={[]}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("alert")).textContent).toContain("already has this name");
     expect(saveWebTab.mock.calls[0]?.[2]).toEqual({ id: "1", revision: 3 });

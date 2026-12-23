@@ -136,7 +136,9 @@ export function ForecastsScreen({
         </select>
         <select
           className={controlClass}
-          aria-label={t("forecasts.viewer")}
+          aria-label={t(
+            settings.hierarchy === "territories" ? "forecasts.territoryRow" : "forecasts.viewer",
+          )}
           value={filter.node}
           onChange={(event) => go({ node: event.target.value })}
         >

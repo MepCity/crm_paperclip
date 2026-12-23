@@ -96,6 +96,19 @@ export function scanSource(source, file = "fixture.tsx") {
     (node.type === "BinaryExpression" && node.operator === "+") ||
     node.type === "CallExpression";
 
+  // The text for the case that nothing better is known: `known ? known.message : "Failed to load"`,
+  // `message ?? "Failed to load"`. Codes and states are single words, so only sentences count.
+  const fallbacks = (node) => {
+    if (node?.type === "ConditionalExpression")
+      return [...fallbacks(node.consequent), ...fallbacks(node.alternate)];
+    if (node?.type === "LogicalExpression")
+      return [...fallbacks(node.left), ...fallbacks(node.right)];
+    if (node?.type === "ParenthesizedExpression" || node?.type === "TSAsExpression")
+      return fallbacks(node.expression);
+    const text = getLiteralText(node);
+    return text !== null && /\p{L}\s+\p{L}/u.test(text) ? [node] : [];
+  };
+
   function walk(node) {
     if (!node || typeof node !== "object") return;
 
@@ -147,6 +160,15 @@ export function scanSource(source, file = "fixture.tsx") {
           const lit = getLiteralText(arg);
           if (lit !== null) add(arg, lit);
         }
+      }
+      if (
+        calleeName &&
+        /^(toast|alert|messageOr|set\w*(Error|Message|Problem))$/.test(calleeName)
+      ) {
+        const plain = /^(toast|setError|setMessage|alert)$/.test(calleeName);
+        for (const arg of node.arguments)
+          if (!plain || getLiteralText(arg) === null)
+            for (const text of fallbacks(arg)) add(text, getLiteralText(text));
       }
     }
 

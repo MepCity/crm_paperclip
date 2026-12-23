@@ -9,6 +9,7 @@ import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { createWebformService } from "@crm/core/webforms";
 import { schema } from "@crm/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { getFunctions } from "@/lib/functions";
 import { customButtons, customLinks } from "@/server/custom-actions/service";
 
 /**
@@ -34,6 +35,8 @@ type Target = {
   /** A link and a button the member may use. */
   link: string;
   button: string;
+  /** A button that runs a function. */
+  runButton: string;
   /** Somebody of the organization who could get the record. */
   owner: string;
 };
@@ -60,6 +63,7 @@ const transition = { blueprintId: "none", version: 1, transitionId: "none", from
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.1/[module]/[recordId]/Entity_Scores__s": { GET: lead },
   "v2.1/[module]/[recordId]/Segment__s": { GET: lead },
+  "v2.1/[module]/[recordId]/Territories": { GET: lead },
   "v2.1/[module]/[recordId]/actions/permit_threshold": {
     GET: { ...lead, query: (t) => ({ owner_id: t.owner }) },
   },
@@ -134,6 +138,7 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.2/[module]/[recordId]/pending_appointments": {
     GET: { params: service, query: () => ({ from: "2030-01-01T00:00:00Z" }) },
   },
+  "v2.2/[module]/[recordId]/signals": { GET: lead },
   "v2.2/feeds/follows/record/[module]/[recordId]": { GET: lead, PUT: lead, DELETE: lead },
   "v2.2/feeds/records/[module]/[recordId]": { GET: lead },
   "v9/[module]/[recordId]/timelines": { GET: lead },
@@ -150,6 +155,13 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.2/settings/custom_buttons/[buttonId]/open": {
     POST: {
       params: (t) => ({ buttonId: t.button }),
+      query: () => ({ module: "Leads" }),
+      body: (t) => ({ record_ids: [t.record] }),
+    },
+  },
+  "v2.2/settings/custom_buttons/[buttonId]/start": {
+    POST: {
+      params: (t) => ({ buttonId: t.runButton }),
       query: () => ({ module: "Leads" }),
       body: (t) => ({ record_ids: [t.record] }),
     },
@@ -233,6 +245,7 @@ describe("record routes apply record-level access", () => {
     template: "",
     link: "",
     button: "",
+    runButton: "",
     owner: "",
   };
   const missing: Target = {
@@ -248,6 +261,7 @@ describe("record routes apply record-level access", () => {
     template: "",
     link: "",
     button: "",
+    runButton: "",
     owner: "",
   };
 
@@ -307,6 +321,27 @@ describe("record routes apply record-level access", () => {
       ...opened,
       action: "url",
       webTabId: null,
+      functionId: null,
+      functionArguments: [],
+      kioskId: null,
+      place: "mass",
+      layoutIds: [],
+      relatedList: null,
+    });
+    const run = await getFunctions().create(org.ctx, {
+      name: "Probe",
+      apiName: "probe",
+      description: "",
+      category: "button",
+    });
+    hidden.runButton = await customButtons().create(org.ctx, "Leads", {
+      ...opened,
+      name: "Run",
+      action: "function",
+      webTabId: null,
+      functionId: run.id,
+      functionArguments: [],
+      kioskId: null,
       place: "mass",
       layoutIds: [],
       relatedList: null,
@@ -318,6 +353,7 @@ describe("record routes apply record-level access", () => {
       template: hidden.template,
       link: hidden.link,
       button: hidden.button,
+      runButton: hidden.runButton,
       enrollment: "00000000-0000-4000-8000-000000000000",
       instance: "00000000-0000-4000-8000-000000000000",
     });

@@ -65,11 +65,16 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   currencies: "manageCurrencies",
   taxes: "manageCurrencies",
   "modules-and-fields": "moduleCustomization",
+  "data-model": "moduleCustomization",
+  "guided-selling": "moduleCustomization",
   wizards: "moduleCustomization",
   pipelines: "moduleCustomization",
   "customize-home-page": "customizeHome",
   teamspace: "manageTeamspace",
   "workflow-rules": "manageAutomation",
+  actions: "manageAutomation",
+  "connected-workflow": "manageAutomation",
+  circuits: "manageAutomation",
   "assignment-rules": "manageAutomation",
   "scoring-rules": "manageAutomation",
   "approval-processes": "manageAutomation",
@@ -77,12 +82,14 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   templates: "manageTemplates",
   profiles: "userManagement",
   "roles-sharing": "userManagement",
+  "territory-management": "userManagement",
   "login-history": "userManagement",
   "audit-log": "userManagement",
   "compliance-settings": "manageCompliance",
   "motivator-settings": "manageMotivator",
   email: "emailSettings",
   webforms: "manageWebforms",
+  signals: "manageAutomation",
   portals: "managePortals",
   "google-extensions": "manageIntegrations",
   storage: "dataManagement",
@@ -96,6 +103,7 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "data-backup",
   "remove-sample-data",
   "variables",
+  "ui-builder",
   "queries",
   "connections",
   "api",
@@ -111,6 +119,8 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
   if (ADMINISTRATOR_PAGES.includes(id)) return permissions.profile.kind === "administrator";
   if (id === "cadences") return permissions.features.cadences?.view ?? false;
   if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
+  if (id === "product-configurator") return permissions.features.productRules?.view ?? false;
+  if (id === "price-rules") return permissions.features.priceRules?.view ?? false;
   if (id === "translations") return permissions.profile.kind === "administrator";
   const adminKey = settingsAdminKey[id];
   return !adminKey || permissions.admin[adminKey];
@@ -593,6 +603,14 @@ export const settingsNav: readonly NavLink[] = [
     group: "Process Management",
   },
   {
+    id: "signals",
+    label: english.shell.signals,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/sales-signals`,
+    match: "prefix",
+    group: "Process Management",
+  },
+  {
     id: "commandcenter",
     label: english.shell.commandcenter,
     icon: Icons.settings,
@@ -624,6 +642,22 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell.variables,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/crmvariables`,
+    match: "prefix",
+    group: "Developer Hub",
+  },
+  {
+    id: "data-model",
+    label: english.shell["data-model"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/data-model`,
+    match: "prefix",
+    group: "Developer Hub",
+  },
+  {
+    id: "ui-builder",
+    label: english.shell["ui-builder"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/ui-builder`,
     match: "prefix",
     group: "Developer Hub",
   },

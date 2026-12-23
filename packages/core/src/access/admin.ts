@@ -41,6 +41,7 @@ import {
   withinOwnRights,
 } from "./rank";
 import { bumpAccessVersion } from "./seed";
+import { loadTerritories } from "./store";
 import {
   DEFAULT_ACCESS_VALUES,
   type DefaultAccess,
@@ -242,7 +243,7 @@ export async function getProfile(ctx: OrgContext, id: string): Promise<ProfileDe
         await profileCounts(tx, ctx.orgId),
         await userNames(tx, [row.createdBy, row.modifiedBy]),
       ),
-      permissions: parseStoredPermissions(row.permissions),
+      permissions: parseStoredPermissions(row.permissions, row.kind),
     };
   });
 }
@@ -265,7 +266,7 @@ export async function cloneProfile(
           name: values.name,
           description: values.description,
           kind: "custom",
-          permissions: parseStoredPermissions(source.permissions),
+          permissions: parseStoredPermissions(source.permissions, source.kind),
           createdBy: ctx.userId,
           modifiedBy: ctx.userId,
         })
@@ -287,7 +288,10 @@ export async function cloneProfile(
         .insert(schema.accessFieldPermissions)
         .values(fields.map((f) => ({ ...f, profileId: row.id })));
     }
-    return { ...toProfile(row, new Map()), permissions: parseStoredPermissions(row.permissions) };
+    return {
+      ...toProfile(row, new Map()),
+      permissions: parseStoredPermissions(row.permissions, row.kind),
+    };
   });
 }
 
@@ -324,7 +328,10 @@ export async function updateProfile(
         throw new ValidationError({ permissions: ["The permissions are not valid."] });
       }
       if (row.kind === "standard") {
-        const current = parseStoredPermissions(row.permissions) as Record<string, unknown>;
+        const current = parseStoredPermissions(row.permissions, row.kind) as Record<
+          string,
+          unknown
+        >;
         const next = parsed.data as Record<string, unknown>;
         const editable = new Set<string>(STANDARD_EDITABLE_SECTIONS);
         for (const key of Object.keys(current)) {
@@ -353,7 +360,7 @@ export async function updateProfile(
     if (!updated) throw new NotFoundError();
     return {
       ...toProfile(updated, await profileCounts(tx, ctx.orgId)),
-      permissions: parseStoredPermissions(updated.permissions),
+      permissions: parseStoredPermissions(updated.permissions, updated.kind),
     };
   });
 }
@@ -827,7 +834,14 @@ export async function deleteRole(
 // ------------------------------------------------------------------ groups
 
 const memberRef = z.object({
-  kind: z.enum(["user", "role", "role_and_subordinates", "group"]),
+  kind: z.enum([
+    "user",
+    "role",
+    "role_and_subordinates",
+    "group",
+    "territory",
+    "territory_and_subordinates",
+  ]),
   id: uuid,
 });
 
@@ -884,6 +898,42 @@ async function assertMemberRefs(
   await check("user", users);
   await check("role", roles);
   await check("group", groups);
+  const territories = ids(["territory", "territory_and_subordinates"]);
+  if (territories.length) {
+    const known = new Set((await loadTerritories(tx, orgId)).map((territory) => territory.id));
+    // One that the group held before the territories were switched off may stay in it.
+    const kept = new Set((await groupMembersOf(tx, orgId, groupId)).map((member) => member.id));
+    if (territories.some((id) => !known.has(id) && !kept.has(id)))
+      throw new ValidationError({ members: ["A selected member does not exist."] });
+  }
+}
+
+/** Names of the groups that hold the people of this territory. */
+export async function groupsWithTerritory(ctx: OrgContext, id: string): Promise<string[]> {
+  return read(ctx, async (tx) => {
+    const rows = await tx
+      .selectDistinct({ name: schema.accessGroups.name })
+      .from(schema.accessGroups)
+      .innerJoin(
+        schema.accessGroupMembers,
+        and(
+          eq(schema.accessGroupMembers.organizationId, schema.accessGroups.organizationId),
+          eq(schema.accessGroupMembers.groupId, schema.accessGroups.id),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.accessGroups.organizationId, ctx.orgId),
+          inArray(schema.accessGroupMembers.memberKind, [
+            "territory",
+            "territory_and_subordinates",
+          ]),
+          eq(schema.accessGroupMembers.memberId, parseInput(uuid, id)),
+        ),
+      )
+      .orderBy(asc(schema.accessGroups.name));
+    return rows.map((row) => row.name);
+  });
 }
 
 async function groupMembersOf(

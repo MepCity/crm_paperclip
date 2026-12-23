@@ -105,11 +105,16 @@ export async function lockForecastTargets(orgSlug: string, id: string, locked: b
   );
 }
 
-export async function proposeForecastTarget(orgSlug: string, id: string, value: number) {
+export async function proposeForecastTarget(
+  orgSlug: string,
+  id: string,
+  value: number,
+  node?: string,
+) {
   return act(
     orgSlug,
     (ctx) => requireActionPermission(ctx, VIEW),
-    (ctx) => forecasts().proposeTarget(ctx, id, value),
+    (ctx) => forecasts().proposeTarget(ctx, id, value, node),
   );
 }
 

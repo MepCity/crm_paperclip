@@ -69,7 +69,7 @@ export function LeftPanel(props: LeftPanelProps) {
 }
 
 /** Something to add: a click puts it behind the chosen part, dragging puts it anywhere. */
-function Item({
+export function Item({
   label,
   draft,
   icon,
@@ -238,7 +238,12 @@ const PALETTE_ICONS: Readonly<Record<PaletteId, LucideIcon>> = {
   line: Minus,
 };
 
-function ComponentsPanel({ store, onAdd, dragRef }: LeftPanelProps) {
+export function ComponentsPanel({
+  store,
+  onAdd,
+  dragRef,
+  children,
+}: Pick<LeftPanelProps, "store" | "onAdd" | "dragRef"> & { children?: ReactNode }) {
   const t = useUiTranslations();
   return (
     <div className="ce-list ce-palette">
@@ -255,17 +260,18 @@ function ComponentsPanel({ store, onAdd, dragRef }: LeftPanelProps) {
           />
         );
       })}
+      {children}
     </div>
   );
 }
 
 /** Every part as a tree: the way to reach any of them with the keyboard. */
-function LayersPanel({
+export function LayersPanel({
   store,
   facts,
   definition,
   onKeyDown,
-}: LeftPanelProps & { definition: EditorDefinition }) {
+}: Pick<LeftPanelProps, "store" | "facts" | "onKeyDown"> & { definition: EditorDefinition }) {
   const t = useUiTranslations();
   const language = useUiLanguage();
   const tree = useRef<HTMLDivElement>(null);

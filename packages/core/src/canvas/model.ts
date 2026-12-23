@@ -104,6 +104,11 @@ export interface EditorDefinition extends Omit<CanvasDefinition, "nodes" | "rule
 
 export const isSealedRule = (rule: EditorRule): rule is SealedRule => "sealed" in rule;
 
+/** What a sheet is laid out for: a design of a module, or an interface component (ADR 0041). */
+export interface SheetKind {
+  kind: CanvasKind | "component";
+  listStyle: ListStyle | null;
+}
 /** What a design is for. */
 export interface CanvasPlace {
   kind: CanvasKind;
@@ -143,14 +148,26 @@ const COLUMN_PARTS: readonly EditorPart["type"][] = LIST_PARTS.filter(
   (type) => type !== "section" && type !== "grid",
 );
 
+const COMPONENT_PARTS: readonly EditorPart["type"][] = [
+  "section",
+  "box",
+  "grid",
+  "tabs",
+  "text",
+  "icon",
+  "line",
+  "element",
+];
+
 /** Whether a part of `type` may lie in `parent`; `null` is the sheet itself. */
 export function accepts(
-  place: Pick<CanvasPlace, "kind" | "listStyle">,
+  place: SheetKind,
   parent: EditorPart["type"] | null,
   type: EditorPart["type"],
 ): boolean {
   if (type === "tab") return parent === "tabs";
   if (parent === "tabs") return false;
+  if (place.kind === "component") return COMPONENT_PARTS.includes(type);
   if (place.kind === "detail") return DETAIL_PARTS.includes(type);
   if (place.listStyle === "table")
     return parent === null
@@ -164,7 +181,7 @@ export type TreeProblem = "missing" | "twice" | "loose" | "nesting" | "depth";
 /** The first thing wrong with how the parts hang together; null when every one hangs once. */
 export function treeProblem(
   definition: Pick<EditorDefinition, "root" | "nodes">,
-  place: Pick<CanvasPlace, "kind" | "listStyle">,
+  place: SheetKind,
 ): TreeProblem | null {
   const seen = new Set<string>();
   const walk = (
@@ -206,9 +223,7 @@ export function walkParts(
   step(definition.root, null, 1);
 }
 
-export const emptyDefinition = (
-  place: Pick<CanvasPlace, "kind" | "listStyle">,
-): CanvasDefinition => ({
+export const emptyDefinition = (place: SheetKind): CanvasDefinition => ({
   version: 1,
   page:
     place.kind === "detail"

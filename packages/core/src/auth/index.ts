@@ -406,6 +406,19 @@ export async function getSession(headers: Headers): Promise<Session | null> {
   };
 }
 
+/**
+ * Whose session this is; null once it has ended by any rule. For work that names a session
+ * without its cookie.
+ */
+export async function sessionUser(sessionId: string): Promise<SessionUser | null> {
+  const [user] = await getDb()
+    .select({ id: schema.users.id, email: schema.users.email, name: schema.users.name })
+    .from(schema.sessions)
+    .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
+    .where(and(eq(schema.sessions.id, sessionId), gt(schema.sessions.expiresAt, new Date())));
+  return user && !(await isSessionOver(sessionId, user.id)) ? user : null;
+}
+
 export async function requireUser(headers: Headers): Promise<SessionUser> {
   const session = await getSession(headers);
   if (!session) throw new UnauthenticatedError();

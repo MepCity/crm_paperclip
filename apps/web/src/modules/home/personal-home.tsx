@@ -11,6 +11,7 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { HomeWidgets } from "@/modules/client-code/offered-widgets";
 import { HomeKiosks } from "@/modules/kiosks/offered-kiosks";
 import { chooseHomePage, saveOwnHomePage } from "./actions";
 import { HomeBuilder } from "./home-builder";
@@ -162,6 +163,7 @@ export function PersonalHome({
         )}
       </ApiProvider>
       {!editing && <HomeKiosks orgSlug={orgSlug} />}
+      {!editing && <HomeWidgets orgSlug={orgSlug} />}
     </div>
   );
 }

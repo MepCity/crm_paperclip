@@ -11,10 +11,14 @@ const tabs = createWebTabs({
   },
   reservedNames: async () => ["Leads", "Müşteri Adayları"],
   origin: () => "http://127.0.0.1:3000",
+  widget: async () => {
+    throw new NotFoundError();
+  },
 });
 const input = (patch: Partial<WebTabInput> = {}): WebTabInput => ({
   name: "Site",
   url: "https://site.example.test/",
+  widgetId: null,
   parameters: [],
   profileIds: [],
   folder: "root",

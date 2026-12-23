@@ -39,6 +39,16 @@ export const accessSettingsNav: readonly NavLink[] = [
     requiresUserManagement: true,
   },
   {
+    id: "territory-management",
+    label: english.shell["territory-management"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/territories`,
+    activePrefix: (slug) => `/crm/${slug}/settings/territories`,
+    match: "prefix",
+    group: english.shell.usersAndControl,
+    requiresUserManagement: true,
+  },
+  {
     id: "login-history",
     label: english.shell["login-history"],
     icon: Icons.settings,

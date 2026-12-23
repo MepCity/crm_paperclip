@@ -5,6 +5,7 @@ import {
   type FieldValue,
   recordCurrency,
 } from "@crm/core/records";
+import { AMOUNT_DECIMALS } from "@crm/core/records/line-items";
 
 const FALLBACK = "TRY";
 
@@ -20,6 +21,10 @@ export const homeCurrencyCode = (format: FormatOptions) => format.homeCurrency ?
 /** Totals and amounts of records without a currency are in the home currency. */
 export const amountCurrencyCode = (format: FormatOptions) =>
   format.amountCurrency ?? homeCurrencyCode(format);
+
+/** Decimals that documents are calculated with, as the server does it. */
+export const homeDecimals = (format: FormatOptions) =>
+  format.currencies?.[homeCurrencyCode(format)]?.decimalPlaces ?? AMOUNT_DECIMALS;
 
 /** The sign beside an amount somebody types. */
 export function currencySymbol(format: FormatOptions, fields?: Fields): string {

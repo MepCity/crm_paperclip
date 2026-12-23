@@ -25,7 +25,10 @@ const { router, actions } = vi.hoisted(() => ({
     loadRuns: vi.fn(),
   },
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useParams: () => ({ orgSlug: "acme" }),
+}));
 vi.mock("./actions", () => actions);
 
 const field = (apiName: string, dataType: string, more: Partial<FieldDefinition> = {}) =>
@@ -466,4 +469,24 @@ it("names every control of the assignment list and of both editors", async () =>
   expect(screen.getByRole("region", { name: "New Assignment Rule" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "+ Add rule entry" }));
   expectNames();
+});
+
+it("puts a saved action into a rule by its name", async () => {
+  const user = userEvent.setup();
+  const id = "0192f0aa-1111-7222-8333-444455557777";
+  render(
+    <WorkflowEditor
+      orgSlug="acme"
+      choices={{ ...choices, savedActions: [{ id, name: "Mark city", kind: "field_update" }] }}
+      start={{ name: "Hot", description: "" }}
+    />,
+  );
+  await user.selectOptions(screen.getByLabelText("Instant actions: + Add action"), "Mark city");
+  expect(screen.getByRole("link", { name: "Mark city" }).getAttribute("href")).toBe(
+    "/crm/acme/settings/actions/field-updates",
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(actions.saveWorkflowRule.mock.calls[0]?.[1].branches[0].actions).toEqual([
+    { kind: "saved", actionId: id },
+  ]);
 });

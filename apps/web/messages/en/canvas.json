@@ -135,6 +135,12 @@
     "block": "Page piece",
     "sealed": "Not visible to you"
   },
+  "elements": {
+    "input": "Input",
+    "table": "Table of a query",
+    "list": "List of a module",
+    "button": "Button"
+  },
   "blocks": {
     "title": "Record name",
     "status": "Status bar",

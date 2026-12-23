@@ -26,7 +26,9 @@
     "user": "Kullanıcı",
     "role": "Rol",
     "roleAndSubordinates": "Rol ve astları",
-    "group": "Grup"
+    "group": "Grup",
+    "territory": "Bölge",
+    "territoryAndSubordinates": "Bölge ve altındakiler"
   },
   "modules": {
     "Quotes": "Teklifler",
@@ -264,7 +266,9 @@
       "cadences": "Cadence’ler",
       "journeys": "Journey’ler",
       "appointments": "Randevular",
-      "forecasts": "Öngörüler"
+      "forecasts": "Öngörüler",
+      "priceRules": "Fiyat Kuralları",
+      "productRules": "Ürün Yapılandırıcısı"
     },
     "actions": {
       "view": "Görüntüle",
@@ -395,6 +399,9 @@
       "unlocked": "Kilidi açıldı",
       "password_link_created": "Parola sıfırlama bağlantısı oluşturuldu",
       "password_reset": "Parola bağlantıyla sıfırlandı",
+      "run_started": "Çalıştırıldı",
+      "run_stopped": "Çalıştırma durduruldu",
+      "run_continued": "Çalıştırma sürdürüldü",
       "second_factor_enabled": "İki adımlı oturum açma açıldı",
       "second_factor_disabled": "İki adımlı oturum açma kapatıldı",
       "second_factor_removed": "İki adımlı oturum açma bir yönetici tarafından kapatıldı",
@@ -421,6 +428,7 @@
       "record_locking": "Kayıt Kilitleme",
       "canvas": "Canvas",
       "segmentation": "Segmentasyon",
+      "territories": "Bölgeler",
       "teamspaces": "Teamspace'ler",
       "home_pages": "Ana Sayfalar",
       "web_tabs": "Web Sekmeleri",
@@ -435,6 +443,8 @@
       "portals": "Portallar",
       "ads": "Reklamlar",
       "workflow_rules": "İş Akışı Kuralları",
+      "actions": "İşlemler",
+      "connected_workflows": "Bağlı İş Akışları",
       "assignment_rules": "Atama Kuralları",
       "assignment_thresholds": "Atama Eşikleri",
       "scoring_rules": "Puanlama Kuralları",
@@ -445,18 +455,27 @@
       "review_processes": "İnceleme Süreçleri",
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
+      "price_rules": "Fiyat Kuralları",
+      "product_rules": "Ürün Yapılandırıcısı",
+      "guided_flows": "Yönlendirmeli Satış",
       "data_backup": "Veri Yedeklemesi",
       "sample_data": "Örnek Veriler",
       "admin_tools": "Yönetici Araçları",
       "functions": "İşlevler",
       "schedules": "Programlar",
+      "circuits": "Devreler",
+      "client_scripts": "İstemci Komut Dosyaları",
+      "static_resources": "Statik Kaynaklar",
+      "widgets": "Pencere Öğeleri",
       "security_policies": "Güvenlik İlkeleri",
       "trusted_domains": "Güvenilir Alanlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
       "connections": "Bağlantılar",
       "compliance": "Uyumluluk Ayarları",
-      "motivator": "Motivator"
+      "motivator": "Motivator",
+      "ui_components": "Arayüz Oluşturucu",
+      "signals": "Sinyaller"
     }
   },
   "loginHistory": {

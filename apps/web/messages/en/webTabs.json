@@ -26,7 +26,7 @@
     "widget": "Widget",
     "component": "Component"
   },
-  "sourceNote": "Widgets and components cannot be used yet: this CRM has no place to install them. Only links work.",
+  "sourceNote": "Components cannot be used yet.",
   "linkHint": "The address begins with http:// or https://. Some sites do not let themselves be shown inside another page; the tab then offers to open them in a new browser tab.",
   "parameters": "Add parameters",
   "parametersHint": "Adds values to the address when somebody opens the tab. Everybody sends only their own details. The site and its operator can read them.",
@@ -74,5 +74,7 @@
   "refused": "{host} does not let itself be shown inside another page. You can open it in a new browser tab.",
   "mixed": "This CRM is opened over a secure connection, and {host} uses http. Browsers do not show such a page here. You can open it in a new browser tab.",
   "checking": "Asking the site…",
-  "openShort": "Open"
+  "openShort": "Open",
+  "widgetHint": "Only widgets of the type Web Tab can be chosen.",
+  "widgetPage": "Widgets"
 }

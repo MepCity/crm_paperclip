@@ -4,6 +4,7 @@ import type { FieldDefinition } from "../records/contract";
 import { validateCriteria } from "../records/fixture/query";
 import { acceptsFieldValue } from "../records/fixture/validation";
 import {
+  type ActionItem,
   type AssignmentRuleInput,
   assignmentInputSchema,
   isRuleWritable,
@@ -85,7 +86,7 @@ function valueProblem(
 
 /** Why the module's fields do not fit an action. */
 export function actionProblem(
-  action: RuleAction,
+  action: ActionItem,
   fields: ReadonlyMap<string, FieldDefinition>,
 ): string | null {
   if (action.kind === "field_update") return valueProblem(fields.get(action.field), action.value);
@@ -93,7 +94,8 @@ export function actionProblem(
   return null;
 }
 
-const AFTER_DELETE: readonly RuleAction["kind"][] = [
+/** What can still be done for a record that is gone. */
+export const AFTER_DELETE: readonly RuleAction["kind"][] = [
   "create_task",
   "notification",
   "email",
@@ -118,10 +120,12 @@ export function parseWorkflow(
     });
   if (trigger.kind === "date" && !isDay(trigger.field)) add("trigger.field", "field");
   const deleting = trigger.kind === "record" && trigger.on === "delete";
-  const checkActions = (actions: readonly RuleAction[], path: string) =>
+  const checkActions = (actions: readonly ActionItem[], path: string) =>
     actions.forEach((action, index) => {
       const at = `${path}.${index}`;
-      if (deleting && !AFTER_DELETE.includes(action.kind)) add(at, "deleted_record");
+      // The kind of a saved action is looked up where it is stored.
+      if (deleting && action.kind !== "saved" && !AFTER_DELETE.includes(action.kind))
+        add(at, "deleted_record");
       add(at, actionProblem(action, fields));
     });
   rule.branches.forEach((branch, index) => {

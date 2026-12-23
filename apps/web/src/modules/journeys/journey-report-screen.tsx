@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
 import { fetchJourneyReport } from "./api";
 import type { JourneyReportData } from "./types";
@@ -51,11 +52,11 @@ export function JourneyReportScreen({ orgSlug, journeyId }: JourneyReportScreenP
       const data = await fetchJourneyReport(orgSlug, journeyId, { startDate, endDate });
       setReport(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load journey report");
+      setError(messageOr(err, t("loadErrors.journeys.report")));
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, journeyId, dateRange, timeZone]);
+  }, [orgSlug, journeyId, dateRange, timeZone, t]);
 
   useEffect(() => {
     loadReport();

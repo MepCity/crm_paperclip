@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { rowsOf } from "../approvals/shared";
+import type { CircuitStarter } from "../circuits/service";
 import { isAppError } from "../errors";
 import { zonedDay } from "../format";
 import type { FunctionArgument } from "../functions/model";
@@ -9,6 +10,8 @@ import { getNotificationService } from "../notifications";
 import type { FieldValue, RecordData, RecordWriteOptions } from "../records/contract";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { pickOwner } from "./assignment";
+import type { CreateRecordAction, UpdateRecordsAction } from "./connected/model";
+import { createConnected, updateConnected } from "./connected/perform";
 import { automationTx } from "./database";
 import {
   type AssignmentRecipient,
@@ -32,7 +35,7 @@ interface Step {
   ctx: OrgContext;
   run: StoredRun;
   index: number;
-  action: RuleAction;
+  action: RuleAction | CreateRecordAction | UpdateRecordsAction;
   record: RecordData;
   /** The record is gone; `record` is how it looked. */
   deleted: boolean;
@@ -41,6 +44,7 @@ interface Step {
   now: Date;
   webhook: WebhookSender;
   functions?: FunctionStarter;
+  circuits?: CircuitStarter;
   /** Notes that a call that cannot be repeated is about to leave. */
   beforeSend: () => Promise<void>;
 }
@@ -183,6 +187,7 @@ async function callWebhook(
       method: action.method,
       url: action.url,
       payload: {
+        ...Object.fromEntries((action.parameters ?? []).map(({ name, value }) => [name, value])),
         module: run.module,
         id: record.id,
         ...Object.fromEntries(action.fields.map((name) => [name, record.fields[name] ?? null])),
@@ -250,6 +255,38 @@ async function startFunction(
   };
 }
 
+/** Starts a circuit in the background; the rule goes on without waiting for it. */
+async function startCircuit(
+  step: Step,
+  { circuitId }: Extract<RuleAction, { kind: "circuit" }>,
+): Promise<StepResult> {
+  const { ctx, run, record, index, circuits } = step;
+  // As a function has it: one turn in a chain, however many rules lead back to it.
+  if (run.path.includes(`circuit:${circuitId}`)) return { state: "skipped", reason: "loop_limit" };
+  const found = await automationTx(ctx.orgId, async (tx) => {
+    const circuit = await circuits?.find(tx, ctx.orgId, circuitId);
+    return circuit ? { circuit, room: await circuits?.room(tx, ctx.orgId) } : null;
+  });
+  if (!circuits || !found) return { state: "failed", reason: "circuit_gone" };
+  const { name, ...circuit } = found.circuit;
+  if (!found.room) return { state: "failed", reason: "too_many_runs", detail: name };
+  return {
+    state: "done",
+    detail: name,
+    also: async (tx) => {
+      await circuits.start(tx, ctx.orgId, {
+        ...circuit,
+        circuitId,
+        source: "automation",
+        name: run.recordLabel.slice(0, 120),
+        input: { module: run.module, id: record.id },
+        automation: { runId: run.id, step: index },
+        chain: { rootId: run.rootId, path: run.path },
+      });
+    },
+  };
+}
+
 /** Does one action. What it throws is logged on the run; the record itself is never undone. */
 export async function runAction(step: Step): Promise<StepResult> {
   const { action, ctx, run, record } = step;
@@ -266,6 +303,17 @@ export async function runAction(step: Step): Promise<StepResult> {
       return callWebhook(step, action);
     case "function":
       return startFunction(step, action);
+    case "circuit":
+      return startCircuit(step, action);
+    case "create_record":
+    case "update_records": {
+      const { records, index, timeZone, now } = step;
+      const { orgId, fiscalYear } = ctx;
+      const own = { orgId, run, index, record, records, timeZone, now, fiscalYear };
+      return action.kind === "create_record"
+        ? createConnected(own, action)
+        : updateConnected(own, action);
+    }
     case "notification":
     case "email": {
       const { people, names } = await automationTx(ctx.orgId, async (tx) => {

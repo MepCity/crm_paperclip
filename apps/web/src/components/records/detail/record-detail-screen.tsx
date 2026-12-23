@@ -45,6 +45,7 @@ import {
   type SeriesInfo,
 } from "@/components/records/series/use-series";
 import { RecordTags } from "@/components/records/tags/record-tags";
+import { TerritoryCard } from "@/components/records/territories/territory-card";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -93,6 +94,8 @@ import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { DesignedCards, DesignedRecordFrame } from "@/modules/canvas/record/designed-record";
 import { useRecordCanvas } from "@/modules/canvas/record/use-record-canvas";
+import { RecordWidgetButtons, useWidgetLists } from "@/modules/client-code/offered-widgets";
+import { useRecordScripts } from "@/modules/client-code/use-view-scripts";
 import { PrivacyNotice, RecordPrivacySection } from "@/modules/compliance/record-privacy";
 import {
   PlacedButtonsProvider,
@@ -106,11 +109,13 @@ import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feed
 import { RecordKiosks } from "@/modules/kiosks/offered-kiosks";
 import { linkedFieldList } from "@/modules/linked-records-list";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
+import { RecordInteractions } from "@/modules/signals/record-interactions";
 import type {
   HeaderConfirmRequest,
   ModuleScreenDefinition,
   RelatedListDefinition,
 } from "@/modules/types";
+import { RecordComponents } from "@/modules/ui-builder/component-host";
 import { RecordFilesProvider } from "../files/record-files-context";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
 import { InlineEditProvider } from "./inline-edit-context";
@@ -143,6 +148,8 @@ export type RecordDetailSlotsContext = {
   record: RecordData;
   orgSlug: string;
   saveRecord: (input: RecordInput) => Promise<void>;
+  /** Asked before a change is saved another way; throws to refuse it. */
+  beforeSave: (input: RecordInput) => Promise<void>;
   /** Whether the viewer may change this field of the record now. */
   canChange: (field: FieldDefinition) => boolean;
 };
@@ -216,6 +223,7 @@ export function RecordDetailScreen({
   const StatusSection = rules.statusRibbon?.component;
   const router = useRouter();
   const [selectedTabId, setSelectedTabId] = useState("overview");
+  const [timelineTab, setTimelineTab] = useState("history");
   const [statusOverride, setStatusOverride] = useState<string | null | undefined>(undefined);
   const [railPreference, setRailVisible] = usePreference(RECORD_DETAIL_RAIL_VISIBLE_KEY, true);
   const activityLayout = rules.layout === "activity";
@@ -245,7 +253,7 @@ export function RecordDetailScreen({
   const recordQuery = useRecord(moduleApiName, recordId);
   const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
-  const customButtons = useCustomButtons(orgSlug, moduleApiName);
+  const [customButtons, buttonWindow] = useCustomButtons(orgSlug, moduleApiName);
   const detailButtons = splitButtons(customButtons.at("details"));
   const lock = useRecordLock(orgSlug, moduleQuery.data, recordQuery.data);
   const [lockOpen, setLockOpen] = useState(false);
@@ -294,8 +302,29 @@ export function RecordDetailScreen({
     [adapter, moduleQuery.data],
   );
 
+  const openedRecord = recordQuery.data;
+  const scriptFields = useMemo(() => {
+    if (!adaptedModule || !openedRecord) return [];
+    const { hidden: ruledOut } = recordLayoutState(adaptedModule, openedRecord.fields, {
+      userId: currentUserId,
+      timeZone: baseFormat.timeZone,
+    });
+    return adaptedModule.fields.filter(
+      ({ apiName, views }) => views.view && !ruledOut.has(apiName),
+    );
+  }, [adaptedModule, openedRecord, currentUserId, baseFormat.timeZone]);
+  const scripts = useRecordScripts({
+    orgSlug,
+    module: moduleApiName,
+    recordId,
+    userId: currentUserId,
+    fields: scriptFields,
+    record: openedRecord,
+  });
+
   const permissions = usePermissions();
   const customLists = useCustomRelatedLists(orgSlug, definition, recordQuery.data);
+  const widgetLists = useWidgetLists(orgSlug, moduleApiName);
   const rawRelatedLists = useMemo(() => {
     const lists =
       recordQuery.data && buildRelatedLists
@@ -313,6 +342,7 @@ export function RecordDetailScreen({
           resolveModuleScreenByApiName(list.module)?.list.linkField ?? "id",
         ),
       ),
+      ...widgetLists,
     ];
   }, [
     activityLayout,
@@ -322,6 +352,7 @@ export function RecordDetailScreen({
     moduleQuery.data?.linkedLists,
     recordQuery.data,
     rules.relatedLists,
+    widgetLists,
   ]);
   const linkCounts = useLinkCounts(
     moduleApiName,
@@ -456,10 +487,11 @@ export function RecordDetailScreen({
     format: orgFormat,
   });
   const lastUpdate = rules.lastUpdate(record, now, orgFormat);
-  const { hidden } = recordLayoutState(module, displayRecord.fields, {
+  const { hidden: hiddenByRules } = recordLayoutState(module, displayRecord.fields, {
     userId: currentUserId,
     timeZone: baseFormat.timeZone,
   });
+  const hidden = new Set([...hiddenByRules, ...scripts.hidden]);
   // Lines made of several fields, such as an address, leave out the hidden ones as well.
   const shownRecord = hidden.size
     ? {
@@ -488,6 +520,7 @@ export function RecordDetailScreen({
     }));
 
   async function persistRecord(input: RecordInput) {
+    await scripts.allow(input);
     if (saveRecordOverride) {
       await saveRecordOverride(input);
       return;
@@ -547,6 +580,7 @@ export function RecordDetailScreen({
     record: displayRecord,
     orgSlug,
     saveRecord: persistRecord,
+    beforeSave: scripts.allow,
     canChange,
   });
   const canDelete =
@@ -636,6 +670,7 @@ export function RecordDetailScreen({
         field={statusField}
         value={displayStatus}
         onValueChange={setStatusOverride}
+        beforeSave={scripts.allow}
         readOnly={!canChange(statusField) || blueprint?.field === statusField.apiName}
       />
     ) : null;
@@ -644,6 +679,7 @@ export function RecordDetailScreen({
   );
   const ruleScores = (
     <>
+      <TerritoryCard module={moduleApiName} record={record} />
       <SegmentCard module={moduleApiName} record={record} />
       <RuleScores module={moduleApiName} record={record} />
     </>
@@ -679,6 +715,7 @@ export function RecordDetailScreen({
                 : null
             }
           >
+            {scripts.notices}
             {approval ? <RecordApprovalNotice approval={approval} /> : null}
             <PrivacyNotice orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
             {lock.info?.lock ? (
@@ -699,8 +736,12 @@ export function RecordDetailScreen({
               />
             ) : null}
             {orgSlug ? (
-              <RecordKiosks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+              <>
+                <RecordKiosks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+                <RecordWidgetButtons orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+              </>
             ) : null}
+            {buttonWindow}
             {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
             {designed ? null : statusBar}
             <InlineEditProvider
@@ -773,6 +814,14 @@ export function RecordDetailScreen({
                 </DesignedCards>
               </PlacedButtonsProvider>
               {canvas.design && !canvas.standard ? linksCard : null}
+              {orgSlug ? (
+                <RecordComponents
+                  orgSlug={orgSlug}
+                  module={moduleApiName}
+                  recordId={recordId}
+                  version={String(record.fields.Modified_Time ?? "")}
+                />
+              ) : null}
             </InlineEditProvider>
             <RecordPrivacySection
               orgSlug={orgSlug}
@@ -793,38 +842,46 @@ export function RecordDetailScreen({
     return translated !== text ? translated : adapter.getRelatedListTitle("", text);
   };
   const timeline = (
-    <TimelineSurface subtabs={rules.timeline.subtabs} activeSubtabId="history">
-      <RecordTimelineHistory
-        key={`${moduleApiName}:${recordId}`}
-        module={moduleApiName}
-        recordId={recordId}
-        heading={t("records.chrome.timelineHistory")}
-        filterButtonLabel={t("recordUi.timeline.historyFilter")}
-        format={orgFormat}
-        initialFilterExpanded={false}
-        modulesLabel={t("recordUi.search.modules")}
-        modulesAllLabel={t("records.chrome.allModules")}
-        moduleOptions={rules.timeline.modules.map((option) => ({
-          ...option,
-          label: optionLabel(option.label),
-        }))}
-        usersLabel={t("recordUi.timeline.users")}
-        usersAllLabel={t("recordUi.timeline.allUsers")}
-        userOptions={timelineUserOptions}
-        timeLabel={t("records.reminder.time")}
-        sourcesLabel={t("recordUi.timeline.sources")}
-        sourcesAllLabel={t("recordUi.timeline.allSources")}
-        sourceOptions={[
-          ...rules.timeline.sources.map((option) => ({
+    <TimelineSurface
+      subtabs={rules.timeline.subtabs}
+      activeSubtabId={timelineTab}
+      onSubtabChange={setTimelineTab}
+    >
+      {timelineTab === "interactions" ? (
+        <RecordInteractions orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+      ) : (
+        <RecordTimelineHistory
+          key={`${moduleApiName}:${recordId}`}
+          module={moduleApiName}
+          recordId={recordId}
+          heading={t("records.chrome.timelineHistory")}
+          filterButtonLabel={t("recordUi.timeline.historyFilter")}
+          format={orgFormat}
+          initialFilterExpanded={false}
+          modulesLabel={t("recordUi.search.modules")}
+          modulesAllLabel={t("records.chrome.allModules")}
+          moduleOptions={rules.timeline.modules.map((option) => ({
             ...option,
             label: optionLabel(option.label),
-          })),
-          { id: "blueprint", label: t("blueprints.blueprint") },
-        ]}
-        applyLabel={t("records.filter.apply")}
-        onApply={() => {}}
-        upcomingAutomatedActions={rules.timeline.upcomingAutomatedActions}
-      />
+          }))}
+          usersLabel={t("recordUi.timeline.users")}
+          usersAllLabel={t("recordUi.timeline.allUsers")}
+          userOptions={timelineUserOptions}
+          timeLabel={t("records.reminder.time")}
+          sourcesLabel={t("recordUi.timeline.sources")}
+          sourcesAllLabel={t("recordUi.timeline.allSources")}
+          sourceOptions={[
+            ...rules.timeline.sources.map((option) => ({
+              ...option,
+              label: optionLabel(option.label),
+            })),
+            { id: "blueprint", label: t("blueprints.blueprint") },
+          ]}
+          applyLabel={t("records.filter.apply")}
+          onApply={() => {}}
+          upcomingAutomatedActions={rules.timeline.upcomingAutomatedActions}
+        />
+      )}
     </TimelineSurface>
   );
 

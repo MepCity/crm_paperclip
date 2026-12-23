@@ -8,6 +8,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
 import { fetchWebform, fetchWebformAnalytics } from "./api";
 import type { WebformAnalyticsSummary, WebformDetail } from "./types";
@@ -66,11 +67,11 @@ export function WebformAnalyticsScreen({ orgSlug, formId }: WebformAnalyticsScre
       setForm(formDetail);
       setAnalytics(analyticsData);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load analytics.");
+      setError(messageOr(err, t("loadErrors.webforms.analytics")));
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, formId, dateRange, selectedLocation, timeZone]);
+  }, [orgSlug, formId, dateRange, selectedLocation, timeZone, t]);
 
   useEffect(() => {
     loadData();

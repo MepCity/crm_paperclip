@@ -33,6 +33,7 @@ import {
   listOrganizationsForUser,
   type OrgContext,
   requireOrgContext,
+  sessionContext,
   withOrg,
 } from "../tenancy";
 import { addAccessTestMember, createTestOrganization, createTestUser } from "../testing";
@@ -329,6 +330,25 @@ describe("allowed addresses", () => {
       messageKey: "policyLocksYouOut",
     });
     expect(await listSecurityPolicies(ctx)).toHaveLength(2);
+  });
+
+  it("holds for a session that is named without its cookie, as every other rule", async () => {
+    const { ctx } = await createTestOrganization();
+    const { user, password } = await member(ctx);
+    const browser = new Browser();
+    await browser.signIn(user.email, password);
+    const id = (await browser.session())?.sessionId ?? "";
+    const from = (address: string) =>
+      sessionContext(new Headers({ "x-forwarded-for": address }), id, ctx.orgId);
+    await setRules(ctx, { addresses: [HERE] });
+    expect(await from(HERE)).toMatchObject({ orgId: ctx.orgId, userId: user.id });
+    await expect(from("203.0.113.5")).rejects.toMatchObject({ code: "address_not_allowed" });
+    await setRules(ctx, { session: { maxDays: 1 } });
+    await getDb()
+      .update(schema.sessions)
+      .set({ createdAt: new Date(Date.now() - 2 * 24 * 60 * 60_000) })
+      .where(eq(schema.sessions.id, id));
+    expect(await from(HERE)).toBeNull();
   });
 
   it("believes only the proxy, and nothing without one", async () => {

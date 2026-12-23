@@ -2,6 +2,7 @@ import { z } from "zod";
 import { criteriaSchema } from "../automation/model";
 import { type FieldDefinition, type FieldValue, isCalculated } from "./contract";
 import { isSegmentField } from "./segmentation";
+import { TERRITORY_FIELD } from "./territories";
 
 /**
  * Scoring rules. Client-safe.
@@ -26,8 +27,20 @@ export const SCORING_SIGNALS = [
   "campaign_added",
   "campaign_responded",
   "webform_submitted",
+  "appointment_booked",
+  "case_created",
 ] as const;
-export type ScoringSignal = (typeof SCORING_SIGNALS)[number];
+/** Also a signal an administrator made (ADR 0039), by the key `custom:<id>`. */
+export type ScoringSignal = (typeof SCORING_SIGNALS)[number] | `custom:${string}`;
+export const isCustomSignal = (signal: string): signal is `custom:${string}` =>
+  signal.startsWith("custom:");
+const scoringSignal = z.custom<ScoringSignal>(
+  (value) =>
+    typeof value === "string" &&
+    ((SCORING_SIGNALS as readonly string[]).includes(value) ||
+      /^custom:[0-9a-f-]{36}$/.test(value)),
+);
+const MAX_SIGNAL_RULES = SCORING_SIGNALS.length + 50;
 
 export const SCORE_FIELDS = ["Score", "Positive_Score", "Negative_Score"] as const;
 export const TOUCH_POINT_FIELDS = [
@@ -59,9 +72,7 @@ export const scoringRuleSchema = z.strictObject({
   fieldRules: z
     .array(z.strictObject({ id, criteria: criteriaSchema, points }))
     .max(MAX_CRITERIA_PER_RULE),
-  signalRules: z
-    .array(z.strictObject({ id, signal: z.enum(SCORING_SIGNALS), points }))
-    .max(SCORING_SIGNALS.length),
+  signalRules: z.array(z.strictObject({ id, signal: scoringSignal, points })).max(MAX_SIGNAL_RULES),
 });
 export type ScoringRuleInput = z.infer<typeof scoringRuleSchema>;
 
@@ -161,6 +172,7 @@ const NOT_STORED: ReadonlySet<string> = new Set([
   "Locked__s",
   "Sales_Cycle_Duration",
   "Overall_Sales_Duration",
+  TERRITORY_FIELD,
 ]);
 
 /** Whether the record itself holds the value: no formula, rollup, score or segment. */

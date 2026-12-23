@@ -1,0 +1,259 @@
+{
+  "title": "Arayüz Oluşturucu",
+  "intro": "Giriş alanlarını, tabloları, listeleri ve düğmeleri bir araya getirip bileşenler oluşturun; kod yazmadan kayıtlarda, menüde ya da bir düğmeyle açın.",
+  "create": "Bileşen Oluştur",
+  "name": "Ad",
+  "apiName": "API Adı",
+  "apiNameHint": "Harfle başlar; yalnızca harf, rakam ve alt çizgi içerir. Sonradan değiştirilemez.",
+  "description": "Açıklama",
+  "usedIn": "Açıldığı Yerler",
+  "modifiedBy": "Değiştiren",
+  "status": "Durum",
+  "actions": "İşlemler",
+  "nowhere": "Henüz hiçbir yerde değil",
+  "formerMember": "Eski üye",
+  "use": {
+    "record": "Kayıt sayfası: {name}",
+    "tab": "Menü: {name}",
+    "button": "Düğme: {name}"
+  },
+  "statuses": {
+    "draft": "Taslak",
+    "changed": "Yayımlandı, değişiklik var",
+    "published": "Yayımlandı",
+    "unsaved": "Kaydedilmedi"
+  },
+  "editNamed": "{name} bileşenini düzenle",
+  "deleteNamed": "{name} bileşenini sil",
+  "deleteTitle": "Bu bileşen silinsin mi?",
+  "deleteText": "\"{name}\" tüm sürümleriyle birlikte silinir. Bu işlem geri alınamaz.",
+  "deleted": "{name} silindi.",
+  "missing": {
+    "title": "Burada bulunmayanlar",
+    "code": "Kod düzenleyici yoktur. Bileşenler buradaki parçalardan oluşturulur; HTML, CSS ya da JavaScript eklenemez ve yüklenemez.",
+    "events": "Aynı sayfadaki bileşenler birbirine ileti gönderemez.",
+    "kiosks": "Bir bileşen kiosk ekranı olarak kullanılamaz.",
+    "scripts": "Bu CRM'de istemci komut dosyası yoktur; bu yüzden bileşenleri onlar açamaz.",
+    "portals": "Portal kullanıcıları bileşenleri görmez."
+  },
+  "try": "Çalıştır",
+  "trialHint": "Bileşen gerçek verilerle ve sizin yetkilerinizle çalışır. Değişkenler örnek değerlerini alır; oluşturulan kayıtlar gerçektir.",
+  "saveDraft": "Taslak Olarak Kaydet",
+  "saved": "Taslak kaydedildi",
+  "published": "{number}. sürüm yayımlandı",
+  "panels": {
+    "components": "Bileşenler",
+    "layers": "Katmanlar",
+    "queries": "Sorgular",
+    "variables": "Değişkenler"
+  },
+  "elements": {
+    "input": "Giriş alanı",
+    "text": "Metin kutusu",
+    "textarea": "Uzun metin",
+    "number": "Sayı",
+    "date": "Tarih",
+    "checkbox": "Onay kutusu",
+    "select": "Seçim listesi",
+    "table": "Sorgu tablosu",
+    "list": "Modül listesi",
+    "button": "Düğme"
+  },
+  "begin": {
+    "title": "Neyle başlamak istersiniz?",
+    "hint": "Her şeyi sonradan değiştirebilirsiniz.",
+    "search": {
+      "name": "Arama",
+      "about": "Bir metin kutusu, bir düğme ve sorgu sonucunu gösteren bir tablo."
+    },
+    "module": {
+      "name": "Modül listesi",
+      "about": "Bir modülün kayıtları ve yeni kayıt oluşturan bir düğme."
+    },
+    "summary": {
+      "name": "Özet",
+      "about": "Bir sorgunun satır sayısı ve altında ilk satırları."
+    },
+    "blank": {
+      "name": "Boş sayfa",
+      "about": "Kendi tasarımınız için boş bir sayfa."
+    }
+  },
+  "fresh": {
+    "button": "Düğme",
+    "input": "Etiket",
+    "records": "Kayıtlar",
+    "add": "Yeni kayıt",
+    "search": "Arama",
+    "searchFor": "Aranan",
+    "searchButton": "Ara",
+    "summary": "Özet",
+    "count": "{count} satır"
+  },
+  "element": {
+    "key": "İfadelerdeki adı",
+    "keyHint": "a–z arası küçük harfle başlar; öteki parçalar değerini bu adla okur.",
+    "label": "Etiket",
+    "kind": "Tür",
+    "options": "Seçenekler, her satıra bir tane",
+    "start": "Başlangıç değeri",
+    "none": "Seçin",
+    "query": "Sorgu",
+    "rows": "Sayfadaki satır sayısı",
+    "columns": "Sütunlar",
+    "columnsHint": "Hiçbiri seçilmezse sonucun bütün sütunları gösterilir.",
+    "columnTitle": "{name} başlığı",
+    "empty": "Satır yokken gösterilen metin",
+    "module": "Modül",
+    "view": "Görünüm",
+    "defaultView": "Modülün açıldığı görünüm",
+    "whenPressed": "Basıldığında",
+    "step": "{number}. adım",
+    "addStep": "Adım ekle",
+    "removeStep": "{number}. adımı kaldır",
+    "value": "Değer",
+    "message": "İleti",
+    "record": "Kaydın kimliği",
+    "address": "Adres"
+  },
+  "doings": {
+    "run": "Sorguyu çalıştır",
+    "set": "Giriş alanını doldur",
+    "message": "İleti göster",
+    "create": "Kayıt oluştur",
+    "record": "Kaydı aç",
+    "link": "Adres aç",
+    "close": "Pencereyi kapat"
+  },
+  "queries": {
+    "hint": "Bileşendeki her sorgu, kayıtlı bir sorguyu çalıştırır ve parametrelerine değer verir; örneğin {example}.",
+    "none": "Henüz kayıtlı sorgu yok.",
+    "open": "Sorgular sayfasında oluşturun",
+    "name": "İfadelerdeki adı",
+    "stored": "Kayıtlı sorgu",
+    "param": "{name} parametresi",
+    "run": "Çalışma zamanı",
+    "runs": {
+      "auto": "Bir değer değiştiğinde kendiliğinden",
+      "event": "Bir düğme istediğinde"
+    },
+    "onLoad": "Bileşen açıldığında da",
+    "delay": "Değişiklikten sonra bekle (ms)",
+    "remove": "{name} sorgusunu kaldır",
+    "add": "Sorgu ekle"
+  },
+  "variables": {
+    "hint": "Değişkenler değerini bileşenin açıldığı yerde alır: sabit bir metin ya da kaydın bir alanı.",
+    "type": "Tür",
+    "required": "Zorunlu",
+    "sample": "Çalıştır için örnek değer",
+    "remove": "{name} değişkenini kaldır",
+    "add": "Değişken ekle",
+    "names": "İfadelerdeki adlar",
+    "namesHint": "Metinlerde, başlangıç değerlerinde, parametrelerde ve düğmelerde kullanın. Tablonun bir satırı {example} biçiminde yazılır.",
+    "copy": "{name} ifadesini kopyala",
+    "copied": "kopyalandı"
+  },
+  "types": {
+    "text": "Metin",
+    "number": "Sayı",
+    "date": "Tarih",
+    "boolean": "Evet/Hayır"
+  },
+  "arguments": {
+    "title": "Değişkenler",
+    "source": "{name} için kaynak",
+    "text": "Sabit değer",
+    "field": "Kaydın alanı",
+    "fieldOf": "{name} için alan",
+    "valueOf": "{name} değeri",
+    "yes": "Evet",
+    "no": "Hayır"
+  },
+  "problems": {
+    "count": "{count} eksik",
+    "title": "Yayımlanmadan önce",
+    "empty": "Bileşen boş.",
+    "nameTaken": "\"{name}\" adı iki kez kullanılmış.",
+    "unknownName": "\"{name}\" adında bir şey yok.",
+    "badExpression": "Bu ifade okunamıyor: \"{name}\".",
+    "noQuery": "\"{name}\" için sorgu seçilmemiş.",
+    "noModule": "\"{name}\" için modül seçilmemiş.",
+    "noInput": "\"{name}\" hangi giriş alanını dolduracağını bilmiyor.",
+    "noAction": "\"{name}\" düğmesi hiçbir şey yapmıyor.",
+    "noOptions": "\"{name}\" için seçenek girilmemiş.",
+    "loop": "\"{name}\" sorgusu kendini durmadan yeniden başlatır.",
+    "address": "\"{name}\" düğmesinin http:// veya https:// ile başlayan bir adrese ihtiyacı var."
+  },
+  "publish": {
+    "open": "İncele ve Yayımla",
+    "title": "İncele ve yayımla",
+    "changes": "Değişenler",
+    "same": "Yayımlanan sürümden farkı yok.",
+    "layout": "Parçaların sırası ya da sayfa ayarları değişti",
+    "what": {
+      "part": "Parça",
+      "query": "Sorgu",
+      "variable": "Değişken"
+    },
+    "how": {
+      "added": "eklendi",
+      "changed": "değişti",
+      "removed": "kaldırıldı"
+    },
+    "note": "Bu sürüm için not",
+    "do": "Yayımla"
+  },
+  "versions": {
+    "title": "Sürümler",
+    "hint": "Yayımlanan son {count} sürüm saklanır. Eski bir sürüm taslak olarak geri gelir.",
+    "number": "{number}. sürüm",
+    "current": "Şu an yayımda",
+    "bring": "Geri getir",
+    "bringNamed": "{number}. sürümü geri getir"
+  },
+  "places": {
+    "open": "Yerler ({count})",
+    "title": "Bileşenin açıldığı yerler",
+    "hint": "Yerler hemen geçerli olur ve yayımlanan sürümü gösterir. Bileşen açan düğmeler Modüller ve Alanlar altındaki Düğmeler sayfasında tanımlanır.",
+    "kinds": {
+      "record": "Bir modülün kayıtlarında",
+      "tab": "Menüde"
+    },
+    "administrators": "Yalnızca yöneticiler",
+    "remove": "Kaldır",
+    "removeNamed": "{name} yerini kaldır",
+    "removed": "{name} kaldırıldı.",
+    "added": "{name} eklendi.",
+    "none": "Bileşen henüz hiçbir yerde açılmıyor.",
+    "publishFirst": "Önce bileşeni yayımlayın; ardından bir yere koyabilirsiniz.",
+    "add": "Yer ekle",
+    "where": "Nerede",
+    "folder": "Menü klasörü",
+    "name": "Orada görünen başlık",
+    "profiles": "Şu profiller için; yöneticiler her zaman görür",
+    "put": "Ekle"
+  },
+  "run": {
+    "loading": "Yükleniyor",
+    "failed": "Yüklenemedi.",
+    "again": "Yeniden dene",
+    "choose": "Seçin",
+    "chooseColumn": "Seç",
+    "chooseRow": "{number}. satırı seç",
+    "noRows": "Satır yok",
+    "more": "Yalnızca ilk {count} satır yüklendi.",
+    "back": "Önceki",
+    "next": "Sonraki",
+    "noRecord": "Seçili kayıt yok.",
+    "noAddress": "Bu adres açılamıyor.",
+    "created": "Kayıt oluşturuldu",
+    "closedModule": "Bu modülü açamazsınız."
+  },
+  "design": {
+    "query": "{name} sorgusunun satırları",
+    "noQuery": "Henüz sorgu seçilmedi",
+    "module": "{name} kayıtları",
+    "noModule": "Henüz modül seçilmedi"
+  }
+}

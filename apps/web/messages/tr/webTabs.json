@@ -26,7 +26,7 @@
     "widget": "Pencere Öğesi",
     "component": "Bileşen"
   },
-  "sourceNote": "Pencere öğeleri ve bileşenler henüz kullanılamıyor: bu CRM'de onları kuracak bir yer yok. Yalnızca bağlantılar çalışır.",
+  "sourceNote": "Bileşenler henüz kullanılamıyor.",
   "linkHint": "Adres http:// veya https:// ile başlar. Bazı siteler başka bir sayfanın içinde gösterilmeye izin vermez; sekme o zaman siteyi yeni bir tarayıcı sekmesinde açmayı önerir.",
   "parameters": "Parametreleri ekle",
   "parametersHint": "Biri sekmeyi açtığında adrese değerler ekler. Herkes yalnızca kendi bilgilerini gönderir. Bu bilgileri site ve siteyi işleten kişiler okuyabilir.",
@@ -74,5 +74,7 @@
   "refused": "{host}, başka bir sayfanın içinde gösterilmeye izin vermiyor. Yeni bir tarayıcı sekmesinde açabilirsiniz.",
   "mixed": "Bu CRM güvenli bağlantıyla açılıyor, {host} ise http kullanıyor. Tarayıcılar böyle bir sayfayı burada göstermez. Yeni bir tarayıcı sekmesinde açabilirsiniz.",
   "checking": "Siteye soruluyor…",
-  "openShort": "Aç"
+  "openShort": "Aç",
+  "widgetHint": "Yalnızca Web Sekmesi türündeki pencere öğeleri seçilebilir.",
+  "widgetPage": "Pencere öğeleri"
 }

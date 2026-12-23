@@ -17,7 +17,7 @@ Three new modules on the fixture record service, following the Cases/Solutions b
 `id` (opaque, server-assigned), `Sequence_Number` (1..n, server-assigned in order), `Product_Name` (`{id, name}` reference to Products, required), `Description`, `Quantity` (> 0, up to 9 decimals), `List_Price` (≥ 0), `Total`, `Discount` (amount), `Total_After_Discount`, `Tax`, `Net_Total`, `Line_Tax` (array of `{name, percentage, value}`). Our extension: `Discount_Percentage` (number or null) so a percent discount survives quantity changes. `Price_Book_Name` is not published (§8). 1–200 rows; ≥ 1 row required on create/edit. Update replaces the whole array (rows keep `id` when sent back).
 
 ### 3. Calculation rules (server-authoritative)
-One pure function in `packages/core` (`computeLineItemTotals`) is used by the service on every create/update and by the form for live preview; client-sent formula values are ignored. Each step rounds with `roundMoneyTwoDecimals`:
+One pure function in `packages/core` (`computeLineItemTotals`) is used by the service on every create/update and by the form for live preview; client-sent formula values are ignored. Each step is exact (`records/decimal.ts`) and rounds once, half away from zero, to the decimals of the home currency:
 - `Total = Quantity × List_Price`
 - Row discount: percent mode `Discount = Total × p / 100`; amount mode as entered; `0 ≤ Discount ≤ Total` (else `ValidationError`).
 - `Total_After_Discount = Total − Discount`
