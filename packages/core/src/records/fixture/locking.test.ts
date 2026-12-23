@@ -158,6 +158,21 @@ describe("record locking configuration", () => {
     expect(await configured(admin)).toBeNull();
   });
 
+  it("refuses a rule about the lock itself, which would lock and free a record in turn", async () => {
+    const { admin } = organization();
+    await expect(
+      admin.locking.configure(
+        "Leads",
+        config({
+          automatic: true,
+          rules: [
+            { name: "Free", criteria: { field: "Locked__s", comparator: "equal", value: false } },
+          ],
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
   it("offers converting for leads only and no locking for modules without a lock", async () => {
     const { admin } = organization();
     await expect(
