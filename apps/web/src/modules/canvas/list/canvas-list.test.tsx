@@ -30,7 +30,7 @@ const design = (listStyle: CanvasView["listStyle"]): CanvasView => ({
       : [field("Full_Name"), field("Email", { label: "top" })],
     [
       {
-        id: "r1",
+        id: "pr1",
         name: "Only Ada",
         active: true,
         effect: { kind: "hide" },
@@ -110,7 +110,7 @@ it("offers the designs behind the arrow", async () => {
 it("goes back to the plain list from a design", async () => {
   const user = userEvent.setup();
   const { onChange } = switcher({ active: design("tile") });
-  const list = screen.getByRole("button", { name: "List" });
+  const list = screen.getByRole("button", { name: "List presentation" });
   expect(list.getAttribute("aria-pressed")).toBe("false");
   await user.click(list);
   expect(onChange).toHaveBeenCalledWith("table");

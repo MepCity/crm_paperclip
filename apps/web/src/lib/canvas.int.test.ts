@@ -4,6 +4,8 @@ import type { CanvasRule } from "@crm/core/canvas/model";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { describe, expect, it } from "vitest";
 import { getCanvas } from "./canvas";
+import { designLayouts } from "./canvas-page";
+import { getMadeModules } from "./made-modules";
 import { getRecordService } from "./records";
 
 const text = (value: string): Draft => ({ type: "text", content: { text: value } });
@@ -14,7 +16,7 @@ async function secretive() {
   const member = (await addAccessTestMember(ctx)).ctx;
   const { layoutId } = await getRecordService(ctx).getModuleProjection("Leads");
   const rule: CanvasRule = {
-    id: "r1",
+    id: "pr1",
     name: "Rich ones",
     active: true,
     effect: { kind: "style", style: { background: "#fee2e2" } },
@@ -82,5 +84,19 @@ describe("designs and the rights of whoever looks", () => {
     await expect(getCanvas().get(stranger, id)).rejects.toMatchObject({ name: "NotFoundError" });
     expect(await getCanvas().recordDesign(stranger, "Leads", null)).toBeNull();
     expect((await getCanvas().list(stranger)).map((design) => design.id)).not.toContain(id);
+  });
+
+  it("designs the modules an organization made, and only those", async () => {
+    const { ctx } = await createTestOrganization();
+    const { ctx: stranger } = await createTestOrganization();
+    const made = await getMadeModules(ctx).create({
+      singular: "Vessel",
+      plural: "Vessels",
+      profileIds: (await listProfiles(ctx)).map(({ id }) => id),
+      language: "en",
+    });
+    const names = async (who: typeof ctx) => (await designLayouts(who)).map(({ module }) => module);
+    expect(await names(ctx)).toContain(made.apiName);
+    expect(await names(stranger)).not.toContain(made.apiName);
   });
 });

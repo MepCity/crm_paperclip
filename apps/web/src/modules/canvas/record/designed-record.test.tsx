@@ -1,5 +1,6 @@
 import { build, type Draft, field, row } from "@crm/core/canvas/build";
 import type { CanvasDefinition, CanvasRule } from "@crm/core/canvas/model";
+import { ForbiddenError } from "@crm/core/errors";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -28,7 +29,10 @@ const paths = {
   merge: path("merge"),
 };
 
-function open(definition: CanvasDefinition | null) {
+function open(
+  definition: CanvasDefinition | null,
+  prepare?: (service: ReturnType<typeof createFixtureRecordService>) => void,
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) =>
@@ -38,6 +42,7 @@ function open(definition: CanvasDefinition | null) {
     ),
   );
   const records = createFixtureRecordService(ctx);
+  prepare?.(records);
   const service = createClientRecordService(records, { listUsers: async () => [] });
   render(
     <ApiProvider orgSlug={ctx.orgSlug} service={service}>
@@ -89,6 +94,26 @@ it("changes a value in place on a designed page", async () => {
   await waitFor(async () =>
     expect((await records.get("Accounts", ID)).fields.Phone).toBe("555 0100"),
   );
+});
+
+it("keeps the value the server refuses to change", async () => {
+  const user = userEvent.setup();
+  open(make([row([field("Phone", { label: "top" })])]), (service) => {
+    service.update = async () => {
+      throw new ForbiddenError("This record is locked.");
+    };
+  });
+  const page = await sheet();
+  const before = page.textContent;
+  await user.click(
+    within(page).getAllByRole("button", { name: /Edit.*Phone|Phone.*Edit/ })[0] as HTMLElement,
+  );
+  const input = within(page).getByRole("textbox");
+  await user.clear(input);
+  await user.type(input, "555 0100{Enter}");
+  expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(page.textContent).toBe(before));
 });
 
 it("leaves out what is gone and what holds nothing any more", async () => {

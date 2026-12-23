@@ -1,5 +1,6 @@
 import { listMembers, type OrgContext } from "@crm/core";
 import type { ModuleApiName } from "@crm/core/records";
+import { madeModuleNames } from "@crm/core/records/made";
 import { getModuleScreens } from "@/modules/registry";
 import { getRecordService } from "./records";
 
@@ -12,8 +13,12 @@ export const designPeople = async (ctx: OrgContext): Promise<Record<string, stri
 /** The modules somebody can design, each with its layout; those the person may not see are left out. */
 export async function designLayouts(ctx: OrgContext) {
   const records = getRecordService(ctx);
+  const names = [
+    ...getModuleScreens().map(({ apiName }) => apiName),
+    ...(await madeModuleNames(ctx)),
+  ];
   const found = await Promise.all(
-    getModuleScreens().map(async ({ apiName }) => {
+    names.map(async (apiName) => {
       try {
         const { layoutId } = await records.getModuleProjection(apiName as ModuleApiName);
         return [{ module: apiName as string, layoutId }];

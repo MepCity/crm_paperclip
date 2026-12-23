@@ -253,6 +253,10 @@
 .canvas-value[data-ink] :is(a, .detail-field-value-link, .detail-field-value) {
   color: inherit;
 }
+/* The phone and the pencil beside a value take the ink of what the field lies on. */
+.canvas-field-value button:has(> svg:only-child) {
+  color: inherit;
+}
 .canvas-field .detail-field-edit {
   position: static;
   margin: 0;
