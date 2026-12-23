@@ -44,7 +44,10 @@ const query = z.strictObject({
     .union([10, 20, 30, 40, 50, 100].map((size) => z.literal(size)))
     .default(FUNCTION_LIMITS.perPage),
 });
+const plainValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 const requestSchema = z.union([
+  z.tuple([z.literal("getVariable"), name]),
+  z.tuple([z.literal("setVariable"), name, plainValue]),
   z.tuple([z.literal("get"), name, id]),
   z.tuple([z.literal("search"), name, query]),
   z.tuple([z.literal("create"), name, fields]),
@@ -52,20 +55,38 @@ const requestSchema = z.union([
 ]);
 type Request = z.infer<typeof requestSchema>;
 
+/** What code reaches besides records; the application hands it over. */
+export interface FunctionTools {
+  getVariable: (ctx: OrgContext, name: string) => Promise<unknown>;
+  setVariable: (ctx: OrgContext, name: string, value: unknown) => Promise<unknown>;
+}
+
 export interface ErrorForCode {
   message: string;
   fields?: Record<string, string[]>;
 }
+const WRITES = new Set(["create", "update", "setVariable"]);
 export interface RecordGate {
   call: (request: string) => Promise<string>;
   used: { calls: number; writes: number };
+  /** Values the code read under a secret name: its log and result must not show them. */
+  secrets: Record<string, unknown>;
 }
 
 /** `$access` says what the person may do, not what the record holds. */
 const plain = ({ id: recordId, fields: values }: RecordData) => ({ id: recordId, ...values });
 
-async function perform(records: FunctionRecords, request: Request): Promise<unknown> {
+async function perform(
+  ctx: OrgContext,
+  records: FunctionRecords,
+  tools: FunctionTools | undefined,
+  request: Request,
+): Promise<unknown> {
   switch (request[0]) {
+    case "getVariable":
+      return tools?.getVariable(ctx, request[1]);
+    case "setVariable":
+      return tools?.setVariable(ctx, request[1], request[2]);
     case "get":
       return plain(await records.get(request[1], request[2]));
     case "create":
@@ -100,14 +121,17 @@ export function recordGate(deps: {
   /** Null once the person may not run this any more. */
   person: () => Promise<OrgContext | null>;
   records: (ctx: OrgContext) => FunctionRecords;
+  tools?: FunctionTools;
   describeError: (ctx: OrgContext, error: AppError) => Promise<ErrorForCode>;
   limits?: FunctionLimits;
 }): RecordGate {
   const limits = deps.limits ?? FUNCTION_LIMITS;
   const used = { calls: 0, writes: 0 };
+  const secrets: Record<string, unknown> = {};
   const refusal = (code: string, message: string) => JSON.stringify({ error: { code, message } });
   return {
     used,
+    secrets,
     async call(text) {
       if (used.calls >= limits.calls) throw new StopRunError("call_limit");
       used.calls++;
@@ -127,14 +151,17 @@ export function recordGate(deps: {
         if (!(error instanceof UnusableValueError || error instanceof SyntaxError)) throw error;
         return refusal("invalid_request", "The request cannot be read.");
       }
-      if (request[0] === "create" || request[0] === "update") {
+      if (WRITES.has(request[0])) {
         if (used.writes >= limits.writes) throw new StopRunError("call_limit");
         used.writes++;
       }
       const ctx = await deps.person();
       if (!ctx) throw new StopRunError("no_access");
       try {
-        const answer = JSON.stringify({ value: await perform(deps.records(ctx), request) });
+        const value = await perform(ctx, deps.records(ctx), deps.tools, request);
+        if (request[0] === "getVariable" || request[0] === "setVariable")
+          secrets[request[1]] = value;
+        const answer = JSON.stringify({ value: value ?? null });
         return Buffer.byteLength(answer) > limits.answerBytes
           ? refusal("too_large", "The answer is too large. Ask for fewer records or fields.")
           : answer;

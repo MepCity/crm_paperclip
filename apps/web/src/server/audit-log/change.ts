@@ -28,6 +28,8 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
   journeys: "journeys",
   scoring_rules: "scoring_rules",
   assignment_thresholds: "assignment_thresholds",
+  variables: "variables",
+  variable_groups: "variables",
 };
 
 /** Requests below a setting that change no setting: previews, a user's own marks, running items. */

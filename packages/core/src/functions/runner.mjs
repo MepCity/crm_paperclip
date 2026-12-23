@@ -69,6 +69,8 @@ const LIBRARY = `(function (hostLog, hostCall, limits) {
     search: (module, query) => call("search", module, query ?? {}),
     create: (module, fields) => call("create", module, fields),
     update: (module, id, fields) => call("update", module, id, fields),
+    getVariable: (name) => call("getVariable", name),
+    setVariable: (name, value) => call("setVariable", name, value ?? null),
   }));
   fixed("log", log);
   fixed("console", freeze({ log, info: log, warn: log, error: log, debug: log }));

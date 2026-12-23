@@ -7,11 +7,15 @@ import {
   type FunctionChain,
   FunctionSchedules,
   Functions,
+  type FunctionTools,
 } from "@crm/core/functions";
 import type { OrgContext } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { setVariableValues, variableForCode } from "@crm/core/variables";
 import { resolveLanguage } from "@/i18n/resolve-language";
+import { noteSettings } from "@/server/audit-log/record";
 import { jobQueue } from "@/server/automation/queue";
+import { inWords } from "@/server/developer/problems";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { errorLocalizer } from "./api/error-language";
 import { getAutomation } from "./automation";
@@ -34,6 +38,17 @@ const records = (ctx: OrgContext, { rootId, path }: FunctionChain) =>
     ),
   });
 
+/** What code reaches besides records (ADR 0035). */
+const tools: FunctionTools = {
+  getVariable: variableForCode,
+  async setVariable(ctx, name, value) {
+    const saved = await inWords(setVariableValues(ctx, [{ key: name, value }]));
+    for (const { id, name: targetName } of saved)
+      await noteSettings(ctx, { area: "variables", action: "updated", targetId: id, targetName });
+    return variableForCode(ctx, name);
+  },
+};
+
 /** The sentence and field messages the person who runs the code would see in a form. */
 async function describeError(ctx: OrgContext, error: AppError) {
   const localizer = errorLocalizer(resolveLanguage(await readSavedLanguage(ctx.userId)));
@@ -55,6 +70,7 @@ function own() {
     const functions = new Functions({
       records,
       jobQueue,
+      tools,
       describeError,
       onFinished: async (orgId, { ok, automation }) => {
         if (!ok && automation) await getAutomation().functionFailed(orgId, automation.runId);

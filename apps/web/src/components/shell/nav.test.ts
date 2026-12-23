@@ -260,6 +260,7 @@ describe("settingsNav", () => {
       "commandcenter",
       "google-extensions",
       "functions",
+      "variables",
     ]);
     const [general, members] = settingsNav;
     const calendarBooking = settingsNav.find((link) => link.id === "calendar-booking");

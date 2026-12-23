@@ -64,7 +64,9 @@ export function MergeFieldPicker({
             >
               <span>{field.label}</span>
               <span className="text-sm text-text-muted">
-                {display.getModulePlural(field.module)}
+                {field.module === "Variables"
+                  ? t("developer.variables.title")
+                  : display.getModulePlural(field.module)}
               </span>
             </button>
           </li>

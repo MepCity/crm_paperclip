@@ -92,6 +92,7 @@
     "search": "Records that match, 100 at most per page",
     "create": "Makes a record and gives it back",
     "update": "Changes fields of a record and gives it back",
+    "variable": "Reads a variable; an administrator's run can also change it",
     "log": "Writes a line to the log",
     "context": "Who runs it, the time, the time zone, the record"
   },

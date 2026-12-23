@@ -92,6 +92,7 @@
     "search": "Eşleşen kayıtlar, sayfa başına en çok 100",
     "create": "Kayıt oluşturur ve geri verir",
     "update": "Bir kaydın alanlarını değiştirir ve kaydı geri verir",
+    "variable": "Bir değişkeni okur; işlev bir yönetici adına çalışıyorsa değiştirebilir de",
     "log": "Günlüğe bir satır yazar",
     "context": "Kimin için çalıştığı, zaman, saat dilimi, kayıt"
   },

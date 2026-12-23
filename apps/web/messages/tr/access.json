@@ -420,7 +420,10 @@
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
       "functions": "İşlevler",
-      "schedules": "Programlar"
+      "schedules": "Programlar",
+      "variables": "Değişkenler",
+      "queries": "Sorgular",
+      "connections": "Bağlantılar"
     }
   },
   "loginHistory": {

@@ -175,6 +175,12 @@ export const functionTableContracts: readonly TableContract[] = [
   { name: "function_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Variables, queries and connections (ADR 0035). */
+export const developerTableContracts: readonly TableContract[] = [
+  { name: "variable_groups", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "variables", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Changes of settings and sign-ins; append-only for the application. */
 export const securityTableContracts: readonly TableContract[] = [
   { name: "audit_log", privileges: ["SELECT", "INSERT"] },
@@ -299,6 +305,7 @@ export async function assertRuntimeCatalog(
     ...splitViewTableContracts,
     ...reportScheduleTableContracts,
     ...functionTableContracts,
+    ...developerTableContracts,
     ...forecastTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,
