@@ -1,6 +1,6 @@
 import type { RecordData } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { invoicesScreenDefinition } from "./invoices/definition";
 import { quotesScreenDefinition } from "./quotes/definition";
 
@@ -78,4 +78,16 @@ test.each(DOCUMENTS)("%s leave a hidden address part out", async (module, defini
     .sections(hidden, record)
     .find(({ title }) => title === "Address Information");
   expect(address?.fields[0]?.value).toBe("Türkiye, İstanbul, 34710");
+});
+
+test.each(DOCUMENTS)("%s offer Export to PDF and Send Email", (_module, definition) => {
+  const onExportPdf = vi.fn();
+  const items = definition.detail
+    .moreOptions({ onClone: vi.fn(), onDelete: vi.fn(), onPrintPreview: vi.fn(), onExportPdf })
+    .flatMap((group) => group.items);
+  const ids = items.map(({ id }) => id);
+  const print = ids.indexOf("print-preview");
+  expect(ids.slice(print, print + 3)).toEqual(["print-preview", "export-pdf", "send-email"]);
+  items.find(({ id }) => id === "export-pdf")?.onAction?.();
+  expect(onExportPdf).toHaveBeenCalledTimes(1);
 });

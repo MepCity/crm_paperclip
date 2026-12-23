@@ -1,13 +1,16 @@
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
-import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
-import { buildDocumentBusinessCardFields, buildDocumentDetailSections } from "../document-detail";
+import {
+  buildDocumentBusinessCardFields,
+  buildDocumentDetailSections,
+  buildDocumentMoreMenuGroups,
+} from "../document-detail";
 import type { ModuleScreenDefinition } from "../types";
 import {
   INVOICES_DELETE_CONFIRM_MESSAGE,
@@ -66,7 +69,7 @@ export const invoicesScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isInvoiceInlineEditable,
     lastUpdate: formatInvoicesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Invoice"),
+    moreOptions: (handlers) => buildDocumentMoreMenuGroups(handlers, "Invoice"),
     deleteTitle: INVOICES_DELETE_CONFIRM_TITLE,
     deleteMessage: INVOICES_DELETE_CONFIRM_MESSAGE,
     relatedLists: invoicesRelatedLists,

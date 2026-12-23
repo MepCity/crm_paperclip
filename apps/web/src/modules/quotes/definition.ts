@@ -2,14 +2,17 @@ import { Icons } from "@/components/ui/icon";
 import { toast } from "@/components/ui/toast";
 import { english } from "@/i18n/catalogs";
 import { moduleRecordPath } from "@/lib/crm-paths";
-import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
-import { buildDocumentBusinessCardFields, buildDocumentDetailSections } from "../document-detail";
+import {
+  buildDocumentBusinessCardFields,
+  buildDocumentDetailSections,
+  buildDocumentMoreMenuGroups,
+} from "../document-detail";
 import { documentLanguageText } from "../document-language-text";
 import type { ModuleScreenDefinition } from "../types";
 import { QUOTES_LIST_CURRENCY_CODE, quotesListPageConfig } from "./list-config";
@@ -120,7 +123,7 @@ export const quotesScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isQuoteInlineEditable,
     lastUpdate: formatQuotesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Quote"),
+    moreOptions: (handlers) => buildDocumentMoreMenuGroups(handlers, "Quote"),
     deleteTitle: QUOTES_DELETE_CONFIRM_TITLE,
     deleteMessage: QUOTES_DELETE_CONFIRM_MESSAGE,
     relatedLists: quotesRelatedLists,

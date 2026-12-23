@@ -1,9 +1,13 @@
 import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/records";
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailFieldEntry, DetailSection } from "@/components/records/detail/details-card";
+import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import { lineItemDetailSection } from "@/components/records/line-items";
+import { english } from "@/i18n/catalogs";
 import { isUnpaintedDetailField } from "@/lib/records/detail-hidden-fields";
 import { formatAccountsAddress } from "./accounts/accounts-detail-sections";
+import { buildAccountsRecordMoreMenuGroups } from "./accounts/accounts-record-more-options";
+import type { ModuleScreenDefinition } from "./types";
 
 const ADDRESS_SECTION = "Address Information";
 const FULL_WIDTH = ["Terms and Conditions", "Description Information"];
@@ -88,3 +92,26 @@ export function buildDocumentDetailSections(
 
 /** An address is a composite of its parts, so it has no single value to edit in place. */
 export const isDocumentAddressField = (field: FieldDefinition) => isAddress(field.apiName);
+
+type MoreHandlers = Parameters<ModuleScreenDefinition["detail"]["moreOptions"]>[0];
+
+/** The shared menu with Export to PDF and Send Email after Print Preview, as in the reference. */
+export function buildDocumentMoreMenuGroups(
+  handlers: MoreHandlers,
+  recordNoun: string,
+): RecordMenuGroup[] {
+  const { exportToPdf, sendEmail } = english.records.actions;
+  return buildAccountsRecordMoreMenuGroups(handlers, recordNoun).map((group) => ({
+    ...group,
+    items: group.items.flatMap((item) =>
+      item.id === "print-preview"
+        ? [
+            item,
+            { id: "export-pdf", label: exportToPdf, onAction: handlers.onExportPdf },
+            // The record screen opens its compose window for this row.
+            { id: "send-email", label: sendEmail },
+          ]
+        : [item],
+    ),
+  }));
+}
