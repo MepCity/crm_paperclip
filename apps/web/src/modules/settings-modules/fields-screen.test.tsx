@@ -7,6 +7,8 @@ import { MadeModulesProvider } from "@/lib/made-modules-context";
 import { FieldsScreen } from "./fields-screen";
 
 const refresh = vi.fn();
+const sets = vi.hoisted(() => ({ loadJoinImpact: vi.fn(), createSetFromField: vi.fn() }));
+vi.mock("../global-sets/actions", () => sets);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 afterEach(() => {
   cleanup();
@@ -492,6 +494,68 @@ describe("FieldsScreen", () => {
         type: "field.restore",
         fieldId: "f2",
         layout: { sections: [{ fields: ["f1", "f2"] }] },
+      });
+    });
+
+    describe("global sets", () => {
+      const option = (name: string) => ({ displayValue: name, storedValue: name });
+      const choice = {
+        ...{ ...field, dataType: "picklist" as const, maxLength: undefined },
+        picklist: [option("-None-"), option("Kuzey"), option("Güney")],
+      };
+      const region = { id: "Region", name: "Bölge", options: [option("Kuzey"), option("Ege")] };
+      const open = async (of: Partial<typeof choice> & { globalSet?: string } = {}) => {
+        const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
+        vi.stubGlobal("fetch", fetchMock);
+        const data = { ...editor, fields: [{ ...choice, ...of }], sets: [region] };
+        render(<FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={data as never} />);
+        await userEvent.click(screen.getByRole("button", { name: "Edit Custom A" }));
+        return () => {
+          const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+          return JSON.parse(String(init.body)).command;
+        };
+      };
+
+      it("give a field their values once its own ones have a place to go", async () => {
+        sets.loadJoinImpact.mockResolvedValue({
+          data: [{ value: "Güney", label: "Güney", records: 2, uses: [] }],
+        });
+        const command = await open();
+        await userEvent.selectOptions(screen.getByLabelText("Values from"), "Bölge");
+        expect(screen.queryByRole("textbox", { name: "Option 1" })).toBeNull();
+        const replaced = await screen.findByRole("combobox", { name: /In place of Güney/ });
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        expect(screen.getByRole("alert").textContent).toBe("Choose a value for each of them.");
+        await userEvent.selectOptions(replaced, "Ege");
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(command()).toMatchObject({
+          properties: { globalSet: "Region" },
+          replaceValues: { Güney: "Ege" },
+        });
+        expect(command().properties).not.toHaveProperty("picklist");
+      });
+
+      it("let a field go with the values it has", async () => {
+        const command = await open({ globalSet: "Region" });
+        expect(screen.getByText(/changed there: Kuzey, Güney/)).toBeDefined();
+        await userEvent.selectOptions(screen.getByLabelText("Values from"), "Values of this field");
+        expect(screen.getByRole("textbox", { name: "Option 2" })).toHaveProperty("value", "Kuzey");
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(command().properties).toEqual({ globalSet: null });
+      });
+
+      it("are made from the values of a field", async () => {
+        sets.createSetFromField.mockResolvedValue({ status: "success" });
+        await open();
+        await userEvent.click(screen.getByRole("button", { name: "Save as global set" }));
+        const name = screen.getByLabelText("Name of the global set");
+        await userEvent.clear(name);
+        await userEvent.type(name, "Yön");
+        await userEvent.click(screen.getByRole("button", { name: "Save as global set" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(sets.createSetFromField).toHaveBeenCalledWith("o", "Leads", "f1", "r1", "Yön");
       });
     });
   });

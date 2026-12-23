@@ -25,6 +25,7 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import type { SetChoice } from "../global-sets/set-draft";
 import { fieldSections, withFieldPlaced } from "./fields-api";
 import { useFieldDialog } from "./fields-editor";
 import { typeLabel } from "./fields-model";
@@ -46,6 +47,7 @@ export function LayoutEditor({
   initialLayout,
   fields,
   retired = [],
+  sets = [],
   initialRevision,
   onCancel,
   onSaved,
@@ -55,6 +57,8 @@ export function LayoutEditor({
   initialLayout: LayoutDefinition;
   fields: CustomizationField[];
   retired?: CustomizationField[];
+  /** The global sets a pick list can take its values from. */
+  sets?: readonly SetChoice[];
   initialRevision: string;
   onCancel: () => void;
   onSaved?: (layout: LayoutDefinition, nextRevision: string) => void;
@@ -105,7 +109,7 @@ export function LayoutEditor({
   const editor = useFieldDialog(
     orgSlug,
     module,
-    { revision, layout, fields, retired },
+    { revision, layout, fields, retired, sets },
     {
       onSaved: () => {
         reload.current = true;

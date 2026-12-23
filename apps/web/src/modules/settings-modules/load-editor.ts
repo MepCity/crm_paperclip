@@ -1,5 +1,6 @@
 import { listMembers, type OrgContext } from "@crm/core";
 import { type EffectiveModuleDefinition, schemaRevision } from "@crm/core/customization";
+import { type GlobalSets, STATE_SET, setOptions } from "@crm/core/customization/global-sets";
 import {
   canRollUp,
   isSubform,
@@ -9,6 +10,7 @@ import {
 } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { madeModulesSync } from "@crm/core/records/made";
+import type { SetChoice } from "../global-sets/set-draft";
 import { columnField, type RelatedModule } from "./field-draft";
 import type { FieldEditorData } from "./fields-editor";
 import { SETTINGS_MODULES } from "./fields-model";
@@ -49,6 +51,12 @@ const ownSubforms = (module: string, effective: EffectiveModuleDefinition): Rela
       fields: subform.columns.map(columnField),
     }));
 
+/** The states belong to the address fields and are too many for a list of choices. */
+const setChoices = (sets: GlobalSets | undefined): SetChoice[] =>
+  [...(sets?.values() ?? [])]
+    .filter(({ id }) => id !== STATE_SET)
+    .map((set) => ({ id: set.id, name: set.name, options: setOptions(set) }));
+
 /** What the field dialog needs; undefined when the module has no layout to edit. */
 export async function loadFieldEditor(
   ctx: OrgContext,
@@ -69,6 +77,7 @@ export async function loadFieldEditor(
       layout,
       fields: active(effective),
       retired: [...port.retiredFields(ctx.orgId, module)],
+      sets: setChoices(port.globalSets(ctx.orgId)),
       related: [...ownSubforms(module, effective), ...related],
       users: members
         .map(({ userId, name, email }) => ({ id: userId, name: name || email }))

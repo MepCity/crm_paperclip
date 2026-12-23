@@ -10,7 +10,9 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import type { ActionState } from "@/lib/action";
 import { useFormat } from "@/lib/format-context";
+import type { SetChoice } from "../global-sets/set-draft";
 import { FieldDialog } from "./field-dialog";
 import {
   changesOf,
@@ -19,6 +21,7 @@ import {
   fieldOf,
   newDraft,
   type RelatedModule,
+  withGlobalSet,
 } from "./field-draft";
 import {
   type FieldUse,
@@ -41,6 +44,8 @@ export type FieldEditorData = {
   /** Modules a rollup summary can add up; none where the module has no rollups. */
   related?: RelatedModule[];
   users?: readonly ValueUser[];
+  /** The global sets a pick list can take its values from. */
+  sets?: readonly SetChoice[];
 };
 
 type Failure = { message: string; stale: boolean };
@@ -123,6 +128,13 @@ export function useFieldDialog(
             type: "field.patch",
             fieldId: field.id,
             properties,
+            ...(Object.values(draft.replace).some(Boolean)
+              ? {
+                  replaceValues: Object.fromEntries(
+                    Object.entries(draft.replace).filter(([, value]) => value),
+                  ),
+                }
+              : {}),
             ...renumber,
             ...layout,
           })
@@ -130,6 +142,44 @@ export function useFieldDialog(
           ? await send("PATCH", "layouts", { type: "layout.patch", ...layout })
           : null;
     if (!failed) setDraft(null);
+  }
+
+  function chooseSet(set: SetChoice | undefined) {
+    if (!draft) return;
+    setFailure(null);
+    const next = withGlobalSet(draft, set);
+    const { field } = draft;
+    if (!set || !field || set.id === field.globalSet) return setDraft(next);
+    setDraft({ ...next, join: null });
+    // The answer belongs to the set that is still chosen when it comes.
+    const settle = (join: FieldDraft["join"]) =>
+      setDraft((now) =>
+        now?.field === field && now.globalSet === set.id ? { ...now, join } : now,
+      );
+    const failed = (message = "") => {
+      settle(undefined);
+      setFailure({ message, stale: false });
+    };
+    void import("../global-sets/actions")
+      .then(({ loadJoinImpact }) => loadJoinImpact(orgSlug, module, field.id, set.id))
+      .then(({ data, error }) => (data ? settle(data) : failed(error)))
+      .catch(() => failed());
+  }
+
+  async function saveAsSet(name: string) {
+    const field = draft?.field;
+    if (!field) return;
+    setSending(true);
+    const state = await import("../global-sets/actions")
+      .then(({ createSetFromField }) =>
+        createSetFromField(orgSlug, module, field.id, data.revision, name),
+      )
+      .catch((): ActionState => ({ status: "error", message: "" }));
+    setSending(false);
+    if (state.status === "error") return setFailure({ message: state.message, stale: false });
+    setFailure(null);
+    setDraft(null);
+    refresh();
   }
 
   const open = (next: FieldDraft) => {
@@ -153,6 +203,9 @@ export function useFieldDialog(
         fields={data.fields}
         related={data.related}
         users={data.users}
+        sets={data.sets}
+        onChooseSet={chooseSet}
+        onSaveAsSet={saveAsSet}
         layout={data.layout}
         busy={busy}
         failure={failure}

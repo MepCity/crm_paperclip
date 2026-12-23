@@ -1625,6 +1625,7 @@ reference CRM (MEP-1353).
 | M11-PL-01 | Pipelines settings page: empty state with three cards, Create Pipeline (name, layout, stages, default), order, edit, delete with a new stage for every stage in use | Done. The list and the delete window were not seen in the reference; order is changed with buttons | `pipelines-screen.test.tsx`, `pipeline-service.test.ts` |
 | M11-PL-02 | Stage-Probability Mapping: stage name, probability, record category, forecast category; add, rename, order, remove | Done. What a new probability does to stored deals is not documented: deals that follow their stage change, others stay | `pipelines-screen.test.tsx`, `pipeline-service.test.ts`, `service.int.test.ts` |
 | M11-PL-03 | Pipeline on deals: form, stage bar, board, conversion, blueprint | Done | `deals-board-conditions.test.tsx`, `deals-stage-utils.test.ts`, `deal-start.test.ts`, `setup.test.ts` |
+| M11-GS-01 | Global Sets page: search, Create Global Set, columns name, used in, created by and modified by; the ready-made sources, industries, countries and states; window with name, description, values (order, colors, unused, predefined and bulk values) and order preference; pick list fields take their values from a set | Done. The windows for a removed value and for a field that joins a set were not seen in the reference; a multi-select field can use a set, and a set in use cannot be deleted | `global-set-service.test.ts`; `global-sets-screen.test.tsx` |
 
 ### Company details and currencies
 

@@ -39,8 +39,10 @@ describe("SettingsModulesScreen", () => {
     const webTabs = screen.getByRole("tab", { name: "Web Tabs" });
     expect(webTabs.getAttribute("href")).toBe("/crm/acme/settings/web-tabs");
     const globalSets = screen.getByRole("tab", { name: "Global Sets" });
-    expect(globalSets).toHaveProperty("disabled", true);
-    expect(globalSets.title).toBe("This page is not available in this CRM yet.");
+    expect(globalSets.getAttribute("href")).toBe("/crm/acme/settings/global-sets");
+    const deals = screen.getByRole("tab", { name: "Deal Management" });
+    expect(deals).toHaveProperty("disabled", true);
+    expect(deals.title).toBe("This page is not available in this CRM yet.");
     expect(screen.queryByRole("button", { name: "Create module using assistant" })).toBeNull();
     expect(screen.getByRole("switch", { name: "Leads status" })).toHaveProperty("disabled", true);
   });
