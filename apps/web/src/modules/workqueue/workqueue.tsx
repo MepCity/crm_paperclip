@@ -570,6 +570,8 @@ function getQueueLabel(
       return t("modules.workqueue.meetings");
     case "calls":
       return t("modules.workqueue.calls");
+    case "appointments":
+      return t("shell.appointments");
     case "leads":
       return t("modules.workqueue.myLeads");
     case "recent-leads":
@@ -654,14 +656,16 @@ function QueueIcon({ id }: { id: QueueId | "blueprint" }) {
         ? ([Icons.calendar, "#c392cf"] as const)
         : id === "calls"
           ? ([Icons.phone, "#91c9df"] as const)
-          : id === "blueprint"
-            ? ([Workflow, "#91c9df"] as const)
-            : id.includes("leads")
-              ? ([Icons.target, "#edc774"] as const)
-              : id.includes("contacts")
-                ? ([Icons.bookUser, "#8dd1c1"] as const)
-                : id.includes("deals")
-                  ? ([Icons.wallet, "#efa3ae"] as const)
-                  : ([Icons.megaphone, "#c392cf"] as const);
+          : id === "appointments"
+            ? ([Icons.clock, "#8dd1c1"] as const)
+            : id === "blueprint"
+              ? ([Workflow, "#91c9df"] as const)
+              : id.includes("leads")
+                ? ([Icons.target, "#edc774"] as const)
+                : id.includes("contacts")
+                  ? ([Icons.bookUser, "#8dd1c1"] as const)
+                  : id.includes("deals")
+                    ? ([Icons.wallet, "#efa3ae"] as const)
+                    : ([Icons.megaphone, "#c392cf"] as const);
   return <Glyph aria-hidden strokeWidth={1.5} className="workqueue-icon" style={{ fill: color }} />;
 }
