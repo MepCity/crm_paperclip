@@ -365,3 +365,56 @@ it("lists the work that waits for a member, the longest first", async () => {
   const elsewhere = { ...as("rep"), orgId: testOrg().orgId };
   expect(await runner.waiting(elsewhere)).toEqual([]);
 });
+
+it("reports from the timelines how records move through a blueprint", async () => {
+  const { id: blueprint } = await start();
+  const report = async () => (await setup.usage(admin)).find(({ id }) => id === blueprint);
+  const done = await lead();
+  const stays = await lead();
+  time = new Date("2026-12-01T10:00:00.000Z");
+  await take("rep", done.id, "call");
+  await take("rep", stays.id, "call");
+  time = new Date("2026-12-01T10:30:00.000Z");
+  await take("rep", done.id, "qualify");
+  const gone = await lead();
+  await setup.exclude(admin, blueprint, [gone.id]);
+  expect(await report()).toMatchObject({
+    entered: 3,
+    active: 1,
+    completed: 1,
+    left: 1,
+    time: { count: 1, average: 5400 },
+    states: expect.arrayContaining([
+      expect.objectContaining({
+        value: "",
+        active: 0,
+        time: { count: 3, average: 2400, shortest: 0, longest: 3600 },
+      }),
+      expect.objectContaining({
+        value: "Contacted",
+        active: 1,
+        time: { count: 1, average: 1800, shortest: 1800, longest: 1800 },
+      }),
+    ]),
+    transitions: [
+      { id: "call", count: 2 },
+      { id: "qualify", count: 1 },
+      { id: "junk", count: 0 },
+    ],
+  });
+});
+
+it("holds the field against an import, which takes new records in", async () => {
+  await start();
+  const sourceTimes = { createdTime: "2026-11-01T09:00:00.000Z" };
+  const { id } = await system(admin).create(
+    "Leads",
+    { Last_Name: "Imported", Company: "Import Ltd", Owner: "rep" },
+    { sourceTimes },
+  );
+  expect(await runner.status(as("rep"), "Leads", id)).toMatchObject({ state: { value: "" } });
+  await expect(
+    system(admin).update("Leads", id, { Lead_Status: "Contacted" }, { sourceTimes }),
+  ).rejects.toMatchObject({ messageKey: "recordInBlueprint", reason: "rule" });
+  await system(admin).update("Leads", id, { City: "Bursa" }, { sourceTimes });
+});

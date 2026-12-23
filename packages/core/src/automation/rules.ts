@@ -294,21 +294,35 @@ export class AutomationRules {
   runs(ctx: OrgContext, ruleId: string, limit = 50): Promise<AutomationRun[]> {
     return this.managed(ctx, async (tx) => {
       await this.row(tx, ctx, "workflow", ruleId);
-      return rowsOf(
-        await tx.execute(sql`SELECT * FROM automation_runs
-          WHERE organization_id = ${ctx.orgId} AND rule_id = ${ruleId}
-          ORDER BY created_at DESC, id DESC LIMIT ${Math.min(Math.max(limit, 1), 200)}`),
-      ).map((row) => {
-        const {
-          snapshot: _s,
-          scheduledId: _i,
-          actorUserId: _a,
-          rootId: _r,
-          path: _p,
-          ...run
-        } = runRow(row);
-        return run;
-      });
+      return this.log(tx, ctx, sql`rule_id = ${ruleId}`, limit);
+    });
+  }
+
+  /** What followed the transitions of blueprints, the newest first. */
+  blueprintRuns(ctx: OrgContext, limit = 50): Promise<AutomationRun[]> {
+    return this.managed(ctx, (tx) => this.log(tx, ctx, sql`blueprint_id IS NOT NULL`, limit));
+  }
+
+  private async log(
+    tx: Transaction,
+    ctx: OrgContext,
+    which: SQL,
+    limit: number,
+  ): Promise<AutomationRun[]> {
+    return rowsOf(
+      await tx.execute(sql`SELECT * FROM automation_runs
+        WHERE organization_id = ${ctx.orgId} AND ${which}
+        ORDER BY created_at DESC, id DESC LIMIT ${Math.min(Math.max(limit, 1), 200)}`),
+    ).map((row) => {
+      const {
+        snapshot: _s,
+        scheduledId: _i,
+        actorUserId: _a,
+        rootId: _r,
+        path: _p,
+        ...run
+      } = runRow(row);
+      return run;
     });
   }
 

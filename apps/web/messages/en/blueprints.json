@@ -184,5 +184,22 @@
     "states": "All States",
     "none": "No records wait for a transition",
     "since": "since {date}"
+  },
+  "usage": {
+    "title": "Usage",
+    "intro": "Taken from the timelines of the records. Records deleted for good are not counted.",
+    "overall": "Overall",
+    "entered": "Entered",
+    "active": "Active records",
+    "completed": "Completed",
+    "left": "Left early",
+    "averageTime": "Average time",
+    "shortest": "Shortest",
+    "longest": "Longest",
+    "states": "Time per state",
+    "passed": "Passed through",
+    "transitions": "Transition occurrences",
+    "times": "Times taken",
+    "nothing": "Nothing to show yet"
   }
 }

@@ -9,6 +9,7 @@ import type { FixtureRecordService } from "../records/fixture";
 import { validateCriteria } from "../records/fixture/query";
 import { fixtureModules } from "../records/fixture/registry";
 import type { FixtureStore } from "../records/fixture/store";
+import type { RecordHistoryEvent } from "../records/history";
 import { baselineLayoutId } from "../records/metadata";
 import type { OrgContext } from "../tenancy/types";
 import {
@@ -26,6 +27,7 @@ import {
 import { accepts, type BlueprintEvent, enteredEvent, type FieldMap, processOf } from "./process";
 import { isSample } from "./samples";
 import { appendBlueprintEvents, blueprintStore, storedRecord } from "./store";
+import { type BlueprintUsage, usageOf } from "./usage";
 import { assertPublishable, parseDefinition, parseNewBlueprint } from "./validate";
 
 export interface BlueprintSetupOptions {
@@ -110,6 +112,43 @@ export class BlueprintSetup {
   async list(ctx: OrgContext): Promise<BlueprintRow[]> {
     const store = await this.open(ctx);
     return this.sorted(store).map((item) => this.row(store, item));
+  }
+
+  /** What records did in every blueprint, from their timelines. */
+  async usage(ctx: OrgContext): Promise<BlueprintUsage[]> {
+    const store = await this.open(ctx);
+    const events = new Map<string, RecordHistoryEvent[]>();
+    for (const event of store.history.values()) {
+      if (event.kind !== "blueprint_action") continue;
+      const id = String((event.payload as { blueprintId?: unknown } | undefined)?.blueprintId);
+      const list = events.get(id);
+      if (list) list.push(event);
+      else events.set(id, [event]);
+    }
+    const inside = new Map<string, { membership: BlueprintMembership; value: unknown }[]>();
+    for (const membership of store.blueprintRecords.values()) {
+      const record = storedRecord(store, membership.module, membership.recordId);
+      const field = store.blueprints.get(membership.blueprintId)?.field;
+      if (!record || !field) continue;
+      const list = inside.get(membership.blueprintId) ?? [];
+      list.push({ membership, value: record.fields[field] });
+      inside.set(membership.blueprintId, list);
+    }
+    const usage: BlueprintUsage[] = [];
+    for (const blueprint of this.sorted(store)) {
+      const fields = await this.fields(ctx, blueprint.module);
+      usage.push(
+        usageOf(
+          blueprint,
+          fields.get(blueprint.field),
+          (events.get(blueprint.id) ?? []).sort(
+            (a, b) => a.sequence - b.sequence || a.ordinal - b.ordinal,
+          ),
+          inside.get(blueprint.id) ?? [],
+        ),
+      );
+    }
+    return usage;
   }
 
   async get(ctx: OrgContext, id: string): Promise<BlueprintRow> {

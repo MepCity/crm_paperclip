@@ -116,6 +116,11 @@ it("does what follows a transition once, and keeps the record's place over a res
     },
   ]);
 
+  expect(await rules.blueprintRuns(ctx)).toMatchObject([
+    { ruleId: null, ruleName: "Leads process", status: "not_sent" },
+  ]);
+  expect(await rules.usage(ctx)).toEqual({});
+
   forgetRecordStoresForTests();
   const status = await runner.status(ctx, "Leads", id);
   expect(status).toMatchObject({

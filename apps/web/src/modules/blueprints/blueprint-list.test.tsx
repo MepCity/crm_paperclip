@@ -1,4 +1,4 @@
-import type { BlueprintRow } from "@crm/core/blueprints";
+import type { BlueprintRow, BlueprintUsage } from "@crm/core/blueprints";
 import { emptyDefinition } from "@crm/core/blueprints/model";
 import type { FieldDefinition } from "@crm/core/records";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
@@ -67,11 +67,13 @@ const blueprint = (id: string, values: Partial<BlueprintRow> = {}): BlueprintRow
   records: 0,
   ...values,
 });
-const show = (blueprints: BlueprintRow[]) =>
+const show = (blueprints: BlueprintRow[], usage: BlueprintUsage[] = []) =>
   render(
     <BlueprintList
       orgSlug="acme"
       blueprints={blueprints}
+      usage={usage}
+      runs={[]}
       users={choices.users}
       fieldLabels={{}}
       choices={choices}
@@ -177,4 +179,42 @@ it("puts chosen existing records into a blueprint", async () => {
   await user.click(screen.getByRole("button", { name: "Include 1" }));
   expect(actions.moveBlueprintRecords).toHaveBeenCalledWith("acme", "a", "include", ["2"]);
   expect((await screen.findByRole("status")).textContent).toBe("One record entered the blueprint.");
+});
+
+it("reports how records move through a blueprint", async () => {
+  const day = 86_400;
+  show(
+    [blueprint("a")],
+    [
+      {
+        id: "a",
+        name: "Flow a",
+        module: "Leads",
+        enabled: true,
+        entered: 7,
+        active: 2,
+        completed: 4,
+        left: 1,
+        time: { count: 4, average: 3 * day + 7200, shortest: day, longest: 5 * day },
+        states: [
+          {
+            value: "New",
+            label: "New",
+            active: 2,
+            time: { count: 5, average: 90, shortest: 0, longest: 3600 },
+          },
+        ],
+        transitions: [{ id: "t", name: "Call", count: 5 }],
+      },
+    ],
+  );
+  await userEvent.click(screen.getByRole("tab", { name: "Usage" }));
+  const rows = (name: string) =>
+    within(screen.getByRole("region", { name }))
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => [...row.querySelectorAll("td, th")].map((cell) => cell.textContent));
+  expect(rows("Overall")).toEqual([["Flow a", "Leads", "7", "2", "4", "1", "3 days 2 hr"]]);
+  expect(rows("Time per state")).toEqual([["New", "2", "5", "1 min 30 sec", "0 sec", "1 hr"]]);
+  expect(rows("Transition occurrences")).toEqual([["Call", "5"]]);
 });

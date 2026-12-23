@@ -1,6 +1,7 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { getAutomationRules } from "@/lib/automation";
 import { getBlueprintSetup } from "@/lib/blueprints";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
@@ -12,8 +13,10 @@ export const generateMetadata = titleMetadata("shell.settings");
 export default async function BlueprintsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
-  const [blueprints, choices, t] = await Promise.all([
+  const [blueprints, usage, runs, choices, t] = await Promise.all([
     getBlueprintSetup().list(ctx),
+    getBlueprintSetup().usage(ctx),
+    getAutomationRules().blueprintRuns(ctx),
     loadChoices(ctx, "Leads"),
     getUiTranslations(),
   ]);
@@ -37,6 +40,8 @@ export default async function BlueprintsPage({ params }: { params: Promise<{ org
       <BlueprintList
         orgSlug={orgSlug}
         blueprints={blueprints}
+        usage={usage}
+        runs={runs}
         users={choices.users}
         fieldLabels={fieldLabels}
         choices={choices}

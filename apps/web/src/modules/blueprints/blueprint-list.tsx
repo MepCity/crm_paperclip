@@ -1,7 +1,8 @@
 "use client";
 
+import type { AutomationRun } from "@crm/core/automation/model";
 import { AUTOMATION_MODULES } from "@crm/core/automation/model";
-import type { BlueprintRow } from "@crm/core/blueprints";
+import type { BlueprintRow, BlueprintUsage } from "@crm/core/blueprints";
 import { formatDateTime } from "@crm/core/format";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -28,16 +29,22 @@ import { Problem, RecordsChoice } from "./controls";
 import { CreateDialog } from "./create-dialog";
 import { RecordFilters } from "./record-filters";
 import type { BlueprintResult } from "./types";
+import { UsageReports } from "./usage-reports";
 
 export function BlueprintList({
   orgSlug,
   blueprints,
+  usage,
+  runs,
   users,
   fieldLabels,
   choices,
 }: {
   orgSlug: string;
   blueprints: readonly BlueprintRow[];
+  usage: readonly BlueprintUsage[];
+  /** What followed the latest transitions. */
+  runs: readonly AutomationRun[];
   users: readonly Named[];
   /** Label of each blueprint's field, by blueprint id. */
   fieldLabels: Readonly<Record<string, string>>;
@@ -303,10 +310,14 @@ export function BlueprintList({
         <TabList aria-label={t("blueprints.title")}>
           <Tab id="list">{t("blueprints.title")}</Tab>
           <Tab id="filters">{t("blueprints.filters")}</Tab>
+          <Tab id="usage">{t("blueprints.usage.title")}</Tab>
         </TabList>
         <TabPanel id="list">{list}</TabPanel>
         <TabPanel id="filters">
           <RecordFilters orgSlug={orgSlug} blueprints={blueprints} />
+        </TabPanel>
+        <TabPanel id="usage">
+          <UsageReports orgSlug={orgSlug} usage={usage} runs={runs} />
         </TabPanel>
       </Tabs>
       {creating && (

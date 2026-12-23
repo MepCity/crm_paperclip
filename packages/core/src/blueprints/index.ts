@@ -19,3 +19,4 @@ export {
   type ExistingRecords,
   type RecordChoice,
 } from "./setup";
+export type { BlueprintUsage, Duration } from "./usage";

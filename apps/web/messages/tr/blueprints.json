@@ -184,5 +184,22 @@
     "states": "Tüm Durumlar",
     "none": "Geçiş bekleyen kayıt yok",
     "since": "{date} tarihinden beri"
+  },
+  "usage": {
+    "title": "Kullanım",
+    "intro": "Kayıtların zaman çizelgelerinden hesaplanır. Kalıcı olarak silinen kayıtlar sayılmaz.",
+    "overall": "Genel",
+    "entered": "Giren",
+    "active": "Etkin kayıtlar",
+    "completed": "Tamamlanan",
+    "left": "Erken çıkan",
+    "averageTime": "Ortalama süre",
+    "shortest": "En kısa",
+    "longest": "En uzun",
+    "states": "Durum başına süre",
+    "passed": "Geçen",
+    "transitions": "Geçiş sayıları",
+    "times": "Yapılma sayısı",
+    "nothing": "Henüz gösterilecek bir şey yok"
   }
 }
