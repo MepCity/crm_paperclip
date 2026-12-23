@@ -714,7 +714,9 @@
       "value_cleared": "Değer bu alana uymadığı için alan boş bırakıldı.",
       "threshold_exceeded": "Kişi bu modülde atama eşiğine ulaşmış. Kayıt yine de ona atandı.",
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
-      "unknown": "Satır işlenemedi."
+      "unknown": "Satır işlenemedi.",
+      "interrupted": "Bu işlem sürerken sunucu durdu. Hiçbir şey kaydedilmedi, yeniden deneyin.",
+      "stopped": "Beklenmeyen bir hata işlemi durdurdu. Hiçbir şey kaydedilmedi, yeniden deneyin."
     },
     "exportItem": {
       "Leads": "Müşteri Adaylarını Dışa Aktar",
@@ -768,7 +770,18 @@
     "createFieldsSubmit": "Oluştur",
     "createFieldsFailed": "Alanlar oluşturulamadı: {reason}",
     "createFieldsDone": "{count, plural, one {# alan oluşturuldu ve eşlendi.} other {# alan oluşturuldu ve eşlendi.}}",
-    "createFieldsNotAllowed": "Alanları yalnız modülleri özelleştirebilen kullanıcılar oluşturabilir."
+    "createFieldsNotAllowed": "Alanları yalnız modülleri özelleştirebilen kullanıcılar oluşturabilir.",
+    "statusRunning": "Sürüyor",
+    "exportAgain": "Yeniden dışa aktar",
+    "exportOptionsLoadError": "Bu modülün görünümleri ve alanları yüklenemedi. Pencereyi kapatıp yeniden deneyin.",
+    "exportDataTitle": "Dışa Veri Aktar",
+    "exportDataLimit": "En fazla 200.000 kayıt dışa aktarabilirsiniz.",
+    "exportDataBackup": "Tüm verilerinizi dışa aktarmak için veri yedeklemesine",
+    "exportDataBackupLink": "ihtiyacınız var",
+    "startExport": "Bir Dışa Aktarım başlat",
+    "fileDropped": "Dosya, yeni dışa aktarmalara yer açmak için kaldırıldı.",
+    "fileMissing": "Dosya artık sunucuda yok.",
+    "fileErased": "Bu modülün kayıtları kalıcı olarak silindiği için dosya kaldırıldı."
   },
   "reminder": {
     "mailHint": "Bağlı e-posta hesabı yok: hatırlatma e-postayla değil, açılır bildirim olarak gelir.",

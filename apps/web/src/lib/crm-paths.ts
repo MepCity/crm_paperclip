@@ -148,6 +148,10 @@ export function recycleBinPath(orgSlug: string): string {
   return `${orgBasePath(orgSlug)}/settings/recycle-bin`;
 }
 
+export function dataBackupPath(orgSlug: string): string {
+  return `${orgBasePath(orgSlug)}/settings/data-backup`;
+}
+
 export function exportHistoryPath(orgSlug: string): string {
   return `${orgBasePath(orgSlug)}/settings/export-history`;
 }

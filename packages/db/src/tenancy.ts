@@ -315,6 +315,12 @@ export const dataAdminTableContracts: readonly TableContract[] = [
   { name: "admin_tool_deletions", privileges: ["SELECT", "INSERT"] },
 ];
 
+/** Imports and exports of the last seven days (ADR 0020). */
+export const transferTableContracts: readonly TableContract[] = [
+  { name: "transfer_imports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "transfer_exports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
   client: pg.PoolClient,
@@ -392,6 +398,7 @@ export async function assertRuntimeCatalog(
     ...wizardTableContracts,
     ...translationTableContracts,
     ...dataAdminTableContracts,
+    ...transferTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,

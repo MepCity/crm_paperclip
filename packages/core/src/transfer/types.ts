@@ -9,6 +9,8 @@ import type {
 import { isMadeModule, type MadeModuleName } from "../records/made-modules";
 import type { ChosenOwner, ThresholdCalendar } from "../records/thresholds";
 import type { OrgContext } from "../tenancy/types";
+import type { ExportFiles } from "./export-file";
+import type { TransferStore } from "./store";
 
 export const IMPORT_MODULES = [
   "Leads",
@@ -94,13 +96,20 @@ export interface Actor {
   id: string;
   name: string;
 }
+/**
+ * `interrupted`: the server stopped while the job ran. `stopped`: an unexpected error ended it.
+ * Neither leaves a record or a file behind.
+ */
+export type TransferFailure = "interrupted" | "stopped";
 export interface ImportJob {
   id: string;
   module: TransferModule;
   fileName: string;
   createdBy: Actor;
   createdAt: string;
-  status: "completed" | "completed_with_errors" | "failed" | "undone";
+  status: "running" | "completed" | "completed_with_errors" | "failed" | "undone";
+  /** Why the whole import failed; the reasons of single rows are in `rows`. */
+  code?: TransferFailure;
   counts: {
     created: number;
     updated: number;
@@ -118,15 +127,34 @@ export interface ExportRequest {
   ids?: string[];
   fields: "all" | { include: string[] } | { exclude: string[] };
 }
+/** What an export took; the words for it belong to the reader's language. */
+export type ExportScope =
+  | { kind: "selected"; count: number }
+  | {
+      kind: "view";
+      id: string;
+      name: string;
+      systemDefined: boolean;
+      /** Plural name of the module when it was exported: names of built-in views contain it. */
+      plural: string;
+    };
+/**
+ * `dropped`: newer files needed the room. `missing`: the server no longer finds it. `erased`:
+ * records of the module were deleted for good after the file was written.
+ */
+export type ExportFileState = "none" | "stored" | "dropped" | "missing" | "erased";
 export interface ExportJob {
   id: string;
   module: TransferModule;
-  scope: string;
+  scope: ExportScope;
+  /** What was asked for, to ask for it again. */
+  request: Omit<ExportRequest, "module">;
   createdBy: Actor;
   createdAt: string;
-  status: "completed" | "failed";
+  status: "running" | "completed" | "failed";
   rowCount: number;
-  code?: string;
+  code?: "export_too_large" | TransferFailure;
+  file: ExportFileState;
   fileName: string;
 }
 export interface TransferService {
@@ -151,6 +179,10 @@ export interface TransferService {
     id: string,
   ): Promise<{ fileName: string; body: ReadableStream<Uint8Array> }>;
   sampleCsv(ctx: OrgContext, module: TransferModule): Promise<{ fileName: string; body: string }>;
+  /** Removes jobs and files whose days are over and files that belong to no job. */
+  clean(ctx: OrgContext): Promise<void>;
+  /** Records of these modules were deleted for good: files that may still hold them go too. */
+  eraseExportFiles(ctx: OrgContext, modules: readonly string[]): Promise<void>;
 }
 
 export type TransferAction = "read" | "export" | "create" | "update" | "delete";
@@ -223,4 +255,9 @@ export interface TransferDependencies {
   numberFormat?: (ctx: OrgContext) => FormatOptions | Promise<FormatOptions>;
   now?: () => Date;
   limits?: Partial<TransferLimits>;
+  /** Where jobs and export files are kept; omitted means the memory of this service. */
+  store?: TransferStore;
+  files?: ExportFiles;
+  /** Names of everybody who may appear in the history, former members too. */
+  userNames?: (ctx: OrgContext) => Promise<ReadonlyMap<string, string>>;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "../format";
 import { buildImportNotifyEmail } from "./notify-email";
 import type { ImportJob } from "./types";
 
@@ -71,5 +72,18 @@ describe("buildImportNotifyEmail", () => {
     const m = buildImportNotifyEmail(job({ fileName }), to, links);
     expect(m.subject).toBe(`Import completed: ${fileName}`);
     expect(m.text).toContain(`File: ${fileName}`);
+  });
+
+  it("writes to a Turkish reader in Turkish, with their names and clock", () => {
+    const m = buildImportNotifyEmail(job({ status: "completed_with_errors" }), to, links, {
+      locale: { language: "tr", moduleLabel: () => "Müşteri Adayları" },
+      format: formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT),
+    });
+    expect(m.subject).toBe("İçe aktarma hatalarla tamamlandı: leads.csv");
+    expect(m.text).toContain("Merhaba Ann,");
+    expect(m.text).toContain("Modül: Müşteri Adayları");
+    expect(m.text).toMatch(/Başlangıç: 22\.10\.2026/);
+    expect(m.text).toContain("Eklenen: 5");
+    expect(m.text).not.toMatch(/Created|Module|Started/);
   });
 });

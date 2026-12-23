@@ -116,6 +116,7 @@ function changedCollections(
     tallies,
     blueprints,
     blueprintRecords,
+    unitMarks,
     events,
     ...unknown
   } = after;
@@ -155,6 +156,7 @@ function changedCollections(
   add("assignment_tally", "", before?.tallies ?? NONE, tallies);
   add("blueprint", "", before?.blueprints ?? NONE, blueprints);
   add("blueprint_record", "", before?.blueprintRecords ?? NONE, blueprintRecords);
+  add("unit_mark", "", before?.unitMarks ?? NONE, unitMarks);
   add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
     add(
@@ -256,6 +258,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     tallies: new Map(),
     blueprints: new Map(),
     blueprintRecords: new Map(),
+    unitMarks: new Map(),
     events: new Map(),
   };
   const customization = new Map<string, StoredCustomization>();
@@ -276,6 +279,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const tallies = new Map<string, AssignmentTally>();
   const blueprints = new Map<string, StoredBlueprint>();
   const blueprintRecords = new Map<string, BlueprintMembership>();
+  const unitMarks = new Map<string, string>();
   for (const { kind, module, key, data } of entries) {
     const value = decodeValue(data);
     if (kind === "history") state.history.set(key, value as never);
@@ -300,6 +304,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "assignment_tally") tallies.set(key, value as AssignmentTally);
     else if (kind === "blueprint") blueprints.set(key, value as StoredBlueprint);
     else if (kind === "blueprint_record") blueprintRecords.set(key, value as BlueprintMembership);
+    else if (kind === "unit_mark") unitMarks.set(key, value as string);
     else if (kind === "event") state.events.set(key, value as never);
     else if (kind === "sequence") state.sequence = value as number;
     else {
@@ -346,6 +351,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     // Organizations from before blueprints get the samples too; a stored one wins.
     blueprints: withSamples(blueprints),
     blueprintRecords,
+    unitMarks,
     locking,
     locks,
   };

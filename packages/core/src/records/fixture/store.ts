@@ -85,6 +85,8 @@ export interface RecordState extends LockState {
   blueprints: ReadonlyMap<string, StoredBlueprint>;
   /** Records inside a blueprint, by `module:recordId`. */
   blueprintRecords: ReadonlyMap<string, BlueprintMembership>;
+  /** When a unit of `atomically` was stored, by the name it was given (`markUnit`). */
+  unitMarks: ReadonlyMap<string, string>;
   events: Map<string, PendingWrites>;
 }
 
@@ -317,6 +319,12 @@ export class FixtureStore {
   }
   set blueprintRecords(value) {
     this.current.blueprintRecords = value;
+  }
+  get unitMarks() {
+    return this.current.unitMarks;
+  }
+  set unitMarks(value) {
+    this.current.unitMarks = value;
   }
   get events() {
     return this.current.events;

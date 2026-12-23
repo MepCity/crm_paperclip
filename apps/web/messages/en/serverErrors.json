@@ -723,5 +723,6 @@
     "trustedDomainAdministratorsOnly": "Only administrators can see and change trusted domains.",
     "trustedDomainTooMany": "There can be at most {count} trusted domains.",
     "trustedDomainTaken": "This domain is already listed."
-  }
+  },
+  "0": "The file of this export is not kept any more."
 }

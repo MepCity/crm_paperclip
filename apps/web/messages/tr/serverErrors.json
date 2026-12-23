@@ -723,5 +723,6 @@
     "trustedDomainAdministratorsOnly": "Güvenilir alanları yalnızca yöneticiler görebilir ve değiştirebilir.",
     "trustedDomainTooMany": "En fazla {count} güvenilir alan olabilir.",
     "trustedDomainTaken": "Bu alan zaten listede."
-  }
+  },
+  "0": "Bu dışa aktarmanın dosyası artık saklanmıyor."
 }

@@ -29,6 +29,7 @@
     "./transfer/csv": "./src/transfer/csv.ts",
     "./transfer/xlsx": "./src/transfer/xlsx.ts",
     "./text": "./src/text/index.ts",
+    "./transfer/storage": "./src/transfer/storage.ts",
     "./transfer/types": "./src/transfer/types.ts",
     "./transfer/mapping": "./src/transfer/mapping.ts",
     "./testing": "./src/testing.ts",

@@ -714,7 +714,9 @@
       "value_cleared": "The value does not fit this field, so the field was left empty.",
       "threshold_exceeded": "The person has reached their assignment threshold in this module. The record was still given to them.",
       "owner_defaulted": "Owner not found; assigned to the importing user",
-      "unknown": "The row could not be processed."
+      "unknown": "The row could not be processed.",
+      "interrupted": "The server stopped while this was running. Nothing was saved; try again.",
+      "stopped": "An unexpected error ended this. Nothing was saved; try again."
     },
     "exportItem": {
       "Leads": "Export Leads",
@@ -768,7 +770,18 @@
     "createFieldsSubmit": "Create",
     "createFieldsFailed": "The fields could not be created: {reason}",
     "createFieldsDone": "{count, plural, one {# field created and mapped.} other {# fields created and mapped.}}",
-    "createFieldsNotAllowed": "Only users who may customize modules can create fields."
+    "createFieldsNotAllowed": "Only users who may customize modules can create fields.",
+    "statusRunning": "Running",
+    "exportAgain": "Export again",
+    "exportOptionsLoadError": "The views and fields of this module could not be loaded. Close this window and try again.",
+    "exportDataTitle": "Export Data",
+    "exportDataLimit": "You can export up to 200,000 records.",
+    "exportDataBackup": "To export all of your data, you need a",
+    "exportDataBackupLink": "data backup",
+    "startExport": "Start an Export",
+    "fileDropped": "The file was removed to make room for newer exports.",
+    "fileMissing": "The file is no longer on the server.",
+    "fileErased": "The file was removed because records of this module were permanently deleted."
   },
   "reminder": {
     "mailHint": "No mail account is connected: the reminder arrives as a pop-up, not by email.",

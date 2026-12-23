@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Select, SelectItem } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -35,7 +36,15 @@ export function ExportDialog(props: ExportDialogProps) {
   return (
     <DialogTrigger isOpen={props.open} onOpenChange={props.onOpenChange}>
       <Dialog title={title} aria-label={title}>
-        {({ close }) => <ExportForm {...props} close={close} />}
+        {({ close }) =>
+          props.state === "loading" ? (
+            <Skeleton variant="block" />
+          ) : props.state === "failed" ? (
+            <p role="alert">{t("records.transfer.exportOptionsLoadError")}</p>
+          ) : (
+            <ExportForm {...props} close={close} />
+          )
+        }
       </Dialog>
     </DialogTrigger>
   );
@@ -48,6 +57,7 @@ function ExportForm({
   defaultViewId,
   selectedIds,
   fields,
+  initialFields = "all",
   onExport,
   historyHref,
   onCompleted,
@@ -61,9 +71,17 @@ function ExportForm({
   ];
   const hasSelection = (selectedIds?.length ?? 0) > 0;
   const [viewId, setViewId] = useState(defaultViewId ?? views[0]?.id ?? "");
-  const [mode, setMode] = useState<FieldMode>("all");
-  const [included, setIncluded] = useState<string[]>([]);
-  const [excluded, setExcluded] = useState<string[]>([]);
+  // Fields that were removed since, or that the person may no longer see, are left out.
+  const known = (names: string[]) => names.filter((name) => fields.some((f) => f.apiName === name));
+  const [mode, setMode] = useState<FieldMode>(
+    initialFields === "all" ? "all" : "include" in initialFields ? "include" : "exclude",
+  );
+  const [included, setIncluded] = useState<string[]>(() =>
+    initialFields !== "all" && "include" in initialFields ? known(initialFields.include) : [],
+  );
+  const [excluded, setExcluded] = useState<string[]>(() =>
+    initialFields !== "all" && "exclude" in initialFields ? known(initialFields.exclude) : [],
+  );
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -8,7 +8,15 @@ import type { ExportDialogProps, ExportJob } from "./types";
 const job: ExportJob = {
   id: "e1",
   module: "Leads",
-  scope: "All Leads",
+  scope: {
+    kind: "view",
+    id: "all",
+    name: "All Leads",
+    systemDefined: true,
+    plural: "Leads",
+  },
+  request: { viewId: "all", fields: "all" },
+  file: "stored",
   createdBy: { id: "u", name: "U" },
   createdAt: "2026-10-15T00:00:00Z",
   status: "completed",
@@ -144,4 +152,57 @@ test("names the limit of a view, or that of a selection", () => {
   cleanup();
   setup({ selectedIds: ["1"] });
   expect(screen.getByText(/up to 500 selected records/)).toBeTruthy();
+});
+
+test("begins with the fields of an earlier export that still exist", async () => {
+  const user = userEvent.setup();
+  const onExport = vi.fn(async () => job);
+  render(
+    <ExportDialog
+      open
+      onOpenChange={() => {}}
+      module="Leads"
+      moduleLabel="Leads"
+      views={[{ id: "all", name: "All Leads" }]}
+      fields={[
+        { apiName: "Email", label: "Email" },
+        { apiName: "City", label: "City" },
+      ]}
+      initialFields={{ include: ["Email", "Removed"] }}
+      historyHref="/history"
+      onExport={onExport}
+      onCompleted={() => {}}
+    />,
+  );
+  expect(screen.getByText("1 of 200")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Export" }));
+  expect(onExport).toHaveBeenCalledWith({
+    module: "Leads",
+    fields: { include: ["Email"] },
+    viewId: "all",
+  });
+});
+
+test.each([
+  ["loading", "Loading"],
+  [
+    "failed",
+    "The views and fields of this module could not be loaded. Close this window and try again.",
+  ],
+] as const)("offers no export while its choices are %s", (state, text) => {
+  render(
+    <ExportDialog
+      open
+      onOpenChange={() => {}}
+      module="Leads"
+      moduleLabel="Leads"
+      views={[]}
+      fields={[]}
+      state={state}
+      historyHref="/history"
+      onExport={async () => job}
+    />,
+  );
+  expect(screen.getByText(text)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
 });

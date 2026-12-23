@@ -711,6 +711,8 @@ export type FixtureRecordService = RecordService &
       | "recordSegment"
       | "assignmentPermit"
       | "atomically"
+      | "markUnit"
+      | "unitStored"
       | "createView"
       | "updateView"
       | "deleteView"
@@ -752,6 +754,8 @@ export type AttachmentLifecycle = Omit<
 };
 const FIXTURE_SERVICE_SHAPE = {
   atomically: "call",
+  markUnit: "call",
+  unitStored: "call",
   convertLead: "call",
   convertQuoteToInvoice: "call",
   convertDocument: "call",
@@ -1793,6 +1797,7 @@ export function createFixtureRecordService(
     tallies: state.tallies,
     blueprints: state.blueprints,
     blueprintRecords: state.blueprintRecords,
+    unitMarks: state.unitMarks,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
@@ -1922,6 +1927,16 @@ export function createFixtureRecordService(
     });
   };
   const atomically = <T>(work: () => Promise<T>): Promise<T> => state.startUnit(work) ?? work();
+  const markUnit = async (key: string, days: number): Promise<void> => {
+    const at = clock().toISOString();
+    const oldest = new Date(Date.parse(at) - days * 86_400_000).toISOString();
+    await state.transact(() => {
+      state.unitMarks = new Map([...state.unitMarks].filter(([, time]) => time > oldest)).set(
+        key,
+        at,
+      );
+    });
+  };
   /**
    * The cascade deletes related records, so it needs what deleting them directly needs: no write
    * lock, no open approval and the deleter's delete right on each one. Any refusal stops the
@@ -3746,6 +3761,10 @@ export function createFixtureRecordService(
   };
   const service: FixtureRecordService = {
     atomically,
+    markUnit,
+    async unitStored(key) {
+      return state.unitMarks.has(key);
+    },
     convertLead,
     convertQuoteToInvoice: (id) => convertDocument("Quotes", id, "Invoices"),
     convertDocument,
