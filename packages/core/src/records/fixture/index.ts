@@ -4034,10 +4034,17 @@ export function createFixtureRecordService(
       assertCadenceCanAccess(module);
       const bundle = bundleFor(module);
       const acc = await accessFor();
-      const sort = viewFor(module, query.viewId, acc).sort ?? DEFAULT_LIST_SORT;
+      const { viewId } = query;
+      const sort =
+        (viewId === null ? undefined : viewFor(module, viewId, acc).sort) ?? DEFAULT_LIST_SORT;
       acc?.assertCriteria(module, undefined, sort);
       const now = clock();
-      const { read } = await listReader(module, query, true, now);
+      const { read } = await listReader(
+        module,
+        { ...query, viewId: viewId ?? "" },
+        viewId !== null,
+        now,
+      );
       const turn = turnTaker();
       const rows: RecordData[] = [];
       for (const record of storedInOrder(module)) {

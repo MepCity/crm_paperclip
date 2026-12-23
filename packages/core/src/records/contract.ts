@@ -233,11 +233,12 @@ export interface RecordViewReader {
   /**
    * The rows of a view, in its order, as they were when it was opened: later writes neither
    * repeat nor drop one. Other work of the process gets its turn in between. The rows are read,
-   * never changed.
+   * never changed. Null instead of a view: every record, also one that no view shows by itself,
+   * such as a converted lead.
    */
   openView(
     module: ModuleApiName,
-    query: Pick<ListQuery, "viewId" | "filters">,
+    query: Pick<ListQuery, "filters"> & { viewId: string | null },
   ): Promise<AsyncIterable<RecordData> & { total: number }>;
 }
 
