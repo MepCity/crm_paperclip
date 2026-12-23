@@ -4,6 +4,7 @@ import type { FieldDefinition, RecordData, RecordWriteOptions } from "../records
 import { criteriaRows } from "../records/criteria-pattern";
 import { validateCriteria } from "../records/fixture/query";
 import { assertUniqueFieldValues } from "../records/fixture/unique";
+import { PIPELINE_FIELD_ID } from "../records/pipelines";
 import { MAX_ROLLUP_CRITERIA, rollupFits, rollupSource } from "../records/rollup";
 import { subformColumns, subformRows } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
@@ -26,13 +27,16 @@ export interface SchemaRecordSource {
   usedBy?(apiName: string): readonly string[];
 }
 
+/** A field of the module, or a column of a subform, which has no identity of its own. */
+type StoredField = FieldDefinition & { id?: string };
+
 /**
  * Stored values must stay valid under changed constraints. `required` is no such constraint: it
  * binds later saves, so records without a value do not block it.
  */
 function assertStoredValuesFit(
-  before: { fields: readonly FieldDefinition[] },
-  after: { fields: readonly FieldDefinition[] },
+  before: { fields: readonly StoredField[] },
+  after: { fields: readonly StoredField[] },
   rows: readonly RecordData[],
 ): void {
   for (const field of after.fields) {
@@ -68,7 +72,8 @@ function assertStoredValuesFit(
       if (rows.some((row) => valuesOf(row).some((v) => typeof v === "string" && v.length > limit)))
         refuse("Stored values are longer than this limit.", "storedTooLong");
     }
-    if (field.picklist && previous?.picklist !== field.picklist) {
+    // Deals closed in a pipeline that is deleted keep its name; the service moves the others.
+    if (field.picklist && previous?.picklist !== field.picklist && field.id !== PIPELINE_FIELD_ID) {
       const offered = new Set(field.picklist.map((option) => option.storedValue));
       // Values that never were options (imports, open lists) are not lost by this change.
       const dropped = new Set(

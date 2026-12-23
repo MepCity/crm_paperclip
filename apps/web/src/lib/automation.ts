@@ -14,19 +14,16 @@ import type { WebformAutomation } from "@crm/core/webforms";
 
 import { jobQueue } from "@/server/automation/queue";
 import { activityAutomation } from "@/server/automation/records";
-import { getApprovals } from "./approvals";
+import { assertUnlockedForRules, getApprovals } from "./approvals";
 import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
-
-const NOBODY = "00000000-0000-0000-0000-000000000000";
 
 /** Records as rules see and change them: no access limits, but the approval lock holds. */
 const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
   const approvals = getApprovals();
   const lock: RecordWriteObserver["assertEditable"] = ({ module, ids, operation }) =>
-    // The rule acts for nobody: an administrator's or approver's right to edit is not its own.
-    approvals.assertEditable({ ...ctx, userId: NOBODY, role: "member" }, module, ids, operation);
+    assertUnlockedForRules(ctx, module, ids, operation);
   const service = createFixtureRecordService(ctx, {
     system: true,
     source: "automation",

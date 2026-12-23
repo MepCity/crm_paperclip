@@ -9,6 +9,7 @@ import type {
   CurrencyDefinition,
   CustomViewInput,
   FieldDefinition,
+  FieldDependency,
   FieldValue,
   LayoutRule,
   ListResult,
@@ -43,6 +44,7 @@ import type {
   WireCriteriaValue,
   WireCurrency,
   WireField,
+  WireFieldDependency,
   WireInfo,
   WireLayout,
   WireLayoutRule,
@@ -526,11 +528,31 @@ export function encodeLayout(metadata: ModuleMetadata & { layoutId?: string }): 
     ...(metadata.layoutRules?.length
       ? { layout_rules: metadata.layoutRules.map(encodeLayoutRule) }
       : {}),
+    ...(metadata.fieldDependencies?.length
+      ? { field_dependencies: metadata.fieldDependencies.map(encodeDependency) }
+      : {}),
   };
 }
 const encodeNames = (names: readonly string[]) => names.map((api_name) => ({ api_name }));
 const decodeNames = (fields: readonly { api_name: string }[]) =>
   fields.map((field) => field.api_name);
+const encodeDependency = (dependency: FieldDependency): WireFieldDependency => ({
+  parent: { api_name: dependency.parent },
+  child: { api_name: dependency.child },
+  values: Object.entries(dependency.values).map(([parent_value, child_values]) => ({
+    parent_value,
+    child_values: [...child_values],
+  })),
+  ...(dependency.ordered ? { ordered: true } : {}),
+});
+const decodeDependency = (dependency: WireFieldDependency): FieldDependency => ({
+  parent: dependency.parent.api_name,
+  child: dependency.child.api_name,
+  values: Object.fromEntries(
+    dependency.values.map(({ parent_value, child_values }) => [parent_value, child_values]),
+  ),
+  ...(dependency.ordered ? { ordered: true } : {}),
+});
 const encodeLayoutRule = (rule: LayoutRule): WireLayoutRule => ({
   id: rule.id,
   name: rule.name,
@@ -602,6 +624,9 @@ export function decodeModule(
       : {}),
     ...(layout.layout_rules?.length
       ? { layoutRules: layout.layout_rules.map(decodeLayoutRule) }
+      : {}),
+    ...(layout.field_dependencies?.length
+      ? { fieldDependencies: layout.field_dependencies.map(decodeDependency) }
       : {}),
   };
 }

@@ -125,12 +125,21 @@ export type WireLayoutRule = {
     set_mandatory_fields: readonly { api_name: string }[];
   }[];
 };
+export type WireFieldDependency = {
+  parent: { api_name: string };
+  child: { api_name: string };
+  /** A parent value that is not listed offers every value. */
+  values: readonly { parent_value: string; child_values: readonly string[] }[];
+  /** The child values come in the order listed. */
+  ordered?: true;
+};
 export type WireLayout = {
   id: string;
   default: true;
   /** The active rules of the module, for the forms; absent without any. */
   validation_rules?: readonly WireValidationRule[];
   layout_rules?: readonly WireLayoutRule[];
+  field_dependencies?: readonly WireFieldDependency[];
   sections: readonly {
     display_label: string;
     column_count: number;

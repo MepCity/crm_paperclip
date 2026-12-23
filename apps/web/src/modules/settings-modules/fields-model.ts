@@ -105,7 +105,13 @@ export const SIDEBAR_MODULES = [
 ];
 
 /** The pages of one module's configuration; the path below `/settings/modules/<module>`. */
-export type ModulePage = "layouts" | "layout-rules" | "validation-rules" | "fields" | "preferences";
+export type ModulePage =
+  | "layouts"
+  | "layout-rules"
+  | "validation-rules"
+  | "fields"
+  | "map-dependency"
+  | "preferences";
 
 /** A tab without a page is one the reference has and this CRM does not. */
 export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
@@ -114,7 +120,7 @@ export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
   { name: "Validation Rules", page: "validation-rules" },
   { name: "Fields", page: "fields" },
   { name: "Record Locking Configuration" },
-  { name: "Map Dependency Fields" },
+  { name: "Map Dependency Fields", page: "map-dependency" },
   { name: "Links" },
   { name: "Buttons" },
   { name: "Summary" },

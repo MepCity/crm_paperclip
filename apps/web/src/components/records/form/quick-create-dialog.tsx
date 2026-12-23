@@ -17,6 +17,7 @@ import { useCreateRecord, useUsers } from "@/lib/api/client/hooks";
 import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { useFormat } from "@/lib/format-context";
 import { useCurrentUserId } from "@/lib/preferences";
+import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { RecordFilesProvider } from "../files/record-files-context";
@@ -92,6 +93,7 @@ export function QuickCreateDialog({
   const userId = useCurrentUserId() ?? "";
   const create = useCreateRecord(module);
   const titleId = useId();
+  const dependent = useDependentFields(metadata);
   const saving = useRef(false);
   const [values, setValues] = useState<Record<string, FieldValue>>(() =>
     initialFormValues(offered, {
@@ -184,7 +186,7 @@ export function QuickCreateDialog({
             {fields.map((field) => (
               <div key={field.apiName}>
                 <FieldInput
-                  field={activeCurrencies(field, format)}
+                  field={dependent.offered(activeCurrencies(field, format), values)}
                   value={values[field.apiName] ?? null}
                   users={users.data?.map((user) => ({
                     id: user.userId,
@@ -193,8 +195,16 @@ export function QuickCreateDialog({
                   }))}
                   errorMessage={errors[field.apiName]}
                   onChange={(value) => {
-                    setValues((current) => ({ ...current, [field.apiName]: value }));
-                    setErrors(({ [field.apiName]: _cleared, ...rest }) => rest);
+                    const cleared = dependent.cleared(values, { [field.apiName]: value });
+                    setValues((current) => ({
+                      ...current,
+                      [field.apiName]: value,
+                      ...cleared.writes,
+                    }));
+                    setErrors(({ [field.apiName]: _cleared, ...rest }) => ({
+                      ...rest,
+                      ...cleared.notes,
+                    }));
                   }}
                 />
                 {field.dataType === "ownerlookup" && (

@@ -119,6 +119,24 @@ export interface LayoutRuleDefinition extends RuleStamp {
   active: boolean;
 }
 
+/** Child options by parent value. Stable field IDs; values are stored values. */
+export interface FieldDependencyDefinition extends RuleStamp {
+  id: string;
+  parent: string;
+  child: string;
+  values: Readonly<Record<string, readonly string[]>>;
+}
+
+/** One way deals go. The stored value is its first name and stays when it is renamed. */
+export interface PipelineDefinition extends RuleStamp {
+  id: string;
+  name: string;
+  storedValue: string;
+  isDefault: boolean;
+  /** Stored stage values in the order of this pipeline. */
+  stages: readonly string[];
+}
+
 export interface CustomizationSnapshot {
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   baselineVersion: string;
@@ -132,6 +150,9 @@ export interface CustomizationSnapshot {
   conversionMapping?: ConversionMapping;
   validationRules?: readonly ValidationRuleDefinition[];
   layoutRules?: readonly LayoutRuleDefinition[];
+  fieldDependencies?: readonly FieldDependencyDefinition[];
+  /** Deals only; empty until the first pipeline is made. */
+  pipelines?: readonly PipelineDefinition[];
 }
 
 export interface CustomizationPatch {
@@ -148,6 +169,9 @@ export interface CustomizationPatch {
   /** Replaces the whole list, like layouts. */
   validationRules?: readonly ValidationRuleDefinition[];
   layoutRules?: readonly LayoutRuleDefinition[];
+  fieldDependencies?: readonly FieldDependencyDefinition[];
+  /** Deals only; empty until the first pipeline is made. */
+  pipelines?: readonly PipelineDefinition[];
 }
 
 export interface EffectiveModuleDefinition {
@@ -167,6 +191,8 @@ export interface EffectiveModuleDefinition {
   /** Inactive rules included; empty without any. */
   validationRules: readonly ValidationRuleDefinition[];
   layoutRules: readonly LayoutRuleDefinition[];
+  fieldDependencies: readonly FieldDependencyDefinition[];
+  pipelines: readonly PipelineDefinition[];
   /** Engine intersection only. The authorization service must narrow this further. */
   capabilities: Readonly<Record<string, boolean>>;
 }

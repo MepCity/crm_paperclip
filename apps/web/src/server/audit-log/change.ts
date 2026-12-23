@@ -14,6 +14,7 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
   conversion_mapping: "modules_fields",
   validation_rules: "validation_rules",
   layout_rules: "layout_rules",
+  map_dependency: "map_dependency",
   tags: "tags",
   email_templates: "email_templates",
   webforms: "webforms",

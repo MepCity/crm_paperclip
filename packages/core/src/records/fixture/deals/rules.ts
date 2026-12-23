@@ -1,6 +1,7 @@
 import { errorText, ValidationError } from "../../../errors";
 import type { FieldValue, RecordData, RecordInput } from "../../contract";
 import { roundMoneyTwoDecimals } from "../../rounding";
+import type { FixtureHookContext } from "../hooks";
 import { calendarDays } from "./history";
 import { dealsPicklists } from "./picklists";
 
@@ -8,12 +9,23 @@ function probabilityProvided(input: RecordInput): boolean {
   return Object.hasOwn(input, "Probability") && input.Probability !== null;
 }
 
+export function expectedRevenue(
+  amount: FieldValue | undefined,
+  probability: FieldValue | undefined,
+): number | null {
+  return typeof amount === "number" && typeof probability === "number"
+    ? roundMoneyTwoDecimals((amount * probability) / 100)
+    : null;
+}
+
 export function applyDealRules(
   fields: Record<string, FieldValue>,
   input: RecordInput,
   previous?: Readonly<Record<string, FieldValue>>,
+  ctx?: Pick<FixtureHookContext, "fieldOptions">,
 ): void {
-  const stage = dealsPicklists.Stage?.find((option) => option.storedValue === fields.Stage);
+  const stages = ctx?.fieldOptions?.("Deals", "Stage") ?? dealsPicklists.Stage;
+  const stage = stages?.find((option) => option.storedValue === fields.Stage);
   if (!probabilityProvided(input) && (!previous || previous.Stage !== fields.Stage))
     fields.Probability = stage?.stage?.probability ?? 0;
   if (!probabilityProvided(input) && previous && previous.Stage === fields.Stage)
@@ -34,11 +46,7 @@ export function applyDealRules(
       throw new ValidationError({ Reason_For_Loss__s: ["Choose a closed lost stage first."] });
     fields.Reason_For_Loss__s = null;
   }
-  const revenue =
-    typeof fields.Amount === "number" && typeof fields.Probability === "number"
-      ? (fields.Amount * fields.Probability) / 100
-      : null;
-  fields.Expected_Revenue = revenue === null ? null : roundMoneyTwoDecimals(revenue);
+  fields.Expected_Revenue = expectedRevenue(fields.Amount, fields.Probability);
   if (!previous || previous.Stage !== fields.Stage)
     fields.Stage_Modified_Time = fields.Modified_Time ?? null;
 }

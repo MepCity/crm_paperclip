@@ -348,6 +348,10 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         : {}),
       ...(patch.validationRules !== undefined ? { validationRules: patch.validationRules } : {}),
       ...(patch.layoutRules !== undefined ? { layoutRules: patch.layoutRules } : {}),
+      ...(patch.fieldDependencies !== undefined
+        ? { fieldDependencies: patch.fieldDependencies }
+        : {}),
+      ...(patch.pipelines !== undefined ? { pipelines: patch.pipelines } : {}),
     };
     const effective = resolveEffectiveModule(baseline, candidate);
     for (const id of patch.renumber?.fieldIds ?? [])

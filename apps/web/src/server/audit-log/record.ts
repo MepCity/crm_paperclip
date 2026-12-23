@@ -18,7 +18,12 @@ export async function noteSettings(
   }
 }
 
-const CUSTOMIZED = new Set(["modules_fields", "validation_rules", "layout_rules"]);
+const CUSTOMIZED = new Set([
+  "modules_fields",
+  "validation_rules",
+  "layout_rules",
+  "map_dependency",
+]);
 
 /**
  * Prepares the audit entry of a settings request before its body is read; null for any other

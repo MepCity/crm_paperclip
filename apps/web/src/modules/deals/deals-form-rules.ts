@@ -1,4 +1,5 @@
 import type { FieldValue, ModuleMetadata } from "@crm/core/records";
+import { pipelinesOf } from "@crm/core/records/pipelines";
 import type { FormRules } from "@/components/records/form/form-model";
 
 export const DEALS_FORM_CREATE_TITLE = "Create Deal";
@@ -10,17 +11,21 @@ export const DEALS_FORM_PICKLIST_NONE = "-None-";
 
 /**
  * Builds creation default values for Deals:
- * Stage defaults to the first stage option in metadata picklist.
+ * Stage defaults to the first stage of the default pipeline, else the first of the picklist.
  * Probability defaults to that stage's metadata probability (PicklistOption.stage.probability).
  * Type and Lead Source default to "-None-".
  */
 export function buildDealsFormDefaults(metadata?: ModuleMetadata): Record<string, FieldValue> {
   const stageField = metadata?.fields.find((f) => f.apiName === "Stage");
-  const firstStage = stageField?.picklist?.[0];
+  const pipeline = metadata && pipelinesOf(metadata).find(({ isDefault }) => isDefault);
+  const firstStage =
+    stageField?.picklist?.find(({ storedValue }) => storedValue === pipeline?.stages[0]) ??
+    stageField?.picklist?.[0];
   const stage = firstStage ? firstStage.storedValue : DEALS_FORM_STAGE_DEFAULT;
   const probability = firstStage?.stage?.probability ?? DEALS_FORM_PROBABILITY_DEFAULT;
 
   return {
+    ...(pipeline ? { Pipeline: pipeline.value } : {}),
     Stage: stage,
     Probability: probability,
     Type: DEALS_FORM_PICKLIST_NONE,
@@ -70,7 +75,7 @@ export const dealsFormRules: FormRules = {
  * Spec column order for Deal Information (seven rows in two columns).
  * Row 1: Deal Owner (left) / Amount (right)
  * Row 2: Deal Name (left) / Closing Date (right)
- * Row 3: Account Name (left) / Stage (right), with Reason For Loss under Stage only while the
+ * Row 3: Account Name (left) / Stage (right; after Pipeline once there are pipelines), with Reason For Loss under Stage only while the
  *        record's stage is a lost category
  * Row 4: Type (left) / Probability (%) (right)
  * Row 5: Next Step (left) / Expected Revenue (right)
@@ -82,6 +87,7 @@ export const DEALS_FORM_INFORMATION_COLUMNS = [
   [
     "Amount",
     "Closing_Date",
+    "Pipeline",
     "Stage",
     DEALS_FORM_REASON_FOR_LOSS,
     "Probability",

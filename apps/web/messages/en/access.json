@@ -398,6 +398,8 @@
       "modules_fields": "Modules and Fields",
       "validation_rules": "Validation Rules",
       "layout_rules": "Layout Rules",
+      "map_dependency": "Map Dependency Fields",
+      "pipelines": "Pipelines",
       "tags": "Tags",
       "email_templates": "Email Templates",
       "webforms": "Webforms",

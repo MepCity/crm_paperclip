@@ -159,6 +159,9 @@ export const GET = exemptRoute(
           ...f,
           dataType: def?.dataType ?? "text",
           picklistOptions: def?.picklistOptions ?? null,
+          ...(def?.dependsOn
+            ? { dependsOn: { parent: def.dependsOn.parent, values: def.dependsOn.values } }
+            : {}),
         };
       });
 
