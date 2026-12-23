@@ -492,6 +492,7 @@ describe("operation routes", () => {
           operations.create,
           operations.update,
           operations.delete,
+          operations.deletePreview,
           operations.massDelete,
           operations.massUpdate,
           operations.changeOwner,
@@ -902,6 +903,27 @@ describe("operation routes", () => {
     expect((await call(operations.record, a, { module: "Contacts", recordId: id })).status).toBe(
       404,
     );
+  });
+  it("counts the related records of a delete and takes them along", async () => {
+    const records = getRecordService(a.ctx);
+    const account = await records.create("Accounts", { Account_Name: "Tree Account" });
+    const contact = await records.create("Contacts", {
+      Last_Name: "Tree Contact",
+      Account_Name: { module: "Accounts", id: account.id },
+    });
+    const preview = await call(operations.deletePreview, a, {
+      module: "Accounts",
+      body: { ids: [account.id] },
+    });
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toEqual({ related: [{ module: "Contacts", count: 1 }] });
+    const deleted = await call(operations.delete, a, {
+      module: "Accounts",
+      recordId: account.id,
+    });
+    expect(deleted.status).toBe(200);
+    const read = await call(operations.record, a, { module: "Contacts", recordId: contact.id });
+    expect(read.status).toBe(404);
   });
   it("runs Accounts create, list, read, update and delete handlers", async () => {
     const create = await call(operations.create, a, {
