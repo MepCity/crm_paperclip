@@ -1,12 +1,21 @@
+import { isInAudience } from "../audience/model";
 import { ForbiddenError } from "../errors";
 import { actingManager, territoriesAbove } from "../records/territories";
-import { MANAGED_SYSTEM_FIELDS, type ModuleApiName } from "./catalogue";
+import { MANAGED_SYSTEM_FIELDS, type ModuleApiName, type ProfilePermissions } from "./catalogue";
 import { descendantRoleIds, resolveGroupUsers } from "./groups";
+import {
+  opensModule,
+  TEAM_ACTIONS,
+  type TeamAction,
+  type TeamModuleAccess,
+  type TeamProfile,
+} from "./team-model";
 import {
   ACCESS_LEVELS,
   type AccessData,
   type AccessLevel,
   type AccessSnapshot,
+  type AccessTeamModuleRow,
   type AccessTerritoryRow,
   type DefaultAccess,
   type FieldAccessMode,
@@ -91,6 +100,21 @@ export function ownerLevels(
   return snapshot.ownerLevels.get(module) ?? new Map();
 }
 
+/** A team module the person does not open: not even their own records are reached through it. */
+export function isClosedTeamModule(
+  snapshot: Pick<AccessSnapshot, "profileKind" | "teamModules">,
+  module: string,
+): boolean {
+  const team = snapshot.teamModules?.get(module);
+  return team !== undefined && !team.requests && !opensModule(team.profile);
+}
+
+/** The team modules a person does not open, for lists that keep a module name with each row. */
+export const closedTeamModules = (snapshot: AccessSnapshot): string[] =>
+  [...(snapshot.teamModules?.keys() ?? [])].filter((module) =>
+    isClosedTeamModule(snapshot, module),
+  );
+
 /**
  * 4.3 Record access level: the maximum of view-all/modify-all, ownership, hierarchy/peers/rules
  * and the module default. Child modules pass the parent's level through {@link childRecordLevel}.
@@ -103,6 +127,7 @@ export function recordLevel(
   territoryIds: readonly string[] = [],
 ): AccessLevel {
   if (snapshot.profileKind === "administrator") return "read_write_delete";
+  if (isClosedTeamModule(snapshot, module)) return "none";
   const admin = snapshot.permissions.admin;
   const m = module as ModuleApiName;
   if (admin.modifyAllRecords.includes(m)) return "read_write_delete";
@@ -150,6 +175,7 @@ export function visibleOwnerIds(
   operation: RecordOperation = "read",
 ): { all: true } | { all: false; owners: string[] } {
   if (snapshot.profileKind === "administrator") return { all: true };
+  if (isClosedTeamModule(snapshot, module)) return { all: false, owners: [] };
   const admin = snapshot.permissions.admin;
   const m = module as ModuleApiName;
   if (admin.modifyAllRecords.includes(m)) return { all: true };
@@ -286,7 +312,7 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
 
   const territories = territoryRights(data);
 
-  return {
+  return withTeamModules(data, {
     orgId: data.orgId,
     userId: data.userId,
     version: data.version,
@@ -306,5 +332,141 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
     ),
     managesRoles: subordinateRoles.size > 0,
     ...territories,
+  });
+}
+
+const RECORD_LEVEL: Record<TeamProfile, AccessLevel> = {
+  administrator: "read_write_delete",
+  manager: "read_write_delete",
+  member: "read",
+  participant: "none",
+  requester: "none",
+};
+
+/** Organization administrators keep everything; notes and files show once a profile has them. */
+function teamPlace(
+  { profile, profiles, teamspace }: AccessTeamModuleRow,
+  person: AccessSnapshot,
+): TeamModuleAccess {
+  if (person.profileKind === "administrator") {
+    const used = new Set(Object.values(profiles).flatMap(({ actions }) => actions));
+    return {
+      profile: "administrator",
+      actions: new Set(
+        TEAM_ACTIONS.filter((action) => !/^(notes|attachments)/.test(action) || used.has(action)),
+      ),
+    };
+  }
+  // Requesters are people from anywhere in the organization; the others work in the teamspace.
+  const inside =
+    profile === "requester" || teamspace.everyone || isInAudience(person, teamspace.subjects);
+  if (!profile || !inside) return { profile: null, actions: new Set() };
+  return { profile, actions: new Set(profiles[profile].actions) };
+}
+
+const LISTED = [
+  "massUpdate",
+  "massDelete",
+  "changeOwner",
+  "findAndMerge",
+  "printView",
+  "lock",
+] as const;
+
+/** The rights of a profile with those in team modules replaced by what the modules say. */
+function teamPermissions(
+  permissions: ProfilePermissions,
+  teams: ReadonlyMap<string, TeamModuleAccess>,
+): ProfilePermissions {
+  const list = (names: readonly ModuleApiName[], action?: TeamAction) => [
+    ...names.filter((name) => !teams.has(name)),
+    ...[...teams].flatMap(([name, { profile, actions }]) =>
+      action && opensModule(profile) && actions.has(action) ? [name as ModuleApiName] : [],
+    ),
+  ];
+  const modules = Object.fromEntries(
+    Object.entries(permissions.modules).filter(([name]) => !teams.has(name)),
+  ) as ProfilePermissions["modules"];
+  for (const [name, { profile, actions }] of teams)
+    if (opensModule(profile))
+      modules[name as ModuleApiName] = {
+        view: true,
+        create: actions.has("create"),
+        edit: actions.has("edit"),
+        delete: actions.has("delete"),
+      };
+  const { tools, email, admin } = permissions;
+  return {
+    ...permissions,
+    modules,
+    importModules: list(permissions.importModules, "import"),
+    exportModules: list(permissions.exportModules, "export"),
+    email: {
+      send: list(email.send, "sendEmail"),
+      mass: list(email.mass, "sendEmail"),
+      delete: list(email.delete),
+    },
+    tools: {
+      ...tools,
+      ...Object.fromEntries(LISTED.map((name) => [name, list(tools[name], name)])),
+      massTransfer: list(tools.massTransfer, "changeOwner"),
+      share: list(tools.share),
+      convert: list(tools.convert),
+      enrollInCadence: list(tools.enrollInCadence),
+    },
+    admin: {
+      ...admin,
+      viewAllRecords: list(admin.viewAllRecords),
+      modifyAllRecords: list(admin.modifyAllRecords),
+    },
+  };
+}
+
+/**
+ * Puts the rights of every team module in place of whatever the profile, the role hierarchy, the
+ * defaults and the sharing rules say about it (ADR 0046). Everything that decides about records
+ * reads the snapshot, so this is the one place where team modules differ.
+ */
+function withTeamModules(data: AccessData, person: AccessSnapshot): AccessSnapshot {
+  if (!data.teamModules?.length) return person;
+  const teamModules = new Map(data.teamModules.map((row) => [row.module, teamPlace(row, person)]));
+  if (person.profileKind === "administrator") return { ...person, teamModules };
+  const fieldAccess = new Map(person.fieldAccess);
+  const ownerLevels = new Map(person.ownerLevels);
+  const defaults = new Map(person.defaults);
+  for (const { module, profiles } of data.teamModules) {
+    const profile = teamModules.get(module)?.profile ?? null;
+    fieldAccess.delete(module);
+    if (profile) fieldAccess.set(module, new Map(Object.entries(profiles[profile].fields)));
+    ownerLevels.set(module, new Map());
+    defaults.set(module, profile ? RECORD_LEVEL[profile] : "none");
+  }
+  return {
+    ...person,
+    permissions: teamPermissions(person.permissions, teamModules),
+    fieldAccess,
+    ownerLevels,
+    defaults,
+    teamModules,
+  };
+}
+
+/**
+ * The access of somebody who looks at their own requests in one team module: they make records and
+ * read the ones they made, nothing else. Null for anybody who is no requester there.
+ */
+export function requestAccess(snapshot: AccessSnapshot, module: string): AccessSnapshot | null {
+  const team = snapshot.teamModules?.get(module);
+  if (snapshot.profileKind === "administrator" || team?.profile !== "requester") return null;
+  return {
+    ...snapshot,
+    permissions: {
+      ...snapshot.permissions,
+      modules: {
+        ...snapshot.permissions.modules,
+        [module]: { view: true, create: team.actions.has("create"), edit: false, delete: false },
+      },
+    },
+    teamModules: new Map(snapshot.teamModules).set(module, { ...team, requests: true }),
   };
 }

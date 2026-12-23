@@ -71,7 +71,13 @@ export function toClientPermissions(
       manageCompliance: admin || p.admin.manageCompliance,
       manageMotivator: admin || p.admin.manageMotivator,
       manageTeamspace: admin || p.admin.manageTeamspace,
+      createTeamModule: admin || p.admin.createTeamModule,
     },
     onlyListSubordinates: !admin && p.tools.onlyListSubordinates,
+    teamModules: Object.fromEntries(
+      [...(snapshot.teamModules ?? [])].flatMap(([name, { profile }]) =>
+        profile ? [[name, profile]] : [],
+      ),
+    ),
   };
 }

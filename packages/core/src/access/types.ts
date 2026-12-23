@@ -1,4 +1,6 @@
+import type { AudienceSubject } from "../audience/model";
 import type { ProfilePermissions } from "./catalogue";
+import type { TeamModuleAccess, TeamProfile, TeamProfiles } from "./team-model";
 
 /** Record access level, totally ordered: none < read < read_write < read_write_delete. */
 export type AccessLevel = "none" | "read" | "read_write" | "read_write_delete";
@@ -66,6 +68,15 @@ export type AccessTerritoryRow = {
   permission: "read" | "read_write_delete";
 };
 
+/** One team module with the place of the viewer in it (ADR 0046). */
+export type AccessTeamModuleRow = {
+  module: string;
+  profile: TeamProfile | null;
+  profiles: TeamProfiles;
+  /** Who the teamspace of the module is for. */
+  teamspace: { everyone: boolean; subjects: readonly AudienceSubject[] };
+};
+
 /** Raw rows of one organisation: the input of the pure snapshot builder. */
 export type AccessData = {
   orgId: string;
@@ -80,6 +91,8 @@ export type AccessData = {
   rules: readonly AccessSharingRuleRow[];
   /** Absent or empty while the organisation does not use territories. */
   territories?: readonly AccessTerritoryRow[];
+  /** Every team module of the organisation, also those the viewer has no part in. */
+  teamModules?: readonly AccessTeamModuleRow[];
 };
 
 /** Everything the engine needs to decide for one user in one organisation (ADR 0017 §5). */
@@ -109,6 +122,8 @@ export type AccessSnapshot = {
   territoryLevels?: ReadonlyMap<string, AccessLevel>;
   /** Territories whose records the viewer may put in and take out by hand. */
   managedTerritoryIds?: ReadonlySet<string>;
+  /** The team modules of the organisation; in them only this decides (ADR 0046). */
+  teamModules?: ReadonlyMap<string, TeamModuleAccess>;
 };
 
 /** The permission payload sent to the browser (ADR 0017 §8). No record data. */
@@ -151,6 +166,9 @@ export type ClientPermissions = {
     manageCompliance: boolean;
     manageMotivator: boolean;
     manageTeamspace: boolean;
+    createTeamModule: boolean;
   };
   onlyListSubordinates: boolean;
+  /** The viewer's profile in each team module they have a part in. */
+  teamModules?: Record<string, TeamProfile>;
 };

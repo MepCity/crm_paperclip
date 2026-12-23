@@ -273,6 +273,8 @@ export const homePageTableContracts: readonly TableContract[] = [
 export const teamspaceTableContracts: readonly TableContract[] = [
   { name: "teamspaces", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "teamspace_users", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "team_modules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "team_module_members", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 export const kioskTableContracts: readonly TableContract[] = [
