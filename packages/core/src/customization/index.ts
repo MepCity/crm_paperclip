@@ -5,7 +5,7 @@ export { ADDABLE_FIELD_TYPES } from "./field-types";
 export { CustomizationConflictError, InMemoryCustomizationAdapter } from "./memory";
 export { REFUSAL_TEXTS, refusal } from "./refusals";
 export { resolveEffectiveModule, viewWithApiNames } from "./resolver";
-export { CustomizationService } from "./service";
+export { CustomizationService, type FieldUse } from "./service";
 export type {
   BaselineField,
   ConversionMapping,

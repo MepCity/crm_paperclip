@@ -71,6 +71,7 @@ export const REFUSAL_TEXTS = {
   ruleConditions: "Complete the conditions of the rule.",
   ruleConditionLimit: "A rule can have at most {max} conditions.",
   ruleLimit: "A module can have at most {max} of these rules.",
+  fieldInUse: "The field is used by: {uses}. Remove it there first.",
   usedElsewhere: "The field is still used elsewhere.",
   mappingMisfit: "The lead field chosen for {field} does not fit.",
   viewNameMissing: "Enter a custom view name.",

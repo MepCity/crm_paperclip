@@ -26,6 +26,14 @@ import type {
   RuleStamp,
 } from "./types";
 
+/** Something outside the field itself that names it, such as a report or a workflow rule. */
+export interface FieldUse {
+  kind: string;
+  name: string;
+  /** Module of the thing, where it is another one or the thing has no name. */
+  module?: string;
+}
+
 interface Stamp {
   by: string;
   at: string;
@@ -100,6 +108,8 @@ export class CustomizationService {
     private readonly access?: AccessLoader,
     /** Refuses a name another module is shown with; without it only given names are compared. */
     private readonly assertNamesFree?: (module: string, names: ModuleNamePair) => void,
+    /** Everything that names a field; without it only the module definitions are checked. */
+    private readonly usesOf?: (module: string, fieldId: string) => Promise<readonly FieldUse[]>,
   ) {
     this.context = { ...context };
     this.mayCustomize = context.role === "admin";
@@ -147,6 +157,12 @@ export class CustomizationService {
     this.assertAllowed();
     const current = await this.metadata.readEffective(this.context.orgId, module);
     return { revision: schemaRevision(current), dependencies: current.fieldDependencies };
+  }
+
+  /** What has to be changed before the field can be deleted. */
+  async fieldUses(module: string, fieldId: string): Promise<readonly FieldUse[]> {
+    this.assertAllowed();
+    return (await this.usesOf?.(module, fieldId)) ?? [];
   }
 
   /** A mapping copies a value only between fields that can hold the same kind of value. */
@@ -280,10 +296,19 @@ export class CustomizationService {
         if (command.renumber) renumber(command.fieldId);
         targetIds.push(command.fieldId);
         break;
-      case "field.retire":
+      case "field.retire": {
+        const uses = await this.fieldUses(module, command.fieldId);
+        if (uses.length)
+          throw refusal(
+            current.fields.find(({ id }) => id === command.fieldId)?.apiName ?? "field",
+            `Used by ${uses.map(({ kind, name }) => `${kind} "${name}"`).join(", ")}.`,
+            "fieldInUse",
+            { uses: uses.map(({ name, module: owner }) => name || owner).join(", ") },
+          );
         patch.retireFields = [command.fieldId];
         targetIds.push(command.fieldId);
         break;
+      }
       case "field.restore":
         patch.restoreFields = [command.fieldId];
         guard = () => {
