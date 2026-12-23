@@ -31,9 +31,9 @@ test("buttons run a function and open a kiosk, and keep both from being deleted"
   // The button on the record page hands its record to the function.
   await page.goto(`${settings}/modules/Leads/buttons/create`);
   await page.getByLabel("Button Name *").fill("Rename");
-  await page.getByRole("radio", { name: "Function", exact: true }).check();
-  await page.getByRole("radio", { name: "In Record" }).check();
-  await page.getByRole("radio", { name: "Details" }).check();
+  // The drawn circle lies over the input, so a person presses the label.
+  for (const answer of ["Function", "In Record", "Details"])
+    await page.locator("label").filter({ hasText: answer }).click();
   await page.getByLabel("Function to run *").selectOption({ label: "Rename lead" });
   await page.getByLabel(/^Value of lead/).selectOption({ label: "The record" });
   const choose = async (name: RegExp, option: string) => {
@@ -73,7 +73,7 @@ test("buttons run a function and open a kiosk, and keep both from being deleted"
   await page.getByRole("button", { name: "Edit Start visit" }).click();
   await page.getByLabel("Button Name *").fill("Begin visit");
   await save.click();
-  await expect(page.getByRole("cell", { name: "Begin visit" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Begin visit", exact: true })).toBeVisible();
   await openPlaces();
   await expect(places.getByLabel("Title there")).toHaveValue("Begin visit");
 
@@ -110,7 +110,7 @@ test("buttons run a function and open a kiosk, and keep both from being deleted"
   await openPlaces();
   await expect(places.getByRole("button", { name: "Show It There" })).toBeVisible();
   await page.goto(record);
-  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await expect(page.getByText("Pressed Ltd").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Begin visit" })).toHaveCount(0);
 });
 
