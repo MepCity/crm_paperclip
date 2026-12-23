@@ -222,6 +222,8 @@ describe("record routes apply record-level access", () => {
     journey: "",
     submission: "",
     template: "",
+    link: "",
+    button: "",
     owner: "",
   };
   const missing: Target = {
@@ -235,6 +237,8 @@ describe("record routes apply record-level access", () => {
     journey: "",
     submission: "",
     template: "",
+    link: "",
+    button: "",
     owner: "",
   };
 
