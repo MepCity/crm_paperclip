@@ -76,44 +76,96 @@ function startsWith(bytes: Uint8Array, signature: number[]): boolean {
   return signature.every((value, index) => bytes[index] === value);
 }
 
-/** Checks the first bytes against the signature of the allowed kind. Text is checked while streaming. */
-export function checkSignature(kind: Kind, head: Uint8Array): void {
-  const ok =
-    kind === "pdf"
-      ? startsWith(head, [0x25, 0x50, 0x44, 0x46, 0x2d])
-      : kind === "png"
-        ? startsWith(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-        : kind === "jpeg"
-          ? startsWith(head, [0xff, 0xd8, 0xff])
-          : kind === "gif"
-            ? startsWith(head, [0x47, 0x49, 0x46, 0x38]) &&
-              (head[4] === 0x37 || head[4] === 0x39) &&
-              head[5] === 0x61
-            : kind === "text"
-              ? true
-              : startsWith(head, [0x50, 0x4b, 0x03, 0x04]);
-  if (!ok) throw new FilePolicyError("malformed", "File content does not match its type");
+const ZIP = [0x50, 0x4b, 0x03, 0x04];
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+function hasSignature(kind: Exclude<Kind, "text">, head: Uint8Array): boolean {
+  switch (kind) {
+    case "pdf":
+      return startsWith(head, [0x25, 0x50, 0x44, 0x46, 0x2d]);
+    case "png":
+      return startsWith(head, PNG);
+    case "jpeg":
+      return startsWith(head, [0xff, 0xd8, 0xff]);
+    case "gif":
+      return (
+        startsWith(head, [0x47, 0x49, 0x46, 0x38]) &&
+        (head[4] === 0x37 || head[4] === 0x39) &&
+        head[5] === 0x61
+      );
+    default:
+      return startsWith(head, ZIP);
+  }
 }
 
-/** Incremental UTF-8 text validator (no NUL bytes, no invalid sequences). */
+/** Checks the first bytes against the signature of the allowed kind. Text is checked while streaming. */
+export function checkSignature(kind: Kind, head: Uint8Array): void {
+  if (kind !== "text" && !hasSignature(kind, head))
+    throw new FilePolicyError("malformed", "File content does not match its type");
+}
+
+/** Bytes no Windows-1254 text holds: control characters and the codes the code page leaves out. */
+const NOT_SINGLE_BYTE_TEXT = new Set([
+  ...Array.from({ length: 0x20 }, (_, code) => code).filter(
+    (code) => ![0x09, 0x0a, 0x0c, 0x0d].includes(code),
+  ),
+  ...[0x7f, 0x81, 0x8d, 0x8e, 0x8f, 0x90, 0x9d, 0x9e],
+]);
+
+/** What a file that is not UTF-8 may still be known as: another type, or UTF-16 text. */
+const isOtherContent = (head: Uint8Array) =>
+  (["pdf", "png", "jpeg", "gif", "docx"] as const).some((kind) => hasSignature(kind, head)) ||
+  startsWith(head, [0xff, 0xfe]) ||
+  startsWith(head, [0xfe, 0xff]);
+
+/**
+ * Incremental text validator. Text is UTF-8, or Windows-1254 as spreadsheets and editors on a
+ * Turkish system save it. Almost any bytes can be read in a single-byte code page, so a file that
+ * is not UTF-8 is refused when it holds a byte no text has or begins like another type.
+ */
 export function createTextValidator(): { write(chunk: Uint8Array): void; end(): void } {
   const decoder = new TextDecoder("utf-8", { fatal: true });
-  const fail = () => new FilePolicyError("malformed", "File is not valid UTF-8 text");
+  const fail = () => new FilePolicyError("malformed", "File is not text");
+  let head = new Uint8Array(0);
+  let utf8 = true;
+  /** A complete character beyond ASCII was read as UTF-8. */
+  let sawUtf8 = false;
+  let singleByte = true;
+  const leaveUtf8 = () => {
+    utf8 = false;
+    if (!singleByte || (head.length >= SIGNATURE_BYTES && isOtherContent(head))) throw fail();
+  };
   return {
     write(chunk) {
       if (chunk.includes(0)) throw fail();
-      try {
-        decoder.decode(chunk, { stream: true });
-      } catch {
-        throw fail();
+      if (head.length < SIGNATURE_BYTES) {
+        const rest = chunk.subarray(0, SIGNATURE_BYTES - head.length);
+        const merged = new Uint8Array(head.length + rest.length);
+        merged.set(head);
+        merged.set(rest, head.length);
+        head = merged;
       }
+      if (singleByte) singleByte = !chunk.some((byte) => NOT_SINGLE_BYTE_TEXT.has(byte));
+      if (utf8) {
+        try {
+          if (/[^\0-\x7f]/.test(decoder.decode(chunk, { stream: true }))) sawUtf8 = true;
+        } catch {
+          leaveUtf8();
+        }
+      } else if (!singleByte) throw fail();
     },
     end() {
-      try {
-        decoder.decode();
-      } catch {
-        throw fail();
+      if (utf8) {
+        try {
+          decoder.decode();
+          return;
+        } catch {
+          // UTF-8 text cut inside its last character is a damaged file, not another encoding.
+          if (sawUtf8) throw fail();
+          leaveUtf8();
+        }
       }
+      if (isOtherContent(head)) throw fail();
     },
   };
 }

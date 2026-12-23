@@ -234,13 +234,33 @@ describe("DocumentsScreen", () => {
       { ...(await port.getDetails("d1")), id: "t1", name: "notes.txt" } as DocumentItem,
     ];
     port.readContent = async () =>
-      ({ size: 5, slice: () => ({ text: async () => markup }) }) as never;
+      ({
+        size: 5,
+        slice: () => ({ arrayBuffer: async () => new TextEncoder().encode(markup).buffer }),
+      }) as never;
     show();
     await user.type(await screen.findByRole("searchbox", { name: "Search" }), "notes");
     await user.click(await screen.findByRole("button", { name: "notes.txt" }));
     const dialog = await screen.findByRole("dialog", { name: "notes.txt" });
     expect(await within(dialog).findByText(markup)).toBeTruthy();
     expect(dialog.querySelector("img")).toBeNull();
+  });
+
+  it("previews a Windows-1254 file with its Turkish letters", async () => {
+    const user = userEvent.setup();
+    port.search = async () => [
+      { ...(await port.getDetails("d1")), id: "t2", name: "liste.csv" } as DocumentItem,
+    ];
+    const bytes = new Uint8Array([
+      0xde, 0x61, 0x68, 0x69, 0x6e, 0x3b, 0xdd, 0x7a, 0x6d, 0x69, 0x72,
+    ]);
+    port.readContent = async () =>
+      ({ size: bytes.length, slice: () => ({ arrayBuffer: async () => bytes.buffer }) }) as never;
+    show();
+    await user.type(await screen.findByRole("searchbox", { name: "Search" }), "liste");
+    await user.click(await screen.findByRole("button", { name: "liste.csv" }));
+    const dialog = await screen.findByRole("dialog", { name: "liste.csv" });
+    expect(await within(dialog).findByText("Şahin;İzmir")).toBeTruthy();
   });
 
   it("says when a folder is missing or cannot be loaded, without old rows", async () => {

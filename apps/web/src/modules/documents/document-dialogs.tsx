@@ -1,5 +1,6 @@
 "use client";
 
+import { decodeTextFile } from "@crm/core/text";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
@@ -372,8 +373,9 @@ export function PreviewDialog({
       .readContent(item)
       .then(async (blob) => {
         if (target.kind === "text") {
-          const text = await blob.slice(0, TEXT_PREVIEW_BYTES).text();
-          if (live) setLoaded({ text, cut: blob.size > TEXT_PREVIEW_BYTES });
+          const cut = blob.size > TEXT_PREVIEW_BYTES;
+          const bytes = new Uint8Array(await blob.slice(0, TEXT_PREVIEW_BYTES).arrayBuffer());
+          if (live) setLoaded({ text: decodeTextFile(bytes, { cut }), cut });
           return;
         }
         if (!live) return;
