@@ -105,9 +105,12 @@
   color: var(--color-text-strong);
 }
 
+/* Two columns of the measured width; they narrow with the window, and stack when a column could no
+   longer hold its label and a value. The page itself never scrolls sideways. */
 .detail-two-column {
   display: grid;
-  grid-template-columns: var(--size-detail-column-width) var(--size-detail-column-width);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  max-width: calc(2 * var(--size-detail-column-width));
 }
 
 .detail-column {
@@ -213,9 +216,7 @@
 
 .detail-details-card--rail-hidden .detail-two-column,
 .detail-details-card[data-detail-rail="hidden"] .detail-two-column {
-  grid-template-columns:
-    var(--size-detail-column-width-rail-hidden)
-    var(--size-detail-column-width-rail-hidden);
+  max-width: calc(2 * var(--size-detail-column-width-rail-hidden));
 }
 
 .detail-details-card--rail-hidden,

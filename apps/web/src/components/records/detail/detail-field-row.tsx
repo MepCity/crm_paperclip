@@ -163,7 +163,11 @@ export function DetailFieldRow({
               />
             )}
             {(suffix ?? valueSuffix) && !isFieldValueEmpty(field, value) ? (
-              <span className="detail-field-value" data-field-suffix style={{ whiteSpace: "pre" }}>
+              <span
+                className="detail-field-value"
+                data-field-suffix
+                style={{ whiteSpace: "pre-wrap" }}
+              >
                 {` ${moduleSuffixLabel((suffix ?? valueSuffix ?? "").trimStart(), recordLabel)}`}
               </span>
             ) : null}

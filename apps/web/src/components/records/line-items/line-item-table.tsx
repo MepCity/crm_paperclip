@@ -32,49 +32,51 @@ export function LineItemTable({ title, items, totals }: LineItemTableProps) {
   const adapter = useMetadataDisplayAdapter();
   return (
     <div className="line-items line-items--readonly" data-testid="line-item-table">
-      <table className="line-items__table" aria-label={adapter.getLayoutSectionLabel("", title)}>
-        <thead>
-          <tr>
-            <th className="line-items__col-serial">{t("recordUi.lineItems.serialNumber")}</th>
-            <th className="line-items__col-product">{t("records.print.productName")}</th>
-            <th className="line-items__num">{t("records.print.quantity")}</th>
-            <th className="line-items__num">
-              {t("records.print.listPrice")} {unit}
-            </th>
-            <th className="line-items__num">
-              {t("records.convert.amount")} {unit}
-            </th>
-            <th className="line-items__num">
-              {t("records.print.discount")} {unit}
-            </th>
-            <th className="line-items__num">
-              {t("records.print.tax")} {unit}
-            </th>
-            <th className="line-items__num">
-              {t("records.print.total")} {unit}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item, index) => (
-            <tr key={String(item.id ?? index)}>
-              <td className="line-items__col-serial">
-                {String(item.Sequence_Number ?? index + 1)}
-              </td>
-              <td className="line-items__col-product">
-                {(item.Product_Name as { name?: string } | null)?.name ?? ""}
-              </td>
-              <td className="line-items__num">{formatNumberInput(num(item.Quantity), format)}</td>
-              {/* Money shows the currency's two decimals, as in lists and print; the stored price keeps its precision. */}
-              <td className="line-items__num">{formatMoney(num(item.List_Price), format)}</td>
-              <td className="line-items__num">{formatMoney(num(item.Total), format)}</td>
-              <td className="line-items__num">{formatMoney(num(item.Discount), format)}</td>
-              <td className="line-items__num">{formatMoney(num(item.Tax), format)}</td>
-              <td className="line-items__num">{formatMoney(num(item.Net_Total), format)}</td>
+      <div className="line-items__scroll">
+        <table className="line-items__table" aria-label={adapter.getLayoutSectionLabel("", title)}>
+          <thead>
+            <tr>
+              <th className="line-items__col-serial">{t("recordUi.lineItems.serialNumber")}</th>
+              <th className="line-items__col-product">{t("records.print.productName")}</th>
+              <th className="line-items__num">{t("records.print.quantity")}</th>
+              <th className="line-items__num">
+                {t("records.print.listPrice")} {unit}
+              </th>
+              <th className="line-items__num">
+                {t("records.convert.amount")} {unit}
+              </th>
+              <th className="line-items__num">
+                {t("records.print.discount")} {unit}
+              </th>
+              <th className="line-items__num">
+                {t("records.print.tax")} {unit}
+              </th>
+              <th className="line-items__num">
+                {t("records.print.total")} {unit}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((item, index) => (
+              <tr key={String(item.id ?? index)}>
+                <td className="line-items__col-serial">
+                  {String(item.Sequence_Number ?? index + 1)}
+                </td>
+                <td className="line-items__col-product">
+                  {(item.Product_Name as { name?: string } | null)?.name ?? ""}
+                </td>
+                <td className="line-items__num">{formatNumberInput(num(item.Quantity), format)}</td>
+                {/* Money shows the currency's two decimals, as in lists and print; the stored price keeps its precision. */}
+                <td className="line-items__num">{formatMoney(num(item.List_Price), format)}</td>
+                <td className="line-items__num">{formatMoney(num(item.Total), format)}</td>
+                <td className="line-items__num">{formatMoney(num(item.Discount), format)}</td>
+                <td className="line-items__num">{formatMoney(num(item.Tax), format)}</td>
+                <td className="line-items__num">{formatMoney(num(item.Net_Total), format)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <dl className="line-items__totals" aria-label={t("recordUi.lineItems.totals")}>
         <div>
           <dt>

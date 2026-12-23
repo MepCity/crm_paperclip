@@ -362,7 +362,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
         </div>
       ) : subtabs && subtabs.length > 0 ? (
         <div>
-          <div className="flex items-center justify-between gap-4 border-b border-panel-border pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-panel-border pt-2">
             <div role="tablist" className="flex gap-4">
               {subtabs.map((tab) => {
                 const tabLater = resolveLaterModule(moduleKey);
