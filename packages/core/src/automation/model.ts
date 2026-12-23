@@ -312,10 +312,12 @@ export type RunTrigger =
   | "note"
   | "date"
   /** A blueprint transition; its actions belong to no rule. */
-  | "transition";
+  | "transition"
+  /** The save button of a wizard; as above. */
+  | "wizard";
 export interface AutomationRun {
   id: string;
-  /** Null for the actions of a blueprint; `ruleName` is the blueprint then. */
+  /** Null for the actions of a blueprint or a wizard; `ruleName` is its name then. */
   ruleId: string | null;
   ruleName: string;
   module: string;

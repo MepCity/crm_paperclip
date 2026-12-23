@@ -17,6 +17,15 @@ describe("request language", () => {
     expect(await requestLanguage()).toBe("en");
     expect(read).not.toHaveBeenCalled();
   });
+  it("follows the default language of the server without a saved preference", async () => {
+    vi.stubEnv("CRM_DEFAULT_LANGUAGE", undefined);
+    session.mockResolvedValue({ user: { id: "first" } });
+    read.mockResolvedValue(undefined);
+    expect(await requestLanguage()).toBe("tr");
+    read.mockResolvedValue("en");
+    expect(await requestLanguage()).toBe("en");
+    vi.unstubAllEnvs();
+  });
   it("does not share resolved preferences across users or requests", async () => {
     session
       .mockResolvedValueOnce({ user: { id: "first" } })

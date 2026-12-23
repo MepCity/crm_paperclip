@@ -26,6 +26,7 @@ import settingsEn from "../../messages/en/settings.json" with { type: "json" };
 import setupEn from "../../messages/en/setup.json" with { type: "json" };
 import shellEn from "../../messages/en/shell.json" with { type: "json" };
 import thresholdsEn from "../../messages/en/thresholds.json" with { type: "json" };
+import wizardsEn from "../../messages/en/wizards.json" with { type: "json" };
 import workEn from "../../messages/en/work.json" with { type: "json" };
 import accessTr from "../../messages/tr/access.json" with { type: "json" };
 import appTr from "../../messages/tr/app.json" with { type: "json" };
@@ -54,6 +55,7 @@ import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
 import setupTr from "../../messages/tr/setup.json" with { type: "json" };
 import shellTr from "../../messages/tr/shell.json" with { type: "json" };
 import thresholdsTr from "../../messages/tr/thresholds.json" with { type: "json" };
+import wizardsTr from "../../messages/tr/wizards.json" with { type: "json" };
 import workTr from "../../messages/tr/work.json" with { type: "json" };
 import type { UiLanguage } from "./resolve-language";
 
@@ -81,6 +83,7 @@ export const english = {
   crm: crmEn,
   commerce: commerceEn,
   app: appEn,
+  wizards: wizardsEn,
   work: workEn,
   serverErrors: serverErrorsEn,
   recordTools: recordToolsEn,
@@ -111,6 +114,7 @@ export const turkish = {
   crm: crmTr,
   commerce: commerceTr,
   app: appTr,
+  wizards: wizardsTr,
   work: workTr,
   serverErrors: serverErrorsTr,
   recordTools: recordToolsTr,

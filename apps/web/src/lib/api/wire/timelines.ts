@@ -6,6 +6,7 @@ import type {
   JsonObject,
   RecordHistoryEvent,
   RecordHistoryPage,
+  SubformRowChange,
 } from "@crm/core/records";
 import { invalid, object } from "./codec";
 
@@ -261,6 +262,8 @@ export type WireTimelineEvent = {
     field_label: string;
     data_type: string;
     _value: { old: string | null; new: string | null };
+    /** What happened to the rows of a subform. */
+    rows?: readonly SubformRowChange[];
   }[];
   automation: null;
   extension: null;
@@ -340,6 +343,7 @@ export function encodeTimelineEvent(event: RecordHistoryEvent): WireTimelineEven
       field_label: change.label,
       data_type: change.percent ? "percent" : change.dataType,
       _value: { old: change.oldDisplay, new: change.newDisplay },
+      ...(change.rows ? { rows: change.rows } : {}),
     })),
     automation: null,
     extension: null,
@@ -409,6 +413,7 @@ export function decodeTimelinesPage(body: WireTimelinesResponse | null): RecordH
           new: change._value.new,
           oldDisplay: change._value.old,
           newDisplay: change._value.new,
+          ...(change.rows ? { rows: change.rows } : {}),
         })),
         payload: item.event_details,
       };

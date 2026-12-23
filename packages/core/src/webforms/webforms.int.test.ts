@@ -857,9 +857,12 @@ describe("webforms backend integration", () => {
     const service = createWebformService();
     const eligible = await service.getEligibleFields(ctx, "Leads");
     const own = everyField.filter((field) => eligible.some((e) => e.apiName === field.apiName));
-    // Links to records and people, and values given by the system, are not for visitors.
+    // Links to records and people, files and values given by the system are not for visitors.
     expect(everyField.filter((field) => !own.includes(field)).map((f) => f.apiName)).toEqual([
       "Product",
+      "Partners",
+      "Photos",
+      "Papers",
       "Engineer",
       "Number",
       "Total",

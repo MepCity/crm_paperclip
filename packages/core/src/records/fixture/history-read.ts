@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { errorText, NotFoundError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
-import type { FieldValue } from "../contract";
+import type { FieldValue, ModuleRecordReference } from "../contract";
 import type { HistoryChange, RecordHistoryEvent, RecordHistoryService } from "../history";
 import type { RecordHistoryStore } from "../history-store";
+import { isMultiLookup, linkedRefs } from "../multi-lookup";
+import { RESTRICTED_NAME, RESTRICTED_PREFIX } from "../restricted";
 
 export interface FixtureHistoryPermissions {
   canReadRecord?: (module: string, recordId: string) => boolean;
@@ -59,6 +61,20 @@ export function fixtureHistoryReader(
     )
       return canRead(value.module, value.id);
     return true;
+  };
+  /** A list of linked records tells how many there were, and the names of those one may open. */
+  const projectLinks = (change: HistoryChange): HistoryChange => {
+    if (!isMultiLookup(change)) return change;
+    const shown = (value: FieldValue) =>
+      linkedRefs(value).map((ref, row) =>
+        canRead(ref.module, ref.id)
+          ? ref
+          : { module: ref.module, id: `${RESTRICTED_PREFIX}${row}`, name: RESTRICTED_NAME },
+      );
+    const text = (refs: readonly ModuleRecordReference[]) =>
+      refs.length ? refs.map((ref) => ref.name ?? ref.id).join(", ") : null;
+    const [old, next] = [shown(change.old), shown(change.new)];
+    return { ...change, old, new: next, oldDisplay: text(old), newDisplay: text(next) };
   };
   const visibleChange = (event: RecordHistoryEvent, change: HistoryChange) =>
     (permissions.canReadField?.(event.subject.module, change.apiName) ?? true) &&
@@ -145,7 +161,9 @@ export function fixtureHistoryReader(
             : canRead(event.subject.module, event.subject.recordId))
         )
           continue;
-        const changes = event.changes.filter((change) => visibleChange(event, change));
+        const changes = event.changes
+          .filter((change) => visibleChange(event, change))
+          .map(projectLinks);
         if (event.kind === "fields_updated" && changes.length === 0) continue;
         // Identity/payload snapshots may derive from hidden fields. Only the typed field
         // snapshots are exposed for direct CRUD until kind-specific readers are supplied.

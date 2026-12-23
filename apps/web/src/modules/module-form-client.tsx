@@ -7,12 +7,19 @@ import { RecordFormScreen } from "@/components/records/form/record-form-screen";
 import { SelectUserDialog } from "@/components/records/form/select-user-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useHomeCurrency } from "@/lib/api/client/hooks";
-import { moduleCreatePath, moduleListDefaultPath, moduleRecordPath } from "@/lib/crm-paths";
+import {
+  moduleCreatePath,
+  moduleListDefaultPath,
+  moduleRecordEditPath,
+  moduleRecordPath,
+  withSearchParams,
+} from "@/lib/crm-paths";
 import {
   consumeRecordCreatePrefill,
   readRecordCreatePrefill,
 } from "@/lib/records/record-create-prefill";
 import { readRecordListContext } from "@/lib/records/record-list-context";
+import type { WizardUse } from "@/server/wizards";
 import { resolveModuleScreenByApiName } from "./registry";
 import type { ModuleScreenDefinition } from "./types";
 import "./module-form-page.css";
@@ -24,6 +31,7 @@ export function ModuleFormClient({
   recordId,
   cloneSourceId,
   createPrefill,
+  wizards,
 }: {
   orgSlug: string;
   definition: ModuleScreenDefinition;
@@ -31,6 +39,7 @@ export function ModuleFormClient({
   recordId?: string;
   cloneSourceId?: string;
   createPrefill?: Readonly<Record<string, FieldValue>>;
+  wizards?: WizardUse;
 }) {
   const moduleApiName = definition.apiName;
   const router = useRouter();
@@ -48,7 +57,8 @@ export function ModuleFormClient({
     },
   );
   // Read from the router, not the window: during a client navigation the window URL lags behind.
-  const intentName = useSearchParams().get("intent");
+  const searchParams = useSearchParams();
+  const intentName = searchParams.get("intent");
   const [editIntent] = useState(() =>
     recordId && intentName ? definition.form.editIntents?.[intentName] : undefined,
   );
@@ -91,6 +101,7 @@ export function ModuleFormClient({
           profileImageIcon: definition.form.profileImageIcon,
           createPrefill: hasPrefill ? prefill : undefined,
           editIntent,
+          wizards,
           currencyPrefix: homeCurrency.data?.symbol,
           paths: {
             detail: (id, targetModule) => {
@@ -112,6 +123,18 @@ export function ModuleFormClient({
               return `${moduleCreatePath(orgSlug, targetDef?.tab ?? targetModule)}${query ? `?${query}` : ""}`;
             },
             cancel: defaultCancel,
+            wizard: (choice) => {
+              // What the page was opened with stays; a draft belongs to the wizard that is left.
+              const query = new URLSearchParams(searchParams);
+              query.delete("draft");
+              query.set("wizard", choice);
+              return withSearchParams(
+                recordId
+                  ? moduleRecordEditPath(orgSlug, definition.tab, recordId)
+                  : moduleCreatePath(orgSlug, definition.tab),
+                query,
+              );
+            },
           },
           navigate: (path) => {
             const destination =

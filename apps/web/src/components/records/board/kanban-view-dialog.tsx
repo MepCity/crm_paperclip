@@ -9,7 +9,15 @@ import { useModule, useSaveKanbanView } from "@/lib/api/client/hooks";
 import { KanbanSettingsDialog } from "./kanban-settings-dialog";
 
 const NUMERIC_TYPES = new Set(["currency", "integer", "double", "bigint"]);
-const HIDDEN_CARD_TYPES = new Set(["textarea", "multiselectpicklist", "subform", "profileimage"]);
+const HIDDEN_CARD_TYPES = new Set([
+  "textarea",
+  "multiselectpicklist",
+  "multiselectlookup",
+  "subform",
+  "imageupload",
+  "fileupload",
+  "profileimage",
+]);
 
 /** Fields a board can be categorized by: dropping a card writes the field, so it must be writable. */
 export const kanbanGroupFields = (fields: readonly FieldDefinition[]) =>

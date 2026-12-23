@@ -24,7 +24,7 @@ function crc32(bytes: Uint8Array): number {
 }
 
 /** Stored (uncompressed) archive: every spreadsheet program reads it and it needs no library. */
-function zip(files: readonly { name: string; text: string }[]): Uint8Array {
+export function zip(files: readonly { name: string; text: string }[]): Uint8Array {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
   const directory: Uint8Array[] = [];

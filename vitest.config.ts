@@ -10,6 +10,9 @@ const exclude = ["**/node_modules/**", "**/.next/**", "**/e2e/**"];
 // starts a worker per core and the machine stalls. Override with MEP_TEST_WORKERS.
 const maxWorkers = Number(process.env.MEP_TEST_WORKERS ?? 2);
 
+// Tests read the English interface unless they set the language themselves.
+const env = { CRM_DEFAULT_LANGUAGE: "en" };
+
 export default defineConfig({
   test: {
     maxWorkers,
@@ -17,6 +20,7 @@ export default defineConfig({
       {
         test: {
           name: "unit",
+          env,
           alias: { "@": path.resolve(__dirname, "./apps/web/src") },
           include: ["{apps,packages,scripts}/**/*.test.ts"],
           exclude: [...exclude, "**/*.int.test.ts"],
@@ -25,6 +29,7 @@ export default defineConfig({
       {
         test: {
           name: "component",
+          env,
           include: ["apps/web/**/*.test.tsx"],
           exclude,
           environment: "jsdom",
@@ -39,6 +44,7 @@ export default defineConfig({
       {
         test: {
           name: "integration",
+          env,
           alias: { "@": path.resolve(__dirname, "./apps/web/src") },
           include: ["{apps,packages,scripts}/**/*.int.test.ts"],
           exclude,

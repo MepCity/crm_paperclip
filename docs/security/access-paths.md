@@ -59,7 +59,8 @@ All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]
 | `v9/[module]/[recordId]/timelines` GET | timeline / history | S | `getRecordHistoryService` (`apps/web/src/lib/records.ts:25`) |
 | `v9/settings/custom_views` GET, POST; `[viewId]` GET, PATCH, DELETE | list/create/update/delete shared views | S (create/patch/delete are **not** admin-checked server-side) | `records.getView…` |
 | `v9/settings/kanban_views` GET, POST; `[viewId]` GET, PUT | kanban views | S | `records.*Kanban*` |
-| `v2.2/work_queues` POST; `[viewId]` PUT, DELETE; `[viewId]/counts` GET; `preferences` PUT | own and shared work queue views, their counts, personal choices | S + owner or administrator to change, `manageViews` to share; private views of others answer 404 | `apps/web/src/server/work-queues.ts`; rows and counts go through the viewer's own `records.list`/`count`, after the module's `view` permission |
+| `v2.2/work_queues` POST; `[viewId]` PUT, DELETE; `[viewId]/counts` GET; `preferences` PUT | own and shared work queue views, their counts, personal choices; a queue is based on a list view, a date field or criteria and is checked against the rights of its maker, then read with those of the reader, who never receives the conditions of a queue they cannot change | S + owner or administrator to change, `manageViews` to share; private views of others answer 404 | `apps/web/src/server/work-queues.ts`; rows and counts go through the viewer's own `records.list`/`count`, after the module's `view` permission |
+| `v2.2/split_views` GET, POST; `[viewId]` PUT, DELETE; `default` PUT | split views of a module list and the one each person opens first | S + the module's `view` permission; `manageViews` to make one, and owner or administrator to change or delete it; views not shared with the reader answer 404 | `apps/web/src/server/split-views.ts`; columns, fields and conditions hidden from the reader are taken out; rows, counts and charts are ordinary `records.list`/`count`/`summarize` reads |
 
 ### 2.3 Tags and recycle bin — 8 handlers
 `tagsBinRoute` builds `createFixtureRecordService(ctx)` per call (`apps/web/src/server/tags-bin/route.ts:31`). All S only.
@@ -82,6 +83,8 @@ All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]
 ### 2.5 Attachments — 2 handlers (4 methods)
 `attachmentRoute()` (`apps/web/src/server/attachments/wrapper.ts`) -> `handleAttachmentRequest` (`apps/web/src/server/attachments/http.ts`); lifecycle is `createFixtureAttachmentLifecycle(ctx)`; blobs `LocalDiskBlobStore`. Guard S only.
 `v2.2/[module]/[recordId]/Attachments` GET (list), POST (upload); `.../Attachments/[attachmentId]` GET (download), DELETE. The host record is loaded through `getRecordService(ctx)` only to assert existence.
+
+`v2.2/[module]/actions/upload_file` POST stores a file for an image or file field (create or edit on the module, field visible and writable); `v2.2/[module]/[recordId]/files/[fileId]` GET answers a file that a visible field of a readable record holds (`apps/web/src/server/record-files.ts`). A record can only take a file it already holds, one its writer uploaded, or one of the record it is cloned, merged or converted from.
 
 ### 2.6 Customization / settings — 5 handlers
 Through `operationRoute`; writes call `getCustomizationService(ctx)` which enforces admin.

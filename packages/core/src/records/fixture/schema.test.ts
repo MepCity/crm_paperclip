@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { InMemorySchemaCoordinator, schemaRevision } from "../../customization/coordinator";
 import { InMemoryCustomizationAdapter } from "../../customization/memory";
 import type { CustomizationField, ModuleBaseline } from "../../customization/types";
@@ -249,6 +249,8 @@ describe("schema coordinated fixture records", () => {
         },
       },
     );
+    // The conversion is now waiting for the members.
+    await vi.waitFor(() => expect(release).toBeDefined());
     await t.add("Contacts");
     release?.([t.ctx.userId]);
     await expect(pending).rejects.toBeInstanceOf(SchemaStaleError);

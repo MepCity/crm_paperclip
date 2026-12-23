@@ -18,6 +18,7 @@ export function FormulaEditor({
   fields,
   text,
   decimals,
+  inRow = false,
 }: {
   module: string;
   draft: FieldDraft;
@@ -25,6 +26,8 @@ export function FormulaEditor({
   fields: readonly CustomizationField[];
   text: (key: string, values?: Record<string, string | number>) => string;
   decimals: ReactNode;
+  /** A column of a subform, which follows its record. */
+  inRow?: boolean;
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
@@ -146,14 +149,16 @@ export function FormulaEditor({
           </label>
         ))}
       </fieldset>
-      <label className="flex items-center gap-2 text-sm text-text">
-        <input
-          type="checkbox"
-          checked={draft.autoRefresh}
-          onChange={(event) => onChange({ autoRefresh: event.target.checked })}
-        />
-        {text("autoRefresh")}
-      </label>
+      {inRow ? null : (
+        <label className="flex items-center gap-2 text-sm text-text">
+          <input
+            type="checkbox"
+            checked={draft.autoRefresh}
+            onChange={(event) => onChange({ autoRefresh: event.target.checked })}
+          />
+          {text("autoRefresh")}
+        </label>
+      )}
     </div>
   );
 }

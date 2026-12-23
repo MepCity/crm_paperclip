@@ -18,7 +18,7 @@ const paths = {
   merge: moduleRecordMergePath,
 };
 
-/** The record page of any module, for its own address and for the Split presentation of a list. */
+/** The record page of any module. */
 export function ModuleRecordDetail({
   definition,
   orgSlug,

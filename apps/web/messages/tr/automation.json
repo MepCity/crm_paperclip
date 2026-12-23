@@ -184,7 +184,8 @@
     "delete": "Kayıt silindi",
     "note": "Not eklendi",
     "date": "Tarih geldi",
-    "transition": "Şema geçişi"
+    "transition": "Şema geçişi",
+    "wizard": "Sihirbaz"
   },
   "runStatus": {
     "scheduled": "Zamanlandı",

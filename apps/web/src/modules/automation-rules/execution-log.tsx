@@ -25,11 +25,14 @@ export function ExecutionLog({
   orgSlug,
   ruleId,
   initial,
+  reload,
 }: {
   orgSlug: string;
   /** Null lists what followed the transitions of blueprints. */
   ruleId: string | null;
   initial: readonly AutomationRun[];
+  /** Reads the log again when it is neither of the two above. */
+  reload?: () => Promise<RunsResult>;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -48,9 +51,11 @@ export function ExecutionLog({
           isPending={loading}
           onPress={async () => {
             setLoading(true);
-            const next = await (ruleId
-              ? loadRuns(orgSlug, ruleId)
-              : loadBlueprintRuns(orgSlug)
+            const next = await (reload
+              ? reload()
+              : ruleId
+                ? loadRuns(orgSlug, ruleId)
+                : loadBlueprintRuns(orgSlug)
             ).catch((): RunsResult => ({ ok: false, code: "error" }));
             setLoading(false);
             setResult(next);

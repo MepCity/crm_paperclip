@@ -122,6 +122,7 @@ describe("SetupScreen", () => {
       "Cadences",
       "Functions",
       "Schedules",
+      "Translations",
     ]) {
       expect(screen.queryByRole("link", { name })).toBeNull();
       expect(screen.getByText(name).title).toBe("Your profile does not allow opening this page.");

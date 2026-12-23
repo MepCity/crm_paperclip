@@ -302,6 +302,7 @@ export function ActionList({
   choices,
   deleting,
   functions = true,
+  only = KINDS,
   onChange,
 }: {
   label: string;
@@ -310,11 +311,14 @@ export function ActionList({
   deleting: boolean;
   /** Blueprints cannot run functions. */
   functions?: boolean;
+  /** Offers these kinds alone. */
+  only?: readonly RuleAction["kind"][];
   onChange: (actions: ActionDraft[]) => void;
 }) {
   const t = useUiTranslations();
   const kinds = KINDS.filter(
     (kind) =>
+      only.includes(kind) &&
       (!deleting || AFTER_DELETE.includes(kind)) &&
       (kind !== "function" || (functions && choices.functions !== undefined)) &&
       (kind !== "create_task" || taskParentField(choices.module) !== undefined),

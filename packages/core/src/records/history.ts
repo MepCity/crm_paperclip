@@ -1,4 +1,5 @@
 import type { FieldDataType, FieldValue, JsonObject } from "./contract";
+import type { SubformRowChange } from "./subform";
 
 export type HistorySource =
   | "manual"
@@ -42,6 +43,8 @@ export interface HistoryChange {
   percent?: true;
   old: FieldValue;
   new: FieldValue;
+  /** Rows of a subform that were added, taken out, changed or moved; then the values are empty. */
+  rows?: readonly SubformRowChange[];
   oldDisplay: string | null;
   newDisplay: string | null;
 }
