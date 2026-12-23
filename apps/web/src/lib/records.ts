@@ -1,6 +1,7 @@
 import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot, listRoleNames } from "@crm/core/access";
 import { activityWriteObserver } from "@crm/core/activity-automation";
+import { uploadedRecordFiles } from "@crm/core/attachments";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
 import { portalContactDeleteObserver } from "@crm/core/portals";
@@ -80,6 +81,7 @@ export function getRecordService(
     schema: getCustomizationCoordinator(),
     access: async () => blueprint?.access ?? getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
+    uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     writeObserver: recordWriteObserver(ctx, undefined, rules),
   });

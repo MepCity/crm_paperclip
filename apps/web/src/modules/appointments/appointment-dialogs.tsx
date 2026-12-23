@@ -15,6 +15,7 @@ import { TextArea } from "@/components/ui/text-area";
 import { toast } from "@/components/ui/toast";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecord, useUpdateRecord } from "@/lib/api/client/hooks";
 import { ActionDialog } from "./action-dialog";
 import { BookingTimes } from "./booking-times";
@@ -65,6 +66,7 @@ export function ReasonFields({
   disabled: boolean;
 }) {
   const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
   const reasonError = errors[`${prefix}_Reason`];
   const noteError = errors[`${prefix}_Note`];
   return (
@@ -81,9 +83,10 @@ export function ReasonFields({
         onChange={onReason}
         options={CHANGE_REASONS.map((value) => ({
           value,
-          label: t(
-            value === "By Customer" ? "commerce.booking.byCustomer" : "commerce.booking.byTeam",
-          ),
+          label: display.getPicklistOptionLabel(APPOINTMENTS, `${prefix}_Reason`, {
+            storedValue: value,
+            displayValue: value,
+          }),
         }))}
       />
       <TextArea

@@ -2,7 +2,7 @@
 
 import type { FieldDefinition } from "@crm/core/records";
 import { foldCase } from "@crm/core/text";
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,6 +17,10 @@ export interface ManageColumnsDialogProps {
   allFields: readonly FieldDefinition[];
   selectedColumns: readonly string[];
   onSave: (columns: string[]) => void;
+  /** Refuses to save without a column. */
+  requireOne?: boolean;
+  /** Another choice that belongs to the save. */
+  extra?: ReactNode;
 }
 
 export function ManageColumnsDialog({
@@ -26,6 +30,8 @@ export function ManageColumnsDialog({
   allFields,
   selectedColumns,
   onSave,
+  requireOne = false,
+  extra,
 }: ManageColumnsDialogProps) {
   const t = useUiTranslations();
   const titleId = useId();
@@ -124,11 +130,17 @@ export function ManageColumnsDialog({
             )}
           </fieldset>
 
+          {extra}
+
           <div className="flex justify-end gap-3 pt-2 border-t border-border">
             <Button variant="secondary" onPress={onClose}>
               {t("common.actions.cancel")}
             </Button>
-            <Button variant="primary" onPress={handleSave}>
+            <Button
+              variant="primary"
+              isDisabled={requireOne && draft.length === 0}
+              onPress={handleSave}
+            >
               {t("common.actions.save")}
             </Button>
           </div>

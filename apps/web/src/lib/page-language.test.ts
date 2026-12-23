@@ -1,13 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const request = vi.hoisted(() => ({
-  accept: "en-US",
   cookie: undefined as string | undefined,
   session: null as unknown,
   set: vi.fn(),
 }));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "accept-language": request.accept }),
   cookies: async () => ({
     get: () => (request.cookie ? { value: request.cookie } : undefined),
     set: request.set,
@@ -20,22 +18,22 @@ import { chooseLanguageAction } from "@/components/auth/language-action";
 import { pageLanguage } from "./page-language";
 
 beforeEach(() => {
-  Object.assign(request, { accept: "en-US", cookie: undefined, session: null });
+  vi.unstubAllEnvs();
+  Object.assign(request, { cookie: undefined, session: null });
   request.set.mockReset();
   vi.stubEnv("DATABASE_URL", "postgres://a@127.0.0.1/b");
   vi.stubEnv("APP_SECRET", "x".repeat(32));
 });
 
-it("follows the choice, then the browser; a signed-in user has a saved language", async () => {
-  request.accept = "tr-TR";
+it("follows the choice, then the default; a signed-in user has a saved language", async () => {
+  expect(await pageLanguage()).toBe("en");
+  vi.stubEnv("CRM_DEFAULT_LANGUAGE", undefined);
+  // An English browser does not change the default.
   expect(await pageLanguage()).toBe("tr");
   request.cookie = "en";
   expect(await pageLanguage()).toBe("en");
-  request.cookie = "tr";
-  request.accept = "en";
-  expect(await pageLanguage()).toBe("tr");
   request.cookie = "xx";
-  expect(await pageLanguage()).toBe("en");
+  expect(await pageLanguage()).toBe("tr");
   request.cookie = "tr";
   request.session = { user: {} };
   expect(await pageLanguage()).toBe("en");

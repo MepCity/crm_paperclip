@@ -25,6 +25,22 @@ over the built-in definitions. ADR 0011 describes the model, ADR 0020 how it is 
   bounds formulas; `records/rollup.ts` says what a rollup can add up. A rollup never builds on
   another one, so modules cannot wait for each other's results. The coordinator refuses to delete
   or change a field of another module that a rollup uses.
+- A multi-select lookup (`records/multi-lookup.ts`) keeps a list of references in the record that has
+  the field. The other module needs no field: `relatedLabel` titles the related list that its
+  record pages get, and a change made there edits the record that keeps the list. A link to a
+  record in the recycle bin is not shown and comes back with it.
+- A subform (`records/subform.ts`) keeps a list of rows in the record that has it, so they are saved
+  and undone with the record. `subform.columns` are checked and shown like fields. Rows nobody
+  filled in are dropped; a fixed subform has the same rows in every record. What adds rows up is a
+  rollup summary with `subform: true`, and only that can be filtered, listed and used in rules. A
+  column that is taken out stays in the rows unseen, and its name is not given out again. Product
+  lines of documents are of the same data type but have no `subform`.
+- An image or file field (`records/files.ts`) keeps the id, name, size and type of each file in the
+  record; the bytes are a content blob behind a `record_files` row. A write only names ids:
+  `records/fixture/files.ts` accepts one that the record holds, that its writer uploaded, or that the
+  record it is cloned, merged or converted from holds, and fills in the rest itself. Records share a
+  file, so none is deleted on a write: `attachments/record-files.ts` looks now and then for files that
+  no record, also in the recycle bin, has held for a day.
 - A system-required field stays required, a system-owned field stays read-only and a built-in
   length can only be made shorter. A required field has to be placed in the layout.
 - One default layout per module. Array positions are the order of sections, columns and fields. A

@@ -2,7 +2,7 @@ import type { RecordData } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import type { RecordAccess } from "@/lib/access";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -10,9 +10,10 @@ import { DEFAULT_FORMAT } from "@/lib/locale";
 import { render } from "@/test/render";
 import { SheetView } from "./sheet-view";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 afterEach(cleanup);
 
-async function setup(org: string, access?: RecordAccess) {
+async function setup(org: string, access?: RecordAccess, more: string[] = []) {
   const ctx = {
     orgId: `sheet-${org}`,
     orgSlug: "sheet",
@@ -23,12 +24,13 @@ async function setup(org: string, access?: RecordAccess) {
   const fixture = createFixtureRecordService(ctx, { listMemberIds: async () => [ctx.userId] });
   const service = createClientRecordService(fixture, { listUsers: async () => [] });
   const metadata = await fixture.getModule("Vendors");
-  const columns = ["Vendor_Name", "Phone", "Created_Time"].map((name) => {
+  const columns = ["Vendor_Name", "Phone", "Created_Time", ...more].map((name) => {
     const field = metadata.fields.find((item) => item.apiName === name);
     if (!field) throw new Error(`Vendors needs ${name}`);
     return field;
   });
   const vendor = await fixture.create("Vendors", { Vendor_Name: "First", Phone: "1" });
+  const onSelect = vi.fn();
   render(
     <ApiProvider orgSlug={ctx.orgSlug} service={service}>
       <SheetView
@@ -44,6 +46,9 @@ async function setup(org: string, access?: RecordAccess) {
         ownerNames={{}}
         format={DEFAULT_FORMAT}
         emptyMessage="No Vendors"
+        selection={{ ids: [], onChange: onSelect }}
+        settings={<button type="button">Columns</button>}
+        create={{ label: "Vendor", href: "/create" }}
         footer={{
           total: 31,
           page: 2,
@@ -56,13 +61,13 @@ async function setup(org: string, access?: RecordAccess) {
       />
     </ApiProvider>,
   );
-  return { fixture, vendor };
+  return { fixture, vendor, onSelect };
 }
 
 test("arrow keys walk the cells and Enter edits and saves one of them", async () => {
   const { fixture, vendor } = await setup("edit");
   const user = userEvent.setup();
-  expect(screen.getByRole("rowheader").textContent).toBe("31");
+  expect(screen.getByRole("rowheader").textContent).toContain("31");
   const [name, phone] = screen.getAllByRole("gridcell");
   name?.focus();
   await user.keyboard("{ArrowUp}{ArrowRight}");
@@ -94,4 +99,68 @@ test("a record the reader may not change has no editable cell", async () => {
   await setup("access", "read");
   await userEvent.setup().dblClick(screen.getAllByRole("gridcell")[1] as HTMLElement);
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test("a cell opens without buttons and a click elsewhere saves it", async () => {
+  const { fixture, vendor } = await setup("outside");
+  const user = userEvent.setup();
+  const [name, phone] = screen.getAllByRole("gridcell") as [HTMLElement, HTMLElement];
+  await user.dblClick(phone);
+  expect(within(phone).queryAllByRole("button")).toEqual([]);
+  const input = within(phone).getByRole("textbox");
+  // A click in the box itself is part of the editing.
+  await user.click(input);
+  await user.clear(input);
+  await user.type(input, "0212 555 10 20");
+  expect((await fixture.get("Vendors", vendor.id)).fields.Phone).toBe("1");
+  await user.click(name);
+  await waitFor(async () =>
+    expect((await fixture.get("Vendors", vendor.id)).fields.Phone).toBe("0212 555 10 20"),
+  );
+  await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+  expect(document.activeElement).toBe(name);
+});
+
+test("Tab saves a cell and an incomplete one stays open", async () => {
+  const { fixture, vendor } = await setup("tab");
+  const user = userEvent.setup();
+  const [name] = screen.getAllByRole("gridcell") as [HTMLElement];
+  await user.dblClick(name);
+  const input = within(name).getByRole("textbox");
+  await user.clear(input);
+  await user.keyboard("{Tab}");
+  await waitFor(() => expect(within(name).getByRole("textbox")).toBeTruthy());
+  expect((await fixture.get("Vendors", vendor.id)).fields.Vendor_Name).toBe("First");
+  await user.type(within(name).getByRole("textbox"), "Çınar{Tab}");
+  await waitFor(async () =>
+    expect((await fixture.get("Vendors", vendor.id)).fields.Vendor_Name).toBe("Çınar"),
+  );
+  await waitFor(() => expect(document.activeElement).toBe(name));
+});
+
+test("a chosen option is saved at once", async () => {
+  const { fixture, vendor } = await setup("option", undefined, ["GL_Account"]);
+  const user = userEvent.setup();
+  const cell = screen.getAllByRole("gridcell")[3] as HTMLElement;
+  await user.dblClick(cell);
+  const option = (await screen.findAllByRole("option")).find(
+    (item) => !/none/i.test(item.textContent ?? ""),
+  ) as HTMLElement;
+  await user.click(option);
+  await waitFor(async () =>
+    expect((await fixture.get("Vendors", vendor.id)).fields.GL_Account).toBeTruthy(),
+  );
+  await waitFor(() => expect(within(cell).queryByRole("button")).toBeNull());
+});
+
+test("rows can be ticked, columns managed and records created from the sheet", async () => {
+  const { vendor, onSelect } = await setup("chrome");
+  const user = userEvent.setup();
+  expect(screen.getByRole("button", { name: "Columns" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Vendor" }).getAttribute("href")).toBe("/create");
+  await user.click(screen.getByRole("checkbox", { name: /First/ }));
+  expect(onSelect).toHaveBeenLastCalledWith([vendor.id]);
+  await user.click(screen.getByRole("checkbox", { name: /all rows/i }));
+  expect(onSelect).toHaveBeenLastCalledWith([vendor.id]);
+  expect(within(screen.getByRole("rowheader")).getAllByRole("button")).toHaveLength(1);
 });

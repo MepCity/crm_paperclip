@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { addTestFields, fieldBase } from "../../customization/test-fields";
 import type { OrgContext } from "../../tenancy/types";
 import type { RecordInput } from "../contract";
 import { offeredOptions } from "../field-dependencies";
@@ -198,6 +199,29 @@ describe("pipelines", () => {
     expect((await t.fields(id)).Pipeline).toBe("Renewals");
     await t.records({ source: "automation" }).update("Deals", id, { Stage: "Qualification" });
     expect((await t.fields(id)).Stage).toBe("Negotiation/Review");
+  });
+
+  it("hold beside links, whose change from the other record leaves both alone", async () => {
+    const t = setup();
+    await t.pipeline("Renewal", RENEWAL);
+    await addTestFields(t.ctx, "Deals", [
+      {
+        ...{ ...fieldBase, massUpdate: false, apiName: "Partners", label: "Partners" },
+        ...{ dataType: "multiselectlookup", acceptsJsonArray: true, relatedLabel: "Deals" },
+        lookup: { module: "Accounts" },
+      },
+    ]);
+    const { id } = await t.deal({ Pipeline: "Renewal", Stage: "Needs Analysis" });
+    const partner = await t.records().create("Accounts", { Account_Name: "Partner" });
+    await t.records().links.add("Accounts", partner.id, "Deals.Partners", [id]);
+    expect(await t.fields(id)).toMatchObject({
+      ...{ Pipeline: "Renewal", Stage: "Needs Analysis" },
+      Partners: [{ id: partner.id, name: "Partner" }],
+    });
+    await expect(
+      t.records().update("Deals", id, { Partners: null, Stage: "Qualification" }),
+    ).rejects.toMatchObject({ code: "validation", fieldErrors: { Stage: [expect.anything()] } });
+    expect((await t.fields(id)).Partners).toHaveLength(1);
   });
 
   it("give a deal without one the pipeline that has its stage", async () => {

@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getAccessSnapshot } from "../access/context";
+import { defaultLanguage } from "../default-language";
 import {
   ConflictError,
   errorText,
@@ -76,7 +77,7 @@ const slugSchema = z
 export const createPortalSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   slug: slugSchema,
-  defaultLanguage: z.enum(["en", "tr"]).default("en"),
+  defaultLanguage: z.enum(["en", "tr"]).default(() => defaultLanguage()),
 });
 export const updatePortalSchema = z.strictObject({
   name: z.string().trim().min(1).max(100).optional(),

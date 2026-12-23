@@ -56,7 +56,7 @@ export interface WorkqueueLayout {
   view: WorkQueueView;
   /** In the reader's own order. */
   views: readonly WorkQueueView[];
-  preferences: Pick<WorkQueuePreferences, "hiddenViews" | "hiddenQueues">;
+  preferences: Pick<WorkQueuePreferences, "hiddenViews" | "hiddenQueues" | "layout">;
   /** The choice that could not be opened, because it is gone or no longer shared. */
   missing?: MissingChoice;
 }
@@ -72,7 +72,7 @@ const HOME: WorkQueueView = {
 const HOME_LAYOUT: WorkqueueLayout = {
   view: HOME,
   views: [HOME],
-  preferences: { hiddenViews: [], hiddenQueues: [] },
+  preferences: { hiddenViews: [], hiddenQueues: [], layout: "category" },
 };
 
 export function Workqueue({
@@ -158,37 +158,7 @@ export function Workqueue({
   const linkField = data?.columns.some((field) => field.apiName === definition.linkField)
     ? definition.linkField
     : data?.columns[0]?.apiName;
-  const valueKeys = {
-    "Not Started": "modules.workqueue.values.notStarted",
-    Deferred: "modules.workqueue.values.deferred",
-    "In Progress": "modules.workqueue.values.inProgress",
-    Completed: "modules.workqueue.values.completed",
-    "Waiting for input": "modules.workqueue.values.waitingForInput",
-    High: "modules.workqueue.values.high",
-    Highest: "modules.workqueue.values.highest",
-    Normal: "modules.workqueue.values.normal",
-    Low: "modules.workqueue.values.low",
-    Lowest: "modules.workqueue.values.lowest",
-  } as const;
-  const columns =
-    data?.columns.map((field) => {
-      const adapted = display.adaptField(definition.module, field);
-      if (definition.module !== "Tasks" || !["Status", "Priority"].includes(field.apiName))
-        return adapted;
-      return {
-        ...adapted,
-        picklist: field.picklist?.map((option) => ({
-          ...option,
-          displayValue:
-            option.storedValue === "Waiting on someone else" &&
-            option.displayValue === "Waiting for input"
-              ? t("modules.workqueue.values.waitingForInput")
-              : option.displayValue === option.storedValue && option.storedValue in valueKeys
-                ? t(valueKeys[option.storedValue as keyof typeof valueKeys])
-                : option.displayValue,
-        })),
-      };
-    }) ?? [];
+  const columns = data?.columns.map((field) => display.adaptField(definition.module, field)) ?? [];
   const base = `/crm/${orgSlug}/workqueue`;
   const periodParam = workqueuePeriodParam(period);
   const href = (queue: string, change: { period?: string; sort?: SortSpec; page?: number } = {}) =>
@@ -389,17 +359,25 @@ export function Workqueue({
               )}
             </p>
           ) : null}
-          {problem === "view" ? (
+          {problem === "view" || problem === "field" ? (
             <div
               role="alert"
               className="flex flex-1 flex-col items-center justify-center bg-bg p-12 text-center"
             >
               <Icons.warning aria-hidden className="mb-8 size-28 text-accent-orange" />
               <h2 className="max-w-2xl text-xl font-semibold">
-                {t("modules.workqueue.queues.listViewGoneTitle")}
+                {t(
+                  problem === "view"
+                    ? "modules.workqueue.queues.listViewGoneTitle"
+                    : "modules.workqueue.queues.fieldGoneTitle",
+                )}
               </h2>
               <p className="mt-5 max-w-2xl text-text-muted">
-                {t("modules.workqueue.queues.listViewGone")}
+                {t(
+                  problem === "view"
+                    ? "modules.workqueue.queues.listViewGone"
+                    : "modules.workqueue.queues.fieldGone",
+                )}
               </p>
             </div>
           ) : accessDenied || problem === "module" ? (
@@ -592,9 +570,9 @@ export function Workqueue({
               {t("modules.workqueue.todayOverdue")}
             </div>
             {[
-              { id: "tasks", label: t("modules.workqueue.tasks") },
-              { id: "meetings", label: t("modules.workqueue.meetings") },
-              { id: "calls", label: t("modules.workqueue.calls") },
+              { id: "tasks", label: t("metadata.modules.Tasks.plural") },
+              { id: "meetings", label: t("metadata.modules.Meetings.plural") },
+              { id: "calls", label: t("metadata.modules.Calls.plural") },
             ].map(({ id, label }) => (
               <div key={id} className="flex items-center gap-3 border-b border-border py-3">
                 <Icons.task className="size-5 text-primary" />

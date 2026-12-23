@@ -367,3 +367,61 @@ describe("fiscal periods", () => {
     expect(inside("CURRENT_FY", "2025-12-31", {})).toBe(false);
   });
 });
+
+describe("rolling windows", () => {
+  const fields = new Map(
+    [
+      { apiName: "At", dataType: "datetime" },
+      { apiName: "Day", dataType: "date" },
+    ].map((field) => [field.apiName, field as FieldDefinition]),
+  );
+  const within = (
+    field: string,
+    direction: "last" | "next",
+    count: number,
+    unit: "hours" | "days" | "weeks",
+    comparator: Comparator = "equal",
+  ): Criteria => ({ field, comparator, value: { token: "WITHIN", direction, count, unit } });
+  // Two in the morning of 6 January in Istanbul.
+  const night = {
+    ...runtime,
+    now: new Date("2026-01-05T23:00:00.000Z"),
+    timeZone: "Europe/Istanbul",
+  };
+
+  it.each([
+    ["last", 3, "hours", "2026-01-05T20:00:00.000Z", true],
+    ["last", 3, "hours", "2026-01-05T19:59:59.000Z", false],
+    ["last", 3, "hours", "2026-01-05T23:00:01.000Z", false],
+    ["next", 2, "weeks", "2026-01-19T23:00:00.000Z", true],
+    ["next", 2, "weeks", "2026-01-19T23:00:01.000Z", false],
+  ] as const)("compares instants: %s %i %s of %s is %s", (direction, count, unit, at, inside) => {
+    const criteria = within("At", direction, count, unit);
+    expect(matches(record("At", at), criteria, night, fields)).toBe(inside);
+    expect(
+      matches(
+        record("At", at),
+        { ...criteria, comparator: "not_equal" } as Criteria,
+        night,
+        fields,
+      ),
+    ).toBe(!inside);
+  });
+  it("counts whole days of the reader for a date", () => {
+    const days = (direction: "last" | "next") =>
+      ["2026-01-04", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08"].filter((day) =>
+        matches(record("Day", day), within("Day", direction, 1, "days"), night, fields),
+      );
+    expect(days("last")).toEqual(["2026-01-05", "2026-01-06"]);
+    expect(days("next")).toEqual(["2026-01-06", "2026-01-07"]);
+  });
+  it("has no hours on a date and no other comparator", () => {
+    validateCriteria(within("At", "last", 1, "hours"), fields);
+    for (const wrong of [
+      within("Day", "last", 1, "hours"),
+      within("At", "last", 0, "days"),
+      within("At", "last", 1, "days", "less_than"),
+    ])
+      expect(() => validateCriteria(wrong, fields)).toThrow(ValidationError);
+  });
+});

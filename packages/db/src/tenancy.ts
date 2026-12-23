@@ -109,6 +109,7 @@ export const documentTableContracts: readonly TableContract[] = [
   { name: "document_nodes", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "document_versions", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "document_shares", privileges: ["SELECT", "INSERT", "DELETE"] },
+  { name: "record_files", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 export const mailContentTableContracts: readonly TableContract[] = [
@@ -144,6 +145,12 @@ export const recentItemTableContracts: readonly TableContract[] = [
 export const workQueueTableContracts: readonly TableContract[] = [
   { name: "work_queue_views", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "work_queue_preferences", privileges: ["SELECT", "INSERT", "UPDATE"] },
+];
+
+/** Split views of the module lists and the one each person opens first. */
+export const splitViewTableContracts: readonly TableContract[] = [
+  { name: "split_views", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "split_view_defaults", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 /** Report schedules and the record of each run (A5-20). */
@@ -209,6 +216,18 @@ export const kioskTableContracts: readonly TableContract[] = [
   "kiosk_places",
   "kiosk_runs",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+export const wizardTableContracts: readonly TableContract[] = [
+  { name: "wizards", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "wizard_defaults", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "wizard_drafts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "wizard_submissions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const translationTableContracts: readonly TableContract[] = [
+  { name: "translation_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "translation_languages", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "translation_imports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
 
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
@@ -269,10 +288,13 @@ export async function assertRuntimeCatalog(
     ...customViewTableContracts,
     ...recentItemTableContracts,
     ...workQueueTableContracts,
+    ...splitViewTableContracts,
     ...reportScheduleTableContracts,
     ...forecastTableContracts,
     ...webTabTableContracts,
     ...kioskTableContracts,
+    ...wizardTableContracts,
+    ...translationTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,

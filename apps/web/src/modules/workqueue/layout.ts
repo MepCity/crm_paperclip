@@ -1,6 +1,7 @@
 import type { SortSpec } from "@crm/core/records";
 import {
   HOME_QUEUE_VIEW,
+  type QueueLayoutType,
   queueKey,
   type WorkQueue,
   type WorkQueueEntry,
@@ -46,6 +47,17 @@ export function queueRows(view: Pick<WorkQueueView, "id" | "queues">): QueueRowD
   ];
 }
 
+/** One section per module, or a single one without a name for the plain list. */
+export const shownSections = <Row extends { module: string }>(
+  rows: readonly Row[],
+  layout: QueueLayoutType,
+): { module: string; rows: Row[] }[] =>
+  layout === "category"
+    ? queueSections(rows)
+    : rows.length
+      ? [{ module: "", rows: [...rows] }]
+      : [];
+
 /** Rows by module, a section standing where its first queue stands. */
 export function queueSections<Row extends { module: string }>(
   rows: readonly Row[],
@@ -63,6 +75,13 @@ export function moved<T>(items: readonly T[], index: number, by: -1 | 1): T[] {
   const next = [...items];
   const [item] = next.splice(index, 1);
   if (item !== undefined) next.splice(Math.max(0, index + by), 0, item);
+  return next;
+}
+
+/** Puts an item in the place of another one, as a drag does. */
+export function dropped<T>(items: readonly T[], from: number, to: number): T[] {
+  const next = [...items];
+  next.splice(to, 0, ...next.splice(from, 1));
   return next;
 }
 

@@ -1,4 +1,4 @@
-import type { ModuleApiName } from "@crm/core/records";
+import { type LinkedList, linkedListName, type ModuleApiName } from "@crm/core/records";
 import { createElement } from "react";
 import { LinkedRecordsCard } from "@/components/records/links/linked-records-card";
 import type { RelatedListDefinition } from "./types";
@@ -23,6 +23,38 @@ export function linkedRecordsList(
             module,
             related,
             record,
+            title: definition.title,
+            targetId: definition.targetId,
+            recordPath: (recordId) => recordPath(related, recordId),
+          })
+        : undefined,
+    emptyStateText: "No records found",
+  };
+}
+
+/** Related list that a multi-select lookup of another module puts on the page of a linked record. */
+export function linkedFieldList(
+  module: ModuleApiName,
+  { module: related, field, label }: LinkedList,
+  order: number,
+  /** Field with the name of the listed records. */
+  nameField: string,
+): RelatedListDefinition {
+  const list = linkedListName(related, field);
+  const id = `linked-${related}-${field}`.toLowerCase();
+  return {
+    id,
+    title: label,
+    typedTitle: true,
+    moduleKey: "P2",
+    order,
+    targetId: `related-list-${id}`,
+    linkedModule: related,
+    linkedList: list,
+    renderCard: ({ record, recordPath, definition }) =>
+      record
+        ? createElement(LinkedRecordsCard, {
+            ...{ module, related, list, nameField, record },
             title: definition.title,
             targetId: definition.targetId,
             recordPath: (recordId) => recordPath(related, recordId),

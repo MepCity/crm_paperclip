@@ -14,6 +14,8 @@ import { AppShell } from "@/components/shell/app-shell";
 import { PermissionRefresh } from "@/components/shell/permission-refresh";
 import { ModuleNamesProvider } from "@/i18n/client-provider";
 import { renamedModules } from "@/i18n/module-names";
+import { shownModuleNames } from "@/i18n/name-translations";
+import { requestLanguage } from "@/i18n/request";
 import { PermissionsProvider } from "@/lib/access";
 import { FormatProvider } from "@/lib/format-context";
 import { loadUserFormat } from "@/lib/format-settings";
@@ -24,6 +26,7 @@ import { requireOrgContext, requireUser } from "@/lib/session";
 import { getWebTabs } from "@/lib/web-tabs";
 import { getModuleScreens } from "@/modules/registry";
 import { WebTabsProvider } from "@/modules/web-tabs/links-context";
+import { readableTranslations, shownTranslations } from "@/server/translations/names";
 import { createInvitationAction } from "./settings/members/actions";
 
 export default async function OrganizationLayout({
@@ -70,6 +73,12 @@ export default async function OrganizationLayout({
     ),
   );
   const webTabs = await getWebTabs().links(org);
+  const translations = readableTranslations(
+    await shownTranslations(org, await requestLanguage()),
+    snapshot,
+    known,
+  );
+  const shown = shownModuleNames(names, translations);
   // Bind the invite action to the current org slug for client-side use in the chat panel.
   const boundInviteAction = createInvitationAction.bind(null, orgSlug);
   // `admin.userManagement` (ADR 0017 §7.3) may invite people.
@@ -81,8 +90,11 @@ export default async function OrganizationLayout({
     <PermissionsProvider permissions={permissions}>
       <PermissionRefresh />
       <FormatProvider format={format}>
-        <ModuleNamesProvider names={names}>
-          <MadeModulesProvider modules={made} lookups={lookups}>
+        <ModuleNamesProvider names={names} translations={translations}>
+          <MadeModulesProvider
+            modules={made.map((module) => ({ ...module, ...shown?.[module.apiName] }))}
+            lookups={lookups}
+          >
             <WebTabsProvider tabs={webTabs}>
               <AppShell
                 orgSlug={orgSlug}

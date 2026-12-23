@@ -19,8 +19,11 @@ import type {
   FieldDefinition,
   FieldValue,
   RecordData,
+  RollingWindow,
   SortSpec,
 } from "../contract";
+import { isFileField } from "../files";
+import { isMultiLookup, linkedRefs, singleLookup } from "../multi-lookup";
 import { storedSearchKeys } from "./discovery";
 import { leadsMetadata } from "./metadata";
 import { categoryStoredValues } from "./picklists";
@@ -73,6 +76,8 @@ const TEXT_TYPES = new Set([
   "autonumber",
 ]);
 const CRITERIA_UNITS = new Set(["days", "weeks", "months"]);
+const HOUR_MS = 3_600_000;
+const WINDOW_MS = { hours: HOUR_MS, days: DAY_MS, weeks: 7 * DAY_MS } as const;
 const fieldByName = new Map(leadsMetadata.fields.map((field) => [field.apiName, field]));
 
 function dateOnlyStart(value: string): number {
@@ -224,6 +229,17 @@ function isCriteriaToken(value: CriteriaValue): value is CriteriaToken {
     );
   if (record.token === "PERIOD")
     return keys.length === 2 && typeof record.name === "string" && PERIODS.has(record.name);
+  if (record.token === "WITHIN")
+    return (
+      keys.length === 4 &&
+      (record.direction === "last" || record.direction === "next") &&
+      typeof record.count === "number" &&
+      Number.isInteger(record.count) &&
+      record.count >= 1 &&
+      record.count <= 1000 &&
+      typeof record.unit === "string" &&
+      Object.hasOwn(WINDOW_MS, record.unit)
+    );
   if (record.token === "CATEGORY") return keys.length === 2 && typeof record.name === "string";
   return false;
 }
@@ -233,6 +249,9 @@ function comparatorFits(
   comparator: Comparator,
   value: CriteriaValue,
 ): boolean {
+  if (isFileField(field))
+    return (comparator === "is_empty" || comparator === "is_not_empty") && value === null;
+  if (isMultiLookup(field)) return comparatorFits(singleLookup(field), comparator, value);
   if (isChoiceList(field)) {
     if (comparator === "is_empty" || comparator === "is_not_empty") return value === null;
     return (
@@ -267,6 +286,12 @@ function comparatorFits(
     return TEXT_TYPES.has(field.dataType) && typeof value === "string";
   if (field.dataType === "multi_module_lookup") return false;
   if (["date", "datetime"].includes(field.dataType)) {
+    // Hours do not exist on a date.
+    if (isCriteriaToken(value) && value.token === "WITHIN")
+      return (
+        (comparator === "equal" || comparator === "not_equal") &&
+        (field.dataType === "datetime" || value.unit !== "hours")
+      );
     if (comparator === "less_equal") {
       return (
         isCriteriaToken(value) &&
@@ -560,12 +585,48 @@ function matchesAge(value: FieldValue, expected: CriteriaValue, runtime: Criteri
   return parsed >= subtractCalendarMonths(runtime.now, expected.offset);
 }
 
+/** `value` and `now` are instants for a date-time and days encoded as UTC for a date. */
+function isWithin(value: FieldValue, window: RollingWindow, now: Date, date: boolean): boolean {
+  const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  if (!Number.isFinite(at)) return false;
+  const span = window.count * WINDOW_MS[window.unit];
+  const from = window.direction === "last" ? now.getTime() - span : now.getTime();
+  const to = window.direction === "last" ? now.getTime() : now.getTime() + span;
+  return at >= from && at <= to + (date ? DAY_MS - 1 : 0);
+}
+
 // Criteria carry safe integers, so a stored value beyond the safe range is further out than any
 // criteria value: map it to +/-Infinity instead of losing precision in Number().
 function bigintDigitsToNumber(digits: string): number {
   const asNumber = Number(digits);
   if (Number.isSafeInteger(asNumber)) return asNumber;
   return digits.startsWith("-") ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
+}
+
+/** One linked record is enough for a condition; a negative one holds when none fits it. */
+function matchesLinks(
+  record: RecordData,
+  criteria: Extract<Criteria, { field: string }>,
+  runtime: CriteriaRuntime,
+  field: FieldDefinition,
+): boolean {
+  const refs = linkedRefs(record.fields[criteria.field]);
+  if (criteria.comparator === "is_empty") return refs.length === 0;
+  if (criteria.comparator === "is_not_empty") return refs.length > 0;
+  const single = new Map([[criteria.field, singleLookup(field)]]);
+  const any = (comparator: Comparator) =>
+    refs.some((ref) =>
+      matches(
+        { id: record.id, fields: { [criteria.field]: ref } },
+        { ...criteria, comparator },
+        runtime,
+        single,
+      ),
+    );
+  if (criteria.value === null) return criteria.comparator === "equal" && refs.length === 0;
+  if (criteria.comparator === "not_equal") return !any("equal");
+  if (criteria.comparator === "not_contains") return !any("contains");
+  return any(criteria.comparator);
 }
 
 export function matches(
@@ -591,6 +652,9 @@ export function matches(
     const any = ids.some((id) => wanted.includes(id));
     return criteria.comparator === "not_equal" ? !any : any;
   }
+  const definition = fields.get(criteria.field);
+  if (definition && isMultiLookup(definition))
+    return matchesLinks(record, criteria, runtime, definition);
   const raw = plainText(fields.get(criteria.field), record.fields[criteria.field]);
   if (isChoiceList(fields.get(criteria.field))) {
     const chosen = Array.isArray(raw) ? raw : [];
@@ -664,6 +728,12 @@ export function matches(
   const timeZone = runtime.timeZone ?? "UTC";
   const dataType = fields.get(criteria.field)?.dataType;
   const elapsed = isCriteriaToken(criteria.value) && isAgeOrDueToken(criteria.value);
+  if (isCriteriaToken(criteria.value) && criteria.value.token === "WITHIN") {
+    const day = dataType === "date" || isAllDayValue(record, criteria.field);
+    const now = day ? new Date(dateOnlyStart(zonedDay(runtime.now, timeZone))) : runtime.now;
+    const inside = isWithin(plain, criteria.value, now, day);
+    return criteria.comparator === "not_equal" ? !inside : inside;
+  }
   let value = plain;
   let dayRuntime = runtime;
   if (dataType === "date")

@@ -113,7 +113,8 @@
     "removeRelated": "{name} modülünü kaldır",
     "addRelated": "+ İlgili modül ekle",
     "parent": "Bu modülün bağlı olduğu kayıtlar",
-    "child": "Bu modüle bağlı kayıtlar"
+    "child": "Bu modüle bağlı kayıtlar",
+    "subform": "Bu modülün alt formları"
   },
   "readyMade": {
     "sample-report-1": "Haftalık e-posta özeti",

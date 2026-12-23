@@ -65,6 +65,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   currencies: "manageCurrencies",
   taxes: "manageCurrencies",
   "modules-and-fields": "moduleCustomization",
+  wizards: "moduleCustomization",
   pipelines: "moduleCustomization",
   "workflow-rules": "manageAutomation",
   "assignment-rules": "manageAutomation",
@@ -87,6 +88,7 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
   if (!permissions) return true;
   if (id === "cadences") return permissions.features.cadences?.view ?? false;
   if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
+  if (id === "translations") return permissions.profile.kind === "administrator";
   const adminKey = settingsAdminKey[id];
   return !adminKey || permissions.admin[adminKey];
 }
@@ -95,6 +97,7 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
 export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions | null): boolean {
   if (!permissions) return true;
   if (link.module && permissions.modules[link.module]?.view === false) return false;
+  if (link.group && link.id === "translations") return isSettingsPageAllowed(link.id, permissions);
   const adminKey = settingsAdminKey[link.id];
   if (adminKey && link.group && !permissions.admin[adminKey]) return false;
   if (
@@ -425,6 +428,14 @@ export const settingsNav: readonly NavLink[] = [
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/modules`,
     alsoActive: (slug) => [`/crm/${slug}/settings/web-tabs`],
+    match: "exact",
+    group: "Customization",
+  },
+  {
+    id: "translations",
+    label: english.shell.translations,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/translation-settings`,
     match: "exact",
     group: "Customization",
   },
