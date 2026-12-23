@@ -9,7 +9,12 @@ import { UnauthenticatedError } from "../errors";
 import { readBoundedBody } from "../http/body";
 import { isProxyTrusted } from "../http/client-ip";
 import { DEV_ADMIN_EMAIL, isDevLoginEnabled } from "./dev-login";
-import { checkAuthThrottle } from "./throttle";
+import {
+  deliverPasswordReset,
+  isPasswordResetAvailable,
+  PASSWORD_RESET_TTL_SECONDS,
+} from "./password-reset";
+import { type AuthThrottleKind, checkAuthThrottle } from "./throttle";
 
 export type SessionUser = { id: string; email: string; name: string };
 export type Session = { user: SessionUser; sessionId: string; expiresAt: Date };
@@ -20,6 +25,13 @@ export function secureCookies(appUrl: string): boolean {
 
 const CLIENT_IP_HEADER = "x-crm-client-ip";
 const MAX_AUTH_BODY = 8 * 1024;
+/** Posts that carry a credential: their body is read here first and each has its own throttle. */
+const CREDENTIAL_POSTS: Record<string, AuthThrottleKind> = {
+  "/sign-in/email": "sign-in",
+  "/sign-up/email": "sign-up",
+  "/request-password-reset": "reset-request",
+  "/reset-password": "reset",
+};
 
 export function createAuth(env: Env) {
   return betterAuth({
@@ -33,11 +45,25 @@ export function createAuth(env: Env) {
       minPasswordLength: 10,
       maxPasswordLength: 128,
       requireEmailVerification: false,
+      resetPasswordTokenExpiresIn: PASSWORD_RESET_TTL_SECONDS,
+      // Whoever knew the old password is signed out everywhere.
+      revokeSessionsOnPasswordReset: true,
+      // Not awaited: the answer must not take longer for an address that has an account.
+      sendResetPassword: async ({ user, token }) => {
+        void deliverPasswordReset(user, token, env.APP_URL).catch(() =>
+          console.error("auth: a password reset mail was not handed over"),
+        );
+      },
+      // The other links this person still has open die with the one that was used.
+      onPasswordReset: async ({ user }) => {
+        await getDb().delete(schema.verifications).where(eq(schema.verifications.value, user.id));
+      },
     },
     user: { modelName: "users" },
     session: { modelName: "sessions", cookieCache: { enabled: false } },
     account: { modelName: "accounts" },
-    verification: { modelName: "verifications" },
+    // Only a hash of a reset token is stored.
+    verification: { modelName: "verifications", storeIdentifier: "hashed" },
     advanced: {
       useSecureCookies: secureCookies(env.APP_URL),
       defaultCookieAttributes: {
@@ -62,6 +88,8 @@ export function createAuth(env: Env) {
       customRules: {
         "/sign-in/email": { window: 60, max: 10 },
         "/sign-up/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 60, max: 5 },
+        "/reset-password": { window: 60, max: 10 },
       },
     },
   });
@@ -135,6 +163,17 @@ const INVALID_LOGIN = {
   message: "Invalid email or password.",
 };
 
+/**
+ * One answer for "not invited" and "already has an account", so sign-up does not tell a stranger
+ * which addresses are in use.
+ */
+function signUpRefused(): Response {
+  return Response.json(
+    { code: "SIGN_UP_REFUSED", message: "An account could not be created with this email." },
+    { status: 403 },
+  );
+}
+
 export async function handleAuthRequest(request: Request): Promise<Response> {
   const env = process.env;
   const appOrigin = new URL(parseEnv(env).APP_URL).origin;
@@ -161,20 +200,18 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
   }
 
   const path = new URL(request.url).pathname;
-  const isCredentialPost =
-    request.method === "POST" &&
-    (path.endsWith("/sign-up/email") || path.endsWith("/sign-in/email"));
+  const kind =
+    request.method === "POST"
+      ? CREDENTIAL_POSTS[path.replace(/^.*\/api\/auth/, "").replace(/\/+$/, "")]
+      : undefined;
   if (request.method !== "GET" && request.method !== "HEAD") {
     const type = headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
-    if (
-      (isCredentialPost && type !== "application/json") ||
-      (type && type !== "application/json")
-    ) {
+    if ((kind && type !== "application/json") || (type && type !== "application/json")) {
       return Response.json({ message: "Unsupported content type." }, { status: 415 });
     }
   }
 
-  if (isCredentialPost) {
+  if (kind) {
     const raw = await readBoundedBody(request, MAX_AUTH_BODY);
     if (raw === null) return Response.json({ message: "Request too large." }, { status: 413 });
     let body: Record<string, unknown>;
@@ -187,24 +224,31 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
     }
     if (typeof body.email === "string") body.email = body.email.trim().toLowerCase();
     const email = typeof body.email === "string" ? body.email : "";
-    const signIn = path.endsWith("/sign-in/email");
+    const signIn = kind === "sign-in";
+    const signUp = kind === "sign-up";
     const devLogin = isDevLoginEnabled(env);
+    if (kind === "reset-request") {
+      if (!isPasswordResetAvailable(env))
+        return Response.json(
+          { code: "MAIL_NOT_AVAILABLE", message: "No mail can be sent." },
+          { status: 503 },
+        );
+      // The link always opens our own page; a caller cannot name another one.
+      body = { email: body.email };
+    }
     if (signIn && devLogin && email === "admin") body.email = DEV_ADMIN_EMAIL;
     // Check the value the library will actually use, for both sign-in and sign-up.
     if (!devLogin && body.email === DEV_ADMIN_EMAIL) {
-      return signIn
-        ? Response.json(INVALID_LOGIN, { status: 401 })
-        : Response.json({ message: "Registration is not available." }, { status: 403 });
+      if (signIn) return Response.json(INVALID_LOGIN, { status: 401 });
+      return signUp ? signUpRefused() : Response.json({ status: true });
     }
-    if (!checkAuthThrottle(signIn ? "sign-in" : "sign-up", clientIp, email)) {
+    if (!checkAuthThrottle(kind, clientIp, email)) {
       return Response.json(
-        { message: "Too many attempts. Try again later." },
+        { code: "TOO_MANY_ATTEMPTS", message: "Too many attempts. Try again later." },
         { status: 429, headers: { "Retry-After": "60" } },
       );
     }
-    if (!signIn && !(await isSignUpAllowed(email, env))) {
-      return Response.json({ message: "Registration is by invitation only." }, { status: 403 });
-    }
+    if (signUp && !(await isSignUpAllowed(email, env))) return signUpRefused();
     request = new Request(request.url, {
       method: request.method,
       headers,
@@ -221,6 +265,12 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
           userAgent: headers.get("user-agent"),
         }).catch((error) => console.error("auth: the sign-in was not noted", error));
       return response;
+    }
+    if (signUp) {
+      const response = await getAuth().handler(request);
+      if (response.status !== 422) return response;
+      const refusal = (await response.clone().json()) as { code?: unknown };
+      return String(refusal.code).startsWith("USER_ALREADY_EXISTS") ? signUpRefused() : response;
     }
   } else if (trusted || headers.has(CLIENT_IP_HEADER) !== request.headers.has(CLIENT_IP_HEADER)) {
     request = new Request(request, { headers });

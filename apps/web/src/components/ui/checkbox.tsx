@@ -39,7 +39,7 @@ const styles = {
   },
   boxChecked: "bg-primary",
   boxUnchecked: "bg-surface",
-  check: "h-3 w-3 text-primary-text",
+  check: "h-3 w-3 text-primary-text forced-colors:text-[CanvasText]",
   label: "text-sm text-text",
   labelFirstLine: "min-w-0 text-md font-normal leading-(--size-checkbox-label-line) text-text",
   description: "text-sm text-text-muted",

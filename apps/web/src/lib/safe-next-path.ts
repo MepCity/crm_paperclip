@@ -47,3 +47,11 @@ export function readNextParam(value: string | string[] | undefined): string {
   const raw = Array.isArray(value) ? value[0] : value;
   return safeNextPath(raw);
 }
+
+/** Where a customer goes after signing in to a portal: only pages of that same portal. */
+export function portalNextPath(value: string | null | undefined, slug: string): string {
+  const home = `/portal/${encodeURIComponent(slug)}`;
+  const path = safeNextPath(value);
+  if (!path.startsWith(`${home}/`)) return home;
+  return /^\/portal\/[^/]+\/(login|accept|reset)(?:[/?#]|$)/.test(path) ? home : path;
+}

@@ -1,9 +1,13 @@
 import { redirect } from "next/navigation";
+import { AuthTitle } from "@/components/auth/auth-scene";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 import { Link } from "@/components/ui/link";
-import { pageTranslations } from "@/lib/page-language";
+import { chosenLanguage } from "@/lib/language-cookie";
+import { pageTranslations, titleMetadata } from "@/lib/page-language";
 import { hrefWithNext, readNextParam } from "@/lib/safe-next-path";
 import { getSession } from "@/lib/session";
+
+export const generateMetadata = titleMetadata("app.auth.signUpTitle");
 
 export default async function SignUpPage({
   searchParams,
@@ -15,15 +19,17 @@ export default async function SignUpPage({
   const t = await pageTranslations();
 
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold text-text">{t("app.auth.signUpTitle")}</h2>
-      <SignUpForm next={next} />
-      <p className="text-sm text-text-muted">
-        {t("app.auth.haveAccount")}{" "}
-        <Link href={hrefWithNext("/sign-in", next)} className="underline">
-          {t("app.auth.signInLink")}
-        </Link>
-      </p>
-    </div>
+    <>
+      <AuthTitle>{t("app.auth.signUpTitle")}</AuthTitle>
+      <SignUpForm next={next} chosenLanguage={await chosenLanguage()} />
+      <div className="auth-aside">
+        <p>
+          {t("app.auth.haveAccount")}{" "}
+          <Link href={hrefWithNext("/sign-in", next)} className="auth-link">
+            {t("app.auth.signInLink")}
+          </Link>
+        </p>
+      </div>
+    </>
   );
 }
