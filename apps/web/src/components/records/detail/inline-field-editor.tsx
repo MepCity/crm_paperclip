@@ -26,7 +26,15 @@ export interface InlineFieldEditorProps {
   disabled?: boolean;
   autoFocus?: boolean;
   lookupOwnerNames?: Readonly<Record<string, string>>;
+  /**
+   * The editor of a sheet cell: without buttons, it saves on Enter or Tab, on a click elsewhere and
+   * as soon as a choice is made. Escape leaves the stored value.
+   */
+  quiet?: boolean;
 }
+
+/** One choice is the whole answer; every other control is filled in step by step. */
+const CHOSEN_AT_ONCE = ["picklist", "ownerlookup", "lookup", "boolean"];
 
 export function InlineFieldEditor({
   field,
@@ -39,6 +47,7 @@ export function InlineFieldEditor({
   disabled,
   autoFocus = true,
   lookupOwnerNames,
+  quiet = false,
 }: InlineFieldEditorProps) {
   const t = useUiTranslations();
   const opensMenu = field.dataType === "picklist" && !field.radio;
@@ -128,12 +137,35 @@ export function InlineFieldEditor({
 
   saveLatest.current = save;
 
+  // The controls open their lists outside the cell, but React still reports what happens there.
+  const pressedInside = useRef(false);
+  useEffect(() => {
+    if (!quiet) return;
+    const onPress = () => {
+      pressedInside.current = false;
+      setTimeout(() => {
+        if (mounted.current && !pressedInside.current) void saveLatest.current();
+      }, 0);
+    };
+    document.addEventListener("pointerdown", onPress, true);
+    return () => document.removeEventListener("pointerdown", onPress, true);
+  }, [quiet]);
+
   return (
     <div
       ref={root}
       className="detail-inline-editor"
+      data-quiet={quiet || undefined}
       aria-busy={busy || undefined}
+      onPointerDownCapture={() => {
+        pressedInside.current = true;
+      }}
       onKeyDownCapture={(event) => {
+        if (quiet && event.key === "Tab" && root.current?.contains(event.target as Node)) {
+          event.preventDefault();
+          void saveLatest.current();
+          return;
+        }
         if (
           event.key === "Enter" &&
           event.target instanceof HTMLInputElement &&
@@ -158,6 +190,11 @@ export function InlineFieldEditor({
           onChange={(next) => {
             setDraft(next);
             setError(undefined);
+            // An emptied lookup may only be on its way to another record.
+            if (quiet && CHOSEN_AT_ONCE.includes(field.dataType) && next !== null)
+              setTimeout(() => {
+                if (mounted.current) void saveLatest.current();
+              }, 0);
           }}
           users={users}
           hideLabel
@@ -169,28 +206,30 @@ export function InlineFieldEditor({
           lookupOwnerNames={effectiveOwnerNames}
         />
       </div>
-      <div className="detail-inline-actions">
-        <button
-          type="button"
-          className="detail-inline-save"
-          aria-label={t("common.actions.save")}
-          disabled={busy}
-          onClick={() => void save()}
-        >
-          <Icons.inlineCheck aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="detail-inline-cancel"
-          aria-label={t("common.actions.cancel")}
-          disabled={busy}
-          onClick={onCancel}
-        >
-          <svg viewBox="0 0 12 12" aria-hidden>
-            <path d="m2 2 8 8M10 2l-8 8" fill="none" stroke="currentColor" strokeWidth="1" />
-          </svg>
-        </button>
-      </div>
+      {quiet ? null : (
+        <div className="detail-inline-actions">
+          <button
+            type="button"
+            className="detail-inline-save"
+            aria-label={t("common.actions.save")}
+            disabled={busy}
+            onClick={() => void save()}
+          >
+            <Icons.inlineCheck aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="detail-inline-cancel"
+            aria-label={t("common.actions.cancel")}
+            disabled={busy}
+            onClick={onCancel}
+          >
+            <svg viewBox="0 0 12 12" aria-hidden>
+              <path d="m2 2 8 8M10 2l-8 8" fill="none" stroke="currentColor" strokeWidth="1" />
+            </svg>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

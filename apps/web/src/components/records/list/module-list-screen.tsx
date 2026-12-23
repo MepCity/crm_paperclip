@@ -1210,7 +1210,7 @@ function ModuleListScreenLoaded({
         viewId={viewId}
         {...viewActions.actions}
       />
-      {selectionActive && ["table", "board", "split"].includes(presentation) ? (
+      {selectionActive && ["table", "board", "split", "sheet"].includes(presentation) ? (
         <SelectionBar
           onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
           selectedCount={pageSelectedIds.length}
@@ -1492,6 +1492,18 @@ function ModuleListScreenLoaded({
               format={orgFormat}
               emptyMessage={emptyMessage}
               footer={footer}
+              selection={{ ids: pageSelectedIds, onChange: setSelectedIds }}
+              settings={viewSettings}
+              create={
+                allow.create
+                  ? {
+                      label: singularLabel,
+                      ...(config.quickCreate
+                        ? { onPress: () => setQuickCreateOpen(true) }
+                        : { href: config.paths.create(orgSlug, config.module) }),
+                    }
+                  : undefined
+              }
             />
           ) : presentation === "split" && moduleQuery.data ? (
             <SplitView
