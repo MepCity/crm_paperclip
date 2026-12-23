@@ -75,7 +75,7 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await page.keyboard.press("Escape");
 
   // W05, W06, W07: Activity queues in documented order (WD01)
-  // Documented order: Tasks -> Meetings -> Calls
+  // Documented order: Tasks -> Meetings -> Calls -> Appointments
   const meetingsBtn = rail.getByRole("button", { name: /^Meetings \d+$/, exact: true });
   const callsBtn = rail.getByRole("button", { name: /^Calls \d+$/, exact: true });
   await expect(tasksBtn).toBeVisible();
@@ -83,8 +83,8 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(callsBtn).toBeVisible();
   await expect(tasksBtn).toHaveAttribute("aria-pressed", "true");
 
-  // WD01: Appointments is documented catalogue entry only, not implemented / out of scope
-  await expect(rail.getByRole("button", { name: /appointments/i })).toHaveCount(0);
+  // WD01: Appointments follow the calls, with their count
+  await expect(rail.getByRole("button", { name: /^Appointments \d+$/ })).toBeVisible();
 
   // W08: Left: Blueprint job queue (WD09)
   await expect(rail.getByRole("heading", { name: "My Jobs", exact: true })).toBeVisible();

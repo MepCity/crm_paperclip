@@ -2,12 +2,13 @@ import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
-import { expect, test } from "./support/test";
+import { expect, ignoreFailedResponses, test } from "./support/test";
 
 const field = (page: Page, name: string) => page.locator(`[data-form-field="${name}"]`);
 
 test("a service is booked once per member and time, moved with a reason and cancelled", async ({
   page,
+  pageErrors,
 }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1470, height: 835 });
@@ -64,7 +65,8 @@ test("a service is booked once per member and time, moved with a reason and canc
   await dialog.getByRole("button", { name: /^11:00/ }).click();
   // Refused without a reason and a note.
   await move.click();
-  await expect(dialog.getByRole("alert").first()).toBeVisible();
+  await expect(dialog.getByText("This field is required.").first()).toBeVisible();
+  ignoreFailedResponses(pageErrors, [400]);
   await dialog.getByText("By Customer").click();
   await dialog.locator("textarea").fill("Asked for a later time");
   await move.click();
