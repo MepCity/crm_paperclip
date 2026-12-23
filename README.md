@@ -79,7 +79,8 @@ Dependency direction: `apps/web -> packages/core -> packages/db`.
 
 ## Migrations
 
-SQL files in `packages/db/migrations`, applied in file-name order by `pnpm dev`, and by the tests. They are
+SQL files in `packages/db/migrations`, applied in file-name order by `pnpm dev`, by `pnpm db:migrate`
+for a built application (see [docs/ops/updating.md](docs/ops/updating.md)), and by the tests. They are
 forward-only: an applied file is never edited (the runner refuses a changed file). Generate them from the
 Drizzle schema with `pnpm --filter @crm/db db:generate`.
 

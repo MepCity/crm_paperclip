@@ -526,7 +526,7 @@ export class Signals {
           await this.deliver(context.organizationId);
         } catch (error) {
           console.error("Signals could not be delivered", error);
-          throw new JobExecutionError({ code: "transient", retryable: true });
+          throw new JobExecutionError({ code: "transient", retryable: true }, error);
         }
       },
     };

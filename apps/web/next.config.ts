@@ -1,10 +1,17 @@
+import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const monorepoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
+/** The migrations this build needs; the running application compares them with the database. */
+const migrations = readdirSync(new URL("../../packages/db/migrations", import.meta.url))
+  .filter((name) => name.endsWith(".sql"))
+  .sort();
+
 const config: NextConfig = {
+  env: { CRM_REQUIRED_MIGRATIONS: migrations.join(",") },
   // Internal packages are consumed as TypeScript source.
   transpilePackages: ["@crm/core", "@crm/db"],
   serverExternalPackages: ["pg"],

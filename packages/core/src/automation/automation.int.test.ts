@@ -1095,3 +1095,37 @@ describe("assignment rules", () => {
     });
   });
 });
+
+describe("a database that fails a run", () => {
+  it("keeps the run open and does it later instead of failing the step", async () => {
+    const { ctx, rules, lead, records, engine, due, at } = await setup();
+    await rules.saveWorkflow(ctx, rule());
+    const options = (engine as unknown as { options: { records: RuleRecordsFactory } }).options;
+    const real = options.records;
+    let down = true;
+    options.records = (rights, writes) => {
+      const service = real(rights, writes);
+      const update = service.update.bind(service);
+      service.update = async (...input) => {
+        if (down) throw Object.assign(new Error("relation does not exist"), { code: "42P01" });
+        return update(...input);
+      };
+      return service;
+    };
+    const { id } = await lead();
+    await engine.idle();
+    const status = async () =>
+      (
+        await automationTx(ctx.orgId, (tx) =>
+          tx.execute(sql`SELECT status FROM automation_runs WHERE organization_id = ${ctx.orgId}`),
+        )
+      ).rows;
+    expect(await status()).toEqual([{ status: "pending" }]);
+    down = false;
+    // Past the lease of the attempt that failed.
+    at("2026-12-22T11:00:00.000Z");
+    await due();
+    expect(await status()).toEqual([{ status: "done" }]);
+    expect((await records().get("Leads", id)).fields.Description).toBe("set by rule");
+  });
+});

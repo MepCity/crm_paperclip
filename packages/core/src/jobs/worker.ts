@@ -1,3 +1,4 @@
+import { isDatabaseFailure } from "../database-failure";
 import {
   fence,
   type Job,
@@ -231,7 +232,7 @@ export class Worker {
           controller.signal.throwIfAborted();
           const current = await handler.isCurrent(context).catch((error: unknown) => {
             if (error instanceof JobExecutionError) throw error;
-            throw new JobExecutionError({ code: "transient", retryable: true });
+            throw new JobExecutionError({ code: "transient", retryable: true }, error);
           });
           if (!current) {
             if (canWrite()) await this.options.queue.cancel(owned);
@@ -257,7 +258,9 @@ export class Worker {
           owned,
           error instanceof JobContractError
             ? { code: "invalid_payload", retryable: false }
-            : safeFailure(error),
+            : isDatabaseFailure(error)
+              ? { code: "database_unavailable", retryable: true }
+              : safeFailure(error),
         );
     } finally {
       clearInterval(heartbeat);
