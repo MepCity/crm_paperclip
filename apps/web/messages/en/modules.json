@@ -1023,7 +1023,7 @@
     "quickChart": "Quick chart",
     "fromReports": "From Reports",
     "newEmailSignature": "New email signature",
-    "missingSender": "En az bir Gönderen adresini ilişkilendirin.",
+    "missingSender": "Link at least one From address.",
     "signatureName": "Signature name",
     "associateSenderAddress": "Associate sender address",
     "selectAnEmailAddress": "Select an email address",

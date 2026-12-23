@@ -6,6 +6,7 @@ import type {
   RecordService,
   RecordViewReader,
 } from "../records/contract";
+import type { ChosenOwner, ThresholdCalendar } from "../records/thresholds";
 import type { OrgContext } from "../tenancy/types";
 
 export const IMPORT_MODULES = [
@@ -205,7 +206,9 @@ export interface TransferDependencies {
     module: TransferModule,
     ruleId: string,
     fields: RecordInput,
-  ) => Promise<{ userId: string; release(): Promise<void> } | null>;
+  ) => Promise<{ userId: string; chosen?: ChosenOwner; release(): Promise<void> } | null>;
+  /** How the organization counts its days and weeks; with it a row over a threshold is reported. */
+  thresholdCalendar?: (ctx: OrgContext) => Promise<ThresholdCalendar>;
   /** Active assignment rules the importing user may choose from. */
   assignmentRules?: (
     ctx: OrgContext,
