@@ -6,7 +6,7 @@ Scope: every server-side entry point that reads or writes CRM data, and the guar
 
 **Session.** `better-auth` (`packages/core/src/auth/index.ts:15` `createAuth`, cookie session). `getSession(headers)` (`:83`) returns `{user:{id,email,name}, sessionId, expiresAt}` or `null`; `requireUser(headers)` (`:94`) throws `UnauthenticatedError`. `handleAuthRequest` (`:44`) serves `/api/auth/*` with an origin check on non-GET.
 
-**Organisation.** `requireOrgContext(headers, orgSlug)` (`packages/core/src/tenancy/index.ts:92`) = session + a `memberships` row for that slug; otherwise `NotFoundError`. It returns `OrgContext {orgId, orgSlug, orgName, userId, role}` (`packages/core/src/tenancy/types.ts`). It is the **only** tenant/member check; there is no per-module, per-record or per-field check anywhere.
+**Organisation.** `requireOrgContext(headers, orgSlug)` (`packages/core/src/tenancy/index.ts:92`) = session + a `memberships` row for that slug; otherwise `NotFoundError`. Since ADR 0037 it also asks the security policies of the organization (`docs/security/security-policies.md`). It returns `OrgContext {orgId, orgSlug, orgName, userId, role}` (`packages/core/src/tenancy/types.ts`). It is the **only** tenant/member check; there is no per-module, per-record or per-field check anywhere.
 
 **Roles.** The only role is `memberships.role` in `('admin','member')` (`packages/db/src/schema/tenancy.ts`, CHECK `memberships_role_check`; `OrgRole` in `packages/core/src/tenancy/types.ts:3`). The creator of an organisation is `admin` (`packages/core/src/tenancy/create-organization.ts:15`); invitations carry a role (`invitations.role`). There is no profile, role hierarchy, sharing rule or permission table.
 
@@ -36,6 +36,8 @@ Guard legend: **S** = session + `X-CRM-ORG` + membership (what `apiRoute` gives 
 | `apps/web/src/app/api/auth/[...all]/route.ts` GET, POST | sign-in/up, session, password reset | none (this *is* auth); origin check on non-GET; attempts limited; no answer tells whether an account exists; links handed over by an administrator are checked again (`docs/security/password-reset.md`) | `handleAuthRequest` |
 | `apps/web/src/app/api/health/route.ts` GET | health | none | `checkHealth` |
 | `apps/web/src/app/api/personal-settings/language/route.ts` GET, PUT | personal setting | session only (no org) | `persistLanguage` |
+| `apps/web/src/app/api/session/route.ts` GET, POST | whether the own session is open; notes that it was used | session only; own origin for POST | `getSession`, `noteActivity` |
+| `apps/web/src/app/api/account/second-factor/route.ts` POST | two-step sign-in of the own account | session + own origin + own password or code | `packages/core/src/auth/account-security.ts` |
 | `apps/web/src/app/crm/v9/users/route.ts` GET | list members (user lookup) | S | `listMembers` |
 
 ### 2.2 Records (modules: leads, contacts, accounts, deals, tasks, meetings, calls, campaigns, cases, solutions, products, quotes, invoices, notes…) — 26 handlers / 36 method bindings
@@ -121,7 +123,8 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `apps/web/src/components/auth/language-action.ts` `chooseLanguageAction` | language cookie of signed-out pages | none; accepts only the two languages and reads or writes no account |
 | `apps/web/src/app/orgs/new/actions.ts` `createOrganizationAction` | create org | session only |
 | `apps/web/src/app/invite/[token]/actions.ts` `acceptInvitationAction` | accept invitation | session only + token |
-| `.../settings/members/actions.ts` `changeMemberRoleAction`, `removeMemberAction`, `createInvitationAction`, `revokeInvitationAction`, `createPasswordResetLinkAction` | member admin | S + **A** (core) |
+| `.../settings/members/actions.ts` `changeMemberRoleAction`, `removeMemberAction`, `createInvitationAction`, `revokeInvitationAction`, `createPasswordResetLinkAction`, `removeSecondFactorAction` | member admin | S + **A** (core) |
+| `apps/web/src/modules/security-policies/actions.ts` | security policies | S + Administrator profile (core) |
 | `.../settings/recycle-bin/actions.ts` `listRecycleBinAction`, `mutateRecycleBinAction` | bin list / restore / purge / empty | S only |
 | `.../tags/actions.ts` `readRecordTagsAction`, `saveRecordTagsAction`, `removeRecordTagAction`, `readTagCatalogueAction`, `mutateTagCatalogueAction` | tags | S only (comment at :98 notes "no administrator-only grant is inferred") |
 | `apps/web/src/lib/dashboards/actions.ts` `runDashboard`, `exportDashboard`, `previewComponents`, `dashboardFields`, `saveDashboard`, `deleteDashboard`, `cloneDashboard`, `favoriteDashboard`, `setDefaultDashboard` | dashboards | S + `features.analytics` view, export or manage; stored dashboards also by owner and sharing; numbers through the access-wrapped record service of the person who looks |

@@ -4,6 +4,7 @@ import {
   getSession as readSession,
   UnauthenticatedError,
 } from "@crm/core";
+import { isEntryRefusal } from "@crm/core/errors";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
@@ -24,6 +25,13 @@ export const requireOrgContext = cache(async (orgSlug: string) => {
     if (error instanceof NotFoundError) notFound();
     if (error instanceof UnauthenticatedError) {
       redirect(`/sign-in?next=${encodeURIComponent(await requestedPath(`/crm/${orgSlug}`))}`);
+    }
+    if (isEntryRefusal(error)) {
+      if (error.code === "address_not_allowed")
+        redirect(`/account/blocked?next=${encodeURIComponent(`/crm/${orgSlug}`)}`);
+      redirect(
+        `/account/security?next=${encodeURIComponent(await requestedPath(`/crm/${orgSlug}`))}`,
+      );
     }
     throw error;
   }

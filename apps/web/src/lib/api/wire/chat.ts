@@ -1,5 +1,6 @@
 import { ValidationError } from "@crm/core/errors";
 import { z } from "zod";
+import { ignoredKeys, refuseIgnored } from "../only-keys";
 
 export function invalid(field: string, message = "Invalid value."): never {
   throw new ValidationError({ [field]: [message] });
@@ -25,6 +26,7 @@ export async function parseBody<T>(request: Request, schema: z.ZodType<T>): Prom
     }
     throw new ValidationError(fieldErrors);
   }
+  refuseIgnored(ignoredKeys(json, result.data));
   return result.data;
 }
 

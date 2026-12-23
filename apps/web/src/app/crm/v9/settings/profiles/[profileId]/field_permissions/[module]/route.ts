@@ -12,7 +12,7 @@ export const GET = accessRoute(async ({ ctx, params }) => ({
 
 /** Body: `field_permissions: [{ field, access: "read_only" | "hidden" }]` replaces the set. */
 export const PUT = accessRoute(async ({ ctx, params, request }) => {
-  const body = await jsonBody(request);
+  const body = await jsonBody(request, ["field_permissions"]);
   return {
     field_permissions: await access.putFieldPermissions(
       ctx,

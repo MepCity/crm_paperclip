@@ -6,3 +6,4 @@ export * from "./submission-review";
 export * from "./tokens";
 export * from "./types";
 export * from "./validation";
+export * from "./visitor-fields";

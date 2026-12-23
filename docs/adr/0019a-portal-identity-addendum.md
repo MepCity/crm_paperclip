@@ -195,6 +195,13 @@ accepts this actor only for the operations of §3 and throws otherwise.
 History shows the portal identity's name; ADR 0013 automation fires as for
 any create/update. No delete, mass action, convert, export or import.
 
+The choices of those keys come from `GET /api/portal/{slug}/forms/{module}`:
+only lists with mode `edit`, in the language of the page. The mapping of a
+dependent list is sent only when its parent is editable too; otherwise the
+server narrows the options itself and names neither the parent nor the
+mapping. Public web forms follow the same rule. The reference documents
+neither, so this is our reading.
+
 **4.4 Not found.** A record id that does not exist, belongs to another
 organisation, fails the proof, is in the recycle bin, or is in a module not
 enabled for the user type → **404 with an identical body**, from the same

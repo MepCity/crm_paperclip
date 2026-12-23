@@ -29,6 +29,7 @@ const handlers = [
   [operations.createLayoutRule, () => import("@/app/crm/v2.2/settings/layout_rules/route")],
   [operations.patchLayoutRule, () => import("@/app/crm/v2.2/settings/layout_rules/route")],
   [operations.deleteLayoutRule, () => import("@/app/crm/v2.2/settings/layout_rules/route")],
+  [operations.fieldUses, () => import("@/app/crm/v2.2/settings/fields/uses/route")],
   [operations.fieldDependencies, () => import("@/app/crm/v2.2/settings/map_dependency/route")],
   [operations.createFieldDependency, () => import("@/app/crm/v2.2/settings/map_dependency/route")],
   [operations.patchFieldDependency, () => import("@/app/crm/v2.2/settings/map_dependency/route")],
@@ -699,7 +700,7 @@ describe("operation routes", () => {
           op === operations.changeOwner
             ? { ids: [record.id], owner }
             : {
-                ids: [record.id],
+                ...(op === operations.massUpdate ? { ids: [record.id] } : {}),
                 data: [{ Company: "Wire Bounds", Last_Name: "Example", Owner: owner }],
               },
       });

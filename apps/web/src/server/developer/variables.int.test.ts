@@ -118,6 +118,11 @@ it("gives functions the values and hides those with a secret name", async () => 
     member,
   );
   expect(read).toMatchObject({ status: "done", result: [36, "•••"], log: ["•••"] });
+  // The key a run replaces is as secret as the new one.
+  const renewed = await run(
+    `const old = crm.getVariable("Api_Token"); crm.setVariable("Api_Token", "n3w-value"); log(old); return old`,
+  );
+  expect(renewed).toMatchObject({ status: "done", result: "•••", log: ["•••"] });
   expect(await run(`crm.setVariable("Rate", 20)`, member)).toMatchObject({ status: "failed" });
   expect((await getVariable(ctx, "Rate")).value).toBe("18");
 
@@ -132,6 +137,7 @@ it("gives functions the values and hides those with a secret name", async () => 
   const { entries } = await listAudit(ctx, { entity: "setting:variables" });
   expect(entries.map(({ action, targetName }) => [action, targetName])).toEqual([
     ["updated", "Rate"],
+    ["updated", "Api_Token"],
   ]);
   expect((await variableUses(ctx, "Rate")).map(({ kind }) => kind)).toEqual(
     Array(4).fill("function"),

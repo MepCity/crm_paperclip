@@ -9,7 +9,11 @@ export const dynamic = "force-dynamic";
 /** The address of a button for `record_ids`, or for the values of a `form` of `record_id`. */
 export const POST = apiRoute<{ buttonId: string }>(
   async ({ ctx, request, params, query }) => {
-    const { record_ids: recordIds, record_id: recordId, form } = await jsonBody(request);
+    const {
+      record_ids: recordIds,
+      record_id: recordId,
+      form,
+    } = await jsonBody(request, ["record_ids", "record_id", "form"]);
     // The service checks the shape of what was sent.
     const press = (form ? { recordId, form } : { recordIds: recordIds ?? [] }) as ButtonPress;
     return {

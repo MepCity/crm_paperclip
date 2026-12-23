@@ -1,3 +1,5 @@
+import type { PortalListField } from "@crm/core/portals";
+import type { UiLanguage } from "@/i18n/resolve-language";
 import type { PortalListPage, PortalRecordDetail, PortalSessionInfo } from "./types";
 
 export class PortalApiError extends Error {
@@ -139,15 +141,29 @@ export async function fetchPortalRecord(
   return handleResponse<PortalRecordDetail>(res);
 }
 
+/** The lists the visitor may fill in, with their options in the language of the page. */
+export async function fetchPortalLists(
+  slug: string,
+  module: string,
+  language: UiLanguage,
+): Promise<readonly PortalListField[]> {
+  const res = await fetch(
+    `/api/portal/${encodeURIComponent(slug)}/forms/${encodeURIComponent(module)}`,
+    { cache: "no-store", headers: { "Accept-Language": language } },
+  );
+  return (await handleResponse<{ fields: readonly PortalListField[] }>(res)).fields;
+}
+
 export async function createPortalRecord(
   slug: string,
   module: string,
   data: Record<string, unknown>,
+  language: UiLanguage,
 ): Promise<{ id: string }> {
   const url = `/api/portal/${encodeURIComponent(slug)}/records/${encodeURIComponent(module)}`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Accept-Language": language },
     body: JSON.stringify(data),
   });
   const json = await handleResponse<{ data?: { id?: string }; id?: string }>(res);
@@ -160,11 +176,12 @@ export async function updatePortalRecord(
   module: string,
   id: string,
   data: Record<string, unknown>,
+  language: UiLanguage,
 ): Promise<{ id: string }> {
   const url = `/api/portal/${encodeURIComponent(slug)}/records/${encodeURIComponent(module)}/${encodeURIComponent(id)}`;
   const res = await fetch(url, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Accept-Language": language },
     body: JSON.stringify(data),
   });
   const json = await handleResponse<{ data?: { id?: string }; id?: string }>(res);

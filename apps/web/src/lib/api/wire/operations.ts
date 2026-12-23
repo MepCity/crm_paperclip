@@ -21,6 +21,7 @@ import { guidedAnswersSchema } from "@crm/core/records/cpq";
 import { retireService } from "@crm/core/records/retire-service";
 import { SUMMARY_AGGREGATES, SUMMARY_INTERVALS } from "@crm/core/records/summary-groups";
 import type { ChosenOwner } from "@crm/core/records/thresholds";
+import { onlyKeys } from "../only-keys";
 import {
   decodeActivityFilter,
   decodeCampaignFilter,
@@ -139,6 +140,10 @@ function sourcesOf(value: unknown): Record<string, string> {
   if (Object.values(sources).some((id) => typeof id !== "string")) invalid("sources");
   return sources as Record<string, string>;
 }
+const WRITE_KEYS = ["expectedRevision"];
+/** The JSON object of a write; what the call would not read is refused. */
+const bodyWith = async (input: OperationRequest, key: string, keys: readonly string[]) =>
+  onlyKeys(object(await bodyOf(input), key), [...keys, ...WRITE_KEYS]);
 const isConvertible = (module: string): module is ConvertibleModule =>
   module === "Quotes" || module === "Sales_Orders";
 async function restrictions(
@@ -157,7 +162,10 @@ async function restrictions(
 > {
   const value = await bodyOf(input);
   if (value === undefined) return {};
-  const body = object(value, "filters");
+  const body = onlyKeys(object(value, "filters"), [
+    ...["filters", "search", "activity_filter", "campaign_filter", "system_filters"],
+    ...["related_modules", "include_activity_summary"],
+  ]);
   if (body.search !== undefined && typeof body.search !== "string") invalid("search");
   if (typeof body.search === "string" && body.search.length > MAX_SEARCH_LENGTH)
     invalid("search", "Send at most 2000 characters.");
@@ -229,7 +237,7 @@ async function convertTarget(
   key: string,
 ): Promise<ConvertTarget | undefined> {
   if (value === undefined || value === null) return undefined;
-  const target = object(value, key);
+  const target = onlyKeys(object(value, key), ["reuseId", "update", "create"]);
   const metadata = await records.getModule(module);
   if (typeof target.reuseId === "string" && target.reuseId)
     return {
@@ -246,6 +254,7 @@ function stringList(value: unknown, key: string): string[] {
   return [...value] as string[];
 }
 function searchQuery(body: Record<string, unknown>): SearchQuery {
+  onlyKeys(body, ["text", "scope", "modules", "fields", "filters", "page", "perPage", "sort"]);
   if (typeof body.text !== "string") invalid("text");
   if (body.scope !== undefined && body.scope !== "all" && body.scope !== "nameOrTags")
     invalid("scope");
@@ -289,7 +298,7 @@ export const operations = {
     method: "POST",
     path: "/crm/v2.2/{module}/actions/duplicate_groups",
     async run({ records }, input) {
-      const body = object(await bodyOf(input), "fields");
+      const body = await bodyWith(input, "fields", ["fields"]);
       return ok(
         await records.findDuplicateGroups(moduleOf(input), stringList(body.fields, "fields")),
       );
@@ -300,7 +309,12 @@ export const operations = {
     path: "/crm/v2.2/{module}/actions/merge",
     async run({ records }, input) {
       const module = moduleOf(input);
-      const body = object(await bodyOf(input), "merge");
+      const body = await bodyWith(input, "merge", [
+        "masterId",
+        "duplicateIds",
+        "values",
+        "sources",
+      ]);
       if (typeof body.masterId !== "string" || !body.masterId) invalid("masterId");
       const metadata = await records.getModule(module);
       return ok(
@@ -330,7 +344,7 @@ export const operations = {
         return ok({ id: await records.convertDocument(module, recordIdOf(input), target) });
       }
       if (module !== "Leads") invalid("module", "Only leads can be converted.");
-      const body = object(await bodyOf(input), "convert");
+      const body = await bodyWith(input, "convert", ["account", "contact", "deal", "contactRole"]);
       const [account, contact, deal] = await Promise.all([
         convertTarget(records, "Accounts", body.account, "account"),
         convertTarget(records, "Contacts", body.contact, "contact"),
@@ -425,7 +439,7 @@ export const operations = {
     method: "PUT",
     path: "/crm/v2.2/settings/booking",
     async run({ records }, input) {
-      const { preferences } = object(await bodyOf(input), "preferences");
+      const { preferences } = await bodyWith(input, "preferences", ["preferences"]);
       if (!records.saveBookingPreferences) invalid("preferences");
       return ok({
         preferences: await records.saveBookingPreferences(checkedBookingPreferences(preferences)),
@@ -464,7 +478,9 @@ export const operations = {
     async run({ records }, input) {
       if (moduleOf(input) !== SERVICES)
         throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
-      const { from, pending, reason, note } = object(await bodyOf(input), "from");
+      const { from, pending, reason, note } = await bodyWith(input, "from", [
+        ...["from", "pending", "reason", "note"],
+      ]);
       const text = (value: unknown) => (typeof value === "string" ? value : undefined);
       if (pending !== "keep" && pending !== "cancel") invalid("pending");
       const { cancelled } = await retireService(records, recordIdOf(input), {
@@ -487,7 +503,7 @@ export const operations = {
     method: "PUT",
     path: "/crm/v2.2/org/taxes",
     async run({ records }, input) {
-      const { taxes } = object(await bodyOf(input), "taxes");
+      const { taxes } = await bodyWith(input, "taxes", ["taxes"]);
       if (!Array.isArray(taxes) || !records.saveTaxes) invalid("taxes");
       return ok({ taxes: await records.saveTaxes(taxes as TaxDefinition[]) });
     },
@@ -496,7 +512,7 @@ export const operations = {
     method: "POST",
     path: "/crm/v2.2/{module}/actions/deduplicate",
     async run({ records }, input) {
-      const body = object(await bodyOf(input), "fields");
+      const body = await bodyWith(input, "fields", ["fields"]);
       return ok(
         await records.deduplicate(
           moduleOf(input),
@@ -683,7 +699,7 @@ export const operations = {
     async run({ records, members, assignOwner }, input) {
       const module = moduleOf(input);
       const metadata = await records.getModule(module);
-      const body = object(await bodyOf(input), "data");
+      const body = await bodyWith(input, "data", ["data", "lar_id", "clone_from"]);
       if (!Array.isArray(body.data) || body.data.length !== 1)
         invalid("data", "Send exactly one record.");
       if (body.lar_id !== undefined && typeof body.lar_id !== "string") invalid("lar_id");
@@ -711,7 +727,7 @@ export const operations = {
     async run({ records, members }, input) {
       const module = moduleOf(input);
       const metadata = await records.getModule(module);
-      const body = object(await bodyOf(input), "data");
+      const body = await bodyWith(input, "data", ["data"]);
       if (!Array.isArray(body.data) || body.data.length !== 1)
         invalid("data", "Send exactly one record.");
       const recordMembers = await members();
@@ -729,6 +745,7 @@ export const operations = {
     path: "/crm/v2.2/{module}/{recordId}",
     async run({ records }, input) {
       const ids = [recordIdOf(input)];
+      // The path alone says what is deleted, so a body changes nothing but the revision.
       const body = object((await bodyOf(input)) ?? {}, "data");
       await records.delete(moduleOf(input), ids, ...writeOptions(body));
       return ok(encodeWriteResult(ids, "record deleted"));
@@ -738,7 +755,7 @@ export const operations = {
     method: "POST",
     path: "/crm/v2.2/{module}/actions/delete_preview",
     async run({ records }, input) {
-      const ids = idsOf(object(await bodyOf(input), "ids"));
+      const ids = idsOf(await bodyWith(input, "ids", ["ids"]));
       return ok((await records.previewDelete?.(moduleOf(input), ids)) ?? { related: [] });
     },
   },
@@ -746,7 +763,7 @@ export const operations = {
     method: "POST",
     path: "/crm/v2.2/{module}/actions/mass_delete",
     async run({ records }, input) {
-      const body = object(await bodyOf(input), "ids");
+      const body = await bodyWith(input, "ids", ["ids"]);
       const ids = idsOf(body);
       await records.delete(moduleOf(input), ids, ...writeOptions(body));
       return ok(encodeWriteResult(ids, "record is deleted"));
@@ -757,7 +774,7 @@ export const operations = {
     path: "/crm/v2.2/{module}/actions/mass_update",
     async run({ records }, input) {
       const module = moduleOf(input);
-      const body = object(await bodyOf(input), "data");
+      const body = await bodyWith(input, "data", ["data", "ids"]);
       const ids = idsOf(body);
       if (!Array.isArray(body.data) || body.data.length !== 1)
         invalid("data", "Send exactly one record.");
@@ -775,7 +792,7 @@ export const operations = {
     method: "POST",
     path: "/crm/v2.2/{module}/actions/change_owner",
     async run({ records }, input) {
-      const body = object(await bodyOf(input), "ids");
+      const body = await bodyWith(input, "ids", ["ids", "owner"]);
       const ids = idsOf(body);
       const owner = object(body.owner, "Owner");
       referenceKeys(owner, ["id", "name", "email"], "Owner");

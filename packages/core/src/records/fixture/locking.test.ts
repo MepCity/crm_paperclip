@@ -183,6 +183,20 @@ describe("record locking configuration", () => {
       messageKey: "moduleNotLockable",
     });
   });
+
+  it.each([
+    ["Calls", "Subject", "all-calls"],
+    ["Events", "Event_Title", "all-meetings"],
+    ["Campaigns", "Campaign_Name", "all-campaigns"],
+  ])("a write to %s answers with public fields only", async (module, name, viewId) => {
+    const { admin } = organization();
+    const { fields } = await admin.getModule(module);
+    const known = new Set(["id", ...fields.map((field) => field.apiName)]);
+    const [stored] = (await admin.list(module, { viewId, page: 1, perPage: 10 })).records;
+    const updated = await admin.update(module, stored?.id ?? "", { [name]: "Renamed" });
+    expect(updated.fields[name]).toBe("Renamed");
+    expect(Object.keys(updated.fields).filter((field) => !known.has(field))).toEqual([]);
+  });
 });
 
 describe("automatic locks", () => {

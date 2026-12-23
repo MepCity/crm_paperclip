@@ -1,4 +1,5 @@
 import type { KanbanView, KanbanViewInput } from "@crm/core/records";
+import { onlyKeys } from "../only-keys";
 import { invalid, object } from "./codec";
 import type { Operation, OperationRequest } from "./operations";
 
@@ -65,7 +66,7 @@ export function encodeKanbanViewInput(input: KanbanViewInput): WireKanbanViewInp
 export function decodeKanbanViewInput(value: unknown): KanbanViewInput {
   const item = object(value, "kanban_views");
   const keys = ["name", "categorize_by", "aggregate_by", "header_style", "fields", "shared_to"];
-  if (Object.keys(item).some((key) => !keys.includes(key))) invalid("kanban_views", "Unknown key.");
+  onlyKeys(item, keys);
   if (typeof item.name !== "string") invalid("name");
   if (typeof item.categorize_by !== "string") invalid("categorizeBy");
   if (item.aggregate_by !== null && typeof item.aggregate_by !== "string") invalid("aggregateBy");

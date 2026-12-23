@@ -29,7 +29,14 @@ export type ErrorCode =
   | "export_too_large"
   | "field_not_allowed"
   | "not_undoable"
-  | "mail_not_connected";
+  | "mail_not_connected"
+  | EntryRefusal;
+
+/** Why a signed-in member is not let into an organization by its security policies. */
+export type EntryRefusal =
+  | "address_not_allowed"
+  | "second_factor_required"
+  | "password_change_required";
 
 /** Messages per input field, keyed by the field's name in the service input. */
 export type FieldErrors = Record<string, string[]>;
@@ -99,6 +106,33 @@ export class ForbiddenError extends AppError {
     super(code, message);
   }
 }
+
+const ENTRY_REFUSALS: Record<EntryRefusal, ErrorText> = {
+  address_not_allowed: errorText(
+    "addressNotAllowed",
+    "This organization cannot be opened from your present address.",
+  ),
+  second_factor_required: errorText(
+    "secondFactorRequired",
+    "This organization asks for two-step sign-in. Set it up in your account security.",
+  ),
+  password_change_required: errorText(
+    "passwordChangeRequired",
+    "Your password has to be changed before you go on.",
+  ),
+};
+
+export class EntryRefusedError extends AppError {
+  override name = "EntryRefusedError";
+  declare readonly code: EntryRefusal;
+
+  constructor(code: EntryRefusal) {
+    super(code, ENTRY_REFUSALS[code]);
+  }
+}
+
+export const isEntryRefusal = (error: unknown): error is AppError & { code: EntryRefusal } =>
+  isAppError(error) && error.code in ENTRY_REFUSALS;
 
 export class NotFoundError extends AppError {
   override name = "NotFoundError";

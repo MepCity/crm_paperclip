@@ -211,3 +211,41 @@ test("a password reset is offered for others, never for oneself, the owner or by
   await user.click(screen.getByRole("button", { name: /Bea Member/ }));
   expect(reset()).toBeNull();
 });
+
+test("a user manager is offered only what they may give, to whom they may give it", async () => {
+  const user = userEvent.setup();
+  const cem: UserRow = { ...bea, userId: "cem", name: "Cem Member" };
+  renderScreen({
+    users: [ada, bea, cem],
+    currentUserId: "bea",
+    access: {
+      ...access,
+      byUser: {
+        ...access.byUser,
+        cem: { profileId: "p-std", roleId: "r-mgr", isOwner: false },
+      },
+      grantable: { profileIds: ["p-std"], roleIds: ["r-mgr"], userIds: ["cem"] },
+    },
+    onResetPassword: vi.fn(),
+  });
+  // Neither one's own rights nor those of a person with more rights are changed from here.
+  for (const name of [/Ada Admin/, /Bea Member/]) {
+    await user.click(screen.getByRole("button", { name }));
+    expect(screen.queryByRole("button", { name: "Edit user" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Reset password/ })).toBeNull();
+  }
+  await user.click(screen.getByRole("button", { name: /Cem Member/ }));
+  expect(screen.getByRole("button", { name: /Reset password/ })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Edit user" }));
+  for (const [picker, offered] of [
+    [/Role for Cem Member/, ["Member"]],
+    [/Profile of Cem Member/, ["Standard"]],
+    [/Access role of Cem Member/, ["Manager"]],
+  ] as const) {
+    await user.click(screen.getByRole("button", { name: picker }));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(
+      offered,
+    );
+    await user.keyboard("{Escape}");
+  }
+});

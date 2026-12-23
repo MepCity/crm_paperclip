@@ -964,6 +964,12 @@ reports them.
 - Formulas and rollups may use a score. A rule may not use them or a score: their values change with
   the clock or with other records, without a write that would settle the points.
 - A score that changes because of an activity starts no workflow rule and adds no history.
+- `run`, and a changed probability of a stage that a rule looks at, only settle the points: they
+  start no workflow rule and enter no blueprint, whatever condition those have on the score. The
+  next save of a record does. The reference says so for workflow rules; for blueprints and stage
+  probabilities it says nothing, and we treat them alike.
+- Who may see a score sees all of it, also the points for fields hidden from their profile. The
+  score is a field with a permission of its own; the reference describes no other limit.
 
 ## Segmentation
 

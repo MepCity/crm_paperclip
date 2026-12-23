@@ -60,6 +60,7 @@ export function LoginHistoryScreen({
             options={[
               { id: "success", name: t("access.loginHistory.success") },
               { id: "failed", name: t("access.loginHistory.failed") },
+              { id: "blocked", name: t("access.loginHistory.blocked") },
             ]}
           />
           <PeriodFilter onChange={change} />

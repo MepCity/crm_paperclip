@@ -19,12 +19,15 @@ export function RoleControl({
   role,
   onChangeRole,
   report,
+  mayGrantAdmin = true,
 }: {
   userId: string;
   name: string;
   role: MemberRole;
   onChangeRole: ChangeRoleAction;
   report: ReportError;
+  /** Only administrators make administrators. */
+  mayGrantAdmin?: boolean;
 }) {
   const router = useRouter();
   const t = useUiTranslations();
@@ -42,7 +45,7 @@ export function RoleControl({
       <Select
         label={t("access.members.roleFor", { name })}
         hideLabel
-        items={MEMBER_ROLES}
+        items={MEMBER_ROLES.filter(({ id }) => id === role || id !== "admin" || mayGrantAdmin)}
         selectedKey={role}
         isDisabled={pending}
         onSelectionChange={(key) => {

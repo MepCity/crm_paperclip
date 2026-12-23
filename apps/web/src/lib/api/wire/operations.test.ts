@@ -349,6 +349,22 @@ describe("wire operations", () => {
       await expect(op.run(deps, input({}, {}))).rejects.toBeInstanceOf(ForbiddenError);
   });
   it("returns 404 for unknown modules, views and records", async () => {
+    const data = [{ Company: "Example", Last_Name: "Example" }];
+    const taken = new Map<unknown, object | undefined>([
+      [operations.create, { data }],
+      [operations.update, { data }],
+      [operations.massUpdate, { data, ids: ["missing"] }],
+      [operations.massDelete, { ids: ["missing"] }],
+      [operations.deletePreview, { ids: ["missing"] }],
+      [operations.changeOwner, { ids: ["missing"], owner: { id: "wire-user" } }],
+      [operations.merge, { masterId: "missing", duplicateIds: ["other"], values: {} }],
+      [operations.duplicateGroups, { fields: ["Last_Name"] }],
+      [operations.deduplicate, { fields: ["Last_Name"] }],
+      [operations.convertLead, {}],
+      [operations.bulk, undefined],
+      [operations.count, undefined],
+      [operations.summarize, undefined],
+    ]);
     for (const op of Object.values(operations).filter(
       (op) =>
         op !== operations.users &&
@@ -365,16 +381,9 @@ describe("wire operations", () => {
         op.run(deps, {
           ...input(
             { ids: "missing", group_by: "Stage" },
-            {
-              data: [{ Company: "Example", Last_Name: "Example" }],
-              custom_views: [{ name: "Example", fields: [{ api_name: "Last_Name" }] }],
-              ids: ["missing"],
-              fields: ["Last_Name"],
-              masterId: "missing",
-              duplicateIds: ["other"],
-              values: {},
-              owner: { id: "wire-user" },
-            },
+            taken.has(op)
+              ? taken.get(op)
+              : { custom_views: [{ name: "Example", fields: [{ api_name: "Last_Name" }] }] },
           ),
           params: { module: "Never_A_Module", viewId: "missing", recordId: "missing" },
         }),
