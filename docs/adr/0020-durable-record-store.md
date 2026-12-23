@@ -119,12 +119,13 @@ tags, history, the recycle bin and attachment metadata.
   | 5,000 | update | not measured | 1.19 s | - | 28 ms |
   | 5,000 | both | not measured | 1.00 s | - | 29 ms |
 
-  That is the engine alone. In the application, over HTTP with a production build and at least
-  10,000 records in the module, 5,000 rows take 4 to 5 s to add and about 10 s to update: every
-  stored record is then told to the write observers, one after the other. With a workflow, an
-  assignment, a territory and a scoring rule on the module, 5,000 leads took 38 s while somebody
-  kept reading the list. The rules' own changes start after the answer and need about 20 ms each,
-  because each is a save of its own.
+  That is the engine alone. In the application, over HTTP with a production build and 46,000
+  contacts in the module, 5,000 rows take about 4 s to add and 8 s to update: every stored record is
+  then told to the write observers, one after the other. With a workflow, an assignment, a territory
+  and a scoring rule on the module, 5,000 leads take 17 s. The longest pause there is one look
+  through the whole module for duplicates when the import starts: 0.15 s with 46,000 records. The
+  rules' own changes start after the answer and need about 30 ms each with 34,000 leads, because
+  each is a save of its own that still copies the list of the module's records.
 - The application's bundles hold the engine more than once and share one store. What the store
   hands out is therefore recognized by a registered symbol, never by the class of one bundle.
 - A list, count or search does not give way: a list of 20,000 leads with scores takes 0.3 s.
