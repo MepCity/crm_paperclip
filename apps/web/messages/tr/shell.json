@@ -127,6 +127,11 @@
   "purchaseOrder": "Satın Alma Emri",
   "taxes": "Vergiler",
   "remindersWindow": {
+    "selectAll": "Tüm anımsatıcıları seç",
+    "selectNamed": "{title} kaydını seç",
+    "moduleFilter": "Modül",
+    "allModules": "Tüm Modüller",
+    "dismissSelected": "Seçilenleri sonlandır ({count})",
     "title": "Anımsatıcılar",
     "minimise": "Küçült",
     "expand": "Genişlet",

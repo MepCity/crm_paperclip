@@ -127,6 +127,11 @@
   "purchaseOrder": "Purchase Order",
   "taxes": "Taxes",
   "remindersWindow": {
+    "selectAll": "Select all reminders",
+    "selectNamed": "Select {title}",
+    "moduleFilter": "Module",
+    "allModules": "All Modules",
+    "dismissSelected": "Dismiss selected ({count})",
     "title": "Reminders",
     "minimise": "Minimise",
     "expand": "Expand",
