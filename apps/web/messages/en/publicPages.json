@@ -170,6 +170,7 @@
       "requestFailed": "Request failed with status {status}",
       "sendResetFailed": "Failed to send reset link.",
       "loadRecordsFailed": "Failed to load records",
+      "loadListsFailed": "The choices of the form could not be loaded. Reload the page.",
       "loadRecordFailed": "Failed to load record",
       "updateRecordFailed": "Failed to update record",
       "createCaseFailed": "Failed to create case"

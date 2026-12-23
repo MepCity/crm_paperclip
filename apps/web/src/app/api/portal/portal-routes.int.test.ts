@@ -95,6 +95,7 @@ describe("portal route inventory (ADR 0019a §1.6)", () => {
     expect(portal).toEqual(
       [
         "/api/portal/[slug]/accept",
+        "/api/portal/[slug]/forms/[module]",
         "/api/portal/[slug]/login",
         "/api/portal/[slug]/logout",
         "/api/portal/[slug]/me",
@@ -410,6 +411,21 @@ describe("portal data routes over HTTP (ADR 0019a §3–§4, §1.7, §2.5)", () 
     });
     expect(relationship.status).toBe(422);
     expect((await env.call("GET", "Cases?sort_by=Owner")).status).toBe(422);
+
+    // A refused value is worded in the language of the page.
+    const wording = async (language: string) => {
+      const refused = await env.call(
+        "POST",
+        "Cases",
+        { Subject: "" },
+        { "accept-language": language },
+      );
+      expect(refused.status).toBe(422);
+      const { errors } = (await refused.json()) as { errors: Record<string, string[]> };
+      return errors.Subject?.[0];
+    };
+    expect(await wording("en")).toMatch(/required/i);
+    expect(await wording("tr")).toMatch(/zorunlu/);
 
     const refusals = await Promise.all([
       env.call("GET", "Cases/987654321"),

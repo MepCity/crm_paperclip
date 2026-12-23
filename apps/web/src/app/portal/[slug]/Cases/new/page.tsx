@@ -3,10 +3,16 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { createPortalRecord } from "@/modules/external-portal/portal-client";
 import { usePortal } from "@/modules/external-portal/portal-context";
+import {
+  chosenValue,
+  PortalListInput,
+  type PortalValues,
+  usePortalLists,
+} from "@/modules/external-portal/portal-lists";
 import {
   portalErrorMessage,
   portalFieldLabel,
@@ -25,12 +31,22 @@ export default function PortalNewCasePage() {
 
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
-  const [priority, setPriority] = useState("Medium");
+  const [values, setValues] = useState<PortalValues>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const casesConfig = session?.userType?.modules?.Cases;
   const canCreate = Boolean(casesConfig?.enabled && casesConfig?.actions?.create);
+
+  const { lists, failed } = usePortalLists(slug, "Cases", canCreate);
+  useEffect(() => {
+    const initial = lists?.flatMap(({ apiName, defaultValue, options }) => {
+      const medium = apiName === "Priority" && options.some((o) => o.storedValue === "Medium");
+      const value = defaultValue ?? (medium ? "Medium" : null);
+      return value === null ? [] : [[apiName, value as string | string[]]];
+    });
+    if (initial) setValues(Object.fromEntries(initial));
+  }, [lists]);
 
   // The user type decides what may be written; a field it cannot edit is neither shown nor sent.
   const editable = new Set(
@@ -65,13 +81,22 @@ export default function PortalNewCasePage() {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await createPortalRecord(slug, "Cases", {
-        Subject: subject.trim(),
-        ...(editable.has("Description") && description.trim()
-          ? { Description: description.trim() }
-          : {}),
-        ...(editable.has("Priority") ? { Priority: priority } : {}),
+      const chosen = (lists ?? []).flatMap(({ apiName }) => {
+        const value = chosenValue(values[apiName]);
+        return value === null ? [] : [[apiName, value]];
       });
+      const res = await createPortalRecord(
+        slug,
+        "Cases",
+        {
+          Subject: subject.trim(),
+          ...(editable.has("Description") && description.trim()
+            ? { Description: description.trim() }
+            : {}),
+          ...Object.fromEntries(chosen),
+        },
+        language,
+      );
       router.push(`/portal/${encodeURIComponent(slug)}/Cases/${encodeURIComponent(res.id)}`);
     } catch (err) {
       setError(portalErrorMessage(err, t, "publicPages.portal.errors.createCaseFailed"));
@@ -100,12 +125,12 @@ export default function PortalNewCasePage() {
         </p>
       </div>
 
-      {error && (
+      {(error || failed) && (
         <div
           data-testid="portal-case-error"
           className="rounded border border-red-200 bg-red-50 p-3 text-xs text-red-700"
         >
-          {error}
+          {error ?? t("publicPages.portal.errors.loadListsFailed")}
         </div>
       )}
 
@@ -130,27 +155,27 @@ export default function PortalNewCasePage() {
             />
           </div>
 
-          {editable.has("Priority") && (
-            <div>
-              <label
-                htmlFor="case-priority"
-                className="block text-xs font-semibold text-[var(--color-text)]"
-              >
-                {portalFieldLabel("Priority", t, language)}
-              </label>
-              <select
-                id="case-priority"
-                data-testid="portal-case-priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value)}
-                className="mt-1 block w-full rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-              >
-                <option value="Low">{t("publicPages.portal.newCase.priorityLow")}</option>
-                <option value="Medium">{t("publicPages.portal.newCase.priorityMedium")}</option>
-                <option value="High">{t("publicPages.portal.newCase.priorityHigh")}</option>
-              </select>
-            </div>
-          )}
+          {lists?.map((list) => {
+            const id = `case-${list.apiName.toLowerCase().replaceAll("_", "-")}`;
+            return (
+              <div key={list.apiName}>
+                <label
+                  htmlFor={id}
+                  className="block text-xs font-semibold text-[var(--color-text)]"
+                >
+                  {portalFieldLabel(list.apiName, t, language)}
+                </label>
+                <PortalListInput
+                  id={id}
+                  testId={`portal-${id}`}
+                  list={list}
+                  lists={lists}
+                  values={values}
+                  onChange={setValues}
+                />
+              </div>
+            );
+          })}
 
           {editable.has("Description") && (
             <div>
@@ -181,7 +206,7 @@ export default function PortalNewCasePage() {
             </Link>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (!lists && !failed)}
               data-testid="portal-case-submit"
               className="rounded bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
             >

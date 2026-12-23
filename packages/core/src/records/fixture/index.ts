@@ -105,6 +105,7 @@ import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-l
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
   evaluatePortalSelect,
+  PORTAL_CASE_START,
   PORTAL_READ_MODULES,
   type PortalSelectQuery,
   type PortalSelectResult,
@@ -3414,8 +3415,7 @@ export function createFixtureRecordService(
         throw new ForbiddenError(`Portal actor cannot write field '${key}'`, "field_forbidden");
     const account = portalContactAccount();
     return {
-      Status: "New",
-      Case_Origin: "Web",
+      ...PORTAL_CASE_START,
       ...input,
       Related_To: { module: "Contacts", id: portalActor.contactId },
       Account_Name: account ? { module: "Accounts", id: account } : null,

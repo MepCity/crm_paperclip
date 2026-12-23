@@ -4,6 +4,7 @@ import PortalAcceptPage from "@/app/portal/[slug]/accept/page";
 import PortalNewCasePage from "@/app/portal/[slug]/Cases/new/page";
 import PortalLoginPage from "@/app/portal/[slug]/login/page";
 import PortalResetPage from "@/app/portal/[slug]/reset/page";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { PortalContext } from "@/modules/external-portal/portal-context";
 import { PortalNotFound } from "./portal-not-found";
 import { PortalShell } from "./portal-shell";
@@ -34,6 +35,7 @@ const mockFetchPortalRecords = vi.fn();
 const mockFetchPortalRecord = vi.fn();
 const mockCreatePortalRecord = vi.fn();
 const mockUpdatePortalRecord = vi.fn();
+const mockFetchPortalLists = vi.fn();
 
 vi.mock("./portal-client", () => ({
   getPortalMe: vi.fn(),
@@ -46,6 +48,7 @@ vi.mock("./portal-client", () => ({
   fetchPortalRecord: (...args: unknown[]) => mockFetchPortalRecord(...args),
   createPortalRecord: (...args: unknown[]) => mockCreatePortalRecord(...args),
   updatePortalRecord: (...args: unknown[]) => mockUpdatePortalRecord(...args),
+  fetchPortalLists: (...args: unknown[]) => mockFetchPortalLists(...args),
   PortalApiError: class extends Error {
     constructor(
       public status: number,
@@ -123,6 +126,7 @@ function renderWithPortalContext(
 describe("External Portal Components", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFetchPortalLists.mockResolvedValue([]);
     window.history.replaceState(null, "", "/portal/customer-portal");
     pathname = "/portal/customer-portal";
   });
@@ -353,6 +357,11 @@ describe("External Portal Components", () => {
         },
       });
 
+      await waitFor(() =>
+        expect((screen.getByTestId("portal-case-submit") as HTMLButtonElement).disabled).toBe(
+          false,
+        ),
+      );
       expect(screen.queryByTestId("portal-case-priority")).toBeNull();
       fireEvent.change(screen.getByTestId("portal-case-subject"), {
         target: { value: "Printer" },
@@ -363,11 +372,78 @@ describe("External Portal Components", () => {
       fireEvent.click(screen.getByTestId("portal-case-submit"));
 
       await waitFor(() => {
-        expect(mockCreatePortalRecord).toHaveBeenCalledWith("customer-portal", "Cases", {
-          Subject: "Printer",
-          Description: "It is on fire",
-        });
+        expect(mockCreatePortalRecord).toHaveBeenCalledWith(
+          "customer-portal",
+          "Cases",
+          { Subject: "Printer", Description: "It is on fire" },
+          "en",
+        );
       });
+    });
+
+    it("offers the real options and narrows the list that follows another", async () => {
+      const list = (apiName: string, options: [string, string][], extra = {}) => ({
+        apiName,
+        several: false,
+        defaultValue: null,
+        options: options.map(([storedValue, displayValue]) => ({ storedValue, displayValue })),
+        ...extra,
+      });
+      mockFetchPortalLists.mockResolvedValue([
+        list("Type", [
+          ["Problem", "Sorun"],
+          ["Question", "Soru"],
+        ]),
+        list(
+          "Priority",
+          [
+            ["-None-", "-None-"],
+            ["High", "Yüksek"],
+            ["Medium", "Orta"],
+          ],
+          { dependsOn: { parent: "Type", values: { Problem: ["High"], Question: ["Medium"] } } },
+        ),
+      ]);
+      mockCreatePortalRecord.mockResolvedValueOnce({ id: "case-1" });
+      renderWithPortalContext(
+        <LanguageProvider language="tr">
+          <PortalNewCasePage />
+        </LanguageProvider>,
+      );
+      const priority = (await screen.findByLabelText("Öncelik")) as HTMLSelectElement;
+      const offered = () => [...priority.options].map((option) => option.textContent);
+      expect(mockFetchPortalLists).toHaveBeenCalledWith("customer-portal", "Cases", "tr");
+      await waitFor(() => expect(priority.value).toBe("Medium"));
+
+      const type = screen.getByTestId("portal-case-type");
+      fireEvent.change(type, { target: { value: "Problem" } });
+      expect(offered()).toEqual(["-None-", "Yüksek"]);
+      // The choice that no longer fits is gone before it is sent.
+      expect(priority.value).toBe("-None-");
+      fireEvent.change(priority, { target: { value: "High" } });
+      fireEvent.change(screen.getByTestId("portal-case-subject"), { target: { value: "Yazıcı" } });
+      fireEvent.click(screen.getByTestId("portal-case-submit"));
+      await waitFor(() =>
+        expect(mockCreatePortalRecord).toHaveBeenCalledWith(
+          "customer-portal",
+          "Cases",
+          { Subject: "Yazıcı", Type: "Problem", Priority: "High" },
+          "tr",
+        ),
+      );
+    });
+
+    it("says so when the options cannot be loaded, and still takes the case", async () => {
+      mockFetchPortalLists.mockRejectedValue(new Error("down"));
+      renderWithPortalContext(
+        <LanguageProvider language="tr">
+          <PortalNewCasePage />
+        </LanguageProvider>,
+      );
+      expect(
+        await screen.findByText("Formun seçenekleri yüklenemedi. Sayfayı yenileyin."),
+      ).toBeTruthy();
+      expect((screen.getByTestId("portal-case-submit") as HTMLButtonElement).disabled).toBe(false);
     });
   });
 });
