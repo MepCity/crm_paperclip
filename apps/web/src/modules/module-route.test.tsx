@@ -37,6 +37,7 @@ vi.mock("@crm/core", async (importOriginal) => ({
   getWorkCalendar: async () => ({ hours: null, holidays: [] }),
 }));
 vi.mock("@/lib/records", () => ({ getRecordService: () => records }));
+vi.mock("@/server/translations/names", () => ({ shownTranslations: async () => null }));
 vi.mock("@/lib/session", () => ({
   requireOrgContext: async () => ({ userId: "route-author" }),
   getSession: async () => null,

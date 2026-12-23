@@ -619,9 +619,6 @@
     "filter": "Filtrele",
     "lateByDays": "{count} gün geç",
     "emptyQueue": "Bu kuyrukta öğe yok.",
-    "tasks": "Görevler",
-    "meetings": "Toplantılar",
-    "calls": "Aramalar",
     "myLeads": "Bana Ait Müşteri Adayları",
     "recentLeads": "Müşteri Adayları son 3 saat içinde atandı",
     "myContacts": "Bana Ait Kişiler",
@@ -667,18 +664,6 @@
     },
     "permissionTitle": "Bu kuyruğu görüntüleme izniniz yok. Lütfen Yöneticinize başvurun",
     "permissionDescription": "Erişmeye çalıştığınız kuyruk kullanım dışı ya da profiliniz için Modül izni devre dışı ya da organize modül bölümünde devre dışı bırakılmış.",
-    "values": {
-      "notStarted": "Başlamadı",
-      "deferred": "Ertelendi",
-      "inProgress": "Devam Ediyor",
-      "completed": "Tamamlandı",
-      "waitingForInput": "Girdi Bekleniyor",
-      "high": "Yüksek",
-      "highest": "En Yüksek",
-      "normal": "Normal",
-      "low": "Düşük",
-      "lowest": "En Düşük"
-    },
     "queues": {
       "addQueue": "Kuyruk ekle",
       "newQueue": "Yeni Kuyruk Oluştur",

@@ -10,9 +10,9 @@ import type { QueueRowData } from "./layout";
 import type { QueueId } from "./queues";
 
 const LABELS = {
-  tasks: "modules.workqueue.tasks",
-  meetings: "modules.workqueue.meetings",
-  calls: "modules.workqueue.calls",
+  tasks: "metadata.modules.Tasks.plural",
+  meetings: "metadata.modules.Meetings.plural",
+  calls: "metadata.modules.Calls.plural",
   appointments: "shell.appointments",
   leads: "modules.workqueue.myLeads",
   "recent-leads": "modules.workqueue.recentLeads",

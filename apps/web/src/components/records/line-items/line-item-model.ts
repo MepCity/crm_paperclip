@@ -120,6 +120,13 @@ const ratesOf = (taxes: readonly { name: string; percentage?: number }[]): TaxRa
   );
 
 /** Lines whose totals list the discount before the tax, as observed on orders but not on quotes. */
+/** The document each list of lines belongs to. */
+export const DOCUMENT_OF: Readonly<Record<string, string>> = {
+  Quoted_Items: "Quotes",
+  Ordered_Items: "Sales_Orders",
+  Purchase_Items: "Purchase_Orders",
+  Invoiced_Items: "Invoices",
+};
 export const DISCOUNT_FIRST_FIELDS: readonly string[] = ["Ordered_Items", "Purchase_Items"];
 
 /** The rate a chosen tax is shown and previewed with; `undefined` until the taxes are loaded. */

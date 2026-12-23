@@ -6,6 +6,7 @@ export type ModuleName = { singular: string; plural: string };
 export type ModuleNames = Readonly<Record<string, ModuleName>>;
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 
+const RELATED_LISTS = "metadata.relatedLists.";
 const builtIn = english.metadata.modules as Record<string, ModuleName>;
 /** Meetings are stored as events, and shown under both names. */
 const ALIASES: Readonly<Record<string, string>> = { Events: "Meetings", Meetings: "Events" };
@@ -43,10 +44,19 @@ for (const [group, labels] of [
       if (label === own.plural) menuModules.set(`${group}.${key}`, [module, "plural"]);
       else if (label === own.singular) menuModules.set(`${group}.${key}`, [module, "singular"]);
 
-/** Puts the organization's own module names wherever a message only names a module. */
-export function withModuleNames(translate: Translate, names: ModuleNames | null): Translate {
-  if (!names || !Object.keys(names).length) return translate;
+/**
+ * Puts the organization's own module names wherever a message only names a module, and its
+ * translation of a related list wherever a message only names that list.
+ */
+export function withModuleNames(
+  translate: Translate,
+  names: Readonly<Record<string, Partial<ModuleName>>> | null,
+  relatedList: (key: string) => string | undefined = () => undefined,
+): Translate {
   return (key, values) => {
+    if (key.startsWith(RELATED_LISTS))
+      return relatedList(key.slice(RELATED_LISTS.length)) ?? translate(key, values);
+    if (!names) return translate(key, values);
     const named = /^metadata\.modules\.(\w+)\.(singular|plural)$/.exec(key);
     const [module, form] = named
       ? [named[1], named[2] as keyof ModuleName]
@@ -55,7 +65,7 @@ export function withModuleNames(translate: Translate, names: ModuleNames | null)
     if (own) return own;
     const transfer = /^records\.transfer\.(import|export)Item\.(\w+)$/.exec(key);
     const moved = transfer?.[2] ? names[transfer[2]] : undefined;
-    if (moved)
+    if (moved?.plural)
       return translate(
         transfer?.[1] === "import" ? "records.transfer.title" : "records.transfer.exportTitle",
         { module: moved.plural },

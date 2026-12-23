@@ -38,6 +38,11 @@ export function useFieldChoices(module: string, fields: readonly FieldDefinition
     find: (name: string | undefined) => fields.find((field) => field.apiName === name),
     byLabel: (accepts: (field: FieldDefinition) => boolean) =>
       fields.filter(accepts).sort((a, b) => compareText(labelOf(a), labelOf(b))),
+    valuesOf: (field: FieldDefinition | undefined) =>
+      (field?.picklist ?? []).map((option) => ({
+        id: option.storedValue,
+        label: display.getPicklistOptionLabel(module, field?.apiName ?? "", option),
+      })),
     options: (list: readonly FieldDefinition[]) =>
       list.map((field) => (
         <option key={field.apiName} value={field.apiName}>

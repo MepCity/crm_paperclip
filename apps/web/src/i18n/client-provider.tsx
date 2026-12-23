@@ -1,5 +1,6 @@
 "use client";
 
+import type { NameTranslations } from "@crm/core/translations/model";
 import { useRouter } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
@@ -7,6 +8,7 @@ import { UiProvider } from "@/components/ui/ui-provider";
 import { hasUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { catalog, type MessageKey, type MessageValues, SAFE_ERROR, translator } from "./catalogs";
 import { type ModuleNames, withModuleNames } from "./module-names";
+import { ORIGINAL_NAMES, shownModuleNames, translatedRelatedList } from "./name-translations";
 import type { UiLanguage } from "./resolve-language";
 
 const LanguageContext = createContext<UiLanguage>("en");
@@ -61,17 +63,37 @@ export function LanguageProvider({
 }
 
 const ModuleNamesContext = createContext<ModuleNames | null>(null);
+const NameTranslationsContext = createContext<NameTranslations | null>(null);
 
-/** Supplies the module names of the open organization to every label below it. */
+/** Supplies the names of the open organization, and its translations, to every label below it. */
 export function ModuleNamesProvider({
   names,
+  translations = null,
   children,
 }: {
   names: ModuleNames;
+  translations?: NameTranslations | null;
   children: ReactNode;
 }) {
-  return <ModuleNamesContext.Provider value={names}>{children}</ModuleNamesContext.Provider>;
+  return (
+    <ModuleNamesContext.Provider value={names}>
+      <NameTranslationsContext.Provider value={translations}>
+        {children}
+      </NameTranslationsContext.Provider>
+    </ModuleNamesContext.Provider>
+  );
 }
+
+/** Shows names as they are stored: around the screens that change the names themselves. */
+export function OriginalNames({ children }: { children: ReactNode }) {
+  return (
+    <NameTranslationsContext.Provider value={ORIGINAL_NAMES}>
+      {children}
+    </NameTranslationsContext.Provider>
+  );
+}
+
+export const useNameTranslations = () => useContext(NameTranslationsContext);
 
 export const useModuleNames = () => useContext(ModuleNamesContext);
 
@@ -87,8 +109,13 @@ export function useUiLanguage() {
 export function useUiTranslations() {
   const language = useUiLanguage();
   const names = useModuleNames();
+  const translations = useNameTranslations();
   return useMemo(() => {
-    const translate = withModuleNames(translator(language), names);
+    const translate = withModuleNames(
+      translator(language),
+      shownModuleNames(names, translations),
+      (key) => translatedRelatedList(translations, key),
+    );
     return (key: MessageKey, values?: MessageValues) => translate(key, values);
-  }, [language, names]);
+  }, [language, names, translations]);
 }
