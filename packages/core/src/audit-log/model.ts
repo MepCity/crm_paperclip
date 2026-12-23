@@ -2,6 +2,7 @@
 export const AUDIT_AREAS = [
   "users",
   "security_policies",
+  "trusted_domains",
   "profiles",
   "roles",
   "groups",

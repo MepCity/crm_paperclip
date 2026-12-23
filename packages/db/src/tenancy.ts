@@ -229,6 +229,7 @@ export const forecastTableContracts: readonly TableContract[] = [
 
 export const securityPolicyTableContracts: readonly TableContract[] = [
   { name: "security_policies", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "trusted_domains", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 export const webTabTableContracts: readonly TableContract[] = [
