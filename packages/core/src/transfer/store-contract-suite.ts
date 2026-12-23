@@ -196,6 +196,21 @@ export function describeTransferStoreContract(
       expect(await file(calls)).toBeUndefined();
     });
 
+    it("ends a running export of a module whose records were deleted for good", async () => {
+      const { store, org, userId } = await open();
+      const job = exportJob(userId);
+      const other = exportJob(userId, { module: "Deals" });
+      for (const item of [job, other]) await store.addExport(org, item, [], at(60));
+      expect(await store.loseFiles(org, { modules: ["Leads"] }, "erased")).toEqual([]);
+      expect(await store.completeExport(org, job.id, { rowCount: 1, bytes: 1 }, 9)).toBeNull();
+      expect((await store.export(org, job.id, query(1)))?.job).toEqual({
+        ...job,
+        status: "failed",
+        code: "erased",
+      });
+      expect(await store.completeExport(org, other.id, { rowCount: 1, bytes: 1 }, 9)).toEqual([]);
+    });
+
     it("keeps organizations apart", async () => {
       const { store, org, userId } = await open();
       const foreign = (await open()).org;

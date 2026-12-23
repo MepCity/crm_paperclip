@@ -96,6 +96,7 @@ import { DesignedCards, DesignedRecordFrame } from "@/modules/canvas/record/desi
 import { useRecordCanvas } from "@/modules/canvas/record/use-record-canvas";
 import { RecordWidgetButtons, useWidgetLists } from "@/modules/client-code/offered-widgets";
 import { useRecordScripts } from "@/modules/client-code/use-view-scripts";
+import { PrivacyNotice, RecordPrivacySection } from "@/modules/compliance/record-privacy";
 import {
   PlacedButtonsProvider,
   splitButtons,
@@ -716,6 +717,7 @@ export function RecordDetailScreen({
           >
             {scripts.notices}
             {approval ? <RecordApprovalNotice approval={approval} /> : null}
+            <PrivacyNotice orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
             {lock.info?.lock ? (
               <RecordLockNotice
                 {...lockTarget}
@@ -821,6 +823,14 @@ export function RecordDetailScreen({
                 />
               ) : null}
             </InlineEditProvider>
+            <RecordPrivacySection
+              orgSlug={orgSlug}
+              module={moduleApiName}
+              recordId={recordId}
+              editHref={paths.edit(orgSlug, definition.tab, recordId)}
+              listHref={paths.defaultList(orgSlug, definition.tab)}
+              users={ownerNames}
+            />
           </RecordCallProvider>
         </AllDayProvider>
       </NumericDatesProvider>

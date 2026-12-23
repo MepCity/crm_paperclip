@@ -92,8 +92,9 @@ Their history and the export files (ADR 0005 §3, ADR 0020) are copies next to t
 
 - **Permanent deletion** (one record, or emptying the bin) removes the stored export files of the
   modules concerned: a file is not searched for the record, it goes as a whole. The names of deleted
-  records can still stand in files of *other* modules that referred to them, and in an export that
-  was running at that moment, for at most seven days. Backups keep them for the same time.
+  records can still stand in files of *other* modules that referred to them for at most seven days.
+  Backups keep them for the same time. An export of the module that is running then ends without a file.
+- **Erasure of a person** (ADR 0042) is stricter: the files of every module go.
 - The history itself holds no cell of a file: row numbers, field names, codes and record ids, the name
   of the uploaded file, and people by id only. Their names are looked up when the history is shown.
 - **Organization:** the rows go with it (`ON DELETE CASCADE`), its files within seven days. The

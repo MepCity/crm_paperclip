@@ -36,13 +36,16 @@ export interface TransferStore {
 
   /** `columns`: the fields in the file; a download needs the right to see each of them. */
   addExport(org: Org, job: ExportJob, columns: readonly string[], until: Date): Promise<void>;
-  /** Stores the result and answers the exports whose files have to make room for it. */
+  /**
+   * Stores the result and answers the exports whose files have to make room for it, or null when
+   * the export was ended meanwhile and its file must not be kept.
+   */
   completeExport(
     org: Org,
     id: string,
     result: { rowCount: number; bytes: number },
     budget: number,
-  ): Promise<string[]>;
+  ): Promise<string[] | null>;
   failExport(org: Org, id: string, code: NonNullable<ExportJob["code"]>): Promise<void>;
   /** Forgets an export that was refused. */
   removeExport(org: Org, id: string): Promise<void>;
@@ -52,7 +55,10 @@ export interface TransferStore {
     id: string,
     query: TransferQuery,
   ): Promise<(TransferEntry<ExportJob> & { columns: string[] }) | undefined>;
-  /** Notes why the files are gone and answers whose files these were. */
+  /**
+   * Notes why the files are gone and answers whose files these were. Exports of the modules that
+   * are still running end as well.
+   */
   loseFiles(
     org: Org,
     which: { ids: readonly string[] } | { modules: readonly string[] },
@@ -187,7 +193,7 @@ export function createMemoryTransferStore(): TransferStore {
     async completeExport(org, id, { rowCount, bytes }, budget) {
       const { exports } = of(org);
       const entry = exports.get(id);
-      if (!entry) return [];
+      if (entry?.job.status !== "running") return null;
       // The one that finished last counts as the newest.
       exports.delete(id);
       const { code: _code, ...job } = entry.job;
@@ -206,6 +212,7 @@ export function createMemoryTransferStore(): TransferStore {
     },
     async failExport(org, id, code) {
       change(of(org).exports, id, (entry) => {
+        if (entry.job.status !== "running") return;
         entry.job = { ...entry.job, status: "failed", code };
         entry.until = 0;
       });
@@ -226,9 +233,14 @@ export function createMemoryTransferStore(): TransferStore {
     },
     async loseFiles(org, which, state) {
       const lost: string[] = [];
-      for (const { job } of of(org).exports.values()) {
+      for (const entry of of(org).exports.values()) {
+        const { job } = entry;
         const meant =
           "ids" in which ? which.ids.includes(job.id) : which.modules.includes(job.module);
+        if (meant && "modules" in which && job.status === "running") {
+          entry.job = { ...job, status: "failed", code: "erased" };
+          entry.until = 0;
+        }
         if (!meant || job.file !== "stored") continue;
         job.file = state;
         lost.push(job.id);

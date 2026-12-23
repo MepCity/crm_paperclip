@@ -689,6 +689,7 @@
       "multiple_matches": "Birden fazla eşleşen kayıt bulundu",
       "duplicate_in_file": "Dosyadaki önceki bir satırın kopyası",
       "already_exists": "Kayıt zaten var",
+      "person_erased": "Kişinin verileri talep üzerine silinmiş",
       "permission_denied": "Yetki yok",
       "validation_rule": "Bir doğrulama kuralı satırı kabul etmedi",
       "value_cleared": "Değer alana uymadığı için boş bırakıldı",
@@ -705,6 +706,7 @@
       "multiple_matches": "Birden fazla eşleşen kayıt bulundu.",
       "duplicate_in_file": "Bu kayıt dosyada birden fazla kez geçiyor.",
       "already_exists": "Bu değere sahip bir kayıt zaten var.",
+      "person_erased": "Bu kişinin verileri silinmiş ve yeniden alınması engellenmiş.",
       "permission_denied": "Bu kaydı değiştirme yetkiniz yok.",
       "validation_rule": "Kuruluşunuzun bir doğrulama kuralı bu satırı kabul etmedi.",
       "file_too_large": "Dosya çok büyük.",
@@ -716,7 +718,8 @@
       "owner_defaulted": "Kayıt sahibi bulunamadı, içe aktaran kullanıcıya atandı",
       "unknown": "Satır işlenemedi.",
       "interrupted": "Bu işlem sürerken sunucu durdu. Hiçbir şey kaydedilmedi, yeniden deneyin.",
-      "stopped": "Beklenmeyen bir hata işlemi durdurdu. Hiçbir şey kaydedilmedi, yeniden deneyin."
+      "stopped": "Beklenmeyen bir hata işlemi durdurdu. Hiçbir şey kaydedilmedi, yeniden deneyin.",
+      "erased": "Bu işlem sürerken kayıtlar kalıcı olarak silindi. Yeniden deneyin."
     },
     "exportItem": {
       "Leads": "Müşteri Adaylarını Dışa Aktar",
@@ -781,7 +784,7 @@
     "startExport": "Bir Dışa Aktarım başlat",
     "fileDropped": "Dosya, yeni dışa aktarmalara yer açmak için kaldırıldı.",
     "fileMissing": "Dosya artık sunucuda yok.",
-    "fileErased": "Bu modülün kayıtları kalıcı olarak silindiği için dosya kaldırıldı."
+    "fileErased": "Kayıtlar kalıcı olarak silindiği için dosya kaldırıldı."
   },
   "reminder": {
     "mailHint": "Bağlı e-posta hesabı yok: hatırlatma e-postayla değil, açılır bildirim olarak gelir.",

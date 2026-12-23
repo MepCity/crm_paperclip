@@ -161,7 +161,7 @@
     "keepFile": "Şimdiki dosyaları korumak için boş bırakın.",
     "pageHint": "Arşivde ilk açılacak sayfa, örneğin /sample/index.html.",
     "addressHint": "Adres http:// veya https:// ile başlar. Sayfa kendi sitesinde kalır. O siteyi işleten, pencere öğesini açan kişilerin görebildiği kayıtları okuyabilir.",
-    "hostsHint": "Her satıra bir tane, örneğin https://api.example.com. Bu CRM'deki bir pencere öğesi, kendi dosyaları dışında yalnızca bu adreslerden yükleyebilir ve bu adreslere gönderebilir.",
+    "hostsHint": "Her satıra bir tane, örneğin https://api.example.com. Bu CRM'deki bir pencere öğesi, kendi dosyaları dışında yalnızca bu adreslerden yükleyebilir ve bu adreslere gönderebilir. Bu sınır kötü niyetli bir yazarı durdurmaz: okunan bilgiler adres adlarıyla ya da tarayıcılar arası doğrudan bağlantılarla yine de dışarı taşınabilir. Yalnızca yazarına, pencere öğesini açacak herkesin kayıtlarını emanet edebileceğiniz öğeleri yükleyin.",
     "sdkHint": "CRM ile konuşmak için sayfada bu komut dosyasını yükleyin:",
     "readable": "Pencere öğesini açan herkes dosyalarını okuyabilir. İçlerine parola veya anahtar koymayın.",
     "usedBy": "Gösterildiği web sekmeleri: {names}",

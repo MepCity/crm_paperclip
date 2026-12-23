@@ -62,6 +62,7 @@ describe("shellNav", () => {
       "workqueue",
       "reports",
       "analytics",
+      "motivator",
     ]);
     const workqueueLink = shellNav.links[1];
     if (!workqueueLink) throw new Error("Missing Workqueue link");
@@ -242,6 +243,8 @@ describe("settingsNav", () => {
       "currencies",
       "taxes",
       "calendar-booking",
+      "motivator-settings",
+      "compliance-settings",
       "email",
       "webforms",
       "portals",
@@ -316,6 +319,7 @@ describe("settingsNav", () => {
       "Currencies",
       "Taxes",
       "Calendar Booking",
+      "Motivator",
     ]);
 
     const bookingLink = settingsNav.find((link) => link.id === "calendar-booking");

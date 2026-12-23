@@ -157,11 +157,12 @@ export function createPostgresTransferStore(): TransferStore {
     },
     async completeExport(org, id, { rowCount, bytes }, budget) {
       return db(org, async (tx) => {
-        await tx.execute(sql`
+        const finished = await tx.execute(sql`
           UPDATE transfer_exports SET status = 'completed', code = NULL, row_count = ${rowCount},
             file = 'stored', file_bytes = ${bytes}, finished_at = clock_timestamp(),
             busy_until = NULL
-          WHERE organization_id = ${org.orgId} AND id = ${id}`);
+          WHERE organization_id = ${org.orgId} AND id = ${id} AND status = 'running'`);
+        if (!finished.rowCount) return null;
         const { rows } = await tx.execute(sql`
           SELECT id, file_bytes FROM transfer_exports
           WHERE organization_id = ${org.orgId} AND file = 'stored'
@@ -210,11 +211,15 @@ export function createPostgresTransferStore(): TransferStore {
         "ids" in which
           ? sql`id IN ${list(which.ids)}`
           : sql`module IN (SELECT jsonb_array_elements_text(${JSON.stringify(which.modules)}::jsonb))`;
-      const { rows } = await db(org, (tx) =>
-        tx.execute(sql`
+      const { rows } = await db(org, async (tx) => {
+        if ("modules" in which)
+          await tx.execute(sql`
+            UPDATE transfer_exports SET status = 'failed', code = 'erased', busy_until = NULL
+            WHERE organization_id = ${org.orgId} AND status = 'running' AND ${meant}`);
+        return tx.execute(sql`
           UPDATE transfer_exports SET file = ${state}
-          WHERE organization_id = ${org.orgId} AND file = 'stored' AND ${meant} RETURNING id`),
-      );
+          WHERE organization_id = ${org.orgId} AND file = 'stored' AND ${meant} RETURNING id`);
+      });
       return rows.map((row) => String(row.id));
     },
     async renew(org, kind, id, until) {
@@ -234,4 +239,36 @@ export function createPostgresTransferStore(): TransferStore {
       });
     },
   };
+}
+
+/**
+ * Takes an erased person out of the history (ADR 0042). A file of any module can name them, so every
+ * export file of the organization goes; its bytes are removed by the next `clean`.
+ */
+export async function forgetInTransfers(
+  tx: Transaction,
+  orgId: string,
+  gone: readonly { id: string }[],
+  words: readonly string[],
+) {
+  const ids = JSON.stringify(gone.map(({ id }) => id));
+  const without = (value: SQL) => sql`(SELECT coalesce(jsonb_agg(x), '[]'::jsonb)
+    FROM jsonb_array_elements_text(${value}) AS x
+    WHERE x NOT IN (SELECT jsonb_array_elements_text(${ids}::jsonb)))`;
+  await tx.execute(sql`
+    UPDATE transfer_exports SET
+      request = CASE WHEN request ? 'ids'
+        THEN jsonb_set(request, '{ids}', ${without(sql`request->'ids'`)}) ELSE request END,
+      status = CASE status WHEN 'running' THEN 'failed' ELSE status END,
+      code = CASE status WHEN 'running' THEN 'erased' ELSE code END,
+      busy_until = NULL,
+      file = CASE file WHEN 'none' THEN file ELSE 'erased' END
+    WHERE organization_id = ${orgId}`);
+  await tx.execute(sql`
+    UPDATE transfer_imports SET created_ids = ${without(sql`created_ids`)},
+      file_name = CASE WHEN EXISTS (SELECT 1
+        FROM jsonb_array_elements_text(${JSON.stringify(words)}::jsonb) AS w(word)
+        WHERE word <> '' AND strpos(lower(file_name), lower(word)) > 0)
+        THEN '—' ELSE file_name END
+    WHERE organization_id = ${orgId}`);
 }

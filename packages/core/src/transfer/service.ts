@@ -397,7 +397,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         throw new ValidationError({ module: ["Export is not supported for this module."] });
       const createdBy = await actor(ctx);
       await deps.authorize(ctx, request.module, "export");
-      const records = deps.records(ctx);
+      const records = deps.records(ctx, "export");
       const metadata = await records.getModule(request.module);
       const fields = exportFields(metadata.fields, request);
       const now = clock();
@@ -456,6 +456,10 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           { rowCount: result.rowCount, bytes: result.file.storedBytes },
           EXPORT_FILES_BYTES,
         );
+        if (!over) {
+          await writer.abort();
+          return { ...copy(job), status: "failed", code: "erased" };
+        }
         await files
           .remove(ctx.orgId, over)
           .catch((error) => console.error("An export file was not removed", error));
@@ -489,7 +493,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       if (!entry) throw new NotFoundError();
       const { job, columns } = entry;
       await deps.authorize(ctx, job.module, "export");
-      const metadata = await deps.records(ctx).getModule(job.module);
+      const metadata = await deps.records(ctx, "export").getModule(job.module);
       // The columns that were written, not those the request would give today.
       exportFields(metadata.fields, { module: job.module, fields: { include: columns } });
       const body = job.file === "stored" ? await files.open(ctx.orgId, id) : undefined;

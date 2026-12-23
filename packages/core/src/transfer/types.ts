@@ -153,7 +153,8 @@ export interface ExportJob {
   createdAt: string;
   status: "running" | "completed" | "failed";
   rowCount: number;
-  code?: "export_too_large" | TransferFailure;
+  /** `erased`: records were deleted for good while it ran, so its file could still hold them. */
+  code?: "export_too_large" | "erased" | TransferFailure;
   file: ExportFileState;
   fileName: string;
 }
@@ -217,7 +218,8 @@ export const englishLocale: TransferLocale = {
   idColumnLabel: (label) => `${label} Id`,
 };
 export interface TransferDependencies {
-  records: (ctx: OrgContext) => RecordService & RecordViewReader;
+  /** `export` asks for the records as a file may carry them. */
+  records: (ctx: OrgContext, way?: "export") => RecordService & RecordViewReader;
   /** Must check current membership and module action permission; throws on denial. */
   authorize: (ctx: OrgContext, module: TransferModule, action: TransferAction) => Promise<void>;
   /**
@@ -246,6 +248,8 @@ export interface TransferDependencies {
   ) => Promise<{ userId: string; chosen?: ChosenOwner; release(): Promise<void> } | null>;
   /** How the organization counts its days and weeks; with it a row over a threshold is reported. */
   thresholdCalendar?: (ctx: OrgContext) => Promise<ThresholdCalendar>;
+  /** The addresses among these of people who were erased and must not come back (ADR 0042). */
+  erasedAddresses?: (ctx: OrgContext, emails: readonly string[]) => Promise<ReadonlySet<string>>;
   /** Active assignment rules the importing user may choose from. */
   assignmentRules?: (
     ctx: OrgContext,

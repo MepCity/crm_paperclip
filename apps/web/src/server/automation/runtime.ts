@@ -31,6 +31,7 @@ import { territories } from "@/lib/territories";
 import { backups } from "@/server/data-admin/backups";
 import { forecasts } from "@/server/forecasts/service";
 import { openedMailState } from "@/server/mail/state";
+import { motivator } from "@/server/motivator";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
 import { jobCatalog, jobQueue } from "./queue";
 import { activityAutomation, automationRecords } from "./records";
@@ -116,6 +117,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   await runEach({
     // A forecast keeps the numbers of the moment its period ended.
     "forecast freeze": () => forecasts().freezeDue(ctx),
+    "motivator results": () => motivator().freezeDue(ctx),
     redistribution: () => redistributeRecords(ctx),
     "data backup": () => backups.runDue(orgId),
     "backup cleanup": () => backups.clean(orgId),

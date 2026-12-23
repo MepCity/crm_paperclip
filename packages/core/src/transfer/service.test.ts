@@ -1454,6 +1454,24 @@ describe("history beyond the process", () => {
     ]);
   });
 
+  it("keeps no file of an export during which records were deleted for good", async () => {
+    const s = restartable();
+    const service = createTransferService({
+      ...s.deps,
+      files: s.files,
+      store: {
+        ...s.kept,
+        completeExport: async (org, ...rest) => {
+          await s.again.eraseExportFiles(s.ctx, ["Contacts"]);
+          return s.kept.completeExport(org, ...rest);
+        },
+      },
+    });
+    const job = await service.runExport(s.ctx, { module: "Contacts", ids: [], fields: "all" });
+    expect(job).toMatchObject({ status: "failed", code: "erased", file: "none" });
+    expect(await s.files.list(s.ctx.orgId)).toEqual([]);
+  });
+
   it("removes files with their history, unknown files, and says when one is missing", async () => {
     const s = restartable();
     const request = { module: "Contacts" as const, ids: [], fields: "all" as const };

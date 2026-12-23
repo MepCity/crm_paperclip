@@ -1,5 +1,6 @@
 import type { OrgContext } from "@crm/core";
 import {
+  assertTerritoriesWithin,
   getAccessSnapshot,
   groupsWithTerritory,
   listMemberRoles,
@@ -20,5 +21,6 @@ export const territories = (
       const [members, roles] = await Promise.all([listMemberRoles(ctx), listRoles(ctx)]);
       return { members, roles: roles.map((role) => ({ ...role, name: roleName(role.name) })) };
     },
+    guard: (change) => assertTerritoriesWithin(ctx, change),
     groupsWith: (id) => groupsWithTerritory(ctx, id),
   });

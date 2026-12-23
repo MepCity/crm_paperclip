@@ -1,0 +1,552 @@
+import { randomUUID } from "node:crypto";
+import { closeDb, createDb, type Database } from "@crm/db";
+import { createRecordStoreRepository } from "@crm/db/record-store";
+import { createTenantDatabase } from "@crm/db/tenancy";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getAccessSnapshot } from "../access/context";
+import type { BlobKey, BlobStore } from "../attachments/blob-store";
+import { hashToken } from "../portals/auth/tokens";
+import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
+import { forgetRecordStoresForTests, readyStore } from "../records/fixture/open-store";
+import { recordStoreOf } from "../records/fixture/people";
+import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
+import { withOrg } from "../tenancy";
+import type { OrgContext } from "../tenancy/types";
+import { addAccessTestMember, createTestOrganization } from "../testing";
+import { createPostgresTransferStore } from "../transfer/postgres-store";
+import {
+  addRequest,
+  addressesWithoutMail,
+  answerPublicPage,
+  closeRequest,
+  complianceOverview,
+  complianceSettings,
+  erasedAddresses,
+  erasePerson,
+  limitedAccess,
+  makeLink,
+  overviewRecords,
+  previewErase,
+  processingGuard,
+  publicPage,
+  recordConsent,
+  recordPrivacy,
+  saveComplianceSettings,
+  setBasis,
+  setStopped,
+} from "./index";
+import { type ComplianceInput, NO_COMPLIANCE } from "./model";
+
+let db: Database;
+beforeAll(async () => {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.username = "crm_app";
+  url.password = "test-runtime";
+  db = createDb(url.toString());
+  const repository = createRecordStoreRepository(await createTenantDatabase(db.$client, []));
+  installRecordPersistence(
+    createRecordPersistence({
+      repository: async () => repository,
+      demoRecords: false,
+      firstUser: async (ctx) => ctx.userId,
+    }),
+  );
+});
+afterAll(async () => {
+  installRecordPersistence(undefined);
+  forgetRecordStoresForTests();
+  if (db) await closeDb(db);
+});
+
+const { revision: _revision, ...OFF } = NO_COMPLIANCE;
+const input = (changes: Partial<ComplianceInput> = {}): ComplianceInput => ({
+  ...OFF,
+  enabled: true,
+  modules: ["Leads", "Contacts"],
+  ...changes,
+});
+const settings = async (ctx: OrgContext, changes?: Partial<ComplianceInput>) =>
+  saveComplianceSettings(ctx, input(changes), (await complianceSettings(ctx)).revision);
+
+const records = (ctx: OrgContext) =>
+  createFixtureRecordService(ctx, {
+    access: () => getAccessSnapshot(ctx),
+    listMemberIds: async () => [ctx.userId],
+    writeObserver: processingGuard(ctx),
+  });
+const lead = (ctx: OrgContext, Last_Name: string, extra: Record<string, unknown> = {}) =>
+  records(ctx).create("Leads", { Last_Name, Company: "Example", ...extra } as never);
+
+const setup = async (changes?: Partial<ComplianceInput>) => {
+  const { ctx } = await createTestOrganization();
+  await settings(ctx, changes);
+  return ctx;
+};
+const rows = async (ctx: OrgContext, query: ReturnType<typeof sql>) =>
+  (await withOrg(ctx, (tx) => tx.execute(query))).rows;
+const stored = async (ctx: OrgContext) =>
+  JSON.stringify(
+    await rows(
+      ctx,
+      sql`SELECT kind, module, data FROM record_store_entries WHERE organization_id = ${ctx.orgId}`,
+    ),
+  );
+
+const deletedBlobs: string[] = [];
+const blobs = {
+  delete: async ({ attachmentId }: BlobKey) => void deletedBlobs.push(attachmentId),
+} as unknown as BlobStore;
+
+describe("settings", () => {
+  it("are kept from everybody without the permission", async () => {
+    const ctx = await setup();
+    const member = await addAccessTestMember(ctx, { profile: "standard" });
+    await expect(settings(member.ctx)).rejects.toMatchObject({ code: "permission_denied" });
+    await expect(complianceOverview(member.ctx)).rejects.toMatchObject({
+      code: "permission_denied",
+    });
+  });
+
+  it("refuse marks beyond the limit and fields that cannot be marked", async () => {
+    const ctx = await setup({ fields: { Leads: { Last_Name: "normal", Phone: "sensitive" } } });
+    expect((await complianceSettings(ctx)).fields).toEqual({ Leads: { Phone: "sensitive" } });
+    await expect(settings(ctx, { modules: ["Deals"] })).rejects.toMatchObject({
+      fieldErrors: { modules: ["module"] },
+    });
+    await expect(saveComplianceSettings(ctx, input(), 0)).rejects.toMatchObject({
+      code: "conflict",
+    });
+  });
+
+  it("take limited fields out of a channel, for administrators too", async () => {
+    const ctx = await setup({
+      fields: { Leads: { Phone: "sensitive", Mobile: "normal" } },
+      limits: { export: "sensitive", api: "all", functions: "none" },
+    });
+    const made = await lead(ctx, "Limited", { Phone: "+90 555 000 00 01", Mobile: "0555" });
+    const through = async (channel: "export" | "api" | "functions") => {
+      const service = createFixtureRecordService(ctx, {
+        access: async () => limitedAccess(ctx, await getAccessSnapshot(ctx), channel),
+        listMemberIds: async () => [ctx.userId],
+      });
+      return { service, fields: (await service.get("Leads", made.id)).fields };
+    };
+    const file = await through("export");
+    expect(file.fields).not.toHaveProperty("Phone");
+    expect(file.fields.Mobile).toBe("0555");
+    const api = await through("api");
+    expect(api.fields).not.toHaveProperty("Mobile");
+    await expect(api.service.update("Leads", made.id, { Phone: "1" })).rejects.toMatchObject({
+      code: "field_forbidden",
+    });
+    expect(
+      (await api.service.getModule("Leads")).fields.map((field) => field.apiName),
+    ).not.toContain("Phone");
+    expect((await through("functions")).fields.Phone).toBe("+90 555 000 00 01");
+  });
+});
+
+describe("consent", () => {
+  it("is asked with a link, answered once and shared by records with one address", async () => {
+    const ctx = await setup();
+    const one = await lead(ctx, "Asked", { Email: "Asked@Example.test" });
+    const two = await lead(ctx, "Twin", { Email: "asked@example.test" });
+    await setBasis(ctx, "Leads", [one.id, two.id], "consent");
+    expect((await recordPrivacy(ctx, "Leads", one.id))?.consent.state).toBe("pending");
+    const { token } = await makeLink(ctx, "Leads", one.id, { purpose: "consent", language: "tr" });
+    expect(token).toHaveLength(43);
+    const keys = await rows(
+      ctx,
+      sql`SELECT key_hash FROM public_endpoint_keys WHERE organization_id = ${ctx.orgId}`,
+    );
+    expect(keys).toEqual([{ key_hash: hashToken(token) }]);
+    expect((await recordPrivacy(ctx, "Leads", two.id))?.consent.state).toBe("waiting");
+
+    const page = await publicPage(token, "visitor");
+    expect(page).toMatchObject({ purpose: "consent", language: "tr" });
+    expect(JSON.stringify(page)).not.toMatch(/asked|twin/i);
+    expect(await answerPublicPage(token, { agree: true, channels: ["phone", "survey"] })).toBe(
+      true,
+    );
+    expect((await recordPrivacy(ctx, "Leads", two.id))?.consent).toMatchObject({
+      state: "obtained",
+      method: "link",
+      channels: ["phone"],
+      shared: true,
+    });
+    // Answered, unknown and malformed links are told apart by nobody.
+    expect(await publicPage(token, "visitor")).toBeNull();
+    expect(await answerPublicPage(token, { agree: false, channels: [] })).toBe(false);
+    expect(await publicPage("x".repeat(43), "visitor")).toBeNull();
+    expect(await publicPage("short", "visitor")).toBeNull();
+    const kinds = (await recordPrivacy(ctx, "Leads", one.id))?.history.map((event) => event.kind);
+    expect(kinds).toEqual(["consent_given", "consent_asked", "basis"]);
+  });
+
+  it("stops working after its time, and a newer link replaces an older one", async () => {
+    const ctx = await setup();
+    const { id } = await lead(ctx, "Late", { Email: "late@example.test" });
+    await setBasis(ctx, "Leads", [id], "consent");
+    const first = await makeLink(ctx, "Leads", id, { purpose: "consent", language: "en" });
+    const { token } = await makeLink(ctx, "Leads", id, { purpose: "consent", language: "en" });
+    expect(await publicPage(first.token, "v")).toBeNull();
+    expect(await publicPage(token, "v")).not.toBeNull();
+    await rows(
+      ctx,
+      sql`UPDATE compliance_links SET expires_at = now() WHERE organization_id = ${ctx.orgId}`,
+    );
+    await rows(
+      ctx,
+      sql`UPDATE compliance_consents SET expires_at = now() WHERE organization_id = ${ctx.orgId}`,
+    );
+    expect(await publicPage(token, "v")).toBeNull();
+    expect(await answerPublicPage(token, { agree: true, channels: [] })).toBe(false);
+    expect((await recordPrivacy(ctx, "Leads", id))?.consent.state).toBe("not_responded");
+  });
+
+  it("runs out when the settings give it an end", async () => {
+    const ctx = await setup({ consent: { ...OFF.consent, validMonths: 1 } });
+    const { id } = await lead(ctx, "Old");
+    await setBasis(ctx, "Leads", [id], "consent");
+    const given = { method: "paper", note: "", channels: [] } as const;
+    await recordConsent(ctx, "Leads", id, { ...given, status: "obtained", givenOn: "2020-01-31" });
+    expect((await recordPrivacy(ctx, "Leads", id))?.consent).toMatchObject({
+      state: "expired",
+      shared: false,
+    });
+  });
+
+  it("restricts editing and mail as the settings say while it is missing", async () => {
+    const ctx = await setup({
+      consent: { ...OFF.consent, without: "restrict", restricted: { edit: true, email: true } },
+    });
+    const { id } = await lead(ctx, "Silent", { Email: "silent@example.test" });
+    const other = await lead(ctx, "Contracted", { Email: "contract@example.test" });
+    await setBasis(ctx, "Leads", [id], "consent");
+    await setBasis(ctx, "Leads", [other.id], "contract");
+    await expect(records(ctx).update("Leads", id, { City: "İzmir" })).rejects.toMatchObject({
+      code: "record_locked",
+      messageKey: "processingStopped",
+    });
+    await records(ctx).update("Leads", other.id, { City: "İzmir" });
+    expect(
+      await addressesWithoutMail(ctx, ["Silent@example.test", "contract@example.test"]),
+    ).toEqual(["silent@example.test"]);
+    await recordConsent(ctx, "Leads", id, {
+      status: "obtained",
+      method: "call",
+      givenOn: "2026-01-02",
+      note: "",
+      channels: ["email"],
+    });
+    await records(ctx).update("Leads", id, { City: "İzmir" });
+    await settings(ctx, { enabled: false });
+    expect(await recordPrivacy(ctx, "Leads", id)).toBeNull();
+  });
+});
+
+describe("requests and the lock", () => {
+  it("come by hand and by link, once each while open", async () => {
+    const ctx = await setup();
+    const { id } = await lead(ctx, "Asks", { Email: "asks@example.test" });
+    await addRequest(ctx, "Leads", id, "access", "By phone");
+    await expect(addRequest(ctx, "Leads", id, "access")).rejects.toMatchObject({
+      messageKey: "requestOpen",
+    });
+    const { token } = await makeLink(ctx, "Leads", id, {
+      purpose: "request",
+      types: ["export", "stop", "access"],
+      language: "en",
+    });
+    // A kind that was not offered is not taken.
+    expect(await answerPublicPage(token, { types: ["delete"], note: "" })).toBe(false);
+    expect(await answerPublicPage(token, { types: ["stop", "access"], note: "Please" })).toBe(true);
+    const { requests } = await complianceOverview(ctx);
+    expect(requests.map(({ type, via, name }) => [type, via, name])).toEqual([
+      ["access", "manual", "Asks"],
+      ["stop", "link", "Asks"],
+    ]);
+    await closeRequest(ctx, requests[0]?.id ?? "");
+    await setStopped(ctx, "Leads", id, true);
+    expect((await complianceOverview(ctx)).requests).toEqual([]);
+    expect((await overviewRecords(ctx, "Leads", { stopped: true })).records).toEqual([
+      { id, name: "Asks" },
+    ]);
+    await expect(records(ctx).update("Leads", id, { City: "x" })).rejects.toMatchObject({
+      code: "record_locked",
+    });
+    await expect(records(ctx).delete("Leads", [id])).rejects.toMatchObject({
+      code: "record_locked",
+    });
+    await setStopped(ctx, "Leads", id, false);
+    await records(ctx).update("Leads", id, { City: "x" });
+  });
+
+  it("belong to one organization, and the lock to its manager", async () => {
+    const ctx = await setup();
+    const other = await setup();
+    const { id } = await lead(ctx, "Mine");
+    await addRequest(ctx, "Leads", id, "export");
+    const [request] = (await complianceOverview(ctx)).requests;
+    await expect(closeRequest(other, request?.id ?? "")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(recordPrivacy(other, "Leads", id)).rejects.toMatchObject({ code: "not_found" });
+    expect((await complianceOverview(other)).requests).toEqual([]);
+    const member = await addAccessTestMember(ctx, { profile: "standard" });
+    await expect(setStopped(member.ctx, "Leads", id, true)).rejects.toMatchObject({
+      code: "permission_denied",
+    });
+    await expect(previewErase(member.ctx, "Leads", id)).rejects.toMatchObject({
+      code: "permission_denied",
+    });
+  });
+});
+
+describe("erasing a person", () => {
+  it("leaves the person readable nowhere and the other records whole", async () => {
+    const ctx = await setup();
+    const service = records(ctx);
+    const secret = "Zeynep Silinecek";
+    const email = "zeynep.silinecek@example.test";
+    const person = await service.create("Contacts", {
+      First_Name: "Zeynep",
+      Last_Name: "Silinecek",
+      Email: email,
+      Phone: "+90 555 123 45 67",
+    } as never);
+    await service.update("Contacts", person.id, { Description: "Private words" } as never);
+    const twin = await lead(ctx, "Silinecek", { First_Name: "Zeynep", Email: email });
+    await service.delete("Leads", [twin.id]);
+    const account = await service.create("Accounts", { Account_Name: "Firm" } as never);
+    const deal = await service.create("Deals", {
+      Account_Name: { module: "Accounts", id: account.id },
+      Deal_Name: "Big deal",
+      Stage: "Qualification",
+      Closing_Date: "2027-01-01",
+      Contact_Name: { module: "Contacts", id: person.id },
+    } as never);
+    const task = await service.create("Tasks", {
+      Subject: `Call ${secret}`,
+      Who_Id: { module: "Contacts", id: person.id },
+    } as never);
+    const note = await service.create("Notes", {
+      Note_Title: "About",
+      Note_Content: "A private note",
+      Parent_Id: { module: "Contacts", id: person.id },
+    } as never);
+    await recordConsent(ctx, "Contacts", person.id, {
+      status: "obtained",
+      method: "email",
+      givenOn: "2026-01-02",
+      note: `${secret} agreed`,
+      channels: [],
+    });
+    await addRequest(ctx, "Contacts", person.id, "delete", `From ${email}`);
+    const { token } = await makeLink(ctx, "Contacts", person.id, {
+      purpose: "consent",
+      language: "tr",
+    });
+    await rows(
+      ctx,
+      sql`INSERT INTO audit_log (organization_id, occurred_at, actor_id, area, action, module, target_id, target_name)
+        VALUES (${ctx.orgId}, now(), 'x', 'recycle_bin', 'purged', 'Contacts', ${person.id}, ${secret})`,
+    );
+    await rows(
+      ctx,
+      sql`INSERT INTO recent_items (organization_id, user_id, module, record_id)
+        VALUES (${ctx.orgId}, 'x', 'Contacts', ${person.id})`,
+    );
+    await rows(
+      ctx,
+      sql`INSERT INTO audit_log (organization_id, occurred_at, actor_id, area, action, module, target_id, target_name)
+        VALUES (${ctx.orgId}, now(), 'x', 'record', 'created', 'Tasks', ${task.id}, ${`Call ${secret}`})`,
+    );
+    await rows(
+      ctx,
+      sql`INSERT INTO signals (organization_id, source, dedupe_key, record_module, record_id, message)
+        VALUES (${ctx.orgId}, 'x', 'about', 'Contacts', ${person.id}, ${`${secret} called`}),
+          (${ctx.orgId}, 'x', 'text', 'Accounts', ${account.id}, ${`Mail from ${email}`}),
+          (${ctx.orgId}, 'x', 'other', 'Accounts', ${account.id}, 'Something else')`,
+    );
+    await rows(
+      ctx,
+      sql`WITH c AS (INSERT INTO circuits (organization_id, name, draft, created_by, updated_by)
+          VALUES (${ctx.orgId}, 'C', '{}', 'x', 'x') RETURNING id),
+        r AS (INSERT INTO circuit_runs
+            (organization_id, circuit_id, name, definition, source, user_id, input, allowed)
+          SELECT ${ctx.orgId}, c.id, v.name, '{}', 'manual', 'x', v.input::jsonb, 10
+          FROM c, (VALUES ('input', ${JSON.stringify({ id: person.id, Last: secret })}),
+            ('step', '{}'), ('other', '{}')) AS v(name, input) RETURNING id, name)
+        INSERT INTO circuit_steps (organization_id, run_id, number, state_id, input)
+          SELECT ${ctx.orgId}, id, 1, 's', ${JSON.stringify({ mail: email })}::jsonb
+          FROM r WHERE name = 'step'`,
+    );
+    const store = await recordStoreOf(ctx);
+    await store.transact(() => {
+      store.locks = new Map(store.locks).set(`Contacts/${person.id}`, {
+        source: "manual",
+        by: "x",
+        reason: `${secret} signed`,
+        time: "2026-01-02T00:00:00Z",
+      });
+    });
+    expect(await stored(ctx)).toContain(email);
+    expect(await stored(ctx)).toContain(`${secret} signed`);
+
+    const preview = await previewErase(ctx, "Contacts", person.id);
+    expect(preview).toMatchObject({ activities: 1, canBlock: true });
+    expect(preview.people.map(({ module, deleted }) => [module, deleted])).toEqual([
+      ["Contacts", false],
+      ["Leads", true],
+    ]);
+    await expect(
+      erasePerson(ctx, blobs, "Contacts", person.id, { block: true, expected: 1 }),
+    ).rejects.toMatchObject({ messageKey: "eraseChanged" });
+    const result = await erasePerson(ctx, blobs, "Contacts", person.id, {
+      block: true,
+      expected: 2,
+    });
+    expect(result).toMatchObject({ records: 2, notes: 1, unlinked: 2, filesLeft: 0 });
+    expect(result.mentions).toEqual([{ module: "Tasks", id: task.id, name: `Call ${secret}` }]);
+
+    // The free text of the task is the one place left, and the administrator was told.
+    await service.update("Tasks", task.id, { Subject: "Call" } as never);
+    const erased = (await stored(ctx)).replaceAll(`Call ${secret}`, "");
+    for (const word of [secret, email, "Private words", "A private note", "555 123 45 67"])
+      expect(erased).not.toContain(word);
+    for (const ref of [person, note, twin])
+      expect(erased).not.toMatch(new RegExp(`"id":\\s*"${ref.id}"`));
+    const { rows: tables } = await withOrg(ctx, (tx) =>
+      tx.execute(sql`SELECT row_to_json(a)::text AS t FROM audit_log a WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT row_to_json(a)::text FROM compliance_history a WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT row_to_json(a)::text FROM compliance_requests a WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT row_to_json(a)::text FROM compliance_consents a WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT row_to_json(a)::text FROM compliance_links a WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT row_to_json(a)::text FROM compliance_erasures a WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT row_to_json(a)::text FROM recent_items a WHERE organization_id = ${ctx.orgId}`),
+    );
+    const { rows: runs } = await withOrg(ctx, (tx) =>
+      tx.execute(sql`SELECT dedupe_key AS k FROM signals WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT name FROM circuit_runs WHERE organization_id = ${ctx.orgId}`),
+    );
+    expect(runs.map((row) => row.k)).toEqual(["other", "other"]);
+    expect(tables).toHaveLength(3);
+    expect(JSON.stringify(tables)).not.toMatch(/zeynep|silinecek/i);
+    expect(await publicPage(token, "v")).toBeNull();
+
+    await expect(service.get("Contacts", person.id)).rejects.toMatchObject({ code: "not_found" });
+    expect((await service.get("Deals", deal.id)).fields.Contact_Name ?? null).toBeNull();
+    expect((await service.get("Tasks", task.id)).fields.Who_Id ?? null).toBeNull();
+    expect((await service.recycleBin.list()).entries).toEqual([]);
+    const story = await createFixtureRecordHistoryService(ctx, {
+      access: () => getAccessSnapshot(ctx),
+    }).list("Deals", deal.id, { perPage: 50 });
+    expect(story.events.length).toBeGreaterThan(0);
+    expect(JSON.stringify(story)).not.toMatch(/zeynep|silinecek/i);
+
+    expect(await erasedAddresses(ctx, [email.toUpperCase(), "other@example.test"])).toEqual(
+      new Set([email]),
+    );
+    expect((await complianceOverview(ctx)).erasures).toMatchObject([
+      { records: 2, blocked: true, erasedBy: ctx.userId },
+    ]);
+    // The state read again from the database is the same.
+    forgetRecordStoresForTests();
+    await expect(service.get("Leads", twin.id)).rejects.toMatchObject({ code: "not_found" });
+    expect((await service.get("Deals", deal.id)).fields.Deal_Name).toBe("Big deal");
+  });
+
+  it("takes the person out of the history of imports and exports, and every file with it", async () => {
+    const ctx = await setup();
+    const other = await setup();
+    const service = records(ctx);
+    const email = "kemal.silinecek@example.test";
+    const person = await service.create("Contacts", {
+      First_Name: "Kemal",
+      Last_Name: "Silinecek",
+      Email: email,
+    } as never);
+    const history = createPostgresTransferStore();
+    const base = (userId: string) => ({
+      id: randomUUID(),
+      createdBy: { id: userId, name: "" },
+      createdAt: new Date().toISOString(),
+      status: "running" as const,
+    });
+    const later = new Date(Date.now() + 60_000);
+    const imported = async (fileName: string) => {
+      const job = {
+        ...base(ctx.userId),
+        module: "Contacts" as const,
+        fileName,
+        counts: { created: 2, updated: 0, skipped: 0, errors: 0 },
+        undoable: true,
+        rows: [],
+      };
+      await history.addImport(ctx, job, later);
+      await history.prepareImport(ctx, { ...job, status: "completed" }, [person.id, "42"]);
+      await history.completeImport(ctx, job.id);
+      return job.id;
+    };
+    const exported = async (org: OrgContext, finish = true) => {
+      const job = {
+        ...base(org.userId),
+        module: "Deals" as const,
+        fileName: "Deals.csv",
+        scope: { kind: "selected" as const, count: 2 },
+        request: { ids: [person.id, "42"], fields: "all" as const },
+        rowCount: 0,
+        file: "none" as const,
+      };
+      await history.addExport(org, job, ["Deal_Name"], later);
+      if (finish) await history.completeExport(org, job.id, { rowCount: 2, bytes: 1 }, 100);
+      return job.id;
+    };
+    const named = await imported("kemal silinecek.csv");
+    const plain = await imported("contacts.csv");
+    const done = await exported(ctx);
+    const running = await exported(ctx, false);
+    const foreign = await exported(other);
+
+    await erasePerson(ctx, blobs, "Contacts", person.id, { block: false, expected: 1 });
+
+    const query = { now: new Date(), since: new Date(0) };
+    expect((await history.import(ctx, named, query))?.job.fileName).toBe("—");
+    expect((await history.import(ctx, plain, query))?.job.fileName).toBe("contacts.csv");
+    expect(await history.claimUndo(ctx, plain, new Date(), later)).toEqual(["42"]);
+    expect((await history.export(ctx, done, query))?.job).toMatchObject({
+      status: "completed",
+      file: "erased",
+      request: { ids: ["42"], fields: "all" },
+    });
+    expect((await history.export(ctx, running, query))?.job).toMatchObject({
+      status: "failed",
+      code: "erased",
+    });
+    expect(await history.completeExport(ctx, running, { rowCount: 1, bytes: 1 }, 100)).toBeNull();
+    expect((await history.export(other, foreign, query))?.job.file).toBe("stored");
+  });
+
+  it("changes nothing in another organization with the same person", async () => {
+    const [a, b] = [await setup(), await setup()];
+    const email = `${randomUUID()}@example.test`;
+    const [one, two] = [
+      await lead(a, "Shared", { Email: email }),
+      await lead(b, "Shared", { Email: email }),
+    ];
+    await setBasis(b, "Leads", [two.id], "consent");
+    await recordConsent(b, "Leads", two.id, {
+      status: "obtained",
+      method: "email",
+      givenOn: "2026-01-02",
+      note: "",
+      channels: [],
+    });
+    await erasePerson(a, blobs, "Leads", one.id, { block: true, expected: 1 });
+    expect((await recordPrivacy(b, "Leads", two.id))?.consent.state).toBe("obtained");
+    expect(await erasedAddresses(b, [email])).toEqual(new Set());
+    expect(readyStore(b, () => new Date())?.modules.get("Leads")?.records.size).toBe(1);
+  });
+});

@@ -67,7 +67,9 @@ A circuit is a drawing of states. JSON data goes from state to state; `inputPath
   transaction with a unique reference to the step. A job delivered twice finds the step settled.
 - A server that stops leaves rows and jobs; once a minute runs without a job are woken again.
 - Nothing can make a **function that was cut off** safe to repeat: it may have written already. The
-  step fails as `interrupted`, is not tried again by itself, and an administrator decides.
+  step fails as `interrupted`, is not tried again by itself, and an administrator decides. The states
+  around it (a batch, parallel paths, an outer circuit) fail with the same reason, so their retries
+  do not repeat it either.
 - A wait is a row and one job with a time. No process, timer or connection waits.
 
 ### Limits
@@ -84,7 +86,8 @@ and the items at a time the numbers are *guesses*.
   whoever pressed the button, a circuit inside a circuit in the name of the outer run's person. The
   editor and the log show the name. *Guess.*
 - `manageAutomation` opens the pages. Only administrators can publish or run a circuit with functions,
-  or choose a circuit in a rule. A run stops with `no_access` when its person has lost that right.
+  or choose a circuit in a rule or, as a saved action, in a blueprint. A run stops with `no_access`
+  when its person has lost that right.
 - Input and output of a run are shown to its person and to administrators only. Values whose name
   says they are secret are masked in the log, as for functions.
 - Stop ends the run, what it waits for and functions that are still queued. A function that is

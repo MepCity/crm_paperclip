@@ -27,8 +27,9 @@ is one database and no central identity service.
    were a new dependency in the browser or a picture service that would see the secret.
 6. **No administrator approves the first setup.** See "Lost ways in" in
    [security-policies.md](../security/security-policies.md).
-7. **Trusted domains** are a list with a check that code may call (`isTrustedDomain`). Nothing in the
-   application lets code of administrators reach another address today, and the page says so.
+7. **Trusted domains** are a list with a check that code has to call (`isTrustedAddress`). Nothing
+   calls it yet, and the page says so. Client scripts reach no other address. Widgets do: those a
+   widget itself lists, or the site it comes from ([ADR 0034](0034-code-in-the-browser.md)).
 8. **Support access stays switched off.** See [support-access.md](../security/support-access.md).
 
 ## Rejected

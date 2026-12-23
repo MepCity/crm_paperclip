@@ -251,8 +251,10 @@
       "manageWebforms": "Web Formlarını Yönet",
       "manageJourneys": "Journey’leri Yönet",
       "managePortals": "Portalları Yönet",
-      "manageTeamspace": "Teamspace Yönetimi",
-      "dataManagement": "Veri Yönetimi"
+      "dataManagement": "Veri Yönetimi",
+      "manageCompliance": "Uyumluluk Ayarlarını Yönet",
+      "manageMotivator": "Motivator’ı Yönet",
+      "manageTeamspace": "Teamspace Yönetimi"
     },
     "features": {
       "reports": "Raporlar",
@@ -469,8 +471,10 @@
       "trusted_domains": "Güvenilir Alanlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
-      "ui_components": "Arayüz Oluşturucu",
       "connections": "Bağlantılar",
+      "compliance": "Uyumluluk Ayarları",
+      "motivator": "Motivator",
+      "ui_components": "Arayüz Oluşturucu",
       "signals": "Sinyaller"
     }
   },

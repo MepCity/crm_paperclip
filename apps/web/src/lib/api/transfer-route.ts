@@ -1,6 +1,7 @@
 import { createTransferService, listMembers, type TransferService, userNameMap } from "@crm/core";
 import { can, getAccessSnapshot } from "@crm/core/access";
 import { thresholdCalendar } from "@crm/core/automation";
+import { erasedAddresses } from "@crm/core/compliance";
 import { ForbiddenError } from "@crm/core/errors";
 import { createDiskExportFiles, createPostgresTransferStore } from "@crm/core/transfer/storage";
 import { assignOwner, getAutomationRules } from "@/lib/automation";
@@ -23,8 +24,14 @@ export function getTransferService(): TransferService {
     store: createPostgresTransferStore(),
     files: exportFiles,
     userNames: userNameMap,
-    records: (ctx) => getRecordService(ctx, { background: true, layoutRules: false }),
+    records: (ctx, way) =>
+      getRecordService(ctx, {
+        background: true,
+        layoutRules: false,
+        ...(way ? { channel: way } : {}),
+      }),
     assignOwner,
+    erasedAddresses,
     thresholdCalendar: (ctx) => thresholdCalendar(ctx.orgId),
     assignmentRules: (ctx, module) => getAutomationRules().activeAssignments(ctx, module),
     // Profile gate of ADR 0017 §7 (import/export module lists + module actions).

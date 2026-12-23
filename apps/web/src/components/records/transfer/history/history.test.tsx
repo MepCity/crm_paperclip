@@ -238,7 +238,7 @@ test("an export without its file says why and can be run again, a running one ha
   expect(screen.queryByRole("link", { name: "Download" })).toBeNull();
   expect(screen.getByText("The file was removed to make room for newer exports.")).toBeTruthy();
   expect(screen.getByText("The file is no longer on the server.")).toBeTruthy();
-  expect(screen.getByText(/records of this module were permanently deleted/)).toBeTruthy();
+  expect(screen.getByText(/because records were permanently deleted/)).toBeTruthy();
   expect(screen.getByText(/The server stopped while this was running/)).toBeTruthy();
   const running = screen.getByText("Running").closest("tr") as HTMLElement;
   expect(within(running).queryByRole("button")).toBeNull();

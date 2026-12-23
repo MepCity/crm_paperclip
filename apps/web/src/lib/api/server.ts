@@ -10,6 +10,7 @@ import {
   ValidationError,
 } from "@crm/core/errors";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
+import { fromProgram, throughChannel } from "@/lib/access/channel";
 import { assertRoutePermission, type PermissionSpec } from "@/lib/access/route-permission";
 import { watchSettingRequest } from "@/server/audit-log/record";
 import { readSavedLanguage } from "@/server/personal-settings/language";
@@ -93,7 +94,8 @@ export function apiRoute<Params extends Record<string, string>>(
         });
       }
       const noteSetting = await watchSettingRequest(request, ctx, params, query);
-      const result = await handler({ ctx, request, params, query });
+      const answer = () => handler({ ctx, request, params, query });
+      const result = await (fromProgram(request) ? throughChannel("api", answer) : answer());
       await noteSetting?.(result);
       count(!(result instanceof Response) || result.ok, true);
       if (result instanceof Response) return result;

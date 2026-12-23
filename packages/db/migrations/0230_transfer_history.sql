@@ -43,7 +43,7 @@ CREATE TABLE transfer_exports (
   busy_until timestamptz,
   finished_at timestamptz,
   status text NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'completed', 'failed')),
-  code text CHECK (code IN ('export_too_large', 'interrupted', 'stopped')),
+  code text CHECK (code IN ('export_too_large', 'erased', 'interrupted', 'stopped')),
   row_count integer NOT NULL DEFAULT 0 CHECK (row_count >= 0),
   file text NOT NULL DEFAULT 'none'
     CHECK (file IN ('none', 'stored', 'dropped', 'missing', 'erased')),
