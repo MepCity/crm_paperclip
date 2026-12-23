@@ -30,6 +30,10 @@ vi.mock("next/headers", () => ({
   cookies: async () => new Map(),
 }));
 vi.mock("@/server/translations/names", () => ({ shownTranslations: async () => null }));
+vi.mock("@/server/wizards", () => ({
+  loadWizardUse: async () => null,
+  loadWizardDrafts: async () => [],
+}));
 vi.mock("@/lib/session", () => ({
   getSession: async () => null,
   requireOrgContext: vi.fn(async () => ({ userId: "route-author" })),

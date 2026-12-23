@@ -31,7 +31,10 @@ export function buildInventoryDetailSections(
       section.fields.every((name) => byName.get(name)?.dataType === "profileimage")
     )
       return [];
-    const items = section.fields.find((name) => byName.get(name)?.dataType === "subform");
+    const items = section.fields.find((name) => {
+      const field = byName.get(name);
+      return field?.dataType === "subform" && !field.subform;
+    });
     if (items) {
       if (!Object.hasOwn(record.fields, items)) return [];
       return [

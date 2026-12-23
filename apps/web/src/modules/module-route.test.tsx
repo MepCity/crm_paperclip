@@ -170,7 +170,7 @@ test("uses the registered title even when tab and API names differ", async () =>
 test("titles a module page in the interface language", async () => {
   const leads = { params: Promise.resolve({ orgSlug: "sample-org", moduleTab: "Leads" }) };
   expect(await modulePageMetadata(leads)).toEqual({ title: "Leads" });
-  browserLanguage.value = "tr";
+  vi.stubEnv("CRM_DEFAULT_LANGUAGE", "tr");
   try {
     expect(
       await modulePageMetadata({
@@ -178,7 +178,7 @@ test("titles a module page in the interface language", async () => {
       }),
     ).toEqual({ title: "Müşteri Adayları" });
   } finally {
-    browserLanguage.value = "en";
+    vi.unstubAllEnvs();
   }
 });
 

@@ -19,6 +19,7 @@ import type {
   PicklistColor,
   RecordData,
   RecordInput,
+  SubformFormat,
   ValidationRule,
   ViewAccess,
 } from "@crm/core/records";
@@ -50,6 +51,7 @@ import type {
   WireMember,
   WireModule,
   WireRecord,
+  WireSubform,
   WireValidationRule,
   WireValue,
   WireView,
@@ -206,6 +208,71 @@ export function decodeRecord(row: WireRecord, metadata: ModuleMetadata): RecordD
   return { id: row.id, fields: decodeInput(row, metadata) };
 }
 
+const encodeSubform = (subform: SubformFormat): WireSubform => ({
+  type: subform.type,
+  max_rows: subform.maxRows,
+  allow_reorder: subform.reorder,
+  ...(subform.bulkAdd ? { bulk_add_field: { api_name: subform.bulkAdd } } : {}),
+  ...(subform.title ? { title_field: { api_name: subform.title } } : {}),
+  fields: subform.columns.map((column) => ({
+    api_name: column.apiName,
+    field_label: column.label,
+    data_type: column.dataType,
+    system_mandatory: column.required === true,
+    given: column.given === true,
+    ...(column.maxLength === undefined ? {} : { length: column.maxLength }),
+    ...(column.decimalPlaces === undefined ? {} : { decimal_place: column.decimalPlaces }),
+    ...(column.percent ? { percent: true as const } : {}),
+    ...(column.tooltip ? { tooltip: column.tooltip } : {}),
+    ...(column.lookup ? { lookup: { module: { api_name: column.lookup.module } } } : {}),
+    ...(column.upload ? { upload: { max_files: column.upload.maxFiles } } : {}),
+    ...(column.formula
+      ? { formula: { expression: column.formula.expression, blank: column.formula.blank } }
+      : {}),
+    ...(column.picklist
+      ? {
+          pick_list_values: column.picklist.map((option) => ({
+            display_value: option.displayValue,
+            actual_value: option.storedValue,
+            ...(option.color ? { color: option.color } : {}),
+          })),
+        }
+      : {}),
+  })),
+  ...(subform.rows ? { rows: subform.rows.map((row) => ({ ...row })) } : {}),
+});
+const decodeSubform = (subform: WireSubform): SubformFormat => ({
+  type: subform.type,
+  maxRows: subform.max_rows,
+  reorder: subform.allow_reorder,
+  ...(subform.bulk_add_field ? { bulkAdd: subform.bulk_add_field.api_name } : {}),
+  ...(subform.title_field ? { title: subform.title_field.api_name } : {}),
+  columns: subform.fields.map((column) => ({
+    apiName: column.api_name,
+    label: column.field_label,
+    dataType: column.data_type,
+    ...(column.system_mandatory ? { required: true as const } : {}),
+    ...(column.given ? { given: true as const } : {}),
+    ...(column.length === undefined ? {} : { maxLength: column.length }),
+    ...(column.decimal_place === undefined ? {} : { decimalPlaces: column.decimal_place }),
+    ...(column.percent ? { percent: true as const } : {}),
+    ...(column.tooltip ? { tooltip: column.tooltip } : {}),
+    ...(column.lookup ? { lookup: { module: column.lookup.module.api_name } } : {}),
+    ...(column.upload ? { upload: { maxFiles: column.upload.max_files } } : {}),
+    ...(column.formula ? { formula: { ...column.formula } } : {}),
+    ...(column.pick_list_values
+      ? {
+          picklist: column.pick_list_values.map((option) => ({
+            displayValue: option.display_value,
+            storedValue: option.actual_value,
+            ...decodeColor(option.color),
+          })),
+        }
+      : {}),
+  })),
+  ...(subform.rows ? { rows: subform.rows } : {}),
+});
+
 export function encodeField(
   field: FieldDefinition & Partial<{ id: string; custom: boolean }>,
 ): WireField {
@@ -267,9 +334,12 @@ export function encodeField(
               ? { aggregate_field: { api_name: field.rollup.aggregate } }
               : {}),
             ...(field.rollup.criteria ? { criteria: encodeCriteria(field.rollup.criteria) } : {}),
+            ...(field.rollup.subform ? { subform: true as const } : {}),
           },
         }
       : {}),
+    ...(field.subform ? { subform: encodeSubform(field.subform) } : {}),
+    ...(field.upload ? { upload: { max_files: field.upload.maxFiles } } : {}),
     ...(field.radio ? { radio: { ...field.radio } } : {}),
     ...(field.decimalPlaces === undefined ? {} : { decimal_place: field.decimalPlaces }),
     ...(field.picklist === undefined
@@ -296,6 +366,7 @@ export function encodeField(
             ...(field.lookup.modules
               ? { modules: field.lookup.modules.map((api_name) => ({ api_name })) }
               : {}),
+            ...(field.relatedLabel ? { related_label: field.relatedLabel } : {}),
           },
         }),
   };
@@ -397,9 +468,12 @@ export function decodeField(field: WireField): FieldDefinition {
             ...(field.rollup_summary.criteria
               ? { criteria: decodeCriteria(field.rollup_summary.criteria) }
               : {}),
+            ...(field.rollup_summary.subform ? { subform: true as const } : {}),
           },
         }
       : {}),
+    ...(field.subform ? { subform: decodeSubform(field.subform) } : {}),
+    ...(field.upload ? { upload: { maxFiles: field.upload.max_files } } : {}),
     ...(field.radio ? { radio: { style: field.radio.style, show: field.radio.show } } : {}),
     ...(field.decimal_place === undefined ? {} : { decimalPlaces: field.decimal_place }),
     ...(field.pick_list_values === undefined
@@ -421,6 +495,7 @@ export function decodeField(field: WireField): FieldDefinition {
               ? { modules: field.lookup.modules.map((module) => module.api_name) }
               : {}),
           },
+          ...(field.lookup.related_label ? { relatedLabel: field.lookup.related_label } : {}),
         }),
   };
 }
@@ -430,6 +505,7 @@ export function encodeModule(metadata: ModuleMetadata): WireModule {
     singular_label: metadata.singularLabel,
     plural_label: metadata.pluralLabel,
     business_card_fields: metadata.businessCardFields.map((api_name) => ({ api_name })),
+    ...(metadata.linkedLists?.length ? { linked_lists: metadata.linkedLists } : {}),
   };
 }
 export function encodeLayout(metadata: ModuleMetadata & { layoutId?: string }): WireLayout {
@@ -525,6 +601,7 @@ export function decodeModule(
   layout: WireLayout,
 ): ModuleMetadata {
   return {
+    ...(module.linked_lists?.length ? { linkedLists: module.linked_lists } : {}),
     apiName: module.api_name,
     singularLabel: module.singular_label,
     pluralLabel: module.plural_label,

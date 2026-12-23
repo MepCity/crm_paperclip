@@ -18,6 +18,7 @@ export function referenceFieldNames(fields: readonly FieldDefinition[]): Readonl
         (field) =>
           field.dataType === "lookup" ||
           field.dataType === "multi_module_lookup" ||
+          field.dataType === "multiselectlookup" ||
           field.dataType === "subform" ||
           field.apiName === "Participants",
       )

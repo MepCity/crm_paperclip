@@ -99,10 +99,16 @@ export function QueueWindow({
 
 export function SaveButtons({
   pending,
+  disabled = false,
+  label,
   onCancel,
   onSave,
 }: {
   pending: boolean;
+  /** Nothing to save yet. */
+  disabled?: boolean;
+  /** "Save" when absent. */
+  label?: string;
   onCancel: () => void;
   onSave: () => void;
 }) {
@@ -112,8 +118,8 @@ export function SaveButtons({
       <Button variant="secondary" isDisabled={pending} onPress={onCancel}>
         {t("common.actions.cancel")}
       </Button>
-      <Button isPending={pending} isDisabled={pending} onPress={onSave}>
-        {t("common.actions.save")}
+      <Button isPending={pending} isDisabled={pending || disabled} onPress={onSave}>
+        {label ?? t("common.actions.save")}
       </Button>
     </>
   );

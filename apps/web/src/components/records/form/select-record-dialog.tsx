@@ -79,6 +79,8 @@ interface CommonSelectRecordDialogProps {
   beforeSearch?: ReactNode;
   /** Records the picker offers at all; the search and the user's own filters narrow it further. */
   baseFilters?: Criteria;
+  /** Records that are linked already and so are not offered. */
+  excludedIds?: readonly string[];
   /** Offers `New <record>` when the user may create one (default). */
   allowCreate?: boolean;
   isSubmitting?: boolean;
@@ -148,6 +150,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     ownerNames,
     beforeSearch,
     baseFilters,
+    excludedIds,
     allowCreate = true,
     isSubmitting = false,
     onCancel,
@@ -197,6 +200,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
       ? { groupOperator: "and", group: [base, criteria] }
       : (base ?? criteria);
   }, [baseKey, criteria]);
+  const excludedKey = excludedIds?.join() ?? "";
   const resetTable = () => {
     setColumnNames(null);
     setSort(null);
@@ -271,8 +275,15 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
           }),
         ]);
         if (!active) return;
+        const excluded = new Set(excludedKey.split(","));
+        const offered = listRes.records.filter((record) => !excluded.has(record.id));
+        // A page of linked records only has nothing to choose from.
+        if (!offered.length && listRes.records.length && listRes.moreRecords) {
+          setPage(page + 1);
+          return;
+        }
         setLoadError(null);
-        setRecords(listRes.records);
+        setRecords(offered);
         setMoreRecords(listRes.moreRecords);
         setTotalCount(countRes);
       } catch (failure) {
@@ -289,7 +300,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     return () => {
       active = false;
     };
-  }, [module, service, defaultView, search, page, reload, effectiveCriteria, sort]);
+  }, [module, service, defaultView, search, page, reload, effectiveCriteria, sort, excludedKey]);
 
   // Determine columns
   const linkField =

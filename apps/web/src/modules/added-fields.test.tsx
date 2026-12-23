@@ -1,9 +1,15 @@
 import type { OrgContext } from "@crm/core";
 import { isRuleWritable } from "@crm/core/automation/model";
-import { addTestFields, everyField } from "@crm/core/customization/test-fields";
+import { addTestFields, everyField, fieldBase } from "@crm/core/customization/test-fields";
 import { isReportGroupable, isReportNumber } from "@crm/core/definitions/report-fields";
-import type { FieldDefinition, FieldValue, ModuleMetadata } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  type FieldValue,
+  type ModuleMetadata,
+  NO_SUBFORM_MODULES,
+} from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { comparatorsFor } from "@/components/records/criteria/criteria-draft";
@@ -57,11 +63,28 @@ const samples: Record<string, [FieldValue, string]> = {
   Grade: ["gold", "gold label"],
   Choices: [["x", "z"], "x label, z label"],
   Product: [{ module: "Products", id: "1", name: "Boiler" }, "Boiler"],
+  Partners: [
+    [
+      { module: "Accounts", id: "1", name: "Alpha" },
+      { module: "Accounts", id: "restricted:1", name: "No access" },
+    ],
+    "Alpha, Erişim yok",
+  ],
+  Photos: [[{ id: "file-1", name: "front.png", size: 9, type: "image/png" }], "front.png"],
+  Papers: [
+    [
+      { id: "file-2", name: "offer.pdf", size: 9, type: "application/pdf" },
+      { id: "file-3", name: "plan.pdf", size: 9, type: "application/pdf" },
+    ],
+    "offer.pdf, plan.pdf",
+  ],
   Engineer: ["user", "Ayşe"],
   Number: ["K-7/26", "K-7/26"],
   Total: [5003, "₺5.003,00"],
 };
 
+/** Fields whose values are files. */
+const FILES = ["Photos", "Papers"];
 /** Fields the system fills in. */
 const GIVEN = ["Number", "Total"];
 
@@ -137,14 +160,16 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
         },
         module.fields,
       );
-      // A set of choices has no order.
+      // A set of choices or records has no order.
       expect(
         missing(
           sorts.map((sort) => sort.apiName),
-          ["Choices"],
+          ["Choices", "Partners", ...FILES],
         ),
       ).toEqual([]);
-      expect(missing(names(massUpdateFieldsInLayoutOrder(module)), GIVEN)).toEqual([]);
+      expect(
+        missing(names(massUpdateFieldsInLayoutOrder(module)), [...GIVEN, "Partners", ...FILES]),
+      ).toEqual([]);
       if (definition.merge)
         expect(
           missing(names(resolveMergeCriterionFields(definition.merge, module.fields)), [
@@ -152,15 +177,64 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
             "Choices",
             "Engineer",
             "Moment",
+            "Partners",
+            ...FILES,
           ]),
         ).toEqual([]);
     });
 
     it("reach reports, dashboards, rules and approvals", () => {
       const used = added.filter((field) => isReportGroupable(field) || isReportNumber(field));
-      expect(missing(names(used), ["Memo", "Choices"])).toEqual([]);
-      expect(missing(names(added.filter(isRuleWritable)), GIVEN)).toEqual([]);
+      expect(missing(names(used), ["Memo", "Choices", "Partners", ...FILES])).toEqual([]);
+      expect(
+        missing(names(added.filter(isRuleWritable)), [...GIVEN, "Partners", ...FILES]),
+      ).toEqual([]);
     });
+  },
+);
+
+it.each(
+  moduleScreens
+    .filter(({ apiName }) => !NO_SUBFORM_MODULES.has(apiName))
+    .map((definition) => [definition.apiName, definition] as const),
+)(
+  "a subform added to %s is on its form and record page and nowhere else",
+  async (apiName, screenOf) => {
+    const org = { ...ctx, orgId: "added-subforms" };
+    await addTestFields(org, apiName, [
+      {
+        ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true },
+        ...{ apiName: "Work", label: "Work", dataType: "subform" },
+        subform: {
+          ...{ type: "standard", maxRows: 5, reorder: true },
+          columns: [{ apiName: "Task", label: "Task", dataType: "text" }],
+        },
+      },
+    ]);
+    const module = await createFixtureRecordService(org).getModule(apiName);
+    const field = module.fields.find(
+      (candidate) => candidate.apiName === "Work",
+    ) as FieldDefinition;
+    const work = [{ id: "r", Task: "Build" }];
+    const rules = resolveFormRules(screenOf.form.rules, { mode: "create", metadata: module });
+    const sections = buildFormModel(module, "create", rules, rules.readOnlyFields);
+    expect(formFields(module, sections, "create", rules)).toContainEqual(field);
+    expect(
+      screenOf.detail
+        .sections(module, { id: "1", fields: { Work: work } })
+        .flatMap((section) => section.fields),
+    ).toContainEqual(expect.objectContaining({ field, value: work }));
+    expect(valueText(field, work, {}, format)).toBe("Satır: 1");
+    expect(quickCreateFields(module)).not.toContainEqual(field);
+    expect(massUpdateFieldsInLayoutOrder(module)).not.toContainEqual(field);
+    expect(comparatorsFor(field)).toEqual([]);
+    expect(isRuleWritable(field)).toBe(false);
+    expect(isReportGroupable(field) || isReportNumber(field)).toBe(false);
+    const { filterGroups, linkField } = screenOf.list;
+    const items = effectiveFilterGroups(filterGroups, module.fields, linkField, "")
+      .flatMap((group) => group.items)
+      .map((item) => item.id);
+    expect(items).not.toContain("Work");
   },
 );
 
@@ -174,13 +248,15 @@ it("shows and asks for every kind of added field", async () => {
     const [value, text] = samples[apiName] ?? [null, ""];
     expect(valueText(field, value, { user: "Ayşe" }, format), apiName).toBe(text);
     render(
-      <FieldInput
-        field={{ ...field, required: false }}
-        value={value}
-        users={[{ id: "user", name: "Ayşe", email: "" }]}
-        onChange={() => {}}
-        errorMessage="Wrong."
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <FieldInput
+          field={{ ...field, required: false }}
+          value={value}
+          users={[{ id: "user", name: "Ayşe", email: "" }]}
+          onChange={() => {}}
+          errorMessage="Wrong."
+        />
+      </QueryClientProvider>,
     );
     // Every input carries its message, or a refused value looks saved.
     expect(screen.getAllByText("Wrong.").length, apiName).toBeGreaterThan(0);

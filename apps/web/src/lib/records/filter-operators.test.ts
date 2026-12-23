@@ -152,5 +152,8 @@ test("only field types with an editor have a catalog", () => {
     "textarea",
     "autonumber",
     "multiselectpicklist",
+    "multiselectlookup",
+    "imageupload",
+    "fileupload",
   ]);
 });

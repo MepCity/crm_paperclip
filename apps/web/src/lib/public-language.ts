@@ -1,13 +1,14 @@
+import { defaultLanguage } from "@crm/core/default-language";
 import { english, turkish } from "@/i18n/catalogs";
 import type { UiLanguage } from "@/i18n/resolve-language";
 
 /**
- * Language of a visitor without a signed-in user (public web forms, customer portal, sign-in).
- * The best-ranked supported tag of Accept-Language wins: Turkish when that is "tr", otherwise
- * English. A header without any supported tag (or no header) is English.
+ * Language of a visitor without a signed-in user (public web forms, customer portal).
+ * The best-ranked supported tag of Accept-Language wins. A header without any supported tag (or no
+ * header) follows the default language.
  */
 export function visitorLanguage(acceptLanguage: string | null | undefined): UiLanguage {
-  if (!acceptLanguage) return "en";
+  if (!acceptLanguage) return defaultLanguage();
   const ranked = acceptLanguage
     .split(",")
     .map((part, index) => {
@@ -29,7 +30,7 @@ export function visitorLanguage(acceptLanguage: string | null | undefined): UiLa
     if (entry.primary === "tr") return "tr";
     if (entry.primary === "en" || entry.primary === "*") return "en";
   }
-  return "en";
+  return defaultLanguage();
 }
 
 const enFields = english.metadata.fields as Record<string, string>;

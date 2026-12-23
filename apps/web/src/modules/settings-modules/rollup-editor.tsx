@@ -8,7 +8,13 @@ import { CriteriaEditor } from "@/components/records/criteria/criteria-editor";
 import type { ValueUser } from "@/components/records/criteria/value-input";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
-import { type FieldDraft, type RelatedModule, resultDecimals, withRollup } from "./field-draft";
+import {
+  type FieldDraft,
+  type RelatedModule,
+  relatedOf,
+  resultDecimals,
+  withRollup,
+} from "./field-draft";
 import { SETTINGS_MODULES } from "./fields-model";
 
 const input = "mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm";
@@ -32,7 +38,7 @@ export function RollupEditor({
   const copy = useSettingsLabel();
   const display = useMetadataDisplayAdapter();
   const { rollup, field: edited } = draft;
-  const fields = related.find(({ module }) => module === rollup.module)?.fields ?? [];
+  const fields = relatedOf(rollup, related)?.fields ?? [];
   const set = (change: Partial<FieldDraft["rollup"]>) =>
     onChange(withRollup(draft, change, related));
   const labelOf = (module: string, field: CustomizationField) =>
@@ -47,13 +53,14 @@ export function RollupEditor({
   const functions = ROLLUP_FUNCTIONS.filter(
     (name) => fits(name) || (name !== "count" && fields.some((field) => fits(name, field))),
   );
-  const links = related.flatMap(({ module, links: names, fields: known }) =>
+  const links = related.flatMap(({ module, links: names, fields: known, subform }) =>
     names.map((name) => {
       const link = known.find((field) => field.apiName === name);
       return {
         value: `${module}.${name}`,
-        label:
-          names.length > 1 && link
+        label: subform
+          ? text("subformRowsOf", { name: subform })
+          : names.length > 1 && link
             ? `${moduleName(module)} (${labelOf(module, link)})`
             : moduleName(module),
       };

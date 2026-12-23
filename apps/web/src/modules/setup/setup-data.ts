@@ -129,7 +129,10 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "pipelines",
         href: (slug) => `/crm/${slug}/settings/pipelines`,
       },
-      { id: "wizards", disabled: true },
+      {
+        id: "wizards",
+        href: (slug) => `/crm/${slug}/settings/wizard`,
+      },
       { id: "kiosk-studio", disabled: true },
       { id: "canvas", disabled: true, badge: "sparkles" },
       { id: "customize-home-page", disabled: true },

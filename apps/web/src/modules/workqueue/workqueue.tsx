@@ -56,7 +56,7 @@ export interface WorkqueueLayout {
   view: WorkQueueView;
   /** In the reader's own order. */
   views: readonly WorkQueueView[];
-  preferences: Pick<WorkQueuePreferences, "hiddenViews" | "hiddenQueues">;
+  preferences: Pick<WorkQueuePreferences, "hiddenViews" | "hiddenQueues" | "layout">;
   /** The choice that could not be opened, because it is gone or no longer shared. */
   missing?: MissingChoice;
 }
@@ -72,7 +72,7 @@ const HOME: WorkQueueView = {
 const HOME_LAYOUT: WorkqueueLayout = {
   view: HOME,
   views: [HOME],
-  preferences: { hiddenViews: [], hiddenQueues: [] },
+  preferences: { hiddenViews: [], hiddenQueues: [], layout: "category" },
 };
 
 export function Workqueue({
@@ -359,17 +359,25 @@ export function Workqueue({
               )}
             </p>
           ) : null}
-          {problem === "view" ? (
+          {problem === "view" || problem === "field" ? (
             <div
               role="alert"
               className="flex flex-1 flex-col items-center justify-center bg-bg p-12 text-center"
             >
               <Icons.warning aria-hidden className="mb-8 size-28 text-accent-orange" />
               <h2 className="max-w-2xl text-xl font-semibold">
-                {t("modules.workqueue.queues.listViewGoneTitle")}
+                {t(
+                  problem === "view"
+                    ? "modules.workqueue.queues.listViewGoneTitle"
+                    : "modules.workqueue.queues.fieldGoneTitle",
+                )}
               </h2>
               <p className="mt-5 max-w-2xl text-text-muted">
-                {t("modules.workqueue.queues.listViewGone")}
+                {t(
+                  problem === "view"
+                    ? "modules.workqueue.queues.listViewGone"
+                    : "modules.workqueue.queues.fieldGone",
+                )}
               </p>
             </div>
           ) : accessDenied || problem === "module" ? (

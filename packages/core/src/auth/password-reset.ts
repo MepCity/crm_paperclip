@@ -1,5 +1,6 @@
 import { eq, schema } from "@crm/db";
 import { getDb } from "../database";
+import { defaultLanguage } from "../default-language";
 import { isDevLoginEnabled } from "./dev-login";
 
 /** Lifetime of a reset link. The link also dies with its first use. */
@@ -74,7 +75,13 @@ export async function deliverPasswordReset(
       .select({ language: schema.users.uiLanguage })
       .from(schema.users)
       .where(eq(schema.users.id, user.id));
-    await mailer(buildPasswordResetMail({ to: user.email, link, language: row?.language ?? "en" }));
+    await mailer(
+      buildPasswordResetMail({
+        to: user.email,
+        link,
+        language: row?.language ?? defaultLanguage(),
+      }),
+    );
     return;
   }
   // Only a development server on a loopback address prints the link.

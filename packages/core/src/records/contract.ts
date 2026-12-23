@@ -8,12 +8,15 @@ import type {
 } from "./booking";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { FieldDependency } from "./field-dependencies";
+import type { UploadFormat } from "./files";
 import type { FormulaFormat } from "./formula";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
+import type { LinkedList } from "./multi-lookup";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
 import type { RecordRuleScore } from "./scoring";
+import type { SubformFormat } from "./subform";
 import type { TaxDefinition } from "./tax";
 import type { AssignmentPermit, RuleAssignment, ThresholdCalendar } from "./thresholds";
 import type { ValidationRule } from "./validation-rules";
@@ -51,7 +54,12 @@ export type FieldDataType =
   | "multi_module_lookup"
   /** Ordered inline rows owned by the parent record (ADR 0016 §2). */
   | "subform"
-  | "multiselectpicklist";
+  | "multiselectpicklist"
+  /** Several records of one other module; stored with the record that names them. */
+  | "multiselectlookup"
+  /** Pictures and files that belong to the record; stored as `RecordFile`s. */
+  | "imageupload"
+  | "fileupload";
 
 /** A reference to a record in one of the connected modules. */
 export type ModuleRecordReference = {
@@ -149,6 +157,12 @@ export interface FieldDefinition {
   formula?: FormulaFormat;
   /** Summed up from the records of another module at every read; never stored. */
   rollup?: RollupFormat;
+  /** Title of the list that a multi-select lookup shows on the pages of the records it names. */
+  relatedLabel?: string;
+  /** Columns and rules of a list of rows the organization added. */
+  subform?: SubformFormat;
+  /** How many files an image or file field holds. */
+  upload?: UploadFormat;
   /** Added by the organization: its label is shown as typed, in every language. */
   custom?: boolean;
 }
@@ -188,6 +202,8 @@ export interface ModuleMetadata {
   validationRules?: readonly ValidationRule[];
   /** Active layout rules; absent without any. */
   layoutRules?: readonly LayoutRule[];
+  /** Lists that multi-select lookups of other modules add to a record page; absent without any. */
+  linkedLists?: readonly LinkedList[];
   /** Fields whose options follow another field; absent without any. */
   fieldDependencies?: readonly FieldDependency[];
 }
@@ -289,7 +305,20 @@ export type CriteriaToken =
       count: number;
       unit: CriteriaUnit;
     }
-  | { token: "PERIOD"; name: CriteriaPeriod };
+  | { token: "PERIOD"; name: CriteriaPeriod }
+  | RollingWindow;
+
+/**
+ * The time just before or after the moment of the query: "in the last 3 hours", "due in 2 weeks".
+ * A date-time field compares instants, a date field whole days with today among them. Only the
+ * server builds it, for the date queues of the work queue; the wire has no form for it.
+ */
+export type RollingWindow = {
+  token: "WITHIN";
+  direction: "last" | "next";
+  count: number;
+  unit: "hours" | "days" | "weeks";
+};
 
 export type CriteriaValue = FieldValue | readonly FieldValue[] | CriteriaToken;
 

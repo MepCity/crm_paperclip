@@ -36,6 +36,10 @@ export interface LinkedRecordsCardProps {
   module: ModuleApiName;
   record: RecordData;
   related: ModuleApiName;
+  /** Address of the list where a field of the related module makes it. */
+  list?: string;
+  /** Field with the name of a record, for modules without columns of their own here. */
+  nameField?: string;
   title: string;
   targetId: string;
   recordPath: (id: RecordId) => string;
@@ -45,6 +49,8 @@ export function LinkedRecordsCard({
   module,
   record,
   related,
+  list = related,
+  nameField = "id",
   title: rawTitle,
   targetId,
   recordPath,
@@ -52,7 +58,8 @@ export function LinkedRecordsCard({
   const t = useUiTranslations();
   const format = useFormat();
   const adapter = useMetadataDisplayAdapter();
-  const title = adapter.getNamedLabel(rawTitle);
+  // A list made by a field keeps the title the administrator typed.
+  const title = adapter.getNamedLabel(rawTitle, list !== related);
   const ownerNames = useUserNames();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -60,22 +67,27 @@ export function LinkedRecordsCard({
   const [removing, setRemoving] = useState<{ id: RecordId; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const metadata = useModule(related);
-  const links = useRecordLinks(module, record.id, related, page, search.trim());
-  const change = useChangeRecordLinks(module, record.id, related);
+  const columnNames = COLUMNS[related] ?? [
+    ...new Set([nameField, ...(metadata.data?.businessCardFields.slice(0, 4) ?? []), "Owner"]),
+  ];
+  const links = useRecordLinks(module, record.id, list, page, search.trim());
+  const change = useChangeRecordLinks(module, record.id, list);
 
-  // A product's lists belong to the other record, whose edit right the server checks per row.
-  const holder = module === "Products" ? related : module;
+  // A product's lists belong to the other record, whose edit right the server checks per row; so
+  // does a list that a field of the other module makes.
+  const holder = module === "Products" || list !== related ? related : module;
   const mayEditHolder = useModulePermission(holder, "edit");
-  const canChange = mayEditHolder && (holder !== module || recordAllows(record.$access, "edit"));
+  const owned = list === related && holder === module;
+  const canChange = mayEditHolder && (!owned || recordAllows(record.$access, "edit"));
 
   const fields = metadata.data
     ? new Map(adapter.adaptModule(metadata.data).fields.map((field) => [field.apiName, field]))
     : null;
-  const columns = (COLUMNS[related] ?? []).flatMap((name) => fields?.get(name) ?? []);
+  const columns = columnNames.flatMap((name) => fields?.get(name) ?? []);
   const rows = links.data?.records ?? [];
   const total = links.data?.total ?? 0;
   const nameOf = (row: RecordData) => {
-    const value = row.fields[COLUMNS[related]?.[0] ?? "id"];
+    const value = row.fields[columnNames[0] ?? "id"];
     return typeof value === "string" && value ? value : row.id;
   };
   // The last row of a page can be removed here or by somebody else.
@@ -97,7 +109,7 @@ export function LinkedRecordsCard({
     <section
       id={targetId}
       aria-label={title}
-      data-related-card={related.toLowerCase()}
+      data-related-card={list.toLowerCase()}
       className="detail-card border border-panel-border"
     >
       <div className="flex min-h-(--size-list-header-height) items-center justify-between gap-3 border-b border-panel-border py-2">
@@ -178,7 +190,7 @@ export function LinkedRecordsCard({
                     </td>
                   ))}
                   <td className="whitespace-nowrap px-2 py-2 text-right">
-                    {canChange && (holder === module || recordAllows(row.$access, "edit")) ? (
+                    {canChange && (owned || recordAllows(row.$access, "edit")) ? (
                       <button
                         type="button"
                         className="text-primary hover:underline"
@@ -225,7 +237,8 @@ export function LinkedRecordsCard({
         <Suspense>
           <SelectRecordDialog
             module={related}
-            nameField={COLUMNS[related]?.[0]}
+            nameField={columnNames[0]}
+            excludedIds={rows.map((row) => row.id)}
             selection="multiple"
             title={t("records.links.add", { title })}
             doneLabel={t("records.links.addConfirm")}
