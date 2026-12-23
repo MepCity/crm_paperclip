@@ -262,6 +262,17 @@ export const dataAdminTableContracts: readonly TableContract[] = [
   { name: "admin_tool_deletions", privileges: ["SELECT", "INSERT"] },
 ];
 
+/** Personal data, consents and the requests of the people concerned (ADR 0038). */
+export const complianceTableContracts: readonly TableContract[] = [
+  "compliance_settings",
+  "compliance_records",
+  "compliance_consents",
+  "compliance_history",
+  "compliance_requests",
+  "compliance_links",
+  "compliance_erasures",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
   client: pg.PoolClient,
@@ -332,6 +343,7 @@ export async function assertRuntimeCatalog(
     ...wizardTableContracts,
     ...translationTableContracts,
     ...dataAdminTableContracts,
+    ...complianceTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,

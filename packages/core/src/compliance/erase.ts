@@ -1,0 +1,226 @@
+import { sql } from "drizzle-orm";
+import { rowsOf } from "../approvals/shared";
+import type { BlobStore } from "../attachments/blob-store";
+import { deleteRecordFiles } from "../attachments/record-files";
+import { ConflictError, errorText } from "../errors";
+import { activitiesOf, eraseFromState, type RecordRef } from "../records/fixture/erase";
+import { bundleOf } from "../records/fixture/made/store";
+import { type Person, peopleIn, personIn, recordStoreOf } from "../records/fixture/people";
+import type { FixtureStore } from "../records/fixture/store";
+import { withOrg } from "../tenancy";
+import type { OrgContext, Transaction } from "../tenancy/types";
+import { requireEnabled, seen } from "./records";
+import { peopleModules, requireComplianceManager } from "./settings";
+import { listOf } from "./standing";
+import { addressSubject, subjectOf } from "./subject";
+
+const refOf = (value: unknown): RecordRef | null => {
+  const ref = value as RecordRef | null | undefined;
+  return ref && typeof ref === "object" && typeof ref.id === "string" && ref.module ? ref : null;
+};
+
+/** The contact a lead became, and the leads that became one of the contacts. */
+function converted(store: Pick<FixtureStore, "modules">, people: readonly Person[]): RecordRef[] {
+  const leads = store.modules.get("Leads");
+  const rows = [...(leads?.records.values() ?? []), ...(leads?.deletedRecords?.values() ?? [])];
+  const has = (module: string, id: string) =>
+    people.some((person) => person.module === module && person.id === id);
+  return rows.flatMap((row) => {
+    const contact = refOf(row.fields.Converted_Contact);
+    if (!contact) return [];
+    if (has("Leads", row.id)) return [{ module: "Contacts", id: contact.id }];
+    return has("Contacts", contact.id) ? [{ module: "Leads", id: row.id }] : [];
+  });
+}
+
+/**
+ * Every record of the person, also in the recycle bin: those with the same address in the modules
+ * of the area, and the other half of a converted lead even if its address was changed since.
+ */
+async function everyRecordOf(ctx: OrgContext, modules: readonly string[], first: Person) {
+  const store = await recordStoreOf(ctx);
+  const known = await peopleModules(ctx, [...new Set([...modules, "Leads", "Contacts"])]);
+  const found = new Map([[`${first.module}/${first.id}`, first]]);
+  for (let size = 0; size !== found.size; ) {
+    size = found.size;
+    const emails = new Set([...found.values()].map((person) => person.email).filter(Boolean));
+    const also = [
+      ...peopleIn(
+        store,
+        known.filter(({ module }) => modules.includes(module)),
+        (person) => emails.has(person.email),
+      ),
+      ...converted(store, [...found.values()]).flatMap((ref) => {
+        const own = known.find(({ module }) => module === ref.module);
+        return (own && personIn(store, own, ref.id)) ?? [];
+      }),
+    ];
+    for (const person of also) found.set(`${person.module}/${person.id}`, person);
+  }
+  return { store, people: [...found.values()] };
+}
+
+export interface ErasePreview {
+  people: { module: string; id: string; name: string; deleted: boolean }[];
+  /** Activities that stay without the link to the person. */
+  activities: number;
+  /** Without an address nothing can be recognized in a file later. */
+  canBlock: boolean;
+}
+
+export async function previewErase(
+  ctx: OrgContext,
+  module: string,
+  id: string,
+): Promise<ErasePreview> {
+  await requireComplianceManager(ctx);
+  const settings = await requireEnabled(ctx, module);
+  const { store, people } = await everyRecordOf(
+    ctx,
+    settings.modules,
+    await seen(ctx, module, id, false),
+  );
+  return {
+    people: people.map(({ email: _email, ...person }) => person),
+    activities: activitiesOf(store, people),
+    canBlock: people.some((person) => person.email !== ""),
+  };
+}
+
+const forget = (tx: Transaction, refs: readonly RecordRef[], email: string) =>
+  tx.execute(sql`SELECT compliance_forget(
+    ARRAY(SELECT x->>'module' FROM jsonb_array_elements(${JSON.stringify(refs)}::jsonb) AS x),
+    ARRAY(SELECT x->>'id' FROM jsonb_array_elements(${JSON.stringify(refs)}::jsonb) AS x),
+    ${email})`);
+
+export interface EraseResult {
+  records: number;
+  notes: number;
+  attachments: number;
+  unlinked: number;
+  /** Shown once and kept nowhere: other records whose own text still names the person. */
+  mentions: { module: string; id: string; name: string }[];
+  /** Files that could not be deleted now. */
+  filesLeft: number;
+}
+
+/**
+ * Erases a person for good (ADR 0038). What lies beside the records goes first, so a failure in
+ * between leaves the person in place and the step can simply be repeated.
+ */
+export async function erasePerson(
+  ctx: OrgContext,
+  blobs: BlobStore,
+  module: string,
+  id: string,
+  options: {
+    block: boolean;
+    /** How many records the administrator saw in the preview. */
+    expected: number;
+  },
+): Promise<EraseResult> {
+  await requireComplianceManager(ctx);
+  const settings = await requireEnabled(ctx, module);
+  const { store, people } = await everyRecordOf(
+    ctx,
+    settings.modules,
+    await seen(ctx, module, id, false),
+  );
+  if (people.length !== options.expected)
+    throw new ConflictError(
+      errorText("eraseChanged", "The records of this person have changed. Check the list again."),
+    );
+  if (people.some((person) => store.awaitsApproval(person.id)))
+    throw new ConflictError(
+      errorText("eraseBusy", "A record of this person is being saved right now. Try again."),
+    );
+  const emails = [...new Set(people.map((person) => person.email))].filter(Boolean);
+  const texts = emails.length ? emails : [""];
+  const receipts = await withOrg(ctx, async (tx) => {
+    for (const email of texts) await forget(tx, people, email);
+    const subjects = [...new Set(people.map((person) => subjectOf(ctx.orgId, person)))];
+    await tx.execute(sql`DELETE FROM compliance_consents WHERE organization_id = ${ctx.orgId}
+      AND subject IN ${listOf(subjects)}`);
+    await tx.execute(sql`DELETE FROM compliance_history WHERE organization_id = ${ctx.orgId}
+      AND subject IN ${listOf(subjects)}`);
+    const blocked = options.block && emails.length ? emails : [null];
+    const ids: string[] = [];
+    for (const [index, email] of blocked.entries()) {
+      // One line per address; only the first counts the records.
+      const [row] = rowsOf(
+        await tx.execute(sql`INSERT INTO compliance_erasures
+            (organization_id, subject, records, erased_by)
+          VALUES (${ctx.orgId}, ${email && addressSubject(ctx.orgId, email)},
+            ${index === 0 ? people.length : 1}, ${ctx.userId}) RETURNING id`),
+      );
+      ids.push(String(row?.id));
+    }
+    return ids;
+  });
+  let result: ReturnType<typeof eraseFromState>;
+  try {
+    result = await store.transact(() =>
+      eraseFromState(store, people, {
+        emails,
+        names: people.map((person) => person.name),
+        nameField: (name) => bundleOf(name)?.displayNameField,
+      }),
+    );
+  } catch (error) {
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`DELETE FROM compliance_erasures WHERE organization_id = ${ctx.orgId}
+        AND id::text IN ${listOf(receipts)}`),
+    );
+    throw error;
+  }
+  // Again with the notes and files, and with what was written while the records were still there.
+  await withOrg(ctx, async (tx) => {
+    for (const email of texts) await forget(tx, result.gone, email);
+  });
+  const left = new Set(result.attachmentFiles);
+  for (const file of result.attachmentFiles)
+    try {
+      await blobs.delete({ orgId: ctx.orgId, attachmentId: file });
+      left.delete(file);
+    } catch (error) {
+      console.error("A file of an erased person was not deleted", error);
+    }
+  await store.transact(() => {
+    const rows = store.modules.get("Attachments");
+    if (!rows?.attachmentCleanupIntents?.length) return;
+    store.modules = new Map(store.modules).set("Attachments", {
+      ...rows,
+      attachmentCleanupIntents: rows.attachmentCleanupIntents.filter(
+        ({ attachmentId }) =>
+          left.has(attachmentId) || !result.attachmentFiles.includes(attachmentId),
+      ),
+    });
+  });
+  await deleteRecordFiles(ctx, blobs, result.fileIds);
+  return {
+    records: people.length,
+    notes: result.notes,
+    attachments: result.attachments,
+    unlinked: result.unlinked,
+    mentions: result.mentions,
+    filesLeft: left.size,
+  };
+}
+
+/** The addresses among `emails` of people who were erased and must not come in with a file. */
+export async function erasedAddresses(
+  ctx: OrgContext,
+  emails: readonly string[],
+): Promise<Set<string>> {
+  const bySubject = new Map(
+    emails.flatMap((email) =>
+      email.trim() ? [[addressSubject(ctx.orgId, email), email.trim().toLowerCase()]] : [],
+    ),
+  );
+  if (!bySubject.size) return new Set();
+  const { rows } = await withOrg(ctx, (tx) =>
+    tx.execute(sql`SELECT DISTINCT subject FROM compliance_erasures
+      WHERE organization_id = ${ctx.orgId} AND subject IN ${listOf([...bySubject.keys()])}`),
+  );
+  return new Set(rows.flatMap((row) => bySubject.get(String(row.subject)) ?? []));
+}

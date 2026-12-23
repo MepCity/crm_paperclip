@@ -168,3 +168,25 @@ async function dropUnused(tx: Transaction, orgId: string, hours: number): Promis
     returning f.blob_id`);
   return rows.map((row) => row.blob_id as string);
 }
+
+/** Deletes files at once that no record or draft holds any more, for a person who was erased. */
+export async function deleteRecordFiles(
+  ctx: OrgContext,
+  blobs: BlobStore,
+  ids: readonly string[],
+): Promise<void> {
+  const rows = ids.flatMap((id) => rowId(id) ?? []);
+  if (!rows.length) return;
+  const { rows: gone } = await withOrg(ctx, (tx) =>
+    tx.execute(sql`delete from record_files f where f.organization_id = ${ctx.orgId}
+      and f.id::text in (select jsonb_array_elements_text(${JSON.stringify(rows)}::jsonb))
+      and not exists (select 1 from record_store_entries e where e.organization_id = ${ctx.orgId}
+        and e.kind in ('record', 'deleted_record') and e.data::text like '%"file-' || f.id || '"%')
+      returning f.blob_id`),
+  );
+  await releaseContentBlobs(
+    ctx,
+    blobs,
+    gone.map((row) => String(row.blob_id)),
+  );
+}

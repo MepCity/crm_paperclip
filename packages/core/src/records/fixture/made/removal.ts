@@ -30,7 +30,7 @@ type Readable = Pick<
 >;
 type Refs = ReadonlyMap<string, ReadonlySet<string>>;
 
-const rowsOf = (store: FixtureModuleStore | undefined): RecordData[] => [
+export const rowsOf = (store: FixtureModuleStore | undefined): RecordData[] => [
   ...(store?.records.values() ?? []),
   ...(store?.deletedRecords?.values() ?? []),
 ];
@@ -75,13 +75,16 @@ export function contentsOf(state: Readable, module: string): ModuleContents {
   };
 }
 
-const without = <Key, Value>(
+export const without = <Key, Value>(
   map: ReadonlyMap<Key, Value>,
   drop: (value: Value, key: Key) => boolean,
 ): Map<Key, Value> => new Map([...map].filter(([key, value]) => !drop(value, key)));
 
 /** Takes the rows out of one module, wherever they are kept, and hands their files to cleanup. */
-function withoutRows(store: FixtureModuleStore, ids: ReadonlySet<string>): FixtureModuleStore {
+export function withoutRows(
+  store: FixtureModuleStore,
+  ids: ReadonlySet<string>,
+): FixtureModuleStore {
   const drop = (_value: unknown, id: string) => ids.has(id);
   const files = rowsOf(store).filter((row) => ids.has(row.id) && row.fields.$type === "file");
   const next: FixtureModuleStore = {

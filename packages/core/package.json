@@ -125,6 +125,8 @@
     "./connections": "./src/connections/index.ts",
     "./connections/model": "./src/connections/model.ts",
     "./connections/fake-service": "./src/connections/fake-service.ts",
+    "./compliance": "./src/compliance/index.ts",
+    "./compliance/model": "./src/compliance/model.ts",
     "./variables": "./src/variables/index.ts",
     "./variables/model": "./src/variables/model.ts",
     "./report-schedules": "./src/report-schedules.ts",
