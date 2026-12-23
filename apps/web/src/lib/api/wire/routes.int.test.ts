@@ -53,6 +53,12 @@ const handlers = [
     () => import("@/app/crm/v2.2/[module]/[recordId]/actions/convert/route"),
   ],
   [operations.priceBooks, () => import("@/app/crm/v2.2/[module]/[recordId]/price_books/route")],
+  [operations.previewLines, () => import("@/app/crm/v2.2/[module]/actions/preview_lines/route")],
+  [operations.guidedFlows, () => import("@/app/crm/v2.2/[module]/actions/guided_flows/route")],
+  [
+    operations.guidedProducts,
+    () => import("@/app/crm/v2.2/[module]/actions/guided_products/route"),
+  ],
   [operations.bookingSettings, () => import("@/app/crm/v2.2/settings/booking/route")],
   [operations.saveBookingSettings, () => import("@/app/crm/v2.2/settings/booking/route")],
   [operations.bookingTimes, () => import("@/app/crm/v2.2/[module]/[recordId]/booking_times/route")],
