@@ -47,7 +47,7 @@ test("lists the policies in their order with the default one last, and moves the
   const rows = screen.getAllByRole("row").slice(1);
   expect(rows.map((row) => row.textContent)).toEqual([
     expect.stringContaining("Role: Sales"),
-    expect.stringContaining("no longer exists"),
+    expect.stringContaining("No longer exists"),
     expect.stringContaining("Default policy"),
   ]);
   expect(rows[2]?.textContent).toContain("30 minutes");

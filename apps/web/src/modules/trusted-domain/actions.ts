@@ -18,7 +18,6 @@ async function change(
 ): Promise<ActionState> {
   const ctx = await requireOrgContext(orgSlug);
   try {
-    await requireActionPermission(ctx, { admin: "userManagement" });
     await work(ctx);
     return { status: "success" };
   } catch (error) {
@@ -31,9 +30,15 @@ export async function saveTrustedDomainAction(
   id: string | null,
   input: TrustedDomainInput,
 ): Promise<ActionState> {
-  return change(orgSlug, (ctx) => saveTrustedDomain(ctx, id, input));
+  return change(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "userManagement" });
+    await saveTrustedDomain(ctx, id, input);
+  });
 }
 
 export async function deleteTrustedDomainAction(orgSlug: string, id: string): Promise<ActionState> {
-  return change(orgSlug, (ctx) => deleteTrustedDomain(ctx, id));
+  return change(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "userManagement" });
+    await deleteTrustedDomain(ctx, id);
+  });
 }

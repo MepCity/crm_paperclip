@@ -668,7 +668,8 @@ describe("two-step sign-in", () => {
       messageKey: "secondFactorNone",
     });
     const actions = await withOrg(ctx, (tx) =>
-      tx.execute("SELECT action, target_name FROM audit_log WHERE area = 'users' ORDER BY id"),
+      tx.execute(sql`SELECT action FROM audit_log
+        WHERE organization_id = ${ctx.orgId} AND area = 'users' ORDER BY id`),
     );
     expect(actions.rows.map(({ action }) => action)).toEqual([
       "second_factor_enabled",

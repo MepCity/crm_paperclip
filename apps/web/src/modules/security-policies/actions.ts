@@ -23,7 +23,6 @@ async function change(
 ): Promise<ActionState> {
   const ctx = await requireOrgContext(orgSlug);
   try {
-    await requireActionPermission(ctx, { admin: "userManagement" });
     await work(ctx, clientAddress(new Headers(await headers())));
     return { status: "success" };
   } catch (error) {
@@ -36,20 +35,32 @@ export async function savePolicyAction(
   id: string | null,
   input: PolicyInput,
 ): Promise<ActionState> {
-  return change(orgSlug, (ctx, address) => saveSecurityPolicy(ctx, id, input, address));
+  return change(orgSlug, async (ctx, address) => {
+    await requireActionPermission(ctx, { admin: "userManagement" });
+    await saveSecurityPolicy(ctx, id, input, address);
+  });
 }
 
 export async function saveDefaultPolicyAction(
   orgSlug: string,
   rules: PolicyRules,
 ): Promise<ActionState> {
-  return change(orgSlug, (ctx, address) => saveDefaultPolicy(ctx, rules, address));
+  return change(orgSlug, async (ctx, address) => {
+    await requireActionPermission(ctx, { admin: "userManagement" });
+    await saveDefaultPolicy(ctx, rules, address);
+  });
 }
 
 export async function deletePolicyAction(orgSlug: string, id: string): Promise<ActionState> {
-  return change(orgSlug, (ctx, address) => deleteSecurityPolicy(ctx, id, address));
+  return change(orgSlug, async (ctx, address) => {
+    await requireActionPermission(ctx, { admin: "userManagement" });
+    await deleteSecurityPolicy(ctx, id, address);
+  });
 }
 
 export async function orderPoliciesAction(orgSlug: string, ids: string[]): Promise<ActionState> {
-  return change(orgSlug, (ctx, address) => orderSecurityPolicies(ctx, ids, address));
+  return change(orgSlug, async (ctx, address) => {
+    await requireActionPermission(ctx, { admin: "userManagement" });
+    await orderSecurityPolicies(ctx, ids, address);
+  });
 }
