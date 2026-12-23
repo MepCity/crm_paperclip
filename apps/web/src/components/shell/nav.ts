@@ -68,6 +68,8 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   wizards: "moduleCustomization",
   pipelines: "moduleCustomization",
   "workflow-rules": "manageAutomation",
+  actions: "manageAutomation",
+  "connected-workflow": "manageAutomation",
   "assignment-rules": "manageAutomation",
   "scoring-rules": "manageAutomation",
   "approval-processes": "manageAutomation",

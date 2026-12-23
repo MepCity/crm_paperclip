@@ -119,7 +119,7 @@ export interface FunctionRun extends FunctionRunSummary {
   writes: number;
 }
 export interface FunctionUse {
-  kind: "schedule" | "workflow";
+  kind: "schedule" | "workflow" | "action";
   id: string;
   name: string;
 }
@@ -130,7 +130,7 @@ export interface FunctionSummary extends FunctionInput {
   updatedAt: string;
   updatedBy: string;
   lastRun: { at: string; status: FunctionRunStatus } | null;
-  /** Whether a schedule or a workflow rule names it. */
+  /** Whether a schedule, a workflow rule or a saved action names it. */
   used: boolean;
 }
 export interface StoredFunction extends FunctionInput, FunctionCode {

@@ -177,10 +177,15 @@ export const actionSchema = z.discriminatedUnion("kind", [
     }),
   z.object({
     kind: z.literal("webhook"),
-    method: z.enum(["POST", "PUT", "GET"]),
+    method: z.enum(["POST", "PUT", "GET", "DELETE"]),
     url: z.url({ protocol: /^https?$/ }).max(2000),
     /** Fields sent besides the module and the record id. */
     fields: z.array(fieldName).max(50),
+    /** Fixed values sent as well; they do not replace the module, the id or a field. */
+    parameters: z
+      .array(z.object({ name: text(100), value: z.string().max(1000) }))
+      .max(20)
+      .optional(),
   }),
   z.object({
     kind: z.literal("function"),
@@ -203,6 +208,22 @@ export const actionSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+/** An action kept on the Actions page; it is read when a run starts, so a change reaches every user. */
+export const savedActionSchema = z.object({ kind: z.literal("saved"), actionId: z.uuid() });
+/** What a rule holds: an action of its own, or the name of one that is kept by itself. */
+export const actionItemSchema = z.discriminatedUnion("kind", [
+  savedActionSchema,
+  ...actionSchema.options,
+]);
+
+/** Without the action itself, which is checked against its module's fields. */
+export const savedActionInputSchema = z.object({
+  module: automationModuleSchema,
+  name: text(120),
+  description: z.string().trim().max(1000),
+  action: actionSchema,
+});
+
 const scheduledSchema = z.object({
   id,
   amount,
@@ -210,13 +231,13 @@ const scheduledSchema = z.object({
   /** `trigger` counts from the event; otherwise from this date field of the record. */
   from: z.string().min(1).max(100),
   direction: z.enum(["before", "after"]),
-  actions: z.array(actionSchema).min(1).max(15),
+  actions: z.array(actionItemSchema).min(1).max(15),
 });
 
 const branchSchema = z
   .object({
     criteria: criteriaSchema.nullable(),
-    actions: z.array(actionSchema).max(15),
+    actions: z.array(actionItemSchema).max(15),
     scheduled: z.array(scheduledSchema).max(5),
   })
   .refine((branch) => branch.actions.length + branch.scheduled.length > 0, {
@@ -255,6 +276,9 @@ export const assignmentInputSchema = z.object({
 
 export type RuleTrigger = z.infer<typeof triggerSchema>;
 export type RuleAction = z.infer<typeof actionSchema>;
+export type SavedReference = z.infer<typeof savedActionSchema>;
+export type ActionItem = z.infer<typeof actionItemSchema>;
+export type SavedActionInput = z.infer<typeof savedActionInputSchema>;
 export type RuleRecipient = z.infer<typeof recipientSchema>;
 export type ScheduledActions = z.infer<typeof scheduledSchema>;
 export type RuleBranch = z.infer<typeof branchSchema>;
@@ -274,6 +298,33 @@ interface Stored {
 }
 export type StoredWorkflowRule = WorkflowRuleInput & Stored & { position: number };
 export type StoredAssignmentRule = AssignmentRuleInput & Stored;
+export type StoredAction = SavedActionInput & Stored;
+
+/** Something that names a saved action. */
+export interface ActionUse {
+  kind: "workflow" | "blueprint" | "connected" | "circuit";
+  id: string;
+  name: string;
+}
+export interface ActionUsage {
+  total: number;
+  failed: number;
+  notSent: number;
+  lastRunAt: string | null;
+}
+/** An action written inside a workflow rule, and where it stands. */
+export interface InlineAction {
+  rule: { id: string; name: string; revision: number };
+  module: AutomationModule;
+  place: ActionPlace;
+  action: RuleAction;
+}
+export interface ActionPlace {
+  branch: number;
+  /** Position of the scheduled block; null for what is done at once. */
+  scheduled: number | null;
+  index: number;
+}
 
 export type RunStatus = "scheduled" | "pending" | "done" | "failed" | "not_sent" | "skipped";
 /** Why something was not done; the interface has a sentence for each. */
@@ -294,10 +345,15 @@ export type RunReason =
   | "function_waiting"
   | "function_failed"
   | "function_gone"
+  /** The saved action was deleted while something still named it. */
+  | "action_gone"
   | "error";
 export type ActionState = "pending" | "started" | "done" | "failed" | "not_sent" | "skipped";
 export interface RunAction {
-  action: RuleAction;
+  /** A name alone when the saved action behind it was gone. */
+  action: ActionItem;
+  /** The saved action this one was read from, as it was called then. */
+  saved?: { id: string; name: string };
   state: ActionState;
   reason?: RunReason;
   detail?: string;

@@ -127,7 +127,8 @@
     "notification": "Uygulama içi bildirim",
     "email": "E-posta bildirimi",
     "webhook": "Webhook",
-    "function": "İşlev çalıştır"
+    "function": "İşlev çalıştır",
+    "saved": "Kayıtlı eylem"
   },
   "field": "Alan",
   "value": "Değer",
@@ -212,7 +213,8 @@
     "error": "bir hata oluştu",
     "function_waiting": "işlev sırasını bekliyor veya çalışıyor",
     "function_failed": "işlev hata verdi; ayrıntılar işlevin geçmişinde",
-    "function_gone": "işlev artık yok veya iş akışları için değil"
+    "function_gone": "işlev artık yok veya iş akışları için değil",
+    "action_gone": "kayıtlı eylem artık yok"
   },
   "problems": "Kuralın şu bölümlerini kontrol edin:",
   "problem": {
@@ -229,11 +231,90 @@
     "email_template": "bu modülün etkin bir e-posta şablonunu seçin",
     "function": "iş akışları için yazılmış bir işlev seçin",
     "function_arguments": "işlevin bağımsız değişkenleri değişti; değerleri yeniden seçin",
-    "function_admin": "yalnızca yöneticiler bir işlev seçebilir veya değerlerini değiştirebilir"
+    "function_admin": "yalnızca yöneticiler bir işlev seçebilir veya değerlerini değiştirebilir",
+    "saved_action": "bu modülün kayıtlı bir eylemini seçin",
+    "saved_kind": "bu kayıtlı eylem türü burada çalışmaz",
+    "taken": "bu ad zaten kullanılıyor",
+    "in_use": "kullanıldığı sürece değiştirilemez"
   },
   "error": "Kural kaydedilemedi. Yeniden deneyin.",
   "conflict": "Bu adda bir kural var ya da bu kuralı bu sırada başkası değiştirdi.",
   "forbidden": "Bunu yapma yetkiniz yok.",
   "importLabel": "Sahipleri bir kuralla ata",
-  "importNone": "Atama kuralı yok"
+  "importNone": "Atama kuralı yok",
+  "savedActions": "Kayıtlı eylemler",
+  "parameters": "Birlikte gönderilen sabit değerler",
+  "parameterName": "{count}. değerin adı",
+  "parameterValue": "{count}. değer",
+  "removeParameter": "{count}. değeri kaldır",
+  "addParameter": "+ Değer ekle",
+  "library": {
+    "title": "İşlemler",
+    "intro": "Eylemleri bir kez burada hazırlayın, istediğiniz kadar kuralda ve şemada kullanın. Buradaki bir değişiklik kullanıldığı her yerde geçerli olur; önceden zamanlanmış çalışmalar başladıkları haliyle tamamlanır.",
+    "tab": {
+      "alerts": "E-posta Bildirimleri",
+      "tasks": "Görevler",
+      "field-updates": "Alan Güncelleştirmeleri",
+      "webhooks": "Web Kancaları",
+      "functions": "İşlevler",
+      "others": "Diğerleri",
+      "rules": "Kuralların İçindekiler",
+      "failures": "Hatalar"
+    },
+    "about": {
+      "alerts": "Bir kural çalıştığında seçtiğiniz kişilere e-posta gönderir.",
+      "tasks": "Bir kural çalıştığında kayda bağlı bir görev oluşturur ve birine atar.",
+      "field-updates": "Bir kural çalıştığında kaydın bir alanına yeni bir değer yazar.",
+      "webhooks": "Kayıt bilgilerini başka bir uygulamanın adresine gönderir. Gönderimi İş Akışı Kuralları sayfasında bir yönetici açar; iç ağ adresleri her zaman engellenir.",
+      "functions": "Bir kural çalıştığında bir işlevi, onu seçen yöneticinin yetkileriyle çalıştırır. Yalnızca yöneticiler ekleyebilir.",
+      "others": "Uygulama içi bildirimler, etiketler ve sahip atamaları.",
+      "rules": "Doğrudan bir kuralın içine yazılmış eylemler. Yeniden kullanılabilir yaptığınızda kural aynı işi yapmayı sürdürür.",
+      "failures": "Başarısız olan veya gönderilmeyen son eylemler."
+    },
+    "new": {
+      "email": "Yeni E-posta Bildirimi",
+      "create_task": "Yeni Görev",
+      "field_update": "Yeni Alan Güncelleştirmesi",
+      "webhook": "Yeni Web Kancası",
+      "function": "Yeni İşlev Eylemi",
+      "notification": "Yeni Eylem",
+      "add_tags": "Yeni Eylem",
+      "assign_owner": "Yeni Eylem"
+    },
+    "name": "Adı",
+    "kind": "Tür",
+    "does": "Ne yapar",
+    "usedIn": "Kullanıldığı yerler",
+    "unused": "Kullanılmıyor",
+    "use": {
+      "workflow": "İş akışı kuralı",
+      "blueprint": "Şema",
+      "connected": "Bağlı iş akışı",
+      "circuit": "Devre"
+    },
+    "usedHint": "Bu eylem {count} yerde kullanılıyor. Değişiklik hepsinde geçerli olur.",
+    "runAs": "{name} yetkileriyle çalışır",
+    "recipientCount": "{count} alıcı",
+    "dueIn": "{count} gün sonra",
+    "emptied": "boş",
+    "problemsCount": "{failed} başarısız, {notSent} gönderilmedi",
+    "search": "Ara",
+    "empty": "Burada henüz eylem yok.",
+    "noneInRules": "Kuralların içinde ayrı yazılmış eylem yok.",
+    "noFailures": "Başarısız olan eylem yok.",
+    "source": "Çalıştıran",
+    "edit": "{name} eylemini düzenle",
+    "deleteOf": "{name} eylemini sil",
+    "release": "Kurallara kopyala ve sil",
+    "releaseOf": "{name} eylemini kurallara kopyala ve sil",
+    "deleteTitle": "Bu eylem silinsin mi?",
+    "deleteText": "{name} silinir. Hiçbir yerde kullanılmıyor.",
+    "releaseTitle": "Eylem kurallara kopyalansın mı?",
+    "releaseText": "{name}, onu kullanan {count} kuralın içine olduğu gibi yazılır ve buradan silinir. Kurallar aynı işi yapmayı sürdürür.",
+    "extract": "Yeniden kullanılabilir yap",
+    "extractHint": "Eylem buraya taşınır; {name} kuralı onu buradan kullanır ve aynı işi yapmayı sürdürür.",
+    "loading": "Yükleniyor…",
+    "problems": "Eylemin şu bölümlerini kontrol edin:",
+    "error": "Değişiklik kaydedilemedi. Yeniden deneyin."
+  }
 }

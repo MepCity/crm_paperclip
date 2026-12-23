@@ -21,7 +21,9 @@ import {
   organizationWorkDays,
   organizationZone,
 } from "./database";
+import { resolveActions } from "./library";
 import {
+  type ActionItem,
   criteriaTree,
   type OffsetUnit,
   type RunAction,
@@ -218,9 +220,9 @@ export class AutomationEngine {
     key: string,
     chain: Chain,
   ): Promise<string | null> {
-    const actions = transition.actions.map((action) => ({ action, state: "pending" }));
     const path = [...chain.path, `blueprint:${transition.blueprintId}`];
     return automationTx(orgId, async (tx) => {
+      const actions = await resolveActions(tx, orgId, transition.actions);
       const [row] = rowsOf(
         await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key, blueprint_id,
             rule_name, module, record_id, record_label, trigger, branch, status, actions,
@@ -439,7 +441,7 @@ export class AutomationEngine {
       if (count > MAX_RUNS_PER_CHANGE) return [];
       const stopped = ruleSteps(chain.path).length >= MAX_CHAIN || count === MAX_RUNS_PER_CHANGE;
       const insert = async (
-        actions: readonly RunAction["action"][],
+        items: readonly ActionItem[],
         scheduled: ScheduledActions | null,
       ): Promise<string | null> => {
         const due = scheduled ? await this.dueAt(orgId, scheduled, record, now) : null;
@@ -449,6 +451,7 @@ export class AutomationEngine {
           : scheduled && !due
             ? "date_empty"
             : null;
+        const actions = await resolveActions(tx, orgId, items);
         const inserted = rowsOf(
           await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key, rule_id,
               rule_name, module, record_id, record_label, trigger, branch, status, reason, actions,
@@ -456,7 +459,7 @@ export class AutomationEngine {
             VALUES (${orgId}, ${scheduled ? `${occurrence.key}:${scheduled.id}` : occurrence.key},
               ${rule.id}, ${rule.name}, ${occurrence.module}, ${record.id}, ${occurrence.label},
               ${trigger}, ${branchIndex}, ${status}, ${reason},
-              ${JSON.stringify(actions.map((action) => ({ action, state: "pending" })))}::jsonb,
+              ${JSON.stringify(actions)}::jsonb,
               ${snapshot}::jsonb, ${scheduled?.id ?? null},
               ${due?.toISOString() ?? null}::timestamptz, ${occurrence.actorUserId || rule.updatedBy},
               ${chain.rootId}, ${JSON.stringify([...chain.path, rule.id])}::jsonb,
@@ -794,7 +797,8 @@ export class AutomationEngine {
         Object.assign(step, { state: "failed", reason: "interrupted" });
         continue;
       }
-      if (step.state !== "pending") continue;
+      const { action } = step;
+      if (step.state !== "pending" || action.kind === "saved") continue;
       let result: StepResult;
       try {
         const record = snapshot
@@ -805,7 +809,7 @@ export class AutomationEngine {
               ctx,
               run,
               index,
-              action: step.action,
+              action,
               record,
               deleted: snapshot !== null,
               records,

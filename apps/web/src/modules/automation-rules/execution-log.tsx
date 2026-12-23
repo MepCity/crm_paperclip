@@ -113,7 +113,8 @@ export function ExecutionLog({
                   {run.actions.map((step, index) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: a finished list never changes
                     <li key={index}>
-                      {t(`automation.kind.${step.action.kind}`)}:{" "}
+                      {t(`automation.kind.${step.action.kind}`)}
+                      {step.saved && ` “${step.saved.name}”`}:{" "}
                       {t(
                         `automation.runStatus.${
                           step.state === "pending" && run.status === "scheduled"

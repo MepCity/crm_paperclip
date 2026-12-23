@@ -1,11 +1,19 @@
 "use client";
 
-import { isRuleWritable, type RuleAction, taskParentField } from "@crm/core/automation/model";
+import {
+  type ActionItem,
+  isRuleWritable,
+  type RuleAction,
+  taskParentField,
+} from "@crm/core/automation/model";
+import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ValueInput } from "@/components/records/criteria/value-input";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { tabOf } from "@/modules/automation-actions/tabs";
 import { Choice, controlClass, Labeled, WholeNumber } from "./controls";
 import { type ActionDraft, newAction, newKey } from "./draft";
 import { FunctionFields } from "./function-fields";
@@ -54,11 +62,68 @@ function TagsInput({
   );
 }
 
-function ActionFields({
+/** Name and value of what a webhook sends besides the record. */
+function ParametersInput({
+  value,
+  onChange,
+}: {
+  value: readonly { name: string; value: string }[];
+  onChange: (value: { name: string; value: string }[]) => void;
+}) {
+  const t = useUiTranslations();
+  const change = (at: number, patch: Partial<{ name: string; value: string }>) =>
+    onChange(value.map((item, index) => (index === at ? { ...item, ...patch } : item)));
+  return (
+    <fieldset className="basis-full space-y-2 text-sm text-text-muted">
+      <legend>{t("automation.parameters")}</legend>
+      {value.map((item, index) => {
+        const count = index + 1;
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id and hold no state
+          <div key={index} className="flex flex-wrap gap-2">
+            <input
+              aria-label={t("automation.parameterName", { count })}
+              className={controlClass}
+              maxLength={100}
+              value={item.name}
+              onChange={(event) => change(index, { name: event.target.value })}
+            />
+            <input
+              aria-label={t("automation.parameterValue", { count })}
+              className={`${controlClass} w-72`}
+              maxLength={1000}
+              value={item.value}
+              onChange={(event) => change(index, { value: event.target.value })}
+            />
+            <Button
+              variant="ghost"
+              aria-label={t("automation.removeParameter", { count })}
+              onPress={() => onChange(value.filter((_, at) => at !== index))}
+            >
+              {t("criteria.remove")}
+            </Button>
+          </div>
+        );
+      })}
+      <Button
+        variant="ghost"
+        isDisabled={value.length >= 20}
+        onPress={() => onChange([...value, { name: "", value: "" }])}
+      >
+        {t("automation.addParameter")}
+      </Button>
+    </fieldset>
+  );
+}
+
+export function ActionFields({
   action,
   choices,
   onChange,
+  full = false,
 }: {
+  /** The page of saved actions also offers what a rule's own webhook goes without. */
+  full?: boolean;
   action: RuleAction;
   choices: EditorChoices;
   onChange: (action: RuleAction) => void;
@@ -253,7 +318,7 @@ function ActionFields({
           <Choice
             label={t("automation.method")}
             value={action.method}
-            options={(["POST", "PUT", "GET"] as const).map((id) => ({ id, label: id }))}
+            options={(["POST", "PUT", "GET", "DELETE"] as const).map((id) => ({ id, label: id }))}
             onChange={(method) => onChange({ ...action, method })}
           />
           <Labeled label={t("automation.url")}>
@@ -285,6 +350,12 @@ function ActionFields({
               ))}
             </select>
           </Labeled>
+          {(full || action.parameters) && (
+            <ParametersInput
+              value={action.parameters ?? []}
+              onChange={(parameters) => onChange({ ...action, parameters })}
+            />
+          )}
           <p className="basis-full text-sm text-text-muted">
             {t("automation.webhookDeliveryHint")}
           </p>
@@ -293,6 +364,20 @@ function ActionFields({
     case "function":
       return <FunctionFields action={action} choices={choices} onChange={onChange} />;
   }
+}
+
+/** A saved action in a list; it is changed on its own page, for everyone who uses it. */
+function SavedAction({ id, choices }: { id: string; choices: EditorChoices }) {
+  const t = useUiTranslations();
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  const saved = choices.savedActions?.find((candidate) => candidate.id === id);
+  if (!saved) return <p className="text-sm text-danger">{t("automation.reason.action_gone")}</p>;
+  return (
+    <p className="text-sm text-text">
+      <span className="text-text-muted">{t(`automation.kind.${saved.kind}`)}: </span>
+      <Link href={`/crm/${orgSlug}/settings/actions/${tabOf(saved.kind)}`}>{saved.name}</Link>
+    </p>
+  );
 }
 
 /** A list of actions; `deleting` leaves out what needs the record to exist. */
@@ -323,6 +408,9 @@ export function ActionList({
       (kind !== "function" || (functions && choices.functions !== undefined)) &&
       (kind !== "create_task" || taskParentField(choices.module) !== undefined),
   );
+  const saved = (choices.savedActions ?? []).filter(({ kind }) =>
+    (kinds as readonly string[]).includes(kind),
+  );
   return (
     <section aria-label={label} className="space-y-3">
       <h4 className="text-md font-semibold text-text">{label}</h4>
@@ -347,15 +435,19 @@ export function ActionList({
               </Button>
             </div>
             <div className="flex flex-wrap items-start gap-4">
-              <ActionFields
-                action={action}
-                choices={choices}
-                onChange={(next) =>
-                  onChange(
-                    actions.map((other) => (other.key === key ? { key, action: next } : other)),
-                  )
-                }
-              />
+              {action.kind === "saved" ? (
+                <SavedAction id={action.actionId} choices={choices} />
+              ) : (
+                <ActionFields
+                  action={action}
+                  choices={choices}
+                  onChange={(next) =>
+                    onChange(
+                      actions.map((other) => (other.key === key ? { key, action: next } : other)),
+                    )
+                  }
+                />
+              )}
             </div>
             {["create_task", "notification", "email"].includes(action.kind) && (
               <p className="text-sm text-text-muted">{t("automation.mergeHint", MERGE_EXAMPLE)}</p>
@@ -369,7 +461,11 @@ export function ActionList({
         value=""
         onChange={(event) => {
           const kind = kinds.find((candidate) => candidate === event.target.value);
-          if (kind) onChange([...actions, { key: newKey(), action: newAction(kind) }]);
+          const known = saved.find(({ id }) => id === event.target.value);
+          const action: ActionItem | undefined = kind
+            ? newAction(kind)
+            : known && { kind: "saved", actionId: known.id };
+          if (action) onChange([...actions, { key: newKey(), action }]);
         }}
       >
         <option value="">{t("automation.addAction")}</option>
@@ -378,6 +474,15 @@ export function ActionList({
             {t(`automation.kind.${kind}`)}
           </option>
         ))}
+        {saved.length > 0 && (
+          <optgroup label={t("automation.savedActions")}>
+            {saved.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
     </section>
   );

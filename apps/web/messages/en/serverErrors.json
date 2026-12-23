@@ -391,7 +391,7 @@
     "functionNotFound": "Function not found.",
     "functionRunNotFound": "Run not found.",
     "functionSyntax": "Line {line}: {message}",
-    "functionInUse": "A schedule or a workflow rule runs this function. Remove it there first.",
+    "functionInUse": "A schedule, a workflow rule or a saved action runs this function. Remove it there first.",
     "functionsBusy": "Other functions are running right now. Try again shortly.",
     "functionChanged": "Somebody else changed this in the meantime. Reload the page.",
     "scheduleNotFound": "Schedule not found.",
@@ -432,6 +432,9 @@
     "passwordResetOwner": "Nobody else can reset the password of the organization owner.",
     "passwordResetHigher": "This person has more rights than you.",
     "passwordResetElsewhere": "This account is also used outside this organization, so its password cannot be reset from here.",
-    "passwordResetTooMany": "Too many reset links were created. Try again in an hour."
+    "passwordResetTooMany": "Too many reset links were created. Try again in an hour.",
+    "savedActionNotFound": "Action not found.",
+    "savedActionChanged": "Somebody else changed this in the meantime. Reload the page.",
+    "savedActionInUse": "This action is still used by: {names}. Take it out there first."
   }
 }

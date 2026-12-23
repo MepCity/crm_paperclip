@@ -183,6 +183,7 @@ async function callWebhook(
       method: action.method,
       url: action.url,
       payload: {
+        ...Object.fromEntries((action.parameters ?? []).map(({ name, value }) => [name, value])),
         module: run.module,
         id: record.id,
         ...Object.fromEntries(action.fields.map((name) => [name, record.fields[name] ?? null])),

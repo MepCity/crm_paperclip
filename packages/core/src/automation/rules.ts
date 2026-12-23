@@ -1,21 +1,21 @@
 import { type SQL, sql } from "drizzle-orm";
 import { isAdmin, isUuid, pgCode, requireProcessAdmin, rowsOf } from "../approvals/shared";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
-import { type FunctionArgument, fitsArgument } from "../functions/model";
 import { EmailTemplateStore } from "../mail/templates";
 import type { FieldDefinition } from "../records/contract";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
+import {
+  checkFunctions,
+  checkSaved,
+  checkTargets,
+  checkTemplates,
+  templateIds,
+} from "./action-checks";
 import type { AutomationEngine } from "./engine";
-import type {
-  AutomationRun,
-  RuleAction,
-  RunAction,
-  StoredAssignmentRule,
-  StoredWorkflowRule,
-} from "./model";
+import type { AutomationRun, RunAction, StoredAssignmentRule, StoredWorkflowRule } from "./model";
 import { assignmentRow, runRow, workflowRow } from "./rows";
-import { parseAssignment, parseWorkflow } from "./validate";
+import { AFTER_DELETE, parseAssignment, parseWorkflow } from "./validate";
 
 export type RuleKind = "workflow" | "assignment";
 const TABLE: Record<RuleKind, SQL> = {
@@ -64,13 +64,10 @@ const actionsOf = ({ actions, scheduled }: Branches[number]) => [
   ...actions,
   ...scheduled.flatMap((entry) => entry.actions),
 ];
-const emailTemplateIds = (branches: Branches): ReadonlySet<string> =>
-  new Set(
-    branches
-      .flatMap(actionsOf)
-      .flatMap((action) =>
-        action.kind === "email" && action.templateId ? [action.templateId.toLowerCase()] : [],
-      ),
+/** The actions of a rule with the place its editor shows an error at. */
+const placed = (branches: Branches) =>
+  branches.flatMap((branch, index) =>
+    actionsOf(branch).map((action) => ({ action, at: `branches.${index}.actions` })),
   );
 
 /** Setup of workflow and assignment rules. Every call checks the caller's profile. */
@@ -181,20 +178,30 @@ export class AutomationRules {
     existing?: { id: string; revision: number },
   ): Promise<StoredWorkflowRule> {
     const rule = parseWorkflow(input, await this.fieldsOf(ctx, input));
-    const templates = emailTemplateIds(rule.branches);
+    const actions = placed(rule.branches);
+    const templates = templateIds(actions.map(({ action }) => action));
     const own = templates.size
       ? new Set((await new EmailTemplateStore(ctx).list()).map((template) => template.id))
       : new Set<string>();
     const saved = await this.managed(ctx, async (tx) => {
-      await this.checkTargets(tx, ctx, rule);
-      await this.checkFunctions(tx, ctx, rule, existing?.id);
-      if (templates.size) {
-        // Somebody else's choice may stay in the rule although this person cannot open it.
-        const kept = existing
-          ? emailTemplateIds(workflowRow(await this.row(tx, ctx, "workflow", existing.id)).branches)
-          : new Set<string>();
-        await this.checkTemplates(tx, ctx, rule, (id) => own.has(id) || kept.has(id));
-      }
+      const before = existing
+        ? workflowRow(await this.row(tx, ctx, "workflow", existing.id)).branches.flatMap(actionsOf)
+        : [];
+      const { trigger } = rule;
+      const only =
+        trigger.kind === "record" && trigger.on === "delete" ? { only: AFTER_DELETE } : {};
+      await checkTargets(tx, ctx, rule.module, actions);
+      await checkFunctions(tx, ctx, actions, before);
+      await checkSaved(
+        tx,
+        ctx,
+        rule.module,
+        actions.map((action) => ({ ...action, ...only })),
+        before,
+      );
+      // Somebody else's choice may stay in the rule although this person cannot open it.
+      const kept = templateIds(before);
+      await checkTemplates(tx, ctx, rule.module, actions, (id) => own.has(id) || kept.has(id));
       const values = sql`${rule.name}, ${rule.description}, ${rule.active},
         ${JSON.stringify(rule.trigger)}::jsonb, ${JSON.stringify(rule.branches)}::jsonb, ${ctx.userId}`;
       if (!existing) {
@@ -258,82 +265,6 @@ export class AutomationRules {
         )[0] as Record<string, unknown>,
       );
     });
-  }
-
-  /** An assignment rule named by an action must exist for the same module. */
-  private async checkTargets(
-    tx: Transaction,
-    ctx: OrgContext,
-    rule: ReturnType<typeof parseWorkflow>,
-  ) {
-    for (const [index, branch] of rule.branches.entries())
-      for (const action of actionsOf(branch)) {
-        if (action.kind !== "assign_owner" || action.to.kind !== "rule") continue;
-        const target = await this.row(tx, ctx, "assignment", action.to.id).catch(() => null);
-        if (target?.module !== rule.module)
-          throw new ValidationError({ [`branches.${index}.actions`]: ["assignment_rule"] });
-      }
-  }
-
-  /**
-   * Only administrators choose what a function runs for, and it then has their rights. An action
-   * that stays as it was keeps its person, whoever saves the rest of the rule.
-   */
-  private async checkFunctions(
-    tx: Transaction,
-    ctx: OrgContext,
-    rule: ReturnType<typeof parseWorkflow>,
-    existing?: string,
-  ) {
-    const all = rule.branches.flatMap((branch, index) =>
-      actionsOf(branch).flatMap((action) =>
-        action.kind === "function" ? [{ action, index }] : [],
-      ),
-    );
-    if (!all.length) return;
-    const before = existing
-      ? workflowRow(await this.row(tx, ctx, "workflow", existing))
-          .branches.flatMap(actionsOf)
-          .flatMap((action) => (action.kind === "function" ? [action] : []))
-      : [];
-    const admin = await isAdmin(tx, ctx);
-    for (const { action, index } of all) {
-      const at = `branches.${index}.actions`;
-      const kept = before.find((old) => sameCall(old, action));
-      if (!kept && !admin) throw new ValidationError({ [at]: ["function_admin"] });
-      action.runAs = kept?.runAs ?? ctx.userId;
-      if (kept) continue;
-      const [fn] = rowsOf(
-        await tx.execute(sql`SELECT category, arguments FROM functions
-          WHERE organization_id = ${ctx.orgId} AND id = ${action.functionId} FOR KEY SHARE`),
-      );
-      if (fn?.category !== "automation") throw new ValidationError({ [at]: ["function"] });
-      const list = fn.arguments as FunctionArgument[];
-      const fits = action.arguments.every(({ name, from }) => {
-        const argument = list.find((candidate) => candidate.name === name);
-        return argument && (from.kind !== "value" || fitsArgument(argument.type, from.value));
-      });
-      if (!fits) throw new ValidationError({ [at]: ["function_arguments"] });
-    }
-  }
-
-  /** An email can use an active template of the same module that `usable` accepts. */
-  private async checkTemplates(
-    tx: Transaction,
-    ctx: OrgContext,
-    rule: ReturnType<typeof parseWorkflow>,
-    usable: (id: string) => boolean,
-  ) {
-    const active = new Set(
-      rowsOf(
-        await tx.execute(sql`SELECT id FROM email_templates
-          WHERE organization_id = ${ctx.orgId} AND module = ${rule.module} AND status = 'active'`),
-      ).map((row) => String(row.id)),
-    );
-    for (const [index, branch] of rule.branches.entries())
-      for (const id of emailTemplateIds([branch]))
-        if (!active.has(id) || !usable(id))
-          throw new ValidationError({ [`branches.${index}.actions`]: ["email_template"] });
   }
 
   async setActive(ctx: OrgContext, kind: RuleKind, id: string, active: boolean): Promise<void> {
@@ -507,19 +438,5 @@ export class AutomationRules {
     });
   }
 }
-
-type FunctionAction = Extract<RuleAction, { kind: "function" }>;
-const sameCall = (a: FunctionAction, b: FunctionAction) => {
-  const text = ({ functionId, arguments: list }: FunctionAction) =>
-    JSON.stringify([
-      functionId,
-      list.map(({ name, from }) => [
-        name,
-        from.kind,
-        from.kind === "field" ? from.field : from.kind === "value" ? from.value : null,
-      ]),
-    ]);
-  return text(a) === text(b);
-};
 
 const stale = () => new ConflictError("Somebody else changed this rule. Reload the page.");

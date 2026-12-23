@@ -1,4 +1,4 @@
-import type { RuleAction, RuleBranch } from "@crm/core/automation/model";
+import type { ActionItem, RuleAction, RuleBranch } from "@crm/core/automation/model";
 import type { RuleCriteria } from "@crm/core/automation/pattern";
 import {
   type CriteriaRow,
@@ -15,7 +15,7 @@ export interface ConditionDraft {
 /** Actions keep a stable key while the list around them changes. */
 export interface ActionDraft {
   key: string;
-  action: RuleAction;
+  action: ActionItem;
 }
 export interface ScheduledDraft extends Omit<RuleBranch["scheduled"][number], "actions"> {
   actions: readonly ActionDraft[];
@@ -46,7 +46,7 @@ export function conditionCriteria({ all, rows, pattern }: ConditionDraft): RuleC
   };
 }
 
-const actionDrafts = (actions: readonly RuleAction[]) =>
+const actionDrafts = (actions: readonly ActionItem[]) =>
   actions.map((action) => ({ key: newKey(), action }));
 
 export const branchDraft = (branch: RuleBranch): BranchDraft => ({

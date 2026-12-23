@@ -1,3 +1,4 @@
+export { blueprintActionUses } from "./action-uses";
 export { blueprintKioskUses } from "./kiosk-uses";
 export * from "./model";
 export { loadPerformer, type Performer } from "./people";

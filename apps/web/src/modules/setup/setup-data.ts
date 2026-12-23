@@ -159,7 +159,7 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "workflow-rules",
         href: (slug) => `/crm/${slug}/settings/workflow-rules`,
       },
-      { id: "actions", disabled: true },
+      { id: "actions", href: (slug) => `/crm/${slug}/settings/actions` },
       { id: "schedules", href: (slug) => `/crm/${slug}/settings/schedules` },
       {
         id: "assignment-rules",

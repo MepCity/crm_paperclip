@@ -196,7 +196,9 @@ export class Functions {
             EXISTS (SELECT 1 FROM function_schedules s
               WHERE s.organization_id = f.organization_id AND s.function_id = f.id)
             OR EXISTS (SELECT 1 FROM workflow_rules w WHERE w.organization_id = f.organization_id
-              AND ${namesFunction(sql`f.id`)}) AS used
+              AND ${namesFunction(sql`f.id`)})
+            OR EXISTS (SELECT 1 FROM automation_actions a WHERE a.organization_id = f.organization_id
+              AND a.config->>'functionId' = f.id::text) AS used
           FROM functions f LEFT JOIN LATERAL (
             SELECT created_at, status FROM function_runs
             WHERE organization_id = f.organization_id AND function_id = f.id
@@ -378,6 +380,8 @@ export class Functions {
           WHERE organization_id = ${orgId} AND function_id = ${id}
         UNION ALL SELECT 'workflow', id, name FROM workflow_rules
           WHERE organization_id = ${orgId} AND ${namesFunction(sql`${id}::uuid`)}
+        UNION ALL SELECT 'action', id, name FROM automation_actions
+          WHERE organization_id = ${orgId} AND config->>'functionId' = ${id}
         ORDER BY 1, 3`),
     ).map((row) => ({
       kind: row.kind as FunctionUse["kind"],
@@ -401,7 +405,7 @@ export class Functions {
         throw new ConflictError(
           errorText(
             "functionInUse",
-            "A schedule or a workflow rule runs this function. Remove it there first.",
+            "A schedule, a workflow rule or a saved action runs this function. Remove it there first.",
           ),
         );
       await tx.execute(

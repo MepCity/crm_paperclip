@@ -52,6 +52,7 @@ export async function removeModuleSettings(ctx: OrgContext, module: string): Pro
   await withOrg(ctx, async (tx) => {
     // Runs go with their rule; the history of approvals stays, as after any deleted process.
     await tx.execute(sql`DELETE FROM workflow_rules WHERE ${own}`);
+    await tx.execute(sql`DELETE FROM automation_actions WHERE ${own}`);
     await tx.execute(sql`DELETE FROM assignment_rules WHERE ${own}`);
     await tx.execute(sql`UPDATE approval_requests
       SET status = 'recalled', decided_at = now(), closed_from_status = NULL

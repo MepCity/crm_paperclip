@@ -28,6 +28,7 @@ export const AUDIT_AREAS = [
   "portals",
   "ads",
   "workflow_rules",
+  "actions",
   "assignment_rules",
   "assignment_thresholds",
   "scoring_rules",

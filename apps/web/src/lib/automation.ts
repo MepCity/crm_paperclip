@@ -1,12 +1,14 @@
 import { listMembers, systemOrgContext } from "@crm/core";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import {
+  ActionLibrary,
   AutomationEngine,
   AutomationRules,
   pickOwner,
   type RuleRecordsFactory,
   rulesOnlyOrigin,
 } from "@crm/core/automation";
+import { blueprintActionUses } from "@crm/core/blueprints";
 import { isAppError } from "@crm/core/errors";
 import type { OrgContext, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
@@ -58,7 +60,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
 
 /** Route handlers and the start-up hook load separate module copies; they share one engine. */
 const shared = globalThis as {
-  __crmAutomation?: { engine: AutomationEngine; rules: AutomationRules };
+  __crmAutomation?: { engine: AutomationEngine; rules: AutomationRules; actions: ActionLibrary };
 };
 
 function automation() {
@@ -71,18 +73,19 @@ function automation() {
         enqueue: (...run) => getFunctions().enqueue(...run),
       },
     });
+    const fields = async (ctx: OrgContext, module: string) =>
+      (await ruleRecords(ctx, null).getModule(module)).fields;
     shared.__crmAutomation = {
       engine,
-      rules: new AutomationRules({
-        engine,
-        fields: async (ctx, module) => (await ruleRecords(ctx, null).getModule(module)).fields,
-      }),
+      rules: new AutomationRules({ engine, fields }),
+      actions: new ActionLibrary({ fields, otherUses: blueprintActionUses }),
     };
   }
   return shared.__crmAutomation;
 }
 
 export const getAutomation = (): AutomationEngine => automation().engine;
+export const getActionLibrary = (): ActionLibrary => automation().actions;
 export const getAutomationRules = (): AutomationRules => automation().rules;
 
 /** The owner an assignment rule gives a record that is about to be created. */

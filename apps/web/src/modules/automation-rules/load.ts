@@ -1,7 +1,7 @@
 import { listMembers, type OrgContext } from "@crm/core";
 import type { AutomationModule } from "@crm/core/automation";
 import { isFunctionAdmin } from "@crm/core/functions";
-import { getAutomationRules } from "@/lib/automation";
+import { getActionLibrary, getAutomationRules } from "@/lib/automation";
 import { getFunctions } from "@/lib/functions";
 import { getRecordService } from "@/lib/records";
 import { getTemplateStore } from "@/server/mail/templates";
@@ -19,7 +19,7 @@ export async function loadChoices(
 ): Promise<EditorChoices> {
   const records = getRecordService(ctx);
   const rules = getAutomationRules();
-  const [{ fields }, tasks, users, directory, assignmentRules, templates, functions] =
+  const [{ fields }, tasks, users, directory, assignmentRules, templates, functions, saved] =
     await Promise.all([
       records.getModule(module),
       records.getModule("Tasks"),
@@ -30,6 +30,7 @@ export async function loadChoices(
       isFunctionAdmin(ctx).then((admin) =>
         admin ? getFunctions().choices(ctx, "automation") : undefined,
       ),
+      getActionLibrary().choices(ctx, module),
     ]);
   return {
     module,
@@ -42,5 +43,6 @@ export async function loadChoices(
       .map(({ id, name }) => ({ id, name })),
     taskFields: tasks.fields.filter(({ apiName }) => ["Priority", "Status"].includes(apiName)),
     functions,
+    savedActions: saved,
   };
 }

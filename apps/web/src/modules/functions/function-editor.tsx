@@ -334,10 +334,19 @@ export function FunctionEditor({
                 {uses.map(({ kind, id, name }) => (
                   <li key={`${kind}:${id}`}>
                     <span className="text-text-muted">
-                      {t(`functions.sources.${kind === "schedule" ? "schedule" : "automation"}`)}:{" "}
+                      {t(
+                        kind === "action"
+                          ? "automation.kind.saved"
+                          : `functions.sources.${kind === "schedule" ? "schedule" : "automation"}`,
+                      )}
+                      :{" "}
                     </span>
                     <Link
-                      href={`${settings}/${kind === "schedule" ? "schedules" : "workflow-rules"}/${id}`}
+                      href={`${settings}/${
+                        kind === "action"
+                          ? "actions/functions"
+                          : `${kind === "schedule" ? "schedules" : "workflow-rules"}/${id}`
+                      }`}
                     >
                       {name}
                     </Link>
