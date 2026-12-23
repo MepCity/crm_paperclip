@@ -4,6 +4,7 @@ import type { DashboardCategory, DashboardComponent } from "@crm/core/dashboards
 import { isReportNumber } from "@crm/core/definitions/report-fields";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Icons } from "@/components/ui/icon";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -197,7 +198,7 @@ export function CategoryFields({
                 onChange({ categories: categories.filter((_, at) => at !== index) });
               }}
             >
-              ×
+              <Icons.close className="size-4" aria-hidden />
             </Button>
           </FormRow>
         );

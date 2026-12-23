@@ -1,9 +1,9 @@
 import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import { expect, it } from "vitest";
 import { changeOf } from "./comparator-view";
+import { base } from "./fixtures";
 import { measureSlots, shortNumber } from "./labels";
 import { readRecordsRequest, recordsPath } from "./paths";
-import { base } from "./test-setup";
 
 const dotted = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
 

@@ -2,9 +2,9 @@ import type { DashboardComponent } from "@crm/core/dashboards";
 import { recordFieldChanges } from "@crm/core/records/field-changes";
 import { describe, expect, it } from "vitest";
 import { componentRecords } from "./compute";
+import { base, byStage, outline, setup, sumOfAmount, without } from "./fixtures";
 import type { ComponentResult } from "./port";
 import { elapsedPeriod, withCriteria } from "./sources";
-import { base, byStage, outline, setup, sumOfAmount, without } from "./test-setup";
 
 type Setup = ReturnType<typeof setup>;
 const count = { function: "count" } as const;

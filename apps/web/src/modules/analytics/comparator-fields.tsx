@@ -14,6 +14,7 @@ import type { FieldDefinition } from "@crm/core/records";
 import { useState } from "react";
 import { ValueInput } from "@/components/records/criteria/value-input";
 import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -128,7 +129,7 @@ function PeriodList({
                 } as DashboardComparison)
               }
             >
-              ×
+              <Icons.close className="size-4" aria-hidden />
             </button>
           </li>
         ))}

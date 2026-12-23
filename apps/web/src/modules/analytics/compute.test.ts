@@ -3,9 +3,9 @@ import type { DashboardComponent } from "@crm/core/dashboards";
 import { describe, expect, it } from "vitest";
 import { executeReport, type ReportSource } from "@/modules/reports/record-port";
 import { componentRecords, computeComponent, sharedSource } from "./compute";
+import { base, byStage, outline, setup, sumOfAmount, without } from "./fixtures";
 import type { ReadyResult } from "./port";
 import { ORG_OVERVIEW } from "./ready-made";
-import { base, byStage, outline, setup, sumOfAmount, without } from "./test-setup";
 
 describe("dashboard numbers", () => {
   it("counts days in the organization's zone and compares with the previous period", async () => {

@@ -3,8 +3,8 @@ import type { FiscalYearSettings } from "@crm/core/format";
 import { describe, expect, it } from "vitest";
 import { storedDay } from "./comparisons";
 import { componentRecords } from "./compute";
+import { base, byStage, setup } from "./fixtures";
 import type { ComponentResult } from "./port";
-import { base, byStage, setup } from "./test-setup";
 
 const april: FiscalYearSettings = { kind: "standard", startMonth: 4, yearName: "start" };
 /** 52 weeks after 2 April 2025 the next year begins on 1 April 2026, a Wednesday. */
@@ -24,7 +24,7 @@ const row = { ...base, title: "Row", dateField: "Created_Time" };
 const now = new Date("2026-03-31T21:30:00Z");
 
 const kinds: Partial<DashboardComponent>[] = [
-  { type: "chart", grouping: byStage },
+  { type: "column", grouping: byStage },
   { type: "kpi" },
   { type: "target", target: 10 },
   { type: "funnel", grouping: byStage },
@@ -126,7 +126,7 @@ describe.each([
     for (const day of ["2026-03-31", "2026-04-01"]) await test.deal(day, { Closing_Date: day });
     const grouping = { field: "Closing_Date", direction: "asc", unit: "quarter" } as const;
     const elapsed = { from: "Created_Time", to: "Closing_Date", unit: "day", first: 1, last: 5 };
-    for (const kind of [{ type: "chart" }, { type: "cohort", elapsed }] as const) {
+    for (const kind of [{ type: "column" }, { type: "cohort", elapsed }] as const) {
       const result = await test.run({ ...kind, grouping } as Partial<DashboardComponent>, {
         fiscalYear,
       });
