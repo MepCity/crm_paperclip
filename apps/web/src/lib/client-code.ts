@@ -1,0 +1,77 @@
+import { type OrgContext, parseEnv } from "@crm/core";
+import { CLIENT_CODE_LIMITS, ClientScripts, StaticResources, Widgets } from "@crm/core/client-code";
+import { errorText, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
+import { recordGate } from "@crm/core/functions";
+import { z } from "zod";
+import { describeError } from "./functions";
+import { getRecordService } from "./records";
+
+let scripts: ClientScripts | undefined;
+
+export const getClientScripts = (): ClientScripts =>
+  (scripts ??= new ClientScripts({
+    fields: async (ctx, module) =>
+      (await getRecordService(ctx).getModule(module)).fields.map(({ apiName }) => apiName),
+  }));
+
+const resources = new StaticResources();
+export const getStaticResources = (): StaticResources => resources;
+
+const widgets = new Widgets({
+  module: (ctx, module) => getRecordService(ctx).getModule(module),
+  origin: () => new URL(parseEnv(process.env).APP_URL).origin,
+});
+export const getWidgets = (): Widgets => widgets;
+
+const WINDOW_MS = 60_000;
+const turns = new Map<string, number[]>();
+
+/** Counts what the code in somebody's browser asks for; throws when it is too much. */
+export function takeTurn({ orgId, userId }: OrgContext, now = Date.now()): void {
+  const key = `${orgId}:${userId}`;
+  const recent = (turns.get(key) ?? []).filter((at) => now - at < WINDOW_MS);
+  if (recent.length >= CLIENT_CODE_LIMITS.callsPerMinute)
+    throw new ForbiddenError(
+      errorText("clientCodeBusy", "Scripts and widgets asked for too much. Try again in a minute."),
+    );
+  recent.push(now);
+  turns.delete(key);
+  turns.set(key, recent);
+  // The oldest entry belongs to whoever was quiet the longest.
+  if (turns.size > 10_000) turns.delete(turns.keys().next().value ?? "");
+}
+
+const callSchema = z.strictObject({
+  source: z.strictObject({ kind: z.enum(["script", "widget"]), id: z.uuid() }),
+  request: z.array(z.unknown()).min(1).max(4),
+});
+
+/**
+ * Does one request with the rights of the signed-in person. Code that was switched off since the
+ * page was opened gets no answer any more.
+ */
+export async function answerCall(ctx: OrgContext, raw: unknown): Promise<unknown> {
+  const parsed = callSchema.safeParse(raw);
+  if (!parsed.success) throw new ValidationError({ request: ["invalid"] });
+  const { source, request } = parsed.data;
+  const runs =
+    source.kind === "script"
+      ? await getClientScripts().running(ctx, source.id)
+      : await getWidgets()
+          .open(ctx, source.id)
+          .catch((error) => {
+            if (error instanceof NotFoundError) return null;
+            throw error;
+          });
+  if (!runs)
+    throw new ForbiddenError(
+      errorText("clientCodeOff", "This script or widget has been switched off."),
+    );
+  takeTurn(ctx);
+  const gate = recordGate({
+    person: async () => ctx,
+    records: getRecordService,
+    describeError,
+  });
+  return JSON.parse(await gate.call(JSON.stringify(request)));
+}

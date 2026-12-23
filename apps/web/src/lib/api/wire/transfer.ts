@@ -65,7 +65,10 @@ async function jsonBody(
 }
 
 /** Reads at most `limit` bytes; the stream is cancelled at the budget, never trusting Content-Length. */
-async function readBounded(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBounded(
+  request: Request,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer>> {
   if (!request.body) return new Uint8Array(new ArrayBuffer(0));
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];

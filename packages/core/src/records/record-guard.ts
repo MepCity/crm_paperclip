@@ -1,7 +1,27 @@
-import { canOnRecord } from "../access/evaluate";
+import { can, canOnRecord, levelAllows } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
 import { ForbiddenError } from "../errors";
-import type { RecordService } from "./contract";
+import { recordTerritories } from "./access-policy";
+import type { RecordData, RecordService } from "./contract";
+
+/** Whether the viewer may change a record that the access-bound record service returned. */
+export function recordEditable(
+  snapshot: AccessSnapshot,
+  module: string,
+  record: RecordData,
+): boolean {
+  if (!can(snapshot, module, "edit")) return false;
+  // The service knows more than the shown fields do: a hidden owner, the territories.
+  if (record.$access) return levelAllows(record.$access, "edit");
+  const owner = record.fields.Owner;
+  const ownerId =
+    typeof owner === "string"
+      ? owner
+      : owner && typeof owner === "object" && "id" in owner && typeof owner.id === "string"
+        ? owner.id
+        : undefined;
+  return canOnRecord(snapshot, module, "edit", ownerId, recordTerritories(module, record.fields));
+}
 
 /**
  * Shared guard for services that act on a record they only hold an id for (cadence enrollment
@@ -14,13 +34,6 @@ export async function assertRecordEditable(
   recordId: string,
 ): Promise<void> {
   const record = await access.recordService.get(module, recordId);
-  const owner = record.fields.Owner;
-  const ownerId =
-    typeof owner === "string"
-      ? owner
-      : owner && typeof owner === "object" && "id" in owner && typeof owner.id === "string"
-        ? owner.id
-        : undefined;
-  if (!canOnRecord(access.accessSnapshot, module, "edit", ownerId))
+  if (!recordEditable(access.accessSnapshot, module, record))
     throw new ForbiddenError("User does not have write access to record", "permission_denied");
 }

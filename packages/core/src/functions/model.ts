@@ -121,9 +121,11 @@ export interface FunctionRun extends FunctionRunSummary {
   writes: number;
 }
 export interface FunctionUse {
-  kind: "schedule" | "workflow" | "action" | "circuit";
+  kind: "schedule" | "workflow" | "action" | "circuit" | "button";
   id: string;
   name: string;
+  /** The module a button belongs to. */
+  module?: string;
 }
 export interface FunctionSummary extends FunctionInput {
   id: string;
@@ -132,7 +134,7 @@ export interface FunctionSummary extends FunctionInput {
   updatedAt: string;
   updatedBy: string;
   lastRun: { at: string; status: FunctionRunStatus } | null;
-  /** Whether a schedule, a workflow rule, a saved action or a circuit names it. */
+  /** Whether a schedule, a workflow rule, a saved action, a circuit or a button names it. */
   used: boolean;
 }
 export interface StoredFunction extends FunctionInput, FunctionCode {

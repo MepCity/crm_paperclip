@@ -66,6 +66,7 @@ const settings: ForecastSettings = {
   updatedAt: "2026-12-01T09:00:00.000Z",
 };
 const forecast: Forecast = {
+  hierarchy: "roles",
   id: "f1",
   name: "Sales",
   model: "top_down",
@@ -95,6 +96,7 @@ const list = (props: Partial<ComponentProps<typeof ForecastsScreen>> = {}) => (
     orgSlug="demo"
     settings={settings}
     stages={[{ value: "Qualification", label: "Qualification", category: "pipeline" }]}
+    byTerritory={false}
     fiscal={{ settings: { kind: "standard", startMonth: 1, yearName: "start" }, updatedBy: null }}
     lines={[line]}
     years={[2026]}
@@ -135,6 +137,7 @@ it("saves a new category for a stage", async () => {
   expect(calls.saveSettings.mock.calls[0]).toEqual([
     {
       model: "top_down",
+      hierarchy: "roles",
       revenueField: "Expected_Revenue",
       quantity: false,
       categories: { custom_1: "Likely" },
@@ -335,7 +338,7 @@ it("lets a person propose their own target", async () => {
   );
   await user.type(screen.getByRole("textbox", { name: "My Target" }), "250");
   await user.click(screen.getByRole("button", { name: "Submit" }));
-  await waitFor(() => expect(calls.propose).toHaveBeenCalledWith("f1", 250));
+  await waitFor(() => expect(calls.propose).toHaveBeenCalledWith("f1", 250, "user:ada"));
 });
 
 it("lists the deals behind a number without the fields that are hidden", () => {
@@ -373,4 +376,34 @@ it("lists the deals behind a number without the fields that are hidden", () => {
   );
   expect(within(deals).queryByRole("columnheader", { name: "Stage" })).toBeNull();
   expect(within(deals).queryByText("Closed Won")).toBeNull();
+});
+
+it("offers territories only where there are some, and proposes a target in each", async () => {
+  const calls = actions();
+  const view = render(list({ settings: null, actions: calls }));
+  await userEvent.click(screen.getByRole("button", { name: "Configure Now" }));
+  expect(screen.getByRole("radio", { name: "Territory" })).toHaveProperty("disabled", true);
+  view.unmount();
+  render(list({ settings: null, actions: calls, byTerritory: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Configure Now" }));
+  await userEvent.click(screen.getByRole("radio", { name: "Territory" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Deal Quantity" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(calls.saveSettings.mock.calls[0]?.[0]).toMatchObject({ hierarchy: "territories" }),
+  );
+  cleanup();
+  const own = (territory: string) =>
+    node(`role:${territory}`, territory, "role", {
+      children: [node(`user:ada@${territory}`, "Ada", "user", { editable: false, own: true })],
+    });
+  const mine: Forecast = {
+    ...forecast,
+    ...{ hierarchy: "territories", model: "bottom_up", state: "active", locked: false },
+    tree: node("scope", "", "scope", { children: [own("North"), own("South")] }),
+  };
+  render(<ForecastScreen orgSlug="acme" forecast={mine} manages={false} actions={calls} />);
+  await userEvent.type(screen.getByRole("textbox", { name: "My target in South" }), "5");
+  await userEvent.click(screen.getAllByRole("button", { name: "Submit" })[1] as HTMLElement);
+  await waitFor(() => expect(calls.propose).toHaveBeenCalledWith("f1", 5, "user:ada@South"));
 });

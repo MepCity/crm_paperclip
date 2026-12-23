@@ -24,6 +24,8 @@ export interface AppliedListFilter {
   related: RelatedModuleFilter[] | null;
   relatedDrafts: Record<string, RelatedModuleDraft>;
   letter: string | null;
+  /** The choice of the toolbar: a territory and those below it. */
+  territories: string[] | null;
 }
 
 export const NO_LIST_FILTER: AppliedListFilter = {
@@ -35,6 +37,7 @@ export const NO_LIST_FILTER: AppliedListFilter = {
   related: null,
   relatedDrafts: {},
   letter: null,
+  territories: null,
 };
 
 const STORAGE_PREFIX = "mep:list-filter:";
@@ -87,7 +90,7 @@ export function writeListFilter(
   viewId: string,
   value: AppliedListFilter,
 ): string | null {
-  if (!hasPanelFilter(value) && value.letter === null) return null;
+  if (!hasPanelFilter(value) && value.letter === null && !value.territories) return null;
   const entries = readAll(orgSlug, module);
   const content = JSON.stringify(value);
   // The same filter keeps its key, so applying it twice does not add a history entry.

@@ -979,6 +979,16 @@ records of one module by the records of another that name them. The outcome is t
 in parts, daily and after a change; `resume` finishes one that a restart cut off. How empty, negative,
 foreign and equal values count: [ADR 0036](../../../../docs/adr/0036-home-pages-teamspaces-segmentation.md).
 
+## Territories
+
+`TerritoryService` (`@crm/core/records/territory-service`, for people who manage users) keeps the
+hierarchy and its rules; `RecordService.territories` assigns records by hand. The
+territories of a record are the hidden key `$territories`, read as `system:Territories` while the
+feature is on. The write that changes a record settles them; a changed rule runs over the stored
+records in parts, and until then a stale assignment is worked out again while it is read. Who sees
+what because of them is decided in `access`, never here:
+[ADR 0040](../../../../docs/adr/0040-territories.md).
+
 ## Assignment thresholds
 
 `ThresholdService` (`@crm/core/records/threshold-service`) keeps the limits. A write that carries

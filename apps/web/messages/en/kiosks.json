@@ -229,7 +229,7 @@
     "round": "round"
   },
   "places": "Where It Opens",
-  "recordPlace": "This kiosk opens from the record page of its module.",
+  "recordPlace": "This kiosk opens from the record page of its module, as a custom button. It is the same button as under Buttons in the module's settings.",
   "homePlace": "This kiosk opens from the home page.",
   "otherPlaces": "A Blueprint transition can ask for it too; choose it there, under During.",
   "placeTitle": "Title there",

@@ -26,13 +26,16 @@ export interface WebTabDependencies {
   reservedNames(ctx: OrgContext): Promise<readonly string[]>;
   /** Our own address: its pages are not shown inside themselves. */
   origin(): string;
+  /** Throws unless the widget can stand in a web tab. */
+  widget(ctx: OrgContext, id: string): Promise<void>;
 }
 
 const missing = () => new NotFoundError(errorText("webTabNotFound", "Web tab not found."));
 const project = (row: Row): WebTab => ({
   id: String(row.id),
   name: String(row.name),
-  url: String(row.url),
+  url: String(row.url ?? ""),
+  widgetId: row.widget_id === null ? null : String(row.widget_id),
   parameters: row.parameters as WebTab["parameters"],
   profileIds: row.profile_ids as string[],
   folder: row.folder as WebTab["folder"],
@@ -78,7 +81,8 @@ export function createWebTabs(deps: WebTabDependencies) {
       throw new ValidationError({
         name: [errorText("webTabNameReserved", "The menu already has an entry with this name.")],
       });
-    if (new URL(input.url).origin === deps.origin())
+    if (input.widgetId !== null) await deps.widget(ctx, input.widgetId);
+    else if (new URL(input.url).origin === deps.origin())
       throw new ValidationError({
         url: [errorText("webTabOwnAddress", "A page of this CRM cannot be shown in a web tab.")],
       });
@@ -123,9 +127,9 @@ export function createWebTabs(deps: WebTabDependencies) {
             sql`SELECT pg_advisory_xact_lock(hashtextextended(${`web_tabs:${ctx.orgId}`}, 0))`,
           );
           const [row] = rowsOf(
-            await tx.execute(sql`INSERT INTO web_tabs (organization_id, name, name_key, url,
+            await tx.execute(sql`INSERT INTO web_tabs (organization_id, name, name_key, url, widget_id,
                 parameters, profile_ids, folder, created_by, updated_by)
-              SELECT ${ctx.orgId}, ${input.name}, ${foldCase(input.name)}, ${input.url},
+              SELECT ${ctx.orgId}, ${input.name}, ${foldCase(input.name)}, ${input.url || null}, ${input.widgetId},
                 ${JSON.stringify(input.parameters)}::jsonb,
                 ${JSON.stringify(input.profileIds)}::jsonb, ${input.folder},
                 ${ctx.userId}, ${ctx.userId}
@@ -151,7 +155,8 @@ export function createWebTabs(deps: WebTabDependencies) {
         withOrg(ctx, async (tx) =>
           rowsOf(
             await tx.execute(sql`UPDATE web_tabs SET name = ${input.name},
-                name_key = ${foldCase(input.name)}, url = ${input.url},
+                name_key = ${foldCase(input.name)}, url = ${input.url || null},
+                widget_id = ${input.widgetId},
                 parameters = ${JSON.stringify(input.parameters)}::jsonb,
                 profile_ids = ${JSON.stringify(input.profileIds)}::jsonb, folder = ${input.folder},
                 revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
@@ -180,16 +185,16 @@ export function createWebTabs(deps: WebTabDependencies) {
       return (await read(ctx)).filter(may).map(({ id, name, folder }) => ({ id, name, folder }));
     },
     /** One tab as this person opens it; it does not exist for somebody without its profile. */
-    async open(ctx: OrgContext, id: string): Promise<{ name: string; url: string }> {
+    async open(ctx: OrgContext, id: string): Promise<Pick<WebTab, "name" | "url" | "widgetId">> {
       const tab = await find(ctx, id);
       if (!(await opens(ctx))(tab)) throw missing();
       const url = tab.parameters.length ? filledAddress(tab, await ownValues(ctx)) : tab.url;
-      return { name: tab.name, url };
+      return { name: tab.name, url, widgetId: tab.widgetId };
     },
     /** The address as saved, without anybody's values, to ask the site about frames. */
     async bareAddress(ctx: OrgContext, id: string): Promise<string> {
       const tab = await find(ctx, id);
-      if (!(await opens(ctx))(tab)) throw missing();
+      if (!(await opens(ctx))(tab) || !tab.url) throw missing();
       return tab.url;
     },
     ownValues,

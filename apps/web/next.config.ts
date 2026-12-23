@@ -39,8 +39,9 @@ const config: NextConfig = {
   async headers() {
     return [
       {
-        // Everything except the portal (own headers) and the embeddable public web forms.
-        source: "/((?!portal/|f/|api/public/).*)",
+        // Everything except the portal (own headers), the embeddable public web forms and the
+        // files of widgets: each of those answers with a stricter policy of its own (ADR 0034).
+        source: "/((?!portal/|f/|api/public/|crm/v2.2/widget_files/).*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
@@ -56,6 +57,16 @@ const config: NextConfig = {
       {
         // Stored files are data: even if one were opened as a page, it could run nothing.
         source: "/crm/v2.2/documents/items/:id/content",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "sandbox; default-src 'none'; frame-ancestors 'none'",
+          },
+        ],
+      },
+      {
+        // The same for script files, which only ever run inside a sandbox (ADR 0034).
+        source: "/crm/v2.2/client_code/resources/:id",
         headers: [
           {
             key: "Content-Security-Policy",

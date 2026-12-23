@@ -7,10 +7,13 @@ const lineClass = "font-mono text-sm leading-5";
 
 /** A plain text editor with line numbers; Tab indents until Escape gives the key back. */
 export function CodeEditor({
+  label,
   value,
   badLine,
   onChange,
 }: {
+  /** Without it, the editor of a function. */
+  label?: string;
   value: string;
   /** The line the last problem was in. */
   badLine?: number | null;
@@ -40,7 +43,7 @@ export function CodeEditor({
           <div className="h-8" />
         </div>
         <textarea
-          aria-label={t("functions.codeLabel")}
+          aria-label={label ?? t("functions.codeLabel")}
           aria-describedby="function-code-hint"
           spellCheck={false}
           autoCapitalize="off"

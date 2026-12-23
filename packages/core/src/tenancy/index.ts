@@ -13,7 +13,7 @@ import {
 } from "../access/rank";
 import { bumpAccessVersion, rootRoleId, systemProfileId } from "../access/seed";
 import { loadAccessData } from "../access/store";
-import { requireUser, type SessionUser } from "../auth";
+import { requireUser, type SessionUser, sessionUser } from "../auth";
 import { getDb, getReservedDb } from "../database";
 import {
   ConflictError,
@@ -172,6 +172,25 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
   if (!slugInput.safeParse(orgSlug).success) throw missingOrg();
   const found = await findContext(eq(schema.organizations.slug, orgSlug), user.id);
   if (!found) throw missingOrg();
+  const { ctx, secured } = found;
+  if (secured)
+    await assertEntry({ id: ctx.orgId, accessVersion: ctx.accessVersion ?? 0 }, user, headers);
+  return ctx;
+}
+
+/**
+ * The context behind a session that is named instead of sent as a cookie, by the same rules as
+ * `requireOrgContext`. Null when the session or the membership has ended; throws an
+ * `EntryRefusedError` when a policy keeps the person out.
+ */
+export async function sessionContext(
+  headers: Headers,
+  sessionId: string,
+  orgId: string,
+): Promise<OrgContext | null> {
+  const user = await sessionUser(sessionId);
+  const found = user && (await findContext(eq(schema.organizations.id, orgId), user.id));
+  if (!found) return null;
   const { ctx, secured } = found;
   if (secured)
     await assertEntry({ id: ctx.orgId, accessVersion: ctx.accessVersion ?? 0 }, user, headers);

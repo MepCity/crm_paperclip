@@ -28,6 +28,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import type { Named } from "@/modules/automation-rules/types";
+import { buttonsPath } from "@/modules/custom-actions/buttons-screen";
 import {
   loadFunctionRuns,
   loadFunctionVersion,
@@ -104,7 +105,7 @@ function RunDialog({
   );
 }
 
-function Versions({
+export function Versions({
   versions,
   current,
   users,
@@ -348,7 +349,7 @@ export function FunctionEditor({
             <h3 className="text-lg font-semibold text-text">{t("functions.uses")}</h3>
             {uses.length ? (
               <ul className="space-y-1">
-                {uses.map(({ kind, id, name }) => (
+                {uses.map(({ kind, id, name, module }) => (
                   <li key={`${kind}:${id}`}>
                     <span className="text-text-muted">
                       {t(
@@ -359,9 +360,11 @@ export function FunctionEditor({
                       :{" "}
                     </span>
                     <Link
-                      href={`${settings}/${
-                        kind === "action" ? "actions/functions" : `${USE_PATH[kind]}/${id}`
-                      }`}
+                      href={
+                        kind === "button"
+                          ? `${buttonsPath(orgSlug, module ?? "")}/${id}`
+                          : `${settings}/${kind === "action" ? "actions/functions" : `${USE_PATH[kind]}/${id}`}`
+                      }
                     >
                       {name}
                     </Link>

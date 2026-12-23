@@ -10,13 +10,10 @@ import { useRecordLabel } from "@/i18n/record-labels";
 import { usePermissions } from "@/lib/access";
 import { useModule } from "@/lib/api/client/hooks";
 import { useCustomLookups } from "@/lib/made-modules-context";
-import { createAccountsRelatedLists } from "@/modules/accounts/accounts-related-lists";
-import { createContactsRelatedLists } from "@/modules/contacts/contacts-related-lists";
-import { createDealsRelatedLists } from "@/modules/deals/deals-related-lists";
 import { hasRecordFeed } from "@/modules/feeds/use-record-feed";
-import { createLeadsRelatedLists } from "@/modules/leads/leads-related-lists";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
-import type { ModuleScreenDefinition, RelatedListDefinition } from "@/modules/types";
+import { standardLists } from "@/modules/standard-lists";
+import type { ModuleScreenDefinition } from "@/modules/types";
 import { customListId, linkedListId, listModule } from "./list-modules";
 
 export interface Named {
@@ -40,13 +37,6 @@ export interface ModuleFacts {
   blocks: readonly CanvasBlock[];
 }
 
-/** Modules whose record page builds its related lists for the record it shows. */
-const LISTS: Readonly<Record<string, () => readonly RelatedListDefinition[]>> = {
-  Leads: () => createLeadsRelatedLists(),
-  Contacts: () => createContactsRelatedLists(),
-  Accounts: () => createAccountsRelatedLists(),
-  Deals: () => createDealsRelatedLists(),
-};
 const nothing = () => {};
 /** The English label under which commands are looked up for translation. */
 const EDIT = "Edit";
@@ -124,7 +114,7 @@ export function useModuleFacts(module: string): ModuleFacts | null {
     const rest = metadata.fields
       .map((field) => field.apiName)
       .filter((name) => !placed.has(name) && name !== "Tag");
-    const lists = (LISTS[module]?.() ?? detail.relatedLists ?? []).flatMap((list) => {
+    const lists = standardLists(module).flatMap((list) => {
       const related = list.linkedModule ?? listModule(list.id);
       return related && permissions?.modules[related]?.view === false
         ? []

@@ -82,7 +82,7 @@ Likely a "Save" and "Cancel" bar appears after a change (not observed, edit mode
 ### 5.2 Sharing rules
 The sub-tab "Sharing Rules" could not be captured: the capture tool's click guard refuses the label (contains "share"), and the direct URL returns the app's error page. Described from public documentation: list of rules per module with columns Rule Name, "Records owned by" (role/role+subordinates/group/territory/user) → "Shared with" (same types) , Access level (Read Only, Read/Write, Read/Write/Delete), plus a "New Rule" button per module; max rules per module limited (docs say 50 per module on higher editions). Only the Administrator (user-management permission) can create. Open question Q6.
 
-## 6. Territories (Bölge Yönetimi) — out of scope
+## 6. Territories (Bölge Yönetimi) — built later, see ADR 0040
 `/settings/territories`: marketing/empty-state page ("Get started" button) describing territory-based record sharing for Accounts, Contacts, Deals. Feature is not enabled in this org; no tree to capture. **Out of scope** for Feature D (separate access model; propose after roles/sharing ship).
 Other security screens (Compliance settings, Trusted domain, Support access, SSO, Security policies, AD sync, Login history, Audit log) are navigation-only siblings here. Login history and Audit log are built from their names alone; their content in the reference was not seen. The others are **out of scope**.
 

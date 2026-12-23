@@ -26,7 +26,9 @@
     "user": "Kullanıcı",
     "role": "Rol",
     "roleAndSubordinates": "Rol ve astları",
-    "group": "Grup"
+    "group": "Grup",
+    "territory": "Bölge",
+    "territoryAndSubordinates": "Bölge ve altındakiler"
   },
   "modules": {
     "Quotes": "Teklifler",
@@ -262,7 +264,9 @@
       "cadences": "Cadence’ler",
       "journeys": "Journey’ler",
       "appointments": "Randevular",
-      "forecasts": "Öngörüler"
+      "forecasts": "Öngörüler",
+      "priceRules": "Fiyat Kuralları",
+      "productRules": "Ürün Yapılandırıcısı"
     },
     "actions": {
       "view": "Görüntüle",
@@ -422,6 +426,7 @@
       "record_locking": "Kayıt Kilitleme",
       "canvas": "Canvas",
       "segmentation": "Segmentasyon",
+      "territories": "Bölgeler",
       "teamspaces": "Teamspace'ler",
       "home_pages": "Ana Sayfalar",
       "web_tabs": "Web Sekmeleri",
@@ -448,16 +453,23 @@
       "review_processes": "İnceleme Süreçleri",
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
+      "price_rules": "Fiyat Kuralları",
+      "product_rules": "Ürün Yapılandırıcısı",
+      "guided_flows": "Yönlendirmeli Satış",
       "data_backup": "Veri Yedeklemesi",
       "sample_data": "Örnek Veriler",
       "admin_tools": "Yönetici Araçları",
       "functions": "İşlevler",
       "schedules": "Programlar",
       "circuits": "Devreler",
+      "client_scripts": "İstemci Komut Dosyaları",
+      "static_resources": "Statik Kaynaklar",
+      "widgets": "Pencere Öğeleri",
       "security_policies": "Güvenlik İlkeleri",
       "trusted_domains": "Güvenilir Alanlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
+      "ui_components": "Arayüz Oluşturucu",
       "connections": "Bağlantılar",
       "signals": "Sinyaller"
     }

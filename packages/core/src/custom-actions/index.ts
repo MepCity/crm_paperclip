@@ -1,4 +1,5 @@
 export * from "./address";
+export type { ArgumentFrom, ButtonArgument } from "./arguments";
 export * from "./buttons";
 export * from "./limits";
 export * from "./links";

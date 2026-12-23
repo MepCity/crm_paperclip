@@ -206,7 +206,9 @@ export class Functions {
             OR EXISTS (SELECT 1 FROM automation_actions a WHERE a.organization_id = f.organization_id
               AND a.config->>'functionId' = f.id::text)
             OR EXISTS (SELECT 1 FROM circuits c WHERE c.organization_id = f.organization_id
-              AND ${circuitNames("functionId", sql`f.id`)}) AS used
+              AND ${circuitNames("functionId", sql`f.id`)})
+            OR EXISTS (SELECT 1 FROM custom_buttons b
+              WHERE b.organization_id = f.organization_id AND b.function_id = f.id) AS used
           FROM functions f LEFT JOIN LATERAL (
             SELECT created_at, status FROM function_runs
             WHERE organization_id = f.organization_id AND function_id = f.id
@@ -384,19 +386,23 @@ export class Functions {
 
   private async usesIn(tx: Transaction, orgId: string, id: string): Promise<FunctionUse[]> {
     return rowsOf(
-      await tx.execute(sql`SELECT 'schedule' AS kind, id, name FROM function_schedules
+      await tx.execute(sql`SELECT 'schedule' AS kind, id, name, NULL AS module
+          FROM function_schedules
           WHERE organization_id = ${orgId} AND function_id = ${id}
-        UNION ALL SELECT 'workflow', id, name FROM workflow_rules
+        UNION ALL SELECT 'workflow', id, name, NULL FROM workflow_rules
           WHERE organization_id = ${orgId} AND ${namesFunction(sql`${id}::uuid`)}
-        UNION ALL SELECT 'action', id, name FROM automation_actions
+        UNION ALL SELECT 'button', id, name, module FROM custom_buttons
+          WHERE organization_id = ${orgId} AND function_id = ${id}
+        UNION ALL SELECT 'action', id, name, NULL FROM automation_actions
           WHERE organization_id = ${orgId} AND config->>'functionId' = ${id}
-        UNION ALL SELECT 'circuit', id, name FROM circuits
+        UNION ALL SELECT 'circuit', id, name, NULL FROM circuits
           WHERE organization_id = ${orgId} AND ${circuitNames("functionId", sql`${id}::uuid`)}
         ORDER BY 1, 3`),
     ).map((row) => ({
       kind: row.kind as FunctionUse["kind"],
       id: String(row.id),
       name: String(row.name),
+      ...(row.module ? { module: String(row.module) } : {}),
     }));
   }
 
@@ -415,7 +421,7 @@ export class Functions {
         throw new ConflictError(
           errorText(
             "functionInUse",
-            "A schedule, a workflow rule, a saved action or a circuit runs this function. Remove it there first.",
+            "A schedule, a workflow rule, a saved action, a circuit or a button runs this function. Remove it there first.",
           ),
         );
       await tx.execute(
@@ -507,8 +513,16 @@ export class Functions {
       given: values,
       record,
     });
-    // The log and the code's own words are for administrators, in the history.
-    return { runId: run.id, ok: run.status === "done", reason: run.reason, result: run.result };
+    // The log and the code's own words are for administrators, in the history. Why the CRM refused
+    // this person something is their own business.
+    const refusal = run.message?.startsWith(CRM_ERROR) ? run.message.slice(CRM_ERROR.length) : null;
+    return {
+      runId: run.id,
+      ok: run.status === "done",
+      reason: run.reason,
+      refusal,
+      result: run.result,
+    };
   }
 
   private async runNow(
@@ -859,6 +873,9 @@ export class Functions {
   }
 }
 
+/** How the code sees an error of the CRM; the sandbox puts the name before its sentence. */
+const CRM_ERROR = "CrmError: ";
+
 export interface ButtonRun {
   functionId: string;
   /** The record whose page the button is on. */
@@ -870,6 +887,8 @@ export interface ButtonResult {
   runId: string;
   ok: boolean;
   reason: FunctionRunReason | null;
+  /** The sentence of the CRM that ended the run, such as that the record is locked. */
+  refusal: string | null;
   /** What the function gave back. */
   result: unknown;
 }

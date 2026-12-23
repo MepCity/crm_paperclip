@@ -40,6 +40,11 @@ export interface CustomizationStorage {
   /** Replaced as a whole by every publication, so its identity tells whether anything changed. */
   modules(orgId: string): ReadonlyMap<string, StoredCustomization>;
   replace(orgId: string, next: ReadonlyMap<string, StoredCustomization>): void;
+  /**
+   * Fields the module has while a feature of the organization is on. They are never stored in a
+   * definition, so they come and go with the feature. The same list means the same fields.
+   */
+  featureFields?(orgId: string, module: string): readonly CustomizationField[] | undefined;
   /** Adapts the records to a publication, in the same commit; runs after `replace`. */
   published?(
     orgId: string,
@@ -184,7 +189,10 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
 
   /** Whether the organization has ever published a change to the module. */
   customized(orgId: string, module: string): boolean {
-    return this.storage.modules(orgId).has(module);
+    return (
+      this.storage.modules(orgId).has(module) ||
+      this.storage.featureFields?.(orgId, module) !== undefined
+    );
   }
 
   /** The modules the organization has published a change to. */
@@ -260,11 +268,28 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     this.organizations.add(orgId);
     const stored = this.storage.modules(orgId).get(module)?.snapshot;
     const cached = stored ? this.resolved.get(stored) : this.untouched.get(module);
-    if (cached) return cached;
+    if (cached) return this.withFeatures(orgId, cached);
     const effective = resolveEffectiveModule(baseline, this.snapshot(orgId, module));
     if (stored) this.resolved.set(stored, effective);
     else this.untouched.set(module, effective);
-    return effective;
+    return this.withFeatures(orgId, effective);
+  }
+
+  private readonly featured = new WeakMap<
+    EffectiveModuleDefinition,
+    { added: readonly CustomizationField[]; result: EffectiveModuleDefinition }
+  >();
+  private withFeatures(
+    orgId: string,
+    effective: EffectiveModuleDefinition,
+  ): EffectiveModuleDefinition {
+    const added = this.storage.featureFields?.(orgId, effective.apiName);
+    if (!added) return effective;
+    const known = this.featured.get(effective);
+    if (known?.added === added) return known.result;
+    const result = { ...effective, fields: [...effective.fields, ...added] };
+    this.featured.set(effective, { added, result });
+    return result;
   }
 
   async applyPatch(
@@ -353,7 +378,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         : {}),
       ...(patch.pipelines !== undefined ? { pipelines: patch.pipelines } : {}),
     };
-    const effective = resolveEffectiveModule(baseline, candidate);
+    const effective = this.withFeatures(orgId, resolveEffectiveModule(baseline, candidate));
     for (const id of patch.renumber?.fieldIds ?? [])
       if (!effective.fields.some((field) => field.id === id && field.autoNumber))
         invalid("Only auto number fields can be numbered again.");

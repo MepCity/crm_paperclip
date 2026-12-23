@@ -9,6 +9,7 @@ import {
 } from "../../customization/memory";
 import { viewWithApiNames } from "../../customization/resolver";
 import type {
+  CustomizationField,
   CustomizationPort,
   EffectiveModuleDefinition,
   ModuleBaseline,
@@ -20,6 +21,12 @@ import { isSystemFieldId } from "../currencies";
 import type { FieldDependency } from "../field-dependencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { PIPELINE_FIELD, STAGE_FIELD_ID } from "../pipelines";
+import {
+  isTerritoryModule,
+  TERRITORY_FIELD,
+  TERRITORY_FIELD_ID,
+  territoryTree,
+} from "../territories";
 import { criteriaFields, renameCriteria } from "../validation-rules";
 import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
@@ -30,6 +37,7 @@ import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
 import { settleScores } from "./scoring";
 import type { FixtureStore } from "./store";
+import { activeTerritories } from "./territories";
 
 const BASELINE_VERSION = "v1";
 export const fixtureMetadataBaselines = (): ModuleBaseline[] =>
@@ -151,6 +159,38 @@ const runtime = globalThis as typeof globalThis & {
   __crmFixtureSchemaCoordinator?: InMemorySchemaCoordinator;
 };
 
+const territoryFieldLists = new WeakMap<
+  FixtureStore["territories"],
+  readonly CustomizationField[]
+>();
+/** The field that shows the territories of a record; its options are the territories. */
+function territoryFields(territories: FixtureStore["territories"]): readonly CustomizationField[] {
+  let fields = territoryFieldLists.get(territories);
+  if (!fields) {
+    fields = [
+      {
+        id: TERRITORY_FIELD_ID,
+        lifecycle: "active",
+        apiName: TERRITORY_FIELD,
+        label: "Territories",
+        dataType: "multiselectpicklist",
+        required: false,
+        readOnly: true,
+        unique: false,
+        massUpdate: false,
+        acceptsJsonArray: true,
+        picklist: territoryTree(territories.values()).map(({ node }) => ({
+          displayValue: node.name,
+          storedValue: node.id,
+        })),
+        views: { view: true, create: false, edit: false, quickCreate: false },
+      },
+    ];
+    territoryFieldLists.set(territories, fields);
+  }
+  return fields;
+}
+
 const NO_OVERLAY: ReturnType<CustomizationStorage["modules"]> = new Map();
 /**
  * Snapshots are part of the organization's record state (ADR 0020): a publication is one commit
@@ -163,6 +203,12 @@ const recordStateStorage: CustomizationStorage = {
   },
   modules: (orgId) => loadedStore(orgId)?.customization ?? NO_OVERLAY,
   exists: (orgId, module) => hasModule(loadedStore(orgId)?.made, module),
+  featureFields(orgId, module) {
+    const store = loadedStore(orgId);
+    return isTerritoryModule(module) && activeTerritories(store)
+      ? territoryFields((store as FixtureStore).territories)
+      : undefined;
+  },
   replace(orgId, next) {
     const store = loadedStore(orgId);
     if (!store) throw new Error("Organization records are not open.");
@@ -213,7 +259,7 @@ const recordStateStorage: CustomizationStorage = {
 
 /** What a publication for one module has to fit. */
 export function recordSource(
-  store: Pick<FixtureStore, "modules" | "views" | "kanban" | "locking">,
+  store: Pick<FixtureStore, "modules" | "views" | "kanban" | "locking" | "territories">,
   module: string,
   fieldId: (apiName: string) => string,
 ): SchemaRecordSource {
@@ -240,6 +286,12 @@ export function recordSource(
       store.locking
         .get(module)
         ?.rules.some((rule) => criteriaFields(rule.criteria).includes(apiName)) ?? false,
+    territoriesBy: (apiName) =>
+      [...store.territories.values()].flatMap(({ name, rules }) =>
+        rules[module as keyof typeof rules]?.rows.some(({ field }) => field === apiName)
+          ? [name]
+          : [],
+      ),
   };
 }
 

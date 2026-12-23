@@ -1,0 +1,128 @@
+{
+  "title": "Veri Modeli",
+  "intro": "Kuruluşunuzun veri modelini görselleştirin; modüllerin, alt formların ve alanlarının birbirine nasıl bağlandığını görün.",
+  "create": "Model Oluştur",
+  "createHint": "Model, şu anki modüllerden ve alanlardan çizilir. Hiçbir kayıt okunmaz, hiçbir şey değişmez.",
+  "views": "Görünüm",
+  "map": "Harita",
+  "list": "Liste",
+  "refresh": "Yenile",
+  "refreshed": "Model, modüllerin şu anki halini gösteriyor.",
+  "export": {
+    "title": "Dışa Aktar",
+    "picture": "Çizim (SVG)",
+    "fields": "Alanlar (CSV)",
+    "connections": "Bağlantılar (CSV)",
+    "file": "veri-modeli",
+    "hint": "Dosyalar o anda gösterileni içerir."
+  },
+  "pick": {
+    "title": "Varlıklar",
+    "search": "Modül ve alan ara",
+    "all": "Tümünü göster",
+    "chosen": "{count, plural, other {# varlık seçildi}}",
+    "neighbours": "Bağlı olanları da göster",
+    "choose": "{name} göster",
+    "field": "Alan: {name}",
+    "none": "Eşleşen modül ya da alan yok.",
+    "count": "{shown} / {all}"
+  },
+  "filter": {
+    "title": "Gösterilenler",
+    "entities": "Varlıklar",
+    "connections": "Bağlantılar",
+    "fields": "Kutulardaki alanlar",
+    "developer": "Geliştirici Modu",
+    "developerHint": "API adları ve veri türleri"
+  },
+  "fields": {
+    "links": "Bağlayan alanlar",
+    "all": "Tüm alanlar",
+    "required": "Zorunlu alanlar",
+    "custom": "Eklenen alanlar",
+    "none": "Alan gösterme"
+  },
+  "kind": {
+    "system": "Sistem modülleri",
+    "made": "Oluşturduğunuz modüller",
+    "subform": "Alt formlar",
+    "linking": "Bağlantı modülleri",
+    "history": "Aşama geçmişi",
+    "attached": "Notlar ve ekler"
+  },
+  "kindOne": {
+    "system": "Sistem modülü",
+    "made": "Oluşturduğunuz modül",
+    "subform": "Alt form",
+    "linking": "Bağlantı modülü",
+    "history": "Aşama geçmişi",
+    "attached": "Kayda eklenenler"
+  },
+  "connection": {
+    "lookup": "Arama",
+    "multiLookup": "Çoklu seçimli arama",
+    "subform": "Alt form",
+    "manyToMany": "Bağlı kayıtlar",
+    "list": "Yalnız ilgili liste"
+  },
+  "explain": {
+    "lookup": "{from}: her kayıt, {to} içinden bir kayıt gösterir.",
+    "multiLookup": "{from}: her kayıt, {to} içinden birden çok kayıt gösterebilir; tersi de geçerlidir.",
+    "subform": "{from}: her kayıt, {to} satırlarını içerir.",
+    "manyToMany": "{from} ve {to} kayıtları, bir alan olmadan serbestçe birbirine bağlanır.",
+    "list": "{from}: her kaydın sayfasında {to} listelenir."
+  },
+  "modules": {
+    "Attachments": "Ekler",
+    "DealHistory": "Aşama Geçmişi"
+  },
+  "region": "Veri modelinin haritası",
+  "hint": "Ok tuşları kutudan kutuya geçer, Enter ayrıntıları açar, + ve - yakınlaştırır ve uzaklaştırır, 0 hepsini gösterir. Haritayı kaydırmak için arka planı sürükleyin; yakınlaştırmak için Ctrl ya da Command basılıyken kaydırın.",
+  "zoomIn": "Yakınlaştır",
+  "zoomOut": "Uzaklaştır",
+  "fit": "Hepsini göster",
+  "zoom": "%{percent}",
+  "box": "{name}, {kind}, {fields, plural, other {# alan}}, {connections, plural, other {# bağlantı}}",
+  "more": "{count, plural, other {# alan daha}}",
+  "hidden": "Gizli",
+  "empty": "Göstermeyi seçtiklerinizle eşleşen bir şey yok.",
+  "panel": {
+    "entity": "{name} ayrıntıları",
+    "connection": "Bağlantının ayrıntıları",
+    "close": "Ayrıntıları kapat",
+    "module": "Modül",
+    "apiName": "API adı",
+    "dataType": "Veri türü",
+    "mandatory": "Zorunlu",
+    "unique": "Yinelenemez",
+    "kind": "Tür",
+    "from": "Nereden",
+    "to": "Nereye",
+    "field": "Alan",
+    "lists": "İlgili listeler",
+    "connections": "Bağlantılar",
+    "noConnections": "Bağlantısı yok.",
+    "fields": "Alanlar",
+    "allFields": "{count} alanın tümü",
+    "onlyThis": "Yalnız bunu ve bağlı olanları göster",
+    "edit": "Düzenle",
+    "editFields": "Alanları düzenle",
+    "editLayout": "Düzeni düzenle",
+    "editField": "Alanı düzenle",
+    "fixed": "Uygulamanın parçasıdır; değiştirilemez.",
+    "yes": "Evet",
+    "no": "Hayır",
+    "on": "{list} ({module} sayfasında)",
+    "outgoing": "{name} - {other}",
+    "custom": "Eklenen"
+  },
+  "table": {
+    "name": "Ad",
+    "kind": "Tür",
+    "fields": "Alanlar",
+    "connections": "Bağlantılar",
+    "entity": "Varlık",
+    "label": "Etiket"
+  },
+  "users": "Kullanıcı gösteren alanlar türüyle görünür, çizgisi çizilmez."
+}

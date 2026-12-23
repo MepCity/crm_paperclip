@@ -1,0 +1,128 @@
+{
+  "title": "Data Model",
+  "intro": "Visualize the data model of your organization and see how modules, subforms and their fields are connected.",
+  "create": "Create Model",
+  "createHint": "The model is drawn from the current modules and fields. It reads no records and changes nothing.",
+  "views": "View",
+  "map": "Map",
+  "list": "List",
+  "refresh": "Refresh",
+  "refreshed": "The model shows the modules as they are now.",
+  "export": {
+    "title": "Export",
+    "picture": "Drawing (SVG)",
+    "fields": "Fields (CSV)",
+    "connections": "Connections (CSV)",
+    "file": "data-model",
+    "hint": "The files hold what is shown now."
+  },
+  "pick": {
+    "title": "Entities",
+    "search": "Search modules and fields",
+    "all": "Show all",
+    "chosen": "{count, plural, one {# entity chosen} other {# entities chosen}}",
+    "neighbours": "Show connected ones too",
+    "choose": "Show {name}",
+    "field": "Field: {name}",
+    "none": "No module or field matches.",
+    "count": "{shown} of {all}"
+  },
+  "filter": {
+    "title": "What is shown",
+    "entities": "Entities",
+    "connections": "Connections",
+    "fields": "Fields in the boxes",
+    "developer": "Developer Mode",
+    "developerHint": "API names and data types"
+  },
+  "fields": {
+    "links": "Connecting fields",
+    "all": "All fields",
+    "required": "Mandatory fields",
+    "custom": "Added fields",
+    "none": "No fields"
+  },
+  "kind": {
+    "system": "System modules",
+    "made": "Modules you made",
+    "subform": "Subforms",
+    "linking": "Linking modules",
+    "history": "Stage history",
+    "attached": "Notes and attachments"
+  },
+  "kindOne": {
+    "system": "System module",
+    "made": "Module you made",
+    "subform": "Subform",
+    "linking": "Linking module",
+    "history": "Stage history",
+    "attached": "Attached entries"
+  },
+  "connection": {
+    "lookup": "Lookup",
+    "multiLookup": "Multi-select lookup",
+    "subform": "Subform",
+    "manyToMany": "Linked records",
+    "list": "Related list only"
+  },
+  "explain": {
+    "lookup": "Each entry of {from} names one entry of {to}.",
+    "multiLookup": "Each entry of {from} can name several entries of {to}, and the other way round.",
+    "subform": "Each entry of {from} holds rows of {to}.",
+    "manyToMany": "Entries of {from} and {to} are linked freely, without a field.",
+    "list": "The page of an entry of {from} lists entries of {to}."
+  },
+  "modules": {
+    "Attachments": "Attachments",
+    "DealHistory": "Stage History"
+  },
+  "region": "Map of the data model",
+  "hint": "Arrow keys go from box to box, Enter opens the details, + and - zoom, 0 shows everything. Drag the background to move the map, hold Ctrl or Command while scrolling to zoom.",
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "fit": "Show everything",
+  "zoom": "{percent}%",
+  "box": "{name}, {kind}, {fields, plural, one {# field} other {# fields}}, {connections, plural, one {# connection} other {# connections}}",
+  "more": "{count, plural, one {# more field} other {# more fields}}",
+  "hidden": "Hidden",
+  "empty": "Nothing matches what you chose to show.",
+  "panel": {
+    "entity": "Details of {name}",
+    "connection": "Details of the connection",
+    "close": "Close details",
+    "module": "Module",
+    "apiName": "API name",
+    "dataType": "Data type",
+    "mandatory": "Mandatory",
+    "unique": "No duplicates",
+    "kind": "Kind",
+    "from": "From",
+    "to": "To",
+    "field": "Field",
+    "lists": "Related lists",
+    "connections": "Connections",
+    "noConnections": "No connections.",
+    "fields": "Fields",
+    "allFields": "All {count} fields",
+    "onlyThis": "Show only this and what is connected",
+    "edit": "Edit",
+    "editFields": "Edit fields",
+    "editLayout": "Edit layout",
+    "editField": "Edit the field",
+    "fixed": "Part of the application; it cannot be changed.",
+    "yes": "Yes",
+    "no": "No",
+    "on": "{list} on the page of {module}",
+    "outgoing": "{name} to {other}",
+    "custom": "Added"
+  },
+  "table": {
+    "name": "Name",
+    "kind": "Kind",
+    "fields": "Fields",
+    "connections": "Connections",
+    "entity": "Entity",
+    "label": "Label"
+  },
+  "users": "Fields that name a user are shown with their type and without a line."
+}

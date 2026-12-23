@@ -2,6 +2,7 @@ import { z } from "zod";
 import { criteriaSchema } from "../automation/model";
 import { type FieldDefinition, type FieldValue, isCalculated } from "./contract";
 import { isSegmentField } from "./segmentation";
+import { TERRITORY_FIELD } from "./territories";
 
 /**
  * Scoring rules. Client-safe.
@@ -171,6 +172,7 @@ const NOT_STORED: ReadonlySet<string> = new Set([
   "Locked__s",
   "Sales_Cycle_Duration",
   "Overall_Sales_Duration",
+  TERRITORY_FIELD,
 ]);
 
 /** Whether the record itself holds the value: no formula, rollup, score or segment. */

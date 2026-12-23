@@ -1,0 +1,226 @@
+"use client";
+
+import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import type { MessageKey } from "@/i18n/catalogs";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { callAsPerson, fetchWidgetFrame } from "./api";
+
+const TONES = ["info", "success", "warning", "danger"] as const;
+const HEIGHT = { least: 80, most: 2_000, first: 320 };
+const WINDOW_MS = 10_000;
+/** Requests of one widget the server has not answered yet. */
+const OPEN_CALLS = 20;
+
+const messageSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("call"),
+    id: z.string().min(1).max(40),
+    request: z.array(z.unknown()).min(1).max(4),
+  }),
+  z.strictObject({
+    type: z.literal("message"),
+    text: z.string().max(CLIENT_CODE_LIMITS.textLength),
+    tone: z.string().max(20),
+  }),
+  z.strictObject({ type: z.literal("resize"), height: z.number() }),
+  z.strictObject({ type: z.literal("close"), changed: z.boolean() }),
+]);
+export type WidgetMessage = z.infer<typeof messageSchema>;
+
+/** Reads what a widget sends; null for the first message that breaks the rules. */
+export function widgetReader(now: () => number = () => performance.now()) {
+  let arrivals: number[] = [];
+  return (data: unknown): WidgetMessage | null => {
+    const at = now();
+    arrivals = arrivals.filter((one) => at - one < WINDOW_MS);
+    arrivals.push(at);
+    if (
+      arrivals.length > CLIENT_CODE_LIMITS.messages ||
+      typeof data !== "string" ||
+      data.length > CLIENT_CODE_LIMITS.messageLength
+    )
+      return null;
+    try {
+      return messageSchema.safeParse(JSON.parse(data)).data ?? null;
+    } catch {
+      return null;
+    }
+  };
+}
+
+export interface WidgetPlace {
+  kind: "web_tab" | "related_list" | "button" | "home";
+  module?: string;
+  recordId?: string;
+}
+
+/**
+ * A widget in its frame (ADR 0034). The frame gets one channel when it has loaded; what comes
+ * through is measured and checked, and records are asked for as the person who looks.
+ */
+export function WidgetFrame({
+  orgSlug,
+  widgetId,
+  place,
+  language,
+  fill = false,
+  onClose,
+}: {
+  orgSlug: string;
+  widgetId: string;
+  place: WidgetPlace;
+  language: string;
+  /** Takes the height of its box instead of the one the widget asks for. */
+  fill?: boolean;
+  onClose?: () => void;
+}) {
+  const t = useUiTranslations();
+  const queryClient = useQueryClient();
+  const [round, setRound] = useState(0);
+  const [height, setHeight] = useState(HEIGHT.first);
+  const [notice, setNotice] = useState<{ tone: (typeof TONES)[number]; text: string } | null>(null);
+  const [ended, setEnded] = useState<MessageKey | null>(null);
+  const port = useRef<MessagePort | null>(null);
+  const loads = useRef(0);
+  const query = useQuery({
+    queryKey: ["widget-frame", orgSlug, widgetId, round],
+    queryFn: () => fetchWidgetFrame(orgSlug, widgetId),
+    retry: false,
+    // The address ends after an hour; an open frame is not moved to a new one.
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+
+  const cut = useCallback((why: MessageKey | null) => {
+    if (port.current) {
+      port.current.onmessage = null;
+      port.current.close();
+      port.current = null;
+    }
+    if (why) setEnded(why);
+  }, []);
+  useEffect(() => () => cut(null), [cut]);
+
+  const connect = (frame: HTMLIFrameElement, address: string, internal: boolean) => {
+    // The frame went somewhere else: whatever is there now was not given this channel.
+    if (++loads.current > 1) return cut("clientCode.widgets.moved");
+    const { port1, port2 } = new MessageChannel();
+    port.current = port1;
+    const read = widgetReader();
+    let open = 0;
+    const answer = (body: object) =>
+      port.current === port1 && port1.postMessage(JSON.stringify(body));
+    port1.onmessage = ({ data }) => {
+      const message = read(data);
+      if (!message) return cut("clientCode.widgets.flood");
+      switch (message.type) {
+        case "call": {
+          const { id } = message;
+          if (open >= OPEN_CALLS)
+            return answer({
+              id,
+              error: { code: "busy", message: t("clientCode.texts.calls") },
+            });
+          open++;
+          void callAsPerson(orgSlug, { kind: "widget", id: widgetId }, message.request).then(
+            (result) => {
+              open--;
+              answer({ id, ...result });
+            },
+          );
+          return;
+        }
+        case "message":
+          return setNotice(
+            message.text.trim()
+              ? {
+                  text: message.text,
+                  tone: TONES.find((tone) => tone === message.tone) ?? "info",
+                }
+              : null,
+          );
+        case "resize":
+          return setHeight(
+            Math.round(Math.min(HEIGHT.most, Math.max(HEIGHT.least, message.height || 0))),
+          );
+        case "close":
+          if (message.changed) void queryClient.invalidateQueries();
+          onClose?.();
+      }
+    };
+    frame.contentWindow?.postMessage(
+      "crm-widget",
+      // Without an origin there is no name to ask for; an outside page has one.
+      internal ? "*" : new URL(address).origin,
+      [port2],
+    );
+    answer({ type: "page", page: { ...place, language } });
+  };
+
+  const again = () => {
+    cut(null);
+    loads.current = 0;
+    setEnded(null);
+    setNotice(null);
+    setRound((count) => count + 1);
+  };
+  const reload = (
+    <Button variant="secondary" size="sm" onPress={again}>
+      {t("clientCode.widgets.reload")}
+    </Button>
+  );
+  if (query.isError)
+    return (
+      <Alert variant="warning">
+        {t("clientCode.widgets.unavailable")} {reload}
+      </Alert>
+    );
+  if (!query.data)
+    return (
+      <p role="status" className="text-md text-text-muted">
+        {t("clientCode.widgets.loading")}
+      </p>
+    );
+  const { name, address, sandbox, internal } = query.data;
+  if (ended)
+    return (
+      <Alert variant="warning" title={name}>
+        {t(ended)} {reload}
+      </Alert>
+    );
+  return (
+    <div className={fill ? "flex min-h-0 grow flex-col gap-2" : "space-y-2"}>
+      {!internal && (
+        <p className="text-sm text-text-muted">
+          {t("clientCode.widgets.outside", { host: new URL(address).host })}
+        </p>
+      )}
+      {notice && (
+        <Alert variant={notice.tone} title={name}>
+          <span className="whitespace-pre-wrap break-words">{notice.text}</span>{" "}
+          <Button variant="ghost" size="sm" onPress={() => setNotice(null)}>
+            {t("clientCode.dismiss")}
+          </Button>
+        </Alert>
+      )}
+      <iframe
+        key={address}
+        title={t("clientCode.widgets.frame", { name })}
+        src={address}
+        sandbox={sandbox}
+        referrerPolicy="no-referrer"
+        allow=""
+        loading="eager"
+        onLoad={(event) => connect(event.currentTarget, address, internal)}
+        style={fill ? undefined : { height }}
+        className={`w-full rounded-md border border-border bg-white ${fill ? "min-h-0 grow" : ""}`}
+      />
+    </div>
+  );
+}

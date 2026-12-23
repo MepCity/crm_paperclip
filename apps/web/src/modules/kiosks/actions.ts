@@ -13,6 +13,7 @@ import { getKioskSetup } from "@/lib/kiosks";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { noteSettings } from "@/server/audit-log/record";
+import { kioskPlaces, placeKioskButton, unplaceKiosk } from "@/server/custom-actions/kiosk-places";
 import type { KioskResult, KioskVersion } from "./types";
 
 async function managed<T>(
@@ -57,6 +58,22 @@ const note = (
     action,
     targetId: id,
     targetName: name,
+    ...(module ? { module } : {}),
+  });
+
+/** On a record page a kiosk is a custom button, which the log lists like any other. */
+const noteButton = (
+  ctx: OrgContext,
+  action: AuditAction,
+  { module }: Pick<Kiosk, "module">,
+  targetId: string,
+  name: string,
+) =>
+  noteSettings(ctx, {
+    area: "custom_buttons",
+    action,
+    targetId,
+    targetName: name.trim(),
     ...(module ? { module } : {}),
   });
 
@@ -169,10 +186,12 @@ export async function placeKiosk(
 ): Promise<KioskResult<KioskPlace[]>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "moduleCustomization" });
-    const setup = getKioskSetup();
-    await setup.place(ctx, id, input);
-    await note(ctx, "updated", await setup.get(ctx, id));
-    return setup.places(ctx, id);
+    const kiosk = await getKioskSetup().get(ctx, id);
+    const button = await placeKioskButton(ctx, kiosk, input);
+    await note(ctx, "updated", kiosk);
+    if (button)
+      await noteButton(ctx, button.created ? "created" : "updated", kiosk, button.id, input.title);
+    return kioskPlaces(ctx, kiosk);
   });
 }
 
@@ -183,9 +202,10 @@ export async function removeKioskPlace(
 ): Promise<KioskResult<KioskPlace[]>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "moduleCustomization" });
-    const setup = getKioskSetup();
-    await setup.removePlace(ctx, id, placeId);
-    await note(ctx, "updated", await setup.get(ctx, id));
-    return setup.places(ctx, id);
+    const kiosk = await getKioskSetup().get(ctx, id);
+    const button = await unplaceKiosk(ctx, kiosk, placeId);
+    await note(ctx, "updated", kiosk);
+    if (button !== null) await noteButton(ctx, "deleted", kiosk, placeId, button);
+    return kioskPlaces(ctx, kiosk);
   });
 }

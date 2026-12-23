@@ -35,6 +35,9 @@ export interface CanvasParts {
   button(part: PartOf<"button">): ReactNode;
   image(part: PartOf<"image">): ReactNode;
   sealed?(part: SealedPart): ReactNode;
+  /** Parts of interface components, and their texts with the expressions filled in. */
+  element?(part: PartOf<"element">): ReactNode;
+  text?(text: string): string;
 }
 
 interface View {
@@ -66,6 +69,9 @@ const LEAVES = new Set<EditorPart["type"]>([
   "field",
   "sealed",
 ]);
+
+const isLeaf = (part: EditorPart) =>
+  LEAVES.has(part.type) || (part.type === "element" && part.element.kind === "button");
 
 export function CanvasSheet({
   as: Tag = "div",
@@ -136,7 +142,7 @@ const Part = memo(function Part({ id }: { id: string }) {
         "data-part": id,
         ...(isHidden ? { "data-part-hidden": true } : {}),
         style,
-        className: LEAVES.has(part.type) ? "" : "canvas-wide",
+        className: isLeaf(part) ? "" : "canvas-wide",
       }}
     />
   );
@@ -199,7 +205,7 @@ function Drawn({ part, root, ruled }: { part: EditorPart; root: Root; ruled?: Ca
     case "text":
       return (
         <p {...root} className={named("canvas-text")}>
-          {textIn(part.content, language)}
+          {parts.text?.(textIn(part.content, language)) ?? textIn(part.content, language)}
         </p>
       );
     case "icon": {
@@ -259,6 +265,12 @@ function Drawn({ part, root, ruled }: { part: EditorPart; root: Root; ruled?: Ca
       return (
         <div {...root} className={named("canvas-leaf")} data-block={part.block}>
           {parts.block?.(part)}
+        </div>
+      );
+    case "element":
+      return (
+        <div {...root} className={named("canvas-leaf")}>
+          {parts.element?.(part)}
         </div>
       );
     case "sealed":

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { resolveGroupUsers } from "../access/groups";
+import { loadTerritories } from "../access/store";
 import type { AccessGroupMemberRow, AccessRoleRow, GroupMemberKind } from "../access/types";
 import type { Transaction } from "../tenancy/types";
 import { isUuid, rowsOf } from "./shared";
@@ -69,10 +70,13 @@ export const accessApproverDirectory: ApproverDirectory = {
       memberId: String(row.member_id),
     }));
     const [roleRows, byRole] = [await roles(tx, orgId), await usersByRole(tx, orgId)];
+    const territories = groupMembers.some(({ kind }) => kind.startsWith("territory"))
+      ? await loadTerritories(tx, orgId)
+      : [];
     const members = new Set([...byRole.values()].flat());
     const users = new Set<string>();
     for (const id of ids)
-      for (const user of resolveGroupUsers(id, groupMembers, roleRows, byRole))
+      for (const user of resolveGroupUsers(id, groupMembers, roleRows, byRole, territories))
         if (members.has(user)) users.add(user);
     return [...users];
   },

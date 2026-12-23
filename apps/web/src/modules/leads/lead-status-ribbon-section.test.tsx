@@ -98,6 +98,26 @@ describe("LeadStatusRibbonSection", () => {
     finish();
   });
 
+  it("asks before it saves, once, and says why it was refused", async () => {
+    const beforeSave = vi.fn().mockRejectedValue(new Error("Closed today."));
+    render(
+      <LeadStatusRibbonSection
+        module="Leads"
+        recordId="lead-1"
+        field={field}
+        value="Not Contacted"
+        onValueChange={vi.fn()}
+        beforeSave={beforeSave}
+      />,
+    );
+    const step = screen.getByRole("button", { name: "Contacted" });
+    fireEvent.click(step);
+    fireEvent.click(step);
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    expect(beforeSave).toHaveBeenCalledExactlyOnceWith({ Lead_Status: "Contacted" });
+    expect(update.mutateAsync).not.toHaveBeenCalled();
+  });
+
   it("offers nothing to a viewer who may not change the status", () => {
     setup("Not Contacted", true);
     for (const button of screen.getAllByRole("button"))

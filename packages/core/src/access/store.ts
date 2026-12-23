@@ -1,5 +1,5 @@
 import { schema } from "@crm/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { NotFoundError } from "../errors";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { parseStoredPermissions } from "./catalogue";
@@ -7,6 +7,7 @@ import { buildAccessSnapshot } from "./evaluate";
 import type {
   AccessData,
   AccessSnapshot,
+  AccessTerritoryRow,
   DefaultAccess,
   GroupMemberKind,
   ProfileKind,
@@ -68,7 +69,33 @@ export class SnapshotCache {
 
 export const snapshotCache = new SnapshotCache();
 
-/** Reads every row the engine needs for one user (7 small queries, one transaction). */
+/** The territories of an organization that uses them (ADR 0040), from its record store. */
+export async function loadTerritories(
+  tx: Transaction,
+  orgId: string,
+): Promise<(AccessTerritoryRow & { name: string })[]> {
+  const result = await tx.execute(
+    sql`SELECT t.entry_key AS id, t.data->>'name' AS name, t.data->>'parentId' AS parent_id,
+          t.data->>'managerId' AS manager_id, t.data->'memberIds' AS member_ids,
+          t.data->>'permission' AS permission
+        FROM record_store_entries t
+        WHERE t.organization_id = ${orgId} AND t.kind = 'territory' AND EXISTS (
+          SELECT 1 FROM record_store_entries s
+          WHERE s.organization_id = ${orgId} AND s.kind = 'territory_settings'
+            AND s.entry_key = 'settings' AND s.data->'active' = 'true'::jsonb)
+        ORDER BY t.created_revision, t.created_ordinal, t.entry_key`,
+  );
+  return (result as unknown as { rows: Record<string, unknown>[] }).rows.map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    parentId: row.parent_id === null ? null : String(row.parent_id),
+    managerId: row.manager_id === null ? null : String(row.manager_id),
+    memberIds: (row.member_ids as string[] | null) ?? [],
+    permission: row.permission === "read_write_delete" ? "read_write_delete" : "read",
+  }));
+}
+
+/** Reads every row the engine needs for one user (8 small queries, one transaction). */
 export async function loadAccessData(
   tx: Transaction,
   orgId: string,
@@ -123,6 +150,7 @@ export async function loadAccessData(
     .select()
     .from(schema.accessSharingRules)
     .where(eq(schema.accessSharingRules.organizationId, orgId));
+  const territories = await loadTerritories(tx, orgId);
   return {
     orgId,
     userId,
@@ -131,7 +159,7 @@ export async function loadAccessData(
       id: profile.id,
       name: profile.name,
       kind: profile.kind as ProfileKind,
-      permissions: parseStoredPermissions(profile.permissions),
+      permissions: parseStoredPermissions(profile.permissions, profile.kind),
     },
     fieldRows: fieldRows.map((r) => ({
       module: r.module,
@@ -160,6 +188,7 @@ export async function loadAccessData(
       targetId: r.targetId,
       level: r.level as SharingLevel,
     })),
+    territories,
   };
 }
 
