@@ -246,7 +246,7 @@
     "value": "alana uyan bir değer girin"
   },
   "use": {
-    "form": "Form",
+    "form": "Form seçimi",
     "steps": "İlerleme",
     "stepOf": "Adım {number}/{count}: {title}",
     "back": "Geri",
