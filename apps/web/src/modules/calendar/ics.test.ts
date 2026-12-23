@@ -102,4 +102,114 @@ describe("iCalendar files", () => {
       expect.objectContaining({ reason: "tooManyEvents" }),
     );
   });
+
+  const zoneOf = (id: string) =>
+    [
+      "BEGIN:VTIMEZONE",
+      `TZID:${id}`,
+      "BEGIN:STANDARD",
+      "DTSTART:16010101T030000",
+      "TZOFFSETFROM:+0200",
+      "TZOFFSETTO:+0100",
+      "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10",
+      "END:STANDARD",
+      "BEGIN:DAYLIGHT",
+      "DTSTART:16010101T020000",
+      "TZOFFSETFROM:+0100",
+      "TZOFFSETTO:+0200",
+      "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=3",
+      "END:DAYLIGHT",
+      "END:VTIMEZONE",
+    ].join("\r\n");
+  const startsIn = (id: string, ...walls: string[]) =>
+    parseIcs(
+      wrap(zoneOf(id), ...walls.map((wall) => event(`DTSTART;TZID=${id}:${wall}`, "SUMMARY:x"))),
+      "Europe/Istanbul",
+    ).map(({ start }) => start);
+
+  it("reads the zones a file defines under names of its own, summer and winter", () => {
+    expect(
+      startsIn(
+        "W. Europe Standard Time",
+        "20270108T090000",
+        "20270708T090000",
+        "20270328T015900",
+        "20270328T030000",
+        "20271031T040000",
+      ),
+    ).toEqual([
+      "2027-01-08T08:00:00.000Z",
+      "2027-07-08T07:00:00.000Z",
+      "2027-03-28T00:59:00.000Z",
+      "2027-03-28T01:00:00.000Z",
+      "2027-10-31T03:00:00.000Z",
+    ]);
+    expect(startsIn("/vendor.example/2026/America/New_York", "20270108T090000")).toEqual([
+      "2027-01-08T14:00:00.000Z",
+    ]);
+  });
+
+  it("skips an event at a time that does not exist and keeps the others", () => {
+    const read = parseIcs(
+      wrap(
+        event("DTSTART:20270105T090000Z", "SUMMARY:good"),
+        event("DTSTART:20271345T250000Z", "SUMMARY:month 13"),
+        event("DTSTART:20270105T990000", "SUMMARY:hour 99"),
+        event("DTSTART;VALUE=DATE:20270230", "SUMMARY:30 February"),
+        event("STATUS:CANCELLED", "DTSTART:20270105T090000Z", "SUMMARY:called off"),
+      ),
+      "Europe/Istanbul",
+    );
+    expect(read.map(({ title }) => title)).toEqual(["good"]);
+  });
+
+  it("keeps a repeat meetings can have, and says when they cannot", () => {
+    const rules = (...lines: string[]) =>
+      parseIcs(wrap(...lines), "Europe/Istanbul").map(({ repeats, rule }) => [repeats, rule]);
+    const at = (...lines: string[]) => event("UID:s", "DTSTART:20270111T090000Z", ...lines);
+    expect(rules(at("RRULE:FREQ=WEEKLY;COUNT=4;BYDAY=MO"))).toEqual([
+      [true, "FREQ=WEEKLY;COUNT=4;BYDAY=MO"],
+    ]);
+    // 22:00 UTC on 31 January is already 1 February in Istanbul.
+    expect(rules(at("RRULE:FREQ=DAILY;UNTIL=20270131T220000Z"))).toEqual([
+      [true, "FREQ=DAILY;UNTIL=20270201"],
+    ]);
+    expect(rules(at("RRULE:FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=11"))).toEqual([[true, "FREQ=YEARLY"]]);
+    expect(rules(at("RRULE:FREQ=HOURLY"))).toEqual([[true, null]]);
+    expect(rules(at("RRULE:FREQ=WEEKLY", "EXDATE:20270118T090000Z"))).toEqual([[true, null]]);
+    expect(
+      rules(
+        at("RRULE:FREQ=WEEKLY"),
+        event("UID:s", "RECURRENCE-ID:20270118T090000Z", "DTSTART:20270119T090000Z"),
+      ),
+    ).toEqual([
+      [true, null],
+      [false, null],
+    ]);
+    // Monday evening in New York is Tuesday here: "every Monday" would be a day off.
+    expect(
+      rules(event("DTSTART;TZID=America/New_York:20270111T200000", "RRULE:FREQ=WEEKLY;BYDAY=MO")),
+    ).toEqual([[true, null]]);
+    expect(rules(at())).toEqual([[false, null]]);
+  });
+
+  it("does not cut an emoji in two where a long line is folded", () => {
+    for (let lead = 60; lead < 72; lead++) {
+      const title = `${"a".repeat(lead)}🎉🎉 İstanbul`;
+      const file = meetingsToIcs(
+        [{ id: "m", fields: { Event_Title: title, Start_DateTime: "2026-12-24T09:00:00.000Z" } }],
+        now,
+        "crm.test",
+      );
+      // The file is written as UTF-8, where half a character is lost.
+      const saved = new TextDecoder().decode(new TextEncoder().encode(file));
+      expect(parseIcs(saved, "UTC")[0]?.title).toBe(title);
+    }
+  });
+
+  it("reads a hostile line of a million separators quickly", () => {
+    const started = performance.now();
+    parseIcs(wrap(event(`DTSTART${";".repeat(900_000)}:20270105T090000Z`)), "UTC");
+    expect(performance.now() - started).toBeLessThan(3_000);
+  }, 10_000);
 });
