@@ -1,0 +1,124 @@
+import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { callAsPerson, fetchWidgetFrame } = vi.hoisted(() => ({
+  callAsPerson: vi.fn(),
+  fetchWidgetFrame: vi.fn(),
+}));
+vi.mock("./api", () => ({ callAsPerson, fetchWidgetFrame }));
+
+import { WidgetFrame, widgetReader } from "./widget-frame";
+
+afterEach(cleanup);
+
+describe("what a widget sends", () => {
+  it("is read only in the known shapes", () => {
+    const read = widgetReader();
+    const text = (message: unknown) => read(JSON.stringify(message));
+    expect(text({ type: "resize", height: 200 })).toEqual({ type: "resize", height: 200 });
+    for (const bad of [
+      { type: "navigate", to: "/" },
+      { type: "resize", height: "200" },
+      { type: "resize", height: 200, more: 1 },
+      { type: "call", id: "1", request: [] },
+      { type: "message", text: "x".repeat(CLIENT_CODE_LIMITS.textLength + 1), tone: "info" },
+      null,
+    ])
+      expect(text(bad)).toBeNull();
+    expect(read({ type: "resize", height: 200 })).toBeNull();
+    expect(read("{")).toBeNull();
+    expect(read(`"${"x".repeat(CLIENT_CODE_LIMITS.messageLength)}"`)).toBeNull();
+  });
+
+  it("is counted over ten seconds", () => {
+    let now = 0;
+    const read = widgetReader(() => now);
+    const message = JSON.stringify({ type: "resize", height: 200 });
+    for (let index = 0; index < CLIENT_CODE_LIMITS.messages; index++)
+      expect(read(message)).not.toBeNull();
+    expect(read(message)).toBeNull();
+    now = 10_001;
+    expect(read(message)).not.toBeNull();
+  });
+});
+
+describe("the frame of a widget", () => {
+  let port: MessagePort | undefined;
+  const received: { type?: string; id?: string }[] = [];
+  const onClose = vi.fn();
+
+  beforeEach(async () => {
+    port = undefined;
+    received.length = 0;
+    vi.clearAllMocks();
+    fetchWidgetFrame.mockResolvedValue({
+      name: "Map",
+      address: "/crm/v2.2/widget_files/key/index.html",
+      sandbox: "allow-scripts allow-forms",
+      internal: true,
+    });
+    callAsPerson.mockResolvedValue({ value: 7 });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WidgetFrame
+          orgSlug="acme"
+          widgetId="w1"
+          language="en"
+          place={{ kind: "button", module: "Leads", recordId: "5" }}
+          onClose={onClose}
+        />
+      </QueryClientProvider>,
+    );
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Map (widget)");
+    const post = vi.fn((_text: string, _origin: string, ports: MessagePort[]) => {
+      port = ports[0];
+      port?.addEventListener("message", ({ data }) => received.push(JSON.parse(data)));
+      port?.start();
+    });
+    Object.defineProperty(frame, "contentWindow", { value: { postMessage: post } });
+    fireEvent.load(frame);
+    await waitFor(() => expect(received).toHaveLength(1));
+  });
+  afterEach(() => port?.close());
+  const send = (message: object) => act(async () => port?.postMessage(JSON.stringify(message)));
+
+  it("has no origin and learns where it stands", () => {
+    const frame = screen.getByTitle("Map (widget)");
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+    expect(received[0]).toEqual({
+      type: "page",
+      page: { kind: "button", module: "Leads", recordId: "5", language: "en" },
+    });
+  });
+
+  it("asks for records, shows messages as text and closes", async () => {
+    await send({ type: "call", id: "1", request: ["get", "Leads", "5"] });
+    await waitFor(() => expect(received[1]).toEqual({ id: "1", value: 7 }));
+    expect(callAsPerson).toHaveBeenCalledWith("acme", { kind: "widget", id: "w1" }, [
+      "get",
+      "Leads",
+      "5",
+    ]);
+    await send({ type: "message", text: "<img src=x>", tone: "danger" });
+    expect(await screen.findByText("<img src=x>")).toBeTruthy();
+    await send({ type: "close", changed: false });
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it("closes the channel when the rules are broken", async () => {
+    await send({ type: "anything" });
+    expect(await screen.findByText(/sent something that is not allowed/)).toBeTruthy();
+    expect(screen.queryByTitle("Map (widget)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open again" }));
+    expect(await screen.findByTitle("Map (widget)")).toBeTruthy();
+  });
+
+  it("closes the channel when the frame goes elsewhere", async () => {
+    fireEvent.load(screen.getByTitle("Map (widget)"));
+    expect(await screen.findByText(/left its page/)).toBeTruthy();
+    await send({ type: "call", id: "1", request: ["get", "Leads", "5"] });
+    expect(callAsPerson).not.toHaveBeenCalled();
+  });
+});

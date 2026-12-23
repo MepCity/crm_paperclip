@@ -6,6 +6,7 @@ import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { getUiComponents } from "@/lib/ui-components";
 import { appOrigin, getWebTabs } from "@/lib/web-tabs";
+import { WebTabWidget } from "@/modules/client-code/offered-widgets";
 import { ComponentTab } from "@/modules/ui-builder/component-host";
 import { WebTabView } from "@/modules/web-tabs/web-tab-view";
 
@@ -27,7 +28,14 @@ export default async function WebTabPage({
       </>
     );
   await requireFound(tabId, (id) => getWebTabs().open(ctx, id));
-  const { name, url } = await getWebTabs().open(ctx, tabId);
+  const { name, url, widgetId } = await getWebTabs().open(ctx, tabId);
+  if (widgetId)
+    return (
+      <>
+        <PageTitle title={name} />
+        <WebTabWidget key={tabId} orgSlug={orgSlug} widgetId={widgetId} name={name} />
+      </>
+    );
   const origin = appOrigin();
   const sandbox = frameSandbox(url, { origin });
   if (sandbox === null) notFound();

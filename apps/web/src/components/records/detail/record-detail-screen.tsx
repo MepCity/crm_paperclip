@@ -94,6 +94,8 @@ import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { DesignedCards, DesignedRecordFrame } from "@/modules/canvas/record/designed-record";
 import { useRecordCanvas } from "@/modules/canvas/record/use-record-canvas";
+import { RecordWidgetButtons, useWidgetLists } from "@/modules/client-code/offered-widgets";
+import { useRecordScripts } from "@/modules/client-code/use-view-scripts";
 import {
   PlacedButtonsProvider,
   splitButtons,
@@ -145,6 +147,8 @@ export type RecordDetailSlotsContext = {
   record: RecordData;
   orgSlug: string;
   saveRecord: (input: RecordInput) => Promise<void>;
+  /** Asked before a change is saved another way; throws to refuse it. */
+  beforeSave: (input: RecordInput) => Promise<void>;
   /** Whether the viewer may change this field of the record now. */
   canChange: (field: FieldDefinition) => boolean;
 };
@@ -297,8 +301,29 @@ export function RecordDetailScreen({
     [adapter, moduleQuery.data],
   );
 
+  const openedRecord = recordQuery.data;
+  const scriptFields = useMemo(() => {
+    if (!adaptedModule || !openedRecord) return [];
+    const { hidden: ruledOut } = recordLayoutState(adaptedModule, openedRecord.fields, {
+      userId: currentUserId,
+      timeZone: baseFormat.timeZone,
+    });
+    return adaptedModule.fields.filter(
+      ({ apiName, views }) => views.view && !ruledOut.has(apiName),
+    );
+  }, [adaptedModule, openedRecord, currentUserId, baseFormat.timeZone]);
+  const scripts = useRecordScripts({
+    orgSlug,
+    module: moduleApiName,
+    recordId,
+    userId: currentUserId,
+    fields: scriptFields,
+    record: openedRecord,
+  });
+
   const permissions = usePermissions();
   const customLists = useCustomRelatedLists(orgSlug, definition, recordQuery.data);
+  const widgetLists = useWidgetLists(orgSlug, moduleApiName);
   const rawRelatedLists = useMemo(() => {
     const lists =
       recordQuery.data && buildRelatedLists
@@ -316,6 +341,7 @@ export function RecordDetailScreen({
           resolveModuleScreenByApiName(list.module)?.list.linkField ?? "id",
         ),
       ),
+      ...widgetLists,
     ];
   }, [
     activityLayout,
@@ -325,6 +351,7 @@ export function RecordDetailScreen({
     moduleQuery.data?.linkedLists,
     recordQuery.data,
     rules.relatedLists,
+    widgetLists,
   ]);
   const linkCounts = useLinkCounts(
     moduleApiName,
@@ -459,10 +486,11 @@ export function RecordDetailScreen({
     format: orgFormat,
   });
   const lastUpdate = rules.lastUpdate(record, now, orgFormat);
-  const { hidden } = recordLayoutState(module, displayRecord.fields, {
+  const { hidden: hiddenByRules } = recordLayoutState(module, displayRecord.fields, {
     userId: currentUserId,
     timeZone: baseFormat.timeZone,
   });
+  const hidden = new Set([...hiddenByRules, ...scripts.hidden]);
   // Lines made of several fields, such as an address, leave out the hidden ones as well.
   const shownRecord = hidden.size
     ? {
@@ -491,6 +519,7 @@ export function RecordDetailScreen({
     }));
 
   async function persistRecord(input: RecordInput) {
+    await scripts.allow(input);
     if (saveRecordOverride) {
       await saveRecordOverride(input);
       return;
@@ -550,6 +579,7 @@ export function RecordDetailScreen({
     record: displayRecord,
     orgSlug,
     saveRecord: persistRecord,
+    beforeSave: scripts.allow,
     canChange,
   });
   const canDelete =
@@ -639,6 +669,7 @@ export function RecordDetailScreen({
         field={statusField}
         value={displayStatus}
         onValueChange={setStatusOverride}
+        beforeSave={scripts.allow}
         readOnly={!canChange(statusField) || blueprint?.field === statusField.apiName}
       />
     ) : null;
@@ -683,6 +714,7 @@ export function RecordDetailScreen({
                 : null
             }
           >
+            {scripts.notices}
             {approval ? <RecordApprovalNotice approval={approval} /> : null}
             {lock.info?.lock ? (
               <RecordLockNotice
@@ -702,7 +734,10 @@ export function RecordDetailScreen({
               />
             ) : null}
             {orgSlug ? (
-              <RecordKiosks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+              <>
+                <RecordKiosks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+                <RecordWidgetButtons orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
+              </>
             ) : null}
             {buttonWindow}
             {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}

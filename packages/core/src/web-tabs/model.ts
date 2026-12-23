@@ -41,18 +41,19 @@ export const webTabParameterSchema = z.object({
 });
 export type WebTabParameter = z.infer<typeof webTabParameterSchema>;
 
-export const webTabInputSchema = z.object({
-  name: z.string().trim().min(1).max(WEB_TAB_LIMITS.name),
-  url: z
-    .string()
-    .trim()
-    .max(WEB_TAB_LIMITS.url)
-    .refine((text) => webAddress(text) !== null),
-  parameters: z.array(webTabParameterSchema).max(WEB_TAB_LIMITS.parameters),
-  /** Administrators see every tab and need not be listed. */
-  profileIds: z.array(z.uuid()).max(500),
-  folder: z.enum(WEB_TAB_FOLDERS),
-});
+export const webTabInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(WEB_TAB_LIMITS.name),
+    /** Empty when the tab shows a widget. */
+    url: z.string().trim().max(WEB_TAB_LIMITS.url),
+    widgetId: z.uuid().nullable().default(null),
+    parameters: z.array(webTabParameterSchema).max(WEB_TAB_LIMITS.parameters),
+    /** Administrators see every tab and need not be listed. */
+    profileIds: z.array(z.uuid()).max(500),
+    folder: z.enum(WEB_TAB_FOLDERS),
+  })
+  .refine(({ url, widgetId }) => widgetId !== null || webAddress(url) !== null, { path: ["url"] })
+  .transform((input) => (input.widgetId === null ? input : { ...input, url: "", parameters: [] }));
 export type WebTabInput = z.infer<typeof webTabInputSchema>;
 
 export interface WebTab extends WebTabInput {

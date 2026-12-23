@@ -284,6 +284,17 @@ export const uiComponentTableContracts: readonly TableContract[] = [
   { name: "ui_component_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "ui_component_places", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
+
+export const clientCodeTableContracts: readonly TableContract[] = [
+  "client_code_settings",
+  "client_scripts",
+  "client_script_versions",
+  "static_resources",
+  "static_resource_versions",
+  "widgets",
+  "widget_versions",
+  "widget_files",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 export const wizardTableContracts: readonly TableContract[] = [
   { name: "wizards", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "wizard_defaults", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -377,6 +388,7 @@ export async function assertRuntimeCatalog(
     ...teamspaceTableContracts,
     ...kioskTableContracts,
     ...uiComponentTableContracts,
+    ...clientCodeTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,
     ...dataAdminTableContracts,

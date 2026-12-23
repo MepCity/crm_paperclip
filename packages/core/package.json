@@ -59,6 +59,8 @@
     "./blueprints/model": "./src/blueprints/model.ts",
     "./ui-components": "./src/ui-components/index.ts",
     "./ui-components/model": "./src/ui-components/model.ts",
+    "./client-code": "./src/client-code/index.ts",
+    "./client-code/model": "./src/client-code/model.ts",
     "./kiosks": "./src/kiosks/index.ts",
     "./kiosks/model": "./src/kiosks/model.ts",
     "./wizards": "./src/wizards/index.ts",

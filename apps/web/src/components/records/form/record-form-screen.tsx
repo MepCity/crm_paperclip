@@ -48,6 +48,7 @@ import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
+import { useFormScripts } from "@/modules/client-code/use-form-scripts";
 import { ButtonRow, useCustomButtons } from "@/modules/custom-actions/placed-buttons";
 import { useWizardApi } from "@/modules/wizards/use-wizard-api";
 import { useWizardForm } from "@/modules/wizards/use-wizard-form";
@@ -432,10 +433,44 @@ function LoadedRecordForm({
     layoutRuled.hidden.has(apiName) ||
     (dynamic?.hidden?.includes(apiName) ?? false) ||
     (wizard?.state.hidden.has(apiName) ?? false);
-  const isRequired = (field: FieldDefinition) =>
+  const isRequiredByRules = (field: FieldDefinition) =>
     layoutRuled.required.has(field.apiName) ||
     wizard?.state.required.has(field.apiName) ||
     (dynamic?.required?.[field.apiName] ?? field.required);
+  const scripts = useFormScripts({
+    // The pages of a wizard have no scripts.
+    orgSlug: config.wizards?.wizard ? undefined : (orgSlug ?? undefined),
+    module: config.module,
+    page: intent,
+    typed,
+    now: () => ({
+      fields: fields.filter(
+        ({ apiName }) => !isHidden(apiName) && !rules.omitted?.includes(apiName),
+      ),
+      values: valuesRef.current,
+      label: (field) => labelsByField.get(field.apiName) ?? field.label,
+      required: isRequiredByRules,
+      info: {
+        kind: intent,
+        module: config.module,
+        recordId: editedId ?? null,
+        user: { id: currentUserId, name: users.find(({ id }) => id === currentUserId)?.name ?? "" },
+      },
+      write: writeFromScript,
+      mark: (name, message) =>
+        setErrors(({ [name]: _cleared, ...rest }) =>
+          message ? { ...rest, [name]: message } : rest,
+        ),
+    }),
+  });
+  const isRequired = (field: FieldDefinition) =>
+    isRequiredByRules(field) || scripts.required.has(field.apiName);
+  // A field with an error comes back, so that nobody is held up by one they cannot reach.
+  const isPutAway = (apiName: string) =>
+    isHidden(apiName) || (scripts.hidden.has(apiName) && !errors[apiName]);
+  const isLocked = (apiName: string) =>
+    (wizard?.state.locked.has(apiName) ?? false) ||
+    (scripts.locked.has(apiName) && !errors[apiName]);
   const [lookupModules, setLookupModules] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const refreshModuleLists = useRefreshModuleListData(config.module);
@@ -472,7 +507,11 @@ function LoadedRecordForm({
   const [confirming, setConfirming] = useState<WizardButton | null>(null);
   const [thanks, setThanks] = useState<{ text: string; id: string } | null>(null);
   const [draftNote, setDraftNote] = useState("");
-  const saving = create.isPending || update.isPending || wizardBusy || savedAndLeaving;
+  /** The save waits for the scripts of the page, and then goes on with what they changed. */
+  const [scriptBusy, setScriptBusy] = useState(false);
+  const [checkedSave, setCheckedSave] = useState<{ andNew: boolean } | null>(null);
+  const saving =
+    create.isPending || update.isPending || wizardBusy || savedAndLeaving || scriptBusy;
   const editing = intent === "edit" ? sourceRecord : undefined;
   const title =
     intent === "clone"
@@ -626,6 +665,29 @@ function LoadedRecordForm({
       return { ...next, ...cleared.notes };
     });
     void fillFromLookup(name, value);
+  }
+
+  /** Values a script sets, with the fields that follow them. Returns all of them. */
+  function writeFromScript(asked: Record<string, FieldValue>): Record<string, FieldValue> {
+    const before = valuesRef.current;
+    const writes = { ...asked };
+    for (const [name, value] of Object.entries(asked)) {
+      if (value === null) for (const child of dependentClears[name] ?? []) writes[child] ??= null;
+      const probability = stageProbabilityWrite(rules, metadata, name, value);
+      if (probability && !(probability.field in asked))
+        writes[probability.field] = probability.value;
+    }
+    const cleared = dependent.cleared(before, writes);
+    Object.assign(writes, cleared.writes);
+    // Two scripts can answer before React draws again.
+    valuesRef.current = { ...before, ...writes };
+    setValues((previous) => ({ ...previous, ...writes }));
+    setErrors((previous) => {
+      const next = { ...previous };
+      for (const key of Object.keys(writes)) delete next[key];
+      return { ...next, ...cleared.notes };
+    });
+    return writes;
   }
 
   /** Whether nothing was entered in a field yet, product lines and their totals included. */
@@ -1051,10 +1113,14 @@ function LoadedRecordForm({
     };
   }
 
-  /** `reviewed` says that somebody has seen what the product rules do, and what they added. */
+  /**
+   * `checked`: the scripts of the page have agreed to this save already. They are asked before the
+   * review. `reviewed`: somebody has seen what the product rules do, and what they added.
+   */
   async function save(
     andNew: boolean,
     scope?: SeriesScope,
+    checked = false,
     reviewed?: {
       values: typeof values;
       offered: ReadonlySet<string>;
@@ -1065,6 +1131,22 @@ function LoadedRecordForm({
   ) {
     const given = reviewed?.values ?? values;
     if (writeInFlight.current) return;
+    if (!checked && scripts.guardsSave()) {
+      writeInFlight.current = true;
+      setScriptBusy(true);
+      let stopped = false;
+      try {
+        stopped = await scripts.stopsSave();
+      } catch (error) {
+        // A fault of ours in running scripts must not cost anybody their record.
+        console.error("The scripts of the form could not run", error);
+      }
+      writeInFlight.current = false;
+      setScriptBusy(false);
+      // Saved after the next drawing, with the values the scripts left.
+      if (!stopped) setCheckedSave({ andNew });
+      return;
+    }
     if (!runClientValidation()) return;
     writeInFlight.current = true;
     const shared = changedSharedFields();
@@ -1128,6 +1210,7 @@ function LoadedRecordForm({
         setLookupModules({});
         setLinesVersion((version) => version + 1);
         setDirtyBaseline({ ...next });
+        scripts.restart(next);
         leaveTo(config.paths.create);
       } else {
         leaving = true;
@@ -1141,14 +1224,21 @@ function LoadedRecordForm({
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per agreed save
+  useEffect(() => {
+    if (!checkedSave) return;
+    setCheckedSave(null);
+    void save(checkedSave.andNew, undefined, true);
+  }, [checkedSave]);
+
   function row(asked: FieldDefinition, column: FormRowColumn, parent?: FieldDefinition): ReactNode {
-    const locked = wizard?.state.locked.has(asked.apiName) ?? false;
+    const locked = isLocked(asked.apiName);
     const field = locked ? { ...asked, readOnly: true } : asked;
     const addressRules = addressRulesList(rules);
     if (
       rules.omitted?.includes(field.apiName) ||
       field.apiName === rules.prefix?.prefix ||
-      isHidden(field.apiName)
+      isPutAway(field.apiName)
     )
       return null;
     const label = adapter.getNamedLabel(
@@ -1498,7 +1588,7 @@ function LoadedRecordForm({
   const clearAddress = (apiNames: readonly string[]) => {
     for (const apiName of apiNames) {
       const field = byName.get(apiName);
-      if (field && !field.readOnly && !wizard?.state.locked.has(apiName)) change(apiName, null);
+      if (field && !field.readOnly && !isLocked(apiName)) change(apiName, null);
     }
   };
   /** A field as a screen of a wizard holds it: an address comes with all its parts. */
@@ -1509,7 +1599,7 @@ function LoadedRecordForm({
     // The rows of a subform need the whole width.
     if (!rule) return row(field, field.subform ? "full" : column);
     const parts = orderedAddressSubfieldApiNames(name, rule, new Set(byName.keys()));
-    if (isHidden(name) || (parts.length && parts.every(isHidden))) return null;
+    if (isPutAway(name) || (parts.length && parts.every(isPutAway))) return null;
     return (
       <AddressFieldGroups
         key={name}
@@ -1629,6 +1719,12 @@ function LoadedRecordForm({
         }}
       >
         <WizardNotice use={config.wizards} />
+        {scripts.notices}
+        {scriptBusy ? (
+          <p role="status" className="mb-4 text-md text-text-muted">
+            {t("clientCode.checking")}
+          </p>
+        ) : null}
         {blueprint && labelsByField.has(blueprint.field) && (
           <Alert>
             {t("blueprints.run.locked", {
@@ -1701,7 +1797,7 @@ function LoadedRecordForm({
           const subforms = sectionFields
             .filter((field) => field.subform)
             .map((field) => row(field, "full"));
-          if (sectionFields.length && sectionFields.every((field) => isHidden(field.apiName)))
+          if (sectionFields.length && sectionFields.every((field) => isPutAway(field.apiName)))
             return null;
           const sectionFieldNames = new Set(sectionFields.map((field) => field.apiName));
           const addressRules = addressRulesList(rules);
@@ -1713,7 +1809,7 @@ function LoadedRecordForm({
               rule,
               sectionFieldNames,
             );
-            if (subfieldApiNames.length && subfieldApiNames.every(isHidden)) return [];
+            if (subfieldApiNames.length && subfieldApiNames.every(isPutAway)) return [];
             return [{ parent, rule, subfieldApiNames }];
           });
           if (sectionFields.length === 0 && groupsInSection.length === 0) return null;
@@ -1743,7 +1839,7 @@ function LoadedRecordForm({
                           const target = to.subfieldApiNames[index];
                           if (!source || !target) continue;
                           const targetField = byName.get(target);
-                          if (targetField?.readOnly) continue;
+                          if (targetField?.readOnly || isLocked(target)) continue;
                           writes[target] = values[source] ?? null;
                         }
                         if (Object.keys(writes).length === 0) return;
@@ -1839,7 +1935,7 @@ function LoadedRecordForm({
           onCancel={() => setSeriesQuestion(null)}
           onChoose={(scope) => {
             setSeriesQuestion(null);
-            void save(seriesQuestion.andNew, scope);
+            void save(seriesQuestion.andNew, scope, true);
           }}
         />
       ) : null}
@@ -1858,7 +1954,12 @@ function LoadedRecordForm({
               ...lineReview.suggestions.map(({ product }) => product.id),
             ]);
             if (!chosen.length) {
-              void save(andNew, scope, { values, offered, shown: lineReview.changes, done: true });
+              void save(andNew, scope, true, {
+                values,
+                offered,
+                shown: lineReview.changes,
+                done: true,
+              });
               return;
             }
             const lines = values[subformField.apiName];
@@ -1871,7 +1972,7 @@ function LoadedRecordForm({
             };
             setValues(next);
             setLinesVersion((version) => version + 1);
-            void save(andNew, scope, {
+            void save(andNew, scope, true, {
               values: next,
               offered,
               shown: lineReview.changes,

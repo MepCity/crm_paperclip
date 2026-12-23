@@ -105,7 +105,7 @@ function RunDialog({
   );
 }
 
-function Versions({
+export function Versions({
   versions,
   current,
   users,
