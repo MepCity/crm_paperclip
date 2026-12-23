@@ -29,7 +29,8 @@ export function effectiveFilterGroups(
       return [{ ...item, id: field.apiName, label: field.label, custom: field.custom }];
     });
     for (const field of visible) {
-      if (used.has(field.apiName)) continue;
+      // The rows of a subform are found through what adds them up.
+      if (used.has(field.apiName) || field.subform) continue;
       let editor: FilterEditorDefinition | undefined;
       if (Object.hasOwn(filterOperators, field.dataType)) {
         editor = { fieldType: field.dataType as FilterFieldType };

@@ -113,7 +113,8 @@
     "removeRelated": "Remove {name}",
     "addRelated": "+ Add related module",
     "parent": "Linked by a lookup of this module",
-    "child": "Records that link to this module"
+    "child": "Records that link to this module",
+    "subform": "Subforms of this module"
   },
   "readyMade": {
     "sample-report-1": "Weekly outreach overview",

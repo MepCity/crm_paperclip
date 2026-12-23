@@ -15,6 +15,15 @@ import { useInlineEdit } from "./inline-edit-context";
 import { InlineFieldEditor } from "./inline-field-editor";
 import { useRecordCall } from "./record-call-context";
 
+/** The value is made of links, so only the pencil opens the editor. */
+const LINK_TYPES: ReadonlySet<string> = new Set([
+  "website",
+  "email",
+  "multiselectlookup",
+  "imageupload",
+  "fileupload",
+]);
+
 export interface DetailFieldRowProps {
   field: FieldDefinition;
   value: FieldValue;
@@ -137,7 +146,7 @@ export function DetailFieldRow({
           />
         ) : (
           <>
-            {editable && field.dataType !== "website" && field.dataType !== "email" ? (
+            {editable && !LINK_TYPES.has(field.dataType) ? (
               <button
                 ref={valueButton}
                 type="button"

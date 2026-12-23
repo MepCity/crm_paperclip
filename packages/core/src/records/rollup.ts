@@ -10,6 +10,7 @@ import { lookupTargetModules } from "./contract";
 import { criteriaRows } from "./criteria-pattern";
 import { EXCHANGE_RATE_FIELD, homeAmount } from "./currencies";
 import { roundTo } from "./formula/functions";
+import { subformColumns } from "./subform";
 
 /** `latest` is the last of all days, `recent` the last one gone by, `upcoming` the next to come. */
 export const ROLLUP_FUNCTIONS = [
@@ -25,17 +26,31 @@ export const ROLLUP_FUNCTIONS = [
 ] as const;
 export type RollupFunction = (typeof ROLLUP_FUNCTIONS)[number];
 
-/** What a rollup summary is worked out from: the records of another module that name this one. */
+/**
+ * What a rollup summary is worked out from: the records of another module that name this one, or
+ * the rows of one of its own subforms.
+ */
 export interface RollupFormat {
   module: ModuleApiName;
-  /** The lookup of that module that names the record. */
+  /** The lookup of that module that names the record; the subform when `subform` is set. */
   field: string;
   function: RollupFunction;
   /** The field summed up; none for `count`. */
   aggregate?: string;
   /** Only records that fit count, by API name. */
   criteria?: Criteria;
+  /** Sums up the rows of the subform `field` of the record itself. */
+  subform?: true;
 }
+
+/** The fields a rollup can read, out of the fields of the module it names. */
+export const rollupSource = (
+  rollup: Pick<RollupFormat, "field" | "subform">,
+  fields: readonly FieldDefinition[],
+): readonly FieldDefinition[] =>
+  rollup.subform
+    ? subformColumns(fields.find((field) => field.apiName === rollup.field) ?? {})
+    : fields;
 
 export const MAX_ROLLUPS = 10;
 export const MAX_ROLLUP_CRITERIA = 10;
@@ -72,8 +87,13 @@ export function rollupType(
 }
 
 /** The fields of the other module a rollup reads. */
-export const rollupFields = ({ field, aggregate, criteria }: RollupFormat): readonly string[] => [
+export const rollupFields = ({
   field,
+  aggregate,
+  criteria,
+  subform,
+}: RollupFormat): readonly string[] => [
+  ...(subform ? [] : [field]),
   ...(aggregate ? [aggregate] : []),
   ...(criteria ? criteriaRows(criteria).map((row) => row.field) : []),
 ];
@@ -95,6 +115,15 @@ export function rollupFits(
 ): boolean {
   const { rollup } = field;
   if (!rollup || !canRollUp(rollup.module)) return false;
+  if (rollup.subform) {
+    if (rollup.module !== parent) return false;
+    const columns = new Map(
+      rollupSource(rollup, children).map((column) => [column.apiName, column]),
+    );
+    if (!columns.size || rollupFields(rollup).some((name) => !columns.has(name))) return false;
+    const summed = rollup.aggregate === undefined ? undefined : columns.get(rollup.aggregate);
+    return rollupType(rollup.function, summed) === field.dataType;
+  }
   const byName = new Map(children.map((child) => [child.apiName, child]));
   const link = byName.get(rollup.field);
   if (link?.dataType !== "lookup" || !lookupTargetModules(link).includes(parent)) return false;
@@ -134,7 +163,8 @@ export function rollupValue(
     }
     return found;
   }
-  const money = field.dataType === "currency";
+  // Rows of the record are in its own currency already.
+  const money = field.dataType === "currency" && !rollup.subform;
   let count = 0;
   let sum = 0;
   let least = Number.POSITIVE_INFINITY;

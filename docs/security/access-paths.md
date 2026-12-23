@@ -83,6 +83,8 @@ All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]
 `attachmentRoute()` (`apps/web/src/server/attachments/wrapper.ts`) -> `handleAttachmentRequest` (`apps/web/src/server/attachments/http.ts`); lifecycle is `createFixtureAttachmentLifecycle(ctx)`; blobs `LocalDiskBlobStore`. Guard S only.
 `v2.2/[module]/[recordId]/Attachments` GET (list), POST (upload); `.../Attachments/[attachmentId]` GET (download), DELETE. The host record is loaded through `getRecordService(ctx)` only to assert existence.
 
+`v2.2/[module]/actions/upload_file` POST stores a file for an image or file field (create or edit on the module, field visible and writable); `v2.2/[module]/[recordId]/files/[fileId]` GET answers a file that a visible field of a readable record holds (`apps/web/src/server/record-files.ts`). A record can only take a file it already holds, one its writer uploaded, or one of the record it is cloned, merged or converted from.
+
 ### 2.6 Customization / settings — 5 handlers
 Through `operationRoute`; writes call `getCustomizationService(ctx)` which enforces admin.
 | Entry point | Op | Guard |

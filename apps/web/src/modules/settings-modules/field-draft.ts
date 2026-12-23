@@ -10,10 +10,19 @@ import type {
   RadioFormat,
   RollupFormat,
   RollupFunction,
+  SubformColumn,
+  SubformFormat,
 } from "@crm/core/records";
 import {
+  DEFAULT_SUBFORM_ROWS,
   FORMULA_RETURN_TYPES,
   FormulaError,
+  isFileField,
+  MAX_FIELD_IMAGES,
+  MAX_FIXED_ROWS,
+  MAX_SUBFORM_COLUMNS,
+  MAX_SUBFORM_ROWS,
+  maxFilesOf,
   NOW_DEFAULT,
   orderedFormulas,
   rollupType,
@@ -51,10 +60,14 @@ export const FIELD_KINDS = [
   "multiselectpicklist",
   "radio",
   "lookup",
+  "multiselectlookup",
   "ownerlookup",
   "autonumber",
   "formula",
   "rollup",
+  "subform",
+  "imageupload",
+  "fileupload",
 ] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
@@ -73,6 +86,8 @@ export type RelatedModule = {
   links: readonly string[];
   /** The fields a rollup can read. */
   fields: readonly CustomizationField[];
+  /** The name of the subform of this module whose rows these are. */
+  subform?: string;
 };
 
 export type RollupDraft = {
@@ -80,8 +95,30 @@ export type RollupDraft = {
   field: string;
   function: RollupFunction;
   aggregate: string;
+  /** Adds up the rows of a subform of the module. */
+  subform: boolean;
   /** Null for conditions nested deeper than the editor shows, which come from the API. */
   criteria: CriteriaDraft | null;
+};
+
+/** One column of a drafted subform, edited like a field of its own. */
+export type ColumnDraft = {
+  key: string;
+  draft: FieldDraft;
+  /** The fixed rows set its values. */
+  given: boolean;
+};
+export type SubformDraft = {
+  type: SubformFormat["type"];
+  columns: ColumnDraft[];
+  maxRows: string;
+  reorder: boolean;
+  /** Keys of columns; empty for none. */
+  bulkAdd: string;
+  title: string;
+  /** Per given column, by its key, the key of the option the row stands for. */
+  rows: { id: string; values: Record<string, string> }[];
+  removed?: readonly string[];
 };
 
 export type FieldDraft = {
@@ -99,6 +136,8 @@ export type FieldDraft = {
   tooltip: string;
   options: DraftOption[];
   target: string;
+  /** Title of the list on the pages of the linked records. */
+  relatedLabel: string;
   prefix: string;
   start: string;
   suffix: string;
@@ -111,6 +150,9 @@ export type FieldDraft = {
   rollup: RollupDraft;
   /** What the chosen function gives; null until a field to sum up is chosen. */
   rollupType: FieldDataType | null;
+  subform: SubformDraft;
+  /** How many files the field holds. */
+  maxFiles: string;
   radioStyle: RadioFormat["style"];
   radioShow: RadioFormat["show"];
   onCreation: boolean;
@@ -125,6 +167,17 @@ const DECIMALS: Partial<Record<FieldKind, number>> = {
   rollup: 2,
 };
 const CHOICES: ReadonlySet<FieldKind> = new Set(["picklist", "multiselectpicklist", "radio"]);
+const LINKS: ReadonlySet<FieldKind> = new Set(["lookup", "multiselectlookup", "ownerlookup"]);
+/** Their value is a list. */
+const LISTS: ReadonlySet<FieldKind> = new Set([
+  "multiselectpicklist",
+  "multiselectlookup",
+  "subform",
+  "imageupload",
+  "fileupload",
+]);
+
+const VIEWS = { view: true, create: true, edit: true };
 
 let optionKeys = 0;
 export const newOption = (label = "", existing?: PicklistOption): DraftOption => ({
@@ -146,6 +199,8 @@ export function kindOf(
 /** The settings each kind of field has; the dialog shows these and nothing else. */
 export function settingsOf(kind: FieldKind, field?: CustomizationField) {
   const given = kind === "autonumber" || kind === "formula" || kind === "rollup";
+  const rows = kind === "subform";
+  const files = isFileField({ dataType: kind as FieldDataType });
   const stage = Boolean(field?.picklist?.some((option) => option.stage));
   const system = Boolean(field?.id.startsWith("field:"));
   return {
@@ -157,17 +212,60 @@ export function settingsOf(kind: FieldKind, field?: CustomizationField) {
     options: CHOICES.has(kind) && !stage,
     radio: kind === "radio",
     stageOptions: stage,
-    target: kind === "lookup",
+    target: kind === "lookup" || kind === "multiselectlookup",
+    relatedLabel: kind === "multiselectlookup",
     autoNumber: kind === "autonumber",
     formula: kind === "formula",
     rollup: kind === "rollup",
-    quickCreate: !given,
-    defaultValue: !given && !stage && kind !== "lookup" && kind !== "ownerlookup",
+    // Product lines of documents have columns of their own that nobody edits.
+    subform: rows && (!field || field.subform !== undefined),
+    /** The most files the type allows. */
+    files: files ? maxFilesOf(kind) : undefined,
+    quickCreate: !given && !rows && !files,
+    defaultValue: !given && !rows && !files && !stage && !LINKS.has(kind),
     onCreation: kind === "date" || kind === "datetime",
   };
 }
 
-export function newDraft(section: string, target: string): FieldDraft {
+let columnKeys = 0;
+export const newColumn = (draft = newDraft("", "Accounts", true), given = false): ColumnDraft => ({
+  key: `column-${++columnKeys}`,
+  draft,
+  given,
+});
+const emptySubform = (columns: ColumnDraft[] = []): SubformDraft => ({
+  ...{ type: "standard", maxRows: String(DEFAULT_SUBFORM_ROWS), reorder: true },
+  ...{ bulkAdd: "", title: "", rows: [], columns },
+});
+
+function subformDraft(subform: SubformFormat): SubformDraft {
+  const columns = subform.columns.map((column) =>
+    newColumn(draftOf(columnField(column), ""), column.given === true),
+  );
+  const keyOf = (name: string | undefined) =>
+    columns.find(({ draft }) => draft.field?.apiName === name)?.key ?? "";
+  return {
+    ...{ type: subform.type, reorder: subform.reorder, columns },
+    maxRows: String(subform.maxRows),
+    bulkAdd: subform.bulkAdd ? keyOf(subform.bulkAdd) : "",
+    title: subform.title ? keyOf(subform.title) : "",
+    rows: (subform.rows ?? []).map(({ id, values }) => ({
+      id,
+      values: Object.fromEntries(
+        columns
+          .filter((column) => column.given)
+          .map(({ key, draft }) => {
+            const stored = values[draft.field?.apiName ?? ""];
+            const option = draft.options.find(({ existing }) => existing?.storedValue === stored);
+            return [key, option?.key ?? ""];
+          }),
+      ),
+    })),
+    ...(subform.removed ? { removed: subform.removed } : {}),
+  };
+}
+
+export function newDraft(section: string, target: string, column = false): FieldDraft {
   return {
     kind: "text",
     label: "",
@@ -181,6 +279,7 @@ export function newDraft(section: string, target: string): FieldDraft {
     tooltip: "",
     options: [newOption(), newOption()],
     target,
+    relatedLabel: "",
     prefix: "",
     start: "1",
     suffix: "",
@@ -189,8 +288,17 @@ export function newDraft(section: string, target: string): FieldDraft {
     expression: "",
     blank: "empty",
     autoRefresh: false,
-    rollup: { module: "", field: "", function: "count", aggregate: "", criteria: EMPTY_CRITERIA },
+    rollup: {
+      module: "",
+      field: "",
+      function: "count",
+      aggregate: "",
+      subform: false,
+      criteria: EMPTY_CRITERIA,
+    },
     rollupType: "integer",
+    subform: emptySubform(column ? [] : [newColumn()]),
+    maxFiles: "1",
     radioStyle: "radio",
     radioShow: "all",
     onCreation: false,
@@ -205,6 +313,8 @@ export function withKind(draft: FieldDraft, kind: FieldKind): FieldDraft {
     kind,
     maxLength: String(LENGTHS[kind] ?? ""),
     decimals: String(DECIMALS[kind] ?? ""),
+    // Pictures come in sets; a second file has to be asked for, as in the reference.
+    maxFiles: kind === "imageupload" ? String(MAX_FIELD_IMAGES) : "1",
     unique: draft.unique && settingsOf(kind).unique,
     required: draft.required && settingsOf(kind).required,
     onCreation: false,
@@ -229,6 +339,7 @@ export function draftOf(field: CustomizationField, section: string, timeZone = "
     tooltip: field.tooltip ?? "",
     options: (field.picklist ?? []).map((option) => newOption(option.displayValue, option)),
     target: field.lookup?.module ?? "",
+    relatedLabel: field.relatedLabel ?? "",
     prefix: field.autoNumber?.prefix ?? "",
     start: String(field.autoNumber?.start ?? 1),
     suffix: field.autoNumber?.suffix ?? "",
@@ -243,9 +354,12 @@ export function draftOf(field: CustomizationField, section: string, timeZone = "
       field: field.rollup?.field ?? "",
       function: field.rollup?.function ?? "count",
       aggregate: field.rollup?.aggregate ?? "",
+      subform: field.rollup?.subform === true,
       criteria: draftFromCriteria(field.rollup?.criteria ?? null, timeZone),
     },
     rollupType: field.rollup ? field.dataType : null,
+    subform: field.subform ? subformDraft(field.subform) : emptySubform(),
+    maxFiles: String(field.upload?.maxFiles ?? 1),
     radioStyle: field.radio?.style ?? "radio",
     radioShow: field.radio?.show ?? "all",
     onCreation,
@@ -291,11 +405,22 @@ export function defaultValueField(draft: FieldDraft, label: string): FieldDefini
 
 const whole = (text: string) => /^\d{1,9}$/.test(text.trim());
 
-export type DraftError = { key: MessageKey; values?: Record<string, string | number> };
+export type DraftError = {
+  key: MessageKey;
+  values?: Record<string, string | number>;
+  /** The column of the subform it is about. */
+  column?: string;
+};
 
 /** Whether results of a calculated field have decimals to choose. */
 export const resultDecimals = (draft: FieldDraft) =>
   ["double", "currency"].includes(DATA_TYPE(draft));
+
+/** What the rollup adds up: the records of a module or the rows of a subform. */
+export const relatedOf = (
+  { module, field }: Pick<RollupDraft, "module" | "field">,
+  related: readonly RelatedModule[],
+) => related.find((entry) => entry.module === module && entry.links.includes(field));
 
 /** The draft with another choice for its rollup, without what no longer fits it. */
 export function withRollup(
@@ -304,14 +429,15 @@ export function withRollup(
   related: readonly RelatedModule[],
 ): Partial<FieldDraft> {
   const next = { ...draft.rollup, ...change };
+  const source = relatedOf(next, related);
+  next.subform = source?.subform !== undefined;
   const typeOf = () => {
-    const aggregate = related
-      .find(({ module }) => module === next.module)
-      ?.fields.find((field) => field.apiName === next.aggregate);
+    const aggregate = source?.fields.find((field) => field.apiName === next.aggregate);
     return rollupType(next.function, aggregate);
   };
-  if (next.module !== draft.rollup.module) next.criteria = EMPTY_CRITERIA;
-  if (next.module !== draft.rollup.module || !typeOf()) next.aggregate = "";
+  const moved = source !== relatedOf(draft.rollup, related);
+  if (moved) next.criteria = EMPTY_CRITERIA;
+  if (moved || !typeOf()) next.aggregate = "";
   return { rollup: next, rollupType: typeOf() };
 }
 
@@ -323,6 +449,7 @@ const rollupFormat = ({ rollup, field }: FieldDraft): RollupFormat => {
     function: rollup.function,
     ...(rollup.aggregate ? { aggregate: rollup.aggregate } : {}),
     ...(criteria ? { criteria } : {}),
+    ...(rollup.subform ? { subform: true as const } : {}),
   };
 };
 
@@ -332,7 +459,7 @@ function rollupError(
 ): DraftError | null {
   if (!rollup.module || !rollup.field) return { key: "settings.fieldEditor.errors.rollupModule" };
   if (!type) return { key: "settings.fieldEditor.errors.rollupField" };
-  const fields = related.find(({ module }) => module === rollup.module)?.fields ?? [];
+  const fields = relatedOf(rollup, related)?.fields ?? [];
   return rollup.criteria && !isDraftComplete(rollup.criteria, fields)
     ? { key: "settings.fieldEditor.errors.rollupCriteria" }
     : null;
@@ -370,6 +497,109 @@ export function formulaError(
     return { key: `serverErrors.messages.${error.key}` as MessageKey, values: { ...error.values } };
   }
   return null;
+}
+
+/** A column with the identity a field has, for the editors that read fields. */
+export const columnField = (column: SubformColumn): CustomizationField =>
+  ({
+    ...column,
+    id: column.apiName,
+    lifecycle: "active",
+    required: column.required === true,
+    readOnly: false,
+    unique: false,
+    massUpdate: false,
+    views: { ...VIEWS, quickCreate: false },
+    custom: true,
+  }) as unknown as CustomizationField;
+
+/** The columns as they will be stored; new ones are named after their labels. */
+export function columnsOf({ columns, removed = [] }: SubformDraft): SubformColumn[] {
+  const taken = ["id", ...removed];
+  for (const { draft } of columns) if (draft.field) taken.push(draft.field.apiName);
+  return columns.map(({ draft, given }): SubformColumn => {
+    const apiName = draft.field?.apiName ?? apiNameFromLabel(draft.label, taken);
+    taken.push(apiName);
+    const settings = settingsOf(draft.kind);
+    const { label, required, tooltip, maxLength, decimalPlaces, formula, picklist, upload } =
+      propertiesOf(draft);
+    return {
+      ...{ apiName, label, dataType: DATA_TYPE(draft) },
+      ...(required && !given ? { required: true as const } : {}),
+      ...(given ? { given: true as const } : {}),
+      ...(maxLength ? { maxLength } : {}),
+      ...(decimalPlaces === undefined ? {} : { decimalPlaces }),
+      ...(draft.kind === "percent" ? { percent: true as const } : {}),
+      ...(picklist ? { picklist } : {}),
+      ...(settings.target ? { lookup: { module: draft.target } } : {}),
+      ...(formula ? { formula } : {}),
+      ...(upload ? { upload } : {}),
+      ...(tooltip ? { tooltip } : {}),
+    };
+  });
+}
+
+function subformFormat(subform: SubformDraft): SubformFormat {
+  const columns = columnsOf(subform);
+  const nameOf = (key: string) =>
+    columns[subform.columns.findIndex((column) => column.key === key)]?.apiName;
+  const fixed = subform.type === "fixed";
+  const [bulkAdd, title] = [fixed ? undefined : nameOf(subform.bulkAdd), nameOf(subform.title)];
+  return {
+    ...{ type: subform.type, columns, reorder: !fixed && subform.reorder },
+    maxRows: fixed ? Math.max(1, subform.rows.length) : Number(subform.maxRows),
+    ...(bulkAdd ? { bulkAdd } : {}),
+    ...(title ? { title } : {}),
+    ...(fixed
+      ? {
+          rows: subform.rows.map(({ id, values }) => ({
+            id,
+            values: Object.fromEntries(
+              subform.columns.flatMap((column, index) => {
+                if (!column.given) return [];
+                const at = column.draft.options.findIndex(({ key }) => key === values[column.key]);
+                const name = columns[index]?.apiName ?? "";
+                return [[name, columns[index]?.picklist?.[at]?.storedValue ?? ""]];
+              }),
+            ),
+          })),
+        }
+      : {}),
+    ...(subform.removed ? { removed: subform.removed } : {}),
+  };
+}
+
+function subformError(subform: SubformDraft, module: string): DraftError | null {
+  const error = (key: string, values?: DraftError["values"]) => ({
+    key: `settings.fieldEditor.errors.${key}` as MessageKey,
+    ...(values ? { values } : {}),
+  });
+  const fields = columnsOf(subform).map(columnField);
+  for (const [index, { draft }] of subform.columns.entries()) {
+    const problem = draftError(
+      draft,
+      fields.filter((_, other) => other !== index),
+      module,
+    );
+    if (problem) return { ...problem, column: draft.label.trim() || String(index + 1) };
+  }
+  const entered = subform.columns.filter(({ given, draft }) => !given && draft.kind !== "formula");
+  if (!entered.length || subform.columns.length > MAX_SUBFORM_COLUMNS)
+    return error("subformColumns", { max: MAX_SUBFORM_COLUMNS });
+  if (subform.type === "standard") {
+    const rows = whole(subform.maxRows) ? Number(subform.maxRows) : 0;
+    return rows < 1 || rows > MAX_SUBFORM_ROWS
+      ? error("subformMaxRows", { max: MAX_SUBFORM_ROWS })
+      : null;
+  }
+  const given = subform.columns.filter((column) => column.given);
+  if (!given.length) return error("subformGiven");
+  const complete = subform.rows.every(({ values }) =>
+    given.every(({ key, draft }) => draft.options.some((option) => option.key === values[key])),
+  );
+  return !complete || !subform.rows.length || subform.rows.length > MAX_FIXED_ROWS
+    ? error("subformRows", { max: MAX_FIXED_ROWS })
+    : null;
 }
 
 /** The first thing that keeps the draft from being saved. */
@@ -415,10 +645,13 @@ export function draftError(
     if (new Set(names).size !== names.length || new Set(stored).size !== stored.length)
       return { key: "settings.fieldEditor.errors.optionExists" };
   }
+  if (settings.relatedLabel && !draft.relatedLabel.trim())
+    return { key: "settings.fieldEditor.errors.relatedLabel" };
   if (settings.radio && draft.options.length > MAX_RADIO_OPTIONS)
     return { key: "settings.fieldEditor.errors.radioLimit", values: { max: MAX_RADIO_OPTIONS } };
   if (settings.formula) return formulaError(draft, others, module);
   if (settings.rollup) return rollupError(draft, related);
+  if (settings.subform) return subformError(draft.subform, module);
   if (settings.autoNumber && !whole(draft.start))
     return { key: "settings.fieldEditor.errors.start" };
   if (settings.defaultValue && !draft.onCreation) {
@@ -466,7 +699,10 @@ function propertiesOf(draft: FieldDraft) {
       : {}),
     ...(settings.formula ? { formula: formulaFormat(draft) } : {}),
     ...(settings.rollup ? { rollup: rollupFormat(draft) } : {}),
+    ...(settings.subform ? { subform: subformFormat(draft.subform) } : {}),
+    ...(settings.files ? { upload: { maxFiles: Number(draft.maxFiles) } } : {}),
     ...(settings.options ? { picklist: picklistOf(draft) } : {}),
+    ...(settings.relatedLabel ? { relatedLabel: draft.relatedLabel.trim() } : {}),
     ...(settings.radio ? { radio: { style: draft.radioStyle, show: draft.radioShow } } : {}),
     ...(settings.autoNumber
       ? { autoNumber: { prefix: draft.prefix, start: Number(draft.start), suffix: draft.suffix } }
@@ -478,20 +714,18 @@ function propertiesOf(draft: FieldDraft) {
   };
 }
 
-const VIEWS = { view: true, create: true, edit: true };
-
 /** The field a create command adds. */
 export function fieldOf(draft: FieldDraft, taken: Iterable<string>) {
   return {
     apiName: apiNameFromLabel(draft.label, taken),
     dataType: DATA_TYPE(draft),
     unique: false,
-    massUpdate: settingsOf(draft.kind).quickCreate,
+    massUpdate: settingsOf(draft.kind).quickCreate && draft.kind !== "multiselectlookup",
     views: { ...VIEWS, quickCreate: settingsOf(draft.kind).quickCreate && draft.quickCreate },
     ...propertiesOf(draft),
     ...(draft.kind === "percent" ? { percent: true as const } : {}),
-    ...(draft.kind === "multiselectpicklist" ? { acceptsJsonArray: true } : {}),
-    ...(draft.kind === "lookup" ? { lookup: { module: draft.target } } : {}),
+    ...(LISTS.has(draft.kind) ? { acceptsJsonArray: true } : {}),
+    ...(settingsOf(draft.kind).target ? { lookup: { module: draft.target } } : {}),
   };
 }
 

@@ -251,6 +251,7 @@ test("uses the interface-language texts for empty, format and lookup errors", ()
     empty: (label: string) => `${label} boş bırakılamaz.`,
     format: (label: string) => `Lütfen geçerli bir ${label} girin.`,
     lookup: (label: string) => `${label} için mevcut bir kayıt seçin.`,
+    uploading: (label: string) => `${label} yükleniyor.`,
   };
   const fields = [
     field("Last_Name", "Soyadı", "text", true),

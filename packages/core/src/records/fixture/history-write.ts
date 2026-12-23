@@ -1,13 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { isCommentList, recordComments } from "../comments";
-import type { FieldDefinition, FieldValue, JsonObject, RecordData } from "../contract";
+import type {
+  FieldDefinition,
+  FieldValue,
+  JsonObject,
+  ModuleRecordReference,
+  RecordData,
+} from "../contract";
+import { fileNames, isFileField } from "../files";
 import type {
   HistoryChange,
   HistoryEventKind,
   HistorySource,
   RecordHistoryEvent,
 } from "../history";
+import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import { sameValue } from "../same-value";
+import { rowChanges } from "../subform";
 import type { FixtureModuleStore } from "./hooks";
 import type { FixtureModuleBundle } from "./registry";
 
@@ -38,6 +47,11 @@ function display(value: FieldValue, field: FieldDefinition): string | null {
     String(item);
   if (field.dataType === "multiselectpicklist" && Array.isArray(value))
     return value.map(option).join(", ");
+  if (isMultiLookup(field))
+    return linkedRefs(value)
+      .map((ref) => ref.name ?? ref.id)
+      .join(", ");
+  if (isFileField(field)) return fileNames(value);
   // The newest comment is what a change of the list added.
   if (isCommentList(field)) return recordComments(value).at(-1)?.text ?? null;
   if (typeof value === "object") {
@@ -52,11 +66,17 @@ export function historyChanges(
   after: RecordData,
   snapshot: (value: FieldValue, previous: boolean) => FieldValue = (value) => value,
 ): HistoryChange[] {
-  return bundle.metadata.fields.flatMap((field) => {
+  return bundle.metadata.fields.flatMap((field): HistoryChange[] => {
     if (audit.has(field.apiName)) return [];
     const old = before.fields[field.apiName] ?? null;
     const next = after.fields[field.apiName] ?? null;
     if (sameValue(comparable(old), comparable(next))) return [];
+    if (field.subform) {
+      const rows = rowChanges(field, old, next, (a, b) => sameValue(comparable(a), comparable(b)));
+      if (!rows.length) return [];
+      const told = { old: null, new: null, oldDisplay: null, newDisplay: null, rows };
+      return [{ apiName: field.apiName, label: field.label, dataType: field.dataType, ...told }];
+    }
     return [
       {
         apiName: field.apiName,
@@ -119,7 +139,14 @@ export function historyBatch(
         continue;
       const changes =
         old && next
-          ? historyChanges(bundle, old, next, (value, previous) => {
+          ? historyChanges(bundle, old, next, function named(value, previous): FieldValue {
+              // Links to records in the recycle bin did not change and are not told.
+              if (Array.isArray(value) && value.length && linkedRefs(value).length === value.length)
+                return linkedRefs(value)
+                  .filter(({ module, id }) =>
+                    (previous ? before : after).get(module)?.records.has(id),
+                  )
+                  .map((ref) => named(ref, previous) as ModuleRecordReference);
               if (
                 !value ||
                 typeof value !== "object" ||

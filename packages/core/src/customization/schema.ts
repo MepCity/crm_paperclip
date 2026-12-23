@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { ValidationError } from "../errors";
 import type { Criteria } from "../records/contract";
+import { MAX_FIELD_IMAGES } from "../records/files";
 import { ROLLUP_FUNCTIONS } from "../records/rollup";
+import { MAX_SUBFORM_ROWS, SUBFORM_COLUMN_TYPES } from "../records/subform";
 import { RULE_OCCASIONS } from "../records/validation-rules";
 import { PICKLIST_COLORS } from "./field-types";
 
@@ -30,7 +32,56 @@ const dataType = z.enum([
   "multi_module_lookup",
   "subform",
   "multiselectpicklist",
+  "multiselectlookup",
+  "imageupload",
+  "fileupload",
 ]);
+const option = z.strictObject({
+  displayValue: id,
+  storedValue: id,
+  color: z.enum(PICKLIST_COLORS).optional(),
+  stage: z
+    .strictObject({
+      probability: z.number().min(0).max(100),
+      forecastCategory: id,
+      category: z.enum(["Open", "Closed Won", "Closed Lost"]),
+    })
+    .optional(),
+});
+const formula = z.strictObject({
+  expression: z.string(),
+  blank: z.enum(["empty", "zero"]),
+  autoRefresh: z.literal(true).optional(),
+});
+const upload = z.strictObject({ maxFiles: z.int().min(1).max(MAX_FIELD_IMAGES) });
+const subform = z.strictObject({
+  type: z.enum(["standard", "fixed"]),
+  columns: z
+    .array(
+      z.strictObject({
+        apiName: z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/),
+        label: z.string().trim().min(1).max(100),
+        dataType: z.enum(SUBFORM_COLUMN_TYPES),
+        required: z.literal(true).optional(),
+        maxLength: z.int().positive().optional(),
+        decimalPlaces: z.int().min(0).max(9).optional(),
+        percent: z.literal(true).optional(),
+        picklist: z.array(option).optional(),
+        lookup: z.strictObject({ module: id }).optional(),
+        formula: formula.optional(),
+        tooltip: z.string().max(255).optional(),
+        given: z.literal(true).optional(),
+        upload: upload.optional(),
+      }),
+    )
+    .min(1),
+  maxRows: z.int().min(1).max(MAX_SUBFORM_ROWS),
+  reorder: z.boolean(),
+  bulkAdd: id.optional(),
+  title: id.optional(),
+  rows: z.array(z.strictObject({ id, values: z.record(id, id) })).optional(),
+  removed: z.array(id).optional(),
+});
 const flags = z.strictObject({
   view: z.boolean(),
   create: z.boolean(),
@@ -42,22 +93,7 @@ export const propertiesSchema = z.strictObject({
   required: z.boolean(),
   readOnly: z.boolean(),
   maxLength: z.int().positive().optional(),
-  picklist: z
-    .array(
-      z.strictObject({
-        displayValue: id,
-        storedValue: id,
-        color: z.enum(PICKLIST_COLORS).optional(),
-        stage: z
-          .strictObject({
-            probability: z.number().min(0).max(100),
-            forecastCategory: id,
-            category: z.enum(["Open", "Closed Won", "Closed Lost"]),
-          })
-          .optional(),
-      }),
-    )
-    .optional(),
+  picklist: z.array(option).optional(),
   views: flags,
   unique: z.boolean().optional(),
   defaultValue: z
@@ -75,13 +111,7 @@ export const propertiesSchema = z.strictObject({
   radio: z
     .strictObject({ style: z.enum(["radio", "group"]), show: z.enum(["all", "selected"]) })
     .optional(),
-  formula: z
-    .strictObject({
-      expression: z.string(),
-      blank: z.enum(["empty", "zero"]),
-      autoRefresh: z.literal(true).optional(),
-    })
-    .optional(),
+  formula: formula.optional(),
   rollup: z
     .strictObject({
       module: id,
@@ -89,8 +119,12 @@ export const propertiesSchema = z.strictObject({
       function: z.enum(ROLLUP_FUNCTIONS),
       aggregate: id.optional(),
       criteria: z.lazy(() => criteriaSchema).optional(),
+      subform: z.literal(true).optional(),
     })
     .optional(),
+  subform: subform.optional(),
+  upload: upload.optional(),
+  relatedLabel: z.string().trim().min(1).max(100).optional(),
 });
 export const conversionMappingSchema = z.partialRecord(
   z.enum(["Accounts", "Contacts", "Deals"]),
@@ -231,6 +265,9 @@ export const baselineSchema = z.strictObject({
           "radio",
           "formula",
           "rollup",
+          "relatedLabel",
+          "subform",
+          "upload",
         ]),
       ),
       serverValue: z.boolean(),

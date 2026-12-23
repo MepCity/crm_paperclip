@@ -109,6 +109,7 @@ export const documentTableContracts: readonly TableContract[] = [
   { name: "document_nodes", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "document_versions", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "document_shares", privileges: ["SELECT", "INSERT", "DELETE"] },
+  { name: "record_files", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 export const mailContentTableContracts: readonly TableContract[] = [

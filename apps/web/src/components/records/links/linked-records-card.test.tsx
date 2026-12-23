@@ -99,3 +99,29 @@ test("offers no change to a member who can only read the record", async () => {
   expect(screen.queryByRole("button", { name: "Add Products" })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
 });
+
+test("shows the list that a field of another module makes", async () => {
+  const user = userEvent.setup();
+  render(
+    <ApiProvider orgSlug="org" service={service}>
+      <LinkedRecordsCard
+        module="Contacts"
+        related="Widgets"
+        list="Widgets.Owners_Of"
+        nameField="Product_Name"
+        record={{ id: "c-1", fields: {}, $access: { edit: false } } as never}
+        title="Products"
+        targetId="related-list-widgets"
+        recordPath={(id) => `/widget/${id}`}
+      />
+    </ApiProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Remove Pump 0" }));
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove" }),
+  );
+  expect(api).toHaveBeenCalledWith("org", "/crm/v2.2/Contacts/c-1/links/Widgets.Owners_Of", {
+    method: "DELETE",
+    body: { ids: ["p-0"] },
+  });
+});

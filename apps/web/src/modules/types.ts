@@ -96,6 +96,10 @@ export interface RelatedListDefinition {
    * and leaves the list out for members who cannot view the module.
    */
   linkedModule?: ModuleApiName;
+  /** Address of the linked records where a field makes the list; the module otherwise. */
+  linkedList?: string;
+  /** The title is shown as an administrator typed it. */
+  typedTitle?: boolean;
   renderCard?: (
     context: RelatedListBodyContext & { definition: RelatedListDefinition },
   ) => ReactNode;
