@@ -3,7 +3,12 @@ import { arrangeTranslations, nameKey } from "@crm/core/translations/model";
 import { describe, expect, it } from "vitest";
 import { english, translator, turkish } from "./catalogs";
 import { createMetadataDisplayAdapter } from "./metadata-adapter";
-import { ORIGINAL_NAMES, withTranslatedModule } from "./name-translations";
+import {
+  NO_VALUE,
+  ORIGINAL_NAMES,
+  shippedOptions,
+  withTranslatedModule,
+} from "./name-translations";
 
 const modules = new Map(fixtureMetadataBaselines().map((module) => [module.apiName, module]));
 const fieldOf = (module: string, apiName: string) => {
@@ -37,15 +42,52 @@ describe("shipped names of picklist values", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("cover every value of their fields but the empty one, each with its own text", () => {
+  // A new module or value without a Turkish name fails here. States and provinces are proper names
+  // the product shows as they are stored; nothing else is left out.
+  const PROPER_NAMES = /^((Billing|Shipping|Mailing|Other)_)?State$/;
+
+  it("give every built-in value of every module a Turkish name", () => {
+    const missing = [...modules.values()].flatMap((module) =>
+      module.fields.flatMap((field) => {
+        if (PROPER_NAMES.test(field.apiName)) return [];
+        const texts = shippedOptions(module.apiName, field.apiName)?.texts ?? {};
+        return (field.picklist ?? [])
+          .filter(({ storedValue }) => storedValue !== NO_VALUE && !texts[storedValue])
+          .map(({ storedValue }) => `${module.apiName}.${field.apiName}: ${storedValue}`);
+      }),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("keep the English word only where Turkish uses it too", () => {
+    const same = new Set(
+      valuesOf(turkish.metadata.picklistValues)
+        .filter(
+          ([module, field, value, text]) =>
+            text === (shippedOptions(module, field)?.sources[value] ?? value),
+        )
+        .map(([, , , text]) => text),
+    );
+    expect([...same].sort()).toEqual(
+      [
+        ...["AltvetPet Inc.", "LexPon Inc.", "MetBeat Corp."],
+        ...["BlueDart", "DHL", "FedEX", "UPS", "USPS"],
+        ...["Facebook", "X (Twitter)", "ERP", "Web", "Demo", "Normal", "M", "Dr.", "Prof."],
+      ].sort(),
+    );
+  });
+
+  it("cover no value a field does not have, each with its own text", () => {
     for (const [module, fields] of Object.entries(turkish.metadata.picklistValues))
       for (const [field, texts] of Object.entries(fields)) {
         const values = (fieldOf(module, field).picklist ?? [])
           .map((option) => option.storedValue)
-          .filter((value) => value !== "-None-");
+          .filter((value) => value !== NO_VALUE);
         expect(Object.keys(texts).sort(), `${module}.${field}`).toEqual(values.sort());
         expect(new Set(Object.values(texts)).size, `${module}.${field}`).toBe(values.length);
       }
+    const countries = Object.values(turkish.metadata.countries);
+    expect(new Set(countries).size).toBe(countries.length);
   });
 
   const tr = createMetadataDisplayAdapter(translator("tr"), "tr");
@@ -67,9 +109,18 @@ describe("shipped names of picklist values", () => {
     expect(tr.adaptField("Tasks", shown)).toEqual(shown);
   });
 
-  it("leave deal stages and lead sources to the organization", () => {
-    expect(label(tr, "Deals", "Stage", "Closed Won")).toBe("Closed Won");
-    expect(label(tr, "Leads", "Lead_Source", "Cold Call")).toBe("Cold Call");
+  it("name stages, sources, countries and the empty value too", () => {
+    expect(label(tr, "Deals", "Stage", "Closed Won")).toBe("Kazanıldı");
+    expect(label(tr, "Leads", "Lead_Source", "Cold Call")).toBe("Soğuk Arama");
+    expect(label(tr, "Quotes", "Billing_Country", "Germany")).toBe("Almanya");
+    expect(label(tr, "Cases", "Priority", "-None-")).toBe("-Yok-");
+    expect(label(en, "Cases", "Priority", "-None-")).toBe("-None-");
+  });
+
+  it("leave what the organization made alone, except for the empty value", () => {
+    expect(label(tr, "CustomModule1", "Country", "Germany")).toBe("Germany");
+    expect(label(tr, "Deals", "Stage", "Pilot")).toBe("Pilot");
+    expect(label(tr, "CustomModule1", "Colour", "-None-")).toBe("-Yok-");
   });
 
   it("give way to the organization's translation, and to a name it changed", () => {

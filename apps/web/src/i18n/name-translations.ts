@@ -53,10 +53,28 @@ type ShippedOptions = Readonly<Record<string, Readonly<Record<string, Options>>>
 const shippedSources: ShippedOptions = english.metadata.picklistValues;
 const shippedTexts: ShippedOptions = turkish.metadata.picklistValues;
 
+/** The option for "no value"; every picklist may have it, those the organization made too. */
+export const NO_VALUE = "-None-";
+const NO_VALUE_TEXT = turkish.records.form.multiselectNone;
+
+const COUNTRY_FIELD = /^((Billing|Shipping|Mailing|Other)_)?Country$/;
+/** The wording the product has for the options of a field; the address fields share the countries. */
+export function shippedOptions(
+  module: string,
+  field: string,
+): { sources: Options; texts: Options } | undefined {
+  const sources = own(ofModule(shippedSources, module), field);
+  const texts = own(ofModule(shippedTexts, module), field);
+  if (sources && texts) return { sources, texts };
+  return COUNTRY_FIELD.test(field) && Object.hasOwn(builtIn, STORED_AS[module] ?? module)
+    ? { sources: english.metadata.countries, texts: turkish.metadata.countries }
+    : undefined;
+}
+
 /**
- * What the options of a field are called: the organization's translation, then, for the values
- * the product's own rules set, the product's wording. An option with a changed name keeps it.
- * Undefined when neither says anything about the field.
+ * What the options of a field are called: the organization's translation, then the product's
+ * wording for its own values. An option with a changed name keeps it. Undefined when neither says
+ * anything about the field.
  */
 export function optionTexts(
   names: NameTranslations | null,
@@ -65,15 +83,15 @@ export function optionTexts(
   field: string,
 ): ((option: { storedValue: string; displayValue: string }) => string | undefined) | undefined {
   const translated = own(ofModule(names?.picklists, module), field);
-  const shipped = language === "tr" && names !== ORIGINAL_NAMES;
-  const sources = shipped ? own(ofModule(shippedSources, module), field) : undefined;
-  const texts = own(ofModule(shippedTexts, module), field);
-  if (!translated && !sources) return undefined;
+  const isShipped = language === "tr" && names !== ORIGINAL_NAMES;
+  if (!translated && !isShipped) return undefined;
+  const shipped = isShipped ? shippedOptions(module, field) : undefined;
   return ({ storedValue, displayValue }) => {
     const text = textOf(own(translated, storedValue), displayValue);
-    if (text !== undefined) return text;
-    const source = own(sources, storedValue);
-    const ready = own(texts, storedValue);
+    if (text !== undefined || !isShipped) return text;
+    if (storedValue === NO_VALUE) return textOf([NO_VALUE, NO_VALUE_TEXT], displayValue);
+    const source = own(shipped?.sources, storedValue);
+    const ready = own(shipped?.texts, storedValue);
     return source && ready ? textOf([source, ready], displayValue) : undefined;
   };
 }
