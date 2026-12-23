@@ -24,10 +24,20 @@ const required: Record<Module, RecordInput> = {
 const address = (module: Module, name: string): RecordInput =>
   module === "Deals" ? {} : { Email: `${name.replace(" ", ".").toLowerCase()}@example.test` };
 
+/** The engine as a second bundle holds it: its own classes on the stores of the first. */
+async function secondCopy() {
+  vi.resetModules();
+  const { createFixtureRecordService: records } = await import("../records/fixture");
+  const { createTransferService: transfers } = await import("./service");
+  expect(records).not.toBe(createFixtureRecordService);
+  return { records, transfers };
+}
+
 /** An organization whose module holds `EXISTING` more records, named `Old 0`, `Old 1`, ... */
 async function organization(
   module: Module = "Contacts",
   options: Partial<TransferDependencies> = {},
+  engine = { records: createFixtureRecordService, transfers: createTransferService },
 ) {
   const ctx: OrgContext = {
     orgId: randomUUID(),
@@ -58,8 +68,9 @@ async function organization(
     rows.set(id, { id, fields: { ...stored.fields, id, ...own } });
   }
   store.modules = new Map(store.modules).set(module, { ...state, records: rows, nextId });
-  const transfers = createTransferService({
-    records: (context) => createFixtureRecordService(context),
+  const { records: service, transfers: create } = engine;
+  const transfers = create({
+    records: (context) => service(context),
     authorize: async () => {},
     listActors: async () => [{ id: ctx.userId, name: "Importer" }],
     ...options,
@@ -165,6 +176,27 @@ describe("the size of an import", () => {
     // One walk through the module per row would be 6,000 entries and more.
     expect((many - few) / 100).toBeLessThan(EXISTING / 2);
   });
+
+  it.each(["Contacts", "Deals"] as const)(
+    "costs the same when another bundle than the store's imports %s",
+    async (module) => {
+      const engine = await secondCopy();
+      const cost = async (rows: number) => {
+        const { start, visible } = await organization(module, {}, engine);
+        const before = await visible();
+        const run = await start([...names("Old", rows / 2), ...names("New", rows / 2)], "both");
+        const entries = await walked(async () => {
+          expect((await run()).counts).toMatchObject({
+            ...{ created: rows / 2, updated: rows / 2, errors: 0 },
+          });
+        });
+        expect(await visible()).toBe(before + rows / 2);
+        return entries;
+      };
+      const [few, many] = [await cost(50), await cost(150)];
+      expect((many - few) / 100).toBeLessThan(EXISTING / 2);
+    },
+  );
 
   it("does not grow with the records when it is undone", async () => {
     const cost = async (rows: number) => {
