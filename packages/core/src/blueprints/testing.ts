@@ -5,7 +5,7 @@ import type { BlueprintDefinition, BlueprintTransition } from "./model";
 import { BlueprintSetup } from "./setup";
 
 /** A fresh organization in memory. */
-export const testOrg = (userId = randomUUID()): OrgContext => ({
+export const testOrg = (userId: string = randomUUID()): OrgContext => ({
   orgId: randomUUID(),
   orgSlug: "test",
   orgName: "Test",

@@ -1,7 +1,7 @@
 import { buildAccessSnapshot } from "../access/evaluate";
 import { resolveGroupUsers } from "../access/groups";
 import { loadAccessData } from "../access/store";
-import type { AccessSnapshot } from "../access/types";
+import type { AccessData, AccessSnapshot } from "../access/types";
 import { moduleViewAllowed } from "../records/access-policy";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -22,8 +22,10 @@ export interface Performer {
   snapshot: AccessSnapshot;
 }
 
-export async function loadPerformer(ctx: OrgContext): Promise<Performer> {
-  const data = await withOrg(ctx, (tx) => loadAccessData(tx, ctx.orgId, ctx.userId));
+export const loadPerformer = async (ctx: OrgContext): Promise<Performer> =>
+  performerOf(await withOrg(ctx, (tx) => loadAccessData(tx, ctx.orgId, ctx.userId)));
+
+export function performerOf(data: AccessData): Performer {
   const snapshot = buildAccessSnapshot(data);
   const usersByRole = new Map<string, string[]>();
   for (const { roleId, userId } of data.members)
@@ -36,9 +38,9 @@ export async function loadPerformer(ctx: OrgContext): Promise<Performer> {
   const groupsOf = (test: (userId: string) => boolean) =>
     new Set(groups.filter(({ users }) => [...users].some(test)).map(({ id }) => id));
   return {
-    userId: ctx.userId,
+    userId: data.userId,
     administrator: snapshot.profileKind === "administrator",
-    own: { roleId: snapshot.roleId, groups: groupsOf((id) => id === ctx.userId) },
+    own: { roleId: snapshot.roleId, groups: groupsOf((id) => id === data.userId) },
     below: {
       users: below,
       roles: new Set(
