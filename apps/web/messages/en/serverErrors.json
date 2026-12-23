@@ -148,6 +148,16 @@
     "holidayDate": "Enter a valid date.",
     "holidayTaken": "This day is already a holiday.",
     "holidayLimit": "At most {max} holidays can be kept.",
-    "grandTotalNegative": "The grand total cannot be below zero. Lower the negative adjustment."
+    "grandTotalNegative": "The grand total cannot be below zero. Lower the negative adjustment.",
+    "queueViewNotFound": "This queue view does not exist any more.",
+    "queueViewChanged": "This queue view was changed meanwhile. Reload and try again.",
+    "queueNameMissing": "Enter a name.",
+    "queueHomeShared": "My Workqueue is personal.",
+    "queueReadyMade": "Ready-made queues belong to My Workqueue.",
+    "queueLimit": "A queue view can have at most {max} queues.",
+    "queueRepeated": "Each queue can be listed once.",
+    "queueViewLimit": "You can have at most {max} queue views.",
+    "queueSharingUnknown": "Share the queue view only with users and roles of this organization.",
+    "queueViewUnknown": "Choose a module and a list view that you can open."
   }
 }
