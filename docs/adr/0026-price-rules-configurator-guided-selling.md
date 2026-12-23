@@ -97,15 +97,31 @@ Before saving, the form shows what the rules will do and what goes with the prod
 only the user's own lines; the service works out the rest again. A caller of the API gets the same
 result without the question. A line that claims to be a suggestion is checked against the rule.
 
-### 5. Money
+### 5. Guided selling
+
+A guided flow asks up to 10 questions with up to 18 inputs in all; an input is a field of the product
+or of the vendor it names. The form of a document offers the switched-on flows of its module below
+the lines. Every answer narrows the active products; the chosen ones become new lines, and price and
+product rules then work on them as on any other line.
+
+- Pick lists take several answers, any of which fits; numbers a range with both ends included; text a
+  part of the value; yes-or-no fields one of the two. An open question narrows nothing (guess).
+- All answers must fit together. At most 100 products are shown, with the number of all of them.
+- The search runs with the rights of the person who asks: records and fields they may not see neither
+  appear nor narrow anything. The flow itself needs no right beyond filling in the document.
+- The reference also reaches a third, related module and lets each person choose the columns of the
+  results. Both are left out, as is a filter that the designer sets in advance.
+
+### 6. Money
 
 `records/decimal.ts` calculates in whole numbers of any size; every step rounds once, half away from
 zero, to the decimals of the home currency, in which documents are kept. A list price keeps nine
 decimals where it is an average of slabs or was entered with them, so that the line total is right to
 the cent; every other calculated price is rounded to the currency.
 
-### 6. Rights
+### 7. Rights
 
-`features.priceRules` and `features.productRules` have view, create, edit and delete. Administrators have all of them, every other
-profile none until somebody grants it. Profiles stored before these rights existed are read the same
-way. The service checks each call; pages and buttons follow.
+`features.priceRules` and `features.productRules` have view, create, edit and delete. Administrators
+have all of them, every other profile none until somebody grants it. Profiles stored before these
+rights existed are read the same way. Guided flows change how a form is filled in, so they go with
+the right to customize modules (guess). The service checks each call; pages and buttons follow.
