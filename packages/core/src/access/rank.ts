@@ -1,6 +1,7 @@
 import { schema } from "@crm/db";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { ConflictError, errorText, ForbiddenError, NotFoundError } from "../errors";
+import { comparableRules } from "../security/effective";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type ProfilePermissions, parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot, can, maxLevel, recordLevel } from "./evaluate";
@@ -364,9 +365,20 @@ export async function withinOwnRights<T>(
 ): Promise<T> {
   const before = await loadAccessState(tx, ctx.orgId);
   const actor = actorIn(before, ctx.userId);
+  if (actor.administrator) return work(actor, before);
+  // Policies name people by role and group too, and only administrators decide about them.
+  const guarded = before.people
+    .map(({ userId }) => userId)
+    .filter((id) => id === ctx.userId || !personWithin(actor, before, id));
+  const rules = await comparableRules(tx, ctx.orgId, guarded);
   const result = await work(actor, before);
-  if (!actor.administrator)
-    assertNothingBeyond(actor, before, await loadAccessState(tx, ctx.orgId));
+  assertNothingBeyond(actor, before, await loadAccessState(tx, ctx.orgId));
+  for (const [userId, now] of await comparableRules(tx, ctx.orgId, [...rules.keys()]))
+    if (now !== rules.get(userId))
+      throw refuse(
+        "policyPeopleHigher",
+        "This would change which security policy holds for you or for somebody with more rights.",
+      );
   return result;
 }
 

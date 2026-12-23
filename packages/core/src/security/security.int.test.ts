@@ -1,7 +1,16 @@
+import { createHash } from "node:crypto";
 import { and, eq, schema, sql } from "@crm/db";
 import { hashPassword } from "better-auth/crypto";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createGroup, listRoles } from "../access";
+import {
+  cloneProfile,
+  createGroup,
+  deleteGroup,
+  listProfiles,
+  listRoles,
+  updateGroup,
+  updateProfile,
+} from "../access";
 import { listLogins } from "../audit-log";
 import {
   beginSecondFactor,
@@ -177,6 +186,43 @@ describe("who may set policies", () => {
       expect([assignee.kind, entered]).toEqual([assignee.kind, !applies]);
     }
     expect(user.id).not.toBe(ctx.userId);
+  });
+
+  it("does not let a user manager slip out of a policy, or push an administrator out", async () => {
+    const { ctx } = await createTestOrganization();
+    const standard = (await listProfiles(ctx)).find(({ kind }) => kind === "standard");
+    const clone = await cloneProfile(ctx, {
+      sourceProfileId: standard?.id ?? "",
+      name: "User manager",
+    });
+    const permissions = structuredClone(clone.permissions);
+    permissions.admin.userManagement = true;
+    await updateProfile(ctx, { profileId: clone.id, permissions });
+    const { ctx: mine, user } = await member(ctx, { profile: clone.id });
+    const { user: colleague } = await member(ctx);
+    const people = (...ids: string[]) => ids.map((id) => ({ kind: "user" as const, id }));
+    const strict = await createGroup(ctx, { name: "Strict", members: people(user.id) });
+    const free = await createGroup(ctx, { name: "Free", members: [] });
+    const policy = (name: string, group: string, rules: PolicyRules) =>
+      saveSecurityPolicy(
+        ctx,
+        null,
+        { name, assignees: [{ kind: "group", id: group }], rules },
+        HERE,
+      );
+    await policy("Free", free.id, { secondFactor: { required: false } });
+    await policy("Strict", strict.id, { secondFactor: { required: true }, addresses: [HERE] });
+    for (const change of [
+      () => updateGroup(mine, { groupId: strict.id, members: [] }),
+      () => deleteGroup(mine, { groupId: strict.id }),
+      () => updateGroup(mine, { groupId: free.id, members: people(user.id) }),
+      () => updateGroup(mine, { groupId: strict.id, members: people(user.id, ctx.userId) }),
+    ])
+      await expect(change()).rejects.toMatchObject({ messageKey: "policyPeopleHigher" });
+    // The people a user manager is there for come and go as before.
+    await updateGroup(mine, { groupId: strict.id, members: people(user.id, colleague.id) });
+    await updateGroup(mine, { groupId: strict.id, name: "Office", members: people(user.id) });
+    await updateGroup(ctx, { groupId: strict.id, members: [] });
   });
 
   it("takes each part from the first policy that has it, the default one last", async () => {
@@ -397,6 +443,27 @@ describe("password rules", () => {
     const refused = await browser.post("reset-password", { token, newPassword: "yeni-parolam-1" });
     expect(refused).toMatchObject({ status: 400, body: { code: "PASSWORD_RULES" } });
     expect((await browser.post("reset-password", { token, newPassword: GOOD })).status).toBe(200);
+  });
+
+  it("reads the token of a reset link only where the rules are checked", async () => {
+    const { ctx } = await createTestOrganization();
+    const { user } = await member(ctx);
+    await setRules(ctx, { password: PASSWORD });
+    const token = "a-token-from-a-mail";
+    await getDb()
+      .insert(schema.verifications)
+      .values({
+        identifier: createHash("sha256").update(`reset-password:${token}`).digest("base64url"),
+        value: user.id,
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+    const send = (path: string, body: object) => new Browser().post(path, body);
+    const weak = { newPassword: "yeni-parolam-1" };
+    expect((await send("reset-password", { ...weak, token })).body).toMatchObject({
+      code: "PASSWORD_RULES",
+    });
+    expect((await send(`reset-password?token=${token}`, weak)).status).toBe(400);
+    expect((await send("reset-password", { newPassword: GOOD, token })).status).toBe(200);
   });
 
   it("asks people who sign up with an invitation for them as well", async () => {

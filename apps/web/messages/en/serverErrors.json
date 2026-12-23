@@ -571,6 +571,7 @@
     "policyAssigneeGone": "A chosen user, role or group no longer exists.",
     "policyLocksYouOut": "This would lock you out: your present address, {address}, is not in the list.",
     "policyNameTaken": "A policy with this name exists.",
+    "policyPeopleHigher": "This would change which security policy holds for you or for somebody with more rights.",
     "policyAddressUnknown": "This server does not know from which address people come, so addresses cannot be limited. It has to run behind a trusted proxy (TRUST_PROXY).",
     "policyTooMany": "There can be at most {count} policies.",
     "policiesChanged": "The policies were changed meanwhile. Load the page again.",

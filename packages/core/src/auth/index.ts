@@ -345,7 +345,8 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
         return Response.json({ code: "INVALID_TOKEN", message: "Invalid token" }, { status: 400 });
       body = { token, newPassword: body.newPassword };
     }
-    request = new Request(request.url, {
+    // Without its query: the library would also take a token from there, which nobody checked.
+    request = new Request(request.url.replace(/[?#].*$/s, ""), {
       method: request.method,
       headers,
       body: JSON.stringify(body),

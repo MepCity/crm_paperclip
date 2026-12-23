@@ -140,6 +140,28 @@ export async function rulesInTransaction(
   );
 }
 
+/** The rules of several members as text, to compare them before and after a change. */
+export async function comparableRules(
+  tx: Transaction,
+  orgId: string,
+  userIds: readonly string[],
+): Promise<Map<string, string>> {
+  const policies = userIds.length ? await readPolicies(tx, orgId) : [];
+  if (!policies.length) return new Map();
+  const people = await readPeople(tx, orgId);
+  const roleOf = new Map(
+    [...people.usersByRole].flatMap(([roleId, ids]) => ids.map((id) => [id, roleId] as const)),
+  );
+  return new Map(
+    userIds.flatMap((userId) => {
+      const roleId = roleOf.get(userId);
+      if (roleId === undefined) return [];
+      const rules = decide(policies, { userId, roleId }, people);
+      return [[userId, JSON.stringify(POLICY_PARTS.map((part) => rules[part] ?? null))] as const];
+    }),
+  );
+}
+
 const CACHE_MAX = 2000;
 const cache = new Map<string, EffectiveRules>();
 

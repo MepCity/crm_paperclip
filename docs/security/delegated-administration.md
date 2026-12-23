@@ -13,6 +13,7 @@ Some things the comparison cannot see, because they matter only later or take ri
 | Works with their own role and the roles below it; changes only roles below it | A role nobody is in yet gives nothing today, but would tomorrow |
 | Changes no person and no profile with more rights than their own | Taking rights from an administrator is no less wrong than giving them |
 | Changes neither their own profile nor their own role | |
+| Changes no group or role so that another security policy holds for them or for somebody with more rights | Policies name groups and roles, and only administrators decide about policies |
 | Shares only records of the roles below, or of modules they reach in full | A rule about a role without people gives nothing today |
 | Without a choice, their invitations lead to their own role | The usual default is the top role |
 

@@ -571,6 +571,7 @@
     "policyAssigneeGone": "Seçilen bir kullanıcı, rol veya grup artık yok.",
     "policyLocksYouOut": "Bu değişiklik sizi dışarıda bırakır: şu anki adresiniz {address} listede yok.",
     "policyNameTaken": "Bu adda bir ilke var.",
+    "policyPeopleHigher": "Bu değişiklik, sizin için ya da sizden daha yetkili biri için geçerli olan güvenlik politikasını değiştirirdi.",
     "policyAddressUnknown": "Bu sunucu kişilerin hangi adresten geldiğini bilmediği için adresler sınırlanamaz. Bunun için güvenilir bir vekil sunucunun arkasında çalışması gerekir (TRUST_PROXY).",
     "policyTooMany": "En fazla {count} ilke olabilir.",
     "policiesChanged": "İlkeler bu sırada değişti. Sayfayı yeniden yükleyin.",
