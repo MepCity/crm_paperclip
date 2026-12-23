@@ -69,6 +69,8 @@ const LIST_OPEN_DATA_REQUESTS: readonly ListDataRequestSpec[] = [
     path: /^\/crm\/v2\.1\/webform_submissions$/,
     queryNames: ["state", "page", "per_page", "module"],
   },
+  // Whether the module has data privacy: the list then offers its mass action.
+  { method: "GET", path: /^\/crm\/v2\.2\/data_privacy$/, queryNames: [] },
   // The buttons an administrator made for this list.
   { method: "GET", path: /^\/crm\/v2\.2\/settings\/custom_buttons$/, queryNames: ["module"] },
   // The list designs that the arrow behind the presentations offers.

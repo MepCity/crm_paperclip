@@ -42,13 +42,17 @@ function DemoApiProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The demo has no server to ask for the buttons of its module. */
-function WithoutCustomButtons({ children }: { children: ReactNode }) {
+/** The demo has no server to ask for the buttons and scripts of its module. */
+function WithoutServerExtras({ children }: { children: ReactNode }) {
   const queries = useQueryClient();
   useState(() => {
     const key = ["custom-buttons", demoCtx.orgSlug];
     queries.setQueryDefaults(key, { staleTime: Number.POSITIVE_INFINITY });
     queries.setQueryData([...key, dualAddressModuleMetadata.apiName], []);
+    queries.setQueryData(
+      ["client-scripts", demoCtx.orgSlug, dualAddressModuleMetadata.apiName, "create"],
+      [],
+    );
   });
   return children;
 }
@@ -56,7 +60,7 @@ function WithoutCustomButtons({ children }: { children: ReactNode }) {
 export default function RecordFormAddressDemo() {
   return (
     <DemoApiProvider>
-      <WithoutCustomButtons>
+      <WithoutServerExtras>
         <RecordFormScreen
           config={{
             module: dualAddressModuleMetadata.apiName,
@@ -66,7 +70,7 @@ export default function RecordFormAddressDemo() {
           }}
           currentUserId={demoCtx.userId}
         />
-      </WithoutCustomButtons>
+      </WithoutServerExtras>
     </DemoApiProvider>
   );
 }
