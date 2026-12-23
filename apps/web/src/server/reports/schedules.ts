@@ -1,5 +1,14 @@
+import type { OrgContext } from "@crm/core";
 import { createReportScheduleStore } from "@crm/core/report-schedules";
+import { definitionPorts } from "@/lib/definitions/ports";
 import { jobQueue } from "@/server/automation/queue";
 
 /** The report schedules of every organization; runs go through the application's job queue. */
 export const reportSchedules = createReportScheduleStore({ jobQueue });
+
+/** False while the report is in the bin. An answer that cannot be read is an error, not a no. */
+export async function isReportOpen(ctx: OrgContext, reportId: string): Promise<boolean> {
+  const found = await (await definitionPorts()).reports.get(ctx, reportId);
+  if (!found.ok && found.error.code !== "not_found") throw new Error("Reports unavailable");
+  return found.ok;
+}

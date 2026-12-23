@@ -17,6 +17,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+import { holdUnsavedWork } from "./unsaved-work";
+
 describe("apiFetch", () => {
   it("keeps small writes alive across a reload; reads, uploads and large bodies go as before", async () => {
     const inits: RequestInit[] = [];
@@ -238,6 +240,26 @@ describe("apiFetch", () => {
       apiFetch(orgSlug, "/crm/v2.2/Leads", { method: "POST", body: { data: [] } }),
     ).rejects.toBeInstanceOf(UnauthenticatedError);
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a read while typed work is on the page", {}, true, false],
+    ["a background poll", { background: true }, false, false],
+    ["a read sent as POST", { method: "POST", read: true }, false, true],
+  ] as const)("on 401, %s", async (_name, options, typed, leaves) => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { pathname: "/crm/acme/tab/Leads", search: "", assign } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 401 })),
+    );
+    const release = holdUnsavedWork(() => typed);
+    try {
+      await expect(apiFetch(orgSlug, "/crm/v2.2/Leads", options)).rejects.toThrow();
+    } finally {
+      release();
+    }
+    expect(assign).toHaveBeenCalledTimes(leaves ? 1 : 0);
   });
 
   it("propagates fetch abort", async () => {

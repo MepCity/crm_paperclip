@@ -1,6 +1,6 @@
 "use client";
 
-import { ValidationError } from "@crm/core/errors";
+import { isAppError, ValidationError } from "@crm/core/errors";
 import type {
   ConvertLeadInput,
   ConvertTarget,
@@ -326,7 +326,12 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
           if (error.fieldErrors[key]?.[0]) dealFieldErrors[key] = error.fieldErrors[key][0];
         setDealErrors(dealFieldErrors);
       }
-      const message = error instanceof Error ? error.message : t("crm.convert.failedMessage");
+      const message =
+        isAppError(error) && error.code === "unauthenticated"
+          ? t("records.form.sessionExpired")
+          : error instanceof Error
+            ? error.message
+            : t("crm.convert.failedMessage");
       setFormError(message);
       toast({ variant: "danger", title: t("crm.convert.failed"), message });
     }

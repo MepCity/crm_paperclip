@@ -1337,6 +1337,7 @@ function ModuleListScreenLoaded({
               phoneCallModule={config.phoneCall ? config.module : undefined}
               linkWebsite={config.linkWebsite}
               numericDates={config.listVariant === "activities"}
+              module={config.module}
               rowTools={config.rowTools}
               relatedToPictogram={config.relatedToPictogram}
               allDayField={config.allDayField}

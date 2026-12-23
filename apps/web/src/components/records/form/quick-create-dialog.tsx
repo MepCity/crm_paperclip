@@ -14,6 +14,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useUsers } from "@/lib/api/client/hooks";
+import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { useFormat } from "@/lib/format-context";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { FieldInput } from "./field-input";
@@ -88,6 +89,7 @@ export function QuickCreateDialog({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
+  useUnsavedWork(true);
 
   const save = async () => {
     if (saving.current) return;
@@ -104,7 +106,10 @@ export function QuickCreateDialog({
       const hidden = Object.entries(byField)
         .filter(([name]) => !fields.some((field) => field.apiName === name))
         .map(([, message]) => message);
-      setBanner(formSaveBannerMessage(error) ?? (hidden.join(" ") || null));
+      setBanner(
+        formSaveBannerMessage(error, t("records.form.sessionExpired")) ??
+          (hidden.join(" ") || null),
+      );
     } finally {
       saving.current = false;
     }

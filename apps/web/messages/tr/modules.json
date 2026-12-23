@@ -338,6 +338,8 @@
     "importFound": "{count, plural, one {# etkinlik bulundu.} other {# etkinlik bulundu.}}",
     "importRun": "İçe Aktar",
     "importDone": "{created} eklendi, {skipped} takviminizde zaten vardı, {failed} eklenemedi.",
+    "importFirstOnly": "{count, plural, one {Yinelenen # etkinliğin} other {Yinelenen # etkinliğin}} yalnız ilk tarihi eklendi, çünkü toplantılar bu biçimde yinelenemiyor.",
+    "importFailed": "İçe aktarma tamamlanamadı. Yeniden deneyin; eklenmiş olanlar atlanır.",
     "exportFailed": "Toplantılarınız dışarı aktarılamadı."
   },
   "setup": {

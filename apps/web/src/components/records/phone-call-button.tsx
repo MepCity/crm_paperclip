@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useModulePermission } from "@/lib/access";
 import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { openActivityCreate } from "@/modules/activity-add-new";
 import { ACTIVITY_PARENT_MODULES } from "./detail/record-call-context";
@@ -36,7 +37,9 @@ export function PhoneCallButton({
   const router = useRouter();
   const contextOrgSlug = useOptionalOrgSlug();
   const orgSlug = givenOrgSlug ?? contextOrgSlug;
+  const mayLog = useModulePermission("Calls", "create");
   const canLog = orgSlug !== null && ACTIVITY_PARENT_MODULES.includes(module);
+  if (canLog && !mayLog) return null;
   return (
     <Button
       variant={variant}

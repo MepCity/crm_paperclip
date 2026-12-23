@@ -61,8 +61,18 @@ export function CalendarImportDialog({
     try {
       const result = await importEvents(service, events, ownerId);
       setEvents(null);
-      setMessage(t("modules.calendar.importDone", result));
+      setMessage(
+        [
+          t("modules.calendar.importDone", { ...result }),
+          ...(result.firstOnly
+            ? [t("modules.calendar.importFirstOnly", { count: result.firstOnly })]
+            : []),
+        ].join(" "),
+      );
       onImported();
+    } catch {
+      // The chosen file stays, so the same button tries again; what was added is then skipped.
+      setMessage(t("modules.calendar.importFailed"));
     } finally {
       setBusy(false);
     }

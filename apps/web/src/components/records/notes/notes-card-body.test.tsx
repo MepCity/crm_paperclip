@@ -1,6 +1,8 @@
+import { UnauthenticatedError } from "@crm/core/errors";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { hasUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { render } from "@/test/render";
 import { NotesCardBody } from "./notes-card-body";
 
@@ -9,6 +11,7 @@ const state = vi.hoisted(() => ({
   created: [] as unknown[],
   updated: [] as unknown[],
   deleted: [] as unknown[],
+  refuse: null as Error | null,
   // One stable list, as the real hook returns.
   children: [],
 }));
@@ -33,6 +36,7 @@ vi.mock("@/lib/api/client/hooks", () => {
     },
     useCreateRecord: () => ({
       mutateAsync: (data: unknown) => {
+        if (state.refuse) return Promise.reject(state.refuse);
         state.created.push(data);
         return Promise.resolve();
       },
@@ -71,6 +75,7 @@ afterEach(() => {
   state.created = [];
   state.updated = [];
   state.deleted = [];
+  state.refuse = null;
 });
 
 describe("NotesCardBody", () => {
@@ -135,6 +140,19 @@ describe("NotesCardBody", () => {
       Note_Title: "New Note Title",
       Note_Content: "<p>Some note content</p>",
     });
+  });
+
+  it("keeps the note and says the session ended when saving is refused for that", async () => {
+    state.refuse = new UnauthenticatedError();
+    render(<NotesCardBody {...props} />);
+    act(() => void window.dispatchEvent(new Event("crm:notes-compose")));
+    const body = screen.getByRole("textbox", { name: "Note content" });
+    body.innerHTML = "Half a note";
+    fireEvent.input(body);
+    expect(hasUnsavedWork()).toBe(true);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Your session has ended");
+    expect(body.innerHTML).toBe("Half a note");
   });
 
   it("updates an existing note on edit save", async () => {

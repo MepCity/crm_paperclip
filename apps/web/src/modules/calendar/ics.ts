@@ -1,6 +1,8 @@
+import { assertSupportedRrule } from "@crm/core/calendar/recurrence";
+import { zonedDateTime } from "@crm/core/format";
 import type { FieldValue, RecordData } from "@crm/core/records";
 import { addDays } from "@/components/calendar/calendar-date";
-import { wallInstant } from "./calendar-model";
+import { type IcsZones, icsInstant, readIcsZones } from "./ics-zones";
 
 /** A calendar file larger than this is refused before it is read. */
 export const ICS_MAX_BYTES = 1_000_000;
@@ -17,6 +19,10 @@ export interface IcsEvent {
   end: string;
   location: string | null;
   description: string | null;
+  /** The event repeats in the file. */
+  repeats: boolean;
+  /** Its rule as meetings store it; null when it does not repeat or meetings cannot repeat so. */
+  rule: string | null;
 }
 
 function escapeText(value: string): string {
@@ -24,7 +30,7 @@ function escapeText(value: string): string {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n|\r|\n/g, "\\n");
 }
 
 function unescapeText(value: string): string {
@@ -40,6 +46,8 @@ function fold(line: string): string {
   while (new TextEncoder().encode(rest).length > 75) {
     let cut = 75;
     while (new TextEncoder().encode(rest.slice(0, cut)).length > 75) cut -= 1;
+    // Never between the two halves of one character, such as an emoji.
+    if (/[\uD800-\uDBFF]/.test(rest[cut - 1] ?? "")) cut -= 1;
     out.push(rest.slice(0, cut));
     rest = ` ${rest.slice(cut)}`;
   }
@@ -103,21 +111,28 @@ export class IcsError extends Error {
   }
 }
 
-type Property = { name: string; params: Record<string, string>; value: string };
+export type Property = { name: string; params: Record<string, string>; value: string };
 
+/** Reads one content line, one character at a time: a hostile line must not take quadratic time. */
 function parseLine(line: string): Property | null {
   // Parameter values may be quoted and contain ":" or ";".
+  const parts: string[] = [];
+  let from = 0;
   let index = 0;
   let quoted = false;
   for (; index < line.length; index += 1) {
     const char = line[index];
     if (char === '"') quoted = !quoted;
-    else if (char === ":" && !quoted) break;
+    else if (!quoted && (char === ":" || char === ";")) {
+      parts.push(line.slice(from, index));
+      from = index + 1;
+      if (char === ":") break;
+    }
   }
   if (index >= line.length) return null;
-  const [name = "", ...params] = line.slice(0, index).split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/);
+  const [name = "", ...params] = parts;
   return {
-    name: name.toUpperCase(),
+    name: name.trim().toUpperCase(),
     params: Object.fromEntries(
       params.map((param) => {
         const [key = "", ...value] = param.split("=");
@@ -128,33 +143,33 @@ function parseLine(line: string): Property | null {
   };
 }
 
-/** A date or date-time property as a UTC instant, or as a day for a DATE value. */
+const realDay = (day: string) => {
+  const at = Date.parse(`${day}T00:00:00.000Z`);
+  return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === day;
+};
+
+/** A date or date-time property as a UTC instant, or as a day; null when it is no real time. */
 function timeOf(
   property: Property,
   fallbackZone: string,
-): { day: string } | { instant: string } | null {
+  zones: IcsZones,
+): { day: string } | { instant: string; wallDay: string } | null {
   const value = property.value.trim();
-  const date = /^(\d{4})(\d{2})(\d{2})$/.exec(value);
-  if (property.params.VALUE === "DATE" || date) {
-    return date ? { day: `${date[1]}-${date[2]}-${date[3]}` } : null;
-  }
-  const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/.exec(value);
+  const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(value);
   if (!match) return null;
   const [, y, mo, d, h, mi, s, utc] = match;
-  if (utc) return { instant: new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}Z`).toISOString() };
-  // A named zone, or a floating time read in the user's own zone.
-  const zone = property.params.TZID ?? fallbackZone;
-  try {
-    const at = wallInstant(`${y}-${mo}-${d}T${h}:${mi}`, zone) + Number(s) * 1000;
-    return { instant: new Date(at).toISOString() };
-  } catch {
-    try {
-      const at = wallInstant(`${y}-${mo}-${d}T${h}:${mi}`, fallbackZone) + Number(s) * 1000;
-      return { instant: new Date(at).toISOString() };
-    } catch {
-      return null;
-    }
-  }
+  const day = `${y}-${mo}-${d}`;
+  if (!realDay(day)) return null;
+  if (h === undefined) return { day };
+  if (property.params.VALUE === "DATE") return null;
+  // A minute may have a 61st second (leap second); no other part may be out of range.
+  if (Number(h) > 23 || Number(mi) > 59 || Number(s) > 60) return null;
+  const wall = `${day}T${h}:${mi}`;
+  // UTC, a named zone, or a floating time read in the user's own zone.
+  const at = utc
+    ? Date.parse(`${wall}:00.000Z`)
+    : icsInstant(wall, property.params.TZID, fallbackZone, zones);
+  return { instant: new Date(at + Number(s) * 1000).toISOString(), wallDay: day };
 }
 
 /** Days and hours of an ISO 8601 duration such as PT1H30M or P1D. */
@@ -179,14 +194,14 @@ function durationMs(value: string): number | null {
  */
 export function parseIcs(source: string, timeZone: string): IcsEvent[] {
   const unfolded = source.replace(/\r\n|\r/g, "\n").replace(/\n[ \t]/g, "");
-  const lines = unfolded.split("\n");
-  if (!lines.some((line) => line.trim().toUpperCase() === "BEGIN:VCALENDAR"))
+  const lines = unfolded.split("\n").map((line) => line.trimEnd());
+  if (!lines.some((line) => line.toUpperCase() === "BEGIN:VCALENDAR"))
     throw new IcsError("notCalendar");
-  const events: IcsEvent[] = [];
+  const zones = readIcsZones(lines, parseLine);
+  const found: Property[][] = [];
   let current: Property[] | null = null;
   let depth = 0;
-  for (const raw of lines) {
-    const line = raw.trimEnd();
+  for (const line of lines) {
     const upper = line.toUpperCase();
     if (upper === "BEGIN:VEVENT") {
       current = [];
@@ -198,30 +213,90 @@ export function parseIcs(source: string, timeZone: string): IcsEvent[] {
     if (upper.startsWith("BEGIN:")) depth += 1;
     else if (upper.startsWith("END:") && upper !== "END:VEVENT") depth -= 1;
     else if (upper === "END:VEVENT") {
-      const event = eventOf(current, timeZone);
-      if (event) events.push(event);
-      if (events.length > ICS_MAX_EVENTS) throw new IcsError("tooManyEvents");
+      found.push(current);
+      if (found.length > ICS_MAX_EVENTS) throw new IcsError("tooManyEvents");
       current = null;
     } else if (depth === 0) {
       const property = parseLine(line);
       if (property) current.push(property);
     }
   }
-  return events;
+  // A series with single dates moved or taken out cannot be kept as one repeating meeting.
+  const changed = new Set(
+    found.flatMap((properties) =>
+      properties.some(({ name }) => name === "RECURRENCE-ID") ? [uidOf(properties)] : [],
+    ),
+  );
+  return found.flatMap((properties) => eventOf(properties, timeZone, zones, changed) ?? []);
 }
 
-function eventOf(properties: readonly Property[], timeZone: string): IcsEvent | null {
+const uidOf = (properties: readonly Property[]) =>
+  properties.find(({ name }) => name === "UID")?.value.trim() ?? "";
+
+/** The rule in the form meetings store, or null when they cannot repeat that way. */
+function storedRule(value: string, wallDay: string, start: string, timeZone: string) {
+  const [, month, day] = wallDay.split("-").map(Number);
+  const parts = value.split(";").flatMap((part) => {
+    const [key = "", raw = ""] = part.trim().toUpperCase().split("=");
+    // Yearly files repeat the month and day of the start; meetings take them from the start.
+    if (/FREQ=YEARLY/i.test(value)) {
+      if (key === "BYMONTH" && Number(raw) === month) return [];
+      if (key === "BYMONTHDAY" && Number(raw) === day) return [];
+    }
+    // The end is a moment in UTC; meetings keep the last day on the user's clock.
+    const until = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(raw);
+    if (key === "UNTIL" && until) {
+      const [, y, mo, d, h, mi, s] = until;
+      const at = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}Z`);
+      if (Number.isNaN(at.getTime())) return [part];
+      return [`UNTIL=${dayStamp(zonedDateTime(at, timeZone).date)}`];
+    }
+    return part.trim() ? [part.trim().toUpperCase()] : [];
+  });
+  const rule = parts.join(";");
+  // Named days belong to the file's zone; on another day here they would be the wrong ones.
+  if (/BYDAY|BYMONTHDAY/.test(rule) && wallDay !== start) return null;
+  try {
+    assertSupportedRrule(rule);
+    return rule;
+  } catch {
+    return null;
+  }
+}
+
+function eventOf(
+  properties: readonly Property[],
+  timeZone: string,
+  zones: IcsZones,
+  changed: ReadonlySet<string>,
+): IcsEvent | null {
   const get = (name: string) => properties.find((property) => property.name === name);
+  if (get("STATUS")?.value.trim().toUpperCase() === "CANCELLED") return null;
   const startProperty = get("DTSTART");
   if (!startProperty) return null;
-  const start = timeOf(startProperty, timeZone);
+  const start = timeOf(startProperty, timeZone, zones);
   if (!start) return null;
   const endProperty = get("DTEND");
-  const end = endProperty ? timeOf(endProperty, timeZone) : null;
+  const end = endProperty ? timeOf(endProperty, timeZone, zones) : null;
   const duration = get("DURATION");
   const title = unescapeText(get("SUMMARY")?.value ?? "").trim();
+  const uid = uidOf(properties);
+  const recurrence = get("RRULE")?.value.trim();
+  const repeats = Boolean(recurrence) || Boolean(get("RDATE"));
+  const whole = !get("EXDATE") && !get("RDATE") && !changed.has(uid);
+  const [wallDay, startDay] =
+    "day" in start
+      ? [start.day, start.day]
+      : [
+          startProperty.value.trim().endsWith("Z")
+            ? zonedDateTime(new Date(start.instant), timeZone).date
+            : start.wallDay,
+          zonedDateTime(new Date(start.instant), timeZone).date,
+        ];
   const base = {
-    uid: get("UID")?.value.trim() ?? "",
+    uid,
+    repeats,
+    rule: recurrence && whole ? storedRule(recurrence, wallDay, startDay, timeZone) : null,
     title: title.slice(0, 255),
     location: get("LOCATION") ? unescapeText(get("LOCATION")?.value ?? "").trim() || null : null,
     description: get("DESCRIPTION")
@@ -260,11 +335,17 @@ export function eventKey(event: {
   end: string;
   allDay: boolean;
 }): string {
-  const instant = (iso: string) => (Number.isFinite(Date.parse(iso)) ? Date.parse(iso) : iso);
+  // A stored all-day meeting ends one second before midnight, so only its days are compared.
+  // Calendar files hold whole seconds, stored meetings may hold milliseconds.
+  const moment = (iso: string) => {
+    if (event.allDay) return iso.slice(0, 10);
+    const at = Date.parse(iso);
+    return Number.isFinite(at) ? Math.floor(at / 1000) : iso;
+  };
   return [
     event.title.trim().toLocaleLowerCase(),
     event.allDay,
-    instant(event.start),
-    instant(event.end),
+    moment(event.start),
+    moment(event.end),
   ].join("|");
 }

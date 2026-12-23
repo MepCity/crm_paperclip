@@ -1,5 +1,5 @@
 "use client";
-
+import { isAppError } from "@crm/core/errors";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -15,6 +15,7 @@ import { Menu, type MenuAction, MenuItem, MenuTrigger } from "@/components/ui/me
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useCreateRecord, useModule, useUsers } from "@/lib/api/client/hooks";
+import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { nextFullHour } from "@/lib/records/datetime-parts";
@@ -122,6 +123,7 @@ export function CallCreateDialog({
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  useUnsavedWork(true);
   const sections = Object.entries(CALLS_FORM_FALLBACK_COLUMNS)
     .filter(([title]) => (scheduled ? title !== "Outcome Of Outgoing Call" : true))
     .map(([title, columns]) => ({
@@ -164,8 +166,14 @@ export function CallCreateDialog({
       onClose();
       if (onCreated) onCreated();
       else router.push(moduleRecordPath(orgSlug, "Calls", record.id));
-    } catch {
-      setError(t("common.error"));
+    } catch (failure) {
+      setError(
+        t(
+          isAppError(failure) && failure.code === "unauthenticated"
+            ? "records.form.sessionExpired"
+            : "common.error",
+        ),
+      );
     }
   }
   return (

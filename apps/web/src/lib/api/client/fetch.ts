@@ -1,5 +1,6 @@
 import { isAppError } from "@crm/core/errors";
 import { decodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
+import { hasUnsavedWork } from "./unsaved-work";
 
 export const CRM_ORG_HEADER = "X-CRM-ORG";
 
@@ -9,6 +10,10 @@ export type ApiFetchOptions = {
   /** Multipart upload; the browser sets the boundary header. */
   form?: FormData;
   signal?: AbortSignal;
+  /** A read that is sent as POST because of its long query. */
+  read?: boolean;
+  /** A read nobody asked for, such as a poll: it never moves the page to sign-in. */
+  background?: boolean;
 };
 
 export type ApiFetchFn = (path: string, options?: ApiFetchOptions) => Promise<unknown>;
@@ -80,12 +85,11 @@ export async function apiFetch(
     return parsed;
   }
   const error = decodeError(response.status, parsed === undefined ? null : parsed);
-  // A read without a session moves to sign-in. A write does not: the page may hold what the user
-  // typed, and its caller says the session ended so they can sign in elsewhere and save again.
-  if (
-    response.status === 401 &&
-    (method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD")
-  )
+  // A read without a session moves to sign-in. A write does not, nor does any read while the page
+  // holds what the user typed: the save says the session ended, so they can sign in elsewhere and
+  // save again.
+  const read = options.read ?? ["GET", "HEAD"].includes(method.toUpperCase());
+  if (response.status === 401 && read && !options.background && !hasUnsavedWork())
     redirectToSignIn();
   throw error;
 }

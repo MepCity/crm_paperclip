@@ -45,7 +45,7 @@ The record service port (MEP-68) is independent of storage, so this decision doe
 
 ### 3. Organization and authentication
 
-- The session cookie authenticates. Without a session the handler answers `401` with an error body and no redirect; the browser layer sends the user to sign-in.
+- The session cookie authenticates. Without a session the handler answers `401` with an error body and no redirect; the browser layer sends the user to sign-in after a read. It stays on the page after a write, a background poll, or while typed work is shown, and the form says the session ended.
 - The organization slug travels in the request header `X-CRM-ORG`. The handler passes it to `requireOrgContext`. It is explicit per request, like the URL segment in ADR 0001 §3, and never session state. A missing header is `400`; an unknown organization or a non-member is `404`.
 - Every request that is not `GET` must carry an `Origin` equal to the app's own origin, otherwise `403`. Together with the required header this stops cross-site requests. No CORS headers are sent. Responses are `Cache-Control: no-store`.
 

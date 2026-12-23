@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { render } from "@/test/render";
@@ -700,4 +701,29 @@ test("the row more actions open the record's edit and clone forms", async () => 
   await user.click(more);
   await user.click(await screen.findByRole("menuitem", { name: "Clone" }));
   expect(push).toHaveBeenCalledWith("/crm/acme/tab/Contacts/rec-7/clone");
+});
+
+test("a row offers only the tools the reader has a right to", async () => {
+  const table = (modules: Record<string, unknown>) =>
+    render(
+      <PermissionsProvider permissions={{ modules } as unknown as ClientPermissions}>
+        <Harness
+          records={[record("rec-7", "Rae Doe")]}
+          extra={{
+            laterInventory: true,
+            module: "Calls",
+            rowTools: ["edit", "note", "ellipsis"],
+            rowEditHref: () => "/e",
+          }}
+        />
+      </PermissionsProvider>,
+    );
+  table({ Calls: { edit: false, create: false } });
+  expect(screen.queryByRole("link", { name: "Edit record" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Record actions" })).toBeNull();
+  cleanup();
+  table({ Calls: { edit: false, create: true } });
+  await userEvent.setup().click(screen.getByRole("button", { name: "Record actions" }));
+  expect(await screen.findByRole("menuitem", { name: "Clone" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: "Edit" })).toBeNull();
 });

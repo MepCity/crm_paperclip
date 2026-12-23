@@ -221,6 +221,14 @@ export function createHttpRecordService({
   const moduleState = new Map<ModuleApiName, ModuleLoadState>();
   const bundles = new Map<ModuleApiName, Map<string, ModuleWireBundle>>();
   const viewReads = new Map<string, Promise<ListView>>();
+  /** A read that began before a change may carry the old view, so nobody may join it afterwards. */
+  const viewChange = async <T>(change: Promise<T>): Promise<T> => {
+    try {
+      return await change;
+    } finally {
+      viewReads.clear();
+    }
+  };
 
   function invalidate(module: ModuleApiName): void {
     moduleState.delete(module);
@@ -229,7 +237,7 @@ export function createHttpRecordService({
 
   const request = (
     path: string,
-    options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+    options: { method?: string; body?: unknown; signal?: AbortSignal; read?: boolean } = {},
   ) =>
     fetchImpl(path, options).catch((error: unknown) => {
       if (error instanceof SchemaRevisionMismatchError) {
@@ -321,12 +329,14 @@ export function createHttpRecordService({
     async search(query) {
       return (await request(operationPath(operations.search), {
         method: operations.search.method,
+        read: true,
         body: { ...query, ...(query.filters ? { filters: encodeCriteria(query.filters) } : {}) },
       })) as readonly SearchGroup[];
     },
     async findDuplicateGroups(module, fields) {
       return (await request(operationPath(operations.duplicateGroups, { module }), {
         method: operations.duplicateGroups.method,
+        read: true,
         body: { fields },
       })) as readonly DuplicateGroup[];
     },
@@ -429,7 +439,9 @@ export function createHttpRecordService({
       const read = (async () => {
         const body = (await request(`${path}${queryString({ module })}`)) as WireViewResponse;
         return decodeView(requiredWire(body.custom_views[0], "View"));
-      })().finally(() => viewReads.delete(key));
+      })().finally(() => {
+        if (viewReads.get(key) === read) viewReads.delete(key);
+      });
       viewReads.set(key, read);
       return read;
     },
@@ -447,28 +459,34 @@ export function createHttpRecordService({
 
     async updateView(module, viewId, input) {
       const path = operationPath(operations.updateView, { viewId });
-      const body = (await request(`${path}${queryString({ module })}`, {
-        method: operations.updateView.method,
-        body: { custom_views: [encodeViewInput(input)] },
-      })) as WireViewResponse;
+      const body = (await viewChange(
+        request(`${path}${queryString({ module })}`, {
+          method: operations.updateView.method,
+          body: { custom_views: [encodeViewInput(input)] },
+        }),
+      )) as WireViewResponse;
       return decodeView(requiredWire(body.custom_views[0], "View"));
     },
 
     async deleteView(module, viewId) {
       const path = operationPath(operations.deleteView, { viewId });
-      await request(`${path}${queryString({ module })}`, { method: operations.deleteView.method });
+      await viewChange(
+        request(`${path}${queryString({ module })}`, { method: operations.deleteView.method }),
+      );
     },
 
     async changeViewState(module, viewId, change) {
       const path = operationPath(operations.viewState, { viewId });
-      await request(`${path}${queryString({ module })}`, {
-        method: operations.viewState.method,
-        body: {
-          ...(change.favorite === undefined ? {} : { favorite: change.favorite }),
-          ...(change.isDefault === undefined ? {} : { default: change.isDefault }),
-          ...(change.used ? { used: true } : {}),
-        },
-      });
+      await viewChange(
+        request(`${path}${queryString({ module })}`, {
+          method: operations.viewState.method,
+          body: {
+            ...(change.favorite === undefined ? {} : { favorite: change.favorite }),
+            ...(change.isDefault === undefined ? {} : { default: change.isDefault }),
+            ...(change.used ? { used: true } : {}),
+          },
+        }),
+      );
     },
 
     listViewShareSubjects: async () =>
@@ -484,6 +502,7 @@ export function createHttpRecordService({
       const restrictions = listBody(query);
       const body = (await request(`${path}${queryString(listQueryParams(wireQuery))}`, {
         method: operations.bulk.method,
+        read: true,
         ...(restrictions === undefined ? {} : { body: restrictions }),
       })) as WireBulkResponse | null;
       if (!body) {
@@ -520,6 +539,7 @@ export function createHttpRecordService({
         `${operationPath(operations.summarize, { module })}${queryString({ cvid: query.viewId, group_by: query.groupBy, sum: query.sum })}`,
         {
           method: operations.summarize.method,
+          read: true,
           body: listBody(query),
         },
       )) as { groups: readonly GroupSummary[] };
@@ -543,6 +563,7 @@ export function createHttpRecordService({
       const restrictions = listBody(query);
       const body = (await request(`${path}${queryString({ cvid: query.viewId })}`, {
         method: operations.count.method,
+        read: true,
         ...(restrictions === undefined ? {} : { body: restrictions }),
       })) as WireCountResponse;
       return body.count;

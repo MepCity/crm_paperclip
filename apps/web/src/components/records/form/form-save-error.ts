@@ -31,12 +31,16 @@ export function formSaveFieldErrors(error: unknown): Record<string, string> | nu
   return toSingleMessageMap(fieldErrors);
 }
 
-/** User-visible banner text for non-field save failures; null when the caller handles the error. */
-export function formSaveBannerMessage(error: unknown): string | null {
+/**
+ * User-visible banner text for non-field save failures; null when the caller handles the error.
+ * `sessionExpired` is what a form that keeps its draft says when the session has ended.
+ */
+export function formSaveBannerMessage(error: unknown, sessionExpired?: string): string | null {
   if (error instanceof SchemaRevisionMismatchError) return error.message;
   if (formSaveFieldErrors(error)) return null;
   if (isAppError(error)) {
-    if (error.code === "unauthenticated" || error.code === "validation") return null;
+    if (error.code === "unauthenticated") return sessionExpired ?? null;
+    if (error.code === "validation") return null;
     return error.message;
   }
   if (error instanceof UnexpectedApiError) return FORM_SAVE_GENERIC_ERROR_MESSAGE;

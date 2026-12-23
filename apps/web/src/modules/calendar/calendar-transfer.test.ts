@@ -31,11 +31,13 @@ test("importing the same calendar twice adds its events once, and exports only o
     created: 1,
     skipped: 0,
     failed: 0,
+    firstOnly: 0,
   });
   expect(await importEvents(service, events, ctx.userId)).toEqual({
     created: 0,
     skipped: 1,
     failed: 0,
+    firstOnly: 0,
   });
   const own = await ownMeetings(service);
   expect(own.length).toBe(before + 1);
@@ -56,4 +58,49 @@ test("importing the same calendar twice adds its events once, and exports only o
   expect(exported).toContain("SUMMARY:Imported review");
   expect(exported).toContain("DTSTART:20270105T070000Z");
   expect(exported).not.toContain("Not mine");
+}, 30_000);
+
+test("a second import skips all-day events, and repeating events keep their repeat", async () => {
+  const ctx = {
+    orgId: "calendar-transfer-2",
+    orgSlug: "calendar-transfer-2",
+    orgName: "Calendar Transfer 2",
+    userId: "calendar-owner",
+    role: "admin" as const,
+  };
+  const service = createFixtureRecordService(ctx, { listMemberIds: async () => [ctx.userId] });
+  const file = [
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT",
+    "SUMMARY:Fuar",
+    "DTSTART;VALUE=DATE:20270106",
+    "DTEND;VALUE=DATE:20270109",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "SUMMARY:Weekly",
+    "DTSTART:20270111T090000Z",
+    "RRULE:FREQ=WEEKLY;COUNT=4",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "SUMMARY:Hourly",
+    "DTSTART:20270112T090000Z",
+    "RRULE:FREQ=HOURLY;COUNT=4",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const events = parseIcs(file, "Europe/Istanbul");
+  expect(await importEvents(service, events, ctx.userId)).toEqual({
+    created: 3,
+    skipped: 0,
+    failed: 0,
+    firstOnly: 1,
+  });
+  expect(await importEvents(service, events, ctx.userId)).toMatchObject({ created: 0, skipped: 3 });
+  // What the app writes itself is recognised as well.
+  const exported = parseIcs(await exportOwnMeetings(service, "crm.test"), "Europe/Istanbul");
+  expect(await importEvents(service, exported, ctx.userId)).toMatchObject({ created: 0 });
+  const weekly = (
+    await service.list("Events", { viewId: "all-meetings", page: 1, perPage: 100 })
+  ).records.find((record) => record.fields.Event_Title === "Weekly");
+  expect(weekly?.fields.Recurring_Activity).toEqual({ RRULE: "FREQ=WEEKLY;COUNT=4" });
 }, 30_000);

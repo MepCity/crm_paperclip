@@ -34,6 +34,10 @@ const DEFAULT: ReportScheduleInput = {
   active: true,
 };
 
+/** An answer that never arrives (no connection, session over) is a failure like any other. */
+const settled = <T,>(work: () => Promise<DefinitionResult<T>>): Promise<DefinitionResult<T>> =>
+  work().catch(() => ({ ok: false, error: { code: "unavailable" } }));
+
 type Setters = {
   setStored: (value: ReportSchedule | null) => void;
   setDraft: (value: ReportScheduleInput) => void;
@@ -41,7 +45,20 @@ type Setters = {
 };
 const showIn = (set: Setters, schedule: ReportSchedule | null) => {
   set.setStored(schedule);
-  set.setDraft(schedule ? { ...DEFAULT, ...schedule } : DEFAULT);
+  // A stored schedule has no weekday or month day where its frequency needs none; the choices
+  // then show the default, so the draft must hold it too.
+  set.setDraft(
+    schedule
+      ? {
+          frequency: schedule.frequency,
+          time: schedule.time,
+          weekday: schedule.weekday ?? DEFAULT.weekday,
+          monthDay: schedule.monthDay ?? DEFAULT.monthDay,
+          recipients: schedule.recipients,
+          active: schedule.active,
+        }
+      : DEFAULT,
+  );
   set.setRecipients(schedule ? schedule.recipients.join(", ") : "");
 };
 
@@ -64,23 +81,37 @@ export function ReportScheduleDialog({
   const [recipients, setRecipients] = useState("");
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Saving waits for what is stored: saving the empty form would replace an unseen schedule. */
+  const [loaded, setLoaded] = useState(false);
   const show = (schedule: ReportSchedule | null) =>
     showIn({ setStored, setDraft, setRecipients }, schedule);
 
+  const { schedule: read } = actions;
   useEffect(() => {
     if (!isOpen) return;
+    let current = true;
     setMessage(null);
-    void actions.schedule(reportId).then((result) => {
-      if (result.ok) showIn({ setStored, setDraft, setRecipients }, result.value);
+    setLoaded(false);
+    void settled(() => read(reportId)).then((result) => {
+      if (!current) return;
+      if (result.ok) {
+        showIn({ setStored, setDraft, setRecipients }, result.value);
+        setLoaded(true);
+      } else setMessage({ error: true, text: t("reports.scheduleLoadFailed") });
     });
-  }, [isOpen, reportId, actions]);
+    return () => {
+      current = false;
+    };
+  }, [isOpen, reportId, read, t]);
 
   async function save() {
     setBusy(true);
-    const result = await actions.saveSchedule(reportId, {
-      ...draft,
-      recipients: recipients.split(/[,;\s]+/).filter(Boolean),
-    });
+    const result = await settled(() =>
+      actions.saveSchedule(reportId, {
+        ...draft,
+        recipients: recipients.split(/[,;\s]+/).filter(Boolean),
+      }),
+    );
     setBusy(false);
     if (result.ok) {
       show(result.value);
@@ -96,7 +127,7 @@ export function ReportScheduleDialog({
 
   async function remove() {
     setBusy(true);
-    const result = await actions.removeSchedule(reportId);
+    const result = await settled(() => actions.removeSchedule(reportId));
     setBusy(false);
     if (result.ok) {
       show(null);
@@ -104,6 +135,8 @@ export function ReportScheduleDialog({
     } else setMessage({ error: true, text: t("reports.actionError") });
   }
 
+  // Until this opening's answer is here, what an earlier one showed may be out of date.
+  const shown = loaded ? stored : null;
   const weekdays = Array.from({ length: 7 }, (_, day) => ({
     id: String(day),
     name: new Intl.DateTimeFormat(language === "tr" ? "tr-TR" : "en-US", {
@@ -133,6 +166,7 @@ export function ReportScheduleDialog({
             {t("reports.scheduleTitle")}
           </Heading>
           <p className="text-sm text-text-muted">{t("reports.scheduleHint")}</p>
+          <p className="text-sm">{t("reports.scheduleNoMail")}</p>
           <Select
             label={t("reports.frequency")}
             items={(["daily", "weekly", "monthly"] as const).map((id) => ({
@@ -188,17 +222,17 @@ export function ReportScheduleDialog({
               {message.text}
             </p>
           ) : null}
-          {stored ? (
+          {shown ? (
             <section aria-label={t("reports.lastRuns")} className="text-sm">
-              {stored.nextRunAt ? (
-                <p>{t("reports.nextRun", { time: formatDateTime(stored.nextRunAt, format) })}</p>
+              {shown.nextRunAt ? (
+                <p>{t("reports.nextRun", { time: formatDateTime(shown.nextRunAt, format) })}</p>
               ) : null}
               <h3 className="mt-2 font-semibold">{t("reports.lastRuns")}</h3>
-              {stored.runs.length === 0 ? (
+              {shown.runs.length === 0 ? (
                 <p className="text-text-muted">{t("reports.noRuns")}</p>
               ) : (
                 <ul>
-                  {stored.runs.map((run) => (
+                  {shown.runs.map((run) => (
                     <li key={run.dueAt}>{runText(run)}</li>
                   ))}
                 </ul>
@@ -206,7 +240,7 @@ export function ReportScheduleDialog({
             </section>
           ) : null}
           <div className="flex justify-between gap-2">
-            {stored ? (
+            {shown ? (
               <Button variant="ghost" isDisabled={busy} onPress={() => void remove()}>
                 {t("reports.removeSchedule")}
               </Button>
@@ -217,7 +251,7 @@ export function ReportScheduleDialog({
               <Button variant="secondary" isDisabled={busy} onPress={onClose}>
                 {t("common.actions.close")}
               </Button>
-              <Button variant="primary" isDisabled={busy} onPress={() => void save()}>
+              <Button variant="primary" isDisabled={busy || !loaded} onPress={() => void save()}>
                 {t("reports.saveSchedule")}
               </Button>
             </div>

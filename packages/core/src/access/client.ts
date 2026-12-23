@@ -1,3 +1,4 @@
+import { catalogueNameOf } from "./catalogue";
 import { can } from "./evaluate";
 import type { AccessSnapshot, ClientModulePermissions, ClientPermissions } from "./types";
 
@@ -15,7 +16,7 @@ export function toClientPermissions(
   const p = snapshot.permissions;
   const admin = snapshot.profileKind === "administrator";
   const modules: Record<string, ClientModulePermissions> = {};
-  for (const name of moduleNames) {
+  for (const name of new Set(moduleNames.map(catalogueNameOf))) {
     const view = can(snapshot, name, "view");
     const tool = (toolList: readonly string[]) => admin || (view && list(toolList, name));
     modules[name] = {
@@ -34,6 +35,11 @@ export function toClientPermissions(
       enrollCadence: tool(p.tools.enrollInCadence),
       sendEmail: tool(p.email.send),
     };
+  }
+  // Screens ask under their own name and under the catalogue's; both get the same answer.
+  for (const name of moduleNames) {
+    const flags = modules[catalogueNameOf(name)];
+    if (flags) modules[name] = flags;
   }
   return {
     profile: {
