@@ -2171,13 +2171,7 @@ describe("presentations of a list", () => {
     const records = createFixtureRecordService(ctx);
     const service = createClientRecordService(records, { listUsers: async () => [] });
     const list = vi.spyOn(service, "list");
-    const screenOf = () => (
-      <ModuleListScreen
-        orgSlug={ctx.orgSlug}
-        config={leadsListPageConfig}
-        renderRecord={(id) => <p>Record {id}</p>}
-      />
-    );
+    const screenOf = () => <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />;
     const { rerender } = render(screenOf(), { wrapper: wrapper(service) });
     await screen.findByRole("table", { name: "Records" });
     const user = userEvent.setup();
@@ -2193,16 +2187,9 @@ describe("presentations of a list", () => {
     };
     await open("Sheet");
     await screen.findByRole("grid", { name: "Leads" });
-    expect(screen.getAllByRole("rowheader")[0]?.textContent).toBe("11");
+    expect(screen.getAllByRole("rowheader")[0]?.textContent).toMatch(/11$/);
     await open("Timeline");
     await screen.findByRole("region", { name: "Leads timeline" });
-    await open("Split");
-    const names = await screen.findByRole("region", { name: "Leads" });
-    expect(within(names).getAllByRole("listitem")).toHaveLength(10);
-    // Mass actions work on the ticked rows of the split list.
-    await user.click(within(names).getAllByRole("checkbox")[1] as HTMLElement);
-    expect(await screen.findByText(/1 Record Selected/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Clear" }));
     await open("Chart");
     await screen.findByRole("region", { name: "Leads chart" });
     expect(screen.getByRole("button", { name: "Sort" }).hasAttribute("disabled")).toBe(true);

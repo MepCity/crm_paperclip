@@ -32,9 +32,11 @@ import {
   resolveModuleLaterKey,
   resolveModuleScreenByApiName,
 } from "@/modules/registry";
+import { FilesInput } from "../files/files-input";
 import { picklistColor } from "../picklist-color";
 import { DateTimeInput } from "./datetime-input";
 import type { FormRules, LookupPickerRule, NumberLimits } from "./form-model";
+import { LinkedRecordsInput } from "./linked-records-input";
 import { LookupField } from "./lookup-field";
 import { MeetingReminderInput } from "./meeting-reminder-input";
 import { ParticipantsInput } from "./participants-input";
@@ -488,6 +490,35 @@ export function FieldInput({
         />
       );
     }
+    case "multiselectlookup":
+      return (
+        <LinkedRecordsInput
+          id={controlId}
+          field={field}
+          value={value}
+          onChange={onChange}
+          hideLabel={hideLabel}
+          disabled={common.isDisabled}
+          errorMessage={errorMessage}
+          recordService={recordService}
+          ownerNames={
+            lookupOwnerNames ?? Object.fromEntries(users.map((user) => [user.id, user.name]))
+          }
+        />
+      );
+    case "imageupload":
+    case "fileupload":
+      return (
+        <FilesInput
+          id={controlId}
+          field={field}
+          value={value}
+          onChange={onChange}
+          hideLabel={hideLabel}
+          disabled={common.isDisabled}
+          errorMessage={errorMessage}
+        />
+      );
     case "ownerlookup": {
       if (field.acceptsJsonArray) {
         const chosen = Array.isArray(value) ? value.map(String) : [];

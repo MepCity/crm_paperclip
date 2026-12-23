@@ -4,10 +4,16 @@ import {
   coordinateRange,
   type FieldDefinition,
   type FieldValue,
+  isFileField,
+  isSubform,
   isValidPhone,
   isValidWebsite,
+  recordFiles,
+  subformColumns,
+  subformRows,
 } from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
+import { isUploading } from "../files/uploading";
 import { normalizeFormValue, textValue } from "./form-model";
 
 export function validationEmptyMessage(label: string): string {
@@ -27,12 +33,14 @@ export type ValidationTexts = {
   empty: (label: string) => string;
   format: (label: string) => string;
   lookup: (label: string) => string;
+  uploading: (label: string) => string;
 };
 
 const ENGLISH_TEXTS: ValidationTexts = {
   empty: validationEmptyMessage,
   format: validationFormatMessage,
   lookup: validationLookupMessage,
+  uploading: (label) => `Wait until the files of ${label} are uploaded.`,
 };
 
 function textsFor(formatEmpty?: ((label: string) => string) | ValidationTexts): ValidationTexts {
@@ -75,6 +83,9 @@ function validateField(
   if (field.required && (normalized === null || isZeroDuration(normalized)))
     return texts.empty(label);
   if (normalized === null) return undefined;
+
+  if (isFileField(field) && recordFiles(normalized).some(isUploading))
+    return texts.uploading(label);
 
   // Typed text that was never matched to a record must not be dropped by the save.
   if (field.dataType === "lookup" && typeof normalized === "string") return texts.lookup(label);
@@ -145,6 +156,20 @@ export function validateRecordForm(
     const name = field.apiName;
     const message = validateField(field, values[name], resolveLabel(field), texts, saved?.[name]);
     if (message) errors[name] = message;
+    else if (isSubform(field) && !field.readOnly) {
+      const before = new Map(subformRows(saved?.[name]).map((row) => [row.id, row]));
+      for (const [index, row] of subformRows(normalizeFormValue(field, values[name])).entries())
+        for (const [column, text] of Object.entries(
+          validateRecordForm(
+            subformColumns(field),
+            row as Record<string, FieldValue>,
+            ({ label }) => label,
+            formatEmpty,
+            before.get(row.id) as Record<string, FieldValue> | undefined,
+          ),
+        ))
+          errors[`${name}[${index}].${column}`] = text;
+    }
   }
   // A repeat, and a reminder counted from the due date, mean nothing without that date.
   const due = fields.find((field) => field.apiName === "Due_Date" && !skippedField(field));

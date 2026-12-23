@@ -1,4 +1,5 @@
 import { userNameMap } from "@crm/core";
+import { readableQueueView } from "@crm/core/work-queues/types";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -97,7 +98,12 @@ export default async function WorkqueuePage({
           blueprintCount={jobs.length}
           made={made}
           ownerNames={Object.fromEntries(ownerNames)}
-          layout={{ view, views, preferences, ...(missing ? { missing } : {}) }}
+          layout={{
+            view: readableQueueView(view),
+            views: views.map(readableQueueView),
+            preferences,
+            ...(missing ? { missing } : {}),
+          }}
           sort={sort}
           page={page}
           period={period}

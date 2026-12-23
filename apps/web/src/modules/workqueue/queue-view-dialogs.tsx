@@ -4,19 +4,22 @@ import type { ViewSharing } from "@crm/core/records";
 import {
   HOME_QUEUE_VIEW,
   MAX_QUEUE_NAME,
+  type QueueLayoutType,
   type WorkQueue,
   type WorkQueueEntry,
   type WorkQueueView,
 } from "@crm/core/work-queues/types";
-import { useState } from "react";
+import { GripVertical } from "lucide-react";
+import { type DragEvent, useState } from "react";
 import { SharingFields } from "@/components/records/views/sharing-fields";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useToolPermission } from "@/lib/access/permissions";
-import { moved, queueRows, queueSections } from "./layout";
+import { dropped, moved, queueRows, shownSections } from "./layout";
 import { QueueDialog } from "./queue-dialog";
 import { useQueueLabel } from "./queue-row";
 import { QueueWindow, RowActions, SaveButtons, useFailureText, useSaving } from "./queue-window";
@@ -73,11 +76,18 @@ export function QueueViewDialog({
   );
 }
 
-/** Order, visibility, names and list views of the queues in one queue view. */
+/** Starts and ends a drag on the same kind of row; `at` is the row that is on the move. */
+interface Drag {
+  kind: string;
+  at: number;
+}
+
+/** The reader's layout, and the order, visibility, names and basis of the queues of one view. */
 export function CustomizeQueuesDialog({
   view,
   name,
   hidden,
+  layout: storedLayout,
   onSave,
   onClose,
 }: {
@@ -85,10 +95,12 @@ export function CustomizeQueuesDialog({
   name: string;
   /** Ids of the queues of this view that the reader hides. */
   hidden: readonly string[];
-  /** `queues` only when the view itself changed. */
+  layout: QueueLayoutType;
+  /** `queues` only when the view itself changed, `layout` only when the reader chose another. */
   onSave: (change: {
     hidden: readonly string[];
     queues?: readonly WorkQueueEntry[];
+    layout?: QueueLayoutType;
   }) => Promise<void>;
   onClose: () => void;
 }) {
@@ -98,10 +110,42 @@ export function CustomizeQueuesDialog({
   const saving = useSaving();
   const [queues, setQueues] = useState<readonly WorkQueueEntry[] | null>(null);
   const [off, setOff] = useState(hidden);
+  const [layout, setLayout] = useState(storedLayout);
   const [editing, setEditing] = useState<WorkQueue | null>(null);
-  const sections = queueSections(queueRows(queues ? { ...view, queues } : view));
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [before] = useState(() => JSON.stringify(queueRows(view).map((row) => row.entry)));
+  const sections = shownSections(queueRows(queues ? { ...view, queues } : view), layout);
   const store = (next: typeof sections) =>
     setQueues(next.flatMap((section) => section.rows.map((row) => row.entry)));
+  const reordered = queues !== null && JSON.stringify(queues) !== before;
+  const changed =
+    reordered ||
+    layout !== storedLayout ||
+    off.length !== hidden.length ||
+    off.some((id) => !hidden.includes(id));
+  /** The row can be picked up by its handle and dropped on a row of the same kind. */
+  const dragging = (kind: string, at: number, onDrop: (from: number) => void) =>
+    view.editable
+      ? {
+          draggable: true,
+          onDragStart: (event: DragEvent) => {
+            event.stopPropagation();
+            event.dataTransfer.effectAllowed = "move";
+            setDrag({ kind, at });
+          },
+          onDragEnd: () => setDrag(null),
+          onDragOver: (event: DragEvent) => {
+            if (drag?.kind === kind) event.preventDefault();
+          },
+          onDrop: (event: DragEvent) => {
+            if (drag?.kind !== kind) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (drag.at !== at) onDrop(drag.at);
+            setDrag(null);
+          },
+        }
+      : {};
   return (
     <QueueWindow
       title={t("modules.workqueue.queues.customizeTitle", { name })}
@@ -110,33 +154,59 @@ export function CustomizeQueuesDialog({
       footer={
         <SaveButtons
           pending={saving.pending}
+          disabled={!changed}
           onCancel={onClose}
           onSave={() =>
-            void saving.run(() => onSave({ hidden: off, ...(queues ? { queues } : {}) }))
+            void saving.run(() =>
+              onSave({
+                hidden: off,
+                ...(reordered && queues ? { queues } : {}),
+                ...(layout === storedLayout ? {} : { layout }),
+              }),
+            )
           }
         />
       }
     >
+      <RadioGroup
+        label={t("modules.workqueue.queues.layout")}
+        orientation="horizontal"
+        value={layout}
+        onChange={(value) => setLayout(value as QueueLayoutType)}
+        options={[
+          { value: "category", label: t("modules.workqueue.queues.layoutCategory") },
+          { value: "list", label: t("modules.workqueue.queues.layoutList") },
+        ]}
+      />
       <p className="text-sm text-text-muted">
         {view.editable ? null : `${t("modules.workqueue.queues.notYours")} `}
         {t("modules.workqueue.queues.customizeHint")}
       </p>
       {sections.length === 0 ? <p>{t("modules.workqueue.queues.noQueues")}</p> : null}
       {sections.map((section, at) => {
-        const sectionName = display.getModulePlural(section.module);
+        const sectionName = section.module ? display.getModulePlural(section.module) : name;
         return (
-          <section key={section.module} aria-label={sectionName}>
-            <div className="flex items-center border-b border-border">
-              <h3 className="font-semibold">{sectionName}</h3>
-              {view.editable ? (
-                <RowActions
-                  name={sectionName}
-                  first={at === 0}
-                  last={at === sections.length - 1}
-                  onMove={(by) => store(moved(sections, at, by))}
-                />
-              ) : null}
-            </div>
+          <section
+            key={section.module}
+            aria-label={sectionName}
+            {...(section.module
+              ? dragging("section", at, (from) => store(dropped(sections, from, at)))
+              : {})}
+          >
+            {section.module ? (
+              <div className="flex items-center border-b border-border">
+                {view.editable ? <DragHandle /> : null}
+                <h3 className="font-semibold">{sectionName}</h3>
+                {view.editable ? (
+                  <RowActions
+                    name={sectionName}
+                    first={at === 0}
+                    last={at === sections.length - 1}
+                    onMove={(by) => store(moved(sections, at, by))}
+                  />
+                ) : null}
+              </div>
+            ) : null}
             <ul>
               {section.rows.map((row, index) => {
                 const rowName = label(row);
@@ -144,7 +214,14 @@ export function CustomizeQueuesDialog({
                 const replaceRows = (rows: typeof section.rows) =>
                   store(sections.map((other) => (other === section ? { ...other, rows } : other)));
                 return (
-                  <li key={row.id} className="flex items-center gap-2 py-1">
+                  <li
+                    key={row.id}
+                    className="flex items-center gap-2 py-1"
+                    {...dragging(`rows ${section.module}`, index, (from) =>
+                      replaceRows(dropped(section.rows, from, index)),
+                    )}
+                  >
+                    {view.editable ? <DragHandle /> : null}
                     <label className="flex min-w-0 items-center gap-2">
                       <input
                         type="checkbox"
@@ -185,13 +262,13 @@ export function CustomizeQueuesDialog({
       {editing ? (
         <QueueDialog
           queue={editing}
-          sharing={view.sharing}
           onClose={() => setEditing(null)}
-          onSave={async (changed) => {
+          onSave={async ([edited]) => {
             const all = sections.flatMap((section) => section.rows.map((row) => row.entry));
-            setQueues(
-              all.map((entry) => ("id" in entry && entry.id === changed.id ? changed : entry)),
-            );
+            if (edited)
+              setQueues(
+                all.map((entry) => ("id" in entry && entry.id === edited.id ? edited : entry)),
+              );
             setEditing(null);
           }}
         />
@@ -199,6 +276,10 @@ export function CustomizeQueuesDialog({
     </QueueWindow>
   );
 }
+
+const DragHandle = () => (
+  <GripVertical aria-hidden className="size-4 shrink-0 cursor-grab text-text-muted" />
+);
 
 /** Every queue view the reader has: order and visibility are their own, the rest needs rights. */
 export function ManageQueueViewsDialog({

@@ -25,7 +25,7 @@ import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
 import { withStageChanges } from "./deals/stage-changes";
 import type { FixtureModuleStore } from "./hooks";
-import { bundleOf, hasModule, withMadeParents } from "./made/store";
+import { bundleOf, hasModule, madeModulesOf, withMadeParents } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
 import { settleScores } from "./scoring";
@@ -34,6 +34,12 @@ import type { FixtureStore } from "./store";
 const BASELINE_VERSION = "v1";
 export const fixtureMetadataBaselines = (): ModuleBaseline[] =>
   Object.keys(fixtureModules).map(moduleBaseline);
+/** What the modules an opened organization made started from, in menu order. */
+export const madeMetadataBaselines = (orgId: string): ModuleBaseline[] =>
+  madeModulesOf(loadedStore(orgId)?.made).map(([module]) => moduleBaseline(module));
+/** Whether an opened organization made this module and deleted it for good. */
+export const isDeletedModule = (orgId: string, module: string): boolean =>
+  loadedStore(orgId)?.made.get(module)?.deletedTime !== undefined;
 
 function moduleBaseline(module: string): ModuleBaseline {
   const bundle = bundleOf(module);

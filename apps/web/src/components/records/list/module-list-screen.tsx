@@ -59,9 +59,11 @@ import {
   type ListPresentation,
 } from "../presentations/presentation";
 import { SheetView } from "../presentations/sheet-view";
-import { SplitView } from "../presentations/split-view";
 import { TimelineView } from "../presentations/timeline-view";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
+import { SplitToolbar } from "../split/split-toolbar";
+import { SplitView } from "../split/split-view";
+import { SPLIT_PARAM } from "../split/use-split-views";
 import { ExportLauncher } from "../transfer/export-launcher";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
 import { CreateTasksDialog } from "./create-tasks-dialog";
@@ -278,8 +280,6 @@ export interface ModuleListScreenProps {
   currentUserId?: string;
   /** Working week and holidays of the organization, for the Timeline presentation. */
   workCalendar?: WorkCalendar;
-  /** The record page inside the list, for the Split presentation. */
-  renderRecord?: (recordId: string) => ReactNode;
 }
 
 function ListNotFound() {
@@ -309,7 +309,6 @@ export function ModuleListScreen({
   viewId: routeViewId,
   currentUserId,
   workCalendar,
-  renderRecord,
 }: ModuleListScreenProps) {
   const viewsQuery = useViews(config.module);
   // Choosing another default must not move the list the user is reading.
@@ -328,7 +327,7 @@ export function ModuleListScreen({
 
   return (
     // biome-ignore format: preserve line numbers
-    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} workCalendar={workCalendar} renderRecord={renderRecord} />
+    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} workCalendar={workCalendar} />
   );
 }
 
@@ -340,7 +339,6 @@ function ModuleListScreenLoaded({
   viewId,
   currentUserId,
   workCalendar,
-  renderRecord,
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
   const t = useUiTranslations();
@@ -378,8 +376,7 @@ function ModuleListScreenLoaded({
     fallback: config.defaultPresentation ?? "table",
     offered: config.presentations ?? LIST_PRESENTATIONS,
   });
-  // The record open beside the list; another page, order or filter opens its own first one.
-  const openRecord = presentation === "split" ? searchParams.get("record") : null;
+  const openSplit = presentation === "split" ? searchParams.get(SPLIT_PARAM) : null;
   const [filterOpen, setFilterOpen] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   // The address owns the applied filter, so reload, back and "back to list" restore it.
@@ -540,7 +537,6 @@ function ModuleListScreenLoaded({
       ...new Set([
         ...columnApiNames,
         ...(config.allDayField ? [config.allDayField] : []),
-        ...(presentation === "split" ? [config.linkField] : []),
         // What the mass update may offer depends on these.
         ...(dependencies?.map(({ parent }) => parent) ?? []),
       ]),
@@ -560,9 +556,7 @@ function ModuleListScreenLoaded({
     columnApiNames,
     config.allDayField,
     config.activityRibbon,
-    config.linkField,
     dependencies,
-    presentation,
     eligibleSortFields,
     listCriteria,
     searchState,
@@ -695,9 +689,9 @@ function ModuleListScreenLoaded({
     if (!listBasePath) return null;
     const params = searchParamsFromListState(searchState);
     if (requestedPresentation) params.set("presentation", presentation);
-    if (openRecord) params.set("record", openRecord);
+    if (openSplit) params.set(SPLIT_PARAM, openSplit);
     return withSearchParams(listBasePath, params);
-  }, [listBasePath, searchState, requestedPresentation, presentation, openRecord]);
+  }, [listBasePath, searchState, requestedPresentation, presentation, openSplit]);
 
   useEffect(() => {
     const pageData = list.data;
@@ -739,6 +733,7 @@ function ModuleListScreenLoaded({
     chosenView = null;
     const params = searchParamsFromListState(next);
     if (requestedPresentation) params.set("presentation", presentation);
+    if (openSplit) params.set(SPLIT_PARAM, openSplit);
     const href = withSearchParams(listBasePath, params);
     // The page reads the address in the browser. Staying on it needs no server round trip, during
     // which the rows of the previous filter, sort or page would still be there to click.
@@ -898,9 +893,10 @@ function ModuleListScreenLoaded({
   const perPage = listPage.perPage;
 
   const pageRecordIds = new Set(records.map((record) => record.id));
-  // A board shows records of every column, not of one page.
+  // A board shows records of every column and a split view those of every part, not of one page.
+  const manyPages = presentation === "board" || presentation === "split";
   const pageSelectedIds =
-    presentation === "board" ? selectedIds : selectedIds.filter((id) => pageRecordIds.has(id));
+    manyPages ? selectedIds : selectedIds.filter((id) => pageRecordIds.has(id));
   const selectionActive = pageSelectedIds.length > 0;
 
   function openDeleteDialog() {
@@ -915,7 +911,7 @@ function ModuleListScreenLoaded({
     try {
       await deleteRecords.mutateAsync(ids);
       setDeleteOpen(false);
-      const deletedAllOnPage = presentation !== "board" && ids.length === records.length;
+      const deletedAllOnPage = !manyPages && ids.length === records.length;
       clearSelection();
       if (deletedAllOnPage && page > 1) {
         navigate({ ...searchState, page: page - 1 });
@@ -1079,6 +1075,35 @@ function ModuleListScreenLoaded({
   const createLabel = isStandardCreate
     ? t("records.actions.create", { module: singularLabel })
     : config.createLabel;
+  const viewSettings = (
+    <ViewSettingsMenu
+      onManageColumns={() => setColumnsOpen(true)}
+      perPage={searchState.perPage}
+      onPerPageChange={changePerPage}
+      wrapText={wrapText}
+      onWrapTextChange={setWrapText}
+    />
+  );
+  /** What a board or split view needs to read the records of the list by itself. */
+  const scopedProps = {
+    linkField: config.linkField,
+    createLabel,
+    createHref: config.paths.create(orgSlug, config.module),
+    recordHref: (id: string) => config.paths.record(orgSlug, config.module, id),
+    onExit: () => changePresentation("table"),
+    orgSlug,
+    ownerNames,
+    viewId,
+    filters: listCriteria,
+    search: searchParams.get("search") ?? undefined,
+    sort: appliedSort ?? undefined,
+    conditions: {
+      ...(applied.activity ? { activityFilter: applied.activity } : {}),
+      ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
+      ...(applied.system ? { systemFilters: applied.system } : {}),
+      ...(applied.related ? { relatedModules: applied.related } : {}),
+    },
+  };
   const isStandardFilterTitle = config.filterTitle === `Filter ${config.pluralLabel} by`;
   const filterTitle = isStandardFilterTitle
     ? t("records.filter.filterBy", { plural: pluralLabel })
@@ -1200,7 +1225,7 @@ function ModuleListScreenLoaded({
         viewId={viewId}
         {...viewActions.actions}
       />
-      {selectionActive && ["table", "board", "split"].includes(presentation) ? (
+      {selectionActive && ["table", "board", "split", "sheet"].includes(presentation) ? (
         <SelectionBar
           onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
           selectedCount={pageSelectedIds.length}
@@ -1260,6 +1285,15 @@ function ModuleListScreenLoaded({
       )}
       {presentation === "board" ? (
         <div className="module-list-board-toolbar">{boardToolbar}</div>
+      ) : null}
+      {presentation === "split" ? (
+        <div className="module-list-board-toolbar">
+          <SplitToolbar
+            module={config.module}
+            fields={adaptedFields}
+            initialColumns={columnApiNames}
+          />
+        </div>
       ) : null}
       {quickCreateOpen
         ? config.quickCreate?.({
@@ -1426,25 +1460,9 @@ function ModuleListScreenLoaded({
           ) : presentation === "board" && moduleQuery.data ? (
             <BoardComponent
               metadata={{ ...moduleQuery.data, fields: adaptedFields }}
-              linkField={config.linkField}
-              createLabel={createLabel}
-              createHref={config.paths.create(orgSlug, config.module)}
-              recordHref={(id) => config.paths.record(orgSlug, config.module, id)}
-              selection={{ ids: selectedIds, onChange: setSelectedIds }}
-              onExit={() => changePresentation("table")}
-              orgSlug={orgSlug}
-              ownerNames={ownerNames}
-              viewId={viewId}
-              filters={listCriteria}
-              search={searchParams.get("search") ?? undefined}
-              sort={appliedSort ?? undefined}
+              {...scopedProps}
               perPage={searchState.perPage}
-              conditions={{
-                ...(applied.activity ? { activityFilter: applied.activity } : {}),
-                ...(applied.campaign ? { campaignFilter: applied.campaign } : {}),
-                ...(applied.system ? { systemFilters: applied.system } : {}),
-                ...(applied.related ? { relatedModules: applied.related } : {}),
-              }}
+              selection={{ ids: selectedIds, onChange: setSelectedIds }}
             />
           ) : presentation === "chart" ? (
             <ChartView
@@ -1491,26 +1509,25 @@ function ModuleListScreenLoaded({
               format={orgFormat}
               emptyMessage={emptyMessage}
               footer={footer}
+              selection={{ ids: pageSelectedIds, onChange: setSelectedIds }}
+              settings={viewSettings}
+              create={
+                allow.create
+                  ? {
+                      label: singularLabel,
+                      ...(config.quickCreate
+                        ? { onPress: () => setQuickCreateOpen(true) }
+                        : { href: config.paths.create(orgSlug, config.module) }),
+                    }
+                  : undefined
+              }
             />
-          ) : presentation === "split" ? (
+          ) : presentation === "split" && moduleQuery.data ? (
             <SplitView
-              label={pluralLabel}
-              columns={columns}
-              records={records}
-              linkField={config.linkField}
-              openId={openRecord}
-              onOpen={(id) => {
-                const params = new URLSearchParams(window.location.search);
-                params.set("record", id);
-                window.history.pushState(null, "", withSearchParams(listBasePath, params));
-              }}
-              renderRecord={(id) => renderRecord?.(id)}
-              selectedIds={pageSelectedIds}
-              onSelectedIdsChange={setSelectedIds}
-              ownerNames={ownerNames}
-              format={orgFormat}
-              emptyMessage={emptyMessage}
-              footer={footer}
+              {...scopedProps}
+              metadata={{ ...moduleQuery.data, fields: adaptedFields }}
+              columns={columnApiNames}
+              selection={{ ids: selectedIds, onChange: setSelectedIds }}
             />
           ) : (
             <RecordTable
@@ -1572,15 +1589,7 @@ function ModuleListScreenLoaded({
                   </div>
                 ) : undefined
               }
-              settings={
-                <ViewSettingsMenu
-                  onManageColumns={() => setColumnsOpen(true)}
-                  perPage={searchState.perPage}
-                  onPerPageChange={changePerPage}
-                  wrapText={wrapText}
-                  onWrapTextChange={setWrapText}
-                />
-              }
+              settings={viewSettings}
               ownerNames={ownerNames}
               format={orgFormat}
               footer={footer}

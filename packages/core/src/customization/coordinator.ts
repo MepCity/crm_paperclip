@@ -1,11 +1,12 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
 import { ConflictError, ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
-import type { RecordData, RecordWriteOptions } from "../records/contract";
+import type { FieldDefinition, RecordData, RecordWriteOptions } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { validateCriteria } from "../records/fixture/query";
 import { assertUniqueFieldValues } from "../records/fixture/unique";
 import { PIPELINE_FIELD_ID } from "../records/pipelines";
-import { MAX_ROLLUP_CRITERIA, rollupFits } from "../records/rollup";
+import { MAX_ROLLUP_CRITERIA, rollupFits, rollupSource } from "../records/rollup";
+import { subformColumns, subformRows } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
 import type { InMemoryCustomizationAdapter } from "./memory";
 import { type RefusalKey, refusal } from "./refusals";
@@ -26,17 +27,20 @@ export interface SchemaRecordSource {
   usedBy?(apiName: string): readonly string[];
 }
 
+/** A field of the module, or a column of a subform, which has no identity of its own. */
+type StoredField = FieldDefinition & { id?: string };
+
 /**
  * Stored values must stay valid under changed constraints. `required` is no such constraint: it
  * binds later saves, so records without a value do not block it.
  */
 function assertStoredValuesFit(
-  before: EffectiveModuleDefinition,
-  after: EffectiveModuleDefinition,
+  before: { fields: readonly StoredField[] },
+  after: { fields: readonly StoredField[] },
   rows: readonly RecordData[],
 ): void {
   for (const field of after.fields) {
-    const previous = before.fields.find((candidate) => candidate.id === field.id);
+    const previous = before.fields.find((candidate) => candidate.apiName === field.apiName);
     const valuesOf = (record: RecordData) => {
       const value = record.fields[field.apiName];
       return Array.isArray(value) ? value : [value];
@@ -44,6 +48,25 @@ function assertStoredValuesFit(
     const refuse = (message: string, code: RefusalKey, values?: Record<string, string>): never => {
       throw refusal(field.apiName, message, code, values);
     };
+    if (field.subform && previous?.subform && field.subform !== previous.subform) {
+      const [old, next] = [subformColumns(previous), subformColumns(field)];
+      for (const column of next) {
+        const was = old.find((candidate) => candidate.apiName === column.apiName);
+        if (
+          was &&
+          (was.dataType !== column.dataType ||
+            was.lookup?.module !== column.lookup?.module ||
+            was.readOnly !== column.readOnly)
+        )
+          refuse("The type of a column is fixed.", "subformColumnType", { field: column.label });
+      }
+      // The rows hold no value of a column that is new or worked out.
+      const kept = next.filter((column) => old.some(({ apiName }) => apiName === column.apiName));
+      const cells = rows.flatMap((row) =>
+        subformRows(row.fields[field.apiName]).map((fields) => ({ id: row.id, fields })),
+      );
+      if (cells.length) assertStoredValuesFit({ fields: old }, { fields: kept }, cells);
+    }
     if (field.maxLength !== undefined && field.maxLength !== previous?.maxLength) {
       const limit = field.maxLength;
       if (rows.some((row) => valuesOf(row).some((v) => typeof v === "string" && v.length > limit)))
@@ -68,7 +91,7 @@ function assertStoredValuesFit(
     }
   }
   for (const field of after.fields) {
-    if (!field.unique || before.fields.find((f) => f.id === field.id)?.unique) continue;
+    if (!field.unique || before.fields.find((f) => f.apiName === field.apiName)?.unique) continue;
     try {
       assertUniqueFieldValues([field], rows);
     } catch (error) {
@@ -152,7 +175,7 @@ export class InMemorySchemaCoordinator {
           if (criteriaRows(rollup.criteria).length > MAX_ROLLUP_CRITERIA) throw new Error();
           validateCriteria(
             rollup.criteria,
-            new Map(children.map((child) => [child.apiName, child])),
+            new Map(rollupSource(rollup, children).map((child) => [child.apiName, child])),
           );
         } catch {
           throw refusal("rollup", "Unusable conditions.", "rollupCriteria", { field: field.label });

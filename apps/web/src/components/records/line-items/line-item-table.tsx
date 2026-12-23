@@ -1,6 +1,7 @@
 "use client";
 
 import { formatNumberInput } from "@crm/core/format";
+import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -9,6 +10,8 @@ import { formatMoney } from "./money";
 import "./line-items.css";
 
 export interface LineItemTableProps {
+  /** The document the lines belong to. */
+  module?: string;
   title: string;
   /** Lists the document discount before the tax in the totals. */
   discountFirst?: boolean;
@@ -26,16 +29,23 @@ export interface LineItemTableProps {
 const num = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 /** Read-only variant for detail pages. Server values are shown as stored. */
-export function LineItemTable({ title, items, totals, discountFirst = false }: LineItemTableProps) {
+export function LineItemTable({
+  module = "",
+  title,
+  items,
+  totals,
+  discountFirst = false,
+}: LineItemTableProps) {
   const format = useFormat();
   // Documents are kept in the home currency (ADR 0016 §5).
   const unit = `(${currencySymbol(format)})`;
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
+  const textOf = (field: string, key: MessageKey) => adapter.getFieldText(module, field, key);
   const taxRow = (
     <div key="tax">
       <dt>
-        {t("records.print.tax")} {unit}
+        {textOf("Tax", "records.print.tax")} {unit}
       </dt>
       <dd data-total="tax">{formatMoney(num(totals.Tax) ?? 0, format)}</dd>
     </div>
@@ -43,7 +53,7 @@ export function LineItemTable({ title, items, totals, discountFirst = false }: L
   const discountRow = (
     <div key="discount">
       <dt>
-        {t("records.print.discount")} {unit}
+        {textOf("Discount", "records.print.discount")} {unit}
       </dt>
       <dd data-total="discount">{formatMoney(num(totals.Discount) ?? 0, format)}</dd>
     </div>
@@ -51,7 +61,10 @@ export function LineItemTable({ title, items, totals, discountFirst = false }: L
   return (
     <div className="line-items line-items--readonly" data-testid="line-item-table">
       <div className="line-items__scroll">
-        <table className="line-items__table" aria-label={adapter.getLayoutSectionLabel("", title)}>
+        <table
+          className="line-items__table"
+          aria-label={adapter.getLayoutSectionLabel(module, title)}
+        >
           <thead>
             <tr>
               <th className="line-items__col-serial">{t("recordUi.lineItems.serialNumber")}</th>
@@ -101,20 +114,20 @@ export function LineItemTable({ title, items, totals, discountFirst = false }: L
       <dl className="line-items__totals" aria-label={t("recordUi.lineItems.totals")}>
         <div>
           <dt>
-            {t("records.print.subTotal")} {unit}
+            {textOf("Sub_Total", "records.print.subTotal")} {unit}
           </dt>
           <dd data-total="sub">{formatMoney(num(totals.Sub_Total), format)}</dd>
         </div>
         {discountFirst ? [discountRow, taxRow] : [taxRow, discountRow]}
         <div>
           <dt>
-            {t("records.print.adjustment")} {unit}
+            {textOf("Adjustment", "records.print.adjustment")} {unit}
           </dt>
           <dd data-total="adjustment">{formatMoney(num(totals.Adjustment) ?? 0, format)}</dd>
         </div>
         <div className="line-items__grand">
           <dt>
-            {t("records.print.grandTotal")} {unit}
+            {textOf("Grand_Total", "records.print.grandTotal")} {unit}
           </dt>
           <dd data-total="grand">{formatMoney(num(totals.Grand_Total), format)}</dd>
         </div>

@@ -289,7 +289,10 @@
     "openLookup": "Open {label} lookup",
     "dateOf": "{label} date",
     "timeOf": "{label} time",
-    "currencyExpression": "Enter an arithmetic expression to calculate the amount automatically."
+    "currencyExpression": "Enter an arithmetic expression to calculate the amount automatically.",
+    "addLinks": "Add {label}",
+    "removeLink": "Remove {name}",
+    "noAccess": "No access"
   },
   "picker": {
     "choose": "Choose {module}",
@@ -410,6 +413,13 @@
       "moved": "Moved in the blueprint {blueprint}: {from} → {to}",
       "completed": "Completed the blueprint {blueprint} at {to}",
       "left": "Left the blueprint {blueprint}"
+    },
+    "rowsChanged": "{field}: {changes}",
+    "rows": {
+      "added": "row {row} added",
+      "removed": "row {row} deleted",
+      "changed": "row {row} changed",
+      "moved": "row {row} moved"
     }
   },
   "cards": {
@@ -420,5 +430,34 @@
   "validation": {
     "invalidValue": "Please enter a valid {field}.",
     "chooseExistingRecord": "Choose an existing record for {field}."
+  },
+  "subform": {
+    "number": "S.No.",
+    "cell": "{field}, row {n}",
+    "moveUp": "Move row {n} up",
+    "moveDown": "Move row {n} down",
+    "cloneRow": "Clone row {n}",
+    "removeRow": "Delete row {n}",
+    "addRow": "Add row",
+    "addMany": "Add {field}",
+    "full": "This list holds at most {max} rows.",
+    "rows": "Rows: {count}"
+  },
+  "files": {
+    "addImage": "Add Image",
+    "addFile": "Upload File",
+    "addTo": "Add to {label}",
+    "uploading": "{name} ({percent}%)",
+    "remove": "Remove {name}",
+    "earlier": "Move {name} forward",
+    "later": "Move {name} back",
+    "open": "Open {name}",
+    "download": "Download",
+    "downloadNamed": "Download {name}",
+    "failed": "The file could not be transferred.",
+    "tooLarge": "Each file can be up to {max} MB.",
+    "imagesOnly": "Choose a JPG, PNG or GIF image.",
+    "limit": "This field holds at most {max} files.",
+    "wait": "Wait until the files of {field} are uploaded."
   }
 }

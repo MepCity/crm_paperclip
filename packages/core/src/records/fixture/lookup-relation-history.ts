@@ -1,12 +1,20 @@
 import { activityRules } from "../activities";
 import type { FieldValue, RecordData } from "../contract";
 import type { HistoryEventKind, RecordHistoryEvent } from "../history";
+import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import type { FixtureModuleStore } from "./hooks";
 import type { FixtureModuleBundle } from "./registry";
 
 /** Modules whose links already reach their parents' timelines in their own way. */
 const OWN_PARENT_HISTORY = new Set(["Notes", "Attachments"]);
 
+/** The records of `module` that a lookup or a multi-select lookup names. */
+function targetIds(value: FieldValue | undefined, module: string): readonly string[] {
+  const ids = Array.isArray(value)
+    ? linkedRefs(value).map((ref) => targetId(ref, module))
+    : [targetId(value, module)];
+  return ids.filter((id) => id !== null);
+}
 function targetId(value: FieldValue | undefined, module: string): string | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const ref = value as { module?: unknown; id?: unknown };
@@ -42,13 +50,13 @@ export function lookupRelationHistory(
     const next: RecordData | undefined = after.get(module)?.records.get(event.subject.recordId);
     if (event.mechanism === "convert" && old) continue;
     for (const field of bundle.metadata.fields) {
-      const target = field.dataType === "lookup" ? field.lookup?.module : undefined;
+      const target =
+        field.dataType === "lookup" || isMultiLookup(field) ? field.lookup?.module : undefined;
       if (!target) continue;
       const targetBundle = bundles[target];
       if (!targetBundle || targetBundle.childModule || targetBundle.readOnly) continue;
-      const was = old ? targetId(old.fields[field.apiName], target) : null;
-      const now = next ? targetId(next.fields[field.apiName], target) : null;
-      if (was === now) continue;
+      const was = old ? targetIds(old.fields[field.apiName], target) : [];
+      const now = next ? targetIds(next.fields[field.apiName], target) : [];
       const append = (parentId: string, kind: HistoryEventKind) => {
         // A record never appears on its own timeline as related to itself.
         if (target === module && parentId === event.subject.recordId) return;
@@ -67,8 +75,8 @@ export function lookupRelationHistory(
           payload: { field: field.apiName },
         });
       };
-      if (was) append(was, "related_record_removed");
-      if (now) append(now, "related_record_added");
+      for (const id of was) if (!now.includes(id)) append(id, "related_record_removed");
+      for (const id of now) if (!was.includes(id)) append(id, "related_record_added");
     }
   }
   return events;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
@@ -368,6 +368,67 @@ describe("FieldsScreen", () => {
         rollup: { module: "Deals", field: "Account_Name", function: "sum", aggregate: "Tutar" },
       });
     });
+
+    it("lays out a subform in Turkish, standard or with fixed rows", async () => {
+      const fetchMock = vi.fn(async () => Response.json({ revision: "r2" }));
+      vi.stubGlobal("fetch", fetchMock);
+      const user = userEvent.setup();
+      const sent = () => {
+        const [, init] = fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit];
+        return JSON.parse(String(init.body)).command.field;
+      };
+      const open = async () => {
+        await user.click(screen.getByRole("button", { name: /Alan.*Düzenle/ }));
+        await user.selectOptions(screen.getByLabelText("Veri türü"), "Alt Form");
+      };
+      const save = () => user.click(screen.getByRole("button", { name: "Kaydet" }));
+      const inside = (name: string) => within(screen.getByRole("group", { name }));
+      render(
+        <LanguageProvider language="tr">
+          <FieldsScreen
+            {...{ orgSlug: "o", module: "Accounts", rows: editRows }}
+            editor={{ ...editor, layout: { ...editor.layout } }}
+          />
+        </LanguageProvider>,
+      );
+      await open();
+      await user.type(screen.getAllByLabelText("Alan etiketi")[0] as HTMLElement, "İşler");
+      await save();
+      expect(screen.getByRole("alert").textContent).toBe("1: Alan etiketi girin.");
+      await user.type(inside("Alan 1").getByLabelText("Alan etiketi"), "Görev");
+      await user.click(inside("Görev").getByLabelText("Zorunlu"));
+      await user.click(screen.getByRole("button", { name: "Alan ekle" }));
+      await user.type(inside("Alan 2").getByLabelText("Alan etiketi"), "Müşteri");
+      await user.selectOptions(
+        inside("Müşteri").getByLabelText("Veri türü"),
+        "Arama (Kayıt Bağlantısı)",
+      );
+      await user.selectOptions(screen.getByLabelText("Birden çok satırı şununla ekle"), "Müşteri");
+      await save();
+      expect(sent()).toMatchObject({
+        ...{ apiName: "Isler", dataType: "subform" },
+        subform: {
+          ...{ type: "standard", maxRows: 25, bulkAdd: "Musteri" },
+          columns: [{ apiName: "Gorev", required: true }, { apiName: "Musteri" }],
+        },
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await open();
+      await user.type(screen.getAllByLabelText("Alan etiketi")[0] as HTMLElement, "Plan");
+      await user.click(screen.getByLabelText("Her kayıtta doldurulacak aynı satırlar bulunur"));
+      await user.type(inside("Alan 1").getByLabelText("Alan etiketi"), "Dönem");
+      await user.type(screen.getByLabelText("Seçenek 1"), "Bir");
+      await user.type(screen.getByLabelText("Seçenek 2"), "İki");
+      await user.selectOptions(screen.getByLabelText("Dönem, 1. satır"), "İki");
+      await user.click(screen.getByRole("button", { name: /^Alan 2.*Satır/ }));
+      await user.type(inside("Alan 2").getByLabelText("Alan etiketi"), "Hedef");
+      await save();
+      expect(sent().subform).toMatchObject({
+        ...{ type: "fixed", maxRows: 1 },
+        columns: [{ apiName: "Donem", given: true }, { apiName: "Hedef" }],
+        rows: [{ values: { Donem: "İki" } }],
+      });
+    }, 20_000);
 
     it("warns what a deletion does, keeps the dialog on a refusal and restores", async () => {
       const refused = {

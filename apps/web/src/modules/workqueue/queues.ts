@@ -34,7 +34,7 @@ export const queueDefinitions = [
   {
     id: "tasks",
     section: "My Open Activity",
-    label: english.modules.workqueue.tasks,
+    label: english.metadata.modules.Tasks.plural,
     module: "Tasks",
     view: "my-open-tasks",
     linkField: "Subject",
@@ -42,7 +42,7 @@ export const queueDefinitions = [
   {
     id: "meetings",
     section: "My Open Activity",
-    label: english.modules.workqueue.meetings,
+    label: english.metadata.modules.Meetings.plural,
     module: "Events",
     view: "all-meetings",
     linkField: "Event_Title",
@@ -50,7 +50,7 @@ export const queueDefinitions = [
   {
     id: "calls",
     section: "My Open Activity",
-    label: english.modules.workqueue.calls,
+    label: english.metadata.modules.Calls.plural,
     module: "Calls",
     view: "my-calls",
     linkField: "Subject",

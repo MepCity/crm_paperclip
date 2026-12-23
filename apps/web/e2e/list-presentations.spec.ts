@@ -30,8 +30,16 @@ test("a list keeps its presentation through a reload and the way back from a rec
   await expect(page.getByRole("region", { name: "Campaigns timeline" })).toBeVisible();
 
   await tile("Split").click();
-  await page.locator("[data-part=split] section li button").nth(1).click();
-  await expect(page).toHaveURL(/record=\d+/);
+  const form = page.getByRole("dialog", { name: "Create Split View" });
+  await form.getByRole("textbox", { name: "Name" }).fill("By status");
+  await form.getByRole("combobox", { name: "Split By" }).selectOption({ label: "Status" });
+  await form.getByRole("button", { name: "Divisions" }).click();
+  await page.locator("[role=option]").nth(0).click();
+  await page.locator("[role=option]").nth(1).click();
+  await page.keyboard.press("Escape");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/split=[\w-]+/);
+  await expect(page.locator("[data-part=split] > section")).toHaveCount(2);
 
   // Without anything in the address the last choice in this module decides.
   await page.goto(moduleListDefaultPath(org.slug, "Campaigns"));
