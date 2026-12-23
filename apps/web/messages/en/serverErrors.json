@@ -432,6 +432,13 @@
     "passwordResetOwner": "Nobody else can reset the password of the organization owner.",
     "passwordResetHigher": "This person has more rights than you.",
     "passwordResetElsewhere": "This account is also used outside this organization, so its password cannot be reset from here.",
-    "passwordResetTooMany": "Too many reset links were created. Try again in an hour."
+    "passwordResetTooMany": "Too many reset links were created. Try again in an hour.",
+    "rightsBeyondOwn": "This would give more rights than you have yourself.",
+    "personHasMoreRights": "This person has more rights than you, or a role outside yours.",
+    "roleOutsideOwn": "You can only use your own role and the roles below it.",
+    "profileHasMoreRights": "This profile has more rights than you.",
+    "ownAccessUnchangeable": "You cannot change your own profile or role.",
+    "invitationInviterLost": "Whoever invited you may not give these rights any more. Ask for a new invitation.",
+    "lastAdministrator": "An organization must have an Administrator."
   }
 }

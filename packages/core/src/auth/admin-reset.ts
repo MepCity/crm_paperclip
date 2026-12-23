@@ -1,9 +1,6 @@
 import { schema } from "@crm/db";
 import { and, count, eq, gt, isNull, lt, ne } from "drizzle-orm";
-import { buildAccessSnapshot } from "../access/evaluate";
-import { descendantRoleIds } from "../access/groups";
-import { loadAccessData } from "../access/store";
-import type { AccessSnapshot } from "../access/types";
+import { actorIn, loadAccessState, personWithin } from "../access/rank";
 import { recordSettingChanges } from "../audit-log/record-settings";
 import { getDb } from "../database";
 import {
@@ -32,21 +29,6 @@ export const ADMIN_RESET_LIMITS = { person: 3, administrator: 10 } as const;
 
 const links = schema.passwordResetLinks;
 const open = () => and(isNull(links.usedAt), isNull(links.revokedAt));
-
-/** Whether the target holds any right in this organization that the actor lacks. */
-function ranksHigher(target: AccessSnapshot, actor: AccessSnapshot, roles: Roles): boolean {
-  if (actor.profileKind === "administrator") return false;
-  if (target.profileKind === "administrator") return true;
-  const own = actor.permissions.admin as Record<string, unknown>;
-  for (const [key, value] of Object.entries(target.permissions.admin)) {
-    const mine = own[key];
-    if (Array.isArray(value)) {
-      if (value.some((module) => !Array.isArray(mine) || !mine.includes(module))) return true;
-    } else if (value === true && mine !== true) return true;
-  }
-  return descendantRoleIds(roles, target.roleId).has(actor.roleId);
-}
-type Roles = Parameters<typeof descendantRoleIds>[0];
 
 /**
  * Throws unless `ctx.userId` may give this person a link right now. Both rows it depends on are
@@ -85,9 +67,8 @@ async function assertMayReset(tx: Transaction, ctx: OrgContext, userId: string) 
         "Nobody else can reset the password of the organization owner.",
       ),
     );
-  const actor = await loadAccessData(tx, ctx.orgId, ctx.userId);
-  const target = await loadAccessData(tx, ctx.orgId, userId);
-  if (ranksHigher(buildAccessSnapshot(target), buildAccessSnapshot(actor), actor.roles))
+  const state = await loadAccessState(tx, ctx.orgId);
+  if (!personWithin(actorIn(state, ctx.userId), state, userId))
     throw new ForbiddenError(
       errorText("passwordResetHigher", "This person has more rights than you."),
     );

@@ -3,6 +3,7 @@ import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   ConflictError,
+  errorText,
   ForbiddenError,
   NotFoundError,
   parseInput,
@@ -24,6 +25,20 @@ import {
 import { getAccessSnapshot } from "./context";
 import { assertGroupGraph, descendantRoleIds } from "./groups";
 import { assertOwnModules } from "./made-modules";
+import {
+  type AccessState,
+  type Actor,
+  assertMayShare,
+  assertNotOwnAccess,
+  assertPersonWithin,
+  assertProfileWithin,
+  assertRoleBelow,
+  assertRoleWithin,
+  type GrantableAccess,
+  grantableIn,
+  loadAccessState,
+  withinOwnRights,
+} from "./rank";
 import { bumpAccessVersion } from "./seed";
 import {
   DEFAULT_ACCESS_VALUES,
@@ -115,12 +130,23 @@ async function read<T>(ctx: OrgContext, work: (tx: Transaction) => Promise<T>): 
   return withOrg(ctx, work);
 }
 
-/** Admin write: gate, lock the organisation, run, bump `access_versions` in the same transaction. */
-async function write<T>(ctx: OrgContext, work: (tx: Transaction) => Promise<T>): Promise<T> {
+/**
+ * Admin write: gate, lock the organisation, run, bump `access_versions` in the same transaction.
+ * A change that gives anybody more than the caller holds is refused, whatever it consists of.
+ */
+async function write<T>(
+  ctx: OrgContext,
+  work: (tx: Transaction, actor: Actor, state: AccessState) => Promise<T>,
+): Promise<T> {
   await requireUserManagement(ctx);
   return withOrg(ctx, async (tx) => {
     await lockOrganization(tx, ctx.orgId);
-    const result = await work(tx);
+    const result = await withinOwnRights(tx, ctx, (actor, state) => {
+      // The gate above may have read a cached snapshot.
+      if (!actor.administrator && !actor.snapshot.permissions.admin.userManagement)
+        throw new ForbiddenError(undefined, "permission_denied");
+      return work(tx, actor, state);
+    });
     await bumpAccessVersion(tx, ctx.orgId);
     return result;
   });
@@ -276,11 +302,12 @@ export async function updateProfile(
   input: { profileId: string; name?: string; description?: string; permissions?: unknown },
 ): Promise<ProfileDetail> {
   const values = parseInput(updateProfileInput, input);
-  return write(ctx, async (tx) => {
+  return write(ctx, async (tx, actor, state) => {
     const row = await loadProfile(tx, ctx.orgId, values.profileId);
     if (row.kind === "administrator") {
       throw new ConflictError("The Administrator profile cannot be edited. Clone it instead.");
     }
+    assertProfileWithin(actor, state, row.id);
     const patch: Partial<typeof schema.accessProfiles.$inferInsert> = audit(ctx);
     if (
       row.kind === "standard" &&
@@ -338,9 +365,10 @@ export async function deleteProfile(
     z.object({ profileId: uuid, replacementProfileId: uuid.optional() }),
     input,
   );
-  await write(ctx, async (tx) => {
+  await write(ctx, async (tx, actor, state) => {
     const row = await loadProfile(tx, ctx.orgId, values.profileId);
     if (row.kind !== "custom") throw new ConflictError("System profiles cannot be deleted.");
+    assertProfileWithin(actor, state, row.id);
     const users = (await profileCounts(tx, ctx.orgId)).get(row.id) ?? 0;
     const [inviteRow] = await tx
       .select({ total: count() })
@@ -453,11 +481,12 @@ export async function putFieldPermissions(
     }
   }
   if (errors.length) throw new ValidationError({ fields: errors });
-  return write(ctx, async (tx) => {
+  return write(ctx, async (tx, actor, state) => {
     const profile = await loadProfile(tx, ctx.orgId, values.profileId);
     if (profile.kind === "administrator") {
       throw new ConflictError("Field permissions of the Administrator profile cannot be changed.");
     }
+    assertProfileWithin(actor, state, profile.id);
     await tx
       .delete(schema.accessFieldPermissions)
       .where(
@@ -590,8 +619,9 @@ export async function createRole(
   input: { name: string; parentRoleId: string; shareWithPeers?: boolean; description?: string },
 ): Promise<RoleNode> {
   const values = parseInput(createRoleInput, input);
-  return write(ctx, async (tx) => {
+  return write(ctx, async (tx, actor, state) => {
     await loadRole(tx, ctx.orgId, values.parentRoleId);
+    assertRoleWithin(actor, state.roles, values.parentRoleId);
     const [row] = await uniqueName("name", () =>
       tx
         .insert(schema.accessRoles)
@@ -619,19 +649,6 @@ const updateRoleInput = z.object({
   description: z.string().trim().max(500).optional(),
 });
 
-async function allRoles(tx: Transaction, orgId: string) {
-  const rows = await tx
-    .select()
-    .from(schema.accessRoles)
-    .where(eq(schema.accessRoles.organizationId, orgId));
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    parentRoleId: r.parentRoleId,
-    shareWithPeers: r.shareWithPeers,
-  }));
-}
-
 export async function updateRole(
   ctx: OrgContext,
   input: {
@@ -643,8 +660,9 @@ export async function updateRole(
   },
 ): Promise<RoleNode> {
   const values = parseInput(updateRoleInput, input);
-  return write(ctx, async (tx) => {
+  return write(ctx, async (tx, actor, state) => {
     const row = await loadRole(tx, ctx.orgId, values.roleId);
+    assertRoleBelow(actor, state.roles, row.id);
     const patch: Partial<typeof schema.accessRoles.$inferInsert> = audit(ctx);
     if (values.name !== undefined) patch.name = values.name;
     if (values.description !== undefined) patch.description = values.description;
@@ -652,7 +670,8 @@ export async function updateRole(
     if (values.parentRoleId !== undefined && values.parentRoleId !== row.parentRoleId) {
       if (row.parentRoleId === null) throw new ConflictError("The top role cannot be moved.");
       await loadRole(tx, ctx.orgId, values.parentRoleId);
-      const descendants = descendantRoleIds(await allRoles(tx, ctx.orgId), row.id);
+      assertRoleWithin(actor, state.roles, values.parentRoleId);
+      const descendants = descendantRoleIds(state.roles, row.id);
       if (values.parentRoleId === row.id || descendants.has(values.parentRoleId)) {
         throw new ValidationError({
           parentRoleId: ["A role cannot report to itself or its subordinates."],
@@ -683,14 +702,16 @@ export async function deleteRole(
   input: { roleId: string; transferRoleId: string },
 ): Promise<void> {
   const values = parseInput(z.object({ roleId: uuid, transferRoleId: uuid }), input);
-  await write(ctx, async (tx) => {
+  await write(ctx, async (tx, actor, state) => {
     const row = await loadRole(tx, ctx.orgId, values.roleId);
     if (row.parentRoleId === null) throw new ConflictError("The top role cannot be deleted.");
+    assertRoleBelow(actor, state.roles, row.id);
     if (values.transferRoleId === row.id) {
       throw new ValidationError({ transferRoleId: ["Choose a different role."] });
     }
     await loadRole(tx, ctx.orgId, values.transferRoleId);
-    if (descendantRoleIds(await allRoles(tx, ctx.orgId), row.id).has(values.transferRoleId)) {
+    assertRoleWithin(actor, state.roles, values.transferRoleId);
+    if (descendantRoleIds(state.roles, row.id).has(values.transferRoleId)) {
       throw new ValidationError({ transferRoleId: ["Choose a role that is not a subordinate."] });
     }
     const org = { organizationId: ctx.orgId };
@@ -1173,7 +1194,7 @@ export async function createSharingRule(
 ): Promise<SharingRuleDetail> {
   const values = parseInput(ruleBody, input);
   await assertOwnModules(ctx, [values.module]);
-  return write(ctx, async (tx) => {
+  return write(ctx, async (tx, actor, state) => {
     const [existing] = await tx
       .select({ total: count() })
       .from(schema.accessSharingRules)
@@ -1192,6 +1213,7 @@ export async function createSharingRule(
     }
     await assertSubject(tx, ctx.orgId, values.sourceKind, values.sourceId, "sourceId");
     await assertSubject(tx, ctx.orgId, values.targetKind, values.targetId, "targetId");
+    assertMayShare(actor, state.roles, values);
     const [row] = await tx
       .insert(schema.accessSharingRules)
       .values({
@@ -1214,7 +1236,7 @@ export async function updateSharingRule(
   const id = parseInput(uuid, ruleId);
   const values = parseInput(ruleBody, input);
   await assertOwnModules(ctx, [values.module]);
-  return write(ctx, async (tx) => {
+  return write(ctx, async (tx, actor, state) => {
     const [current] = await tx
       .select()
       .from(schema.accessSharingRules)
@@ -1230,6 +1252,7 @@ export async function updateSharingRule(
     }
     await assertSubject(tx, ctx.orgId, values.sourceKind, values.sourceId, "sourceId");
     await assertSubject(tx, ctx.orgId, values.targetKind, values.targetId, "targetId");
+    assertMayShare(actor, state.roles, values);
     const [row] = await tx
       .update(schema.accessSharingRules)
       .set({ ...values, ...audit(ctx) })
@@ -1305,6 +1328,11 @@ export async function listMemberAccess(ctx: OrgContext): Promise<MemberAccessRow
   });
 }
 
+/** What the caller may hand out and whom they may change; null for administrators. */
+export async function getGrantableAccess(ctx: OrgContext): Promise<GrantableAccess> {
+  return read(ctx, async (tx) => grantableIn(await loadAccessState(tx, ctx.orgId), ctx.userId));
+}
+
 const assignInput = z.object({ userId: uuid, profileId: uuid.optional(), roleId: uuid.optional() });
 
 /**
@@ -1316,13 +1344,15 @@ export async function setMemberAccess(
   input: { userId: string; profileId?: string; roleId?: string },
 ): Promise<MemberAccessRow> {
   const values = parseInput(assignInput, input);
-  await write(ctx, async (tx) => {
+  await write(ctx, async (tx, actor, state) => {
     const [org] = await tx
       .select({ owner: schema.organizations.ownerUserId })
       .from(schema.organizations)
       .where(eq(schema.organizations.id, ctx.orgId));
     if (org?.owner === values.userId) {
-      throw new ConflictError("The organization owner cannot be changed.");
+      throw new ConflictError(
+        errorText("ownerUnchangeable", "The organization owner cannot be changed."),
+      );
     }
     const [current] = await tx
       .select()
@@ -1334,6 +1364,8 @@ export async function setMemberAccess(
         ),
       );
     if (!current) throw new NotFoundError();
+    assertNotOwnAccess(actor, values.userId);
+    assertPersonWithin(actor, state, values.userId);
     const patch: { profileId?: string; roleId?: string } = {};
     let legacy: "admin" | "member" | undefined;
     if (values.profileId && values.profileId !== current.profileId) {
@@ -1343,6 +1375,7 @@ export async function setMemberAccess(
     }
     if (values.roleId && values.roleId !== current.roleId) {
       await loadRole(tx, ctx.orgId, values.roleId);
+      assertRoleWithin(actor, state.roles, values.roleId);
       patch.roleId = values.roleId;
     }
     if (Object.keys(patch).length === 0) return;
@@ -1382,7 +1415,9 @@ export async function setMemberAccess(
           ),
         );
       if ((admins?.total ?? 0) < 1) {
-        throw new ConflictError("An organization must have an Administrator.");
+        throw new ConflictError(
+          errorText("lastAdministrator", "An organization must have an Administrator."),
+        );
       }
     }
   });

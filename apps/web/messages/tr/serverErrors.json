@@ -432,6 +432,13 @@
     "passwordResetOwner": "Kuruluş sahibinin parolasını başka kimse sıfırlayamaz.",
     "passwordResetHigher": "Bu kişinin yetkileri sizinkilerden fazla.",
     "passwordResetElsewhere": "Bu hesap bu kuruluşun dışında da kullanıldığı için parolası buradan sıfırlanamaz.",
-    "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin."
+    "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin.",
+    "rightsBeyondOwn": "Bu değişiklik, sizde olmayan yetkileri vermiş olur.",
+    "personHasMoreRights": "Bu kişinin yetkileri sizinkilerden fazla ya da rolü sizin rolünüzün dışında.",
+    "roleOutsideOwn": "Yalnızca kendi rolünüzü ve altındaki rolleri kullanabilirsiniz.",
+    "profileHasMoreRights": "Bu profilin yetkileri sizinkilerden fazla.",
+    "ownAccessUnchangeable": "Kendi profilinizi veya rolünüzü değiştiremezsiniz.",
+    "invitationInviterLost": "Sizi davet eden kişi artık bu yetkileri veremiyor. Yeni bir davet isteyin.",
+    "lastAdministrator": "Bir kuruluşun en az bir Yöneticisi olmalıdır."
   }
 }
