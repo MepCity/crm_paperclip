@@ -66,7 +66,7 @@
   "off": "Territory management is switched off. The territories are kept, but nobody sees them and nobody has access through them.",
   "enable": "Switch On",
   "disable": "Disable Territory Management",
-  "disableText": "The Territories field disappears from all records, and every access that people have only through a territory ends at once. The hierarchy and its rules are kept.",
+  "disableText": "The Territories field disappears from all records, and every access that people have only through a territory ends at once. Forecasts made by territory are deleted. The hierarchy and its rules are kept.",
   "place": {
     "Accounts": "Account rule",
     "Leads": "Lead rule",
