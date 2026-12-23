@@ -71,6 +71,7 @@
     "./definitions": "./src/definitions/index.ts",
     "./chat": "./src/chat/index.ts",
     "./approvals": "./src/approvals/index.ts",
+    "./approvals/record-actions": "./src/approvals/record-actions.ts",
     "./notifications": "./src/notifications/index.ts",
     "./records/write-observer": "./src/records/write-observer.ts",
     "./definitions/memory": "./src/definitions/memory.ts",

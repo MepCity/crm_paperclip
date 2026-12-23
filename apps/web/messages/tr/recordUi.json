@@ -367,6 +367,22 @@
     "addFailed": "Kampanya üyeleri eklenemedi."
   },
   "history": {
+    "approval": {
+      "submitted": "Onaya gönderildi: {process}",
+      "approved": "Onaylandı: {process}",
+      "rejected": "Reddedildi: {process}",
+      "delegated": "Onay devredildi ({target}): {process}",
+      "recalled": "Onay isteği geri çekildi: {process}",
+      "auto_approved": "Otomatik onaylandı: {process}"
+    },
+    "review": {
+      "submitted": "İncelemeye gönderildi: {process}",
+      "approved": "İnceleme onaylandı: {process}",
+      "rejected": "İnceleme reddedildi: {process}",
+      "delegated": "İnceleme devredildi ({target}): {process}",
+      "recalled": "İnceleme isteği geri çekildi: {process}",
+      "auto_approved": "İnceleme otomatik onaylandı: {process}"
+    },
     "changed": "{field}, {old} değerinden {new} değerine değiştirildi",
     "created": "{label} oluşturuldu",
     "createdFromWebform": "{label} web formundan oluşturuldu: {webform}",

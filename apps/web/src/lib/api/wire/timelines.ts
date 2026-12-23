@@ -289,6 +289,7 @@ const ACTION_BY_KIND: Record<HistoryEventKind, string> = {
   records_merged: "merged",
   record_converted: "converted",
   record_restored: "restored",
+  approval_action: "approval",
 };
 const KIND_BY_ACTION: Record<string, HistoryEventKind> = {
   added: "record_created",

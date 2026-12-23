@@ -84,6 +84,11 @@ export function historyEventToTimeline(
     }),
   }));
   const webform = detail("webform");
+  const approvalTitle = () =>
+    t(
+      `recordUi.history.${detail("processKind") === "review" ? "review" : "approval"}.${detail("action")}` as MessageKey,
+      { process: detail("process"), target: detail("target") },
+    );
   const named = (plain: MessageKey, withName: MessageKey) =>
     name ? t(withName, { label, name }) : t(plain, { label });
   const titles: Record<RecordHistoryEvent["kind"], string> = {
@@ -108,6 +113,7 @@ export function historyEventToTimeline(
       "recordUi.history.attachmentDeleted",
       "recordUi.history.attachmentDeletedNamed",
     ),
+    approval_action: event.kind === "approval_action" ? approvalTitle() : "",
   };
   return {
     id: event.id,
@@ -118,7 +124,9 @@ export function historyEventToTimeline(
     actorId: event.actor.id,
     moduleId: Object.keys(MODULE_NAMES).find((key) => MODULE_NAMES[key] === event.subject.module),
     body:
-      event.kind === "note_added" ? (
+      event.kind === "approval_action" && detail("comment") ? (
+        <p>{detail("comment")}</p>
+      ) : event.kind === "note_added" ? (
         <NoteContent html={detail("body")} />
       ) : changeLines.length > (event.kind === "fields_updated" ? 1 : 0) ? (
         changeLines

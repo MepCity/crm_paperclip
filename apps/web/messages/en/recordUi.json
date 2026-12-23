@@ -367,6 +367,22 @@
     "addFailed": "Unable to add campaign members."
   },
   "history": {
+    "approval": {
+      "submitted": "Submitted for approval: {process}",
+      "approved": "Approved: {process}",
+      "rejected": "Rejected: {process}",
+      "delegated": "Approval delegated to {target}: {process}",
+      "recalled": "Approval request recalled: {process}",
+      "auto_approved": "Approved automatically: {process}"
+    },
+    "review": {
+      "submitted": "Submitted for review: {process}",
+      "approved": "Review approved: {process}",
+      "rejected": "Review rejected: {process}",
+      "delegated": "Review delegated to {target}: {process}",
+      "recalled": "Review request recalled: {process}",
+      "auto_approved": "Review approved automatically: {process}"
+    },
     "changed": "{field} changed from {old} to {new}",
     "created": "{label} created",
     "createdFromWebform": "{label} created from web form: {webform}",
