@@ -28,7 +28,13 @@ export interface PortalSessionInfo {
   user: PortalUser;
   portal: PortalMeta | null;
   userType: PortalUserTypeConfig | null;
+  /** List values with a name other than what is stored, by module and field. */
+  valueNames?: PortalValueNames;
 }
+
+export type PortalValueNames = Readonly<
+  Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>
+>;
 
 export interface PortalListPageInfo {
   page: number;

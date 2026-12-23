@@ -76,7 +76,9 @@
       "searchPlaceholder": "Ara",
       "stageMenu": "Müşteri adayı durumunu seçin",
       "terminalMenu": "Reddedilen müşteri adayı durumunu seçin",
-      "updateFailed": "Müşteri adayı durumu güncellenemedi."
+      "updateFailed": "Müşteri adayı durumu güncellenemedi.",
+      "junk": "Geçersiz",
+      "notQualified": "Nitelikli Değil"
     }
   },
   "list": {

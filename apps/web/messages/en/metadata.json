@@ -641,7 +641,10 @@
     "myOverdueAppointments": "My Overdue Appointments",
     "completedAppointments": "Completed Appointments",
     "cancelledAppointments": "Cancelled Appointments",
-    "allLockedAppointments": "All Locked Appointments"
+    "allLockedAppointments": "All Locked Appointments",
+    "junkLeads": "Junk Leads",
+    "notQualifiedLeads": "Not Qualified Leads",
+    "openLeads": "Open Leads"
   },
   "picklistValues": {
     "Tasks": {

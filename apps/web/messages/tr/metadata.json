@@ -641,7 +641,10 @@
     "myOverdueAppointments": "Geciken Randevularım",
     "completedAppointments": "Tamamlanan Randevular",
     "cancelledAppointments": "İptal Edilen Randevular",
-    "allLockedAppointments": "Kilitli Tüm Randevular"
+    "allLockedAppointments": "Kilitli Tüm Randevular",
+    "junkLeads": "Geçersiz Müşteri Adayları",
+    "notQualifiedLeads": "Nitelikli Olmayan Müşteri Adayları",
+    "openLeads": "Açık Müşteri Adayları"
   },
   "picklistValues": {
     "Tasks": {
