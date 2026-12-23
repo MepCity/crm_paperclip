@@ -124,13 +124,14 @@ function start(send: MailSender["send"], change = {}) {
     recordAddressLookup: { findByAddress: async () => [] },
   };
   const handler = createMailSendHandler(options);
-  const worker = (handlers = [handler]) =>
+  const worker = (drainMs = 30_000) =>
     new Worker({
       queue,
       catalog: createMailJobCatalog(),
-      handlers: new HandlerRegistry(handlers),
+      handlers: new HandlerRegistry([handler]),
       workerId: randomUUID(),
       pollMs: 10,
+      drainMs,
     });
   return {
     handler,
@@ -194,8 +195,11 @@ describe("sending from PostgreSQL", () => {
     const hanging = vi.fn<MailSender["send"]>(() => new Promise(() => {}));
     const dead = start(hanging);
     const item = await dead.compose(ctx, box.id);
-    dead.worker().start();
+    const cut = dead.worker(0);
+    cut.start();
     await vi.waitFor(() => expect(hanging).toHaveBeenCalled(), 5000);
+    // Gone without a word: it takes no other job and leaves this one as it is.
+    expect(await cut.stop()).toEqual({ forced: true });
     // Its lease runs out while the other process runs.
     clock += 10 * 60_000;
     const send = accepted();
@@ -218,8 +222,11 @@ describe("sending from PostgreSQL", () => {
     const taken = vi.fn(() => new Promise<never>(() => {}));
     const dead = start(never, { moveOutboxItem: taken });
     const item = await dead.compose(ctx, box.id);
-    dead.worker().start();
+    const cut = dead.worker(0);
+    cut.start();
     await vi.waitFor(() => expect(taken).toHaveBeenCalled(), 5000);
+    // Gone without a word: it takes no other job and leaves this one as it is.
+    expect(await cut.stop()).toEqual({ forced: true });
     clock += 10 * 60_000;
     const send = accepted();
     const other = start(send).worker();
