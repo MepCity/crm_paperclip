@@ -15,6 +15,7 @@ export interface ApprovalQueueFilters {
   record?: string;
   process?: string;
   submitter?: string;
+  owner?: string;
   module?: string;
   from?: string;
   to?: string;
@@ -24,6 +25,7 @@ interface Draft {
   record: string;
   process: string;
   submitter: string;
+  owner: string;
   module: string;
   fromDay: string | null;
   toDay: string | null;
@@ -33,6 +35,7 @@ const EMPTY: Draft = {
   record: "",
   process: "",
   submitter: "",
+  owner: "",
   module: "",
   fromDay: null,
   toDay: null,
@@ -49,6 +52,7 @@ export function draftToFilters(draft: Draft, timeZone: string): ApprovalQueueFil
   if (draft.record.trim()) filters.record = draft.record.trim();
   if (draft.process.trim()) filters.process = draft.process.trim();
   if (draft.submitter) filters.submitter = draft.submitter;
+  if (draft.owner) filters.owner = draft.owner;
   if (draft.module) filters.module = draft.module;
   if (from) filters.from = from.toISOString();
   if (before) filters.to = before.toISOString();
@@ -57,7 +61,7 @@ export function draftToFilters(draft: Draft, timeZone: string): ApprovalQueueFil
 
 /**
  * The left filter panel of the approvals tab (DAVRANISLAR §4): submitted on, record name,
- * module, approval process name and requester. The list changes on Apply, not on each key.
+ * module, record owner, approval process name and requester. The list changes on Apply, not on each key.
  */
 export function ApprovalFilterPanel({
   timeZone,
@@ -115,6 +119,21 @@ export function ApprovalFilterPanel({
           {PROCESS_MODULES.map((module) => (
             <option key={module} value={module}>
               {display.getModulePlural(module)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={field}>
+        {t("approvals.jobs.filter.owner")}
+        <select
+          className={controlClass}
+          value={draft.owner}
+          onChange={(event) => set("owner", event.target.value)}
+        >
+          <option value="">{t("approvals.logs.allUsers")}</option>
+          {users.map((user) => (
+            <option key={user.userId} value={user.userId}>
+              {user.name}
             </option>
           ))}
         </select>
