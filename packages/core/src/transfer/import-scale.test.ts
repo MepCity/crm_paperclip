@@ -39,7 +39,8 @@ async function organization(
   const name = NAMES[module];
   const records = createFixtureRecordService(ctx);
   const account = await records.create("Accounts", { Account_Name: "Only account" });
-  const link = module === "Deals" ? { Account_Name: { module: "Accounts", id: account.id } } : {};
+  const link: RecordInput =
+    module === "Deals" ? { Account_Name: { module: "Accounts", id: account.id } } : {};
   const { id: model } = await records.create(module, {
     ...required[module],
     ...link,
@@ -245,7 +246,7 @@ describe("while an import runs", () => {
     await failed;
     const { id } = await saved;
     expect(await visible()).toBe(before + 1);
-    expect((await records.history.list("Contacts", id, {})).events).toHaveLength(1);
+    expect((await records.history.list("Contacts", id, { perPage: 10 })).events).toHaveLength(1);
   });
 
   it("stops the rows of somebody who loses the right to import", async () => {

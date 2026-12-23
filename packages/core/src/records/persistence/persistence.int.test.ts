@@ -714,6 +714,17 @@ describe("several writes as one", () => {
     expect(await reopened(ctx)).toEqual(stored);
   });
 
+  it("stores an import that needs several statements completely and in order", async () => {
+    const ctx = context();
+    const job = await runImport(
+      ctx,
+      Array.from({ length: 2_200 }, (_, index) => `Row ${index},${"Long company ".repeat(8)}`),
+    );
+    expect(job.counts.created).toBe(2_200);
+    const stored = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(stored);
+  });
+
   it("undoes the whole unit when an observer refuses one of its writes", async () => {
     const ctx = context();
     await openRecordStore(ctx);
