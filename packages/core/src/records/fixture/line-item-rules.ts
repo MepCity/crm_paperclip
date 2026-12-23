@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
 import type { FieldValue, JsonObject } from "../contract";
-import { computeLineItemTotals, type LineItemInput, productTaxNames } from "../line-items";
+import { applyPriceRules } from "../cpq/apply";
+import { isPriceField } from "../cpq/model";
+import {
+  AMOUNT_DECIMALS,
+  computeLineItemTotals,
+  type LineItemInput,
+  productTaxNames,
+} from "../line-items";
 import { type PriceBookTerms, priceBookUnitPrice } from "../price-books";
 import { findTax, headerTaxRates, organisationTaxes, type TaxDefinition } from "../tax";
 import type { FixtureHookContext, FixtureModuleHooks } from "./hooks";
@@ -82,7 +89,14 @@ function toItem(
       return { name: tax.name };
     }),
     Price_Book_Name: priceBook,
+    ...ruleHint(raw.Price_Rule),
   };
+}
+
+/** What a caller says of the rule behind a value; only the name of the field matters. */
+function ruleHint(value: unknown): Pick<LineItemInput, "Price_Rule"> {
+  if (!isObject(value) || !isPriceField(value.field) || value.typed === true) return {};
+  return { Price_Rule: { id: "", name: "", field: value.field } };
 }
 
 type StoredLine = Stored;
@@ -253,7 +267,16 @@ export function lineItemRules(
     // A stored or converted row keeps the rate it was calculated with; every other row, a clone
     // included, takes today's.
     const keepsRates = Boolean(previous ?? ctx.copiedLines);
-    const items = applyPriceBooks(checked, kept, ctx, itemsField).map((item, index) => {
+    const priced = applyPriceRules(applyPriceBooks(checked, kept, ctx, itemsField), {
+      module,
+      document: fields,
+      previous,
+      kept,
+      products,
+      places: ctx.amountDecimals?.() ?? AMOUNT_DECIMALS,
+      context: ctx.cpq?.(),
+    });
+    const items = priced.map((item, index) => {
       const own = kept(item, index).filter((row) => productId(row) === item.Product_Name?.id);
       return {
         ...item,

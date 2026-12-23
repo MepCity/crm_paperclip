@@ -12,6 +12,7 @@ import type { UploadFormat } from "./files";
 import type { FormulaFormat } from "./formula";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
+import type { LineItemTotals } from "./line-items";
 import type { LinkedList } from "./multi-lookup";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
@@ -24,6 +25,20 @@ import type { ValidationRule } from "./validation-rules";
 export type ModuleApiName = string;
 /** Opaque; callers never parse or construct record identifiers. */
 export type RecordId = string;
+
+/** A document that is still being filled in; its lines are complete ones only. */
+export interface LinesDraft {
+  /** The stored document that is being changed. */
+  id?: RecordId | undefined;
+  cloneFrom?: RecordId | undefined;
+  input: RecordInput;
+}
+export interface LinesPreview {
+  /** In the order they were sent. */
+  lines: readonly LineItemTotals[];
+  /** Whether a rule is switched on for the lines of this module. */
+  rules: boolean;
+}
 
 /** Documents that become another document, and what they become. */
 export type ConvertibleModule = "Quotes" | "Sales_Orders";
@@ -608,6 +623,8 @@ export interface RecordService {
   conversionTargets?(source: ConvertibleModule, id: RecordId): Promise<readonly ConversionTarget[]>;
   /** The active price books a line of this product may use, with its list price. */
   priceBooksOf?(productId: RecordId): Promise<ProductPriceBooks>;
+  /** The product lines as saving the document would store them, without storing anything. */
+  previewLines?(module: ModuleApiName, draft: LinesDraft): Promise<LinesPreview>;
   /** Taxes of the organisation; every member reads them, `admin.manageCurrencies` changes them. */
   listTaxes?(): Promise<readonly TaxDefinition[]>;
   saveTaxes?(taxes: readonly TaxDefinition[]): Promise<readonly TaxDefinition[]>;

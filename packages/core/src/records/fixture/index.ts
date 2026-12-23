@@ -85,6 +85,7 @@ import type {
   SortSpec,
 } from "../contract";
 import { isCalculated } from "../contract";
+import { isCpqModule, LINES_FIELD } from "../cpq/model";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
@@ -101,6 +102,7 @@ import { isFileField, type RecordFile } from "../files";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
+import type { LineItemTotals } from "../line-items";
 import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
@@ -649,6 +651,7 @@ export type FixtureRecordService = RecordService &
       | "convertDocument"
       | "conversionTargets"
       | "priceBooksOf"
+      | "previewLines"
       | "listTaxes"
       | "saveTaxes"
       | "bookingSettings"
@@ -693,6 +696,7 @@ const FIXTURE_SERVICE_SHAPE = {
   convertDocument: "call",
   conversionTargets: "call",
   priceBooksOf: "call",
+  previewLines: "call",
   listTaxes: "call",
   saveTaxes: "call",
   bookingSettings: "call",
@@ -1617,6 +1621,11 @@ export function createFixtureRecordService(
     },
     timeZone,
     taxes: taxList,
+    cpq: () => ({
+      rules: state.cpqRules,
+      runtime: { userId: ctx.userId, now: clock(), timeZone, fiscalYear },
+      fields: (module) => bundleFor(module).metadata.fields,
+    }),
     amountDecimals: () => currenciesOf(state.currencies).home.decimalPlaces,
     booking: () => ({
       records: (module) => moduleStore(module).records,
@@ -1664,6 +1673,7 @@ export function createFixtureRecordService(
     booking: state.booking,
     scoringRules: state.scoringRules,
     thresholds: state.thresholds,
+    cpqRules: state.cpqRules,
     tallies: state.tallies,
     blueprints: state.blueprints,
     blueprintRecords: state.blueprintRecords,
@@ -3467,6 +3477,48 @@ export function createFixtureRecordService(
       return conversionsOf(source).filter(
         (target) => acc?.can(target, "create") !== false && !convertedTo(source, id).length,
       );
+    },
+    async previewLines(module, { id, cloneFrom, input }) {
+      assertWebformCanMutate();
+      assertModuleWritable(module);
+      if (!isCpqModule(module))
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+      const bundle = bundleFor(module);
+      const acc = await accessFor();
+      if (id !== undefined) await assertRecordLevel(module, [id], "edit");
+      else if (acc && !acc.can(module, "create"))
+        throw new ForbiddenError(undefined, "permission_denied");
+      if (cloneFrom !== undefined) await assertRecordLevel(module, [cloneFrom], "read");
+      const stored = id === undefined ? undefined : recordFor(module, id).fields;
+      acc?.assertWrite(module, input, stored);
+      const source = id ?? cloneFrom;
+      const shown =
+        source === undefined
+          ? concealUnreadable(module, input)
+          : restoreRefs(
+              module,
+              concealUnreadable(module, input),
+              source,
+              id === undefined ? "clone" : "update",
+            ).input;
+      const fields = {
+        ...copy(stored ?? {}),
+        ...dropIgnored(
+          bundle,
+          normalizeInput(shown, stringFieldNames(bundle), bundle.metadata.fields),
+        ),
+      };
+      validateReferences(module, fields);
+      // Prices depend on the lines, not on the discount of a document that is still being filled in.
+      for (const name of ["Discount", "Discount_Percentage", "Adjustment"]) fields[name] = null;
+      bundle.applyRules?.(fields, input, stored && copy(stored), hookContext, {
+        allowEmptyLines: true,
+        ...(cloneFrom === undefined ? {} : { cloneFrom }),
+      });
+      return {
+        lines: copy(fields[LINES_FIELD[module]]) as unknown as LineItemTotals[],
+        rules: [...state.cpqRules.values()].some((rule) => rule.active && rule.module === module),
+      };
     },
     async priceBooksOf(productId) {
       assertWebformCanRead();

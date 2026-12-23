@@ -126,6 +126,7 @@ function snapshot(ctx: OrgContext) {
     links: list(store.links),
     scoringRules: list(store.scoringRules),
     thresholds: list(store.thresholds),
+    cpqRules: list(store.cpqRules),
     tallies: list(store.tallies),
     events: list(store.events),
     booking: list(store.booking),

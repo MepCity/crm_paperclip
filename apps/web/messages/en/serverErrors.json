@@ -373,6 +373,25 @@
     "moduleNameCharacters": "Begin with a letter or a digit and use only letters, digits, spaces and _ - & ' ( ) . , /",
     "moduleLimit": "An organization can have at most {max} modules of its own.",
     "moduleProfileUnknown": "Choose profiles of this organization.",
-    "moduleInUse": "The field \"{field}\" of another module points to this module. Remove it first."
+    "moduleInUse": "The field \"{field}\" of another module points to this module. Remove it first.",
+    "cpqName": "Enter a name of at most 100 characters.",
+    "cpqNameTaken": "Another rule already has this name.",
+    "cpqDescription": "Enter at most 1000 characters.",
+    "cpqCriteria": "Complete the conditions.",
+    "cpqProducts": "Choose between 1 and 5 products.",
+    "cpqProductGone": "This product no longer exists.",
+    "cpqProductTwice": "Choose every product only once.",
+    "cpqAnyProduct": "A volume price needs named products.",
+    "cpqValue": "Enter a number of at least 0 with at most 9 decimals.",
+    "cpqPercent": "Enter a percentage from 0 to 100.",
+    "cpqMarkup": "Enter a percentage from 0 to 1000.",
+    "cpqRangeWhole": "Enter a whole number of at least 1.",
+    "cpqRangeOrder": "The end of a range cannot be before its beginning.",
+    "cpqRangeOverlap": "Ranges cannot overlap.",
+    "cpqRanges": "Add between 1 and 50 ranges.",
+    "cpqFixed": "The module and the type of a rule cannot be changed.",
+    "cpqLimit": "An organization can have at most 500 rules of a kind.",
+    "cpqMissing": "This rule no longer exists.",
+    "cpqStale": "Somebody else changed this rule. Reload the page."
   }
 }

@@ -1,0 +1,359 @@
+import { randomUUID } from "node:crypto";
+import type { z } from "zod";
+import type { AccessLoader } from "../../access-gate";
+import type { RuleCriteria } from "../../automation/pattern";
+import { criteriaProblem } from "../../automation/validate";
+import {
+  ConflictError,
+  type ErrorText,
+  errorText,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../errors";
+import type { OrgContext } from "../../tenancy/types";
+import { foldCase } from "../../text";
+import type { FieldDefinition } from "../contract";
+import { Decimal } from "../decimal";
+import { fixtureSchemaCoordinator } from "../fixture/metadata-projection";
+import { openRecordStore, readyStore } from "../fixture/open-store";
+import type { FixtureStore } from "../fixture/store";
+import { LINE_ITEM_DECIMALS } from "../line-items";
+import { inOrder } from "./apply";
+import {
+  CPQ_LIMITS,
+  type CpqKind,
+  type CpqRule,
+  documentCriteriaFields,
+  lineCriteriaFields,
+  type PriceRuleInput,
+  priceRuleSchema,
+} from "./model";
+import { rangeProblems } from "./pricing";
+
+type Problems = Record<string, ErrorText[]>;
+export type CpqAction = "view" | "create" | "edit" | "delete";
+
+const TEXTS = {
+  cpqName: "Enter a name of at most 100 characters.",
+  cpqNameTaken: "Another rule already has this name.",
+  cpqDescription: "Enter at most 1000 characters.",
+  cpqCriteria: "Complete the conditions.",
+  cpqProducts: "Choose between 1 and 5 products.",
+  cpqProductGone: "This product no longer exists.",
+  cpqProductTwice: "Choose every product only once.",
+  cpqAnyProduct: "A volume price needs named products.",
+  cpqValue: "Enter a number of at least 0 with at most 9 decimals.",
+  cpqPercent: "Enter a percentage from 0 to 100.",
+  cpqMarkup: "Enter a percentage from 0 to 1000.",
+  cpqRangeWhole: "Enter a whole number of at least 1.",
+  cpqRangeOrder: "The end of a range cannot be before its beginning.",
+  cpqRangeOverlap: "Ranges cannot overlap.",
+  cpqRanges: "Add between 1 and 50 ranges.",
+  cpqFixed: "The module and the type of a rule cannot be changed.",
+  cpqLimit: "An organization can have at most 500 rules of a kind.",
+  cpqMissing: "This rule no longer exists.",
+  cpqStale: "Somebody else changed this rule. Reload the page.",
+  invalidChange: "This change is not possible.",
+} as const;
+type TextKey = keyof typeof TEXTS;
+const text = (key: TextKey) => errorText(key, TEXTS[key]);
+
+function schemaProblems(issues: readonly z.core.$ZodIssue[]): Problems {
+  const problems: Problems = {};
+  for (const issue of issues) {
+    const path = issue.path.map(String);
+    const at = path.indexOf("criteria");
+    const last = path.at(-1);
+    const key: TextKey =
+      at >= 0
+        ? "cpqCriteria"
+        : last === "name"
+          ? "cpqName"
+          : last === "description"
+            ? "cpqDescription"
+            : last === "products"
+              ? "cpqProducts"
+              : last === "ranges"
+                ? "cpqRanges"
+                : last === "value"
+                  ? "cpqValue"
+                  : last === "from" || last === "to"
+                    ? "cpqRangeWhole"
+                    : "invalidChange";
+    problems[(at >= 0 ? path.slice(0, at + 1) : path).join(".") || "rule"] = [text(key)];
+  }
+  return problems;
+}
+
+/** What a rule is checked against. */
+interface Known {
+  document: ReadonlyMap<string, FieldDefinition>;
+  line: ReadonlyMap<string, FieldDefinition>;
+  product: (id: string) => boolean;
+}
+const byName = (fields: readonly FieldDefinition[]) =>
+  new Map(fields.map((field) => [field.apiName, field]));
+
+function checker() {
+  const problems: Problems = {};
+  const add = (path: string, key: TextKey) => {
+    problems[path] ??= [text(key)];
+  };
+  return {
+    problems,
+    add,
+    criteria(
+      path: string,
+      criteria: RuleCriteria | null,
+      fields: ReadonlyMap<string, FieldDefinition>,
+    ) {
+      if (
+        criteria &&
+        (criteria.rows.some(({ field }) => !fields.has(field)) || criteriaProblem(criteria, fields))
+      )
+        add(path, "cpqCriteria");
+    },
+  };
+}
+
+/** A list price may be above the unit price; a discount never takes more than all of it. */
+const MOST_PERCENT = { List_Price: 1000, Discount: 100 } as const;
+
+function checkPriceRule(rule: PriceRuleInput, known: Known): Problems {
+  const { problems, add, criteria } = checker();
+  criteria("criteria", rule.criteria, known.document);
+  const seen = new Set<string | null>();
+  rule.products.forEach(({ productId, criteria: own, price }, index) => {
+    const at = `products.${index}`;
+    if (seen.has(productId)) add(`${at}.productId`, "cpqProductTwice");
+    seen.add(productId);
+    if (productId === null) {
+      if (rule.type === "volume") add(`${at}.productId`, "cpqAnyProduct");
+      // Behind "any product" another one would never be asked.
+      if (rule.products.length > 1) add("products", "invalidChange");
+    } else if (!known.product(productId)) add(`${at}.productId`, "cpqProductGone");
+    criteria(`${at}.criteria`, own, known.line);
+    if (price.kind !== rule.type) add(`${at}.price`, "invalidChange");
+    const value = (path: string, amount: number) => {
+      if (amount < 0 || Decimal.of(amount).round(LINE_ITEM_DECIMALS) !== amount)
+        add(path, "cpqValue");
+      else if (price.base === "rate" && amount > MOST_PERCENT[rule.field])
+        add(path, rule.field === "Discount" ? "cpqPercent" : "cpqMarkup");
+    };
+    if (price.kind === "direct") {
+      value(`${at}.price.value`, price.value);
+      return;
+    }
+    price.ranges.forEach((range, row) => {
+      value(`${at}.price.ranges.${row}.value`, range.value);
+    });
+    for (const [where, problem] of rangeProblems(price.ranges))
+      add(
+        `${at}.price.ranges.${where}`,
+        problem === "whole"
+          ? "cpqRangeWhole"
+          : problem === "order"
+            ? "cpqRangeOrder"
+            : "cpqRangeOverlap",
+      );
+  });
+  return problems;
+}
+
+/** Each kind of rule: how it is read, what it is checked for and who may change it. */
+const KINDS = {
+  price: { schema: priceRuleSchema, check: checkPriceRule, feature: "priceRules" },
+} as const;
+type RuleOf<Kind extends CpqKind> = Extract<CpqRule, { kind: Kind }>;
+
+/** Whether the profile lets this member do something with the rules of a kind. */
+export async function cpqPermitted(
+  context: OrgContext,
+  kind: CpqKind,
+  action: CpqAction,
+  load?: AccessLoader,
+): Promise<boolean> {
+  if (context.role === "admin") return true;
+  if (!load) return false;
+  const { profileKind, permissions } = await load(context);
+  if (profileKind === "administrator") return true;
+  const rights = permissions.features[KINDS[kind].feature];
+  return rights.view && rights[action];
+}
+
+/** The rules of one kind of an organization, in the order they are tried. */
+export class CpqService<Kind extends CpqKind> {
+  constructor(
+    private readonly context: OrgContext,
+    private readonly kind: Kind,
+    private readonly options: { access?: AccessLoader; now?: () => Date } = {},
+  ) {}
+
+  private now = () => this.options.now?.() ?? new Date();
+
+  private async open(action: CpqAction): Promise<FixtureStore> {
+    if (!(await cpqPermitted(this.context, this.kind, action, this.options.access)))
+      throw new ForbiddenError(undefined, "permission_denied");
+    await openRecordStore(this.context, this.now);
+    const store = readyStore(this.context, this.now);
+    if (!store) throw new Error("Organization records are not open.");
+    return store;
+  }
+
+  private all(store: FixtureStore): RuleOf<Kind>[] {
+    return [...store.cpqRules.values()]
+      .filter((rule): rule is RuleOf<Kind> => rule.kind === this.kind)
+      .sort(inOrder);
+  }
+
+  private existing(store: FixtureStore, id: string): RuleOf<Kind> {
+    const rule = store.cpqRules.get(id);
+    if (rule?.kind !== this.kind) throw new NotFoundError(text("cpqMissing"));
+    return rule as RuleOf<Kind>;
+  }
+
+  async list(): Promise<readonly RuleOf<Kind>[]> {
+    return this.all(await this.open("view"));
+  }
+
+  async get(id: string): Promise<RuleOf<Kind>> {
+    return this.existing(await this.open("view"), id);
+  }
+
+  /** What the products a rule names are called today; a deleted one is left out. */
+  async productNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    const records = (await this.open("view")).modules.get("Products")?.records;
+    return new Map(
+      ids.flatMap((id) => {
+        const product = records?.get(id);
+        return product ? [[id, String(product.fields.Product_Name ?? "")] as const] : [];
+      }),
+    );
+  }
+
+  private parse(store: FixtureStore, input: unknown) {
+    const { schema, check } = KINDS[this.kind];
+    const result = schema.safeParse(input);
+    if (!result.success) throw new ValidationError(schemaProblems(result.error.issues));
+    const { metadata } = store.schema ?? fixtureSchemaCoordinator();
+    const fields = (module: string) =>
+      metadata.readEffectiveSync(this.context.orgId, module).fields;
+    const products = store.modules.get("Products")?.records;
+    const problems = check(result.data, {
+      document: byName(documentCriteriaFields(fields(result.data.module))),
+      line: byName(lineCriteriaFields(fields("Products"))),
+      product: (id) => products?.has(id) === true,
+    });
+    if (Object.keys(problems).length) throw new ValidationError(problems);
+    return result.data;
+  }
+
+  /** Stores a new rule, or `before` with something changed. */
+  private put(store: FixtureStore, value: object, before?: RuleOf<Kind>): RuleOf<Kind> {
+    const stamp = this.now().toISOString();
+    const rule = {
+      ...before,
+      ...value,
+      kind: this.kind,
+      id: before?.id ?? randomUUID(),
+      revision: (before?.revision ?? 0) + 1,
+      createdBy: before?.createdBy ?? this.context.userId,
+      createdAt: before?.createdAt ?? stamp,
+      updatedBy: this.context.userId,
+      updatedAt: stamp,
+    } as RuleOf<Kind>;
+    store.cpqRules = new Map(store.cpqRules).set(rule.id, rule);
+    return rule;
+  }
+
+  private assertRoom(others: readonly RuleOf<Kind>[]): void {
+    if (others.length >= CPQ_LIMITS.rules) throw new ValidationError({ rule: [text("cpqLimit")] });
+  }
+
+  /** Creates a rule behind the others, or replaces `current` while it still has that revision. */
+  async save(
+    input: unknown,
+    current?: { id: string; revision: number },
+  ): Promise<{ rule: RuleOf<Kind>; before: RuleOf<Kind> | undefined }> {
+    const store = await this.open(current ? "edit" : "create");
+    return this.unit(store, () => {
+      const before = current && this.existing(store, current.id);
+      if (before && before.revision !== current.revision) throw new ConflictError(text("cpqStale"));
+      const value = this.parse(store, input);
+      const others = this.all(store).filter(({ id }) => id !== before?.id);
+      if (others.some(({ name }) => foldCase(name) === foldCase(value.name)))
+        throw new ValidationError({ name: [text("cpqNameTaken")] });
+      if (before && (before.module !== value.module || !sameTarget(before, value)))
+        throw new ValidationError({ module: [text("cpqFixed")] });
+      if (!before) this.assertRoom(others);
+      const position = before?.position ?? (others.at(-1)?.position ?? 0) + 1;
+      return { rule: this.put(store, { ...value, position }, before), before };
+    });
+  }
+
+  async setActive(id: string, active: boolean): Promise<RuleOf<Kind>> {
+    const store = await this.open("edit");
+    return this.unit(store, () => {
+      const rule = this.existing(store, id);
+      if (rule.active === active) return rule;
+      return this.put(store, { active }, rule);
+    });
+  }
+
+  /** A switched-off copy behind the others, so it can be changed before it counts. */
+  async clone(id: string): Promise<RuleOf<Kind>> {
+    const store = await this.open("create");
+    return this.unit(store, () => {
+      const rule = this.existing(store, id);
+      const others = this.all(store);
+      this.assertRoom(others);
+      const taken = new Set(others.map(({ name }) => foldCase(name)));
+      let name = rule.name;
+      for (let count = 2; taken.has(foldCase(name)); count++) {
+        const suffix = ` ${count}`;
+        name = `${rule.name.slice(0, CPQ_LIMITS.name - suffix.length).trimEnd()}${suffix}`;
+      }
+      const position = (others.at(-1)?.position ?? 0) + 1;
+      return this.put(store, { ...rule, name, active: false, position });
+    });
+  }
+
+  /** `ids` name every rule of the kind once, in the new order. */
+  async reorder(ids: readonly string[]): Promise<void> {
+    const store = await this.open("edit");
+    await this.unit(store, () => {
+      const known = new Set(this.all(store).map(({ id }) => id));
+      if (ids.length !== known.size || new Set([...ids, ...known]).size !== known.size)
+        throw new ConflictError(text("cpqStale"));
+      const rules = new Map(store.cpqRules);
+      ids.forEach((id, index) => {
+        const rule = this.existing(store, id);
+        if (rule.position !== index + 1) rules.set(id, { ...rule, position: index + 1 });
+      });
+      store.cpqRules = rules;
+    });
+  }
+
+  /** Documents keep the prices the rule gave them. */
+  async remove(id: string): Promise<RuleOf<Kind>> {
+    const store = await this.open("delete");
+    return this.unit(store, () => {
+      const rule = this.existing(store, id);
+      const rules = new Map(store.cpqRules);
+      rules.delete(id);
+      store.cpqRules = rules;
+      return rule;
+    });
+  }
+
+  private unit<T>(store: FixtureStore, work: () => T): Promise<T> {
+    const run = async () => work();
+    return store.startUnit(run) ?? run();
+  }
+}
+
+/** Its popup asks for these once; the design of the rule depends on them. */
+function sameTarget(before: CpqRule, next: PriceRuleInput): boolean {
+  return before.kind !== "price" || (before.type === next.type && before.field === next.field);
+}

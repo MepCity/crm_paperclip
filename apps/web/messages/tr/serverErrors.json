@@ -373,6 +373,25 @@
     "moduleNameCharacters": "Harf veya rakamla başlayın; yalnızca harf, rakam, boşluk ve _ - & ' ( ) . , / kullanın.",
     "moduleLimit": "Bir kuruluşun en fazla {max} özel modülü olabilir.",
     "moduleProfileUnknown": "Bu kuruluşun profillerinden seçin.",
-    "moduleInUse": "Başka bir modülün \"{field}\" alanı bu modüle bağlı. Önce onu kaldırın."
+    "moduleInUse": "Başka bir modülün \"{field}\" alanı bu modüle bağlı. Önce onu kaldırın.",
+    "cpqName": "En fazla 100 karakterlik bir ad girin.",
+    "cpqNameTaken": "Bu adda başka bir kural var.",
+    "cpqDescription": "En fazla 1000 karakter girin.",
+    "cpqCriteria": "Koşulları tamamlayın.",
+    "cpqProducts": "1 ile 5 arasında ürün seçin.",
+    "cpqProductGone": "Bu ürün artık yok.",
+    "cpqProductTwice": "Her ürünü yalnızca bir kez seçin.",
+    "cpqAnyProduct": "Hacme göre fiyat için ürünleri tek tek seçin.",
+    "cpqValue": "0 ya da daha büyük, en fazla 9 ondalıklı bir sayı girin.",
+    "cpqPercent": "0 ile 100 arasında bir yüzde girin.",
+    "cpqMarkup": "0 ile 1000 arasında bir yüzde girin.",
+    "cpqRangeWhole": "1 ya da daha büyük bir tam sayı girin.",
+    "cpqRangeOrder": "Bir aralığın sonu başından küçük olamaz.",
+    "cpqRangeOverlap": "Aralıklar çakışamaz.",
+    "cpqRanges": "1 ile 50 arasında aralık ekleyin.",
+    "cpqFixed": "Bir kuralın modülü ve türü değiştirilemez.",
+    "cpqLimit": "Bir kuruluşta bir türden en fazla 500 kural olabilir.",
+    "cpqMissing": "Bu kural artık yok.",
+    "cpqStale": "Bu kuralı başkası değiştirdi. Sayfayı yenileyin."
   }
 }
