@@ -118,6 +118,7 @@ export async function mayStoreReport(
 const runOptions = async (ctx: OrgContext, limit?: number): Promise<ReportRunOptions> => ({
   ownerNames: await userNameMap(ctx),
   timeZone: (await loadUserFormat(ctx)).timeZone,
+  fiscalYear: ctx.fiscalYear,
   userId: ctx.userId,
   canViewModule: (await reportAccess(ctx)).canViewModule,
   ...(limit === undefined ? {} : { limit }),

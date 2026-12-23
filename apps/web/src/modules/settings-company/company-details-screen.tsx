@@ -38,6 +38,7 @@ const tabs = [
 ];
 const TAB_PATHS: Readonly<Record<string, string>> = {
   "Company Details": "company-details",
+  "Fiscal Year": "fiscal-year",
   "Business hours": "business-hours",
   Holidays: "holidays",
   Currencies: "currencies",

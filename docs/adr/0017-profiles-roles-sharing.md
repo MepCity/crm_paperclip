@@ -51,7 +51,7 @@ Decisions inside the model:
 
 ### 3. Permission catalogue (profile JSONB)
 
-`catalogue.ts` is the single list of keys; the settings UI renders from it and the engine checks only its keys. It contains **only features our CRM has**; reference rows for features we do not ship (portals, CPQ, AI assistant, extension and developer permissions, forecasts, cadences, visits) are not shown — a toggle that controls nothing is worse than a missing row. When such a feature ships, its keys are added in the same change.
+`catalogue.ts` is the single list of keys; the settings UI renders from it and the engine checks only its keys. It contains **only features our CRM has**; reference rows for features we do not ship (portals, CPQ, AI assistant, extension and developer permissions, cadences, visits) are not shown — a toggle that controls nothing is worse than a missing row. When such a feature ships, its keys are added in the same change.
 
 ```ts
 type ProfilePermissions = {

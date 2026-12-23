@@ -175,6 +175,24 @@
     "queueRepeated": "Each queue can be listed once.",
     "queueViewLimit": "You can have at most {max} queue views.",
     "queueSharingUnknown": "Share the queue view only with users and roles of this organization.",
-    "queueViewUnknown": "Choose a module and a list view that you can open."
+    "queueViewUnknown": "Choose a module and a list view that you can open.",
+    "surplusPeriod": "Choose a period of the fiscal year.",
+    "surplusOnce": "A fiscal year can have one surplus week.",
+    "surplusPast": "The surplus week of a period that has ended cannot be changed.",
+    "surplusFuture": "Choose a period that has not ended yet.",
+    "forecastEffect": "The forecasts have changed in the meantime. Check again.",
+    "forecastName": "This period already has a forecast with this name.",
+    "forecastMeasure": "Choose at least one forecast type.",
+    "forecastMeasureOff": "This forecast type is not enabled.",
+    "forecastCategories": "Give every category its own name.",
+    "forecastStage": "Choose a category that exists.",
+    "forecastCriteria": "Check the conditions.",
+    "forecastCurrentUser": "A forecast is the same for everyone: choose people instead of the current user.",
+    "forecastWhole": "Enter a whole number of deals.",
+    "forecastPeriod": "Choose a period of the last two years, this year or the next.",
+    "forecastLimit": "At most {max} forecasts can be open.",
+    "forecastClosed": "The period is over, so this forecast cannot be changed.",
+    "forecastLocked": "The targets of this forecast are locked.",
+    "forecastProposal": "The proposal has changed in the meantime."
   }
 }

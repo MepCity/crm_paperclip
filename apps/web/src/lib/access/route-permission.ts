@@ -34,7 +34,8 @@ export type FeatureKey =
   | "attachments"
   | "feeds"
   | "cadences"
-  | "journeys";
+  | "journeys"
+  | "forecasts";
 export type AdminKey =
   | "userManagement"
   | "moduleCustomization"

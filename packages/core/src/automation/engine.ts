@@ -15,7 +15,12 @@ import { outsideOrg, systemOrgContext } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { allView } from "../transfer/import";
 import { runAction, type StepResult } from "./actions";
-import { automationTx, organizationWorkDays, organizationZone } from "./database";
+import {
+  automationTx,
+  organizationFiscalYear,
+  organizationWorkDays,
+  organizationZone,
+} from "./database";
 import {
   criteriaTree,
   type OffsetUnit,
@@ -314,7 +319,15 @@ export class AutomationEngine {
     userId: string,
   ): Promise<number> {
     const fields = new Map(definitions.map((field) => [field.apiName, field]));
-    const runtime = { userId, now: this.now(), timeZone: await this.zone(orgId) };
+    const fiscal = rule.branches.some(({ criteria }) =>
+      /"[A-Z]+_F[YQ]"/.test(JSON.stringify(criteria)),
+    );
+    const runtime = {
+      userId,
+      now: this.now(),
+      timeZone: await this.zone(orgId),
+      fiscalYear: fiscal ? await organizationFiscalYear(orgId) : undefined,
+    };
     return rule.branches.findIndex(({ criteria }) => {
       const tree = criteriaTree(criteria);
       return !tree || matches(record, tree, runtime, fields);
@@ -662,7 +675,12 @@ export class AutomationEngine {
     try {
       // The rule acts for the organization: its zone, not the one of whoever triggered it.
       const timeZone = await this.zone(orgId);
-      await this.perform({ ...ctx, userId: run.actorUserId, timeZone }, run, timeZone);
+      const fiscalYear = await organizationFiscalYear(orgId);
+      await this.perform(
+        { ...ctx, userId: run.actorUserId, timeZone, ...(fiscalYear ? { fiscalYear } : {}) },
+        run,
+        timeZone,
+      );
     } catch (error) {
       // Only the log could not be written; the lease lets the next round finish the run.
       console.error("Automation run failed", error);

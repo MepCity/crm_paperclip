@@ -1,4 +1,5 @@
 import type { ReportChart, ReportMeasure } from "@crm/core/definitions";
+import type { FiscalYearSettings } from "@crm/core/format";
 import { nextPeriodStart } from "./engine";
 import type { ChartPoint, ReportGroupNode, ReportResult } from "./port";
 
@@ -19,7 +20,11 @@ export const rounded = (values: readonly number[]) =>
 
 const MAX_FILLED = 400;
 /** Days, weeks or months without records belong on a time axis too. */
-function fillGaps(points: readonly ChartPoint[], chart: ChartShape): readonly ChartPoint[] {
+function fillGaps(
+  points: readonly ChartPoint[],
+  chart: ChartShape,
+  fiscalYear: FiscalYearSettings | undefined,
+): readonly ChartPoint[] {
   const unit = chart.grouping?.unit;
   const { function: method } = chart.measure;
   const dated = points.filter((point) => point.key !== null);
@@ -28,7 +33,7 @@ function fillGaps(points: readonly ChartPoint[], chart: ChartShape): readonly Ch
   const keys = [...known.keys()].sort();
   const last = keys.at(-1) as string;
   const filled: ChartPoint[] = [];
-  for (let key = keys[0] as string; key <= last; key = nextPeriodStart(key, unit)) {
+  for (let key = keys[0] as string; key <= last; key = nextPeriodStart(key, unit, fiscalYear)) {
     if (filled.length >= MAX_FILLED) return points;
     filled.push(
       known.get(key) ?? {
@@ -54,7 +59,11 @@ function ordered(points: readonly ChartPoint[], order: ReportChart["order"]) {
 }
 
 /** The groups of a computed report as the points of its chart, and what "first N" leaves out. */
-export function chartPoints(groups: readonly ReportGroupNode[], chart: ChartShape) {
+export function chartPoints(
+  groups: readonly ReportGroupNode[],
+  chart: ChartShape,
+  fiscalYear?: FiscalYearSettings,
+) {
   const all = ordered(
     fillGaps(
       groups.map((group) => ({
@@ -64,6 +73,7 @@ export function chartPoints(groups: readonly ReportGroupNode[], chart: ChartShap
         amount: amountOf(chart.measure, group.count, group.aggregates),
       })),
       chart,
+      fiscalYear,
     ),
     chart.order,
   );

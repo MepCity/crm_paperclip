@@ -64,12 +64,6 @@ export type FilterOperatorId =
 
 /** Operators with observed editors that are not yet mapped to port criteria (MEP-222 / Platform contract). */
 export const operatorsWithoutCriteriaSupport = new Set<FilterOperatorId>([
-  "current_fy",
-  "current_fq",
-  "previous_fy",
-  "previous_fq",
-  "next_fy",
-  "next_fq",
   "belongs_to_role",
   "not_belongs_to_role",
   "belongs_to_group",

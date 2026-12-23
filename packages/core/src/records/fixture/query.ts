@@ -1,5 +1,13 @@
 import { errorText, ValidationError } from "../../errors";
-import { wallClockAsUtc, zonedDay } from "../../format";
+import {
+  addDays,
+  CALENDAR_FISCAL_YEAR,
+  type FiscalYearSettings,
+  fiscalSpanOf,
+  shiftFiscalSpan,
+  wallClockAsUtc,
+  zonedDay,
+} from "../../format";
 import { compareText, containsText, foldCase, sameText, searchKey } from "../../text";
 import { isAllDayValue, storedInstant } from "../activities";
 import { commentsText, isCommentList } from "../comments";
@@ -48,6 +56,12 @@ const PERIODS = new Set([
   "THIS_YEAR",
   "PREVIOUS_YEAR",
   "NEXT_YEAR",
+  "CURRENT_FY",
+  "PREVIOUS_FY",
+  "NEXT_FY",
+  "CURRENT_FQ",
+  "PREVIOUS_FQ",
+  "NEXT_FQ",
 ]);
 const TEXT_TYPES = new Set([
   "text",
@@ -174,6 +188,8 @@ export interface CriteriaRuntime {
   now: Date;
   /** Zone in which days, weeks and months begin; UTC when omitted. */
   timeZone?: string;
+  /** Decides the fiscal years and quarters; the calendar year when omitted. */
+  fiscalYear?: FiscalYearSettings | undefined;
 }
 
 export const DEFAULT_LIST_SORT: SortSpec = { field: "id", order: "desc" };
@@ -395,7 +411,22 @@ function equalValues(left: FieldValue, right: FieldValue): boolean {
   return left === right;
 }
 
-function periodBounds(expected: CriteriaToken, now: Date): readonly [number, number] | null {
+/** Days of a fiscal year or quarter; `now` is a clock reading encoded as UTC. */
+function fiscalBounds(
+  unit: "quarter" | "year",
+  shift: number,
+  { now, fiscalYear = CALENDAR_FISCAL_YEAR }: CriteriaRuntime,
+): readonly [number, number] {
+  const current = fiscalSpanOf(fiscalYear, unit, now.toISOString().slice(0, 10));
+  const { from, to } = shiftFiscalSpan(fiscalYear, current, shift);
+  return [dateOnlyStart(from), dateOnlyStart(addDays(to, 1))];
+}
+
+function periodBounds(
+  expected: CriteriaToken,
+  runtime: CriteriaRuntime,
+): readonly [number, number] | null {
+  const { now } = runtime;
   const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth();
@@ -427,6 +458,18 @@ function periodBounds(expected: CriteriaToken, now: Date): readonly [number, num
       return [Date.UTC(year - 1, 0, 1), Date.UTC(year, 0, 1)];
     case "NEXT_YEAR":
       return [Date.UTC(year + 1, 0, 1), Date.UTC(year + 2, 0, 1)];
+    case "CURRENT_FY":
+      return fiscalBounds("year", 0, runtime);
+    case "PREVIOUS_FY":
+      return fiscalBounds("year", -1, runtime);
+    case "NEXT_FY":
+      return fiscalBounds("year", 1, runtime);
+    case "CURRENT_FQ":
+      return fiscalBounds("quarter", 0, runtime);
+    case "PREVIOUS_FQ":
+      return fiscalBounds("quarter", -1, runtime);
+    case "NEXT_FQ":
+      return fiscalBounds("quarter", 1, runtime);
   }
 }
 
@@ -446,7 +489,7 @@ function matchesEqual(
       expected.token === "NEXT7DAYS" ||
       expected.token === "TODAYANDOVERDUE"
     ) {
-      const bounds = periodBounds(expected, runtime.now);
+      const bounds = periodBounds(expected, runtime);
       const parsed = typeof value === "string" ? Date.parse(value) : NaN;
       return bounds !== null && parsed >= bounds[0] && parsed < bounds[1];
     }
@@ -492,7 +535,7 @@ function matchesAge(value: FieldValue, expected: CriteriaValue, runtime: Criteri
     isCriteriaToken(expected) &&
     (expected.token === "NEXT7DAYS" || expected.token === "TODAYANDOVERDUE")
   ) {
-    const bounds = periodBounds(expected, runtime.now);
+    const bounds = periodBounds(expected, runtime);
     const parsed = typeof value === "string" ? Date.parse(value) : NaN;
     return bounds !== null && parsed >= bounds[0] && parsed < bounds[1];
   }

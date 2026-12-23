@@ -224,6 +224,8 @@ describe("wire codec", () => {
     "THIS_YEAR",
     "PREVIOUS_YEAR",
     "NEXT_YEAR",
+    "CURRENT_FY",
+    "NEXT_FQ",
   ] as const)("round-trips panel period %s with exact token spelling", (name: CriteriaPeriod) => {
     const criteria: Criteria = {
       field: "Created_Time",
@@ -362,7 +364,7 @@ describe("wire codec", () => {
   });
   it.each([
     `\${UNKNOWN}`,
-    `\${PERIOD.CURRENT_FY}`,
+    `\${PERIOD.CURRENT_FISCAL}`,
     `\${DUEINDAYS}-1`,
     `\${DUEINDAYS}+0.5`,
     { token: "UNKNOWN" },

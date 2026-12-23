@@ -337,7 +337,7 @@ function LoadedRecordForm({
         fields.map((field) => [field.apiName, normalizeFormValue(field, values[field.apiName])]),
       ),
     },
-    { userId: currentUserId, timeZone: orgFormat.timeZone },
+    { userId: currentUserId, timeZone: orgFormat.timeZone, fiscalYear: orgFormat.fiscalYear },
   );
   const isHidden = (apiName: string) =>
     layoutRuled.hidden.has(apiName) || (dynamic?.hidden?.includes(apiName) ?? false);
@@ -662,7 +662,7 @@ function LoadedRecordForm({
       new Set(shown.map((field) => field.apiName)),
       written(values),
       editing ? written(baseline) : undefined,
-      { userId: currentUserId, timeZone: orgFormat.timeZone },
+      { userId: currentUserId, timeZone: orgFormat.timeZone, fiscalYear: orgFormat.fiscalYear },
     );
     for (const [name, message] of Object.entries(broken)) checked[name] ??= message;
     if (Object.keys(checked).length === 0) return true;

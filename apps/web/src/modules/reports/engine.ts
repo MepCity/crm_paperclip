@@ -1,5 +1,11 @@
 import type { ReportAggregateFunction, ReportDateUnit } from "@crm/core/definitions";
-import { zonedDay } from "@crm/core/format";
+import {
+  CALENDAR_FISCAL_YEAR,
+  type FiscalYearSettings,
+  fiscalSpanOf,
+  shiftFiscalSpan,
+  zonedDay,
+} from "@crm/core/format";
 import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
 import type { ReportGrouping, ReportGroupNode } from "./port";
 
@@ -10,6 +16,8 @@ export interface EngineInput {
   sort: { field: FieldDefinition; direction: "asc" | "desc" } | null;
   ownerNames: Readonly<Record<string, string>>;
   timeZone: string;
+  /** Decides quarters and years; the calendar year when omitted. */
+  fiscalYear?: FiscalYearSettings | undefined;
   /** The number a record adds to a total: money of any currency in the home currency. */
   amount?: (record: RecordData, path: string) => FieldValue | undefined;
 }
@@ -28,12 +36,13 @@ function localDay(value: string, timeZone: string): string | null {
 }
 
 /** First day of the period, so that keys also sort by time. */
-export function periodStart(day: string, unit: ReportDateUnit): string {
-  const [year = "", month = ""] = day.split("-");
-  if (unit === "year") return `${year}-01-01`;
-  if (unit === "month") return `${year}-${month}-01`;
-  if (unit === "quarter")
-    return `${year}-${String(Math.floor((Number(month) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
+export function periodStart(
+  day: string,
+  unit: ReportDateUnit,
+  fiscalYear: FiscalYearSettings = CALENDAR_FISCAL_YEAR,
+): string {
+  if (unit === "month") return `${day.slice(0, 7)}-01`;
+  if (unit === "quarter" || unit === "year") return fiscalSpanOf(fiscalYear, unit, day).from;
   if (unit === "week") {
     const date = new Date(`${day}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
@@ -43,11 +52,17 @@ export function periodStart(day: string, unit: ReportDateUnit): string {
 }
 
 /** First day of the period after the one that starts on `start`. */
-export function nextPeriodStart(start: string, unit: ReportDateUnit): string {
+export function nextPeriodStart(
+  start: string,
+  unit: ReportDateUnit,
+  fiscalYear: FiscalYearSettings = CALENDAR_FISCAL_YEAR,
+): string {
+  if (unit === "quarter" || unit === "year")
+    return shiftFiscalSpan(fiscalYear, fiscalSpanOf(fiscalYear, unit, start), 1).from;
   const date = new Date(`${start}T00:00:00Z`);
   if (unit === "day") date.setUTCDate(date.getUTCDate() + 1);
   else if (unit === "week") date.setUTCDate(date.getUTCDate() + 7);
-  else date.setUTCMonth(date.getUTCMonth() + { month: 1, quarter: 3, year: 12 }[unit]);
+  else date.setUTCMonth(date.getUTCMonth() + 1);
   return date.toISOString().slice(0, 10);
 }
 
@@ -62,13 +77,14 @@ function groupKey(
   group: ReportGrouping,
   value: FieldValue | undefined,
   timeZone: string,
+  fiscalYear: FiscalYearSettings | undefined,
 ): { key: string | null; value: FieldValue } {
   if (isEmpty(value)) return { key: null, value: null };
   const present = value as FieldValue;
   if (group.unit) {
     const day = localDay(String(present), timeZone);
     if (!day) return { key: null, value: null };
-    const start = periodStart(day, group.unit);
+    const start = periodStart(day, group.unit, fiscalYear);
     return { key: start, value: start };
   }
   const target = reference(present);
@@ -145,7 +161,9 @@ export function computeReport(input: EngineInput): {
   const entries = input.records.map((record, index) => ({
     record,
     index,
-    keys: grouping.map((group) => groupKey(group, record.fields[group.field.apiName], timeZone)),
+    keys: grouping.map((group) =>
+      groupKey(group, record.fields[group.field.apiName], timeZone, input.fiscalYear),
+    ),
   }));
   entries.sort((a, b) => {
     for (const [level, group] of grouping.entries()) {

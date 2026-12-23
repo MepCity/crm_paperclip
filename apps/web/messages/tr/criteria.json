@@ -64,6 +64,12 @@
     "PREVIOUS_MONTH": "Geçen ay",
     "THIS_YEAR": "Bu yıl",
     "PREVIOUS_YEAR": "Geçen yıl",
-    "NEXT_YEAR": "Gelecek yıl"
+    "NEXT_YEAR": "Gelecek yıl",
+    "CURRENT_FY": "Bu mali yıl",
+    "PREVIOUS_FY": "Önceki mali yıl",
+    "NEXT_FY": "Sonraki mali yıl",
+    "CURRENT_FQ": "Bu mali çeyrek",
+    "PREVIOUS_FQ": "Önceki mali çeyrek",
+    "NEXT_FQ": "Sonraki mali çeyrek"
   }
 }

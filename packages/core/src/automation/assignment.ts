@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { isUuid, rowsOf } from "../approvals/shared";
-import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, type FiscalYearSettings } from "../format";
 import type { FieldDefinition, FieldValue } from "../records/contract";
 import { matches } from "../records/fixture/query";
 import { automationTx } from "./database";
@@ -43,12 +43,13 @@ export async function pickOwner(
     const byName = new Map(input.definitions.map((field) => [field.apiName, field]));
     const record = { id: "", fields: { ...input.fields } };
     const [organization] = rowsOf(
-      await tx.execute(sql`SELECT time_zone FROM organizations WHERE id = ${orgId}`),
+      await tx.execute(sql`SELECT time_zone, fiscal_year FROM organizations WHERE id = ${orgId}`),
     );
     const runtime = {
       userId: input.userId,
       now: input.now,
       timeZone: String(organization?.time_zone ?? DEFAULT_ORGANIZATION_TIME_ZONE),
+      fiscalYear: (organization?.fiscal_year ?? undefined) as FiscalYearSettings | undefined,
     };
     const entry = rule.entries.find(({ criteria }) => {
       const tree = criteriaTree(criteria);
