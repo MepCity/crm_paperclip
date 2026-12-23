@@ -20,6 +20,7 @@ import {
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
+import { madeModuleNames } from "@crm/core/records/made";
 import { permissionAllows } from "@/lib/access/route-permission";
 import { loadUserFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
@@ -81,7 +82,11 @@ export async function reportRelations(
 ): Promise<ReportRelationOption[]> {
   const { canViewModule } = await reportAccess(ctx);
   const service = getRecordService(ctx);
-  const names = [...REPORT_MODULES, ...Object.keys(REPORT_JOIN_LINKS)].filter(canViewModule);
+  const names = [
+    ...REPORT_MODULES,
+    ...Object.keys(REPORT_JOIN_LINKS),
+    ...(await madeModuleNames(ctx)),
+  ].filter(canViewModule);
   return relationOptions(module, await Promise.all(names.map((name) => service.getModule(name))));
 }
 

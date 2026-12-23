@@ -1,11 +1,13 @@
 "use client";
 
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { foldCase } from "@crm/core/text";
 import { ArrowLeft, HelpCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import { useMadeModules } from "@/lib/made-modules-context";
 import {
   MODULE_TABS,
   type ModulePage,
@@ -34,7 +36,8 @@ export function ModuleFrame({
   const [moduleQuery, setModuleQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const current = settingsModuleLabel(module);
-  const modules = SIDEBAR_MODULES.filter((m) =>
+  const made = useMadeModules().map(({ apiName }) => apiName);
+  const modules = [...SIDEBAR_MODULES, ...made].filter((m) =>
     foldCase(copy(m)).includes(foldCase(moduleQuery.trim())),
   );
   const href = (name: string, target: ModulePage) =>
@@ -83,7 +86,7 @@ export function ModuleFrame({
                   >
                     {copy(m)}
                   </span>
-                ) : settingsModuleOf(m) ? (
+                ) : settingsModuleOf(m) || isMadeModule(m) ? (
                   <Link
                     href={href(settingsModuleOf(m) ?? m, page)}
                     className="block px-2 py-2 text-sm text-text-muted hover:text-text"

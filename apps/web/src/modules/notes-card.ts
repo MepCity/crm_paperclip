@@ -1,3 +1,4 @@
+import type { MadeModuleName } from "@crm/core/records/made-modules";
 import { createElement } from "react";
 import { NotesCardBody } from "@/components/records/notes/notes-card-body";
 import type { RelatedListDefinition } from "./types";
@@ -21,7 +22,8 @@ export function notesCardBody(
     | "Products"
     | "Tasks"
     | "Events"
-    | "Calls",
+    | "Calls"
+    | MadeModuleName,
 ): NonNullable<RelatedListDefinition["renderBody"]> {
   return ({ record, recordPath }) =>
     record

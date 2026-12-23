@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMadeModules } from "@/lib/made-modules-context";
 import { createAccessClient } from "./api";
 import {
   errorText,
@@ -246,6 +247,7 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, DefaultAccess>>({});
   const unsaved = useUnsavedChanges(Object.keys(draft).length > 0);
+  const made = useMadeModules().map(({ apiName }) => apiName);
   const [ruleModule, setRuleModule] = useState<string>(OWNED_MODULES[0]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -294,7 +296,10 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                             setError(null);
                             try {
                               await api.putModuleDefaults(
-                                OWNED_MODULES.map((module) => ({ module, level: levelOf(module) })),
+                                [...OWNED_MODULES, ...made].map((module) => ({
+                                  module,
+                                  level: levelOf(module),
+                                })),
                               );
                               setEditing(false);
                               setDraft({});
@@ -343,7 +348,7 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                         </TableRow>
                       </TableHeader>
                       <TableBody columnCount={2}>
-                        {DISPLAY_MODULES.map((module) => (
+                        {[...DISPLAY_MODULES, ...made].map((module) => (
                           <TableRow key={module}>
                             <TableCell>{moduleName(module)}</TableCell>
                             <TableCell>
@@ -379,7 +384,7 @@ export function DataSharingScreen({ orgSlug }: { orgSlug: string }) {
                 <div className="flex items-end gap-3">
                   <Select
                     label={t("access.dataSharing.module")}
-                    items={OWNED_MODULES.map((m) => ({ id: m }))}
+                    items={[...OWNED_MODULES, ...made].map((m) => ({ id: m }))}
                     selectedKey={ruleModule}
                     onSelectionChange={(key) => setRuleModule(String(key))}
                   >

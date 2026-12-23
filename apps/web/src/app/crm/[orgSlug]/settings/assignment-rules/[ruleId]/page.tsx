@@ -1,7 +1,8 @@
-import { AUTOMATION_MODULES } from "@crm/core/automation";
+import { isAutomationModule } from "@crm/core/automation";
 import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
+import { requireOwnModule } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getAutomationRules } from "@/lib/automation";
 import { titleMetadata } from "@/lib/page-language";
@@ -22,8 +23,9 @@ export default async function AssignmentRulePage({
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   if (ruleId === "new") {
     const query = await searchParams;
-    const module = AUTOMATION_MODULES.find((name) => name === query.module);
-    if (!module) notFound();
+    const { module } = query;
+    if (!isAutomationModule(module)) notFound();
+    await requireOwnModule(ctx, module);
     return (
       <>
         <PageTitle title={shellPageTitle.settings} />

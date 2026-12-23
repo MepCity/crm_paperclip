@@ -7,6 +7,7 @@ import {
   rollupDependents,
 } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
+import { madeModulesSync } from "@crm/core/records/made";
 import type { RelatedModule } from "./field-draft";
 import type { FieldEditorData } from "./fields-editor";
 import { SETTINGS_MODULES } from "./fields-model";
@@ -19,7 +20,7 @@ async function relatedModules(orgId: string, module: string): Promise<RelatedMod
   if (NO_ROLLUP_MODULES.has(module)) return [];
   const port = fixtureCustomizationPort();
   const found = await Promise.all(
-    Object.values(SETTINGS_MODULES)
+    [...Object.values(SETTINGS_MODULES), ...madeModulesSync(orgId).map(({ apiName }) => apiName)]
       .filter(canRollUp)
       .map(async (name) => {
         const fields = active(await port.readEffective(orgId, name));

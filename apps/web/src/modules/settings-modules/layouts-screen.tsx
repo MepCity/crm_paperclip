@@ -12,15 +12,17 @@ export function LayoutsScreen({
   module,
   rows = [defaultLayoutRow()],
   editor,
+  startEditing = false,
 }: {
   orgSlug: string;
   module: string;
   rows?: LayoutRow[];
   editor?: LayoutEditorData;
+  startEditing?: boolean;
 }) {
   const copy = useSettingsLabel();
   const t = useUiTranslations();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
 
   return (
     <ModuleFrame orgSlug={orgSlug} module={module} page="layouts" help="Layouts help">

@@ -1,6 +1,6 @@
 "use client";
 
-import { ATTACHMENT_PARENT_MODULES } from "@crm/core/attachments/modules";
+import { isAttachmentParent } from "@crm/core/attachments/modules";
 import { isAppError } from "@crm/core/errors";
 import type { Criteria, FieldValue, ModuleApiName, RecordData } from "@crm/core/records";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -127,7 +127,7 @@ function NotesPageLoader({
 }
 
 export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesCardBodyProps) {
-  const canAttach = ATTACHMENT_PARENT_MODULES.includes(parentModule);
+  const canAttach = isAttachmentParent(parentModule);
   const copy = useUtilityLabel();
   const t = useStableTranslations();
   const views = useViews("Notes");

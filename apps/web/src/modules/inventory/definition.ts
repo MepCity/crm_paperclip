@@ -1,4 +1,5 @@
 import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/records";
+import { isMadeModule, type MadeModuleName, madePluralLabel } from "@crm/core/records/made-modules";
 import type { DetailSection } from "@/components/records/detail/details-card";
 import type { FormRules } from "@/components/records/form/form-model";
 import type { Icon } from "@/components/ui/icon";
@@ -25,7 +26,12 @@ import { buildInventoryDetailSections, inventoryBusinessCard } from "./detail-se
 import { buildInventoryFilterGroups } from "./filters";
 import { inventoryRail } from "./related-lists";
 
-type InventoryModule = "Sales_Orders" | "Purchase_Orders" | "Vendors" | "Price_Books";
+type InventoryModule =
+  | "Sales_Orders"
+  | "Purchase_Orders"
+  | "Vendors"
+  | "Price_Books"
+  | MadeModuleName;
 type HeaderCommands = NonNullable<ModuleScreenDefinition["detail"]["buildHeaderCommands"]>;
 
 /** Never typed into a form: the service writes them, or another control owns them. */
@@ -65,7 +71,7 @@ export interface InventoryScreen {
   sortFieldLabels: readonly string[];
   /** Orders offer no mass transfer, delete or update on the list, as observed. */
   massActions: boolean;
-  empty: { heading: string; text: string };
+  empty?: { heading: string; text: string };
   form: Omit<FormRules, "owner">;
   businessCard: readonly string[];
   subforms?: Readonly<Record<string, (record: RecordData, title: string) => DetailSection>>;
@@ -76,7 +82,9 @@ export interface InventoryScreen {
 /** Everything the four stock modules have in common; the shared screens do the rest. */
 export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreenDefinition {
   const { apiName, title } = screen;
-  const { singular, plural } = english.metadata.modules[apiName];
+  const { singular, plural } = isMadeModule(apiName)
+    ? { singular: apiName, plural: madePluralLabel(apiName) }
+    : english.metadata.modules[apiName];
   const { chrome, actions } = english.records;
   const filterGroups = (input: Parameters<ModuleScreenDefinition["buildFilterGroups"]>[0]) =>
     buildInventoryFilterGroups(apiName, input);
@@ -103,7 +111,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
       }),
       sortFieldLabels: screen.sortFieldLabels,
       pinnedViews: [`All ${plural}`],
-      emptyState: screen.empty,
+      ...(screen.empty ? { emptyState: screen.empty } : {}),
       badgeColumn: false,
       cellCurrencyCode: CURRENCY,
       inventory: {
@@ -117,7 +125,12 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
             : []),
           { id: "tags", label: actions.manageTags },
           { id: "drafts", label: chrome.drafts },
-          { id: "export", label: english.records.transfer.exportItem[apiName] },
+          {
+            id: "export",
+            label: isMadeModule(apiName)
+              ? `Export ${plural}`
+              : english.records.transfer.exportItem[apiName],
+          },
           {
             id: "print",
             label: chrome.printView,

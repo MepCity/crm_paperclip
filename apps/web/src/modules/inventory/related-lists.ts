@@ -1,3 +1,4 @@
+import type { MadeModuleName } from "@crm/core/records/made-modules";
 import { createElement } from "react";
 import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-card-body";
 import { english } from "@/i18n/catalogs";
@@ -81,7 +82,12 @@ export const inventoryRail = (singular: string): RelatedListRailChromeDefinition
   },
 });
 
-type InventoryModule = "Sales_Orders" | "Purchase_Orders" | "Vendors" | "Price_Books";
+type InventoryModule =
+  | "Sales_Orders"
+  | "Purchase_Orders"
+  | "Vendors"
+  | "Price_Books"
+  | MadeModuleName;
 
 export const notesList = (module: InventoryModule): RelatedListDefinition => ({
   id: "notes",

@@ -1,0 +1,89 @@
+import { getAccessSnapshot, toClientPermissions } from "@crm/core/access";
+import { ValidationError } from "@crm/core/errors";
+import type { MadeModuleSummary } from "@crm/core/records/made-modules";
+import { apiRoute, errorLanguage } from "@/lib/api/server";
+import { getMadeModules } from "@/lib/made-modules";
+import { jsonBody } from "@/server/access/route";
+
+export const dynamic = "force-dynamic";
+
+const encode = ({ apiName, singular, plural, hidden }: MadeModuleSummary) => ({
+  api_name: apiName,
+  singular_label: singular,
+  plural_label: plural,
+  generated_type: "custom",
+  visible: !hidden,
+});
+
+/** The modules administrators of the organization made, as far as the caller may see them. */
+export const GET = apiRoute(
+  async ({ ctx }) => {
+    const [made, snapshot] = await Promise.all([
+      getMadeModules(ctx).list(),
+      getAccessSnapshot(ctx),
+    ]);
+    const { admin, modules } = toClientPermissions(
+      snapshot,
+      made.map(({ apiName }) => apiName),
+    );
+    return {
+      modules: made
+        .filter(({ apiName }) => admin.moduleCustomization || modules[apiName]?.view)
+        .map(encode),
+    };
+  },
+  { permission: { memberOnly: "Lists only the modules the caller's profile can view." } },
+);
+
+/** Body: `{ modules: [{ singular_label, plural_label, profiles: [{ id }] }] }`, one module a time. */
+export const POST = apiRoute(
+  async ({ ctx, request }) => {
+    const { modules } = await jsonBody(request);
+    const [module] = Array.isArray(modules) && modules.length === 1 ? modules : [];
+    if (!module || typeof module !== "object")
+      throw new ValidationError({ modules: ["Send one module."] });
+    const { singular_label, plural_label, profiles = [] } = module as Record<string, unknown>;
+    const ids = Array.isArray(profiles)
+      ? profiles.map((profile: { id?: unknown } | null) => profile?.id)
+      : [undefined];
+    if (!ids.every((id) => typeof id === "string"))
+      throw new ValidationError({ profileIds: ["Name each profile by its id."] });
+    const created = await getMadeModules(ctx).create({
+      singular: singular_label,
+      plural: plural_label,
+      profileIds: ids,
+      language: await errorLanguage(ctx.userId),
+    });
+    return { modules: [encode(created)] };
+  },
+  { permission: { admin: "moduleCustomization" } },
+);
+
+/**
+ * Body: `{ modules: [{ api_name, visible? }] }`. Shows or hides made modules; the ones named take
+ * their places in the menu in the order they are sent.
+ */
+export const PUT = apiRoute(
+  async ({ ctx, request }) => {
+    const { modules } = await jsonBody(request);
+    const entries = Array.isArray(modules) ? (modules as Record<string, unknown>[]) : [];
+    if (
+      !entries.length ||
+      !entries.every(
+        (entry) =>
+          typeof entry?.api_name === "string" &&
+          (entry.visible === undefined || typeof entry.visible === "boolean"),
+      )
+    )
+      throw new ValidationError({ modules: ["Send the API name of each module."] });
+    const service = getMadeModules(ctx);
+    await service.arrange(
+      entries.map(({ api_name, visible }) => ({
+        apiName: String(api_name),
+        ...(visible === undefined ? {} : { visible: visible === true }),
+      })),
+    );
+    return { modules: (await service.list()).map(encode) };
+  },
+  { permission: { admin: "moduleCustomization" } },
+);

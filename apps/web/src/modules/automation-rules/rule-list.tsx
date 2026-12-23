@@ -27,6 +27,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { cloneRule, deleteRule, reorderRules, setRuleActive, setWebhookDelivery } from "./actions";
 import { Choice, controlClass, Labeled, Problem } from "./controls";
 import type { Named, RuleResult } from "./types";
@@ -46,6 +47,7 @@ function CreateDialog({
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(AUTOMATION_MODULES);
   const [module, setModule] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -75,7 +77,7 @@ function CreateDialog({
           value={module}
           options={[
             { id: "", label: t("automation.chooseModule") },
-            ...AUTOMATION_MODULES.map((id) => ({
+            ...modules.map((id) => ({
               id: id as string,
               label: display.getModulePlural(id),
             })),
@@ -158,6 +160,7 @@ export function RuleList({
   const router = useRouter();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
+  const modules = useWithMadeModules(AUTOMATION_MODULES);
   const triggerText = useTriggerText();
   const [module, setModule] = useState("");
   const [creating, setCreating] = useState(false);
@@ -333,7 +336,7 @@ export function RuleList({
           value={module}
           options={[
             { id: "", label: t("automation.allModules") },
-            ...AUTOMATION_MODULES.map((id) => ({
+            ...modules.map((id) => ({
               id: id as string,
               label: display.getModulePlural(id),
             })),
