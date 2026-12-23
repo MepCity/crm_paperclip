@@ -4,6 +4,11 @@ import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -99,6 +104,9 @@ export function WebformBuilderScreen({
   const [regenerating, setRegenerating] = useState(false);
   const [newGeneratedKey, setNewGeneratedKey] = useState<string | null>(null);
 
+  const [changed, keep] = useChanged([name, fields, settings]);
+  const unsaved = useUnsavedChanges(changed);
+
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -139,11 +147,13 @@ export function WebformBuilderScreen({
               }
             : currentAck;
 
-        setSettings({
+        const loadedSettings = {
           ...activeVersion.settings,
           buttonLabel: localizedButtonLabel,
           acknowledgement: localizedAck,
-        });
+        };
+        setSettings(loadedSettings);
+        keep([detail.name, localizedFields, loadedSettings]);
       }
 
       const [eligible, userList, ruleList] = await Promise.all([
@@ -159,7 +169,7 @@ export function WebformBuilderScreen({
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, formId]);
+  }, [orgSlug, formId, keep]);
 
   useEffect(() => {
     loadData();
@@ -239,6 +249,7 @@ export function WebformBuilderScreen({
         fields,
         settings,
       });
+      keep([name, fields, settings]);
       setForm(updated);
       setSuccessMessage(t("modules.webforms.builder.draftSaved"));
       setTimeout(() => setSuccessMessage(null), 3000);
@@ -284,6 +295,7 @@ export function WebformBuilderScreen({
           fields,
           settings,
         });
+        keep([name, fields, settings]);
       }
       const updated = await publishWebform(orgSlug, formId);
       setForm(updated);
@@ -480,6 +492,7 @@ export function WebformBuilderScreen({
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background">
+      {unsaved.dialog}
       {/* Top Bar */}
       <div className="flex items-center justify-between border-b border-border bg-card px-6 py-3 shrink-0">
         <div className="flex items-center gap-4">
@@ -559,7 +572,11 @@ export function WebformBuilderScreen({
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => router.push(`/crm/${orgSlug}/settings/webforms/${formId}/analytics`)}
+            onClick={() =>
+              leaveOpenForms(() =>
+                router.push(`/crm/${orgSlug}/settings/webforms/${formId}/analytics`),
+              )
+            }
             data-testid="form-analytics-button"
           >
             {t("modules.webforms.builder.analyticsButton")}

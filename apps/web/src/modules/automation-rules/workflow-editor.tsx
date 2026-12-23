@@ -162,6 +162,7 @@ export function WorkflowEditor({
       existing={rule && { id: rule.id, revision: rule.revision }}
       head={head}
       onHead={setHead}
+      draft={[trigger, branches]}
       onSave={() =>
         saveWorkflowRule(
           orgSlug,

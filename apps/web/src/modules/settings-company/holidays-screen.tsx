@@ -5,6 +5,11 @@ import { formatDate } from "@crm/core/format";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DateField } from "@/components/records/form/field-input";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextField } from "@/components/ui/text-field";
@@ -69,7 +74,7 @@ export function HolidaysScreen({
                       variant="ghost"
                       size="sm"
                       aria-label={t("settings.holidays.edit", { name: holiday.name })}
-                      onPress={() => setDraft(holiday)}
+                      onPress={() => leaveOpenForms(() => setDraft(holiday))}
                     >
                       {t("common.actions.edit")}
                     </Button>
@@ -144,6 +149,8 @@ function HolidayForm({
     setDraft((current) => ({ ...current, ...part }));
   };
   const errors = failure?.fieldErrors ?? {};
+  const [changed] = useChanged(draft);
+  const unsaved = useUnsavedChanges(changed);
   return (
     <form
       aria-label={t("settings.holidays.add")}
@@ -153,7 +160,10 @@ function HolidayForm({
         setPending(true);
         const result = await onSave(draft).catch(() => null);
         setPending(false);
-        if (result?.status === "success") return onClose(true);
+        if (result?.status === "success") {
+          await unsaved.settle();
+          return onClose(true);
+        }
         setFailure(
           result?.status === "error"
             ? result
@@ -161,6 +171,7 @@ function HolidayForm({
         );
       }}
     >
+      {unsaved.dialog}
       <DateField
         label={t("settings.holidays.date")}
         value={draft.date}
@@ -186,7 +197,11 @@ function HolidayForm({
         <Button type="submit" isPending={pending}>
           {t("common.actions.save")}
         </Button>
-        <Button variant="secondary" isDisabled={pending} onPress={() => onClose(false)}>
+        <Button
+          variant="secondary"
+          isDisabled={pending}
+          onPress={() => leaveOpenForms(() => onClose(false))}
+        >
           {t("common.actions.cancel")}
         </Button>
       </div>

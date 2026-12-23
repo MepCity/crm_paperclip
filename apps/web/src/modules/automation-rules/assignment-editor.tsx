@@ -58,6 +58,7 @@ export function AssignmentEditor({
       existing={rule && { id: rule.id, revision: rule.revision }}
       head={head}
       onHead={setHead}
+      draft={[entries, defaultOwnerId]}
       onSave={() =>
         saveAssignmentRule(
           orgSlug,

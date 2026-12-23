@@ -3,6 +3,7 @@
 import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { leaveOpenForms } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Switch } from "@/components/ui/switch";
@@ -81,7 +82,10 @@ export function EmailSettingsScreen({
       className="min-h-full rounded-xl border border-border bg-surface"
       aria-label={t("modules.emailSettings.settings")}
     >
-      <Tabs selectedKey={selectedArea} onSelectionChange={(key) => navigateArea(String(key))}>
+      <Tabs
+        selectedKey={selectedArea}
+        onSelectionChange={(key) => leaveOpenForms(() => navigateArea(String(key)))}
+      >
         <TabList aria-label={t("modules.emailSettings.areas")} className="overflow-x-auto px-4">
           {areas.map((item) => (
             <Tab
@@ -97,7 +101,10 @@ export function EmailSettingsScreen({
           ))}
         </TabList>
         <TabPanel id="email-configuration" className="p-6">
-          <Tabs selectedKey={selectedTab} onSelectionChange={(key) => navigateTab(String(key))}>
+          <Tabs
+            selectedKey={selectedTab}
+            onSelectionChange={(key) => leaveOpenForms(() => navigateTab(String(key)))}
+          >
             <TabList
               aria-label={t("modules.emailSettings.configuration")}
               className="mb-4 w-fit max-w-full overflow-x-auto rounded-full border p-1"

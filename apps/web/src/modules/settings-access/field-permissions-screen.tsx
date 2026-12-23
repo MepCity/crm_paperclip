@@ -4,6 +4,7 @@ import type { FieldPermissionRow, ProfileSummary } from "@crm/core/access";
 import { MANAGED_SYSTEM_FIELDS, OWNED_MODULES } from "@crm/core/access/catalogue";
 import { foldCase } from "@crm/core/text";
 import { useEffect, useMemo, useState } from "react";
+import { leaveOpenForms, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -69,7 +70,7 @@ export function FieldPermissionsScreen({
                       <button
                         type="button"
                         aria-current={m === module ? "true" : undefined}
-                        onClick={() => setModule(m)}
+                        onClick={() => m !== module && leaveOpenForms(() => setModule(m))}
                         className={`block w-full rounded-md px-3 py-2 text-left text-md outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                           m === module
                             ? "bg-primary-subtle font-semibold text-text"
@@ -109,7 +110,7 @@ export function FieldPermissionsScreen({
                   hideLabel
                   items={profiles}
                   selectedKey={profile?.id ?? null}
-                  onSelectionChange={(key) => setProfileId(String(key))}
+                  onSelectionChange={(key) => leaveOpenForms(() => setProfileId(String(key)))}
                 >
                   {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
                 </Select>
@@ -176,6 +177,8 @@ function ProfileFields({
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const fixed = profile.kind === "administrator";
+  const dirty = rows !== null && restrictedKey(rows) !== restrictedKey(initial);
+  const unsaved = useUnsavedChanges(dirty);
 
   useEffect(() => {
     let live = true;
@@ -225,10 +228,9 @@ function ProfileFields({
     }
   }
 
-  const dirty = restrictedKey(current) !== restrictedKey(initial);
-
   return (
     <div className="flex flex-col gap-3">
+      {unsaved.dialog}
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {saved && !dirty ? (
         <Alert variant="success">{t("access.fieldPermissions.saved")}</Alert>

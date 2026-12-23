@@ -58,8 +58,10 @@ it("adds and deletes holidays and shows why one was refused", async () => {
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(save).toHaveBeenCalledWith({ date: "", name: "Again" });
   expect(await screen.findByText("This day is already a holiday.")).toBeTruthy();
+  // The typed name is not saved, so Cancel asks first.
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await user.click(screen.getByRole("button", { name: "Delete New Year" }));
+  await user.click(screen.getByRole("button", { name: "Yes, Leave Page" }));
+  await user.click(await screen.findByRole("button", { name: "Delete New Year" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(remove).toHaveBeenCalledWith("h1"));
 });

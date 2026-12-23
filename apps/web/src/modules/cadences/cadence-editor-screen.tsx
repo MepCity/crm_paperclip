@@ -3,6 +3,11 @@
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import {
+  leaveOpenForms,
+  useChanged,
+  useUnsavedChanges,
+} from "@/components/records/form/use-unsaved-changes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -73,6 +78,9 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const [changed, keep] = useChanged([steps, exitRules]);
+  const unsaved = useUnsavedChanges(changed);
+
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -82,12 +90,13 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
       const activeVer = detail.currentVersion ?? detail.draftVersion ?? detail.publishedVersion;
       setSteps(activeVer?.steps ?? []);
       setExitRules(activeVer?.exitRules ?? []);
+      keep([activeVer?.steps ?? [], activeVer?.exitRules ?? []]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load cadence");
     } finally {
       setLoading(false);
     }
-  }, [orgSlug, cadenceId]);
+  }, [orgSlug, cadenceId, keep]);
 
   useEffect(() => {
     loadData();
@@ -269,6 +278,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
         steps,
         exitRules,
       });
+      keep([steps, exitRules]);
       setCadence(updated);
       setSuccessMessage(t("modules.cadences.editor.draftSaved"));
       setTimeout(() => setSuccessMessage(null), 3000);
@@ -288,6 +298,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
         steps,
         exitRules,
       });
+      keep([steps, exitRules]);
       const published = await publishCadence(orgSlug, cadenceId);
       setCadence(published);
       setSuccessMessage(t("modules.cadences.editor.publish"));
@@ -322,6 +333,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
     try {
       setDeleting(true);
       await deleteCadence(orgSlug, cadenceId);
+      await unsaved.settle();
       router.push(`/crm/${orgSlug}/settings/cadences`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete cadence");
@@ -367,6 +379,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
 
   return (
     <div className="flex flex-col flex-1 p-6 max-w-7xl mx-auto w-full">
+      {unsaved.dialog}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border mb-6">
         <div className="flex items-center gap-3">
@@ -408,7 +421,11 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
         <div className="flex items-center gap-2 flex-wrap">
           <Button
             variant="secondary"
-            onClick={() => router.push(`/crm/${orgSlug}/settings/cadences/${cadenceId}/reports`)}
+            onClick={() =>
+              leaveOpenForms(() =>
+                router.push(`/crm/${orgSlug}/settings/cadences/${cadenceId}/reports`),
+              )
+            }
             data-testid="cadence-reports-button"
           >
             {t("modules.cadences.reports.title")}
