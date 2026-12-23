@@ -451,10 +451,13 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "security_policies",
   "signal_definitions",
   "signal_settings",
+  // Personal arrangements of lists that people share with each other.
+  "split_views",
   "translation_imports",
   "trusted_domains",
   "webform_auto_response_rules",
   "webform_locations",
   "webform_versions",
   "webforms",
+  "work_queue_views",
 ];

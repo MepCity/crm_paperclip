@@ -87,16 +87,11 @@ async function putOne(query: Query, kind: TableKind, item: Item, job: TableWrite
       [orgId, item.key],
     );
     row.version = Number(last?.version ?? 0) + 1;
-  }
+  } else if (!first && old && "version" in row)
+    row.version = Math.max(Number(row.version), Number(old.version) + 1);
   await write(query, kind.table, [row], kind.primaryKey);
   const children = item.value.children as Record<string, JsonObject[]> | undefined;
   for (const child of kind.children ?? []) {
-    if (!child.version)
-      await query(
-        `DELETE FROM ${identifier(child.table)}
-         WHERE organization_id = $1 AND ${identifier(child.parent)}::text = $2`,
-        [orgId, item.key],
-      );
     const rows = (children?.[child.table] ?? []).map((one) => ({
       ...unmarked(one, secrets),
       organization_id: orgId,
@@ -148,6 +143,14 @@ export async function applyTables(query: Query, job: TableWrite): Promise<void> 
   }
   for (const kind of TABLE_KINDS) {
     const items = put.filter((item) => item.kind === kind.kind);
+    // Out of the way first: a default of one item may move to another of them.
+    for (const child of kind.children ?? [])
+      if (!child.version && items.length)
+        await query(
+          `DELETE FROM ${identifier(child.table)}
+           WHERE organization_id = $1 AND ${identifier(child.parent)}::text = ANY ($2::text[])`,
+          [orgId, items.map(({ key }) => key)],
+        );
     for (const item of kind.kind === "role" ? parentsFirst(items) : items)
       await attempt(item, false, () => putOne(query, kind, item, job));
   }

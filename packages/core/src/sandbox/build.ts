@@ -20,6 +20,7 @@ import { createSeedState } from "../records/fixture/seed-state";
 import { type MadeModule, madeModuleName, madeModuleNumber } from "../records/made-modules";
 import { decodeValue, encodeValue } from "../records/persistence/codec";
 import type { Transaction } from "../tenancy/types";
+import { ensureDefaultGroup } from "../variables/service";
 import { chooseRecords, NOT_COPIED_MODULES, type RecordSource, withParents } from "./data";
 import { SANDBOX_LIMITS, type SandboxKind } from "./model";
 
@@ -206,6 +207,8 @@ export async function makeCopy(tx: Transaction, plan: CopyPlan): Promise<MadeCop
   const { parentId, actorId, now } = plan;
   const query = drizzleQuery(tx);
   await enter(tx, parentId);
+  // Its first use makes it. Made on both sides later, it would be two different groups.
+  await ensureDefaultGroup(tx, parentId);
   const raw = await readRaw(query, parentId);
   const salt = randomBytes(24).toString("base64url");
   const items = copied(itemsOf(raw), plan);
