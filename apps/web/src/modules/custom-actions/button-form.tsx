@@ -2,6 +2,7 @@
 
 import type { ButtonPlace, CustomButton, CustomButtonInput } from "@crm/core/custom-actions";
 import { LAYOUT_PLACES, MAX_BUTTON_RECORDS } from "@crm/core/custom-actions/limits";
+import { missingArguments } from "@crm/core/ui-components/model";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
@@ -14,8 +15,10 @@ import { Button } from "@/components/ui/button";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { ModuleFrame } from "@/modules/settings-modules/module-frame";
+import { ArgumentsEditor } from "@/modules/ui-builder/arguments-editor";
 import { AddressField } from "./address-field";
 import { buttonsPath } from "./buttons-screen";
 import { EncodingChoice, Labelled, livingProfiles, ProfileChoice } from "./form-parts";
@@ -23,9 +26,22 @@ import type { ButtonSettingsData, SaveButton } from "./port";
 import { useRelatedListChoices } from "./related-list-choices";
 import { useActionForm } from "./use-action-form";
 
-const ACTIONS = ["function", "widget", "url", "webTab", "clientScript", "kiosk", "prompt"] as const;
+const ACTIONS = [
+  "function",
+  "widget",
+  "component",
+  "url",
+  "webTab",
+  "clientScript",
+  "kiosk",
+  "prompt",
+] as const;
 /** The others exist in the list only: nothing here can start them from a button. */
-const WORKING: readonly string[] = ["url", "webTab"] satisfies CustomButtonInput["action"][];
+const WORKING: readonly string[] = [
+  "component",
+  "url",
+  "webTab",
+] satisfies CustomButtonInput["action"][];
 const PAGES = ["record", "list", "related", "wizard"] as const;
 type Page = (typeof PAGES)[number];
 /** Places of a page to choose from; a related list has only one. */
@@ -55,6 +71,14 @@ export function ButtonForm({
   const router = useRouter();
   const form = useActionForm();
   const relatedLists = useRelatedListChoices(module);
+  const display = useMetadataDisplayAdapter();
+  const argumentFields = [
+    { apiName: "id", label: t("customActions.recordId") },
+    ...data.fields.map((field) => ({
+      apiName: field.apiName,
+      label: field.custom ? field.label : display.getFieldLabel(module, field),
+    })),
+  ];
   const [withDescription, setWithDescription] = useState(Boolean(button?.description));
   const [action, setAction] = useState<CustomButtonInput["action"] | null>(button?.action ?? null);
   const [page, setPage] = useState<Page | null>(button ? pageOf(button.place) : null);
@@ -67,6 +91,10 @@ export function ButtonForm({
     webTabId: data.webTabs.some(({ id }) => id === button?.webTabId)
       ? (button?.webTabId ?? null)
       : null,
+    componentId: data.components.some(({ id }) => id === button?.componentId)
+      ? (button?.componentId ?? null)
+      : null,
+    componentArguments: button?.componentArguments ?? {},
     encoding: button?.encoding ?? "UTF-8",
     layoutIds: (button?.layoutIds ?? []).filter((id) => data.layouts.some((l) => l.id === id)),
     relatedList: button?.relatedList ?? null,
@@ -76,11 +104,18 @@ export function ButtonForm({
   const [changed] = useChanged({ action, page, place, input });
   const unsaved = useUnsavedChanges(changed);
   const onLayout = place !== null && LAYOUT_PLACES.includes(place);
+  const component = data.components.find(({ id }) => id === input.componentId);
+  const target =
+    action === "webTab"
+      ? input.webTabId
+      : action === "component"
+        ? component && !missingArguments(component.variables, input.componentArguments ?? {}).length
+        : input.url.trim();
   const complete = Boolean(
     action &&
       place &&
       input.name.trim() &&
-      (action === "webTab" ? input.webTabId : input.url.trim()) &&
+      target &&
       input.profileIds.length &&
       (!onLayout || input.layoutIds.length) &&
       (place !== "related" || input.relatedList),
@@ -138,7 +173,10 @@ export function ButtonForm({
           label={`${t("customActions.buttons.defineAction")} *`}
           description={t("customActions.buttons.actionsNote")}
           value={action}
-          onChange={(next) => setAction(next as CustomButtonInput["action"])}
+          onChange={(next) => {
+            setAction(next as CustomButtonInput["action"]);
+            if (next === "component" && place === "mass") setPlace(null);
+          }}
           options={ACTIONS.map((name) => ({
             value: name,
             label: t(`customActions.buttons.actions.${name}`),
@@ -172,6 +210,8 @@ export function ButtonForm({
             options={PLACES[page].map((name) => ({
               value: name,
               label: t(`customActions.buttons.places.${name}`),
+              // A component opens for one record.
+              isDisabled: name === "mass" && action === "component",
             }))}
           />
         ) : null}
@@ -226,6 +266,42 @@ export function ButtonForm({
                   )}
                 </span>
               </Labelled>
+            ) : action === "component" ? (
+              <>
+                <Labelled
+                  label={`${t("customActions.buttons.component")} *`}
+                  error={form.errorOf("componentId")}
+                >
+                  <select
+                    className={controlClass}
+                    value={input.componentId ?? ""}
+                    onChange={(event) =>
+                      change({ componentId: event.target.value || null, componentArguments: {} })
+                    }
+                  >
+                    <option value="">{t("customActions.chooseProfiles")}</option>
+                    {data.components.map(({ id, name }) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-sm text-text-muted">
+                    {t(
+                      data.components.length
+                        ? "customActions.buttons.componentNote"
+                        : "customActions.buttons.componentNone",
+                    )}
+                  </span>
+                </Labelled>
+                <ArgumentsEditor
+                  variables={component?.variables ?? []}
+                  fields={place === "list" ? [] : argumentFields}
+                  value={input.componentArguments ?? {}}
+                  error={form.errorOf("componentArguments")}
+                  onChange={(componentArguments) => change({ componentArguments })}
+                />
+              </>
             ) : (
               <fieldset className="space-y-4">
                 <legend className="mb-2 text-md font-semibold text-text">

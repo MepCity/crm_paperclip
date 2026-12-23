@@ -45,8 +45,10 @@ export function ButtonsScreen({
     return list ? `${name}: ${list}` : name;
   };
 
-  const actionOf = ({ action, webTabId }: CustomButton) => {
+  const actionOf = ({ action, webTabId, componentId }: CustomButton) => {
     const name = t(`customActions.buttons.actions.${action}`);
+    if (action === "component")
+      return `${name}: ${data.components.find(({ id }) => id === componentId)?.name ?? "—"}`;
     if (action !== "webTab") return name;
     const tab = data.webTabs.find(({ id }) => id === webTabId)?.name;
     return `${name}: ${tab ?? t("customActions.buttons.webTabGone")}`;

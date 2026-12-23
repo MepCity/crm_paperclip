@@ -266,6 +266,7 @@ describe("settingsNav", () => {
       "functions",
       "variables",
       "data-model",
+      "ui-builder",
       "queries",
       "connections",
       "api",

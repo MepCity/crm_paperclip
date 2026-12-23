@@ -2,7 +2,7 @@
 
 import type { ButtonPress, OfferedButton } from "@crm/core/custom-actions";
 import type { ButtonPlace } from "@crm/core/custom-actions/limits";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type ComponentProps,
   createContext,
@@ -16,6 +16,7 @@ import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { moduleTabPath } from "@/lib/crm-paths";
+import { useOpenComponent } from "@/modules/ui-builder/open-component";
 import { fetchButtonAddress, fetchButtons } from "./api";
 import { useOpener } from "./use-opener";
 
@@ -30,6 +31,8 @@ export function useCustomButtons(orgSlug: string | null | undefined, module: str
   const open = useOpener();
   const latest = useRef(open);
   latest.current = open;
+  const openComponent = useOpenComponent();
+  const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: ["custom-buttons", orgSlug, module],
     queryFn: () => fetchButtons(orgSlug ?? "", module),
@@ -48,7 +51,16 @@ export function useCustomButtons(orgSlug: string | null | undefined, module: str
               ),
             press: (button, press) => {
               // A page of its own beside this one, so that a form keeps what was typed.
-              if (button.webTabId)
+              if (button.componentId)
+                openComponent({
+                  orgSlug,
+                  title: button.name,
+                  opening: { from: { kind: "button", module, id: button.id }, press },
+                  // An open form keeps what was typed.
+                  onClosed:
+                    "form" in press ? undefined : () => void queryClient.invalidateQueries(),
+                });
+              else if (button.webTabId)
                 window.open(
                   moduleTabPath(orgSlug, "WebTabs", button.webTabId),
                   "_blank",
@@ -61,7 +73,7 @@ export function useCustomButtons(orgSlug: string | null | undefined, module: str
             },
           }
         : NONE,
-    [data, orgSlug, module],
+    [data, orgSlug, module, openComponent, queryClient],
   );
 }
 
