@@ -1925,3 +1925,12 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-TR-03 | Import history of 60 days, with undo | Done. Undo keeps what a later import changed (guess) | `service.int.test.ts` |
 | P2-TR-04 | Translated names of modules, layouts, sections, fields, picklist values and related lists | Done through one adapter, made modules included; stored values, rules and the API keep the original | `server/translations/names.test.ts`, `i18n/picklist-names.test.ts` |
 | P2-TR-05 | Names that exist only in code: views, record page headings, line item columns, timeline sentences, tooltips; also public web forms, portals and e-mail merge | Left out | none |
+
+## Phase 2 — Data administration
+
+| ID | Behaviour | State | Evidence |
+|---|---|---|---|
+| P2-DA-01 | Data backup now or on a schedule, download for 7 days, log | Done for the Administrator profile: CSV of every module plus files, in parts of 1 GB. A notification instead of an e-mail; the start hour is a guess | `server/data-admin/backups.int.test.ts`, `data-admin/backup-schedule.test.ts` |
+| P2-DA-02 | Storage of data, files and e-mail, by module and by user | Done. Junk and untouched records, limits and purchase are left out | `data-admin/stored-records.int.test.ts` |
+| P2-DA-03 | Remove sample data | Done, stricter than the reference: changed or used sample records stay; count and confirmation | `data-admin/stored-records.int.test.ts` |
+| P2-DA-04 | Admin tools: find unused items of seven features, delete them in bulk, deletion history | Done. Submission percentage, description and subject are not offered as criteria | `server/data-admin/admin-tools.int.test.ts`, `data-admin/unused.test.ts` |
