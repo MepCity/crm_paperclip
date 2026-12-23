@@ -162,6 +162,48 @@
     "hash": "f52d11daf237a0d2"
   },
   {
+    "file": "apps/web/src/modules/canvas/editor/controls.tsx",
+    "line": 142,
+    "column": 12,
+    "hash": "8db71ed28b0f2f14"
+  },
+  {
+    "file": "apps/web/src/modules/canvas/editor/inspector.tsx",
+    "line": 651,
+    "column": 38,
+    "hash": "6ee2cc105a677431"
+  },
+  {
+    "file": "apps/web/src/modules/canvas/editor/rules-panel.tsx",
+    "line": 107,
+    "column": 14,
+    "hash": "8db71ed28b0f2f14"
+  },
+  {
+    "file": "apps/web/src/modules/canvas/module-facts.ts",
+    "line": 57,
+    "column": 63,
+    "hash": "464c4ffd019e1e96"
+  },
+  {
+    "file": "apps/web/src/modules/canvas/ready-pages.ts",
+    "line": 104,
+    "column": 43,
+    "hash": "28720365c5e7476a"
+  },
+  {
+    "file": "apps/web/src/modules/canvas/ready-pages.ts",
+    "line": 158,
+    "column": 22,
+    "hash": "28720365c5e7476a"
+  },
+  {
+    "file": "apps/web/src/modules/canvas/ready-pages.ts",
+    "line": 223,
+    "column": 22,
+    "hash": "28720365c5e7476a"
+  },
+  {
     "file": "apps/web/src/modules/emails/compose/mail-compose.tsx",
     "line": 463,
     "column": 26,
