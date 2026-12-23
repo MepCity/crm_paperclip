@@ -17,8 +17,11 @@ export async function dropOrganizationFiles(orgId: string): Promise<void> {
     defaultExportsRoot(),
     defaultBackupsRoot(),
   ])
-    await rm(path.join(/* turbopackIgnore: true */ path.resolve(root), orgId), {
-      recursive: true,
-      force: true,
-    });
+    await rm(
+      path.join(/* turbopackIgnore: true */ path.resolve(/* turbopackIgnore: true */ root), orgId),
+      {
+        recursive: true,
+        force: true,
+      },
+    );
 }
