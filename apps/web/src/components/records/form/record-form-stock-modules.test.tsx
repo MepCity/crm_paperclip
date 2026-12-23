@@ -117,6 +117,38 @@ test("a price book gives the unit price of a line, which then follows the quanti
   expect(screen.queryByText("Bulk")).toBeNull();
 }, 30_000);
 
+test("a price book that no longer prices the line leaves it when the quantity changes", async () => {
+  const user = userEvent.setup();
+  const { fixture, service } = services();
+  await product(fixture);
+  await fixture.create("Price_Books", {
+    Price_Book_Name: "Bulk",
+    Active: true,
+    Pricing_Model: "Flat",
+    Pricing_Details: [{ From_Range: 1, To_Range: 100, Discount: 10 }],
+  } as RecordInput);
+  let active = true;
+  const changing = {
+    ...service,
+    priceBooksOf: async (id: string) => {
+      const offer = (await service.priceBooksOf?.(id)) ?? { listPrice: null, books: [] };
+      return active ? offer : { ...offer, books: [] };
+    },
+  };
+  form(changing, "Sales_Orders");
+  await user.click(await screen.findByRole("button", { name: "Add row" }));
+  await user.type(await field("Product Name 1"), "zinc");
+  await user.click(await screen.findByRole("button", { name: "Zinc Pipe" }));
+  await user.click(await screen.findByRole("button", { name: "Choose Price Book 1" }));
+  await user.click(await screen.findByRole("button", { name: /^Bulk/ }));
+  await waitFor(async () => expect((await field("List Price 1")).value).toBe("90"));
+  expect(screen.getByText("Bulk")).toBeTruthy();
+  active = false;
+  await user.type(await field("Quantity 1"), "2");
+  await waitFor(() => expect(screen.queryByText("Bulk")).toBeNull());
+  expect((await field("List Price 1")).value).toBe("90");
+}, 30_000);
+
 test("a sales order opened from a quote takes over what the quote has", async () => {
   const { fixture, service } = services();
   const Product_Name = { module: "Products", id: await product(fixture) };
