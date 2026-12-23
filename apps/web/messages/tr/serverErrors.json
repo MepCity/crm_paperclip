@@ -26,6 +26,8 @@
     "duplicate_header": "Dosyada yinelenen sütun başlıkları var.",
     "bad_encoding": "Dosyanın karakter kodlaması okunamadı.",
     "upload_expired": "Devam etmek için dosyayı yeniden yükleyin.",
+    "database_unavailable": "Veritabanına ulaşılamadı. Hiçbir şey değiştirilmedi. Biraz sonra yeniden deneyin.",
+    "import_unconfirmed": "Kayıtlar saklanırken bağlantı koptu. Dosyayı yeniden içe aktarmadan önce bir dakika sonra içe aktarma geçmişine bakın.",
     "mapping_duplicate_field": "Bir alan birden fazla kez eşlendi.",
     "mapping_missing_required": "Tüm zorunlu alanları eşleyin.",
     "mapping_system_field": "Yazılabilir alanlar seçin.",

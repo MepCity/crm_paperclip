@@ -1,3 +1,4 @@
+import { isDatabaseFailure } from "../database-failure";
 import {
   AppError,
   errorText,
@@ -62,6 +63,24 @@ const copy = <T>(value: T): T => structuredClone(value);
 /** How long a job counts as running after its process was last heard of. */
 export const TRANSFER_LEASE_MS = 60_000;
 const RENEW_MS = 15_000;
+/** The commit was sent and its answer was lost. By name: the engine is loaded more than once. */
+const isOutcomeUnknown = (error: unknown) =>
+  error instanceof Error && error.name === "RecordStoreUnknownOutcomeError";
+const databaseUnavailable = () =>
+  new AppError(
+    "database_unavailable",
+    "The database could not be reached. Nothing was changed. Try again in a moment.",
+  );
+/** Says "try again" where the database failed and not the work. */
+const answered = async <T>(work: () => Promise<T>): Promise<T> => {
+  try {
+    return await work();
+  } catch (error) {
+    if (isAppError(error) || !isDatabaseFailure(error)) throw error;
+    console.error("A transfer stopped because the database failed", error);
+    throw databaseUnavailable();
+  }
+};
 const importMark = (id: string) => `import:${id}`;
 /**
  * Runs imports and exports within the request that asks for them. Their history, results and
@@ -222,7 +241,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       row: fields.map(sampleValue),
     };
   };
-  return {
+  const service: TransferService = {
     async previewImport(ctx, module, file) {
       requireImportModule(module);
       await actor(ctx);
@@ -376,9 +395,32 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           records.atomically ? records.atomically(run) : run(),
         );
       } catch (error) {
-        await settleImport(ctx, job.id, "stopped").catch((failure) =>
-          console.error("The end of an import was not stored", failure),
-        );
+        if (isAppError(error)) {
+          await settleImport(ctx, job.id, "stopped").catch((failure) =>
+            console.error("The end of an import was not stored", failure),
+          );
+          throw error;
+        }
+        const unknown = isOutcomeUnknown(error);
+        let stored = false;
+        try {
+          stored = (await deps.records(ctx).unitStored?.(importMark(job.id))) ?? false;
+          if (stored) await store.completeImport(ctx, job.id);
+          // A lost commit may still arrive: only the end of the lease tells that it did not.
+          else if (!unknown) await store.failImport(ctx, job.id, "stopped");
+        } catch (failure) {
+          console.error("The end of an import was not stored", failure);
+        }
+        if (stored) return copy(job);
+        if (unknown) {
+          console.error("The outcome of an import is unknown", error);
+          throw new AppError(
+            "import_unconfirmed",
+            "The connection was lost while the records were being stored. Look at the import history in a minute before you import the file again.",
+          );
+        }
+        // Nothing was stored, so the same file can be tried again.
+        if (isDatabaseFailure(error)) uploadsIn(ctx).set(uploadId, upload);
         throw error;
       }
       // The records are stored: should this fail, the next look at the history repeats it.
@@ -492,7 +534,9 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         lease(),
       );
       const writer = await files.create(ctx.orgId, job.id).catch(async (error) => {
-        await store.failExport(ctx, job.id, "stopped");
+        await store
+          .failExport(ctx, job.id, "stopped")
+          .catch((failure) => console.error("The end of an export was not stored", failure));
         throw error;
       });
       try {
@@ -536,7 +580,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         // What was refused never was an export; anything else is one that broke off.
         await (isAppError(error)
           ? store.removeExport(ctx, job.id)
-          : store.failExport(ctx, job.id, "stopped"));
+          : store.failExport(ctx, job.id, "stopped")
+        ).catch((failure) => console.error("The end of an export was not stored", failure));
         throw error;
       }
     },
@@ -585,6 +630,13 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         body: serializeXlsx(module, [{ cells: headers, bold: true }, { cells: row }]),
       };
     },
+  };
+  return {
+    ...service,
+    previewImport: (...args) => answered(() => service.previewImport(...args)),
+    runImport: (...args) => answered(() => service.runImport(...args)),
+    undoImport: (...args) => answered(() => service.undoImport(...args)),
+    runExport: (...args) => answered(() => service.runExport(...args)),
   };
 }
 function sampleValue(field: FieldDefinition): string {

@@ -126,6 +126,13 @@ tags, history, the recycle bin and attachment metadata.
   through the whole module for duplicates when the import starts: 0.15 s with 46,000 records. The
   rules' own changes start after the answer and need about 30 ms each with 34,000 leads, because
   each is a save of its own that still copies the list of the module's records.
+  The kind of file makes no difference to that: over HTTP with a production build (24 December
+  2026, a machine that was busy with other work) 5,000 leads with eight columns took 5.3 and
+  5.8 s from XLSX and 4.8 and 5.8 s from CSV. Reading the file took 0.2 s for XLSX and 0.1 s for
+  CSV. The longest answer to another request was 121 ms for XLSX and 144 ms for CSV, against 8 ms in
+  the middle.
+- An import whose commit lost its answer is not called failed: it counts as running until its lease
+  ends, and then the mark stored with the records decides.
 - The application's bundles hold the engine more than once and share one store. What the store
   hands out is therefore recognized by a registered symbol, never by the class of one bundle.
 - A list, count or search does not give way: a list of 20,000 leads with scores takes 0.3 s.

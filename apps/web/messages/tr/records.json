@@ -682,6 +682,8 @@
       "duplicate_header": "Başlık satırında aynı ada sahip sütunlar var.",
       "bad_encoding": "Dosya seçilen karakter kodlamasıyla uyuşmuyor.",
       "upload_expired": "Yükleme süresi doldu. Dosyayı yeniden yükleyin.",
+      "database_unavailable": "Veritabanına ulaşılamadı. Hiçbir şey değiştirilmedi. Biraz sonra yeniden deneyin.",
+      "import_unconfirmed": "Kayıtlar saklanırken bağlantı koptu. Dosyayı yeniden içe aktarmadan önce bir dakika sonra içe aktarma geçmişine bakın.",
       "mapping_duplicate_field": "Bir alan birden fazla sütunla eşlenmiş.",
       "mapping_missing_required": "Tüm zorunlu alanları eşleyin.",
       "mapping_system_field": "Sistem alanları eşlenemez.",
