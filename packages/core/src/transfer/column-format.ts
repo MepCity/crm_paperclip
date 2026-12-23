@@ -1,0 +1,144 @@
+import { type FormatOptions, parseNumberInput } from "../format";
+import { NUMBER_FORMAT_IDS, NUMBER_FORMATS, type NumberFormatId } from "../format/personal";
+import {
+  type ColumnHint,
+  DATE_ORDERS,
+  type DateOrder,
+  formatKind,
+  type ImportedFieldType,
+  normalizeKey,
+} from "./mapping";
+import { DATE_CELL, NUMBER_CELL, type SourceTable } from "./source-table";
+
+/** Month names by their first three letters, which are enough in both languages. */
+const MONTHS: Readonly<Record<string, number>> = {
+  ...{ jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10 },
+  ...{ nov: 11, dec: 12 },
+  ...{ oca: 1, sub: 2, nis: 4, haz: 6, tem: 7, agu: 8, eyl: 9, eki: 10, kas: 11, ara: 12 },
+};
+const DATE =
+  /^(\d{1,4}|\p{L}+)\.?[\s./-]+(\d{1,2}|\p{L}+)\.?,?[\s./-]+(\d{1,4})(?:,?[T\s]+(.*\d.*))?$/iu;
+const TIME =
+  /^(?:(AM|PM|ÖÖ|ÖS)\s*)?(\d{1,2})[:.](\d{2})(?:[:.](\d{2})(?:\.\d+)?)?\s*(AM|PM|ÖÖ|ÖS)?$/iu;
+
+const two = (value: number) => String(value).padStart(2, "0");
+const month = (text: string) =>
+  /^\d+$/.test(text) ? Number(text) : (MONTHS[normalizeKey(text).slice(0, 3)] ?? 0);
+
+/**
+ * A date as people write it, in the given order, as `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm:ss`; null
+ * when the text is something else. A year with two digits belongs to 1950 to 2049.
+ */
+export function readDate(text: string, order: DateOrder): string | null {
+  // Written with the year first there is only one order.
+  if (/^\d{4}-\d{2}-\d{2}(?:$|[T\s])/.test(text)) return text;
+  const match = DATE.exec(text.trim());
+  if (!match) return null;
+  const [, a = "", b = "", c = "", clock] = match;
+  const [d, m, y] = order === "dmy" ? [a, b, c] : order === "mdy" ? [b, a, c] : [c, b, a];
+  if (!/^\d{1,2}$/.test(d) || !/^(\d{2}|\d{4})$/.test(y)) return null;
+  const year = y.length === 4 ? Number(y) : Number(y) + (Number(y) < 50 ? 2000 : 1900);
+  const [monthNumber, day] = [month(m), Number(d)];
+  const date = new Date(Date.UTC(year, monthNumber - 1, day));
+  if (date.getUTCMonth() !== monthNumber - 1 || date.getUTCDate() !== day) return null;
+  const written = `${String(year).padStart(4, "0")}-${two(monthNumber)}-${two(day)}`;
+  if (!clock) return written;
+  const time = TIME.exec(clock.trim());
+  if (!time) return null;
+  const half = (time[1] ?? time[5])?.toLocaleUpperCase("tr-TR");
+  let hour = Number(time[2]);
+  if (half) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (half === "PM" || half === "ÖS" ? 12 : 0);
+  }
+  const [minute, second] = [Number(time[3]), Number(time[4] ?? 0)];
+  if (hour > 23 || minute > 59 || second > 59) return null;
+  return `${written}T${two(hour)}:${two(minute)}:${two(second)}`;
+}
+
+export const numberFormatOf = (id: NumberFormatId): FormatOptions => ({
+  locale: "en-US",
+  timeZone: "UTC",
+  ...NUMBER_FORMATS[id],
+});
+
+export const isColumnFormat = (type: string, format: string): boolean => {
+  const kind = formatKind(type);
+  const known: readonly string[] =
+    kind === "date" ? DATE_ORDERS : kind === "number" ? NUMBER_FORMAT_IDS : [];
+  return known.includes(format);
+};
+
+/** Values of a column that are looked at. */
+const SAMPLE = 200;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const WEBSITE = /^(https?:\/\/|www\.)\S+$/i;
+const PHONE = /^\+?[\d\s()/.-]{7,20}$/;
+const WORDS = new Set(["true", "false", "yes", "no", "evet", "hayir"]);
+
+/**
+ * What the values of a column look like. `usual` is how the person writes dates and numbers: a
+ * format is named only for a column that would be read wrongly without it.
+ */
+export function columnHint(
+  table: SourceTable,
+  column: number,
+  usual: FormatOptions,
+  readsAsIs: (date: string) => boolean,
+): ColumnHint {
+  const texts: string[] = [];
+  let [numbers, dates, times] = [0, 0, 0];
+  for (const [index, row] of table.rows.entries()) {
+    const text = (row[column] ?? "").trim();
+    if (!text) continue;
+    const kind = table.kinds?.[index]?.[column];
+    if (kind === NUMBER_CELL) numbers++;
+    else if (kind === DATE_CELL) dates++;
+    if (kind === DATE_CELL && text.length > 10) times++;
+    if (texts.push(text) >= SAMPLE) break;
+  }
+  if (!texts.length) return { type: "text" };
+  const every = (test: (text: string) => boolean) => texts.every(test);
+  if (dates === texts.length) return { type: times ? "datetime" : "date" };
+  if (numbers === texts.length)
+    return { type: every((text) => /^-?\d{1,9}$/.test(text)) ? "integer" : "double" };
+  if (numbers || dates) return { type: "text" };
+
+  const written = every((text) => /\d.*[\s./-].*[\s./-].*\d|\d.*[\s./-].*\p{L}/u.test(text));
+  if (written) {
+    const orders = DATE_ORDERS.filter((order) => every((text) => readDate(text, order) !== null));
+    // The person's own order decides between two that both fit.
+    const own: DateOrder = usual.datePattern?.startsWith("MM") ? "mdy" : "dmy";
+    const order = orders.includes(own) ? own : orders[0];
+    if (order) {
+      const known = order !== "mdy" && every(readsAsIs);
+      const type = every((text) => (readDate(text, order) ?? "").length <= 10)
+        ? "date"
+        : "datetime";
+      return { type, ...(known ? {} : { date: order }) };
+    }
+    if (every(readsAsIs)) return { type: every((text) => text.length <= 10) ? "date" : "datetime" };
+  }
+  const type = typeOf(texts);
+  // A phone number or a code is not a quantity, but may still go into a field for numbers.
+  const reads = (options: FormatOptions) =>
+    every((text) => parseNumberInput(text, options).kind === "number");
+  if (reads(usual)) {
+    const code = every((text) => /^0\d/.test(text) || /^\+/.test(text));
+    const whole = every((text) => /^-?\d{1,9}$/.test(text));
+    return {
+      type: code ? type : whole ? "integer" : /^\d{10,}$/.test(texts[0] ?? "") ? type : "double",
+    };
+  }
+  const number = NUMBER_FORMAT_IDS.find((id) => reads(numberFormatOf(id)));
+  return number ? { type: "double", number } : { type };
+}
+
+function typeOf(texts: readonly string[]): ImportedFieldType {
+  const every = (test: (text: string) => boolean) => texts.every(test);
+  if (every((text) => WORDS.has(normalizeKey(text)))) return "boolean";
+  if (every((text) => EMAIL.test(text))) return "email";
+  if (every((text) => WEBSITE.test(text))) return "website";
+  if (every((text) => PHONE.test(text) && (text.match(/\d/g)?.length ?? 0) >= 7)) return "phone";
+  return texts.some((text) => text.includes("\n") || text.length > 255) ? "textarea" : "text";
+}

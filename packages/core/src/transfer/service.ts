@@ -6,24 +6,31 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
-import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, type FormatOptions, zonedDay } from "../format";
 import type { FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 import { turnTaker } from "../turns";
-import { CsvError, parseCsv, serializeCsv } from "./csv";
+import { columnHint } from "./column-format";
+import { serializeCsv } from "./csv";
 import { exportFields, exportRecords, exportScope } from "./export";
 import { createMemoryExportFiles } from "./export-file";
 import { createUploads, EXPORT_FILES_BYTES, HISTORY_DAYS, HISTORY_TTL } from "./history";
 import {
+  defaultMatch,
   importable,
   importMetadata,
   importRows,
   isTimestampColumn,
   matchFields,
+  PLAIN_NUMBERS,
+  parseSourceTime,
+  shownCell,
   validateMapping,
   writable,
 } from "./import";
-import { suggestMapping } from "./mapping";
+import { type ColumnHint, suggestedFormat, suggestMapping } from "./mapping";
+import { readSourceFile } from "./source-file";
+import { TEXT_CELL } from "./source-table";
 import { createMemoryTransferStore, type TransferEntry, type TransferQuery } from "./store";
 import type {
   Actor,
@@ -36,11 +43,15 @@ import type {
   TransferService,
 } from "./types";
 import { canImport, englishLocale } from "./types";
+import { serializeXlsx } from "./xlsx";
 
 export const DEFAULT_TRANSFER_LIMITS: Readonly<TransferLimits> = {
   fileBytes: 25_000_000,
   columns: 500,
   importRows: 5_000,
+  /** A file of 5,000 rows and 500 columns fits; an archive that only unpacks to nothing does not. */
+  unpackedBytes: 250_000_000,
+  characters: 50_000_000,
   /** As in the reference for CSV; it has 50,000 for XLSX, which we do not offer. */
   exportRows: 200_000,
   /** A guard only: rows of 5,000 characters on average still fit. */
@@ -190,6 +201,27 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     if (!canImport(module))
       throw new ValidationError({ module: ["Import is not supported for this module."] });
   };
+  /** The columns a file usually has, with one row as an example. */
+  const sample = async (ctx: OrgContext, module: TransferModule) => {
+    requireImportModule(module);
+    await actor(ctx);
+    await deps.authorize(ctx, module, "read");
+    const metadata = await deps.records(ctx).getModule(module);
+    const locale = await localeOf(ctx);
+    const fields = metadata.fields
+      .filter(writable)
+      .filter(
+        (field) =>
+          field.required ||
+          ["Email", "Phone", "First_Name", "Company", "Note_Title", "Note_Content"].includes(
+            field.apiName,
+          ),
+      );
+    return {
+      headers: fields.map((field) => locale.fieldLabel(module, field)),
+      row: fields.map(sampleValue),
+    };
+  };
   return {
     async previewImport(ctx, module, file) {
       requireImportModule(module);
@@ -203,24 +235,6 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       }
       if (file.bytes.byteLength > limits.fileBytes)
         throw new AppError("file_too_large", "The file exceeds the upload budget.");
-      let parsed: ReturnType<typeof parseCsv>;
-      try {
-        parsed = parseCsv(file.bytes, {
-          charset: file.charset,
-          ...(file.delimiter ? { delimiter: file.delimiter } : {}),
-          maxColumns: limits.columns,
-          maxRows: limits.importRows,
-        });
-      } catch (error) {
-        if (error instanceof CsvError)
-          throw new AppError(
-            error.code,
-            error.line === undefined
-              ? "The CSV file is invalid."
-              : `The CSV file is invalid (line ${error.line}).`,
-          );
-        throw error;
-      }
       const metadata = importMetadata(await deps.records(ctx).getModule(module), module);
       const locale = await localeOf(ctx);
       const fields = metadata.fields.filter(importable).map((field) => {
@@ -235,8 +249,32 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           required: field.required,
           type: field.dataType,
           ...(aliases.length ? { aliases } : {}),
+          ...(field.picklist?.length && field.dataType === "picklist"
+            ? {
+                options: field.picklist.map((option) => ({
+                  value: option.storedValue,
+                  label: locale.optionLabel?.(module, field, option) ?? option.displayValue,
+                })),
+              }
+            : {}),
         };
       });
+      const source = await readSourceFile(module, file, limits, fields);
+      const usual: FormatOptions = (await deps.numberFormat?.(ctx)) ?? PLAIN_NUMBERS;
+      const turn = turnTaker();
+      const columns: ColumnHint[] = [];
+      for (const column of source.headers.keys()) {
+        const wait = turn();
+        if (wait) await wait;
+        columns.push(
+          columnHint(source, column, usual, (text) => parseSourceTime(text, "UTC") !== null),
+        );
+      }
+      const { headers, rows, kinds, lines, mapping, ...about } = source;
+      const typeOf = new Map(fields.map((field) => [field.apiName, field.type]));
+      const suggested =
+        mapping?.map((field, column) => ({ column, field })) ??
+        suggestMapping(headers, fields, [englishLocale.recordIdLabel, locale.recordIdLabel]);
       const uploadId = crypto.randomUUID();
       const uploads = uploadsIn(ctx);
       while (uploads.size >= 5) {
@@ -248,8 +286,10 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         userId: ctx.userId,
         module,
         fileName: file.name,
-        charset: file.charset,
-        ...parsed,
+        headers,
+        rows,
+        ...(kinds ? { kinds } : {}),
+        ...(lines ? { lines } : {}),
         at: clock().getTime(),
       });
       const assignmentRules = await deps.assignmentRules?.(ctx, module);
@@ -258,21 +298,27 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         uploadId,
         fileName: file.name,
         charset: file.charset,
-        delimiter: parsed.delimiter,
-        headers: parsed.headers,
-        sampleRows: parsed.rows.slice(0, 5),
-        rowCount: parsed.rows.length,
-        suggestedMapping: suggestMapping(parsed.headers, fields, [
-          englishLocale.recordIdLabel,
-          locale.recordIdLabel,
-        ]).map((item) =>
-          isTimestampColumn(parsed.rows, item.column) &&
-          fields.find((field) => field.apiName === item.field)?.type === "picklist"
-            ? { column: item.column, field: null }
-            : item,
-        ),
+        ...about,
+        headers,
+        sampleRows: rows
+          .slice(0, 5)
+          .map((row, index) =>
+            row.map((text, column) =>
+              shownCell(text, kinds?.[index]?.[column] ?? TEXT_CELL, usual).slice(0, 200),
+            ),
+          ),
+        rowCount: rows.length,
+        columns,
+        suggestedMapping: suggested.map(({ column, field }) => {
+          const type = field === null ? undefined : typeOf.get(field);
+          if (type === "picklist" && isTimestampColumn(rows, column))
+            return { column, field: null };
+          const format = suggestedFormat(type, columns[column]);
+          return { column, field, ...(format ? { format } : {}) };
+        }),
         fields,
         matchFields: matchFields(metadata, module, locale),
+        defaultMatchField: defaultMatch(module),
       });
     },
     async runImport(ctx, module, uploadId, settings) {
@@ -283,7 +329,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const upload = uploads.get(uploadId);
       if (!upload || upload.userId !== ctx.userId || upload.module !== module)
         throw new AppError("upload_expired", errorText("uploadAgain", "Upload again to continue."));
-      const records = deps.records(ctx);
+      const way = settings.triggerAutomation === false ? "quiet_import" : "import";
+      const records = deps.records(ctx, way);
       const metadata = importMetadata(await records.getModule(module), module);
       const matchField = validateMapping(metadata, module, upload, settings);
       // Claim once after asynchronous preflight, preventing concurrent reuse.
@@ -306,9 +353,9 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const locale = await localeOf(ctx);
       // Starts from nothing each time: it runs again when another process wrote meanwhile.
       const run = async () => {
-        const createdIds = await importRows(
+        const { createdIds, refused } = await importRows(
           ctx,
-          deps.records(ctx),
+          deps.records(ctx, way),
           deps,
           upload,
           copy(settings),
@@ -318,7 +365,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           locale,
         );
         // The last step before the records are stored, all of them or none.
-        await store.prepareImport(ctx, job, createdIds);
+        if (refused) job.refusedKept = true;
+        await store.prepareImport(ctx, job, createdIds, refused);
         await records.markUnit?.(importMark(job.id), HISTORY_DAYS + 1);
       };
       await store.addImport(ctx, job, lease());
@@ -354,6 +402,17 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     async getImport(ctx, id) {
       await actor(ctx);
       return one(ctx, await importOf(ctx, id, await queryOf(ctx)));
+    },
+    async refusedRows(ctx, id) {
+      await actor(ctx);
+      const query = await queryOf(ctx);
+      await importOf(ctx, id, query);
+      const refused = await store.refusedRows(ctx, id, query);
+      if (!refused)
+        throw new NotFoundError(
+          errorText("importRowsGone", "The rows of this import are not kept any more."),
+        );
+      return refused;
     },
     async undoImport(ctx, id) {
       await actor(ctx);
@@ -511,29 +570,19 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     },
     clean,
     async eraseExportFiles(ctx, modules) {
-      if (modules.length) await loseFiles(ctx, { modules }, "erased");
+      if (!modules.length) return;
+      await store.loseRefusedRows(ctx, modules);
+      await loseFiles(ctx, { modules }, "erased");
     },
     async sampleCsv(ctx, module) {
-      requireImportModule(module);
-      await actor(ctx);
-      await deps.authorize(ctx, module, "read");
-      const metadata = await deps.records(ctx).getModule(module);
-      const locale = await localeOf(ctx);
-      const fields = metadata.fields
-        .filter(writable)
-        .filter(
-          (field) =>
-            field.required ||
-            ["Email", "Phone", "First_Name", "Company", "Note_Title", "Note_Content"].includes(
-              field.apiName,
-            ),
-        );
+      const { headers, row } = await sample(ctx, module);
+      return { fileName: `${module}_Sample.csv`, body: serializeCsv(headers, [row]) };
+    },
+    async sampleXlsx(ctx, module) {
+      const { headers, row } = await sample(ctx, module);
       return {
-        fileName: `${module}_Sample.csv`,
-        body: serializeCsv(
-          fields.map((field) => locale.fieldLabel(module, field)),
-          [fields.map(sampleValue)],
-        ),
+        fileName: `${module}_Sample.xlsx`,
+        body: serializeXlsx(module, [{ cells: headers, bold: true }, { cells: row }]),
       };
     },
   };

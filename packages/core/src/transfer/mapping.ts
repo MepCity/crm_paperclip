@@ -2,6 +2,7 @@
  * Pure helpers shared by the server preview and the browser "Auto Mapping" button.
  * No imports from the rest of the package: the web bundle loads this file directly.
  */
+import type { NumberFormatId } from "../format/personal";
 import type { FieldDefinition } from "../records/contract";
 
 export interface MappableField {
@@ -15,6 +16,50 @@ export interface MappableField {
 export interface SuggestedMapping {
   column: number;
   field: string | null;
+}
+
+/** In which order a column writes day, month and year; the signs between them do not matter. */
+export const DATE_ORDERS = ["dmy", "mdy", "ymd"] as const;
+export type DateOrder = (typeof DATE_ORDERS)[number];
+/** How a column writes its dates or numbers; without one they are read as the person writes them. */
+export type ColumnFormat = DateOrder | NumberFormatId;
+
+/** What the values of a column look like, to choose its format and the type of a new field. */
+export interface ColumnHint {
+  type: ImportedFieldType;
+  date?: DateOrder;
+  number?: NumberFormatId;
+}
+/** Types a field created from a column can have. */
+export const IMPORTED_FIELD_TYPES = [
+  "text",
+  "textarea",
+  "email",
+  "phone",
+  "website",
+  "integer",
+  "double",
+  "currency",
+  "date",
+  "datetime",
+  "boolean",
+] as const;
+export type ImportedFieldType = (typeof IMPORTED_FIELD_TYPES)[number];
+
+export const formatKind = (type: string | undefined): "date" | "number" | undefined =>
+  type === "date" || type === "datetime"
+    ? "date"
+    : type === "integer" || type === "double" || type === "currency"
+      ? "number"
+      : undefined;
+
+/** The format a column needs for a field of this type; undefined when none is needed. */
+export function suggestedFormat(
+  type: string | undefined,
+  hint: ColumnHint | undefined,
+): ColumnFormat | undefined {
+  const kind = formatKind(type);
+  return kind && hint?.[kind];
 }
 
 const REFERENCE_TYPES = new Set([
