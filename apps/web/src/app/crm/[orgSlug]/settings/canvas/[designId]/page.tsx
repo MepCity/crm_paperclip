@@ -1,4 +1,4 @@
-import { NotFoundError } from "@crm/core/errors";
+import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
@@ -24,7 +24,7 @@ export default async function CanvasDesignPage({
     getCanvas()
       .get(ctx, designId)
       .catch((error) => {
-        if (error instanceof NotFoundError) notFound();
+        if (isAppError(error) && error.code === "not_found") notFound();
         throw error;
       }),
     designPeople(ctx),
