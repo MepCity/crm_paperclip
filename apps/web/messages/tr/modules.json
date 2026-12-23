@@ -270,6 +270,7 @@
     "openDay": "{day} gününü aç",
     "moreEventsOnDay": "{day} tarihinde {count} etkinlik daha",
     "createEventOnDay": "Etkinlik oluştur {day}",
+    "weekEvents": "Haftanın etkinlikleri",
     "allDayOn": "Tüm gün {day}",
     "overdueEvents": "Süresi Geçmiş Etkinlikler",
     "options": "Seçenekler",

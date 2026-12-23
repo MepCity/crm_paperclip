@@ -258,7 +258,9 @@ test("month: six weeks, spanning bars, +N more, all-day pick and day moves", asy
     />,
   );
   expect(screen.getAllByRole("row")).toHaveLength(7);
-  expect(screen.getAllByRole("gridcell")).toHaveLength(42);
+  expect(screen.getAllByRole("gridcell", { name: /^\d{4}-\d{2}-\d{2}$/ })).toHaveLength(42);
+  // The bars of a week sit in one more cell of that week's row.
+  expect(screen.getAllByRole("gridcell", { name: "Events of the week" })).toHaveLength(1);
   expect(screen.getAllByRole("button", { name: /^Trip,/ })).toHaveLength(1);
   const cell = within(screen.getByRole("gridcell", { name: date }));
   await user.click(cell.getByRole("button", { name: `2 more events on ${date}` }));
@@ -307,4 +309,36 @@ test("an empty day still offers slots and shows no items or now line", () => {
   render(<CalendarTimeGrid date={date} view="day" events={[]} />);
   expect(screen.getAllByRole("button", { name: /^Create event 2026/ })).toHaveLength(48);
   expect(screen.queryByRole("img")).toBeNull();
+});
+
+/** ARIA allows only cells and headers in a row; generic wrappers in between do not count. */
+function strayRowContent(root: HTMLElement) {
+  const cellRoles = ["gridcell", "columnheader", "rowheader"];
+  return [...root.querySelectorAll("button")].filter(
+    (button) =>
+      !cellRoles.some(
+        (role) => button.closest(`[role="${role}"], [role="row"]`)?.getAttribute("role") === role,
+      ),
+  );
+}
+
+test.each(["week", "month"] as const)("keeps every item of the %s grid inside a cell", (view) => {
+  const events = [
+    {
+      id: "a",
+      title: "All day item",
+      start: "2026-10-05T00:00",
+      end: "2026-10-05T23:59",
+      allDay: true,
+    },
+  ];
+  const { container } = render(
+    view === "month" ? (
+      <CalendarMonthGrid date="2026-10-05" events={events} />
+    ) : (
+      <CalendarTimeGrid date="2026-10-05" view="week" events={events} />
+    ),
+  );
+  expect(screen.getByRole("button", { name: /All day item/ })).toBeTruthy();
+  expect(strayRowContent(container)).toEqual([]);
 });

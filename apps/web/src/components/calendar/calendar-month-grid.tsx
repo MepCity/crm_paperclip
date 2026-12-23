@@ -216,44 +216,54 @@ export function CalendarMonthGrid({
                 </div>
               );
             })}
-            {bars
-              .filter((bar) => bar.lane < maxVisibleEvents)
-              .map((bar) => (
-                <button
-                  type="button"
-                  key={bar.event.id}
-                  aria-label={label(bar.event)}
-                  data-dragging={dragging?.event.id === bar.event.id || undefined}
-                  className={`calendar-item absolute z-10 truncate rounded-sm px-1 text-left text-xs ${eventClassName?.(bar.event) ?? ""}`}
-                  style={{
-                    top: `${1.75 + bar.lane * LANE_REM}rem`,
-                    height: `${LANE_REM - 0.125}rem`,
-                    left: `calc(${(bar.startColumn / 7) * 100}% + 2px)`,
-                    width: `calc(${((bar.endColumn - bar.startColumn + 1) / 7) * 100}% - 4px)`,
-                  }}
-                  onPointerDown={(event) => {
-                    if (event.button !== 0) return;
-                    event.stopPropagation();
-                    event.preventDefault();
-                    const cell = cellAt(event.clientX, event.clientY) ?? row * 7 + bar.startColumn;
-                    pointer.start({
-                      type: "drag",
-                      event: bar.event,
-                      target: event.currentTarget,
-                      cell,
-                      toCell: cell,
-                      x: event.clientX,
-                      y: event.clientY,
-                      moved: false,
-                    });
-                  }}
-                  onClick={(event) => {
-                    if (event.detail === 0) onEventClick?.(bar.event, event.currentTarget);
-                  }}
-                >
-                  {renderEvent?.(bar.event, { compact: true }) ?? bar.event.title}
-                </button>
-              ))}
+            {bars.some((bar) => bar.lane < maxVisibleEvents) && (
+              // A row may only hold cells. `contents` keeps the bars placed against the week.
+              <div
+                role="gridcell"
+                aria-label={t("modules.calendar.weekEvents")}
+                className="contents"
+              >
+                {bars
+                  .filter((bar) => bar.lane < maxVisibleEvents)
+                  .map((bar) => (
+                    <button
+                      type="button"
+                      key={bar.event.id}
+                      aria-label={label(bar.event)}
+                      data-dragging={dragging?.event.id === bar.event.id || undefined}
+                      className={`calendar-item absolute z-10 truncate rounded-sm px-1 text-left text-xs ${eventClassName?.(bar.event) ?? ""}`}
+                      style={{
+                        top: `${1.75 + bar.lane * LANE_REM}rem`,
+                        height: `${LANE_REM - 0.125}rem`,
+                        left: `calc(${(bar.startColumn / 7) * 100}% + 2px)`,
+                        width: `calc(${((bar.endColumn - bar.startColumn + 1) / 7) * 100}% - 4px)`,
+                      }}
+                      onPointerDown={(event) => {
+                        if (event.button !== 0) return;
+                        event.stopPropagation();
+                        event.preventDefault();
+                        const cell =
+                          cellAt(event.clientX, event.clientY) ?? row * 7 + bar.startColumn;
+                        pointer.start({
+                          type: "drag",
+                          event: bar.event,
+                          target: event.currentTarget,
+                          cell,
+                          toCell: cell,
+                          x: event.clientX,
+                          y: event.clientY,
+                          moved: false,
+                        });
+                      }}
+                      onClick={(event) => {
+                        if (event.detail === 0) onEventClick?.(bar.event, event.currentTarget);
+                      }}
+                    >
+                      {renderEvent?.(bar.event, { compact: true }) ?? bar.event.title}
+                    </button>
+                  ))}
+              </div>
+            )}
           </div>
         );
       })}
