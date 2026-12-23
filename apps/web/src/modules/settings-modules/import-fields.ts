@@ -1,4 +1,5 @@
-import { fieldOf, newDraft } from "./field-draft";
+import type { ImportedFieldType } from "@crm/core/transfer/mapping";
+import { fieldOf, newDraft, withKind } from "./field-draft";
 import { sendFieldCommand } from "./fields-api";
 
 const FIELDS_PATH = "/crm/v2.2/settings/fields";
@@ -6,14 +7,14 @@ const FIELDS_PATH = "/crm/v2.2/settings/fields";
 const MAX_LABEL = 100;
 
 /**
- * Creates one single line field per label with the same commands as Modules and Fields. The
- * fields are not placed on the layout: an administrator places them there, as for any field
- * added without a section. Throws with the server's reason when a field is refused.
+ * Creates the fields with the same commands as Modules and Fields and places them in the first
+ * section of the layout, where the imported values can be seen. Throws with the server's reason
+ * when a field is refused.
  */
 export async function createImportFields(
   orgSlug: string,
   module: string,
-  labels: readonly string[],
+  wanted: readonly { label: string; type: ImportedFieldType }[],
 ): Promise<{ apiName: string; label: string }[]> {
   const res = await fetch(`${FIELDS_PATH}?module=${encodeURIComponent(module)}`, {
     headers: { "X-CRM-ORG": orgSlug },
@@ -23,12 +24,13 @@ export async function createImportFields(
   let revision = body.revision ?? "";
   const taken = new Set((body.fields ?? []).flatMap((field) => field.api_name ?? []));
   const created: { apiName: string; label: string }[] = [];
-  for (const raw of labels) {
+  for (const { label: raw, type } of wanted) {
     const label = raw.trim().slice(0, MAX_LABEL);
-    const field = fieldOf({ ...newDraft("", module), label }, taken);
+    const field = fieldOf({ ...withKind(newDraft("", module), type), label }, taken);
     const result = await sendFieldCommand(orgSlug, module, "POST", "fields", revision, {
       type: "field.create",
       field,
+      placed: true,
     });
     if (!result.ok) throw new Error(result.message);
     revision = result.revision;

@@ -127,6 +127,9 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "GET /crm/v9/settings/imports/{importId}": {
     memberOnly: "Import detail; the service scopes it to the actor.",
   },
+  "GET /crm/v9/settings/imports/{importId}/refused": {
+    memberOnly: "Rows an import did not take; the service scopes it to the actor.",
+  },
   "POST /crm/v9/settings/imports/{importId}/actions/undo": {
     memberOnly: "Undo of the actor's own import; the service checks ownership.",
   },

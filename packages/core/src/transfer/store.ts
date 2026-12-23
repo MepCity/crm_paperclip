@@ -1,5 +1,5 @@
 import type { OrgContext } from "../tenancy/types";
-import type { ExportFileState, ExportJob, ImportJob, TransferFailure } from "./types";
+import type { ExportFileState, ExportJob, ImportJob, RefusedRows, TransferFailure } from "./types";
 
 type Org = Pick<OrgContext, "orgId">;
 /** Entries created before `since` are over; `userId` limits the list to one person's jobs. */
@@ -26,8 +26,18 @@ export interface TransferStore {
   /**
    * Stores the result before the records are stored. It counts only after `completeImport`, so a
    * crash in between leaves both the result and the question whether the records are there.
+   * `refused` is kept with it until somebody is erased or records are deleted for good.
    */
-  prepareImport(org: Org, job: ImportJob, createdIds: readonly string[]): Promise<void>;
+  prepareImport(
+    org: Org,
+    job: ImportJob,
+    createdIds: readonly string[],
+    refused?: RefusedRows,
+  ): Promise<void>;
+  /** Undefined when the import is not there or its refused rows are not kept. */
+  refusedRows(org: Org, id: string, query: TransferQuery): Promise<RefusedRows | undefined>;
+  /** Forgets the refused rows of imports into these modules. */
+  loseRefusedRows(org: Org, modules: readonly string[]): Promise<void>;
   completeImport(org: Org, id: string): Promise<void>;
   failImport(org: Org, id: string, code: TransferFailure): Promise<void>;
   /** Newest first. */
@@ -92,6 +102,7 @@ export function filesOverBudget(
 interface MemoryImport {
   job: ImportJob;
   result?: { job: ImportJob; createdIds: string[] };
+  refused?: RefusedRows;
   createdIds: string[];
   until: number;
 }
@@ -146,10 +157,27 @@ export function createMemoryTransferStore(): TransferStore {
     async addImport(org, job, until) {
       of(org).imports.set(job.id, { job: copy(job), createdIds: [], until: until.getTime() });
     },
-    async prepareImport(org, job, createdIds) {
+    async prepareImport(org, job, createdIds, refused) {
       change(of(org).imports, job.id, (entry) => {
-        entry.result = { job: copy(job), createdIds: [...createdIds] };
+        entry.result = {
+          job: { ...copy(job), ...(refused ? { refusedKept: true } : {}) },
+          createdIds: [...createdIds],
+        };
+        if (refused) entry.refused = copy(refused);
+        else delete entry.refused;
       });
+    },
+    async refusedRows(org, id, query) {
+      const entry = of(org).imports.get(id);
+      return entry?.job.refusedKept && known(entry, query) ? copy(entry.refused) : undefined;
+    },
+    async loseRefusedRows(org, modules) {
+      for (const entry of of(org).imports.values())
+        if (modules.includes(entry.job.module)) {
+          delete entry.refused;
+          delete entry.job.refusedKept;
+          delete entry.result?.job.refusedKept;
+        }
     },
     async completeImport(org, id) {
       change(of(org).imports, id, (entry) => {

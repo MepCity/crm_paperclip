@@ -10,6 +10,7 @@ import { isMadeModule, type MadeModuleName } from "../records/made-modules";
 import type { ChosenOwner, ThresholdCalendar } from "../records/thresholds";
 import type { OrgContext } from "../tenancy/types";
 import type { ExportFiles } from "./export-file";
+import type { ColumnFormat, ColumnHint } from "./mapping";
 import type { TransferStore } from "./store";
 
 export const IMPORT_MODULES = [
@@ -38,6 +39,8 @@ export const TRANSFER_MODULES = IMPORT_MODULES;
 export type TransferModule = (typeof TRANSFER_MODULES)[number] | "Notes" | MadeModuleName;
 export const isTransferModule = (module: string): module is Exclude<TransferModule, "Notes"> =>
   (TRANSFER_MODULES as readonly string[]).includes(module) || isMadeModule(module);
+/** The modules whose records are people: they can be filled from contact cards. */
+export const VCF_MODULES: readonly string[] = ["Leads", "Contacts"];
 export const canImport = (module: string): module is TransferModule =>
   module === "Notes" || isTransferModule(module);
 export type ImportMode = "add" | "update" | "both";
@@ -47,17 +50,26 @@ export interface FieldMapping {
   column: number;
   field: string | null;
   replaceEmptyWith?: string;
+  /** How the column writes its dates or numbers; omitted means as the person writes them. */
+  format?: ColumnFormat;
 }
+export type ImportFileKind = "csv" | "xlsx" | "vcf";
 export interface ImportPreview {
   uploadId: string;
   fileName: string;
+  kind: ImportFileKind;
   charset: Charset;
-  /** The column separator used, detected unless the caller chose one. */
-  delimiter: CsvDelimiter;
+  /** The column separator used, detected unless the caller chose one; only a CSV file has one. */
+  delimiter?: CsvDelimiter;
+  /** The visible sheets of a spreadsheet, and the one that was read. */
+  sheets?: string[];
+  sheet?: string;
   headers: string[];
   sampleRows: string[][];
   rowCount: number;
   suggestedMapping: FieldMapping[];
+  /** What the values of each column look like. */
+  columns: ColumnHint[];
   fields: {
     apiName: string;
     /** Label in the user's interface language. */
@@ -66,20 +78,38 @@ export interface ImportPreview {
     type: string;
     /** Other accepted column names (API name excluded); used by Auto Mapping. */
     aliases?: string[];
+    /** The options of a picklist, to choose a default value from. */
+    options?: { value: string; label: string }[];
   }[];
   matchFields: { field: string; label: string }[];
+  /** The one used when an import names none. */
+  defaultMatchField: string;
   assignmentRules?: readonly { id: string; name: string }[];
 }
 export interface ImportSettings {
   /** Mapping revision forwarded unchanged at every record commit boundary. */
   expectedRevision?: string;
   mode: ImportMode;
-  matchField?: string;
+  /**
+   * Recognizes existing records. Omitted means the usual field of the module; null, for new
+   * records only, adds every row without looking for a record like it.
+   */
+  matchField?: string | null;
   ignoreEmptyOnUpdate: boolean;
   mapping: FieldMapping[];
   defaults: { field: string; value: string }[];
   /** Assignment rule that chooses the owner of created records. */
   assignmentRuleId?: string;
+  /**
+   * False keeps workflows, approvals, journeys and cadences from starting for these records;
+   * omitted means they start as for records entered by hand.
+   */
+  triggerAutomation?: boolean;
+}
+/** The rows an import did not take, as they stood in the file. */
+export interface RefusedRows {
+  headers: string[];
+  rows: { row: number; cells: string[] }[];
 }
 /** "warning" rows belong to an imported record: a value was cleared or defaulted. */
 export type RowOutcome = "created" | "updated" | "skipped" | "error" | "warning";
@@ -119,6 +149,8 @@ export interface ImportJob {
     warnings?: number;
   };
   undoable: boolean;
+  /** The skipped and failed rows are kept and can be downloaded. */
+  refusedKept?: boolean;
   rows: ImportRowResult[];
 }
 export interface ExportRequest {
@@ -162,7 +194,14 @@ export interface TransferService {
   previewImport(
     ctx: OrgContext,
     module: TransferModule,
-    file: { name: string; bytes: Uint8Array; charset: Charset; delimiter?: CsvDelimiter },
+    file: {
+      name: string;
+      bytes: Uint8Array;
+      charset: Charset;
+      delimiter?: CsvDelimiter;
+      /** Sheet of a spreadsheet; omitted means the first one with a value. */
+      sheet?: string;
+    },
   ): Promise<ImportPreview>;
   runImport(
     ctx: OrgContext,
@@ -172,6 +211,8 @@ export interface TransferService {
   ): Promise<ImportJob>;
   listImports(ctx: OrgContext): Promise<ImportJob[]>;
   getImport(ctx: OrgContext, id: string): Promise<ImportJob>;
+  /** The skipped and failed rows with their values, for whoever sees the import. */
+  refusedRows(ctx: OrgContext, id: string): Promise<RefusedRows>;
   undoImport(ctx: OrgContext, id: string): Promise<ImportJob>;
   runExport(ctx: OrgContext, request: ExportRequest): Promise<ExportJob>;
   listExports(ctx: OrgContext): Promise<ExportJob[]>;
@@ -180,6 +221,10 @@ export interface TransferService {
     id: string,
   ): Promise<{ fileName: string; body: ReadableStream<Uint8Array> }>;
   sampleCsv(ctx: OrgContext, module: TransferModule): Promise<{ fileName: string; body: string }>;
+  sampleXlsx(
+    ctx: OrgContext,
+    module: TransferModule,
+  ): Promise<{ fileName: string; body: Uint8Array }>;
   /** Removes jobs and files whose days are over and files that belong to no job. */
   clean(ctx: OrgContext): Promise<void>;
   /** Records of these modules were deleted for good: files that may still hold them go too. */
@@ -191,6 +236,9 @@ export interface TransferLimits {
   fileBytes: number;
   columns: number;
   importRows: number;
+  /** What a spreadsheet may unpack to, and the characters its cells may hold together. */
+  unpackedBytes: number;
+  characters: number;
   exportRows: number;
   exportBytes: number;
   selectedIds: number;
@@ -204,6 +252,8 @@ export interface TransferLocale {
   fieldAliases(module: string, field: FieldDefinition): readonly string[];
   /** Extra names accepted for a picklist option on import. */
   optionLabels(module: string, field: FieldDefinition, option: PicklistOption): readonly string[];
+  /** What the option is called in the language; omitted means its own name. */
+  optionLabel?(module: string, field: FieldDefinition, option: PicklistOption): string | undefined;
   moduleLabel?(module: TransferModule): string;
   recordIdLabel: string;
   /** Header of the companion id column written next to a name column. */
@@ -218,8 +268,14 @@ export const englishLocale: TransferLocale = {
   idColumnLabel: (label) => `${label} Id`,
 };
 export interface TransferDependencies {
-  /** `export` asks for the records as a file may carry them. */
-  records: (ctx: OrgContext, way?: "export") => RecordService & RecordViewReader;
+  /**
+   * `export` asks for the records as a file may carry them; `import` and `quiet_import` for a
+   * service that writes what a file brings, the second without starting any automation.
+   */
+  records: (
+    ctx: OrgContext,
+    way?: "export" | "import" | "quiet_import",
+  ) => RecordService & RecordViewReader;
   /** Must check current membership and module action permission; throws on denial. */
   authorize: (ctx: OrgContext, module: TransferModule, action: TransferAction) => Promise<void>;
   /**
