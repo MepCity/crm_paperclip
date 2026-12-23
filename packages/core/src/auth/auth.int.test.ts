@@ -67,8 +67,9 @@ describe("authentication", () => {
       email: user.email.toUpperCase(),
       password: "long-password-for-test",
     });
-    expect(duplicate.status).toBe(422);
-    expect(await duplicate.json()).toMatchObject({ code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" });
+    // The same answer as for an address without an invitation: neither tells who has an account.
+    expect(duplicate.status).toBe(403);
+    expect(await duplicate.json()).toMatchObject({ code: "SIGN_UP_REFUSED" });
     const matchingUsers = await getDb()
       .select()
       .from(schema.users)
@@ -102,6 +103,27 @@ describe("authentication", () => {
     });
     expect(longPassword.status).toBe(400);
     expect(await longPassword.json()).toMatchObject({ code: "PASSWORD_TOO_LONG" });
+  });
+
+  it("keeps a session for seven days, or for this browser session only when asked", async () => {
+    const password = "long-password-for-test";
+    const { user } = await createTestUser({ password });
+    const DAY = 24 * 60 * 60;
+    const kept = await post("sign-in/email", { email: user.email, password, rememberMe: true });
+    const keptCookie = kept.headers.getSetCookie().find((c) => c.includes("session_token")) ?? "";
+    expect(keptCookie).toContain(`Max-Age=${7 * DAY}`);
+
+    const brief = await post("sign-in/email", { email: user.email, password, rememberMe: false });
+    const briefCookie = brief.headers.getSetCookie().find((c) => c.includes("session_token")) ?? "";
+    expect(briefCookie).not.toMatch(/Max-Age|Expires/i);
+    const cookie = brief.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    const session = await getSession(new Headers({ cookie }));
+    const left = ((session?.expiresAt.getTime() ?? 0) - Date.now()) / 1000;
+    expect(left).toBeGreaterThan(DAY - 60);
+    expect(left).toBeLessThanOrEqual(DAY);
   });
 
   it("revokes a signed-out session", async () => {
