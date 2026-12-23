@@ -6,7 +6,7 @@ import { getRecordService } from "@/lib/records";
 export const dynamic = "force-dynamic";
 
 /** One configuration per module, named by the `module` query parameter. */
-const permission = { admin: "moduleCustomization" } as const;
+const customize = { admin: "moduleCustomization" } as const;
 const target = ({ ctx, query }: ApiHandlerInput<Record<string, string>>) => ({
   locking: getRecordService(ctx).locking,
   module: (query.module ?? "") as ModuleApiName,
@@ -17,7 +17,7 @@ export const GET = apiRoute(
     const { locking, module } = target(input);
     return locking.setup(module);
   },
-  { permission },
+  { permission: customize },
 );
 
 export const PUT = apiRoute(
@@ -26,7 +26,7 @@ export const PUT = apiRoute(
     const body: unknown = await input.request.json().catch(() => null);
     return locking.configure(module, parseLockingInput(body));
   },
-  { permission },
+  { permission: customize },
 );
 
 /** Unlocks every record of the module. */
@@ -36,5 +36,5 @@ export const DELETE = apiRoute(
     await locking.remove(module);
     return null;
   },
-  { permission },
+  { permission: customize },
 );
