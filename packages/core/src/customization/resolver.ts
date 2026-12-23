@@ -31,6 +31,7 @@ import {
   MAX_RADIO_OPTIONS,
   UNIQUE_TYPES,
 } from "./field-types";
+import { canUseSet, type GlobalSets, noneOf, READY_SETS, setOptions } from "./global-sets";
 import { type RefusalKey, refusal, refusalText } from "./refusals";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
 import type {
@@ -502,10 +503,36 @@ function assertSubforms(fields: readonly CustomizationField[], module: string): 
   }
 }
 
+const NO_SETS: GlobalSets = new Map();
+
+/** The field with what it offers, which for a field on a set is what the set holds now. */
+function withSetValues(field: CustomizationField, sets: GlobalSets): CustomizationField {
+  if (!field.globalSet) return field;
+  const set = sets.get(field.globalSet);
+  if (!set) {
+    // The built-in list of a field whose ready set is not loaded, as in the catalogue of screens.
+    if (field.picklist?.length && READY_SETS.has(field.globalSet)) return field;
+    throw refusal("globalSet", "Unknown global set.", "globalSetMissing");
+  }
+  if (!canUseSet(field)) throw refusal("globalSet", "Unusable field.", "globalSetField");
+  const picklist = [...noneOf(field.picklist), ...setOptions(set)];
+  return { ...field, picklist, ...(set.alphabetical ? { alphabetical: true as const } : {}) };
+}
+
+/** A default that left the set is no default any more; the set does not wait for its fields. */
+function offeredDefault({ defaultValue, globalSet, picklist }: CustomizationField) {
+  if (!globalSet || defaultValue == null) return defaultValue;
+  const offered = new Set<unknown>(picklist?.map(({ storedValue }) => storedValue));
+  if (!Array.isArray(defaultValue)) return offered.has(defaultValue) ? defaultValue : undefined;
+  const kept = defaultValue.filter((value) => offered.has(value));
+  return kept.length ? kept : undefined;
+}
+
 /** Pure resolution; no cache, clock, tenant state or input mutation. */
 export function resolveEffectiveModule(
   baselineInput: ModuleBaseline,
   overlayInput?: CustomizationSnapshot,
+  sets: GlobalSets = NO_SETS,
 ): EffectiveModuleDefinition {
   const baseline = parse(baselineSchema, baselineInput);
   const overlay = parse(snapshotSchema, overlayInput ?? emptySnapshot(baseline));
@@ -561,7 +588,11 @@ export function resolveEffectiveModule(
     if (field.subform && field.massUpdate) invalid("A subform has no mass update.");
     if (isFileField(field) && field.massUpdate) invalid("Files have no mass update.");
     if (multiple && field.massUpdate) invalid("A multi-select lookup has no mass update.");
-    if (["picklist", "multiselectpicklist"].includes(field.dataType) && !field.picklist?.length)
+    if (
+      ["picklist", "multiselectpicklist"].includes(field.dataType) &&
+      !field.picklist?.length &&
+      !field.globalSet
+    )
       invalid("A pick list needs at least one option.", "optionsMissing");
     if ((field.dataType === "autonumber") !== (field.autoNumber !== undefined))
       invalid("An auto number field needs its format.");
@@ -589,10 +620,18 @@ export function resolveEffectiveModule(
     }
     if (patch.subform && patch.subform.type !== field.subform?.type)
       invalid("The type of a subform is fixed.", "subformType");
-    byId.set(fieldId, { ...field, ...patch });
+    const { globalSet = patch.picklist ? null : (field.globalSet ?? null), ...changes } = patch;
+    const { globalSet: _, ...kept } = field;
+    byId.set(fieldId, { ...kept, ...changes, ...(globalSet ? { globalSet } : {}) });
   }
   const fields: CustomizationField[] = [];
-  for (const field of byId.values()) {
+  for (const own of byId.values()) {
+    // A deleted field keeps the list it had.
+    const valued = own.lifecycle === "active" ? withSetValues(own, sets) : own;
+    const { defaultValue: _, ...rest } = valued;
+    const settled = offeredDefault(valued);
+    const field: CustomizationField =
+      settled === undefined ? rest : { ...rest, defaultValue: settled };
     if (field.picklist) {
       if (field.dataType !== "picklist" && field.dataType !== "multiselectpicklist")
         invalid("Picklist constraint on an unsupported type.");
@@ -617,7 +656,8 @@ export function resolveEffectiveModule(
     }
     if (changed.decimalPlaces !== undefined && !DECIMAL_TYPES.has(field.dataType))
       invalid("Decimal places need a decimal or currency field.");
-    if (field.lifecycle === "active" && changed.defaultValue != null) assertDefault(field);
+    if (field.lifecycle === "active" && changed.defaultValue != null && settled != null)
+      assertDefault(field);
     if (field.lifecycle === "active") {
       // Strip baseline policy from the effective serializable field definition.
       const {
@@ -633,6 +673,8 @@ export function resolveEffectiveModule(
         lifecycle,
         maxLength,
         picklist,
+        globalSet,
+        alphabetical,
         lookup,
         acceptsJsonArray,
         decimalPlaces,
@@ -660,6 +702,8 @@ export function resolveEffectiveModule(
         lifecycle,
         ...(maxLength !== undefined ? { maxLength } : {}),
         ...(picklist !== undefined ? { picklist } : {}),
+        ...(globalSet ? { globalSet } : {}),
+        ...(alphabetical ? { alphabetical } : {}),
         ...(lookup ? { lookup } : {}),
         ...(acceptsJsonArray !== undefined ? { acceptsJsonArray } : {}),
         ...(decimalPlaces !== undefined ? { decimalPlaces } : {}),

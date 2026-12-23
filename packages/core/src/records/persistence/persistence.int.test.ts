@@ -123,6 +123,7 @@ function snapshot(ctx: OrgContext) {
     deletions: list(store.deletions),
     kanban: list(store.kanban),
     customization: list(store.customization),
+    globalSets: list(store.globalSets),
     views: list(store.views),
     links: list(store.links),
     locking: list(store.locking),

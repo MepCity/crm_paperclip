@@ -94,6 +94,7 @@ export const propertiesSchema = z.strictObject({
   readOnly: z.boolean(),
   maxLength: z.int().positive().optional(),
   picklist: z.array(option).optional(),
+  globalSet: id.nullable().optional(),
   views: flags,
   unique: z.boolean().optional(),
   defaultValue: z
@@ -131,6 +132,8 @@ export const conversionMappingSchema = z.partialRecord(
   z.record(id, id.nullable()),
 );
 export const fieldSchema = propertiesSchema.extend({
+  // Only a change can take a field off its set.
+  globalSet: id.optional(),
   id,
   apiName: z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/),
   dataType,
@@ -256,6 +259,7 @@ export const baselineSchema = z.strictObject({
           "readOnly",
           "maxLength",
           "picklist",
+          "globalSet",
           "views",
           "unique",
           "defaultValue",
@@ -290,6 +294,7 @@ export const patchSchema = z.strictObject({
   retireFields: z.array(id).optional(),
   renumber: z.strictObject({ fieldIds: z.array(id), timeZone: id }).optional(),
   restoreFields: z.array(id).optional(),
+  replaceValues: z.record(id, z.record(id, id)).optional(),
   addFields: z.array(fieldSchema).optional(),
   fieldPatches: z
     .record(

@@ -21,7 +21,10 @@ export type FieldProperties = Pick<
   | "relatedLabel"
   | "subform"
   | "upload"
->;
+> & {
+  /** Null for a field with a list of its own, which a built-in field on a set can be given. */
+  globalSet?: string | null;
+};
 
 export type ConversionTarget = "Accounts" | "Contacts" | "Deals";
 /**
@@ -155,6 +158,9 @@ export interface CustomizationSnapshot {
   pipelines?: readonly PipelineDefinition[];
 }
 
+/** By field id: the new stored value by the old one. */
+export type ReplacedValues = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
 export interface CustomizationPatch {
   conversionMapping?: ConversionMapping;
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
@@ -162,6 +168,8 @@ export interface CustomizationPatch {
   /** Auto number fields whose existing records are numbered again; not kept in the snapshot. */
   renumber?: { fieldIds: readonly string[]; timeZone: string };
   restoreFields?: readonly string[];
+  /** By field id, the option that takes the place of a removed one in the records; not kept. */
+  replaceValues?: ReplacedValues;
   addFields?: readonly CustomizationField[];
   fieldPatches?: Readonly<Record<string, Partial<FieldProperties>>>;
   layouts?: readonly LayoutDefinition[];

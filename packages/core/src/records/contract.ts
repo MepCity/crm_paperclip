@@ -181,6 +181,10 @@ export interface FieldDefinition {
   /** Decimals kept, when it differs from the data type's default (`fieldFractionDigits`). */
   decimalPlaces?: number;
   picklist?: readonly PicklistOption[];
+  /** The global set that `picklist` comes from (`customization/global-sets.ts`). */
+  globalSet?: string;
+  /** The options stand in the order of their names, in whatever language they are shown. */
+  alphabetical?: true;
   lookup?: { module: ModuleApiName; modules?: readonly ModuleApiName[] };
   /** Shown with a percent sign; stored and calculated as the plain number (12.5 = 12.5 %). */
   percent?: true;
