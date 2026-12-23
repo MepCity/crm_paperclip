@@ -316,8 +316,12 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     metadata?.fields.map((f) => [f.apiName, f]) ?? [],
   );
 
+  const labelOf = (name: string) => {
+    const field = fieldMap.get(name);
+    return field && adapter.getFieldLabel(module, field);
+  };
   const nameColLabel =
-    fieldMap.get(linkField)?.label ??
+    labelOf(linkField) ??
     screenDef?.list.linkFieldLabel ??
     t("recordUi.picker.nameColumn", { module: singularLabel });
 
@@ -326,7 +330,7 @@ export function SelectRecordDialog(props: SelectRecordDialogProps) {
     .slice(0, 3);
   const otherCols: ColumnInfo[] = (columnNames ?? defaultColumnNames).map((colName) => ({
     key: colName,
-    label: fieldMap.get(colName)?.label ?? colName,
+    label: labelOf(colName) ?? colName,
     field: fieldMap.get(colName),
   }));
 

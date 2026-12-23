@@ -2,8 +2,11 @@ import type { ModuleMetadata, RecordService } from "@crm/core/records";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { SelectRecordDialog } from "./select-record-dialog";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -153,6 +156,23 @@ test("renders dialog, loads records, selects row, and returns reference on Done"
     id: "c-2",
     name: "Bob Jones",
   });
+});
+
+test("names its columns in the reader's language", async () => {
+  render(
+    <LanguageProvider language="tr">
+      <SelectRecordDialog
+        module="Contacts"
+        recordService={createMockService()}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    </LanguageProvider>,
+  );
+  await screen.findByText("Alice Smith");
+  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+  expect(headers).toContain("E-posta");
+  expect(headers).not.toContain("Email");
 });
 
 test("Cancel button closes dialog without calling onDone", async () => {
