@@ -348,10 +348,12 @@ function teamPlace(
   { profile, profiles, teamspace }: AccessTeamModuleRow,
   person: AccessSnapshot,
 ): TeamModuleAccess {
+  const teamspaceId = teamspace.id;
   if (person.profileKind === "administrator") {
     const used = new Set(Object.values(profiles).flatMap(({ actions }) => actions));
     return {
       profile: "administrator",
+      teamspaceId,
       actions: new Set(
         TEAM_ACTIONS.filter((action) => !/^(notes|attachments)/.test(action) || used.has(action)),
       ),
@@ -360,8 +362,8 @@ function teamPlace(
   // Requesters are people from anywhere in the organization; the others work in the teamspace.
   const inside =
     profile === "requester" || teamspace.everyone || isInAudience(person, teamspace.subjects);
-  if (!profile || !inside) return { profile: null, actions: new Set() };
-  return { profile, actions: new Set(profiles[profile].actions) };
+  if (!profile || !inside) return { profile: null, teamspaceId, actions: new Set() };
+  return { profile, teamspaceId, actions: new Set(profiles[profile].actions) };
 }
 
 const LISTED = [

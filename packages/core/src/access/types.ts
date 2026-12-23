@@ -74,7 +74,7 @@ export type AccessTeamModuleRow = {
   profile: TeamProfile | null;
   profiles: TeamProfiles;
   /** Who the teamspace of the module is for. */
-  teamspace: { everyone: boolean; subjects: readonly AudienceSubject[] };
+  teamspace: { id: string; everyone: boolean; subjects: readonly AudienceSubject[] };
 };
 
 /** Raw rows of one organisation: the input of the pure snapshot builder. */
@@ -169,6 +169,6 @@ export type ClientPermissions = {
     createTeamModule: boolean;
   };
   onlyListSubordinates: boolean;
-  /** The viewer's profile in each team module they have a part in. */
-  teamModules?: Record<string, TeamProfile>;
+  /** The viewer's profile in each team module they have a part in, and where the module is. */
+  teamModules?: Record<string, { profile: TeamProfile; teamspaceId: string; asks: boolean }>;
 };

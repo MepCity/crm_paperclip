@@ -8,5 +8,8 @@ export { profileChoices } from "./made-modules";
 export { assertTerritoriesWithin, type GrantableAccess, invitedPerson } from "./rank";
 export * from "./seed";
 export * from "./store";
+export * from "./team-admin";
 export * from "./team-model";
+export * from "./team-people";
+export { assertSetupOpen, closedSetups, openSetups } from "./team-setup";
 export * from "./types";

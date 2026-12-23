@@ -75,8 +75,19 @@ export function toClientPermissions(
     },
     onlyListSubordinates: !admin && p.tools.onlyListSubordinates,
     teamModules: Object.fromEntries(
-      [...(snapshot.teamModules ?? [])].flatMap(([name, { profile }]) =>
-        profile ? [[name, profile]] : [],
+      [...(snapshot.teamModules ?? [])].flatMap(([name, { profile, teamspaceId, actions }]) =>
+        profile
+          ? [
+              [
+                name,
+                {
+                  profile,
+                  teamspaceId,
+                  asks: !admin && profile === "requester" && actions.has("create"),
+                },
+              ],
+            ]
+          : [],
       ),
     ),
   };

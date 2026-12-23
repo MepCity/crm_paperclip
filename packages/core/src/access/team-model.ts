@@ -148,6 +148,7 @@ export interface TeamModuleAccess {
   /** Null for somebody outside it, or outside its teamspace. */
   profile: TeamProfile | null;
   actions: ReadonlySet<TeamAction>;
+  teamspaceId: string;
   /** Set while "My requests" reads: only what the person made themselves exists then. */
   requests?: true;
 }

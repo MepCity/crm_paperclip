@@ -17,6 +17,8 @@ export const REFUSAL_TEXTS = {
   usedByRollup: 'Used by the rollup summary "{field}" of {module}.',
   usedByFormula: 'Used by the formula of "{field}".',
   lookupTarget: "Choose the module the lookup points to.",
+  lookupTeamModule: "Only team modules can point to a team module.",
+  startingField: "Fields of this type are added once the module is there.",
   multiLookupLimit: "A module can have at most {max} multi-select lookups.",
   multiLookupSelf: "Only one multi-select lookup can point to its own module.",
   subformModule: "This module cannot have subforms.",

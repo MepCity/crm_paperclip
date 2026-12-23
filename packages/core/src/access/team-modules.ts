@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { AudienceSubject } from "../audience/model";
+import { DEFAULT_TEAMSPACE } from "../teamspaces/model";
 import type { Transaction } from "../tenancy/types";
 import { readTeamProfiles, type TeamProfile } from "./team-model";
 import type { AccessTeamModuleRow } from "./types";
@@ -11,7 +12,7 @@ export async function loadTeamModules(
   userId: string,
 ): Promise<AccessTeamModuleRow[]> {
   const result = await tx.execute(sql`
-    SELECT t.module, t.profiles, m.profile, s.everyone, s.subjects
+    SELECT t.module, t.teamspace_id, t.profiles, m.profile, s.everyone, s.subjects
     FROM team_modules t
     LEFT JOIN team_module_members m ON m.organization_id = t.organization_id
       AND m.module = t.module AND m.user_id = ${userId}
@@ -23,6 +24,7 @@ export async function loadTeamModules(
     profiles: readTeamProfiles(row.profiles),
     // Without a row it is the ready-made teamspace, which everybody is in.
     teamspace: {
+      id: row.teamspace_id === null ? DEFAULT_TEAMSPACE : String(row.teamspace_id),
       everyone: row.everyone !== false,
       subjects: (row.subjects as AudienceSubject[] | null) ?? [],
     },

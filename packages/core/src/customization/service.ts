@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { type AccessLoader, adminPermitted } from "../access-gate";
-import { ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
+import { isClosedTeamModule } from "../access/evaluate";
+import type { AccessSnapshot } from "../access/types";
+import { type AccessLoader, configures } from "../access-gate";
+import { errorText, ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
@@ -112,27 +114,36 @@ export class CustomizationService {
     private readonly usesOf?: (module: string, fieldId: string) => Promise<readonly FieldUse[]>,
   ) {
     this.context = { ...context };
-    this.mayCustomize = context.role === "admin";
   }
 
-  private mayCustomize: boolean;
+  private snapshot: AccessSnapshot | undefined;
 
   /**
-   * Resolves `admin.moduleCustomization` (ADR 0017 §7.3). Until called, only the administrator
-   * membership may customise; call it once per request before `assertAllowed`/`capabilities`.
+   * Resolves `admin.moduleCustomization` (ADR 0017 §7.3), and in a team module its administrators
+   * (ADR 0046). Until called, only the administrator membership may customise; call it once per
+   * request before `assertAllowed`/`capabilities`.
    */
   async prepare(): Promise<this> {
-    this.mayCustomize = await adminPermitted(this.context, "moduleCustomization", this.access);
+    this.snapshot = await this.access?.(this.context);
     return this;
   }
 
-  assertAllowed(): void {
-    if (!this.enabled || !this.metadata.coordinated || !this.mayCustomize)
+  private mayCustomize(module: string): boolean {
+    return (
+      this.context.role === "admin" ||
+      (this.snapshot !== undefined && configures(this.snapshot, module))
+    );
+  }
+
+  assertAllowed(module: string): void {
+    if (this.snapshot && isClosedTeamModule(this.snapshot, module))
+      throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+    if (!this.enabled || !this.metadata.coordinated || !this.mayCustomize(module))
       throw new ForbiddenError();
   }
 
   capabilities(module: string) {
-    const allowed = this.enabled && this.metadata.coordinated && this.mayCustomize;
+    const allowed = this.enabled && this.metadata.coordinated && this.mayCustomize(module);
     return {
       fields: allowed,
       layouts: allowed && module !== "Attachments",
@@ -142,26 +153,26 @@ export class CustomizationService {
 
   /** The rules as the settings screens and the API show them, inactive ones included. */
   async validationRules(module: string) {
-    this.assertAllowed();
+    this.assertAllowed(module);
     const current = await this.metadata.readEffective(this.context.orgId, module);
     return { revision: schemaRevision(current), rules: current.validationRules };
   }
 
   async layoutRules(module: string) {
-    this.assertAllowed();
+    this.assertAllowed(module);
     const current = await this.metadata.readEffective(this.context.orgId, module);
     return { revision: schemaRevision(current), rules: current.layoutRules };
   }
 
   async fieldDependencies(module: string) {
-    this.assertAllowed();
+    this.assertAllowed(module);
     const current = await this.metadata.readEffective(this.context.orgId, module);
     return { revision: schemaRevision(current), dependencies: current.fieldDependencies };
   }
 
   /** What has to be changed before the field can be deleted. */
   async fieldUses(module: string, fieldId: string): Promise<readonly FieldUse[]> {
-    this.assertAllowed();
+    this.assertAllowed(module);
     return (await this.usesOf?.(module, fieldId)) ?? [];
   }
 
@@ -189,14 +200,21 @@ export class CustomizationService {
   }
 
   /** Every module that a field or a column of its rows points to. */
-  private assertTargets(field: Partial<CustomizationField> | undefined): void {
+  private assertTargets(module: string, field: Partial<CustomizationField> | undefined): void {
     for (const one of [field, ...(field?.subform?.columns ?? [])])
-      if (one?.lookup?.module) this.assertTarget(one.lookup.module);
+      if (one?.lookup?.module) this.assertTarget(module, one.lookup.module);
   }
 
-  private assertTarget(module: string): void {
-    if (!this.metadata.organizationHas(this.context.orgId, module))
+  private assertTarget(module: string, target: string): void {
+    const { snapshot } = this;
+    if (
+      !this.metadata.organizationHas(this.context.orgId, target) ||
+      (snapshot && isClosedTeamModule(snapshot, target))
+    )
       throw refusal("lookup", "The organization has no such module.", "lookupTarget");
+    // Everybody who opens the pointing module would meet records of the few.
+    if (snapshot?.teamModules?.has(target) && !snapshot.teamModules.has(module))
+      throw refusal("lookup", "The target is a team module.", "lookupTeamModule");
   }
 
   private guardNames(
@@ -229,7 +247,7 @@ export class CustomizationService {
     input: unknown,
     allowed: readonly CustomizationCommand["type"][],
   ): Promise<{ revision: string }> {
-    this.assertAllowed();
+    this.assertAllowed(module);
     const { command, expectedRevision } = parse(customizationRequestSchema, input);
     if (!allowed.includes(command.type)) invalid("Command is not supported by this route.");
     const current = await this.metadata.readEffective(this.context.orgId, module);
@@ -263,7 +281,7 @@ export class CustomizationService {
     switch (command.type) {
       case "field.create": {
         const id = randomUUID();
-        guard = () => this.assertTargets(command.field);
+        guard = () => this.assertTargets(module, command.field);
         patch.addFields = [
           {
             ...command.field,
@@ -291,7 +309,7 @@ export class CustomizationService {
       case "field.patch":
         if (module === "Deals" && command.fieldId === STAGE_FIELD_ID && command.properties.picklist)
           throw refusal("picklist", "Stages carry a probability.", "stagesOwnPage");
-        guard = () => this.assertTargets(command.properties);
+        guard = () => this.assertTargets(module, command.properties);
         patch.fieldPatches = { [command.fieldId]: withRemovedColumns(current, command) };
         if (command.renumber) renumber(command.fieldId);
         targetIds.push(command.fieldId);
@@ -314,6 +332,7 @@ export class CustomizationService {
         guard = () => {
           // The module the field pointed to may have been deleted in the meantime.
           this.assertTargets(
+            module,
             this.metadata
               .retiredFields(this.context.orgId, module)
               .find((field) => field.id === command.fieldId),

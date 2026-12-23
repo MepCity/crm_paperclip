@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access/context";
+import { bumpAccessVersion } from "../access/seed";
+import { lockTeamspaces } from "../access/team-founding";
 import { isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
 import { audienceChoices, isInAudience, knownSubjects } from "../audience";
 import { parse } from "../automation/validate";
@@ -65,8 +67,9 @@ const READY: Teamspace = {
 };
 
 /**
- * Teamspaces of an organization. They only arrange the menu: whether a module opens is decided by
- * the profile alone, in the menu as everywhere else.
+ * Teamspaces of an organization. They arrange the menu: whether a module opens is decided by the
+ * profile, in the menu as everywhere else. Only a team module opens to nobody outside its
+ * teamspace (ADR 0046), so every change of a teamspace counts as one of the access rights.
  */
 export function createTeamspaces(deps: TeamspaceDependencies) {
   const read = async (tx: Transaction, ctx: OrgContext): Promise<Teamspace[]> => {
@@ -76,12 +79,20 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
     ).map(project);
     return spaces.some(({ id }) => id === DEFAULT_TEAMSPACE) ? spaces : [READY, ...spaces];
   };
+  /** The teamspace of each team module. */
+  const teamModuleHomes = async (ctx: OrgContext): Promise<ReadonlyMap<string, string>> =>
+    new Map(
+      [...((await getAccessSnapshot(ctx)).teamModules ?? [])].map(([module, { teamspaceId }]) => [
+        module,
+        teamspaceId,
+      ]),
+    );
   const inTurn = <T>(ctx: OrgContext, work: (tx: Transaction) => Promise<T>): Promise<T> =>
     withOrg(ctx, async (tx) => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`teamspaces:${ctx.orgId}`}, 0))`,
-      );
-      return work(tx);
+      await lockTeamspaces(tx, ctx.orgId);
+      const result = await work(tx);
+      await bumpAccessVersion(tx, ctx.orgId);
+      return result;
     });
   const assertManager = async (ctx: OrgContext) => {
     if (!(await deps.isManager(ctx))) throw new ForbiddenError(undefined, "permission_denied");
@@ -94,7 +105,8 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
     return found;
   };
 
-  async function checked(ctx: OrgContext, raw: unknown, isDefault: boolean) {
+  async function checked(ctx: OrgContext, raw: unknown, id: string | null) {
+    const isDefault = id === DEFAULT_TEAMSPACE;
     const input = parse(teamspaceInputSchema, raw);
     const problems: Record<string, (string | ErrorText)[]> = {};
     if (!input.name && !isDefault)
@@ -111,6 +123,11 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
         errorText("teamspaceFolders", "A teamspace can have at most {max} folders.", {
           max: TEAMSPACE_LIMITS.folders,
         }),
+      ];
+    const homes = await teamModuleHomes(ctx);
+    if (links.some((link) => homes.has(link) && homes.get(link) !== id))
+      problems.items = [
+        errorText("teamspaceTeamModule", "A team module can only be in its own teamspace."),
       ];
     const choices = await audienceChoices(ctx);
     if (!choices.user.some(({ id }) => id === input.adminUserId))
@@ -180,7 +197,7 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
     get: editable,
     async create(ctx: OrgContext, raw: unknown): Promise<Teamspace> {
       await assertManager(ctx);
-      const input = await checked(ctx, raw, false);
+      const input = await checked(ctx, raw, null);
       return named(() =>
         inTurn(ctx, async (tx) => {
           if ((await read(tx, ctx)).length >= TEAMSPACE_LIMITS.teamspaces)
@@ -199,7 +216,7 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
     async update(ctx: OrgContext, id: string, revision: number, raw: unknown): Promise<Teamspace> {
       const before = await editable(ctx, id);
       const isDefault = id === DEFAULT_TEAMSPACE;
-      const input = await checked(ctx, raw, isDefault);
+      const input = await checked(ctx, raw, id);
       return named(() =>
         inTurn(ctx, async (tx) => {
           const now = (await read(tx, ctx)).find((space) => space.id === id);
@@ -226,10 +243,19 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
     async remove(ctx: OrgContext, id: string): Promise<Teamspace> {
       if (!isUuid(id)) throw missing();
       const space = await editable(ctx, id);
-      await withOrg(ctx, (tx) =>
-        tx.execute(sql`DELETE FROM teamspaces
-          WHERE organization_id = ${ctx.orgId} AND id = ${id} AND NOT is_default`),
-      );
+      await inTurn(ctx, async (tx) => {
+        const { rows } = await tx.execute(sql`SELECT 1 FROM team_modules
+          WHERE organization_id = ${ctx.orgId} AND teamspace_id = ${id} LIMIT 1`);
+        if (rows.length)
+          throw new ConflictError(
+            errorText(
+              "teamspaceHasModules",
+              "This teamspace has team modules. Delete them before the teamspace.",
+            ),
+          );
+        await tx.execute(sql`DELETE FROM teamspaces
+          WHERE organization_id = ${ctx.orgId} AND id = ${id} AND NOT is_default`);
+      });
       return space;
     },
     /** The order of the switcher, for everybody. The ready-made teamspace stays first. */

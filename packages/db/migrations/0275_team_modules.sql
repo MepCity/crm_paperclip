@@ -13,7 +13,9 @@ CREATE TABLE team_modules (
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (organization_id, module),
   -- A teamspace cannot go while a team module lives in it: its people would change unnoticed.
+  -- Looked at in the end, so that deleting a whole organization may take them in any order.
   FOREIGN KEY (organization_id, teamspace_id) REFERENCES teamspaces (organization_id, id)
+    DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX team_modules_teamspace ON team_modules (organization_id, teamspace_id);
 

@@ -1,6 +1,17 @@
-import { type AccessLoader, adminPermitted } from "../../../access-gate";
-import { emptySnapshot, immutable } from "../../../customization/resolver";
-import type { CustomizationSnapshot } from "../../../customization/types";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { getAccessSnapshot } from "../../../access/context";
+import { isClosedTeamModule } from "../../../access/evaluate";
+import { type AccessLoader, adminPermitted, configures } from "../../../access-gate";
+import { newFieldSchema } from "../../../customization/commands";
+import { refusal } from "../../../customization/refusals";
+import { emptySnapshot, immutable, resolveEffectiveModule } from "../../../customization/resolver";
+import { parse } from "../../../customization/schema";
+import type {
+  CustomizationField,
+  CustomizationSnapshot,
+  LayoutDefinition,
+} from "../../../customization/types";
 import {
   AppError,
   ConflictError,
@@ -36,6 +47,14 @@ import { bundleOf, hasModule, madeModulesOf } from "./store";
 export interface MadeModuleSteps {
   assertProfiles(ctx: OrgContext, ids: readonly string[]): Promise<void>;
   access(ctx: OrgContext, module: string, profileIds: readonly string[]): Promise<void>;
+  /** Refuses a teamspace the person is not in. */
+  assertTeamspace(ctx: OrgContext, teamspaceId: string): Promise<void>;
+  team(
+    ctx: OrgContext,
+    module: string,
+    place: { teamspaceId: string; folderId: string | null },
+    founderId: string,
+  ): Promise<void>;
   settingsUse(ctx: OrgContext, module: string): Promise<ModuleSettingsUse>;
   cleanup(ctx: OrgContext, module: string): Promise<void>;
 }
@@ -55,6 +74,21 @@ export interface MadeModuleInput {
   /** Language of the labels the module starts with. */
   language?: "en" | "tr";
 }
+
+export interface TeamModuleInput {
+  singular: unknown;
+  plural: unknown;
+  teamspaceId: string;
+  /** A folder of the teamspace; null puts the module below the folders. */
+  folderId: string | null;
+  /** Fields besides the ones every module has, as a create command of a field carries them. */
+  fields?: unknown;
+  language?: "en" | "tr";
+}
+/** Most fields a module can be made with; more are added on its page of fields. */
+export const MAX_STARTING_FIELDS = 50;
+/** They need another module or a table of their own, and are added once the module is there. */
+const LATER_FIELDS: ReadonlySet<string> = new Set(["lookup", "multiselectlookup", "subform"]);
 
 /** What an administrator reads before a module is deleted for good. */
 export interface ModuleDeletion extends ModuleContents, ModuleSettingsUse {
@@ -84,6 +118,7 @@ const summaryOf = (
   singular: names.get(apiName)?.singularLabel ?? apiName,
   plural: names.get(apiName)?.pluralLabel ?? apiName,
   hidden: entry.hidden,
+  ...(entry.team ? { team: true as const } : {}),
 });
 
 /** The made modules of an opened organization, in menu order. */
@@ -101,7 +136,8 @@ export async function openModules(ctx: OrgContext): Promise<void> {
 
 /** The one answer to whether an organization has a module, for code outside the record service. */
 export async function organizationHasModule(ctx: OrgContext, module: string): Promise<boolean> {
-  return hasModule((await storeOf(ctx, () => new Date())).made, module);
+  if (!hasModule((await storeOf(ctx, () => new Date())).made, module)) return false;
+  return !isMadeModule(module) || !isClosedTeamModule(await getAccessSnapshot(ctx), module);
 }
 
 /** The names people see: what the organization called a module, otherwise the built-in ones. */
@@ -134,6 +170,7 @@ function starterSnapshot(
   module: string,
   { singular, plural }: ModuleNamePair,
   language: "en" | "tr",
+  fields: readonly CustomizationField[] = [],
 ): CustomizationSnapshot {
   const port = fixtureCustomizationPort();
   const baseline = port.baselineOf(module);
@@ -144,15 +181,41 @@ function starterSnapshot(
     revision: 1,
     moduleProperties: { singularLabel: singular, pluralLabel: plural },
     fieldPatches: { [baselineFieldId(MADE_NAME_FIELD)]: { label: label("name") } },
+    fields,
     layouts: baseline.layouts.map((layout) => ({
       ...layout,
       id: baselineLayoutId(module),
       sections: layout.sections.map((section, index) => ({
         ...section,
         label: label(index === 0 ? "image" : "information"),
+        ...(index === 1 && fields.length ? withFields(section, fields) : {}),
       })),
     })),
   };
+}
+
+type Section = LayoutDefinition["sections"][number];
+/** The fields chosen for a module come right after its name, in both columns by turns. */
+function withFields(section: Section, fields: readonly CustomizationField[]) {
+  const [name, ...rest] = section.fields;
+  const ids = fields.map(({ id }) => id);
+  const [left = [], right = []] = section.columns;
+  const [first, ...others] = left;
+  const turn = (index: number) => ids.filter((_, place) => place % 2 === index);
+  return {
+    fields: [...(name ? [name] : []), ...ids, ...rest],
+    columns: [
+      [...(first ? [first] : []), ...turn(1), ...others],
+      [...turn(0), ...right],
+    ],
+  };
+}
+
+function startingFields(input: unknown): CustomizationField[] {
+  const fields = parse(z.array(newFieldSchema).max(MAX_STARTING_FIELDS), input ?? []);
+  if (fields.some(({ dataType }) => LATER_FIELDS.has(dataType)))
+    throw refusal("fields", "Unsupported field type.", "startingField");
+  return fields.map((field) => ({ ...field, id: randomUUID(), lifecycle: "active" }));
 }
 
 function existing(store: FixtureStore, module: string): MadeModule {
@@ -169,9 +232,10 @@ async function finishSteps(ctx: OrgContext, store: FixtureStore, options: MadeMo
   for (let other = running.get(ctx.orgId); other; other = running.get(ctx.orgId))
     await other.catch(() => {});
   const work = (async () => {
-    for (const [module, { pending }] of store.made) {
+    for (const [module, { pending, createdBy }] of store.made) {
       if (!pending) continue;
       if (pending.step === "access") await options.steps.access(ctx, module, pending.profileIds);
+      else if (pending.step === "team") await options.steps.team(ctx, module, pending, createdBy);
       else await options.steps.cleanup(ctx, module);
       await store.transact(() => {
         const entry = store.made.get(module);
@@ -195,8 +259,21 @@ export class MadeModuleService {
     this.now = options.now ?? (() => new Date());
   }
 
-  private async assertAllowed(): Promise<void> {
-    if (!(await adminPermitted(this.ctx, "moduleCustomization", this.options.access)))
+  private async assertAllowed(
+    key: "moduleCustomization" | "createTeamModule" = "moduleCustomization",
+  ): Promise<void> {
+    if (!(await adminPermitted(this.ctx, key, this.options.access)))
+      throw new ForbiddenError(undefined, "permission_denied");
+  }
+
+  /** In a team module its own administrators do what moduleCustomization allows elsewhere. */
+  private async assertConfigures(modules: readonly string[]): Promise<void> {
+    if (this.ctx.role === "admin") return;
+    const snapshot = await this.options.access?.(this.ctx);
+    if (!snapshot) throw new ForbiddenError(undefined, "permission_denied");
+    if (modules.some((module) => isClosedTeamModule(snapshot, module)))
+      throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+    if (!modules.every((module) => configures(snapshot, module)))
       throw new ForbiddenError(undefined, "permission_denied");
   }
 
@@ -221,6 +298,29 @@ export class MadeModuleService {
     const names = parseModuleNames(input);
     const profileIds = [...new Set(input.profileIds)];
     await this.options.steps.assertProfiles(this.ctx, profileIds);
+    return this.found(names, { pending: { step: "access", profileIds } }, [], input.language);
+  }
+
+  /** A module for the people its founder adds, in a teamspace the founder is in (ADR 0046). */
+  async createTeam(input: TeamModuleInput): Promise<MadeModuleSummary> {
+    await this.assertAllowed("createTeamModule");
+    const names = parseModuleNames(input);
+    const { teamspaceId, folderId } = input;
+    await this.options.steps.assertTeamspace(this.ctx, teamspaceId);
+    return this.found(
+      names,
+      { team: true, pending: { step: "team", teamspaceId, folderId } },
+      startingFields(input.fields),
+      input.language,
+    );
+  }
+
+  private async found(
+    names: ModuleNamePair,
+    kind: Pick<MadeModule, "team" | "pending">,
+    fields: readonly CustomizationField[],
+    language: "en" | "tr" = "en",
+  ): Promise<MadeModuleSummary> {
     const { ctx } = this;
     const store = await storeOf(ctx, this.now);
     const module = await store.transact(() => {
@@ -246,8 +346,12 @@ export class MadeModuleService {
         position: last + 1,
         createdBy: ctx.userId,
         createdTime: stamp,
-        pending: { step: "access", profileIds },
+        ...kind,
       });
+      const snapshot = starterSnapshot(name, names, language, fields);
+      // Says what is wrong with a field before anything is stored.
+      if (fields.length)
+        resolveEffectiveModule(fixtureCustomizationPort().baselineOf(name), snapshot);
       store.modules = new Map(store.modules).set(name, {
         records: new Map(),
         nextId: bundle.initialNextId,
@@ -256,7 +360,7 @@ export class MadeModuleService {
         name,
         immutable(
           structuredClone({
-            snapshot: starterSnapshot(name, names, input.language ?? "en"),
+            snapshot,
             audit: [
               {
                 actorId: ctx.userId,
@@ -272,12 +376,12 @@ export class MadeModuleService {
       return name;
     });
     await this.finish(store);
-    return { apiName: module, ...names, hidden: false };
+    return { apiName: module, ...names, hidden: false, ...(kind.team ? { team: true } : {}) };
   }
 
   /** Shows or hides modules; the ones named also take their common places in the given order. */
   async arrange(entries: readonly { apiName: string; visible?: boolean }[]): Promise<void> {
-    await this.assertAllowed();
+    await this.assertConfigures(entries.map(({ apiName }) => apiName));
     const store = await storeOf(this.ctx, this.now);
     if (new Set(entries.map(({ apiName }) => apiName)).size !== entries.length)
       throw new ValidationError({ modules: ["Name each module once."] });
@@ -298,7 +402,7 @@ export class MadeModuleService {
   }
 
   async deletion(module: string): Promise<ModuleDeletion> {
-    await this.assertAllowed();
+    await this.assertConfigures([module]);
     const store = await storeOf(this.ctx, this.now);
     existing(store, module);
     const used = await this.options.steps.settingsUse(this.ctx, module);
@@ -311,7 +415,7 @@ export class MadeModuleService {
 
   /** Deletes the module, its records and its settings for good; answers with its last name. */
   async delete(module: string): Promise<string> {
-    await this.assertAllowed();
+    await this.assertConfigures([module]);
     const store = await storeOf(this.ctx, this.now);
     const lastName = await store.transact(() => {
       const entry = existing(store, module);
@@ -344,7 +448,6 @@ export class MadeModuleService {
   }
 }
 
-/** API names of the made modules, hidden ones included, for code that lists modules. */
 /** Names of the modules deleted for good, for the audit log. */
 export async function deletedModuleNames(ctx: OrgContext): Promise<Record<string, string>> {
   await openModules(ctx);
@@ -355,9 +458,25 @@ export async function deletedModuleNames(ctx: OrgContext): Promise<Record<string
   );
 }
 
+/**
+ * API names of the made modules, hidden ones included, for code that lists modules. Without the
+ * team modules this person is not in.
+ */
 export async function madeModuleNames(ctx: OrgContext): Promise<MadeModuleName[]> {
   await openModules(ctx);
+  const names = madeModulesSync(ctx.orgId)
+    .map(({ apiName }) => apiName)
+    .filter(isMadeModule);
+  if (!names.length) return names;
+  const snapshot = await getAccessSnapshot(ctx);
+  return names.filter((module) => !isClosedTeamModule(snapshot, module));
+}
+
+/** The made modules whose rights the profiles of the organization decide: no team modules. */
+export async function sharedMadeModules(ctx: OrgContext): Promise<MadeModuleName[]> {
+  await openModules(ctx);
   return madeModulesSync(ctx.orgId)
+    .filter(({ team }) => !team)
     .map(({ apiName }) => apiName)
     .filter(isMadeModule);
 }
