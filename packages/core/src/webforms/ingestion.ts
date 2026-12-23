@@ -17,6 +17,7 @@ import type { ActorRef, FieldDefinition, FieldValue, RecordData } from "../recor
 import { createFixtureRecordService } from "../records/fixture";
 import { isValidDateOnly } from "../records/fixture/validation";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
+import type { ChosenOwner } from "../records/thresholds";
 import type { RecordWriteObserver } from "../records/write-observer";
 import { getOrganizationTimeZone, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -24,6 +25,7 @@ import {
   ATTRIBUTION_KEYS,
   assignSubmissionOwner,
   finishAcceptedSubmission,
+  recordOwner,
   submittedAttribution,
   withDeferredAutomation,
 } from "./accept-submission";
@@ -241,7 +243,11 @@ export interface WebformAutomation {
     module: string,
     ruleId: string,
     fields: RecordData["fields"],
-  ): Promise<{ userId: string; release(): Promise<void> } | null>;
+  ): Promise<{
+    userId: string;
+    chosen?: ChosenOwner;
+    release(): Promise<void>;
+  } | null>;
   /** Hears of the created record; what rules do waits in `defer`. `userId` made the form. */
   observer(
     ctx: OrgContext,
@@ -879,7 +885,7 @@ async function ingest(
     }
 
     // 8. Create record via Bounded Principal ActorRef (§3.1, §3.8)
-    const { ownerId, release } = await assignSubmissionOwner(
+    const { ownerId, assignment, release } = await assignSubmissionOwner(
       tx,
       form,
       activeVersion.settings,
@@ -918,7 +924,11 @@ async function ingest(
 
     let createdRecord: RecordData;
     try {
-      createdRecord = await recordService.create(form.module, createPayload);
+      createdRecord = await recordService.create(
+        form.module,
+        createPayload,
+        assignment && { assignment },
+      );
     } catch (err) {
       await release();
       if (err instanceof ConflictError) {
@@ -1008,7 +1018,7 @@ async function ingest(
       form,
       settings: activeVersion.settings,
       submissionId: submissionRow.id,
-      ownerId,
+      ownerId: recordOwner(createdRecord) ?? ownerId,
       record: createdRecord,
       submitted: sanitizedRecordInput,
       attribution,

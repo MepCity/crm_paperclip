@@ -66,6 +66,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "modules-and-fields": "moduleCustomization",
   "workflow-rules": "manageAutomation",
   "assignment-rules": "manageAutomation",
+  "scoring-rules": "manageAutomation",
   "approval-processes": "manageAutomation",
   "review-processes": "manageAutomation",
   templates: "manageTemplates",
@@ -424,7 +425,18 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["assignment-rules"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/assignment-rules`,
-    match: "exact",
+    // Its second tab lives at `assignment-thresholds`.
+    activePrefix: (slug) => `/crm/${slug}/settings/assignment-`,
+    match: "prefix",
+    group: "Automation",
+  },
+  {
+    id: "scoring-rules",
+    label: english.shell["scoring-rules"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/scoring-rules`,
+    activePrefix: (slug) => `/crm/${slug}/settings/scoring-rules`,
+    match: "prefix",
     group: "Automation",
   },
   {
