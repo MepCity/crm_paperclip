@@ -13,7 +13,7 @@ import {
   jobKey,
 } from "../jobs";
 import type { OutboxOptions } from "../mail/outbox";
-import { createMailOutbox } from "../mail/outbox";
+import { connectedMailbox, createMailOutbox } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { recordTerritories } from "../records/access-policy";
@@ -361,10 +361,7 @@ export async function executeCadenceStep(
             );
             // Locate user's connected mailbox
             const mailRepo = params.deps.mailRepository ?? params.deps.outboxOptions.repository;
-            const mailSnapshot = await mailRepo.read(ctx.orgId);
-            const userMailbox = mailSnapshot.mailboxes.find(
-              (m) => m.ownerUserId === enrollment.enrolledBy && m.status === "connected",
-            );
+            const userMailbox = await connectedMailbox(mailRepo, ctx.orgId, enrollment.enrolledBy);
             if (!userMailbox) {
               outcome = "skipped";
               outcomeReason = "no_mail_account";
@@ -901,10 +898,7 @@ export function createCadenceStepHandler(deps: CadenceWorkerDeps) {
         }
       } catch (err) {
         if (err instanceof JobExecutionError) throw err;
-        throw new JobExecutionError({
-          code: "transient",
-          retryable: true,
-        });
+        throw new JobExecutionError({ code: "transient", retryable: true }, err);
       }
     },
   };

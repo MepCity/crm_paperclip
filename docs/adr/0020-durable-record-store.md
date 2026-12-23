@@ -98,8 +98,8 @@ tags, history, the recycle bin and attachment metadata.
 - A commit of another process costs the next reader about 10 ms with 50,000 leads, because the
   collections it touched are copied; a conflict costs the writer that and a second run.
 - Records, definitions, views and settings of the record store are safe with several processes.
-  Other things are still kept per process: uploaded files waiting for their import, mail, sign-in attempt limits, and the limits on functions and queries that run
-  at the same time. Runs over stored records (scores, segments, territories) can be done twice.
+  Other things are still kept per process: uploaded files waiting for their import, sign-in attempt
+  limits, and the limits on functions and queries that run at the same time. Runs over stored records (scores, segments, territories) can be done twice.
 - Every organization in use is held in memory completely, and loading time grows with it.
 - A list, count or search evaluates the whole module (about 0.1 s for 50,000 leads). A record
   service keeps its last scans until the next commit, so walking the pages of a list within one

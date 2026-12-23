@@ -1,4 +1,5 @@
 import type { OrgContext } from "@crm/core";
+import { JobExecutionError } from "@crm/core/jobs";
 import { createReportScheduleStore } from "@crm/core/report-schedules";
 import { definitionPorts } from "@/lib/definitions/ports";
 import { jobQueue } from "@/server/automation/queue";
@@ -9,6 +10,9 @@ export const reportSchedules = createReportScheduleStore({ jobQueue });
 /** False while the report is in the bin. An answer that cannot be read is an error, not a no. */
 export async function isReportOpen(ctx: OrgContext, reportId: string): Promise<boolean> {
   const found = await (await definitionPorts()).reports.get(ctx, reportId);
+  // "unavailable" is what the definition store says when its database fails; the run waits then.
+  if (!found.ok && found.error.code === "unavailable")
+    throw new JobExecutionError({ code: "database_unavailable", retryable: true });
   if (!found.ok && found.error.code !== "not_found") throw new Error("Reports unavailable");
   return found.ok;
 }

@@ -1,12 +1,14 @@
 import { NotFoundError } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import type {
-  MailMessage,
+  ConversationPage,
+  ConversationScope,
   MailRecordLink,
   MailRecordModule,
+  MailRecordRef,
   MailRepository,
-  MailSnapshot,
   RecordAddressLookup,
+  WaitingPage,
 } from "./types";
 
 export interface MailServiceOptions {
@@ -26,66 +28,76 @@ export function normalizeMailAddress(address: string): string {
 /** User boundary: no admin bypass; mutations always require the mailbox owner. */
 export function createMailService(context: OrgContext, options: MailServiceOptions) {
   const ctx = { ...context };
-  async function snapshot(): Promise<MailSnapshot> {
-    const source = await options.repository.read(ctx.orgId);
-    // Defense in depth even when an adapter returns unrelated tenant rows.
-    return {
-      mailboxes: source.mailboxes.filter((r) => r.organizationId === ctx.orgId),
-      threads: source.threads.filter((r) => r.organizationId === ctx.orgId),
-      messages: source.messages.filter((r) => r.organizationId === ctx.orgId),
-      attachments: source.attachments.filter((r) => r.organizationId === ctx.orgId),
-      links: source.links.filter((r) => r.organizationId === ctx.orgId),
-      outbox: source.outbox.filter((r) => r.organizationId === ctx.orgId),
-    };
-  }
-  function owned(data: MailSnapshot, row: MailMessage) {
-    return data.mailboxes.some((m) => m.id === row.mailboxId && m.ownerUserId === ctx.userId);
-  }
-  async function visibleLink(link: MailRecordLink) {
-    return options.canReadRecord({ ...ctx }, link.module, link.recordId);
-  }
-  async function readable(data: MailSnapshot, row: MailMessage) {
-    if (owned(data, row)) return true;
-    if (!row.sharedByOwner || !data.mailboxes.some((m) => m.id === row.mailboxId)) return false;
-    for (const link of data.links) {
-      if (link.messageId === row.id && (await visibleLink(link))) return true;
-    }
-    return false;
-  }
+  const { repository } = options;
+  const visible = (ref: MailRecordRef) =>
+    options.canReadRecord({ ...ctx }, ref.module, ref.recordId);
+  /** Defense in depth: an adapter that returns rows of another tenant shows nothing. */
+  const ours = <T extends { organizationId: string }>(rows: readonly T[]) =>
+    rows.filter((row) => row.organizationId === ctx.orgId);
+
   async function requireMessage(id: string, ownerOnly = false) {
-    const data = await snapshot();
-    const row = data.messages.find((m) => m.id === id);
-    if (!row || !(ownerOnly ? owned(data, row) : await readable(data, row))) {
-      throw new NotFoundError();
-    }
-    return { data, row };
+    const [row] = ours(
+      [await repository.findMessage(ctx.orgId, id)].flatMap((found) => found ?? []),
+    );
+    if (!row) throw new NotFoundError();
+    const [box] = ours(
+      [await repository.findMailbox(ctx.orgId, row.mailboxId)].flatMap((found) => found ?? []),
+    );
+    const owned = box?.ownerUserId === ctx.userId;
+    if (owned) return { row, owned };
+    if (!ownerOnly && box && row.sharedByOwner)
+      for (const link of ours(await repository.links(ctx.orgId, [id])))
+        if (await visible(link)) return { row, owned };
+    throw new NotFoundError();
   }
   return {
     async getMessage(id: string) {
       return structuredClone((await requireMessage(id)).row);
     },
-    async listMessages() {
-      const data = await snapshot();
-      const rows: MailMessage[] = [];
-      for (const row of data.messages) if (await readable(data, row)) rows.push(row);
-      return structuredClone(rows);
+    /**
+     * One page of what the member may read: their own mail, and what others shared if it is linked
+     * to a record the member can open. A record scope is refused when the record is not readable.
+     */
+    async listConversations(
+      scope: ConversationScope,
+      page: { limit: number; after?: string },
+    ): Promise<ConversationPage> {
+      const readable: MailRecordRef[] = [];
+      if ("folder" in scope) {
+        for (const ref of await repository.sharedRecords(ctx.orgId, ctx.userId, scope.folder))
+          if (await visible(ref)) readable.push(ref);
+      } else if (!(await visible(scope))) throw new NotFoundError();
+      const found = await repository.conversations(ctx.orgId, {
+        viewerId: ctx.userId,
+        scope,
+        readable,
+        ...page,
+      });
+      return {
+        ...found,
+        conversations: found.conversations
+          .map((group) => ({ ...group, messages: ours(group.messages) }))
+          .filter((group) => group.messages.length > 0),
+      };
+    },
+    /** What the member has asked to send and has not left yet, or failed. */
+    listWaiting(page: { limit: number; after?: string }): Promise<WaitingPage> {
+      return repository.waiting(ctx.orgId, { ownerUserId: ctx.userId, ...page });
     },
     async listAttachments(messageId: string) {
-      const { data } = await requireMessage(messageId);
-      return structuredClone(data.attachments.filter((a) => a.messageId === messageId));
+      await requireMessage(messageId);
+      return ours(await repository.attachments(ctx.orgId, [messageId]));
     },
     async listLinks(messageId: string) {
-      const { data, row } = await requireMessage(messageId);
+      const { owned } = await requireMessage(messageId);
       const links: MailRecordLink[] = [];
-      for (const link of data.links) {
-        if (link.messageId === messageId && (owned(data, row) || (await visibleLink(link))))
-          links.push(link);
-      }
-      return structuredClone(links);
+      for (const link of ours(await repository.links(ctx.orgId, [messageId])))
+        if (owned || (await visible(link))) links.push(link);
+      return links;
     },
     async setShared(messageId: string, shared: boolean) {
       await requireMessage(messageId, true);
-      await options.repository.setShared(ctx.orgId, messageId, shared);
+      await repository.setShared(ctx.orgId, messageId, shared);
     },
     async linkParticipants(messageId: string) {
       const { row } = await requireMessage(messageId, true);
@@ -119,7 +131,7 @@ export function createMailService(context: OrgContext, options: MailServiceOptio
       const links: MailRecordLink[] = [];
       for (const match of matches.values()) {
         links.push(
-          await options.repository.putLink({
+          await repository.putLink({
             organizationId: ctx.orgId,
             messageId,
             module: match.module,
@@ -134,7 +146,7 @@ export function createMailService(context: OrgContext, options: MailServiceOptio
     async linkRecord(messageId: string, module: MailRecordModule, recordId: string) {
       await requireMessage(messageId, true);
       if (!(await options.canReadRecord({ ...ctx }, module, recordId))) throw new NotFoundError();
-      return options.repository.putLink({
+      return repository.putLink({
         organizationId: ctx.orgId,
         messageId,
         module,
@@ -145,7 +157,7 @@ export function createMailService(context: OrgContext, options: MailServiceOptio
     },
     async unlinkRecord(messageId: string, module: MailRecordModule, recordId: string) {
       await requireMessage(messageId, true);
-      await options.repository.removeLink(ctx.orgId, messageId, module, recordId);
+      await repository.removeLink(ctx.orgId, messageId, module, recordId);
     },
   };
 }
