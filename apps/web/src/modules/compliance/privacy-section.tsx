@@ -217,7 +217,9 @@ export function PrivacySection({
               key={request.id}
               className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm"
             >
-              <span className="font-medium text-text">{t(`compliance.types.${request.type}`)}</span>
+              <span className="font-semibold text-text">
+                {t(`compliance.types.${request.type}`)}
+              </span>
               <span className="text-text-muted">
                 {t(`compliance.requests.${request.status}`)}, {who(request.createdBy)},{" "}
                 {formatDateTime(request.createdAt, format)}
