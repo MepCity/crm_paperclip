@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { catalogueNameOf } from "../access/catalogue";
 import { getAccessSnapshot } from "../access/context";
+import { closedModules } from "../access/team-setup";
 import type { AccessSnapshot } from "../access/types";
 import { adminPermitted } from "../access-gate";
 import { rowsOf } from "../approvals/shared";
@@ -83,8 +84,13 @@ export interface MarkableModule {
   fields: FieldDefinition[];
 }
 
-/** Modules that can hold people, with the fields that can be marked. */
+/** Modules that can hold people, with the fields that can be marked, as far as the person opens them. */
 export async function markableModules(ctx: OrgContext): Promise<MarkableModule[]> {
+  const closed = await closedModules(ctx);
+  return (await everyMarkable(ctx)).filter(({ module }) => !closed.has(module));
+}
+
+async function everyMarkable(ctx: OrgContext): Promise<MarkableModule[]> {
   const store = await recordStoreOf(ctx);
   const names = [
     ...DEFAULT_MODULES,
@@ -105,7 +111,7 @@ export async function saveComplianceSettings(
   await requireComplianceManager(ctx);
   const input: ComplianceInput = parseInput(complianceInputSchema, raw);
   const known = new Map(
-    (await markableModules(ctx)).map(({ module, fields }) => [
+    (await everyMarkable(ctx)).map(({ module, fields }) => [
       module,
       new Set(fields.map((field) => field.apiName)),
     ]),

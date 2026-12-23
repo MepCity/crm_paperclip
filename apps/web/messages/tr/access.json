@@ -254,7 +254,8 @@
       "dataManagement": "Veri Yönetimi",
       "manageCompliance": "Uyumluluk Ayarlarını Yönet",
       "manageMotivator": "Motivator’ı Yönet",
-      "manageTeamspace": "Teamspace Yönetimi"
+      "manageTeamspace": "Teamspace Yönetimi",
+      "createTeamModule": "Ekip Modülü Oluşturma"
     },
     "features": {
       "reports": "Raporlar",

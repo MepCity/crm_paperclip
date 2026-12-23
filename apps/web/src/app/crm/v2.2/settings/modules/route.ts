@@ -1,4 +1,4 @@
-import { getAccessSnapshot, toClientPermissions } from "@crm/core/access";
+import { getAccessSnapshot, isClosedTeamModule, toClientPermissions } from "@crm/core/access";
 import { ValidationError } from "@crm/core/errors";
 import type { MadeModuleSummary } from "@crm/core/records/made-modules";
 import { onlyKeys } from "@/lib/api/only-keys";
@@ -8,11 +8,11 @@ import { jsonBody } from "@/server/access/route";
 
 export const dynamic = "force-dynamic";
 
-const encode = ({ apiName, singular, plural, hidden }: MadeModuleSummary) => ({
+const encode = ({ apiName, singular, plural, hidden, team }: MadeModuleSummary) => ({
   api_name: apiName,
   singular_label: singular,
   plural_label: plural,
-  generated_type: "custom",
+  generated_type: team ? "team" : "custom",
   visible: !hidden,
 });
 
@@ -29,7 +29,11 @@ export const GET = apiRoute(
     );
     return {
       modules: made
-        .filter(({ apiName }) => admin.moduleCustomization || modules[apiName]?.view)
+        .filter(
+          ({ apiName }) =>
+            !isClosedTeamModule(snapshot, apiName) &&
+            (admin.moduleCustomization || modules[apiName]?.view),
+        )
         .map(encode),
     };
   },
@@ -89,7 +93,12 @@ export const PUT = apiRoute(
         ...(visible === undefined ? {} : { visible: visible === true }),
       })),
     );
-    return { modules: (await service.list()).map(encode) };
+    const snapshot = await getAccessSnapshot(ctx);
+    return {
+      modules: (await service.list())
+        .filter(({ apiName }) => !isClosedTeamModule(snapshot, apiName))
+        .map(encode),
+    };
   },
-  { permission: { admin: "moduleCustomization" } },
+  { permission: { configure: "$module" } },
 );

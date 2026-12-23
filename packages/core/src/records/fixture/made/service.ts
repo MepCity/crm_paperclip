@@ -452,8 +452,8 @@ export class MadeModuleService {
 export async function deletedModuleNames(ctx: OrgContext): Promise<Record<string, string>> {
   await openModules(ctx);
   return Object.fromEntries(
-    [...(loadedStore(ctx.orgId)?.made ?? [])].flatMap(([name, { lastName }]) =>
-      lastName ? [[name, lastName]] : [],
+    [...(loadedStore(ctx.orgId)?.made ?? [])].flatMap(([name, { lastName, team }]) =>
+      lastName && (!team || ctx.role === "admin") ? [[name, lastName]] : [],
     ),
   );
 }

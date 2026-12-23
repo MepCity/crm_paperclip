@@ -1,7 +1,7 @@
 import { renameCriteria } from "@crm/core/records/validation-rules";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
-import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { requireModuleConfiguration } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
 import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
@@ -17,7 +17,7 @@ export default async function ValidationRulesPage({
   params: Promise<{ orgSlug: string; module: string }>;
 }) {
   const { orgSlug, module } = await params;
-  const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
+  const ctx = await requireModuleConfiguration(orgSlug, decodeURIComponent(module));
   const name = await requireSettingsModule(ctx, module);
   if (!(await getCustomizationService(ctx).prepare()).capabilities(name).fields) notFound();
   const { effective, page, name: apiName } = await loadRulesPage(ctx, name);

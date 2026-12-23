@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { closedModules } from "../access/team-setup";
 import { type RecordAuditEvent, recordAuditEvents } from "../records/fixture/audit-events";
 import { type OrgContext, userNameMap, withOrg } from "../tenancy";
 import { requireSecurityAccess } from "./guard";
@@ -22,12 +23,19 @@ async function settingEntries(
   after: Position | null,
   limit: number,
 ): Promise<Omit<AuditEntry, "actorName">[]> {
+  const closed = [...(await closedModules(ctx))];
   return withOrg(ctx, async (tx) => {
     const { rows } = await tx.execute(sql`
       SELECT id, occurred_at, actor_id, area, action, module, target_id, target_name
       FROM audit_log
       WHERE organization_id = ${ctx.orgId}
         ${area ? sql`AND area = ${area}` : sql``}
+        ${
+          closed.length
+            ? sql`AND (module IS NULL OR module NOT IN (
+                SELECT jsonb_array_elements_text(${JSON.stringify(closed)}::jsonb)))`
+            : sql``
+        }
         ${query.action ? sql`AND action = ${query.action}` : sql``}
         ${query.actorId ? sql`AND actor_id = ${query.actorId}` : sql``}
         ${query.from ? sql`AND occurred_at >= ${query.from.toISOString()}::timestamptz` : sql``}

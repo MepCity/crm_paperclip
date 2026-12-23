@@ -51,3 +51,9 @@ export function configures(
   const team = snapshot.teamModules?.get(module);
   return team ? team.profile === "administrator" : snapshot.permissions.admin[key] === true;
 }
+
+/** Whether there is any module the person may change, so that the settings of modules open. */
+export const configuresAny = (snapshot: AccessSnapshot): boolean =>
+  snapshot.profileKind === "administrator" ||
+  snapshot.permissions.admin.moduleCustomization ||
+  [...(snapshot.teamModules?.values() ?? [])].some(({ profile }) => profile === "administrator");

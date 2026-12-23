@@ -2,6 +2,14 @@ import { type AccessLoader, configures } from "../access-gate";
 import { errorText, NotFoundError } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import { getAccessSnapshot } from "./context";
+import { closedTeamModules } from "./evaluate";
+
+/** The team modules somebody does not open, for lists that name modules without their records. */
+export async function closedModules(ctx: OrgContext): Promise<ReadonlySet<string>> {
+  return ctx.role === "admin"
+    ? new Set()
+    : new Set(closedTeamModules(await getAccessSnapshot(ctx)));
+}
 
 /**
  * The team modules whose setup is closed to this person (ADR 0046). A right of the organization

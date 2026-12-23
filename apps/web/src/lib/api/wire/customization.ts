@@ -17,8 +17,8 @@ function mutation(
       if (!service) throw new ForbiddenError();
       // Permission is checked before reading or decoding caller-supplied JSON.
       await service.prepare();
-      service.assertAllowed();
       const module = input.params?.module ?? input.query.module ?? invalid("module");
+      service.assertAllowed(module);
       const result = await service.execute(module, await bodyOf(input), commands);
       return { status: 200, body: result };
     },

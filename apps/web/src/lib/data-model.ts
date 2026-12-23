@@ -1,4 +1,5 @@
 import type { OrgContext } from "@crm/core";
+import { closedModules } from "@crm/core/access";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { getMadeModules } from "@/lib/made-modules";
 import { type ModelModule, modelField } from "@/modules/data-model/model";
@@ -15,7 +16,8 @@ const HELPER_MODULES = ["Contact_Roles", "Campaign_Members", "DealHistory", "Not
  */
 export async function readDataModel(ctx: OrgContext): Promise<ModelModule[]> {
   await requireActionPermission(ctx, { admin: "moduleCustomization" });
-  const made = await getMadeModules(ctx).list();
+  const closed = await closedModules(ctx);
+  const made = (await getMadeModules(ctx).list()).filter(({ apiName }) => !closed.has(apiName));
   const hidden = new Set(made.filter((module) => module.hidden).map(({ apiName }) => apiName));
   const port = fixtureCustomizationPort();
   return Promise.all(

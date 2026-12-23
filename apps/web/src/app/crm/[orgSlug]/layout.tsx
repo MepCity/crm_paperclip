@@ -5,6 +5,7 @@ import {
   fieldAccess,
   getAccessSnapshot,
   isCatalogueModule,
+  isClosedTeamModule,
   toClientPermissions,
 } from "@crm/core/access";
 import { motivatorEnabled } from "@crm/core/motivator";
@@ -60,12 +61,13 @@ export default async function OrganizationLayout({
     ...allMade.map((module) => module.apiName),
   ]);
   // Whoever may not open a module is not told its name either; who sets up modules or rights
-  // knows them all.
+  // knows them all, except the team modules of others.
   const made = allMade.filter(
     ({ apiName }) =>
-      permissions.admin.moduleCustomization ||
-      permissions.admin.userManagement ||
-      permissions.modules[apiName]?.view,
+      !isClosedTeamModule(snapshot, apiName) &&
+      (permissions.admin.moduleCustomization ||
+        permissions.admin.userManagement ||
+        permissions.modules[apiName]?.view),
   );
   const lookups = fixtureCustomizationPort()
     .customLookups(org.orgId)

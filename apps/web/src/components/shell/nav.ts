@@ -113,6 +113,10 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "trusted-domain",
 ];
 
+const setsUpTeamModules = ({ admin, teamModules }: ClientPermissions): boolean =>
+  admin.createTeamModule ||
+  Object.values(teamModules ?? {}).some(({ profile }) => profile === "administrator");
+
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
 export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
   if (!permissions) return true;
@@ -122,6 +126,8 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
   if (id === "product-configurator") return permissions.features.productRules?.view ?? false;
   if (id === "price-rules") return permissions.features.priceRules?.view ?? false;
   if (id === "translations") return permissions.profile.kind === "administrator";
+  // Team modules are set up by their own administrators and by whoever makes one.
+  if (id === "modules-and-fields" && setsUpTeamModules(permissions)) return true;
   const adminKey = settingsAdminKey[id];
   return !adminKey || permissions.admin[adminKey];
 }
