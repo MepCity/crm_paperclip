@@ -1,8 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { usePortal } from "@/modules/external-portal/portal-context";
 import { portalModuleLabel } from "@/modules/external-portal/portal-messages";
@@ -19,14 +17,7 @@ const MODULE_ICONS: Record<PortalModule, string> = {
 
 export default function PortalHomePage() {
   const { slug, session, loading } = usePortal();
-  const router = useRouter();
   const t = useUiTranslations();
-
-  useEffect(() => {
-    if (!loading && !session) {
-      router.push(`/portal/${encodeURIComponent(slug)}/login`);
-    }
-  }, [loading, session, router, slug]);
 
   if (loading || !session) {
     return (

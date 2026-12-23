@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { hrefWithNext, readNextParam, safeNextPath } from "./safe-next-path";
+import { hrefWithNext, portalNextPath, readNextParam, safeNextPath } from "./safe-next-path";
 
 it("accepts a relative path", () => {
   expect(safeNextPath("/")).toBe("/");
@@ -147,4 +147,12 @@ it("preserves a safe next path on auth links", () => {
   expect(hrefWithNext("/sign-in", "/dev/ui?tab=form#menu")).toBe(
     "/sign-in?next=%2Fdev%2Fui%3Ftab%3Dform%23menu",
   );
+});
+
+it("keeps a portal visitor inside that portal", () => {
+  expect(portalNextPath("/portal/acme/Cases/7?a=1", "acme")).toBe("/portal/acme/Cases/7?a=1");
+  for (const other of [null, "/crm/acme", "/portal/other/Cases", "/portal/acmex", "//evil.test"])
+    expect(portalNextPath(other, "acme")).toBe("/portal/acme");
+  expect(portalNextPath("/portal/acme/login?next=/x", "acme")).toBe("/portal/acme");
+  expect(portalNextPath("/portal/acme/../other/Cases", "acme")).toBe("/portal/acme");
 });

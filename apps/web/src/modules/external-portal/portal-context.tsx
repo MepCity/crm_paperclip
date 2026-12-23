@@ -8,6 +8,10 @@ import type { PortalSessionInfo } from "./types";
 
 interface PortalContextValue {
   slug: string;
+  /** The portal's own name, known before anyone signed in. */
+  portalName?: string;
+  /** False when no mail can leave this server; pages then promise none. */
+  canMail?: boolean;
   session: PortalSessionInfo | null;
   loading: boolean;
   refresh: () => Promise<void>;
@@ -20,10 +24,14 @@ export function PortalProvider({
   slug,
   children,
   initialSession,
+  portalName,
+  canMail,
 }: {
   slug: string;
   children: React.ReactNode;
   initialSession?: PortalSessionInfo | null;
+  portalName?: string;
+  canMail?: boolean;
 }) {
   const [session, setSession] = useState<PortalSessionInfo | null>(initialSession ?? null);
   const [loading, setLoading] = useState<boolean>(!initialSession);
@@ -57,7 +65,9 @@ export function PortalProvider({
   }, [slug, router]);
 
   return (
-    <PortalContext.Provider value={{ slug, session, loading, refresh, logout }}>
+    <PortalContext.Provider
+      value={{ slug, portalName, canMail, session, loading, refresh, logout }}
+    >
       {children}
     </PortalContext.Provider>
   );
