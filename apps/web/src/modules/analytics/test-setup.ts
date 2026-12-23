@@ -41,11 +41,13 @@ export function setup() {
   };
   let clock = NOW;
   const writer = createFixtureRecordService(ctx, {
+    system: true,
     now: () => new Date(clock),
     listMemberIds: async () => ["rep-one", "rep-two"],
   });
   // Only the records of one test: the fixture service also holds sample records.
   const service: ReportSource = createFixtureRecordService(ctx, {
+    system: true,
     canReadRecord: (_module, id) => readable.has(id),
   });
   const options: ComputeOptions = {
