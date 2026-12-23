@@ -79,6 +79,7 @@ import { fieldDefaultValue } from "../field-defaults";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
+import { LOCK_FIELD, type RecordLockingService } from "../locking";
 import {
   evaluatePortalSelect,
   PORTAL_READ_MODULES,
@@ -151,6 +152,7 @@ import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
 import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
+import { fixtureRecordLocking, type LockedWrite } from "./locking";
 import { lookupRelationHistory } from "./lookup-relation-history";
 import {
   activeRules,
@@ -376,6 +378,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   listMemberIds?: () => Promise<readonly string[]>;
   /** The organization's role ids; a view is shared only with roles that exist (P22 #5). */
   listRoleIds?: () => Promise<readonly string[]>;
+  /** The organization's profile ids; a lock can exempt only profiles that exist. */
+  listProfileIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
   userNames?: () => Promise<ReadonlyMap<string, string>>;
   /** Approval lock and submission observer (ADR 0018 §5). Omitted for system writes. */
@@ -563,6 +567,7 @@ export type FixtureRecordService = RecordService &
     readonly tags: TagService;
     readonly links: RecordLinkService;
     readonly recycleBin: RecycleBinService;
+    readonly locking: RecordLockingService;
     /** Portal reads; only with a portal actor (ADR 0019a §4). */
     readonly portalSelect: (query: PortalSelectQuery) => PortalSelectResult;
   };
@@ -629,6 +634,7 @@ const FIXTURE_SERVICE_SHAPE = {
   ],
   links: ["list", "add", "remove"],
   recycleBin: ["list", "restore", "purge", "empty"],
+  locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
 
 export function createFixtureRecordService(
@@ -1174,6 +1180,8 @@ export function createFixtureRecordService(
     currencies: state.currencies,
     links: state.links,
     taxes: state.taxes,
+    locking: state.locking,
+    locks: state.locks,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
@@ -1258,7 +1266,8 @@ export function createFixtureRecordService(
    */
   const rollback = ({ before, after: committed }: ObservedCommit) => {
     if (state.modules === committed.modules) {
-      const { modules, deletions, links, history, sequence } = undone(before, committed);
+      const { modules, deletions, links, locks, history, sequence } = undone(before, committed);
+      state.locks = locks;
       state.links = links;
       state.modules = modules;
       state.deletions = deletions;
@@ -1359,13 +1368,13 @@ export function createFixtureRecordService(
     ids: readonly string[],
     trees: readonly (readonly CascadeRow[])[],
   ) => {
-    for (const id of ids) assertWritable(recordFor(module, id), "delete");
+    for (const id of ids) assertWritable(module, recordFor(module, id), "delete");
     await assertUnlocked(module, ids, "delete");
     await assertCascadeDeletable(trees);
   };
   const assertRelatedWritable = (module: string, record: RecordData) => {
     try {
-      assertWritable(record, "delete");
+      assertWritable(module, record, "delete");
     } catch (error) {
       if (!(error instanceof RecordLockedError)) throw error;
       const name = String(record.fields[bundleFor(module).displayNameField] ?? "");
@@ -1378,15 +1387,17 @@ export function createFixtureRecordService(
       );
     }
   };
-  const assertWritable = (record: RecordData, operation: "update" | "delete" = "update") => {
+  /** `input` tells which fields an update writes; a lock can leave some of them open. */
+  const assertWritable = (
+    module: string,
+    record: RecordData,
+    operation: LockedWrite = "update",
+    input?: RecordInput,
+  ) => {
     if (state.awaitsApproval(record.id)) throw new RecordLockedForApprovalError();
-    if (record.fields.Locked__s === true)
-      throw new RecordLockedError(
-        operation === "delete"
-          ? errorText("recordLockedDelete", "cannot delete record that is not approved yet")
-          : errorText("recordLocked", "Cannot update record that is not approved yet"),
-      );
-    if (operation === "update" && record.fields.Converted__s === true)
+    if (record.fields[LOCK_FIELD] === true)
+      recordLocking.assertWrite(module, record, operation, input);
+    if (operation !== "delete" && record.fields.Converted__s === true)
       throw new ConflictError(
         errorText("leadConverted", "This lead is converted and can no longer be changed."),
       );
@@ -1731,6 +1742,8 @@ export function createFixtureRecordService(
     const previous = state.modules;
     const previousDeletions = state.deletions;
     const previousLinks = state.links;
+    const previousLocks = state.locks;
+    const previousLocking = state.locking;
     state.deletions = new Map(previousDeletions);
     const staged = new Map(previous);
     state.modules = staged;
@@ -1738,6 +1751,10 @@ export function createFixtureRecordService(
     hookCopies = new Set();
     try {
       const result = write();
+      const lockChanges = recordLocking.settle(
+        { modules: previous, locks: previousLocks },
+        operation.mechanism,
+      );
       for (const [module, current] of state.modules) {
         const prior = previous.get(module);
         if (prior === current || !Object.hasOwn(fixtureModules, module)) continue;
@@ -1818,6 +1835,22 @@ export function createFixtureRecordService(
       );
       if (operation.mechanism === "link")
         events.push(...linkHistory(previousLinks, state.links, commit, operationId, nextOrdinal()));
+      const lockOrdinal = nextOrdinal();
+      events.push(
+        ...lockChanges.map(({ module, id, kind, payload }, index) => ({
+          id: randomUUID(),
+          schemaVersion: 1 as const,
+          stream: { module, recordId: id },
+          subject: { module, recordId: id },
+          kind,
+          ...commit,
+          operationId,
+          ordinal: lockOrdinal + index,
+          mechanism: operation.mechanism,
+          changes: [],
+          payload: { ...payload },
+        })),
+      );
       const nextHistory = new Map(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);
@@ -1838,6 +1871,8 @@ export function createFixtureRecordService(
       state.modules = previous;
       state.deletions = previousDeletions;
       state.links = previousLinks;
+      state.locks = previousLocks;
+      state.locking = previousLocking;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -1861,7 +1896,7 @@ export function createFixtureRecordService(
     },
     assertRecord(module, id, write) {
       const record = recordFor(module, id);
-      if (write) assertWritable(record);
+      if (write) assertWritable(module, record, "tags");
     },
     atomic: (module, write) => atomic({ module, mechanism: "tags" }, write),
   });
@@ -1879,10 +1914,37 @@ export function createFixtureRecordService(
     access: accessFor,
     assertModuleView,
     rows: (module, search) => matching(module, { viewId: "", search }, false),
-    assertWritable,
+    assertWritable: (module, record) => assertWritable(module, record, "link"),
     assertUnlocked: (module, ids) => assertUnlocked(module, ids, "update"),
     atomic,
   });
+  const recordLocking = fixtureRecordLocking({
+    ctx,
+    now: clock,
+    state,
+    moduleStore,
+    fields: (module) => bundleFor(module).metadata.fields,
+    managed: (module) => bundleFor(module).managedFields,
+    record: recordFor,
+    read: (module, record, now) => resolveRead(module, record, now, false),
+    runtime: (now) => ({ userId: ctx.userId, now, timeZone, fiscalYear }),
+    access: accessFor,
+    loaded: () => reader,
+    assertLevel: (module, id, operation) => assertRecordLevel(module, [id], operation),
+    unbound:
+      !followsRules ||
+      (options?.system === true && !isWebformActor && options.source !== "webform"),
+    member: followsRules && !options?.system && !isWebformActor && !portalActor,
+    profileIds: options?.listProfileIds,
+    atomic,
+  });
+  /** The record a write returned, with the lock that its commit set or took away. */
+  const withLock = (module: string, record: RecordData): RecordData => {
+    const locked = state.modules.get(module)?.records.get(record.id)?.fields[LOCK_FIELD];
+    return locked === undefined || locked === record.fields[LOCK_FIELD]
+      ? record
+      : { ...record, fields: { ...record.fields, [LOCK_FIELD]: locked } };
+  };
   const recycleDependencies = {
     context: ctx,
     now: clock,
@@ -1942,7 +2004,7 @@ export function createFixtureRecordService(
       if (!bundle.readOnly) assertModuleWritable(module);
       if (options?.canReadRecord?.(module, record.id) === false)
         throw new ValidationError({ permission: ["You cannot restore this record."] });
-      if (record.fields.Locked__s === true)
+      if (record.fields.Locked__s === true && !recordLocking.configured(module, record.id))
         throw new ValidationError({ Locked__s: ["The record is locked."] });
       // Restore honours the same per-record optional fields as create/update (e.g. planned calls).
       const writableFields = relaxRequired(bundle, record.fields).filter(
@@ -1980,7 +2042,7 @@ export function createFixtureRecordService(
         // Resolve every target after asynchronous membership checks, before any write.
         const bundle = bundleFor(module);
         const records = [...new Set(ids)].map((id) => recordFor(module, id));
-        for (const record of records) assertWritable(record);
+        for (const record of records) assertWritable(module, record, "update", input);
         previous = observer ? records.map(copy) : [];
         const stamp = clock().toISOString();
         const moduleState = moduleStore(module);
@@ -2157,8 +2219,7 @@ export function createFixtureRecordService(
         previous = copy(master);
         const group = [master, ...ids.map((id) => recordFor(module, id))];
         for (const record of group) {
-          assertWritable(record, "update");
-          assertWritable(record, "delete");
+          assertWritable(module, record, "merge");
         }
         duplicates = deletedSet(module, group.slice(1));
         const oldest = [...group].sort((a, b) =>
@@ -2449,7 +2510,7 @@ export function createFixtureRecordService(
         const lead = recordFor("Leads", leadId);
         // Checked again without yielding: of two parallel requests only one gets past this.
         assertNotConverted(lead);
-        assertWritable(lead);
+        assertWritable("Leads", lead, "convert");
         const stamp = clock().toISOString();
         const created = lead.fields.Created_Time;
         const conversionDays =
@@ -2467,7 +2528,6 @@ export function createFixtureRecordService(
           let record: RecordData;
           if ("reuseId" in target) {
             const existing = recordFor(module, target.reuseId);
-            assertWritable(existing);
             // A reused contact keeps an account it already has.
             const newLinks = Object.fromEntries(
               Object.entries(links).filter(
@@ -2479,6 +2539,7 @@ export function createFixtureRecordService(
               stringFieldNames(bundle),
               bundle.metadata.fields,
             );
+            assertWritable(module, existing, "update", normalized);
             const fields: Record<string, FieldValue> = {
               ...copy(existing.fields),
               ...normalized,
@@ -2798,6 +2859,15 @@ export function createFixtureRecordService(
         return copy(next);
       });
     },
+    locking: {
+      setup: (module) => recordLocking.setup(module),
+      configure: (module, input) => recordLocking.configure(module, input),
+      remove: (module) => recordLocking.remove(module),
+      info: (module, id) => recordLocking.info(module, id),
+      lock: (module, id, reason) => recordLocking.lock(module, id, reason),
+      unlock: (module, id) => recordLocking.unlock(module, id),
+      assertAllowed: (module, id, action) => recordLocking.assertAllowed(module, id, action),
+    },
     portalSelect,
     attachmentLifecycle: {
       ...attachmentLifecycle,
@@ -2937,6 +3007,12 @@ export function createFixtureRecordService(
             const name = state.modules.get(module)?.records.get(recordId)?.fields[displayNameField];
             const readable = !historyAccess?.hiddenFields(module).has(displayNameField);
             return { ...(readable && typeof name === "string" ? { name } : {}), payload: null };
+          }
+          if (event.kind === "record_locked" || event.kind === "record_unlocked") {
+            const { source, rule, reason } = event.payload ?? {};
+            return {
+              payload: { source: source ?? null, rule: rule ?? null, reason: reason ?? null },
+            };
           }
           // Only the reviewed submission's form name; other payloads may hold hidden values.
           const webform = event.payload?.webform;
@@ -3459,7 +3535,7 @@ export function createFixtureRecordService(
           replayed ? [] : [{ module, kind: "create" as const, record, previous: undefined }],
         createOpts,
       );
-      const shown = () => mask(module, created);
+      const shown = () => mask(module, withLock(module, created));
       if (replayed) return writer ? writer.project(module, shown()) : shown();
       return writer ? writer.project(module, shown()) : shown();
     },
@@ -3511,7 +3587,7 @@ export function createFixtureRecordService(
         () => {
           // Membership resolution may yield; preserve intervening partial writes/deletes.
           const record = recordFor(module, id);
-          assertWritable(record);
+          assertWritable(module, record, "update", normalized);
           previous = copy(record);
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),
@@ -3542,7 +3618,7 @@ export function createFixtureRecordService(
         options,
       );
       const viewer = await accessFor();
-      const shown = mask(module, updatedRecord);
+      const shown = mask(module, withLock(module, updatedRecord));
       return viewer ? viewer.project(module, shown) : shown;
     },
     async validateUpdate(module: string, input: RecordInput) {
@@ -3713,7 +3789,7 @@ export function createFixtureRecordService(
         for (const [name, own] of rows) {
           if (DEPENDENT_MODULES.has(name) && name !== module) continue;
           if (own.some((record) => !known.has(record.id))) throw new RecordsChangedError();
-          for (const record of own) assertWritable(record, "delete");
+          for (const record of own) assertWritable(name, record, "delete");
         }
         // The stage history of a deal is no module that anything could listen to.
         deleted = [...rows]

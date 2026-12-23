@@ -15,6 +15,7 @@ export const AUDIT_AREAS = [
   "modules_fields",
   "validation_rules",
   "layout_rules",
+  "record_locking",
   "tags",
   "email_templates",
   "webforms",
@@ -47,6 +48,8 @@ export const AUDIT_ACTIONS = [
   "note_added",
   "attachment_added",
   "attachment_deleted",
+  "locked",
+  "unlocked",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

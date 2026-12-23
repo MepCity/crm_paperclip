@@ -376,7 +376,9 @@
       "reordered": "Reordered",
       "note_added": "Note added",
       "attachment_added": "Attachment added",
-      "attachment_deleted": "Attachment deleted"
+      "attachment_deleted": "Attachment deleted",
+      "locked": "Locked",
+      "unlocked": "Unlocked"
     },
     "areas": {
       "users": "Users",
@@ -394,6 +396,7 @@
       "modules_fields": "Modules and Fields",
       "validation_rules": "Validation Rules",
       "layout_rules": "Layout Rules",
+      "record_locking": "Record Locking",
       "tags": "Tags",
       "email_templates": "Email Templates",
       "webforms": "Webforms",

@@ -20,6 +20,8 @@ export interface SchemaRecordSource {
   dependencies(): { complete: boolean; fieldIds: readonly string[] };
   /** Names of saved views that stop working without the field. */
   usedBy?(apiName: string): readonly string[];
+  /** Whether a rule for locking records asks for the field. */
+  locksBy?(apiName: string): boolean;
 }
 
 /**
@@ -114,6 +116,8 @@ export class InMemorySchemaCoordinator {
               "usedByViews",
               { views: views.join(", ") },
             );
+          if (source.locksBy?.(field.apiName))
+            throw refusal(field.apiName, "Used by a record locking rule.", "usedByLocking");
         }
       }
       assertStoredValuesFit(before, after, source.records());

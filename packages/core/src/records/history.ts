@@ -22,6 +22,9 @@ export type HistoryEventKind =
   | "records_merged"
   | "record_converted"
   | "record_restored"
+  /** The payload names the source, and the rule or the reason. */
+  | "record_locked"
+  | "record_unlocked"
   /** A step of an approval or review; the payload names the process and the action. */
   | "approval_action";
 export interface HistoryRef {

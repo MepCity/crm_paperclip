@@ -7,6 +7,7 @@ import type { CustomView } from "../fixture/custom-views";
 import type { FixtureModuleStore } from "../fixture/hooks";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
+import type { LockingConfiguration, RecordLock } from "../locking";
 import type { TaxDefinition } from "../tax";
 import { decodeValue, encodeValue } from "./codec";
 
@@ -90,6 +91,8 @@ function changedCollections(
     currencies,
     links,
     taxes,
+    locking,
+    locks,
     events,
     ...unknown
   } = after;
@@ -110,6 +113,8 @@ function changedCollections(
   add("currency", "", before?.currencies ?? NONE, currencies);
   add("link", "", before?.links ?? NONE, links);
   add("tax", "", before?.taxes ?? NONE, taxes);
+  add("locking", "", before?.locking ?? NONE, locking);
+  add("lock", "", before?.locks ?? NONE, locks);
   add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
     add(
@@ -197,12 +202,16 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     currencies: new Map(),
     links: new Map(),
     taxes: new Map(),
+    locking: new Map(),
+    locks: new Map(),
     events: new Map(),
   };
   const customization = new Map<string, StoredCustomization>();
   const views = new Map<string, CustomView>();
   const taxes = new Map<string, readonly TaxDefinition[]>();
   const currencies = new Map<string, StoredCurrency>();
+  const locking = new Map<string, LockingConfiguration>();
+  const locks = new Map<string, RecordLock>();
   for (const { kind, module, key, data } of entries) {
     const value = decodeValue(data);
     if (kind === "history") state.history.set(key, value as never);
@@ -213,6 +222,8 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "currency") currencies.set(key, value as StoredCurrency);
     else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
+    else if (kind === "locking") locking.set(key, value as LockingConfiguration);
+    else if (kind === "lock") locks.set(key, value as RecordLock);
     else if (kind === "event") state.events.set(key, value as never);
     else if (kind === "sequence") state.sequence = value as number;
     else {
@@ -234,5 +245,5 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
       }
     }
   }
-  return { ...state, customization, views, currencies, taxes };
+  return { ...state, customization, views, currencies, taxes, locking, locks };
 }

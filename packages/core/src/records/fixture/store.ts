@@ -5,6 +5,7 @@ import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "..
 import type { OrgContext } from "../../tenancy/types";
 import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
+import type { LockingConfiguration, RecordLock } from "../locking";
 import type { TaxDefinition } from "../tax";
 import type {
   RecordMoves,
@@ -55,6 +56,10 @@ export interface RecordState {
   links: RecordLinks;
   /** The tax list under the key `list`; no entry means the default list of `records/tax.ts`. */
   taxes: ReadonlyMap<string, readonly TaxDefinition[]>;
+  /** Record locking by module; a module without an entry is not configured. */
+  locking: ReadonlyMap<string, LockingConfiguration>;
+  /** Why records are locked, by `lockKey`; also of records in the recycle bin. */
+  locks: ReadonlyMap<string, RecordLock>;
   events: Map<string, PendingWrites>;
 }
 
@@ -203,6 +208,18 @@ export class FixtureStore {
   }
   set taxes(value) {
     this.current.taxes = value;
+  }
+  get locking() {
+    return this.current.locking;
+  }
+  set locking(value) {
+    this.current.locking = value;
+  }
+  get locks() {
+    return this.current.locks;
+  }
+  set locks(value) {
+    this.current.locks = value;
   }
   get events() {
     return this.current.events;

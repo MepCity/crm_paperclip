@@ -7,6 +7,7 @@ import type {
   HistorySource,
   RecordHistoryEvent,
 } from "../history";
+import { LOCK_FIELD } from "../locking";
 import { sameValue } from "../same-value";
 import type { FixtureModuleStore } from "./hooks";
 import type { FixtureModuleBundle } from "./registry";
@@ -18,6 +19,8 @@ const audit = new Set([
   "Modified_By",
   "Modified_Time",
   "Last_Activity_Time",
+  // Locks have entries of their own.
+  LOCK_FIELD,
 ]);
 function comparable(value: FieldValue): unknown {
   if (Array.isArray(value)) return value.map(comparable);

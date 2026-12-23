@@ -17,7 +17,7 @@ import { errorText, NotFoundError } from "../../errors";
 import type { Criteria, ModuleMetadata, ModuleReadProjection } from "../contract";
 import { isSystemFieldId } from "../currencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
-import { renameCriteria } from "../validation-rules";
+import { criteriaFields, renameCriteria } from "../validation-rules";
 import { viewUsesField } from "./custom-views";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
@@ -162,7 +162,7 @@ const recordStateStorage: CustomizationStorage = {
 
 /** What a publication for one module has to fit. */
 export function recordSource(
-  store: Pick<FixtureStore, "modules" | "views" | "kanban">,
+  store: Pick<FixtureStore, "modules" | "views" | "kanban" | "locking">,
   module: string,
   fieldId: (apiName: string) => string,
 ): SchemaRecordSource {
@@ -187,6 +187,10 @@ export function recordSource(
         .filter((view) => view.categorizeBy === apiName || view.aggregateBy === apiName)
         .map((view) => view.name),
     ],
+    locksBy: (apiName) =>
+      store.locking
+        .get(module)
+        ?.rules.some((rule) => criteriaFields(rule.criteria).includes(apiName)) ?? false,
   };
 }
 

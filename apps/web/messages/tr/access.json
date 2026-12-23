@@ -376,7 +376,9 @@
       "reordered": "Yeniden sıralandı",
       "note_added": "Not eklendi",
       "attachment_added": "Ek eklendi",
-      "attachment_deleted": "Ek silindi"
+      "attachment_deleted": "Ek silindi",
+      "locked": "Kilitlendi",
+      "unlocked": "Kilidi açıldı"
     },
     "areas": {
       "users": "Kullanıcılar",
@@ -394,6 +396,7 @@
       "modules_fields": "Modüller ve Alanlar",
       "validation_rules": "Doğrulama Kuralları",
       "layout_rules": "Düzen Kuralları",
+      "record_locking": "Kayıt Kilitleme",
       "tags": "Etiketler",
       "email_templates": "E-posta Şablonları",
       "webforms": "Web Formları",

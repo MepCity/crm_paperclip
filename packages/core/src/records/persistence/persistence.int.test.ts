@@ -115,6 +115,8 @@ function snapshot(ctx: OrgContext) {
     customization: list(store.customization),
     views: list(store.views),
     links: list(store.links),
+    locking: list(store.locking),
+    locks: list(store.locks),
     events: list(store.events),
     sequence: store.sequence,
   };
@@ -407,6 +409,51 @@ describe("commit", () => {
     await service(ctx).recycleBin.restore([entry?.id ?? ""]);
     await reopened(ctx);
     for (const [module, id] of rows) expect((await service(ctx).get(module, id)).id).toBe(id);
+  });
+
+  it("keeps the record locking of an organization across a restart, or nothing of it", async () => {
+    const ctx = context();
+    const other = context();
+    const inBerlin = (name: string) => ({
+      name,
+      criteria: { field: "City", comparator: "equal" as const, value: "Berlin" },
+    });
+    const configuration = {
+      manual: true,
+      automatic: true,
+      rules: [inBerlin("Berlin")],
+      exemptProfiles: [],
+      restrictedActions: ["edit" as const],
+      editableFields: ["Phone"],
+    };
+    const { locking } = service(ctx);
+    const stored = await service(ctx).create("Leads", lead("Stored", { City: "Berlin" }));
+    await expect(
+      locking.configure("Leads", {
+        ...configuration,
+        rules: [inBerlin("REFUSE_ME")],
+        applyToExisting: true,
+      }),
+    ).rejects.toThrow();
+    expect((await locking.setup("Leads")).configuration).toBeNull();
+    expect((await service(ctx).get("Leads", stored.id)).fields.Locked__s).toBe(false);
+    await locking.configure("Leads", { ...configuration, applyToExisting: true });
+    const byHand = await service(ctx).create("Leads", lead("By hand"));
+    await locking.lock("Leads", byHand.id, "Signed");
+    const elsewhere = await service(other).create("Leads", lead("Other", { City: "Berlin" }));
+    expect(elsewhere.fields.Locked__s).toBe(false);
+    const before = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(before);
+    expect((await service(ctx).locking.info("Leads", stored.id)).lock?.rule?.name).toBe("Berlin");
+    expect((await service(ctx).locking.info("Leads", byHand.id)).lock?.reason).toBe("Signed");
+    for (const { id } of [stored, byHand])
+      await expect(service(ctx).update("Leads", id, { Company: "X" })).rejects.toMatchObject({
+        code: "record_locked",
+      });
+    expect((await service(other).locking.setup("Leads")).configuration).toBeNull();
+    await service(ctx).locking.remove("Leads");
+    await reopened(ctx);
+    await service(ctx).update("Leads", stored.id, { Company: "X" });
   });
 
   it("shows a write to other requests only once it is stored", async () => {

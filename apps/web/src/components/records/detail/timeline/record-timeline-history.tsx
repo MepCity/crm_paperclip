@@ -98,6 +98,10 @@ export function historyEventToTimeline(
     fields_updated: changeLines[0]?.text ?? t("recordUi.history.updated", { label }),
     record_deleted: t("recordUi.history.deleted", { label }),
     record_restored: t("recordUi.history.restored", { label }),
+    record_locked: detail("rule")
+      ? t("recordUi.history.lockedByRule", { label, rule: detail("rule") })
+      : t("recordUi.history.locked", { label }),
+    record_unlocked: t("recordUi.history.unlocked", { label }),
     record_converted: t("recordUi.history.converted", { label }),
     records_merged: webform
       ? t("recordUi.history.webformMerged", { webform })
@@ -126,6 +130,8 @@ export function historyEventToTimeline(
     body:
       event.kind === "approval_action" && detail("comment") ? (
         <p>{detail("comment")}</p>
+      ) : event.kind === "record_locked" && detail("reason") ? (
+        <p>{detail("reason")}</p>
       ) : event.kind === "note_added" ? (
         <NoteContent html={detail("body")} />
       ) : changeLines.length > (event.kind === "fields_updated" ? 1 : 0) ? (
