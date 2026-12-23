@@ -354,7 +354,16 @@ it("counts its own signals in scoring rules, each of them once", async () => {
   );
   await getSignals().deliver(ctx.orgId);
   expect(await score()).toBe(14);
-  expect(Object.keys((await records.get("Contacts", id)).fields)).not.toContain("$signals");
+  // The count is kept with the record but belongs to nobody's view of it.
+  const [scanned] = await records.scan("Contacts", { ids: new Set([id]) });
+  const views = [
+    await records.get("Contacts", id),
+    scanned,
+    await records.update("Contacts", id, { Title: "Müdür" }),
+  ];
+  expect(views).toHaveLength(3);
+  for (const view of views) expect(JSON.stringify(view)).not.toContain("$signals");
+  expect(await score()).toBe(14);
 });
 
 it("lets the code of functions raise a signal", async () => {

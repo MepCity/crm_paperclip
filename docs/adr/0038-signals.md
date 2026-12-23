@@ -70,7 +70,8 @@ documented is marked "guess".
 - Leads and contacts show their signals in the timeline under "Interactions"; those of cadences are
   its follow-ups (guess). The reference was seen to have that tab on contacts only.
 - Scoring rules of leads and contacts count booked appointments, new cases and custom signals.
-  Custom ones are counted from the time a rule may ask for them, each of them once.
+  Every custom signal is counted once on its record, also before a rule asks for it, and the count
+  stays when the signal itself is cleaned up.
 
 ## Rights
 
