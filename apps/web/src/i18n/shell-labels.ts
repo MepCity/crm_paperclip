@@ -9,6 +9,7 @@ export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   home: "home",
   workqueue: "workqueue",
   motivator: "motivator",
+  incentives: "incentives",
   "motivator-settings": "motivator",
   reports: "reports",
   analytics: "analytics",

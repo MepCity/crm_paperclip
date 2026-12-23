@@ -25,6 +25,7 @@ import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
 import functionsEn from "../../messages/en/functions.json" with { type: "json" };
 import homePagesEn from "../../messages/en/homePages.json" with { type: "json" };
+import incentivesEn from "../../messages/en/incentives.json" with { type: "json" };
 import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
 import loadErrorsEn from "../../messages/en/loadErrors.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
@@ -76,6 +77,7 @@ import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
 import functionsTr from "../../messages/tr/functions.json" with { type: "json" };
 import homePagesTr from "../../messages/tr/homePages.json" with { type: "json" };
+import incentivesTr from "../../messages/tr/incentives.json" with { type: "json" };
 import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
 import loadErrorsTr from "../../messages/tr/loadErrors.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
@@ -112,6 +114,7 @@ export const english = {
   dataModel: dataModelEn,
   developer: developerEn,
   compliance: complianceEn,
+  incentives: incentivesEn,
   motivator: motivatorEn,
   metadata: metadataEn,
   records: recordsEn,
@@ -165,6 +168,7 @@ export const turkish = {
   dataModel: dataModelTr,
   developer: developerTr,
   compliance: complianceTr,
+  incentives: incentivesTr,
   motivator: motivatorTr,
   metadata: metadataTr,
   records: recordsTr,

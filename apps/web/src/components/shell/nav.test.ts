@@ -63,6 +63,7 @@ describe("shellNav", () => {
       "reports",
       "analytics",
       "motivator",
+      "incentives",
     ]);
     const workqueueLink = shellNav.links[1];
     if (!workqueueLink) throw new Error("Missing Workqueue link");

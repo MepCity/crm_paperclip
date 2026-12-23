@@ -44,6 +44,9 @@
     "motivatorInUse": "Still in use: {names}.",
     "motivatorStarted": "The game has started or is over, so this is not possible any more.",
     "motivatorNotRunning": "The game is not running.",
+    "incentiveChanged": "The incentive has changed in the meantime. Look at it again.",
+    "incentivePlanEnded": "The plan has ended.",
+    "incentivePlanRuns": "The plan is running. Its rules cannot be changed; end it and make a new one.",
     "address_not_allowed": "This organization cannot be opened from your present address.",
     "second_factor_required": "This organization asks for two-step sign-in. Set it up in your account security.",
     "password_change_required": "Your password has to be changed before you go on."

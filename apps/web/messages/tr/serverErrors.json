@@ -44,6 +44,9 @@
     "motivatorInUse": "Hâlâ kullanılıyor: {names}.",
     "motivatorStarted": "Oyun başlamış veya bitmiş; bu artık yapılamaz.",
     "motivatorNotRunning": "Oyun şu anda sürmüyor.",
+    "incentiveChanged": "Prim bu sırada değişti. Yeniden bakın.",
+    "incentivePlanEnded": "Plan sona erdi.",
+    "incentivePlanRuns": "Plan başladı; kuralları değiştirilemez. Planı sonlandırıp yenisini oluşturun.",
     "address_not_allowed": "Bu kuruluş şu anki adresinizden açılamaz.",
     "second_factor_required": "Bu kuruluş iki adımlı oturum açma istiyor. Hesap güvenliği sayfanızdan kurun.",
     "password_change_required": "Devam etmeden önce parolanızı değiştirmeniz gerekiyor."

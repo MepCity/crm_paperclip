@@ -1,0 +1,130 @@
+"use server";
+
+import type { OrgContext } from "@crm/core";
+import type { AuditAction } from "@crm/core/audit-log";
+import type { CommissionFilter, CommissionLine, CommissionView } from "@crm/core/incentives";
+import type { PlanInput } from "@crm/core/incentives/model";
+import { declareActionExempt, requireActionPermission } from "@/lib/access/action-guard";
+import { answered, type Result } from "@/modules/functions/result";
+import { noteSettings } from "@/server/audit-log/record";
+import { incentives } from "@/server/incentives";
+
+const MINE =
+  "Everybody has incentives of their own; the service limits them to theirs, their team's and those that wait for them.";
+
+export async function readCommission(orgSlug: string, id: string): Promise<Result<CommissionView>> {
+  declareActionExempt("memberOnly", MINE);
+  return answered(orgSlug, (ctx) => incentives().commission(ctx, id));
+}
+
+export async function exportCommissions(
+  orgSlug: string,
+  filter: CommissionFilter,
+): Promise<Result<CommissionLine[]>> {
+  declareActionExempt("memberOnly", MINE);
+  return answered(
+    orgSlug,
+    async (ctx) => (await incentives().commissions(ctx, { ...filter, all: true })).rows,
+  );
+}
+
+export async function decide(
+  orgSlug: string,
+  id: string,
+  input: Parameters<ReturnType<typeof incentives>["decide"]>[2],
+): Promise<Result<null>> {
+  declareActionExempt("memberOnly", MINE);
+  return answered(orgSlug, async (ctx) => {
+    await incentives().decide(ctx, id, input);
+    return null;
+  });
+}
+
+/** Approves several one by one; answers how many could not be approved. */
+export async function approveMany(
+  orgSlug: string,
+  chosen: readonly { id: string; round: number }[],
+): Promise<Result<number>> {
+  declareActionExempt("memberOnly", MINE);
+  return answered(orgSlug, async (ctx) => {
+    let failed = 0;
+    for (const { id, round } of chosen.slice(0, 200))
+      await incentives()
+        .decide(ctx, id, { round, decision: "approve" })
+        .catch(() => {
+          failed += 1;
+        });
+    return failed;
+  });
+}
+
+const managed = <T>(orgSlug: string, work: (ctx: OrgContext) => Promise<T>): Promise<Result<T>> =>
+  answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageIncentives" });
+    return work(ctx);
+  });
+
+export async function resubmit(orgSlug: string, id: string): Promise<Result<null>> {
+  return managed(orgSlug, async (ctx) => {
+    await incentives().resubmit(ctx, id);
+    return null;
+  });
+}
+
+export async function setPaid(
+  orgSlug: string,
+  ids: readonly string[],
+  input: { paid: boolean; paidOn?: string; note?: string },
+): Promise<Result<null>> {
+  return managed(orgSlug, async (ctx) => {
+    await incentives().setPaid(ctx, ids, input);
+    return null;
+  });
+}
+
+const noted = (ctx: OrgContext, action: AuditAction, targetId: string, targetName: string) =>
+  noteSettings(ctx, { area: "incentives", action, targetId, targetName });
+
+/** Stores a plan; answers with its id and version. */
+export async function savePlan(
+  orgSlug: string,
+  id: string | null,
+  input: PlanInput,
+  version?: number,
+): Promise<Result<{ id: string; version: number }>> {
+  return managed(orgSlug, async (ctx) => {
+    const saved = await incentives().savePlan(ctx, id, input, version);
+    await noted(ctx, id ? "updated" : "created", saved, input.name);
+    return { id: saved, version: (await incentives().plan(ctx, saved)).version };
+  });
+}
+
+/** Starts a plan, or answers with the names of the plans it overlaps with. */
+export async function activatePlan(
+  orgSlug: string,
+  id: string,
+  name: string,
+  overlap: boolean,
+): Promise<Result<string[]>> {
+  return managed(orgSlug, async (ctx) => {
+    const { overlaps } = await incentives().activate(ctx, id, { overlap });
+    if (!overlaps.length) await noted(ctx, "activated", id, name);
+    return overlaps;
+  });
+}
+
+export async function endPlan(orgSlug: string, id: string, name: string): Promise<Result<null>> {
+  return managed(orgSlug, async (ctx) => {
+    await incentives().endPlan(ctx, id);
+    await noted(ctx, "deactivated", id, name);
+    return null;
+  });
+}
+
+export async function removePlan(orgSlug: string, id: string): Promise<Result<null>> {
+  return managed(orgSlug, async (ctx) => {
+    const name = await incentives().removePlan(ctx, id);
+    await noted(ctx, "deleted", id, name);
+    return null;
+  });
+}

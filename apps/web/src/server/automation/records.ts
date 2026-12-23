@@ -7,11 +7,12 @@ import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { combineWriteObservers, type WriteOrigin } from "@crm/core/records/write-observer";
 import { getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
+import { incentives } from "@/server/incentives";
 import { jobQueue } from "./queue";
 
 /**
  * Records for automated work. It writes as the system under a name that history shows, and only
- * workflow rules hear of the write: it must not start approvals, journeys or cadences again.
+ * workflow rules and incentives hear of the write: it must not start approvals, journeys or cadences again.
  * `step` names the author in the chain that keeps rules from running in a circle. The rules' own
  * writes wait until the author's transaction ends, because they may need the rows it holds.
  */
@@ -32,6 +33,7 @@ export function automationRecords(
         defer: afterOrgTransaction(),
         origin: automatedOrigin(author.step, cause),
       }),
+      incentives().observer(ctx),
     ),
   });
 }

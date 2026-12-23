@@ -34,6 +34,7 @@ import {
 import { signalWriteObserver } from "@crm/core/signals";
 import { withApprovalEvents } from "@/server/approval-timeline";
 import { activityAutomation } from "@/server/automation/records";
+import { incentives } from "@/server/incentives";
 import { channelAccess } from "./access/channel";
 import { getApprovals } from "./approvals";
 import { getAutomation } from "./automation";
@@ -53,7 +54,8 @@ export function recordWriteObserver(
   rules: { background?: boolean } = {},
 ): RecordWriteObserver {
   const automation = getAutomation().observer(ctx, { ...rules, ...(origin ? { origin } : {}) });
-  if (origin?.kind === "rules") return combineWriteObservers(processingGuard(ctx), automation);
+  if (origin?.kind === "rules")
+    return combineWriteObservers(processingGuard(ctx), automation, incentives().observer(ctx));
   const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
   return combineWriteObservers(
     processingGuard(ctx),
@@ -64,6 +66,7 @@ export function recordWriteObserver(
     getCadences().writeObserver(ctx),
     activityWriteObserver(ctx, activityAutomation),
     signalWriteObserver(ctx, getSignals().raise),
+    incentives().observer(ctx),
   );
 }
 
