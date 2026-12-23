@@ -1,7 +1,12 @@
-import { listInvitations, listMembers } from "@crm/core";
+import { getDb, listInvitations, listMembers } from "@crm/core";
 import { addTestMember, createTestOrganization } from "@crm/core/testing";
+import { eq, schema } from "@crm/db";
 import { describe, expect, it, vi } from "vitest";
-import { createInvitationAction, removeMemberAction } from "./actions";
+import {
+  createInvitationAction,
+  createPasswordResetLinkAction,
+  removeMemberAction,
+} from "./actions";
 
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
 
@@ -47,5 +52,31 @@ describe("members actions", () => {
 
     expect(await listMembers(ctx)).toEqual(membersBefore);
     expect(await listInvitations(ctx)).toEqual(invitationsBefore);
+  });
+
+  it("gives a reset link to an administrator and refuses a member in their own language", async () => {
+    const { org, ctx, admin } = await createTestOrganization();
+    const member = await addTestMember(ctx, "member");
+    requestHeaders.current = new Headers(admin.headers);
+    const created = await createPasswordResetLinkAction(org.slug, member.user.id);
+    expect(created).toEqual({
+      status: "success",
+      resetUrl: expect.stringMatching(/^https?:\/\/[^/]+\/reset-password#t=[\w-]{43}$/),
+    });
+
+    await getDb()
+      .update(schema.users)
+      .set({ uiLanguage: "tr" })
+      .where(eq(schema.users.id, admin.user.id));
+    await expect(createPasswordResetLinkAction(org.slug, admin.user.id)).resolves.toEqual({
+      status: "error",
+      message: "Kendiniz için sıfırlama bağlantısı oluşturamazsınız.",
+    });
+
+    requestHeaders.current = new Headers(member.headers);
+    await expect(createPasswordResetLinkAction(org.slug, admin.user.id)).resolves.toEqual({
+      status: "error",
+      message: "You do not have permission to do this.",
+    });
   });
 });
