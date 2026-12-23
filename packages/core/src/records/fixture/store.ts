@@ -29,7 +29,7 @@ import type { ModuleKanbanState } from "./kanban-views";
 import type { RecordLinks } from "./links";
 import type { DeletionManifest } from "./recycle-bin";
 import type { Tallies } from "./thresholds";
-import { VersionedMap } from "./versioned-map";
+import { trackedCopy, VersionedMap } from "./versioned-map";
 
 /**
  * What the write observers still have to hear about one commit. Stored in that commit, so a
@@ -530,7 +530,7 @@ export class FixtureStore {
   /** A copy of a collection for one write; within a long unit it costs what the write changes. */
   fork<K, V>(map: Map<K, V>): Map<K, V> {
     if (map instanceof VersionedMap) return map.fork();
-    return this.inLongUnit ? VersionedMap.from(map) : new Map(map);
+    return this.inLongUnit ? VersionedMap.from(map) : trackedCopy(map);
   }
 
   /** Whether the record's write, delete or restore still waits for its approval request. */

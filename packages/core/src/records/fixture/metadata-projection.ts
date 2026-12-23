@@ -35,7 +35,7 @@ import type { FixtureModuleStore } from "./hooks";
 import { bundleOf, hasModule, madeModulesOf, withMadeParents } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
-import { settleScores } from "./scoring";
+import { settleScores, submissionsOf } from "./scoring";
 import type { FixtureStore } from "./store";
 import { activeTerritories } from "./territories";
 
@@ -242,7 +242,7 @@ const recordStateStorage: CustomizationStorage = {
     const modules = new Map(store.modules).set(module, settled);
     settleScores({
       ...{ before: store.modules, after: modules, rules: store.scoringRules },
-      history: store.history.values(),
+      history: (people) => submissionsOf(store.history, people),
       fieldsOf: () => after.fields,
       writable(name) {
         const records = new Map(modules.get(name)?.records);

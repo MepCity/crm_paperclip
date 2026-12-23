@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { changedKeys, indexedRows, VersionedMap } from "./versioned-map";
+import { describe, expect, it, vi } from "vitest";
+import { changedKeys, indexedRows, trackedCopy, VersionedMap } from "./versioned-map";
 
 type Row = { id: string; group: string };
 const row = (id: string, group: string): Row => ({ id, group });
@@ -100,5 +100,56 @@ describe("a map with versions", () => {
     first.fork();
     expect(() => first.set("a", row("a", "two"))).toThrow("replaced version");
     expect(() => structuredClone(first)).toThrow();
+  });
+});
+
+/** The application's bundles hold the module more than once, and the store of one serves all. */
+describe("a map that another copy of the module made", () => {
+  it("is known, looked up and compared like one of its own", async () => {
+    vi.resetModules();
+    const other = await import("./versioned-map");
+    expect(other.VersionedMap).not.toBe(VersionedMap);
+    const first = VersionedMap.from(seed());
+    expect(other.indexedRows(first, "group", groupOf, "two")).toEqual([]);
+    // Not an index of the state that it had when it was first asked.
+    first.set("b", row("b", "two"));
+    expect(other.indexedRows(first, "group", groupOf, "two")).toEqual([row("b", "two")]);
+    const second = first.fork();
+    second.set("c", row("c", "two"));
+    second.delete("d");
+    expect(other.changedKeys(first, second)).toEqual(["c", "d"]);
+    expect(other.indexedRows(first, "group", groupOf, "one")).toHaveLength(3);
+    expect(first).toBeInstanceOf(other.VersionedMap);
+    expect(new Map()).not.toBeInstanceOf(VersionedMap);
+  });
+
+  it("goes with the refusal of a commit, which the store has to know", async () => {
+    vi.resetModules();
+    const { RecordsChangedError, ConflictError } = await import("../../errors");
+    vi.resetModules();
+    const other = await import("../../errors");
+    expect(new RecordsChangedError()).toBeInstanceOf(other.RecordsChangedError);
+    expect(new ConflictError("Taken.")).not.toBeInstanceOf(other.RecordsChangedError);
+  });
+});
+
+describe("a copy for one ordinary write", () => {
+  it("names the rows it wrote and deleted, a returned one last", () => {
+    const first = seed();
+    const copy = trackedCopy(first);
+    copy.set("b", row("b", "two")).set("e", row("e", "two"));
+    copy.delete("a");
+    copy.set("a", row("a", "two"));
+    copy.delete("d");
+    copy.delete("nobody");
+    expect(changedKeys(first, copy)).toEqual(["b", "e", "a", "d"]);
+    expect([...copy.keys()]).toEqual(["b", "c", "e", "a"]);
+    expect(first).toEqual(seed());
+    // Only against what it was copied from.
+    expect(changedKeys(seed(), copy)).toBeUndefined();
+    expect(changedKeys(first, trackedCopy(copy))).toBeUndefined();
+    copy.clear();
+    expect(new Set(changedKeys(first, copy))).toEqual(new Set(["a", "b", "c", "d", "e"]));
+    expect(structuredClone(trackedCopy(first))).toEqual(first);
   });
 });

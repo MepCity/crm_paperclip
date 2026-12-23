@@ -35,6 +35,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
     assertUnlockedForRules(ctx, module, ids, operation);
   const service = createFixtureRecordService(ctx, {
     system: true,
+    sharedMetadata: true,
     source: "automation",
     ...(rule ? { actorName: rule.name } : {}),
     schema: getCustomizationCoordinator(),
@@ -115,6 +116,7 @@ export async function assignOwner(
 ) {
   const records = createFixtureRecordService(ctx, {
     system: true,
+    sharedMetadata: true,
     schema: getCustomizationCoordinator(),
   });
   // Conditions may ask for a default, a formula or a score, which the input does not have. A record

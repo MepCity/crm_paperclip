@@ -856,6 +856,29 @@ describe("workflow rules", () => {
     expect(runs).toHaveLength(5);
     expect(runs.every((run) => run.status === "done")).toBe(true);
   });
+
+  it("starts the actions of a bulk write when it was told of all its records", async () => {
+    const { ctx, rules, engine, records, lead } = await setup();
+    const saved = await rules.saveWorkflow(ctx, rule());
+    const bulk = records(ctx, engine, true);
+    // The clock stands still: for the engine the write was heard of just now.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    try {
+      await bulk.atomically(async () => {
+        for (let index = 0; index < 5; index++) await lead({ Last_Name: `Row ${index}` }, bulk);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect((await rules.runs(ctx, saved.id)).map((run) => run.status)).toEqual(
+        Array(5).fill("pending"),
+      );
+    } finally {
+      clock.mockRestore();
+    }
+    await engine.idle();
+    expect((await rules.runs(ctx, saved.id)).map((run) => run.status)).toEqual(
+      Array(5).fill("done"),
+    );
+  });
 });
 
 describe("rule setup", () => {

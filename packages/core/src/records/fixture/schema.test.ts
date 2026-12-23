@@ -106,6 +106,22 @@ function setup(extra: Parameters<typeof createFixtureRecordService>[1] = {}) {
 const leadInput = { Last_Name: "Synthetic", Company: "Example" };
 
 describe("schema coordinated fixture records", () => {
+  it("shares a definition with a caller that asks for it, until the definition changes", async () => {
+    const t = setup({ system: true, sharedMetadata: true });
+    const first = await t.records.getModule("Leads");
+    expect(await t.records.getModule("Leads")).toBe(first);
+    await t.add();
+    const next = await t.records.getModule("Leads");
+    expect(next).not.toBe(first);
+    expect(next.fields.map((field) => field.apiName)).toContain("Custom_Note");
+    // Everybody else may change the answer, and gets one of their own.
+    const other = createFixtureRecordService(t.ctx, { schema: t.schema, system: true });
+    const own = await other.getModule("Leads");
+    Object.assign(own.fields[0] ?? {}, { label: "Changed" });
+    expect((await other.getModule("Leads")).fields).toEqual(next.fields);
+    expect(await t.records.getModule("Leads")).toBe(next);
+  });
+
   it("checks a sent revision, rejects unknown/read-only values, and validates inline/mass edits", async () => {
     const t = setup();
     await t.add();

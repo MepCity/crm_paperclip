@@ -121,7 +121,7 @@ function signalsOf(module: string, { fields }: RecordData): readonly ScoringSign
 export function signalCounts(
   people: string,
   modules: Modules,
-  history: Iterable<RecordHistoryEvent>,
+  history: Iterable<RecordHistoryEvent> | undefined,
   only?: ReadonlySet<string>,
 ): ReadonlyMap<string, SignalCounts> {
   const counts = new Map<string, SignalCounts>();
@@ -150,15 +150,30 @@ export function signalCounts(
     const known = counts.get(id) ?? {};
     counts.set(id, { ...known, ...raisedSignals(record).counts });
   }
-  // A submission either created the person or was merged into them; the history keeps both.
-  for (const { stream, source, kind, mechanism } of history)
-    if (
-      stream.module === people &&
-      ((source === "webform" && kind === "record_created") || mechanism === "webform_merge")
-    )
-      count(stream.recordId, "webform_submitted");
+  for (const event of history ?? [])
+    if (event.stream.module === people && isSubmission(event))
+      count(event.stream.recordId, "webform_submitted");
   return counts;
 }
+
+/** A submission either created the person or was merged into them; the history keeps both. */
+const isSubmission = ({ source, kind, mechanism }: RecordHistoryEvent) =>
+  (source === "webform" && kind === "record_created") || mechanism === "webform_merge";
+/** The submissions of some people; in an import, whose history is long, through an index. */
+export const submissionsOf = (
+  events: ReadonlyMap<string, RecordHistoryEvent>,
+  people: ReadonlySet<string>,
+): Iterable<RecordHistoryEvent> =>
+  events instanceof VersionedMap
+    ? [...people].flatMap((id) =>
+        indexedRows(
+          events,
+          "submission",
+          (event) => (isSubmission(event) ? [event.stream.recordId] : []),
+          id,
+        ),
+      )
+    : events.values();
 
 const trees = new WeakMap<ScoringRule, readonly { tree: Criteria; points: number }[]>();
 const names = (tree: Criteria): readonly string[] =>
@@ -242,7 +257,8 @@ const EMPTY: ReadonlyMap<string, SignalCounts> = new Map();
 export function settleScores(input: {
   before: Modules;
   after: Modules;
-  history: Iterable<RecordHistoryEvent>;
+  /** At least the entries of these people. */
+  history(people: ReadonlySet<string>): Iterable<RecordHistoryEvent>;
   rules: Rules;
   fieldsOf(module: string): readonly FieldDefinition[];
   /** Gives a map of the module's records that this commit may write to. */
@@ -278,7 +294,13 @@ export function settleScores(input: {
           for (const id of peopleOf(name, record, module)) touched.add(id);
         });
     if (!touched.size) continue;
-    const counts = signals ? signalCounts(module, after, history, touched) : EMPTY;
+    // The history is long and tells of one signal only.
+    const submissions = mine.some((rule) =>
+      rule.signalRules.some(({ signal }) => signal === "webform_submitted"),
+    );
+    const counts = signals
+      ? signalCounts(module, after, submissions ? history(touched) : undefined, touched)
+      : EMPTY;
     const fields = new Map(input.fieldsOf(module).map((field) => [field.apiName, field]));
     const changed = [...touched].flatMap((id) => {
       const record = after.get(module)?.records.get(id);
