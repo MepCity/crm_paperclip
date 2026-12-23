@@ -117,6 +117,16 @@ export function ExecutionLog({
                         }`,
                       )}
                       {why(step) && <span className="text-text-muted"> ({why(step)})</span>}
+                      {step.action.kind === "function" && step.functionRunId && (
+                        <>
+                          {" "}
+                          <Link
+                            href={`/crm/${orgSlug}/settings/functions/${step.action.functionId}`}
+                          >
+                            {t("functions.history")}
+                          </Link>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>

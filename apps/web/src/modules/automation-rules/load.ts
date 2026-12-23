@@ -1,6 +1,8 @@
 import { listMembers, type OrgContext } from "@crm/core";
 import type { AutomationModule } from "@crm/core/automation";
+import { isFunctionAdmin } from "@crm/core/functions";
 import { getAutomationRules } from "@/lib/automation";
+import { getFunctions } from "@/lib/functions";
 import { getRecordService } from "@/lib/records";
 import { getTemplateStore } from "@/server/mail/templates";
 import type { EditorChoices, Named } from "./types";
@@ -17,14 +19,18 @@ export async function loadChoices(
 ): Promise<EditorChoices> {
   const records = getRecordService(ctx);
   const rules = getAutomationRules();
-  const [{ fields }, tasks, users, directory, assignmentRules, templates] = await Promise.all([
-    records.getModule(module),
-    records.getModule("Tasks"),
-    loadUsers(ctx),
-    rules.directory(ctx),
-    rules.activeAssignments(ctx, module),
-    getTemplateStore(ctx).list(),
-  ]);
+  const [{ fields }, tasks, users, directory, assignmentRules, templates, functions] =
+    await Promise.all([
+      records.getModule(module),
+      records.getModule("Tasks"),
+      loadUsers(ctx),
+      rules.directory(ctx),
+      rules.activeAssignments(ctx, module),
+      getTemplateStore(ctx).list(),
+      isFunctionAdmin(ctx).then((admin) =>
+        admin ? getFunctions().choices(ctx, "automation") : undefined,
+      ),
+    ]);
   return {
     module,
     fields,
@@ -35,5 +41,6 @@ export async function loadChoices(
       .filter((template) => template.module === module && template.status === "active")
       .map(({ id, name }) => ({ id, name })),
     taskFields: tasks.fields.filter(({ apiName }) => ["Priority", "Status"].includes(apiName)),
+    functions,
   };
 }

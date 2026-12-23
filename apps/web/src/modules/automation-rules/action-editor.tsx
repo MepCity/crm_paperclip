@@ -8,6 +8,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { Choice, controlClass, Labeled, WholeNumber } from "./controls";
 import { type ActionDraft, newAction, newKey } from "./draft";
+import { FunctionFields } from "./function-fields";
 import { PeoplePicker } from "./people-picker";
 import type { EditorChoices } from "./types";
 
@@ -19,6 +20,7 @@ const KINDS = [
   "notification",
   "email",
   "webhook",
+  "function",
 ] as const;
 const AFTER_DELETE: readonly string[] = ["create_task", "notification", "email", "webhook"];
 const MERGE_EXAMPLE = { example: "$" + "{Last_Name}" };
@@ -288,6 +290,8 @@ function ActionFields({
           </p>
         </>
       );
+    case "function":
+      return <FunctionFields action={action} choices={choices} onChange={onChange} />;
   }
 }
 
@@ -297,18 +301,22 @@ export function ActionList({
   actions,
   choices,
   deleting,
+  functions = true,
   onChange,
 }: {
   label: string;
   actions: readonly ActionDraft[];
   choices: EditorChoices;
   deleting: boolean;
+  /** Blueprints cannot run functions. */
+  functions?: boolean;
   onChange: (actions: ActionDraft[]) => void;
 }) {
   const t = useUiTranslations();
   const kinds = KINDS.filter(
     (kind) =>
       (!deleting || AFTER_DELETE.includes(kind)) &&
+      (kind !== "function" || (functions && choices.functions !== undefined)) &&
       (kind !== "create_task" || taskParentField(choices.module) !== undefined),
   );
   return (

@@ -63,6 +63,8 @@
   "workflow-rules": "Workflow Rules",
   "assignment-rules": "Assignment Rules",
   "scoring-rules": "Scoring Rules",
+  "schedules": "Schedules",
+  "functions": "Functions",
   "cadences": "Cadences",
   "commandcenter": "CommandCenter",
   "journey-builder": "Journey Builder",

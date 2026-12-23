@@ -53,6 +53,8 @@ const keys: Record<string, keyof typeof english.shell> = {
   "workflow-rules": "workflow-rules",
   "assignment-rules": "assignment-rules",
   "scoring-rules": "scoring-rules",
+  schedules: "schedules",
+  functions: "functions",
   "approval-processes": "approval-processes",
   "review-processes": "review-processes",
   cadences: "cadences",
