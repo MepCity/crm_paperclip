@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library
 import { type ReactNode, useState } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { holdUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { LanguageProvider, useUiTranslations } from "./client-provider";
 
 const refresh = vi.fn();
@@ -39,6 +40,19 @@ describe("language provider", () => {
         </LanguageProvider>,
       ),
     ).toContain("Save");
+  });
+  it("does not refresh on return to the tab while typed work is on the page", () => {
+    render(
+      <LanguageProvider language="en">
+        <Draft />
+      </LanguageProvider>,
+    );
+    const release = holdUnsavedWork(() => true);
+    fireEvent.focus(window);
+    expect(refresh).not.toHaveBeenCalled();
+    release();
+    fireEvent.focus(window);
+    expect(refresh).toHaveBeenCalledOnce();
   });
   it("updates text and document language in place without losing a draft", () => {
     const result = render(

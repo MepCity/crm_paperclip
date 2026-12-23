@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
 import { UiProvider } from "@/components/ui/ui-provider";
+import { hasUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { catalog, type MessageKey, type MessageValues, SAFE_ERROR, translator } from "./catalogs";
 import { type ModuleNames, withModuleNames } from "./module-names";
 import type { UiLanguage } from "./resolve-language";
@@ -20,8 +21,9 @@ export function LanguageProvider({
   const router = useRouter();
   useEffect(() => {
     document.documentElement.lang = language;
+    // After the session ended a refresh moves to sign-in, so it waits while typed work is shown.
     const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
+      if (document.visibilityState === "visible" && !hasUnsavedWork()) router.refresh();
     };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);

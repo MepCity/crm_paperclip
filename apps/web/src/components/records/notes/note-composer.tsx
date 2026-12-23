@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useUtilityLabel } from "@/i18n/utility-labels";
+import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { addPendingFiles, notifyOverBudget, PendingFileChips } from "./note-attachments";
 import { sanitizeNoteHtml } from "./note-content-policy";
 import {
@@ -68,6 +69,12 @@ export function NoteComposer({
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  useUnsavedWork(
+    expanded &&
+      (title !== (initial?.title ?? "") ||
+        content !== sanitizeNoteHtml(initial?.content ?? "") ||
+        files.length > 0),
+  );
   const initialRef = useRef(initial);
   initialRef.current = initial;
 

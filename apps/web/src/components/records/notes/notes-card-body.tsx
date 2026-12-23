@@ -1,6 +1,7 @@
 "use client";
 
 import { ATTACHMENT_PARENT_MODULES } from "@crm/core/attachments/modules";
+import { isAppError } from "@crm/core/errors";
 import type { Criteria, FieldValue, ModuleApiName, RecordData } from "@crm/core/records";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
@@ -260,6 +261,10 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
 
   const fail = useCallback(
     (e: unknown) => {
+      if (isAppError(e) && e.code === "unauthenticated") {
+        setError(t("records.form.sessionExpired"));
+        return;
+      }
       setError(e instanceof Error && e.message ? e.message : t("recordUi.notes.saveFailed"));
     },
     [t],

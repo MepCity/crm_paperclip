@@ -23,6 +23,7 @@ import {
   useUsers,
 } from "@/lib/api/client/hooks";
 import { useOptionalClientRecordService, useOptionalOrgSlug } from "@/lib/api/client/provider";
+import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { SchemaRevisionMismatchError } from "@/lib/api/wire/errors";
 import { useFormat } from "@/lib/format-context";
 import { addressSubfieldApiNames } from "@/lib/records/composite-address";
@@ -595,6 +596,7 @@ function LoadedRecordForm({
     navigate: config.navigate,
   });
   const dirtyNow = isDirty();
+  useUnsavedWork(dirtyNow && !savedAndLeaving);
   const armLeaveGuard = leaveGuard.arm;
   useEffect(() => {
     if (dirtyNow) armLeaveGuard();

@@ -338,9 +338,14 @@ export function CalendarScreen({
               change.end ?? shiftWall(item.end, wallMinute(change.start) - wallMinute(item.start)),
           };
     if (item.recurring) {
-      const series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId).catch(
-        () => null,
-      );
+      let series: Awaited<ReturnType<typeof fetchSeries>>;
+      try {
+        series = await fetchSeries(orgSlug, CALENDAR_MODULE[item.kind], item.recordId);
+      } catch {
+        // Without the answer nobody would be asked whether the later occurrences move too.
+        setNotice({ tone: "error", text: t("records.series.unknown") });
+        return;
+      }
       if (series?.upcoming) {
         setMoved((current) => ({ ...current, [item.id]: displayed }));
         setSeriesQuestion({ action: "edit", item, patch });
