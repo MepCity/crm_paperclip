@@ -90,7 +90,7 @@ test("a change is tried in a sandbox, deployed and seen in production", async ({
   await expect(page.getByRole("row", { name: /Tried Out/ })).toBeVisible();
 
   await page.goto(`/crm/${org.slug}/settings/sandbox`);
-  await expect(page.getByRole("cell", { name: "2 changes" })).toBeVisible();
+  await expect(page.getByText("2 changes", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Actions for Trial" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();

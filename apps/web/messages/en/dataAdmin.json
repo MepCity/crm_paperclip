@@ -343,8 +343,8 @@
     "strip": "You are in the sandbox “{name}”. Nothing here changes production.",
     "stripLabel": "Sandbox",
     "leave": "Back to production",
-    "insideTitle": "Sandboxes are managed in production",
-    "insideText": "Go back to production to create, rebuild, deploy or delete a sandbox.",
+    "insideTitle": "Managed in production",
+    "insideText": "Go back to production to make, rebuild, deploy or delete a sandbox, or to copy the setup to another organization.",
     "inSwitcher": "{name} (Sandbox)",
     "kinds": {
       "module": "Module",

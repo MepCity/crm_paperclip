@@ -343,8 +343,8 @@
     "strip": "“{name}” kum havuzundasınız. Burada yapılanlar üretimi değiştirmez.",
     "stripLabel": "Kum Havuzu",
     "leave": "Üretime dön",
-    "insideTitle": "Kum havuzları üretimde yönetilir",
-    "insideText": "Kum havuzu oluşturmak, yeniden oluşturmak, dağıtmak veya silmek için üretime dönün.",
+    "insideTitle": "Bu sayfa üretimde yönetilir",
+    "insideText": "Kum havuzu oluşturmak, yeniden oluşturmak, dağıtmak veya silmek ya da kurulumu başka bir kuruluşa kopyalamak için üretime dönün.",
     "inSwitcher": "{name} (Kum Havuzu)",
     "kinds": {
       "module": "Modül",
