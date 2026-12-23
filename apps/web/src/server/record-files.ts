@@ -1,10 +1,16 @@
-import { LocalDiskBlobStore, openRecordFile, uploadRecordFile } from "@crm/core/attachments";
+import {
+  LocalDiskBlobStore,
+  openRecordFile,
+  uploadedRecordFiles,
+  uploadRecordFile,
+} from "@crm/core/attachments";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import {
   type FieldDefinition,
   isFileField,
   MAX_FIELD_FILE_BYTES,
   type OrgContext,
+  type RecordData,
   type RecordFile,
   subformColumns,
 } from "@crm/core/records";
@@ -12,6 +18,7 @@ import { filesOf } from "@crm/core/records/fixture";
 import { getRecordService } from "@/lib/records";
 import { fileResponse } from "@/server/mail/files";
 import { acceptUpload, readUpload } from "@/server/upload";
+import { getWizards } from "@/server/wizards";
 
 const blobs = () => new LocalDiskBlobStore();
 
@@ -59,10 +66,30 @@ export async function readRecordFile(
   const { fields } = await records.getModule(module);
   const file = filesOf(fields, record.fields).find(({ id }) => id === fileId);
   if (!file) throw new NotFoundError();
-  return fileResponse({
-    name: file.name,
-    size: file.size,
-    mediaType: file.type,
-    body: await openRecordFile(ctx, blobs(), file.id),
-  });
+  return download(ctx, file);
 }
+
+/**
+ * Reads a file of the caller's own wizard draft. What a draft names was never checked, so only a
+ * file that the caller uploaded is given out.
+ */
+export async function readDraftFile(
+  ctx: OrgContext,
+  draftId: string,
+  fileId: string,
+): Promise<Response> {
+  const wizards = getWizards();
+  const draft = await wizards.draft(ctx, draftId);
+  const { fields } = await getRecordService(ctx).getModule(
+    await wizards.moduleOf(ctx, draft.wizardId),
+  );
+  const named = filesOf(fields, draft.values as RecordData["fields"]).some(
+    ({ id }) => id === fileId,
+  );
+  const [file] = named ? await uploadedRecordFiles(ctx, [fileId]) : [];
+  if (!file) throw new NotFoundError();
+  return download(ctx, file);
+}
+
+const download = async (ctx: OrgContext, { id, name, size, type }: RecordFile) =>
+  fileResponse({ name, size, mediaType: type, body: await openRecordFile(ctx, blobs(), id) });

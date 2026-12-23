@@ -46,6 +46,8 @@ export const duringItemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("message"), id, text: z.string().trim().min(1).max(2000) }),
   z.object({ kind: z.literal("note"), id, required: z.boolean() }),
   z.object({ kind: z.literal("attachment"), id, required: z.boolean() }),
+  /** A kiosk to go through on this record before the transition is taken. */
+  z.object({ kind: z.literal("kiosk"), id, kiosk: z.uuid(), required: z.boolean() }),
   z.object({
     kind: z.literal("checklist"),
     id,

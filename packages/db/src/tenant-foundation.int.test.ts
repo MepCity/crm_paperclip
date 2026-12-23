@@ -61,6 +61,7 @@ it("uses real non-owner roles and keeps all credential/identity tables inaccessi
     "memberships",
     "invitations",
     "organizations",
+    "password_reset_links",
   ]) {
     await expect(pool.query(`select * from ${name}`)).rejects.toMatchObject({ code: "42501" });
   }

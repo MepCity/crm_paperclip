@@ -17,6 +17,7 @@ const CODES = [
   "repeated",
   "assignment_rule",
   "attachment",
+  "kiosk",
 ] as const;
 
 type Translate = ReturnType<typeof useUiTranslations>;

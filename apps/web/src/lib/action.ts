@@ -24,7 +24,8 @@ export function toActionState(
       return {
         status: "error",
         message: localize ? localize.message(error) : error.message,
-        fieldErrors: localize ? localize.fields(error) : error.fieldErrors,
+        // Localized errors have no prototype, and a server action only returns plain objects.
+        fieldErrors: { ...(localize ? localize.fields(error) : error.fieldErrors) },
       };
     }
     return {

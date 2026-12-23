@@ -8,6 +8,7 @@ export interface ModuleSettingsUse {
   workflowRules: number;
   assignmentRules: number;
   approvalProcesses: number;
+  wizards: number;
   reports: number;
   dashboardComponents: number;
 }
@@ -27,6 +28,8 @@ export async function settingsUse(ctx: OrgContext, module: string): Promise<Modu
         WHERE organization_id = ${ctx.orgId} AND module = ${module}) AS assignment_rules,
       (SELECT count(*) FROM approval_processes
         WHERE organization_id = ${ctx.orgId} AND module = ${module} AND deleted_at IS NULL) AS approvals,
+      (SELECT count(*) FROM wizards
+        WHERE organization_id = ${ctx.orgId} AND module = ${module}) AS wizards,
       (SELECT count(*) FROM report_definitions WHERE ${reportsOf(ctx.orgId, module)}) AS reports,
       (SELECT count(*) FROM dashboards, jsonb_array_elements(components) AS part
         WHERE organization_id = ${ctx.orgId} AND deleted_at IS NULL
@@ -36,6 +39,7 @@ export async function settingsUse(ctx: OrgContext, module: string): Promise<Modu
       workflowRules: count("workflow_rules"),
       assignmentRules: count("assignment_rules"),
       approvalProcesses: count("approvals"),
+      wizards: count("wizards"),
       reports: count("reports"),
       dashboardComponents: count("parts"),
     };
@@ -73,6 +77,8 @@ export async function removeModuleSettings(ctx: OrgContext, module: string): Pro
       WHERE organization_id = ${ctx.orgId}
         AND EXISTS (SELECT 1 FROM jsonb_array_elements(queues) AS queue
           WHERE queue->>'module' = ${module})`);
+    // Drafts and defaults go with their wizard.
+    await tx.execute(sql`DELETE FROM wizards WHERE ${own}`);
     await tx.execute(sql`DELETE FROM recent_items WHERE ${own}`);
   });
   // Last, so that a run that stopped before it starts again from the beginning.

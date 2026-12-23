@@ -536,6 +536,10 @@ function ModuleListScreenLoaded({
     () => combineCriteriaAnd([appliedCriteria, firstLetterCriteria(config.linkField, applied.letter)]),
     [appliedCriteria, config.linkField, applied.letter],
   );
+  const dependencies = useMemo(() => {
+    const names = new Set(moduleQuery.data?.fields.map(({ apiName }) => apiName));
+    return moduleQuery.data?.fieldDependencies?.filter(({ parent }) => names.has(parent));
+  }, [moduleQuery.data]);
   const listQuery = useMemo(() => {
     if (columnApiNames.length === 0) return null;
     // Row presentation may need a field that is not a visible column.
@@ -543,6 +547,8 @@ function ModuleListScreenLoaded({
       ...new Set([
         ...columnApiNames,
         ...(config.allDayField ? [config.allDayField] : []),
+        // What the mass update may offer depends on these.
+        ...(dependencies?.map(({ parent }) => parent) ?? []),
         ...(listCanvas.active ? [config.linkField, ...listCanvas.fields] : []),
       ]),
     ];
@@ -561,6 +567,7 @@ function ModuleListScreenLoaded({
     columnApiNames,
     config.allDayField,
     config.activityRibbon,
+    dependencies,
     config.linkField,
     listCanvas.active,
     listCanvas.fields,
@@ -1339,6 +1346,8 @@ function ModuleListScreenLoaded({
           module={config.module}
           recordIds={pageSelectedIds}
           fields={massUpdateFields}
+          records={records.filter(({ id }) => pageSelectedIds.includes(id))}
+          dependencies={dependencies}
           users={ownerOptions}
           onSuccess={clearSelection}
         />

@@ -126,4 +126,6 @@ test("an unknown invitation token explains that the link is not valid", async ({
   await expect(page.getByRole("heading", { name: "Invitation" })).toBeVisible();
   await expect(page.getByText("This invitation link is not valid.")).toBeVisible();
   await expectNoA11yViolations(page);
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/sign-in");
 });

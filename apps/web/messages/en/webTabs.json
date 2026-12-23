@@ -1,0 +1,78 @@
+{
+  "title": "Web Tabs",
+  "intro": "Open a page of another site from the CRM menu. You can create at most {max} tabs, each with its own name.",
+  "new": "New Tab",
+  "count": "{count} of {max} tabs",
+  "full": "The limit of {max} tabs is reached. Delete one to add another.",
+  "empty": "No web tabs yet.",
+  "name": "Tab Name",
+  "link": "Link",
+  "source": "Source",
+  "folder": "Place in the Menu",
+  "access": "Who Can Open It",
+  "modified": "Last Modified",
+  "actions": "Actions",
+  "editNamed": "Edit {name}",
+  "openNamed": "Open {name}",
+  "deleteNamed": "Delete {name}",
+  "administratorOnly": "Administrators only",
+  "unknownPerson": "Former member",
+  "deleteTitle": "Delete this web tab?",
+  "deleteText": "\"{name}\" disappears from everybody's menu. The site itself is not touched.",
+  "create": "Create Web Tab",
+  "edit": "Edit Web Tab",
+  "sources": {
+    "link": "Link",
+    "widget": "Widget",
+    "component": "Component"
+  },
+  "sourceNote": "Widgets and components cannot be used yet: this CRM has no place to install them. Only links work.",
+  "linkHint": "The address begins with http:// or https://. Some sites do not let themselves be shown inside another page; the tab then offers to open them in a new browser tab.",
+  "parameters": "Add parameters",
+  "parametersHint": "Adds values to the address when somebody opens the tab. Everybody sends only their own details. The site and its operator can read them.",
+  "parameterName": "Parameter {number} name",
+  "parameterValue": "Parameter {number} value",
+  "customValue": "Parameter {number} fixed value",
+  "choose": "--None--",
+  "custom": "Fixed value",
+  "customHint": "Everybody who opens the tab can see a fixed value. Do not put a password or key here.",
+  "addParameter": "Add parameter",
+  "removeParameter": "Remove parameter {number}",
+  "preview": "Preview of the Address",
+  "previewHint": "With your own details.",
+  "values": {
+    "user": {
+      "id": "User: ID",
+      "name": "User: Name",
+      "email": "User: Email",
+      "role": "User: Role",
+      "profile": "User: Profile",
+      "timeZone": "User: Time Zone"
+    },
+    "organization": {
+      "id": "Organization: ID",
+      "name": "Organization: Name",
+      "timeZone": "Organization: Time Zone"
+    }
+  },
+  "accessHint": "Administrators open every tab.",
+  "folders": {
+    "root": "Below the folders"
+  },
+  "problem": {
+    "name": "Enter a name of at most {max} characters.",
+    "url": "Enter an address that begins with http:// or https:// and holds no user name or password.",
+    "parameterName": "A parameter needs a name without spaces, =, &, # or ?.",
+    "parameterValue": "Choose a value for every parameter.",
+    "parameterRepeated": "Each parameter name can be used only once."
+  },
+  "frame": "{name} (another site)",
+  "openOutside": "Open in a new browser tab",
+  "notOurs": "This page belongs to {host}. It cannot reach your CRM data.",
+  "blank": "If the page stays empty or the sign-in fails, open it in a new browser tab.",
+  "refusedTitle": "This site cannot be shown here",
+  "refused": "{host} does not let itself be shown inside another page. You can open it in a new browser tab.",
+  "mixed": "This CRM is opened over a secure connection, and {host} uses http. Browsers do not show such a page here. You can open it in a new browser tab.",
+  "checking": "Asking the site…",
+  "openShort": "Open"
+}

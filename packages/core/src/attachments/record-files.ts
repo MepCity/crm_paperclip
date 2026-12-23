@@ -126,8 +126,8 @@ async function sweep(ctx: OrgContext, blobs: BlobStore): Promise<void> {
 }
 
 /**
- * Notes which files a record holds, also one in the recycle bin or in a removed field, and
- * deletes those that none has held for `hours`.
+ * Notes which files are held by a record, also one in the recycle bin or in a removed field, or by
+ * the draft of a wizard, and deletes those that nothing has held for `hours`.
  */
 export async function sweepRecordFiles(
   ctx: OrgContext,
@@ -144,11 +144,15 @@ async function dropUnused(tx: Transaction, orgId: string, hours: number): Promis
   );
   if (!any.rows.length) return [];
   const { rows } = await tx.execute(sql`
-    with used as materialized (
-      select distinct (regexp_matches(e.data::text, '"file-([0-9a-f-]{36})"', 'g'))[1]::uuid as id
-      from record_store_entries e
+    with holders as (
+      select e.data::text as data from record_store_entries e
       where e.organization_id = ${orgId} and e.kind in ('record', 'deleted_record')
-        and e.data::text like '%"file-%'
+      union all
+      select d.form_values::text from wizard_drafts d where d.organization_id = ${orgId}
+    ), used as materialized (
+      select distinct (regexp_matches(data, '"file-([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})"',
+        'g'))[1]::uuid as id
+      from holders where data like '%"file-%'
     ), marked as (
       update record_files f
       set unused_since = case when u.id is null then now() end

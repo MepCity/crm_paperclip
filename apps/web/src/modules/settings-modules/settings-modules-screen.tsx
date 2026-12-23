@@ -91,20 +91,32 @@ export function SettingsModulesScreen({
   return (
     <div className="rounded-lg border border-border bg-surface shadow-xs" data-settings-modules>
       <div role="tablist" className="flex gap-8 border-b border-border px-6">
-        {tabs.map((tab, i) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={i === 0}
-            aria-disabled={i === 0 ? undefined : "true"}
-            disabled={i !== 0}
-            title={i === 0 ? undefined : t("settings.notAvailable")}
-            className={`py-4 text-md ${i === 0 ? "border-b-2 border-primary font-semibold text-text" : "text-text-muted"}`}
-          >
-            {copy(tab)}
-          </button>
-        ))}
+        {tabs.map((tab, i) =>
+          tab === "Web Tabs" ? (
+            <Link
+              key={tab}
+              role="tab"
+              aria-selected={false}
+              href={`/crm/${orgSlug}/settings/web-tabs`}
+              className="py-4 text-md text-text-muted hover:text-text"
+            >
+              {copy(tab)}
+            </Link>
+          ) : (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={i === 0}
+              aria-disabled={i === 0 ? undefined : "true"}
+              disabled={i !== 0}
+              title={i === 0 ? undefined : t("settings.notAvailable")}
+              className={`py-4 text-md ${i === 0 ? "border-b-2 border-primary font-semibold text-text" : "text-text-muted"}`}
+            >
+              {copy(tab)}
+            </button>
+          ),
+        )}
       </div>
       <div className="p-6">
         <div className="mb-4 flex flex-wrap items-center gap-4">

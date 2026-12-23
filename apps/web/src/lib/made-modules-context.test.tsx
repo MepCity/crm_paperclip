@@ -9,7 +9,7 @@ import { ModuleNamesProvider } from "@/i18n/client-provider";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { render } from "@/test/render";
-import { MadeModulesProvider, useWithMadeModules } from "./made-modules-context";
+import { MadeModulesProvider, useOffered, useWithMadeModules } from "./made-modules-context";
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ usePathname: () => "/crm/acme", useRouter: () => router }));
@@ -51,6 +51,21 @@ test("the create menu and pickers offer the modules that are not hidden", async 
   const menu = within(await screen.findByRole("dialog", { name: "Create Records" }));
   expect(menu.getByText("Project")).toBeDefined();
   expect(menu.queryByText(/Yard|CustomModule/)).toBeNull();
+});
+
+test("a hidden module is offered only where it is already used", () => {
+  const all = ["Leads", "CustomModule1", "CustomModule2"];
+  function Picker({ used }: { used: string[] }) {
+    return <p data-testid={used.join()}>{all.filter(useOffered(used)).join(" ")}</p>;
+  }
+  show(
+    <>
+      <Picker used={["new"]} />
+      <Picker used={["CustomModule2"]} />
+    </>,
+  );
+  expect(screen.getByTestId("new").textContent).toBe("Leads CustomModule1");
+  expect(screen.getByTestId("CustomModule2").textContent).toBe(all.join(" "));
 });
 
 test("every added lookup gives the module it points to a related list of its own", () => {

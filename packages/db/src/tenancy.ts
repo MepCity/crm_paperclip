@@ -210,6 +210,7 @@ const identityTables = new Set([
   "memberships",
   "invitations",
   "public_endpoint_keys",
+  "password_reset_links",
 ]);
 
 function unsafe(): never {
@@ -228,6 +229,15 @@ export const customActionTableContracts: readonly TableContract[] = [
   { name: "custom_buttons", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+export const webTabTableContracts: readonly TableContract[] = [
+  { name: "web_tabs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const kioskTableContracts: readonly TableContract[] = [
+  "kiosks",
+  "kiosk_places",
+  "kiosk_runs",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 export const wizardTableContracts: readonly TableContract[] = [
   { name: "wizards", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "wizard_defaults", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -306,6 +316,8 @@ export async function assertRuntimeCatalog(
     ...functionTableContracts,
     ...forecastTableContracts,
     ...customActionTableContracts,
+    ...webTabTableContracts,
+    ...kioskTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,
     ...securityTableContracts,

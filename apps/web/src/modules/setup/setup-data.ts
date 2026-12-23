@@ -133,7 +133,7 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "wizards",
         href: (slug) => `/crm/${slug}/settings/wizard`,
       },
-      { id: "kiosk-studio", disabled: true },
+      { id: "kiosk-studio", href: (slug) => `/crm/${slug}/settings/kiosk` },
       {
         id: "canvas",
         href: (slug) => `/crm/${slug}/settings/canvas`,

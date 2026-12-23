@@ -63,6 +63,8 @@ const LIST_OPEN_DATA_REQUESTS: readonly ListDataRequestSpec[] = [
     path: /^\/crm\/v2\.1\/webform_submissions$/,
     queryNames: ["state", "page", "per_page", "module"],
   },
+  // The list designs that the arrow behind the presentations offers.
+  { method: "GET", path: /^\/crm\/v2\.2\/canvas\/lists\/Leads$/, queryNames: [] },
 ] as const;
 
 function requireBox(box: ElementBox | null, label = "element"): ElementBox {
@@ -2137,10 +2139,10 @@ test.describe("Leads list page", () => {
       "split tile",
     );
     expect(Math.abs(splitTile.x - (listTile.x + listTile.width + 6))).toBeLessThanOrEqual(0.5);
-    await expect(switcher.getByRole("button", { name: "More presentations" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    await switcher.getByRole("button", { name: "More presentations" }).click();
+    await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
 
     // Filter panel row label: the measured labels wrap within the capped text field.
     for (const label of ["Untouched Records", "Address - Country / Region"]) {

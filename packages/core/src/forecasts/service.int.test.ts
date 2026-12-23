@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { cloneProfile, createRole, listRoles, setMemberAccess, updateProfile } from "../access";
+import {
+  cloneProfile,
+  createRole,
+  listRoles,
+  putFieldPermissions,
+  setMemberAccess,
+  updateProfile,
+} from "../access";
 import { getDb } from "../database";
 import type { FieldValue, RecordData } from "../records/contract";
 import { dealsMetadata } from "../records/fixture/deals/metadata";
@@ -237,6 +244,37 @@ it("is closed to profiles without the feature or the deals", async () => {
     },
   });
   await expect(service.overview(fresh)).rejects.toMatchObject({ code: "permission_denied" });
+});
+
+it("does not show a forecast whose conditions ask for a field the person may not see", async () => {
+  const { admin, one, add, service } = await setup();
+  add(one.userId, 900, { Type: "New Business" });
+  const plain = await service.create(admin, MAY);
+  await service.create(admin, {
+    ...{ ...MAY, name: "New business" },
+    criteria: { field: "Type", comparator: "equal", value: "New Business" },
+  });
+  const [access] = await getDb()
+    .select()
+    .from(schema.memberAccess)
+    .where(
+      and(
+        eq(schema.memberAccess.organizationId, admin.orgId),
+        eq(schema.memberAccess.userId, one.userId),
+      ),
+    );
+  const profile = await cloneProfile(admin, {
+    sourceProfileId: access?.profileId ?? "",
+    name: "No type",
+  });
+  await setMemberAccess(admin, { userId: one.userId, profileId: profile.id });
+  await putFieldPermissions(admin, {
+    ...{ profileId: profile.id, module: "Deals" },
+    fields: [{ field: "Type", access: "hidden" }],
+  });
+  const { forecasts } = await service.overview({ ...one, accessVersion: undefined });
+  expect(forecasts.map(({ id }) => id)).toEqual([plain]);
+  expect((await service.overview(admin)).forecasts).toHaveLength(2);
 });
 
 it("adds up what people propose once their superior approves it", async () => {

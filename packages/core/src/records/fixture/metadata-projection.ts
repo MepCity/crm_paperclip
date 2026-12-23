@@ -24,9 +24,11 @@ import { renameCriteria } from "../validation-rules";
 import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
 import { withStageChanges } from "./deals/stage-changes";
+import type { FixtureModuleStore } from "./hooks";
 import { bundleOf, hasModule, madeModulesOf, withMadeParents } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
+import { settleScores } from "./scoring";
 import type { FixtureStore } from "./store";
 
 const BASELINE_VERSION = "v1";
@@ -188,7 +190,19 @@ const recordStateStorage: CustomizationStorage = {
             !before.pipelines.length && after.pipelines.length > 0,
           )
         : next;
-    if (settled !== current) store.modules = new Map(store.modules).set(module, settled);
+    if (settled === current) return;
+    const modules = new Map(store.modules).set(module, settled);
+    settleScores({
+      ...{ before: store.modules, after: modules, rules: store.scoringRules },
+      history: store.history.values(),
+      fieldsOf: () => after.fields,
+      writable(name) {
+        const records = new Map(modules.get(name)?.records);
+        modules.set(name, { ...(modules.get(name) as FixtureModuleStore), records });
+        return records;
+      },
+    });
+    store.modules = modules;
   },
   transact(orgId, work) {
     const store = loadedStore(orgId);
