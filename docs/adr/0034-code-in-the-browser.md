@@ -1,0 +1,141 @@
+# ADR 0034 — Code of administrators in the browser: client scripts, static resources, widgets
+
+- Status: Accepted
+- Date: 2026-12-23
+- Depends on: [ADR 0017](0017-profiles-roles-sharing.md), [ADR 0032](0032-functions-and-schedules.md)
+
+## Context
+
+An administrator writes code that runs in the browser of other people who are signed in. The author
+is trusted to administer one CRM, not to act as somebody else. A copied snippet, a library with a
+hole or a stolen administrator session must not turn into the session of everybody who opens a
+form. A mistake must not take the form away from the person who fills it in.
+
+Three things are asked for: scripts without a face that react to a form, a record page or a list;
+files with code those scripts share; and widgets, which are small pages of their own.
+
+## How a script could run
+
+| | A. Worker inside a sandboxed frame | B. The frame alone | C. The engine of ADR 0032 in the browser |
+| --- | --- | --- | --- |
+| Reach | No page, no cookies, no storage, no network: opaque origin, a policy of its own, and the names removed | The same, but it has a document and could draw or navigate | Nothing but what we put in |
+| Endless loop | Own thread; ended from outside | Blocks the whole tab where the browser keeps the frame in the same process | Ended by the engine's own check |
+| Memory | Limit of the browser per worker | Limit of the tab | Exact limit |
+| Cost | Nothing to load | Nothing to load | About 1 MB per page, 20 to 50 times slower, a second build of the engine |
+
+B fails on the endless loop. C gives an exact memory limit, for a price every page with a script
+pays. **A is chosen for scripts.** Widgets need a document, so they get B, visibly: they are a box
+on the page and no form waits for them.
+
+## The walls around a script
+
+1. **Names.** Before the script starts, the worker loses everything that is not part of the
+   JavaScript language: `fetch`, `WebSocket`, `Worker`, `postMessage`, `importScripts`, timers,
+   storage. There is no document in a worker at all.
+2. **Policy.** The frame carries `default-src 'none'`, and a worker inherits it: a request that got
+   past the first wall is refused by the browser.
+3. **Origin.** The frame has `sandbox="allow-scripts"` and nothing else. Its origin is opaque, so
+   cookies, storage and the page around it belong to somebody else. The server also refuses every
+   change that does not come from our own origin.
+4. **The page.** It treats the worker as hostile. There is one private channel. Every message is a
+   text whose length, shape and number are checked; one that does not fit ends the script.
+
+The frame is made from text by our own page, so no response of the application gets a weaker policy.
+Because such a frame inherits the policy of the page, a stricter page policy later on must keep room
+for it.
+
+## What a script may ask for
+
+- **The form.** It gets the fields the person sees, with their values, once per event. Fields hidden
+  by permissions, a layout rule or the form itself are not in it. It answers with changes: set, hide,
+  require, lock, mark with an error, show a message, stop.
+- **It can only tighten.** Showing, unlocking or making optional takes back what the same script did
+  before. A read-only field stays read-only and refuses values. Values are checked against the type
+  of the field, and once more by the server when the record is saved.
+- **Records** go through the server as the person who looks: the gate of ADR 0032 over the ordinary
+  record service. There is no delete and no web request.
+- **Text** is shown as text, with the name of the script, never as HTML.
+
+A script is a help for whoever fills in the form, **not a control**: people can switch JavaScript off
+or call the interface directly. Rules that must hold belong into validation rules and permissions.
+
+## When a script fails
+
+| Limit | Value |
+| --- | --- |
+| Time for one event, a question to the person not counted | 10 s |
+| Messages in 10 s; size of one | 200; 256 KB |
+| Changes, record requests, questions per event | 500, 50, 5 |
+| Record requests of one person per minute, checked by the server | 120 |
+| Code; static resources per script | 100 KB; 5 |
+
+- A script that is too slow or breaks the interface is ended for this page, and everything it hid,
+  locked or required is taken back.
+- An error in the code ends only that event.
+- **Saving goes on** in every one of these cases; a save is stopped only by a script that says so.
+- A field a script hid or locked comes back when it has an error, so nobody is stuck.
+- The person reads which script failed and that the form works without it. The administrator finds
+  the last failure in the list of scripts.
+- The script's own changes start no events, so two scripts cannot chase each other.
+- What somebody typed after an event began is not overwritten by its answer.
+
+## Static resources
+
+Script files that client scripts share. Only `.js` files, UTF-8 text, 5 MB each, 200 per
+organization. They are read by our page and handed to the worker. Opened by address they are a
+download of type `text/plain` with `nosniff` and a sandbox policy: no page of ours can load one as a
+script. They have no public address.
+
+## Widgets
+
+A widget is a page: files packed as a zip, or an address of somebody else.
+
+**The archive.** Read in memory and never unpacked to disk. Refused as a whole: names that lead
+outside, absolute names, backslashes, control characters, links and other special files, encrypted
+entries, two names that differ by case only, unknown types, more than 500 files, more than 25 MB
+packed or 50 MB unpacked. What a file unpacks to is counted while it is inflated; the sizes the
+archive claims are not believed.
+
+**Files of a widget** are served under an address with a key in it, because a frame without an
+origin sends no cookies. The key is signed, names the session, the widget and its version, and ends
+after an hour. Every request looks up again whether that session is alive, the person is a member,
+the widget is on and the master switch is on. Signing out closes the address.
+
+Each response carries `Content-Security-Policy: sandbox allow-scripts allow-forms` with the widget's
+own folder as the only source. So a widget page has no origin even when somebody opens its address in
+a tab of its own, and it reaches no other address of ours. Hosts outside must be listed by the
+administrator per widget; the list is empty at first.
+
+**An outside address** is shown as in a web tab: with its own origin, which is not ours. On our own
+host name it loses that as well.
+
+**The interface** is one channel, handed over once when the frame has loaded. A frame that goes to
+another page loses it. A widget can read what it is shown on, ask for records as above, ask for its
+height, show a message and close its window. The same limits apply; breaking them closes the
+channel and the widget shows why.
+
+## Who, versions, one switch
+
+Only people with the administrator profile see and change any of this. Every change is a new version
+and is in the audit log, without the code. Restoring makes a new version too. Deleting something
+still in use is refused.
+
+One switch for the organization turns scripts and widgets off together. The server obeys it as well:
+code already open in a browser gets no more answers.
+
+Code is readable for everybody it runs for. Secrets do not belong in it; the editor says so.
+
+## Files in the database
+
+Resources and widget files are rows, not files in the document store: that store refuses script and
+page types on purpose, and small files with row security, one transaction and one backup are worth
+more here. Ten versions are kept of a resource, five of a widget.
+
+## Open
+
+- A widget or script can show what the person sees and a widget with a listed host can send it there.
+  A widget can also carry data out by moving its own frame to another address; browsers offer no
+  policy against that. Whoever installs a widget must trust its author with the records of whoever
+  opens it. A script has no such way.
+- A script can use much memory for up to 10 s. Current browsers end the worker; an older one may
+  close the tab.
