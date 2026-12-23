@@ -202,6 +202,7 @@ export const forecastTableContracts: readonly TableContract[] = [
 
 export const customActionTableContracts: readonly TableContract[] = [
   { name: "custom_links", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "custom_buttons", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
