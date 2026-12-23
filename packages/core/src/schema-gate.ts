@@ -64,7 +64,7 @@ export function createSchemaGate(options: {
       }
       current = "database_update_required";
       say(
-        `database: ${names.length} migrations are missing (first: ${names[0]}). Requests are refused and background work waits. Run \`pnpm db:migrate\`; no restart is needed.`,
+        `database: ${names.length} migration(s) missing (first: ${names[0]}). Requests are refused and background work waits. Run \`pnpm db:migrate\`; no restart is needed.`,
       );
     } catch (error) {
       current = "database_unavailable";

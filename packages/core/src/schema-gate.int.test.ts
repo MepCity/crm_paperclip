@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { closeDb, createDb, type Database, schema } from "@crm/db";
 import { defaultMigrationsDir, runMigrations } from "@crm/db/migrate";
+import { createTenantDatabase } from "@crm/db/tenancy";
 import { dropDatabase, withDatabase } from "@crm/db/testing";
 import { eq } from "drizzle-orm";
 import pg from "pg";
@@ -84,6 +85,8 @@ it("keeps waiting work until the migrations are applied, then does it", async ()
 
   await expect.poll(async () => (await queue.get(job, job.id))?.status).toBe("succeeded");
   expect(await gate.state()).toBe("ready");
+  // The right to read the level does not make the record guard refuse the role.
+  await createTenantDatabase(app.$client, []);
   // A database that is ahead of the code serves the older version.
   expect(await missingMigrations(all.slice(0, -5), app)).toEqual([]);
   await worker.stop();
