@@ -31,6 +31,8 @@ const keys: Record<string, keyof typeof english.shell> = {
   "sales-orders": "sales-orders",
   "purchase-orders": "purchase-orders",
   vendors: "vendors",
+  services: "services",
+  appointments: "appointments",
   documents: "documents",
   visits: "visits",
   social: "social",

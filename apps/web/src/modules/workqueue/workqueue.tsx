@@ -158,37 +158,7 @@ export function Workqueue({
   const linkField = data?.columns.some((field) => field.apiName === definition.linkField)
     ? definition.linkField
     : data?.columns[0]?.apiName;
-  const valueKeys = {
-    "Not Started": "modules.workqueue.values.notStarted",
-    Deferred: "modules.workqueue.values.deferred",
-    "In Progress": "modules.workqueue.values.inProgress",
-    Completed: "modules.workqueue.values.completed",
-    "Waiting for input": "modules.workqueue.values.waitingForInput",
-    High: "modules.workqueue.values.high",
-    Highest: "modules.workqueue.values.highest",
-    Normal: "modules.workqueue.values.normal",
-    Low: "modules.workqueue.values.low",
-    Lowest: "modules.workqueue.values.lowest",
-  } as const;
-  const columns =
-    data?.columns.map((field) => {
-      const adapted = display.adaptField(definition.module, field);
-      if (definition.module !== "Tasks" || !["Status", "Priority"].includes(field.apiName))
-        return adapted;
-      return {
-        ...adapted,
-        picklist: field.picklist?.map((option) => ({
-          ...option,
-          displayValue:
-            option.storedValue === "Waiting on someone else" &&
-            option.displayValue === "Waiting for input"
-              ? t("modules.workqueue.values.waitingForInput")
-              : option.displayValue === option.storedValue && option.storedValue in valueKeys
-                ? t(valueKeys[option.storedValue as keyof typeof valueKeys])
-                : option.displayValue,
-        })),
-      };
-    }) ?? [];
+  const columns = data?.columns.map((field) => display.adaptField(definition.module, field)) ?? [];
   const base = `/crm/${orgSlug}/workqueue`;
   const periodParam = workqueuePeriodParam(period);
   const href = (queue: string, change: { period?: string; sort?: SortSpec; page?: number } = {}) =>
@@ -592,9 +562,9 @@ export function Workqueue({
               {t("modules.workqueue.todayOverdue")}
             </div>
             {[
-              { id: "tasks", label: t("modules.workqueue.tasks") },
-              { id: "meetings", label: t("modules.workqueue.meetings") },
-              { id: "calls", label: t("modules.workqueue.calls") },
+              { id: "tasks", label: t("metadata.modules.Tasks.plural") },
+              { id: "meetings", label: t("metadata.modules.Meetings.plural") },
+              { id: "calls", label: t("metadata.modules.Calls.plural") },
             ].map(({ id, label }) => (
               <div key={id} className="flex items-center gap-3 border-b border-border py-3">
                 <Icons.task className="size-5 text-primary" />

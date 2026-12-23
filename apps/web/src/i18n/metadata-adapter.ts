@@ -10,10 +10,9 @@ import {
 } from "./client-provider";
 import type { ModuleNames } from "./module-names";
 import {
+  optionTexts,
   shownModuleNames,
   translatedField,
-  translatedOption,
-  translatedOptions,
   translatedRelatedList,
   translatedTitle,
   withTranslatedOptions,
@@ -28,6 +27,8 @@ export interface MetadataDisplayAdapter {
     moduleApiName: string,
     field: { apiName: string; label: string; custom?: boolean },
   ): string;
+  /** A label a screen has in its messages for a field of a module; `key` says which one. */
+  getFieldText(moduleApiName: string, fieldApiName: string, key: MessageKey): string;
   /** `custom`: a name the organization typed, which is shown as it is. */
   getNamedLabel(label: string, custom?: boolean): string;
   getRelatedListTitle(id: string, fallbackTitle: string): string;
@@ -149,6 +150,13 @@ export function createMetadataDisplayAdapter(
     return field.label;
   }
 
+  function getFieldText(moduleApiName: string, fieldApiName: string, key: MessageKey): string {
+    const label = (english.metadata.fields as Record<string, string>)[fieldApiName];
+    const translated =
+      label && translatedField(translations, moduleApiName, { apiName: fieldApiName, label });
+    return translated || t(key);
+  }
+
   function getRelatedListTitle(id: string, fallbackTitle: string): string {
     const camelId = id.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
     const key = (english.metadata.relatedLists as Record<string, string>)[id]
@@ -196,8 +204,8 @@ export function createMetadataDisplayAdapter(
     fieldApiName: string,
     option: PicklistOption,
   ): string {
-    const options = translatedOptions(translations, moduleApiName, fieldApiName);
-    return translatedOption(options, option) ?? option.displayValue;
+    const textFor = optionTexts(translations, language, moduleApiName, fieldApiName);
+    return textFor?.(option) ?? option.displayValue;
   }
 
   // Lists ask for the same fields at every render, and some hold thousands of options.
@@ -207,7 +215,7 @@ export function createMetadataDisplayAdapter(
     const before = known.get(moduleApiName);
     if (before) return before;
     const label = getFieldLabel(moduleApiName, field);
-    const optioned = withTranslatedOptions(translations, moduleApiName, field);
+    const optioned = withTranslatedOptions(translations, language, moduleApiName, field);
     const result = label === field.label ? optioned : { ...optioned, label };
     known.set(moduleApiName, result);
     adapted.set(field, known);
@@ -236,6 +244,7 @@ export function createMetadataDisplayAdapter(
     getModuleSingular,
     getModulePlural,
     getFieldLabel,
+    getFieldText,
     getNamedLabel,
     getRelatedListTitle,
     getLayoutSectionLabel,

@@ -25,7 +25,7 @@ import type {
 import { RESTRICTED_PREFIX } from "@crm/core/records/restricted";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { useNameTranslations } from "@/i18n/client-provider";
+import { useNameTranslations, useUiLanguage } from "@/i18n/client-provider";
 import { withTranslatedModule } from "@/i18n/name-translations";
 import { readDefaultViewId } from "./default-view";
 import type { OrgMember, ViewSummary } from "./http-record-service";
@@ -49,12 +49,16 @@ export function useHomeCurrency(options?: { enabled?: boolean }) {
   });
 }
 
-/** The organization's own words for the picklist values, wherever a screen reads a module. */
+/** The picklist values in the reader's language, wherever a screen reads a module. */
 function useTranslatedModule<Module extends ModuleMetadata>() {
   const names = useNameTranslations();
+  const language = useUiLanguage();
   return useMemo(
-    () => (names ? (module: Module) => withTranslatedModule(names, module) : undefined),
-    [names],
+    () =>
+      names || language !== "en"
+        ? (module: Module) => withTranslatedModule(names, language, module)
+        : undefined,
+    [names, language],
   );
 }
 

@@ -8,7 +8,7 @@ import { UiProvider } from "@/components/ui/ui-provider";
 import { hasUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { catalog, type MessageKey, type MessageValues, SAFE_ERROR, translator } from "./catalogs";
 import { type ModuleNames, withModuleNames } from "./module-names";
-import { shownModuleNames, translatedRelatedList } from "./name-translations";
+import { ORIGINAL_NAMES, shownModuleNames, translatedRelatedList } from "./name-translations";
 import type { UiLanguage } from "./resolve-language";
 
 const LanguageContext = createContext<UiLanguage>("en");
@@ -87,7 +87,9 @@ export function ModuleNamesProvider({
 /** Shows names as they are stored: around the screens that change the names themselves. */
 export function OriginalNames({ children }: { children: ReactNode }) {
   return (
-    <NameTranslationsContext.Provider value={null}>{children}</NameTranslationsContext.Provider>
+    <NameTranslationsContext.Provider value={ORIGINAL_NAMES}>
+      {children}
+    </NameTranslationsContext.Provider>
   );
 }
 

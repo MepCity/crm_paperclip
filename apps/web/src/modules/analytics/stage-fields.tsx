@@ -46,14 +46,11 @@ export function StageFields({
 }) {
   const t = useUiTranslations();
   const { module, stages, style } = draft;
-  const { byLabel, labelOf, find } = useFieldChoices(module, fields);
+  const { byLabel, labelOf, find, valuesOf } = useFieldChoices(module, fields);
   if (!stages) return null;
   const field = find(stages.field);
   const locked = field !== undefined && stagesOf(field).locked;
-  const options = (field?.picklist ?? []).map((option) => ({
-    id: option.storedValue,
-    label: option.displayValue,
-  }));
+  const options = valuesOf(field);
   const set = (patch: Partial<DashboardStages>) => onChange({ stages: { ...stages, ...patch } });
   const nameOf = (value: string) => options.find(({ id }) => id === value)?.label ?? value;
   const steps = options.filter(({ id }) => ![...stages.won, ...stages.lost].includes(id));

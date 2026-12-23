@@ -366,6 +366,7 @@
     "Product_Image": "Product Image",
     "Quote_Number": "Quote Number",
     "Quote_Stage": "Quote Stage",
+    "Valid_Till": "Valid Until",
     "Valid_Until": "Valid Until",
     "Team": "Team",
     "Carrier": "Carrier",
@@ -639,5 +640,106 @@
     "completedAppointments": "Completed Appointments",
     "cancelledAppointments": "Cancelled Appointments",
     "allLockedAppointments": "All Locked Appointments"
+  },
+  "picklistValues": {
+    "Tasks": {
+      "Status": {
+        "Not Started": "Not Started",
+        "Deferred": "Deferred",
+        "In Progress": "In Progress",
+        "Completed": "Completed",
+        "Waiting on someone else": "Waiting for input"
+      },
+      "Priority": {
+        "High": "High",
+        "Highest": "Highest",
+        "Low": "Low",
+        "Lowest": "Lowest",
+        "Normal": "Normal"
+      }
+    },
+    "Calls": {
+      "Call_Type": {
+        "Outbound": "Outbound",
+        "Inbound": "Inbound",
+        "Missed": "Missed"
+      },
+      "Outgoing_Call_Status": {
+        "Scheduled": "Scheduled",
+        "Completed": "Completed",
+        "Overdue": "Overdue",
+        "Cancelled": "Cancelled"
+      },
+      "Reminder": {
+        "none": "None",
+        "5 mins": "5 minutes before",
+        "10 mins": "10 minutes before",
+        "15 mins": "15 minutes before",
+        "30 mins": "30 minutes before",
+        "1 hrs": "1 hour before",
+        "2 hrs": "2 hours before",
+        "1 days": "1 day before",
+        "2 days": "2 days before"
+      }
+    },
+    "Events": {
+      "Meeting_Venue__s": {
+        "In-office": "In-office",
+        "Client location": "Client location",
+        "Online": "Online"
+      }
+    },
+    "Services__s": {
+      "Location": {
+        "Business Address": "Business Address",
+        "Client Address": "Client Address",
+        "Business and Client Address": "Business and Client Address"
+      },
+      "Availability_Type": {
+        "Every Business Day": "Every Business Day",
+        "Specific Date Range": "Specific Date Range",
+        "Specific Date(s)": "Specific Date(s)",
+        "Specific Day(s)": "Specific Day(s)"
+      },
+      "Available_Weekdays": {
+        "Monday": "Monday",
+        "Tuesday": "Tuesday",
+        "Wednesday": "Wednesday",
+        "Thursday": "Thursday",
+        "Friday": "Friday",
+        "Saturday": "Saturday",
+        "Sunday": "Sunday"
+      },
+      "Available_Timings": {
+        "Same as Business Hours": "Same as Business Hours",
+        "Custom Time": "Custom Time"
+      },
+      "Status": {
+        "Active": "Active",
+        "Scheduled": "Scheduled",
+        "Temporarily Unavailable": "Temporarily Unavailable",
+        "Not in Use": "Not in Use"
+      }
+    },
+    "Appointments__s": {
+      "Location": {
+        "Business Address": "Business Address",
+        "Client Address": "Client Address"
+      },
+      "Status": {
+        "Scheduled": "Scheduled",
+        "Overdue": "Overdue",
+        "Completed": "Completed",
+        "Cancelled": "Cancelled"
+      },
+      "Reschedule_Reason": {
+        "By Customer": "By Customer",
+        "By Team": "By Team"
+      },
+      "Cancellation_Reason": {
+        "By Customer": "By Customer",
+        "By Team": "By Team"
+      }
+    }
   }
 }

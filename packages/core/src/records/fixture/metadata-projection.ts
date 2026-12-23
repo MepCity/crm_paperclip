@@ -32,6 +32,9 @@ export const fixtureMetadataBaselines = (): ModuleBaseline[] =>
 /** What the modules an opened organization made started from, in menu order. */
 export const madeMetadataBaselines = (orgId: string): ModuleBaseline[] =>
   madeModulesOf(loadedStore(orgId)?.made).map(([module]) => moduleBaseline(module));
+/** Whether an opened organization made this module and deleted it for good. */
+export const isDeletedModule = (orgId: string, module: string): boolean =>
+  loadedStore(orgId)?.made.get(module)?.deletedTime !== undefined;
 
 function moduleBaseline(module: string): ModuleBaseline {
   const bundle = bundleOf(module);

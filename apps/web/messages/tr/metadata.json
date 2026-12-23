@@ -366,6 +366,7 @@
     "Product_Image": "Ürün Resim",
     "Quote_Number": "Teklif Numarası",
     "Quote_Stage": "Teklif Aşaması",
+    "Valid_Till": "Geçerlilik Tarihi",
     "Valid_Until": "Geçerlilik Tarihi",
     "Team": "Ekip",
     "Carrier": "Taşıyıcı",
@@ -639,5 +640,106 @@
     "completedAppointments": "Tamamlanan Randevular",
     "cancelledAppointments": "İptal Edilen Randevular",
     "allLockedAppointments": "Kilitli Tüm Randevular"
+  },
+  "picklistValues": {
+    "Tasks": {
+      "Status": {
+        "Not Started": "Başlamadı",
+        "Deferred": "Ertelendi",
+        "In Progress": "Devam Ediyor",
+        "Completed": "Tamamlandı",
+        "Waiting on someone else": "Girdi Bekleniyor"
+      },
+      "Priority": {
+        "High": "Yüksek",
+        "Highest": "En Yüksek",
+        "Low": "Düşük",
+        "Lowest": "En Düşük",
+        "Normal": "Normal"
+      }
+    },
+    "Calls": {
+      "Call_Type": {
+        "Outbound": "Giden",
+        "Inbound": "Gelen",
+        "Missed": "Cevapsız"
+      },
+      "Outgoing_Call_Status": {
+        "Scheduled": "Zamanlandı",
+        "Completed": "Tamamlandı",
+        "Overdue": "Gecikmiş",
+        "Cancelled": "İptal Edildi"
+      },
+      "Reminder": {
+        "none": "Hiçbiri",
+        "5 mins": "5 dakika önce",
+        "10 mins": "10 dakika önce",
+        "15 mins": "15 dakika önce",
+        "30 mins": "30 dakika önce",
+        "1 hrs": "1 saat önce",
+        "2 hrs": "2 saat önce",
+        "1 days": "1 gün önce",
+        "2 days": "2 gün önce"
+      }
+    },
+    "Events": {
+      "Meeting_Venue__s": {
+        "In-office": "Ofiste",
+        "Client location": "Müşteri Konumunda",
+        "Online": "Çevrimiçi"
+      }
+    },
+    "Services__s": {
+      "Location": {
+        "Business Address": "İş Adresi",
+        "Client Address": "İstemci Adresi",
+        "Business and Client Address": "İş ve İstemci Adresi"
+      },
+      "Availability_Type": {
+        "Every Business Day": "Her İş Günü",
+        "Specific Date Range": "Belirli Bir Tarih Aralığı",
+        "Specific Date(s)": "Belirli Tarih(ler)",
+        "Specific Day(s)": "Belirli Gün(ler)"
+      },
+      "Available_Weekdays": {
+        "Monday": "Pazartesi",
+        "Tuesday": "Salı",
+        "Wednesday": "Çarşamba",
+        "Thursday": "Perşembe",
+        "Friday": "Cuma",
+        "Saturday": "Cumartesi",
+        "Sunday": "Pazar"
+      },
+      "Available_Timings": {
+        "Same as Business Hours": "İş Saatiyle Aynı",
+        "Custom Time": "Özel Zaman"
+      },
+      "Status": {
+        "Active": "Etkin",
+        "Scheduled": "Planlandı",
+        "Temporarily Unavailable": "Geçici Olarak Kapalı",
+        "Not in Use": "Kullanım Dışı"
+      }
+    },
+    "Appointments__s": {
+      "Location": {
+        "Business Address": "İş Adresi",
+        "Client Address": "İstemci Adresi"
+      },
+      "Status": {
+        "Scheduled": "Planlandı",
+        "Overdue": "Gecikmiş",
+        "Completed": "Tamamlandı",
+        "Cancelled": "İptal Edildi"
+      },
+      "Reschedule_Reason": {
+        "By Customer": "Müşteri Tarafından",
+        "By Team": "Ekip Tarafından"
+      },
+      "Cancellation_Reason": {
+        "By Customer": "Müşteri Tarafından",
+        "By Team": "Ekip Tarafından"
+      }
+    }
   }
 }

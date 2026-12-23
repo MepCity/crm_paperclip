@@ -24,7 +24,7 @@ import { MadeModulesProvider } from "@/lib/made-modules-context";
 import { PreferenceProvider } from "@/lib/preferences";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import { getModuleScreens } from "@/modules/registry";
-import { readableTranslations } from "@/server/translations/names";
+import { readableTranslations, shownTranslations } from "@/server/translations/names";
 import { createInvitationAction } from "./settings/members/actions";
 
 export default async function OrganizationLayout({
@@ -70,7 +70,11 @@ export default async function OrganizationLayout({
       ([module]) => !isMadeModule(module) || known.has(module),
     ),
   );
-  const translations = await readableTranslations(org, await requestLanguage(), snapshot, known);
+  const translations = readableTranslations(
+    await shownTranslations(org, await requestLanguage()),
+    snapshot,
+    known,
+  );
   const shown = shownModuleNames(names, translations);
   // Bind the invite action to the current org slug for client-side use in the chat panel.
   const boundInviteAction = createInvitationAction.bind(null, orgSlug);

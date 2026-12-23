@@ -15,6 +15,7 @@ import {
   organizationNames,
   readNameTranslations,
   type StoredName,
+  type StoredTranslations,
   type TranslatableName,
   type TranslationLanguage,
 } from "@crm/core/translations";
@@ -79,31 +80,41 @@ export async function nameCatalogue(
   return { names: withReadyTexts(names, language), gone };
 }
 
+type Options = NameTranslations["picklists"][string][string];
+const arranged = new WeakMap<StoredTranslations, NameTranslations | null>();
+/** Arranged once for as long as the stored translations are the same object. */
+function arrangedOnce(stored: StoredTranslations): NameTranslations | null {
+  const before = arranged.get(stored);
+  if (before !== undefined) return before;
+  const names = arrangeTranslations(stored);
+  // Several modules hold the same long lists, such as countries; an object is sent only once.
+  const lists = new Map<string, Options>();
+  const once = (list: Options) => {
+    const text = JSON.stringify(list);
+    const known = lists.get(text) ?? list;
+    lists.set(text, known);
+    return known;
+  };
+  const result = names && {
+    ...names,
+    picklists: Object.fromEntries(
+      Object.entries(names.picklists).map(([module, fields]) => [
+        module,
+        Object.fromEntries(
+          Object.entries(fields).map(([field, list]) => [field, once(list)] as const),
+        ),
+      ]),
+    ),
+  };
+  arranged.set(stored, result);
+  return result;
+}
+
 /** The organization's translations for the screens of one request; null when it shows none. */
 export const shownTranslations = cache(
   async (ctx: OrgContext, language: UiLanguage): Promise<NameTranslations | null> => {
     const stored = await readNameTranslations(ctx, language);
-    const names = stored && arrangeTranslations(stored);
-    if (!names) return null;
-    // Several modules hold the same long lists, such as countries; an object is sent only once.
-    const lists = new Map<string, NameTranslations["picklists"][string][string]>();
-    const once = (list: NameTranslations["picklists"][string][string]) => {
-      const text = JSON.stringify(list);
-      const known = lists.get(text) ?? list;
-      lists.set(text, known);
-      return known;
-    };
-    return {
-      ...names,
-      picklists: Object.fromEntries(
-        Object.entries(names.picklists).map(([module, fields]) => [
-          module,
-          Object.fromEntries(
-            Object.entries(fields).map(([field, list]) => [field, once(list)] as const),
-          ),
-        ]),
-      ),
-    };
+    return stored && arrangedOnce(stored);
   },
 );
 
@@ -111,13 +122,11 @@ export const shownTranslations = cache(
  * The same translations without the names a person is not told: made modules other than `known`,
  * and what is inside a module or field their profile hides.
  */
-export async function readableTranslations(
-  ctx: OrgContext,
-  language: UiLanguage,
+export function readableTranslations(
+  names: NameTranslations | null,
   snapshot: AccessSnapshot,
   known: ReadonlySet<string>,
-): Promise<NameTranslations | null> {
-  const names = await shownTranslations(ctx, language);
+): NameTranslations | null {
   if (!names) return null;
   const isKnown = (module: string) => !isMadeModule(module) || known.has(module);
   const isOpen = (module: string) =>

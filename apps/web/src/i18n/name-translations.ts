@@ -1,8 +1,9 @@
 import type { FieldDefinition } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import type { NameTranslations } from "@crm/core/translations/model";
-import { english } from "./catalogs";
+import { english, turkish } from "./catalogs";
 import type { ModuleName, ModuleNames } from "./module-names";
+import type { UiLanguage } from "./resolve-language";
 
 type Forms = Partial<ModuleName>;
 type Entry = readonly [source: string, text: string];
@@ -37,50 +38,88 @@ export const translatedField = (
   field: { apiName: string; label: string },
 ) => textOf(own(ofModule(names?.fields, module), field.apiName), field.label);
 
-/** The translations of a field's options by stored value, when it has any. */
-export const translatedOptions = (names: NameTranslations | null, module: string, field: string) =>
-  own(ofModule(names?.picklists, module), field);
+/** The names as they are stored, for the screens that change them; see `OriginalNames`. */
+export const ORIGINAL_NAMES: NameTranslations = {
+  modules: {},
+  layouts: {},
+  sections: {},
+  fields: {},
+  picklists: {},
+  relatedLists: {},
+};
 
-export const translatedOption = (
-  options: Readonly<Record<string, Entry>> | undefined,
-  option: { storedValue: string; displayValue: string },
-) => textOf(own(options, option.storedValue), option.displayValue);
+type Options = Readonly<Record<string, string>>;
+type ShippedOptions = Readonly<Record<string, Readonly<Record<string, Options>>>>;
+const shippedSources: ShippedOptions = english.metadata.picklistValues;
+const shippedTexts: ShippedOptions = turkish.metadata.picklistValues;
 
-/** The field with translated options, their stored values untouched; the same field without any. */
+/**
+ * What the options of a field are called: the organization's translation, then, for the values
+ * the product's own rules set, the product's wording. An option with a changed name keeps it.
+ * Undefined when neither says anything about the field.
+ */
+export function optionTexts(
+  names: NameTranslations | null,
+  language: UiLanguage,
+  module: string,
+  field: string,
+): ((option: { storedValue: string; displayValue: string }) => string | undefined) | undefined {
+  const translated = own(ofModule(names?.picklists, module), field);
+  const shipped = language === "tr" && names !== ORIGINAL_NAMES;
+  const sources = shipped ? own(ofModule(shippedSources, module), field) : undefined;
+  const texts = own(ofModule(shippedTexts, module), field);
+  if (!translated && !sources) return undefined;
+  return ({ storedValue, displayValue }) => {
+    const text = textOf(own(translated, storedValue), displayValue);
+    if (text !== undefined) return text;
+    const source = own(sources, storedValue);
+    const ready = own(texts, storedValue);
+    return source && ready ? textOf([source, ready], displayValue) : undefined;
+  };
+}
+
+/** The field with its options in the language, their stored values untouched. */
 export function withTranslatedOptions<Field extends FieldDefinition>(
   names: NameTranslations | null,
+  language: UiLanguage,
   module: string,
   field: Field,
 ): Field {
-  const options = field.picklist && translatedOptions(names, module, field.apiName);
-  if (!options) return field;
+  const textFor = field.picklist && optionTexts(names, language, module, field.apiName);
+  if (!textFor) return field;
   return {
     ...field,
     picklist: field.picklist?.map((option) => {
-      const displayValue = translatedOption(options, option);
+      const displayValue = textFor(option);
       return displayValue === undefined ? option : { ...option, displayValue };
     }),
   };
 }
 
 type Named = { apiName: string; fields: readonly FieldDefinition[] };
-const translatedModules = new WeakMap<NameTranslations, WeakMap<object, unknown>>();
+type Known = WeakMap<object, WeakMap<object, unknown>>;
+const translatedModules: Record<UiLanguage, Known> = { en: new WeakMap(), tr: new WeakMap() };
+const NO_TRANSLATIONS = {};
 /**
- * A module as the screens read it: the options of its fields translated. Labels are left alone,
- * the display adapter puts them in the language where they are shown. Every part of a page gets
- * the same object.
+ * A module as the screens read it: the options of its fields in the language. Labels are left
+ * alone, the display adapter puts them in the language where they are shown. Every part of a page
+ * gets the same object.
  */
 export function withTranslatedModule<Module extends Named>(
-  names: NameTranslations,
+  names: NameTranslations | null,
+  language: UiLanguage,
   module: Module,
 ): Module {
-  const known = translatedModules.get(names) ?? new WeakMap<object, unknown>();
-  translatedModules.set(names, known);
+  const key = names ?? NO_TRANSLATIONS;
+  const known = translatedModules[language].get(key) ?? new WeakMap<object, unknown>();
+  translatedModules[language].set(key, known);
   const before = known.get(module) as Module | undefined;
   if (before) return before;
   const result = {
     ...module,
-    fields: module.fields.map((field) => withTranslatedOptions(names, module.apiName, field)),
+    fields: module.fields.map((field) =>
+      withTranslatedOptions(names, language, module.apiName, field),
+    ),
   };
   known.set(module, result);
   return result;

@@ -1,3 +1,4 @@
+import type { AccessSnapshot } from "@crm/core/access";
 import { fixtureMetadataBaselines } from "@crm/core/records/fixture/metadata-projection";
 import { arrangeTranslations, type StoredName, type Translation } from "@crm/core/translations";
 import { moduleNamesOf } from "@crm/core/translations/catalogue";
@@ -6,7 +7,7 @@ import { type MessageKey, translator } from "@/i18n/catalogs";
 import { createMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { withModuleNames } from "@/i18n/module-names";
 import { shownModuleNames, translatedRelatedList } from "@/i18n/name-translations";
-import { withReadyTexts } from "./names";
+import { readableTranslations, withReadyTexts } from "./names";
 
 const stored: StoredName[] = fixtureMetadataBaselines().flatMap((module) =>
   moduleNamesOf(module, module),
@@ -98,4 +99,45 @@ it("keeps two values with one translation apart", () => {
     { storedValue: "Red", displayValue: "Koyu" },
     { storedValue: "Blue", displayValue: "Koyu" },
   ]);
+});
+
+it("offers the shipped Turkish names of picklist values as ready", () => {
+  const ready = new Map(withReadyTexts(stored, "tr").map((name) => [name.key, name.ready]));
+  expect(ready.get("PicklistValues.Tasks.Status.Not Started")).toBe("Başlamadı");
+  expect(ready.get("PicklistValues.Deals.Stage.Closed Won")).toBeUndefined();
+});
+
+it("names a made module only to those who know it, in its translation", () => {
+  const translations = arrangeTranslations({
+    "Modules.CustomModule1.plural": ["Projects", "Projeler"],
+    "Fields.CustomModule1.Name": ["Project Name", "Proje Adı"],
+  });
+  const own = { singular: "Project", plural: "Projects" };
+  expect(shownModuleNames({ CustomModule1: own }, translations)?.CustomModule1).toEqual({
+    singular: "Project",
+    plural: "Projeler",
+  });
+  expect(shownModuleNames({}, translations)?.CustomModule1).toBeUndefined();
+});
+
+it("keeps back what the reader's profile hides", () => {
+  const translations = arrangeTranslations({
+    "Modules.CustomModule1.plural": ["Projects", "Projeler"],
+    "Modules.CustomModule2.plural": ["Secrets", "Sırlar"],
+    "Modules.Leads.plural": ["Leads", "Adaylar"],
+    "Fields.CustomModule2.Name": ["Secret Name", "Sır Adı"],
+    "Fields.Leads.Phone": ["Phone", "Telefon"],
+    "Fields.Leads.Annual_Revenue": ["Annual Revenue", "Ciro"],
+    "Fields.Deals.Amount": ["Amount", "Tutar"],
+  });
+  const snapshot = {
+    profileKind: "standard",
+    permissions: { modules: { Leads: { view: true }, Deals: { view: false } } },
+    fieldAccess: new Map([["Leads", new Map([["Annual_Revenue", "hidden"]])]]),
+  } as unknown as AccessSnapshot;
+  const names = readableTranslations(translations, snapshot, new Set(["CustomModule1"]));
+  expect(Object.keys(names?.modules ?? {}).sort()).toEqual(["CustomModule1", "Leads"]);
+  expect(names?.fields).toEqual({ Leads: { Phone: ["Phone", "Telefon"] } });
+  const administrator = { ...snapshot, profileKind: "administrator" } as AccessSnapshot;
+  expect(readableTranslations(translations, administrator, new Set())?.fields.Deals).toBeDefined();
 });

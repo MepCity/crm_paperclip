@@ -619,9 +619,6 @@
     "filter": "Filter",
     "lateByDays": "Late by {count} {count, plural, one {day} other {days}}",
     "emptyQueue": "No items in this queue.",
-    "tasks": "Tasks",
-    "meetings": "Meetings",
-    "calls": "Calls",
     "myLeads": "My Leads",
     "recentLeads": "Leads assigned in the last 3 hours",
     "myContacts": "My Contacts",
@@ -667,18 +664,6 @@
     },
     "permissionTitle": "You do not have permission to view this queue. Please contact your administrator.",
     "permissionDescription": "The queue is unavailable or module access is disabled for your profile or organization.",
-    "values": {
-      "notStarted": "Not Started",
-      "deferred": "Deferred",
-      "inProgress": "In Progress",
-      "completed": "Completed",
-      "waitingForInput": "Waiting for input",
-      "high": "High",
-      "highest": "Highest",
-      "normal": "Normal",
-      "low": "Low",
-      "lowest": "Lowest"
-    },
     "queues": {
       "addQueue": "Add queue",
       "newQueue": "New queue",

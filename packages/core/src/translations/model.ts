@@ -35,7 +35,7 @@ export interface TranslatableName {
 }
 export interface NameCatalogue {
   names: readonly TranslatableName[];
-  /** Whether the key belongs to a deleted field, which an older file can still hold. */
+  /** Whether the key belongs to a deleted field or module, which an older file can still hold. */
   gone(key: string): boolean;
 }
 

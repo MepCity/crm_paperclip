@@ -2,6 +2,7 @@ import type { EffectiveModuleDefinition, ModuleBaseline } from "../customization
 import {
   fixtureCustomizationPort,
   fixtureMetadataBaselines,
+  isDeletedModule,
   madeMetadataBaselines,
 } from "../records/fixture/metadata-projection";
 import type { OrgContext } from "../tenancy/types";
@@ -94,7 +95,7 @@ export function moduleNamesOf(
   return [...names, ...values];
 }
 
-/** The names in use in the organization, and which keys belong to a field it deleted. */
+/** The names in use in the organization, and which keys belong to a field or module it deleted. */
 export async function organizationNames(
   ctx: OrgContext,
 ): Promise<{ names: StoredName[]; gone(key: string): boolean }> {
@@ -113,6 +114,7 @@ export async function organizationNames(
     names,
     gone: (key) => {
       const [kind, module, field] = keyParts(key);
+      if (kind !== "RelatedLists" && isDeletedModule(ctx.orgId, module ?? "")) return true;
       return (
         (kind === "Fields" || kind === "PicklistValues") &&
         retired.has(JSON.stringify([module, field]))
