@@ -7,12 +7,20 @@ import type {
   BookingSlot,
   BookingTimesQuery,
 } from "./booking";
+import type {
+  GuidedAnswer,
+  GuidedFlow,
+  GuidedProduct,
+  LineChange,
+  LineSuggestion,
+} from "./cpq/model";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { FieldDependency } from "./field-dependencies";
 import type { UploadFormat } from "./files";
 import type { FormulaFormat } from "./formula";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
+import type { LineItemTotals } from "./line-items";
 import type { LinkedList } from "./multi-lookup";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
@@ -27,6 +35,29 @@ import type { ValidationRule } from "./validation-rules";
 export type ModuleApiName = string;
 /** Opaque; callers never parse or construct record identifiers. */
 export type RecordId = string;
+
+/** A document that is still being filled in; its lines are complete ones only. */
+/** What a form needs of a guided flow. */
+export type OfferedFlow = Pick<GuidedFlow, "id" | "name" | "description" | "questions">;
+
+export interface LinesDraft {
+  /** The stored document that is being changed. */
+  id?: RecordId | undefined;
+  cloneFrom?: RecordId | undefined;
+  input: RecordInput;
+}
+export interface LinesPreview {
+  /** In the order they were sent. */
+  lines: readonly LineItemTotals[];
+  /** For each line the place it was sent at; null for one that a rule adds. */
+  from: readonly (number | null)[];
+  /** Whether a rule is switched on for the lines of this module. */
+  rules: boolean;
+  /** What saving will do to the lines; empty while they cannot be saved. */
+  changes: readonly LineChange[];
+  /** Products that go with the new lines and are not there yet. */
+  suggestions: readonly LineSuggestion[];
+}
 
 /** Documents that become another document, and what they become. */
 export type ConvertibleModule = "Quotes" | "Sales_Orders";
@@ -637,6 +668,16 @@ export interface RecordService {
   conversionTargets?(source: ConvertibleModule, id: RecordId): Promise<readonly ConversionTarget[]>;
   /** The active price books a line of this product may use, with its list price. */
   priceBooksOf?(productId: RecordId): Promise<ProductPriceBooks>;
+  /** The product lines as saving the document would store them, without storing anything. */
+  /** The switched-on guided flows for the lines of a module. */
+  guidedFlows?(module: ModuleApiName): Promise<readonly OfferedFlow[]>;
+  /** The products that fit the answers given so far. */
+  guidedProducts?(
+    module: ModuleApiName,
+    flowId: string,
+    answers: readonly GuidedAnswer[],
+  ): Promise<{ products: readonly GuidedProduct[]; total: number }>;
+  previewLines?(module: ModuleApiName, draft: LinesDraft): Promise<LinesPreview>;
   /** Taxes of the organisation; every member reads them, `admin.manageCurrencies` changes them. */
   listTaxes?(): Promise<readonly TaxDefinition[]>;
   saveTaxes?(taxes: readonly TaxDefinition[]): Promise<readonly TaxDefinition[]>;

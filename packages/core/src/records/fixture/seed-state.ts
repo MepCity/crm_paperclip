@@ -59,6 +59,7 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     territorySettings: new Map(),
     territoryRun: new Map(),
     thresholds: new Map(),
+    cpqRules: new Map(),
     tallies: new Map(),
     blueprints: withSamples(),
     blueprintRecords: new Map(),

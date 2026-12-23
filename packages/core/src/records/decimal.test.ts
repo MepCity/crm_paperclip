@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { Decimal, roundAmount } from "./decimal";
+import { computeLineItemTotals } from "./line-items";
+import { priceBookUnitPrice } from "./price-books";
+
+const line = (Quantity: number, List_Price: number, more = {}) => ({
+  Product_Name: { module: "Products", id: "1" },
+  Quantity,
+  List_Price,
+  ...more,
+});
+
+describe("Decimal", () => {
+  it("has none of the surprises of binary numbers", () => {
+    expect(Decimal.of(0.1).plus(0.2).round(9)).toBe(0.3);
+    expect(Decimal.of(1.1).times(1.1).round(9)).toBe(1.21);
+    expect(Decimal.of(0.3).minus(0.1).round(9)).toBe(0.2);
+    expect(Decimal.of(4.35).percent(10).round(9)).toBe(0.435);
+    expect(Decimal.sum(Array.from({ length: 10 }, () => 0.1)).round(9)).toBe(1);
+  });
+
+  it("rounds half away from zero, once", () => {
+    expect(roundAmount(1.005, 2)).toBe(1.01);
+    expect(roundAmount(-1.005, 2)).toBe(-1.01);
+    expect(roundAmount(1.0049999, 2)).toBe(1);
+    expect(roundAmount(2.5, 0)).toBe(3);
+    expect(roundAmount(1.2345, 3)).toBe(1.235);
+    expect(Object.is(roundAmount(-0.004, 2), 0)).toBe(true);
+    expect(roundAmount(Number.NaN, 2)).toBeNaN();
+  });
+
+  it("reads very small and very large numbers", () => {
+    expect(Decimal.of(1.5e-7).times(1e7).round(2)).toBe(1.5);
+    expect(Decimal.of(1e21).dividedBy(1e20, 2)).toBe(10);
+    expect(Decimal.of(-10).dividedBy(3, 4)).toBe(-3.3333);
+    expect(Decimal.of(2).dividedBy(-3, 2)).toBe(-0.67);
+    expect(() => Decimal.of(1).dividedBy(0, 2)).toThrow(RangeError);
+    expect(Decimal.of(0.7).compare(0.7000000001)).toBe(-1);
+    expect(Decimal.of(0.7).compare(0.7)).toBe(0);
+  });
+});
+
+describe("documents", () => {
+  it("round the true product of quantity and price", () => {
+    // 1.15 × 8.7 is 10.005, which binary numbers put just below the half.
+    expect(computeLineItemTotals([line(1.15, 8.7)]).lines[0]?.Total).toBe(10.01);
+    expect(computeLineItemTotals([line(3, 0.335)]).lines[0]?.Total).toBe(1.01);
+    // A price a hair below the half stays below it, also when the amount is large.
+    expect(computeLineItemTotals([line(1, 1000000.004999999)]).Grand_Total).toBe(1000000);
+  });
+
+  it("follow the decimals of the home currency", () => {
+    const items = [line(3, 33.3335, { Line_Tax: [{ name: "Vat", percentage: 18 }] })];
+    const totals = (decimals: number) => computeLineItemTotals(items, {}, "Lines", { decimals });
+    expect(totals(0)).toMatchObject({ Sub_Total: 118, Grand_Total: 118 });
+    expect(totals(2)).toMatchObject({ Sub_Total: 118, Grand_Total: 118 });
+    expect(totals(3)).toMatchObject({ Sub_Total: 118.001, Grand_Total: 118.001 });
+  });
+
+  it("price the slices of a book exactly", () => {
+    const terms = {
+      Pricing_Model: "Differential",
+      Pricing_Details: [
+        { From_Range: 1, To_Range: 1, Discount: 0 },
+        { From_Range: 2, To_Range: 3, Discount: 10 },
+      ],
+    };
+    // (0.1 + 2 × 0.09) ÷ 3
+    expect(priceBookUnitPrice(terms, 0.1, 3)).toBe(0.093333333);
+  });
+});

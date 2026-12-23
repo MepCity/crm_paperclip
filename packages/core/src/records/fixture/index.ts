@@ -88,6 +88,10 @@ import type {
   SortSpec,
 } from "../contract";
 import { isCalculated, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "../contract";
+import { activeRules as activeCpqRules } from "../cpq/apply";
+import { guidedProducts } from "../cpq/guided";
+import { isCpqModule, LINES_FIELD } from "../cpq/model";
+import type { Configured } from "../cpq/products";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
@@ -104,6 +108,7 @@ import { isFileField, type RecordFile } from "../files";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
+import type { LineItemTotals } from "../line-items";
 import { LOCK_FIELD, type RecordLockingService } from "../locking";
 import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
@@ -693,6 +698,9 @@ export type FixtureRecordService = RecordService &
       | "conversionTargets"
       | "previewDelete"
       | "priceBooksOf"
+      | "previewLines"
+      | "guidedFlows"
+      | "guidedProducts"
       | "listTaxes"
       | "saveTaxes"
       | "bookingSettings"
@@ -749,6 +757,9 @@ const FIXTURE_SERVICE_SHAPE = {
   convertDocument: "call",
   conversionTargets: "call",
   priceBooksOf: "call",
+  previewLines: "call",
+  guidedFlows: "call",
+  guidedProducts: "call",
   listTaxes: "call",
   saveTaxes: "call",
   bookingSettings: "call",
@@ -1720,6 +1731,12 @@ export function createFixtureRecordService(
     },
     timeZone,
     taxes: taxList,
+    cpq: () => ({
+      rules: state.cpqRules,
+      runtime: { userId: ctx.userId, now: clock(), timeZone, fiscalYear },
+      fields: (module) => bundleFor(module).metadata.fields,
+    }),
+    amountDecimals: () => currenciesOf(state.currencies).home.decimalPlaces,
     booking: () => ({
       records: (module) => moduleStore(module).records,
       now: clock(),
@@ -1772,6 +1789,7 @@ export function createFixtureRecordService(
     territorySettings: state.territorySettings,
     territoryRun: state.territoryRun,
     thresholds: state.thresholds,
+    cpqRules: state.cpqRules,
     tallies: state.tallies,
     blueprints: state.blueprints,
     blueprintRecords: state.blueprintRecords,
@@ -3716,6 +3734,16 @@ export function createFixtureRecordService(
       ),
     );
   };
+  /** Whoever fills in the lines of a document may ask what goes into them. */
+  const assertMayFillLines = async (module: string) => {
+    assertWebformCanRead();
+    assertModuleWritable(module);
+    if (!isCpqModule(module))
+      throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+    const acc = await accessFor();
+    if (acc && !acc.can(module, "create") && !acc.can(module, "edit"))
+      throw new ForbiddenError(undefined, "permission_denied");
+  };
   const service: FixtureRecordService = {
     atomically,
     convertLead,
@@ -3728,6 +3756,80 @@ export function createFixtureRecordService(
       recordFor(source, id);
       return conversionsOf(source).filter(
         (target) => acc?.can(target, "create") !== false && !convertedTo(source, id).length,
+      );
+    },
+    async previewLines(module, { id, cloneFrom, input }) {
+      assertWebformCanMutate();
+      assertModuleWritable(module);
+      if (!isCpqModule(module))
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+      const bundle = bundleFor(module);
+      const acc = await accessFor();
+      if (id !== undefined) await assertRecordLevel(module, [id], "edit");
+      else if (acc && !acc.can(module, "create"))
+        throw new ForbiddenError(undefined, "permission_denied");
+      if (cloneFrom !== undefined) await assertRecordLevel(module, [cloneFrom], "read");
+      const stored = id === undefined ? undefined : recordFor(module, id).fields;
+      acc?.assertWrite(module, input, stored);
+      const source = id ?? cloneFrom;
+      const shown =
+        source === undefined
+          ? concealUnreadable(module, input)
+          : restoreRefs(
+              module,
+              concealUnreadable(module, input),
+              source,
+              id === undefined ? "clone" : "update",
+            ).input;
+      const fields = {
+        ...copy(stored ?? {}),
+        ...dropIgnored(
+          bundle,
+          normalizeInput(shown, stringFieldNames(bundle), bundle.metadata.fields),
+        ),
+      };
+      validateReferences(module, fields);
+      // Prices depend on the lines, not on the discount of a document that is still being filled in.
+      for (const name of ["Discount", "Discount_Percentage", "Adjustment"]) fields[name] = null;
+      let configured: Configured | undefined;
+      const hooks = {
+        ...hookContext,
+        configured: (result: Configured) => {
+          configured = result;
+        },
+      };
+      bundle.applyRules?.(fields, input, stored && copy(stored), hooks, {
+        allowEmptyLines: true,
+        ...(cloneFrom === undefined ? {} : { cloneFrom }),
+      });
+      return {
+        lines: copy(fields[LINES_FIELD[module]]) as unknown as LineItemTotals[],
+        from: configured?.from ?? [],
+        rules: [...state.cpqRules.values()].some((rule) => rule.active && rule.module === module),
+        changes: configured?.problems.length ? [] : (configured?.changes ?? []),
+        // Somebody who may not see products is not told about others.
+        suggestions:
+          configured?.problems.length || acc?.can("Products", "view") === false
+            ? []
+            : (configured?.suggestions ?? []),
+      };
+    },
+    async guidedFlows(module) {
+      await assertMayFillLines(module);
+      const flows = activeCpqRules(state.cpqRules, "guided", module);
+      return flows.map(({ id, name, description, questions }) =>
+        copy({ id, name, description, questions }),
+      );
+    },
+    async guidedProducts(module, flowId, answers) {
+      await assertMayFillLines(module);
+      const flow = activeCpqRules(state.cpqRules, "guided", module).find(({ id }) => id === flowId);
+      if (!flow) throw new NotFoundError(errorText("cpqMissing", "This rule no longer exists."));
+      return guidedProducts(
+        flow,
+        answers,
+        service,
+        async (name) => (await service.getModule(name)).fields,
       );
     },
     async priceBooksOf(productId) {

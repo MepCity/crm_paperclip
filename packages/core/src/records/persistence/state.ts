@@ -5,6 +5,7 @@ import { withSamples } from "../../blueprints/samples";
 import type { StoredCustomization } from "../../customization/memory";
 import type { BookingPreferences } from "../booking";
 import type { RecordData } from "../contract";
+import type { CpqRule } from "../cpq/model";
 import type { StoredCurrency } from "../currencies";
 import type { CustomView } from "../fixture/custom-views";
 import type { FixtureModuleStore } from "../fixture/hooks";
@@ -111,6 +112,7 @@ function changedCollections(
     territorySettings,
     territoryRun,
     thresholds,
+    cpqRules,
     tallies,
     blueprints,
     blueprintRecords,
@@ -149,6 +151,7 @@ function changedCollections(
   add("territory_settings", "", before?.territorySettings ?? NONE, territorySettings);
   add("territory_run", "", before?.territoryRun ?? NONE, territoryRun);
   add("threshold", "", before?.thresholds ?? NONE, thresholds);
+  add("cpq_rule", "", before?.cpqRules ?? NONE, cpqRules);
   add("assignment_tally", "", before?.tallies ?? NONE, tallies);
   add("blueprint", "", before?.blueprints ?? NONE, blueprints);
   add("blueprint_record", "", before?.blueprintRecords ?? NONE, blueprintRecords);
@@ -249,6 +252,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     territorySettings: new Map(),
     territoryRun: new Map(),
     thresholds: new Map(),
+    cpqRules: new Map(),
     tallies: new Map(),
     blueprints: new Map(),
     blueprintRecords: new Map(),
@@ -268,6 +272,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const territorySettings = new Map<string, TerritorySettings>();
   const territoryRun = new Map<string, TerritoryRun>();
   const thresholds = new Map<string, AssignmentThreshold>();
+  const cpqRules = new Map<string, CpqRule>();
   const tallies = new Map<string, AssignmentTally>();
   const blueprints = new Map<string, StoredBlueprint>();
   const blueprintRecords = new Map<string, BlueprintMembership>();
@@ -291,6 +296,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "territory_settings") territorySettings.set(key, value as TerritorySettings);
     else if (kind === "territory_run") territoryRun.set(key, value as TerritoryRun);
     else if (kind === "threshold") thresholds.set(key, value as AssignmentThreshold);
+    else if (kind === "cpq_rule") cpqRules.set(key, value as CpqRule);
     else if (kind === "assignment_tally") tallies.set(key, value as AssignmentTally);
     else if (kind === "blueprint") blueprints.set(key, value as StoredBlueprint);
     else if (kind === "blueprint_record") blueprintRecords.set(key, value as BlueprintMembership);
@@ -335,6 +341,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     territorySettings,
     territoryRun,
     thresholds,
+    cpqRules,
     tallies,
     // Organizations from before blueprints get the samples too; a stored one wins.
     blueprints: withSamples(blueprints),

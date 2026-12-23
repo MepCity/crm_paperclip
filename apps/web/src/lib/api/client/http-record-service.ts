@@ -6,6 +6,7 @@ import type {
   DeletePreview,
   DuplicateGroup,
   GroupSummary,
+  LinesPreview,
   ListQuery,
   ListResult,
   ListView,
@@ -13,6 +14,7 @@ import type {
   ModuleApiName,
   ModuleMetadata,
   ModuleReadProjection,
+  OfferedFlow,
   ProductPriceBooks,
   RecordData,
   RecordHistoryPage,
@@ -31,6 +33,7 @@ import {
   type BookingSlot,
   SERVICES,
 } from "@crm/core/records/booking";
+import type { GuidedProduct } from "@crm/core/records/cpq";
 import type { RetireServiceInput } from "@crm/core/records/retire-service";
 import {
   decodeActivitySummaries,
@@ -402,6 +405,24 @@ export function createHttpRecordService({
         recordId: productId,
       });
       return (await request(path, { method: operations.priceBooks.method })) as ProductPriceBooks;
+    },
+    async previewLines(module, { id, cloneFrom, input }) {
+      const metadata = await loadModuleMetadata(module);
+      return (await request(operationPath(operations.previewLines, { module }), {
+        method: operations.previewLines.method,
+        body: { id, clone_from: cloneFrom, data: encodeInput(input, metadata) },
+      })) as LinesPreview;
+    },
+    async guidedFlows(module) {
+      const path = operationPath(operations.guidedFlows, { module });
+      const body = await request(path, { method: operations.guidedFlows.method });
+      return (body as { guided_flows: OfferedFlow[] }).guided_flows;
+    },
+    async guidedProducts(module, flow, answers) {
+      return (await request(operationPath(operations.guidedProducts, { module }), {
+        method: operations.guidedProducts.method,
+        body: { flow, answers },
+      })) as { products: GuidedProduct[]; total: number };
     },
     async bookingSettings() {
       const result = await request(operationPath(operations.bookingSettings), {

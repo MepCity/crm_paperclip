@@ -66,6 +66,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   taxes: "manageCurrencies",
   "modules-and-fields": "moduleCustomization",
   "data-model": "moduleCustomization",
+  "guided-selling": "moduleCustomization",
   wizards: "moduleCustomization",
   pipelines: "moduleCustomization",
   "customize-home-page": "customizeHome",
@@ -116,6 +117,8 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
   if (ADMINISTRATOR_PAGES.includes(id)) return permissions.profile.kind === "administrator";
   if (id === "cadences") return permissions.features.cadences?.view ?? false;
   if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
+  if (id === "product-configurator") return permissions.features.productRules?.view ?? false;
+  if (id === "price-rules") return permissions.features.priceRules?.view ?? false;
   if (id === "translations") return permissions.profile.kind === "administrator";
   const adminKey = settingsAdminKey[id];
   return !adminKey || permissions.admin[adminKey];

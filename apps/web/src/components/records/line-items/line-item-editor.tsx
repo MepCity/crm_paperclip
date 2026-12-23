@@ -1,5 +1,6 @@
 "use client";
 
+import { percentOf } from "@crm/core/records/decimal";
 import { productLineDefaults } from "@crm/core/records/line-items";
 import { priceBookUnitPrice } from "@crm/core/records/price-books";
 import type { TaxDefinition } from "@crm/core/records/tax";
@@ -11,7 +12,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModulePermission } from "@/lib/access";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
-import { currencySymbol } from "@/lib/records/record-format";
+import { currencySymbol, homeDecimals } from "@/lib/records/record-format";
 import {
   emptyRow,
   type HeaderState,
@@ -20,12 +21,15 @@ import {
   MAX_LINE_ITEMS,
   numberText,
   parseNumber,
+  ruleLocks,
 } from "./line-item-model";
 import "./line-items.css";
+import { AddGuided } from "./add-guided";
 import { formatMoney } from "./money";
 import { DiscountPopup, TaxPopup } from "./popups";
 import { PriceBookPicker } from "./price-book-picker";
 import { ProductPicker } from "./product-picker";
+import { ProductRuleName, RuleName } from "./rule-name";
 import type { TaxesState } from "./use-taxes";
 
 export interface LineItemEditorProps {
@@ -118,8 +122,14 @@ export function LineItemEditor({
     if (moved) next.splice(target, 0, moved);
     onRowsChange(next);
   }
+  const ruleNote = (row: LineRow, field: "List_Price" | "Discount") =>
+    row.rule && ruleLocks(row, field, format)
+      ? t("cpq.price.locked", { name: row.rule.name })
+      : undefined;
   const headerDiscountError = errors.Discount ?? errors.Discount_Percentage;
   const rowError = (index: number, field: string) => errors[`[${index}].${field}`];
+  /** A new document starts with an empty row; chosen products take its place. */
+  const filled = rows.filter((row) => row.product || row.description.trim());
   const rowLabel = (key: MessageKey, index: number) =>
     t("recordUi.lineItems.rowField", { field: t(key), n: index + 1 });
 
@@ -127,7 +137,7 @@ export function LineItemEditor({
   const headerDiscountPreview =
     header.discountMode === "percent"
       ? subTotal !== null
-        ? Math.round(subTotal * (parseNumber(header.discountValue, format) ?? 0)) / 100
+        ? percentOf(subTotal, parseNumber(header.discountValue, format) ?? 0, homeDecimals(format))
         : null
       : (parseNumber(header.discountValue, format) ?? 0);
 
@@ -259,6 +269,8 @@ export function LineItemEditor({
                               : [],
                         rates: undefined,
                         priceBook: null,
+                        rule: null,
+                        productRule: null,
                       });
                     }}
                   />
@@ -272,6 +284,7 @@ export function LineItemEditor({
                     value={row.description}
                     onChange={(event) => patch(index, { description: event.target.value })}
                   />
+                  {row.productRule && <ProductRuleName rule={row.productRule} />}
                   {rowError(index, "Product_Name") && (
                     <p className="line-items__error" role="alert">
                       {rowError(index, "Product_Name")}
@@ -308,12 +321,14 @@ export function LineItemEditor({
                     aria-label={rowLabel("records.print.listPrice", index)}
                     aria-invalid={Boolean(rowError(index, "List_Price")) || undefined}
                     disabled={disabled}
+                    readOnly={ruleLocks(row, "List_Price", format)}
+                    title={ruleNote(row, "List_Price")}
                     value={row.listPrice}
                     onChange={(event) =>
                       patch(index, { listPrice: event.target.value, priceBook: null })
                     }
                   />
-                  {row.product && mayUseBooks ? (
+                  {row.product && mayUseBooks && !ruleLocks(row, "List_Price", format) ? (
                     <PriceBookPicker
                       label={rowLabel("commerce.priceBooks.choose", index)}
                       quantity={parseNumber(row.quantity, format) || 1}
@@ -327,6 +342,7 @@ export function LineItemEditor({
                       }
                     />
                   ) : null}
+                  {row.rule?.field === "List_Price" && <RuleName rule={row.rule} />}
                   {row.priceBook ? (
                     <p className="line-items__menu-note">{row.priceBook.name}</p>
                   ) : null}
@@ -350,11 +366,12 @@ export function LineItemEditor({
                     mode={row.discountMode}
                     value={row.discountValue}
                     amount={computed?.Discount ?? null}
-                    disabled={disabled}
+                    disabled={disabled || ruleLocks(row, "Discount", format)}
                     onChange={(next) =>
                       patch(index, { discountMode: next.mode, discountValue: next.value })
                     }
                   />
+                  {row.rule?.field === "Discount" && <RuleName rule={row.rule} />}
                   {(rowError(index, "Discount") || rowError(index, "Discount_Percentage")) && (
                     <p className="line-items__error" role="alert">
                       {rowError(index, "Discount") ?? rowError(index, "Discount_Percentage")}
@@ -412,6 +429,25 @@ export function LineItemEditor({
         <Icons.plus aria-hidden className="line-items__add-icon" />
         {t("recordUi.lineItems.addRow")}
       </button>
+      {module && (
+        <AddGuided
+          module={module}
+          room={MAX_LINE_ITEMS - filled.length}
+          disabled={disabled}
+          onAdd={(products) =>
+            onRowsChange([
+              ...filled,
+              ...products.map(({ id, name, unitPrice, description, taxes: names }) => ({
+                ...emptyRow(),
+                product: { module: "Products", id, name },
+                description: description ?? "",
+                listPrice: numberText(unitPrice ?? 0, format),
+                taxes: [...names],
+              })),
+            ])
+          }
+        />
+      )}
       {taxesState === "failed" && (
         <p className="line-items__error" role="alert">
           {t("recordUi.lineItems.taxesFailed")}{" "}

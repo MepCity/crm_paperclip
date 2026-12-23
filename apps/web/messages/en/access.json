@@ -264,7 +264,9 @@
       "cadences": "Cadences",
       "journeys": "Journeys",
       "appointments": "Appointments",
-      "forecasts": "Forecasts"
+      "forecasts": "Forecasts",
+      "priceRules": "Price Rules",
+      "productRules": "Product Configurator"
     },
     "actions": {
       "view": "View",
@@ -451,6 +453,9 @@
       "review_processes": "Review Processes",
       "journeys": "Journeys",
       "recycle_bin": "Recycle Bin",
+      "price_rules": "Price Rules",
+      "product_rules": "Product Configurator",
+      "guided_flows": "Guided Selling",
       "data_backup": "Data Backup",
       "sample_data": "Sample Data",
       "admin_tools": "Admin Tools",

@@ -11,6 +11,7 @@ import circuitsEn from "../../messages/en/circuits.json" with { type: "json" };
 import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
 import connectedEn from "../../messages/en/connected.json" with { type: "json" };
+import cpqEn from "../../messages/en/cpq.json" with { type: "json" };
 import criteriaEn from "../../messages/en/criteria.json" with { type: "json" };
 import crmEn from "../../messages/en/crm.json" with { type: "json" };
 import customActionsEn from "../../messages/en/customActions.json" with { type: "json" };
@@ -58,6 +59,7 @@ import circuitsTr from "../../messages/tr/circuits.json" with { type: "json" };
 import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
 import connectedTr from "../../messages/tr/connected.json" with { type: "json" };
+import cpqTr from "../../messages/tr/cpq.json" with { type: "json" };
 import criteriaTr from "../../messages/tr/criteria.json" with { type: "json" };
 import crmTr from "../../messages/tr/crm.json" with { type: "json" };
 import customActionsTr from "../../messages/tr/customActions.json" with { type: "json" };
@@ -132,6 +134,7 @@ export const english = {
   recordTools: recordToolsEn,
   scoring: scoringEn,
   thresholds: thresholdsEn,
+  cpq: cpqEn,
   kiosks: kiosksEn,
   security: securityEn,
   audience: audienceEn,
@@ -181,6 +184,7 @@ export const turkish = {
   recordTools: recordToolsTr,
   scoring: scoringTr,
   thresholds: thresholdsTr,
+  cpq: cpqTr,
   kiosks: kiosksTr,
   security: securityTr,
   audience: audienceTr,
