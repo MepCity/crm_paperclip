@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { moduleListDefaultPath } from "./support/crm-paths";
-import { expectThreeLineTotals, fillThreeLines, money } from "./support/line-items";
+import { expectThreeLineTotals, fillThreeLines, money, setVat } from "./support/line-items";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -21,6 +21,7 @@ async function pickAccount(page: Page) {
 test("Quote create with lines, totals, detail, edit quantity", async ({ page }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
+  await setVat(page, org.slug);
   await page.goto(moduleListDefaultPath(org.slug, "Quotes"));
   await page.getByRole("link", { name: "Create Quote", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Create Quote" })).toBeVisible();
@@ -100,6 +101,7 @@ test("Quote create with lines, totals, detail, edit quantity", async ({ page }) 
 test("Quote detail related lists and the exported default columns", async ({ page }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
+  await setVat(page, org.slug);
   await page.goto(moduleListDefaultPath(org.slug, "Quotes"));
   await page.getByRole("link", { name: "Create Quote", exact: true }).click();
   await page.getByRole("textbox", { name: "Subject", exact: true }).fill("ZZ e2e Quote related");
