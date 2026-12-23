@@ -205,6 +205,104 @@ describe("mail conversation read route", () => {
   });
 });
 
+describe("long folders and waiting mail", () => {
+  const source = async () => {
+    const seed = await createMailSeed(ctx, { includeMessages: true });
+    vi.spyOn(mailReadSource, "create").mockResolvedValue({
+      ...seed,
+      recordAddressLookup: { findByAddress: async () => [] },
+      canReadRecord: () => true,
+    });
+    const template = (await seed.repository.read(ctx.orgId)).messages[0];
+    if (!template) throw new Error("Missing seed");
+    const add = (id: string, more: Partial<typeof template> = {}) =>
+      seed.repository.upsertMessage({
+        ...template,
+        id,
+        providerMessageKey: id,
+        threadId: null,
+        bodyRef: id,
+        ...more,
+      });
+    return { ...seed, add };
+  };
+  const page = async (query: string) =>
+    (await recordRequest(query)).json() as Promise<{
+      data: { id: string; state?: string; messages: { date: string; body: string }[] }[];
+      next?: string;
+      total?: number;
+    }>;
+
+  it("gives a long folder page by page, each message once", async () => {
+    const { add } = await source();
+    for (let index = 0; index < 60; index++) await add(`m-${index}`);
+    const first = await page("folder=inbox");
+    expect(first.data).toHaveLength(50);
+    expect(first.total).toBe(61);
+    const second = await page(`folder=inbox&after=${first.next}`);
+    expect(second.data).toHaveLength(11);
+    expect(second.next).toBeUndefined();
+    expect(second.total).toBeUndefined();
+    expect(new Set([...first.data, ...second.data].map(({ id }) => id)).size).toBe(61);
+    expect((await recordRequest("folder=inbox&after=nonsense")).status).toBe(400);
+  });
+
+  it("ends a page early when its messages are large, and loses none", async () => {
+    const { add, repository } = await source();
+    for (let index = 0; index < 30; index++) {
+      await add(`m-${index}`);
+      await repository.putBody(ctx.orgId, "mailbox-demo", `m-${index}`, {
+        body: "x".repeat(500_000),
+      });
+    }
+    const seen: string[] = [];
+    let after = "";
+    let pages = 0;
+    do {
+      const { data, next } = await page(`folder=inbox${after && `&after=${after}`}`);
+      seen.push(...data.map(({ id }) => id));
+      after = next ?? "";
+      pages++;
+    } while (after);
+    expect(pages).toBeGreaterThan(2);
+    expect(seen).toHaveLength(31);
+    expect(new Set(seen).size).toBe(31);
+  });
+
+  it("shows what waits with the time it is due, and what became of it", async () => {
+    const { add, repository } = await source();
+    const scheduledAt = "2099-01-01T10:00:00.000Z";
+    for (const [id, status, lastError] of [
+      ["a", "queued", null],
+      ["b", "sending", null],
+      ["c", "failed", "rejected"],
+      ["d", "failed", "delivery_unknown"],
+      ["e", "sent", null],
+    ] as const) {
+      await add(id, { folder: "draft", sentAt: null, receivedAt: null });
+      await repository.putOutboxItem({
+        organizationId: ctx.orgId,
+        id,
+        mailboxId: "mailbox-demo",
+        messageId: id,
+        status,
+        attempts: 0,
+        nextAttemptAt: null,
+        lastError,
+        scheduledAt,
+      });
+    }
+    const { data } = await page("folder=scheduled");
+    expect(data.map(({ id, state }) => [id, state])).toEqual([
+      ["a", "scheduled"],
+      ["b", "sending"],
+      ["c", "failed"],
+      ["d", "unknown"],
+    ]);
+    expect(data[0]?.messages[0]?.date).toBe(scheduledAt);
+  });
+});
+
 const recordRequest = (query = "module=Leads&recordId=record-example") =>
   GET(
     new Request(`http://crm.test/crm/v2.2/mail/conversations?${query}`, {

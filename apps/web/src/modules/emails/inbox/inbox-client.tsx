@@ -8,13 +8,15 @@ import { loadInboxHttp } from "./http-loader";
 import { InboxScreen } from "./inbox-screen";
 import { type EmailFolder, emailFolders, type InboxViewModel } from "./view-model";
 
-export type InboxLoader = (folder: EmailFolder) => Promise<InboxViewModel>;
+/** `after` is the `next` of the page before; without it the first page is read. */
+export type InboxLoader = (folder: EmailFolder, after?: string) => Promise<InboxViewModel>;
 
 type LoadState = {
   folder: EmailFolder;
   load: InboxLoader;
   status: "loading" | "error" | "denied" | "ready";
   model: InboxViewModel;
+  more?: "loading" | "error";
 };
 
 const emptyModel: InboxViewModel = { connected: true, conversations: [] };
@@ -50,11 +52,44 @@ export function InboxClient({ load = loadInboxHttp }: { load?: InboxLoader }) {
     };
   }, [folder, load]);
 
+  async function loadMore() {
+    if (!state || state.more === "loading" || !state.model.next) return;
+    const shown = state;
+    const { next: after } = shown.model;
+    // Whatever was loaded meanwhile, such as another folder, wins over this page.
+    const change = (update: Partial<LoadState>) =>
+      setState((now) =>
+        now?.status === "ready" && now.folder === shown.folder && now.model === shown.model
+          ? { ...now, ...update }
+          : now,
+      );
+    change({ more: "loading" });
+    try {
+      const page = await load(folder, after);
+      const known = new Set(shown.model.conversations.map(({ id }) => id));
+      change({
+        more: undefined,
+        model: {
+          ...page,
+          total: shown.model.total,
+          conversations: [
+            ...shown.model.conversations,
+            ...page.conversations.filter(({ id }) => !known.has(id)),
+          ],
+        },
+      });
+    } catch {
+      change({ more: "error" });
+    }
+  }
+
   const status = state?.folder === folder && state.load === load ? state.status : "loading";
   return (
     <InboxScreen
       model={state?.model ?? emptyModel}
       loadState={status === "ready" ? undefined : status}
+      more={state?.more}
+      onLoadMore={() => void loadMore()}
       folderParam={params.get("folder")}
       messageParam={params.get("message")}
       onNavigate={(folder, messageId) => {
