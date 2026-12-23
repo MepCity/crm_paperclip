@@ -35,6 +35,7 @@ export const AUDIT_AREAS = [
   "schedules",
   "client_scripts",
   "static_resources",
+  "widgets",
   "blueprints",
   "wizards",
   "cadences",

@@ -1,15 +1,20 @@
-import { closeDb, createDb, type Database } from "@crm/db";
+import { closeDb, createDb, type Database, schema } from "@crm/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getDb } from "../database";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
+import { createWebTabs } from "../web-tabs";
 import {
   CLIENT_CODE_LIMITS,
   ClientScripts,
   checkedScriptFile,
   StaticResources,
   setClientCodeEnabled,
+  Widgets,
+  widgetKey,
 } from "./index";
+import { zipOf } from "./zip-fixture";
 
 let db: Database;
 beforeAll(() => {
@@ -211,5 +216,142 @@ describe("static resources", () => {
     await expect(
       scripts.create(admin, { ...input, name: "Third", resourceIds: [crypto.randomUUID()] }),
     ).rejects.toThrow(ValidationError);
+  });
+});
+
+const widgets = new Widgets({
+  module: async (_ctx, module) => {
+    if (module !== "Leads") throw new NotFoundError();
+  },
+  origin: () => "https://crm.test",
+});
+const widget = {
+  name: "Map",
+  description: "",
+  type: "web_tab",
+  module: null,
+  hosting: "internal",
+  page: "/app/index.html",
+  hosts: [],
+};
+const pack = (text = "<p>1</p>") =>
+  zipOf({ name: "app/index.html", body: text }, { name: "app/main.js", body: "1;" });
+
+describe("widgets", () => {
+  it("keeps the files of every version and restores them", async () => {
+    const { admin, member } = await organization();
+    await expect(widgets.create(member, widget, pack())).rejects.toThrow(ForbiddenError);
+    await expect(widgets.create(admin, widget)).rejects.toThrow(ValidationError);
+    await expect(widgets.create(admin, { ...widget, page: "app/main.js" }, pack())).rejects.toThrow(
+      /no such page/,
+    );
+    const made = await widgets.create(admin, widget, pack());
+    expect(made).toMatchObject({ version: 1, page: "app/index.html", active: true });
+    await expect(widgets.create(admin, widget, pack())).rejects.toThrow(ValidationError);
+    const renamed = await widgets.save(admin, made.id, { ...widget, name: "Plan" }, 1);
+    expect(renamed.version).toBe(1);
+    const changed = await widgets.save(admin, made.id, widget, renamed.revision, pack("<p>2</p>"));
+    expect(changed.version).toBe(2);
+    await expect(widgets.save(admin, made.id, widget, 1)).rejects.toThrow(ConflictError);
+    expect((await widgets.restore(admin, made.id, 1, changed.revision)).version).toBe(3);
+    expect((await widgets.versions(admin, made.id)).map((one) => one.restoredFrom)).toEqual([
+      1,
+      null,
+      null,
+    ]);
+  });
+
+  it("refuses our own address and unknown modules", async () => {
+    const { admin } = await organization();
+    for (const change of [
+      { hosting: "external", page: "https://crm.test/crm/acme" },
+      { hosts: ["https://crm.test"] },
+    ])
+      await expect(widgets.create(admin, { ...widget, ...change }, pack())).rejects.toThrow(
+        /address of this CRM/,
+      );
+    await expect(
+      widgets.create(admin, { ...widget, type: "button", module: "Nothing" }, pack()),
+    ).rejects.toThrow(NotFoundError);
+  });
+
+  it("offers what is on, where it belongs", async () => {
+    const { admin, member } = await organization();
+    const { ctx: other } = await createTestOrganization();
+    const button = await widgets.create(
+      admin,
+      { ...widget, type: "button", module: "Leads" },
+      pack(),
+    );
+    await widgets.create(admin, { ...widget, name: "News", type: "home" }, pack());
+    expect((await widgets.offered(member, "Leads")).map(({ name }) => name)).toEqual(["Map"]);
+    expect((await widgets.offered(member, null)).map(({ name }) => name)).toEqual(["News"]);
+    expect(await widgets.offered(other, "Leads")).toEqual([]);
+    await expect(widgets.open(other, button.id)).rejects.toThrow(NotFoundError);
+    await widgets.setActive(admin, button.id, false);
+    expect(await widgets.offered(member, "Leads")).toEqual([]);
+    await expect(widgets.open(member, button.id)).rejects.toThrow(NotFoundError);
+    await setClientCodeEnabled(admin, false);
+    expect(await widgets.offered(member, null)).toEqual([]);
+  });
+
+  it("gives files only while the session, the membership and the widget last", async () => {
+    const { admin } = await organization();
+    const { ctx: other } = await createTestOrganization();
+    const { id } = await widgets.create(admin, widget, pack());
+    const session = async (userId: string, expiresAt: Date) => {
+      const [row] = await getDb()
+        .insert(schema.sessions)
+        .values({ userId, expiresAt, token: crypto.randomUUID() })
+        .returning({ id: schema.sessions.id });
+      return row?.id ?? "";
+    };
+    const later = new Date(Date.now() + 60_000);
+    const key = (of: string, org = admin.orgId, version = 1) =>
+      widgetKey({ session: of, org, widget: id, version });
+    const own = key(await session(admin.userId, later));
+    const page = await widgets.file(own, "app/index.html");
+    expect(page?.type).toBe("text/html; charset=utf-8");
+    expect(Buffer.from(page?.bytes ?? []).toString()).toBe("<p>1</p>");
+    expect(await widgets.file(own, "app/../app/index.html")).toBeNull();
+    expect(await widgets.file(own, "other.html")).toBeNull();
+    expect(await widgets.file("x.y", "app/index.html")).toBeNull();
+    const refused = [
+      key(await session(admin.userId, new Date(Date.now() - 1000))),
+      key(crypto.randomUUID()),
+      key(await session(other.userId, later)),
+      key(await session(other.userId, later), other.orgId),
+      key(await session(admin.userId, later), admin.orgId, 9),
+    ];
+    for (const bad of refused) expect(await widgets.file(bad, "app/index.html")).toBeNull();
+    await setClientCodeEnabled(admin, false);
+    expect(await widgets.file(own, "app/index.html")).toBeNull();
+    await setClientCodeEnabled(admin, true);
+    await widgets.setActive(admin, id, false);
+    expect(await widgets.file(own, "app/index.html")).toBeNull();
+  });
+
+  it("stays while a web tab shows it", async () => {
+    const { admin } = await organization();
+    const tabs = createWebTabs({
+      assertManager: async () => {},
+      reservedNames: async () => [],
+      origin: () => "https://crm.test",
+      widget: (ctx, id) => widgets.forWebTab(ctx, id),
+    });
+    const home = await widgets.create(admin, { ...widget, name: "News", type: "home" }, pack());
+    const { id, revision } = await widgets.create(admin, widget, pack());
+    const tab = { name: "Places", url: "", profileIds: [], folder: "root" as const };
+    await expect(tabs.create(admin, { ...tab, widgetId: home.id, parameters: [] })).rejects.toThrow(
+      NotFoundError,
+    );
+    const made = await tabs.create(admin, { ...tab, widgetId: id, parameters: [] });
+    expect(await tabs.open(admin, made.id)).toEqual({ name: "Places", url: "", widgetId: id });
+    await expect(widgets.remove(admin, id)).rejects.toThrow(ConflictError);
+    await expect(widgets.save(admin, id, { ...widget, type: "home" }, revision)).rejects.toThrow(
+      ConflictError,
+    );
+    await tabs.remove(admin, made.id);
+    expect((await widgets.remove(admin, id)).id).toBe(id);
   });
 });

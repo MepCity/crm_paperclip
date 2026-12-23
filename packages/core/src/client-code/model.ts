@@ -22,6 +22,13 @@ export const CLIENT_CODE_LIMITS = {
   resourceVersions: 10,
   /** Different files the scripts of one page load together. */
   resourcesPerPage: 5,
+  widgets: 200,
+  /** The archive as it is sent, and what it may unpack to. */
+  widgetArchiveBytes: 25 * 1024 ** 2,
+  widgetBytes: 50 * 1024 ** 2,
+  widgetFiles: 500,
+  widgetVersions: 5,
+  widgetHosts: 10,
 } as const;
 
 export const SCRIPT_PAGES = ["create", "edit", "clone", "detail", "list"] as const;
@@ -114,6 +121,54 @@ export interface StaticResource extends ResourceInput {
   updatedBy: string;
   updatedAt: string;
 }
+
+export const WIDGET_KINDS = ["web_tab", "related_list", "button", "home"] as const;
+export type WidgetType = (typeof WIDGET_KINDS)[number];
+export const ON_RECORDS: readonly WidgetType[] = ["related_list", "button"];
+
+/** `https://host` or `https://*.host`, and http for this computer only. */
+const HOST =
+  /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$|^http:\/\/localhost(:\d{1,5})?$/;
+const isAddress = (text: string) => {
+  if (!/^https?:\/\//i.test(text) || !URL.canParse(text)) return false;
+  const url = new URL(text);
+  return !url.username && !url.password;
+};
+export const widgetInputSchema = z
+  .object({
+    name: z.string().trim().min(1, "required").max(100),
+    description: z.string().trim().max(1000),
+    type: z.enum(WIDGET_KINDS),
+    module: z.string().min(1, "required").max(100).nullable(),
+    hosting: z.enum(["internal", "external"]),
+    /** The first page: a path in the package, or a whole address. */
+    page: z.string().trim().min(1, "required").max(2000),
+    /** Addresses outside a packed widget may load from and send to. */
+    hosts: z
+      .array(z.string().trim().toLowerCase().regex(HOST, "invalid"))
+      .max(CLIENT_CODE_LIMITS.widgetHosts)
+      .default([]),
+  })
+  .refine(({ type, module }) => ON_RECORDS.includes(type) === (module !== null), {
+    path: ["module"],
+    message: "required",
+  })
+  .refine(({ hosting, page }) => hosting === "internal" || isAddress(page), {
+    path: ["page"],
+    message: "invalid",
+  });
+export type WidgetInput = z.infer<typeof widgetInputSchema>;
+export interface Widget extends WidgetInput {
+  id: string;
+  active: boolean;
+  version: number;
+  revision: number;
+  /** Names of the web tabs that show it. */
+  usedBy: string[];
+  updatedBy: string;
+  updatedAt: string;
+}
+export type OfferedWidget = Pick<Widget, "id" | "name" | "description" | "type">;
 
 export interface ClientScript extends ScriptInput {
   id: string;

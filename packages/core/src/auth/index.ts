@@ -288,6 +288,15 @@ export async function getSession(headers: Headers): Promise<Session | null> {
   };
 }
 
+/** Whose session this is; null once it has ended. For work that names a session without its cookie. */
+export async function sessionUserId(sessionId: string): Promise<string | null> {
+  const [row] = await getDb()
+    .select({ userId: schema.sessions.userId })
+    .from(schema.sessions)
+    .where(and(eq(schema.sessions.id, sessionId), gt(schema.sessions.expiresAt, new Date())));
+  return row?.userId ?? null;
+}
+
 export async function requireUser(headers: Headers): Promise<SessionUser> {
   const session = await getSession(headers);
   if (!session) throw new UnauthenticatedError();
