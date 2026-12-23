@@ -1,5 +1,6 @@
 import { listMembers } from "@crm/core";
 import { BlueprintRunner, BlueprintSetup } from "@crm/core/blueprints";
+import { isFunctionAdmin } from "@crm/core/functions";
 import { enabledKiosks } from "@crm/core/kiosks";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { requireActionPermission } from "@/lib/access/action-guard";
@@ -20,6 +21,7 @@ export const getBlueprintSetup = (): BlueprintSetup =>
         .filter((rule) => rule.module === module)
         .map(({ id }) => id),
     savedActions: (ctx, module) => getActionLibrary().choices(ctx, module),
+    isAdmin: isFunctionAdmin,
     kiosks: enabledKiosks,
   }));
 

@@ -105,6 +105,7 @@ export async function updateConnected(
   const ids =
     action.target === "current" ? [run.recordId] : await membersOf(orgId, place, action.module);
   const refused: string[] = [];
+  let locked = 0;
   let found = 0;
   for (const id of ids) {
     try {
@@ -118,9 +119,12 @@ export async function updateConnected(
     } catch (error) {
       if (!isAppError(error)) throw error;
       if (error.code === "not_found") continue;
+      if (error.code.startsWith("record_locked")) locked++;
       refused.push(error.message);
     }
   }
+  if (refused.length && locked === refused.length)
+    return { state: "failed", reason: "approval_lock", detail: `${locked}/${found}` };
   if (refused.length)
     return {
       state: "failed",

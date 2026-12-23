@@ -1,4 +1,13 @@
 import type { OrgContext } from "@crm/core";
+import {
+  cloneProfile,
+  createGroup,
+  createSharingRule,
+  listProfiles,
+  listRoles,
+  updateGroup,
+  updateProfile,
+} from "@crm/core/access";
 import type { HomeComponent } from "@crm/core/home-pages/model";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import type { Territory, TerritoryInput } from "@crm/core/records/territories";
@@ -224,5 +233,102 @@ describe("a record that only a territory opens", () => {
     const stranger = await createTestOrganization();
     expect((await territories(stranger.ctx).overview()).territories).toEqual([]);
     await expect(territories(stranger.ctx).remove(coast.id)).rejects.toThrow();
+  });
+
+  it("gives a manager of users who is no administrator nothing beyond their own rights", async () => {
+    const { ctx } = await createTestOrganization();
+    const service = territories(ctx);
+    await service.start("scratch");
+    await service.switchRules({ leadRules: true, dealRules: false });
+    const id = (await listProfiles(ctx)).find(({ kind }) => kind === "standard")?.id ?? "";
+    const clone = await cloneProfile(ctx, { sourceProfileId: id, name: "User manager" });
+    const { permissions } = clone;
+    permissions.admin.userManagement = true;
+    await updateProfile(ctx, { profileId: clone.id, permissions });
+    const delegate = (await addAccessTestMember(ctx, { profile: clone.id })).ctx;
+    const friend = (await addAccessTestMember(ctx)).ctx;
+    const mine = territories(delegate);
+    const answer = (work: Promise<unknown>) =>
+      work.then(
+        () => "allowed",
+        (error) => error.messageKey ?? String(error),
+      );
+    const secret = await getRecordService(ctx).create("Leads", {
+      ...{ Last_Name: "Secret", Company: "Port", City: "Izmir" },
+    });
+    const open = (who: OrgContext) => allowed(getRecordService(who).get("Leads", secret.id));
+
+    // Neither for themselves nor for a friend, whether as a member or as the manager.
+    for (const people of [
+      { memberIds: [delegate.userId] },
+      { memberIds: [friend.userId] },
+      { managerId: friend.userId },
+    ])
+      expect(await answer(mine.save(input(people)))).toBe("rightsBeyondOwn");
+    expect((await service.overview()).territories).toEqual([]);
+    // Without people a territory gives nothing, and its rule is only a rule.
+    const empty = await mine.save(input({}));
+    const coming = await answer(
+      mine.save(input({ memberIds: [friend.userId] }), { id: empty.id, revision: empty.revision }),
+    );
+    expect(coming).toBe("rightsBeyondOwn");
+
+    // In a territory of their own they may take others in, but not widen what it holds.
+    const own = await service.save(input({ memberIds: [delegate.userId] }), {
+      id: empty.id,
+      revision: empty.revision,
+    });
+    const both = [delegate.userId, friend.userId];
+    const shared = await mine.save(input({ memberIds: both }), {
+      id: own.id,
+      revision: own.revision,
+    });
+    expect(await open(friend)).toBe(true);
+    const wider = input({ memberIds: both, rules: input({}).rules });
+    wider.rules.Leads = null;
+    wider.rules.Accounts = {
+      rows: [{ field: "Account_Name", comparator: "equal", value: "Port" }],
+      pattern: "1",
+    } as never;
+    for (const change of [wider, input({ memberIds: both, permission: "read_write_delete" })])
+      expect(await answer(mine.save(change, { id: shared.id, revision: shared.revision }))).toBe(
+        "rightsBeyondOwn",
+      );
+    // Taking somebody out gives nobody anything.
+    expect(
+      await answer(
+        mine.save(input({ memberIds: [friend.userId] }), {
+          id: shared.id,
+          revision: shared.revision,
+        }),
+      ),
+    ).toBe("allowed");
+    expect(await answer(mine.switchRules({ leadRules: true, dealRules: true }))).toBe(
+      "rightsBeyondOwn",
+    );
+  });
+
+  it("counts the people of a territory when somebody puts it into a group", async () => {
+    const { ctx } = await createTestOrganization();
+    const service = territories(ctx);
+    await service.start("scratch");
+    const id = (await listProfiles(ctx)).find(({ kind }) => kind === "standard")?.id ?? "";
+    const clone = await cloneProfile(ctx, { sourceProfileId: id, name: "User manager" });
+    clone.permissions.admin.userManagement = true;
+    await updateProfile(ctx, { profileId: clone.id, permissions: clone.permissions });
+    const delegate = (await addAccessTestMember(ctx, { profile: clone.id })).ctx;
+    const territory = await service.save(input({ memberIds: [delegate.userId] }));
+    // Who joins this group reads the leads of the people at the top.
+    const top = (await listRoles(ctx)).find(({ parentRoleId }) => parentRoleId === null);
+    const group = await createGroup(ctx, { name: "Readers" });
+    await createSharingRule(ctx, {
+      ...{ name: "Top", module: "Leads" },
+      ...{ sourceKind: "role", sourceId: top?.id ?? "" },
+      ...{ targetKind: "group", targetId: group.id, level: "read" },
+    });
+    const join = (who: OrgContext) =>
+      updateGroup(who, { groupId: group.id, members: [{ kind: "territory", id: territory.id }] });
+    await expect(join(delegate)).rejects.toMatchObject({ messageKey: "rightsBeyondOwn" });
+    await join(ctx);
   });
 });

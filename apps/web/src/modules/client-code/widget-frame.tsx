@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { callAsPerson, fetchWidgetFrame } from "./api";
+import { widgetShell } from "./widget-shell";
 
 const TONES = ["info", "success", "warning", "danger"] as const;
 const HEIGHT = { least: 80, most: 2_000, first: 320 };
@@ -107,7 +108,12 @@ export function WidgetFrame({
   }, []);
   useEffect(() => () => cut(null), [cut]);
 
-  const connect = (frame: HTMLIFrameElement, address: string, internal: boolean) => {
+  const connect = (outer: HTMLIFrameElement, address: string, internal: boolean) => {
+    const frame = internal ? outer.contentDocument?.querySelector("iframe") : outer;
+    if (!frame) return cut("clientCode.widgets.moved");
+    // The page around a packed widget stays; the frame inside tells when it moves on.
+    if (internal && loads.current === 0)
+      frame.addEventListener("load", () => connect(outer, address, internal));
     // The frame went somewhere else: whatever is there now was not given this channel.
     if (++loads.current > 1) return cut("clientCode.widgets.moved");
     const { port1, port2 } = new MessageChannel();
@@ -188,6 +194,7 @@ export function WidgetFrame({
       </p>
     );
   const { name, address, sandbox, internal } = query.data;
+  const title = t("clientCode.widgets.frame", { name });
   if (ended)
     return (
       <Alert variant="warning" title={name}>
@@ -211,9 +218,10 @@ export function WidgetFrame({
       )}
       <iframe
         key={address}
-        title={t("clientCode.widgets.frame", { name })}
-        src={address}
-        sandbox={sandbox}
+        title={title}
+        {...(internal
+          ? { srcDoc: widgetShell(address, sandbox, title, language) }
+          : { src: address, sandbox })}
         referrerPolicy="no-referrer"
         allow=""
         loading="eager"

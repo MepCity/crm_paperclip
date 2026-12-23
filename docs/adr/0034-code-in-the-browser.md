@@ -105,7 +105,8 @@ session rules and allowed addresses of ADR 0037 hold here as for every other pag
 Each response carries `Content-Security-Policy: sandbox allow-scripts allow-forms` with the widget's
 own folder and the few lines of the interface as the only sources. So a widget page has no origin even when somebody opens its address in
 a tab of its own, and it reaches no other address of ours. Hosts outside must be listed by the
-administrator per widget; the list is empty at first.
+administrator per widget; the list is empty at first. The frame stands in a page of ours without
+scripts, whose policy lets it move within the widget's folder only (see "Open").
 
 **An outside address** is shown as in a web tab: with its own origin, which is not ours. On our own
 host name it loses that as well, and an address of this CRM is refused. The dialog says that whoever
@@ -140,8 +141,11 @@ more here. Ten versions are kept of a resource, five of a widget.
 ## Open
 
 - A widget or script can show what the person sees and a widget with a listed host can send it there.
-  A widget can also carry data out by moving its own frame to another address; browsers offer no
-  policy against that. Whoever installs a widget must trust its author with the records of whoever
-  opens it. A script has no such way.
+- **What a widget without a listed host can still carry out.** Its own policy does not limit where it
+  moves its frame. The policy of the page around it does (`frame-src`, tried in Chrome and Firefox),
+  so a packed widget stands in a small page of ours that allows the widget's folder only. Two ways
+  stay, for which browsers offer no policy: the browser may look up or connect to the *name* of a
+  refused address, and WebRTC connects past `connect-src`. So whoever installs a widget must trust
+  its author with the records of whoever opens it, and the dialog says so. A script has no such way.
 - A script can use much memory for up to 10 s. Current browsers end the worker; an older one may
   close the tab.

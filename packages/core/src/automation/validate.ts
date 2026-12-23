@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { type FieldErrors, ValidationError } from "../errors";
+import { clean, UnusableValueError } from "../functions/values";
 import type { FieldDefinition } from "../records/contract";
 import { validateCriteria } from "../records/fixture/query";
 import { acceptsFieldValue } from "../records/fixture/validation";
@@ -19,7 +20,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
-  if (result.success) return result.data;
+  if (result.success)
+    try {
+      return clean(result.data) as T;
+    } catch (error) {
+      if (!(error instanceof UnusableValueError)) throw error;
+      throw new ValidationError({ rule: ["invalid"] });
+    }
   const problems: Problems = {};
   for (const issue of result.error.issues) {
     const path = issue.path.join(".") || "rule";

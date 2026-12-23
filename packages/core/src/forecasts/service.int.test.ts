@@ -557,6 +557,27 @@ it("forecasts by territory: rows, what managers and members see, and the end of 
     code: "permission_denied",
   });
 
+  // Whoever does not see the territories of a deal does not read them here.
+  const [member] = await getDb()
+    .select()
+    .from(schema.memberAccess)
+    .where(eq(schema.memberAccess.organizationId, admin.orgId))
+    .then((rows) => rows.filter(({ userId }) => userId === one.userId));
+  const profile = await cloneProfile(admin, {
+    sourceProfileId: member?.profileId ?? "",
+    name: "No territories",
+  });
+  await setMemberAccess(admin, { userId: one.userId, profileId: profile.id });
+  const showTerritories = async (access: "hidden" | "read_only") => {
+    const profileId = profile.id;
+    const fields = [{ field: "Territories", access }];
+    await putFieldPermissions(admin, { profileId, module: "Deals", fields });
+  };
+  await showTerritories("hidden");
+  expect((await service.overview({ ...one, accessVersion: undefined })).forecasts).toEqual([]);
+  await showTerritories("read_only");
+  expect((await service.overview({ ...one, accessVersion: undefined })).forecasts).toHaveLength(1);
+
   // A target in one territory, answered by its manager only.
   const mine = userNode(memberOf(one.userId, north));
   await service.proposeTarget(one, id, 500, mine);
