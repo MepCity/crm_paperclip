@@ -139,5 +139,11 @@ export function removeModuleState(store: FixtureStore, module: string): void {
   store.blueprintRecords = without(store.blueprintRecords, (_one, key) =>
     key.startsWith(`${module}:`),
   );
+  store.locking = without(store.locking, (_one, name) => name === module);
+  store.locks = without(store.locks, (_one, key) =>
+    [...gone].some(
+      ([name, ids]) => key.startsWith(`${name}/`) && ids.has(key.slice(name.length + 1)),
+    ),
+  );
   store.customization = without(store.customization, (_one, name) => name === module);
 }

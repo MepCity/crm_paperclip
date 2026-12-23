@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { actorName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleRecordPath } from "@/lib/crm-paths";
@@ -119,7 +120,11 @@ export function AuditLogScreen({
           {history.entries.map((entry) => (
             <TableRow key={entry.id}>
               <TableCell>{formatDateTime(entry.occurredAt, format)}</TableCell>
-              <TableCell>{entry.actorName ?? t("access.auditLog.formerUser")}</TableCell>
+              <TableCell>
+                {entry.actorName
+                  ? actorName({ id: entry.actorId, name: entry.actorName }, t)
+                  : t("access.auditLog.formerUser")}
+              </TableCell>
               <TableCell>{t(`access.auditLog.actions.${entry.action}`)}</TableCell>
               <TableCell>{entityOf(entry)}</TableCell>
               <TableCell>

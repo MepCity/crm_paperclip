@@ -1,9 +1,37 @@
 import { systemOrgContext, withOrg } from "@crm/core";
+import type { PortalModules } from "@crm/core/portals";
+import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { and, eq, schema } from "@crm/db";
 import { exemptRoute } from "@/lib/access/route-permission";
 import { clearedCookie, getPortalAuth, portalHandler, portalJson } from "@/server/portals";
 
 export const dynamic = "force-dynamic";
+
+/** The changed names of the list values in the fields this kind of user may see. */
+async function valueNames(orgId: string, modules: Partial<PortalModules>) {
+  // A portal user is no member, so there is no access of one to read with.
+  const service = createFixtureRecordService(systemOrgContext(orgId), { system: true });
+  const names: Record<string, Record<string, Record<string, string>>> = {};
+  for (const [module, config] of Object.entries(modules)) {
+    if (!config?.enabled) continue;
+    const granted = new Set(config.fields.map(({ apiName }) => apiName));
+    const { fields } = await service.getModule(module);
+    names[module] = Object.fromEntries(
+      fields
+        .filter(({ apiName }) => granted.has(apiName))
+        .map(({ apiName, picklist = [] }) => [
+          apiName,
+          Object.fromEntries(
+            picklist
+              .filter(({ storedValue, displayValue }) => storedValue !== displayValue)
+              .map(({ storedValue, displayValue }) => [storedValue, displayValue]),
+          ),
+        ])
+        .filter(([, changed]) => Object.keys(changed as object).length),
+    );
+  }
+  return names;
+}
 
 export const GET = exemptRoute(
   "portal",
@@ -47,6 +75,7 @@ export const GET = exemptRoute(
     });
 
     return portalJson({
+      valueNames: await valueNames(p.orgId, details?.userType?.modules ?? {}),
       user: {
         email: p.email,
         name: p.displayName,

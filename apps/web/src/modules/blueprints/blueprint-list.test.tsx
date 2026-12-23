@@ -191,6 +191,7 @@ it("reports how records move through a blueprint", async () => {
         id: "a",
         name: "Flow a",
         module: "Leads",
+        field: "Lead_Status",
         enabled: true,
         entered: 7,
         active: 2,

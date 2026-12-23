@@ -1,5 +1,20 @@
 import { english, type MessageKey, type MessageValues } from "@/i18n/catalogs";
+import { optionTexts } from "@/i18n/name-translations";
 import type { UiLanguage } from "@/i18n/resolve-language";
+import type { PortalValueNames } from "./types";
+
+/** What a list value of a record is called: a changed name as typed, a built-in one translated. */
+export function portalValueText(
+  names: PortalValueNames | undefined,
+  language: UiLanguage,
+  module: string,
+  field: string,
+  value: string,
+): string {
+  const displayValue = names?.[module]?.[field]?.[value] ?? value;
+  const option = { storedValue: value, displayValue };
+  return optionTexts(null, language, module, field)?.(option) ?? displayValue;
+}
 
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 

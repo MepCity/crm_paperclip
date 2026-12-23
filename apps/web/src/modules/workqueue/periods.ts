@@ -1,4 +1,5 @@
 import { addDays, startOfZonedDay, zonedDay } from "@crm/core/format";
+import type { MessageKey } from "@/i18n/catalogs";
 
 /** The fixed choices of the activity period menu, in the order the reference lists them. */
 export const WORKQUEUE_PERIODS = [
@@ -13,6 +14,16 @@ export const WORKQUEUE_PERIODS = [
 ] as const;
 
 export type NamedWorkqueuePeriod = (typeof WORKQUEUE_PERIODS)[number];
+export const PERIOD_LABELS = {
+  "today-overdue": "modules.workqueue.todayOverdue",
+  today: "modules.workqueue.periods.today",
+  tomorrow: "modules.workqueue.periods.tomorrow",
+  overdue: "modules.workqueue.periods.overdue",
+  "this-week": "modules.workqueue.periods.thisWeek",
+  "next-week": "modules.workqueue.periods.nextWeek",
+  "this-month": "modules.workqueue.periods.thisMonth",
+  "next-month": "modules.workqueue.periods.nextMonth",
+} as const satisfies Record<NamedWorkqueuePeriod, MessageKey>;
 /** A named choice, or one day picked through "On a Specific Date" (`YYYY-MM-DD`). */
 export type WorkqueuePeriod = NamedWorkqueuePeriod | { date: string };
 

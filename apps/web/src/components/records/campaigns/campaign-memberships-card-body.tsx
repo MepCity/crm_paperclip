@@ -23,6 +23,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import { useDeleteRecords, useRecordList, useUpdateRecord, useViews } from "@/lib/api/client/hooks";
+import { useValueText } from "@/lib/api/client/value-text";
 import { useFormat } from "@/lib/format-context";
 
 const LIST_PAGE_SIZE = 100;
@@ -91,6 +92,8 @@ function EditStatusDialog({
   busy: boolean;
   error: string | null;
 }) {
+  const t = useUiTranslations();
+  const valueText = useValueText("Campaign_Members");
   const copy = useUtilityLabel();
   const titleId = useId();
   const [status, setStatus] = useState<string | null>(initial);
@@ -113,8 +116,11 @@ function EditStatusDialog({
             onChange={setStatus}
             disabled={busy}
             options={[
-              { value: null, label: "-None-" },
-              ...campaignMemberStatuses.map((value) => ({ value, label: value })),
+              { value: null, label: t("records.form.multiselectNone") },
+              ...campaignMemberStatuses.map((value) => ({
+                value,
+                label: valueText("Member_Status", value),
+              })),
             ]}
           />
           {error ? (
@@ -143,6 +149,8 @@ export function CampaignMembershipsCardBody({
 }: CampaignMembershipsCardBodyProps) {
   const copy = useUtilityLabel();
   const t = useUiTranslations();
+  const campaignText = useValueText("Campaigns");
+  const memberText = useValueText("Campaign_Members");
   const display = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
   const [page, setPage] = useState(1);
@@ -248,10 +256,10 @@ export function CampaignMembershipsCardBody({
                   ) : null}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2 text-text">
-                  {text(campaign?.fields.Status)}
+                  {campaignText("Status", campaign?.fields.Status)}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2 text-text">
-                  {text(campaign?.fields.Type)}
+                  {campaignText("Type", campaign?.fields.Type)}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2 text-text">
                   <FieldValueView
@@ -268,7 +276,7 @@ export function CampaignMembershipsCardBody({
                   />
                 </td>
                 <td className="whitespace-nowrap px-2 py-2 text-text">
-                  {text(row.fields.Member_Status)}
+                  {memberText("Member_Status", row.fields.Member_Status)}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2">
                   <button

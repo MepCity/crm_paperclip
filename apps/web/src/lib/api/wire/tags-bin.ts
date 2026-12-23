@@ -86,6 +86,7 @@ export function binRow(entry: RecycleBinEntry) {
     },
     Deleted_Time: entry.deletedAt,
     expires_at: entry.expiresAt,
+    related_count: entry.relatedCount ?? 0,
   };
 }
 

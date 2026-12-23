@@ -16,6 +16,8 @@ const ACTIONS: Partial<Record<HistoryEventKind, AuditAction>> = {
   note_added: "note_added",
   attachment_added: "attachment_added",
   attachment_deleted: "attachment_deleted",
+  record_locked: "locked",
+  record_unlocked: "unlocked",
 };
 
 export interface RecordAuditEvent {

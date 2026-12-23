@@ -185,3 +185,29 @@ export async function mapTestFields(
     [command.type],
   );
 }
+
+/** Gives an option another name the way the settings do; its stored value stays. */
+export async function renameTestOption(
+  ctx: OrgContext,
+  module: string,
+  apiName: string,
+  storedValue: string,
+  displayValue: string,
+): Promise<void> {
+  const { fields, revision } = await createFixtureRecordService(ctx).getModuleProjection(module);
+  const field = fields.find((candidate) => candidate.apiName === apiName);
+  const command = {
+    type: "field.patch",
+    fieldId: field?.id ?? "",
+    properties: {
+      picklist: (field?.picklist ?? []).map((option) =>
+        option.storedValue === storedValue ? { ...option, displayValue } : option,
+      ),
+    },
+  } as const;
+  await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+    module,
+    { expectedRevision: revision, command },
+    [command.type],
+  );
+}

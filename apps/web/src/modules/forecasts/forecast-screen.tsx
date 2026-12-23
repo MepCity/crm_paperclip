@@ -472,7 +472,14 @@ function Deals({
                   {shows("Owner") && (
                     <td className="px-3 py-2">{deal.ownerName ?? t("forecasts.former")}</td>
                   )}
-                  {shows("Stage") && <td className="px-3 py-2">{deal.stage}</td>}
+                  {shows("Stage") && (
+                    <td className="px-3 py-2">
+                      {adapter.getPicklistOptionLabel("Deals", "Stage", {
+                        storedValue: deal.stageValue,
+                        displayValue: deal.stage,
+                      })}
+                    </td>
+                  )}
                   {shows("Closing_Date") && (
                     <td className="px-3 py-2">{formatDate(deal.closingDate, format)}</td>
                   )}

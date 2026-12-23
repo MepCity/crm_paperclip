@@ -5,6 +5,7 @@ import "./record-input.css";
 
 import { type ReactNode, useId, useState } from "react";
 import { Button, ListBox, type Selection } from "react-aria-components";
+import { useUiTranslations } from "@/i18n/client-provider";
 import { Icons } from "./icon";
 import { Popover, PopoverTrigger } from "./popover";
 import { TextField } from "./text-field";
@@ -72,7 +73,7 @@ export function SearchableSelect<T extends object>({
   selectedKey,
   onSelect,
   searchLabel,
-  searchPlaceholder = "Search",
+  searchPlaceholder,
   panelTitle,
   offset,
   className,
@@ -82,6 +83,7 @@ export function SearchableSelect<T extends object>({
   searchClassName,
   listClassName,
 }: SearchableSelectProps<T>) {
+  const t = useUiTranslations();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const labelId = useId();
@@ -142,13 +144,13 @@ export function SearchableSelect<T extends object>({
               variant="filter-search"
               size="fill"
               label={searchLabel}
-              placeholder={searchPlaceholder}
+              placeholder={searchPlaceholder ?? t("common.actions.search")}
               value={query}
               onChange={setQuery}
             />
           </div>
           <ListBox
-            aria-label={`${label} options`}
+            aria-label={t("common.optionsOf", { label })}
             selectionMode="single"
             items={visible}
             selectedKeys={

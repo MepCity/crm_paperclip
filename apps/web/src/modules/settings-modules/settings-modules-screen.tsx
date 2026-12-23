@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { accessName } from "@/i18n/access-names";
 import { english, type MessageKey, translator } from "@/i18n/catalogs";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -71,6 +72,7 @@ export function SettingsModulesScreen({
   const [renaming, setRenaming] = useState<string | null>(null);
 
   const builtIn = translator(useUiLanguage());
+  const listed = (label: string) => display.getNamedLabel(copy(label));
   const rows = modules.map((row) => ({
     ...row,
     // The module keeps its built-in name beside the one the organization gave it.
@@ -78,8 +80,8 @@ export function SettingsModulesScreen({
       ? builtIn(`metadata.modules.${row.apiName}.plural` as MessageKey)
       : row.made
         ? row.label
-        : copy(row.label),
-    name: row.editor ? display.getModulePlural(row.apiName, row.label) : copy(row.label),
+        : listed(row.label),
+    name: row.editor ? display.getModulePlural(row.editor.module, row.label) : listed(row.label),
   }));
   const q = foldCase(query.trim());
   const shown = rows.filter(
@@ -212,7 +214,9 @@ export function SettingsModulesScreen({
                     <td className="px-4 py-4">{r.original}</td>
                     <td className="px-4 py-4 text-accent-blue">1 {copy("Teamspace")}</td>
                     <td className="px-4 py-4">
-                      {r.made ? r.made.profiles.join(", ") : copy("All Profiles")}
+                      {r.made
+                        ? r.made.profiles.map((name) => accessName(name, t)).join(", ")
+                        : copy("All Profiles")}
                     </td>
                     <td className="px-4 py-4">
                       {r.lastModifiedAt ? (
@@ -245,7 +249,7 @@ export function SettingsModulesScreen({
                             type="button"
                             role="switch"
                             aria-checked
-                            aria-label={`${r.name} status`}
+                            aria-label={t("settings.moduleStatus", { name: r.name })}
                             disabled
                             title={t("settings.moduleNames.fixed")}
                             className="relative inline-flex h-5 w-9 rounded-full bg-success opacity-60"

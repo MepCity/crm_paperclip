@@ -168,16 +168,19 @@ describe("Accounts export and references", () => {
     });
     expect(excluded.records.map((r) => r.id)).not.toContain(contact.id);
     await service.delete("Accounts", [account.id]);
-    expect((await service.get("Contacts", contact.id)).fields.Account_Name).toBeNull();
+    // Its contacts are deleted with it; an account under it stays without a parent.
+    for (const { id } of [contact, second])
+      await expect(service.get("Contacts", id)).rejects.toBeInstanceOf(NotFoundError);
+    expect((await service.get("Accounts", child.id)).fields.Parent_Account).toBeNull();
     expect(
       (
-        await service.list("Contacts", {
-          viewId: "all-contacts",
+        await service.list("Accounts", {
+          viewId: "all-accounts",
           page: 1,
           perPage: 100,
-          filters: { field: "id", comparator: "equal", value: contact.id },
+          filters: { field: "id", comparator: "equal", value: child.id },
         })
-      ).records[0]?.fields.Account_Name,
+      ).records[0]?.fields.Parent_Account,
     ).toBeNull();
   });
   it("seeds repeatable two-level groups, multi-contact accounts and an empty account", async () => {

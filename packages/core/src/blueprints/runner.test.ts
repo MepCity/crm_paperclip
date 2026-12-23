@@ -502,3 +502,74 @@ it("keeps to the validation and layout rules of the module", async () => {
     state: { value: "Contacted" },
   });
 });
+
+describe("a locked record in a process", () => {
+  const lock = (
+    exemptProfiles: string[] = [],
+    restrictedActions: "edit"[] | "delete"[] = ["edit"],
+  ) =>
+    system(admin).locking.configure("Leads", {
+      manual: false,
+      automatic: true,
+      rules: [
+        { name: "Berlin", criteria: { field: "City", comparator: "equal", value: "Berlin" } },
+      ],
+      exemptProfiles,
+      restrictedActions,
+      // Even an open state field is only changed by whoever may edit the record.
+      editableFields: ["Lead_Status"],
+    });
+
+  it("stands still for everybody the lock binds, and can be locked by a step", async () => {
+    await start();
+    const { id } = await lead();
+    const { id: other } = await lead();
+    const body = await form("rep", id, "call");
+    await lock();
+    await system(admin).update("Leads", id, { City: "Berlin" });
+    expect((await runner.status(as("rep"), "Leads", id))?.transitions).toEqual([]);
+    expect((await runner.waiting(as("rep"))).map(({ recordId }) => recordId)).toEqual([other]);
+    await expect(runner.take(as("rep"), body)).rejects.toMatchObject({ code: "record_locked" });
+    expect((await stored(id)).Lead_Status).toBeNull();
+
+    await lock(["p"]);
+    await take("rep", id, "call");
+    expect(await stored(id)).toMatchObject({ Lead_Status: "Contacted", Locked__s: true });
+    await lock([], ["delete"]);
+    expect(await take("rep", id, "qualify")).toBeNull();
+  });
+});
+
+it("keeps the process of a related record that is deleted and restored with its parent", async () => {
+  const definition = testDefinition([
+    testTransition("propose", ["Qualification"], "Proposal/Price Quote"),
+  ]);
+  const { id: blueprintId, revision } = await setup.create(admin, {
+    name: "Deals",
+    description: "",
+    module: "Deals",
+    field: "Stage",
+    criteria: null,
+    continuous: false,
+  });
+  await setup.publish(admin, blueprintId, revision, {
+    head: { name: "Deals", description: "" },
+    definition,
+  });
+  const service = system(admin);
+  const account = await service.create("Accounts", { Account_Name: "Parent" });
+  const deal = await service.create("Deals", {
+    Deal_Name: "Deal",
+    Account_Name: { module: "Accounts", id: account.id },
+    Stage: "Qualification",
+    Closing_Date: "2027-01-31",
+  });
+  const names = async () =>
+    (await runner.status(admin, "Deals", deal.id))?.transitions.map(({ name }) => name);
+  expect(await names()).toEqual(["propose"]);
+  await service.delete("Accounts", [account.id]);
+  expect(await runner.waiting(admin, "all")).toEqual([]);
+  const [entry] = (await service.recycleBin.list()).entries;
+  await service.recycleBin.restore([entry?.id ?? ""]);
+  expect(await names()).toEqual(["propose"]);
+});

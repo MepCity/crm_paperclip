@@ -5,7 +5,7 @@ import {
   type WebformField,
   type WebformModule,
 } from "@crm/core";
-import { optionTexts, translatedField } from "@/i18n/name-translations";
+import { namedOptions, translatedField } from "@/i18n/name-translations";
 import type { UiLanguage } from "@/i18n/resolve-language";
 import { shownTranslations } from "@/server/translations/names";
 
@@ -32,17 +32,9 @@ export async function publicFormFields(
           : undefined;
       return label === undefined ? field : { ...field, label };
     }),
-    eligibleFields: eligible.map((field) => {
-      const textFor = field.picklistOptions && optionTexts(names, language, module, field.apiName);
-      return textFor
-        ? {
-            ...field,
-            picklistOptions: field.picklistOptions?.map((option) => ({
-              ...option,
-              displayValue: textFor(option) ?? option.displayValue,
-            })),
-          }
-        : field;
-    }),
+    eligibleFields: eligible.map((field) => ({
+      ...field,
+      picklistOptions: namedOptions(names, language, module, field.apiName, field.picklistOptions),
+    })),
   };
 }

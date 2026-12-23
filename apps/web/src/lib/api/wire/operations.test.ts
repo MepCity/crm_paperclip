@@ -355,6 +355,7 @@ describe("wire operations", () => {
       [operations.update, { data }],
       [operations.massUpdate, { data, ids: ["missing"] }],
       [operations.massDelete, { ids: ["missing"] }],
+      [operations.deletePreview, { ids: ["missing"] }],
       [operations.changeOwner, { ids: ["missing"], owner: { id: "wire-user" } }],
       [operations.merge, { masterId: "missing", duplicateIds: ["other"], values: {} }],
       [operations.duplicateGroups, { fields: ["Last_Name"] }],

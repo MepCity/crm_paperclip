@@ -107,6 +107,7 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "POST /crm/v2.2/{module}": record("create"),
   "PUT /crm/v2.2/{module}/{recordId}": record("edit"),
   "DELETE /crm/v2.2/{module}/{recordId}": record("delete"),
+  "POST /crm/v2.2/{module}/actions/delete_preview": record("delete"),
   "POST /crm/v2.2/{module}/actions/mass_delete": tool("massDelete", "delete"),
   "POST /crm/v2.2/{module}/actions/mass_update": tool("massUpdate", "edit"),
   "POST /crm/v2.2/{module}/actions/change_owner": tool("changeOwner", "edit"),

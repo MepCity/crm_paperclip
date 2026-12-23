@@ -81,6 +81,8 @@ export interface BuildParentActivityCategoriesInput {
   formatDate: (iso: string) => string;
   formatDateTime: (iso: string) => string;
   ownerName: (owner: FieldValue | undefined) => string | null;
+  /** What a picklist value is called. */
+  fieldValue?: (kind: ActivityKind, apiName: string, value: string) => string;
   fieldLabel?: (kind: ActivityKind, apiName: string) => string;
 }
 
@@ -142,20 +144,24 @@ function detailPairs(
 ): { label: string; value: string }[] {
   const label = (apiName: string) =>
     input.fieldLabel?.(kind, apiName) ?? apiName.replace(/_/g, " ");
+  const shown = (apiName: string) => {
+    const value = text(record.fields[apiName]);
+    return value && (input.fieldValue?.(kind, apiName, value) ?? value);
+  };
   const pairs: [string, string | null][] = [];
   if (kind === "task") {
     if (variant === "open") {
-      pairs.push([label("Status"), text(record.fields.Status)]);
-      pairs.push([label("Priority"), text(record.fields.Priority)]);
+      pairs.push([label("Status"), shown("Status")]);
+      pairs.push([label("Priority"), shown("Priority")]);
     } else {
       const closed = text(record.fields.Closed_Time);
       pairs.push([label("Closed_Time"), closed ? input.formatDateTime(closed) : null]);
     }
   } else if (kind === "appointment") {
     pairs.push([label("Service_Name"), text(record.fields.Service_Name)]);
-    pairs.push([label("Status"), text(record.fields.Status)]);
+    pairs.push([label("Status"), shown("Status")]);
   } else if (kind === "call") {
-    pairs.push([label("Call_Type"), text(record.fields.Call_Type)]);
+    pairs.push([label("Call_Type"), shown("Call_Type")]);
   }
   return pairs.flatMap(([l, v]) => (v ? [{ label: l, value: v }] : []));
 }

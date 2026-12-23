@@ -315,6 +315,35 @@ and may not be manufactured in the reference.
 | A1 | I | §4 locators are our paths; ADR 0004 envelopes, paging and errors apply. |
 | S1 | G | Fixture adapter only until ADR 0002; no DDL, migration or scheduler. |
 
+## Related records (2026-12-23)
+
+Deleting an account in the reference was measured: its contacts, deals, quotes, sales orders,
+invoices and cases go with it. Its public list of defaults names the other modules. A record takes
+along, and restoring it brings back:
+
+| Deleted record | Related records |
+| --- | --- |
+| Account | Activities, contacts, deals, quotes, sales orders, invoices, cases |
+| Deal | Activities, cases |
+| Campaign | Activities, child campaigns, campaign members |
+| Product | Activities, solutions, cases |
+| Lead, contact | Activities, campaign members; a contact also its deal roles |
+| Case, vendor, quote, order, invoice | Activities |
+| Any of them | Notes and attachments |
+
+| Question | Decision |
+| --- | --- |
+| Depth | The whole tree: an account's deal takes its cases along, and a case its tasks. Any other lookup is only a link: the deals of a deleted contact and the orders of a deleted quote stay, show nothing there, and show it again after a restore. Child accounts stay (guess: the public list names child campaigns but not child accounts). |
+| Rights | Every related record needs what deleting it directly needs. One that the member may not see or delete refuses the whole delete; the message says so without a name or a number (guess: the careful option). |
+| Lock, approval | A related record that is locked or awaits approval refuses the whole delete. The locked one is named. |
+| Size | At most 10,000 related records in one delete, refused before anything changes; the reference works through more than 1,000 in the background (its count of what one delete may take is unknown). Up to 500 records per mass delete. |
+| Mass delete | One entry in the bin per chosen record. A related record two of them share goes with the first; a chosen record that another one takes along has no entry of its own. |
+| One write | The whole tree is one commit of the record store (ADR 0020), so a crash leaves all of it or none. A related record that arrives between the check and the write stops the delete with "the data changed". |
+| Rules | Each deleted record starts the delete rules and webhooks of its own module once, as for activities before. |
+| Stock | Deleting an order never changed stock (ADR 0022 §6); neither does deleting it with its account. |
+| History | `record_deleted` and `record_restored` per record, all under one operation. |
+| Restore | The entry brings back exactly the records of its deletion, with links, tags and files. A record deleted earlier keeps its own entry and waits while its parent is in the bin; once the parent is gone for good it can return without it. A link to a deleted record never blocks a restore. |
+
 ## Consequences and future verification
 
 Recovery requires retaining otherwise inaccessible content and coordinating the

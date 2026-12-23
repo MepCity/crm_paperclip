@@ -1,0 +1,12 @@
+{
+  "user": "Kullanıcılar",
+  "group": "Gruplar",
+  "role": "Roller",
+  "profile": "Profiller",
+  "none": "--Yok--",
+  "nobody": "Hiç kimse",
+  "userCount": "{count} kullanıcı",
+  "groupCount": "{count} grup",
+  "roleCount": "{count} rol",
+  "profileCount": "{count} profil"
+}

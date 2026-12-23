@@ -5,6 +5,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { FilterPanel, type FilterPanelProps } from "./filter-panel";
 
+vi.mock("@/lib/api/client/value-text", () => ({
+  useValueText: () => (_field: string, value: unknown) => (typeof value === "string" ? value : ""),
+}));
+
 afterEach(cleanup);
 
 const props: FilterPanelProps = {

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { getDb, getSession, handleAuthRequest } from "@crm/core";
+import { mapTestFields, renameTestOption } from "@crm/core/customization/test-fields";
 import { InMemoryJobQueue } from "@crm/core/jobs";
 import {
   createPortalAdminService,
@@ -58,6 +59,7 @@ function params(file: string, slug: string): Record<string, unknown> {
   return out;
 }
 
+const option = (storedValue: string, displayValue: string) => ({ storedValue, displayValue });
 const routes = walk(appDir);
 const isPortalRoute = (file: string) => urlPath(file).startsWith("/api/portal/");
 const isPublicRoute = (source: string) => /exemptRoute\(\s*"public"/.test(source);
@@ -298,7 +300,7 @@ describe("portal routes over HTTP (ADR 0019a §1.4, §1.7, §2.2)", () => {
 });
 
 describe("portal data routes over HTTP (ADR 0019a §3–§4, §1.7, §2.5)", () => {
-  async function dataFixture() {
+  async function dataFixture(lists: readonly string[] = []) {
     const { ctx } = await createTestOrganization();
     const mailer = createQueuedPortalMailer({
       queue: new InMemoryJobQueue(createPortalMailJobCatalog()),
@@ -324,6 +326,7 @@ describe("portal data routes over HTTP (ADR 0019a §3–§4, §1.7, §2.5)", () 
           actions: { view: true, create: true },
           fields: [
             { apiName: "Subject", mode: "edit" },
+            ...lists.map((apiName) => ({ apiName, mode: "edit" as const })),
             { apiName: "Related_To", mode: "read" },
           ],
         },
@@ -356,12 +359,19 @@ describe("portal data routes over HTTP (ADR 0019a §3–§4, §1.7, §2.5)", () 
       headers: Record<string, string> = {},
     ) => {
       const segments = path.split("?")[0]?.split("/") ?? [];
-      const [module, id, related] = segments;
-      const file = related
-        ? "records/[module]/[id]/[related]"
-        : id
-          ? "records/[module]/[id]"
-          : "records/[module]";
+      const [first, id, related] = segments;
+      const forms = first === "forms";
+      const own = first === "me";
+      const module = forms ? id : first;
+      const file = own
+        ? "me"
+        : forms
+          ? "forms/[module]"
+          : related
+            ? "records/[module]/[id]/[related]"
+            : id
+              ? "records/[module]/[id]"
+              : "records/[module]";
       const mod = (await import(join(appDir, `api/portal/[slug]/${file}/route.ts`))) as Record<
         string,
         Handler
@@ -369,7 +379,7 @@ describe("portal data routes over HTTP (ADR 0019a §3–§4, §1.7, §2.5)", () 
       const handler = mod[method];
       if (!handler) throw new Error(`no ${method} on ${file}`);
       return handler(
-        new Request(`${APP_URL}/api/portal/${slug}/records/${path}`, {
+        new Request(`${APP_URL}/api/portal/${slug}/${forms || own ? "" : "records/"}${path}`, {
           method,
           headers: {
             cookie,
@@ -444,6 +454,48 @@ describe("portal data routes over HTTP (ADR 0019a §3–§4, §1.7, §2.5)", () 
       }),
     );
     expect(new Set(texts)).toEqual(new Set([JSON.stringify(PORTAL_NOT_FOUND_BODY)]));
+  });
+
+  it("names the options of dependent lists in the language and takes the stored value", async () => {
+    const env = await dataFixture(["Type", "Priority"]);
+    const values = { Problem: ["High", "Low"], Question: ["Medium"] };
+    await mapTestFields(env.ctx, "Cases", ["Type", "Priority"], values);
+    await renameTestOption(env.ctx, "Cases", "Priority", "Low", "Acelesi yok");
+    // The names of changed values, for the lists and pages of records.
+    const me = await env.call("GET", "me");
+    expect(me.status).toBe(200);
+    expect(await me.json()).toMatchObject({
+      valueNames: { Cases: { Priority: { Low: "Acelesi yok" } } },
+    });
+    const lists = async (language: string) => {
+      const response = await env.call("GET", "forms/Cases", undefined, {
+        "accept-language": language,
+      });
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { fields: unknown[] }).fields;
+    };
+    expect(await lists("tr")).toMatchObject([
+      { apiName: "Type", options: expect.arrayContaining([option("Problem", "Sorun")]) },
+      {
+        apiName: "Priority",
+        dependsOn: { parent: "Type", values },
+        options: expect.arrayContaining([
+          option("High", "Yüksek"),
+          option("Medium", "Orta"),
+          option("Low", "Acelesi yok"),
+        ]),
+      },
+    ]);
+    expect(await lists("en")).toMatchObject([
+      { options: expect.arrayContaining([option("Problem", "Problem")]) },
+      { options: expect.arrayContaining([option("High", "High"), option("Low", "Acelesi yok")]) },
+    ]);
+    const send = (Priority: string) =>
+      env.call("POST", "Cases", { Subject: "Yazıcı", Type: "Problem", Priority });
+    expect((await send("Medium")).status).toBe(422);
+    const created = await send("High");
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ data: { fields: { Priority: "High" } } });
   });
 
   it("CSRF on writes, 401 without a session, 429 over the per-session limit", async () => {

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/table";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -167,7 +168,9 @@ function Designs({
       (!wanted || designName(t, item).toLocaleLowerCase("tr").includes(wanted)),
   );
   const modules = [...new Set(designs.map((item) => item.module))];
-  const profileNames = new Map(profiles.map((profile) => [profile.id, profile.name]));
+  const profileNames = new Map(
+    profiles.map((profile) => [profile.id, accessName(profile.name, t)]),
+  );
 
   const importFile = async (chosen: File) => {
     const read = fromFile(await chosen.text());

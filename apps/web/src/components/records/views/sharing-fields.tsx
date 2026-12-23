@@ -4,6 +4,7 @@ import type { ViewSharing } from "@crm/core/records";
 import { useQuery } from "@tanstack/react-query";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { RadioGroup } from "@/components/ui/radio-group";
+import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 
@@ -55,7 +56,7 @@ export function SharingFields({
           <MultiSelect
             label={t("common.customViews.roles")}
             placeholder={t("common.customViews.chooseRoles")}
-            options={choices(subjects.data?.roles)}
+            options={choices(accessNames(subjects.data?.roles ?? [], t))}
             value={sharing.roleIds}
             onChange={(roleIds) => onChange({ ...sharing, roleIds })}
           />

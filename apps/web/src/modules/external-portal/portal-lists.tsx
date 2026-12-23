@@ -11,6 +11,8 @@ import {
 import { useEffect, useState } from "react";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { fetchPortalLists } from "./portal-client";
+import { usePortal } from "./portal-context";
+import { portalValueText } from "./portal-messages";
 
 export type PortalValues = Record<string, string | readonly string[]>;
 
@@ -57,6 +59,7 @@ export const chosenValue = (value: string | readonly string[] | undefined) =>
   !value?.length || value === NO_CHOICE ? null : value;
 
 export function PortalListInput({
+  module,
   id,
   testId,
   list,
@@ -64,6 +67,7 @@ export function PortalListInput({
   values,
   onChange,
 }: {
+  module: string;
   id: string;
   testId: string;
   list: PortalListField;
@@ -72,6 +76,8 @@ export function PortalListInput({
   onChange: (values: PortalValues) => void;
 }) {
   const t = useUiTranslations();
+  const language = useUiLanguage();
+  const { session } = usePortal();
   const { apiName, several } = list;
   const options =
     offeredOptions(
@@ -84,6 +90,9 @@ export function PortalListInput({
   const shown = several ? [value || []].flat() : value || (none ? NO_CHOICE : "");
   // A stored value the form no longer offers is shown until the visitor changes it.
   const extra = [shown].flat().filter((one) => one && !options.some((o) => o.storedValue === one));
+  const nameOf = (one: string) =>
+    list.options.find(({ storedValue }) => storedValue === one)?.displayValue ??
+    portalValueText(session?.valueNames, language, module, apiName, one);
   return (
     <select
       id={id}
@@ -107,7 +116,7 @@ export function PortalListInput({
       {!several && !none && <option value="">{t("publicPages.webform.selectPlaceholder")}</option>}
       {extra.map((one) => (
         <option key={one} value={one}>
-          {one}
+          {nameOf(one)}
         </option>
       ))}
       {options.map((option) => (

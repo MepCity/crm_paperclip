@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
+import { accessNames } from "@/i18n/access-names";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
@@ -180,10 +181,10 @@ export function GroupsScreen({ orgSlug }: { orgSlug: string }) {
   const load = useCallback(
     async (): Promise<Directory> => ({
       groups: await api.listGroups(),
-      roles: await api.listRoles(),
+      roles: accessNames(await api.listRoles(), t),
       members: await api.listMembers(),
     }),
-    [api],
+    [api, t],
   );
   const [state, reload] = useLoad(load);
   const [deleteError, setDeleteError] = useState<string | null>(null);

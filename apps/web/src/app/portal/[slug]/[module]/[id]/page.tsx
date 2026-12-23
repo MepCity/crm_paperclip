@@ -21,6 +21,7 @@ import {
   portalErrorMessage,
   portalFieldLabel,
   portalModuleLabel,
+  portalValueText,
 } from "@/modules/external-portal/portal-messages";
 import { PortalNotFound } from "@/modules/external-portal/portal-not-found";
 import type { PortalModule } from "@/modules/external-portal/types";
@@ -151,6 +152,10 @@ export default function PortalRecordDetailPage() {
   };
 
   const fieldKeys = Object.keys(record);
+  const shownValue = (field: string, value: unknown) =>
+    typeof value === "string"
+      ? portalValueText(session?.valueNames, language, moduleParam, field, value)
+      : String(value);
 
   return (
     <div className="space-y-6" data-testid={`portal-record-detail-${moduleParam}`}>
@@ -244,7 +249,7 @@ export default function PortalRecordDetailPage() {
                         {portalFieldLabel(key, t, language)}
                       </div>
                       <div className="mt-1 text-xs text-[var(--color-text)]">
-                        {String(record[key] ?? "—")}
+                        {shownValue(key, record[key] ?? "—")}
                       </div>
                     </div>
                   );
@@ -260,6 +265,7 @@ export default function PortalRecordDetailPage() {
                     </label>
                     {lists && list ? (
                       <PortalListInput
+                        module={moduleParam}
                         id={`field-${key}`}
                         testId={`portal-input-${key}`}
                         list={list}
@@ -311,7 +317,7 @@ export default function PortalRecordDetailPage() {
                         )}
                       </Link>
                     ) : (
-                      <span>{String(val)}</span>
+                      <span>{shownValue(key, val)}</span>
                     )}
                   </div>
                 </div>

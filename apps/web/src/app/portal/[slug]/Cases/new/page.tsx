@@ -166,6 +166,7 @@ export default function PortalNewCasePage() {
                   {portalFieldLabel(list.apiName, t, language)}
                 </label>
                 <PortalListInput
+                  module="Cases"
                   id={id}
                   testId={`portal-${id}`}
                   list={list}

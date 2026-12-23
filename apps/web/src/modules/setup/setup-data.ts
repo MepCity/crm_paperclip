@@ -139,7 +139,10 @@ export const setupCategories: readonly SetupCategory[] = [
         href: (slug) => `/crm/${slug}/settings/canvas`,
         badge: "sparkles",
       },
-      { id: "customize-home-page", disabled: true },
+      {
+        id: "customize-home-page",
+        href: (slug) => `/crm/${slug}/settings/home-customization`,
+      },
       {
         id: "translations",
         href: (slug) => `/crm/${slug}/settings/translation-settings`,
@@ -148,7 +151,11 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "templates",
         href: (slug) => `/crm/${slug}/settings/templates?type=email`,
       },
-      { id: "teamspace", disabled: true, badge: "sparkles" },
+      {
+        id: "teamspace",
+        href: (slug) => `/crm/${slug}/settings/teamspace`,
+        badge: "sparkles",
+      },
     ],
   },
   {
@@ -201,7 +208,7 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "commandcenter",
         href: (slug) => `/crm/${slug}/settings/commandcenter/journey-builder`,
       },
-      { id: "segmentation", disabled: true },
+      { id: "segmentation", href: (slug) => `/crm/${slug}/settings/segmentation` },
     ],
   },
   {
@@ -253,15 +260,15 @@ export const setupCategories: readonly SetupCategory[] = [
     icon: Code2,
     items: [
       { id: "ai-agents", disabled: true, badge: "sparkles" },
-      { id: "apis-sdks", disabled: true },
-      { id: "connections", disabled: true },
-      { id: "variables", disabled: true },
+      { id: "apis-sdks", href: (slug) => `/crm/${slug}/settings/api` },
+      { id: "connections", href: (slug) => `/crm/${slug}/settings/connections` },
+      { id: "variables", href: (slug) => `/crm/${slug}/settings/crmvariables` },
       { id: "circuits", disabled: true },
       { id: "functions", href: (slug) => `/crm/${slug}/settings/functions` },
       { id: "widgets", disabled: true },
       { id: "data-model", disabled: true },
       { id: "ui-builder", disabled: true },
-      { id: "queries", disabled: true },
+      { id: "queries", href: (slug) => `/crm/${slug}/settings/queries` },
       { id: "client-script", disabled: true },
       { id: "cloud-solutions", disabled: true },
     ],

@@ -156,5 +156,7 @@
   "messagesTab": "Mesajlar",
   "linksTab": "Bağlantılar",
   "noSearchResults": "Aramanızla eşleşen sonuç yok. Farklı arama ölçütleri deneyin.",
-  "tryNewSearch": "Yeni arama yap"
+  "tryNewSearch": "Yeni arama yap",
+  "owner": "Sahip",
+  "member": "Üye"
 }

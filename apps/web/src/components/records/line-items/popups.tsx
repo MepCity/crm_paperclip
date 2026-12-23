@@ -7,6 +7,7 @@ import { Button as AriaButton } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
 import { currencySymbol } from "@/lib/records/record-format";
@@ -212,6 +213,7 @@ function TaxChoices({
   setDraft: (next: readonly string[]) => void;
 }) {
   const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
   const allowed = useProductTaxes(product?.id, taxes);
   const perLine = product !== undefined;
   if (state === "failed")
@@ -227,6 +229,11 @@ function TaxChoices({
   ]
     .filter((tax) => !perLine || allowed?.includes(tax.name) || selected.includes(tax.name))
     .map((tax) => ({ ...tax, percentage: rates?.[tax.name] ?? tax.percentage }));
+  const taxText = (tax: TaxDefinition) =>
+    display.getPicklistOptionLabel("Products", "Tax", {
+      storedValue: tax.name,
+      displayValue: taxLabel(tax),
+    });
   if (offered.length === 0)
     return (
       <p className="line-items__menu-note">
@@ -249,7 +256,7 @@ function TaxChoices({
                 )
               }
             />
-            {taxLabel(tax)}
+            {taxText(tax)}
           </label>
         </li>
       ))}

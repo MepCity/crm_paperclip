@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/table";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "./api";
 import { errorText, HelpText, Screen, useLoad } from "./shared";
@@ -116,7 +117,7 @@ export function RoleFormDialog({
                 onSelectionChange={(key) => setParent(String(key))}
                 isRequired
               >
-                {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+                {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
               </Select>
             )}
             <Checkbox
@@ -164,8 +165,8 @@ function TreeNode({
             className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface text-xs leading-none text-text-muted"
             aria-label={
               open
-                ? t("access.roles.collapse", { name: node.name })
-                : t("access.roles.expand", { name: node.name })
+                ? t("access.roles.collapse", { name: accessName(node.name, t) })
+                : t("access.roles.expand", { name: accessName(node.name, t) })
             }
             aria-expanded={open}
             onClick={() => toggle(node.id)}
@@ -173,7 +174,7 @@ function TreeNode({
             {open ? "–" : "+"}
           </button>
         ) : null}
-        <Link href={`/crm/${orgSlug}/settings/roles/${node.id}`}>{node.name}</Link>
+        <Link href={`/crm/${orgSlug}/settings/roles/${node.id}`}>{accessName(node.name, t)}</Link>
       </div>
       {open && children.length > 0 ? (
         <ul className="ml-2.5 border-l border-dashed border-border pl-6">
@@ -301,7 +302,7 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
         return (
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-text">{role.name}</h2>
+              <h2 className="text-lg font-semibold text-text">{accessName(role.name, t)}</h2>
               <div className="flex gap-2">
                 <RoleFormDialog
                   orgSlug={orgSlug}
@@ -325,7 +326,9 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
                             onSelectionChange={(key) => setTransfer(String(key))}
                             isRequired
                           >
-                            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+                            {(item) => (
+                              <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>
+                            )}
                           </Select>
                           <div className="flex justify-end gap-2">
                             <Button variant="secondary" onPress={close}>
@@ -359,9 +362,9 @@ export function RoleDetailScreen({ orgSlug, roleId }: { orgSlug: string; roleId:
               <CardContent>
                 <dl className="grid grid-cols-[12rem_1fr] gap-y-2 text-sm">
                   <dt className="text-text-muted">{t("access.roles.roleName")}</dt>
-                  <dd>{role.name}</dd>
+                  <dd>{accessName(role.name, t)}</dd>
                   <dt className="text-text-muted">{t("access.roles.reportingTo")}</dt>
-                  <dd>{parent?.name ?? "—"}</dd>
+                  <dd>{parent ? accessName(parent.name, t) : "—"}</dd>
                   <dt className="text-text-muted">{t("access.roles.shareWithPeers")}</dt>
                   <dd>{role.shareWithPeers ? t("access.common.yes") : t("access.common.no")}</dd>
                   <dt className="text-text-muted">{t("access.common.description")}</dt>

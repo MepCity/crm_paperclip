@@ -22,6 +22,7 @@ import { getAutomation } from "@/lib/automation";
 import { getFunctionSchedules, getFunctions } from "@/lib/functions";
 import { journeyDeps } from "@/lib/journeys";
 import { scoringRules } from "@/lib/scoring-rules";
+import { segmentations } from "@/lib/segmentations";
 import { backups } from "@/server/data-admin/backups";
 import { forecasts } from "@/server/forecasts/service";
 import { openedMailState } from "@/server/mail/state";
@@ -90,6 +91,9 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   void scoringRules(ctx)
     .resume()
     .catch((error: unknown) => console.error("automation: scoring stopped", error));
+  void segmentations(ctx)
+    .resume()
+    .catch((error: unknown) => console.error("automation: segmentation stopped", error));
   await runEach({
     // A forecast keeps the numbers of the moment its period ended.
     "forecast freeze": () => forecasts().freezeDue(ctx),
