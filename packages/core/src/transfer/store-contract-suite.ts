@@ -98,8 +98,13 @@ export function describeTransferStoreContract(
       await store.failImport(org, job.id, "interrupted");
       const result: ImportJob = { ...job, status: "completed", undoable: true };
       await store.prepareImport(org, result, ["a"]);
+      // Its records may still be stored, so the next look has to ask for them again.
+      expect(await store.import(org, job.id, query(1))).toEqual({
+        job: { ...job, status: "failed", code: "interrupted" },
+        silent: true,
+      });
       await store.completeImport(org, job.id);
-      expect((await store.import(org, job.id, query(1)))?.job).toEqual(result);
+      expect(await store.import(org, job.id, query(1))).toEqual({ job: result, silent: false });
     });
 
     it("lets one caller undo at a time, and once", async () => {

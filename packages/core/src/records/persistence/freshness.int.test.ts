@@ -345,6 +345,35 @@ it("loads nothing when nothing changed, for its own commits, and once for many r
   expect(load).toHaveBeenCalledTimes(1);
 }, 60_000);
 
+it("shows a request that joins the first load what was stored before it came", async () => {
+  const { id } = await here().create("Leads", lead("Early"));
+  const other = await neighbour();
+  forgetRecordStoresForTests();
+  const read = repository.load;
+  let finish = () => {};
+  let started = () => {};
+  const loaded = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const load = vi.spyOn(repository, "load").mockImplementationOnce(async (orgId) => {
+    const stored = await read(orgId);
+    started();
+    await held;
+    return stored;
+  });
+  const first = here().get("Leads", id);
+  await loaded;
+  await other.call("update", "Leads", id, { City: "Stored" });
+  const second = here().get("Leads", id);
+  finish();
+  await first;
+  expect((await second).fields.City).toBe("Stored");
+  expect(load).toHaveBeenCalledTimes(1);
+}, 60_000);
+
 it("leaves the observers of a write to the process that made it, unless that one is gone", async () => {
   const { id } = await here().create("Leads", lead("Watched"));
   const afterWrite = vi.fn(async () => {});

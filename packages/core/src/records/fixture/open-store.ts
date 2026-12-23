@@ -59,19 +59,22 @@ export async function openRecordStore(ctx: OrgContext, now = () => new Date()): 
   if (!persistence) return;
   const store = stores.get(ctx.orgId);
   if (store?.persistence) return store.freshen();
-  let pending = opening.get(ctx.orgId);
-  if (!pending) {
-    pending = persistence
-      .open(ctx, now)
-      .then(async (opened) => {
-        const store = new FixtureStore(opened.state, opened.persistence, opened.revision);
-        // Submits what a crash left between a commit and its approval request.
-        await store.refresh();
-        stores.set(ctx.orgId, store);
-      })
-      .finally(() => opening.delete(ctx.orgId));
-    opening.set(ctx.orgId, pending);
+  const underWay = opening.get(ctx.orgId);
+  if (underWay) {
+    await underWay;
+    // That load may have read the database before this caller came.
+    return stores.get(ctx.orgId)?.freshen();
   }
+  const pending = persistence
+    .open(ctx, now)
+    .then(async (opened) => {
+      const store = new FixtureStore(opened.state, opened.persistence, opened.revision);
+      // Submits what a crash left between a commit and its approval request.
+      await store.refresh();
+      stores.set(ctx.orgId, store);
+    })
+    .finally(() => opening.delete(ctx.orgId));
+  opening.set(ctx.orgId, pending);
   return pending;
 }
 
