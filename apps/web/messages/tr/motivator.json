@@ -19,7 +19,8 @@
     "achievements": "Başarılar",
     "kpis": "Ölçütler",
     "targets": "Hedefler",
-    "teams": "Ekipler"
+    "teams": "Ekipler",
+    "channels": "TV Kanalları"
   },
   "units": {
     "day": "Günlük",
@@ -198,6 +199,51 @@
     "past": "Bugünden önce başlayamaz.",
     "before_start": "Başlangıçtan önce olamaz.",
     "overlap": "Bir tur bitmeden sonraki başlıyor. Oyunu kısaltın veya daha seyrek tekrarlayın.",
-    "current_user": "Sayılar herkes için aynıdır; “geçerli kullanıcı” yerine kişi seçin."
+    "current_user": "Sayılar herkes için aynıdır; “geçerli kullanıcı” yerine kişi seçin.",
+    "seconds": "5 ile 600 saniye arasında bir değer girin."
+  },
+  "slides": {
+    "kpi": "Ölçüt",
+    "leaderboard": "Sıralama",
+    "target": "Hedef",
+    "game": "Oyun"
+  },
+  "channel": {
+    "new": "Yeni Kanal",
+    "edit": "Kanalı Düzenle",
+    "empty": "Henüz kanal yok.",
+    "help": "Kanal; ölçütleri, sıralamaları, hedefleri ve oyunları büyük ekranda sırayla gösterir ve kendiliğinden yenilenir. Ekranda oturum açmış bir kullanıcı gerekir; herkese açık bir adresi yoktur.",
+    "slides": "Slaytlar",
+    "slide": "Slayt {number}",
+    "kind": "Slayt {number} türü",
+    "source": "İçerik {number}",
+    "unit": "Dönem {number}",
+    "seconds": "Süre {number} (saniye)",
+    "add": "Slayt Ekle",
+    "up": "Yukarı Taşı",
+    "upOf": "Slayt {number} yukarı taşınsın",
+    "remove": "Kaldır",
+    "removeOf": "Slayt {number} kaldırılsın",
+    "everyone": "Kuruluştaki herkes açabilsin",
+    "everybody": "Herkes",
+    "viewers": "Kimler açabilir",
+    "sharedBy": "Paylaşan",
+    "sharing": "İzleyenler, başka yerde göremedikleri dahil kanaldaki tüm sayıları görür. Kanal yalnızca sizin görebildiklerinizi içerir; bunu en son kaydeden kişi belirler.",
+    "deleteTitle": "“{name}” kanalı silinsin mi?",
+    "deleteText": "Kanalı gösteren ekranlar bir dakika içinde göstermeyi bırakır. Ölçütler, hedefler ve oyunlar kalır.",
+    "place": "{number} / {count}",
+    "before": "önceki döneme göre",
+    "more": "{count, plural, one {ve # tane daha} other {ve # tane daha}}",
+    "hidden": "Bu kanalı paylaşan kişinin bu sayıları görme yetkisi yok.",
+    "nothing": "Gösterilecek bir şey kalmadı. Ölçütleri, hedefleri veya oyunları silinmiş.",
+    "gone": "Bu kanal artık sizinle paylaşılmıyor.",
+    "at": "Sayıların saati: {time}",
+    "late": "Bağlantı yok. Sayıların saati: {time}",
+    "previous": "Önceki",
+    "next": "Sonraki",
+    "pause": "Duraklat",
+    "play": "Sürdür",
+    "full": "Tam Ekran",
+    "leave": "Çık"
   }
 }

@@ -1553,9 +1553,9 @@ is absent. W-numbers refer to `research/module-10-write-only-flows.md`.
 
 | Flow / gap | Open decision or delivery boundary | Spec / evidence |
 | --- | --- | --- |
-| Durable mailbox, message, outbox and calendar storage; migrations and RLS (drafts and templates are stored since migration 0025) | ADR 0002 record-storage decision remains separate; accepted ADR 0012 foundation does not implement any mail migration or adapter. Domain persistence and runtime-role verification still require reviewed implementation under MEP-1036. | ADR 0009 trust boundary; ADR 0012 §§2–7; `apps/web/src/server/mail/README.md` (process-local state) |
+| Durable mailbox, message and outbox storage | Stored since migration 0250 (drafts and templates since 0025). The Emails card of a record does not ask for the messages linked to it yet. | ADR 0009 Addendum B; `apps/web/src/server/mail/README.md` |
 | Live Gmail smoke and any reference write observation | ADR 0009 Q12: final action list and test window require board approval through MEP-1239; no live check or reference write is authorized by this checklist. Q13/Q14 safety conditions and the strict read-only rule remain in force. | ADR 0009 › Topic 8, Board questions; `email-calendar-rule-check.md`; W7/W8 and N1–N4 |
-| Actual send, receive, scheduled delivery, reply/reply-all/forward and attachment transfer | MEP-1093/MEP-1219 provide staging routes and selection only; durable outbox, connected-account provisioning, sender/worker wiring and provider delivery remain open under MEP-1036. Literal validation, quote format and result states remain research gaps. | W1–W4, W7/W8, W18; `email-message.md`; mail HTTP adapter README |
+| Actual send, receive, scheduled delivery, reply/reply-all/forward and attachment transfer | MEP-1093/MEP-1219 provide staging routes and selection only; connected-account provisioning, the sender and provider delivery remain open under MEP-1036. Literal validation, quote format and result states remain research gaps. | W1–W4, W7/W8, W18; `email-message.md`; mail HTTP adapter README |
 | Invitation delivery, RSVP, recurring-event write UI, drag/resize and external calendar synchronization | ADR 0009 calendar direction and W5/W6/W10/W17 do not certify these end-to-end flows; MEP-1062 delivers native views. Provider conflicts, deletion propagation and reference-specific RSVP vocabulary remain open at MEP-1239. | `calendar.md` › Open questions; `calendar-settings.md` › Documented scope and access gaps |
 | Settings changes: signatures, mailbox connection, sharing preferences, organization addresses, custom fields, parser, BCC configuration, deliverability, tracking and unsubscribe | MEP-1187 is read-only UI; signatures are kept per user since (editor and rules are a guess, the reference form was not seen). MEP-1160 closes further R5 capture scope with accepted gaps; it does not supply missing settings forms, saves or effects. BCC page-load side effects remain an explicit uncertainty. | `email-settings.md` › Final disposition; write-only register R5 and W7/W8/W12/W14/W15/W19 |
 | Sharing of whole folders and folder order | Templates themselves are stored (EC-07); W9/N4 and R7 observation limits remain open for MEP-1239. | `email-templates.md` › Open questions; write-only register §9 |
@@ -1950,15 +1950,17 @@ help; rows marked "guess" were neither seen nor documented.
 | ID | Behaviour | State | Evidence |
 |---|---|---|---|
 | P2-CO-01 | Compliance per organization and module, personal and sensitive fields, limits in exports, API and functions | Done. Data backups stay complete | `compliance/compliance.int.test.ts` |
-| P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Restrictions on calls and API for missing consent are left out | `compliance/compliance.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
+| P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Without consent editing, mail, calls, the API and exports can be stopped | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
 | P2-CO-03 | Requests of a person: see, correct, hand over, delete, stop processing; lock; section on the record | Done. ADR 0042 lists what stays after an erasure | `compliance/compliance.int.test.ts`, `modules/compliance/compliance.test.tsx` |
+| P2-CO-04 | Health data: main switch, four restrictions, marks in the layout editor | Done. The restriction for other applications of the product has no effect: there is none | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts` |
 
 ## Phase 2 — Motivator
 
 | ID | Behaviour | State | Evidence |
 |---|---|---|---|
 | P2-MO-01 | KPIs from records, targets for company, role, team and person, badges | Done; sums equal a report on the same records. Limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/reports.int.test.ts` |
-| P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done. The view for a television screen is left out | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
+| P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
+| P2-MO-03 | TV channels: KPIs, leaderboards, targets and games in turn on a full screen, refreshed by itself | Done; needs a signed-in user. Forms and limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/channel.test.tsx` |
 
 ## Phase 2 — Home pages, teamspaces, segmentation
 

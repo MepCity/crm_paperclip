@@ -1,4 +1,4 @@
-import { type OrgContext, removeMember, setOrganizationTimeZone } from "@crm/core";
+import { getDb, type OrgContext, removeMember, setOrganizationTimeZone, withOrg } from "@crm/core";
 import { MAX_CHAIN, type RuleAction, type WorkflowRuleInput } from "@crm/core/automation";
 import type { AppError, ValidationError } from "@crm/core/errors";
 import {
@@ -6,6 +6,7 @@ import {
   type FunctionCategory,
   FunctionSchedules,
   Functions,
+  type FunctionsOptions,
 } from "@crm/core/functions";
 import { PostgresJobQueue } from "@crm/core/jobs";
 import {
@@ -14,6 +15,7 @@ import {
   createTestOrganization,
   runDueJobs,
 } from "@crm/core/testing";
+import { sql } from "@crm/db";
 import { describe, expect, it, vi } from "vitest";
 import { getAutomation, getAutomationRules } from "@/lib/automation";
 import { getFunctionSchedules, getFunctions } from "@/lib/functions";
@@ -688,5 +690,61 @@ describe("a schedule", () => {
     const { ctx: member } = await addTestMember(ctx, "member");
     expect(await problems(schedules.list(member))).toBe("forbidden");
     expect(await problems(getFunctionSchedules().remove(member, "x"))).toBe("forbidden");
+  });
+});
+
+describe("a database that fails a function", () => {
+  const broken = () => getDb().execute(sql`SELECT * FROM no_such_table`);
+  const run = async (code: string, fails: "get" | "create") => {
+    const all = await setup();
+    const { ctx, functions, write, rule, lead, work } = all;
+    const fn = await write(code, { category: "automation" });
+    await rule([call(fn.id)]);
+    const options = (functions as unknown as { options: FunctionsOptions }).options;
+    const real = options.records;
+    const state = { down: true };
+    options.records = (person, chain) => {
+      const service = real(person, chain);
+      const method = service[fails].bind(service) as (...input: unknown[]) => Promise<never>;
+      return Object.assign(Object.create(service), {
+        [fails]: async (...input: unknown[]) => {
+          if (state.down) await broken();
+          return method(...input);
+        },
+      });
+    };
+    await lead();
+    await work();
+    const stored = async () =>
+      (
+        await withOrg(ctx, (tx) =>
+          tx.execute(sql`SELECT status, reason FROM function_runs
+            WHERE organization_id = ${ctx.orgId}`),
+        )
+      ).rows;
+    return { ...all, state, stored, restore: () => (options.records = real) };
+  };
+
+  it("runs it again later when it had changed nothing", async () => {
+    const { state, stored, work, restore } = await run(
+      `crm.search("Leads", {}); crm.get("Leads", "1");`,
+      "get",
+    );
+    expect(await stored()).toEqual([{ status: "queued", reason: null }]);
+    state.down = false;
+    await work(Date.now() + 120_000);
+    restore();
+    // The record of the second line is not there: an ordinary failure of the code.
+    expect(await stored()).toEqual([{ status: "failed", reason: expect.any(String) }]);
+  });
+
+  it("does not repeat one that had written or may have", async () => {
+    const { stored, work, restore } = await run(
+      `crm.create("Leads", { Last_Name: "Yeni", Company: "Mep" });`,
+      "create",
+    );
+    await work(Date.now() + 120_000);
+    restore();
+    expect(await stored()).toEqual([{ status: "failed", reason: "interrupted" }]);
   });
 });

@@ -184,3 +184,74 @@ test("distinguishes permission denial from a failed or empty mailbox and dismiss
   fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+test("loads older messages on request, and counts all of the folder from the start", async () => {
+  const [first, second, third] = inboxFixture.conversations;
+  if (!first || !second || !third) throw new Error("Missing fixture");
+  const late = deferred();
+  const load = vi
+    .fn<InboxLoader>()
+    .mockResolvedValueOnce({ connected: true, conversations: [first], next: "page-2", total: 3 })
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ connected: true, conversations: [first, second], next: "page-3" })
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce({ connected: true, conversations: [] });
+  const view = render(<InboxClient load={load} />);
+  const rows = () =>
+    within(screen.getByRole("list", { name: "Inbox messages" })).getAllByRole("listitem");
+  const more = () => screen.getByRole("button", { name: "Load more" });
+  expect(await screen.findByRole("button", { name: "Inbox 3" })).toBeTruthy();
+  await act(async () => fireEvent.click(more()));
+  expect((await screen.findByRole("alert")).textContent).toBe("Unable to load emails");
+  await act(async () => fireEvent.click(more()));
+  expect(screen.queryByRole("alert")).toBeNull();
+  // What moved to the next page meanwhile is not shown twice.
+  expect(rows()).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Inbox 3" })).toBeTruthy();
+  expect(load.mock.calls).toEqual([["inbox"], ["inbox", "page-2"], ["inbox", "page-2"]]);
+  // A page that arrives after the folder was left is dropped.
+  await act(async () => fireEvent.click(more()));
+  query.value = "folder=scheduled";
+  view.rerender(<InboxClient load={load} />);
+  await act(async () => late.resolve({ connected: true, conversations: [third] }));
+  expect(screen.getByRole("heading", { name: "No messages in Scheduled" })).toBeTruthy();
+});
+
+test("says of a waiting message whether it is scheduled, was refused or may have arrived", async () => {
+  const row = inboxFixture.conversations[0];
+  if (!row) throw new Error("Missing fixture");
+  query.value = "folder=scheduled&message=unknown";
+  const states = ["scheduled", "sending", "failed", "unknown"] as const;
+  const load = vi.fn<InboxLoader>().mockResolvedValue({
+    connected: true,
+    conversations: states.map((state) => ({
+      ...row,
+      id: state,
+      folder: "scheduled" as const,
+      subject: `Row ${state}`,
+      state,
+    })),
+  });
+  render(<InboxClient load={load} />);
+  const list = await screen.findByRole("list", { name: "Scheduled messages" });
+  const texts = within(list)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent ?? "");
+  for (const [index, text] of ["Scheduled", "Sending…", "Not sent", "Delivery unknown"].entries())
+    expect(texts[index]).toContain(text);
+  expect(screen.getByRole("note").textContent).toContain("not sent again");
+});
+
+test("says why the compliance settings kept a scheduled message back", async () => {
+  const row = inboxFixture.conversations[0];
+  if (!row) throw new Error("Missing fixture");
+  query.value = "folder=scheduled&message=stopped";
+  const load = vi.fn<InboxLoader>().mockResolvedValue({
+    connected: true,
+    conversations: [{ ...row, id: "stopped", folder: "scheduled", state: "stopped" }],
+  });
+  render(<InboxClient load={load} />);
+  const list = await screen.findByRole("list", { name: "Scheduled messages" });
+  expect(list.textContent).toContain("Not sent: compliance");
+  expect(screen.getByRole("note").textContent).toContain("allow no mail to this person");
+});

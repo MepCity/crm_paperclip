@@ -60,6 +60,10 @@ Imports and exports of a team module are in the history of whoever made them. Th
 the data of the organization adds nothing there: only those who administer the module see, load
 or undo what others made, and nobody does after leaving the module.
 
+The compliance overview counts and lists the people of a team module for its administrators only.
+Erasing a person still reaches every module, as the law asks; whoever erases without administering
+the team module sees the ids of its records instead of their names.
+
 ## Requests
 
 A requester has the page "My Requests". It reads with `requestAccess`, a copy of the snapshot that

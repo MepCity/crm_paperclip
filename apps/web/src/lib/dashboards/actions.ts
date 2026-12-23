@@ -1,6 +1,7 @@
 "use server";
 
 import { listMembers, type OrgContext } from "@crm/core";
+import { throughChannel } from "@crm/core/access";
 import type {
   Dashboard,
   DashboardComponent,
@@ -11,7 +12,6 @@ import type { DefinitionResult } from "@crm/core/definitions";
 import { ForbiddenError } from "@crm/core/errors";
 import { getUiTranslations } from "@/i18n/request";
 import { requireActionPermission } from "@/lib/access/action-guard";
-import { throughChannel } from "@/lib/access/channel";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { componentTitle } from "@/modules/analytics/labels";

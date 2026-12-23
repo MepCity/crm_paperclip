@@ -274,6 +274,7 @@
     "required": "Zorunlu",
     "readOnly": "Salt okunur",
     "unique": "Yinelenen değerlere izin verme",
+    "health": "Kişisel sağlık verisi",
     "quickCreate": "Hızlı oluşturmada göster",
     "maxLength": "En fazla karakter sayısı",
     "decimals": "Ondalık basamak",

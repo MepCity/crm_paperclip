@@ -6,11 +6,13 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getAccessSnapshot } from "../access/context";
 import type { BlobKey, BlobStore } from "../attachments/blob-store";
+import { createPostgresMailRepository } from "../mail/postgres-repository";
 import { hashToken } from "../portals/auth/tokens";
 import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests, readyStore } from "../records/fixture/open-store";
 import { recordStoreOf } from "../records/fixture/people";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
+import { installRecordRestrictions } from "../records/restrictions";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
@@ -28,7 +30,7 @@ import {
   makeLink,
   overviewRecords,
   previewErase,
-  processingGuard,
+  processingRestrictions,
   publicPage,
   recordConsent,
   recordPrivacy,
@@ -36,7 +38,7 @@ import {
   setBasis,
   setStopped,
 } from "./index";
-import { type ComplianceInput, NO_COMPLIANCE } from "./model";
+import { type ComplianceInput, NO_COMPLIANCE, NOT_RESTRICTED } from "./model";
 
 let db: Database;
 beforeAll(async () => {
@@ -52,8 +54,10 @@ beforeAll(async () => {
       firstUser: async (ctx) => ctx.userId,
     }),
   );
+  installRecordRestrictions(processingRestrictions);
 });
 afterAll(async () => {
+  installRecordRestrictions(undefined);
   installRecordPersistence(undefined);
   forgetRecordStoresForTests();
   if (db) await closeDb(db);
@@ -73,7 +77,6 @@ const records = (ctx: OrgContext) =>
   createFixtureRecordService(ctx, {
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => [ctx.userId],
-    writeObserver: processingGuard(ctx),
   });
 const lead = (ctx: OrgContext, Last_Name: string, extra: Record<string, unknown> = {}) =>
   records(ctx).create("Leads", { Last_Name, Company: "Example", ...extra } as never);
@@ -219,7 +222,11 @@ describe("consent", () => {
 
   it("restricts editing and mail as the settings say while it is missing", async () => {
     const ctx = await setup({
-      consent: { ...OFF.consent, without: "restrict", restricted: { edit: true, email: true } },
+      consent: {
+        ...OFF.consent,
+        without: "restrict",
+        restricted: { ...NOT_RESTRICTED, edit: true, email: true },
+      },
     });
     const { id } = await lead(ctx, "Silent", { Email: "silent@example.test" });
     const other = await lead(ctx, "Contracted", { Email: "contract@example.test" });
@@ -527,6 +534,93 @@ describe("erasing a person", () => {
     });
     expect(await history.completeExport(ctx, running, { rowCount: 1, bytes: 1 }, 100)).toBeNull();
     expect((await history.export(other, foreign, query))?.job.file).toBe("stored");
+  });
+
+  it("takes the person's messages, their text and files out of every mailbox", async () => {
+    const ctx = await setup();
+    const email = `${randomUUID()}@example.test`;
+    const person = await lead(ctx, "Kemal Silinecek", { Email: email });
+    const mail = createPostgresMailRepository();
+    const box = { organizationId: ctx.orgId, mailboxId: "box" };
+    await mail.createMailbox({
+      organizationId: ctx.orgId,
+      id: "box",
+      ownerUserId: ctx.userId,
+      provider: "google",
+      status: "connected",
+      credentialRef: null,
+      lastSyncAt: null,
+      lastError: null,
+    });
+    const add = async (id: string, to: string, body: string) => {
+      await mail.upsertMessage({
+        ...box,
+        id,
+        threadId: null,
+        providerMessageKey: id,
+        messageIdHeader: null,
+        inReplyTo: null,
+        references: [],
+        subject: "Subject",
+        from: [{ address: "me@example.test" }],
+        to: [{ address: to }],
+        cc: [],
+        bcc: [],
+        sentAt: null,
+        receivedAt: null,
+        folder: "draft",
+        summary: "",
+        bodyRef: body,
+      });
+      await mail.putBody(ctx.orgId, "box", body, { body: `Hello ${body}` });
+    };
+    await add("addressed", email.toUpperCase(), "one");
+    await add("mentioned", "you@example.test", `about ${email}`);
+    await add("linked", "you@example.test", "shared");
+    await add("other", "you@example.test", "shared");
+    await mail.putLink({
+      organizationId: ctx.orgId,
+      messageId: "linked",
+      module: "leads",
+      recordId: person.id,
+      source: "manual",
+      ambiguous: false,
+    });
+    await mail.putOutboxItem({
+      ...box,
+      id: "waiting",
+      messageId: "addressed",
+      status: "queued",
+      attempts: 0,
+      nextAttemptAt: null,
+      lastError: null,
+      scheduledAt: "2099-01-01T00:00:00Z",
+    });
+    const blob = randomUUID();
+    await rows(
+      ctx,
+      sql`WITH b AS (INSERT INTO content_blobs (organization_id, id, state)
+          VALUES (${ctx.orgId}, ${blob}, 'pending') RETURNING organization_id, id)
+        SELECT id FROM b`,
+    );
+    await rows(
+      ctx,
+      sql`INSERT INTO mail_attachments (organization_id, id, message_id, position, name, size,
+          content_type, storage, blob_ref, blob_id)
+        VALUES (${ctx.orgId}, 'file', 'linked', 1, 'a.txt', 1, 'text/plain', 'stored', 'x', ${blob})`,
+    );
+
+    await erasePerson(ctx, blobs, "Leads", person.id, { block: false, expected: 1 });
+    const left = await rows(
+      ctx,
+      sql`SELECT 'message ' || id AS name FROM mail_messages WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT 'body ' || ref FROM mail_bodies WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT 'outbox ' || id FROM mail_outbox WHERE organization_id = ${ctx.orgId}
+        ORDER BY 1`,
+    );
+    // The text two messages had in common stays for the one that stays.
+    expect(left).toEqual([{ name: "body shared" }, { name: "message other" }]);
+    expect(deletedBlobs).toContain(blob);
   });
 
   it("changes nothing in another organization with the same person", async () => {

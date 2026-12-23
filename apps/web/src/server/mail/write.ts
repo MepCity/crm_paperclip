@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import type { OrgContext } from "@crm/core";
-import { addressesWithoutMail } from "@crm/core/compliance";
 import {
   AppError,
   errorText,
@@ -13,14 +12,14 @@ import { emailBodySchema } from "@crm/core/mail";
 import { sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { composeMailSchema, createMailOutbox } from "@crm/core/mail/outbox";
 import { parseRecipientList } from "@crm/core/mail/recipient-list";
-import { assertRecipientAllowed } from "@crm/core/mail/recipient-policy";
 import { createMailService } from "@crm/core/mail/service";
 import { mailRecordModuleSchema } from "@crm/core/mail/types";
 import type { ModuleApiName } from "@crm/core/records";
 import { z } from "zod";
 import { getRecordService } from "@/lib/records";
+import { mailProvider } from "./provider";
 import { isOwnConnected, mailReadSource } from "./service";
-import { getMailState } from "./state";
+import { mailStates } from "./state";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const recipients = z.union([z.string(), composeMailSchema.shape.to]);
@@ -48,7 +47,7 @@ const aboutRequest = z.looseObject({
 
 export const mailWriteSource = {
   async create(ctx: OrgContext) {
-    return { ...(await getMailState(ctx)), ...(await mailReadSource.create(ctx)) };
+    return { ...(await mailStates.open(ctx)), ...(await mailReadSource.create(ctx)) };
   },
 };
 
@@ -65,9 +64,8 @@ async function ownMailbox(
   source: Awaited<ReturnType<typeof mailWriteSource.create>>,
   mailboxId: string,
 ) {
-  const data = await source.repository.read(ctx.orgId);
-  const box = data.mailboxes.find((m) => m.organizationId === ctx.orgId && m.id === mailboxId);
-  if (!box) throw new NotFoundError();
+  const box = await source.repository.findMailbox(ctx.orgId, mailboxId);
+  if (box?.organizationId !== ctx.orgId) throw new NotFoundError();
   if (box.ownerUserId !== ctx.userId) throw new ForbiddenError();
 }
 
@@ -81,7 +79,7 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
     );
   const source = await mailWriteSource.create(ctx);
   // Without an account there is no mailbox to name, and the message must not look sent.
-  const { mailboxes } = await source.repository.read(ctx.orgId);
+  const mailboxes = await source.repository.mailboxesOf(ctx.orgId, ctx.userId);
   const named = "mailboxId" in input;
   if (!named && !mailboxes.some((box) => isOwnConnected(ctx, box))) {
     throw new AppError(
@@ -114,63 +112,15 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
   const { body, bodyHtml: design, ...fields } = parsed;
   const bodyHtml = design && sanitizeEmailHtml(design);
   const compose = { ...fields, to: normalize("to"), cc: normalize("cc"), bcc: normalize("bcc") };
-  const closed = new Set(
-    await addressesWithoutMail(
-      ctx,
-      [...compose.to, ...compose.cc, ...compose.bcc].map((recipient) => recipient.address),
-    ),
+  // Names the content, so a replay of the same request is recognized as the same message.
+  const bodyRef = createHash("sha256")
+    .update(bodyHtml ? `${body}\n${bodyHtml}` : body)
+    .digest("hex");
+  const item = await createMailOutbox(ctx, { ...source, ...mailProvider }).compose(
+    { ...compose, bodyRef },
+    { body, ...(bodyHtml ? { bodyHtml } : {}) },
   );
-  if (closed.size)
-    throw new ValidationError(
-      Object.fromEntries(
-        (["to", "cc", "bcc"] as const).flatMap((field) =>
-          compose[field].some(({ address }) => closed.has(address.trim().toLowerCase()))
-            ? [
-                [
-                  field,
-                  [
-                    errorText(
-                      "mailStopped",
-                      "The compliance settings allow no mail to this person.",
-                    ),
-                  ],
-                ],
-              ]
-            : [],
-        ),
-      ),
-    );
-  return source.exclusive(async () => {
-    // Content-addressed within a tenant store: replay keeps the same private reference.
-    const bodyRef = createHash("sha256")
-      .update(bodyHtml ? `${body}\n${bodyHtml}` : body)
-      .digest("hex");
-    const existed = source.bodies.has(bodyRef);
-    source.bodies.set(bodyRef, body);
-    try {
-      const item = await createMailOutbox(ctx, {
-        ...source,
-        // No live sending in this adapter, even if a caller accidentally invokes the port.
-        sender: {
-          send: async () => ({ status: "rejected", reason: "not_connected", retryable: false }),
-        },
-        recipientGuard: (targets) =>
-          assertRecipientAllowed(
-            targets,
-            process.env.MAIL_TEST_RECIPIENT ? [process.env.MAIL_TEST_RECIPIENT] : [],
-          ),
-      }).compose({ ...compose, bodyRef });
-      source.content.set(item.messageId, {
-        body,
-        ...(bodyHtml ? { bodyHtml } : {}),
-        unread: false,
-      });
-      return { data: { id: item.messageId, status: item.status, scheduledAt: item.scheduledAt } };
-    } catch (error) {
-      if (!existed) source.bodies.delete(bodyRef);
-      throw error;
-    }
-  });
+  return { data: { id: item.messageId, status: item.status, scheduledAt: item.scheduledAt } };
 }
 
 export async function mutateMail(
@@ -182,9 +132,8 @@ export async function mutateMail(
   const body =
     action === "sharing" ? parseInput(sharingRequest, input) : parseInput(linkRequest, input);
   const source = await mailWriteSource.create(ctx);
-  const data = await source.repository.read(ctx.orgId);
-  const message = data.messages.find((m) => m.organizationId === ctx.orgId && m.id === messageId);
-  if (!message) throw new NotFoundError();
+  const message = await source.repository.findMessage(ctx.orgId, messageId);
+  if (message?.organizationId !== ctx.orgId) throw new NotFoundError();
   await ownMailbox(ctx, source, message.mailboxId);
   const service = createMailService(ctx, source);
   if ("shared" in body) {

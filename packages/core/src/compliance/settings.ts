@@ -1,8 +1,6 @@
 import { sql } from "drizzle-orm";
-import { catalogueNameOf } from "../access/catalogue";
 import { getAccessSnapshot } from "../access/context";
 import { closedModules } from "../access/team-setup";
-import type { AccessSnapshot } from "../access/types";
 import { adminPermitted } from "../access-gate";
 import { rowsOf } from "../approvals/shared";
 import { ConflictError, errorText, ForbiddenError, parseInput, ValidationError } from "../errors";
@@ -15,7 +13,6 @@ import { isMadeModule } from "../records/made-modules";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
-  type Channel,
   COMPLIANCE_LIMITS,
   type ComplianceInput,
   type ComplianceSettings,
@@ -23,7 +20,7 @@ import {
   DEFAULT_MODULES,
   isMarkable,
   NO_COMPLIANCE,
-  withheldFields,
+  NOT_RESTRICTED,
 } from "./model";
 
 export const isComplianceManager = (ctx: OrgContext): Promise<boolean> =>
@@ -51,7 +48,15 @@ export async function readSettings(
     modules: modules as string[],
     fields: fields as ComplianceSettings["fields"],
     limits: { ...NO_COMPLIANCE.limits, ...(limits as object) },
-    consent: { ...NO_COMPLIANCE.consent, ...(consent as object) },
+    consent: {
+      ...NO_COMPLIANCE.consent,
+      ...(consent as object),
+      // Settings from before an action could be restricted leave it allowed.
+      restricted: {
+        ...NOT_RESTRICTED,
+        ...(consent as Partial<ComplianceSettings["consent"]>).restricted,
+      },
+    },
     forms: { ...NO_COMPLIANCE.forms, ...(forms as object) },
     revision: Number(revision),
   };
@@ -157,25 +162,6 @@ export async function saveComplianceSettings(
       );
     return { settings: await readSettings(tx, ctx.orgId), before };
   });
-}
-
-/**
- * The rights of a person with the personal fields taken out that `channels` may not carry. It
- * counts for administrators too: the limit is about the way out, not about the person.
- */
-export async function limitedAccess(
-  ctx: OrgContext,
-  snapshot: AccessSnapshot,
-  ...channels: readonly Channel[]
-): Promise<AccessSnapshot> {
-  const settings = await complianceSettings(ctx);
-  const withheld = new Map(
-    settings.modules.flatMap((module) => {
-      const fields = channels.flatMap((channel) => withheldFields(settings, module, channel));
-      return fields.length ? [[catalogueNameOf(module), new Set(fields)] as const] : [];
-    }),
-  );
-  return withheld.size ? { ...snapshot, withheld } : snapshot;
 }
 
 /** Whether the module is one where the area can look after people. */

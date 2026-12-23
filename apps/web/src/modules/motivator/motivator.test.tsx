@@ -33,6 +33,7 @@ const home: MotivatorHome = {
   manages: false,
   today: "2026-05-20",
   currency: "TRY",
+  channels: [],
   games: [
     {
       id: "g",
@@ -77,6 +78,7 @@ const setup: MotivatorSetup = {
     },
   ],
   goals: [],
+  screens: [],
   teams: [],
   plans: [
     {

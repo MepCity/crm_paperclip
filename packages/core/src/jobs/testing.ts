@@ -1,6 +1,6 @@
 import type { PostgresJobQueue } from "./postgres";
-import { fence, type JobCatalog, type JobFailure, safeFailure } from "./types";
-import type { HandlerContext, JobHandler } from "./worker";
+import { fence, type JobCatalog, type JobFailure } from "./types";
+import { type HandlerContext, type JobHandler, jobFailure } from "./worker";
 
 /**
  * Runs one organization's due jobs to the end as a worker would, one after the other and on the
@@ -44,7 +44,7 @@ export async function runDueJobs(input: {
         await queue.succeed(context.fence);
         done++;
       } catch (error) {
-        const failure = safeFailure(error);
+        const failure = jobFailure(error);
         failures.push(failure);
         await queue.fail(context.fence, failure);
       }

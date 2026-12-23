@@ -105,10 +105,8 @@ type SyncContext = {
 
 export function createMailSyncHandler(options: MailSyncOptions) {
   const repo = options.repository;
-  const load = async (c: SyncContext) =>
-    (await repo.read(c.organizationId)).mailboxes.find(
-      (box) => box.organizationId === c.organizationId && box.id === c.job.payload.mailboxId,
-    );
+  const load = (c: SyncContext) =>
+    repo.findMailbox(c.organizationId, c.job.payload.mailboxId ?? "");
   return {
     kind: MAIL_SYNC_JOB_KIND,
     version: 1,

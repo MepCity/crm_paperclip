@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { mayHearOf } from "../access/team-people";
 import { rowsOf } from "../approvals/shared";
 import type { CircuitStarter } from "../circuits/service";
+import { outgoingFields } from "../compliance/limits";
 import { isAppError } from "../errors";
 import { zonedDay } from "../format";
 import type { FunctionArgument } from "../functions/model";
@@ -182,6 +183,8 @@ async function callWebhook(
     ).some((row) => row.webhooks_enabled === true),
   );
   if (!enabled) return { state: "not_sent", reason: "delivery_off", detail: action.url };
+  const values = await outgoingFields(ctx, run.module, record, "external");
+  if (!values) return { state: "not_sent", reason: "processing_stopped", detail: action.url };
   await step.beforeSend();
   try {
     const { status } = await step.webhook({
@@ -191,7 +194,11 @@ async function callWebhook(
         ...Object.fromEntries((action.parameters ?? []).map(({ name, value }) => [name, value])),
         module: run.module,
         id: record.id,
-        ...Object.fromEntries(action.fields.map((name) => [name, record.fields[name] ?? null])),
+        ...Object.fromEntries(
+          action.fields.flatMap((name) =>
+            name in record.fields && !(name in values) ? [] : [[name, values[name] ?? null]],
+          ),
+        ),
       },
     });
     return status >= 200 && status < 300
@@ -228,6 +235,8 @@ async function startFunction(
     return { state: "skipped", reason: "loop_limit" };
   const found = await functions?.find(ctx.orgId, functionId);
   if (!functions || !found || !runAs) return { state: "failed", reason: "function_gone" };
+  const fields = await outgoingFields(ctx, run.module, record, "functions");
+  if (!fields) return { state: "skipped", reason: "processing_stopped", detail: found.name };
   const reference = { module: run.module, id: record.id };
   const types = new Map(found.arguments.map(({ name, type }) => [name, type]));
   const values = Object.fromEntries(
@@ -235,7 +244,7 @@ async function startFunction(
       const type = types.get(name);
       if (!type) return [];
       if (from.kind === "value") return [[name, from.value]];
-      const value = from.kind === "record" ? reference : record.fields[from.field];
+      const value = from.kind === "record" ? reference : fields[from.field];
       return [[name, toArgument(type, value)]];
     }),
   );

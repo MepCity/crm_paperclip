@@ -1,4 +1,5 @@
 import { listMembers, type OrgContext } from "@crm/core";
+import { healthSettings } from "@crm/core/compliance";
 import { type EffectiveModuleDefinition, schemaRevision } from "@crm/core/customization";
 import {
   canRollUp,
@@ -58,12 +59,17 @@ export async function loadFieldEditor(
   const effective = await port.readEffective(ctx.orgId, module);
   const layout = effective.layouts[0];
   if (!layout) return { effective };
-  const [related, members] = await Promise.all([relatedModules(ctx, module), listMembers(ctx)]);
+  const [related, members, health] = await Promise.all([
+    relatedModules(ctx, module),
+    listMembers(ctx),
+    healthSettings(ctx),
+  ]);
   return {
     effective,
     editor: {
       revision: schemaRevision(effective),
       layout,
+      health: health.enabled,
       fields: active(effective),
       retired: [...port.retiredFields(ctx.orgId, module)],
       related: [...ownSubforms(module, effective), ...related],

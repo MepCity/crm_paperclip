@@ -1,8 +1,15 @@
+export function isDatabaseFailure(error: unknown, databaseUrl?: string): boolean {
+  return databaseFailureCode(error, databaseUrl) !== undefined;
+}
+
 /**
- * Whether an error says that the database could not be reached or does not have the expected
+ * The SQLSTATE or network code of an error that says that the database could not be reached or does not have the expected
  * schema, rather than that the work itself is wrong. Such work must be kept, not failed.
  */
-export function isDatabaseFailure(error: unknown, databaseUrl = process.env.DATABASE_URL): boolean {
+export function databaseFailureCode(
+  error: unknown,
+  databaseUrl = process.env.DATABASE_URL,
+): string | undefined {
   let port: number | undefined;
   try {
     port = databaseUrl ? Number(new URL(databaseUrl).port || 5432) : undefined;
@@ -24,15 +31,15 @@ export function isDatabaseFailure(error: unknown, databaseUrl = process.env.DATA
     const code = typeof link.code === "string" ? link.code : "";
     // Connection, resources, system, sign-in; server shutting down; missing table, column,
     // function, type or database.
-    if (/^(08|28|53|58)[0-9A-Z]{3}$/.test(code)) return true;
-    if (/^(57P0\d|42P01|42703|42883|42704|3D000)$/.test(code)) return true;
+    if (/^(08|28|53|58)[0-9A-Z]{3}$/.test(code)) return code;
+    if (/^(57P0\d|42P01|42703|42883|42704|3D000)$/.test(code)) return code;
     // A refused webhook address is not the database: ask for its port or its query.
-    if (NETWORK.has(code) && (query || (port !== undefined && link.port === port))) return true;
+    if (NETWORK.has(code) && (query || (port !== undefined && link.port === port))) return code;
     if (/Connection terminated|timeout exceeded when trying to connect/.test(link.message ?? ""))
-      return true;
+      return "connection";
     next = link.cause ?? link.errors?.[0];
   }
-  return false;
+  return undefined;
 }
 
 const NETWORK = new Set([

@@ -27,6 +27,9 @@ import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   addDays,
   type Badge,
+  type Channel,
+  type ChannelInput,
+  channelInputSchema,
   type Game,
   type GameInput,
   type GameState,
@@ -43,6 +46,7 @@ import {
   ranked,
   roundsFit,
   roundsOf,
+  type SlideInput,
   type Span,
   type Target,
   type TargetInput,
@@ -153,9 +157,38 @@ export interface KpiView {
   trend: (Span & { points: number })[];
   /** Change against the period before, in percent; null without a number to compare with. */
   change: number | null;
-  users: { id: string; name: string; points: number }[];
+  users: { id: string; name: string; points: number; change: number | null }[];
   /** Only the people whose records the viewer may see are added up. */
   partial: boolean;
+}
+interface SlideBase {
+  seconds: number;
+  name: string;
+}
+/** A part that is null stays hidden: who shared the channel may not see the numbers. */
+export type SlideView = SlideBase &
+  (
+    | { kind: "kpi" | "leaderboard"; unit: TargetUnit; view: KpiView | null }
+    | { kind: "target"; target: TargetView }
+    | {
+        kind: "game";
+        game: Pick<GameView, "kind" | "state" | "from" | "to" | "rounds"> & {
+          /** The running round, or the last one that was played; null before the start. */
+          round: (Span & { number: number }) | null;
+          measure: Measure;
+          rows: Pick<Standing, "id" | "name" | "rank" | "points">[];
+        };
+      }
+  );
+export interface ChannelLine {
+  id: string;
+  name: string;
+}
+export interface ChannelView extends ChannelLine {
+  currency: string;
+  /** When the numbers were read. */
+  at: string;
+  slides: SlideView[];
 }
 export interface KpiModule {
   module: string;
@@ -168,12 +201,15 @@ export interface MotivatorHome {
   currency: string;
   targets: TargetView[];
   games: GameLine[];
+  /** Channels that are shared with the person. */
+  channels: ChannelLine[];
 }
 export interface MotivatorSetup extends MotivatorHome {
   kpis: (Kpi & { measure: Measure; broken: boolean })[];
   goals: Target[];
   teams: Team[];
   plans: (Game & { state: GameState })[];
+  screens: Channel[];
   people: { id: string; name: string; roleId: string }[];
   roles: { id: string; name: string }[];
 }
@@ -201,6 +237,13 @@ const listOf = (values: readonly string[]) =>
     sql`, `,
   )})`;
 
+/** Against the period before, in percent; null without a number to compare with. */
+const changeOf = (before: number, now: number): number | null =>
+  before ? ((now - before) / Math.abs(before)) * 100 : null;
+
+/** Who left the organization sees nothing any more, and neither do channels they shared. */
+const BLIND = { seesFields: () => false, seesPeople: () => false };
+
 const system = (ctx: OrgContext) =>
   createFixtureRecordService(ctx, { system: true, schema: fixtureSchemaCoordinator() });
 
@@ -213,6 +256,7 @@ interface State {
   targets: (Target & { nextFrom: string })[];
   teams: Map<string, Team>;
   games: Game[];
+  channels: Channel[];
   people: { id: string; name: string; roleId: string }[];
   roles: { id: string; name: string; parentId: string | null }[];
 }
@@ -238,6 +282,9 @@ async function read(tx: Transaction, orgId: string, now: Date): Promise<State> {
   const games = await all(
     sql`SELECT *, from_day::text AS first_day, to_day::text AS last_day, ended_on::text AS end_day
       FROM motivator_games WHERE organization_id = ${orgId} ORDER BY from_day DESC, lower(name)`,
+  );
+  const channels = await all(
+    sql`SELECT * FROM motivator_channels WHERE organization_id = ${orgId} ORDER BY lower(name)`,
   );
   const people = await all(
     sql`SELECT u.id, u.name, a.role_id FROM member_access a JOIN users u ON u.id = a.user_id
@@ -300,6 +347,14 @@ async function read(tx: Transaction, orgId: string, now: Date): Promise<State> {
         ? { unit: row.repeat_unit as "day", rounds: Number(row.rounds) }
         : null,
       endedOn: row.end_day === null ? null : String(row.end_day),
+    })),
+    channels: channels.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      slides: row.slides as SlideInput[],
+      everyone: row.everyone === true,
+      viewers: row.viewers as string[],
+      sharedBy: String(row.updated_by),
     })),
     people: people.map((row) => ({
       id: String(row.id),
@@ -597,10 +652,11 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
     state: State,
     sight: Eyes,
     manager: boolean,
+    targets = state.targets,
   ): Promise<TargetView[]> {
     const names = await userNameMap(ctx);
     const views = await Promise.all(
-      state.targets.map(async (target): Promise<TargetView[]> => {
+      targets.map(async (target): Promise<TargetView[]> => {
         const kpi = state.kpis.get(target.kpiId);
         if (!kpi) return [];
         const span = periodOf(target.unit, state.today, state.fiscalYear);
@@ -639,6 +695,13 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
       ? game.participants.includes(userId)
       : game.participants.some((id) => isAbout(state, userId, `team:${id}`)));
 
+  /**
+   * Whom a channel is shared with. Managers can change every channel but open only those: it shows
+   * what its author may see, which can be more than they may.
+   */
+  const mayWatch = (channel: Channel, userId: string) =>
+    channel.everyone || channel.sharedBy === userId || channel.viewers.includes(userId);
+
   const line = (game: Game, today: string): GameLine => ({
     id: game.id,
     name: game.name,
@@ -671,6 +734,7 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
         currency: "",
         targets: [],
         games: [],
+        channels: [],
       };
     return {
       enabled: true,
@@ -681,6 +745,9 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
       games: state.games
         .filter((game) => manager || mayOpen(state, ctx.userId, game))
         .map((game) => line(game, state.today)),
+      channels: state.channels
+        .filter((channel) => mayWatch(channel, ctx.userId))
+        .map(({ id, name }) => ({ id, name })),
     };
   }
 
@@ -703,6 +770,7 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
       goals: state.targets.map(({ nextFrom: _nextFrom, ...target }) => target),
       teams: [...state.teams.values()],
       plans: state.games.map((game) => ({ ...game, state: gameState(game, state.today) })),
+      screens: state.channels,
       people: state.people,
       roles: state.roles.map(({ id, name }) => ({ id, name })),
     };
@@ -737,9 +805,20 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
     const found = state.games.find((one) => one.id === id);
     if (!state.enabled || !found || !(manager || mayOpen(state, ctx.userId, found)))
       throw new NotFoundError();
+    return gameView(ctx, state, sight, found);
+  }
+
+  async function gameView(
+    ctx: OrgContext,
+    state: State,
+    sight: Eyes,
+    found: Game,
+  ): Promise<GameView> {
     const kept = new Map(
       (
-        await withOrg(ctx, (tx) => readResults(tx, ctx.orgId, sql`AND source_id = ${id}::uuid`))
+        await withOrg(ctx, (tx) =>
+          readResults(tx, ctx.orgId, sql`AND source_id = ${found.id}::uuid`),
+        )
       ).map((result) => [result.from, result]),
     );
     const names = await userNameMap(ctx);
@@ -857,6 +936,17 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
     if (!kpi) throw new NotFoundError();
     const { about } = await facts(ctx, kpi);
     if (!sight.seesFields(about)) throw new ForbiddenError(undefined, "field_forbidden");
+    return measured(ctx, state, sight, kpi, about, unit);
+  }
+
+  async function measured(
+    ctx: OrgContext,
+    state: State,
+    sight: Eyes,
+    kpi: Kpi,
+    about: KpiFacts,
+    unit: TargetUnit,
+  ): Promise<KpiView> {
     const [sum, names] = await Promise.all([tally(ctx, kpi, state), userNameMap(ctx)]);
     const users = [...sum.keys()].filter((user) => sight.seesPeople(about, [user]));
     const spans: Span[] = [];
@@ -866,12 +956,11 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
       day = addDays(span.from, -1);
     }
     const trend = spans.map((span) => ({ ...span, points: pointsOf(sum, users, span) }));
-    const [before, current] = [trend.at(-2)?.points ?? 0, trend.at(-1)?.points ?? 0];
-    const span = spans.at(-1) as Span;
+    const [last, span] = spans.slice(-2) as [Span, Span];
     return {
       measure: about.measure,
       trend,
-      change: before ? ((current - before) / Math.abs(before)) * 100 : null,
+      change: changeOf(trend.at(-2)?.points ?? 0, trend.at(-1)?.points ?? 0),
       users: ranked(
         users.map((user) => ({
           id: user,
@@ -880,9 +969,81 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
         })),
       )
         .filter((row) => row.points !== 0)
-        .map(({ rank: _rank, ...row }) => row),
+        .map(({ rank: _rank, ...row }) => ({
+          ...row,
+          change: changeOf(pointsOf(sum, [row.id], last), row.points),
+        })),
       partial: users.length < sum.size,
     };
+  }
+
+  /**
+   * A channel as the people it is shared with see it: the same for all of them, with the numbers
+   * that its author may see now. A source that was deleted leaves the channel.
+   */
+  async function channel(ctx: OrgContext, id: string): Promise<ChannelView> {
+    requireId(id);
+    const state = await load(ctx);
+    const found = state.channels.find((one) => one.id === id);
+    if (!state.enabled || !found || !mayWatch(found, ctx.userId)) throw new NotFoundError();
+    const author: OrgContext = {
+      ...ctx,
+      userId: found.sharedBy,
+      role: "member",
+      accessVersion: undefined,
+    };
+    const here = state.people.some((person) => person.id === found.sharedBy);
+    const sight = here ? eyes(author, await getAccessSnapshot(author)) : BLIND;
+    const slides = await Promise.all(
+      found.slides.map(({ kind, id: source, unit, seconds }) =>
+        slideView(author, state, sight, { kind, id: source, unit, seconds }),
+      ),
+    );
+    return {
+      id: found.id,
+      name: found.name,
+      currency: (await system(ctx).getHomeCurrency()).isoCode,
+      at: now().toISOString(),
+      slides: slides.filter((slide) => slide !== null),
+    };
+  }
+
+  async function slideView(
+    author: OrgContext,
+    state: State,
+    sight: Eyes,
+    { kind, id, unit, seconds }: SlideInput,
+  ): Promise<SlideView | null> {
+    if (kind === "target") {
+      const targets = state.targets.filter((one) => one.id === id);
+      const [target] = await targetViews(author, state, sight, true, targets);
+      return target ? { kind, seconds, name: target.name, target } : null;
+    }
+    if (kind === "game") {
+      const found = state.games.find((one) => one.id === id);
+      if (!found) return null;
+      const view = await gameView(author, state, sight, found);
+      const [played] = view.played;
+      return {
+        ...{ kind, seconds, name: view.name },
+        game: {
+          ...{ kind: view.kind, state: view.state, from: view.from, to: view.to },
+          rounds: view.rounds,
+          round: played ? { number: played.round, from: played.from, to: played.to } : null,
+          measure: view.kpis.length === 1 ? (view.kpis[0]?.measure ?? "points") : "points",
+          rows: (played?.rows ?? []).map((row) => ({
+            ...{ id: row.id, name: row.name, rank: row.rank, points: row.points },
+          })),
+        },
+      };
+    }
+    const kpi = state.kpis.get(id);
+    if (!kpi || !unit) return null;
+    const { about } = await facts(author, kpi);
+    const view = sight.seesFields(about)
+      ? await measured(author, state, sight, kpi, about, unit)
+      : null;
+    return { kind, seconds, name: kpi.name, unit, view };
   }
 
   /** Modules a measure can count, with the fields the person may use. */
@@ -1200,8 +1361,54 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
       return found.name;
     });
 
+  async function saveChannel(
+    ctx: OrgContext,
+    id: string | null,
+    raw: ChannelInput,
+  ): Promise<string> {
+    const input: ChannelInput = parseInput(channelInputSchema, raw);
+    return change(ctx, async (tx, state) => {
+      if (!id) requireRoom(state.channels.length, MOTIVATOR_LIMITS.channels);
+      const before = id ? existing(state.channels, id) : null;
+      const known: Record<SlideInput["kind"], (source: string) => boolean> = {
+        kpi: (source) => state.kpis.has(source),
+        leaderboard: (source) => state.kpis.has(source),
+        target: (source) => state.targets.some((one) => one.id === source),
+        game: (source) => state.games.some((one) => one.id === source),
+      };
+      if (input.slides.some((slide) => !known[slide.kind](slide.id)))
+        throw problem("slides", "required");
+      const people = new Set(state.people.map((person) => person.id));
+      // Who left the organization can stay in the list, so the channel can still be saved.
+      if (input.viewers.some((user) => !people.has(user) && !before?.viewers.includes(user)))
+        throw problem("viewers", "required");
+      const { rows } = await tx.execute(
+        id
+          ? sql`UPDATE motivator_channels SET name = ${input.name}, slides = ${json(input.slides)},
+              everyone = ${input.everyone}, viewers = ${json(input.viewers)},
+              updated_by = ${ctx.userId}
+            WHERE organization_id = ${ctx.orgId} AND id = ${id} RETURNING id`
+          : sql`INSERT INTO motivator_channels
+              (organization_id, name, slides, everyone, viewers, updated_by)
+            VALUES (${ctx.orgId}, ${input.name}, ${json(input.slides)}, ${input.everyone},
+              ${json(input.viewers)}, ${ctx.userId}) RETURNING id`,
+      );
+      return String(rows[0]?.id);
+    });
+  }
+  const removeChannel = (ctx: OrgContext, id: string) =>
+    change(ctx, async (tx, state) => {
+      const found = existing(state.channels, id);
+      await tx.execute(sql`DELETE FROM motivator_channels
+        WHERE organization_id = ${ctx.orgId} AND id = ${id}`);
+      return found.name;
+    });
+
   return {
     home,
+    channel,
+    saveChannel,
+    removeChannel,
     setup,
     game,
     achievements,

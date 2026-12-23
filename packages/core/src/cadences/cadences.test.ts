@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
+import type { InMemoryMailRepository } from "../mail/repository";
 import type { RecordService } from "../records";
 import { dueDateAfter } from "./delays";
 import {
@@ -295,7 +296,9 @@ describe("Cadence Schemas and Validation", () => {
 
     it("matches reply exit rule when matching incoming message exists", async () => {
       const { evaluateExitRules } = await import("./exit-rules");
-      const fakeMailRepo = {
+      const { createInMemoryMailRepository } = await import("../mail/repository");
+      const fakeMailRepo: InMemoryMailRepository = {
+        ...createInMemoryMailRepository(),
         read: async () => ({
           mailboxes: [],
           threads: [],
@@ -335,9 +338,6 @@ describe("Cadence Schemas and Validation", () => {
           ],
           outbox: [],
         }),
-        createMailbox: async () => {
-          throw new Error("unimplemented");
-        },
       };
 
       const matched = await evaluateExitRules([{ id: "exit-reply", kind: "reply" }], {

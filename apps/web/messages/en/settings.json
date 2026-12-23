@@ -274,6 +274,7 @@
     "required": "Required",
     "readOnly": "Read only",
     "unique": "Do not allow duplicate values",
+    "health": "Personal health data",
     "quickCreate": "Show in quick create",
     "maxLength": "Maximum number of characters",
     "decimals": "Decimal places",
