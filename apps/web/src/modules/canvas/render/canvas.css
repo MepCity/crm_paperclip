@@ -307,9 +307,6 @@
 .canvas-row[data-selected] {
   --canvas-fill: var(--canvas-hover, var(--canvas-base, transparent));
 }
-.canvas-rows > .canvas-row > .canvas-row-sheet {
-  padding-inline-start: 44px;
-}
 .canvas-row-select {
   position: absolute;
   z-index: 1;
@@ -319,6 +316,14 @@
 .canvas-tiles .canvas-row-select {
   top: 10px;
   inset-inline: auto 10px;
+}
+.canvas-rows > .canvas-row:has(> .canvas-row-select) {
+  padding-inline-start: 34px;
+  background: var(--canvas-fill);
+}
+.canvas-rows > .canvas-row > .canvas-row-select {
+  top: 50%;
+  translate: 0 -50%;
 }
 .canvas-row:hover > .canvas-row-sheet {
   outline: 1px solid var(--canvas-hover-border, transparent);

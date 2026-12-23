@@ -50,6 +50,8 @@ import {
 import type { AppliedFilter } from "@/lib/records/filter-operators";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
+import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
+import { ListCanvasContext, useListCanvas } from "@/modules/canvas/list/use-list-canvas";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -382,6 +384,7 @@ function ModuleListScreenLoaded({
     fallback: config.defaultPresentation ?? "table",
     offered: config.presentations ?? LIST_PRESENTATIONS,
   });
+  const listCanvas = useListCanvas(orgSlug, config.module, presentation === "table");
   // The record open beside the list; another page, order or filter opens its own first one.
   const openRecord = presentation === "split" ? searchParams.get("record") : null;
   const [filterOpen, setFilterOpen] = useState(true);
@@ -528,6 +531,7 @@ function ModuleListScreenLoaded({
         ...columnApiNames,
         ...(config.allDayField ? [config.allDayField] : []),
         ...(presentation === "split" ? [config.linkField] : []),
+        ...(listCanvas.active ? [config.linkField, ...listCanvas.fields] : []),
       ]),
     ];
     const base = listQueryFromSearchState(viewId, queryFields, searchState, eligibleSortFields);
@@ -547,6 +551,8 @@ function ModuleListScreenLoaded({
     config.activityRibbon,
     config.linkField,
     presentation,
+    listCanvas.active,
+    listCanvas.fields,
     eligibleSortFields,
     listCriteria,
     searchState,
@@ -828,17 +834,20 @@ function ModuleListScreenLoaded({
     setSelectedIds([]);
   }
 
-  function changePresentation(next: ListPresentation) {
+  function changePresentation(next: ListPresentation, canvasId = "") {
     const params = searchParamsFromListState(searchState);
     params.set("presentation", next);
     setSelectedIds([]);
     savePresentation(next);
+    listCanvas.save(canvasId);
     router.push(withSearchParams(listBasePath, params));
   }
 
+  const canvasRecordHref = (id: string) => config.paths.record(orgSlug, config.module, id);
   const appliedSort = appliedSortFromState(searchState, eligibleSortFields);
   const emptyMessage = t("records.list.emptyModule", { plural: pluralLabel });
   const initialLoading =
+    listCanvas.pending ||
     moduleQuery.isLoading ||
     (viewQuery.isLoading && !view) ||
     (listQuery !== null && list.isLoading && !list.data);
@@ -1194,6 +1203,9 @@ function ModuleListScreenLoaded({
           actions={selectionActions}
         />
       ) : (
+        <ListCanvasContext.Provider
+          value={{ ...listCanvas, choose: (id) => changePresentation("table", id ?? "") }}
+        >
         <ListToolbar
           presentations={config.presentations}
           actionsMenuWidth={config.actionsMenuWidth}
@@ -1242,6 +1254,7 @@ function ModuleListScreenLoaded({
             moreLaterModule: config.inventory && !importEnabled ? "M6" : undefined,
           }}
         />
+        </ListCanvasContext.Provider>
       )}
       {presentation === "board" ? (
         <div className="module-list-board-toolbar">{boardToolbar}</div>
@@ -1488,6 +1501,21 @@ function ModuleListScreenLoaded({
                 window.history.pushState(null, "", withSearchParams(listBasePath, params));
               }}
               renderRecord={(id) => renderRecord?.(id)}
+              selectedIds={pageSelectedIds}
+              onSelectedIdsChange={setSelectedIds}
+              ownerNames={ownerNames}
+              format={orgFormat}
+              emptyMessage={emptyMessage}
+              footer={footer}
+            />
+          ) : listCanvas.active && moduleQuery.data ? (
+            <CanvasListView
+              label={pluralLabel}
+              design={listCanvas.active}
+              fields={adaptedFields}
+              records={records}
+              linkField={config.linkField}
+              recordHref={canvasRecordHref}
               selectedIds={pageSelectedIds}
               onSelectedIdsChange={setSelectedIds}
               ownerNames={ownerNames}

@@ -27,6 +27,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button as TriggerButton } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Menu, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -371,9 +372,9 @@ export function CanvasEditor({
           {t("common.actions.save")}
         </Button>
         <MenuTrigger>
-          <button type="button" className="ce-more" aria-label={t("records.actions.moreOptions")}>
+          <TriggerButton className="ce-more" aria-label={t("records.actions.moreOptions")}>
             ⋯
-          </button>
+          </TriggerButton>
           <Menu aria-label={t("records.actions.moreOptions")}>
             <MenuGroup>
               <MenuItem id="versions" isDisabled={!stored.id} onAction={() => setVersions(true)}>
