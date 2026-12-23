@@ -26,3 +26,4 @@ The rest of this page is about the second way (`packages/core/src/auth/admin-res
 - An administrator can open the link instead of handing it over. That cannot be prevented, only seen: the person is signed out, the old password stops working, and the audit log names who created the link.
 - Without a mail provider nobody in the application can help the owner, or a person whose account belongs to several organizations. Connect a mail provider for them.
 - **Portal users** are not covered. Their invitation is only ever mailed, so without a mail sender there are no active portal users to reset; with one, "send reset" already mails them a link.
+- A reset does not touch two-step sign-in: after the new password the code is still asked for (`security-policies.md`).
