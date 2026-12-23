@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createFixtureRecordService } from "./fixture";
+import { organisationTaxes, taxLabel } from "./tax";
 
 const make = () =>
   createFixtureRecordService({
@@ -154,4 +155,9 @@ describe("product checkboxes on create", () => {
     const bare = await service.create("Products", { Product_Name: "Q" });
     expect(bare.fields).toMatchObject({ Taxable: false, Product_Active: true });
   });
+});
+
+it("the label of a tax reads as the reference writes it", () => {
+  expect(organisationTaxes.map(taxLabel)).toEqual(["Sales Tax - 0.0 %", "Vat - 0.0 %"]);
+  expect(taxLabel({ name: "Vat", percentage: 7.5 })).toBe("Vat - 7.5 %");
 });
