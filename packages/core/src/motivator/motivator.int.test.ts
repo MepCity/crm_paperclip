@@ -10,6 +10,7 @@ import {
   listRoles,
   putFieldPermissions,
   setMemberAccess,
+  updateProfile,
 } from "../access";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
@@ -18,7 +19,7 @@ import { createRecordPersistence, installRecordPersistence } from "../records/pe
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
-import type { GameInput, KpiInput, TargetInput } from "./model";
+import type { ChannelInput, GameInput, KpiInput, SlideInput, TargetInput } from "./model";
 import { createMotivatorService } from "./service";
 
 let db: Database;
@@ -406,4 +407,162 @@ it("stays cheap with 50,000 records", async () => {
   console.info(`Motivator with 50,000 records: ${cold} ms, again ${warm} ms`);
   expect(cold).toBeLessThan(10_000);
   expect(warm).toBeLessThan(1_000);
+});
+
+describe("channels for a big screen", () => {
+  const channel = (slides: SlideInput[], changes: Partial<ChannelInput> = {}): ChannelInput => ({
+    ...{ name: "Hall", slides, everyone: false, viewers: [] },
+    ...changes,
+  });
+  /** Two won deals of May and one of April, with one slide of every kind. */
+  async function hall() {
+    const all = await setup();
+    const { admin, one, two, deal, service } = all;
+    await deal(one, 300);
+    await deal(two, 100);
+    await deal(one, 200, { Closing_Date: "2026-04-10" });
+    const kpi = await service.saveKpi(admin, null, WON);
+    const goal = await service.saveTarget(
+      admin,
+      null,
+      target(kpi, [{ node: "company", amount: 1000 }]),
+    );
+    const race = await service.saveGame(
+      admin,
+      null,
+      game([kpi], [one.userId, two.userId], { to: "2026-05-31" }),
+    );
+    const slides: SlideInput[] = [
+      { kind: "kpi", id: kpi, unit: "month", seconds: 10 },
+      { kind: "leaderboard", id: kpi, unit: "month", seconds: 20 },
+      { kind: "target", id: goal, unit: null, seconds: 30 },
+      { kind: "game", id: race, unit: null, seconds: 40 },
+    ];
+    return { ...all, kpi, goal, race, slides };
+  }
+
+  it("shows its viewers the shared numbers, whatever they may see elsewhere", async () => {
+    const { admin, boss, one, two, service, slides } = await hall();
+    const id = await service.saveChannel(admin, null, channel(slides, { viewers: [one.userId] }));
+    const view = await service.channel(one, id);
+    expect(view).toMatchObject({ name: "Hall", slides: [{}, {}, {}, {}] });
+    expect(view.slides.map(({ seconds }) => seconds)).toEqual([10, 20, 30, 40]);
+    expect(view.slides[0]).toMatchObject({
+      kind: "kpi",
+      name: "Won amount",
+      // 400 in May after 200 in April.
+      view: { measure: "money", change: 100, partial: false },
+    });
+    expect(view.slides[1]).toMatchObject({
+      view: {
+        users: [
+          { id: one.userId, points: 300, change: 50 },
+          { id: two.userId, points: 100, change: null },
+        ],
+      },
+    });
+    expect(view.slides[2]).toMatchObject({
+      target: { rows: [{ node: "company", goal: 1000, achieved: 400 }] },
+    });
+    expect(view.slides[3]).toMatchObject({
+      game: { round: { number: 1 }, rows: [{ rank: 1 }, { rank: 1 }] },
+    });
+    // The same for everybody who watches, and nothing about who is asking.
+    expect(await service.channel(admin, id)).toEqual(view);
+    expect((await service.home(one)).channels).toEqual([{ id, name: "Hall" }]);
+
+    // Nobody else learns that there is one.
+    for (const other of [two, boss]) {
+      await expect(service.channel(other, id)).rejects.toMatchObject({ code: "not_found" });
+      expect((await service.home(other)).channels).toEqual([]);
+    }
+    await service.saveChannel(admin, id, channel(slides, { everyone: true }));
+    expect((await service.channel(two, id)).slides).toHaveLength(4);
+    const stranger = await createTestOrganization();
+    await service.setEnabled(stranger.ctx, true);
+    await expect(service.channel(stranger.ctx, id)).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("shares no number its author may not see", async () => {
+    const { admin, one, two, service, slides } = await hall();
+    const standard = (await listProfiles(admin)).find((row) => row.kind === "standard");
+    const profile = await cloneProfile(admin, {
+      sourceProfileId: standard?.id as string,
+      name: "Motivator only",
+    });
+    await updateProfile(admin, {
+      profileId: profile.id,
+      permissions: {
+        ...profile.permissions,
+        admin: { ...profile.permissions.admin, manageMotivator: true },
+      },
+    });
+    const limited = (await addAccessTestMember(admin, { role: "Rep", profile: profile.id })).ctx;
+    const everyone = { everyone: true };
+    const id = await service.saveChannel(admin, null, channel(slides, everyone));
+    expect((await service.channel(two, id)).slides[0]).toMatchObject({ view: { partial: false } });
+
+    // They see nobody's deals, so the channel they save adds up nobody's.
+    await service.saveChannel(limited, id, channel(slides, everyone));
+    const small = await service.channel(one, id);
+    expect(small.slides[0]).toMatchObject({ view: { partial: true, users: [] } });
+    expect(small.slides[2]).toMatchObject({ target: { rows: [{ achieved: null }] } });
+
+    await putFieldPermissions(admin, {
+      profileId: profile.id,
+      module: "Deals",
+      fields: [{ field: "Amount", access: "hidden" }],
+    });
+    const hidden = await service.channel(one, id);
+    expect(hidden.slides.slice(0, 2)).toMatchObject([{ view: null }, { view: null }]);
+    expect(hidden.slides[3]).toMatchObject({
+      game: { rows: [{ points: null }, { points: null }] },
+    });
+
+    // A manager may change every channel, but watches only what is shared with them.
+    await service.saveChannel(admin, id, channel(slides));
+    await expect(service.channel(limited, id)).rejects.toMatchObject({ code: "not_found" });
+    expect((await service.setup(limited)).screens).toMatchObject([{ id, sharedBy: admin.userId }]);
+  });
+
+  it("is made by managers of the area only and checks what it is given", async () => {
+    const { admin, one, service, slides, kpi } = await hall();
+    const code = (work: Promise<unknown>) =>
+      work.then(
+        () => null,
+        (error: { fieldErrors?: unknown; code: string }) => error.fieldErrors ?? error.code,
+      );
+    expect(await code(service.saveChannel(one, null, channel(slides)))).toBe("permission_denied");
+    const id = await service.saveChannel(admin, null, channel(slides));
+    expect(await code(service.saveChannel(one, id, channel(slides)))).toBe("permission_denied");
+    expect(await code(service.removeChannel(one, id))).toBe("permission_denied");
+    const slide = { kind: "kpi" as const, id: kpi, unit: "month" as const, seconds: 10 };
+    const save = (value: ChannelInput) => code(service.saveChannel(admin, null, value));
+    expect(await save(channel([]))).toEqual({ slides: ["required"] });
+    expect(await save(channel(slides))).toEqual({ name: ["taken"] });
+    expect(await save(channel([{ ...slide, seconds: 4 }]))).toEqual({ slides: ["seconds"] });
+    expect(await save(channel([{ ...slide, unit: null }]))).toEqual({ slides: ["required"] });
+    expect(await save(channel([{ ...slide, id: "00000000-0000-4000-8000-000000000000" }]))).toEqual(
+      { slides: ["required"] },
+    );
+    expect(await save(channel([slide], { name: "Else", viewers: ["nobody"] }))).toEqual({
+      viewers: ["required"],
+    });
+  });
+
+  it("goes on without a source that was deleted, and stops with the area", async () => {
+    const { admin, service, slides, goal } = await hall();
+    const id = await service.saveChannel(admin, null, channel(slides));
+    await service.removeTarget(admin, goal);
+    expect((await service.channel(admin, id)).slides.map(({ kind }) => kind)).toEqual([
+      "kpi",
+      "leaderboard",
+      "game",
+    ]);
+    await service.setEnabled(admin, false);
+    await expect(service.channel(admin, id)).rejects.toMatchObject({ code: "not_found" });
+    await service.setEnabled(admin, true);
+    expect(await service.removeChannel(admin, id)).toBe("Hall");
+    await expect(service.channel(admin, id)).rejects.toMatchObject({ code: "not_found" });
+  });
 });

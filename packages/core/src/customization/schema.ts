@@ -100,6 +100,7 @@ export const propertiesSchema = z.strictObject({
     .union([z.string(), z.number(), z.boolean(), z.array(z.string()), z.null()])
     .optional(),
   tooltip: z.string().max(255).optional(),
+  health: z.boolean().optional(),
   decimalPlaces: z.int().min(0).max(9).optional(),
   autoNumber: z
     .strictObject({
@@ -260,6 +261,7 @@ export const baselineSchema = z.strictObject({
           "unique",
           "defaultValue",
           "tooltip",
+          "health",
           "decimalPlaces",
           "autoNumber",
           "radio",

@@ -61,7 +61,7 @@ export function ConversationMarks({ conversation }: { conversation: EmailConvers
       )}
       {state && (
         <span
-          className={`shrink-0 text-xs ${state === "failed" || state === "unknown" ? "text-danger" : "text-text-muted"}`}
+          className={`shrink-0 text-xs ${["failed", "stopped", "unknown"].includes(state) ? "text-danger" : "text-text-muted"}`}
         >
           {t(
             state === "scheduled"
@@ -70,7 +70,9 @@ export function ConversationMarks({ conversation }: { conversation: EmailConvers
                 ? "modules.emails.stateSending"
                 : state === "failed"
                   ? "modules.emails.stateFailed"
-                  : "modules.emails.stateUnknown",
+                  : state === "stopped"
+                    ? "modules.emails.stateStopped"
+                    : "modules.emails.stateUnknown",
           )}
         </span>
       )}
@@ -220,7 +222,7 @@ export function ConversationView({
               {t("modules.emails.reschedule")}
             </Button>
           ) : null}
-          {state === "scheduled" || state === "failed" ? (
+          {state === "scheduled" || state === "failed" || state === "stopped" ? (
             <Button {...button} onPress={() => setDialog("withdraw")}>
               {t(
                 state === "scheduled"
@@ -245,9 +247,13 @@ export function ConversationView({
       {conversation.shared ? (
         <p className="mb-4 text-sm text-text-muted">{t("modules.emails.sharedNote")}</p>
       ) : null}
-      {state === "unknown" && (
+      {(state === "unknown" || state === "stopped") && (
         <p role="note" className="mb-4 text-sm text-danger">
-          {t("modules.emails.stateUnknownHelp")}
+          {t(
+            state === "stopped"
+              ? "modules.emails.stateStoppedHelp"
+              : "modules.emails.stateUnknownHelp",
+          )}
         </p>
       )}
       {error ? (

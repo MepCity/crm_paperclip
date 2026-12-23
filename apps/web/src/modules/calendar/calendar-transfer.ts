@@ -1,6 +1,6 @@
 import type { Criteria, RecordData, RecordService } from "@crm/core/records";
 import { MEETINGS_FORM_VENUE_DEFAULT } from "@/modules/meetings/meetings-form-rules";
-import { eventKey, type IcsEvent, meetingsToIcs } from "./ics";
+import { eventKey, type IcsEvent } from "./ics";
 
 export interface ImportResult {
   created: number;
@@ -30,10 +30,6 @@ export async function ownMeetings(service: RecordService): Promise<RecordData[]>
     records.push(...result.records);
     if (!result.moreRecords) return records;
   }
-}
-
-export async function exportOwnMeetings(service: RecordService, host: string, now = new Date()) {
-  return meetingsToIcs(await ownMeetings(service), now, host);
 }
 
 const keyOf = (record: RecordData) =>

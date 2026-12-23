@@ -239,6 +239,8 @@
     "loadMore": "Load more",
     "stateScheduled": "Scheduled",
     "stateSending": "Sending…",
+    "stateStopped": "Not sent: compliance",
+    "stateStoppedHelp": "The compliance settings allow no mail to this person. The message was not sent.",
     "stateFailed": "Not sent",
     "stateUnknown": "Delivery unknown",
     "stateUnknownHelp": "The connection was lost while this message was being sent, so it may or may not have arrived. It is not sent again by itself.",
@@ -1969,6 +1971,7 @@
       "step_failed": "A step failed",
       "no_mail_account": "No mail account",
       "missing_email": "No email address",
+      "processing_stopped": "The compliance settings do not allow it for this person",
       "missing_mailbox_address": "No sender address",
       "actor_lost_access": "The enrolling user lost access",
       "other": "Other"

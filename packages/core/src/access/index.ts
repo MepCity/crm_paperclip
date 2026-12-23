@@ -1,5 +1,6 @@
 export * from "./admin";
 export * from "./catalogue";
+export { currentChannels, throughChannel, type WayOut } from "./channel";
 export * from "./client";
 export * from "./context";
 export * from "./evaluate";

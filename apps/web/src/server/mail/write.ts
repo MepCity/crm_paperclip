@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import type { OrgContext } from "@crm/core";
-import { addressesWithoutMail } from "@crm/core/compliance";
 import {
   AppError,
   errorText,
@@ -134,32 +133,6 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
   const { body, bodyHtml: design, ...fields } = parsed;
   const bodyHtml = design && sanitizeEmailHtml(design);
   const compose = { ...fields, to: normalize("to"), cc: normalize("cc"), bcc: normalize("bcc") };
-  const closed = new Set(
-    await addressesWithoutMail(
-      ctx,
-      [...compose.to, ...compose.cc, ...compose.bcc].map((recipient) => recipient.address),
-    ),
-  );
-  if (closed.size)
-    throw new ValidationError(
-      Object.fromEntries(
-        (["to", "cc", "bcc"] as const).flatMap((field) =>
-          compose[field].some(({ address }) => closed.has(address.trim().toLowerCase()))
-            ? [
-                [
-                  field,
-                  [
-                    errorText(
-                      "mailStopped",
-                      "The compliance settings allow no mail to this person.",
-                    ),
-                  ],
-                ],
-              ]
-            : [],
-        ),
-      ),
-    );
   // Names the content, so a replay of the same request is recognized as the same message.
   const bodyRef = createHash("sha256")
     .update(bodyHtml ? `${body}\n${bodyHtml}` : body)

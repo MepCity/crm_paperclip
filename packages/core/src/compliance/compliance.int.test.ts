@@ -12,6 +12,7 @@ import { createFixtureRecordHistoryService, createFixtureRecordService } from ".
 import { forgetRecordStoresForTests, readyStore } from "../records/fixture/open-store";
 import { recordStoreOf } from "../records/fixture/people";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
+import { installRecordRestrictions } from "../records/restrictions";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
@@ -29,7 +30,7 @@ import {
   makeLink,
   overviewRecords,
   previewErase,
-  processingGuard,
+  processingRestrictions,
   publicPage,
   recordConsent,
   recordPrivacy,
@@ -37,7 +38,7 @@ import {
   setBasis,
   setStopped,
 } from "./index";
-import { type ComplianceInput, NO_COMPLIANCE } from "./model";
+import { type ComplianceInput, NO_COMPLIANCE, NOT_RESTRICTED } from "./model";
 
 let db: Database;
 beforeAll(async () => {
@@ -53,8 +54,10 @@ beforeAll(async () => {
       firstUser: async (ctx) => ctx.userId,
     }),
   );
+  installRecordRestrictions(processingRestrictions);
 });
 afterAll(async () => {
+  installRecordRestrictions(undefined);
   installRecordPersistence(undefined);
   forgetRecordStoresForTests();
   if (db) await closeDb(db);
@@ -74,7 +77,6 @@ const records = (ctx: OrgContext) =>
   createFixtureRecordService(ctx, {
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => [ctx.userId],
-    writeObserver: processingGuard(ctx),
   });
 const lead = (ctx: OrgContext, Last_Name: string, extra: Record<string, unknown> = {}) =>
   records(ctx).create("Leads", { Last_Name, Company: "Example", ...extra } as never);
@@ -220,7 +222,11 @@ describe("consent", () => {
 
   it("restricts editing and mail as the settings say while it is missing", async () => {
     const ctx = await setup({
-      consent: { ...OFF.consent, without: "restrict", restricted: { edit: true, email: true } },
+      consent: {
+        ...OFF.consent,
+        without: "restrict",
+        restricted: { ...NOT_RESTRICTED, edit: true, email: true },
+      },
     });
     const { id } = await lead(ctx, "Silent", { Email: "silent@example.test" });
     const other = await lead(ctx, "Contracted", { Email: "contract@example.test" });

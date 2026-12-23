@@ -144,6 +144,8 @@ export type MailboxSyncState = z.infer<typeof mailboxSyncStateSchema>;
 
 /** Stored in `OutboxItem.lastError` while a send outcome cannot be proved (ADR 0010 Q5). */
 export const DELIVERY_UNKNOWN = "delivery_unknown";
+/** `lastError` of a message that the compliance settings kept from leaving (ADR 0042). */
+export const PROCESSING_STOPPED = "processing_stopped";
 /** The account was disconnected before the message was sent. */
 export const MAILBOX_DISCONNECTED = "mailbox_disconnected";
 /** The writer is no longer a member of the organization. */

@@ -173,6 +173,18 @@ export function MotivatorHomeScreen({
               empty={t("motivator.game.noRunning")}
             />
           </section>
+          {home.channels.length > 0 && (
+            <section aria-label={t("motivator.tabs.channels")} className="space-y-2">
+              <h3 className="text-lg font-semibold text-text">{t("motivator.tabs.channels")}</h3>
+              <ul className="space-y-1">
+                {home.channels.map(({ id, name }) => (
+                  <li key={id}>
+                    <Link href={`/screen/${orgSlug}/${id}`}>{name}</Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {home.targets.map((target) => (
             <TargetTable key={target.id} target={target} currency={home.currency} />
           ))}

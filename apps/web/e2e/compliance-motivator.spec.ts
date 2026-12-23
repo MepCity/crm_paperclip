@@ -14,7 +14,7 @@ test("a person consents on a public page, is locked and then erased", async ({ p
   await page.getByRole("button", { name: "Enable Compliance" }).click();
   await page.getByRole("tab", { name: "Personal Fields" }).click();
   await page.getByRole("combobox", { name: /^Kind of Phone/ }).selectOption("sensitive");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save" }).first().click();
   await expect(page.getByText("The settings were saved.")).toBeVisible();
   await expectNoA11yViolations(page, { include: ["main"] });
 
@@ -114,6 +114,23 @@ test("records fill a target and a game that a member follows", async ({ page, br
     });
     await save.click();
     await expect(page.getByRole("link", { name: "Race" })).toBeVisible();
+
+    await page.getByRole("tab", { name: "TV Channels" }).click();
+    await page.getByRole("button", { name: "New Channel" }).click();
+    await dialog.getByRole("textbox", { name: /^Name/ }).fill("Hall");
+    await dialog.getByLabel("Seconds 1").fill("5");
+    await dialog.getByRole("button", { name: "Add Slide" }).click();
+    await dialog.getByRole("combobox", { name: "Slide 2 shows" }).selectOption("Game");
+    await dialog.getByText("Everyone in the organization can open it").click();
+    await expectNoA11yViolations(page, { include: ["[role=dialog]"] });
+    await save.click();
+    await expect(page.getByRole("link", { name: "Hall" })).toBeVisible();
+
+    await bea.goto(`/crm/${org.slug}/motivator`);
+    await bea.getByRole("link", { name: "Hall" }).click();
+    await expect(bea.getByRole("heading", { level: 2, name: "New leads" })).toBeVisible();
+    await expectNoA11yViolations(bea, { include: ["main"] });
+    await expect(bea.getByRole("heading", { level: 2, name: "Race" })).toBeVisible();
 
     await bea.goto(`/crm/${org.slug}`);
     await bea.getByRole("link", { name: "Motivator" }).click();

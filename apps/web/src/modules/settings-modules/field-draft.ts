@@ -1,3 +1,4 @@
+import { isMarkableAsHealth } from "@crm/core/compliance/model";
 import type { CustomizationField, FieldProperties } from "@crm/core/customization";
 import { MAX_RADIO_OPTIONS, UNIQUE_TYPES } from "@crm/core/customization/field-types";
 import type {
@@ -131,6 +132,8 @@ export type FieldDraft = {
   readOnly: boolean;
   unique: boolean;
   quickCreate: boolean;
+  /** Personal health data; its ways out are limited in the compliance settings. */
+  health: boolean;
   maxLength: string;
   decimals: string;
   tooltip: string;
@@ -224,6 +227,12 @@ export function settingsOf(kind: FieldKind, field?: CustomizationField) {
     quickCreate: !given && !rows && !files,
     defaultValue: !given && !rows && !files && !stage && !LINKS.has(kind),
     onCreation: kind === "date" || kind === "datetime",
+    health:
+      !system &&
+      isMarkableAsHealth({
+        apiName: field?.apiName ?? "",
+        dataType: kind === "percent" ? "double" : kind === "radio" ? "picklist" : kind,
+      }),
   };
 }
 
@@ -274,6 +283,7 @@ export function newDraft(section: string, target: string, column = false): Field
     readOnly: false,
     unique: false,
     quickCreate: false,
+    health: false,
     maxLength: "255",
     decimals: "2",
     tooltip: "",
@@ -334,6 +344,7 @@ export function draftOf(field: CustomizationField, section: string, timeZone = "
     readOnly: field.readOnly,
     unique: field.unique,
     quickCreate: field.views.quickCreate,
+    health: field.health === true,
     maxLength: field.maxLength === undefined ? "" : String(field.maxLength),
     decimals: field.decimalPlaces === undefined ? "" : String(field.decimalPlaces),
     tooltip: field.tooltip ?? "",
@@ -692,6 +703,7 @@ function propertiesOf(draft: FieldDraft) {
     required: settings.required && draft.required,
     readOnly: settings.autoNumber || settings.formula || settings.rollup || draft.readOnly,
     ...(settings.unique ? { unique: draft.unique } : {}),
+    ...(draft.health || draft.field?.health ? { health: settings.health && draft.health } : {}),
     ...(settings.maxLength && draft.maxLength ? { maxLength: Number(draft.maxLength) } : {}),
     ...((settings.decimals || ((settings.formula || settings.rollup) && resultDecimals(draft))) &&
     draft.decimals

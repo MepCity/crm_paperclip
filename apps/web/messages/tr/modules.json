@@ -239,6 +239,8 @@
     "loadMore": "Daha fazla yükle",
     "stateScheduled": "Zamanlandı",
     "stateSending": "Gönderiliyor…",
+    "stateStopped": "Gönderilmedi: uyumluluk",
+    "stateStoppedHelp": "Uyumluluk ayarları bu kişiye e-posta gönderilmesine izin vermiyor. İleti gönderilmedi.",
     "stateFailed": "Gönderilemedi",
     "stateUnknown": "Teslim durumu bilinmiyor",
     "stateUnknownHelp": "Bu ileti gönderilirken bağlantı koptu; ulaşmış da olabilir, ulaşmamış da. Kendiliğinden yeniden gönderilmez.",
@@ -1969,6 +1971,7 @@
       "step_failed": "Bir adım başarısız oldu",
       "no_mail_account": "Posta hesabı yok",
       "missing_email": "E-posta adresi yok",
+      "processing_stopped": "Uyumluluk ayarları bu kişiye ulaşılmasına izin vermiyor",
       "missing_mailbox_address": "Gönderen adresi yok",
       "actor_lost_access": "Kaydeden kullanıcı erişimini yitirdi",
       "other": "Diğer"

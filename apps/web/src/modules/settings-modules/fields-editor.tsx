@@ -41,6 +41,8 @@ export type FieldEditorData = {
   /** Modules a rollup summary can add up; none where the module has no rollups. */
   related?: RelatedModule[];
   users?: readonly ValueUser[];
+  /** Fields can be marked as health data; the marks stay while the settings are off. */
+  health?: boolean;
 };
 
 type Failure = { message: string; stale: boolean };
@@ -153,6 +155,7 @@ export function useFieldDialog(
         fields={data.fields}
         related={data.related}
         users={data.users}
+        health={data.health}
         layout={data.layout}
         busy={busy}
         failure={failure}

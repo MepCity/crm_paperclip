@@ -278,6 +278,7 @@ describe("long folders and waiting mail", () => {
       ["c", "failed", "rejected"],
       ["d", "failed", "delivery_unknown"],
       ["e", "sent", null],
+      ["f", "failed", "processing_stopped"],
     ] as const) {
       await add(id, { folder: "draft", sentAt: null, receivedAt: null });
       await repository.putOutboxItem({
@@ -298,6 +299,7 @@ describe("long folders and waiting mail", () => {
       ["b", "sending"],
       ["c", "failed"],
       ["d", "unknown"],
+      ["f", "stopped"],
     ]);
     expect(data[0]?.messages[0]?.date).toBe(scheduledAt);
   });

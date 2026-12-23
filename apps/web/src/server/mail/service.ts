@@ -7,6 +7,7 @@ import {
   type MailParticipant,
   type MailRecordModule,
   type OutboxItem,
+  PROCESSING_STOPPED,
   type WaitingMail,
 } from "@crm/core/mail/types";
 import type {
@@ -85,7 +86,9 @@ const stateOf = ({ status, lastError }: OutboxItem): EmailConversation["state"] 
       ? "sending"
       : lastError === DELIVERY_UNKNOWN
         ? "unknown"
-        : "failed";
+        : lastError === PROCESSING_STOPPED
+          ? "stopped"
+          : "failed";
 
 export async function listMailConversations(
   ctx: OrgContext,
