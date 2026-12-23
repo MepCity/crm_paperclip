@@ -88,8 +88,8 @@ describe("the ways to a record of a team module", () => {
   const ids = {} as Record<Owner, string>;
 
   const actor = (who: string): { ctx: OrgContext; headers: Headers } => {
-    if (who === "organization") return { ctx: org.ctx, headers: org.admin.headers };
-    const person = people[who];
+    const person =
+      who === "organization" ? { ctx: org.ctx, headers: org.admin.headers } : people[who];
     if (!person) throw new Error(`Nobody is ${who}`);
     // The context of the next request, which reads the rights again.
     const { accessVersion: _old, ...ctx } = person.ctx;
@@ -583,25 +583,25 @@ describe("the ways to a record of a team module", () => {
     const { revision, ...off } = NO_COMPLIANCE;
     const modules = ["Leads", module];
     await saveComplianceSettings(org.ctx, { ...off, enabled: true, modules }, revision);
-    const lead = await getRecordService(actor("outsider").ctx).create("Leads", {
-      ...{ Last_Name: "Same person", Company: "None", Email: "first@example.test" },
-    });
     const counted = async (who: string) => {
       const { ctx } = actor(who);
+      const lead = await getRecordService(ctx).create("Leads", {
+        ...{ Last_Name: "Same person", Company: "None", Email: "first@example.test" },
+      });
       const overview = await complianceOverview(ctx);
       const records = await overviewRecords(ctx, module, { basis: "not_applicable" }).catch(
         refused,
       );
       expect(seenIn(records)).toEqual(who === "administrator" ? OWNERS : []);
       expect(seenIn(await recordsOfPerson(ctx, "Leads", lead.id))).toEqual(READS[who]);
+      const { people: erased } = await previewErase(ctx, "Leads", lead.id);
+      expect(erased.filter((one) => one.module === module)).toHaveLength(OWNERS.length);
+      expect(seenIn(erased)).toEqual(who === "administrator" ? OWNERS : []);
       return overview.modules.map((one) => one.module);
     };
     expect(await counted("administrator")).toEqual(modules);
     for (const who of ["manager", "participant", "neighbour", "outsider"])
       expect(await counted(who)).toEqual(["Leads"]);
-    const erased = await previewErase(actor("outsider").ctx, "Leads", lead.id);
-    expect(erased.people).toHaveLength(OWNERS.length + 1);
-    expect(seenIn(erased)).toEqual([]);
     await saveComplianceSettings(org.ctx, off, revision + 1);
   });
 
@@ -708,7 +708,7 @@ describe("the ways to a record of a team module", () => {
       ]);
     // Everybody could open such a module; a team module may point to another one.
     const point = async (field: Partial<NewField>) =>
-      getCustomizationService(org.ctx).execute(
+      (await getCustomizationService(actor("organization").ctx).prepare()).execute(
         "Leads",
         {
           expectedRevision: (await getRecordService(org.ctx).getModuleProjection("Leads")).revision,
@@ -810,15 +810,15 @@ describe("the ways to a record of a team module", () => {
     expect(settings.members).toMatchObject([
       { userId: actor("neighbour").ctx.userId, profile: "administrator", inTeamspace: true },
     ]);
-    await expect(getTeamspaces().remove(org.ctx, space)).rejects.toBeTruthy();
+    await expect(getTeamspaces().remove(actor("organization").ctx, space)).rejects.toBeTruthy();
     // A teamspace cannot take the entry of a module that stands in another one.
     await expect(
-      getTeamspaces().create(org.ctx, {
+      getTeamspaces().create(actor("organization").ctx, {
         ...{ name: "Thief", description: "", icon: "", known: [], adminUserId: org.ctx.userId },
         ...{ items: [{ kind: "link", id: made.apiName }], everyone: true, subjects: [] },
       }),
     ).rejects.toBeTruthy();
-    const plain = await addAccessTestMember(org.ctx);
+    const plain = await addAccessTestMember(actor("organization").ctx);
     await expect(
       getMadeModules(plain.ctx).createTeam({
         ...{ singular: "No", plural: "Nos", teamspaceId: "default", folderId: null },
@@ -834,10 +834,10 @@ describe("the ways to a record of a team module", () => {
     const { ctx } = actor("administrator");
     const give = (ids: string[]) => setTeamMembers(ctx, module, ids, "administrator");
     const more: string[] = [];
-    const { subjects, ...stored } = await getTeamspaces().get(org.ctx, space);
+    const { subjects, ...stored } = await getTeamspaces().get(actor("organization").ctx, space);
     for (let index = 0; index < 5; index += 1)
-      more.push((await addAccessTestMember(org.ctx)).ctx.userId);
-    await getTeamspaces().update(org.ctx, space, stored.revision, {
+      more.push((await addAccessTestMember(actor("organization").ctx)).ctx.userId);
+    await getTeamspaces().update(actor("organization").ctx, space, stored.revision, {
       ...{ name: stored.name, description: "", icon: "", known: [], everyone: false },
       ...{ items: stored.items ?? [], adminUserId: org.ctx.userId },
       subjects: [...subjects, ...more.map((id) => ({ kind: "user" as const, id }))],
