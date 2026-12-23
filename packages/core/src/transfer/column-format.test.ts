@@ -58,5 +58,8 @@ describe("what a column holds", () => {
     expect(hint("06100", "01200").type).toBe("text");
     expect(hint("A", "x\ny").type).toBe("textarea");
     expect(hint("", " ").type).toBe("text");
+    // A long text costs no time, whatever it is made of.
+    expect(hint(`${"1.".repeat(500_000)} `).type).toBe("textarea");
+    expect(readDate("1-".repeat(500_000), "dmy")).toBeNull();
   });
 });

@@ -156,6 +156,15 @@ describe("a hostile spreadsheet", () => {
     );
   });
 
+  it("is stopped at too many entries, however short they are", async () => {
+    const parts = workbookParts([{ name: "S", rows: textRow(1, "A") }]).map((part) =>
+      part.name === "xl/sharedStrings.xml"
+        ? { ...part, text: `<sst>${"<si/>".repeat(100_000)}</sst>` }
+        : part,
+    );
+    await rejects(packed(parts), "unpacked_too_large");
+  });
+
   it("is stopped at too many rows or columns", async () => {
     const rows = Array.from({ length: 51 }, (_, i) => textRow(i + 2, "x")).join("");
     await rejects(one(textRow(1, "A") + rows), "too_many_rows");

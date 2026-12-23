@@ -106,6 +106,9 @@ function columnName(index: number): string {
   return name;
 }
 
+const ENTRY_COST = 20;
+/** Spreadsheet programs allow 255 characters. */
+const MAX_FORMAT_CODE = 500;
 const nothing: XmlHandler = { open() {}, close() {}, text() {} };
 
 /**
@@ -181,6 +184,7 @@ class Workbook {
     await this.scan(path, {
       open: (name, attributes) => {
         if (name !== "Relationship" || attribute(attributes, "TargetMode") === "External") return;
+        this.entry();
         const target = attribute(attributes, "Target") ?? "";
         found.set(attribute(attributes, "Id") ?? "", {
           type: (attribute(attributes, "Type") ?? "").split("/").pop() ?? "",
@@ -191,6 +195,11 @@ class Workbook {
     return found;
   }
 
+  /** What is kept in memory for an entry of the file, however short its markup is. */
+  private entry() {
+    this.characters -= ENTRY_COST;
+    if (this.characters < 0) throw tooLarge();
+  }
   private take(text: string): string {
     this.characters -= text.length;
     if (this.characters < 0) throw tooLarge();
@@ -207,6 +216,7 @@ class Workbook {
         if (name === "workbookPr")
           this.from1904 = ["1", "true"].includes(attribute(attributes, "date1904") ?? "");
         if (name !== "sheet") return;
+        this.entry();
         const relation = relations.get(attribute(attributes, "id") ?? "");
         // A chart can have a sheet of its own.
         if (relation?.type !== "worksheet" || !this.file.has(relation.target)) return;
@@ -244,11 +254,12 @@ class Workbook {
     let inCells = false;
     await this.scan(part, {
       open: (name, attributes) => {
+        if (name === "numFmt" || name === "xf") this.entry();
         if (name === "cellXfs") inCells = true;
         else if (name === "numFmt")
           formats.set(
             Number(attribute(attributes, "numFmtId")),
-            lookOf(attribute(attributes, "formatCode") ?? ""),
+            lookOf((attribute(attributes, "formatCode") ?? "").slice(0, MAX_FORMAT_CODE)),
           );
         else if (name === "xf" && inCells) {
           const id = Number(attribute(attributes, "numFmtId") ?? 0);
@@ -267,8 +278,10 @@ class Workbook {
     let phonetic = false;
     await this.scan(part, {
       open: (name) => {
-        if (name === "si") text = "";
-        else if (name === "rPh") phonetic = true;
+        if (name === "si") {
+          this.entry();
+          text = "";
+        } else if (name === "rPh") phonetic = true;
         else if (name === "t") reading = !phonetic;
       },
       text: (piece) => {

@@ -122,6 +122,8 @@ describe("importing a spreadsheet", () => {
 
   it("knows a spreadsheet by its content, and refuses an old one", async () => {
     expect((await upload("Deals", "Fırsatlar.csv", deals())).kind).toBe("xlsx");
+    // A column may start with the same two letters.
+    expect((await upload("Deals", "a.csv", "PK Kodu\n1")).kind).toBe("csv");
     await expect(upload("Deals", "a.xls", Uint8Array.of(0xd0, 0xcf, 0x11, 0xe0)))
       .rejects //
       .toMatchObject({ code: "old_spreadsheet" });

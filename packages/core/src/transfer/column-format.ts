@@ -21,6 +21,8 @@ const DATE =
 const TIME =
   /^(?:(AM|PM|ÖÖ|ÖS)\s*)?(\d{1,2})[:.](\d{2})(?:[:.](\d{2})(?:\.\d+)?)?\s*(AM|PM|ÖÖ|ÖS)?$/iu;
 
+/** A longer text is no date, and would only cost time. */
+const MAX_DATE = 60;
 const two = (value: number) => String(value).padStart(2, "0");
 const month = (text: string) =>
   /^\d+$/.test(text) ? Number(text) : (MONTHS[normalizeKey(text).slice(0, 3)] ?? 0);
@@ -32,7 +34,7 @@ const month = (text: string) =>
 export function readDate(text: string, order: DateOrder): string | null {
   // Written with the year first there is only one order.
   if (/^\d{4}-\d{2}-\d{2}(?:$|[T\s])/.test(text)) return text;
-  const match = DATE.exec(text.trim());
+  const match = text.length > MAX_DATE ? null : DATE.exec(text.trim());
   if (!match) return null;
   const [, a = "", b = "", c = "", clock] = match;
   const [d, m, y] = order === "dmy" ? [a, b, c] : order === "mdy" ? [b, a, c] : [c, b, a];
@@ -71,6 +73,8 @@ export const isColumnFormat = (type: string, format: string): boolean => {
 
 /** Values of a column that are looked at. */
 const SAMPLE = 200;
+/** Longest text of a field with a single line. */
+const MAX_SHORT = 255;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WEBSITE = /^(https?:\/\/|www\.)\S+$/i;
 const PHONE = /^\+?[\d\s()/.-]{7,20}$/;
@@ -98,6 +102,9 @@ export function columnHint(
     if (texts.push(text) >= SAMPLE) break;
   }
   if (!texts.length) return { type: "text" };
+  // Neither a date nor an address: the patterns below are for short texts only.
+  if (texts.some((text) => text.length > MAX_SHORT || text.includes("\n")))
+    return { type: "textarea" };
   const every = (test: (text: string) => boolean) => texts.every(test);
   if (dates === texts.length) return { type: times ? "datetime" : "date" };
   if (numbers === texts.length)
@@ -140,5 +147,5 @@ function typeOf(texts: readonly string[]): ImportedFieldType {
   if (every((text) => EMAIL.test(text))) return "email";
   if (every((text) => WEBSITE.test(text))) return "website";
   if (every((text) => PHONE.test(text) && (text.match(/\d/g)?.length ?? 0) >= 7)) return "phone";
-  return texts.some((text) => text.includes("\n") || text.length > 255) ? "textarea" : "text";
+  return "text";
 }

@@ -192,10 +192,12 @@ export async function readVcf(
   const turn = turnTaker();
   const cards: Partial<Record<Part, string>>[] = [];
   let lines: Line[] | null = null;
-  let current = "";
+  /** The pieces of the line that is being read; joined once, however many there are. */
+  let current: string[] = [];
+  let quoted = false;
   const finish = () => {
-    const line = current && lineOf(current);
-    current = "";
+    const line = lineOf(current.join(""));
+    current = [];
     if (!line) return;
     const what = plain(line.value).toUpperCase();
     if (line.name === "BEGIN" && what === "VCARD") lines = [];
@@ -213,19 +215,22 @@ export async function readVcf(
     const wait = turn();
     if (wait) await wait;
     // Version 2.1 goes on after a "=" at the end of a quoted-printable line.
-    if (current.endsWith("=") && /;(?:ENCODING=)?QUOTED-PRINTABLE[;:]/i.test(current)) {
-      current = current.slice(0, -1) + raw;
+    const last = current.at(-1);
+    if (quoted && last?.endsWith("=")) {
+      current[current.length - 1] = last.slice(0, -1);
+      current.push(raw);
       continue;
     }
     if (/^[ \t]/.test(raw)) {
-      if (!skipping) current += raw.slice(1);
+      if (!skipping) current.push(raw.slice(1));
       continue;
     }
     // Pictures of version 2.1 end with an empty line instead of being indented.
     if (skipping && raw && !/^[\w.-]+[;:]/.test(raw)) continue;
     finish();
     skipping = skipped.test(raw);
-    if (!skipping) current = raw;
+    if (!skipping) current = [raw];
+    quoted = /;(?:ENCODING=)?QUOTED-PRINTABLE[;:]/i.test(raw);
   }
   finish();
   if (!cards.length) throw lines ? damaged() : new AppError("empty_file", "No contacts.");

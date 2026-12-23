@@ -109,6 +109,19 @@ describe("reading contact cards", () => {
     expect(numbers).toEqual([1, 2]);
   });
 
+  it("reads one line of very many pieces in good time", async () => {
+    const pieces = Array.from({ length: 100_000 }, () => "=C3=A7ok uzun bir not=");
+    const { rows } = await read([
+      "BEGIN:VCARD",
+      "N:Not;Uzun",
+      "NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:=",
+      ...pieces,
+      "",
+      "END:VCARD",
+    ]);
+    expect(rows[0]?.at(-1)?.startsWith("çok uzun bir notçok")).toBe(true);
+  });
+
   it("refuses a file without a card, a cut one and too many", async () => {
     await expect(read(["Ad;Soyad"])).rejects.toMatchObject({ code: "empty_file" });
     await expect(read(["BEGIN:VCARD", "FN:A"])).rejects.toMatchObject({ code: "malformed_vcf" });

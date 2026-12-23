@@ -21,7 +21,8 @@ export interface ReadFile extends SourceTable {
   mapping?: (string | null)[];
 }
 
-const isPacked = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
+const PACKED = [0x50, 0x4b, 0x03, 0x04];
+const isPacked = (bytes: Uint8Array) => PACKED.every((byte, index) => bytes[index] === byte);
 
 /** The kind follows from the name; a spreadsheet that was only renamed is still one. */
 function kindOf(module: TransferModule, name: string, bytes: Uint8Array): ImportFileKind {
