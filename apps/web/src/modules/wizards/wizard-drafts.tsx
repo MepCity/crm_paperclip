@@ -58,9 +58,11 @@ export function WizardDrafts({
     >
       <Link href={moduleListDefaultPath(orgSlug, tab)}>{t("wizards.drafts.back")}</Link>
       <h1 id="wizard-drafts-title" className="font-semibold text-text text-xl">
-        {display.getModulePlural(module)}: {t("wizards.drafts.title")}
+        {t("wizards.drafts.title")}
       </h1>
-      <p className="text-md text-text-muted">{t("wizards.drafts.intro")}</p>
+      <p className="text-md text-text-muted">
+        {t("wizards.drafts.intro", { module: display.getModulePlural(module) })}
+      </p>
       {failed && <Alert variant="danger">{t("common.error")}</Alert>}
       <Table>
         <TableHeader>
@@ -75,7 +77,7 @@ export function WizardDrafts({
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody columnCount={6} emptyMessage={t("wizards.drafts.empty")}>
+        <TableBody columnCount={6} emptyMessage={t("records.utilities.noRecordsAvailable")}>
           {drafts.map((draft) => (
             <TableRow key={draft.id}>
               <TableCell>

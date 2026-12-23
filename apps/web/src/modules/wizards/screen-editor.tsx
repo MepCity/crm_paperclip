@@ -12,6 +12,7 @@ import {
 } from "@crm/core/wizards/model";
 import { type DragEvent, type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
@@ -382,7 +383,7 @@ export function ScreenEditor({
                         aria-label={t("wizards.remove", { name })}
                         onPress={() => onChange(removeItem(screen, item.id))}
                       >
-                        ×
+                        <Icons.close className="size-4" aria-hidden />
                       </Button>
                     </li>
                   );

@@ -269,9 +269,8 @@
   },
   "drafts": {
     "title": "Taslaklar",
-    "intro": "Yalnızca sizin görebildiğiniz yarım kalmış sihirbazlar.",
+    "intro": "{module} modülünde yarım kalan ve yalnızca sizin görebildiğiniz sihirbazlar.",
     "back": "Listeye dön",
-    "empty": "Bu modülde taslağınız yok.",
     "draft": "Taslak",
     "untitled": "Adsız",
     "wizard": "Sihirbaz",

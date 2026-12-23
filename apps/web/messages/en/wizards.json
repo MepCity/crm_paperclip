@@ -269,9 +269,8 @@
   },
   "drafts": {
     "title": "Drafts",
-    "intro": "Half-filled wizards that only you can see.",
+    "intro": "Half-filled wizards of {module} that only you can see.",
     "back": "Back to the list",
-    "empty": "You have no drafts in this module.",
     "draft": "Draft",
     "untitled": "Untitled",
     "wizard": "Wizard",
