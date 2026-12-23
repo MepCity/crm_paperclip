@@ -45,7 +45,7 @@ export const buttonSizes = {
   selector: "p-0 text-base",
   avatar: "p-0 text-xs",
   listFilter:
-    "h-(--size-list-filter-button-height) w-(--size-list-filter-button-width) text-md p-0",
+    "h-(--size-list-filter-button-height) min-w-(--size-list-filter-button-width) text-md p-0",
   listIcon: "h-(--size-list-view-icon) w-(--size-list-view-icon) text-sm p-0",
   listToolbar: "h-(--size-button-split-height) text-md px-3 py-0",
   listSelection: "h-(--size-button-ellipsis-height) text-md px-3 py-0",
