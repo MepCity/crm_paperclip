@@ -270,7 +270,6 @@
   "drafts": {
     "title": "Drafts",
     "intro": "Half-filled wizards of {module} that only you can see.",
-    "back": "Back to the list",
     "draft": "Draft",
     "untitled": "Untitled",
     "wizard": "Wizard",
