@@ -1,0 +1,483 @@
+{
+  "title": "Canvas",
+  "intro": "Kayıt sayfasının ve listelerin görünümünü kod yazmadan tasarlayın. Herkesin yetkisi aynı kalır: tasarım yalnızca neyin nerede görüneceğini belirler.",
+  "tabs": {
+    "detail": "Kayıt sayfası",
+    "list": "Listeler",
+    "rules": "Kurallar",
+    "home": "Ana sayfa",
+    "form": "Form",
+    "print": "Yazdırma",
+    "templates": "Şablonlar"
+  },
+  "later": {
+    "home": "Ana sayfa tasarımı henüz yok. Ana sayfa kendi ayarlarından düzenlenebilir.",
+    "form": "Oluşturma ve düzenleme formlarının tasarımı henüz yok. Formdaki alanlar Modüller ve Alanlar bölümünden düzenlenir.",
+    "print": "Yazdırma sayfası tasarımı henüz yok. Kayıtlar standart yazdırma sayfasıyla yazdırılır.",
+    "templates": "Kayıtlı şablon kitaplığı henüz yok. Yeni tasarım hazır tasarımlardan başlar; her tasarım kopyalanabilir ve dışa aktarılabilir.",
+    "mobile": "Mobil uygulama için tasarım henüz yok."
+  },
+  "kinds": {
+    "detail": "Kayıt sayfası"
+  },
+  "styles": {
+    "custom": "Özel liste",
+    "tile": "Döşeme",
+    "table": "Tablo"
+  },
+  "readyNames": {
+    "custom": "Özel liste (hazır)",
+    "tile": "Döşeme (hazır)",
+    "table": "Tablo (hazır)"
+  },
+  "list": {
+    "name": "Ad",
+    "module": "Modül",
+    "layout": "Düzen",
+    "standardLayout": "Standart",
+    "profiles": "Profiller",
+    "nobody": "Atanmadı",
+    "modified": "Son değişiklik",
+    "readyMade": "Hazır tasarım",
+    "enabled": "Açık",
+    "enable": "{name} açık",
+    "actions": "İşlemler",
+    "actionsOf": "{name} için işlemler",
+    "create": "Yeni tasarım",
+    "search": "Tasarımlarda ara",
+    "allModules": "Tüm modüller",
+    "rename": "Yeniden adlandır",
+    "copy": "Kopyala",
+    "copyName": "{name} kopyası",
+    "export": "Dışa aktar",
+    "orphaned": "Modülü veya düzeni artık yok.",
+    "counts": "{parts} parça, {rules} kural",
+    "device": "Cihaz",
+    "web": "Web",
+    "mobile": "Mobil"
+  },
+  "empty": {
+    "detail": {
+      "title": "Henüz kayıt sayfası tasarımı yok",
+      "text": "Hazır bir tasarımla ya da boş sayfayla başlayın, sonra hangi profillerin göreceğini seçin. Standart sayfa her zaman kullanılabilir."
+    },
+    "list": {
+      "title": "Liste tasarımı yok",
+      "text": "Liste tasarımı, modül listesinin görünüm menüsünden seçilir."
+    }
+  },
+  "create": {
+    "detail": "Yeni kayıt sayfası tasarımı",
+    "list": "Yeni liste tasarımı",
+    "type": "Tür",
+    "next": "İleri",
+    "explain": {
+      "custom": "Her kayıt, serbestçe düzenlediğiniz bir satırdır.",
+      "tile": "Her kayıt, yan yana dizilen bir karttır.",
+      "table": "Birden fazla alan içerebilen sütunlar."
+    }
+  },
+  "gallery": {
+    "title": "Bir başlangıç noktası seçin",
+    "hint": "Her şey sonradan değiştirilebilir. Siz kaydedene kadar hiçbir şey saklanmaz.",
+    "use": "Bunu kullan",
+    "useOf": "{name} tasarımını kullan"
+  },
+  "ready": {
+    "names": {
+      "side": "Yan özet",
+      "cover": "Kapak ve sekmeler",
+      "numbers": "Öne çıkan değerler",
+      "compact": "Sıkışık",
+      "plain": "Hazır tasarım",
+      "accent": "Vurgulu",
+      "blank": "Boş"
+    },
+    "about": {
+      "side": "En önemli alanlar yanda durur, ayrıntılar ve ilgili listeler yanında yer alır.",
+      "cover": "Düğmeli renkli bir başlık; ayrıntılar, ilgili listeler ve zaman çizelgesi sekmelerde.",
+      "numbers": "Ayrıntıların üstünde bir bakışta dört değer.",
+      "compact": "Bir ekrana sığabildiği kadar çok alan.",
+      "plain": "Ad, iletişim bilgileri ve sahibi açık bir düzende.",
+      "accent": "Aynısının renkli kenarlı ve zeminli hâli.",
+      "blank": "Boş bir sayfa."
+    },
+    "texts": {
+      "details": "Ayrıntılar",
+      "related": "İlgili listeler",
+      "timeline": "Zaman çizelgesi",
+      "feeds": "Akışlar"
+    }
+  },
+  "fresh": {
+    "section": "Yeni bölüm",
+    "tab": "Yeni sekme",
+    "column": "Yeni sütun",
+    "text": "Metin"
+  },
+  "parts": {
+    "section": "Bölüm",
+    "box": "Kutu",
+    "row": "Satır",
+    "stack": "Yığın",
+    "grid": "Izgara",
+    "table": "Tablo",
+    "tabs": "Sekmeler",
+    "tab": "Sekme",
+    "column": "Sütun",
+    "field": "Alan",
+    "text": "Metin",
+    "icon": "Simge",
+    "image": "Resim",
+    "line": "Çizgi",
+    "button": "Düğme",
+    "related": "İlgili liste",
+    "block": "Sayfa parçası",
+    "sealed": "Size görünmez"
+  },
+  "blocks": {
+    "title": "Kayıt adı",
+    "status": "Durum çubuğu",
+    "card": "Kartvizit",
+    "tags": "Etiketler",
+    "timeline": "Zaman çizelgesi",
+    "feeds": "Akışlar",
+    "scores": "Kurala göre puanlar",
+    "lines": "Ürün satırları"
+  },
+  "editor": {
+    "loading": "Tasarımcı açılıyor",
+    "sheet": "Tasarım sayfası",
+    "empty": "Alanları ve bileşenleri buraya sürükleyin",
+    "undo": "Geri al",
+    "redo": "Yinele",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır",
+    "zoomReset": "Yakınlaştırmayı sıfırla",
+    "preview": "Önizleme",
+    "previewWidth": "Önizleme genişliği",
+    "name": "Tasarımın adı",
+    "needsName": "Tasarıma bir ad verin.",
+    "saved": "Tasarım kaydedildi",
+    "panels": "Paneller",
+    "data": "Veri",
+    "components": "Bileşenler",
+    "layers": "Katmanlar",
+    "rules": "Kurallar",
+    "inspector": "Seçili parçanın ayarları",
+    "properties": "Özellikler",
+    "style": "Stil",
+    "search": "Alanlarda ara",
+    "show": "Göster",
+    "filter": {
+      "all": "Tümü",
+      "used": "Kullanılan",
+      "unused": "Kullanılmayan"
+    },
+    "used": "kullanıldı",
+    "nothingFound": "Hiçbir şey bulunamadı",
+    "noLayers": "Sayfa boş.",
+    "otherFields": "Diğer alanlar",
+    "pagePieces": "Sayfa parçaları",
+    "relatedLists": "İlgili listeler",
+    "buttons": "Düğmeler",
+    "sampleName": "Örnek kayıt",
+    "goneField": "Bu alan artık yok",
+    "goneList": "Bu ilgili liste artık yok",
+    "goneBlock": "Bu modülün sayfasında yok",
+    "goneButton": "Bu düğme artık yok",
+    "sealed": "Size görünmez",
+    "sealedHint": "Bu parça, görme yetkiniz olmayan ya da artık var olmayan bir şeyi gösteriyor. Taşıyabilir veya kaldırabilirsiniz; kaydettiğinizde korunur.",
+    "pageSettings": "Sayfa",
+    "rowSettings": "Her kayıt",
+    "pageHint": "Bir parçayı değiştirmek için sayfada seçin. Buradaki ayarlar sayfanın kendisi içindir.",
+    "buttonHint": "Düğme yalnızca bunu yapmaya yetkisi olanlara görünür.",
+    "hiddenHint": "Yalnızca bir kural gösterdiğinde görünür.",
+    "inTurkish": "{name} (Türkçe)",
+    "inEnglish": "{name} (İngilizce)",
+    "help": "Ok tuşları parça seçer, Alt ile ok tuşu taşır, Delete kaldırır. Ctrl veya Command ile Z geri alır, D çoğaltır, C ve V kopyalayıp yapıştırır, S kaydeder."
+  },
+  "widths": {
+    "full": "Tam genişlik",
+    "tablet": "Tablet",
+    "split": "Bölünmüş görünüm"
+  },
+  "said": {
+    "added": "{name} eklendi",
+    "placed": "{name} yerleştirildi",
+    "refused": "{name} oraya konamaz",
+    "pasted": "{name} yapıştırıldı",
+    "removed": "{name} kaldırıldı",
+    "moved": "{name} taşındı",
+    "edge": "{name} daha ileri gidemez",
+    "chosen": "{name} seçildi"
+  },
+  "contrast": {
+    "weak": "{spot} burada zor okunuyor: kontrast {ratio}:1.",
+    "count": "{count} metin zor okunuyor",
+    "text": "Metin",
+    "label": "Etiket",
+    "value": "Değer",
+    "title": "Başlık"
+  },
+  "props": {
+    "title": "Başlık",
+    "collapsible": "Daraltılabilir",
+    "gap": "Aralık",
+    "direction": "Yön",
+    "align": "Hizalama",
+    "justify": "Dağılım",
+    "wrap": "Dar alanda alta geçsin",
+    "columns": "Sütun sayısı",
+    "sticky": "Yana kaydırınca sabit kalsın",
+    "field": "Alan",
+    "label": "Etiket",
+    "caption": "Özel yazı",
+    "icon": "Simge",
+    "text": "Metin",
+    "image": "Kimin resmi",
+    "round": "Yuvarlak",
+    "size": "Boyut",
+    "thickness": "Kalınlık",
+    "action": "İşlev",
+    "look": "Görünüm",
+    "more": "Diğer",
+    "name": "Katmanlardaki adı",
+    "hidden": "Başta gizli",
+    "layout": "Yerleşim",
+    "tileWidth": "Döşeme genişliği",
+    "maxWidth": "En fazla genişlik",
+    "fullWidth": "Tam",
+    "hover": "İşaretçi üzerindeyken"
+  },
+  "directions": {
+    "row": "Yan yana",
+    "column": "Alt alta",
+    "horizontal": "Yatay",
+    "vertical": "Dikey"
+  },
+  "aligns": {
+    "start": "Başta",
+    "center": "Ortada",
+    "end": "Sonda",
+    "stretch": "Yay",
+    "between": "Aralıklı",
+    "left": "Sola",
+    "right": "Sağa"
+  },
+  "labels": {
+    "left": "Solda",
+    "top": "Üstte",
+    "right": "Sağda",
+    "bottom": "Altta",
+    "none": "Etiketsiz"
+  },
+  "images": {
+    "record": "Kayıt",
+    "owner": "Kayıt sahibi"
+  },
+  "looks": {
+    "primary": "Dolu",
+    "secondary": "Çerçeveli",
+    "link": "Yalnızca yazı"
+  },
+  "spots": {
+    "style": "Parçanın tümü",
+    "labelStyle": "Etiket",
+    "valueStyle": "Değer",
+    "titleStyle": "Başlık"
+  },
+  "style": {
+    "of": "Neyin stili",
+    "none": "Yok",
+    "pick": "{name}: seç",
+    "digits": "{name}: altı haneli kod",
+    "clear": "{name}: kaldır",
+    "text": "Yazı",
+    "fontSize": "Boyut",
+    "weight": "Kalınlık",
+    "look": "Biçim",
+    "italic": "İtalik",
+    "underline": "Altı çizili",
+    "strike": "Üstü çizili",
+    "align": "Hizalama",
+    "letterCase": "Harfler",
+    "lineHeight": "Satır yüksekliği",
+    "color": "Renk",
+    "fill": "Dolgu",
+    "background": "Zemin",
+    "gradient": "Renk geçişi",
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "angle": "Açı",
+    "border": "Kenarlık ve köşeler",
+    "side": "Kenarlık",
+    "borderWidth": "Kenarlık kalınlığı",
+    "line": "Çizgi",
+    "borderColor": "Kenarlık rengi",
+    "radius": "Köşe yuvarlaklığı",
+    "shadow": "Gölge",
+    "space": "Boşluk ve boyut",
+    "padding": "İç boşluk",
+    "margin": "Dış boşluk",
+    "width": "Genişlik",
+    "unit": "Birim",
+    "minHeight": "En az yükseklik"
+  },
+  "weights": {
+    "auto": "Otomatik",
+    "w400": "Normal",
+    "w500": "Orta",
+    "w600": "Yarı kalın",
+    "w700": "Kalın"
+  },
+  "cases": {
+    "none": "Yazıldığı gibi",
+    "upper": "BÜYÜK HARF",
+    "lower": "küçük harf"
+  },
+  "sides": {
+    "none": "Yok",
+    "all": "Dört kenar",
+    "top": "Üst",
+    "right": "Sağ",
+    "bottom": "Alt",
+    "left": "Sol"
+  },
+  "lines": {
+    "solid": "Düz",
+    "dashed": "Kesik",
+    "dotted": "Noktalı"
+  },
+  "shadows": {
+    "none": "Yok",
+    "small": "Küçük",
+    "medium": "Orta",
+    "large": "Büyük"
+  },
+  "icons": {
+    "phone": "Telefon",
+    "mail": "E-posta",
+    "globe": "Dünya",
+    "user": "Kişi",
+    "users": "Kişiler",
+    "building": "Bina",
+    "briefcase": "Çanta",
+    "calendar": "Takvim",
+    "clock": "Saat",
+    "tag": "Etiket",
+    "star": "Yıldız",
+    "check": "Onay",
+    "alert": "Uyarı",
+    "info": "Bilgi",
+    "money": "Para",
+    "target": "Hedef",
+    "pin": "Konum",
+    "file": "Dosya",
+    "folder": "Klasör",
+    "flag": "Bayrak",
+    "heart": "Kalp",
+    "chart": "Grafik",
+    "home": "Ev",
+    "cart": "Sepet",
+    "package": "Paket",
+    "handshake": "El sıkışma",
+    "message": "Mesaj",
+    "sparkles": "Işıltı"
+  },
+  "rules": {
+    "title": "Kural",
+    "hint": "Kural, kayıttaki değerlere göre parçaları gösterir, gizler veya görünümünü değiştirir.",
+    "add": "Yeni kural",
+    "sealed": "Görme yetkiniz olmayan bir şeyle ilgili kural",
+    "activeOf": "{name} etkin",
+    "remove": "{name} kuralını kaldır",
+    "partCount": "{count} parça",
+    "name": "Kuralın adı",
+    "when": "Koşul",
+    "then": "Sonuç",
+    "parts": "Parçalar",
+    "active": "Etkin",
+    "apply": "Uygula",
+    "effects": {
+      "show": "Göster",
+      "hide": "Gizle",
+      "style": "Stili değiştir"
+    },
+    "explain": {
+      "show": "Bu parçalar, bir kural göstermedikçe gizlidir.",
+      "hide": "Koşul sağlandığı sürece bu parçalar gizlenir. Gizleme, göstermeden önce gelir.",
+      "style": "Koşul sağlandığı sürece bu parçalar aşağıdaki stili alır."
+    },
+    "needsName": "Kurala bir ad verin.",
+    "needsCondition": "Koşulu tamamlayın.",
+    "needsParts": "En az bir parça seçin.",
+    "needsStyle": "En az bir stil seçin.",
+    "overview": "Kurallar bir tasarıma aittir ve o tasarımın düzenleyicisinde değiştirilir. Burada hepsi bir arada görünür.",
+    "design": "Tasarım",
+    "fields": "Bağlı olduğu alanlar",
+    "status": "Durum",
+    "on": "Etkin",
+    "off": "Etkin değil",
+    "none": "Henüz hiçbir tasarımda kural yok."
+  },
+  "assign": {
+    "title": "Profillere ata",
+    "hint": "Her profilin kayıt sayfasında ne göreceğini seçin. Herkes standart sayfaya geçebilir.",
+    "profile": "Profil",
+    "design": "Sayfa",
+    "for": "{profile} için sayfa",
+    "standard": "Standart sayfa",
+    "none": "Önce bir kayıt sayfası tasarımı oluşturun."
+  },
+  "versions": {
+    "title": "Sürüm geçmişi",
+    "hint": "En yeni 50 sürüm saklanır.",
+    "number": "Sürüm {number}",
+    "current": "Geçerli",
+    "restore": "Geri yükle",
+    "bring": "Düzenleyiciye getir"
+  },
+  "stale": {
+    "title": "Bu tasarımı başkası kaydetti",
+    "message": "{who}, siz açtıktan sonra {when} tarihinde kaydetti. Çalışmanız hâlâ burada. Ne yapılacağını seçin.",
+    "somebody": "Birisi",
+    "copy": "Benimkini ayrı bir tasarım olarak sakla",
+    "copyName": "{name} (benimki)",
+    "saveCopy": "Kopya olarak kaydet",
+    "openHint": "Onların sürümünü aç. Geri al, sizinkini geri getirir.",
+    "open": "Onlarınkini aç",
+    "overHint": "Benimkini üzerine kaydet. Onlarınki sürüm geçmişinde kalır.",
+    "over": "Üzerine kaydet",
+    "back": "Çalışmama dön"
+  },
+  "leave": {
+    "title": "Kaydetmeden çıkılsın mı?",
+    "message": "Son kayıttan sonraki değişiklikler kaybolur.",
+    "confirm": "Çık",
+    "stay": "Kal"
+  },
+  "remove": {
+    "title": "{name} silinsin mi?",
+    "message": "Tasarım ve sürümleri silinir. Bu işlem geri alınamaz.",
+    "inUse": "Bu tasarımı şu anda gören profiller var; yeniden standart sayfayı görürler. Tasarım ve sürümleri silinir. Bu işlem geri alınamaz."
+  },
+  "import": {
+    "title": "İçe aktar",
+    "file": "Tasarım dosyası",
+    "notOne": "Bu bir tasarım dosyası değil.",
+    "otherKind": "Bu dosyada diğer türden bir tasarım var. Diğer sekmede içe aktarın.",
+    "noModule": "Bu tasarımın modülü burada yok.",
+    "dropped": "Alanı burada olmadığı için {count} parça dışarıda bırakıldı."
+  },
+  "page": {
+    "standard": "Standart sayfa",
+    "designed": "Tasarlanmış sayfa"
+  },
+  "menu": {
+    "title": "Tasarlanmış listeler",
+    "empty": "Bu modülde açık bir liste tasarımı yok.",
+    "manage": "Tasarımları yönet",
+    "gone": "Bu liste tasarımı artık kullanılamıyor."
+  }
+}

@@ -1,0 +1,391 @@
+.canvas-sheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  container-type: inline-size;
+}
+.canvas-sheet *,
+.canvas-sheet {
+  box-sizing: border-box;
+}
+.canvas-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 8px;
+  background-color: var(--color-surface);
+}
+.canvas-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.canvas-section-title > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  color: inherit;
+}
+.canvas-section-title svg {
+  width: 16px;
+  height: 16px;
+  transition: rotate 120ms;
+}
+.canvas-section-title button[aria-expanded="false"] svg {
+  rotate: -90deg;
+}
+.canvas-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.canvas-box {
+  display: flex;
+  min-width: 0;
+}
+.canvas-box[data-direction="column"] {
+  flex-direction: column;
+}
+.canvas-box[data-wrap="true"] {
+  flex-wrap: wrap;
+}
+.canvas-box > * {
+  max-width: 100%;
+  min-width: 0;
+}
+/* In a row, whatever holds other parts takes the room that is left. */
+.canvas-box[data-direction="row"] > .canvas-wide {
+  flex: 1 1 240px;
+}
+.canvas-box[data-direction="column"][data-align="start"] > .canvas-wide,
+.canvas-box[data-direction="column"][data-align="end"] > .canvas-wide {
+  max-width: 100%;
+}
+.canvas-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--canvas-columns), minmax(0, 1fr));
+  align-items: start;
+  min-width: 0;
+}
+.canvas-grid > * {
+  width: auto;
+}
+.canvas-table {
+  display: grid;
+  grid-template-columns: repeat(var(--canvas-columns), minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background-color: var(--color-border);
+}
+.canvas-table > * {
+  padding: 8px 12px;
+  background-color: var(--color-surface);
+}
+@container (width < 900px) {
+  .canvas-grid {
+    grid-template-columns: repeat(min(var(--canvas-columns), 2), minmax(0, 1fr));
+  }
+}
+@container (width < 560px) {
+  .canvas-grid,
+  .canvas-table {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Stronger than a width the design gives the part. */
+  .canvas-box[data-wrap="true"] > .canvas-wide {
+    min-width: 100%;
+  }
+}
+.canvas-tabs {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: var(--color-surface);
+}
+.canvas-tab-row {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-border);
+}
+.canvas-tab-row > button {
+  flex: none;
+  padding: 10px 12px;
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+  border-bottom: 2px solid transparent;
+  outline-offset: -3px;
+}
+.canvas-tab-row > button[aria-selected="true"] {
+  color: var(--color-primary);
+  font-weight: 600;
+  border-bottom-color: currentColor;
+}
+.canvas-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+.canvas-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.canvas-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+.canvas-line {
+  flex: none;
+  border: 0;
+  margin: 0;
+  background-color: currentColor;
+  color: var(--color-border);
+}
+.canvas-line[data-direction="horizontal"] {
+  width: 100%;
+}
+.canvas-line[data-direction="vertical"] {
+  align-self: stretch;
+  min-height: 16px;
+}
+.canvas-leaf {
+  min-width: 0;
+}
+.canvas-picture {
+  flex: none;
+  align-self: center;
+}
+.canvas-leaf:empty {
+  display: none;
+}
+.canvas-leaf .detail-card {
+  margin: 0;
+  max-width: none;
+}
+.canvas-field {
+  display: flex;
+  gap: 2px 10px;
+  align-items: baseline;
+}
+.canvas-field[data-label="top"] {
+  flex-direction: column;
+  align-items: stretch;
+}
+.canvas-field[data-label="bottom"] {
+  flex-direction: column-reverse;
+  align-items: stretch;
+}
+.canvas-field[data-label="right"] {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+.canvas-field-label {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+.canvas-field[data-label="left"] > .canvas-field-label {
+  width: 38%;
+  max-width: 170px;
+}
+.canvas-field[data-label="top"] > .canvas-field-label,
+.canvas-field[data-label="bottom"] > .canvas-field-label {
+  font-size: 12px;
+}
+.canvas-field-icon {
+  flex: none;
+  align-self: center;
+  width: 15px;
+  height: 15px;
+  color: var(--color-text-muted);
+}
+.canvas-field > .canvas-field-value {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.canvas-field-value .detail-inline-value-button {
+  font: inherit;
+  text-align: inherit;
+}
+.canvas-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.canvas-field[data-align="center"] > .canvas-field-value {
+  justify-content: center;
+}
+.canvas-field[data-align="right"] > .canvas-field-value {
+  justify-content: flex-end;
+}
+.canvas-value .detail-field-value,
+.canvas-value .detail-field-value-link {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+.canvas-value .detail-field-value:not(.detail-field-value-link) {
+  color: inherit;
+}
+.canvas-value[data-ink] :is(a, .detail-field-value-link, .detail-field-value) {
+  color: inherit;
+}
+.canvas-field .detail-field-edit {
+  position: static;
+  margin: 0;
+  align-self: center;
+}
+.canvas-field:hover .detail-field-edit,
+.canvas-field:focus-within .detail-field-edit {
+  opacity: 1;
+}
+.canvas-portrait {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-weight: 600;
+  text-transform: uppercase;
+  user-select: none;
+}
+[data-block="title"] {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.canvas-title,
+.canvas-title a {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+.canvas-rows,
+.canvas-tiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.canvas-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--canvas-tile)), 1fr));
+  gap: 12px;
+  padding: 12px;
+}
+.canvas-row {
+  position: relative;
+  --canvas-fill: var(--canvas-base, transparent);
+}
+.canvas-tiles .canvas-row-sheet {
+  height: 100%;
+}
+.canvas-row:hover,
+.canvas-row[data-selected] {
+  --canvas-fill: var(--canvas-hover, var(--canvas-base, transparent));
+}
+.canvas-rows > .canvas-row > .canvas-row-sheet {
+  padding-inline-start: 44px;
+}
+.canvas-row-select {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  inset-inline-start: 14px;
+}
+.canvas-tiles .canvas-row-select {
+  top: 10px;
+  inset-inline: auto 10px;
+}
+.canvas-row:hover > .canvas-row-sheet {
+  outline: 1px solid var(--canvas-hover-border, transparent);
+  outline-offset: -1px;
+}
+.canvas-row[data-selected] > .canvas-row-sheet {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.canvas-table-scroll {
+  overflow-x: auto;
+}
+.canvas-table-list {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-md);
+  color: var(--color-text);
+}
+.canvas-table-list :is(th, td) {
+  border-bottom: 1px solid var(--color-border);
+  background-color: inherit;
+}
+.canvas-table-list th {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+.canvas-table-list :is(thead, tbody, tr) {
+  background-color: inherit;
+}
+.canvas-table-list td {
+  vertical-align: middle;
+}
+.canvas-table-list tbody > tr:hover,
+.canvas-table-list tbody > tr[data-selected] {
+  background-color: var(--canvas-hover, inherit);
+}
+.canvas-table-list :is(th, td)[data-sticky] {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+}
+.canvas-table-list .canvas-check {
+  width: 40px;
+  padding: 0 0 0 14px;
+}
+.canvas-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 90px;
+}
+
+/* When a value was changed stands under who changed it, as on the standard page. */
+.canvas-value .detail-audit-timestamp {
+  display: block;
+}
+/* Tags take the ink of what they lie on. */
+[data-block="tags"] > div > :is(button, svg) {
+  color: inherit;
+}
+/* One tab needs no switch as wide as two. */
+[data-record-tab-row]:has(.canvas-switch) [role="tablist"]:has(> [role="tab"]:only-child) {
+  width: auto;
+  min-width: 0;
+}
