@@ -109,9 +109,16 @@ export function RemindersWindow({
     <section
       aria-label={t("shell.remindersWindow.title")}
       data-testid="reminders-window"
-      className="fixed right-4 bottom-[calc(var(--size-utility-strip-height)+0.5rem)] z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-border bg-surface shadow-lg"
+      // Minimised it lies in the utility strip: above it, it would cover the buttons of page footers.
+      className={`fixed z-50 flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden ${
+        minimised
+          ? "right-56 bottom-0"
+          : "right-4 bottom-[calc(var(--size-utility-strip-height)+0.5rem)] w-96 rounded-md border border-border bg-surface shadow-lg"
+      }`}
     >
-      <header className="flex h-10 items-center gap-2 bg-danger px-3 text-danger-text">
+      <header
+        className={`flex items-center gap-2 bg-danger px-3 text-danger-text ${minimised ? "h-(--size-utility-strip-height)" : "h-10"}`}
+      >
         <Icons.clock aria-hidden className="size-4" />
         <h2 className="text-md font-semibold">{t("shell.remindersWindow.title")}</h2>
         <span
