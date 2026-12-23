@@ -14,7 +14,7 @@ Source: read-only look at the reference with one order; nothing was saved.
 
 ## 3. What a choice fills in (seen)
 - Account: its billing address. Deal: nothing. Contact: its address as billing address, empty parts included. Quote: subject, account, address, lines, totals and adjustment; the deal chosen before was cleared.
-- We fill the same, but never blank a filled field (ADR 0022).
+- We fill the same. A quote and a contact replace, blanks included; an account fills empty fields only (ADR 0022).
 
 ## 4. Totals (seen)
 - Subtotal is the sum of the rows after line discount. Then document discount, tax, adjustment, grand total. The tax rate cannot be typed on a document.

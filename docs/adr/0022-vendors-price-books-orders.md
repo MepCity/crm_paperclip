@@ -35,7 +35,9 @@ marked *assumption* below was not seen.
    prices every slice with its own range and the line shows the average. Outside the ranges the list
    price holds. A book that names no products fits every product; one that names some fits only
    those. The meaning of both models and of the links is an *assumption*.
-   - A line stores the book. The service computes its price from the product's current list price
+   - A reader who may not see the terms of a book or the list price of the product is offered no book.
+    A quote's book that the user may not see is not copied to an order; the agreed price stays.
+  - A line stores the book. The service computes its price from the product's current list price
      and ignores the client's; a line whose product, book and quantity did not change keeps the
      price it had. Typing a price removes the book from the line.
 5. **Taxes.** Names and rates belong to the organisation and are edited in Settings > Taxes with
@@ -52,10 +54,14 @@ marked *assumption* below was not seen.
 6. **Stock.** Only one effect was seen: a new sales order with status Created raises *Quantity in
    Demand* of its products. Nothing else changes a stock field.
 
+7. **Failed lookups.** When the chosen record or the tax rates cannot be read, the form says so. A
+   total that needs an unknown rate stays empty instead of showing an amount without tax.
+
 ## Deliberate differences
 
-- Choosing a quote, an account or a contact never blanks a field that is filled. In the reference
-  the quote cleared the deal and a contact without a city cleared the city.
+- Choosing an account on an order fills empty address fields only and keeps typed ones, as on
+  quotes. The observation does not say what the reference does with a filled address here. A quote
+  or a contact chosen on an order replaces what it brings, blanks included, as observed.
 - The State label of a vendor is "State"; the reference shows a shipping label there by mistake.
 - Taxes have a settings page. Where the reference edits rates was not found.
 
