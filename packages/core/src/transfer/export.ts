@@ -77,13 +77,20 @@ export interface ExportContext {
   /** Notation of numbers; omitted means a decimal point. */
   numberFormat?: FormatOptions;
 }
-export async function exportRecords(
+/** Where the text of a CSV goes; a promise asks the export to wait before it goes on. */
+export type CsvOutput = (text: string) => Promise<void> | undefined;
+
+/** Writes the header line and one line for each record. */
+export async function writeRecordsCsv(
   records: RecordService & RecordViewReader,
   request: ExportRequest,
-  fields: FieldDefinition[],
-  limits: TransferLimits,
-  context: ExportContext = {},
-): Promise<{ file: ExportFile; rowCount: number; scope: string }> {
+  fields: readonly FieldDefinition[],
+  limits: Pick<TransferLimits, "exportRows" | "selectedIds">,
+  context: ExportContext,
+  write: CsvOutput,
+  /** Without a view or a selection: every record instead of the view of all of them. */
+  everything = false,
+): Promise<{ rowCount: number; scope: string }> {
   const locale = context.locale ?? englishLocale;
   const actorNames = new Map((context.actors ?? []).map((actor) => [actor.id, actor.name]));
   const modules = new Map<string, ModuleMetadata>();
@@ -176,11 +183,12 @@ export async function exportRecords(
     throw new ValidationError({ scope: ["Choose a view or selected records."] });
   if (request.ids && request.ids.length > limits.selectedIds)
     throw new AppError("export_too_large", "Too many selected records.");
-  const view = request.ids
-    ? undefined
-    : request.viewId
-      ? await records.getView(request.module, request.viewId)
-      : await allView(records, request.module);
+  const view =
+    request.ids || everything
+      ? undefined
+      : request.viewId
+        ? await records.getView(request.module, request.viewId)
+        : await allView(records, request.module);
   const headers = [
     locale.recordIdLabel,
     ...fields.flatMap((field) => {
@@ -188,15 +196,11 @@ export async function exportRecords(
       return isReferenceType(field.dataType) ? [label, locale.idColumnLabel(label)] : [label];
     }),
   ];
-  const rows = view ? await records.openView(request.module, { viewId: view.id }) : undefined;
+  const rows =
+    view || everything
+      ? await records.openView(request.module, { viewId: view?.id ?? null })
+      : undefined;
   if (rows && rows.total > limits.exportRows) throw tooManyRows();
-  const file = exportFileWriter();
-  const write = (text: string) => {
-    const wait = file.write(text);
-    if (file.bytes > limits.exportBytes)
-      throw new AppError("export_too_large", "Export exceeds the byte budget.");
-    return wait;
-  };
   let rowCount = 0;
   const append = async (record: RecordData) => {
     rowCount++;
@@ -208,11 +212,28 @@ export async function exportRecords(
     const wait = write(serializeRow([record.id, ...ready.flat()]));
     if (wait) await wait;
   };
+  await write(serializeCsv(headers, []));
+  if (rows) for await (const record of rows) await append(record);
+  else for (const id of new Set(request.ids)) await append(await records.get(request.module, id));
+  return { rowCount, scope: view?.name ?? "Selected records" };
+}
+
+export async function exportRecords(
+  records: RecordService & RecordViewReader,
+  request: ExportRequest,
+  fields: FieldDefinition[],
+  limits: TransferLimits,
+  context: ExportContext = {},
+): Promise<{ file: ExportFile; rowCount: number; scope: string }> {
+  const file = exportFileWriter();
   try {
-    await write(serializeCsv(headers, []));
-    if (rows) for await (const record of rows) await append(record);
-    else for (const id of new Set(request.ids)) await append(await records.get(request.module, id));
-    return { file: await file.finish(), rowCount, scope: view?.name ?? "Selected records" };
+    const written = await writeRecordsCsv(records, request, fields, limits, context, (text) => {
+      const wait = file.write(text);
+      if (file.bytes > limits.exportBytes)
+        throw new AppError("export_too_large", "Export exceeds the byte budget.");
+      return wait;
+    });
+    return { file: await file.finish(), ...written };
   } catch (error) {
     file.abort();
     throw error;

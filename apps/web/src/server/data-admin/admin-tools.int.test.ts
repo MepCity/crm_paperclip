@@ -1,0 +1,171 @@
+import { cloneProfile, createRole, listProfiles, listRoles } from "@crm/core/access";
+import { type Criterion, listDeletions, readStorage } from "@crm/core/data-admin";
+import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
+import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { closeDb, createDb, type Database } from "@crm/db";
+import { createRecordStoreRepository } from "@crm/db/record-store";
+import { createTenantDatabase } from "@crm/db/tenancy";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { getAutomationRules } from "@/lib/automation";
+import { definitionPorts } from "@/lib/definitions/ports";
+import { getRecordService } from "@/lib/records";
+import { getTemplateStore } from "@/server/mail/templates";
+import { deleteUnused, findUnused } from "./admin-tools";
+
+let db: Database;
+beforeAll(async () => {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.username = "crm_app";
+  url.password = "test-runtime";
+  vi.stubEnv("CRM_DATABASE_URL", url.toString());
+  db = createDb(url.toString());
+  const repository = createRecordStoreRepository(await createTenantDatabase(db.$client, []));
+  installRecordPersistence(
+    createRecordPersistence({
+      repository: async () => repository,
+      demoRecords: false,
+      firstUser: async (ctx) => ctx.userId,
+    }),
+  );
+});
+afterAll(async () => {
+  installRecordPersistence(undefined);
+  vi.unstubAllEnvs();
+  if (db) await closeDb(db);
+});
+
+const never: Criterion[] = [{ field: "lastUsedAt", operator: "never", value: "" }];
+const noUsers: Criterion[] = [{ field: "users", operator: "is", value: "0" }];
+
+it("finds and deletes unused items, and keeps what is in use", async () => {
+  const { ctx } = await createTestOrganization();
+  const other = await createTestOrganization();
+  const member = await addAccessTestMember(ctx, { profile: "standard" });
+  await expect(findUnused(member.ctx, "views", never)).rejects.toMatchObject({
+    code: "permission_denied",
+  });
+
+  // Views: ready-made ones are never offered.
+  const service = getRecordService(ctx);
+  const view = await service.createView?.("Leads", {
+    name: "Mine",
+    columns: ["Full_Name"],
+    criteria: null,
+    sort: null,
+    sharing: { access: "only_me", userIds: [], roleIds: [] },
+  });
+  const views = await findUnused(ctx, "views", never);
+  expect(views.map(({ id, createdBy }) => [id, createdBy])).toEqual([[view?.id, ctx.userId]]);
+  expect(await findUnused(other.ctx, "views", never)).toEqual([]);
+
+  // Templates, one of them used by a rule.
+  const templates = getTemplateStore(ctx);
+  const [free, used] = await Promise.all(
+    ["Free", "Used"].map((name) =>
+      templates.create({ module: "Leads", name, subject: "s", bodyHtml: "<p>b</p>" }),
+    ),
+  );
+  const rule = await getAutomationRules().saveWorkflow(ctx, {
+    module: "Leads",
+    name: "Mail",
+    description: "",
+    active: false,
+    trigger: { kind: "record", on: "create", repeat: true },
+    branches: [
+      {
+        criteria: null,
+        actions: [
+          {
+            kind: "email",
+            recipients: [{ kind: "record_owner" }],
+            subject: "",
+            body: "",
+            templateId: used?.id,
+          },
+        ],
+        scheduled: [],
+      },
+    ],
+  });
+  const found = await findUnused(ctx, "templates", never);
+  expect(new Map(found.map(({ name, blocked }) => [name, blocked]))).toEqual(
+    new Map([
+      ["Free", null],
+      ["Used", "in_use"],
+    ]),
+  );
+  const result = await deleteUnused(ctx, "templates", never, [free?.id, used?.id, "unknown"]);
+  expect(result.deleted.map(({ name }) => name)).toEqual(["Free"]);
+  expect(result.kept.map(({ name }) => name)).toEqual(["Used", null]);
+  expect((await templates.list()).map(({ name }) => name)).toEqual(["Used"]);
+
+  // What was used after the list was shown no longer meets the criteria.
+  await templates.markUsed(used?.id ?? "");
+  expect(await findUnused(ctx, "templates", never)).toEqual([]);
+
+  const rules = await findUnused(ctx, "workflows", [
+    { field: "status", operator: "is", value: "inactive" },
+    { field: "trigger", operator: "is", value: "create" },
+  ]);
+  expect(rules.map(({ id }) => id)).toEqual([rule.id]);
+  expect((await deleteUnused(other.ctx, "workflows", never, [rule.id])).deleted).toEqual([]);
+  expect((await deleteUnused(ctx, "workflows", never, [rule.id])).deleted).toHaveLength(1);
+
+  // Roles and profiles: only those without users.
+  const top = (await listRoles(ctx)).find(({ parentRoleId }) => parentRoleId === null);
+  const parent = await createRole(ctx, { name: "Region", parentRoleId: top?.id ?? "" });
+  const child = await createRole(ctx, { name: "City", parentRoleId: parent.id });
+  const roles = await findUnused(ctx, "roles", noUsers);
+  expect(roles.map(({ id }) => id)).not.toContain(top?.id);
+  expect(roles.find(({ id }) => id === parent.id)?.blocked).toBe("in_use");
+  const removed = await deleteUnused(ctx, "roles", noUsers, [child.id, parent.id, top?.id]);
+  expect(removed.deleted.map(({ name }) => name)).toEqual(["City"]);
+  const standard = (await listProfiles(ctx)).find(({ kind }) => kind === "standard");
+  const profile = await cloneProfile(ctx, {
+    sourceProfileId: standard?.id ?? "",
+    name: "Old profile",
+  });
+  expect((await findUnused(ctx, "profiles", noUsers)).map(({ id }) => id)).toEqual([profile.id]);
+  expect((await deleteUnused(ctx, "profiles", noUsers, [profile.id])).deleted).toHaveLength(1);
+
+  // A deleted report can be restored from the reports.
+  const ports = await definitionPorts();
+  const report = await ports.reports.create(
+    ctx,
+    {
+      module: "Leads",
+      name: "Old report",
+      description: "",
+      columns: ["Full_Name"],
+      criteria: null,
+      grouping: [],
+      aggregates: [],
+      sort: null,
+      folder: "Sales",
+    },
+    { idempotencyKey: "one" },
+  );
+  if (!report.ok) throw new Error(report.error.code);
+  expect((await deleteUnused(ctx, "reports", never, [report.value.id])).deleted).toHaveLength(1);
+  const bin = await ports.reports.listDeleted(ctx);
+  expect(bin.ok && bin.value.map(({ name }) => name)).toEqual(["Old report"]);
+
+  const history = await listDeletions(ctx, { tools: ["templates", "roles"] });
+  expect(history.map(({ tool, name }) => [tool, name])).toEqual([
+    ["roles", "City"],
+    ["templates", "Free"],
+  ]);
+  expect(await listDeletions(other.ctx, { tools: ["templates", "roles"] })).toEqual([]);
+  expect(
+    await listDeletions(ctx, { tools: ["templates"], before: new Date(Date.now() - 60_000) }),
+  ).toEqual([]);
+  // The files and drafts queries run on real tables, too.
+  expect((await readStorage(ctx)).files.count).toBe(0);
+});
+
+it("refuses criteria that do not belong to the feature", async () => {
+  const { ctx } = await createTestOrganization();
+  await expect(findUnused(ctx, "roles", never)).rejects.toMatchObject({ code: "validation" });
+  await expect(findUnused(ctx, "users", never)).rejects.toMatchObject({ code: "validation" });
+  await expect(deleteUnused(ctx, "views", [], ["x"])).rejects.toMatchObject({ code: "validation" });
+});
