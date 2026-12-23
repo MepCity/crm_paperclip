@@ -3,6 +3,7 @@
 import { ENVIRONMENT_PAGES, ITEM_PAGES, LEFT_OUT_PAGES } from "@crm/core/configuration/kinds";
 import type { SandboxChoices } from "@crm/core/sandbox";
 import {
+  SANDBOX_ADDRESS,
   SANDBOX_KINDS,
   SANDBOX_LIMITS,
   type Sandbox,
@@ -75,6 +76,16 @@ export function SandboxDialog({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Extract<SandboxResult, { status: "error" }> | null>(null);
   const wrong = (field: string) => failure?.fieldErrors?.[field]?.[0];
+  /** What was said about a field goes once the field is changed. */
+  const edit =
+    <T,>(field: string, set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      if (wrong(field) && failure) {
+        const { [field]: _gone, ...others } = failure.fieldErrors ?? {};
+        setFailure(Object.keys(others).length ? { ...failure, fieldErrors: others } : null);
+      }
+    };
   const own = ["name", "description", "address", "userIds", "modules"];
   const general =
     failure && !own.some((field) => wrong(field))
@@ -82,7 +93,23 @@ export function SandboxDialog({
       : null;
   const namesOf = (list: readonly string[]) => list.map(pageName).join(", ");
 
+  /** What the server would refuse as well, in words that fit the field. */
+  function mistakes(): Record<string, string[]> {
+    return {
+      ...(name.trim() ? {} : { name: [t("dataAdmin.sandbox.nameMissing")] }),
+      ...(sandbox || SANDBOX_ADDRESS.test(address.trim())
+        ? {}
+        : { address: [t("dataAdmin.sandbox.addressWrong")] }),
+      ...(userIds.length ? {} : { userIds: [t("dataAdmin.sandbox.usersMissing")] }),
+    };
+  }
+
   async function submit() {
+    const fieldErrors = mistakes();
+    if (Object.keys(fieldErrors).length) {
+      setFailure({ status: "error", message: "", fieldErrors });
+      return;
+    }
     setPending(true);
     setFailure(null);
     const settings = { name, description, userIds: [...userIds] };
@@ -140,7 +167,7 @@ export function SandboxDialog({
             choices={choices.modules}
             onCancel={() => setStep("form")}
             onDone={(value) => {
-              setPartial(value);
+              edit("modules", setPartial)(value);
               setStep("form");
             }}
           />
@@ -163,7 +190,7 @@ export function SandboxDialog({
               isRequired
               maxLength={SANDBOX_LIMITS.name}
               value={name}
-              onChange={setName}
+              onChange={edit("name", setName)}
               isInvalid={!!wrong("name")}
               errorMessage={wrong("name")}
             />
@@ -172,7 +199,7 @@ export function SandboxDialog({
               rows={2}
               maxLength={SANDBOX_LIMITS.description}
               value={description}
-              onChange={setDescription}
+              onChange={edit("description", setDescription)}
               isInvalid={!!wrong("description")}
               errorMessage={wrong("description")}
             />
@@ -181,11 +208,13 @@ export function SandboxDialog({
                 <TextField
                   label={t("dataAdmin.sandbox.address")}
                   isRequired
-                  prefix={`/crm/${orgSlug}-`}
+                  prefix={
+                    <span className="self-center ps-2 text-text-muted">{`/crm/${orgSlug}-`}</span>
+                  }
                   description={t("dataAdmin.sandbox.addressHint")}
                   maxLength={39}
                   value={address}
-                  onChange={(value) => setAddress(value.toLowerCase())}
+                  onChange={edit("address", (value: string) => setAddress(value.toLowerCase()))}
                   isInvalid={!!wrong("address")}
                   errorMessage={wrong("address")}
                 />
@@ -215,7 +244,7 @@ export function SandboxDialog({
                         {wrong("modules")}
                       </p>
                     )}
-                    <Button variant="secondary" size="compact" onPress={() => setStep("partial")}>
+                    <Button variant="secondary" onPress={() => setStep("partial")}>
                       {t("dataAdmin.sandbox.chooseModules")}
                     </Button>
                   </div>
@@ -234,7 +263,7 @@ export function SandboxDialog({
                   {pages && (
                     <div className="flex items-center gap-3 text-sm text-text">
                       {t("dataAdmin.sandbox.itemsCount", { count: pages.length })}
-                      <Button variant="secondary" size="compact" onPress={() => setStep("items")}>
+                      <Button variant="secondary" onPress={() => setStep("items")}>
                         {t("dataAdmin.sandbox.chooseItems")}
                       </Button>
                     </div>
@@ -257,7 +286,7 @@ export function SandboxDialog({
                 placeholder={t("dataAdmin.sandbox.usersPlaceholder")}
                 options={users.map(({ id, name: label }) => ({ id, label }))}
                 value={userIds}
-                onChange={setUserIds}
+                onChange={edit("userIds", setUserIds)}
               />
               {wrong("userIds") && (
                 <p role="alert" className="text-sm text-danger">

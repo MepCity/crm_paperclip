@@ -31,6 +31,8 @@ export interface Sandbox {
   builtAt: string;
 }
 
+export const SANDBOX_ADDRESS = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 const settings = {
   name: z.string().trim().min(1).max(SANDBOX_LIMITS.name),
   description: z.string().trim().max(SANDBOX_LIMITS.description),
@@ -42,10 +44,7 @@ export type SandboxChange = z.infer<typeof sandboxChangeSchema>;
 export const sandboxInputSchema = z.strictObject({
   ...settings,
   /** The part of the address behind that of the production organization. */
-  address: z
-    .string()
-    .trim()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  address: z.string().trim().regex(SANDBOX_ADDRESS),
   kind: z.enum(SANDBOX_KINDS),
   pages: z.array(z.string().min(1).max(60)).max(200).nullable(),
   modules: z.array(z.string().min(1).max(100)).max(300),
