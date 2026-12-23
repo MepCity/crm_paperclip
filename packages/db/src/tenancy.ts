@@ -223,6 +223,15 @@ export const forecastTableContracts: readonly TableContract[] = [
   { name: "forecast_targets", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+export const webTabTableContracts: readonly TableContract[] = [
+  { name: "web_tabs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const kioskTableContracts: readonly TableContract[] = [
+  "kiosks",
+  "kiosk_places",
+  "kiosk_runs",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 export const wizardTableContracts: readonly TableContract[] = [
   { name: "wizards", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "wizard_defaults", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -300,6 +309,8 @@ export async function assertRuntimeCatalog(
     ...reportScheduleTableContracts,
     ...functionTableContracts,
     ...forecastTableContracts,
+    ...webTabTableContracts,
+    ...kioskTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,
     ...securityTableContracts,

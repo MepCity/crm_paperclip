@@ -399,6 +399,8 @@
       "validation_rules": "Validation Rules",
       "layout_rules": "Layout Rules",
       "canvas": "Canvas",
+      "web_tabs": "Web Tabs",
+      "kiosks": "Kiosks",
       "translations": "Translations",
       "map_dependency": "Map Dependency Fields",
       "pipelines": "Pipelines",
