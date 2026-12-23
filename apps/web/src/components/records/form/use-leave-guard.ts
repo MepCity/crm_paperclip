@@ -83,8 +83,7 @@ export function useLeaveGuard({ isDirty, ask, navigate }: LeaveGuardOptions) {
         releasing.current = () => {
           window.clearTimeout(timer);
           releasing.current = null;
-          // The router handles the same event; a navigation started before it is done gets lost.
-          window.setTimeout(resolve);
+          resolve();
         };
         armed.current = false;
         window.history.back();
