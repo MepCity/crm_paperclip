@@ -40,8 +40,9 @@ test("a policy asks for a second step, and a code cannot be used twice", async (
   const code = totpAt(key, totpStep(new Date()));
   await page.getByLabel("Code", { exact: true }).fill(code);
   await page.getByRole("button", { name: "Turn on" }).click();
-  const recovery = await page.getByTestId("recovery-codes").getByRole("listitem").allInnerTexts();
-  expect(recovery).toHaveLength(10);
+  const codes = page.getByTestId("recovery-codes").getByRole("listitem");
+  await expect(codes).toHaveCount(10);
+  const recovery = await codes.first().innerText();
   await page.getByRole("button", { name: "I have saved them" }).click();
   await page.getByRole("link", { name: "Continue to the CRM" }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}`));
@@ -55,7 +56,7 @@ test("a policy asks for a second step, and a code cannot be used twice", async (
   await page.getByLabel("Code", { exact: true }).fill(code);
   await signIn.click();
   await expect(page.getByRole("alert").filter({ hasText: "used already" })).toBeVisible();
-  await page.getByLabel("Code", { exact: true }).fill(recovery[0] ?? "");
+  await page.getByLabel("Code", { exact: true }).fill(recovery);
   await signIn.click();
   ignoreFailedResponses(pageErrors, [401]);
 
@@ -65,7 +66,7 @@ test("a policy asks for a second step, and a code cannot be used twice", async (
   await dialog.getByLabel("Domain *").fill("https://API.example.com/");
   await expectNoA11yViolations(page, { include: ["[role=dialog]"] });
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("cell", { name: "api.example.com" })).toBeVisible();
+  await expect(page.getByText("api.example.com", { exact: true })).toBeVisible();
   await page.goto(`${settings}/support-access`);
   await expect(page.getByText("Off. Nobody from outside has access.")).toBeVisible();
   await expectNoA11yViolations(page, { include: ['section[aria-label="Support Access"]'] });
