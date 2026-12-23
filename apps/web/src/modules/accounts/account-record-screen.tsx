@@ -141,7 +141,6 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
       />
       {assignDialog ? (
         <AccountDealsAssignDialog
-          isOpen
           onClose={() => setAssignDialog(null)}
           account={{ id: props.recordId, name: accountName }}
           module={assignDialog.module}

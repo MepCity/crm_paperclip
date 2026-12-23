@@ -233,5 +233,8 @@
 }
 
 .select-user-footer-action--done {
-  width: var(--size-select-user-done-width);
+  /* The observed width; a longer label, such as "Remove from Account", grows the button. */
+  width: auto;
+  min-width: var(--size-select-user-done-width);
+  padding-inline: var(--space-2);
 }
