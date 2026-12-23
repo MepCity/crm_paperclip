@@ -65,17 +65,35 @@ export const dealsListPageConfig: ModuleListScreenConfig = {
   cellCurrencyCode: DEALS_LIST_CURRENCY_CODE,
   badgeColumn: false,
   inventory: {
+    // The board's menu was observed and ends after Export; the rows other tables add below or
+    // beside it (client script, sheet, print) stay with the table.
     actions: [
       { id: "mass-transfer", label: englishCrm("records.chrome.massTransfer") },
       { id: "mass-delete", label: englishCrm("records.actions.massDelete") },
       { id: "mass-update", label: englishCrm("records.actions.massUpdate") },
       { id: "tags", label: englishCrm("records.actions.manageTags") },
       { id: "drafts", label: englishCrm("records.chrome.drafts") },
+      { id: "mass-email", label: englishCrm("records.chrome.massEmail"), laterModule: "M10" },
       { id: "deduplicate", label: englishCrm("crm.list.deduplicateDeals") },
-      { id: "client-script", label: englishCrm("records.chrome.clientScript"), laterModule: "M11" },
+      {
+        id: "client-script",
+        label: englishCrm("records.chrome.clientScript"),
+        laterModule: "M11",
+        tableOnly: true,
+      },
       { id: "export", label: englishCrm("records.transfer.exportItem.Deals") },
-      { id: "sheet", label: englishCrm("records.chrome.sheetView"), laterModule: "P3" },
-      { id: "print", label: englishCrm("records.chrome.printView"), submenuIndicator: true },
+      {
+        id: "sheet",
+        label: englishCrm("records.chrome.sheetView"),
+        laterModule: "P3",
+        tableOnly: true,
+      },
+      {
+        id: "print",
+        label: englishCrm("records.chrome.printView"),
+        submenuIndicator: true,
+        tableOnly: true,
+      },
     ],
   },
   paths: {

@@ -143,6 +143,9 @@ export interface ModuleZeroStateConfig {
   importLaterModule?: ModuleKey;
 }
 
+/** A row of the list's Actions menu; `tableOnly` rows are not offered on the stage board. */
+export type ListMenuAction = Omit<MenuAction, "onAction"> & { tableOnly?: boolean };
+
 export interface ModuleListScreenConfig {
   module: ModuleApiName;
   defaultPresentation?: "table" | "board";
@@ -192,14 +195,14 @@ export interface ModuleListScreenConfig {
   rowTools?: readonly ("edit" | "ellipsis" | "note")[];
   /** Screen inventory absent from field metadata; omitted for the original Leads screen. */
   inventory?: {
-    actions: readonly Omit<MenuAction, "onAction">[];
+    actions: readonly ListMenuAction[];
     createItems?: readonly MenuAction[];
   };
   /**
    * Toolbar Actions menu of a screen that carries no other inventory, as the original Leads
    * list does; `inventory.actions` wins when both are given.
    */
-  toolbarActions?: readonly Omit<MenuAction, "onAction">[];
+  toolbarActions?: readonly ListMenuAction[];
   /** Create opens this dialog over the list instead of the create page (Meetings). */
   renderCreateControl?: (props: {
     orgSlug: string;
@@ -974,8 +977,8 @@ function ModuleListScreenLoaded({
     (id !== "mass-transfer" || allow.changeOwner) &&
     (id !== "mass-convert" || allow.convert) &&
     (id !== "drafts" || allow.create);
-  const toolbarActions = (config.inventory?.actions ?? config.toolbarActions)?.filter((item) =>
-    toolbarActionAllowed(item.id),
+  const toolbarActions = (config.inventory?.actions ?? config.toolbarActions)?.filter(
+    (item) => toolbarActionAllowed(item.id) && !(item.tableOnly && presentation === "board"),
   );
   const transferModule = isTransferModule(config.module) ? config.module : null;
   const exportSelectedTooLarge = pageSelectedIds.length > MAX_EXPORT_SELECTION;

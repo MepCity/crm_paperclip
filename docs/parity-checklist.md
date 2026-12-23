@@ -515,7 +515,7 @@ DL-18 is not in the Deals inventory (the Campaigns system filter is absent).
 | DL-05–DL-11 | Seven view-type icons. Default presentation is Board (DP-06); List (DP-05) switches to table | `view-type-switcher.test.tsx`, `deals-list.spec.ts`, `deals-board.spec.ts` |
 | DL-12 | Create Deal opens the create route | `list-config.test.ts`, `deals-list.spec.ts` |
 | DL-13 | Create arrow, M6, inert | `deals-list.spec.ts` |
-| DL-14 | Actions menu matches the Accounts row set with Deal / Deals labels | `list-config.test.ts`, `deals-list.spec.ts` |
+| DL-14 | Actions menu: on the board the eight observed rows (ends after Export Deals); the table adds client script, sheet and print as Accounts does | `list-config.test.ts`, `deals-list.spec.ts` |
 | DL-15–DL-16 | Filter search and System Defined Filters toggle | `deals-list.spec.ts` |
 | DL-17, DL-19–DL-25 | System rows in capture order. Activities M5, Latest Email Status M10, Cadences P3 are inert. Locked, Record Action, Related Records Action, Touched Records and Untouched Records stay disabled like Accounts | `list-filters.test.ts`, `deals-list.spec.ts` |
 | DL-26, DL-27, DL-65–DL-69 | Field rows: Account Name, Amount, Campaign Source (M7, inert), Closing Date, Connected To, Contact Name, then remaining metadata fields | `list-filters.test.ts`, `deals-list.spec.ts` |

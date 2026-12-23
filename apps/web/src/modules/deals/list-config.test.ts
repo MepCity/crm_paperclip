@@ -29,11 +29,27 @@ test("keeps the Deals Actions inventory in reference order and assigns later mod
     "Mass Update",
     "Manage Tags",
     "Drafts",
+    "Mass Email",
     "Deduplicate Deals",
     "Create Client Script",
     "Export Deals",
     "Sheet view",
     "Print View",
+  ]);
+  // The reference board's own menu: these eight rows and nothing after Export.
+  expect(
+    dealsListPageConfig.inventory?.actions
+      .filter((item) => !item.tableOnly)
+      .map((item) => item.label),
+  ).toEqual([
+    "Mass Transfer",
+    "Mass Delete",
+    "Mass Update",
+    "Manage Tags",
+    "Drafts",
+    "Mass Email",
+    "Deduplicate Deals",
+    "Export Deals",
   ]);
   expect(
     dealsListPageConfig.inventory?.actions.find((item) => item.id === "sheet")?.laterModule,

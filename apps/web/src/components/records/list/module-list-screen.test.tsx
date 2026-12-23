@@ -1799,6 +1799,42 @@ it("uses URL presentation state for configured boards and keeps table-only modul
   ).toBe("true");
 });
 
+it("offers table-only menu rows on the table and not on the board", async () => {
+  const service = createClientRecordService(createFixtureRecordService(ctx), {
+    listUsers: async () => [],
+  });
+  const config = {
+    ...leadsListPageConfig,
+    defaultPresentation: "board" as const,
+    board: () => ({
+      columns: [],
+      createLabel: "Create Record",
+      onCreate: vi.fn(),
+      onMove: vi.fn(),
+    }),
+    inventory: {
+      actions: [
+        { id: "drafts", label: "Drafts" },
+        { id: "print", label: "Print View", tableOnly: true },
+      ],
+    },
+  };
+  const rows = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "Actions" }));
+    const labels = screen.getAllByRole("menuitem").map((row) => row.textContent);
+    await userEvent.keyboard("{Escape}");
+    return labels;
+  };
+  const { rerender } = render(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />, {
+    wrapper: wrapper(service),
+  });
+  expect(await rows()).toEqual(["Drafts"]);
+  await userEvent.click(screen.getByRole("button", { name: "List presentation" }));
+  rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />);
+  await screen.findByRole("table", { name: "Records" });
+  expect(await rows()).toEqual(["Drafts", "Print View"]);
+});
+
 describe("list activity summary capability", () => {
   it.each([
     leadsListPageConfig,
