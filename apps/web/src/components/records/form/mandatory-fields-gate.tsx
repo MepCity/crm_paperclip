@@ -20,6 +20,7 @@ import {
   useClientRecordService,
 } from "@/lib/api/client/provider";
 import { useFormat } from "@/lib/format-context";
+import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { askedFields } from "@/lib/records/record-rules";
 import { FieldInput } from "./field-input";
@@ -31,6 +32,8 @@ import { useValidationTexts } from "./use-validation-texts";
 interface Question {
   metadata: ModuleMetadata;
   fields: readonly FieldDefinition[];
+  /** The record as the write would leave it: what the options of the questions depend on. */
+  known: Readonly<Record<string, FieldValue>>;
   retry: (more: RecordInput) => Promise<RecordData>;
   done: (record: RecordData) => void;
   /** Ends the write with the refusal it met. */
@@ -58,11 +61,15 @@ export function MandatoryFieldsGate({ children }: { children: ReactNode }) {
           const metadata = await service.getModule(module);
           const fields = askedFields(metadata, Object.keys(error.fieldErrors));
           if (!fields) throw error;
+          const stored = metadata.fieldDependencies?.length
+            ? (await service.get(module, id)).fields
+            : {};
           return new Promise<RecordData>((resolve, reject) => {
             const close = () => setQuestion(null);
             setQuestion({
               metadata,
               fields,
+              known: { ...stored, ...input } as Record<string, FieldValue>,
               retry: (more) => service.update(module, id, { ...input, ...more }, ...rest),
               done: (record) => {
                 close();
@@ -100,9 +107,10 @@ function MandatoryFieldsDialog({ question }: { question: Question }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const fields = adapter
-    .adaptModule(question.metadata)
-    .fields.filter((field) => names.includes(field.apiName))
+  const metadata = adapter.adaptModule(question.metadata);
+  const dependent = useDependentFields(metadata);
+  const fields = metadata.fields
+    .filter((field) => names.includes(field.apiName))
     .map((field) => ({ ...field, required: true }));
 
   const save = async () => {
@@ -166,7 +174,10 @@ function MandatoryFieldsDialog({ question }: { question: Question }) {
           {fields.map((field) => (
             <FieldInput
               key={field.apiName}
-              field={activeCurrencies(field, format)}
+              field={dependent.offered(activeCurrencies(field, format), {
+                ...question.known,
+                ...values,
+              })}
               value={values[field.apiName] ?? null}
               users={users.data?.map((user) => ({
                 id: user.userId,
@@ -175,8 +186,16 @@ function MandatoryFieldsDialog({ question }: { question: Question }) {
               }))}
               errorMessage={errors[field.apiName]}
               onChange={(value) => {
-                setValues((current) => ({ ...current, [field.apiName]: value }));
-                setErrors(({ [field.apiName]: _cleared, ...rest }) => rest);
+                const cleared = dependent.cleared(values, { [field.apiName]: value });
+                setValues((current) => ({
+                  ...current,
+                  [field.apiName]: value,
+                  ...cleared.writes,
+                }));
+                setErrors(({ [field.apiName]: _cleared, ...rest }) => ({
+                  ...rest,
+                  ...cleared.notes,
+                }));
               }}
             />
           ))}

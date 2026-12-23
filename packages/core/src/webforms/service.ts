@@ -36,7 +36,7 @@ export async function getEligibleFieldsForModule(
   ctx: OrgContext,
   module: WebformModule,
 ): Promise<EligibleField[]> {
-  const { fields } = await createFixtureRecordService(ctx).getModule(module);
+  const { fields, fieldDependencies } = await createFixtureRecordService(ctx).getModule(module);
   return fields.filter(isFieldEligible).map((f) => ({
     apiName: f.apiName,
     label: f.label,
@@ -44,6 +44,7 @@ export async function getEligibleFieldsForModule(
     required: Boolean(f.required),
     readOnly: Boolean(f.readOnly),
     picklistOptions: f.picklist,
+    dependsOn: fieldDependencies?.find(({ child }) => child === f.apiName),
   }));
 }
 

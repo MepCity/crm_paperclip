@@ -97,6 +97,7 @@
   "form": {
     "mandatoryTitle": "Zorunlu alanlar formu",
     "mandatoryHelp": "Değişikliği kaydetmek için bu alanları doldurun.",
+    "dependentCleared": "Temizlendi: değer, yeni {parent} seçimine uymuyor.",
     "createTitle": "{module} Oluştur",
     "editTitle": "{module} Düzenle",
     "cloneTitle": "{module} Kopyala",

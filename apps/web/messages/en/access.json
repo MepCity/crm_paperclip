@@ -402,6 +402,8 @@
       "validation_rules": "Validation Rules",
       "layout_rules": "Layout Rules",
       "record_locking": "Record Locking",
+      "map_dependency": "Map Dependency Fields",
+      "pipelines": "Pipelines",
       "tags": "Tags",
       "email_templates": "Email Templates",
       "webforms": "Webforms",

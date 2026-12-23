@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { cloneProfile, createRole, listRoles, setMemberAccess, updateProfile } from "../access";
 import { getDb } from "../database";
 import type { FieldValue, RecordData } from "../records/contract";
 import { dealsMetadata } from "../records/fixture/deals/metadata";
-import { getFiscalYear, previewFiscalYear, saveFiscalYear } from "../tenancy";
+import { getFiscalYear, previewFiscalYear, saveFiscalYear, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
 import type { ForecastInput, ForecastSettingsInput } from "./model";
@@ -56,8 +56,24 @@ async function setup(settings: ForecastSettingsInput | null = SETTINGS) {
     return deal;
   };
   const clock = { now: new Date("2026-05-20T09:00:00Z") };
+  let fields = dealsMetadata.fields;
   const source: ForecastSource = {
-    fields: async () => dealsMetadata.fields,
+    fields: async () => fields,
+    setStageCategories: async (_ctx, categories) => {
+      fields = fields.map((field) =>
+        field.apiName === "Stage" && field.picklist
+          ? {
+              ...field,
+              picklist: field.picklist.map((option) => {
+                const forecastCategory = categories[option.storedValue];
+                return option.stage && forecastCategory
+                  ? { ...option, stage: { ...option.stage, forecastCategory } }
+                  : option;
+              }),
+            }
+          : field,
+      );
+    },
     deals: async (_ctx, { from, to }) =>
       deals.filter(({ fields }) => {
         const day = String(fields.Closing_Date);
@@ -410,4 +426,19 @@ it("stays exact with thousands of deals", async () => {
   });
   expect(last).toMatchObject({ count: 2667, value: whole });
   expect(last.deals).toHaveLength(17);
+});
+
+it("moves stage categories kept by an earlier version to the stages, once", async () => {
+  const { admin, service } = await setup();
+  const category = async () =>
+    (await service.stages(admin)).find(({ value }) => value === "Qualification")?.category;
+  expect(await category()).toBe("pipeline");
+  await withOrg(admin, (tx) =>
+    tx.execute(sql`UPDATE forecast_settings SET stages = '{"Qualification":"committed"}'::jsonb
+      WHERE organization_id = ${admin.orgId}`),
+  );
+  await service.overview(admin);
+  expect(await category()).toBe("committed");
+  // The stage is the only place from now on.
+  expect((await service.overview(admin)).settings?.stages).toEqual({});
 });

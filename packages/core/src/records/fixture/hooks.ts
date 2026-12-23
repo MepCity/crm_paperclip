@@ -1,5 +1,11 @@
 import type { BookingCalendar, BookingPreferences } from "../booking";
-import type { FieldValue, RecordData, RecordInput, RecordWriteOptions } from "../contract";
+import type {
+  FieldValue,
+  PicklistOption,
+  RecordData,
+  RecordInput,
+  RecordWriteOptions,
+} from "../contract";
 import type { Tag } from "../tags";
 import type { TaxDefinition } from "../tax";
 
@@ -28,6 +34,8 @@ export interface FixtureHookContext {
   taxes?: () => readonly TaxDefinition[];
   /** Products a price book is limited to; none means every product. */
   priceBookProducts?: (bookId: string) => readonly string[];
+  /** The options a pick list has now, with what the organization made of them. */
+  fieldOptions?: (module: string, apiName: string) => readonly PicklistOption[] | undefined;
   /** What services and appointments are checked against. */
   booking?: () => BookingRules;
   /** Stored lines this write copies from another record (conversion); taxes and prices stay. */

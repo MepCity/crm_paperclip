@@ -98,10 +98,12 @@ import {
 import type { ViewSharing } from "../custom-views";
 import { CASCADE_LIMIT, cascadeName, DEPENDENT_MODULES, isNoteParent } from "../delete-cascade";
 import { fieldDefaultValue } from "../field-defaults";
+import { settleDependencies } from "../field-dependencies";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
 import { LOCK_FIELD, type RecordLockingService } from "../locking";
+import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
   evaluatePortalSelect,
   PORTAL_READ_MODULES,
@@ -298,7 +300,11 @@ const withDefaults = (
   timeZone: string,
 ): RecordInput => {
   const missing = fields.filter(
-    (field) => field.defaultValue !== undefined && !Object.hasOwn(input, field.apiName),
+    (field) =>
+      field.defaultValue !== undefined &&
+      !Object.hasOwn(input, field.apiName) &&
+      // The pipeline follows the stage; the default one is only for a deal it fits.
+      (field.custom || field.apiName !== PIPELINE_FIELD),
   );
   return missing.length
     ? {
@@ -839,11 +845,24 @@ export function createFixtureRecordService(
     moduleBundle(module);
   };
   const taxList = () => state.taxes.get("list") ?? organisationTaxes;
-  const bundleFor = (module: string): EffectiveBundle =>
-    withTaxChoices(
+  const bundleFor = (module: string): EffectiveBundle => {
+    const bundle = withTaxChoices(
       withOwnParents(effectiveBundle(moduleBundle(module), schema, ctx.orgId, module), state.made),
       state.taxes.get("list"),
     );
+    if (module !== "DealHistory") return bundle;
+    // The history of stages calls them what the deals call them now.
+    const stages = bundleFor("Deals").metadata.fields.find(({ apiName }) => apiName === "Stage");
+    return {
+      ...bundle,
+      metadata: {
+        ...bundle.metadata,
+        fields: bundle.metadata.fields.map((field) =>
+          field.picklist && stages?.picklist ? { ...field, picklist: stages.picklist } : field,
+        ),
+      },
+    };
+  };
   const bookingPreferences = () => state.booking.get("preferences") ?? DEFAULT_BOOKING_PREFERENCES;
   const readSettings = () => ({ preferences: bookingPreferences(), timeZone });
   const kanbanViews = createFixtureKanbanViews(ctx, bundleFor, state);
@@ -1099,6 +1118,73 @@ export function createFixtureRecordService(
     for (const { field, message } of broken)
       errors[field] = [...(errors[field] ?? []), ruleMessage(message)];
     throw new ValidationError(errors, ruleMessage(broken[0]?.message ?? ""), "rule");
+  };
+  /**
+   * Holds choices that follow another field to what that field allows, before the module's own
+   * rules read them. Automated work and web forms never stop here: a value that does not fit is
+   * left out, so that a visitor's request is not lost over it.
+   */
+  const settleChoices = (
+    module: string,
+    fields: Record<string, FieldValue>,
+    before: Readonly<Record<string, FieldValue>> | undefined,
+    input: RecordInput,
+  ) => {
+    const { fields: definitions, fieldDependencies } = bundleFor(module).metadata;
+    if (!fieldDependencies) return;
+    const strict = followsRules && !isWebformActor && options?.source !== "webform";
+    const pipelines = module === "Deals" ? pipelineDependency(fieldDependencies) : undefined;
+    if (pipelines) {
+      const home = definitions.find(({ apiName }) => apiName === PIPELINE_FIELD)?.defaultValue;
+      const problem = settlePipeline(
+        pipelines,
+        typeof home === "string" ? home : undefined,
+        fields,
+        before,
+        input,
+        strict,
+      );
+      if (problem === "misfit")
+        throw new ValidationError({
+          Stage: [errorText("stageNotInPipeline", "This stage is not part of the pipeline.")],
+        });
+      if (problem === "stage")
+        throw new ValidationError(
+          { Stage: [errorText("requiredField", "This field is required.")] },
+          undefined,
+          "mandatory",
+        );
+    }
+    const { misfits, cleared } = settleDependencies(
+      fieldDependencies.filter((dependency) => dependency !== pipelines),
+      fields,
+      before,
+      strict ? input : {},
+    );
+    const field = (name: string) => definitions.find((item) => item.apiName === name);
+    if (misfits.length)
+      throw new ValidationError(
+        Object.fromEntries(
+          misfits.map(({ child }) => [
+            child,
+            [
+              errorText(
+                "dependentValue",
+                "This value is not available for the value of the field it depends on.",
+              ),
+            ],
+          ]),
+        ),
+      );
+    const missing = cleared.filter((name) => field(name)?.required && isEmptyValue(fields[name]));
+    if (strict && missing.length)
+      throw new ValidationError(
+        Object.fromEntries(
+          missing.map((name) => [name, [errorText("requiredField", "This field is required.")]]),
+        ),
+        undefined,
+        "mandatory",
+      );
   };
   const followsLayout =
     followsRules &&
@@ -1446,6 +1532,8 @@ export function createFixtureRecordService(
       isMember: (userId) => !bookingMembers || bookingMembers.has(userId),
     }),
     priceBookProducts: (bookId) => linkedIds(state.links, "Price_Books", bookId, "Products"),
+    fieldOptions: (module, apiName) =>
+      bundleFor(module).metadata.fields.find((field) => field.apiName === apiName)?.picklist,
   };
   const observer = options?.writeObserver;
   const assertUnlocked = async (
@@ -2472,6 +2560,7 @@ export function createFixtureRecordService(
             Modified_Time: stamp,
           };
           settleCurrency(bundle, fields, record.fields);
+          settleChoices(module, fields, record.fields, input);
           bundle.applyRules?.(fields, input, copy(record.fields), hookContext);
           fields[bundle.displayNameField] = bundle.fullName(fields);
           assertRules(module, { id: record.id, fields }, record);
@@ -2576,6 +2665,7 @@ export function createFixtureRecordService(
     if (bundle.autoNumberField) assignAutoNumber(moduleState, bundle.autoNumberField, fields);
     assignAddedAutoNumbers(moduleState, bundle.added, fields, new Date(stamp), orgTimeZone);
     settleCurrency(bundle, fields, undefined);
+    settleChoices(module, fields, undefined, normalized);
     const context = copiedLines ? { ...hookContext, copiedLines } : hookContext;
     if (options !== undefined) {
       bundle.applyRules?.(fields, normalized, undefined, context, options);
@@ -2692,6 +2782,7 @@ export function createFixtureRecordService(
         };
         if (bundle.metadata.fields.some(isCommentList)) mergeComments(fields, group);
         settleCurrency(bundle, fields, master.fields);
+        settleChoices(module, fields, master.fields, normalized);
         bundle.applyRules?.(fields, normalized, copy(master.fields), hookContext);
         fields[bundle.displayNameField] = bundle.fullName(fields);
         const removed = new Set(ids);
@@ -3007,6 +3098,7 @@ export function createFixtureRecordService(
               Modified_Time: stamp,
             };
             settleCurrency(bundle, fields, existing.fields);
+            settleChoices(module, fields, existing.fields, normalized);
             bundle.applyRules?.(fields, normalized, copy(existing.fields), hookContext);
             fields[bundle.displayNameField] = bundle.fullName(fields);
             if (sameValue(fields, existing.fields)) record = existing;
@@ -4178,6 +4270,7 @@ export function createFixtureRecordService(
             Modified_Time: options?.sourceTimes?.modifiedTime ?? clock().toISOString(),
           };
           settleCurrency(bundle, fields, record.fields);
+          settleChoices(module, fields, record.fields, normalized);
           if (options !== undefined) {
             bundle.applyRules?.(fields, normalized, copy(record.fields), hookContext, options);
           } else {
