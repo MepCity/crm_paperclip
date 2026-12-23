@@ -38,8 +38,9 @@ function invitationState(
   session: Session | null,
   token: string,
 ): InvitationCardState {
-  if (!preview) return { kind: "invalid" };
-  if (preview.status !== "pending") return { kind: preview.status };
+  const signedIn = Boolean(session);
+  if (!preview) return { kind: "invalid", signedIn };
+  if (preview.status !== "pending") return { kind: preview.status, signedIn };
 
   if (!session) {
     const next = `/invite/${encodeURIComponent(token)}`;
