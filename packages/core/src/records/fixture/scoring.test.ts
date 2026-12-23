@@ -75,6 +75,30 @@ describe("scoring rules", () => {
     expect(fields.some((field) => field.apiName === "Score" && field.custom)).toBe(false);
   });
 
+  it("puts the scores in the section with the owner, spread over its columns", async () => {
+    const { records, scoring } = setup();
+    for (const module of ["Leads", "Contacts", "Accounts", "Deals"]) {
+      const criteria = when("Description", "is_not_empty", null);
+      const gap = ({ layout }: Awaited<ReturnType<typeof records.getModule>>) => {
+        const home = layout.find(({ columns }) => columns.some((names) => names.includes("Owner")));
+        const lengths = home?.columns.map((names) => names.length) ?? [];
+        return Math.max(...lengths) - Math.min(...lengths);
+      };
+      const before = gap(await records.getModule(module));
+      await scoring.save(
+        rule({ name: module, module, fieldRules: [{ id: "a", criteria, points: 5 }] }),
+      );
+      const after = await records.getModule(module);
+      const home = after.layout.find(({ columns }) =>
+        columns.some((column) => column.includes("Owner")),
+      );
+      expect(home?.columns.flat()).toEqual(
+        expect.arrayContaining(["Score", "Positive_Score", "Negative_Score"]),
+      );
+      expect(gap(after)).toBeLessThanOrEqual(Math.max(before, 1));
+    }
+  });
+
   it("filters, sorts, counts and sums by the score and shows no server mark", async () => {
     const { records, scoring } = setup();
     await scoring.save(rule());

@@ -87,26 +87,25 @@ const scoreField = (apiName: string): CustomizationField => ({
   views: { view: true, create: false, edit: false, quickCreate: false },
 });
 
-/** The scores close the first section of the record page. */
-function placed(layout: LayoutDefinition, ids: readonly string[]): LayoutDefinition {
-  const [first, ...rest] = layout.sections;
-  if (!first) return layout;
-  const shortest = first.columns.reduce(
-    (best, column, index) => (column.length < (first.columns[best]?.length ?? 0) ? index : best),
-    0,
-  );
+/** The scores close the section with the owner; the record page leaves out one that holds a picture. */
+function placed(
+  layout: LayoutDefinition,
+  ids: readonly string[],
+  ownerId: string | undefined,
+): LayoutDefinition {
+  const home =
+    layout.sections.find(({ fields }) => fields.some((id) => id === ownerId)) ??
+    layout.sections.find(({ columns }) => columns.length > 1) ??
+    layout.sections[0];
+  if (!home) return layout;
+  const columns = home.columns.map((column) => [...column]);
+  for (const id of ids)
+    columns.reduce((best, column) => (column.length < best.length ? column : best)).push(id);
   return {
     ...layout,
-    sections: [
-      {
-        ...first,
-        fields: [...first.fields, ...ids],
-        columns: first.columns.map((column, index) =>
-          index === shortest ? [...column, ...ids] : column,
-        ),
-      },
-      ...rest,
-    ],
+    sections: layout.sections.map((section) =>
+      section === home ? { ...home, fields: [...home.fields, ...ids], columns } : section,
+    ),
   };
 }
 
@@ -458,13 +457,14 @@ export class ScoringService {
     if (taken)
       throw new ValidationError({ module: [text("scoringFieldTaken", { field: taken.apiName })] });
     const layout = effective.layouts[0];
+    const ownerId = effective.fields.find(({ apiName }) => apiName === "Owner")?.id;
     await metadata.applyPatch(
       orgId,
       module,
       effective.revision,
       {
         addFields: names.map(scoreField),
-        ...(layout ? { layouts: [placed(layout, ids)] } : {}),
+        ...(layout ? { layouts: [placed(layout, ids, ownerId)] } : {}),
       },
       {
         actorId: this.context.userId,
