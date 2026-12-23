@@ -124,6 +124,16 @@ export interface FieldDependencyDefinition extends RuleStamp {
   values: Readonly<Record<string, readonly string[]>>;
 }
 
+/** One way deals go. The stored value is its first name and stays when it is renamed. */
+export interface PipelineDefinition extends RuleStamp {
+  id: string;
+  name: string;
+  storedValue: string;
+  isDefault: boolean;
+  /** Stored stage values in the order of this pipeline. */
+  stages: readonly string[];
+}
+
 export interface CustomizationSnapshot {
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   baselineVersion: string;
@@ -138,6 +148,8 @@ export interface CustomizationSnapshot {
   validationRules?: readonly ValidationRuleDefinition[];
   layoutRules?: readonly LayoutRuleDefinition[];
   fieldDependencies?: readonly FieldDependencyDefinition[];
+  /** Deals only; empty until the first pipeline is made. */
+  pipelines?: readonly PipelineDefinition[];
 }
 
 export interface CustomizationPatch {
@@ -155,6 +167,8 @@ export interface CustomizationPatch {
   validationRules?: readonly ValidationRuleDefinition[];
   layoutRules?: readonly LayoutRuleDefinition[];
   fieldDependencies?: readonly FieldDependencyDefinition[];
+  /** Deals only; empty until the first pipeline is made. */
+  pipelines?: readonly PipelineDefinition[];
 }
 
 export interface EffectiveModuleDefinition {
@@ -175,6 +189,7 @@ export interface EffectiveModuleDefinition {
   validationRules: readonly ValidationRuleDefinition[];
   layoutRules: readonly LayoutRuleDefinition[];
   fieldDependencies: readonly FieldDependencyDefinition[];
+  pipelines: readonly PipelineDefinition[];
   /** Engine intersection only. The authorization service must narrow this further. */
   capabilities: Readonly<Record<string, boolean>>;
 }

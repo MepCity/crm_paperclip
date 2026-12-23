@@ -9,6 +9,7 @@ import { canDepend, parentChoices } from "../records/field-dependencies";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
+import { PIPELINE_FIELD_ID, STAGE_FIELD_ID } from "../records/pipelines";
 import { MAX_ROLLUPS, NO_ROLLUP_MODULES } from "../records/rollup";
 import { criteriaFields, renameCriteria, ruleFields } from "../records/validation-rules";
 import {
@@ -305,6 +306,33 @@ function resolvedDependencies(
   return resolved;
 }
 
+/** Pipelines and the options of their field are written together; a mismatch is a broken write. */
+function assertPipelines(
+  pipelines: CustomizationSnapshot["pipelines"] = [],
+  active: ReadonlyMap<string, CustomizationField>,
+): void {
+  const field = active.get(PIPELINE_FIELD_ID);
+  if (!pipelines.length && !field) return;
+  const stages = new Set(active.get(STAGE_FIELD_ID)?.picklist?.map((option) => option.storedValue));
+  unique(
+    pipelines.map((pipeline) => pipeline.id),
+    "pipeline identity",
+  );
+  for (const pipeline of pipelines)
+    for (const stage of pipeline.stages)
+      if (!stages.has(stage))
+        throw refusal("stages", "Used by a pipeline.", "usedByPipeline", {
+          stage,
+          pipeline: pipeline.name,
+        });
+  if (
+    pipelines.filter((pipeline) => pipeline.isDefault).length !== 1 ||
+    field?.picklist?.map((option) => option.storedValue).join("\n") !==
+      pipelines.map((pipeline) => pipeline.storedValue).join("\n")
+  )
+    invalid("Pipelines do not match their field.");
+}
+
 function assertDefault(field: CustomizationField): void {
   if (DEFAULTLESS_TYPES.has(field.dataType))
     invalid("This field type has no default value.", "defaultMisfit");
@@ -580,6 +608,7 @@ export function resolveEffectiveModule(
     allFields,
     baseline.apiName,
   );
+  assertPipelines(overlay.pipelines, active);
   const capabilities = Object.fromEntries(
     Object.entries(baseline.capabilities).map(([key, enabled]) => [
       key,
@@ -601,6 +630,7 @@ export function resolveEffectiveModule(
     validationRules: overlay.validationRules ?? [],
     layoutRules: overlay.layoutRules ?? [],
     fieldDependencies,
+    pipelines: overlay.pipelines ?? [],
     capabilities,
   });
 }

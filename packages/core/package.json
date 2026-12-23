@@ -38,6 +38,8 @@
     "./attachments": "./src/attachments/index.ts",
     "./attachments/modules": "./src/attachments/modules.ts",
     "./records": "./src/records/index.ts",
+    "./records/pipeline-service": "./src/records/fixture/pipeline-service.ts",
+    "./records/pipelines": "./src/records/pipelines.ts",
     "./records/currency-service": "./src/records/fixture/currency-service.ts",
     "./records/line-items": "./src/records/line-items.ts",
     "./records/tax": "./src/records/tax.ts",

@@ -5,6 +5,7 @@ import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
+import { STAGE_FIELD_ID } from "../records/pipelines";
 import type { OrgContext } from "../tenancy/types";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
@@ -204,6 +205,8 @@ export class CustomizationService {
         break;
       }
       case "field.patch":
+        if (module === "Deals" && command.fieldId === STAGE_FIELD_ID && command.properties.picklist)
+          throw refusal("picklist", "Stages carry a probability.", "stagesOwnPage");
         patch.fieldPatches = { [command.fieldId]: command.properties };
         if (command.renumber) renumber(command.fieldId);
         targetIds.push(command.fieldId);

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { PipelineService } from "../records/fixture/pipeline-service";
 import type { OrgContext } from "../tenancy/types";
 import {
   publishTestBlueprint,
@@ -201,5 +202,83 @@ describe("records of a changed blueprint", () => {
     await free(early.id);
     await testRecords(ctx).update("Leads", early.id, { Lead_Status: "Contacted" });
     expect(await inside(live.id)).toBe(0);
+  });
+});
+
+describe("stages of deals", () => {
+  const deals = {
+    ...input,
+    name: "Deal process",
+    module: "Deals",
+    field: "Stage",
+  };
+  const definition = testDefinition([
+    testTransition("analyse", ["Qualification"], "Needs Analysis"),
+    testTransition("offer", ["Needs Analysis"], "Closed Won"),
+  ]);
+  const pipelines = () => new PipelineService(ctx);
+  const add = async (name: string, stages: string[], more = {}) => {
+    const { revision } = await pipelines().read();
+    return pipelines().savePipeline(revision, { name, isDefault: false, stages, ...more });
+  };
+  const publish = async (more = {}) => {
+    const { id, name, revision } = await setup.create(ctx, { ...deals, ...more });
+    return setup.publish(ctx, id, revision, {
+      head: { name, description: "" },
+      definition,
+    });
+  };
+  const deal = async (fields: Record<string, string> = {}) => {
+    const { id } = await testRecords(ctx).create("Accounts", { Account_Name: "Kaya Ltd" });
+    return testRecords(ctx).create("Deals", {
+      Deal_Name: "Kaya",
+      Account_Name: { module: "Accounts", id },
+      Closing_Date: "2027-01-01",
+      Stage: "Qualification",
+      ...fields,
+    });
+  };
+
+  it("go into the Standard pipeline with the first pipelines, and stay there", async () => {
+    const { blueprint } = await publish();
+    const first = await deal();
+    await add("Renewals", ["Qualification", "Needs Analysis"]);
+    expect(await setup.get(ctx, blueprint.id)).toMatchObject({ pipeline: "Standard", records: 1 });
+    await deal({ Pipeline: "Renewals" });
+    expect(await inside(blueprint.id)).toBe(1);
+    // A deal that changes its pipeline is no longer part of the process.
+    await testRecords(ctx).update("Deals", first.id, { Pipeline: "Renewals" });
+    expect(await inside(blueprint.id)).toBe(0);
+  });
+
+  it("belong to one pipeline and its stages, which cannot go while a process uses them", async () => {
+    const settings = await add("Renewals", ["Qualification", "Needs Analysis"]);
+    const renewals = settings.pipelines[1];
+    await expect(setup.create(ctx, { ...deals, pipeline: "Nope" })).rejects.toMatchObject({
+      fieldErrors: { pipeline: ["field"] },
+    });
+    // The definition ends in a stage this pipeline does not have.
+    await expect(publish({ pipeline: "Renewals" })).rejects.toMatchObject({ code: "validation" });
+    await add("Renewals", ["Qualification", "Needs Analysis", "Closed Won"], { id: renewals?.id });
+    const { blueprint } = await publish({ name: "Renewal process", pipeline: "Renewals" });
+    await deal();
+    expect(await inside(blueprint.id)).toBe(0);
+    await deal({ Pipeline: "Renewals" });
+    expect(await inside(blueprint.id)).toBe(1);
+    await expect(
+      add("Renewals", ["Qualification", "Needs Analysis"], { id: renewals?.id }),
+    ).rejects.toMatchObject({ fieldErrors: { stages: [expect.stringContaining("blueprint")] } });
+    const { revision } = await pipelines().read();
+    await pipelines().remove(revision, renewals?.id as string, {
+      to: settings.pipelines[0]?.id,
+      stages: { Qualification: "Qualification" },
+    });
+    await expect(setup.get(ctx, blueprint.id)).rejects.toMatchObject({ code: "not_found" });
+    const { records } = await testRecords(ctx).list("Deals", {
+      viewId: "all-deals",
+      page: 1,
+      perPage: 10,
+    });
+    expect(records.map(({ fields }) => fields.Pipeline)).toEqual(["Standard", "Standard"]);
   });
 });

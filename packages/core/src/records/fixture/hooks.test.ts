@@ -41,6 +41,7 @@ const hookContext = {
   moduleStore: expect.any(Function),
   priceBookProducts: expect.any(Function),
   taxes: expect.any(Function),
+  fieldOptions: expect.any(Function),
   timeZone: "Europe/Istanbul",
 };
 

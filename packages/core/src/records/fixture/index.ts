@@ -86,6 +86,7 @@ import { settleDependencies } from "../field-dependencies";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
+import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
   evaluatePortalSelect,
   PORTAL_READ_MODULES,
@@ -270,7 +271,11 @@ const withDefaults = (
   timeZone: string,
 ): RecordInput => {
   const missing = fields.filter(
-    (field) => field.defaultValue !== undefined && !Object.hasOwn(input, field.apiName),
+    (field) =>
+      field.defaultValue !== undefined &&
+      !Object.hasOwn(input, field.apiName) &&
+      // The pipeline follows the stage; the default one is only for a deal it fits.
+      (field.custom || field.apiName !== PIPELINE_FIELD),
   );
   return missing.length
     ? {
@@ -758,11 +763,24 @@ export function createFixtureRecordService(
     moduleBundle(module);
   };
   const taxList = () => state.taxes.get("list") ?? organisationTaxes;
-  const bundleFor = (module: string): EffectiveBundle =>
-    withTaxChoices(
+  const bundleFor = (module: string): EffectiveBundle => {
+    const bundle = withTaxChoices(
       effectiveBundle(moduleBundle(module), schema, ctx.orgId, module),
       state.taxes.get("list"),
     );
+    if (module !== "DealHistory") return bundle;
+    // The history of stages calls them what the deals call them now.
+    const stages = bundleFor("Deals").metadata.fields.find(({ apiName }) => apiName === "Stage");
+    return {
+      ...bundle,
+      metadata: {
+        ...bundle.metadata,
+        fields: bundle.metadata.fields.map((field) =>
+          field.picklist && stages?.picklist ? { ...field, picklist: stages.picklist } : field,
+        ),
+      },
+    };
+  };
   const kanbanViews = createFixtureKanbanViews(ctx, bundleFor, state);
   let transactionOriginal: Map<string, FixtureModuleStore> | undefined;
   let hookCopies = new Set<string>();
@@ -1011,8 +1029,30 @@ export function createFixtureRecordService(
     const { fields: definitions, fieldDependencies } = bundleFor(module).metadata;
     if (!fieldDependencies) return;
     const strict = followsRules && !isWebformActor && options?.source !== "webform";
+    const pipelines = module === "Deals" ? pipelineDependency(fieldDependencies) : undefined;
+    if (pipelines) {
+      const home = definitions.find(({ apiName }) => apiName === PIPELINE_FIELD)?.defaultValue;
+      const problem = settlePipeline(
+        pipelines,
+        typeof home === "string" ? home : undefined,
+        fields,
+        before,
+        input,
+        strict,
+      );
+      if (problem === "misfit")
+        throw new ValidationError({
+          Stage: [errorText("stageNotInPipeline", "This stage is not part of the pipeline.")],
+        });
+      if (problem === "stage")
+        throw new ValidationError(
+          { Stage: [errorText("requiredField", "This field is required.")] },
+          undefined,
+          "mandatory",
+        );
+    }
     const { misfits, cleared } = settleDependencies(
-      fieldDependencies,
+      fieldDependencies.filter((dependency) => dependency !== pipelines),
       fields,
       before,
       strict ? input : {},
@@ -1311,6 +1351,8 @@ export function createFixtureRecordService(
     timeZone,
     taxes: taxList,
     priceBookProducts: (bookId) => linkedIds(state.links, "Price_Books", bookId, "Products"),
+    fieldOptions: (module, apiName) =>
+      bundleFor(module).metadata.fields.find((field) => field.apiName === apiName)?.picklist,
   };
   const observer = options?.writeObserver;
   const assertUnlocked = async (

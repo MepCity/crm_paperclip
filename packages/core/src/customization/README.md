@@ -78,6 +78,30 @@ the whole chain. Automation and web forms are never refused: the value that does
 out. An unmapped parent value offers everything, and a stored pair from before a mapping stays
 until one of the two fields changes. A child has one parent, and circles are refused.
 
+## Stages and pipelines
+
+The options of the Stage field of deals hold the probability, the record category and the forecast
+category of every stage, and are the only place that does: deals, forecasts, reports, dashboards,
+blueprints and conversion read them there. `records/fixture/pipeline-service.ts` writes them
+(`/settings/pipelines`); `field.patch` refuses them. Every change is one commit with the deals it
+touches, those in the recycle bin included:
+
+- A new probability goes to every deal that still has the probability its stage had, with its
+  expected revenue. A deal with a probability of its own keeps it. Modified time and timeline stay
+  as they are, and so do the kept numbers of forecasts whose period is over.
+- A stage that a deal, a pipeline or a blueprint uses cannot be removed. Renaming one keeps its
+  stored value.
+
+`pipelines` in the snapshot are lists of stages. The first one adds the field `system:Pipeline` and
+the Standard pipeline, which takes in every deal and every blueprint of the Stage field. Readers get
+the lists as an ordered dependency of Stage on Pipeline, so forms offer the right stages;
+`settlePipeline` (`records/pipelines.ts`) checks every write. A deal without a pipeline gets the
+default one, or else the first that has its stage. A person's stage from outside the pipeline is
+refused; automated work stays on the stage it had, or starts at the first stage of a new pipeline.
+Deleting a pipeline moves its open deals to the stages the administrator chose. Closed deals and
+those that wait for an approval or a review keep its name until their stage changes. These moves
+start no automation.
+
 ## Layout rules
 
 A rule depends on one primary field. Each of its conditions shows fields, shows sections or makes
