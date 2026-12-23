@@ -77,6 +77,8 @@ export async function openRecordStore(ctx: OrgContext, now = () => new Date()): 
 
 /** A service that rests longer is taken for one of another request, which reads anew. */
 const RESTING_MS = 5_000;
+/** A service in steady use reads anew after this long: nothing may stay on one state for good. */
+const LONGEST_READER_MS = 60_000;
 /** Reads that go on for a while; they and what they return keep one state to the end. */
 const LONG_READS: ReadonlySet<string> = new Set(["openView", "scan"]);
 
@@ -99,18 +101,23 @@ export function storedServiceAccess<T extends object>(
   let opening: Promise<void> | undefined;
   let running = 0;
   let rested = 0;
+  let opened = 0;
   const open = async () => {
+    const start = Date.now();
     await (store ? store.freshen() : openRecordStore(ctx, now));
     store ??= stores.get(ctx.orgId);
     if (!store) throw new Error("Record state is unavailable");
     service ??= store.reading(store.reader(), build);
     // Inside a write unit nothing was asked, so the next call outside of it has to.
     reader = store.inUnit ? undefined : store.reader();
+    opened = start;
   };
   const isOpen = () =>
     store?.inUnit
       ? service !== undefined
-      : reader !== undefined && (running > 0 || Date.now() - rested < RESTING_MS);
+      : reader !== undefined &&
+        Date.now() - opened < LONGEST_READER_MS &&
+        (running > 0 || Date.now() - rested < RESTING_MS);
   return {
     direct() {
       if (!readyStore(ctx, now)) return undefined;
@@ -124,14 +131,14 @@ export function storedServiceAccess<T extends object>(
         });
         await opening;
       }
-      const [opened, target] = [store, service];
-      if (!opened || !target) throw new Error("Record state is unavailable");
-      const kept = reader ?? opened.reader();
-      const own = LONG_READS.has(name) ? opened.longReader(kept) : kept;
+      const [current, target] = [store, service];
+      if (!current || !target) throw new Error("Record state is unavailable");
+      const kept = reader ?? current.reader();
+      const own = LONG_READS.has(name) ? current.longReader(kept) : kept;
       running++;
       try {
-        const result = await opened.reading(own, () => work(target));
-        return own === kept ? result : keeping(result, (step) => opened.reading(own, step));
+        const result = await current.reading(own, () => work(target));
+        return own === kept ? result : keeping(result, (step) => current.reading(own, step));
       } finally {
         running--;
         rested = Date.now();

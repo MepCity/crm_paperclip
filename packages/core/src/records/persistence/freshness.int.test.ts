@@ -270,6 +270,25 @@ it("keeps one state for a unit, the pages of a list and a long read that are run
   });
 }, 60_000);
 
+it("reads anew with a service that rested or is in use for long", async () => {
+  const { id } = await here().create("Leads", lead("Long"));
+  const other = await neighbour();
+  const service = here();
+  const city = async () => (await service.get("Leads", id)).fields.City ?? null;
+  expect(await city()).toBeNull();
+  const start = Date.now();
+  await other.call("update", "Leads", id, { City: "A" });
+  vi.useFakeTimers({ toFake: ["Date"], now: start + 6_000 });
+  expect(await city()).toBe("A");
+  await other.call("update", "Leads", id, { City: "B" });
+  for (let second = 8; second < 64; second += 4) {
+    vi.setSystemTime(start + second * 1_000);
+    expect(await city()).toBe("A");
+  }
+  vi.setSystemTime(start + 67_000);
+  expect(await city()).toBe("B");
+}, 60_000);
+
 it("does not keep readers waiting for a write that is still being submitted", async () => {
   const { id } = await here().create("Leads", lead("Shared"));
   const other = await neighbour();
