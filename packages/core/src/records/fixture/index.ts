@@ -1679,6 +1679,9 @@ export function createFixtureRecordService(
           (event) => event.kind !== "note_added" || !noteIds.has(event.subject.recordId),
         ),
       );
+      // The filter above can leave a gap, so counting the events would use a number twice.
+      const nextOrdinal = () =>
+        events.reduce((next, event) => Math.max(next, event.ordinal + 1), 0);
       events.push(
         ...lookupRelationHistory(
           previous,
@@ -1687,11 +1690,11 @@ export function createFixtureRecordService(
           Object.fromEntries(Object.keys(fixtureModules).map((name) => [name, bundleFor(name)])),
           commit,
           operationId,
-          events.length,
+          nextOrdinal(),
         ),
       );
       if (operation.mechanism === "link")
-        events.push(...linkHistory(previousLinks, state.links, commit, operationId, events.length));
+        events.push(...linkHistory(previousLinks, state.links, commit, operationId, nextOrdinal()));
       const nextHistory = new Map(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);

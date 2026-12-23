@@ -338,6 +338,21 @@ describe("recoverable fixture record deletion contract", () => {
       ),
     ).toHaveLength(1);
   });
+  it("restores a record whose note and lookup both write history", async () => {
+    const { service } = make();
+    const account = await service.create("Accounts", { Account_Name: "Restored" });
+    const contact = await service.create("Contacts", {
+      Last_Name: "Restored",
+      Account_Name: { module: "Accounts", id: account.id },
+    });
+    const parent = { module: "Contacts", id: contact.id };
+    const note = await service.create("Notes", { Note_Content: "Kept", Parent_Id: parent });
+    await service.create("Tasks", { Subject: "Kept", Who_Id: parent });
+    await service.delete("Contacts", [contact.id]);
+    await service.recycleBin.restore((await entries(service)).map((entry) => entry.id));
+    expect((await service.get("Notes", note.id)).id).toBe(note.id);
+  });
+
   it("rejects locked cascades, missing owners and revoked access without partially restoring", async () => {
     let deny = false;
     let members = ["admin"];
