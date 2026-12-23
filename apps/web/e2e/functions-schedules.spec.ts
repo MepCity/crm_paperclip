@@ -77,7 +77,9 @@ test("an administrator writes, tests and schedules a function; a member sees non
   await page.goto(`${settings}/functions`);
   await page.getByRole("button", { name: "Delete Nightly report" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText(/A schedule or a workflow rule runs this function/)).toBeVisible();
+  await expect(
+    page.getByText(/A schedule, a workflow rule or a button runs this function/),
+  ).toBeVisible();
 
   await page.goto(`${settings}/users`);
   const email = `bea-${crypto.randomUUID()}@example.test`;
