@@ -362,6 +362,26 @@ describe("erasing a person", () => {
       sql`INSERT INTO audit_log (organization_id, occurred_at, actor_id, area, action, module, target_id, target_name)
         VALUES (${ctx.orgId}, now(), 'x', 'record', 'created', 'Tasks', ${task.id}, ${`Call ${secret}`})`,
     );
+    await rows(
+      ctx,
+      sql`INSERT INTO signals (organization_id, source, dedupe_key, record_module, record_id, message)
+        VALUES (${ctx.orgId}, 'x', 'about', 'Contacts', ${person.id}, ${`${secret} called`}),
+          (${ctx.orgId}, 'x', 'text', 'Accounts', ${account.id}, ${`Mail from ${email}`}),
+          (${ctx.orgId}, 'x', 'other', 'Accounts', ${account.id}, 'Something else')`,
+    );
+    await rows(
+      ctx,
+      sql`WITH c AS (INSERT INTO circuits (organization_id, name, draft, created_by, updated_by)
+          VALUES (${ctx.orgId}, 'C', '{}', 'x', 'x') RETURNING id),
+        r AS (INSERT INTO circuit_runs
+            (organization_id, circuit_id, name, definition, source, user_id, input, allowed)
+          SELECT ${ctx.orgId}, c.id, v.name, '{}', 'manual', 'x', v.input::jsonb, 10
+          FROM c, (VALUES ('input', ${JSON.stringify({ id: person.id, Last: secret })}),
+            ('step', '{}'), ('other', '{}')) AS v(name, input) RETURNING id, name)
+        INSERT INTO circuit_steps (organization_id, run_id, number, state_id, input)
+          SELECT ${ctx.orgId}, id, 1, 's', ${JSON.stringify({ mail: email })}::jsonb
+          FROM r WHERE name = 'step'`,
+    );
     const store = await recordStoreOf(ctx);
     await store.transact(() => {
       store.locks = new Map(store.locks).set(`Contacts/${person.id}`, {
@@ -406,6 +426,11 @@ describe("erasing a person", () => {
         UNION ALL SELECT row_to_json(a)::text FROM compliance_erasures a WHERE organization_id = ${ctx.orgId}
         UNION ALL SELECT row_to_json(a)::text FROM recent_items a WHERE organization_id = ${ctx.orgId}`),
     );
+    const { rows: runs } = await withOrg(ctx, (tx) =>
+      tx.execute(sql`SELECT dedupe_key AS k FROM signals WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT name FROM circuit_runs WHERE organization_id = ${ctx.orgId}`),
+    );
+    expect(runs.map((row) => row.k)).toEqual(["other", "other"]);
     expect(tables).toHaveLength(3);
     expect(JSON.stringify(tables)).not.toMatch(/zeynep|silinecek/i);
     expect(await publicPage(token, "v")).toBeNull();

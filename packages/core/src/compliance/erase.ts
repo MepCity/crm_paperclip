@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { rowsOf } from "../approvals/shared";
 import type { BlobStore } from "../attachments/blob-store";
 import { deleteRecordFiles } from "../attachments/record-files";
@@ -87,11 +87,27 @@ export async function previewErase(
   };
 }
 
-const forget = (tx: Transaction, refs: readonly RecordRef[], email: string) =>
-  tx.execute(sql`SELECT compliance_forget(
-    ARRAY(SELECT x->>'module' FROM jsonb_array_elements(${JSON.stringify(refs)}::jsonb) AS x),
-    ARRAY(SELECT x->>'id' FROM jsonb_array_elements(${JSON.stringify(refs)}::jsonb) AS x),
+async function forget(tx: Transaction, orgId: string, refs: readonly RecordRef[], email: string) {
+  const list = JSON.stringify(refs);
+  await tx.execute(sql`SELECT compliance_forget(
+    ARRAY(SELECT x->>'module' FROM jsonb_array_elements(${list}::jsonb) AS x),
+    ARRAY(SELECT x->>'id' FROM jsonb_array_elements(${list}::jsonb) AS x),
     ${email})`);
+  // A signal goes with its notifications, and a run of a circuit with the data of its steps.
+  await tx.execute(sql`DELETE FROM signals s WHERE s.organization_id = ${orgId}
+    AND ((${email} <> '' AND strpos(lower(concat_ws(' ', s.subject, s.message)), ${email}) > 0)
+      OR EXISTS (SELECT 1 FROM jsonb_array_elements(${list}::jsonb) AS x
+        WHERE (s.record_module, s.record_id) = (x->>'module', x->>'id')
+          OR (s.cause_module, s.cause_id) = (x->>'module', x->>'id')))`);
+  const words = JSON.stringify([...refs.map(({ id }) => `"${id}"`), ...(email ? [email] : [])]);
+  const names = (text: SQL) => sql`EXISTS (SELECT 1
+    FROM jsonb_array_elements_text(${words}::jsonb) AS w(word) WHERE strpos(lower(${text}), w.word) > 0)`;
+  await tx.execute(sql`DELETE FROM circuit_runs r WHERE r.organization_id = ${orgId}
+    AND (${names(sql`concat_ws(' ', r.input::text, r.output::text, r.message)`)}
+      OR EXISTS (SELECT 1 FROM circuit_steps s WHERE s.organization_id = ${orgId}
+        AND s.run_id = r.id
+        AND ${names(sql`concat_ws(' ', s.input::text, s.output::text, s.progress::text, s.message)`)}))`);
+}
 
 export interface EraseResult {
   records: number;
@@ -137,7 +153,7 @@ export async function erasePerson(
   const emails = [...new Set(people.map((person) => person.email))].filter(Boolean);
   const texts = emails.length ? emails : [""];
   const receipts = await withOrg(ctx, async (tx) => {
-    for (const email of texts) await forget(tx, people, email);
+    for (const email of texts) await forget(tx, ctx.orgId, people, email);
     const subjects = [...new Set(people.map((person) => subjectOf(ctx.orgId, person)))];
     await tx.execute(sql`DELETE FROM compliance_consents WHERE organization_id = ${ctx.orgId}
       AND subject IN ${listOf(subjects)}`);
@@ -175,7 +191,7 @@ export async function erasePerson(
   }
   // Again with the notes and files, and with what was written while the records were still there.
   await withOrg(ctx, async (tx) => {
-    for (const email of texts) await forget(tx, result.gone, email);
+    for (const email of texts) await forget(tx, ctx.orgId, result.gone, email);
     const names = JSON.stringify(people.map((person) => person.name.trim()));
     await tx.execute(
       sql`SELECT compliance_forget_names(ARRAY(SELECT jsonb_array_elements_text(${names}::jsonb)))`,

@@ -61,6 +61,7 @@ What stays, and why:
 | A receipt: counts, who erased, when | Proof that the request was met; no name |
 | A keyed hash of the address, only when the person asked to be blocked | Otherwise the block could not work |
 | Audit entries without the name | The trail must stay whole |
+| The number of the deleted record in a connected workflow | It names nobody and leads nowhere |
 | Data backups, up to 7 days | They expire by themselves |
 | Snapshots of forecasts with names of deals | A past forecast cannot be changed |
 | Names typed by hand into other records and their timelines | Shown as a list once, to be cleared by hand |
