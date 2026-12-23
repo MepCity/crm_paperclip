@@ -20,14 +20,17 @@ import type { Result } from "@/modules/functions/result";
 import { noteSettings } from "@/server/audit-log/record";
 import { addressFieldsOf } from "@/server/custom-actions/service";
 
-/** For administrators alone: the service asks for that itself, before it reads or writes. */
+const RIGHT = { admin: "moduleCustomization" } as const;
+/**
+ * Runs one action and turns a refusal into its answer. The service lets administrators alone do
+ * any of this and asks for that itself.
+ */
 async function managed<T>(
   orgSlug: string,
   work: (ctx: OrgContext) => Promise<T>,
 ): Promise<Result<T>> {
   const ctx = await requireOrgContext(orgSlug);
   try {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
     return { ok: true, value: await work(ctx) };
   } catch (error) {
     if (!isAppError(error)) {
@@ -48,6 +51,7 @@ export async function createComponent(
   input: CreateComponentInput,
 ): Promise<Result<string>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, RIGHT);
     const made = await getUiComponents().create(ctx, input, null);
     await note(ctx, "created", made);
     return made.id;
@@ -61,6 +65,7 @@ export async function saveComponentDraft(
   input: DraftInput,
 ): Promise<Result<UiComponent>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, RIGHT);
     const saved = await getUiComponents().saveDraft(ctx, id, revision, input);
     await note(ctx, "updated", saved);
     return saved;
@@ -75,6 +80,7 @@ export async function publishComponent(
   text: string,
 ): Promise<Result<UiComponent>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, RIGHT);
     const saved = await getUiComponents().publish(ctx, id, revision, input, text);
     await note(ctx, "published", saved);
     return saved;
@@ -83,6 +89,7 @@ export async function publishComponent(
 
 export async function deleteComponent(orgSlug: string, id: string): Promise<Result<null>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, RIGHT);
     await note(ctx, "deleted", await getUiComponents().remove(ctx, id));
     return null;
   });
@@ -92,7 +99,10 @@ export async function loadComponentVersions(
   orgSlug: string,
   id: string,
 ): Promise<Result<ComponentVersion[]>> {
-  return managed(orgSlug, (ctx) => getUiComponents().versions(ctx, id));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, RIGHT);
+    return getUiComponents().versions(ctx, id);
+  });
 }
 
 export async function loadComponentVersion(
@@ -100,7 +110,10 @@ export async function loadComponentVersion(
   id: string,
   version: number,
 ): Promise<Result<ComponentDefinition>> {
-  return managed(orgSlug, (ctx) => getUiComponents().version(ctx, id, version));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, RIGHT);
+    return getUiComponents().version(ctx, id, version);
+  });
 }
 
 export async function placeComponent(
@@ -109,6 +122,7 @@ export async function placeComponent(
   input: ComponentPlaceInput,
 ): Promise<Result<ComponentPlace[]>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, RIGHT);
     await note(ctx, "updated", await getUiComponents().place(ctx, id, input));
     return getUiComponents().places(ctx, id);
   });
@@ -120,6 +134,7 @@ export async function removeComponentPlace(
   placeId: string,
 ): Promise<Result<ComponentPlace[]>> {
   return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, RIGHT);
     await note(ctx, "updated", await getUiComponents().removePlace(ctx, id, placeId));
     return getUiComponents().places(ctx, id);
   });
@@ -136,9 +151,10 @@ export async function loadPlaceFields(
   orgSlug: string,
   module: string,
 ): Promise<Result<PlaceField[]>> {
-  return managed(orgSlug, async (ctx) =>
-    (await addressFieldsOf(ctx.orgId, module)).map(({ id, apiName, label }) => ({
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, RIGHT);
+    return (await addressFieldsOf(ctx.orgId, module)).map(({ id, apiName, label }) => ({
       ...{ apiName, label, custom: !id.startsWith("field:") },
-    })),
-  );
+    }));
+  });
 }
