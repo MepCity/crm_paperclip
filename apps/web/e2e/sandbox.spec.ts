@@ -68,7 +68,6 @@ test("a change is tried in a sandbox, deployed and seen in production", async ({
   await addField(page, `${org.slug}-trial`, "Tried Out");
 
   // Bea is a member of production, but not on the list; the address tells her nothing.
-  ignoreFailedResponses(pageErrors, [404]);
   const answer = await bea.goto(`/crm/${org.slug}-trial`);
   expect(answer?.status()).toBe(404);
   const denied = await bea.request.get("/crm/v2.2/settings/fields?module=Leads", {
@@ -96,6 +95,7 @@ test("a change is tried in a sandbox, deployed and seen in production", async ({
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No sandbox yet")).toBeVisible();
   expect((await page.goto(`/crm/${org.slug}-trial`))?.status()).toBe(404);
+  ignoreFailedResponses(pageErrors, [404]);
 });
 
 test("one organization takes the setup of another", async ({ page }) => {
