@@ -129,8 +129,8 @@ log says it was handed over and turns to failed if the function fails.
 - Times are wall-clock times of the **organization's** zone, whoever saved them. Changing the zone
   moves the times still to come.
 - **Clock changes.** Daily and longer rhythms keep the time of day. A time that a clock change skips
-  moves on by the length of the gap (02:30 becomes 03:30); one that happens twice runs the first time. "Every n hours"
-  counts real hours.
+  moves on by the length of the gap (02:30 becomes 03:30); one that happens twice runs the first
+  time. "Every n hours" counts real hours.
 - **Month ends.** Monthly on the 29th to 31st runs on the last day of shorter months and returns to
   the chosen day after that. Yearly on 29 February runs on the 28th in other years.
 - **Once per time.** The due job locks the schedule, stores the run under the unique key (schedule,
@@ -150,6 +150,7 @@ reason. Its own scripting language is not imitated.
 
 - A schedule cannot give values to arguments; their default values are used.
 - Functions are not offered after blueprint transitions.
+- Nobody is notified when a schedule switches itself off; the list and the failures show it.
 - The engine is a dependency to keep current: a bug in it stays in its memory, but may give wrong
   results.
 - A bug in V8's WebAssembly together with one in the permission model would reach the server account.

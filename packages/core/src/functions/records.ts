@@ -139,10 +139,20 @@ export function recordGate(deps: {
           ? refusal("too_large", "The answer is too large. Ask for fewer records or fields.")
           : answer;
       } catch (error) {
-        if (isAppError(error))
+        if (isAppError(error)) {
+          const { message, fields: places } = await deps.describeError(ctx, error);
+          // The log shows only the message, and code has no form that could mark its fields.
+          const details = Object.entries(places ?? {}).map(
+            ([place, problems]) => `${place}: ${problems.join(" ")}`,
+          );
           return JSON.stringify({
-            error: { code: error.code, ...(await deps.describeError(ctx, error)) },
+            error: {
+              code: error.code,
+              message: [message, ...details].join("\n"),
+              ...(places ? { fields: places } : {}),
+            },
           });
+        }
         // Not the code's business: it may name files, tables or addresses.
         console.error("A record request of a function failed", error);
         return refusal("internal", "The request could not be done. Try again.");
