@@ -11,6 +11,7 @@ import {
 } from "../errors";
 import type { RecordData, RecordInput, RecordService } from "../records/contract";
 import { layoutState } from "../records/layout-rules";
+import { isBlankRow, subformRows } from "../records/subform";
 import { isEmptyValue } from "../records/validation-rules";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -658,7 +659,8 @@ export class WizardService {
     for (const name of state.required) {
       const field = fields.get(name);
       if (!field || field.readOnly || layout.hidden.has(name)) continue;
-      if (isEmptyValue(state.values[name]))
+      const value = state.values[name];
+      if (isEmptyValue(value) || (field.subform && subformRows(value).every(isBlankRow)))
         problems[name] = [errorText("requiredField", "This field is required.")];
     }
     if (Object.keys(problems).length) throw new ValidationError(problems);
