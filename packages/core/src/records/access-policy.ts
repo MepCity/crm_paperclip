@@ -18,7 +18,9 @@ export type AdminKey =
   | "manageWebforms"
   | "manageJourneys"
   | "manageIntegrations"
-  | "managePortals";
+  | "managePortals"
+  | "manageCompliance"
+  | "manageMotivator";
 export type AppointmentAction = "complete" | "reschedule" | "cancel";
 export type ModuleTool =
   | "convert"
@@ -138,7 +140,10 @@ export function createRecordAccessChecker(
   const collect = (rawModule: string, mode: "hidden" | "read_only") => {
     const module = catalogueNameOf(rawModule);
     const found = new Set<string>();
-    for (const field of snapshot.fieldAccess?.get(module)?.keys() ?? [])
+    for (const field of [
+      ...(snapshot.fieldAccess?.get(module)?.keys() ?? []),
+      ...(snapshot.withheld?.get(module) ?? []),
+    ])
       if (fieldAccess(snapshot, module, field) === mode) found.add(field);
     return found;
   };

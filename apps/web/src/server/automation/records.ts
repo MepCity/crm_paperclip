@@ -1,9 +1,10 @@
 import { afterOrgTransaction, listMemberIds, type OrgContext } from "@crm/core";
 import type { ActivityAutomationDeps } from "@crm/core/activity-automation";
 import { automatedOrigin } from "@crm/core/automation";
+import { processingGuard } from "@crm/core/compliance";
 import type { ActorRef, HistorySource, RecordService } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import type { WriteOrigin } from "@crm/core/records/write-observer";
+import { combineWriteObservers, type WriteOrigin } from "@crm/core/records/write-observer";
 import { getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
 import { jobQueue } from "./queue";
@@ -25,10 +26,13 @@ export function automationRecords(
     source: author.source,
     schema: getCustomizationCoordinator(),
     listMemberIds: () => listMemberIds(ctx.orgId),
-    writeObserver: getAutomation().observer(ctx, {
-      defer: afterOrgTransaction(),
-      origin: automatedOrigin(author.step, cause),
-    }),
+    writeObserver: combineWriteObservers(
+      processingGuard(ctx),
+      getAutomation().observer(ctx, {
+        defer: afterOrgTransaction(),
+        origin: automatedOrigin(author.step, cause),
+      }),
+    ),
   });
 }
 

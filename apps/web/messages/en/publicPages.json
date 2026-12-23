@@ -194,5 +194,39 @@
     "slugPlaceholder": "customer-portal",
     "slugHint": "3-50 lowercase letters, digits, or hyphens.",
     "userTypePlaceholder": "e.g. Customers"
+  },
+  "compliance": {
+    "closedTitle": "This link cannot be used",
+    "closedText": "It may have expired, may have been answered already, or may never have been valid. If you need a new one, ask the organization that sent it.",
+    "failedTitle": "The answer was not taken",
+    "failedText": "The text is too long. Go back and shorten it.",
+    "agreedTitle": "Your consent was recorded",
+    "agreedText": "Thank you. You can withdraw it at any time by contacting the organization.",
+    "refusedTitle": "Your answer was recorded",
+    "refusedText": "It was recorded that you do not agree.",
+    "sentTitle": "Your request was sent",
+    "sentText": "The organization will look at your request and get back to you.",
+    "choose": "Make a choice to go on.",
+    "requestTitle": "{organization}: request about your data",
+    "requestText": "Choose what you would like to happen with your personal data.",
+    "requestKinds": "Your request",
+    "types": {
+      "access": "I want to see the data about me",
+      "rectify": "I want my data corrected",
+      "export": "I want to receive my data as a file",
+      "stop": "I want the processing of my data to stop",
+      "delete": "I want my data deleted"
+    },
+    "note": "Note (optional)",
+    "send": "Send Request",
+    "consentTitle": "{organization} asks for your consent",
+    "channelsTitle": "How may we contact you?",
+    "channels": {
+      "email": "Email",
+      "phone": "Phone",
+      "survey": "Survey"
+    },
+    "agree": "I Agree",
+    "refuse": "I Do Not Agree"
   }
 }

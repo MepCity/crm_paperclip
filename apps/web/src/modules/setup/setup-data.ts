@@ -61,7 +61,7 @@ export const setupCategories: readonly SetupCategory[] = [
       },
       {
         id: "motivator",
-        disabled: true,
+        href: (slug) => `/crm/${slug}/settings/motivator`,
       },
       {
         id: "agents",
@@ -83,7 +83,11 @@ export const setupCategories: readonly SetupCategory[] = [
         href: (slug) => `/crm/${slug}/settings/roles`,
       },
       { id: "mail-addon-users", disabled: true },
-      { id: "compliance-settings", disabled: true },
+      {
+        id: "compliance-settings",
+        href: (slug) => `/crm/${slug}/settings/compliance`,
+        aliases: ["GDPR", "KVKK"],
+      },
       {
         id: "territory-management",
         href: (slug) => `/crm/${slug}/settings/territories`,
