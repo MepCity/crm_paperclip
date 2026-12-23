@@ -161,5 +161,9 @@
   "helpKeyArrows": "Move between the rows of a menu, a list or a set of tabs.",
   "helpKeyEscape": "Close the open menu, dialog or field editor.",
   "helpAccessibility": "Text size and contrast are under Accessibility in this bar.",
-  "announcementsUnavailable": "Product announcements come from an outside service this CRM does not use."
+  "announcementsUnavailable": "Product announcements come from an outside service this CRM does not use.",
+  "services": "Services",
+  "service": "Service",
+  "appointments": "Appointments",
+  "appointment": "Appointment"
 }

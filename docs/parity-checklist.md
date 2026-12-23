@@ -79,7 +79,7 @@ the module's research found, assigned to the module that delivers it.
 | M13 | Reports and analytics |
 | M14 | Home dashboard and work queue |
 | M15 | Visits and social |
-| P2 | Phase 2 (products, price books, quotes, orders, invoices, vendors, forecasts) |
+| P2 | Phase 2 (products, price books, quotes, orders, invoices, vendors, services, appointments, forecasts) |
 | P3 | Phase 3 (cadences, approval queue and every remaining area) |
 | — | Not in the module order yet; see "Rows without a module" |
 
@@ -1606,7 +1606,7 @@ reference CRM (MEP-1353).
 | # | Surface | Closing QA result | Verification |
 | --- | --- | --- | --- |
 | M11-MF-01 | Tab strip: Modules, Web Tabs, Global Sets, Deal Management; Modules selected | Done | `m11r1-modules-base` MF-36–39; MEP-1349 |
-| M11-MF-02 | Toolbar: module search, Custom Module, Team Module, assistant action, Create New Module | Done. The assistant control is a framed button with its own icon, carries no vendor or product name, and stays inert | MF-40–42; MEP-1352 item 4 |
+| M11-MF-02 | Toolbar: module search, Custom Module, Team Module, assistant action, Create New Module | Done. The assistant control is a framed button with its own icon, carries no vendor or product name, and stays inert. Create New Module makes an organization module (ADR 0025); Team Modules are shown and disabled | MF-40–42; MEP-1352 item 4 |
 | M11-MF-03 | Table columns: Displayed In Tabs As, Module Name, Teamspace, Shared To, Last Modified, Status | Done | MF-43–73 |
 | M11-MF-04 | Module rows, including Workqueue between Home and Leads, with `1 Teamspaces` and a green status switch | Done. Workqueue was missing at closing QA and was added in MEP-1352 | MEP-1352 item 1 |
 | M11-MF-05 | Green status switch; information icon only beside the Leads and Contacts switches | Done. The icon was absent at closing QA | MEP-1352 item 2 |

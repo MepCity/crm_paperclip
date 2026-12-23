@@ -376,7 +376,7 @@ placement. Overdue starts at the top. Manage Fields selects an activity type and
 supports field selection/reordering. These are preference-write boundaries;
 none was operated. Date/time, activity information and related-record context
 are documented; exact grouping, timezone edges, links and empty copy are open.
-Appointments are a catalogue entry only, not authorization to expand module scope.
+The Appointments module exists since ADR 0023; Home does not list appointments yet.
 
 ### Workqueue: functional inventory
 

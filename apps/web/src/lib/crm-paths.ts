@@ -9,6 +9,8 @@ export function orgBasePath(orgSlug: string): string {
 const MODULE_TABS: Readonly<Record<string, string>> = {
   Events: "Meetings",
   Price_Books: "PriceBooks",
+  Services__s: "Services",
+  Appointments__s: "Appointments",
   Sales_Orders: "SalesOrders",
   Purchase_Orders: "PurchaseOrders",
 };

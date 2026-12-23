@@ -312,7 +312,9 @@
     "otherUsersViews": "Other Users' Views",
     "organizeDetails": "Organize {module} Details",
     "createFromImage": "Create from Image",
-    "createFromImageUnavailable": "Creating records from an image is not available."
+    "createFromImageUnavailable": "Creating records from an image is not available.",
+    "openAppointments": "Open Appointments",
+    "closedAppointments": "Closed Appointments"
   },
   "calls": {
     "schedule": "Schedule a call",
@@ -726,7 +728,9 @@
       "Sales_Orders": "Export Sales Orders",
       "Purchase_Orders": "Export Purchase Orders",
       "Vendors": "Export Vendors",
-      "Price_Books": "Export Price Books"
+      "Price_Books": "Export Price Books",
+      "Services__s": "Export Services",
+      "Appointments__s": "Export Appointments"
     },
     "importItem": {
       "Leads": "Import Leads",
@@ -745,7 +749,9 @@
       "Purchase_Orders": "Import Purchase Orders",
       "Vendors": "Import Vendors",
       "Price_Books": "Import Price Books",
-      "Notes": "Import Notes"
+      "Notes": "Import Notes",
+      "Services__s": "Import Services",
+      "Appointments__s": "Import Appointments"
     },
     "undoTitle": "Undo Import",
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",

@@ -145,6 +145,13 @@ export async function exportRecords(
       return [zonedIso(value, context.timeZone)];
     if (!isReferenceType(field.dataType)) return [text(value)];
     if (value == null || value === "") return ["", ""];
+    if (field.dataType === "ownerlookup" && Array.isArray(value)) {
+      const ids = value.map(String);
+      return [
+        ids.map((id) => actorNames.get(id) ?? id).join(OPTION_SEPARATOR),
+        ids.join(OPTION_SEPARATOR),
+      ];
+    }
     if (typeof value === "string")
       return [field.dataType === "ownerlookup" ? (actorNames.get(value) ?? value) : value, value];
     if (typeof value === "object" && "id" in value) {

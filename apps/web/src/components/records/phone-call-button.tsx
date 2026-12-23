@@ -8,7 +8,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useModulePermission } from "@/lib/access";
 import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { openActivityCreate } from "@/modules/activity-add-new";
-import { ACTIVITY_PARENT_MODULES } from "./detail/record-call-context";
+import { createsActivities } from "./detail/record-call-context";
 
 /**
  * The handset next to a phone number in lists and cards. Like the record page's Phone Call
@@ -38,7 +38,7 @@ export function PhoneCallButton({
   const contextOrgSlug = useOptionalOrgSlug();
   const orgSlug = givenOrgSlug ?? contextOrgSlug;
   const mayLog = useModulePermission("Calls", "create");
-  const canLog = orgSlug !== null && ACTIVITY_PARENT_MODULES.includes(module);
+  const canLog = orgSlug !== null && createsActivities(module);
   if (canLog && !mayLog) return null;
   return (
     <Button

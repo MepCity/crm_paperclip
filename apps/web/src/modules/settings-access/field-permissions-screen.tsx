@@ -13,6 +13,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useMadeModules } from "@/lib/made-modules-context";
 import { settingsModuleOf } from "@/modules/settings-modules/fields-model";
 import { createAccessClient } from "./api";
 import { errorText, HelpText, Screen, useLoad, useModuleName } from "./shared";
@@ -41,12 +42,13 @@ export function FieldPermissionsScreen({
   const adapter = useMetadataDisplayAdapter();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const [state] = useLoad(api.listProfiles);
+  const modules: string[] = [...OWNED_MODULES, ...useMadeModules().map(({ apiName }) => apiName)];
   const [module, setModule] = useState<string>(
-    OWNED_MODULES.find((name) => name === initialModule) ?? OWNED_MODULES[0],
+    modules.find((name) => name === initialModule) ?? OWNED_MODULES[0],
   );
   const [profileId, setProfileId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const fieldsHref = `/crm/${orgSlug}/settings/modules/${settingsModuleOf(module)}/fields`;
+  const fieldsHref = `/crm/${orgSlug}/settings/modules/${settingsModuleOf(module) ?? module}/fields`;
 
   return (
     <Screen state={state} title={t("access.fieldPermissions.title")}>
@@ -65,7 +67,7 @@ export function FieldPermissionsScreen({
               </h2>
               <nav aria-label={t("access.fieldPermissions.modules")}>
                 <ul className="flex flex-col gap-0.5">
-                  {OWNED_MODULES.map((m) => (
+                  {modules.map((m) => (
                     <li key={m}>
                       <button
                         type="button"

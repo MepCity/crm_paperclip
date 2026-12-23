@@ -1,6 +1,6 @@
 import { type OrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
-import { ATTACHMENT_PARENT_MODULES } from "@crm/core/attachments/modules";
+import { isAttachmentParent } from "@crm/core/attachments/modules";
 import type {
   DocumentDetails,
   DocumentFolder,
@@ -17,9 +17,9 @@ import { recordName } from "@/server/record-name";
 const ROOT = "my";
 const PAGE = 100;
 /** `my`, `my-<Module>` or `my-<Module>-<recordId>`. */
-const FOLDER = /^my(?:-([A-Za-z]+)(?:-([A-Za-z0-9-]+))?)?$/;
+const FOLDER = /^my(?:-(\w+)(?:-([A-Za-z0-9-]+))?)?$/;
 const FILE = /^att-([A-Za-z0-9-]+)$/;
-const MODULES = ATTACHMENT_PARENT_MODULES.filter((module) => module !== "Notes");
+const ownsFiles = (module: string) => module !== "Notes" && isAttachmentParent(module);
 
 export const isRecordFileId = (id: string) => FOLDER.test(id) || FILE.test(id);
 
@@ -76,7 +76,7 @@ export class RecordFiles {
         if (!ref || typeof ref !== "object" || !("module" in ref) || !("id" in ref)) continue;
         const module = String(ref.module);
         const recordId = String(ref.id);
-        if (!MODULES.includes(module)) continue;
+        if (!ownsFiles(module)) continue;
         const key = `${module}:${recordId}`;
         let parent = parents.get(key);
         if (!parent) {

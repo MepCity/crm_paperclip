@@ -2,6 +2,7 @@ import { ATTACHMENT_CARD_MODULES, supportsAttachmentCard } from "@crm/core/attac
 import { describe, expect, it } from "vitest";
 import { accountsRelatedLists } from "./accounts/accounts-related-lists";
 import { activityRelatedLists } from "./activity-related-lists";
+import { appointmentsScreenDefinition } from "./appointments/definition";
 import { campaignsRelatedLists } from "./campaigns/campaigns-related-lists";
 import { casesRelatedLists } from "./cases/cases-related-lists";
 import { contactsRelatedLists } from "./contacts/contacts-related-lists";
@@ -13,6 +14,7 @@ import { productsRelatedLists } from "./products/products-related-lists";
 import { purchaseOrdersScreenDefinition } from "./purchase-orders/definition";
 import { quotesRelatedLists } from "./quotes/quotes-related-lists";
 import { salesOrdersScreenDefinition } from "./sales-orders/definition";
+import { servicesScreenDefinition } from "./services/definition";
 import { solutionsRelatedLists } from "./solutions/solutions-related-lists";
 import type { RelatedListDefinition } from "./types";
 import { vendorsScreenDefinition } from "./vendors/definition";
@@ -38,6 +40,8 @@ describe("attachments card contract", () => {
       Price_Books: priceBooksScreenDefinition().detail.relatedLists ?? [],
       Sales_Orders: salesOrdersScreenDefinition().detail.relatedLists ?? [],
       Purchase_Orders: purchaseOrdersScreenDefinition().detail.relatedLists ?? [],
+      Services__s: servicesScreenDefinition().detail.relatedLists ?? [],
+      Appointments__s: appointmentsScreenDefinition().detail.relatedLists ?? [],
       Tasks: activityRelatedLists("Tasks"),
       Events: activityRelatedLists("Events"),
     };

@@ -1,11 +1,14 @@
 import { listOrganizationsForUser } from "@crm/core";
 import {
+  can,
   catalogueNameOf,
+  fieldAccess,
   getAccessSnapshot,
   isCatalogueModule,
   toClientPermissions,
 } from "@crm/core/access";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
+import { isMadeModule } from "@crm/core/records/made-modules";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { PermissionRefresh } from "@/components/shell/permission-refresh";
@@ -14,6 +17,8 @@ import { renamedModules } from "@/i18n/module-names";
 import { PermissionsProvider } from "@/lib/access";
 import { FormatProvider } from "@/lib/format-context";
 import { loadUserFormat } from "@/lib/format-settings";
+import { getMadeModules } from "@/lib/made-modules";
+import { MadeModulesProvider } from "@/lib/made-modules-context";
 import { PreferenceProvider } from "@/lib/preferences";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import { getModuleScreens } from "@/modules/registry";
@@ -31,16 +36,36 @@ export default async function OrganizationLayout({
   const user = await requireUser(`/crm/${orgSlug}`);
   const organizations = await listOrganizationsForUser(user.id);
   const format = await loadUserFormat(org);
-  const modules = fixtureCustomizationPort();
-  await modules.open(org.orgId);
-  const names = renamedModules(modules.moduleNames(org.orgId));
+  // Loads the organization, and finishes what a crash left of a module being made or deleted.
+  const allMade = await getMadeModules(org).list();
   // ADR 0017 §8: one payload per navigation, built from the cached access snapshot.
   const snapshot = await getAccessSnapshot(org);
-  const permissions = toClientPermissions(
-    snapshot,
-    getModuleScreens()
+  const permissions = toClientPermissions(snapshot, [
+    ...getModuleScreens()
       .map((screen) => screen.apiName)
       .filter((name) => isCatalogueModule(catalogueNameOf(name))),
+    ...allMade.map((module) => module.apiName),
+  ]);
+  // Whoever may not open a module is not told its name either; who sets up modules or rights
+  // knows them all.
+  const made = allMade.filter(
+    ({ apiName }) =>
+      permissions.admin.moduleCustomization ||
+      permissions.admin.userManagement ||
+      permissions.modules[apiName]?.view,
+  );
+  const lookups = fixtureCustomizationPort()
+    .customLookups(org.orgId)
+    .filter(
+      ({ module, field }) =>
+        can(snapshot, catalogueNameOf(module), "view") &&
+        fieldAccess(snapshot, catalogueNameOf(module), field) !== "hidden",
+    );
+  const known = new Set(made.map((module) => module.apiName));
+  const names = renamedModules(
+    [...fixtureCustomizationPort().moduleNames(org.orgId)].filter(
+      ([module]) => !isMadeModule(module) || known.has(module),
+    ),
   );
   // Bind the invite action to the current org slug for client-side use in the chat panel.
   const boundInviteAction = createInvitationAction.bind(null, orgSlug);
@@ -54,18 +79,20 @@ export default async function OrganizationLayout({
       <PermissionRefresh />
       <FormatProvider format={format}>
         <ModuleNamesProvider names={names}>
-          <AppShell
-            orgSlug={orgSlug}
-            organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
-            user={{ id: user.id, name: user.name, email: user.email }}
-            inviteAction={boundInviteAction}
-            canInvite={canInvite}
-            feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
-          >
-            <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-              {children}
-            </PreferenceProvider>
-          </AppShell>
+          <MadeModulesProvider modules={made} lookups={lookups}>
+            <AppShell
+              orgSlug={orgSlug}
+              organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
+              user={{ id: user.id, name: user.name, email: user.email }}
+              inviteAction={boundInviteAction}
+              canInvite={canInvite}
+              feedsAccess={{ view: admin || feedsFeature.view, post: admin || feedsFeature.post }}
+            >
+              <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+                {children}
+              </PreferenceProvider>
+            </AppShell>
+          </MadeModulesProvider>
         </ModuleNamesProvider>
       </FormatProvider>
     </PermissionsProvider>

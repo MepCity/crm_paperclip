@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
 import * as definitions from "./contract-suite-module";
+import { servicesRecordServiceContractModule } from "./contract-suite-services";
 import { createFixtureRecordService } from "./fixture";
 import { matchesSystemFilters, validateSystemFilters } from "./system-filters";
 import { describeSystemFiltersContract } from "./system-filters-contract-suite";
 
-for (const definition of Object.values(definitions)) {
+for (const definition of [
+  ...Object.values(definitions),
+  servicesRecordServiceContractModule("system-user"),
+]) {
   describeSystemFiltersContract(
     "fixture",
     (ctx, now) => createFixtureRecordService(ctx, { now }),

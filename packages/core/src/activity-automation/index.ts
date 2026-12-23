@@ -1,4 +1,5 @@
 import type { RecordData } from "../records";
+import { APPOINTMENTS } from "../records/booking";
 import type { RecordWriteObserver } from "../records/write-observer";
 import { systemOrgContext } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -18,9 +19,14 @@ export {
 } from "./series";
 export * from "./types";
 
-const ALL_VIEWS = { Tasks: "all-tasks", Events: "all-meetings", Calls: "all-calls" } as const;
+const ALL_VIEWS = {
+  Tasks: "all-tasks",
+  Events: "all-meetings",
+  Calls: "all-calls",
+  [APPOINTMENTS]: "all-appointments",
+} as const;
 
-/** Follows every saved task, meeting and call: its reminders and its repeat rule. */
+/** Follows every saved task, meeting, call and appointment: its reminders and its repeat rule. */
 export function activityWriteObserver(
   ctx: OrgContext,
   deps: ActivityAutomationDeps,

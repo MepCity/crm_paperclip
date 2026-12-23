@@ -44,11 +44,13 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     deletions: new Map(),
     kanban: seedKanbanViews(userId),
     customization: new Map(),
+    made: new Map(),
     views: new Map(),
     currencies: new Map(),
     links: new Map(),
     // No entry: the organisation follows the default rates until it saves its own.
     taxes: new Map(),
+    booking: new Map(),
     scoringRules: new Map(),
     thresholds: new Map(),
     tallies: new Map(),

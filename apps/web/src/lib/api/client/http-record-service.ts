@@ -25,6 +25,13 @@ import type {
   ViewUserStateChange,
 } from "@crm/core/records";
 import {
+  type BookingPreferences,
+  type BookingSettings,
+  type BookingSlot,
+  SERVICES,
+} from "@crm/core/records/booking";
+import type { RetireServiceInput } from "@crm/core/records/retire-service";
+import {
   decodeActivitySummaries,
   decodeCurrency,
   decodeField,
@@ -94,6 +101,8 @@ export type ClientRecordService = RecordService & {
     change: ViewUserStateChange,
   ): Promise<void>;
   listViewShareSubjects?(): Promise<ShareSubjects>;
+  /** Takes a service out of use, with the appointments that were to follow if asked. */
+  retireService?(serviceId: RecordId, input: RetireServiceInput): Promise<{ cancelled: number }>;
   /** Optional for in-memory screen fixtures; HTTP clients always supply this reader. */
   listHistory?(
     module: ModuleApiName,
@@ -392,6 +401,47 @@ export function createHttpRecordService({
         recordId: productId,
       });
       return (await request(path, { method: operations.priceBooks.method })) as ProductPriceBooks;
+    },
+    async bookingSettings() {
+      const result = await request(operationPath(operations.bookingSettings), {
+        method: operations.bookingSettings.method,
+      });
+      return (result as { booking: BookingSettings }).booking;
+    },
+    async saveBookingPreferences(preferences) {
+      const result = await request(operationPath(operations.saveBookingSettings), {
+        method: operations.saveBookingSettings.method,
+        body: { preferences },
+      });
+      return (result as { preferences: BookingPreferences }).preferences;
+    },
+    async bookingTimes(serviceId, { from, to, exceptId }) {
+      const path = operationPath(operations.bookingTimes, {
+        module: SERVICES,
+        recordId: serviceId,
+      });
+      const query = queryString({ from, to, ...(exceptId ? { except: exceptId } : {}) });
+      const result = await request(`${path}${query}`, { method: operations.bookingTimes.method });
+      return (result as { times: BookingSlot[] }).times;
+    },
+    async pendingAppointments(serviceId, from) {
+      const path = operationPath(operations.pendingAppointments, {
+        module: SERVICES,
+        recordId: serviceId,
+      });
+      const result = await request(`${path}${queryString({ from })}`, {
+        method: operations.pendingAppointments.method,
+      });
+      return (result as { ids: RecordId[] }).ids;
+    },
+    async retireService(serviceId, input) {
+      const path = operationPath(operations.retireService, {
+        module: SERVICES,
+        recordId: serviceId,
+      });
+      return (await request(path, { method: operations.retireService.method, body: input })) as {
+        cancelled: number;
+      };
     },
     async listTaxes() {
       const result = await request(operationPath(operations.taxes), {

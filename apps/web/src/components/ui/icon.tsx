@@ -30,6 +30,7 @@ import {
   History,
   Home,
   Info,
+  LayoutGrid,
   Loader2,
   Lock,
   LogOut,
@@ -513,6 +514,7 @@ function RecordLookupIcon({ module, ...props }: SVGProps<SVGSVGElement> & { modu
 
 export const Icons = {
   briefcase: thin(Briefcase),
+  grid: thin(LayoutGrid),
   activity: thin(Activity),
   messageSquare: thin(MessageSquare),
   newspaper: thin(Newspaper),

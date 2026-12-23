@@ -4,13 +4,18 @@ import type {
   ModuleRecordReference,
   RecordData,
 } from "@crm/core/records";
+import { APPOINTMENTS } from "@crm/core/records/booking";
+import { isMadeModule, MADE_NAME_FIELD } from "@crm/core/records/made-modules";
 import { english } from "@/i18n/catalogs";
 import { moduleCreatePath } from "@/lib/crm-paths";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 
-export type ActivityModule = "Tasks" | "Meetings" | "Calls";
+export type ActivityModule = "Tasks" | "Meetings" | "Calls" | "Appointments";
 
-export const ACTIVITY_ADD_NEW_ENTRIES: readonly { module: ActivityModule; label: string }[] = [
+export const ACTIVITY_ADD_NEW_ENTRIES: readonly {
+  module: Exclude<ActivityModule, "Appointments">;
+  label: string;
+}[] = [
   { module: "Tasks", label: english.metadata.modules.Tasks.singular },
   { module: "Meetings", label: english.metadata.modules.Meetings.singular },
   { module: "Calls", label: english.metadata.modules.Calls.singular },
@@ -27,6 +32,12 @@ function accountOf(fields: RecordData["fields"]): ModuleRecordReference | null {
   if (typeof id !== "string" || id.length === 0) return null;
   return ref("Accounts", id, (value as ModuleRecordReference).name);
 }
+
+/** Who an appointment can be made for from the activity cards of a record. */
+export const APPOINTMENT_ENTRY = {
+  module: "Appointments",
+  label: english.metadata.modules.Appointments__s.singular,
+} as const;
 
 /**
  * Provisional rule (MEP-950): the reference Add New menu was never invoked. Leads and Contacts
@@ -57,7 +68,9 @@ export function activityPrefillFields(
     case "Invoices":
       return { What_Id: ref(parentModule, parent.id, f.Subject) };
     default:
-      return {};
+      return isMadeModule(parentModule)
+        ? { What_Id: ref(parentModule, parent.id, f[MADE_NAME_FIELD]) }
+        : {};
   }
 }
 
@@ -70,8 +83,18 @@ export function openActivityCreate(
   returnTo?: string,
 ): void {
   writeRecordCreatePrefill(orgSlug, {
-    module: activity,
-    fields: activityPrefillFields(parentModule, parent),
+    // The form reads the values under its own module name.
+    module: activity === "Appointments" ? APPOINTMENTS : activity,
+    fields:
+      activity === "Appointments"
+        ? {
+            Appointment_For: ref(
+              parentModule,
+              parent.id,
+              parent.fields.Full_Name ?? parent.fields.Account_Name ?? parent.fields.Vendor_Name,
+            ),
+          }
+        : activityPrefillFields(parentModule, parent),
     ...(returnTo ? { returnTo } : {}),
   });
   navigate(moduleCreatePath(orgSlug, activity));
