@@ -1,13 +1,13 @@
 import type { OrgContext, TransferLocale } from "@crm/core";
 import { defaultLanguage } from "@crm/core/default-language";
-import type { FieldDefinition } from "@crm/core/records";
+import type { FieldDefinition, PicklistOption } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { openModules } from "@crm/core/records/made";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import type { NameTranslations } from "@crm/core/translations/model";
 import { english, type MessageKey, translator, turkish } from "@/i18n/catalogs";
 import { renamedModules } from "@/i18n/module-names";
-import { shownModuleNames, translatedField } from "@/i18n/name-translations";
+import { optionTexts, shownModuleNames, translatedField } from "@/i18n/name-translations";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { shownTranslations } from "@/server/translations/names";
@@ -39,6 +39,7 @@ function referenceWording(label: string): string[] {
  * a file carrying both maps the host once, to the first column).
  */
 const moduleAliases: Record<string, Record<string, string[]>> = {
+  Deals: { Deal_Name: ["Fırsat Adı"] },
   Tasks: {
     Owner: ["Görev Sahibi"],
     Who_Id: ["İrtibat Adı", "İrtibat"],
@@ -112,6 +113,17 @@ export function createTransferLocale(
     const text = translatedField(translations, module, field);
     return text === undefined || shared(module, text) ? undefined : text;
   };
+  const texts = new Map<string, ReturnType<typeof optionTexts>>();
+  const optionText = (
+    wording: UiLanguage,
+    module: string,
+    field: FieldDefinition,
+    option: PicklistOption,
+  ) => {
+    const key = `${wording}:${module}:${field.apiName}`;
+    if (!texts.has(key)) texts.set(key, optionTexts(translations, wording, module, field.apiName));
+    return texts.get(key)?.(option);
+  };
   return {
     language,
     fieldLabel: (module, field) => ownLabel(module, field) ?? builtInLabel(language, field),
@@ -152,7 +164,12 @@ export function createTransferLocale(
         for (const suffix of parts[part] ?? []) aliases.push(`${prefix} - ${suffix}`);
       return aliases;
     },
-    optionLabels: () => [],
+    // A file may be written in Turkish whatever the interface shows, as with the column names.
+    optionLabels: (module, field, option) =>
+      [...new Set([language, "tr"] as const)].flatMap(
+        (wording) => optionText(wording, module, field, option) ?? [],
+      ),
+    optionLabel: (module, field, option) => optionText(language, module, field, option),
     recordIdLabel: t("records.transfer.recordId" as MessageKey),
     idColumnLabel: (label) => `${label} ${t("records.transfer.idSuffix" as MessageKey)}`,
   };

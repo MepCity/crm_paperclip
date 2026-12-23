@@ -160,18 +160,41 @@ async function readFiles(tx: Transaction, orgId: string): Promise<StorageReport[
   return { ...total, uses: [...uses.values()], bin, users: byOwner(users) };
 }
 
+/** Drafts and what lies in the mailboxes. A file several messages of a member share counts once. */
 async function readMail(tx: Transaction, orgId: string): Promise<StorageReport["mail"]> {
   const { rows } = await tx.execute(sql`
-    SELECT d.owner_user_id AS user_id, count(*) AS count,
-      sum(octet_length(d.to_text) + octet_length(d.cc_text) + octet_length(d.bcc_text)
-        + octet_length(d.subject) + octet_length(d.body_html) + coalesce(a.bytes, 0)) AS bytes
-    FROM mail_drafts d
-    LEFT JOIN LATERAL (
-      SELECT sum(b.byte_size) AS bytes FROM mail_draft_attachments f
-      JOIN content_blobs b ON b.organization_id = f.organization_id AND b.id = f.blob_id
-      WHERE f.organization_id = d.organization_id AND f.draft_id = d.id
-    ) a ON true
-    WHERE d.organization_id = ${orgId} GROUP BY 1`);
+    WITH parts AS (
+      SELECT owner_user_id AS user_id, 1 AS count,
+        octet_length(to_text) + octet_length(cc_text) + octet_length(bcc_text)
+          + octet_length(subject) + octet_length(body_html) AS bytes
+      FROM mail_drafts WHERE organization_id = ${orgId}
+      UNION ALL
+      SELECT o.owner_user_id, 1, octet_length(m.subject) + octet_length(m.summary)
+        + octet_length(concat(m.from_list, m.to_list, m.cc_list, m.bcc_list))
+      FROM mail_messages m JOIN mail_mailboxes o
+        ON o.organization_id = m.organization_id AND o.id = m.mailbox_id
+      WHERE m.organization_id = ${orgId}
+      UNION ALL
+      SELECT o.owner_user_id, 0, octet_length(t.body) + coalesce(octet_length(t.body_html), 0)
+      FROM mail_bodies t JOIN mail_mailboxes o
+        ON o.organization_id = t.organization_id AND o.id = t.mailbox_id
+      WHERE t.organization_id = ${orgId}
+      UNION ALL
+      SELECT f.user_id, 0, b.byte_size FROM (
+        SELECT d.owner_user_id AS user_id, a.blob_id FROM mail_draft_attachments a
+          JOIN mail_drafts d ON d.organization_id = a.organization_id AND d.id = a.draft_id
+          WHERE a.organization_id = ${orgId}
+        UNION SELECT o.owner_user_id, a.blob_id FROM mail_attachments a
+          JOIN mail_messages m ON m.organization_id = a.organization_id AND m.id = a.message_id
+          JOIN mail_mailboxes o ON o.organization_id = m.organization_id AND o.id = m.mailbox_id
+          WHERE a.organization_id = ${orgId} AND a.blob_id IS NOT NULL
+        UNION SELECT o.owner_user_id, i.blob_id FROM mail_body_images i
+          JOIN mail_mailboxes o ON o.organization_id = i.organization_id AND o.id = i.mailbox_id
+          WHERE i.organization_id = ${orgId}
+      ) f JOIN content_blobs b ON b.organization_id = ${orgId} AND b.id = f.blob_id
+    )
+    SELECT user_id, sum(count) AS count, coalesce(sum(bytes), 0) AS bytes
+    FROM parts GROUP BY 1`);
   const users = largest(
     (rows as Row[]).map((row) => ({ userId: String(row.user_id), ...useOf(row) })),
   );

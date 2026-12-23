@@ -1,6 +1,7 @@
 import { schema } from "@crm/db";
 import { and, eq, inArray } from "drizzle-orm";
-import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
+import { outgoingFields } from "../compliance/limits";
+import { connectedMailbox, createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import { withOrg } from "../tenancy";
 import { type ActivityAutomationDeps, TITLE_FIELDS } from "./reminders";
 
@@ -14,11 +15,7 @@ export function outboxReminderMail(
   return async (ctx, { module, record, to, idempotencyKey }) => {
     const owner = record.fields.Owner;
     if (typeof owner !== "string") return "not_sent";
-    const { mailboxes } = await options.repository.read(ctx.orgId);
-    const mailbox = mailboxes.find(
-      (box) =>
-        box.organizationId === ctx.orgId && box.ownerUserId === owner && box.status === "connected",
-    );
+    const mailbox = await connectedMailbox(options.repository, ctx.orgId, owner);
     if (!mailbox) return "not_sent";
     const ids = [owner, ...to.flatMap(({ userId }) => (userId ? [userId] : []))];
     // P22 #6: addresses only of members of this organization, never of a stray user id.
@@ -41,7 +38,9 @@ export function outboxReminderMail(
       to.flatMap(({ userId, address }) => (userId && emailOf.get(userId)) || address || []),
     );
     if (!from || addresses.size === 0) return "not_sent";
-    const title = record.fields[TITLE_FIELDS[module] ?? ""];
+    // The mail leaves the application: a title that may not is left out, the reminder still arrives.
+    const outgoing = await outgoingFields(ctx, module, record, "external");
+    const title = outgoing?.[TITLE_FIELDS[module] ?? ""];
     await createMailOutbox({ ...ctx, userId: owner }, options).compose({
       idempotencyKey,
       mailboxId: mailbox.id,

@@ -25,6 +25,8 @@ export interface Sandbox {
   active: boolean;
   revision: number;
   userIds: string[];
+  /** Of these, who may not enter because production changed their rights since. */
+  pausedIds: string[];
   createdBy: string;
   createdAt: string;
   updatedAt: string;

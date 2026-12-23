@@ -232,13 +232,13 @@ it("asks for administrators, a living key and a free place", async () => {
   const [source, target] = [await createTestOrganization(), await createTestOrganization()];
   const plain = await addAccessTestMember(target.ctx, { profile: "standard" });
   for (const work of [
-    transferOverview(plain.ctx),
-    createTransferKey(plain.ctx),
-    cancelTransfer(plain.ctx),
-    sendConfiguration(plain.ctx, "x"),
-    receiveConfiguration(plain.ctx, "x"),
+    () => transferOverview(plain.ctx),
+    () => createTransferKey(plain.ctx),
+    () => cancelTransfer(plain.ctx),
+    () => sendConfiguration(plain.ctx, "x"),
+    () => receiveConfiguration(plain.ctx, "x"),
   ])
-    await expect(work).rejects.toMatchObject({ code: "permission_denied" });
+    await expect(work()).rejects.toMatchObject({ code: "permission_denied" });
 
   // A new key ends the old one, and nobody sends to themselves.
   const first = await createTransferKey(target.ctx);

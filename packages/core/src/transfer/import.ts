@@ -2,8 +2,12 @@ import { AppError, errorText, isAppError, NotFoundError, ValidationError } from 
 import {
   DEFAULT_ORGANIZATION_TIME_ZONE,
   type FormatOptions,
+  formatDate,
+  formatDateTime,
+  formatNumberInput,
   isRecordDay,
   isValidTimeZone,
+  type NumberFormatId,
   parseNumberInput,
   wallClockToInstant,
   zonedDay,
@@ -21,26 +25,36 @@ import { isFileField } from "../records/files";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { emailField } from "../records/person";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
+import { isRestricted } from "../records/restrictions";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
 import { turnTaker } from "../turns";
+import { isColumnFormat, numberFormatOf, readDate } from "./column-format";
 import type { Upload } from "./history";
 import {
+  type ColumnFormat,
+  type DateOrder,
+  formatKind,
   isReferenceType,
   matchPicklistOption,
   matchPicklistOptions,
   normalizeKey,
   OPTION_SEPARATOR,
 } from "./mapping";
+import { DATE_CELL, lineOf, NUMBER_CELL, TEXT_CELL } from "./source-table";
 import {
   type Actor,
   englishLocale,
   type ImportJob,
   type ImportSettings,
+  type RefusedRows,
   type TransferDependencies,
   type TransferLocale,
   type TransferModule,
 } from "./types";
+
+/** Characters of skipped and failed rows that are kept for a download. */
+const REFUSED_CHARACTERS = 5_000_000;
 
 const DEFAULT_MATCH: Readonly<Record<string, string>> = {
   Leads: "Email",
@@ -303,12 +317,13 @@ class RowError extends Error {
     super(code);
   }
 }
+/** Answers the field that recognizes existing records, or null when nothing is looked for. */
 export function validateMapping(
   metadata: ModuleMetadata,
   module: TransferModule,
   upload: Upload,
   settings: ImportSettings,
-): string {
+): string | null {
   if (!["add", "update", "both"].includes(settings.mode))
     throw new ValidationError({ mode: ["Invalid import mode."] });
   const seen = new Set<string>();
@@ -334,6 +349,9 @@ export function validateMapping(
         "mapping_system_field",
         errorText("chooseWritableFields", "Choose writable fields."),
       );
+    const type = metadata.fields.find((field) => field.apiName === mapping.field)?.dataType ?? "";
+    if (mapping.format !== undefined && !isColumnFormat(type, mapping.format))
+      throw new ValidationError({ mapping: ["Choose a format that fits the field."] });
   }
   const defaults = new Set<string>();
   for (const item of settings.defaults) {
@@ -358,6 +376,11 @@ export function validateMapping(
     )
   )
     throw new AppError("mapping_missing_required", "Map required fields or provide defaults.");
+  if (settings.matchField === null) {
+    if (settings.mode !== "add")
+      throw new AppError("match_field_required", "Choose the matching field.");
+    return null;
+  }
   const matchField = settings.matchField ?? defaultMatch(module);
   if (!matchFields(metadata, module).some((item) => item.field === matchField))
     throw new AppError("invalid_match_field", "Choose an allowed matching field.");
@@ -366,7 +389,53 @@ export function validateMapping(
   return matchField;
 }
 /** Numbers as a program writes them: a decimal point and no grouping. */
-const PLAIN_NUMBERS: FormatOptions = { locale: "en-US", timeZone: "UTC" };
+export const PLAIN_NUMBERS: FormatOptions = { locale: "en-US", timeZone: "UTC" };
+
+/** A cell with what its file and its column say about it. */
+interface SourceCell {
+  kind: number;
+  format?: ColumnFormat;
+}
+const isNumeric = (field: FieldDefinition) => formatKind(field.dataType) === "number";
+const showsTime = (text: string) => text.length > 10;
+
+/** The person's notation of a value that a spreadsheet holds as a date or a number. */
+export function shownCell(text: string, kind: number, usual: FormatOptions): string {
+  if (kind === NUMBER_CELL)
+    return /^-?\d{16,}$/.test(text) ? text : formatNumberInput(Number(text), usual);
+  if (kind !== DATE_CELL) return text;
+  const utc = { ...usual, timeZone: "UTC" };
+  return showsTime(text) ? formatDateTime(`${text}Z`, utc) : formatDate(text, utc);
+}
+
+/** The text of a cell as `convert` reads it, and the notation of its numbers. */
+function readCell(
+  field: FieldDefinition,
+  raw: string,
+  cell: SourceCell | undefined,
+  usual: FormatOptions,
+): { text: string; numbers: FormatOptions } {
+  if (!cell) return { text: raw, numbers: usual };
+  const kind = formatKind(field.dataType);
+  if (kind === "number")
+    return {
+      text: raw,
+      numbers:
+        cell.kind === NUMBER_CELL
+          ? PLAIN_NUMBERS
+          : cell.format
+            ? numberFormatOf(cell.format as NumberFormatId)
+            : usual,
+    };
+  if (kind === "date") {
+    if (cell.kind !== TEXT_CELL || !cell.format) return { text: raw, numbers: usual };
+    const text = readDate(raw, cell.format as DateOrder);
+    if (text === null) throw new RowError("invalid_value", field.apiName);
+    return { text, numbers: usual };
+  }
+  // A date in a field for text reads as the person writes dates; a number keeps its digits.
+  return { text: cell.kind === DATE_CELL ? shownCell(raw, cell.kind, usual) : raw, numbers: usual };
+}
 
 async function convert(
   field: FieldDefinition,
@@ -550,10 +619,10 @@ export async function importRows(
   upload: Upload,
   settings: ImportSettings,
   metadata: ModuleMetadata,
-  matchField: string,
+  matchField: string | null,
   job: ImportJob,
   locale: TransferLocale = englishLocale,
-): Promise<string[]> {
+): Promise<{ createdIds: string[]; refused?: RefusedRows }> {
   // A service that is used for a second run must not answer with what the first one read.
   definitions.delete(records);
   const actors = await deps.listActors(ctx);
@@ -577,6 +646,16 @@ export async function importRows(
     ? await deps.erasedAddresses?.(ctx, [...new Set(upload.rows.map(addressOf))])
     : undefined;
   const createdIds: string[] = [];
+  const refused: RefusedRows["rows"] = [];
+  let room = REFUSED_CHARACTERS;
+  /** Keeps a row that was not taken, as long as all of them together are of a reasonable size. */
+  const refuse = (index: number, row: readonly string[]) => {
+    const cells = row.map((text, column) =>
+      shownCell(text, upload.kinds?.[index]?.[column] ?? TEXT_CELL, numberFormat),
+    );
+    room -= cells.reduce((sum, text) => sum + text.length + 4, 0);
+    if (room >= 0) refused.push({ row: lineOf(upload, index), cells });
+  };
   const used = new Set<string>();
   const referenceCache = new Map<string, { resolved: FieldValue } | { failure: RowError }>();
   // The related record is read first: it tells apart several contacts of the same name.
@@ -596,31 +675,40 @@ export async function importRows(
     try {
       if (erased?.has(addressOf(row))) {
         job.counts.skipped++;
-        job.rows.push({ row: index + 2, outcome: "skipped", code: "person_erased" });
+        job.rows.push({ row: lineOf(upload, index), outcome: "skipped", code: "person_erased" });
         continue;
       }
       const raw: Record<string, string> = Object.create(null);
-      for (const mapping of settings.mapping) {
-        if (mapping.field === null) continue;
-        raw[mapping.field] = row[mapping.column] || mapping.replaceEmptyWith || "";
+      const cells: Record<string, SourceCell | undefined> = Object.create(null);
+      for (const { field, column, format, replaceEmptyWith } of settings.mapping) {
+        if (field === null) continue;
+        raw[field] = row[column] || replaceEmptyWith || "";
+        // What was typed in the wizard is written as the person writes it.
+        if (row[column])
+          cells[field] = {
+            kind: upload.kinds?.[index]?.[column] ?? TEXT_CELL,
+            ...(format ? { format } : {}),
+          };
       }
       for (const item of settings.defaults) if (!raw[item.field]) raw[item.field] = item.value;
-      const key = raw[matchField] ?? "";
+      const key = matchField === null ? "" : (raw[matchField] ?? "");
       const canonical = matchField === "id" ? key : foldCase(key);
       if (key && used.has(canonical)) {
         job.counts.skipped++;
         job.rows.push({
-          row: index + 2,
+          row: lineOf(upload, index),
           outcome: "skipped",
           code: "duplicate_in_file",
-          field: matchField,
+          ...(matchField ? { field: matchField } : {}),
         });
+        refuse(index, row);
         continue;
       }
-      if (!key && settings.mode !== "add") throw new RowError("required_missing", matchField);
-      const keyField = byName.get(matchField);
+      if (!key && settings.mode !== "add")
+        throw new RowError("required_missing", matchField ?? undefined);
+      const keyField = matchField ? byName.get(matchField) : undefined;
       const wanted =
-        key && keyField && ["integer", "double", "currency"].includes(keyField.dataType)
+        key && keyField && isNumeric(keyField)
           ? ((await convert(
               keyField,
               key,
@@ -630,24 +718,26 @@ export async function importRows(
               undefined,
               undefined,
               timeZone,
-              numberFormat,
+              readCell(keyField, key, cells[keyField.apiName], numberFormat).numbers,
             )) as number)
           : key;
-      const matches = key ? await matching(records, upload.module, matchField, wanted) : [];
-      if (matches.length > 1) throw new RowError("multiple_matches", matchField);
+      const matches =
+        key && matchField ? await matching(records, upload.module, matchField, wanted) : [];
+      if (matches.length > 1) throw new RowError("multiple_matches", matchField ?? undefined);
       if (matches.length && settings.mode === "add") {
         job.counts.skipped++;
         job.rows.push({
-          row: index + 2,
+          row: lineOf(upload, index),
           outcome: "skipped",
           code: "already_exists",
-          field: matchField,
+          ...(matchField ? { field: matchField } : {}),
         });
+        refuse(index, row);
         if (key) used.add(canonical);
         continue;
       }
       if (!matches.length && settings.mode === "update")
-        throw new RowError("not_found", matchField);
+        throw new RowError("not_found", matchField ?? undefined);
       const target = matches[0];
       const action = target ? "update" : "create";
       if (!allowed.has(action)) {
@@ -670,7 +760,9 @@ export async function importRows(
         if (TIME_FIELDS.has(field.apiName)) {
           // Source timestamps are carried over as given; Created Time only applies to new records.
           if (value === "" || (target && field.apiName === "Created_Time")) continue;
-          const instant = parseSourceTime(value, timeZone);
+          const { format } = cells[field.apiName] ?? {};
+          const time = format ? readDate(value, format as DateOrder) : value;
+          const instant = time && parseSourceTime(time, timeZone);
           if (!instant) warnings.push({ field: field.apiName, code: "value_cleared" });
           else if (field.apiName === "Created_Time") sourceTimes.createdTime = instant;
           else sourceTimes.modifiedTime = instant;
@@ -716,10 +808,11 @@ export async function importRows(
                 return kept;
               }
             : undefined;
+          const source = readCell(field, value, cells[field.apiName], numberFormat);
           const convertValue = () =>
             convert(
               field,
-              value,
+              source.text,
               records,
               actors,
               field.apiName === parentField(upload.module) ||
@@ -729,11 +822,11 @@ export async function importRows(
               allDay && ["Start_DateTime", "End_DateTime"].includes(field.apiName)
                 ? "UTC"
                 : timeZone,
-              numberFormat,
+              source.numbers,
               narrow,
             );
-          if (isReference(field) && field.dataType !== "ownerlookup") {
-            // The same related record is named on many rows: resolve each reference once per run.
+          if ((isReference(field) && field.dataType !== "ownerlookup") || field.picklist) {
+            // The same record or option is named on many rows: resolve each of them once per run.
             const cacheKey = `${field.apiName}\u0000${hint ?? ""}\u0000${parentId ?? ""}\u0000${value}`;
             let outcome = referenceCache.get(cacheKey);
             if (!outcome) {
@@ -829,7 +922,7 @@ export async function importRows(
       for (const warning of warnings) {
         job.counts.warnings = (job.counts.warnings ?? 0) + 1;
         job.rows.push({
-          row: index + 2,
+          row: lineOf(upload, index),
           outcome: "warning",
           code: warning.code,
           field: warning.field,
@@ -860,21 +953,24 @@ export async function importRows(
                 : "invalid_value"
             : error.code === "forbidden"
               ? "permission_denied"
-              : error.code === "not_found"
-                ? "not_found"
-                : error.code === "conflict"
-                  ? "already_exists"
-                  : error.code === "schema_stale"
-                    ? "schema_stale"
-                    : "invalid_value";
+              : isRestricted(error)
+                ? "processing_stopped"
+                : error.code === "not_found"
+                  ? "not_found"
+                  : error.code === "conflict"
+                    ? "already_exists"
+                    : error.code === "schema_stale"
+                      ? "schema_stale"
+                      : "invalid_value";
       job.counts.errors++;
       job.rows.push({
-        row: index + 2,
+        row: lineOf(upload, index),
         outcome: "error",
         code,
         ...(field ? { field } : {}),
         ...(code === "validation_rule" ? { message: (error as Error).message } : {}),
       });
+      refuse(index, row);
     }
   }
   const successes = job.counts.created + job.counts.updated;
@@ -884,5 +980,8 @@ export async function importRows(
       ? "completed_with_errors"
       : "completed";
   job.undoable = createdIds.length > 0;
-  return createdIds;
+  return {
+    createdIds,
+    ...(refused.length ? { refused: { headers: upload.headers, rows: refused } } : {}),
+  };
 }

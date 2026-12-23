@@ -80,11 +80,11 @@
     "mailTab": "E-posta Depolama Alanı",
     "dataHelp": "Tüm modüllerdeki kayıtların ve notların kullandığı depolama alanı. Toplam, geri dönüşüm kutusundaki verileri de içerir.",
     "fileHelp": "Yüklenen dosyaların kullandığı depolama alanı: ekler, resim ve dosya alanları, belgeler ve e-posta şablonları.",
-    "mailHelp": "Taslakların ve eklerinin kullandığı depolama alanı. Alınan ve gönderilen iletiler e-posta sağlayıcısında durur, burada yer kaplamaz.",
+    "mailHelp": "Taslakların, bağlı posta kutularındaki iletilerin ve eklerinin kullandığı depolama alanı.",
     "used": "Kullanılan depolama alanı",
     "recordCount": "{count} kayıt",
     "fileCount": "{count} dosya",
-    "draftCount": "{count} taslak",
+    "mailCount": "{count} e-posta",
     "freeUp": "{size} alan açabilirsiniz",
     "bin": "Geri Dönüşüm Kutusu",
     "show": "Göster",
@@ -344,7 +344,7 @@
     "stripLabel": "Kum Havuzu",
     "leave": "Üretime dön",
     "insideTitle": "Bu sayfa üretimde yönetilir",
-    "insideText": "Kum havuzu oluşturmak, yeniden oluşturmak, dağıtmak veya silmek ya da kurulumu başka bir kuruluşa kopyalamak için üretime dönün.",
+    "insideText": "Bir denemenin üretimde hiçbir şeyi değiştirmemesi için bu sayfa yalnızca üretimde kullanılır. Bunun için üretime dönün.",
     "inSwitcher": "{name} (Kum Havuzu)",
     "kinds": {
       "module": "Modül",
@@ -393,7 +393,8 @@
       "threshold": "Atama eşiği",
       "blueprint": "Şema",
       "cpq_rule": "Fiyat veya ürün kuralı"
-    }
+    },
+    "paused": "Üretimdeki yetkileri değiştiği için giremiyor: {names}. Bugünkü yetkileriyle girebilmeleri için kullanıcı listesini yeniden kaydedin."
   },
   "copy": {
     "title": "Kopya Özelleştirmesi",

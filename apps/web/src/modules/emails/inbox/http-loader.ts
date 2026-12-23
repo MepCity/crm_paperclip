@@ -3,10 +3,9 @@ import { fetchConversations } from "@/lib/mail/http-port";
 import type { InboxLoader } from "./inbox-client";
 
 export function createHttpInboxLoader(fetcher?: ApiFetchFn): InboxLoader {
-  return async (folder) => {
-    const response = await fetchConversations(folder, fetcher);
-    // The endpoint has no folder totals; keep counters derived from returned rows.
-    return { connected: response.connected, conversations: response.data };
+  return async (folder, after) => {
+    const { data, ...rest } = await fetchConversations(folder, fetcher, after);
+    return { ...rest, conversations: data };
   };
 }
 

@@ -1,21 +1,31 @@
 import { userNameMap } from "@crm/core";
-import { complianceOverview, complianceSettings, markableModules } from "@crm/core/compliance";
+import {
+  complianceOverview,
+  complianceSettings,
+  healthSettings,
+  markableModules,
+  markedHealthFields,
+} from "@crm/core/compliance";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { ComplianceScreen } from "@/modules/compliance/compliance-screen";
+import { InsideSandbox } from "@/modules/sandbox/inside-sandbox";
 
 export const generateMetadata = titleMetadata("shell.compliance");
 
 export default async function CompliancePage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageCompliance");
-  const [settings, modules, overview, names] = await Promise.all([
+  if (ctx.sandboxOf) return <InsideSandbox />;
+  const [settings, modules, overview, names, health, healthFields] = await Promise.all([
     complianceSettings(ctx),
     markableModules(ctx),
     complianceOverview(ctx),
     userNameMap(ctx),
+    healthSettings(ctx),
+    markedHealthFields(ctx),
   ]);
   return (
     <>
@@ -26,6 +36,8 @@ export default async function CompliancePage({ params }: { params: Promise<{ org
         modules={modules}
         overview={overview}
         users={Object.fromEntries(names)}
+        health={health}
+        healthFields={healthFields}
       />
     </>
   );

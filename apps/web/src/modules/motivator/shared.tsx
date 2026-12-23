@@ -76,6 +76,7 @@ const CODES = [
   "invalid",
   "two",
   "rounds",
+  "seconds",
   "two_teams",
   "twice",
   "lead_member",

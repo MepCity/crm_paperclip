@@ -98,8 +98,8 @@ tags, history, the recycle bin and attachment metadata.
 - A commit of another process costs the next reader about 10 ms with 50,000 leads, because the
   collections it touched are copied; a conflict costs the writer that and a second run.
 - Records, definitions, views and settings of the record store are safe with several processes.
-  Other things are still kept per process: uploaded files waiting for their import, mail, sign-in attempt limits, and the limits on functions and queries that run
-  at the same time. Runs over stored records (scores, segments, territories) can be done twice.
+  Other things are still kept per process: uploaded files waiting for their import, sign-in attempt
+  limits, and the limits on functions and queries that run at the same time. Runs over stored records (scores, segments, territories) can be done twice.
 - Every organization in use is held in memory completely, and loading time grows with it.
 - A list, count or search evaluates the whole module (about 0.1 s for 50,000 leads). A record
   service keeps its last scans until the next commit, so walking the pages of a list within one
@@ -126,6 +126,13 @@ tags, history, the recycle bin and attachment metadata.
   through the whole module for duplicates when the import starts: 0.15 s with 46,000 records. The
   rules' own changes start after the answer and need about 30 ms each with 34,000 leads, because
   each is a save of its own that still copies the list of the module's records.
+  The kind of file makes no difference to that: over HTTP with a production build (24 December
+  2026, a machine that was busy with other work) 5,000 leads with eight columns took 5.3 and
+  5.8 s from XLSX and 4.8 and 5.8 s from CSV. Reading the file took 0.2 s for XLSX and 0.1 s for
+  CSV. The longest answer to another request was 121 ms for XLSX and 144 ms for CSV, against 8 ms in
+  the middle.
+- An import whose commit lost its answer is not called failed: it counts as running until its lease
+  ends, and then the mark stored with the records decides.
 - The application's bundles hold the engine more than once and share one store. What the store
   hands out is therefore recognized by a registered symbol, never by the class of one bundle.
 - A list, count or search does not give way: a list of 20,000 leads with scores takes 0.3 s.
@@ -137,7 +144,7 @@ tags, history, the recycle bin and attachment metadata.
   approval request is stored.
 - An approval decision and the field updates it causes are still two transactions.
 - Attachment bytes stay on local disk (20 MB per file) and need their own backup.
-- The history of imports and exports, their row results and what Undo deletes are in `transfer_imports`
+- The history of imports and exports, their row results, the rows an import did not take and what Undo deletes are in `transfer_imports`
   and `transfer_exports` for 7 days. A job is stored as running before it starts and renews its
   `busy_until`; when that runs out it is shown as interrupted. An import stores its result just before
   its records and a mark (`unit_mark`) in the same commit as the records, so after a crash the mark

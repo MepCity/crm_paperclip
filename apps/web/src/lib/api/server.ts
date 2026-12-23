@@ -1,5 +1,5 @@
 import { getSession, type OrgContext, parseEnv, requireOrgContext } from "@crm/core";
-import { getAccessSnapshot } from "@crm/core/access";
+import { getAccessSnapshot, throughChannel } from "@crm/core/access";
 import { countApiCall } from "@crm/core/api-usage";
 import { defaultLanguage } from "@crm/core/default-language";
 import {
@@ -9,10 +9,12 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from "@crm/core/errors";
+import { schemaGate } from "@crm/core/schema-gate";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
-import { fromProgram, throughChannel } from "@/lib/access/channel";
+import { fromProgram } from "@/lib/access/channel";
 import { assertRoutePermission, type PermissionSpec } from "@/lib/access/route-permission";
 import { watchSettingRequest } from "@/server/audit-log/record";
+import { maintenanceResponse } from "@/server/maintenance";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { errorLocalizer } from "./error-language";
 import { routeOf } from "./route-of";
@@ -57,6 +59,7 @@ export function apiRoute<Params extends Record<string, string>>(
   return async (request: Request, context: { params?: Promise<Params> }): Promise<Response> => {
     let userId: string | undefined;
     let count: ((ok: boolean, found: boolean) => void) | undefined;
+    if ((await schemaGate().state()) !== "ready") return maintenanceResponse(request);
     try {
       assertSameOrigin(request);
       const session = await getSession(request.headers);

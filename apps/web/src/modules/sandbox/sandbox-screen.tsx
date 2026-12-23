@@ -164,7 +164,9 @@ export function SandboxScreen({
                     {sandbox.description && (
                       <span className="block text-text-muted">{sandbox.description}</span>
                     )}
-                    {sandbox.active && sandbox.userIds.includes(userId) ? (
+                    {sandbox.active &&
+                    sandbox.userIds.includes(userId) &&
+                    !sandbox.pausedIds.includes(userId) ? (
                       <Link href={`/crm/${sandbox.slug}`}>{t("dataAdmin.sandbox.enter")}</Link>
                     ) : (
                       <span className="block text-text-muted">{`/crm/${sandbox.slug}`}</span>
@@ -176,7 +178,16 @@ export function SandboxScreen({
                       {t("dataAdmin.sandbox.changesCount", { count: sandbox.changes })}
                     </Link>
                   </TableCell>
-                  <TableCell>{sandbox.userIds.map(nameOf).join(", ") || "—"}</TableCell>
+                  <TableCell>
+                    {sandbox.userIds.map(nameOf).join(", ") || "—"}
+                    {sandbox.pausedIds.length > 0 && (
+                      <span className="block text-warning">
+                        {t("dataAdmin.sandbox.paused", {
+                          names: sandbox.pausedIds.map(nameOf).join(", "),
+                        })}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell>
                     {formatDateTime(sandbox.createdAt, format)}
                     <span className="block text-text-muted">{nameOf(sandbox.createdBy)}</span>

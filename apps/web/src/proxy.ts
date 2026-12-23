@@ -1,12 +1,17 @@
+import { schemaGate } from "@crm/core/schema-gate";
 import { type NextRequest, NextResponse } from "next/server";
 import { REQUESTED_PATH_HEADER } from "@/lib/requested-path";
+import { maintenanceResponse } from "@/server/maintenance";
 
 /**
+ * Refuses everything while the database lacks migrations of this version.
+ *
  * Tells the CRM pages their own address, which server components cannot read. A visitor without a
  * session is then sent to sign-in with the page they wanted, not with the home page. A value sent
  * by the caller is always replaced.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  if ((await schemaGate().state()) !== "ready") return maintenanceResponse(request);
   const url = new URL(request.nextUrl.pathname + request.nextUrl.search, request.nextUrl.origin);
   // The router's own marker of a client-side navigation.
   url.searchParams.delete("_rsc");
@@ -15,5 +20,6 @@ export function proxy(request: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 
-// The data routes under /crm/v… answer 401 themselves.
-export const config = { matcher: ["/crm/((?!v[0-9]+[./]).*)"] };
+// Not the data routes under /crm/v…: the proxy would cut their uploads off at 10 MB, so
+// `apiRoute` asks the gate itself. The health address reports the state on its own.
+export const config = { matcher: ["/((?!_next/|favicon.ico|api/health|crm/v[0-9]+[./]).*)"] };

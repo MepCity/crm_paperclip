@@ -1,8 +1,10 @@
 import { type SQL, sql } from "drizzle-orm";
 import { rowsOf } from "../approvals/shared";
 import type { BlobStore } from "../attachments/blob-store";
+import { releaseContentBlobs } from "../attachments/content-blobs";
 import { deleteRecordFiles } from "../attachments/record-files";
 import { ConflictError, errorText } from "../errors";
+import { forgetInMail } from "../mail/postgres-repository";
 import { activitiesOf, eraseFromState, type RecordRef } from "../records/fixture/erase";
 import { bundleOf } from "../records/fixture/made/store";
 import { type Person, peopleIn, personIn, recordStoreOf } from "../records/fixture/people";
@@ -11,7 +13,7 @@ import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { forgetInTransfers } from "../transfer/postgres-store";
 import { requireEnabled, seen } from "./records";
-import { peopleModules, requireComplianceManager } from "./settings";
+import { governing, peopleModules, requireComplianceManager } from "./settings";
 import { listOf } from "./standing";
 import { addressSubject, subjectOf } from "./subject";
 
@@ -207,8 +209,12 @@ async function eraseEverywhere(
     ...emails,
     ...[...people, ...named].map((person) => person.name.trim()).filter((name) => name.length >= 5),
   ];
+  const mailFiles: string[] = [];
   const receipts = await withOrg(ctx, async (tx) => {
-    for (const email of texts) await forget(tx, ctx.orgId, people, email);
+    for (const email of texts) {
+      await forget(tx, ctx.orgId, people, email);
+      mailFiles.push(...(await forgetInMail(tx, ctx.orgId, people, email)));
+    }
     await forgetInTransfers(tx, ctx.orgId, people, words);
     const subjects = [...new Set(people.map((person) => subjectOf(ctx.orgId, person)))];
     if (subjects.length) {
@@ -251,13 +257,17 @@ async function eraseEverywhere(
   }
   // Again with the notes and files, and with what was written while the records were still there.
   await withOrg(ctx, async (tx) => {
-    for (const email of texts) await forget(tx, ctx.orgId, result.gone, email);
+    for (const email of texts) {
+      await forget(tx, ctx.orgId, result.gone, email);
+      mailFiles.push(...(await forgetInMail(tx, ctx.orgId, result.gone, email)));
+    }
     await forgetInTransfers(tx, ctx.orgId, result.gone, words);
     const names = JSON.stringify([...people, ...named].map((person) => person.name.trim()));
     await tx.execute(
       sql`SELECT compliance_forget_names(ARRAY(SELECT jsonb_array_elements_text(${names}::jsonb)))`,
     );
   });
+  await releaseContentBlobs(ctx, blobs, mailFiles);
   const left = new Set(result.attachmentFiles);
   for (const file of result.attachmentFiles)
     try {
@@ -293,15 +303,16 @@ export async function erasedAddresses(
   ctx: OrgContext,
   emails: readonly string[],
 ): Promise<Set<string>> {
+  const home = await governing(ctx);
   const bySubject = new Map(
     emails.flatMap((email) =>
-      email.trim() ? [[addressSubject(ctx.orgId, email), email.trim().toLowerCase()]] : [],
+      email.trim() ? [[addressSubject(home.orgId, email), email.trim().toLowerCase()]] : [],
     ),
   );
   if (!bySubject.size) return new Set();
-  const { rows } = await withOrg(ctx, (tx) =>
+  const { rows } = await withOrg(home, (tx) =>
     tx.execute(sql`SELECT DISTINCT subject FROM compliance_erasures
-      WHERE organization_id = ${ctx.orgId} AND subject IN ${listOf([...bySubject.keys()])}`),
+      WHERE organization_id = ${home.orgId} AND subject IN ${listOf([...bySubject.keys()])}`),
   );
   return new Set(rows.flatMap((row) => bySubject.get(String(row.subject)) ?? []));
 }

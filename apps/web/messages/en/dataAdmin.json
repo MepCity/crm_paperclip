@@ -80,11 +80,11 @@
     "mailTab": "E-mail Storage",
     "dataHelp": "The storage used by the records and notes of every module. The total includes what lies in the recycle bin.",
     "fileHelp": "The storage used by uploaded files: attachments, image and file fields, documents and e-mail templates.",
-    "mailHelp": "The storage used by drafts and their attachments. Received and sent messages stay with the mail provider and take no storage here.",
+    "mailHelp": "The storage used by drafts, by the messages in connected mailboxes and by their attachments.",
     "used": "Storage used",
     "recordCount": "{count} records",
     "fileCount": "{count} files",
-    "draftCount": "{count} drafts",
+    "mailCount": "{count} e-mails",
     "freeUp": "You can free up {size}",
     "bin": "Recycle Bin",
     "show": "Show",
@@ -344,7 +344,7 @@
     "stripLabel": "Sandbox",
     "leave": "Back to production",
     "insideTitle": "Managed in production",
-    "insideText": "Go back to production to make, rebuild, deploy or delete a sandbox, or to copy the setup to another organization.",
+    "insideText": "This is looked after in production, so that a trial changes nothing there. Go back to production for it.",
     "inSwitcher": "{name} (Sandbox)",
     "kinds": {
       "module": "Module",
@@ -393,7 +393,8 @@
       "threshold": "Assignment threshold",
       "blueprint": "Blueprint",
       "cpq_rule": "Price or product rule"
-    }
+    },
+    "paused": "Cannot enter, because their rights in production have changed: {names}. Save the list of users again to let them in with their rights of today."
   },
   "copy": {
     "title": "Copy Customization",

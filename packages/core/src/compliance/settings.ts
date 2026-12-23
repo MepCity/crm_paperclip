@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm";
-import { catalogueNameOf } from "../access/catalogue";
 import { getAccessSnapshot } from "../access/context";
-import type { AccessSnapshot } from "../access/types";
 import { adminPermitted } from "../access-gate";
 import { rowsOf } from "../approvals/shared";
 import { ConflictError, errorText, ForbiddenError, parseInput, ValidationError } from "../errors";
@@ -11,10 +9,9 @@ import { bundleOf } from "../records/fixture/made/store";
 import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection";
 import { type PeopleModule, recordStoreOf } from "../records/fixture/people";
 import { isMadeModule } from "../records/made-modules";
-import { withOrg } from "../tenancy";
+import { assertNotSandbox, productionOf, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
-  type Channel,
   COMPLIANCE_LIMITS,
   type ComplianceInput,
   type ComplianceSettings,
@@ -22,7 +19,7 @@ import {
   DEFAULT_MODULES,
   isMarkable,
   NO_COMPLIANCE,
-  withheldFields,
+  NOT_RESTRICTED,
 } from "./model";
 
 export const isComplianceManager = (ctx: OrgContext): Promise<boolean> =>
@@ -30,6 +27,8 @@ export const isComplianceManager = (ctx: OrgContext): Promise<boolean> =>
 
 export async function requireComplianceManager(ctx: OrgContext): Promise<void> {
   if (!(await isComplianceManager(ctx))) throw new ForbiddenError(undefined, "permission_denied");
+  // Everything of the area is looked after in production; a sandbox only keeps to it.
+  await assertNotSandbox(ctx.orgId);
 }
 
 /** The settings as stored; an organization that never opened the page has the area switched off. */
@@ -50,14 +49,33 @@ export async function readSettings(
     modules: modules as string[],
     fields: fields as ComplianceSettings["fields"],
     limits: { ...NO_COMPLIANCE.limits, ...(limits as object) },
-    consent: { ...NO_COMPLIANCE.consent, ...(consent as object) },
+    consent: {
+      ...NO_COMPLIANCE.consent,
+      ...(consent as object),
+      // Settings from before an action could be restricted leave it allowed.
+      restricted: {
+        ...NOT_RESTRICTED,
+        ...(consent as Partial<ComplianceSettings["consent"]>).restricted,
+      },
+    },
     forms: { ...NO_COMPLIANCE.forms, ...(forms as object) },
     revision: Number(revision),
   };
 }
 
-export const complianceSettings = (ctx: OrgContext): Promise<ComplianceSettings> =>
-  withOrg(ctx, (tx) => readSettings(tx, ctx.orgId));
+/**
+ * Whose settings, bases and consents count. A sandbox may hold copies of production's records, so
+ * the restrictions of production hold in it as they are at this moment (ADR 0043).
+ */
+export async function governing(ctx: OrgContext): Promise<OrgContext> {
+  const production = await productionOf(ctx.orgId);
+  return production ? { ...ctx, orgId: production } : ctx;
+}
+
+export async function complianceSettings(ctx: OrgContext): Promise<ComplianceSettings> {
+  const home = await governing(ctx);
+  return withOrg(home, (tx) => readSettings(tx, home.orgId));
+}
 
 const system = (ctx: OrgContext) =>
   createFixtureRecordService(ctx, { system: true, schema: fixtureSchemaCoordinator() });
@@ -151,25 +169,6 @@ export async function saveComplianceSettings(
       );
     return { settings: await readSettings(tx, ctx.orgId), before };
   });
-}
-
-/**
- * The rights of a person with the personal fields taken out that `channels` may not carry. It
- * counts for administrators too: the limit is about the way out, not about the person.
- */
-export async function limitedAccess(
-  ctx: OrgContext,
-  snapshot: AccessSnapshot,
-  ...channels: readonly Channel[]
-): Promise<AccessSnapshot> {
-  const settings = await complianceSettings(ctx);
-  const withheld = new Map(
-    settings.modules.flatMap((module) => {
-      const fields = channels.flatMap((channel) => withheldFields(settings, module, channel));
-      return fields.length ? [[catalogueNameOf(module), new Set(fields)] as const] : [];
-    }),
-  );
-  return withheld.size ? { ...snapshot, withheld } : snapshot;
 }
 
 /** Whether the module is one where the area can look after people. */

@@ -45,6 +45,7 @@ export function ImportHistory({
   moduleLabel,
   importHref,
   canImport = () => true,
+  loadRefused,
 }: ImportHistoryProps) {
   const copy = useUtilityLabel();
   const t = useUiTranslations();
@@ -164,7 +165,12 @@ export function ImportHistory({
         </div>
       )}
       {details ? (
-        <ImportDetails job={details} isOpen onOpenChange={(o) => !o && setDetailsId(null)} />
+        <ImportDetails
+          job={details}
+          isOpen
+          onOpenChange={(o) => !o && setDetailsId(null)}
+          loadRefused={loadRefused}
+        />
       ) : null}
       {undoing ? (
         <UndoImportDialog

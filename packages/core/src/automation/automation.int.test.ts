@@ -1,7 +1,14 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { ApprovalService } from "../approvals";
-import { addTestFields } from "../customization/test-fields";
+import {
+  complianceSettings,
+  saveComplianceSettings,
+  saveHealthSettings,
+  setStopped,
+} from "../compliance";
+import { NO_HEALTH } from "../compliance/model";
+import { addTestFields, fieldBase } from "../customization/test-fields";
 import { EmailTemplateStore } from "../mail/templates";
 import { getNotificationService } from "../notifications";
 import type { RecordInput } from "../records/contract";
@@ -469,6 +476,47 @@ describe("workflow rules", () => {
       method: "POST",
       url: "https://example.com/h",
       payload: { module: "Leads", id, Company: "Mep" },
+    });
+  });
+
+  it("hands no health data and no locked record to a webhook", async () => {
+    const { ctx, rules, records, lead, webhook } = await setup();
+    await lead();
+    await addTestFields(ctx, "Leads", [
+      { ...fieldBase, apiName: "Pulse", label: "Pulse", dataType: "integer", health: true },
+    ]);
+    const saved = await rules.saveWorkflow(
+      ctx,
+      rule({
+        trigger: { kind: "record", on: "edit", repeat: true },
+        branches: only({
+          ...{ kind: "webhook", method: "POST", url: "https://example.com/h" },
+          fields: ["Company", "Pulse"],
+        }),
+      }),
+    );
+    await rules.setWebhooksEnabled(ctx, true);
+    const { id } = await lead({ Pulse: 61 });
+    await records().update("Leads", id, { City: "Bursa" });
+    expect(webhook.mock.lastCall?.[0].payload).toEqual({
+      ...{ module: "Leads", id, Company: "Mep", Pulse: 61 },
+    });
+    const { revision: _, ...off } = NO_HEALTH;
+    await saveHealthSettings(ctx, { ...off, enabled: true, thirdParty: true }, 0);
+    await records().update("Leads", id, { City: "İzmir" });
+    expect(webhook.mock.lastCall?.[0].payload).toEqual({ module: "Leads", id, Company: "Mep" });
+
+    const { revision, ...compliance } = await complianceSettings(ctx);
+    await saveComplianceSettings(
+      ctx,
+      { ...compliance, enabled: true, modules: ["Leads"] },
+      revision,
+    );
+    await setStopped(ctx, "Leads", id, true);
+    await records().update("Leads", id, { City: "Van" });
+    expect(webhook).toHaveBeenCalledTimes(2);
+    expect((await rules.runs(ctx, saved.id))[0]).toMatchObject({
+      actions: [{ state: "not_sent", reason: "processing_stopped" }],
     });
   });
 
@@ -1093,5 +1141,53 @@ describe("assignment rules", () => {
     await expect(rules.saveAssignment(ctx, assignment({ name: "Empty" }))).rejects.toMatchObject({
       fieldErrors: { entries: ["required"] },
     });
+  });
+});
+
+describe("a database that fails a run", () => {
+  it("keeps the run open and does it later instead of failing the step", async () => {
+    const { ctx, rules, lead, records, engine, due, at } = await setup();
+    await rules.saveWorkflow(ctx, rule());
+    const options = (engine as unknown as { options: { records: RuleRecordsFactory } }).options;
+    const real = options.records;
+    let down = true;
+    options.records = (rights, writes) => {
+      const service = real(rights, writes);
+      const update = service.update.bind(service);
+      service.update = async (...input) => {
+        if (down)
+          await automationTx(ctx.orgId, (tx) => tx.execute(sql`SELECT * FROM no_such_table`));
+        return update(...input);
+      };
+      return service;
+    };
+    const { id } = await lead();
+    await engine.idle();
+    const status = async () =>
+      (
+        await automationTx(ctx.orgId, (tx) =>
+          tx.execute(sql`SELECT status FROM automation_runs WHERE organization_id = ${ctx.orgId}`),
+        )
+      ).rows;
+    expect(await status()).toEqual([{ status: "pending" }]);
+    // The job that takes it up again is failed too: it waits, and lets go of the run.
+    at("2026-12-22T11:00:00.000Z");
+    await due();
+    expect(await status()).toEqual([{ status: "pending" }]);
+    const jobs = async () =>
+      (
+        await automationTx(ctx.orgId, (tx) =>
+          tx.execute(sql`SELECT status, attempts, last_error_code FROM jobs
+            WHERE organization_id = ${ctx.orgId} AND kind = 'automation_run'`),
+        )
+      ).rows;
+    expect(await jobs()).toEqual([
+      { status: "queued", attempts: 0, last_error_code: "database_unavailable" },
+    ]);
+    down = false;
+    at("2026-12-22T11:05:00.000Z");
+    await due();
+    expect(await status()).toEqual([{ status: "done" }]);
+    expect((await records().get("Leads", id)).fields.Description).toBe("set by rule");
   });
 });

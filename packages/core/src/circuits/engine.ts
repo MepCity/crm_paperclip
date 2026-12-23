@@ -973,7 +973,7 @@ export function createCircuitHandlers(engine: CircuitEngine): JobHandler[] {
         } catch (error) {
           console.error("A circuit could not go on", error);
           // Nothing of the step was stored, so it can be tried again.
-          throw new JobExecutionError({ code: "transient", retryable: true });
+          throw new JobExecutionError({ code: "transient", retryable: true }, error);
         }
       },
       onFailed: ({ organizationId, payload }) =>

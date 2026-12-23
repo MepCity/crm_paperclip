@@ -32,6 +32,7 @@ export function LayoutsScreen({
           module={module}
           initialLayout={editor.layout}
           fields={editor.fields}
+          health={editor.health}
           retired={editor.retired}
           initialRevision={editor.revision}
           onCancel={() => setEditing(false)}

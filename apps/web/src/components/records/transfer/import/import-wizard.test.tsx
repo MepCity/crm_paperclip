@@ -10,6 +10,7 @@ afterEach(cleanup);
 const preview: ImportPreview = {
   uploadId: "u1",
   fileName: "a.csv",
+  kind: "csv",
   charset: "UTF-8",
   delimiter: ",",
   headers: ["Email"],
@@ -17,6 +18,8 @@ const preview: ImportPreview = {
   rowCount: 1,
   suggestedMapping: [{ column: 0, field: "Email" }],
   fields: [{ apiName: "Email", label: "Email", required: false, type: "email" }],
+  columns: [{ type: "email" }],
+  defaultMatchField: "Email",
   matchFields: [
     { field: "Email", label: "Email" },
     { field: "id", label: "Record Id" },
@@ -80,11 +83,11 @@ test("Next is disabled until a file is chosen", async () => {
   expect(next().hasAttribute("disabled")).toBe(false);
 });
 
-test("non-CSV file shows an error", async () => {
+test("another kind of file shows an error", async () => {
   const user = userEvent.setup({ applyAccept: false });
   setup();
-  await user.upload(input(), new File(["x"], "a.xlsx"));
-  expect(screen.getByText("Only CSV files are supported.")).toBeTruthy();
+  await user.upload(input(), new File(["x"], "a.pdf"));
+  expect(screen.getByText("Only CSV, XLSX and VCF files are supported.")).toBeTruthy();
 });
 
 test("preview error code is shown readably", async () => {
@@ -392,4 +395,105 @@ test("the detected separator is shown after the preview and can be corrected", a
   await user.click(next());
   await screen.findByText("How should records be handled?");
   expect(full.preview).toHaveBeenLastCalledWith(expect.any(File), "UTF-8", "\t");
+});
+
+const xlsx = () => new File(["x"], "a.xlsx");
+
+test("the sheet of a spreadsheet with several is asked for before anything else", async () => {
+  const user = userEvent.setup();
+  const { delimiter: _none, ...rest } = preview;
+  const read = vi.fn(
+    async (_file: File, _charset: string, _separator?: string, sheet?: string) => ({
+      ...rest,
+      kind: "xlsx" as const,
+      sheets: ["Notlar", "Adaylar"],
+      sheet: sheet ?? "Notlar",
+    }),
+  );
+  setup({ preview: read });
+  await user.upload(input(), xlsx());
+  // Neither says anything about a spreadsheet.
+  expect(screen.queryByRole("button", { name: /Character encoding/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Separator/ })).toBeNull();
+  await user.click(next());
+  await user.click(await screen.findByRole("button", { name: /Sheet/ }));
+  await user.click(await screen.findByRole("option", { name: "Adaylar" }));
+  await user.click(next());
+  await screen.findByText("How should records be handled?");
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(read).toHaveBeenLastCalledWith(expect.any(File), "UTF-8", undefined, "Adaylar");
+});
+
+test("a spreadsheet is not read again for the sheet it was read for", async () => {
+  const user = userEvent.setup();
+  const read = vi
+    .fn()
+    .mockResolvedValue({ ...preview, kind: "xlsx", sheets: ["Bir", "İki"], sheet: "Bir" });
+  setup({ preview: read });
+  await user.upload(input(), xlsx());
+  await user.click(next());
+  await screen.findByRole("button", { name: /Sheet/ });
+  await user.click(next());
+  await screen.findByText("How should records be handled?");
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+test("an old spreadsheet is refused with what to do about it", async () => {
+  const user = userEvent.setup({ applyAccept: false });
+  setup();
+  await user.upload(input(), new File(["x"], "a.xls"));
+  expect(screen.getByRole("alert").textContent).toContain("Save the file as .xlsx");
+});
+
+test("new records say how repeated ones are found and whether automation runs", async () => {
+  const user = userEvent.setup();
+  const { full } = setup();
+  await toStep2(user);
+  await user.click(screen.getByRole("button", { name: /Skip records that already exist/ }));
+  await user.click(await screen.findByRole("option", { name: "Don't check, add every row" }));
+  await user.click(screen.getByRole("checkbox", { name: /Run workflow rules/ }));
+  await user.click(next());
+  await user.click(screen.getByRole("button", { name: "Import" }));
+  expect(full.run).toHaveBeenCalledWith(
+    "u1",
+    expect.objectContaining({ mode: "add", matchField: null, triggerAutomation: false }),
+  );
+});
+
+test("the rows that were not taken can be downloaded as they were", async () => {
+  const user = userEvent.setup();
+  let blob: Blob | undefined;
+  Object.assign(URL, {
+    createObjectURL: vi.fn((value: Blob) => {
+      blob = value;
+      return "blob:rows";
+    }),
+    revokeObjectURL: vi.fn(),
+  });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const refusedRows = vi
+    .fn()
+    .mockResolvedValue({ headers: ["Ad", "Telefon"], rows: [{ row: 7, cells: ["", "+90 1"] }] });
+  setup({
+    refusedRows,
+    run: vi.fn().mockResolvedValue(
+      job({
+        status: "completed_with_errors",
+        counts: { created: 1, updated: 0, skipped: 0, errors: 1 },
+        refusedKept: true,
+        rows: [{ row: 7, outcome: "error", code: "required_missing", field: "Last_Name" }],
+      }),
+    ),
+  });
+  await toStep2(user);
+  await user.click(next());
+  await user.click(screen.getByRole("button", { name: "Import" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Download skipped and failed rows (XLSX)" }),
+  );
+  await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+  const text = (await blob?.text()) ?? "";
+  for (const value of ["Telefon", "Reason", "+90 1", "Required value is missing (Last_Name)"])
+    expect(text).toContain(value);
+  click.mockRestore();
 });

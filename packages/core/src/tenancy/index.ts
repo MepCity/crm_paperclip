@@ -62,7 +62,7 @@ export {
   savePersonalFormat,
   savePersonalProfile,
 } from "./personal-settings";
-export { assertNotSandbox, isSandbox } from "./sandbox";
+export { assertNotSandbox, isSandbox, productionOf } from "./sandbox";
 export {
   deleteMailSignature,
   listMailSignatures,

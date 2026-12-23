@@ -1,6 +1,7 @@
 "use server";
 
 import type { OrgContext } from "@crm/core";
+import { throughChannel } from "@crm/core/access";
 import type {
   DefinitionResult,
   OrganizationAddress,
@@ -11,7 +12,6 @@ import type {
 import { ForbiddenError } from "@crm/core/errors";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
 import { requireActionPermission } from "@/lib/access/action-guard";
-import { throughChannel } from "@/lib/access/channel";
 import { requireOrgContext } from "@/lib/session";
 import type { ReportListItem, ReportResult } from "@/modules/reports/port";
 import { definitionMetadata, definitionPorts } from "./ports";

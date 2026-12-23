@@ -432,6 +432,8 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "cadences",
   "cadence_versions",
   "canvas_versions",
+  // Those of production hold in a sandbox; see `governing`.
+  "compliance_health",
   "compliance_settings",
   "connections",
   "email_template_files",
@@ -439,6 +441,7 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "function_schedules",
   "journeys",
   "journey_versions",
+  "motivator_channels",
   "motivator_games",
   "motivator_kpis",
   "motivator_settings",

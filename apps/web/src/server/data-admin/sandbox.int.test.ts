@@ -1,13 +1,22 @@
 import { removeMember, requireOrgContext } from "@crm/core";
-import { cloneProfile, listProfiles } from "@crm/core/access";
+import {
+  cloneProfile,
+  getAccessSnapshot,
+  getProfile,
+  listProfiles,
+  setMemberAccess,
+  updateProfile,
+} from "@crm/core/access";
 import { callConnection } from "@crm/core/connections";
 import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import {
+  changeSandbox,
   createSandbox,
   deleteSandbox,
   deployChanges,
   deploymentHistory,
+  enterableSandboxes,
   listSandboxes,
   rebuildSandbox,
   type SandboxInput,
@@ -162,6 +171,51 @@ it("ends the way in with the membership of production", async () => {
   await removeMember(org.ctx, { userId: guest.ctx.userId });
   await expect(enter(guest, sandbox.slug)).rejects.toMatchObject({ code: "not_found" });
   expect((await listSandboxes(org.ctx))[0]?.userIds).toEqual([org.ctx.userId]);
+});
+
+it("closes at once to somebody whose rights in production change", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const profiles = await listProfiles(ctx);
+  const standard = profiles.find(({ kind }) => kind === "standard")?.id ?? "";
+  const { id: managers } = await cloneProfile(ctx, { sourceProfileId: standard, name: "Managers" });
+  const { permissions } = await getProfile(ctx, managers);
+  const allow = (manageSandbox: boolean) =>
+    updateProfile(ctx, {
+      profileId: managers,
+      permissions: { ...permissions, admin: { ...permissions.admin, manageSandbox } },
+    });
+  await allow(true);
+  const chief = await addAccessTestMember(ctx, { profile: "administrator" });
+  const helper = await addAccessTestMember(ctx, { profile: "standard" });
+  await setMemberAccess(ctx, { userId: helper.ctx.userId, profileId: managers });
+  const userIds = [ctx.userId, chief.ctx.userId, helper.ctx.userId].sort();
+  const sandbox = await createSandbox(ctx, input(org, { userIds }));
+  for (const person of [chief, helper]) await enter(person, sandbox.slug);
+
+  // Demoted, and without the right to manage sandboxes: both are out, and off the switcher.
+  await setMemberAccess(ctx, { userId: chief.ctx.userId, profileId: standard });
+  await allow(false);
+  for (const person of [chief, helper]) {
+    await expect(enter(person, sandbox.slug)).rejects.toMatchObject({ code: "not_found" });
+    expect(await enterableSandboxes(person.ctx)).toEqual([]);
+  }
+  await enter(org, sandbox.slug);
+  const [shown] = await listSandboxes(ctx);
+  expect(shown?.pausedIds).toEqual([chief.ctx.userId, helper.ctx.userId].sort());
+
+  // Saving the list lets them in again, with the rights of today.
+  const change = (ids: string[]) =>
+    changeSandbox(ctx, sandbox.id, shown?.revision ?? 0, {
+      name: "Trial",
+      description: "",
+      userIds: ids,
+    });
+  const saved = await change([ctx.userId, chief.ctx.userId]);
+  expect(saved.pausedIds).toEqual([]);
+  expect((await getAccessSnapshot(await enter(chief, sandbox.slug))).profileKind).toBe("standard");
+  // Off the list is out as well.
+  await expect(enter(helper, sandbox.slug)).rejects.toMatchObject({ code: "not_found" });
 });
 
 it("asks for the right to manage sandboxes", async () => {

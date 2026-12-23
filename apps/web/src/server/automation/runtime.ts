@@ -19,7 +19,7 @@ import { forgetExpiredTransfers } from "@crm/core/copy-customization";
 import { createFunctionHandlers, FUNCTION_RUN_JOB_KIND } from "@crm/core/functions";
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
-import { createInMemoryMailRepository } from "@crm/core/mail/repository";
+import { createMailSendHandler } from "@crm/core/mail/outbox";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { exportFiles, getTransferService } from "@/lib/api/transfer-route";
 import { getAutomation } from "@/lib/automation";
@@ -32,7 +32,8 @@ import { getSignals } from "@/lib/signals";
 import { territories } from "@/lib/territories";
 import { backups } from "@/server/data-admin/backups";
 import { forecasts } from "@/server/forecasts/service";
-import { openedMailState } from "@/server/mail/state";
+import { mailProvider } from "@/server/mail/provider";
+import { mailState } from "@/server/mail/state";
 import { motivator } from "@/server/motivator";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
 import { jobCatalog, jobQueue } from "./queue";
@@ -42,8 +43,6 @@ import { redistributeRecords } from "./redistribution";
 
 const POLL_MS = 2_000;
 const RECONCILE_MS = 60_000;
-
-const noMail = createInMemoryMailRepository();
 
 /** No `outboxOptions`: no mail account can send, so an email step is recorded as not sent. */
 const cadenceDeps: CadenceWorkerDeps = {
@@ -59,10 +58,7 @@ const cadenceDeps: CadenceWorkerDeps = {
         module: cadence.module,
       },
     }),
-  mailRepository: {
-    ...noMail,
-    read: async (orgId) => ((await openedMailState(orgId))?.repository ?? noMail).read(orgId),
-  },
+  mailRepository: mailState.repository,
   signal: (orgId, source, { id, generation, recordModule, recordId }) =>
     getSignals().raise(orgId, [
       {
@@ -107,6 +103,13 @@ const handlers = (): JobHandler[] => [
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
   ...createCircuitHandlers(getCircuits().engine),
   getSignals().handler(),
+  createMailSendHandler({
+    ...mailState,
+    ...mailProvider,
+    // Records are linked by hand or where the message was written; nothing is looked up yet.
+    recordAddressLookup: { findByAddress: async () => [] },
+    canReadRecord: () => false,
+  }),
 ];
 export const jobHandlers = (): JobHandler[] => handlers().map(quietInSandbox);
 
@@ -184,8 +187,9 @@ export function startAutomation(): Runtime {
     pollMs: POLL_MS,
     drainMs: 5_000,
     handlers: new HandlerRegistry(jobHandlers()),
-    onEvent: (event) => {
-      if (event !== "ownership_lost") console.error(`automation: ${event}`);
+    onEvent: (event, detail) => {
+      if (event !== "ownership_lost")
+        console.error(`automation: ${event}${detail ? ` ${detail}` : ""}`);
     },
   });
   worker.start();

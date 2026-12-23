@@ -1,6 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { catalogueNameOf } from "../access/catalogue";
+import { throughChannel } from "../access/channel";
 import { getAccessSnapshot } from "../access/context";
 import { can } from "../access/evaluate";
 import { iso, isUuid, type Row, rowsOf } from "../approvals/shared";
@@ -992,7 +993,7 @@ export class KioskRunner {
         };
       }
       case "webhook":
-        return this.call(ctx, run, action, values);
+        return this.call(ctx, run, element, action);
       case "open_record": {
         const on = target(action.target);
         const [id] = on?.ids ?? [];
@@ -1007,7 +1008,9 @@ export class KioskRunner {
         };
       }
       case "open_link": {
-        const url = await values.text(action.url, encodeURIComponent);
+        const url = await throughChannel("external", () =>
+          this.values(ctx, run, element.name).text(action.url, encodeURIComponent),
+        );
         if (!webAddress(url))
           throw failed(errorText("kioskLink", "The link is not a web address."));
         return {
@@ -1026,8 +1029,8 @@ export class KioskRunner {
   private async call(
     ctx: OrgContext,
     run: Run,
+    element: KioskElement,
     action: Extract<KioskAction, { kind: "webhook" }>,
-    values: KioskValues,
   ): Promise<Outcome> {
     const [settings] = await withOrg(ctx, async (tx) =>
       rowsOf(
@@ -1043,8 +1046,13 @@ export class KioskRunner {
         ),
       );
     await assertNotSandbox(ctx.orgId);
-    const sent: Record<string, FieldValue> = {};
-    for (const ref of action.values) sent[ref] = (await values.refer(ref)).value;
+    const sent = await throughChannel("external", async () => {
+      // Read anew: what the person sees may not all go to another program.
+      const outgoing = this.values(ctx, run, element.name);
+      const found: Record<string, FieldValue> = {};
+      for (const ref of action.values) found[ref] = (await outgoing.refer(ref)).value;
+      return found;
+    });
     try {
       const { status } = await this.options.webhook({
         method: action.method,

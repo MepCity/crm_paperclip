@@ -135,6 +135,13 @@ export const mailboxSyncStateSchema = z
   .strict();
 export type MailboxSyncState = z.infer<typeof mailboxSyncStateSchema>;
 
+/** Stored in `OutboxItem.lastError` while a send outcome cannot be proved (ADR 0010 Q5). */
+export const DELIVERY_UNKNOWN = "delivery_unknown";
+/** `lastError` of a message that the compliance settings kept from leaving (ADR 0042). */
+export const PROCESSING_STOPPED = "processing_stopped";
+/** The account was disconnected before the message was sent. */
+export const MAILBOX_DISCONNECTED = "mailbox_disconnected";
+
 export interface MailSnapshot {
   mailboxes: readonly MailboxAccount[];
   threads: readonly MailThread[];
@@ -144,10 +151,70 @@ export interface MailSnapshot {
   outbox: readonly OutboxItem[];
 }
 
-/** Trusted connector/storage port; never expose directly to an HTTP caller. No persistence yet. */
+/** The text of a message; `bodyHtml` is the same text with its design. */
+export interface MailBody {
+  body: string;
+  bodyHtml?: string;
+}
+export interface MailContent extends MailBody {
+  unread: boolean;
+}
+export type MailRecordRef = Pick<MailRecordLink, "module" | "recordId">;
+
+/** Which messages a list is about. A record's list includes what still waits to be sent. */
+export type ConversationScope = { folder: "inbox" | "sent" } | MailRecordRef;
+export interface ConversationQuery {
+  viewerId: string;
+  scope: ConversationScope;
+  /** Folder scope: records the viewer may read. Mail another member shared is listed for these. */
+  readable: readonly MailRecordRef[];
+  limit: number;
+  /** `next` of the page before. */
+  after?: string;
+}
+export interface MailConversation {
+  mailboxId: string;
+  /** Oldest first; only those the scope and the viewer's rights include. */
+  messages: MailMessage[];
+  /** `after` of a page that starts behind this one. */
+  place: string;
+}
+export interface ConversationPage {
+  /** Newest first. */
+  conversations: MailConversation[];
+  next: string | null;
+  /** Of all pages; known on the first one only. */
+  total: number | null;
+}
+/** A message that was not sent yet or could not be; `at` is when it is or was due. */
+export interface WaitingMail {
+  item: OutboxItem;
+  message: MailMessage;
+  at: string;
+  /** `after` of a page that starts behind this one. */
+  place: string;
+}
+export interface WaitingPage {
+  /** What is due first comes first. */
+  waiting: WaitingMail[];
+  next: string | null;
+  total: number | null;
+}
+
+/** `unknown` is a failed item whose delivery could not be ruled out. */
+export type OutboxState = OutboxItem["status"] | "unknown";
+
+/**
+ * Trusted connector/storage port of all mailboxes of an organization; never expose directly to an
+ * HTTP caller. Only `conversations` and `waiting` know a viewer; the mail service checks the rest.
+ */
 export interface MailRepository {
-  read(organizationId: string): Promise<MailSnapshot>;
+  /** Runs `work` alone for its key. Durable storage keeps all of its writes or none. */
+  transaction<T>(organizationId: string, key: string, work: () => Promise<T>): Promise<T>;
+
   createMailbox(input: CreateMailboxAccount): Promise<MailboxAccount>;
+  findMailbox(organizationId: string, mailboxId: string): Promise<MailboxAccount | undefined>;
+  mailboxesOf(organizationId: string, ownerUserId: string): Promise<MailboxAccount[]>;
   getSyncState(
     organizationId: string,
     mailboxId: string,
@@ -160,19 +227,62 @@ export interface MailRepository {
     status: MailboxAccount["status"],
     lastError: string | null,
   ): Promise<void>;
+
   putThread(input: MailThread): Promise<MailThread>;
   /** Insert-only by tenant/mailbox/provider key. A replay returns the original unchanged. */
   upsertMessage(input: UpsertMailMessage): Promise<MailMessage>;
-  putAttachment(input: MailAttachmentMeta): Promise<MailAttachmentMeta>;
-  putOutboxItem(input: OutboxItem): Promise<OutboxItem>;
+  findMessage(organizationId: string, messageId: string): Promise<MailMessage | undefined>;
+  conversations(organizationId: string, query: ConversationQuery): Promise<ConversationPage>;
+  /** Records linked to what other members shared in a folder: whether they open it is up to them. */
+  sharedRecords(
+    organizationId: string,
+    viewerId: string,
+    folder: MailFolder,
+  ): Promise<MailRecordRef[]>;
+  /** An inbox message since then that is linked to the record or comes from the address. */
+  hasReply(
+    organizationId: string,
+    from: MailRecordRef & { address: string | null; since: Date },
+  ): Promise<boolean>;
   setShared(organizationId: string, messageId: string, shared: boolean): Promise<void>;
+  setUnread(organizationId: string, messageId: string, unread: boolean): Promise<void>;
+  /** The text behind a message's `bodyRef`. A ref names its content, so a second put is ignored. */
+  putBody(organizationId: string, mailboxId: string, ref: string, body: MailBody): Promise<void>;
+  /** By message id. */
+  contents(
+    organizationId: string,
+    messageIds: readonly string[],
+  ): Promise<Map<string, MailContent>>;
+
+  putAttachment(input: MailAttachmentMeta): Promise<MailAttachmentMeta>;
+  attachments(organizationId: string, messageIds: readonly string[]): Promise<MailAttachmentMeta[]>;
+
   putLink(input: MailRecordLink): Promise<MailRecordLink>;
+  links(organizationId: string, messageIds: readonly string[]): Promise<MailRecordLink[]>;
   removeLink(
     organizationId: string,
     messageId: string,
     module: MailRecordModule,
     recordId: string,
   ): Promise<void>;
+  /** Every message of `from` belongs to `to` afterwards. */
+  moveLinks(organizationId: string, from: MailRecordRef, to: MailRecordRef): Promise<void>;
+
+  putOutboxItem(input: OutboxItem): Promise<OutboxItem>;
+  findOutboxItem(organizationId: string, id: string): Promise<OutboxItem | undefined>;
+  /** Changes the item if it is in one of these states; undefined when somebody else was faster. */
+  moveOutboxItem(
+    organizationId: string,
+    id: string,
+    from: readonly OutboxState[],
+    change: Pick<OutboxItem, "status"> & Partial<Pick<OutboxItem, "attempts" | "lastError">>,
+  ): Promise<OutboxItem | undefined>;
+  waiting(
+    organizationId: string,
+    query: { ownerUserId: string; limit: number; after?: string },
+  ): Promise<WaitingPage>;
+  /** Of these messages, those that wait or failed. */
+  waitingOf(organizationId: string, messageIds: readonly string[]): Promise<WaitingMail[]>;
 }
 
 export interface RecordAddressMatch {

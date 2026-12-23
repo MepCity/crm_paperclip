@@ -19,6 +19,7 @@ import { fixtureCustomizationPort } from "../records/fixture/metadata-projection
 import { forgetRecordStore, loadedStore, openRecordStore } from "../records/fixture/open-store";
 import type { ModuleNamePair } from "../records/made-modules";
 import { memberContext, withOrg } from "../tenancy";
+import { ADD_SANDBOX_USERS, SANDBOX_STANDING } from "../tenancy/sandbox";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { slugInput } from "../tenancy/validation";
 import { type CopyPlan, destroyCopy, makeCopy, pagesOf } from "./build";
@@ -89,6 +90,7 @@ const asSandbox = (row: Row): Sandbox & { copyId: string; salt: string } => ({
   active: row.active === true,
   revision: Number(row.revision),
   userIds: (row.user_ids as string[] | null) ?? [],
+  pausedIds: (row.paused_ids as string[] | null) ?? [],
   createdBy: String(row.created_by),
   createdAt: new Date(String(row.created_at)).toISOString(),
   updatedAt: new Date(String(row.updated_at)).toISOString(),
@@ -101,7 +103,10 @@ async function stored(query: Query, orgId: string, id?: string): Promise<StoredS
   const rows = await query(
     `SELECT s.*, o.slug,
        (SELECT jsonb_agg(u.user_id ORDER BY u.user_id) FROM sandbox_users u
-        WHERE u.organization_id = s.organization_id AND u.sandbox_id = s.id) AS user_ids
+        WHERE u.organization_id = s.organization_id AND u.sandbox_id = s.id) AS user_ids,
+       (SELECT jsonb_agg(u.user_id ORDER BY u.user_id) FROM sandbox_users u
+        WHERE u.organization_id = s.organization_id AND u.sandbox_id = s.id
+          AND NOT ${SANDBOX_STANDING}) AS paused_ids
      FROM sandboxes s JOIN organizations o ON o.id = s.copy_id AND o.sandbox_of = s.organization_id
      WHERE s.organization_id = $1 AND ($2::uuid IS NULL OR s.id = $2::uuid)
      ORDER BY s.created_at, s.id`,
@@ -166,32 +171,29 @@ async function setUsers(
     throw new ValidationError({
       userIds: [errorText("sandboxUserUnknown", "Choose members of this organization.")],
     });
-  // Somebody who joined after the copy was made; their role and profile are those of production.
+  // The copy follows production here: somebody may have joined, or got another role or profile.
   await query(
     `INSERT INTO memberships (organization_id, user_id, role)
      SELECT $2::uuid, m.user_id, m.role FROM memberships m
      WHERE m.organization_id = $1 AND m.user_id = ANY ($3::uuid[])
-     ON CONFLICT DO NOTHING`,
+     ON CONFLICT (organization_id, user_id) DO UPDATE SET role = excluded.role`,
     [orgId, sandbox.copyId, ids],
   );
   await query("SELECT set_config('app.org_id', $1, true)", [sandbox.copyId]);
-  await query(
+  const placed = await query(
     `INSERT INTO member_access
      SELECT (jsonb_populate_record(NULL::member_access,
        to_jsonb(a) || jsonb_build_object('organization_id', $2::uuid))).*
      FROM member_access a
      WHERE a.organization_id = $1 AND a.user_id = ANY ($3::uuid[])
-       AND NOT EXISTS (SELECT 1 FROM member_access held
-         WHERE held.organization_id = $2::uuid AND held.user_id = a.user_id)
        AND EXISTS (SELECT 1 FROM access_profiles p
          WHERE p.organization_id = $2::uuid AND p.id = a.profile_id)
        AND EXISTS (SELECT 1 FROM access_roles r
-         WHERE r.organization_id = $2::uuid AND r.id = a.role_id)`,
+         WHERE r.organization_id = $2::uuid AND r.id = a.role_id)
+     ON CONFLICT (organization_id, user_id)
+       DO UPDATE SET profile_id = excluded.profile_id, role_id = excluded.role_id
+     RETURNING user_id`,
     [orgId, sandbox.copyId, ids],
-  );
-  const placed = await query(
-    `SELECT user_id FROM member_access WHERE organization_id = $1 AND user_id = ANY ($2::uuid[])`,
-    [sandbox.copyId, ids],
   );
   await query(
     `INSERT INTO access_versions (organization_id, version) VALUES ($1::uuid, 1)
@@ -210,11 +212,7 @@ async function setUsers(
     orgId,
     sandbox.id,
   ]);
-  await query(
-    `INSERT INTO sandbox_users (organization_id, sandbox_id, user_id)
-     SELECT $1::uuid, $2::uuid, id FROM unnest($3::uuid[]) AS id`,
-    [orgId, sandbox.id, ids],
-  );
+  await query(ADD_SANDBOX_USERS, [orgId, sandbox.id, ids]);
 }
 
 async function setBaseline(
@@ -251,7 +249,10 @@ export async function enterableSandboxes(
   if (ctx.sandboxOf) return [];
   return withOrg(ctx, async (tx) =>
     (await stored(drizzleQuery(tx), ctx.orgId))
-      .filter(({ active, userIds }) => active && userIds.includes(ctx.userId))
+      .filter(
+        ({ active, userIds, pausedIds }) =>
+          active && userIds.includes(ctx.userId) && !pausedIds.includes(ctx.userId),
+      )
       .map(({ name, slug }) => ({ name, slug })),
   );
 }
@@ -452,6 +453,9 @@ export async function rebuildSandbox(
       [ctx.orgId, id],
     );
     await setBaseline(query, ctx.orgId, id, copy.baseline);
+    // The copy has the rights of today, so nobody on the list has to wait any longer.
+    if (before.userIds.length)
+      await setUsers(query, ctx.orgId, { id, copyId: copy.orgId }, before.userIds);
     return [shown(await storedOne(query, ctx.orgId, id)), before.copyId];
   });
   await forget(old, dropFiles);

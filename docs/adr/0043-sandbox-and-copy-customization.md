@@ -28,8 +28,11 @@ query instead.
   the switcher) leaves sandboxes out.
 - Members, invitations, security policies, trusted domains, data backups and further sandboxes cannot be
   managed inside a sandbox.
-- A person whose rights shrink in production keeps those of the copy until the list of users changes
-  or the sandbox is rebuilt. Leaving production, or the list, ends the access at once.
+- The list keeps the role, profile and place in the role tree production gave each person then. When
+  production changes any of them, or their profile loses Manage Sandbox, the sandbox is closed to
+  them at once. The list says so; saving it or a rebuild lets them in with their rights of today.
+  Leaving production, or the list, ends the access at once too. Other changes inside a profile
+  reach a copy with its next rebuild: a sandbox is where such changes are tried.
 - Erasing a person in production (ADR 0042) erases the copies in every sandbox too.
 - A rebuild makes a new organization and drops the old one. Nothing that still holds the old id can
   write into the new copy.
@@ -42,7 +45,8 @@ query instead.
   clock (schedules, reports, reminders, cadences, journeys, backups) is dropped for a sandbox.
 - What still runs inside: rules, connected workflows, circuits and functions after a change of a record,
   and the next activity of a series. A test keeps that list.
-- No mail provider exists yet. A future one has to ask `isSandbox` as well.
+- Writing a message is refused, and the job that sends one never runs. Mailboxes, their messages and
+  credentials are never copied.
 
 ### Data
 
@@ -69,6 +73,16 @@ Dependencies come from the content: a chosen item that names another changed ite
 is refused while something in production still names the item. Records of a sandbox get ids from a
 range of their own, and an item that names one is refused: that record does not exist in production.
 
+### Restrictions on data
+
+A sandbox with production's records must be no way around the compliance settings (ADR 0042). It has
+none of its own: limits on personal fields, health data, stopped processing, consent and the list
+of erased addresses are read from production whenever they are asked (`governing`), so a restriction
+made later holds too. The mark of a health field is part of the field and travels with it, into a
+sandbox, a deployment and a copy for another organization. In a sandbox production's marks count
+beside its own, so removing one there opens nothing. The settings cannot be opened or changed inside.
+A copy for another organization brings the marks, never the settings.
+
 ### Secrets
 
 Reading replaces every secret by a random-looking mark: addresses and parameters of webhooks, address parameters with
@@ -85,7 +99,7 @@ Literal secrets that somebody wrote into the code of a function cannot be recogn
 | --- | --- |
 | Deployed | modules, fields, layouts, rules of fields, pipelines, list views, profiles, roles, groups, sharing, approval and review processes, workflow and assignment rules, actions, connected workflows, circuits, blueprints, functions, client scripts, static resources, widgets, buttons, links, web tabs, templates without files, reports, dashboards, home pages, teamspaces, kiosks, wizards, canvas, components, queries, variables, locking, thresholds, taxes, booking, price and product rules |
 | Copied, not deployed | currencies, time zone, fiscal year, hours, company details, scoring rules, segmentations, territories, board settings, translations |
-| Not copied | connections, schedules of functions and reports, web forms, portals, cadences, journeys, signals, forecasts, motivator, compliance, security policies, trusted domains, sender addresses, personal settings, documents and files |
+| Not copied | connections, schedules of functions and reports, web forms, portals, cadences, journeys, signals, forecasts, motivator with its channels, mailboxes, compliance, security policies, trusted domains, sender addresses, personal settings, documents and files |
 
 Scoring rules, segmentations and territories start long runs over all records, and schedules would
 start by themselves: carrying them half would be worse than leaving them. The screens say so.

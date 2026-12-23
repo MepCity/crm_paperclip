@@ -123,6 +123,20 @@ export const mailContentTableContracts: readonly TableContract[] = [
   { name: "mail_draft_attachments", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
 
+/** Connected mailboxes, their messages and what waits to be sent (ADR 0009 Addendum B). */
+export const mailboxTableContracts: readonly TableContract[] = [
+  "mail_mailboxes",
+  "mail_credentials",
+  "mail_sync_states",
+  "mail_threads",
+  "mail_bodies",
+  "mail_body_images",
+  "mail_messages",
+  "mail_attachments",
+  "mail_links",
+  "mail_outbox",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Workflow and assignment rules with their execution log (ADR 0013). */
 export const automationTableContracts: readonly TableContract[] = [
   { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -331,6 +345,7 @@ export const complianceTableContracts: readonly TableContract[] = [
   "compliance_requests",
   "compliance_links",
   "compliance_erasures",
+  "compliance_health",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Copies of the configuration to try changes in, and what was deployed from them (ADR 0043). */
@@ -349,6 +364,7 @@ export const motivatorTableContracts: readonly TableContract[] = [
   "motivator_teams",
   "motivator_games",
   "motivator_results",
+  "motivator_channels",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
@@ -437,6 +453,7 @@ export async function assertRuntimeCatalog(
     ...activityAutomationTableContracts,
     ...documentTableContracts,
     ...mailContentTableContracts,
+    ...mailboxTableContracts,
     ...calendarTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];
@@ -453,6 +470,16 @@ export async function assertRuntimeCatalog(
   for (const table of catalog.rows) {
     const name = `public.${pgIdentifier(table.relname)}`;
     const contract = contracts.get(table.relname);
+    // The migration level is read at every start (0258); names and file hashes, never written.
+    if (!contract && table.relname === "crm_migrations") {
+      const writes = await client.query(
+        `select has_any_column_privilege(current_user,$1,'INSERT,UPDATE,REFERENCES')
+        or has_table_privilege(current_user,$1,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as allowed`,
+        [name],
+      );
+      if (writes.rows[0]?.allowed) unsafe();
+      continue;
+    }
     if (!contract) {
       // Identity roots are explicitly classified; every new tenant table must be registered.
       if (table.tenant_column && !identityTables.has(table.relname)) unsafe();

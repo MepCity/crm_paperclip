@@ -59,7 +59,8 @@ const DATA_TABLES = `
   document_shares document_versions email_template_favorites feed_comments feed_follows
   feed_likes feed_mentions feed_posts forecast_targets forecasts function_runs home_page_users
   invitations jobs journey_due_actions journey_instances journey_transition_runs kiosk_runs
-  login_history mail_draft_attachments mail_drafts member_access memberships motivator_results
+  login_history mail_attachments mail_bodies mail_body_images mail_credentials mail_links
+  mail_mailboxes mail_messages mail_outbox mail_sync_states mail_threads mail_draft_attachments mail_drafts member_access memberships motivator_results
   notifications password_reset_links portal_auth_events portal_identities portal_sessions
   portal_tokens public_endpoint_keys public_rate_limits recent_items record_attributions
   record_files record_store_commits record_store_entries record_store_heads report_schedule_runs

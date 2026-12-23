@@ -8,6 +8,8 @@ import { makeKeyChecks, missingKeys, repositoryRoot, SETTINGS, storageRoots } fr
 const NOT_SETTINGS = new Set([
   ...["CI", "NODE_ENV", "NEXT_RUNTIME", "PATH", "TZ"],
   ...["VITEST", "E2E_PORT", "MAIL_TEST_RECIPIENT"],
+  // Not set by anybody: the build writes it (apps/web/next.config.ts).
+  "CRM_REQUIRED_MIGRATIONS",
 ]);
 
 function sources(folder: string): string[] {

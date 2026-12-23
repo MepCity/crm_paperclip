@@ -14,10 +14,11 @@ import {
   type JobQueue,
   jobKey,
 } from "../jobs";
-import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
+import { connectedMailbox, createMailOutbox, type OutboxOptions } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
+import { isRestricted } from "../records/restrictions";
 import type { WriteOrigin } from "../records/write-observer";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -383,10 +384,7 @@ export async function executeActionEffect(
       {
         const outbox = createMailOutbox({ ...ctx, userId: ownerId }, deps.outboxOptions);
         const mailRepo = deps.mailRepository ?? deps.outboxOptions.repository;
-        const mailSnapshot = await mailRepo.read(ctx.orgId);
-        const userMailbox = mailSnapshot.mailboxes.find(
-          (m) => m.ownerUserId === ownerId && m.status === "connected",
-        );
+        const userMailbox = await connectedMailbox(mailRepo, ctx.orgId, ownerId);
         if (!userMailbox) {
           return { outcome: "skipped", outcomeReason: "no_mail_account" };
         }
@@ -486,6 +484,7 @@ export async function executeActionEffect(
     if (err instanceof ForbiddenError || (err as { name?: string }).name === "ForbiddenError") {
       return { outcome: "skipped", outcomeReason: "actor_lost_access" };
     }
+    if (isRestricted(err)) return { outcome: "skipped", outcomeReason: "processing_stopped" };
     throw err;
   }
 
@@ -1358,7 +1357,7 @@ export function createJourneyTransitionHandler(deps: JourneysWorkerDeps) {
         }
       } catch (err) {
         if (err instanceof JobExecutionError) throw err;
-        throw new JobExecutionError({ code: "transient", retryable: true });
+        throw new JobExecutionError({ code: "transient", retryable: true }, err);
       }
     },
   };
@@ -1428,7 +1427,7 @@ export function createJourneyActionHandler(deps: JourneysWorkerDeps) {
         }
       } catch (err) {
         if (err instanceof JobExecutionError) throw err;
-        throw new JobExecutionError({ code: "transient", retryable: true });
+        throw new JobExecutionError({ code: "transient", retryable: true }, err);
       }
     },
   };
