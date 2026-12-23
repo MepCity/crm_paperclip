@@ -169,6 +169,20 @@
     "surplusOnce": "Bir mali yılda tek fazladan hafta olabilir.",
     "surplusPast": "Bitmiş bir dönemin fazladan haftası değiştirilemez.",
     "surplusFuture": "Henüz bitmemiş bir dönem seçin.",
+    "forecastEffect": "Öngörüler bu arada değişti. Yeniden kontrol edin.",
+    "forecastName": "Bu dönemde aynı adda bir öngörü var.",
+    "forecastMeasure": "En az bir öngörü türü seçin.",
+    "forecastMeasureOff": "Bu öngörü türü etkin değil.",
+    "forecastCategories": "Her kategoriye ayrı bir ad verin.",
+    "forecastStage": "Var olan bir kategori seçin.",
+    "forecastCriteria": "Koşulları kontrol edin.",
+    "forecastCurrentUser": "Öngörü herkes için aynıdır: geçerli kullanıcı yerine kişi seçin.",
+    "forecastWhole": "Fırsat sayısı için tam sayı girin.",
+    "forecastPeriod": "Son iki yılın, bu yılın ya da gelecek yılın bir dönemini seçin.",
+    "forecastLimit": "En fazla {max} öngörü açık olabilir.",
+    "forecastClosed": "Dönem bittiği için bu öngörü değiştirilemez.",
+    "forecastLocked": "Bu öngörünün hedefleri kilitli.",
+    "forecastProposal": "Öneri bu arada değişti.",
     "grandTotalNegative": "Genel toplam sıfırın altına inemez. Eksi düzeltmeyi azaltın."
   }
 }

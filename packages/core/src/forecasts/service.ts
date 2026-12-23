@@ -25,6 +25,7 @@ import { matches, validateCriteria } from "../records/fixture/query";
 import { requireCurrentAdmin, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
+  addUp,
   type CategoryFigures,
   type ForecastCategory,
   type ForecastDeal,
@@ -42,6 +43,7 @@ import {
   MAX_TARGET,
   NO_EFFECT,
   OPEN_CATEGORIES,
+  type OpenCategory,
   openCategories,
   ownerFigures,
   REVENUE_FIELDS,
@@ -120,6 +122,8 @@ export interface ForecastOverview {
   manages: boolean;
   /** The hierarchy of today, as far as the viewer may see it. */
   hierarchy: ForecastNode;
+  /** Code of the home currency of today. */
+  currency: string;
   today: string;
   fiscalYear: FiscalYearSettings;
 }
@@ -502,6 +506,7 @@ export function createForecastService({
       settings,
       forecasts,
       manages: viewer.company,
+      currency,
       hierarchy: visibleForecast(
         forecastTree({ people, figures: {}, targets: {}, model }),
         viewer,
@@ -560,9 +565,6 @@ export function createForecastService({
             ? (OPEN_CATEGORIES as readonly string[]).includes(deal.category)
             : deal.category === query.category)),
     );
-    const { [""]: total } = ownerFigures(
-      chosen.map((deal) => ({ ...deal, owner: "", category: "closed" as const })),
-    );
     chosen.sort(
       (a, b) =>
         (b.value ?? -1) - (a.value ?? -1) ||
@@ -574,7 +576,7 @@ export function createForecastService({
     return {
       hidden,
       count: chosen.length,
-      value: total?.closed?.value ?? 0,
+      value: addUp(chosen.map((deal) => deal.value ?? 0)),
       deals: chosen.slice(start, start + query.pageSize).map((deal) => ({
         ...deal,
         name: hidden.includes("Deal_Name") ? "" : deal.name,
@@ -918,8 +920,20 @@ export function createForecastService({
     });
   }
 
+  /** Open deal stages with the category each has of its own. */
+  async function stages(ctx: OrgContext): Promise<{ value: string; category: OpenCategory }[]> {
+    const field = (await source.fields(ctx)).find((item) => item.apiName === "Stage");
+    return (field?.picklist ?? []).flatMap((option) => {
+      const category = stageCategory({ categories: {}, stages: {} }, option);
+      return category === "closed" || category === "omitted"
+        ? []
+        : [{ value: option.storedValue, category }];
+    });
+  }
+
   return {
     overview: (ctx: OrgContext) => overview(ctx),
+    stages,
     get,
     deals,
     previewSettings,

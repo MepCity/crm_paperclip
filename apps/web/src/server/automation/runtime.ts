@@ -19,6 +19,7 @@ import { createInMemoryMailRepository } from "@crm/core/mail/repository";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { getAutomation } from "@/lib/automation";
 import { journeyDeps } from "@/lib/journeys";
+import { forecasts } from "@/server/forecasts/service";
 import { openedMailState } from "@/server/mail/state";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
 import { jobCatalog, jobQueue } from "./queue";
@@ -75,6 +76,8 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   });
   await getAutomation().recover(orgId);
   await reportSchedules.recover(orgId);
+  // A forecast keeps the numbers of the moment its period ended.
+  await forecasts().freezeDue(ctx);
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);
     await pruneJobs(orgId);
