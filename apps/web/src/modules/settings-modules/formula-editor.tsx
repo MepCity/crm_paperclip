@@ -2,7 +2,7 @@
 
 import type { CustomizationField } from "@crm/core/customization";
 import { FORMULA_FUNCTIONS, FORMULA_RETURN_TYPES, formulaTypeOf } from "@crm/core/records";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { type DraftError, type FieldDraft, formulaDecimals, formulaError } from "./field-draft";
@@ -31,16 +31,22 @@ export function FormulaEditor({
   const area = useRef<HTMLTextAreaElement>(null);
   const [checked, setChecked] = useState<{ of: string; error: DraftError | null } | null>(null);
 
+  const caret = useRef<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once the inserted text is shown
+  useLayoutEffect(() => {
+    if (caret.current === null) return;
+    area.current?.focus();
+    area.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [draft.expression]);
+
   /** Puts text where the cursor is and leaves the cursor behind it. */
   const insert = (added: string) => {
     const at = area.current?.selectionStart ?? draft.expression.length;
     const until = area.current?.selectionEnd ?? at;
+    caret.current = at + added.length;
     onChange({
       expression: draft.expression.slice(0, at) + added + draft.expression.slice(until),
-    });
-    requestAnimationFrame(() => {
-      area.current?.focus();
-      area.current?.setSelectionRange(at + added.length, at + added.length);
     });
   };
   const picker = (label: string, options: readonly { value: string; label: string }[]) => (
