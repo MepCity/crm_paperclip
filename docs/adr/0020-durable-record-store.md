@@ -72,6 +72,9 @@ tags, history, the recycle bin and attachment metadata.
 - Several processes can write safely, but each conflict loads the organization again, and a
   process does not see another one's writes until its own next write. Plan for one process.
 - Every organization in use is held in memory completely, and loading time grows with it.
+- A list, count or search evaluates the whole module (about 0.1 s for 50,000 leads). A record
+  service keeps its last scans until the next commit, so walking the pages of a list within one
+  request is one scan; separate requests scan again.
 - One writer at a time per organization. An import blocks other saves of that organization, and
   its computation occupies the process: about 5 s for 4,000 rows.
 - Every observed write costs a second commit, and other writes of the organization wait while its
