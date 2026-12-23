@@ -1,9 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { errorText, ValidationError } from "../errors";
 import type { Criteria, ListView } from "../records/contract";
+import { criteriaRows } from "../records/criteria-pattern";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
+import { ruleFields } from "../records/validation-rules";
 import { ADDABLE_FIELD_TYPES, DECIMAL_TYPES, DEFAULTLESS_TYPES, UNIQUE_TYPES } from "./field-types";
 import { type RefusalKey, refusal, refusalText } from "./refusals";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
@@ -76,6 +78,74 @@ export function viewWithApiNames(
     sort: view.sort ? { ...view.sort, field: apiName(view.sort.field) } : null,
     criteria: view.criteria ? translateCriteria(view.criteria) : null,
   };
+}
+
+/** The same criteria with every field renamed, between stable ids and API names. */
+export function renameCriteria(criteria: Criteria, name: (field: string) => string): Criteria {
+  return "group" in criteria
+    ? { ...criteria, group: criteria.group.map((child) => renameCriteria(child, name)) }
+    : { ...criteria, field: name(criteria.field) };
+}
+
+/** Fields of these types cannot decide a rule: there is nothing to compare. */
+const unruled = (field: CustomizationField | undefined): boolean =>
+  !field || field.apiName === "Tag" || UNRULED_TYPES.has(field.dataType);
+const UNRULED_TYPES: ReadonlySet<string> = new Set([
+  "subform",
+  "profileimage",
+  "ALARM",
+  "RRULE",
+  "multireminder",
+  "multi_module_lookup",
+]);
+
+export const MAX_RULES = 50;
+export const MAX_RULE_CONDITIONS = 25;
+
+/** Checks the condition of a rule against the active fields, by id. */
+export function assertRuleCriteria(
+  criteria: Criteria,
+  active: ReadonlyMap<string, CustomizationField>,
+): void {
+  const leaves = criteriaRows(criteria);
+  if (leaves.length > MAX_RULE_CONDITIONS)
+    throw refusal("criteria", "Too many conditions.", "ruleConditionLimit", {
+      max: String(MAX_RULE_CONDITIONS),
+    });
+  for (const leaf of leaves) {
+    if (unruled(active.get(leaf.field)))
+      throw refusal("criteria", `Unusable field: ${leaf.field}.`, "ruleField");
+  }
+  const byName = new Map([...active.values()].map((field) => [field.apiName, field]));
+  try {
+    validateCriteria(
+      renameCriteria(criteria, (id) => active.get(id)?.apiName ?? id),
+      byName,
+    );
+  } catch {
+    throw refusal("criteria", "Unknown comparator or value.", "ruleConditions");
+  }
+}
+
+function assertValidationRules(
+  rules: CustomizationSnapshot["validationRules"] = [],
+  active: ReadonlyMap<string, CustomizationField>,
+  known: readonly CustomizationField[],
+): void {
+  unique(
+    rules.map((rule) => rule.id),
+    "rule identity",
+  );
+  if (rules.length > MAX_RULES)
+    throw refusal("customization", "Too many rules.", "ruleLimit", { max: String(MAX_RULES) });
+  for (const rule of rules) {
+    if (ruleFields(rule).some((id) => !active.has(id) && known.some((field) => field.id === id)))
+      throw refusal("customization", "Used by a validation rule.", "usedByValidationRule", {
+        field: known.find((field) => field.id === rule.field)?.label ?? "",
+      });
+    if (unruled(active.get(rule.field))) throw refusal("field", "Unusable field.", "ruleField");
+    assertRuleCriteria(rule.criteria, active);
+  }
 }
 
 function assertDefault(field: CustomizationField): void {
@@ -290,6 +360,7 @@ export function resolveEffectiveModule(
     unique(view.columns, "view column");
     viewWithApiNames({ fields, externalCriteriaFields: baseline.externalCriteriaFields }, view);
   }
+  assertValidationRules(overlay.validationRules, active, allFields);
   const capabilities = Object.fromEntries(
     Object.entries(baseline.capabilities).map(([key, enabled]) => [
       key,
@@ -308,6 +379,7 @@ export function resolveEffectiveModule(
     views,
     externalCriteriaFields: baseline.externalCriteriaFields,
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
+    validationRules: overlay.validationRules ?? [],
     capabilities,
   });
 }

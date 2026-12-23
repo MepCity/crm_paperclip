@@ -49,9 +49,18 @@ export type WireModule = {
   plural_label: string;
   business_card_fields: readonly { api_name: string }[];
 };
+export type WireValidationRule = {
+  id: string;
+  field: { api_name: string };
+  criteria: WireCriteria;
+  alert_message: string;
+  executes_on: import("@crm/core/records").RuleOccasion;
+};
 export type WireLayout = {
   id: string;
   default: true;
+  /** The active rules of the module, for the forms; absent without any. */
+  validation_rules?: readonly WireValidationRule[];
   sections: readonly {
     display_label: string;
     column_count: number;

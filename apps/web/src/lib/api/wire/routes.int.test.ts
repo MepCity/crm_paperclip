@@ -25,6 +25,10 @@ const handlers = [
     operations.viewShareSubjects,
     () => import("@/app/crm/v9/settings/custom_views/share_subjects/route"),
   ],
+  [operations.validationRules, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
+  [operations.createValidationRule, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
+  [operations.patchValidationRule, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
+  [operations.deleteValidationRule, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
   [operations.patchConversion, () => import("@/app/crm/v2.2/settings/conversion_mapping/route")],
   [operations.search, () => import("@/app/crm/v2.2/actions/search/route")],
   [

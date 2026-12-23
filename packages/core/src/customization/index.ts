@@ -20,5 +20,7 @@ export type {
   FieldProperty,
   LayoutDefinition,
   ModuleBaseline,
+  RuleStamp,
   SavedViewDefinition,
+  ValidationRuleDefinition,
 } from "./types";

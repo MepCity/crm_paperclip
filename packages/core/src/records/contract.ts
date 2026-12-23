@@ -3,6 +3,7 @@ import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views"
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { ProductPriceBooks } from "./price-books";
 import type { TaxDefinition } from "./tax";
+import type { ValidationRule } from "./validation-rules";
 
 export type ModuleApiName = string;
 /** Opaque; callers never parse or construct record identifiers. */
@@ -148,6 +149,8 @@ export interface ModuleMetadata {
   businessCardFields: readonly string[];
   fields: readonly FieldDefinition[];
   layout: readonly LayoutSection[];
+  /** Active rules only; absent without any. */
+  validationRules?: readonly ValidationRule[];
 }
 
 /** One atomic, organization-bound settings read; record engine integration is separate. */

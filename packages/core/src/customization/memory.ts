@@ -273,6 +273,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       ...(patch.conversionMapping !== undefined
         ? { conversionMapping: patch.conversionMapping }
         : {}),
+      ...(patch.validationRules !== undefined ? { validationRules: patch.validationRules } : {}),
     };
     const effective = resolveEffectiveModule(baseline, candidate);
     this.publicationGuard?.(orgId, module, this.readEffectiveSync(orgId, module), effective);

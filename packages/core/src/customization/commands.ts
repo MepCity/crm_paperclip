@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { ADDABLE_FIELD_TYPES } from "./field-types";
-import { conversionMappingSchema, fieldSchema, layoutSchema, propertiesSchema } from "./schema";
+import {
+  conversionMappingSchema,
+  fieldSchema,
+  layoutSchema,
+  propertiesSchema,
+  validationRuleSchema,
+} from "./schema";
 
 const id = z.string().min(1);
 /** What the field dialog lets anyone type; stored built-in definitions are not bound by it. */
@@ -58,6 +64,24 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("layout.patch"), layout: layoutSchema }),
   z.strictObject({ type: z.literal("conversion.patch"), mapping: conversionMappingSchema }),
+  z.strictObject({
+    type: z.literal("validationRule.save"),
+    /** Absent for a new rule. */
+    ruleId: id.optional(),
+    rule: validationRuleSchema.pick({
+      field: true,
+      criteria: true,
+      message: true,
+      executesOn: true,
+      active: true,
+    }),
+  }),
+  z.strictObject({
+    type: z.literal("validationRule.activate"),
+    ruleId: id,
+    active: z.boolean(),
+  }),
+  z.strictObject({ type: z.literal("validationRule.delete"), ruleId: id }),
 ]);
 export const customizationRequestSchema = z.strictObject({
   expectedRevision: z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/),

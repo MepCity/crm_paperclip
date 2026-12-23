@@ -74,7 +74,7 @@ function IssueTable({
             <TableRow key={keyOf(r)}>
               <TableCell>{r.row}</TableCell>
               <TableCell>{r.field ?? ""}</TableCell>
-              <TableCell>{codeMessage(r.code, t) ?? r.code ?? ""}</TableCell>
+              <TableCell>{r.message ?? codeMessage(r.code, t) ?? r.code ?? ""}</TableCell>
             </TableRow>
           ))}
         </TableBody>

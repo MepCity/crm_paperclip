@@ -17,6 +17,7 @@ import type {
   PicklistColor,
   RecordData,
   RecordInput,
+  ValidationRule,
   ViewAccess,
 } from "@crm/core/records";
 import {
@@ -45,6 +46,7 @@ import type {
   WireMember,
   WireModule,
   WireRecord,
+  WireValidationRule,
   WireValue,
   WireView,
   WireViewSummary,
@@ -377,8 +379,25 @@ export function encodeLayout(metadata: ModuleMetadata & { layoutId?: string }): 
         return encodeField(field);
       }),
     })),
+    ...(metadata.validationRules?.length
+      ? { validation_rules: metadata.validationRules.map(encodeValidationRule) }
+      : {}),
   };
 }
+const encodeValidationRule = (rule: ValidationRule): WireValidationRule => ({
+  id: rule.id,
+  field: { api_name: rule.field },
+  criteria: encodeCriteria(rule.criteria),
+  alert_message: rule.message,
+  executes_on: rule.executesOn,
+});
+const decodeValidationRule = (rule: WireValidationRule): ValidationRule => ({
+  id: rule.id,
+  field: rule.field.api_name,
+  criteria: decodeCriteria(rule.criteria),
+  message: rule.alert_message,
+  executesOn: rule.executes_on,
+});
 export function decodeModule(
   module: WireModule,
   fields: readonly WireField[],
@@ -402,6 +421,9 @@ export function decodeModule(
         .map((field) => field.api_name)
         .filter((name) => fields.some((field) => field.api_name === name)),
     })),
+    ...(layout.validation_rules?.length
+      ? { validationRules: layout.validation_rules.map(decodeValidationRule) }
+      : {}),
   };
 }
 const criteriaUnits = new Set(["days", "weeks", "months"]);

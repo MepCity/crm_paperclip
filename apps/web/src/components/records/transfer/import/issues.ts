@@ -56,7 +56,7 @@ export function issuesCsv(job: ImportJob, t: Translate): string {
       String(row.row),
       t(OUTCOME_LABELS[row.outcome]),
       row.field ?? "",
-      codeMessage(row.code, t) ?? row.code ?? "",
+      row.message ?? codeMessage(row.code, t) ?? row.code ?? "",
     ]
       .map(csvCell)
       .join(","),

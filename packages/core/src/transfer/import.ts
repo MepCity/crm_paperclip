@@ -704,6 +704,8 @@ export async function importRows(
           if (
             !(error instanceof ValidationError) ||
             error.reason === "mandatory" ||
+            // A rule refuses the whole row: without the value the record might say something else.
+            error.reason === "rule" ||
             attempt >= 5 ||
             !bad.length ||
             !bad.every((name) => name in values && droppable(name))
@@ -746,7 +748,9 @@ export async function importRows(
           : error instanceof ValidationError
             ? error.reason === "mandatory"
               ? "required_missing"
-              : "invalid_value"
+              : error.reason === "rule"
+                ? "validation_rule"
+                : "invalid_value"
             : error.code === "forbidden"
               ? "permission_denied"
               : error.code === "not_found"
@@ -757,7 +761,13 @@ export async function importRows(
                     ? "schema_stale"
                     : "invalid_value";
       job.counts.errors++;
-      job.rows.push({ row: index + 2, outcome: "error", code, ...(field ? { field } : {}) });
+      job.rows.push({
+        row: index + 2,
+        outcome: "error",
+        code,
+        ...(field ? { field } : {}),
+        ...(code === "validation_rule" ? { message: (error as Error).message } : {}),
+      });
     }
   }
   const successes = job.counts.created + job.counts.updated;

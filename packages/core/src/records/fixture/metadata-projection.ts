@@ -7,10 +7,14 @@ import {
   type CustomizationStorage,
   InMemoryCustomizationAdapter,
 } from "../../customization/memory";
-import { viewWithApiNames } from "../../customization/resolver";
-import type { CustomizationPort, ModuleBaseline } from "../../customization/types";
+import { renameCriteria, viewWithApiNames } from "../../customization/resolver";
+import type {
+  CustomizationPort,
+  EffectiveModuleDefinition,
+  ModuleBaseline,
+} from "../../customization/types";
 import { errorText, NotFoundError } from "../../errors";
-import type { Criteria, ModuleReadProjection } from "../contract";
+import type { Criteria, ModuleMetadata, ModuleReadProjection } from "../contract";
 import { isSystemFieldId } from "../currencies";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { viewUsesField } from "./custom-views";
@@ -207,6 +211,28 @@ export function fixtureCustomizationPort(): InMemoryCustomizationAdapter {
   return fixtureSchemaCoordinator().metadata;
 }
 
+/** The active rules of a module as its records use them, by API name; nothing when it has none. */
+export function activeRules(
+  effective: Pick<EffectiveModuleDefinition, "fields" | "validationRules">,
+): Pick<ModuleMetadata, "validationRules"> {
+  const names = new Map(effective.fields.map((field) => [field.id, field.apiName]));
+  const name = (id: string) => names.get(id) ?? id;
+  const validationRules = effective.validationRules.flatMap((rule) =>
+    rule.active
+      ? [
+          {
+            id: rule.id,
+            field: name(rule.field),
+            criteria: renameCriteria(rule.criteria, name),
+            message: rule.message,
+            executesOn: rule.executesOn,
+          },
+        ]
+      : [],
+  );
+  return validationRules.length ? { validationRules } : {};
+}
+
 export async function readFixtureModuleProjection(
   orgId: string,
   module: string,
@@ -254,6 +280,7 @@ export async function readFixtureModuleProjection(
             fields: section.fields.map(apiName),
           })),
       views: effective.views.map((view) => viewWithApiNames(effective, view)),
+      ...activeRules(effective),
     };
   } catch (cause) {
     // Invalid stored customization is a server failure, never client validation.
