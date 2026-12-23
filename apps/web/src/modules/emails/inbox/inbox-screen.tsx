@@ -268,7 +268,9 @@ export function InboxScreen({
                         className={`w-full flex-col items-stretch whitespace-normal! rounded-none p-4 text-left ${selected?.id === conversation.id ? "bg-primary-subtle!" : ""} ${conversation.unread ? "font-semibold" : "font-normal!"}`}
                       >
                         <span className="flex items-start justify-between gap-2">
-                          <span className="truncate">{latest.from.name}</span>
+                          <span className="truncate">
+                            {latest.from.name || latest.from.address}
+                          </span>
                           {conversation.unread && (
                             <span className="text-xs text-primary">
                               {t("modules.emails.unread")}
