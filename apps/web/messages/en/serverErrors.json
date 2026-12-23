@@ -87,6 +87,7 @@
     "durationFormat": "Enter a duration in mm:ss format.",
     "httpUrl": "Enter an HTTP or HTTPS URL.",
     "positivePaging": "Choose positive integer paging values.",
+    "selfConnection": "A record cannot be connected to itself.",
     "unknownSort": "Unknown sort field or order.",
     "invalidCursor": "Invalid cursor.",
     "knownFields": "Choose known field API names.",

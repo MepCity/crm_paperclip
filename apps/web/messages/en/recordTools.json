@@ -77,5 +77,45 @@
     "cardStale": "Somebody changed the layout in the meantime. Check the fields and save again.",
     "reviewEmpty": "This record has not been through a review process.",
     "reviewFailed": "The review history could not be loaded. Please try again."
+  },
+  "lists": {
+    "resizeColumn": "Width of the column {column}",
+    "resizeHelp": "Drag to change the width; double-click for the default width",
+    "activityDue": "{activity} – {state}",
+    "overdue": "overdue",
+    "today": "today",
+    "upcoming": "upcoming"
+  },
+  "timeline": {
+    "upcoming": "Upcoming automated actions",
+    "showUpcoming": "Show Upcoming Automated Actions",
+    "hideUpcoming": "Hide Upcoming Automated Actions",
+    "upcomingEmpty": "No automated action is waiting for this record.",
+    "upcomingFailed": "The upcoming actions could not be loaded. Please try again.",
+    "byRule": "Workflow rule: {rule}"
+  },
+  "activities": {
+    "view": "View",
+    "chronological": "Chronological View",
+    "tab": "Tab View",
+    "customize": "Customize {list}",
+    "limit": "Add up to {max} fields to each kind of activity. The subject, the date and the owner are always shown.",
+    "kinds": "Kinds of activities",
+    "note": "Only you see this choice; it applies to the records of every module.",
+    "subject": "Subject",
+    "date": "Date"
+  },
+  "connected": {
+    "modules": "Configured Modules",
+    "search": "Search modules",
+    "noModule": "No module matches your search.",
+    "pick": "Connect {module}",
+    "name": "Record Name",
+    "module": "Module",
+    "owner": "Record Owner",
+    "date": "Connected On",
+    "by": "Connected By",
+    "byHand": "Added by hand",
+    "byWorkflow": "Workflow: {name}"
   }
 }

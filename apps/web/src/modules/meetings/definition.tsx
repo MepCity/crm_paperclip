@@ -64,7 +64,6 @@ export const meetingsScreenDefinition: ModuleScreenDefinition = {
       modules: MEETINGS_TIMELINE_MODULE_OPTIONS,
       sources: MEETINGS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeMeetingsEventKind,
-      upcomingAutomatedActions: { label: english.work.labels.upcomingActions, laterModule: "M11" },
     },
   },
 };

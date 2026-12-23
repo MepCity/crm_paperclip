@@ -316,7 +316,6 @@ export interface ModuleScreenDefinition {
       modules: readonly TimelineFilterOption[];
       sources: readonly TimelineFilterOption[];
       normalizeEventKind: (kind: string) => string;
-      upcomingAutomatedActions?: { label: string; laterModule: ModuleKey };
     };
     relatedLists?: readonly RelatedListDefinition[];
     linkedContactSummary?: boolean;

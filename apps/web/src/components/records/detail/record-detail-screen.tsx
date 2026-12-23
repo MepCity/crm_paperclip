@@ -29,13 +29,13 @@ import { SegmentCard } from "@/components/records/detail/segment-card";
 import { businessCardFields } from "@/components/records/detail/setup/custom-card";
 import { useRecordSetup } from "@/components/records/detail/setup/use-record-setup";
 import { TimelineSurface } from "@/components/records/detail/timeline";
-import { useLinkCounts } from "@/components/records/links/use-record-links";
+import { useConnections, useLinkCounts } from "@/components/records/links/use-record-links";
 import {
   LockRecordDialog,
   RecordLockNotice,
   useRecordLock,
 } from "@/components/records/locking/record-lock";
-import { supportsRecordPrint } from "@/components/records/print/print-modules";
+import { supportsPrint } from "@/components/records/print/print-modules";
 import {
   type SeriesScope,
   SeriesScopeDialog,
@@ -362,6 +362,7 @@ export function RecordDetailScreen({
     recordId,
     rawRelatedLists.flatMap(({ linkedList, linkedModule }) => linkedList ?? linkedModule ?? []),
   );
+  const connectedCount = useConnections(moduleApiName, recordId, 1).data?.total;
   const usedLists = useUsedLists(
     moduleApiName,
     recordId,
@@ -391,11 +392,13 @@ export function RecordDetailScreen({
         railAction,
         ...(item.linkedModule
           ? { countBadge: linkCounts[item.linkedList ?? item.linkedModule] || undefined }
-          : {}),
+          : item.id === "connected-records"
+            ? { countBadge: connectedCount || undefined }
+            : {}),
         title: item.typedTitle ? item.title : adapter.getRelatedListTitle(item.id, item.title),
       };
     });
-  }, [adapter, linkCounts, permissions, rawRelatedLists, usedKey]);
+  }, [adapter, connectedCount, linkCounts, permissions, rawRelatedLists, usedKey]);
   const hasRelatedLists = relatedLists.length > 0;
   const [listLayout, setListLayout] = useRelatedListLayout(moduleApiName);
   const [organizeOpen, setOrganizeOpen] = useState(false);
@@ -640,7 +643,7 @@ export function RecordDetailScreen({
           onFindMergeDuplicates: () => router.push(paths.merge(orgSlug, definition.tab, recordId)),
         }
       : {}),
-    ...(supportsRecordPrint(moduleApiName)
+    ...(supportsPrint(moduleApiName)
       ? {
           onPrintPreview: () =>
             router.push(moduleRecordPrintPath(orgSlug, definition.tab, recordId)),
@@ -900,7 +903,6 @@ export function RecordDetailScreen({
           ]}
           applyLabel={t("records.filter.apply")}
           onApply={() => {}}
-          upcomingAutomatedActions={rules.timeline.upcomingAutomatedActions}
         />
       )}
     </TimelineSurface>

@@ -106,6 +106,14 @@ export const rulesOnlyOrigin = (options: { userId?: string; processId?: string }
   ...(options.processId ? { path: [`${DECISION}${options.processId}`] } : {}),
 });
 
+/** What rules will do with a record by themselves, unless it changes before. */
+export interface UpcomingRun {
+  id: string;
+  ruleName: string;
+  dueAt: string;
+  actions: RunAction["action"]["kind"][];
+}
+
 /** Takes over the actions of stored runs; undefined does them at once. */
 type Start = ((work: () => Promise<void>) => void) | undefined;
 
@@ -565,7 +573,10 @@ export class AutomationEngine {
     return new Date(shift(base, amount, scheduled.unit, zone, workDays));
   }
 
-  private async openRuns(orgId: string, event: RecordWriteEvent): Promise<StoredRun[]> {
+  private async openRuns(
+    orgId: string,
+    event: Pick<RecordWriteEvent, "module" | "record">,
+  ): Promise<StoredRun[]> {
     return automationTx(orgId, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT * FROM automation_runs
@@ -573,6 +584,62 @@ export class AutomationEngine {
             AND module = ${event.module} AND record_id = ${event.record.id}`),
       ).map(runRow),
     );
+  }
+
+  /**
+   * The scheduled actions that wait for this record and the next day of each date rule, soonest
+   * first. Left out is what would do nothing as the record is now, by the checks made when due.
+   */
+  async upcoming(orgId: string, module: string, recordId: string): Promise<UpcomingRun[]> {
+    const rules = await this.rules(orgId, sql`module = ${module}`);
+    if (!rules.length) return [];
+    const records = this.options.records(systemOrgContext(orgId, rules[0]?.updatedBy ?? ""), null);
+    const record = await gone(records.get(module, recordId));
+    if (!record) return [];
+    const { fields } = await records.getModule(module);
+    const kinds = async (items: readonly ActionItem[]) =>
+      (await automationTx(orgId, (tx) => resolveActions(tx, orgId, items))).map(
+        ({ action }) => action.kind,
+      );
+    const upcoming: UpcomingRun[] = [];
+    for (const run of await this.openRuns(orgId, { module, record })) {
+      const rule = rules.find(({ id }) => id === run.ruleId);
+      const waits = rule?.branches[run.branch]?.scheduled.some(({ id }) => id === run.scheduledId);
+      if (
+        rule &&
+        waits &&
+        run.dueAt &&
+        (await this.matchingBranch(orgId, rule, record, fields, run.actorUserId)) === run.branch
+      )
+        upcoming.push({
+          id: run.id,
+          ruleName: rule.name,
+          dueAt: run.dueAt,
+          actions: run.actions.map(({ action }) => action.kind),
+        });
+    }
+    const zone = await this.zone(orgId);
+    for (const rule of rules) {
+      if (rule.trigger.kind !== "date") continue;
+      const due = nextDateRun(
+        rule.trigger,
+        record.fields[rule.trigger.field],
+        this.now().getTime(),
+        zone,
+        await this.workDays(orgId, rule.trigger.unit),
+      );
+      if (due === null) continue;
+      const branch = await this.matchingBranch(orgId, rule, record, fields, rule.updatedBy);
+      const actions = rule.branches[branch]?.actions ?? [];
+      if (actions.length)
+        upcoming.push({
+          id: `${rule.id}:${due}`,
+          ruleName: rule.name,
+          dueAt: new Date(due).toISOString(),
+          actions: await kinds(actions),
+        });
+    }
+    return upcoming.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
   }
 
   private async timingOf(orgId: string, run: StoredRun): Promise<ScheduledActions | null> {

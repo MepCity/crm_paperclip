@@ -159,7 +159,7 @@ assigned to M2 moved to "Module 2 — Contacts".
 | Print Preview and Print View | M6 | `leads.md` › Actions |
 | Notifications in the top bar | M12 | `app-shell.md` › Actions |
 | User menu in the top bar | M1 for sign-out through our own account screens; the reference menu's options are unobserved | `app-shell.md` › Actions |
-| Connected Records card | Unresolved: its use in our organization is unknown | `record-detail.md` › Related-list structure and use |
+| Connected Records card | Done: "Add New" connects a record to records of any of 13 modules; it is shown on both and also lists members of connected workflows. The columns are our choice | `record-detail.md` › Related-list structure and use |
 | Recycle Bin: deleted records are kept 60 days, can be restored, and are removed for good only by an administrator | M6, with the other data administration tools; keeping deleted records is decided in ADR 0002 | `leads-write-behaviour.md` › A1 |
 | Mass Update, Mass Transfer and Mass Delete tool pages with a criteria step (list Actions menu) | M11, with view criteria editing | `leads-write-behaviour.md` › A4–A6 |
 | Filter panel: owner operators by role and by group; date operators by fiscal year and fiscal quarter | Fiscal operators done, from Company Details › Fiscal Year. Role and group operators unresolved | `list-views.md` › Filter operators by field type |
@@ -261,7 +261,7 @@ remain authoritative.
 
 Share (M11) and Print Preview (M6) are later-module controls in More Options (Module
 1 gate assignment). Find and Merge Duplicates opens the shared merge flow (MEP-352).
-Connected Records (`?`) uses `laterModule="P3"`. Lower Contact Information field order
+Connected Records is live (see above). Lower Contact Information field order
 follows layout metadata (interim rule).
 
 ### Find and Merge Duplicates (record detail) — done; QA MEP-355 (MEP-352)
@@ -1144,7 +1144,7 @@ Later-module controls: CF-01, CF-22, CF-23, CF-24 (M11 `laterModule`).
 - GK-5 Leads and Contacts cards (campaign membership, Member Status, Email, Phone): implemented by provisional rule; closing QA 2/2 verified populated cards and their left-to-right headings (MEP-853).
 - GK-6 Deals card (Campaign Source matching deals, Accounts Deals card behaviour): implemented by provisional rule; closing QA 2/2 verified the populated card and record navigation (MEP-853).
 - GK-7 Child Campaigns card (Parent Campaign matching campaigns, standard columns): implemented by provisional rule; closing QA 2/2 verified the populated card (MEP-853).
-- GK-8 Notes, Attachments, open/closed activities, Checklists, Connected Records (Accounts counterparts and laterModule): implemented by provisional rule; closing QA 2/2 verified the Notes flow and related-card order (MEP-853).
+- GK-8 Notes, Attachments, open/closed activities, Checklists (Accounts counterparts and laterModule), Connected Records (live): implemented by provisional rule; closing QA 2/2 verified the Notes flow and related-card order (MEP-853).
 
 Closing QA 2/2 found that the populated Leads/Contacts cards still render the
 phone Call action with `data-later-module="M5"`; clicking it opens no call flow.
@@ -1229,8 +1229,8 @@ our own and is an **interim rule** listed as an open question at the Module 6 ga
 
 | Item | Status |
 | --- | --- |
-| Record Print Preview (PS-03) — Leads, Contacts, Accounts, Deals: More Options → Print Preview opens `.../tab/<module>/<recordId>/print` in the same tab | Done (interim layout: title + module, Print, Close; sections in detail order, label–value in two columns) |
-| List Print Default view (PS-17/18) — Leads, Contacts, Accounts: Actions → Print View → Print Default view opens `.../tab/<module>/print?viewId=` with the current view's records (current filter and sort, one page) as a table | Done (interim layout) |
+| Record Print Preview (PS-03) — every module: More Options → Print Preview opens `.../tab/<module>/<recordId>/print` in the same tab | Done (interim layout: title + module, Print, Close; sections in detail order, label–value in two columns) |
+| List Print Default view (PS-17/18) — every module but Deals; without a submenu Print View opens the page directly: Actions → Print View → Print Default view opens `.../tab/<module>/print?viewId=` with the current view's records (current filter and sort, one page) as a table | Done (interim layout) |
 | Deals list Print View | Not added (not observed in the reference) |
 | Print Using Canvas (PS-19), Print Mailing Labels | Unchanged (later-module placeholders) |
 | Tasks, Meetings, Calls, Campaigns Print entries | Unchanged (Module 5 / Campaigns) |
@@ -1285,9 +1285,8 @@ provisional. Closing QA compared it with the running Accounts detail pattern.
 **Closed:** real Attachments cards and Attach for Cases/Solutions by MEP-973
 (`c8494314`); Notes rail selection and Add composer by MEP-994 (`5e9a98b2`,
 merged through MEP-936). Cases activity bodies use the existing live parent
-activity flow. **Open / accepted scope exception:** Column View and Expand
-remain M5 and inert, explicitly excluded by the MEP-994 CTO decision;
-`LIVE_MODULE_KEYS` was not broadened. M11/P3/M10 detail placeholders remain inert.
+activity flow. Column View, Expand and Customize of the activity cards work on
+every module that has them, with the choice kept per person. M11/M10 detail placeholders remain inert.
 Evidence: both modules' related-list definitions, `notes-card-body.tsx`,
 `parent-activity-cards.tsx` and `cases-detail.spec.ts`.
 
@@ -1330,8 +1329,7 @@ both list configs, `inventory-manage-tags.spec.ts` and
 `inventory-selection-tags-filter.spec.ts`.
 **Open / gate-accepted question:** SL-13's Create chevron remains inert M6;
 its reference menu contents were not observed, and MEP-933 explicitly excluded
-it. Solutions Print View also remains open: no submenu is configured and
-`PRINT_LIST_MODULES` excludes Solutions; MEP-936 fixed Cases only.
+it. Solutions Print View opens the print page directly.
 
 ### Solutions create / edit form
 

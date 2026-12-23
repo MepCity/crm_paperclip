@@ -11,6 +11,7 @@ import {
 import {
   activityLists,
   attachmentsList,
+  connectedRecordsList,
   notesList,
   relatedRecordsList,
 } from "../inventory/related-lists";
@@ -67,6 +68,7 @@ export const salesOrdersScreenDefinition = (): ModuleScreenDefinition =>
     ],
     relatedLists: [
       notesList("Sales_Orders"),
+      connectedRecordsList("Sales_Orders", 1.2),
       attachmentsList("Sales_Orders", 2),
       relatedRecordsList("Invoices", "Sales_Order", 3),
       ...activityLists("Sales_Orders", 4),

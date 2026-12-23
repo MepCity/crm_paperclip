@@ -25,10 +25,6 @@ export function dealsDetailTexts(
       modules: buildLeadsTimelineModuleOptions(t),
       sources: buildLeadsTimelineSourceOptions(t),
       normalizeEventKind: normalizeDealsEventKind,
-      upcomingAutomatedActions: {
-        label: t("records.chrome.upcomingActions"),
-        laterModule: "M12",
-      },
     },
   };
 }

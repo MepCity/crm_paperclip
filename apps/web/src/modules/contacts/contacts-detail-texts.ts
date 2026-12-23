@@ -31,10 +31,6 @@ export function contactsDetailTexts(
       modules: buildLeadsTimelineModuleOptions(t),
       sources: buildLeadsTimelineSourceOptions(t),
       normalizeEventKind: normalizeContactsEventKind,
-      upcomingAutomatedActions: {
-        label: t("records.chrome.upcomingActions"),
-        laterModule: "M12",
-      },
     },
   };
 }

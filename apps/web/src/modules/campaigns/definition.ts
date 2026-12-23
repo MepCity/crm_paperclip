@@ -65,10 +65,6 @@ export const campaignsScreenDefinition: ModuleScreenDefinition = {
       modules: ACCOUNTS_TIMELINE_MODULE_OPTIONS,
       sources: ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
       normalizeEventKind: normalizeAccountsEventKind,
-      upcomingAutomatedActions: {
-        label: english.records.chrome.upcomingActions,
-        laterModule: "M12",
-      },
     },
   },
 };

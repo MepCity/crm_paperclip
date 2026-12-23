@@ -4,6 +4,7 @@ import { INVENTORY_OMITTED_FIELDS, inventoryScreenDefinition } from "../inventor
 import {
   activityLists,
   attachmentsList,
+  connectedRecordsList,
   notesList,
   relatedRecordsList,
 } from "../inventory/related-lists";
@@ -71,6 +72,7 @@ export const vendorsScreenDefinition = (): ModuleScreenDefinition =>
     businessCard: ["Phone", "Email", "Website", "Owner"],
     relatedLists: [
       notesList("Vendors"),
+      connectedRecordsList("Vendors", 1.2),
       attachmentsList("Vendors", 2),
       relatedRecordsList("Products", "Vendor_Name", 3),
       relatedRecordsList("Purchase_Orders", "Vendor_Name", 4),
