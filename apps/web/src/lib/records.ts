@@ -13,8 +13,8 @@ import type {
   RecordHistoryService,
   RecordLinkService,
   RecordReader,
-  RecordService,
   RecordScanner,
+  RecordService,
   RecordViewReader,
   TagService,
 } from "@crm/core/records";
