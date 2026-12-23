@@ -9,6 +9,7 @@ import { activeCurrencies } from "@/lib/records/record-format";
 import { FieldInput, type OwnerOption } from "../form/field-input";
 import { formPayload } from "../form/form-model";
 import { validateRecordForm } from "../form/form-validation";
+import { OwnerThresholdNotice } from "../form/owner-threshold-notice";
 import { useDayOnly } from "./all-day-context";
 import { useInlineEdit } from "./inline-edit-context";
 import "./inline-field-editor.css";
@@ -167,6 +168,15 @@ export function InlineFieldEditor({
           dateOnly={dateOnly}
           lookupOwnerNames={effectiveOwnerNames}
         />
+        {field.dataType === "ownerlookup" && inline?.module && (
+          <OwnerThresholdNotice
+            module={inline.module}
+            recordId={inline.recordId}
+            ownerId={typeof draft === "string" ? draft : null}
+            currentOwnerId={typeof value === "string" ? value : null}
+            users={users}
+          />
+        )}
       </div>
       <div className="detail-inline-actions">
         <button

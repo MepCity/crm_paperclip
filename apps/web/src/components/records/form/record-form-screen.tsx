@@ -85,6 +85,7 @@ import { FormRow, type FormRowColumn } from "./form-row";
 import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
 import { FormSection } from "./form-section";
 import { validateRanges, validateRecordForm } from "./form-validation";
+import { OwnerThresholdNotice } from "./owner-threshold-notice";
 import { PriceRangesField, priceRangeErrors } from "./price-ranges-field";
 import { RECORD_FORM_COPY } from "./record-form-copy";
 import {
@@ -1058,6 +1059,19 @@ function LoadedRecordForm({
           }
         />
       );
+      if (field.apiName === rules.owner)
+        input = (
+          <div>
+            {input}
+            <OwnerThresholdNotice
+              module={config.module}
+              recordId={intent === "edit" ? sourceRecord?.id : undefined}
+              ownerId={textValue(values[rules.owner]) || null}
+              currentOwnerId={intent === "edit" ? textValue(baseline[rules.owner]) : null}
+              users={users}
+            />
+          </div>
+        );
     }
     return (
       <div
