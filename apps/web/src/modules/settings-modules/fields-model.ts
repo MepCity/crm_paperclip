@@ -141,6 +141,8 @@ export const TYPE_LABELS: Record<FieldDataType, string> = {
   subform: "Subform",
   multiselectpicklist: "Multi-select Pick List",
   multiselectlookup: "Multi-Select Lookup",
+  imageupload: "Image Upload",
+  fileupload: "File Upload",
 };
 
 export function fieldRowsFromMetadata(meta: ModuleMetadata): FieldRow[] {

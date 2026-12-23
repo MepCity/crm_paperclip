@@ -218,6 +218,7 @@ const encodeSubform = (subform: SubformFormat): WireSubform => ({
     ...(column.percent ? { percent: true as const } : {}),
     ...(column.tooltip ? { tooltip: column.tooltip } : {}),
     ...(column.lookup ? { lookup: { module: { api_name: column.lookup.module } } } : {}),
+    ...(column.upload ? { upload: { max_files: column.upload.maxFiles } } : {}),
     ...(column.formula
       ? { formula: { expression: column.formula.expression, blank: column.formula.blank } }
       : {}),
@@ -250,6 +251,7 @@ const decodeSubform = (subform: WireSubform): SubformFormat => ({
     ...(column.percent ? { percent: true as const } : {}),
     ...(column.tooltip ? { tooltip: column.tooltip } : {}),
     ...(column.lookup ? { lookup: { module: column.lookup.module.api_name } } : {}),
+    ...(column.upload ? { upload: { maxFiles: column.upload.max_files } } : {}),
     ...(column.formula ? { formula: { ...column.formula } } : {}),
     ...(column.pick_list_values
       ? {
@@ -330,6 +332,7 @@ export function encodeField(
         }
       : {}),
     ...(field.subform ? { subform: encodeSubform(field.subform) } : {}),
+    ...(field.upload ? { upload: { max_files: field.upload.maxFiles } } : {}),
     ...(field.radio ? { radio: { ...field.radio } } : {}),
     ...(field.decimalPlaces === undefined ? {} : { decimal_place: field.decimalPlaces }),
     ...(field.picklist === undefined
@@ -463,6 +466,7 @@ export function decodeField(field: WireField): FieldDefinition {
         }
       : {}),
     ...(field.subform ? { subform: decodeSubform(field.subform) } : {}),
+    ...(field.upload ? { upload: { maxFiles: field.upload.max_files } } : {}),
     ...(field.radio ? { radio: { style: field.radio.style, show: field.radio.show } } : {}),
     ...(field.decimal_place === undefined ? {} : { decimalPlaces: field.decimal_place }),
     ...(field.pick_list_values === undefined

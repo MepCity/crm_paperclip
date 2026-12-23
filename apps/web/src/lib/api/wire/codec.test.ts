@@ -860,8 +860,16 @@ describe("named reference wire contract", () => {
             ...{ apiName: "Twice", label: "Twice", dataType: "double" },
             formula: { expression: "2", blank: "zero" },
           },
+          {
+            ...{ apiName: "Receipt", label: "Receipt", dataType: "fileupload" },
+            upload: { maxFiles: 5 },
+          },
         ],
       },
+    };
+    const photos: FieldDefinition = {
+      ...{ ...base, apiName: "Photos", label: "Photos", dataType: "imageupload" },
+      ...{ acceptsJsonArray: true, upload: { maxFiles: 3 } },
     };
     const fixed: FieldDefinition = {
       ...{ ...base, apiName: "Plan", label: "Plan", dataType: "subform", acceptsJsonArray: true },
@@ -881,7 +889,7 @@ describe("named reference wire contract", () => {
         aggregate: "Twice",
       },
     };
-    for (const definition of [work, fixed, total])
+    for (const definition of [work, photos, fixed, total])
       expect(decodeField(json(encodeField(definition)))).toEqual(definition);
   });
 

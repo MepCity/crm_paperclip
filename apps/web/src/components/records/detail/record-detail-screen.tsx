@@ -92,6 +92,7 @@ import type {
   ModuleScreenDefinition,
   RelatedListDefinition,
 } from "@/modules/types";
+import { RecordFilesProvider } from "../files/record-files-context";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
 import { InlineEditProvider } from "./inline-edit-context";
 import { ACTIVITY_PARENT_MODULES, RecordCallProvider } from "./record-call-context";
@@ -567,97 +568,99 @@ export function RecordDetailScreen({
   // Accounts and Contacts draw the update label in the tab row instead (AD-35 / D-35).
   const lastUpdateInTabRow = rules.lastUpdatePlacement === "tab-row";
   const overview = (
-    <NumericDatesProvider value={NUMERIC_DATE_MODULES.has(moduleApiName)}>
-      <AllDayProvider value={record.fields.All_day === true}>
-        <RecordCallProvider
-          value={
-            ACTIVITY_PARENT_MODULES.includes(moduleApiName)
-              ? () =>
-                  openActivityCreate(
-                    orgSlug,
-                    "Calls",
-                    moduleApiName,
-                    record,
-                    (path) => router.push(path),
-                    paths.record(orgSlug, definition.tab, recordId),
-                  )
-              : null
-          }
-        >
-          {approval ? <RecordApprovalNotice approval={approval} /> : null}
-          {blueprint ? (
-            <BlueprintStrip
-              orgSlug={orgSlug}
-              module={moduleApiName}
-              recordId={recordId}
-              status={blueprint}
-              onMoved={() => setStatusOverride(undefined)}
-            />
-          ) : null}
-          {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
-          {statusField && StatusSection ? (
-            <StatusSection
-              module={moduleApiName}
-              recordId={recordId}
-              field={statusField}
-              value={displayStatus}
-              onValueChange={setStatusOverride}
-              readOnly={!canChange(statusField) || blueprint?.field === statusField.apiName}
-            />
-          ) : null}
-          <InlineEditProvider
-            key={recordId}
-            eligible={(field) =>
-              canEdit &&
-              !field.readOnly &&
-              field.apiName !== blueprint?.field &&
-              rules.inlineEditable(field)
+    <RecordFilesProvider module={moduleApiName} recordId={record.id}>
+      <NumericDatesProvider value={NUMERIC_DATE_MODULES.has(moduleApiName)}>
+        <AllDayProvider value={record.fields.All_day === true}>
+          <RecordCallProvider
+            value={
+              ACTIVITY_PARENT_MODULES.includes(moduleApiName)
+                ? () =>
+                    openActivityCreate(
+                      orgSlug,
+                      "Calls",
+                      moduleApiName,
+                      record,
+                      (path) => router.push(path),
+                      paths.record(orgSlug, definition.tab, recordId),
+                    )
+                : null
             }
-            users={(usersQuery.data ?? []).map((user) => ({
-              id: user.userId,
-              name: user.name,
-              email: user.email,
-            }))}
-            ownerNames={ownerNames}
-            recordPath={(targetModule, id) => {
-              const targetDef = resolveModuleScreenByApiName(targetModule);
-              return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
-            }}
-            save={persistRecord}
           >
-            {detailSlots?.overviewPrefix}
-            <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
-            {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
-            {detailSlots?.contactSummary ??
-              (rules.linkedContactSummary && linkedContactSummaryPath ? (
-                <AccountsLinkedContactSummary
-                  accountRecord={displayRecord}
-                  contactRecordPath={linkedContactSummaryPath}
-                />
-              ) : null)}
-            <DetailsCard
-              sections={detailSections}
-              ownerNames={ownerNames}
-              format={orgFormat}
-              railLayout={railVisible ? "shown" : "hidden"}
-              activity={activityLayout}
-            />
-            {hasRelatedLists ? (
-              <RelatedCardsContainer
-                relatedLists={shownRelatedLists}
-                onAddRelatedList={() => setOrganizeOpen(true)}
-                context={{
-                  orgSlug,
-                  record,
-                  module: moduleApiName,
-                  recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
-                }}
+            {approval ? <RecordApprovalNotice approval={approval} /> : null}
+            {blueprint ? (
+              <BlueprintStrip
+                orgSlug={orgSlug}
+                module={moduleApiName}
+                recordId={recordId}
+                status={blueprint}
+                onMoved={() => setStatusOverride(undefined)}
               />
             ) : null}
-          </InlineEditProvider>
-        </RecordCallProvider>
-      </AllDayProvider>
-    </NumericDatesProvider>
+            {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
+            {statusField && StatusSection ? (
+              <StatusSection
+                module={moduleApiName}
+                recordId={recordId}
+                field={statusField}
+                value={displayStatus}
+                onValueChange={setStatusOverride}
+                readOnly={!canChange(statusField) || blueprint?.field === statusField.apiName}
+              />
+            ) : null}
+            <InlineEditProvider
+              key={recordId}
+              eligible={(field) =>
+                canEdit &&
+                !field.readOnly &&
+                field.apiName !== blueprint?.field &&
+                rules.inlineEditable(field)
+              }
+              users={(usersQuery.data ?? []).map((user) => ({
+                id: user.userId,
+                name: user.name,
+                email: user.email,
+              }))}
+              ownerNames={ownerNames}
+              recordPath={(targetModule, id) => {
+                const targetDef = resolveModuleScreenByApiName(targetModule);
+                return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
+              }}
+              save={persistRecord}
+            >
+              {detailSlots?.overviewPrefix}
+              <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
+              {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
+              {detailSlots?.contactSummary ??
+                (rules.linkedContactSummary && linkedContactSummaryPath ? (
+                  <AccountsLinkedContactSummary
+                    accountRecord={displayRecord}
+                    contactRecordPath={linkedContactSummaryPath}
+                  />
+                ) : null)}
+              <DetailsCard
+                sections={detailSections}
+                ownerNames={ownerNames}
+                format={orgFormat}
+                railLayout={railVisible ? "shown" : "hidden"}
+                activity={activityLayout}
+              />
+              {hasRelatedLists ? (
+                <RelatedCardsContainer
+                  relatedLists={shownRelatedLists}
+                  onAddRelatedList={() => setOrganizeOpen(true)}
+                  context={{
+                    orgSlug,
+                    record,
+                    module: moduleApiName,
+                    recordPath: (targetModule, id) => paths.record(orgSlug, targetModule, id),
+                  }}
+                />
+              ) : null}
+            </InlineEditProvider>
+          </RecordCallProvider>
+        </AllDayProvider>
+      </NumericDatesProvider>
+    </RecordFilesProvider>
   );
 
   const optionLabel = (text: string) => {

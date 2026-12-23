@@ -11,8 +11,10 @@ import {
   commentsText,
   type FieldDefinition,
   type FieldValue,
+  fileNames,
   type HistoryChange,
   isCommentList,
+  isFileField,
   isMultiLookup,
   isSubform,
   linkedRefs,
@@ -75,6 +77,8 @@ export function valueText(
     );
     return names.length ? names.join(", ") : null;
   }
+
+  if (isFileField(field)) return fileNames(value) || null;
 
   if (isSubform(field)) {
     const count = subformRows(value).length;

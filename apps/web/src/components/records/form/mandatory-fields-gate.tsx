@@ -22,6 +22,7 @@ import {
 import { useFormat } from "@/lib/format-context";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { askedFields } from "@/lib/records/record-rules";
+import { RecordFilesProvider } from "../files/record-files-context";
 import { FieldInput } from "./field-input";
 import { formPayload } from "./form-model";
 import { formSaveBannerMessage, formSaveFieldErrors } from "./form-save-error";
@@ -82,7 +83,11 @@ export function MandatoryFieldsGate({ children }: { children: ReactNode }) {
   return (
     <ClientRecordServiceProvider service={asking}>
       {children}
-      {question ? <MandatoryFieldsDialog question={question} /> : null}
+      {question ? (
+        <RecordFilesProvider module={question.metadata.apiName}>
+          <MandatoryFieldsDialog question={question} />
+        </RecordFilesProvider>
+      ) : null}
     </ClientRecordServiceProvider>
   );
 }

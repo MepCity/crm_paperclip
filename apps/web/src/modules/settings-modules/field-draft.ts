@@ -17,9 +17,12 @@ import {
   DEFAULT_SUBFORM_ROWS,
   FORMULA_RETURN_TYPES,
   FormulaError,
+  isFileField,
+  MAX_FIELD_IMAGES,
   MAX_FIXED_ROWS,
   MAX_SUBFORM_COLUMNS,
   MAX_SUBFORM_ROWS,
+  maxFilesOf,
   NOW_DEFAULT,
   orderedFormulas,
   rollupType,
@@ -63,6 +66,8 @@ export const FIELD_KINDS = [
   "formula",
   "rollup",
   "subform",
+  "imageupload",
+  "fileupload",
 ] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
@@ -146,6 +151,8 @@ export type FieldDraft = {
   /** What the chosen function gives; null until a field to sum up is chosen. */
   rollupType: FieldDataType | null;
   subform: SubformDraft;
+  /** How many files the field holds. */
+  maxFiles: string;
   radioStyle: RadioFormat["style"];
   radioShow: RadioFormat["show"];
   onCreation: boolean;
@@ -166,6 +173,8 @@ const LISTS: ReadonlySet<FieldKind> = new Set([
   "multiselectpicklist",
   "multiselectlookup",
   "subform",
+  "imageupload",
+  "fileupload",
 ]);
 
 const VIEWS = { view: true, create: true, edit: true };
@@ -191,6 +200,7 @@ export function kindOf(
 export function settingsOf(kind: FieldKind, field?: CustomizationField) {
   const given = kind === "autonumber" || kind === "formula" || kind === "rollup";
   const rows = kind === "subform";
+  const files = isFileField({ dataType: kind as FieldDataType });
   const stage = Boolean(field?.picklist?.some((option) => option.stage));
   const system = Boolean(field?.id.startsWith("field:"));
   return {
@@ -209,8 +219,10 @@ export function settingsOf(kind: FieldKind, field?: CustomizationField) {
     rollup: kind === "rollup",
     // Product lines of documents have columns of their own that nobody edits.
     subform: rows && (!field || field.subform !== undefined),
-    quickCreate: !given && !rows,
-    defaultValue: !given && !rows && !stage && !LINKS.has(kind),
+    /** The most files the type allows. */
+    files: files ? maxFilesOf(kind) : undefined,
+    quickCreate: !given && !rows && !files,
+    defaultValue: !given && !rows && !files && !stage && !LINKS.has(kind),
     onCreation: kind === "date" || kind === "datetime",
   };
 }
@@ -286,6 +298,7 @@ export function newDraft(section: string, target: string, column = false): Field
     },
     rollupType: "integer",
     subform: emptySubform(column ? [] : [newColumn()]),
+    maxFiles: "1",
     radioStyle: "radio",
     radioShow: "all",
     onCreation: false,
@@ -300,6 +313,8 @@ export function withKind(draft: FieldDraft, kind: FieldKind): FieldDraft {
     kind,
     maxLength: String(LENGTHS[kind] ?? ""),
     decimals: String(DECIMALS[kind] ?? ""),
+    // Pictures come in sets; a second file has to be asked for, as in the reference.
+    maxFiles: kind === "imageupload" ? String(MAX_FIELD_IMAGES) : "1",
     unique: draft.unique && settingsOf(kind).unique,
     required: draft.required && settingsOf(kind).required,
     onCreation: false,
@@ -344,6 +359,7 @@ export function draftOf(field: CustomizationField, section: string, timeZone = "
     },
     rollupType: field.rollup ? field.dataType : null,
     subform: field.subform ? subformDraft(field.subform) : emptySubform(),
+    maxFiles: String(field.upload?.maxFiles ?? 1),
     radioStyle: field.radio?.style ?? "radio",
     radioShow: field.radio?.show ?? "all",
     onCreation,
@@ -505,7 +521,7 @@ export function columnsOf({ columns, removed = [] }: SubformDraft): SubformColum
     const apiName = draft.field?.apiName ?? apiNameFromLabel(draft.label, taken);
     taken.push(apiName);
     const settings = settingsOf(draft.kind);
-    const { label, required, tooltip, maxLength, decimalPlaces, formula, picklist } =
+    const { label, required, tooltip, maxLength, decimalPlaces, formula, picklist, upload } =
       propertiesOf(draft);
     return {
       ...{ apiName, label, dataType: DATA_TYPE(draft) },
@@ -517,6 +533,7 @@ export function columnsOf({ columns, removed = [] }: SubformDraft): SubformColum
       ...(picklist ? { picklist } : {}),
       ...(settings.target ? { lookup: { module: draft.target } } : {}),
       ...(formula ? { formula } : {}),
+      ...(upload ? { upload } : {}),
       ...(tooltip ? { tooltip } : {}),
     };
   });
@@ -683,6 +700,7 @@ function propertiesOf(draft: FieldDraft) {
     ...(settings.formula ? { formula: formulaFormat(draft) } : {}),
     ...(settings.rollup ? { rollup: rollupFormat(draft) } : {}),
     ...(settings.subform ? { subform: subformFormat(draft.subform) } : {}),
+    ...(settings.files ? { upload: { maxFiles: Number(draft.maxFiles) } } : {}),
     ...(settings.options ? { picklist: picklistOf(draft) } : {}),
     ...(settings.relatedLabel ? { relatedLabel: draft.relatedLabel.trim() } : {}),
     ...(settings.radio ? { radio: { style: draft.radioStyle, show: draft.radioShow } } : {}),

@@ -9,6 +9,7 @@ import {
   NO_SUBFORM_MODULES,
 } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { comparatorsFor } from "@/components/records/criteria/criteria-draft";
@@ -69,11 +70,21 @@ const samples: Record<string, [FieldValue, string]> = {
     ],
     "Alpha, Erişim yok",
   ],
+  Photos: [[{ id: "file-1", name: "front.png", size: 9, type: "image/png" }], "front.png"],
+  Papers: [
+    [
+      { id: "file-2", name: "offer.pdf", size: 9, type: "application/pdf" },
+      { id: "file-3", name: "plan.pdf", size: 9, type: "application/pdf" },
+    ],
+    "offer.pdf, plan.pdf",
+  ],
   Engineer: ["user", "Ayşe"],
   Number: ["K-7/26", "K-7/26"],
   Total: [5003, "₺5.003,00"],
 };
 
+/** Fields whose values are files. */
+const FILES = ["Photos", "Papers"];
 /** Fields the system fills in. */
 const GIVEN = ["Number", "Total"];
 
@@ -153,12 +164,12 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
       expect(
         missing(
           sorts.map((sort) => sort.apiName),
-          ["Choices", "Partners"],
+          ["Choices", "Partners", ...FILES],
         ),
       ).toEqual([]);
-      expect(missing(names(massUpdateFieldsInLayoutOrder(module)), [...GIVEN, "Partners"])).toEqual(
-        [],
-      );
+      expect(
+        missing(names(massUpdateFieldsInLayoutOrder(module)), [...GIVEN, "Partners", ...FILES]),
+      ).toEqual([]);
       if (definition.merge)
         expect(
           missing(names(resolveMergeCriterionFields(definition.merge, module.fields)), [
@@ -167,14 +178,17 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
             "Engineer",
             "Moment",
             "Partners",
+            ...FILES,
           ]),
         ).toEqual([]);
     });
 
     it("reach reports, dashboards, rules and approvals", () => {
       const used = added.filter((field) => isReportGroupable(field) || isReportNumber(field));
-      expect(missing(names(used), ["Memo", "Choices", "Partners"])).toEqual([]);
-      expect(missing(names(added.filter(isRuleWritable)), [...GIVEN, "Partners"])).toEqual([]);
+      expect(missing(names(used), ["Memo", "Choices", "Partners", ...FILES])).toEqual([]);
+      expect(
+        missing(names(added.filter(isRuleWritable)), [...GIVEN, "Partners", ...FILES]),
+      ).toEqual([]);
     });
   },
 );
@@ -234,13 +248,15 @@ it("shows and asks for every kind of added field", async () => {
     const [value, text] = samples[apiName] ?? [null, ""];
     expect(valueText(field, value, { user: "Ayşe" }, format), apiName).toBe(text);
     render(
-      <FieldInput
-        field={{ ...field, required: false }}
-        value={value}
-        users={[{ id: "user", name: "Ayşe", email: "" }]}
-        onChange={() => {}}
-        errorMessage="Wrong."
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <FieldInput
+          field={{ ...field, required: false }}
+          value={value}
+          users={[{ id: "user", name: "Ayşe", email: "" }]}
+          onChange={() => {}}
+          errorMessage="Wrong."
+        />
+      </QueryClientProvider>,
     );
     // Every input carries its message, or a refused value looks saved.
     expect(screen.getAllByText("Wrong.").length, apiName).toBeGreaterThan(0);

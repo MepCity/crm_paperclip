@@ -4,6 +4,7 @@ import { NotFoundError } from "@crm/core/errors";
 import type { RecordId } from "@crm/core/records";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { FieldValueView, type FieldValueViewProps } from "@/components/records/detail/field-value";
+import { RecordFilesProvider } from "@/components/records/files/record-files-context";
 import { SubformTable } from "@/components/records/subform/subform-table";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -76,47 +77,49 @@ export function RecordPrintScreen({
   const sections = definition.detail.sections(module, record);
 
   return (
-    <div className="print-page" data-print-kind="record">
-      <PrintToolbar
-        title={title}
-        moduleLabel={metadata.getModuleSingular(definition.apiName, definition.singularLabel)}
-      />
-      <AllDayProvider value={record.fields.All_day === true}>
-        {sections.map((section) => (
-          <section key={section.title} className="print-page__section">
-            <h2 className="print-page__section-title">
-              {metadata.getLayoutSectionLabel(definition.apiName, section.title)}
-            </h2>
-            <dl className="print-page__fields">
-              {section.fields.map((entry) => (
-                <div
-                  key={entry.field.apiName}
-                  className="print-page__field"
-                  style={
-                    entry.column === "full" || entry.field.subform
-                      ? { gridColumn: "1 / -1" }
-                      : undefined
-                  }
-                >
-                  <dt className="print-page__label">
-                    {metadata.getFieldLabel(definition.apiName, entry.field)}
-                  </dt>
-                  <dd className="print-page__value">
-                    <PrintedValue
-                      field={entry.field}
-                      value={entry.value}
-                      ownerNames={ownerNames}
-                      format={recordFormat(orgFormat, record.fields)}
-                      auditTimestamp={entry.auditTimestamp}
-                      orgSlug={orgSlug}
-                    />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ))}
-      </AllDayProvider>
-    </div>
+    <RecordFilesProvider module={definition.apiName} recordId={recordId}>
+      <div className="print-page" data-print-kind="record">
+        <PrintToolbar
+          title={title}
+          moduleLabel={metadata.getModuleSingular(definition.apiName, definition.singularLabel)}
+        />
+        <AllDayProvider value={record.fields.All_day === true}>
+          {sections.map((section) => (
+            <section key={section.title} className="print-page__section">
+              <h2 className="print-page__section-title">
+                {metadata.getLayoutSectionLabel(definition.apiName, section.title)}
+              </h2>
+              <dl className="print-page__fields">
+                {section.fields.map((entry) => (
+                  <div
+                    key={entry.field.apiName}
+                    className="print-page__field"
+                    style={
+                      entry.column === "full" || entry.field.subform
+                        ? { gridColumn: "1 / -1" }
+                        : undefined
+                    }
+                  >
+                    <dt className="print-page__label">
+                      {metadata.getFieldLabel(definition.apiName, entry.field)}
+                    </dt>
+                    <dd className="print-page__value">
+                      <PrintedValue
+                        field={entry.field}
+                        value={entry.value}
+                        ownerNames={ownerNames}
+                        format={recordFormat(orgFormat, record.fields)}
+                        auditTimestamp={entry.auditTimestamp}
+                        orgSlug={orgSlug}
+                      />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </AllDayProvider>
+      </div>
+    </RecordFilesProvider>
   );
 }

@@ -441,5 +441,22 @@
     "addMany": "{field} ekle",
     "full": "Bu listede en çok {max} satır olabilir.",
     "rows": "Satır: {count}"
+  },
+  "files": {
+    "addImage": "Görsel ekle",
+    "addFile": "Dosya yükle",
+    "addTo": "{label} alanına ekle",
+    "uploading": "{name} (%{percent})",
+    "remove": "{name} dosyasını çıkar",
+    "earlier": "{name} dosyasını öne al",
+    "later": "{name} dosyasını arkaya al",
+    "open": "{name} görselini aç",
+    "download": "İndir",
+    "downloadNamed": "{name} dosyasını indir",
+    "failed": "Dosya aktarılamadı.",
+    "tooLarge": "Her dosya en fazla {max} MB olabilir.",
+    "imagesOnly": "JPG, PNG ya da GIF biçiminde bir görsel seçin.",
+    "limit": "Bu alan en fazla {max} dosya alır.",
+    "wait": "{field} alanındaki dosyaların yüklenmesini bekleyin."
   }
 }

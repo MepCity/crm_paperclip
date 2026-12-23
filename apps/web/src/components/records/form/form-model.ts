@@ -117,7 +117,12 @@ export function numberEntry(value: FieldValue | undefined): number | string | nu
   return typeof value === "string" && value !== "" ? value : numberValue(value);
 }
 
-const LISTS: ReadonlySet<string> = new Set(["multiselectpicklist", "multiselectlookup"]);
+const LISTS: ReadonlySet<string> = new Set([
+  "multiselectpicklist",
+  "multiselectlookup",
+  "imageupload",
+  "fileupload",
+]);
 
 /** The rows somebody filled in, with nothing but what can be entered. */
 function enteredRows(field: FieldDefinition, value: FieldValue): FieldValue {

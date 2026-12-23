@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { RecordFilesProvider } from "@/components/records/files/record-files-context";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { errorText } from "@/modules/approvals/error-text";
@@ -99,22 +100,24 @@ export function useTransitions({
   }
 
   const dialog = open ? (
-    <TransitionForm
-      key={`${open.recordId}:${open.status.since}:${open.transition.id}`}
-      orgSlug={orgSlug}
-      module={open.module}
-      recordId={open.recordId}
-      status={open.status}
-      transition={open.transition}
-      onClose={() => {
-        setOpen(null);
-        // Another member may have moved the record while the form was open.
-        void queryClient.invalidateQueries({
-          queryKey: ["blueprint", orgSlug, open.module, open.recordId],
-        });
-      }}
-      onDone={(next, draft) => finished(open, next, draft)}
-    />
+    <RecordFilesProvider module={open.module} recordId={open.recordId}>
+      <TransitionForm
+        key={`${open.recordId}:${open.status.since}:${open.transition.id}`}
+        orgSlug={orgSlug}
+        module={open.module}
+        recordId={open.recordId}
+        status={open.status}
+        transition={open.transition}
+        onClose={() => {
+          setOpen(null);
+          // Another member may have moved the record while the form was open.
+          void queryClient.invalidateQueries({
+            queryKey: ["blueprint", orgSlug, open.module, open.recordId],
+          });
+        }}
+        onDone={(next, draft) => finished(open, next, draft)}
+      />
+    </RecordFilesProvider>
   ) : null;
   return { start, busy, dialog };
 }

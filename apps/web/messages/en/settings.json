@@ -250,7 +250,9 @@
       "radio": "Radio",
       "rollup": "Rollup Summary",
       "multiselectlookup": "Multi-Select Lookup",
-      "subform": "Subform"
+      "subform": "Subform",
+      "imageupload": "Image Upload",
+      "fileupload": "File Upload"
     },
     "section": "Section",
     "required": "Required",
@@ -401,7 +403,11 @@
     "subformRowValue": "{field}, row {number}",
     "subformAddRow": "Add row",
     "subformRemoveRow": "Remove row {number}",
-    "subformRowsOf": "Rows of {name}"
+    "subformRowsOf": "Rows of {name}",
+    "maxImages": "Most images in a record",
+    "maxFiles": "Most files in a record",
+    "imageRules": "JPG, PNG or GIF, up to 20 MB each.",
+    "fileRules": "Up to 20 MB each."
   },
   "layoutEditor": {
     "back": "Back to Layouts",

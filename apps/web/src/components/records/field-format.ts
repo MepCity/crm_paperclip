@@ -2,6 +2,7 @@ import { type FormatOptions, formatRecordAuditDateTime } from "@crm/core/format"
 import {
   type FieldDefinition,
   type FieldValue,
+  isFileField,
   isMultiLookup,
   type ModuleRecordReference,
 } from "@crm/core/records";
@@ -30,7 +31,7 @@ export function isFieldValueEmpty(field: FieldDefinition, value: FieldValue): bo
   if (value === null || value === "") return true;
   if (field.dataType === "boolean" && value === false) return true;
   if (field.dataType === "picklist" && typeof value === "string" && value === "") return true;
-  if (field.dataType === "multiselectpicklist" || isMultiLookup(field)) {
+  if (field.dataType === "multiselectpicklist" || isMultiLookup(field) || isFileField(field)) {
     if (!Array.isArray(value) || value.length === 0) return true;
     return false;
   }

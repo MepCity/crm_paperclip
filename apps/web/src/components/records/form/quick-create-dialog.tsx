@@ -19,6 +19,7 @@ import { useFormat } from "@/lib/format-context";
 import { useCurrentUserId } from "@/lib/preferences";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
+import { RecordFilesProvider } from "../files/record-files-context";
 import { FieldInput } from "./field-input";
 import {
   defaultFormValues,
@@ -151,67 +152,69 @@ export function QuickCreateDialog({
   };
 
   return (
-    <TopAlignedModal
-      isOpen
-      isDismissable={false}
-      aria-labelledby={titleId}
-      onOpenChange={(open) => {
-        if (!open) onCancel();
-      }}
-    >
-      {/* React submits bubble through portals: this form must not submit the one behind it. */}
-      <form
-        noValidate
-        className="flex max-h-dvh flex-col gap-4 overflow-y-auto px-8 py-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          void save();
+    <RecordFilesProvider module={module}>
+      <TopAlignedModal
+        isOpen
+        isDismissable={false}
+        aria-labelledby={titleId}
+        onOpenChange={(open) => {
+          if (!open) onCancel();
         }}
       >
-        <h2 id={titleId} className="text-xl font-bold text-text-strong">
-          {t("records.form.createTitle", { module: metadata.singularLabel })}
-        </h2>
-        {banner ? (
-          <p role="alert" className="text-md text-danger">
-            {banner}
-          </p>
-        ) : null}
-        <div className="flex max-w-[480px] flex-col gap-4">
-          {fields.map((field) => (
-            <div key={field.apiName}>
-              <FieldInput
-                field={activeCurrencies(field, format)}
-                value={values[field.apiName] ?? null}
-                users={users.data?.map((user) => ({
-                  id: user.userId,
-                  name: user.name,
-                  email: user.email,
-                }))}
-                errorMessage={errors[field.apiName]}
-                onChange={(value) => {
-                  setValues((current) => ({ ...current, [field.apiName]: value }));
-                  setErrors(({ [field.apiName]: _cleared, ...rest }) => rest);
-                }}
-              />
-              {field.tooltip && <p className="mt-1 text-sm text-text-muted">{field.tooltip}</p>}
-            </div>
-          ))}
-        </div>
-        <div className="flex justify-end gap-3">
-          <Button
-            variant="secondary"
-            size="record"
-            isDisabled={create.isPending}
-            onPress={onCancel}
-          >
-            {t("common.actions.cancel")}
-          </Button>
-          <Button type="submit" size="record" isPending={create.isPending}>
-            {t("common.actions.save")}
-          </Button>
-        </div>
-      </form>
-    </TopAlignedModal>
+        {/* React submits bubble through portals: this form must not submit the one behind it. */}
+        <form
+          noValidate
+          className="flex max-h-dvh flex-col gap-4 overflow-y-auto px-8 py-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void save();
+          }}
+        >
+          <h2 id={titleId} className="text-xl font-bold text-text-strong">
+            {t("records.form.createTitle", { module: metadata.singularLabel })}
+          </h2>
+          {banner ? (
+            <p role="alert" className="text-md text-danger">
+              {banner}
+            </p>
+          ) : null}
+          <div className="flex max-w-[480px] flex-col gap-4">
+            {fields.map((field) => (
+              <div key={field.apiName}>
+                <FieldInput
+                  field={activeCurrencies(field, format)}
+                  value={values[field.apiName] ?? null}
+                  users={users.data?.map((user) => ({
+                    id: user.userId,
+                    name: user.name,
+                    email: user.email,
+                  }))}
+                  errorMessage={errors[field.apiName]}
+                  onChange={(value) => {
+                    setValues((current) => ({ ...current, [field.apiName]: value }));
+                    setErrors(({ [field.apiName]: _cleared, ...rest }) => rest);
+                  }}
+                />
+                {field.tooltip && <p className="mt-1 text-sm text-text-muted">{field.tooltip}</p>}
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button
+              variant="secondary"
+              size="record"
+              isDisabled={create.isPending}
+              onPress={onCancel}
+            >
+              {t("common.actions.cancel")}
+            </Button>
+            <Button type="submit" size="record" isPending={create.isPending}>
+              {t("common.actions.save")}
+            </Button>
+          </div>
+        </form>
+      </TopAlignedModal>
+    </RecordFilesProvider>
   );
 }

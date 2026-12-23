@@ -4,13 +4,16 @@ import {
   coordinateRange,
   type FieldDefinition,
   type FieldValue,
+  isFileField,
   isSubform,
   isValidPhone,
   isValidWebsite,
+  recordFiles,
   subformColumns,
   subformRows,
 } from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
+import { isUploading } from "../files/uploading";
 import { normalizeFormValue, textValue } from "./form-model";
 
 export function validationEmptyMessage(label: string): string {
@@ -30,12 +33,14 @@ export type ValidationTexts = {
   empty: (label: string) => string;
   format: (label: string) => string;
   lookup: (label: string) => string;
+  uploading: (label: string) => string;
 };
 
 const ENGLISH_TEXTS: ValidationTexts = {
   empty: validationEmptyMessage,
   format: validationFormatMessage,
   lookup: validationLookupMessage,
+  uploading: (label) => `Wait until the files of ${label} are uploaded.`,
 };
 
 function textsFor(formatEmpty?: ((label: string) => string) | ValidationTexts): ValidationTexts {
@@ -78,6 +83,9 @@ function validateField(
   if (field.required && (normalized === null || isZeroDuration(normalized)))
     return texts.empty(label);
   if (normalized === null) return undefined;
+
+  if (isFileField(field) && recordFiles(normalized).some(isUploading))
+    return texts.uploading(label);
 
   // Typed text that was never matched to a record must not be dropped by the save.
   if (field.dataType === "lookup" && typeof normalized === "string") return texts.lookup(label);

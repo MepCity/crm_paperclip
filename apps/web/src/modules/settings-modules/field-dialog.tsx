@@ -24,6 +24,7 @@ import {
 import { fieldSections } from "./fields-api";
 import { SETTINGS_MODULES } from "./fields-model";
 import { FormulaEditor } from "./formula-editor";
+import { MaxFilesSelect } from "./max-files-select";
 import { OptionsEditor } from "./options-editor";
 import { RollupEditor } from "./rollup-editor";
 import { SubformEditor } from "./subform-editor";
@@ -224,6 +225,7 @@ export function FieldDialog({
           {settings.relatedLabel ? entry("relatedLabel", 100) : null}
           {settings.maxLength ? entry("maxLength", 5, true) : null}
           {settings.decimals ? entry("decimals", 1, true) : null}
+          <MaxFilesSelect draft={draft} onChange={set} text={text} />
           {settings.autoNumber ? (
             <div className="flex flex-col gap-2">
               <div className="grid grid-cols-3 gap-3">

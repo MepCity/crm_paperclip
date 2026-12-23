@@ -38,6 +38,7 @@ import {
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
+import { RecordFilesProvider } from "../files/record-files-context";
 import {
   cloneLineItems,
   headerFromValues,
@@ -207,18 +208,23 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
         )}`;
 
   return (
-    <LoadedRecordForm
-      key={formKey}
-      {...props}
-      intent={intent}
-      refreshMetadata={async () => {
-        const result = await metadata.refetch();
-        if (result.error) throw result.error;
-      }}
-      metadata={metadata.data}
-      sourceRecord={needsRecord ? record.data : undefined}
-      users={users.data.map((user) => ({ id: user.userId, name: user.name, email: user.email }))}
-    />
+    <RecordFilesProvider
+      module={props.config.module}
+      recordId={props.cloneSourceId ?? props.recordId}
+    >
+      <LoadedRecordForm
+        key={formKey}
+        {...props}
+        intent={intent}
+        refreshMetadata={async () => {
+          const result = await metadata.refetch();
+          if (result.error) throw result.error;
+        }}
+        metadata={metadata.data}
+        sourceRecord={needsRecord ? record.data : undefined}
+        users={users.data.map((user) => ({ id: user.userId, name: user.name, email: user.email }))}
+      />
+    </RecordFilesProvider>
   );
 }
 

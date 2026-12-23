@@ -14,6 +14,8 @@ const HIDDEN_CARD_TYPES = new Set([
   "multiselectpicklist",
   "multiselectlookup",
   "subform",
+  "imageupload",
+  "fileupload",
   "profileimage",
 ]);
 

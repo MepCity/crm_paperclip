@@ -241,6 +241,13 @@
     "subformType": "The type of a subform cannot be changed.",
     "subformRows": "Add between 1 and {max} rows, and choose a value for each of them.",
     "subformChoice": "Choose fields of the subform.",
-    "subformRowLimit": "At most {max} rows can be entered."
+    "subformRowLimit": "At most {max} rows can be entered.",
+    "imageFieldLimit": "A module can have at most {max} image fields.",
+    "fileFieldLimit": "A module can have at most {max} file fields.",
+    "uploadLimit": "Enter a number of files between 1 and {max}.",
+    "fileLimit": "At most {max} files are possible.",
+    "fileGone": "This file no longer exists. Upload it again.",
+    "imageOnly": "Choose a JPG, PNG or GIF image.",
+    "fileNameLong": "The file name is too long."
   }
 }

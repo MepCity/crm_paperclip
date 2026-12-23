@@ -32,6 +32,7 @@ import {
   resolveModuleLaterKey,
   resolveModuleScreenByApiName,
 } from "@/modules/registry";
+import { FilesInput } from "../files/files-input";
 import { picklistColor } from "../picklist-color";
 import { DateTimeInput } from "./datetime-input";
 import type { FormRules, LookupPickerRule, NumberLimits } from "./form-model";
@@ -503,6 +504,19 @@ export function FieldInput({
           ownerNames={
             lookupOwnerNames ?? Object.fromEntries(users.map((user) => [user.id, user.name]))
           }
+        />
+      );
+    case "imageupload":
+    case "fileupload":
+      return (
+        <FilesInput
+          id={controlId}
+          field={field}
+          value={value}
+          onChange={onChange}
+          hideLabel={hideLabel}
+          disabled={common.isDisabled}
+          errorMessage={errorMessage}
         />
       );
     case "ownerlookup": {

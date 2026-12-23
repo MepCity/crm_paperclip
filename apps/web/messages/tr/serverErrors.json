@@ -241,6 +241,13 @@
     "subformType": "Alt formun türü değiştirilemez.",
     "subformRows": "Sabit bir alt formda, her verilen alanı dolu 1 ile {max} arasında satır olmalıdır.",
     "subformChoice": "Alt formda doldurulacak bir alan bulunmalı ve ayarları kendi alanlarını göstermelidir.",
-    "subformRowLimit": "En çok {max} satır girilebilir."
+    "subformRowLimit": "En çok {max} satır girilebilir.",
+    "imageFieldLimit": "Bir modülde en fazla {max} görsel alanı olabilir.",
+    "fileFieldLimit": "Bir modülde en fazla {max} dosya alanı olabilir.",
+    "uploadLimit": "1 ile {max} arasında bir dosya sayısı girin.",
+    "fileLimit": "En fazla {max} dosya eklenebilir.",
+    "fileGone": "Bu dosya artık yok. Yeniden yükleyin.",
+    "imageOnly": "JPG, PNG ya da GIF biçiminde bir görsel seçin.",
+    "fileNameLong": "Dosya adı çok uzun."
   }
 }

@@ -110,6 +110,21 @@ describe("field draft", () => {
     });
   });
 
+  it("says how many files a field takes, as a field and as a column of a subform", () => {
+    const pictures = stored(drafted("imageupload"));
+    expect(pictures).toMatchObject({ dataType: "imageupload", upload: { maxFiles: 10 } });
+    expect(changesOf({ ...draftOf(pictures, "s"), maxFiles: "4" }, pictures)).toEqual({
+      upload: { maxFiles: 4 },
+    });
+    expect(stored(drafted("fileupload"))).toMatchObject({
+      ...{ acceptsJsonArray: true, massUpdate: false, upload: { maxFiles: 1 } },
+    });
+    const rows = rowsOf(column("Fiş", "fileupload", { maxFiles: "5" }));
+    expect(stored({ ...drafted("subform"), subform: rows }).subform?.columns).toMatchObject([
+      { dataType: "fileupload", upload: { maxFiles: 5 } },
+    ]);
+  });
+
   it("asks a multi-select lookup for its list title in the other module", () => {
     const draft = { ...drafted("multiselectlookup"), target: "Accounts", relatedLabel: " " };
     expect(draftError(draft, [])).toEqual({ key: "settings.fieldEditor.errors.relatedLabel" });

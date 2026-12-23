@@ -9,6 +9,7 @@ import {
   criteriaRows,
   type FieldDefinition,
   type FieldValue,
+  isFileField,
 } from "@crm/core/records";
 import { isCalendarDate } from "@/lib/records/calendar-date";
 
@@ -89,6 +90,7 @@ export const isKeptValue = (field: FieldDefinition, row: Pick<CriteriaRow, "valu
 export function comparatorsFor(field: FieldDefinition): readonly Comparator[] {
   if (field.dataType === "multiselectpicklist" && field.acceptsJsonArray)
     return ["equal", "not_equal", ...EMPTINESS];
+  if (isFileField(field)) return EMPTINESS;
   if (field.dataType === "multiselectlookup") return ["equal", "not_equal", ...EMPTINESS];
   if (field.apiName === "Tag" || field.acceptsJsonArray) return [];
   if (field.dataType === "autonumber" || TEXT.includes(field.dataType))

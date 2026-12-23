@@ -52,6 +52,8 @@ export type WireField = {
     subform?: true;
   };
   subform?: WireSubform;
+  /** Limits of an image or file field. */
+  upload?: { max_files: number };
   radio?: { style: "radio" | "group"; show: "all" | "selected" };
   decimal_place?: number;
   pick_list_values?: readonly {
@@ -95,6 +97,7 @@ export type WireSubform = {
     percent?: true;
     tooltip?: string;
     lookup?: { module: { api_name: string } };
+    upload?: { max_files: number };
     formula?: { expression: string; blank: "empty" | "zero" };
     pick_list_values?: readonly {
       display_value: string;

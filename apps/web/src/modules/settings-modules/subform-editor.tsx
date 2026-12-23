@@ -24,6 +24,7 @@ import {
 } from "./field-draft";
 import { SETTINGS_MODULES } from "./fields-model";
 import { FormulaEditor } from "./formula-editor";
+import { MaxFilesSelect } from "./max-files-select";
 import { OptionsEditor } from "./options-editor";
 
 const input = "mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm";
@@ -36,6 +37,7 @@ const NO_COLUMN: readonly FieldKind[] = [
   "autonumber",
   "rollup",
   "subform",
+  "imageupload",
 ];
 const COLUMN_KINDS = FIELD_KINDS.filter((kind) => !NO_COLUMN.includes(kind));
 const moved = <T,>(list: readonly T[], from: number, to: number): T[] => {
@@ -326,6 +328,7 @@ function ColumnEditor({
             </select>
           </label>
         ) : null}
+        <MaxFilesSelect draft={draft} onChange={set} text={text} />
         {entry("tooltip", 255)}
       </div>
       {fixed && draft.kind === "picklist" ? (
