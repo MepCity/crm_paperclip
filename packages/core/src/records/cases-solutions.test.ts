@@ -107,6 +107,30 @@ for (const [module, title, size, build, table] of [
       await service.delete(module, [clone.id]);
       expect((await service.create(module, build())).fields[number]).toBe(String(size + 3));
     });
+    it("keeps the comments of every merged record, oldest first", async () => {
+      let clock = now.getTime();
+      const service = make({ now: () => new Date(clock) });
+      const comment = async (id: string, text: string) => {
+        clock += 60_000;
+        await service.update(module, id, { Add_Comment: text });
+      };
+      const master = await service.create(module, build());
+      const other = await service.create(module, build());
+      await comment(other.id, "First, on the duplicate");
+      await comment(master.id, "Second, on the master");
+      await comment(other.id, "Third, on the duplicate");
+      const merged = await service.merge(module, {
+        masterId: master.id,
+        duplicateIds: [other.id],
+        values: {},
+      });
+      expect(recordComments(merged.fields.Comments).map(({ text }) => text)).toEqual([
+        "First, on the duplicate",
+        "Second, on the master",
+        "Third, on the duplicate",
+      ]);
+      expect(merged.fields.No_of_comments).toBe(3);
+    });
     it("moves what is written in Add Comment to the comments, with author and time", async () => {
       const service = make();
       const viewId = `all-${module.toLowerCase()}`;

@@ -1,4 +1,25 @@
+import type { FieldValue, JsonValue, RecordData } from "../contract";
 import type { FixtureModuleHooks } from "./hooks";
+
+/** Merged records keep everybody's comments, oldest first. Other modules have none. */
+export function mergeComments(
+  fields: Record<string, FieldValue>,
+  group: readonly RecordData[],
+): void {
+  const at = (comment: JsonValue) => {
+    const time =
+      typeof comment === "object" && comment !== null && !Array.isArray(comment)
+        ? (comment as Record<string, unknown>).commented_time
+        : null;
+    return typeof time === "string" ? Date.parse(time) || 0 : 0;
+  };
+  const comments = group.flatMap(({ fields: { Comments: own } }) =>
+    Array.isArray(own) ? (own as readonly JsonValue[]) : [],
+  );
+  if (comments.length === 0) return;
+  fields.Comments = comments.sort((a, b) => at(a) - at(b));
+  fields.No_of_comments = comments.length;
+}
 
 /**
  * Cases and Solutions: what is written in Add Comment joins the read-only comments with its

@@ -36,6 +36,7 @@ import {
   validateActivityFilter,
 } from "../activities";
 import { validateCampaignFilter } from "../campaigns";
+import { isCommentList } from "../comments";
 import type {
   ActorRef,
   ConvertLeadInput,
@@ -98,6 +99,7 @@ import {
   removeAttachmentIds,
 } from "./attachments/hooks";
 import { assignAddedAutoNumbers, assignAutoNumber } from "./auto-number";
+import { mergeComments } from "./comment-rules";
 import { leadConvertMapping } from "./convert-mapping";
 import { transferLeadRelations } from "./convert-related";
 import { currenciesOf } from "./currency-service";
@@ -1845,6 +1847,7 @@ export function createFixtureRecordService(
           Modified_By: ctx.userId,
           Modified_Time: clock().toISOString(),
         };
+        if (bundle.metadata.fields.some(isCommentList)) mergeComments(fields, group);
         settleCurrency(bundle, fields, master.fields);
         bundle.applyRules?.(fields, normalized, copy(master.fields), hookContext);
         fields[bundle.displayNameField] = bundle.fullName(fields);
