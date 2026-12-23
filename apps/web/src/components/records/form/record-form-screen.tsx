@@ -287,7 +287,10 @@ function LoadedRecordForm({
   const editedId = intent === "edit" ? sourceRecord?.id : undefined;
   const blueprint = useRecordBlueprint(orgSlug, config.module, editedId);
   // Buttons in wizards are a place of their own, which this CRM does not offer.
-  const customButtons = useCustomButtons(config.wizards?.wizard ? null : orgSlug, config.module);
+  const [customButtons, buttonWindow] = useCustomButtons(
+    config.wizards?.wizard ? null : orgSlug,
+    config.module,
+  );
   const lock = useRecordLock(orgSlug, metadata, editedId ? sourceRecord : undefined);
   /** The fields the record's lock keeps, as one text so that it only changes with them. */
   const heldFields = metadata.fields
@@ -1743,6 +1746,7 @@ function LoadedRecordForm({
           request?.leave();
         }}
       />
+      {buttonWindow}
       {thanks ? (
         <WizardMessage
           text={thanks.text}

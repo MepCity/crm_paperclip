@@ -1,4 +1,5 @@
 import type { CustomButtonInput, CustomLinkInput } from "@crm/core/custom-actions";
+import type { StoredFunction } from "@crm/core/functions/model";
 
 export type ActionResult =
   | { status: "success" }
@@ -23,6 +24,10 @@ export interface LinkActions {
 export interface ButtonSettingsData extends ActionSettingsData {
   layouts: readonly { id: string; label: string }[];
   webTabs: readonly { id: string; name: string }[];
+  /** The kiosks that are switched on and can open here; one with a module needs a record. */
+  kiosks: readonly { id: string; name: string; module: string | null }[];
+  /** The functions made for buttons; null for people who may not choose one. */
+  functions: readonly Pick<StoredFunction, "id" | "name" | "arguments">[] | null;
 }
 
 export type SaveButton = (stored: StoredAction, input: CustomButtonInput) => Promise<ActionResult>;

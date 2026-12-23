@@ -244,7 +244,7 @@ export function RecordDetailScreen({
   const recordQuery = useRecord(moduleApiName, recordId);
   const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
-  const customButtons = useCustomButtons(orgSlug, moduleApiName);
+  const [customButtons, buttonWindow] = useCustomButtons(orgSlug, moduleApiName);
   const detailButtons = splitButtons(customButtons.at("details"));
   const lock = useRecordLock(orgSlug, moduleQuery.data, recordQuery.data);
   const [lockOpen, setLockOpen] = useState(false);
@@ -699,6 +699,7 @@ export function RecordDetailScreen({
             {orgSlug ? (
               <RecordKiosks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
             ) : null}
+            {buttonWindow}
             {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
             {designed ? null : statusBar}
             <InlineEditProvider

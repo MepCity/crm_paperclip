@@ -5,12 +5,38 @@ import { addAccessTestMember, createTestOrganization } from "../testing";
 import { type ButtonSource, type CustomButtonInput, createCustomButtonService } from "./buttons";
 
 const TAB = "00000000-0000-4000-8000-000000000001";
+const KIOSK = "00000000-0000-4000-8000-0000000000a1";
+const LEAD_KIOSK = "00000000-0000-4000-8000-0000000000a2";
+const DEAL_KIOSK = "00000000-0000-4000-8000-0000000000a3";
+let kiosks = [
+  { id: KIOSK, module: null },
+  { id: LEAD_KIOSK, module: "Leads" },
+  { id: DEAL_KIOSK, module: "Deals" },
+];
+/** The kiosk each button opens, as the kiosks know it. */
+const placed = new Map<string, string>();
 let layouts = new Set(["standard"]);
 let webTabs = { all: new Set([TAB]), own: new Set([TAB]) };
 const source: ButtonSource = {
   fields: async () => new Set(["id", "City"]),
   layouts: async () => layouts,
   webTabs: async (_ctx, which) => webTabs[which],
+  record: async (_ctx, _module, id) => ({ id, fields: { City: "Rize", Nights: 2 } }),
+  runFunction: async (_ctx, run) => ({
+    runId: "run",
+    ok: true,
+    reason: null,
+    refusal: null,
+    result: JSON.parse(JSON.stringify(run)),
+  }),
+  kiosks: {
+    enabled: async () => kiosks,
+    place: async (_ctx, kioskId, button) => placed.set(button.id, kioskId),
+    unplace: async (_ctx, buttonId) => void placed.delete(buttonId),
+    start: async (_ctx, buttonId, record, fresh) => ({
+      unfinished: { id: buttonId, startedAt: JSON.stringify([record, fresh]) },
+    }),
+  },
   values: async (_ctx, _module, target) =>
     "recordIds" in target
       ? target.recordIds.map((id) => new Map([["id", id]]))
@@ -29,6 +55,9 @@ async function setup() {
     action: "url",
     url: "https://example.com/?id=${Leads.id}",
     webTabId: null,
+    functionId: null,
+    functionArguments: [],
+    kioskId: null,
     encoding: "UTF-8",
     place: "row",
     layoutIds: [],
@@ -85,7 +114,7 @@ it("refuses incomplete places, unsafe addresses and more than fifty buttons", as
   await refused({ place: "details", layoutIds: ["foreign"] }, "layoutIds");
   await refused({ place: "related" }, "relatedList");
   await refused({ place: "wizard" as "row" }, "place");
-  await refused({ action: "function" as "url" }, "action");
+  await refused({ action: "widget" as "url" }, "action");
   await refused({ action: "webTab" }, "webTabId");
   await refused({ action: "webTab", webTabId: "00000000-0000-4000-8000-000000000002" }, "webTabId");
   await refused({ profileIds: [] }, "profileIds");
@@ -113,6 +142,7 @@ it("belongs to its profiles, its layouts, its organization and to customizers", 
       id: own,
       name: "Track",
       description: "",
+      action: "url",
       place: "details",
       relatedList: null,
       webTabId: null,
@@ -196,4 +226,59 @@ it("offers a web tab only to people who may open it, and keeps a button whose ta
   // Back to an address: the tab is forgotten.
   await service.update(admin, "Leads", id, 1, button({ webTabId: TAB }));
   expect((await service.list(admin, "Leads"))[0]).toMatchObject({ action: "url", webTabId: null });
+});
+
+it("opens a kiosk where the kiosk can work, and tells the kiosk about it", async () => {
+  const { admin, member, button } = await setup();
+  const kiosk = (kioskId: string, place: CustomButtonInput["place"], name = place) =>
+    button({ action: "kiosk", kioskId, place, name, layoutIds: ["standard"], relatedList: "n" });
+  const refused = (input: CustomButtonInput, messageKey: string) =>
+    expect(service.create(admin, "Leads", input)).rejects.toMatchObject({
+      fieldErrorTexts: { kioskId: [{ key: messageKey }] },
+    });
+  for (const place of ["create", "list", "mass"] as const)
+    await refused(kiosk(LEAD_KIOSK, place), "buttonKioskPlace");
+  await refused(kiosk(DEAL_KIOSK, "row"), "buttonKioskModule");
+  await refused(kiosk(TAB, "row"), "buttonKiosk");
+
+  const row = await service.create(admin, "Leads", kiosk(LEAD_KIOSK, "row"));
+  const list = await service.create(admin, "Leads", kiosk(KIOSK, "list"));
+  expect([placed.get(row), placed.get(list)]).toEqual([LEAD_KIOSK, KIOSK]);
+  expect(await service.offered(member, "Leads")).toMatchObject([
+    { id: row, action: "kiosk" },
+    { id: list, action: "kiosk" },
+  ]);
+  const started = async (id: string, press: Parameters<typeof service.start>[3], fresh = false) => {
+    const outcome = await service.start(member, "Leads", id, press, fresh);
+    if (!("kiosk" in outcome) || !("unfinished" in outcome.kiosk)) throw new Error("no kiosk");
+    return JSON.parse(outcome.kiosk.unfinished.startedAt);
+  };
+  expect(await started(row, { recordIds: ["7"] }, true)).toEqual([
+    { module: "Leads", recordId: "7" },
+    true,
+  ]);
+  expect(await started(list, { recordIds: [] })).toEqual([null, false]);
+  await expect(service.open(member, "Leads", row, { recordIds: ["7"] })).rejects.toMatchObject({
+    code: "not_found",
+  });
+
+  // A kiosk that went away takes its button from the pages, not the others.
+  const before = kiosks;
+  try {
+    kiosks = kiosks.filter(({ id }) => id !== LEAD_KIOSK);
+    expect((await service.offered(member, "Leads")).map(({ id }) => id)).toEqual([list]);
+    await expect(service.start(member, "Leads", row, { recordIds: ["7"] })).rejects.toMatchObject({
+      code: "not_found",
+    });
+  } finally {
+    kiosks = before;
+  }
+
+  await service.update(admin, "Leads", row, 1, kiosk(KIOSK, "details"));
+  expect(placed.get(row)).toBe(KIOSK);
+  expect(await service.ofKiosk(admin, "Leads", KIOSK)).toMatchObject({ id: row });
+  expect(await service.ofKiosk(admin, "Leads", LEAD_KIOSK)).toBeNull();
+  await service.update(admin, "Leads", row, 2, button());
+  await service.remove(admin, "Leads", list);
+  expect([placed.has(row), placed.has(list)]).toEqual([false, false]);
 });

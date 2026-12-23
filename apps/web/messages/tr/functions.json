@@ -164,7 +164,7 @@
   "restoreTitle": "Sürüm {version} geri yüklensin mi?",
   "restoreText": "Kodu ve bağımsız değişkenleri en yeni sürüm olur. Aradaki sürümler saklanır. Kaydedilmemiş değişiklikler kaybolur.",
   "uses": "Kullanıldığı yerler",
-  "usesNone": "Hiçbir program, iş akışı kuralı, kayıtlı eylem veya devre kullanmıyor.",
+  "usesNone": "Hiçbir program, iş akışı kuralı, kayıtlı eylem, devre veya düğme kullanmıyor.",
   "usesHint": "İşlev kullanıldığı sürece kategorisi değiştirilemez.",
   "failuresEmpty": "Başarısız çalıştırma yok.",
   "failuresIntro": "Tüm işlevlerin en yeni başarısız çalıştırmaları.",

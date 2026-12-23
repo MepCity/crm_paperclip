@@ -164,7 +164,7 @@
   "restoreTitle": "Restore version {version}?",
   "restoreText": "Its code and arguments become the newest version. The versions in between are kept. Changes that are not saved are lost.",
   "uses": "Used by",
-  "usesNone": "No schedule, workflow rule, saved action or circuit uses it.",
+  "usesNone": "No schedule, workflow rule, saved action, circuit or button uses it.",
   "usesHint": "The category cannot be changed while something uses the function.",
   "failuresEmpty": "No run has failed.",
   "failuresIntro": "The newest failed runs of all functions.",

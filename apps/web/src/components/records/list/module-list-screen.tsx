@@ -356,7 +356,7 @@ function ModuleListScreenLoaded({
   const singularLabel = adapter.getModuleSingular(config.module, config.singularLabel);
   const pluralLabel = adapter.getModulePlural(config.module, config.pluralLabel);
   const orgFormat = useFormat();
-  const customButtons = useCustomButtons(orgSlug, config.module);
+  const [customButtons, buttonWindow] = useCustomButtons(orgSlug, config.module);
   const router = useRouter();
   const refreshModuleListData = useRefreshModuleListData(config.module);
   const searchParams = useSearchParams();
@@ -1337,6 +1337,7 @@ function ModuleListScreenLoaded({
           />
         </div>
       ) : null}
+      {buttonWindow}
       {quickCreateOpen
         ? config.quickCreate?.({
             orgSlug,

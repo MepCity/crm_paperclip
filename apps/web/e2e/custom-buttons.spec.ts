@@ -1,0 +1,123 @@
+import type { Page } from "@playwright/test";
+import { expectNoA11yViolations } from "./support/a11y";
+import { signUpNewUser } from "./support/auth";
+import { createOrganization } from "./support/org";
+import { expect, test } from "./support/test";
+
+test("buttons run a function and open a kiosk, and keep both from being deleted", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const settings = `/crm/${org.slug}/settings`;
+  const save = page.getByRole("button", { name: "Save", exact: true });
+
+  await page.goto(`${settings}/functions`);
+  await page.getByRole("button", { name: "New Function" }).click();
+  const create = page.getByRole("dialog");
+  await create.getByLabel("Name", { exact: true }).fill("Rename lead");
+  await create.getByLabel("Category").selectOption("button");
+  await create.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Add argument" }).click();
+  await page.getByLabel("Argument name").fill("lead");
+  await page.getByRole("combobox", { name: "Type" }).selectOption("record");
+  await page
+    .getByLabel("Code of the function")
+    .fill('return "Now " + crm.update("Leads", lead.id, { Company: "Pressed Ltd" }).Company;');
+  await save.click();
+  await expect(page.getByText("Saved as version 2.")).toBeVisible();
+
+  // The button on the record page hands its record to the function.
+  await page.goto(`${settings}/modules/Leads/buttons/create`);
+  await page.getByLabel("Button Name *").fill("Rename");
+  // The drawn circle lies over the input, so a person presses the label.
+  for (const answer of ["Function", "In Record", "Details"])
+    await page.locator("label").filter({ hasText: answer }).click();
+  await page.getByLabel("Function to run *").selectOption({ label: "Rename lead" });
+  await page.getByLabel(/^Value of lead/).selectOption({ label: "The record" });
+  const choose = async (name: RegExp, option: string) => {
+    await page.getByRole("button", { name }).click();
+    await page.getByRole("listbox").getByRole("option", { name: option }).click();
+    await page.keyboard.press("Escape");
+  };
+  await choose(/Button Action Layout/, "Standard");
+  await choose(/Select Profile/, "Administrator");
+  await expectNoA11yViolations(page, { include: ["form"] });
+  await save.click();
+  await expect(page.getByRole("cell", { name: "Function: Rename lead" })).toBeVisible();
+
+  await page.goto(`${settings}/kiosk`);
+  await page.getByRole("button", { name: "Get Started" }).click();
+  const kiosk = page.getByRole("dialog");
+  await kiosk.getByLabel("Kiosk Name *").fill("Visit");
+  await kiosk.getByRole("combobox").selectOption("Leads");
+  await kiosk.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Add screen" }).click();
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+  const kioskPage = page.url();
+  const places = page.getByRole("region", { name: "Where It Opens" });
+  const openPlaces = async () => {
+    await page.goto(kioskPage);
+    await expect(places).toBeVisible();
+  };
+  await openPlaces();
+  await places.getByLabel("Title there").fill("Start visit");
+  await places.getByRole("button", { name: "Show It There" }).click();
+  await expect(places.getByText("The kiosk is shown there.")).toBeVisible();
+
+  // It is the button of the module's settings, under the same name on both pages.
+  await page.goto(`${settings}/modules/Leads/buttons`);
+  await expect(page.getByRole("cell", { name: "Kiosk: Visit" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Edit Start visit" }).click();
+  await page.getByLabel("Button Name *").fill("Begin visit");
+  await save.click();
+  await expect(page.getByRole("cell", { name: "Begin visit", exact: true })).toBeVisible();
+  await openPlaces();
+  await expect(places.getByLabel("Title there")).toHaveValue("Begin visit");
+
+  await openNewLead(page, org.slug);
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  const answer = page.getByRole("dialog", { name: "Rename" });
+  await expect(answer.getByText("Now Pressed Ltd")).toBeVisible();
+  await expectNoA11yViolations(page, { include: ["[role=dialog]"] });
+  await answer.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("Pressed Ltd").first()).toBeVisible();
+  await page.getByRole("button", { name: "Begin visit" }).click();
+  const visit = page.getByRole("dialog", { name: "Begin visit" });
+  await visit.getByRole("button", { name: "Next" }).click();
+  await visit.getByRole("button", { name: "Close" }).click();
+  const record = page.url();
+
+  // Neither can go while a button needs it.
+  const confirm = page.getByRole("alertdialog").getByRole("button", { name: "Delete" });
+  await page.goto(`${settings}/functions`);
+  await page.getByRole("button", { name: "Delete Rename lead" }).click();
+  await confirm.click();
+  await expect(page.getByText(/a button runs this function/)).toBeVisible();
+  await page.goto(`${settings}/kiosk`);
+  await page.getByRole("button", { name: /^Delete/ }).click();
+  await confirm.click();
+  await expect(page.getByText(/This kiosk is in use: Begin visit/)).toBeVisible();
+
+  await page.goto(`${settings}/modules/Leads/buttons`);
+  for (const name of ["Rename", "Begin visit"]) {
+    await page.getByRole("button", { name: `Delete ${name}` }).click();
+    await confirm.click();
+    await expect(page.getByRole("cell", { name, exact: true })).toHaveCount(0);
+  }
+  await openPlaces();
+  await expect(places.getByRole("button", { name: "Show It There" })).toBeVisible();
+  await page.goto(record);
+  await expect(page.getByText("Pressed Ltd").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Begin visit" })).toHaveCount(0);
+});
+
+async function openNewLead(page: Page, slug: string) {
+  await page.goto(`/crm/${slug}/tab/Leads/create`);
+  await page.getByRole("textbox", { name: "Company" }).fill("Before Ltd");
+  await page.getByRole("textbox", { name: "Last Name" }).fill("Kaya");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/\/tab\/Leads\/\d+/);
+}
