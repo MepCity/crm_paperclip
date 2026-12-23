@@ -66,13 +66,14 @@
     "actions": {
       "function": "İşlev",
       "widget": "Bir Pencere Öğesi Aç",
+      "component": "Bileşen Aç",
       "url": "Bir URL'yi Çağır",
       "webTab": "Bir Web Sekmesi Aç",
       "clientScript": "İstemci Komut Dosyası",
       "kiosk": "Bilgi Ekranı (Kiosk)",
       "prompt": "Yürütme İstemi"
     },
-    "actionsNote": "“Bir URL'yi Çağır” ve “Bir Web Sekmesi Aç” seçilebilir. Bu CRM'in işlevleri ve kioskları henüz bu düğmelerden başlatılamaz. Pencere öğesi, istemci komut dosyası ve yürütme istemi burada yoktur.",
+    "actionsNote": "“Bir URL'yi Çağır”, “Bir Web Sekmesi Aç” ve “Bileşen Aç” seçilebilir. Bu CRM'in işlevleri ve kioskları henüz bu düğmelerden başlatılamaz. Pencere öğesi, istemci komut dosyası ve yürütme istemi burada yoktur.",
     "webTab": "Web Sekmesi",
     "webTabGone": "silinmiş web sekmesi",
     "webTabNote": "Yeni bir tarayıcı sekmesinde açılır. Düğmeyi yalnızca profili web sekmesini açabilen kişiler görür.",
@@ -112,6 +113,9 @@
     "urlSection": "URL'nizi Kurun",
     "deleteMessage": "Düğme tüm sayfalardan kalkar. Bu işlem geri alınamaz.",
     "more": "Diğer düğmeler",
-    "tooMany": "En çok {max} seçili kayıt"
+    "tooMany": "En çok {max} seçili kayıt",
+    "component": "Bileşen",
+    "componentNote": "Sayfanın üzerinde bir pencerede açılır. Yalnızca yayımlanmış bileşenler seçilebilir; bunlar Arayüz Oluşturucu'da hazırlanır.",
+    "componentNone": "Henüz yayımlanmış bileşen yok. Arayüz Oluşturucu'da bir tane hazırlayın."
   }
 }

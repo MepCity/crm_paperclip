@@ -1,0 +1,259 @@
+{
+  "title": "UI Builder",
+  "intro": "Put inputs, tables, lists and buttons together into components and open them on records, in the menu or from a button, without writing code.",
+  "create": "Create Component",
+  "name": "Name",
+  "apiName": "API Name",
+  "apiNameHint": "Starts with a letter; letters, digits and underscores only. It cannot be changed later.",
+  "description": "Description",
+  "usedIn": "Opens From",
+  "modifiedBy": "Modified By",
+  "status": "Status",
+  "actions": "Actions",
+  "nowhere": "Nowhere yet",
+  "formerMember": "Former member",
+  "use": {
+    "record": "Record page: {name}",
+    "tab": "Menu: {name}",
+    "button": "Button: {name}"
+  },
+  "statuses": {
+    "draft": "Draft",
+    "changed": "Published, with changes",
+    "published": "Published",
+    "unsaved": "Not saved"
+  },
+  "editNamed": "Edit {name}",
+  "deleteNamed": "Delete {name}",
+  "deleteTitle": "Delete this component?",
+  "deleteText": "\"{name}\" and all its versions are deleted. This cannot be undone.",
+  "deleted": "{name} was deleted.",
+  "missing": {
+    "title": "What is not available here",
+    "code": "There is no code editor. Components are built from the parts offered here; HTML, CSS or JavaScript cannot be added or uploaded.",
+    "events": "Components on one page cannot send messages to each other.",
+    "kiosks": "A component cannot be a screen of a kiosk.",
+    "scripts": "Client scripts do not exist in this CRM, so they cannot open components.",
+    "portals": "Portal users do not see components."
+  },
+  "try": "Run",
+  "trialHint": "The component works with your real data and your own rights. Variables have their sample values; new records are really created.",
+  "saveDraft": "Save as Draft",
+  "saved": "Draft saved",
+  "published": "Version {number} is published",
+  "panels": {
+    "components": "Components",
+    "layers": "Layers",
+    "queries": "Queries",
+    "variables": "Variables"
+  },
+  "elements": {
+    "input": "Input",
+    "text": "Text box",
+    "textarea": "Long text",
+    "number": "Number",
+    "date": "Date",
+    "checkbox": "Checkbox",
+    "select": "Choice list",
+    "table": "Query table",
+    "list": "Module list",
+    "button": "Button"
+  },
+  "begin": {
+    "title": "What do you want to start with?",
+    "hint": "Everything can be changed afterwards.",
+    "search": {
+      "name": "Search",
+      "about": "A text box, a button and a table with the answer of a query."
+    },
+    "module": {
+      "name": "Module list",
+      "about": "The records of a module and a button that creates a new one."
+    },
+    "summary": {
+      "name": "Summary",
+      "about": "The number of rows of a query, with the first of them below."
+    },
+    "blank": {
+      "name": "Blank page",
+      "about": "An empty sheet for your own design."
+    }
+  },
+  "fresh": {
+    "button": "Button",
+    "input": "Label",
+    "records": "Records",
+    "add": "New record",
+    "search": "Search",
+    "searchFor": "Search for",
+    "searchButton": "Search",
+    "summary": "Summary",
+    "count": "{count} rows"
+  },
+  "element": {
+    "key": "Name in expressions",
+    "keyHint": "Starts with a small letter a–z; other parts read its value by this name.",
+    "label": "Label",
+    "kind": "Kind",
+    "options": "Choices, one per line",
+    "start": "Starting value",
+    "none": "Choose",
+    "query": "Query",
+    "rows": "Rows on a page",
+    "columns": "Columns",
+    "columnsHint": "While none is chosen, every column of the answer is shown.",
+    "columnTitle": "Title of {name}",
+    "empty": "Text without rows",
+    "module": "Module",
+    "view": "View",
+    "defaultView": "The view the module opens with",
+    "whenPressed": "When pressed",
+    "step": "Step {number}",
+    "addStep": "Add step",
+    "removeStep": "Remove step {number}",
+    "value": "Value",
+    "message": "Message",
+    "record": "Id of the record",
+    "address": "Address"
+  },
+  "doings": {
+    "run": "Run a query",
+    "set": "Fill an input",
+    "message": "Show a message",
+    "create": "Create a record",
+    "record": "Open a record",
+    "link": "Open an address",
+    "close": "Close the window"
+  },
+  "queries": {
+    "hint": "A query of the component runs a stored query and gives its parameters values, such as {example}.",
+    "none": "There are no stored queries yet.",
+    "open": "Create one under Queries",
+    "name": "Name in expressions",
+    "stored": "Stored query",
+    "param": "Parameter {name}",
+    "run": "Runs",
+    "runs": {
+      "auto": "By itself when a value changes",
+      "event": "When a button asks for it"
+    },
+    "onLoad": "Also when the component opens",
+    "delay": "Wait after a change (ms)",
+    "remove": "Remove {name}",
+    "add": "Add query"
+  },
+  "variables": {
+    "hint": "Variables get their value where the component opens: a fixed text or a field of the record.",
+    "type": "Type",
+    "required": "Mandatory",
+    "sample": "Sample value for Run",
+    "remove": "Remove {name}",
+    "add": "Add variable",
+    "names": "Names in expressions",
+    "namesHint": "Use them in texts, starting values, parameters and buttons. A row of a table is written as {example}.",
+    "copy": "Copy {name}",
+    "copied": "copied"
+  },
+  "types": {
+    "text": "Text",
+    "number": "Number",
+    "date": "Date",
+    "boolean": "Yes/No"
+  },
+  "arguments": {
+    "title": "Variables",
+    "source": "Source of {name}",
+    "text": "Fixed value",
+    "field": "Field of the record",
+    "fieldOf": "Field for {name}",
+    "valueOf": "Value of {name}",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "problems": {
+    "count": "{count, plural, one {# open point} other {# open points}}",
+    "title": "Before it can be published",
+    "empty": "The component is empty.",
+    "nameTaken": "The name \"{name}\" is used twice.",
+    "unknownName": "Nothing is called \"{name}\".",
+    "badExpression": "This expression cannot be read: \"{name}\".",
+    "noQuery": "\"{name}\" has no query.",
+    "noModule": "\"{name}\" has no module.",
+    "noInput": "\"{name}\" sets no input.",
+    "noAction": "The button \"{name}\" does nothing.",
+    "noOptions": "\"{name}\" has no choices.",
+    "loop": "The query \"{name}\" would start itself again and again.",
+    "address": "The button \"{name}\" needs an address that starts with http:// or https://."
+  },
+  "publish": {
+    "open": "Review and Publish",
+    "title": "Review and publish",
+    "changes": "What changes",
+    "same": "Nothing differs from the published version.",
+    "layout": "The order of the parts or the page settings changed",
+    "what": {
+      "part": "Part",
+      "query": "Query",
+      "variable": "Variable"
+    },
+    "how": {
+      "added": "added",
+      "changed": "changed",
+      "removed": "removed"
+    },
+    "note": "Note on this version",
+    "do": "Publish"
+  },
+  "versions": {
+    "title": "Versions",
+    "hint": "The last {count} published versions are kept. An old one comes back as a draft.",
+    "number": "Version {number}",
+    "current": "Published now",
+    "bring": "Bring back",
+    "bringNamed": "Bring back version {number}"
+  },
+  "places": {
+    "open": "Places ({count})",
+    "title": "Where the component opens",
+    "hint": "Places count at once and show the published version. Buttons that open a component are set up under Modules and Fields, Buttons.",
+    "kinds": {
+      "record": "On the records of a module",
+      "tab": "In the menu"
+    },
+    "administrators": "Administrators only",
+    "remove": "Remove",
+    "removeNamed": "Remove {name}",
+    "removed": "{name} was removed.",
+    "added": "{name} was added.",
+    "none": "The component opens nowhere yet.",
+    "publishFirst": "Publish the component first; after that you can put it somewhere.",
+    "add": "Add a place",
+    "where": "Where",
+    "folder": "Folder of the menu",
+    "name": "Title shown there",
+    "profiles": "For these profiles; administrators always see it",
+    "put": "Add"
+  },
+  "run": {
+    "loading": "Loading",
+    "failed": "This could not be loaded.",
+    "again": "Try again",
+    "choose": "Choose",
+    "chooseColumn": "Choose",
+    "chooseRow": "Choose row {number}",
+    "noRows": "No rows",
+    "more": "Only the first {count} rows are loaded.",
+    "back": "Previous",
+    "next": "Next",
+    "noRecord": "No record is chosen.",
+    "noAddress": "This address cannot be opened.",
+    "created": "Record created",
+    "closedModule": "You cannot open this module."
+  },
+  "design": {
+    "query": "Rows of the query {name}",
+    "noQuery": "No query chosen yet",
+    "module": "Records of {name}",
+    "noModule": "No module chosen yet"
+  }
+}

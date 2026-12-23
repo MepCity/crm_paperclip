@@ -4,7 +4,9 @@ import { PageTitle } from "@/components/shell/page-title";
 import { requireFound } from "@/lib/access/require-found";
 import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
+import { getUiComponents } from "@/lib/ui-components";
 import { appOrigin, getWebTabs } from "@/lib/web-tabs";
+import { ComponentTab } from "@/modules/ui-builder/component-host";
 import { WebTabView } from "@/modules/web-tabs/web-tab-view";
 
 export const generateMetadata = titleMetadata("webTabs.title");
@@ -16,6 +18,14 @@ export default async function WebTabPage({
 }) {
   const { orgSlug, tabId } = await params;
   const ctx = await requireOrgContext(orgSlug);
+  const component = (await getUiComponents().tabs(ctx)).find(({ id }) => id === tabId);
+  if (component)
+    return (
+      <>
+        <PageTitle title={component.name} />
+        <ComponentTab key={tabId} orgSlug={orgSlug} id={tabId} name={component.name} />
+      </>
+    );
   await requireFound(tabId, (id) => getWebTabs().open(ctx, id));
   const { name, url } = await getWebTabs().open(ctx, tabId);
   const origin = appOrigin();

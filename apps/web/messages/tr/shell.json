@@ -69,6 +69,7 @@
   "functions": "İşlevler",
   "variables": "Değişkenler",
   "data-model": "Veri Modeli",
+  "ui-builder": "Arayüz Oluşturucu",
   "queries": "Sorgular",
   "connections": "Bağlantılar",
   "api": "API'ler ve SDK'lar",
