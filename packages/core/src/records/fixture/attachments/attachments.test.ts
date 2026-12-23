@@ -4,6 +4,7 @@ import { ATTACHMENT_CARD_MODULES, ATTACHMENT_PARENT_MODULES } from "../../../att
 import { ForbiddenError, NotFoundError, RecordLockedError, ValidationError } from "../../../errors";
 import type { OrgContext } from "../../../tenancy/types";
 import type { RecordData, RecordInput } from "../../contract";
+import { cascadeTrees } from "../cascade";
 import type { FixtureModuleStore } from "../hooks";
 import {
   createFixtureAttachmentLifecycle,
@@ -223,48 +224,45 @@ describe("Attachments record contract", () => {
       ]);
     },
   );
-  it.each(["Tasks", "Events", "Calls", "Campaigns"])(
-    "cascades %s notes without deleting other activities",
-    (module) => {
-      // Model pending Notes parent support at the hook boundary, without enabling its API.
-      const stores = new Map<string, FixtureModuleStore>();
-      const moduleStore = (name: string): FixtureModuleStore => {
-        let store = stores.get(name);
-        if (!store) {
-          store = { records: new Map(), nextId: 1n };
-          stores.set(name, store);
-        }
-        return store;
-      };
-      for (const activity of ["Tasks", "Events", "Calls"]) {
-        moduleStore(activity).records.set("retained", {
-          id: "retained",
-          fields: { Subject: "Synthetic" },
-        });
+  it.each([
+    ["Tasks", ["deleted", "note", "direct", "nested"]],
+    ["Events", ["deleted", "note", "direct", "nested"]],
+    // A call has notes but no files of its own.
+    ["Calls", ["deleted", "note", "nested"]],
+  ])("cascades %s notes without deleting other activities", (module, expected) => {
+    // Rows of modules whose API does not accept such a parent.
+    const stores = new Map<string, FixtureModuleStore>();
+    const moduleStore = (name: string): FixtureModuleStore => {
+      let store = stores.get(name);
+      if (!store) {
+        store = { records: new Map(), nextId: 1n };
+        stores.set(name, store);
       }
-      moduleStore("Notes").records.set("note", {
-        id: "note",
-        fields: { Parent_Id: { module, id: "deleted" } },
+      return store;
+    };
+    for (const activity of ["Tasks", "Events", "Calls"]) {
+      moduleStore(activity).records.set("retained", {
+        id: "retained",
+        fields: { Subject: "Synthetic" },
       });
-      for (const [id, parentModule, parentId] of [
-        ["direct", module, "deleted"],
-        ["nested", "Notes", "note"],
-        ["retained", module, "retained"],
-      ] as const) {
-        moduleStore("Attachments").records.set(id, {
-          id,
-          fields: { Parent_Id: { module: parentModule, id: parentId }, $type: "link" },
-        });
-      }
-      const hook = fixtureModules[module]?.afterDelete;
-      expect(hook).toBeTypeOf("function");
-      hook?.(["deleted"], { registeredModules: Object.keys(fixtureModules), moduleStore });
-      expect(moduleStore("Notes").records.size).toBe(0);
-      expect([...moduleStore("Attachments").records.keys()]).toEqual(["retained"]);
-      for (const activity of ["Tasks", "Events", "Calls"])
-        expect(moduleStore(activity).records.has("retained")).toBe(true);
-    },
-  );
+    }
+    moduleStore("Notes").records.set("note", {
+      id: "note",
+      fields: { Parent_Id: { module, id: "deleted" } },
+    });
+    for (const [id, parentModule, parentId] of [
+      ["direct", module, "deleted"],
+      ["nested", "Notes", "note"],
+      ["retained", module, "retained"],
+    ] as const) {
+      moduleStore("Attachments").records.set(id, {
+        id,
+        fields: { Parent_Id: { module: parentModule, id: parentId }, $type: "link" },
+      });
+    }
+    const [tree = []] = cascadeTrees(stores, module, [{ id: "deleted", fields: {} }]);
+    expect(tree.map((row) => row.record.id)).toEqual(expected);
+  });
   it("rejects invalid modules, malformed and absent parents and mandatory fields", async () => {
     const { service } = make();
     const parent = await lead(service);

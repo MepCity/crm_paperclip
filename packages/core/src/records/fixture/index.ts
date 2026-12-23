@@ -10,10 +10,12 @@ import {
   type ErrorText,
   errorText,
   ForbiddenError,
+  isAppError,
   NotFoundError,
   RecordDeletedError,
   RecordLockedError,
   RecordLockedForApprovalError,
+  RecordsChangedError,
   ValidationError,
 } from "../../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
@@ -72,6 +74,7 @@ import {
   recordCurrency,
 } from "../currencies";
 import type { ViewSharing } from "../custom-views";
+import { CASCADE_LIMIT, cascadeName, DEPENDENT_MODULES } from "../delete-cascade";
 import { fieldDefaultValue } from "../field-defaults";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
@@ -121,9 +124,9 @@ import {
   attachmentParent,
   attachmentUltimateParent,
   fixtureAttachmentLifecycle,
-  removeAttachmentIds,
 } from "./attachments/hooks";
 import { assignAddedAutoNumbers, assignAutoNumber } from "./auto-number";
+import { type CascadeRow, cascadeTrees, rowsByModule } from "./cascade";
 import { mergeComments } from "./comment-rules";
 import { leadConvertMapping } from "./convert-mapping";
 import { transferLeadRelations } from "./convert-related";
@@ -165,7 +168,7 @@ import {
   validateCriteria,
   withLineItemFilterFields,
 } from "./query";
-import { deletionOf, fixtureRecycleBinService, retainDeletion } from "./recycle-bin";
+import { deletionOf, fixtureRecycleBinService, retainDeletions } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import { type FixtureModuleBundle, fixtureModules } from "./registry";
 import {
@@ -540,6 +543,7 @@ export type FixtureRecordService = RecordService &
       | "convertQuoteToInvoice"
       | "convertDocument"
       | "conversionTargets"
+      | "previewDelete"
       | "priceBooksOf"
       | "listTaxes"
       | "saveTaxes"
@@ -608,6 +612,7 @@ const FIXTURE_SERVICE_SHAPE = {
   validateUpdate: "call",
   massUpdate: "call",
   changeOwner: "call",
+  previewDelete: "call",
   delete: "call",
   portalSelect: "sync",
   attachmentLifecycle: "sync",
@@ -1289,52 +1294,87 @@ export function createFixtureRecordService(
     });
   };
   const atomically = <T>(work: () => Promise<T>): Promise<T> => state.startUnit(work) ?? work();
-  /** Activities the parent delete cascade removes with `roots` (activity-hooks.ts). */
-  const cascadeChildren = (module: string, roots: readonly RecordData[]) => {
-    const result = new Map<string, RecordData[]>();
-    if (!activityParentModules.has(module)) return result;
-    const rootIds = new Set(roots.map((record) => record.id));
-    for (const activityModule of Object.keys(activityRules)) {
-      if (!Object.hasOwn(fixtureModules, activityModule)) continue;
-      const store = state.modules.get(activityModule);
-      const children = [...(store?.records.values() ?? [])].filter((record) =>
-        activityParentIds(module, record).some((id) => rootIds.has(id)),
-      );
-      if (children.length) result.set(activityModule, children);
-    }
-    return result;
-  };
   /**
-   * The cascade deletes children, so it needs what deleting them directly needs: no write
+   * The cascade deletes related records, so it needs what deleting them directly needs: no write
    * lock, no open approval and the deleter's delete right on each one. Any refusal stops the
-   * whole delete before anything changes (MEP-1518).
+   * whole delete before anything changes (MEP-1518). Notes, files and other rows of a record
+   * follow the record itself.
    */
-  const assertCascadeDeletable = async (module: string, roots: readonly RecordData[]) => {
+  const assertCascadeDeletable = async (trees: readonly (readonly CascadeRow[])[]) => {
+    const related = rowsByModule(trees.map((tree) => tree.slice(1)));
+    let total = 0;
+    for (const rows of related.values()) total += rows.length;
+    if (total > CASCADE_LIMIT)
+      throw new ValidationError(
+        {
+          ids: [
+            errorText(
+              "cascadeLimit",
+              `${total} related records would be deleted too. One delete can take ${CASCADE_LIMIT} along; delete some of them first.`,
+              { count: String(total), limit: String(CASCADE_LIMIT) },
+            ),
+          ],
+        },
+        undefined,
+        "limit",
+      );
+    const own = [...related].filter(([name]) => !DEPENDENT_MODULES.has(name));
     const acc = await accessFor();
-    for (const [childModule, children] of cascadeChildren(module, roots)) {
-      for (const child of children) assertWritable(child, "delete");
-      if (acc) {
-        if (!acc.can(childModule, "delete"))
+    // Rights first: the refusals below may name a record, which only a reader of it may learn.
+    if (acc)
+      for (const [name, rows] of own)
+        if (
+          !acc.can(name, "delete") ||
+          rows.some(({ fields }) => acc.level(name, fields) !== "read_write_delete")
+        )
           throw new ForbiddenError(
-            "You cannot delete the related activities of this record.",
+            errorText(
+              "relatedNotDeletable",
+              "This record has related records that you are not allowed to delete.",
+            ),
             "permission_denied",
           );
-        for (const child of children) {
-          try {
-            acc.assert(childModule, child.fields, "delete");
-          } catch (error) {
-            if (!(error instanceof NotFoundError)) throw error;
-            throw new ForbiddenError(
-              "You cannot delete the related activities of this record.",
-              "permission_denied",
-            );
-          }
-        }
+    try {
+      for (const [name, rows] of own) {
+        for (const row of rows) assertRelatedWritable(name, row);
+        await assertUnlocked(
+          name,
+          rows.map((row) => row.id),
+          "delete",
+        );
       }
-      await assertUnlocked(
-        childModule,
-        children.map((child) => child.id),
-        "delete",
+    } catch (error) {
+      if (!(error instanceof RecordLockedForApprovalError)) throw error;
+      throw new RecordLockedForApprovalError(
+        errorText(
+          "relatedAwaitsApproval",
+          "A related record that would be deleted too is waiting for approval.",
+        ),
+      );
+    }
+  };
+  /** Everything that can refuse a delete once the member may delete the chosen records. */
+  const assertDeletable = async (
+    module: string,
+    ids: readonly string[],
+    trees: readonly (readonly CascadeRow[])[],
+  ) => {
+    for (const id of ids) assertWritable(recordFor(module, id), "delete");
+    await assertUnlocked(module, ids, "delete");
+    await assertCascadeDeletable(trees);
+  };
+  const assertRelatedWritable = (module: string, record: RecordData) => {
+    try {
+      assertWritable(record, "delete");
+    } catch (error) {
+      if (!(error instanceof RecordLockedError)) throw error;
+      const name = String(record.fields[bundleFor(module).displayNameField] ?? "");
+      throw new RecordLockedError(
+        errorText(
+          "relatedLocked",
+          `The related record "${name}" is locked and would be deleted too.`,
+          { name },
+        ),
       );
     }
   };
@@ -1921,7 +1961,8 @@ export function createFixtureRecordService(
         ),
         new Set(),
       );
-      validateReferences(module, record.fields);
+      // A record returns even when one it only links to is gone; a row of a record cannot.
+      if (DEPENDENT_MODULES.has(module)) validateReferences(module, record.fields);
       assertNoteParentVisible(module, record.fields);
       if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
     },
@@ -2193,10 +2234,12 @@ export function createFixtureRecordService(
         // Merged-away duplicates go to the recycle bin like a delete (MEP-1518).
         for (const duplicate of group.slice(1)) {
           moduleStore(module).records.set(duplicate.id, duplicate);
-          retainDeletion(recycleDependencies, module, duplicate, operationId, () => {
-            moduleStore(module).records.delete(duplicate.id);
-          });
         }
+        retainDeletions(
+          recycleDependencies,
+          group.slice(1).map((record) => [{ module, record }]),
+          operationId,
+        );
         bundle.afterWrite?.(recordFor(module, master.id), copy(master), hookContext);
         return copy(resolveRead(module, recordFor(module, master.id), clock(), false));
       },
@@ -3595,6 +3638,41 @@ export function createFixtureRecordService(
       writer?.assertWrite(module, input);
       await batchWithObserver(module, targets, input, "change_owner");
     },
+    async previewDelete(module, ids) {
+      assertWebformCanRead();
+      moduleExists(module);
+      validateIds(ids);
+      await assertRecordLevel(module, ids, "delete");
+      const targets = [...new Set(ids)];
+      const trees = cascadeTrees(
+        state.modules,
+        module,
+        targets.map((id) => recordFor(module, id)),
+      );
+      const related = rowsByModule(trees.map((tree) => tree.slice(1)));
+      const acc = await accessFor();
+      let refusal: ErrorText | undefined;
+      try {
+        await assertDeletable(module, targets, trees);
+      } catch (error) {
+        if (!isAppError(error)) throw error;
+        const [reason] = error instanceof ValidationError ? (error.fieldErrorTexts?.ids ?? []) : [];
+        refusal =
+          reason ??
+          errorText(error.messageKey ?? "forbidden", error.message, { ...error.messageValues });
+      }
+      return {
+        related: [...related]
+          .filter(([name]) => cascadeName(name) !== null)
+          .map(([name, rows]) => ({
+            module: name,
+            // What the member may not read is part of the refusal, never of a number.
+            count: rows.filter(({ fields }) => !acc || acc.visible(name, fields)).length,
+          }))
+          .filter(({ count }) => count > 0),
+        ...(refusal ? { refusal } : {}),
+      };
+    },
     async delete(module, ids) {
       assertWebformCanMutate();
       if (isCadenceActor || isJourneyActor)
@@ -3614,34 +3692,39 @@ export function createFixtureRecordService(
       }
       moduleExists(module);
       validateIds(ids);
-      const records = [...new Set(ids)].map((id) => recordFor(module, id));
-      for (const record of records) assertWritable(record, "delete");
-      await assertUnlocked(module, [...new Set(ids)], "delete");
-      await assertCascadeDeletable(module, records);
+      const targets = [...new Set(ids)];
+      const checked = cascadeTrees(
+        state.modules,
+        module,
+        targets.map((id) => recordFor(module, id)),
+      );
+      await assertDeletable(module, targets, checked);
+      const known = new Set(checked.flatMap((tree) => tree.map((row) => row.record.id)));
       const operationId = randomUUID();
       let deleted: RecordSet[] = [];
       const write = () => {
-        deleted = [
-          deletedSet(module, records),
-          ...[...cascadeChildren(module, records)].map(([childModule, children]) =>
-            deletedSet(childModule, children),
-          ),
-        ];
-        // Re-check the children's write lock after the asynchronous checks, without yielding.
-        for (const children of cascadeChildren(module, records).values())
-          for (const child of children) assertWritable(child, "delete");
-        for (const record of records) {
-          // A previous root in the same batch can already own a shared cascade.
-          const current = moduleStore(module).records.get(record.id);
-          if (!current) continue;
-          assertWritable(current, "delete");
-          retainDeletion(recycleDependencies, module, current, operationId, () => {
-            const moduleState = moduleStore(module);
-            if (module === "Attachments") removeAttachmentIds([record.id], hookContext);
-            moduleState.records.delete(record.id);
-            bundleFor(module).afterDelete?.([record.id], hookContext);
-          });
+        // Again without yielding: records may have changed, come or gone during the checks.
+        const trees = cascadeTrees(
+          state.modules,
+          module,
+          targets.map((id) => recordFor(module, id)),
+        );
+        const rows = rowsByModule(trees);
+        for (const [name, own] of rows) {
+          if (DEPENDENT_MODULES.has(name) && name !== module) continue;
+          if (own.some((record) => !known.has(record.id))) throw new RecordsChangedError();
+          for (const record of own) assertWritable(record, "delete");
         }
+        // The stage history of a deal is no module that anything could listen to.
+        deleted = [...rows]
+          .filter(([name]) => cascadeName(name) !== null)
+          .map(([name, own]) => deletedSet(name, own));
+        retainDeletions(recycleDependencies, trees, operationId);
+        for (const [name, own] of rows)
+          bundleFor(name).afterDelete?.(
+            own.map((record) => record.id),
+            hookContext,
+          );
       };
       await observedAtomic(
         { module, mechanism: "delete", operationId },

@@ -100,41 +100,6 @@ export interface AttachmentCleanupIntent {
   storageKey: string | null;
 }
 
-export function removeAttachmentIds(ids: readonly string[], ctx: FixtureHookContext): void {
-  if (!ctx.registeredModules.includes("Attachments")) return;
-  const store = ctx.moduleStore("Attachments");
-  const intents = [...(store.attachmentCleanupIntents ?? [])];
-  store.attachmentCleanupIntents = intents;
-  for (const id of new Set(ids)) {
-    const record = store.records.get(id);
-    if (!record) continue;
-    if (record.fields.$type === "file")
-      intents.push({
-        attachmentId: id,
-        storageKey:
-          typeof record.fields.$storage_key === "string" ? record.fields.$storage_key : null,
-      });
-    store.records.delete(id);
-  }
-}
-
-export function removeAttachmentsForParents(
-  module: string,
-  ids: readonly string[],
-  ctx: FixtureHookContext,
-): void {
-  if (!ctx.registeredModules.includes("Attachments")) return;
-  const targets = new Set(ids);
-  const children = [...ctx.moduleStore("Attachments").records.values()].filter((record) => {
-    const parent = attachmentParent(record.fields.Parent_Id);
-    return parent?.module === module && targets.has(parent.id);
-  });
-  removeAttachmentIds(
-    children.map((record) => record.id),
-    ctx,
-  );
-}
-
 /** Server-only fixture lifecycle, with no blob I/O or public wire fields. */
 export function fixtureAttachmentLifecycle(ctx: FixtureHookContext) {
   return {

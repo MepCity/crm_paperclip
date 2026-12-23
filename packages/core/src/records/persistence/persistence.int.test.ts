@@ -356,6 +356,59 @@ describe("commit", () => {
     expect((await after.get("Leads", open.id)).fields.Converted__s).toBe(true);
   });
 
+  it("deletes an account with its related records in one commit, or nothing of it", async () => {
+    const ctx = context();
+    const records = service(ctx);
+    const account = await records.create("Accounts", { Account_Name: "Tree" });
+    const Account_Name = { module: "Accounts", id: account.id };
+    const contact = await records.create("Contacts", { Last_Name: "Child", Account_Name });
+    const deal = await records.create("Deals", {
+      Deal_Name: "Child",
+      Account_Name,
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+    });
+    const note = await records.create("Notes", {
+      Parent_Id: { module: "Contacts", id: contact.id },
+      Note_Content: "Deep",
+    });
+    const before = await reopened(ctx);
+    // The last related record cannot be stored: the ones before it must not be gone.
+    await admin.query(`create function refuse_deleted_note() returns trigger language plpgsql as $$
+      begin
+        if new.kind = 'deleted_record' and new.module = 'Notes' then raise exception 'refused'; end if;
+        return new;
+      end $$;
+      grant execute on function refuse_deleted_note() to crm_app;
+      create trigger refuse_deleted_note before insert on record_store_entries
+        for each row execute function refuse_deleted_note();`);
+    try {
+      await expect(service(ctx).delete("Accounts", [account.id])).rejects.toThrow();
+    } finally {
+      await admin.query(
+        "drop trigger refuse_deleted_note on record_store_entries; drop function refuse_deleted_note();",
+      );
+    }
+    expect(snapshot(ctx)).toEqual(before);
+    expect(await reopened(ctx)).toEqual(before);
+
+    await service(ctx).delete("Accounts", [account.id]);
+    await reopened(ctx);
+    const rows = [
+      ["Accounts", account.id],
+      ["Contacts", contact.id],
+      ["Deals", deal.id],
+      ["Notes", note.id],
+    ] as const;
+    for (const [module, id] of rows)
+      await expect(service(ctx).get(module, id)).rejects.toThrow("Record not found.");
+    const [entry] = (await service(ctx).recycleBin.list()).entries;
+    expect(entry).toMatchObject({ recordId: account.id, relatedCount: 3 });
+    await service(ctx).recycleBin.restore([entry?.id ?? ""]);
+    await reopened(ctx);
+    for (const [module, id] of rows) expect((await service(ctx).get(module, id)).id).toBe(id);
+  });
+
   it("shows a write to other requests only once it is stored", async () => {
     const ctx = context();
     const { id } = await service(ctx).create("Leads", lead("Before"));

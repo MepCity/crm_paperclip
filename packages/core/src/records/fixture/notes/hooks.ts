@@ -1,7 +1,6 @@
 import { type FieldErrors, ValidationError } from "../../../errors";
 import type { FieldValue, ModuleRecordReference } from "../../contract";
 import { sanitizeNoteHtml } from "../../note-html";
-import { removeAttachmentsForParents } from "../attachments/hooks";
 import type { FixtureHookContext, FixtureModuleHooks } from "../hooks";
 import { notesParentModules } from "./metadata";
 
@@ -19,7 +18,6 @@ function parentReference(value: FieldValue | undefined): ModuleRecordReference |
 }
 
 export const notesHooks: FixtureModuleHooks = {
-  afterDelete: (ids, ctx) => removeAttachmentsForParents("Notes", ids, ctx),
   applyRules(fields, _input, previous, ctx) {
     const errors: FieldErrors = {};
     const parent = parentReference(fields.Parent_Id);
@@ -52,24 +50,6 @@ export const notesHooks: FixtureModuleHooks = {
     if (Object.keys(errors).length) throw new ValidationError(errors);
   },
 };
-
-/** Unwired cascade for successful parent deletion, including locked notes. */
-export function removeNotesForParents(
-  parentModule: string,
-  ids: readonly string[],
-  ctx: FixtureHookContext,
-): void {
-  if (!ctx.registeredModules.includes("Notes") || ids.length === 0) return;
-  const targets = new Set(ids);
-  const notes = ctx.moduleStore("Notes").records;
-  for (const [id, note] of notes) {
-    const parent = parentReference(note.fields.Parent_Id);
-    if (parent?.module === parentModule && targets.has(parent.id)) {
-      removeAttachmentsForParents("Notes", [id], ctx);
-      notes.delete(id);
-    }
-  }
-}
 
 /** Preserve child identities while moving notes from duplicate parents. */
 export function transferNotesToMaster(

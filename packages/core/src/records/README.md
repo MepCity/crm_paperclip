@@ -753,9 +753,14 @@ Open questions: the reference CRM's applied-filter timezone/day boundary and
 multi-activity badge precedence/date selection remain unobserved. The UTC boundary
 and task/meeting/call tie order require confirmation at the module board gate.
 
-Deleting Leads, Contacts, Accounts or Deals cascades to all registered Tasks, Events and Calls linked by either Who_Id or What_Id (matching module and ID), after validating every parent. Before anything changes, every child must pass what deleting it directly needs: no write lock (`Locked__s`), no open approval request, the module delete permission and record-level delete access; one refusal stops the whole delete (MEP-1518). Merge and conversion do not cascade, and restore is out of scope.
+### Deleting related records
 
-Open question (MEP-1518): the reference CRM's behaviour when a parent has a locked or non-deletable activity was not observed; until it is, the delete is refused.
+`delete-cascade.ts` is the one list of what goes with a record; the confirmation, the delete, the
+Recycle Bin and the preview all read it. A deleted account takes its contacts, deals, quotes,
+orders, invoices and cases along, and each of those its own related records in turn; ADR 0007
+"Related records" has the table and every decision. A module that wants its rows deleted with their
+parent adds a relation there, not an `afterDelete` hook. `previewDelete` counts what a delete would
+take, as far as the reader may see it, and says what would refuse it.
 
 ## Campaigns
 
@@ -777,8 +782,7 @@ membership rows atomically. Filter Campaign plus nonempty Lead/Contact for the
 campaign's members, or filter Lead/Contact for the member's campaigns; each row
 contains Campaign, the member reference and Member_Status. Deals.Campaign_Source
 resolves Campaigns; filtering it returns campaign deals. Deleting a campaign
-uses the common dangling-reference read policy (null) for Deals and child
-campaigns, without deleting those records.
+deletes its child campaigns; its deals stay and read the missing campaign as null.
 
 Interim/open questions:
 

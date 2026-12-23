@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ForbiddenError, NotFoundError, RecordLockedError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import type { RecordData, RecordInput } from "../contract";
-import { type CascadeModule, deletedWith } from "../delete-cascade";
+import { cascadeName, cascadeRelations, deletedWith } from "../delete-cascade";
 import {
   createFixtureAttachmentLifecycle,
   createFixtureRecordService,
@@ -363,65 +363,110 @@ describe("recoverable fixture record deletion contract", () => {
     "%s: deletes with it, and restores with it, exactly what the confirmation names",
     async (module) => {
       const { service } = make();
+      const ref = (name: string, id: string) => ({ module: name, id });
       const record = await target(service, module);
-      const parent = { module, id: record.id };
-      const other = async (name: string) => ({
-        module: name,
-        id: (await target(service, name)).id,
+      const start = await service.create("Accounts", { Account_Name: "Unrelated" });
+      const other = ref("Accounts", start.id);
+      const contact = await service.create("Contacts", { Last_Name: "Unrelated" });
+      const campaign = await service.create("Campaigns", {
+        Type: "Webinar",
+        Campaign_Name: "Unrelated",
       });
-      const contact = await service.create("Contacts", { Last_Name: "Cascade" });
-      const candidates: [CascadeModule, string, RecordInput][] = [
-        ["Activities", "Tasks", { Subject: "Child", What_Id: parent }],
-        ["Activities", "Tasks", { Subject: "Child", Who_Id: parent }],
-        ["Notes", "Notes", { Note_Content: "Child", Parent_Id: parent }],
-        [
-          "Attachments",
-          "Attachments",
-          {
-            Parent_Id: parent,
-            $type: "link",
-            File_Name: "link",
-            $link_url: "https://example.test/file",
-            Size: "0",
-          },
-        ],
-        [
-          "Campaign_Members",
-          "Campaign_Members",
-          module === "Campaigns"
-            ? { Campaign: parent, Contact: { module: "Contacts", id: contact.id } }
-            : {
-                Campaign: await other("Campaigns"),
-                [module === "Contacts" ? "Contact" : "Lead"]: parent,
-              },
-        ],
-        [
-          "Contact_Roles",
-          "Contact_Roles",
-          module === "Deals"
-            ? { Deal: parent, Contact: { module: "Contacts", id: contact.id } }
-            : { Deal: await other("Deals"), Contact: parent },
-        ],
-      ];
-      const children: { kind: CascadeModule; module: string; id: string }[] = [];
-      for (const [kind, childModule, input] of candidates) {
-        // A module that cannot own the child refuses it, so there is nothing to delete.
-        const child = await service.create(childModule, input).catch(() => undefined);
-        if (child) children.push({ kind, module: childModule, id: child.id });
-      }
-      const named = deletedWith(module);
-      const gone = children.filter((child) => named.includes(child.kind));
-      expect([...new Set(gone.map((child) => child.kind))]).toEqual(named);
+      const deal = await service.create("Deals", {
+        Deal_Name: "Unrelated",
+        Account_Name: other,
+        Stage: "Qualification",
+        Closing_Date: "2027-01-31",
+      });
+      const line = {
+        Product_Name: ref("Products", (await target(service, "Products")).id),
+        Quantity: 1,
+        List_Price: 10,
+      };
+      const document = (items: string) => ({
+        Subject: "Child",
+        Account_Name: other,
+        [items]: [line],
+      });
+      const inputs: Record<string, RecordInput> = {
+        Tasks: { Subject: "Child" },
+        Events: {
+          Event_Title: "Child",
+          Meeting_Venue__s: "In-office",
+          Start_DateTime: "2027-01-10T10:00:00Z",
+          End_DateTime: "2027-01-10T11:00:00Z",
+        },
+        Contacts: { Last_Name: "Child" },
+        Deals: {
+          Deal_Name: "Child",
+          Account_Name: other,
+          Stage: "Qualification",
+          Closing_Date: "2027-01-31",
+        },
+        Quotes: document("Quoted_Items"),
+        Sales_Orders: document("Ordered_Items"),
+        Invoices: document("Invoiced_Items"),
+        Cases: { Subject: "Child", Status: "New", Case_Origin: "Web" },
+        Solutions: { Solution_Title: "Child", Question: "?", Answer: "!" },
+        Campaigns: { Type: "Webinar", Campaign_Name: "Child" },
+        Notes: { Note_Content: "Child" },
+        Attachments: {
+          $type: "link",
+          File_Name: "link",
+          $link_url: "https://example.test/file",
+          Size: "0",
+        },
+      };
+      const children: { module: string; id: string }[] = [];
+      const grow = async (parentModule: string, id: string, depth: number, above = "") => {
+        for (const relation of cascadeRelations(parentModule)) {
+          if (relation.module === "Calls" || relation.module === "DealHistory") continue;
+          // The note of a call takes no files.
+          if (relation.module === "Attachments" && above === "Calls") continue;
+          const field =
+            relation.fields.length > 1 && ["Leads", "Contacts"].includes(parentModule)
+              ? "Who_Id"
+              : (relation.fields.at(-1) ?? "");
+          const pair: RecordInput =
+            relation.module === "Campaign_Members"
+              ? field === "Campaign"
+                ? { Contact: ref("Contacts", contact.id) }
+                : { Campaign: ref("Campaigns", campaign.id) }
+              : relation.module === "Contact_Roles"
+                ? field === "Deal"
+                  ? { Contact: ref("Contacts", contact.id) }
+                  : { Deal: ref("Deals", deal.id) }
+                : {};
+          const child = await service.create(relation.module, {
+            ...inputs[relation.module],
+            ...pair,
+            [field]: ref(parentModule, id),
+          });
+          children.push({ module: relation.module, id: child.id });
+          if (depth) await grow(relation.module, child.id, depth - 1, parentModule);
+        }
+      };
+      await grow(module, record.id, 2);
+      const named = new Set(children.flatMap((child) => cascadeName(child.module) ?? []));
+      expect([...named].sort()).toEqual([...deletedWith(module)].sort());
+      const read = () => Promise.all(children.map((child) => service.get(child.module, child.id)));
+      const before = await read();
+      expect((await service.previewDelete(module, [record.id])).refusal).toBeUndefined();
       await service.delete(module, [record.id]);
-      for (const child of children) {
-        const read = service.get(child.module, child.id);
-        if (gone.includes(child)) await expect(read).rejects.toBeInstanceOf(NotFoundError);
-        else expect((await read).id).toBe(child.id);
-      }
-      const [entry] = await entries(service);
-      await service.recycleBin.restore([entry?.id ?? ""]);
       for (const child of children)
-        expect((await service.get(child.module, child.id)).id).toBe(child.id);
+        await expect(service.get(child.module, child.id)).rejects.toBeInstanceOf(NotFoundError);
+      for (const [name, id] of [
+        ["Accounts", other.id],
+        ["Contacts", contact.id],
+        ["Campaigns", campaign.id],
+        ["Deals", deal.id],
+      ] as const)
+        expect((await service.get(name, id)).id).toBe(id);
+      const bin = await entries(service);
+      expect(bin).toHaveLength(1);
+      expect(bin[0]?.relatedCount).toBeGreaterThanOrEqual(children.length);
+      await service.recycleBin.restore([bin[0]?.id ?? ""]);
+      expect(await read()).toEqual(before);
     },
   );
 
