@@ -16,6 +16,9 @@
 - Decision 3 applies to values, not to absence: a field can become required while records lack a
   value, and the next save of such a record asks for it.
 - The lead conversion mapping can be changed (`conversion.patch`).
+- Layout rules are part of the snapshot. They bind forms, single edits and the API, not imports,
+  web forms, conversion or automatic updates.
+- Validation rules are part of the snapshot. Automatic updates pass them; people's writes do not.
 - Custom views belong to people, with sharing, favourites and a last used view, and are stored
   outside the customization snapshot.
 

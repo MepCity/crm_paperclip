@@ -71,6 +71,8 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   templates: "manageTemplates",
   profiles: "userManagement",
   "roles-sharing": "userManagement",
+  "login-history": "userManagement",
+  "audit-log": "userManagement",
   email: "emailSettings",
   webforms: "manageWebforms",
   portals: "managePortals",

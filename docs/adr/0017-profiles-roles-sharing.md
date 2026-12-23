@@ -47,7 +47,7 @@ Decisions inside the model:
 - **`memberships.role` stays** for this feature as a compatibility column, kept in sync (`admin` ⇔ profile kind `administrator`) by the access service. Every server check that reads it today (access-paths §1) switches to profile permissions in the enforcement issue; a later ADR drops it.
 - **Organisation owner**: the organisation creator is the "Super Admin" of the reference (spec §1): stored as `organizations.owner_user_id` (new nullable column, backfilled from the earliest admin membership). The owner always has the Administrator profile and the root role; neither can be changed, and the owner cannot be removed.
 - **Lockout guard**: a write that would leave no member with the Administrator profile is rejected (`ConflictError`).
-- **Out of scope** (later ADRs if wanted): territories (spec §6), manual per-record sharing (reference "Share" tool), layout assignment per profile, the other security pages (SSO, audit log…).
+- **Out of scope** (later ADRs if wanted): territories (spec §6), manual per-record sharing (reference "Share" tool), layout assignment per profile, the other security pages (SSO…). Audit Log and Login History came later: `packages/core/src/audit-log`.
 
 ### 3. Permission catalogue (profile JSONB)
 

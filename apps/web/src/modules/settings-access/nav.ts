@@ -38,4 +38,22 @@ export const accessSettingsNav: readonly NavLink[] = [
     group: english.shell.usersAndControl,
     requiresUserManagement: true,
   },
+  {
+    id: "login-history",
+    label: english.shell["login-history"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/login-history`,
+    match: "exact",
+    group: english.shell.usersAndControl,
+    requiresUserManagement: true,
+  },
+  {
+    id: "audit-log",
+    label: english.shell["audit-log"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/audit-log`,
+    match: "exact",
+    group: english.shell.usersAndControl,
+    requiresUserManagement: true,
+  },
 ];

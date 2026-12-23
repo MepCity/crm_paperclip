@@ -15,7 +15,7 @@ const globalForTransfer = globalThis as { __crmTransferService?: TransferService
 /** One process-local service: import and export history lives in its memory. */
 export function getTransferService(): TransferService {
   globalForTransfer.__crmTransferService ??= createTransferService({
-    records: (ctx) => getRecordService(ctx, { background: true }),
+    records: (ctx) => getRecordService(ctx, { background: true, layoutRules: false }),
     assignOwner,
     assignmentRules: (ctx, module) => getAutomationRules().activeAssignments(ctx, module),
     // Profile gate of ADR 0017 §7 (import/export module lists + module actions).

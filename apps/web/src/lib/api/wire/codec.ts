@@ -10,6 +10,7 @@ import type {
   CustomViewInput,
   FieldDefinition,
   FieldValue,
+  LayoutRule,
   ListResult,
   ListView,
   ListViewSummary,
@@ -17,6 +18,7 @@ import type {
   PicklistColor,
   RecordData,
   RecordInput,
+  ValidationRule,
   ViewAccess,
 } from "@crm/core/records";
 import {
@@ -42,9 +44,11 @@ import type {
   WireField,
   WireInfo,
   WireLayout,
+  WireLayoutRule,
   WireMember,
   WireModule,
   WireRecord,
+  WireValidationRule,
   WireValue,
   WireView,
   WireViewSummary,
@@ -377,8 +381,59 @@ export function encodeLayout(metadata: ModuleMetadata & { layoutId?: string }): 
         return encodeField(field);
       }),
     })),
+    ...(metadata.validationRules?.length
+      ? { validation_rules: metadata.validationRules.map(encodeValidationRule) }
+      : {}),
+    ...(metadata.layoutRules?.length
+      ? { layout_rules: metadata.layoutRules.map(encodeLayoutRule) }
+      : {}),
   };
 }
+const encodeNames = (names: readonly string[]) => names.map((api_name) => ({ api_name }));
+const decodeNames = (fields: readonly { api_name: string }[]) =>
+  fields.map((field) => field.api_name);
+const encodeLayoutRule = (rule: LayoutRule): WireLayoutRule => ({
+  id: rule.id,
+  name: rule.name,
+  primary_field: { api_name: rule.primaryField },
+  conditions: rule.conditions.map((condition) => ({
+    criteria: encodeCriteria(condition.criteria),
+    show_fields: encodeNames(condition.showFields),
+    show_sections: condition.showSections.map(({ id, fields }) => ({
+      id,
+      fields: encodeNames(fields),
+    })),
+    set_mandatory_fields: encodeNames(condition.requireFields),
+  })),
+});
+const decodeLayoutRule = (rule: WireLayoutRule): LayoutRule => ({
+  id: rule.id,
+  name: rule.name,
+  primaryField: rule.primary_field.api_name,
+  conditions: rule.conditions.map((condition) => ({
+    criteria: decodeCriteria(condition.criteria),
+    showFields: decodeNames(condition.show_fields),
+    showSections: condition.show_sections.map(({ id, fields }) => ({
+      id,
+      fields: decodeNames(fields),
+    })),
+    requireFields: decodeNames(condition.set_mandatory_fields),
+  })),
+});
+const encodeValidationRule = (rule: ValidationRule): WireValidationRule => ({
+  id: rule.id,
+  field: { api_name: rule.field },
+  criteria: encodeCriteria(rule.criteria),
+  alert_message: rule.message,
+  executes_on: rule.executesOn,
+});
+const decodeValidationRule = (rule: WireValidationRule): ValidationRule => ({
+  id: rule.id,
+  field: rule.field.api_name,
+  criteria: decodeCriteria(rule.criteria),
+  message: rule.alert_message,
+  executesOn: rule.executes_on,
+});
 export function decodeModule(
   module: WireModule,
   fields: readonly WireField[],
@@ -402,6 +457,12 @@ export function decodeModule(
         .map((field) => field.api_name)
         .filter((name) => fields.some((field) => field.api_name === name)),
     })),
+    ...(layout.validation_rules?.length
+      ? { validationRules: layout.validation_rules.map(decodeValidationRule) }
+      : {}),
+    ...(layout.layout_rules?.length
+      ? { layoutRules: layout.layout_rules.map(decodeLayoutRule) }
+      : {}),
   };
 }
 const criteriaUnits = new Set(["days", "weeks", "months"]);

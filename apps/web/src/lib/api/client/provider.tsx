@@ -21,6 +21,17 @@ export function useOptionalClientRecordService(): ClientRecordService | null {
   return useContext(ServiceContext);
 }
 
+/** Replaces the service for the screens below, for example to answer a refusal with a question. */
+export function ClientRecordServiceProvider({
+  service,
+  children,
+}: {
+  service: ClientRecordService;
+  children: ReactNode;
+}) {
+  return <ServiceContext.Provider value={service}>{children}</ServiceContext.Provider>;
+}
+
 export function useOrgSlug(): string {
   const orgSlug = useContext(OrgSlugContext);
   if (!orgSlug) throw new Error("Wrap the screen in ApiProvider.");

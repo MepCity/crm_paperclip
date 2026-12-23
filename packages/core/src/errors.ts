@@ -164,12 +164,12 @@ export class ValidationError extends AppError {
   readonly fieldErrors: FieldErrors;
   /** Keyed field messages, index-aligned with `fieldErrors`; `null` marks an unkeyed message. */
   readonly fieldErrorTexts?: Record<string, (ErrorText | null)[]>;
-  readonly reason: "invalid" | "mandatory" | "limit";
+  readonly reason: "invalid" | "mandatory" | "limit" | "rule";
 
   constructor(
     fieldErrors: FieldErrorInput,
     message: string | ErrorText = errorText("checkFields", "Check the highlighted fields."),
-    reason: "invalid" | "mandatory" | "limit" = "invalid",
+    reason: "invalid" | "mandatory" | "limit" | "rule" = "invalid",
   ) {
     super("validation", message);
     const plain: FieldErrors = {};

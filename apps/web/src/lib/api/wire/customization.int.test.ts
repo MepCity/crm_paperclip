@@ -17,8 +17,12 @@ const routes = [
   [operations.patchModule, () => import("@/app/crm/v2.2/settings/modules/[module]/route")],
   [operations.patchLayout, () => import("@/app/crm/v2.1/settings/layouts/route")],
   [operations.patchConversion, () => import("@/app/crm/v2.2/settings/conversion_mapping/route")],
+  [operations.createValidationRule, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
+  [operations.patchValidationRule, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
+  [operations.deleteValidationRule, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
 ] as const;
 const viewRoutes = [
+  [operations.validationRules, () => import("@/app/crm/v2.2/settings/validation_rules/route")],
   [operations.views, () => import("@/app/crm/v9/settings/custom_views/route")],
   [operations.view, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
   [operations.createView, () => import("@/app/crm/v9/settings/custom_views/route")],
@@ -307,5 +311,44 @@ describe("customization HTTP authorization and publication", () => {
     expect((await call(operations.createView, input(), { headers: new Headers() })).status).toBe(
       401,
     );
+  });
+
+  it("applies a validation rule to the records of its own organization only", async () => {
+    const rule = {
+      field: "field:City",
+      criteria: { field: "field:City", comparator: "equal", value: "Closed" },
+      message: "This city is closed",
+      executesOn: "create_edit",
+      active: true,
+    };
+    const saved = await command(
+      operations.createValidationRule,
+      { type: "validationRule.save", rule },
+      { module: "Leads" },
+    );
+    expect(saved.status).toBe(200);
+    const input = { Last_Name: "Example", Company: "Example", City: "Closed" };
+    await expect(getRecordService(a.ctx).create("Leads", input)).rejects.toMatchObject({
+      fieldErrors: { City: ["This city is closed"] },
+    });
+    expect((await getRecordService(b.ctx).create("Leads", input)).fields.City).toBe("Closed");
+    const listed = await (await call(operations.validationRules, {})).json();
+    expect(listed.validation_rules).toMatchObject([rule]);
+    expect((await call(operations.validationRules, {}, { headers: member.headers })).status).toBe(
+      403,
+    );
+    const foreign = await call(
+      operations.validationRules,
+      {},
+      { headers: b.admin.headers, org: b.org.slug },
+    );
+    expect((await foreign.json()).validation_rules).toEqual([]);
+    const ruleId = listed.validation_rules[0].id;
+    const deleted = await command(operations.deleteValidationRule, {
+      type: "validationRule.delete",
+      ruleId,
+    });
+    expect(deleted.status).toBe(200);
+    expect((await getRecordService(a.ctx).create("Leads", input)).fields.City).toBe("Closed");
   });
 });

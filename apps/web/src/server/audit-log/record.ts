@@ -1,0 +1,55 @@
+import type { OrgContext } from "@crm/core";
+import { recordSettingChanges, type SettingChange } from "@crm/core/audit-log";
+import { settingChange, settingOf } from "./change";
+import { customizationChange, customizedNames } from "./customization";
+
+/**
+ * Notes changes that are already stored. A failure here must not turn them into an error the user
+ * would answer by repeating the change, so it is only logged.
+ */
+export async function noteSettings(
+  ctx: OrgContext,
+  ...changes: readonly SettingChange[]
+): Promise<void> {
+  try {
+    await recordSettingChanges(ctx, changes);
+  } catch (error) {
+    console.error("The audit log entry was not stored", error);
+  }
+}
+
+const CUSTOMIZED = new Set(["modules_fields", "validation_rules", "layout_rules"]);
+
+/**
+ * Prepares the audit entry of a settings request before its body is read; null for any other
+ * request. The returned function notes the change once the request has succeeded.
+ */
+export async function watchSettingRequest(
+  request: Request,
+  ctx: OrgContext,
+  params: Record<string, string>,
+  query: Record<string, string>,
+) {
+  const { pathname } = new URL(request.url);
+  const area = settingOf(request.method, pathname);
+  if (!area) return null;
+  const copy = request.clone();
+  const module = params.module ?? query.module;
+  // An unknown module is refused by the request itself.
+  const names = async () =>
+    module && CUSTOMIZED.has(area) ? customizedNames(ctx.orgId, module).catch(() => null) : null;
+  const before = await names();
+  return async (result: unknown): Promise<void> => {
+    if (result instanceof Response && !result.ok) return;
+    const body = await copy.json().catch(() => null);
+    const after = before && (await names());
+    const change = settingChange(
+      { method: request.method, pathname, params, query },
+      body,
+      result instanceof Response ? null : result,
+    );
+    if (!change) return;
+    const customized = before && after && customizationChange(body, before, after);
+    await noteSettings(ctx, customized ? { ...change, ...customized } : change);
+  };
+}

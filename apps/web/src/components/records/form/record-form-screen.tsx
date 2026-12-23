@@ -35,6 +35,7 @@ import {
   isoToDateTimeParts,
 } from "@/lib/records/datetime-parts";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
+import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import {
   cloneLineItems,
   headerFromValues,
@@ -328,9 +329,21 @@ function LoadedRecordForm({
   const valuesRef = useRef(values);
   valuesRef.current = values;
   const dynamic = rules.dynamic?.(values);
-  const isHidden = (apiName: string) => dynamic?.hidden?.includes(apiName) ?? false;
+  const layoutRuled = recordLayoutState(
+    metadata,
+    {
+      ...(intent === "edit" ? sourceRecord?.fields : {}),
+      ...Object.fromEntries(
+        fields.map((field) => [field.apiName, normalizeFormValue(field, values[field.apiName])]),
+      ),
+    },
+    { userId: currentUserId, timeZone: orgFormat.timeZone },
+  );
+  const isHidden = (apiName: string) =>
+    layoutRuled.hidden.has(apiName) || (dynamic?.hidden?.includes(apiName) ?? false);
   const isRequired = (field: FieldDefinition) =>
-    dynamic?.required?.[field.apiName] ?? field.required;
+    layoutRuled.required.has(field.apiName) ||
+    (dynamic?.required?.[field.apiName] ?? field.required);
   const [lookupModules, setLookupModules] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const orgSlug = useOptionalOrgSlug();
@@ -639,6 +652,19 @@ function LoadedRecordForm({
     const ranges = byName.get(PRICE_RANGES_FIELD);
     if (ranges && !isHidden(PRICE_RANGES_FIELD))
       Object.assign(checked, priceRangeErrors(values[PRICE_RANGES_FIELD], language));
+    const shown = fields.filter((field) => !field.readOnly && !isHidden(field.apiName));
+    const written = (current: Readonly<Record<string, FieldValue | undefined>>) =>
+      Object.fromEntries(
+        shown.map((field) => [field.apiName, normalizeFormValue(field, current[field.apiName])]),
+      );
+    const broken = ruleMessages(
+      metadata,
+      new Set(shown.map((field) => field.apiName)),
+      written(values),
+      editing ? written(baseline) : undefined,
+      { userId: currentUserId, timeZone: orgFormat.timeZone },
+    );
+    for (const [name, message] of Object.entries(broken)) checked[name] ??= message;
     if (Object.keys(checked).length === 0) return true;
     errorFocusPending.current = true;
     setErrors(checked);
@@ -779,6 +805,12 @@ function LoadedRecordForm({
       if (fieldMessages) {
         errorFocusPending.current = true;
         setErrors(fieldMessages);
+        // A message about a field that is not on the form has to be read somewhere too.
+        const elsewhere = Object.entries(fieldMessages).flatMap(([name, message]) => {
+          const field = name.split(/[[.]/)[0] ?? name;
+          return byName.has(field) && !isHidden(field) ? [] : [message];
+        });
+        if (elsewhere.length) setBannerMessage([...new Set(elsewhere)].join(" "));
         return;
       }
       if (error instanceof SchemaRevisionMismatchError) setSchemaChanged(true);
@@ -1145,6 +1177,8 @@ function LoadedRecordForm({
             column.filter((field) => byName.has(field.apiName)),
           );
           const sectionFields = columns.flat();
+          if (sectionFields.length && sectionFields.every((field) => isHidden(field.apiName)))
+            return null;
           const sectionFieldNames = new Set(sectionFields.map((field) => field.apiName));
           const addressRules = addressRulesList(rules);
           const groupsInSection = addressRules.flatMap((rule) => {
@@ -1155,6 +1189,7 @@ function LoadedRecordForm({
               rule,
               sectionFieldNames,
             );
+            if (subfieldApiNames.length && subfieldApiNames.every(isHidden)) return [];
             return [{ parent, rule, subfieldApiNames }];
           });
           if (sectionFields.length === 0 && groupsInSection.length === 0) return null;

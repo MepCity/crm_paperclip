@@ -7,6 +7,7 @@ import { viewWithApiNames } from "../../customization/resolver";
 import type { EffectiveModuleDefinition } from "../../customization/types";
 import {
   ConflictError,
+  type ErrorText,
   errorText,
   ForbiddenError,
   NotFoundError,
@@ -71,6 +72,7 @@ import type { ViewSharing } from "../custom-views";
 import { fieldDefaultValue } from "../field-defaults";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
+import { missingFields, requirementFields } from "../layout-rules";
 import {
   evaluatePortalSelect,
   PORTAL_READ_MODULES,
@@ -97,6 +99,7 @@ import {
   type TaxDefinition,
   taxLabel,
 } from "../tax";
+import { brokenRules, isEmptyValue, ruleFields } from "../validation-rules";
 import type {
   RecordMoves,
   RecordSet,
@@ -136,6 +139,7 @@ import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
 import { lookupRelationHistory } from "./lookup-relation-history";
 import {
+  activeRules,
   fixtureSchemaCoordinator,
   readFixtureModuleProjection,
   recordSource,
@@ -189,6 +193,9 @@ const stringFieldNames = (bundle: FixtureModuleBundle) =>
       )
       .map((field) => field.apiName),
   );
+
+/** The message belongs to the organization: it is shown as typed, in every language. */
+const ruleMessage = (message: string) => errorText("validationRule", message, { message });
 
 const isEmptyList = (value: unknown) => Array.isArray(value) && value.length === 0;
 
@@ -345,6 +352,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   schema?: InMemorySchemaCoordinator;
   actorName?: string;
   source?: HistorySource;
+  /** False for writes no layout is shown for, such as an import. */
+  layoutRules?: boolean;
   /** Internal synchronous failure seam; runs before staged history publication. */
   beforeHistoryAppend?: (events: readonly RecordHistoryEvent[]) => void;
   /** Clock for seed times, write timestamps and date tokens. Defaults to the system clock. */
@@ -424,6 +433,7 @@ function effectiveBundle(
             columns: section.columns.map((column) => column.map(name)),
             fields: section.fields.map(name),
           })) ?? []),
+      ...activeRules(effective),
     },
     views: effective.views.map((view) => viewWithApiNames(effective, view)),
     searchFields: [
@@ -896,6 +906,70 @@ export function createFixtureRecordService(
       const record = moduleStore(module).records.get(id);
       if (record) acc.assert(module, record.fields, operation);
     }
+  };
+  /**
+   * Automated work decides over the rules, as in the reference: a workflow's field update, an
+   * approval, a journey or a cadence stores its value even where a person would be refused.
+   */
+  const followsRules =
+    !isCadenceActor &&
+    !isJourneyActor &&
+    !["automation", "recurrence", "journey", "cadence"].includes(options?.source ?? "");
+  /**
+   * Refuses a write that breaks a validation rule. Called inside the write, with the values the
+   * module's own rules have computed, so a refusal takes the whole write back.
+   */
+  const assertRules = (module: string, after: RecordData, before?: RecordData) => {
+    const { fields, validationRules = [] } = bundleFor(module).metadata;
+    if (!followsRules || !validationRules.length) return;
+    const now = clock();
+    const broken = brokenRules(
+      validationRules,
+      resolveRead(module, after, now, false),
+      before && resolveRead(module, before, now, false),
+      { userId: ctx.userId, now, timeZone },
+      new Map(fields.map((field) => [field.apiName, field])),
+    );
+    if (!broken.length) return;
+    const errors: Record<string, ErrorText[]> = {};
+    for (const { field, message } of broken)
+      errors[field] = [...(errors[field] ?? []), ruleMessage(message)];
+    throw new ValidationError(errors, ruleMessage(broken[0]?.message ?? ""), "rule");
+  };
+  const followsLayout =
+    followsRules &&
+    !portalActor &&
+    !isWebformActor &&
+    options?.source !== "webform" &&
+    options?.layoutRules !== false;
+  /** Asks for the fields that the layout rules require of this record and its writer can enter. */
+  const assertLayoutRules = (
+    module: string,
+    after: RecordData,
+    before: RecordData | undefined,
+    writer: Awaited<ReturnType<typeof accessFor>>,
+  ) => {
+    const { fields, layoutRules = [] } = bundleFor(module).metadata;
+    if (!followsLayout || !layoutRules.length) return;
+    const now = clock();
+    const missing = missingFields(
+      layoutRules,
+      resolveRead(module, after, now, false),
+      before && resolveRead(module, before, now, false),
+      { userId: ctx.userId, now, timeZone },
+      new Map(fields.map((field) => [field.apiName, field])),
+    ).filter(
+      (name) =>
+        !writer?.hiddenFields(module).has(name) && !writer?.readOnlyFields(module).has(name),
+    );
+    if (missing.length)
+      throw new ValidationError(
+        Object.fromEntries(
+          missing.map((name) => [name, [errorText("requiredField", "This field is required.")]]),
+        ),
+        undefined,
+        "mandatory",
+      );
   };
   const recordFor = (module: string, id: string) => {
     const record = moduleStore(module).records.get(id);
@@ -1831,6 +1905,7 @@ export function createFixtureRecordService(
           settleCurrency(bundle, fields, record.fields);
           bundle.applyRules?.(fields, input, copy(record.fields), hookContext);
           fields[bundle.displayNameField] = bundle.fullName(fields);
+          assertRules(module, { id: record.id, fields }, record);
           overrides.set(record.id, fields);
           return { id: record.id, fields };
         });
@@ -1903,6 +1978,7 @@ export function createFixtureRecordService(
     assertNoteParentVisible(module, fields);
     fields[bundle.displayNameField] = bundle.fullName(fields);
     const record = { id, fields };
+    assertRules(module, record);
     assertUniqueFieldValues(
       bundle.metadata.fields,
       projectRecordsWithOverrides(moduleState.records, new Map([[id, fields]])),
@@ -2012,6 +2088,7 @@ export function createFixtureRecordService(
         fields[bundle.displayNameField] = bundle.fullName(fields);
         const removed = new Set(ids);
         const updated = { id: master.id, fields };
+        assertRules(module, updated, master);
         const projected = new Map<string, Map<string, RecordData>>();
         const staged = copy(state.modules);
         bundle.transferMergedRecords?.(ids, master.id, {
@@ -2326,6 +2403,7 @@ export function createFixtureRecordService(
                 projectRecordsWithOverrides(moduleState.records, new Map([[existing.id, fields]])),
               );
               record = { id: existing.id, fields };
+              assertRules(module, record, existing);
               bundle.afterWrite?.(record, copy(existing), hookContext);
               moduleState.records.set(record.id, record);
               observed.push({ module, kind: "edit", record, previous: copy(existing) });
@@ -3221,7 +3299,13 @@ export function createFixtureRecordService(
         () => {
           replayed = false;
           const key = createOpts?.idempotencyKey;
-          if (!key) return insertRecord(module, normalized, createOpts);
+          const insert = () => {
+            const record = insertRecord(module, normalized, createOpts);
+            if (!createOpts?.webformSubmission)
+              assertLayoutRules(module, record, undefined, writer);
+            return record;
+          };
+          if (!key) return insert();
           // A concurrent request with the same key may have been stored while this one waited.
           const moduleState = moduleStore(module);
           const existing = moduleState.records.get(moduleState.idempotencyMap?.get(key) ?? "");
@@ -3229,7 +3313,7 @@ export function createFixtureRecordService(
             replayed = true;
             return copy(existing);
           }
-          const record = insertRecord(module, normalized, createOpts);
+          const record = insert();
           const written = moduleStore(module);
           written.idempotencyMap = new Map(written.idempotencyMap).set(key, record.id);
           return record;
@@ -3273,7 +3357,8 @@ export function createFixtureRecordService(
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
-      (await accessFor())?.assertWrite(module, normalized, recordFor(module, id).fields);
+      const writer = await accessFor();
+      writer?.assertWrite(module, normalized, recordFor(module, id).fields);
       await assertUnlocked(module, [id], "update");
       let previous: RecordData | undefined;
       const updatedRecord = await observedAtomic(
@@ -3305,6 +3390,8 @@ export function createFixtureRecordService(
           }
           fields[bundle.displayNameField] = bundle.fullName(fields);
           const updated = { id, fields };
+          assertRules(module, updated, record);
+          if (!options?.webformSubmission) assertLayoutRules(module, updated, record, writer);
           const moduleState = moduleStore(module);
           assertUniqueFieldValues(
             bundle.metadata.fields,
@@ -3356,6 +3443,31 @@ export function createFixtureRecordService(
       const field = bundle.metadata.fields.find((candidate) => candidate.apiName === name);
       if (!field?.massUpdate)
         throw new ValidationError({ [name]: ["This field cannot be mass updated."] });
+      if (bundle.metadata.validationRules?.some((rule) => ruleFields(rule).includes(name)))
+        throw new ValidationError({
+          [name]: [
+            errorText(
+              "massUpdateValidationRule",
+              "Field cannot be updated as it is associated with a validation rule",
+            ),
+          ],
+        });
+      const { layoutRules } = bundle.metadata;
+      if (
+        requirementFields(layoutRules).includes(name) ||
+        (isEmptyValue(normalized[name]) &&
+          layoutRules?.some((rule) =>
+            rule.conditions.some((condition) => condition.requireFields.includes(name)),
+          ))
+      )
+        throw new ValidationError({
+          [name]: [
+            errorText(
+              "massUpdateLayoutRule",
+              "Field cannot be updated as it is associated with a layout rule",
+            ),
+          ],
+        });
       validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
       validateValueRules(normalized, bundle.metadata.fields);
       validateReferences(module, normalized);

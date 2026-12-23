@@ -1,0 +1,102 @@
+/** Settings an entry can be about; the page shows them as "entities" next to the modules. */
+export const AUDIT_AREAS = [
+  "users",
+  "profiles",
+  "roles",
+  "groups",
+  "data_sharing",
+  "company_details",
+  "business_hours",
+  "holidays",
+  "currencies",
+  "taxes",
+  "modules_fields",
+  "validation_rules",
+  "layout_rules",
+  "tags",
+  "email_templates",
+  "webforms",
+  "auto_response_rules",
+  "portals",
+  "ads",
+  "workflow_rules",
+  "assignment_rules",
+  "cadences",
+  "approval_processes",
+  "review_processes",
+  "journeys",
+  "recycle_bin",
+] as const;
+export type AuditArea = (typeof AUDIT_AREAS)[number];
+
+export const AUDIT_ACTIONS = [
+  "created",
+  "updated",
+  "deleted",
+  "restored",
+  "purged",
+  "converted",
+  "merged",
+  "cloned",
+  "activated",
+  "deactivated",
+  "published",
+  "reordered",
+  "note_added",
+  "attachment_added",
+  "attachment_deleted",
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export interface AuditEntry {
+  id: string;
+  occurredAt: string;
+  actorId: string;
+  /** Null when the user is not known in this organization any more. */
+  actorName: string | null;
+  /** The setting, or null for a change of a record. */
+  area: AuditArea | null;
+  action: AuditAction;
+  module: string | null;
+  targetId: string | null;
+  targetName: string | null;
+  /** Whether the record can still be opened; false for settings. */
+  open: boolean;
+}
+
+export interface AuditQuery {
+  /** `setting:<area>` or `record:<module>`. */
+  entity?: string | null;
+  action?: AuditAction | null;
+  actorId?: string | null;
+  /** Instants `[from, before)`. */
+  from?: Date | null;
+  before?: Date | null;
+  cursor?: string | null;
+  limit?: number;
+}
+
+/** One page, newest first; `next` continues after its last entry. */
+export interface HistoryPage<T> {
+  entries: T[];
+  next: string | null;
+}
+
+export type LoginOutcome = "success" | "failed";
+export interface LoginEntry {
+  id: string;
+  occurredAt: string;
+  userId: string;
+  userName: string | null;
+  outcome: LoginOutcome;
+  ipAddress: string | null;
+  userAgent: string | null;
+}
+export interface LoginQuery {
+  userId?: string | null;
+  outcome?: LoginOutcome | null;
+  from?: Date | null;
+  before?: Date | null;
+  cursor?: string | null;
+  limit?: number;
+}

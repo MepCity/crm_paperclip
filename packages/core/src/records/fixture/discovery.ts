@@ -184,7 +184,8 @@ export function isDeferredMergeRejection(error: unknown): boolean {
   return (
     error instanceof RecordLockedError ||
     error instanceof RecordLockedForApprovalError ||
-    error instanceof ConflictError
+    error instanceof ConflictError ||
+    (error instanceof ValidationError && error.reason === "rule")
   );
 }
 

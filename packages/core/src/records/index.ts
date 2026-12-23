@@ -31,6 +31,7 @@ export type * from "./history";
 export { isJsonArray, isJsonObject } from "./json";
 export type * from "./kanban-views";
 export { KANBAN_HEADER_STYLES } from "./kanban-views";
+export type { LayoutRule } from "./layout-rules";
 export type {
   DocumentTotals,
   HeaderInput,
@@ -54,5 +55,6 @@ export { roundMoneyTwoDecimals } from "./rounding";
 export type * from "./tags";
 export type { TaxDefinition } from "./tax";
 export { findTax, newOrganisationTaxes, organisationTaxes, taxLabel } from "./tax";
+export type { RuleOccasion, ValidationRule } from "./validation-rules";
 export { coordinateRange } from "./value-rules";
 export type * from "./write-observer";

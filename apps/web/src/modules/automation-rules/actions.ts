@@ -1,6 +1,7 @@
 "use server";
 
 import type { OrgContext } from "@crm/core";
+import type { AuditAction } from "@crm/core/audit-log";
 import type {
   AssignmentRuleInput,
   AutomationRun,
@@ -11,6 +12,7 @@ import { isAppError, type ValidationError } from "@crm/core/errors";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { getAutomationRules } from "@/lib/automation";
 import { requireOrgContext } from "@/lib/session";
+import { noteSettings } from "@/server/audit-log/record";
 import type { RuleResult } from "./types";
 
 async function managed<T>(
@@ -33,6 +35,28 @@ async function managed<T>(
   }
 }
 
+const AREA = { workflow: "workflow_rules", assignment: "assignment_rules" } as const;
+
+const existingRule = (ctx: OrgContext, kind: RuleKind, id: string) =>
+  kind === "workflow"
+    ? getAutomationRules().getWorkflow(ctx, id)
+    : getAutomationRules().getAssignment(ctx, id);
+
+function noteRule(
+  ctx: OrgContext,
+  kind: RuleKind,
+  action: AuditAction,
+  rule: { id: string; name: string; module: string },
+) {
+  return noteSettings(ctx, {
+    area: AREA[kind],
+    action,
+    module: rule.module,
+    targetId: rule.id,
+    targetName: rule.name,
+  });
+}
+
 type Existing = { id: string; revision: number } | undefined;
 
 export async function saveWorkflowRule(
@@ -42,7 +66,9 @@ export async function saveWorkflowRule(
 ): Promise<RuleResult<string>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageAutomation" });
-    return (await getAutomationRules().saveWorkflow(ctx, input, existing)).id;
+    const saved = await getAutomationRules().saveWorkflow(ctx, input, existing);
+    await noteRule(ctx, "workflow", existing ? "updated" : "created", saved);
+    return saved.id;
   });
 }
 
@@ -53,7 +79,9 @@ export async function saveAssignmentRule(
 ): Promise<RuleResult<string>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageAutomation" });
-    return (await getAutomationRules().saveAssignment(ctx, input, existing)).id;
+    const saved = await getAutomationRules().saveAssignment(ctx, input, existing);
+    await noteRule(ctx, "assignment", existing ? "updated" : "created", saved);
+    return saved.id;
   });
 }
 
@@ -65,7 +93,9 @@ export async function setRuleActive(
 ): Promise<RuleResult<void>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageAutomation" });
-    return getAutomationRules().setActive(ctx, kind, id, active);
+    const rule = await existingRule(ctx, kind, id);
+    await getAutomationRules().setActive(ctx, kind, id, active);
+    await noteRule(ctx, kind, active ? "activated" : "deactivated", rule);
   });
 }
 
@@ -76,7 +106,9 @@ export async function deleteRule(
 ): Promise<RuleResult<void>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageAutomation" });
-    return getAutomationRules().remove(ctx, kind, id);
+    const rule = await existingRule(ctx, kind, id);
+    await getAutomationRules().remove(ctx, kind, id);
+    await noteRule(ctx, kind, "deleted", rule);
   });
 }
 
@@ -88,7 +120,9 @@ export async function cloneRule(
 ): Promise<RuleResult<string>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageAutomation" });
-    return getAutomationRules().clone(ctx, kind, id, copyName);
+    const copy = await getAutomationRules().clone(ctx, kind, id, copyName);
+    await noteRule(ctx, kind, "cloned", await existingRule(ctx, kind, copy));
+    return copy;
   });
 }
 
@@ -99,7 +133,8 @@ export async function reorderRules(
 ): Promise<RuleResult<void>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageAutomation" });
-    return getAutomationRules().reorder(ctx, module, ids);
+    await getAutomationRules().reorder(ctx, module, ids);
+    await noteSettings(ctx, { area: "workflow_rules", action: "reordered", module });
   });
 }
 
@@ -109,7 +144,12 @@ export async function setWebhookDelivery(
 ): Promise<RuleResult<void>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageAutomation" });
-    return getAutomationRules().setWebhooksEnabled(ctx, enabled);
+    await getAutomationRules().setWebhooksEnabled(ctx, enabled);
+    await noteSettings(ctx, {
+      area: "workflow_rules",
+      action: enabled ? "activated" : "deactivated",
+      targetName: "Webhooks",
+    });
   });
 }
 

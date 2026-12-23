@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { recordLogin } from "../audit-log/record-login";
 import { getDb } from "../database";
 import { type Env, parseEnv } from "../env";
 import { UnauthenticatedError } from "../errors";
@@ -209,6 +210,18 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
       headers,
       body: JSON.stringify(body),
     });
+    if (signIn) {
+      const response = await getAuth().handler(request);
+      if (response.ok || response.status === 401)
+        // Not awaited: the answer must not take longer for an address that has an account.
+        void recordLogin({
+          email: String(body.email ?? ""),
+          outcome: response.ok ? "success" : "failed",
+          ipAddress: clientIp,
+          userAgent: headers.get("user-agent"),
+        }).catch((error) => console.error("auth: the sign-in was not noted", error));
+      return response;
+    }
   } else if (trusted || headers.has(CLIENT_IP_HEADER) !== request.headers.has(CLIENT_IP_HEADER)) {
     request = new Request(request, { headers });
   }

@@ -92,6 +92,8 @@
     "restoreDefault": "Restore default"
   },
   "form": {
+    "mandatoryTitle": "Mandatory fields form",
+    "mandatoryHelp": "Fill in these fields to save the change.",
     "createTitle": "Create {module}",
     "editTitle": "Edit {module}",
     "cloneTitle": "Clone {module}",
@@ -670,6 +672,7 @@
       "duplicate_in_file": "Duplicate of an earlier row in the file",
       "already_exists": "Record already exists",
       "permission_denied": "No permission",
+      "validation_rule": "A validation rule refused the row",
       "value_cleared": "Value does not fit the field and was left empty",
       "owner_defaulted": "Owner not found; assigned to the importing user",
       "export_too_large": "Too many records to export (limit 30,000). Narrow the view.",
@@ -684,6 +687,7 @@
       "duplicate_in_file": "This record appears more than once in the file.",
       "already_exists": "A record with this value already exists.",
       "permission_denied": "You do not have permission to change this record.",
+      "validation_rule": "A validation rule of your organization refused this row.",
       "file_too_large": "The file is too large.",
       "too_many_rows": "The file has too many rows.",
       "export_too_large": "There are too many records to export.",

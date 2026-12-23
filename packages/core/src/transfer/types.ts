@@ -76,6 +76,8 @@ export interface ImportRowResult {
   outcome: RowOutcome;
   code?: string;
   field?: string;
+  /** What a validation rule of the organization says about the row, as typed. */
+  message?: string;
   recordId?: string;
 }
 export interface Actor {

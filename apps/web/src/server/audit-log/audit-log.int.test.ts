@@ -1,0 +1,147 @@
+import { randomUUID } from "node:crypto";
+import { handleAuthRequest } from "@crm/core";
+import { type AuditQuery, listAudit, listLogins, recordSettingChanges } from "@crm/core/audit-log";
+import { ForbiddenError, ValidationError } from "@crm/core/errors";
+import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { DELETE as deleteRole } from "@/app/crm/v9/settings/roles/[roleId]/route";
+import { POST as createRole, GET as listRoles } from "@/app/crm/v9/settings/roles/route";
+import { getRecordService } from "@/lib/records";
+import { getRecycleBinService } from "@/lib/recycle-bin";
+import { notingPurge } from "./purge";
+
+type Organization = Awaited<ReturnType<typeof createTestOrganization>>;
+const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
+
+describe("audit log", () => {
+  let org: Organization;
+  let other: Organization;
+  let member: Awaited<ReturnType<typeof addAccessTestMember>>;
+
+  beforeAll(async () => {
+    org = await createTestOrganization();
+    other = await createTestOrganization();
+    member = await addAccessTestMember(org.ctx, {});
+  });
+
+  const settings = (method: string, path: string, body?: unknown) =>
+    new Request(`${origin}/crm/v9/settings/${path}`, {
+      method,
+      headers: {
+        cookie: org.admin.headers.get("cookie") ?? "",
+        "X-CRM-ORG": org.org.slug,
+        origin,
+        "content-type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const entries = async (query: AuditQuery = {}, ctx = org.ctx) =>
+    (await listAudit(ctx, query)).entries;
+
+  it("notes a changed setting once it is stored, and a deletion under the old name", async () => {
+    const { roles } = await (
+      await listRoles(settings("GET", "roles"), { params: Promise.resolve({}) })
+    ).json();
+    const refused = await createRole(settings("POST", "roles", { name: "" }), {
+      params: Promise.resolve({}),
+    });
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    const created = await createRole(
+      settings("POST", "roles", { name: "Audited", parent_role_id: roles[0].id }),
+      { params: Promise.resolve({}) },
+    );
+    expect(created.status).toBe(200);
+    const { role } = await created.json();
+    const removed = await deleteRole(
+      settings("DELETE", `roles/${role.id}?transfer_role_id=${roles[0].id}`),
+      { params: Promise.resolve({ roleId: role.id }) },
+    );
+
+    const found = await entries({ entity: "setting:roles" });
+    expect(found.at(-1)).toMatchObject({
+      action: "created",
+      area: "roles",
+      targetId: role.id,
+      targetName: "Audited",
+      actorId: org.ctx.userId,
+    });
+    expect(removed.status).toBe(204);
+    expect(found[0]).toMatchObject({ action: "deleted", targetName: "Audited" });
+    expect(found).toHaveLength(2);
+  });
+
+  it("lists changes of records with the settings, newest first", async () => {
+    const records = getRecordService(org.ctx);
+    const { id } = await records.create("Leads", { Last_Name: "Watched", Company: "Audit" });
+    await records.update("Leads", id, { Company: "Audit 2" });
+    await records.delete("Leads", [id]);
+    await recordSettingChanges(org.ctx, [
+      { area: "tags", action: "created", module: "Leads", targetName: "VIP" },
+    ]);
+
+    const found = await entries();
+    expect(
+      found.slice(0, 4).map(({ area, action, targetName }) => [area, action, targetName]),
+    ).toEqual([
+      ["tags", "created", "VIP"],
+      [null, "deleted", "Watched"],
+      [null, "updated", "Watched"],
+      [null, "created", "Watched"],
+    ]);
+    expect(found[1]?.open).toBe(false);
+    expect(
+      (await entries({ entity: "record:Leads", action: "updated" })).map((e) => e.targetId),
+    ).toEqual([id]);
+    expect(await entries({ actorId: member.ctx.userId })).toEqual([]);
+    expect(await entries({ before: new Date(0) })).toEqual([]);
+
+    const first = await listAudit(org.ctx, { limit: 2 });
+    const second = await listAudit(org.ctx, { limit: 2, cursor: first.next });
+    expect([...first.entries, ...second.entries]).toEqual(found.slice(0, 4));
+    await expect(listAudit(org.ctx, { cursor: "nonsense" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+  });
+
+  it("keeps the name of a record that was deleted for good", async () => {
+    const records = getRecordService(org.ctx);
+    const { id } = await records.create("Leads", { Last_Name: "Purged", Company: "Audit" });
+    await records.delete("Leads", [id]);
+    const bin = getRecycleBinService(org.ctx);
+    const { entries: deleted } = await bin.list({ page: 1, perPage: 30 });
+    const entry = deleted.find((row) => row.name === "Purged");
+    await notingPurge(org.ctx, [entry?.id ?? ""], () => bin.purge([entry?.id ?? ""]));
+    expect((await entries({ action: "purged" })).map((e) => [e.module, e.targetName])).toEqual([
+      ["Leads", "Purged"],
+    ]);
+  });
+
+  it("stays inside the organization and closed to members without the right", async () => {
+    expect((await entries({}, other.ctx)).filter((entry) => entry.targetName === "VIP")).toEqual(
+      [],
+    );
+    await expect(listAudit(member.ctx, {})).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(listLogins(member.ctx, {})).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("notes sign-ins, good and bad, for the organizations of the user alone", async () => {
+    const signIn = (email: string, password: string) =>
+      handleAuthRequest(
+        new Request(`${origin}/api/auth/sign-in/email`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "user-agent": "Audit/1" },
+          body: JSON.stringify({ email, password }),
+        }),
+      );
+    expect((await signIn(org.admin.user.email, "not-the-password")).status).toBe(401);
+    expect((await signIn(`${randomUUID()}@example.test`, "not-the-password")).status).toBe(401);
+    // Noted after the answer.
+    await vi.waitFor(async () =>
+      expect((await listLogins(org.ctx, {})).entries).toMatchObject([
+        { userId: org.ctx.userId, outcome: "failed", userAgent: "Audit/1", ipAddress: null },
+      ]),
+    );
+    expect((await listLogins(org.ctx, { outcome: "success" })).entries).toEqual([]);
+    expect((await listLogins(other.ctx, {})).entries).toEqual([]);
+  });
+});
