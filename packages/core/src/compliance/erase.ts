@@ -176,6 +176,10 @@ export async function erasePerson(
   // Again with the notes and files, and with what was written while the records were still there.
   await withOrg(ctx, async (tx) => {
     for (const email of texts) await forget(tx, result.gone, email);
+    const names = JSON.stringify(people.map((person) => person.name.trim()));
+    await tx.execute(
+      sql`SELECT compliance_forget_names(ARRAY(SELECT jsonb_array_elements_text(${names}::jsonb)))`,
+    );
   });
   const left = new Set(result.attachmentFiles);
   for (const file of result.attachmentFiles)

@@ -33,12 +33,14 @@ export function FormTab({
       <p className="max-w-3xl rounded-md border border-border p-3 text-sm text-text">
         {t("compliance.form.noMail")}
       </p>
-      <Choice
-        label={t("compliance.form.language")}
-        value={language}
-        options={LANGUAGES.map((id) => ({ id, label: t(`compliance.form.languages.${id}`) }))}
-        onChange={setLanguage}
-      />
+      <div className="w-fit">
+        <Choice
+          label={t("compliance.form.language")}
+          value={language}
+          options={LANGUAGES.map((id) => ({ id, label: t(`compliance.form.languages.${id}`) }))}
+          onChange={setLanguage}
+        />
+      </div>
       <div className="max-w-3xl space-y-4">
         {PARTS.map((part) => (
           <TextArea

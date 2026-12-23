@@ -65,8 +65,8 @@
       "functions": "Functions"
     },
     "none": "No limit",
-    "sensitive": "Keep sensitive fields",
-    "all": "Keep all personal fields",
+    "sensitive": "Hold back sensitive fields",
+    "all": "Hold back all personal fields",
     "apiNote": "Export covers files of records, reports and dashboards. The data backup stays complete, and only administrators can download it. The API limit is meant for integrations: a signed-in person can still copy by hand what the screen shows."
   },
   "form": {
@@ -259,8 +259,8 @@
     "inBin": "in the recycle bin",
     "stays": "What stays",
     "stay": {
-      "linked": "{count} activities, and deals and documents linked to the person, stay without the link: they are business records of your organization.",
-      "text": "Names typed by hand into other records, messages or documents stay. The records found are listed to you once when the erasure is done.",
+      "linked": "{count, plural, one {# activity} other {# activities}}, and deals and documents linked to the person, stay without the link: they are business records of your organization.",
+      "text": "Names typed by hand into other records, messages or documents stay. The records found are listed to you once when the erasure is done. Their old values stay in the timeline of those records too.",
       "receipt": "Who erased how many records and when stays, without the name or address of the person. You may have to show that it was done.",
       "backup": "Data backups of the last 7 days disappear when their own time is up.",
       "outside": "Files downloaded and emails sent earlier are outside this application.",
@@ -272,7 +272,7 @@
     "confirm": "Erase for Good",
     "doneTitle": "The person was erased",
     "done": "Erased records: {records}, notes: {notes}, attachments: {attachments}. Records without the link now: {unlinked}.",
-    "filesLeft": "{count} files could not be deleted now and are still on the server. Tell your system administrator.",
+    "filesLeft": "{count, plural, one {# file could not be deleted now and is} other {# files could not be deleted now and are}} still on the server. Tell your system administrator.",
     "mentions": "The own text of these records names the person or their address. This list is not kept; correct them now if you need to."
   },
   "overview": {

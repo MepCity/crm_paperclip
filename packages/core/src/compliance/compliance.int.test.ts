@@ -356,6 +356,11 @@ describe("erasing a person", () => {
       sql`INSERT INTO recent_items (organization_id, user_id, module, record_id)
         VALUES (${ctx.orgId}, 'x', 'Contacts', ${person.id})`,
     );
+    await rows(
+      ctx,
+      sql`INSERT INTO audit_log (organization_id, occurred_at, actor_id, area, action, module, target_id, target_name)
+        VALUES (${ctx.orgId}, now(), 'x', 'record', 'created', 'Tasks', ${task.id}, ${`Call ${secret}`})`,
+    );
     expect(await stored(ctx)).toContain(email);
 
     const preview = await previewErase(ctx, "Contacts", person.id);
@@ -390,7 +395,7 @@ describe("erasing a person", () => {
         UNION ALL SELECT row_to_json(a)::text FROM compliance_erasures a WHERE organization_id = ${ctx.orgId}
         UNION ALL SELECT row_to_json(a)::text FROM recent_items a WHERE organization_id = ${ctx.orgId}`),
     );
-    expect(tables).toHaveLength(2);
+    expect(tables).toHaveLength(3);
     expect(JSON.stringify(tables)).not.toMatch(/zeynep|silinecek/i);
     expect(await publicPage(token, "v")).toBeNull();
 

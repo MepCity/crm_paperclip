@@ -65,8 +65,8 @@
       "functions": "İşlevler"
     },
     "none": "Sınır yok",
-    "sensitive": "Hassas alanları tut",
-    "all": "Tüm kişisel alanları tut",
+    "sensitive": "Hassas alanları verme",
+    "all": "Kişisel alanların hiçbirini verme",
     "apiNote": "Dosyaya aktarma; kayıt, rapor ve gösterge paneli dosyalarını kapsar. Veri yedeği eksiksiz kalır ve yalnızca yöneticiler indirebilir. API sınırı entegrasyonlar içindir: oturum açmış bir kişi, ekranda gördüğü alanı elle kopyalayabilir."
   },
   "form": {
@@ -260,7 +260,7 @@
     "stays": "Silinmeyenler",
     "stay": {
       "linked": "Kişiye bağlı {count} etkinlik ile fırsat ve belgeler kalır, yalnızca kişiyle bağları kopar: bunlar kuruluşunuzun iş kayıtlarıdır.",
-      "text": "Başka kayıtlara, mesajlara veya belgelere elle yazılmış adlar kalır. Bulunan kayıtlar silme bitince size bir kez listelenir.",
+      "text": "Başka kayıtlara, mesajlara veya belgelere elle yazılmış adlar kalır. Bulunan kayıtlar silme bitince size bir kez listelenir. Bu kayıtların zaman çizelgesindeki eski değerler de kalır.",
       "receipt": "Kimin, ne zaman, kaç kaydı sildiği kalır; kişinin adı ve adresi kalmaz. Silmenin yapıldığını göstermeniz gerekebilir.",
       "backup": "Son 7 günün veri yedekleri kendi süreleri dolunca silinir.",
       "outside": "Daha önce indirilmiş dosyalar ve gönderilmiş e-postalar bu programın dışındadır.",
