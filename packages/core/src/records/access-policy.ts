@@ -21,7 +21,13 @@ export type AdminKey =
   | "manageCompliance"
   | "manageMotivator";
 export type AppointmentAction = "complete" | "reschedule" | "cancel";
-export type ModuleTool = "convert" | "findAndMerge" | "changeOwner" | "massUpdate" | "massDelete";
+export type ModuleTool =
+  | "convert"
+  | "findAndMerge"
+  | "changeOwner"
+  | "massUpdate"
+  | "massDelete"
+  | "lock";
 
 /** Loads the viewer's access snapshot lazily (the fixture service is built synchronously). */
 export type RecordAccessSource = () => Promise<AccessSnapshot>;
@@ -65,6 +71,7 @@ export interface RecordAccessChecker {
   readonly viewer: {
     userId: string;
     roleId: string;
+    profileId: string;
     administrator: boolean;
     managesViews: boolean;
   };
@@ -144,6 +151,7 @@ export function createRecordAccessChecker(
     viewer: {
       userId: snapshot.userId,
       roleId: snapshot.roleId,
+      profileId: snapshot.profileId,
       administrator: snapshot.profileKind === "administrator",
       managesViews:
         snapshot.profileKind === "administrator" || snapshot.permissions.tools.manageViews,

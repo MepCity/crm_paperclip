@@ -53,6 +53,8 @@ export async function removeModuleSettings(ctx: OrgContext, module: string): Pro
     // Runs go with their rule; the history of approvals stays, as after any deleted process.
     await tx.execute(sql`DELETE FROM workflow_rules WHERE ${own}`);
     await tx.execute(sql`DELETE FROM assignment_rules WHERE ${own}`);
+    await tx.execute(sql`DELETE FROM custom_links WHERE ${own}`);
+    await tx.execute(sql`DELETE FROM custom_buttons WHERE ${own}`);
     await tx.execute(sql`UPDATE approval_requests
       SET status = 'recalled', decided_at = now(), closed_from_status = NULL
       WHERE organization_id = ${ctx.orgId} AND record_module = ${module} AND decided_at IS NULL`);

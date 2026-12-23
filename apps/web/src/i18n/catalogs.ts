@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import accessEn from "../../messages/en/access.json" with { type: "json" };
 import appEn from "../../messages/en/app.json" with { type: "json" };
 import approvalsEn from "../../messages/en/approvals.json" with { type: "json" };
+import audienceEn from "../../messages/en/audience.json" with { type: "json" };
 import automationEn from "../../messages/en/automation.json" with { type: "json" };
 import blueprintsEn from "../../messages/en/blueprints.json" with { type: "json" };
 import canvasEn from "../../messages/en/canvas.json" with { type: "json" };
@@ -11,12 +12,14 @@ import commonEn from "../../messages/en/common.json" with { type: "json" };
 import complianceEn from "../../messages/en/compliance.json" with { type: "json" };
 import criteriaEn from "../../messages/en/criteria.json" with { type: "json" };
 import crmEn from "../../messages/en/crm.json" with { type: "json" };
+import customActionsEn from "../../messages/en/customActions.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
 import dataAdminEn from "../../messages/en/dataAdmin.json" with { type: "json" };
 import developerEn from "../../messages/en/developer.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
 import functionsEn from "../../messages/en/functions.json" with { type: "json" };
+import homePagesEn from "../../messages/en/homePages.json" with { type: "json" };
 import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
@@ -27,10 +30,12 @@ import recordToolsEn from "../../messages/en/recordTools.json" with { type: "jso
 import recordUiEn from "../../messages/en/recordUi.json" with { type: "json" };
 import reportsEn from "../../messages/en/reports.json" with { type: "json" };
 import scoringEn from "../../messages/en/scoring.json" with { type: "json" };
+import segmentationEn from "../../messages/en/segmentation.json" with { type: "json" };
 import serverErrorsEn from "../../messages/en/serverErrors.json" with { type: "json" };
 import settingsEn from "../../messages/en/settings.json" with { type: "json" };
 import setupEn from "../../messages/en/setup.json" with { type: "json" };
 import shellEn from "../../messages/en/shell.json" with { type: "json" };
+import teamspacesEn from "../../messages/en/teamspaces.json" with { type: "json" };
 import thresholdsEn from "../../messages/en/thresholds.json" with { type: "json" };
 import webTabsEn from "../../messages/en/webTabs.json" with { type: "json" };
 import wizardsEn from "../../messages/en/wizards.json" with { type: "json" };
@@ -38,6 +43,7 @@ import workEn from "../../messages/en/work.json" with { type: "json" };
 import accessTr from "../../messages/tr/access.json" with { type: "json" };
 import appTr from "../../messages/tr/app.json" with { type: "json" };
 import approvalsTr from "../../messages/tr/approvals.json" with { type: "json" };
+import audienceTr from "../../messages/tr/audience.json" with { type: "json" };
 import automationTr from "../../messages/tr/automation.json" with { type: "json" };
 import blueprintsTr from "../../messages/tr/blueprints.json" with { type: "json" };
 import canvasTr from "../../messages/tr/canvas.json" with { type: "json" };
@@ -47,12 +53,14 @@ import commonTr from "../../messages/tr/common.json" with { type: "json" };
 import complianceTr from "../../messages/tr/compliance.json" with { type: "json" };
 import criteriaTr from "../../messages/tr/criteria.json" with { type: "json" };
 import crmTr from "../../messages/tr/crm.json" with { type: "json" };
+import customActionsTr from "../../messages/tr/customActions.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
 import dataAdminTr from "../../messages/tr/dataAdmin.json" with { type: "json" };
 import developerTr from "../../messages/tr/developer.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
 import functionsTr from "../../messages/tr/functions.json" with { type: "json" };
+import homePagesTr from "../../messages/tr/homePages.json" with { type: "json" };
 import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
@@ -63,10 +71,12 @@ import recordToolsTr from "../../messages/tr/recordTools.json" with { type: "jso
 import recordUiTr from "../../messages/tr/recordUi.json" with { type: "json" };
 import reportsTr from "../../messages/tr/reports.json" with { type: "json" };
 import scoringTr from "../../messages/tr/scoring.json" with { type: "json" };
+import segmentationTr from "../../messages/tr/segmentation.json" with { type: "json" };
 import serverErrorsTr from "../../messages/tr/serverErrors.json" with { type: "json" };
 import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
 import setupTr from "../../messages/tr/setup.json" with { type: "json" };
 import shellTr from "../../messages/tr/shell.json" with { type: "json" };
+import teamspacesTr from "../../messages/tr/teamspaces.json" with { type: "json" };
 import thresholdsTr from "../../messages/tr/thresholds.json" with { type: "json" };
 import webTabsTr from "../../messages/tr/webTabs.json" with { type: "json" };
 import wizardsTr from "../../messages/tr/wizards.json" with { type: "json" };
@@ -86,6 +96,7 @@ export const english = {
   records: recordsEn,
   modules: modulesEn,
   chat: chatEn,
+  customActions: customActionsEn,
   dashboards: dashboardsEn,
   dataAdmin: dataAdminEn,
   feeds: feedsEn,
@@ -109,6 +120,10 @@ export const english = {
   scoring: scoringEn,
   thresholds: thresholdsEn,
   kiosks: kiosksEn,
+  audience: audienceEn,
+  homePages: homePagesEn,
+  segmentation: segmentationEn,
+  teamspaces: teamspacesEn,
   webTabs: webTabsEn,
 };
 export const turkish = {
@@ -124,6 +139,7 @@ export const turkish = {
   records: recordsTr,
   modules: modulesTr,
   chat: chatTr,
+  customActions: customActionsTr,
   dashboards: dashboardsTr,
   dataAdmin: dataAdminTr,
   feeds: feedsTr,
@@ -147,6 +163,10 @@ export const turkish = {
   scoring: scoringTr,
   thresholds: thresholdsTr,
   kiosks: kiosksTr,
+  audience: audienceTr,
+  homePages: homePagesTr,
+  segmentation: segmentationTr,
+  teamspaces: teamspacesTr,
   webTabs: webTabsTr,
 };
 export type Messages = typeof english;

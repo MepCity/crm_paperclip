@@ -24,6 +24,7 @@ import {
   APPOINTMENT_ENTRY,
   openActivityCreate,
 } from "@/modules/activity-add-new";
+import { ButtonRow, usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
 import type {
   RelatedListBodyContext,
   RelatedListControlDefinition,
@@ -90,6 +91,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
   const t = useUiTranslations();
   const permissions = usePermissions();
   const adapter = useMetadataDisplayAdapter();
+  const placed = usePlacedButtons();
   const laterReason = useLaterModuleReason();
   const recordLabel = (label: string) => {
     const key = Object.hasOwn(CONTROL_LABELS, label) ? CONTROL_LABELS[label] : undefined;
@@ -236,7 +238,26 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
     );
   }
 
-  if (customCard != null) return <>{customCard}</>;
+  const recordId = context?.record?.id;
+  const ownButtons = recordId ? placed.at("related", id) : [];
+  const customButtons = ownButtons.length ? (
+    <ButtonRow
+      buttons={ownButtons}
+      variant="relatedAction"
+      size="relatedAction"
+      onPress={(button) => recordId && placed.press(button, { recordIds: [recordId] })}
+    />
+  ) : null;
+
+  if (customCard != null)
+    return customButtons ? (
+      <div className="flex flex-col gap-2">
+        <div className="flex gap-2">{customButtons}</div>
+        {customCard}
+      </div>
+    ) : (
+      customCard
+    );
 
   return (
     <section
@@ -249,6 +270,8 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
         <div className="flex items-center gap-3">
           <h3 className="text-md font-bold text-text-strong">{displayTitle}</h3>
           {afterTitleControls.map((ctrl) => renderControl(ctrl))}
+          {/* Beside the title: some lists draw their own controls into the right corner. */}
+          {customButtons}
         </div>
         {rightControls.length > 0 && (
           <div className="flex items-center gap-2">

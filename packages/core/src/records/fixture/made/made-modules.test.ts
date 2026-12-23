@@ -12,10 +12,12 @@ import {
 import type { CustomizationCommand } from "../../../customization/commands";
 import { CustomizationService } from "../../../customization/service";
 import { fieldBase, fieldOptions } from "../../../customization/test-fields";
+import { RecordLockedError } from "../../../errors";
 import type { OrgContext } from "../../../tenancy/types";
 import { MAX_MODULE_NAME } from "../../made-modules";
 import { createFixtureRecordService } from "../index";
 import { fixtureCustomizationPort, fixtureSchemaCoordinator } from "../metadata-projection";
+import { loadedStore } from "../open-store";
 import { deletedModuleNames, MadeModuleService } from "./service";
 
 const steps = {
@@ -288,6 +290,33 @@ describe("arranging and deleting made modules", () => {
     });
     const again = await service(ctx).create(named("Project", "Projects"));
     expect([module, other]).not.toContain(again.apiName);
+  });
+
+  it("locks its records by rule and leaves no lock behind when it goes", async () => {
+    const ctx = context();
+    const [module, other] = await three(ctx);
+    const records = createFixtureRecordService(ctx);
+    for (const name of [module, other])
+      await records.locking.configure(name, {
+        manual: false,
+        automatic: true,
+        rules: [
+          { name: "Built", criteria: { field: "Name", comparator: "equal", value: "Bridge" } },
+        ],
+        exemptProfiles: [],
+        restrictedActions: ["edit", "delete"],
+        editableFields: [],
+      });
+    const bridge = await records.create(module, { Name: "Bridge" });
+    const kept = await records.create(other, { Name: "Bridge" });
+    await expect(records.update(module, bridge.id, { Name: "Road" })).rejects.toBeInstanceOf(
+      RecordLockedError,
+    );
+    await expect(records.delete(module, [bridge.id])).rejects.toBeInstanceOf(RecordLockedError);
+    await service(ctx).delete(module);
+    const store = loadedStore(ctx.orgId);
+    expect([...(store?.locking.keys() ?? [])]).toEqual([other]);
+    expect([...(store?.locks.keys() ?? [])]).toEqual([`${other}/${kept.id}`]);
   });
 
   it("finishes a cleanup that stopped in the middle", async () => {

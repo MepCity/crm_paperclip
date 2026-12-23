@@ -1,6 +1,7 @@
 import { activityParentIds, activityRules } from "../activities";
 import type { FieldValue, RecordData } from "../contract";
 import type { RecordHistoryEvent } from "../history";
+import { lockKey } from "../locking";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureModuleStore } from "./hooks";
 import { purgeLinks } from "./links";
@@ -245,6 +246,9 @@ export function eraseFromState(
   store.blueprintRecords = without(store.blueprintRecords, (one) =>
     isGone(one.module, one.recordId),
   );
+  // A lock keeps the reason somebody typed, also for a record in the recycle bin.
+  const erasedKeys = new Set(all.map(({ module, id }) => lockKey(module, id)));
+  store.locks = without(store.locks, (_lock, key) => erasedKeys.has(key));
   // Rules that had not heard of a write yet never will: it tells of somebody who is gone.
   store.events = new Map(
     [...store.events].map(([key, entry]) => {

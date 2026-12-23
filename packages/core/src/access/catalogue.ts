@@ -190,6 +190,8 @@ export const profilePermissionsSchema = z.object({
     recordTimeline: z.boolean(),
     onlyListSubordinates: z.boolean(),
     enrollInCadence: moduleList.default(["Leads", "Contacts", "Deals"]),
+    // Profiles stored before record locking have no key: an administrator grants it.
+    lock: moduleList.default([]),
   }),
   admin: z.object({
     userManagement: z.boolean(),
@@ -206,6 +208,7 @@ export const profilePermissionsSchema = z.object({
     managePortals: z.boolean().default(false),
     manageCompliance: z.boolean().default(false),
     manageMotivator: z.boolean().default(false),
+    manageTeamspace: z.boolean().default(false),
     viewAllRecords: moduleList,
     modifyAllRecords: moduleList,
   }),
@@ -260,6 +263,7 @@ export function administratorPermissions(opts?: {
           managePortals: true,
           manageCompliance: true,
           manageMotivator: true,
+          manageTeamspace: true,
           viewAllRecords: all(),
           modifyAllRecords: all(),
         };
@@ -335,6 +339,7 @@ export function administratorPermissions(opts?: {
             recordTimeline: true,
             onlyListSubordinates: false,
             enrollInCadence: all(),
+            lock: all(),
           },
     admin: adminPart,
   };
@@ -380,6 +385,7 @@ export function standardPermissions(opts?: {
           managePortals: false,
           manageCompliance: false,
           manageMotivator: false,
+          manageTeamspace: false,
           viewAllRecords: [],
           modifyAllRecords: [],
         };

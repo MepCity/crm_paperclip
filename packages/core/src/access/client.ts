@@ -34,6 +34,7 @@ export function toClientPermissions(
       print: tool(p.tools.printView),
       enrollCadence: tool(p.tools.enrollInCadence),
       sendEmail: tool(p.email.send),
+      lock: tool(p.tools.lock),
     };
   }
   // Screens ask under their own name and under the catalogue's; both get the same answer.
@@ -69,6 +70,7 @@ export function toClientPermissions(
       managePortals: admin || p.admin.managePortals,
       manageCompliance: admin || p.admin.manageCompliance,
       manageMotivator: admin || p.admin.manageMotivator,
+      manageTeamspace: admin || p.admin.manageTeamspace,
     },
     onlyListSubordinates: !admin && p.tools.onlyListSubordinates,
   };

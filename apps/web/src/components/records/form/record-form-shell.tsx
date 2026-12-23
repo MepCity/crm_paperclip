@@ -17,6 +17,8 @@ export interface RecordFormShellProps {
   formAriaLabel: string;
   actionLabels: RecordFormShellActionLabels;
   titleAccessory?: ReactNode;
+  /** Buttons of the organization, before Cancel. */
+  extraActions?: ReactNode;
   /** Stands beside Cancel instead of the two save buttons. */
   actions?: ReactNode;
   onCancel?: () => void;
@@ -35,6 +37,7 @@ export function RecordFormShell({
   formAriaLabel,
   actionLabels,
   titleAccessory,
+  extraActions,
   actions,
   onCancel,
   onSaveAndNew,
@@ -59,6 +62,7 @@ export function RecordFormShell({
           {titleAccessory}
         </div>
         <div className="record-form-strip__actions" data-record-form-actions>
+          {extraActions}
           <Button
             type="button"
             variant="secondary"

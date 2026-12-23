@@ -233,8 +233,23 @@ export const forecastTableContracts: readonly TableContract[] = [
   { name: "forecast_targets", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+export const customActionTableContracts: readonly TableContract[] = [
+  { name: "custom_links", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "custom_buttons", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 export const webTabTableContracts: readonly TableContract[] = [
   { name: "web_tabs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const homePageTableContracts: readonly TableContract[] = [
+  { name: "home_pages", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "home_page_users", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+export const teamspaceTableContracts: readonly TableContract[] = [
+  { name: "teamspaces", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "teamspace_users", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 export const kioskTableContracts: readonly TableContract[] = [
@@ -347,7 +362,10 @@ export async function assertRuntimeCatalog(
     ...functionTableContracts,
     ...developerTableContracts,
     ...forecastTableContracts,
+    ...customActionTableContracts,
     ...webTabTableContracts,
+    ...homePageTableContracts,
+    ...teamspaceTableContracts,
     ...kioskTableContracts,
     ...wizardTableContracts,
     ...translationTableContracts,

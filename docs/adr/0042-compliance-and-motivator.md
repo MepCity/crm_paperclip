@@ -43,7 +43,9 @@ describe both; what neither says is marked "guess" or "own addition".
 ### Locking
 
 Stopped processing refuses changes through one observer of the record store (`processingGuard`).
-General record locking is built elsewhere; it can stand beside this observer or take it over.
+It stands beside general record locking and is no second kind of it: it holds for everybody, rules
+and functions included, stops mail to the person, and only the compliance permission lifts it.
+An erasure takes the general lock of the record and its reason along.
 
 ### Erasure
 

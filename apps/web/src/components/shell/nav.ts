@@ -67,6 +67,8 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "modules-and-fields": "moduleCustomization",
   wizards: "moduleCustomization",
   pipelines: "moduleCustomization",
+  "customize-home-page": "customizeHome",
+  teamspace: "manageTeamspace",
   "workflow-rules": "manageAutomation",
   "assignment-rules": "manageAutomation",
   "scoring-rules": "manageAutomation",
@@ -97,6 +99,7 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "queries",
   "connections",
   "api",
+  "segmentation",
 ];
 
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */

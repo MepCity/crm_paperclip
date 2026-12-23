@@ -31,6 +31,8 @@ export interface ListToolbarProps {
   onSortApply: (sort: SortSpec | null) => void;
   create: SplitButtonProps;
   createControl?: ReactNode;
+  /** Buttons of the organization, before the create control. */
+  extraActions?: ReactNode;
   /** Profile has no create permission: the create control is not drawn. */
   hideCreate?: boolean;
   actions?: readonly MenuAction[];
@@ -53,6 +55,7 @@ export function ListToolbar({
   onSortApply,
   create,
   createControl,
+  extraActions,
   hideCreate,
   actions = [],
   presentations,
@@ -104,6 +107,7 @@ export function ListToolbar({
         ) : null}
       </div>
       <div className="flex items-center gap-(--size-button-gap)">
+        {extraActions}
         {hideCreate ? null : (createControl ?? <SplitButton {...create} />)}
         {actions.length > 0 && (
           <MenuTrigger>

@@ -9,6 +9,7 @@ import type { BlobKey, BlobStore } from "../attachments/blob-store";
 import { hashToken } from "../portals/auth/tokens";
 import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests, readyStore } from "../records/fixture/open-store";
+import { recordStoreOf } from "../records/fixture/people";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -361,7 +362,17 @@ describe("erasing a person", () => {
       sql`INSERT INTO audit_log (organization_id, occurred_at, actor_id, area, action, module, target_id, target_name)
         VALUES (${ctx.orgId}, now(), 'x', 'record', 'created', 'Tasks', ${task.id}, ${`Call ${secret}`})`,
     );
+    const store = await recordStoreOf(ctx);
+    await store.transact(() => {
+      store.locks = new Map(store.locks).set(`Contacts/${person.id}`, {
+        source: "manual",
+        by: "x",
+        reason: `${secret} signed`,
+        time: "2026-01-02T00:00:00Z",
+      });
+    });
     expect(await stored(ctx)).toContain(email);
+    expect(await stored(ctx)).toContain(`${secret} signed`);
 
     const preview = await previewErase(ctx, "Contacts", person.id);
     expect(preview).toMatchObject({ activities: 1, canBlock: true });

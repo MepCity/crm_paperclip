@@ -1,0 +1,12 @@
+{
+  "user": "Users",
+  "group": "Groups",
+  "role": "Roles",
+  "profile": "Profiles",
+  "none": "--None--",
+  "nobody": "Nobody",
+  "userCount": "{count, plural, one {# user} other {# users}}",
+  "groupCount": "{count, plural, one {# group} other {# groups}}",
+  "roleCount": "{count, plural, one {# role} other {# roles}}",
+  "profileCount": "{count, plural, one {# profile} other {# profiles}}"
+}

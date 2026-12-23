@@ -1,5 +1,5 @@
 import { listMembers, userNameMap } from "@crm/core";
-import { getAccessSnapshot, listRoleNames } from "@crm/core/access";
+import { getAccessSnapshot, listProfiles, listRoleNames } from "@crm/core/access";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import { uploadedRecordFiles } from "@crm/core/attachments";
 import { decidedIn } from "@crm/core/automation";
@@ -25,6 +25,7 @@ import {
   createFixtureRecordService,
   createFixtureTagService,
 } from "@crm/core/records/fixture";
+import type { RecordLockingService } from "@crm/core/records/locking";
 import {
   combineWriteObservers,
   type RecordWriteObserver,
@@ -81,7 +82,11 @@ export function getRecordService(
     /** The way out the records are read for, which can carry fewer fields. */
     channel?: Channel;
   } = {},
-): RecordService & ModuleMetadataReader & RecordReader & RecordScanner & RecordViewReader {
+): RecordService &
+  ModuleMetadataReader &
+  RecordReader &
+  RecordScanner &
+  RecordViewReader & { readonly locking: RecordLockingService } {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
     ...(layoutRules === undefined ? {} : { layoutRules }),
@@ -91,6 +96,7 @@ export function getRecordService(
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
+    listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
     writeObserver: recordWriteObserver(ctx, undefined, rules),
   });
 }

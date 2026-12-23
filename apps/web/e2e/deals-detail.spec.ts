@@ -12,7 +12,8 @@ import { expect, ignoreFailedResponses, test } from "./support/test";
 const DEALS_TAB = "Deals";
 const PRIMARY_DEAL_ID = "700000000000000000";
 const MULTI_HISTORY_DEAL_ID = "700000000000000010";
-const DELETE_DEAL_ID = "700000000000000001";
+/** None of its related records is locked, which would refuse the delete. */
+const DELETE_DEAL_ID = "700000000000000002";
 
 async function openDealDetail(
   page: import("@playwright/test").Page,

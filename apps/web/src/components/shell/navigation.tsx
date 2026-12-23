@@ -1,6 +1,5 @@
 "use client";
 
-import { WEB_TAB_FOLDERS } from "@crm/core/web-tabs/model";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -8,12 +7,13 @@ import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
-import { useMadeModules } from "@/lib/made-modules-context";
-import { useWebTabLinks } from "@/modules/web-tabs/links-context";
+import { useTeamspaces } from "@/modules/teamspaces/context";
+import { menuBlocks } from "@/modules/teamspaces/menu";
+import { useReadyMenu } from "@/modules/teamspaces/ready-menu";
+import { TeamspaceSwitcher } from "@/modules/teamspaces/switcher";
 import {
   isNavLinkActive,
   isNavLinkAllowed,
-  madeModuleLink,
   type NavConfig,
   type NavLink,
   navLinkIconClassName,
@@ -74,31 +74,15 @@ export function Navigation({
   const t = useUiTranslations();
   const pathname = usePathname();
   const permissions = usePermissions();
-  const allowed = (links: readonly NavLink[]) =>
-    links.filter((link) => isNavLinkAllowed(link, permissions));
-  const made = useMadeModules()
-    .filter((module) => !module.hidden)
-    .map(madeModuleLink);
-  const webTabs = useWebTabLinks();
-  const topLinks = allowed(config.links);
+  const ready = useReadyMenu();
+  const { spaces, current } = useTeamspaces();
+  const space = spaces.find(({ id }) => id === current);
+  const topLinks = config.links.filter((link) => isNavLinkAllowed(link, permissions));
+  // A single teamspace offers no choice, but an empty one must not take the way out with it.
+  const canSwitch = spaces.length > 1;
   const sections = config.sections
-    .map((section) => ({
-      ...section,
-      groups: section.groups
-        .map((group) => ({
-          ...group,
-          links: [
-            ...allowed(group.links),
-            ...WEB_TAB_FOLDERS.flatMap((folder) => (folder === group.id ? webTabs(folder) : [])),
-          ],
-        }))
-        .filter((group) => group.links.length > 0),
-      // The organization's own modules follow the built-in ones, and its web tabs come last.
-      links: section.links
-        ? [...allowed([...section.links, ...made]), ...webTabs("root")]
-        : section.links,
-    }))
-    .filter((section) => section.groups.length > 0 || (section.links?.length ?? 0) > 0);
+    .map((section) => ({ ...section, blocks: menuBlocks(ready(section), space) }))
+    .filter(({ blocks }) => blocks.length > 0 || canSwitch);
   return (
     <nav aria-label={t("shell.navigation")} className="flex-1 overflow-y-auto">
       <div
@@ -115,43 +99,51 @@ export function Navigation({
           className="border-t border-rail-border pt-(--size-rail-teamspace-top)"
         >
           <div className="ml-(--size-rail-selector-inset) flex h-(--size-rail-selector-height) items-center text-base font-semibold text-rail-text">
-            {label(section.id, section.label)}
+            {canSwitch ? (
+              <TeamspaceSwitcher orgSlug={orgSlug} />
+            ) : (
+              space?.name || label(section.id, section.label)
+            )}
           </div>
           <div className="mt-(--size-rail-teamspace-group-gap) px-(--size-rail-inset)">
-            {section.groups.map((group) => (
-              <Disclosure
-                key={group.id}
-                label={label(group.id, group.label)}
-                icon={group.icon}
-                variant="rail"
-                defaultExpanded
-              >
-                <div className="flex flex-col gap-(--size-rail-nested-row-gap) pt-(--size-rail-nested-row-gap)">
-                  {group.links.map((link) => (
+            {section.blocks.map((block) =>
+              block.kind === "folder" ? (
+                <Disclosure
+                  key={block.id}
+                  label={block.name ?? label(block.id, block.label)}
+                  icon={block.icon}
+                  variant="rail"
+                  defaultExpanded
+                >
+                  <div className="flex flex-col gap-(--size-rail-nested-row-gap) pt-(--size-rail-nested-row-gap)">
+                    {block.links.map((link) => (
+                      <NavigationLink
+                        key={link.id}
+                        link={link}
+                        orgSlug={orgSlug}
+                        pathname={pathname}
+                        nested
+                      />
+                    ))}
+                  </div>
+                </Disclosure>
+              ) : (
+                <div
+                  key={block.id}
+                  className="mt-(--size-rail-nested-row-gap) flex flex-col gap-(--size-rail-nested-row-gap)"
+                >
+                  {block.links.map((link) => (
                     <NavigationLink
                       key={link.id}
                       link={link}
                       orgSlug={orgSlug}
                       pathname={pathname}
-                      nested
+                      flat
                     />
                   ))}
                 </div>
-              </Disclosure>
-            ))}
-            {section.links?.length ? (
-              <div className="mt-(--size-rail-nested-row-gap) flex flex-col gap-(--size-rail-nested-row-gap)">
-                {section.links.map((link) => (
-                  <NavigationLink
-                    key={link.id}
-                    link={link}
-                    orgSlug={orgSlug}
-                    pathname={pathname}
-                    flat
-                  />
-                ))}
-              </div>
-            ) : null}
+              ),
+            )}
           </div>
         </section>
       ))}

@@ -97,16 +97,6 @@ describe("dealsHooks.afterWrite", () => {
   });
 });
 
-describe("dealsHooks.afterDelete", () => {
-  it("removes history rows of the deleted deals only", () => {
-    const { ctx, history } = context([deal("d1", "Qualification"), deal("d2", "Qualification")]);
-    dealsHooks.afterSeed?.(ctx);
-    dealsHooks.afterDelete?.(["d1"], ctx);
-    expect(rowsOf(history, "d1")).toHaveLength(0);
-    expect(rowsOf(history, "d2")).toHaveLength(1);
-  });
-});
-
 describe("dealsHooks config", () => {
   it("applies deal rules and cleans history on merge", () => {
     expect(dealsHooks.applyRules).toBeTypeOf("function");

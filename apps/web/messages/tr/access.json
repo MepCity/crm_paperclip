@@ -230,6 +230,7 @@
       "share": "Paylaş",
       "printView": "Baskı Görünümü",
       "findAndMerge": "Bul ve Birleştir",
+      "lock": "Kilitle",
       "enrollInCadence": "Cadence’e Kaydet",
       "manageViews": "Görünümleri Yönet",
       "tags": "Etiketler",
@@ -250,7 +251,8 @@
       "managePortals": "Portalları Yönet",
       "dataManagement": "Veri Yönetimi",
       "manageCompliance": "Uyumluluk Ayarlarını Yönet",
-      "manageMotivator": "Motivator’ı Yönet"
+      "manageMotivator": "Motivator’ı Yönet",
+      "manageTeamspace": "Teamspace Yönetimi"
     },
     "features": {
       "reports": "Raporlar",
@@ -389,6 +391,8 @@
       "note_added": "Not eklendi",
       "attachment_added": "Ek eklendi",
       "attachment_deleted": "Ek silindi",
+      "locked": "Kilitlendi",
+      "unlocked": "Kilidi açıldı",
       "password_link_created": "Parola sıfırlama bağlantısı oluşturuldu",
       "password_reset": "Parola bağlantıyla sıfırlandı",
       "downloaded": "İndirildi"
@@ -409,7 +413,13 @@
       "modules_fields": "Modüller ve Alanlar",
       "validation_rules": "Doğrulama Kuralları",
       "layout_rules": "Düzen Kuralları",
+      "custom_links": "Bağlantılar",
+      "custom_buttons": "Düğmeler",
+      "record_locking": "Kayıt Kilitleme",
       "canvas": "Canvas",
+      "segmentation": "Segmentasyon",
+      "teamspaces": "Teamspace'ler",
+      "home_pages": "Ana Sayfalar",
       "web_tabs": "Web Sekmeleri",
       "kiosks": "Kiosklar",
       "translations": "Çeviriler",

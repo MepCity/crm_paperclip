@@ -29,7 +29,7 @@ const PREVIEW_RECORDS = 50;
 
 /** Values that are not text a person would put in a message. */
 const NOT_TEXT = new Set(["subform", "profileimage", "multireminder", "ALARM", "RRULE"]);
-const isMergeField = (field: FieldDefinition) =>
+export const isMergeField = (field: FieldDefinition) =>
   !field.apiName.startsWith("$") &&
   (!field.acceptsJsonArray ||
     field.dataType === "multiselectpicklist" ||
@@ -90,7 +90,7 @@ const SHOWN_AS: Partial<Record<VariableType, FieldDefinition["dataType"]>> = {
  * The current name of a linked record. A lookup keeps the name of its record also for people who
  * may not open that record, so a message must not take it from there.
  */
-async function linkedName(
+export async function linkedName(
   service: ReturnType<typeof getRecordService>,
   field: FieldDefinition,
   value: FieldValue,

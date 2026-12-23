@@ -143,7 +143,10 @@ export const setupCategories: readonly SetupCategory[] = [
         href: (slug) => `/crm/${slug}/settings/canvas`,
         badge: "sparkles",
       },
-      { id: "customize-home-page", disabled: true },
+      {
+        id: "customize-home-page",
+        href: (slug) => `/crm/${slug}/settings/home-customization`,
+      },
       {
         id: "translations",
         href: (slug) => `/crm/${slug}/settings/translation-settings`,
@@ -152,7 +155,11 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "templates",
         href: (slug) => `/crm/${slug}/settings/templates?type=email`,
       },
-      { id: "teamspace", disabled: true, badge: "sparkles" },
+      {
+        id: "teamspace",
+        href: (slug) => `/crm/${slug}/settings/teamspace`,
+        badge: "sparkles",
+      },
     ],
   },
   {
@@ -205,7 +212,7 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "commandcenter",
         href: (slug) => `/crm/${slug}/settings/commandcenter/journey-builder`,
       },
-      { id: "segmentation", disabled: true },
+      { id: "segmentation", href: (slug) => `/crm/${slug}/settings/segmentation` },
     ],
   },
   {

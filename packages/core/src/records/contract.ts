@@ -1,3 +1,4 @@
+import type { ErrorText } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import type { AutoNumberFormat } from "./auto-number-format";
 import type {
@@ -16,6 +17,7 @@ import type { LinkedList } from "./multi-lookup";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
 import type { RecordRuleScore } from "./scoring";
+import type { RecordSegment } from "./segmentation";
 import type { SubformFormat } from "./subform";
 import type { TaxDefinition } from "./tax";
 import type { AssignmentPermit, RuleAssignment, ThresholdCalendar } from "./thresholds";
@@ -589,6 +591,13 @@ export interface ConvertLeadResult {
   dealId: string | null;
 }
 
+/** What a delete would take along, and why it would be refused. */
+export interface DeletePreview {
+  /** Related records by module that the reader may see; the stage history of a deal goes unnamed. */
+  related: readonly { module: ModuleApiName; count: number }[];
+  refusal?: ErrorText;
+}
+
 /**
  * update, massUpdate, changeOwner and delete reject Locked__s === true with
  * RecordLockedError. Batch operations validate all targets before writing;
@@ -651,6 +660,8 @@ export interface RecordService {
   atomically?<T>(work: () => Promise<T>): Promise<T>;
   /** The points each scoring rule gave the record, for a reader who may see its score. */
   ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;
+  /** The segment of the record, for a reader who may see its fields. */
+  recordSegment?(module: ModuleApiName, id: RecordId): Promise<RecordSegment | null>;
   /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */
   assignmentPermit?(
     module: ModuleApiName,
@@ -701,11 +712,17 @@ export interface RecordService {
     ownerId: string,
     options?: RecordWriteOptions,
   ): Promise<void>;
+  /**
+   * Deletes the records with their related records (delete-cascade.ts) in one atomic write: all
+   * of them go to the Recycle Bin or none.
+   */
   delete(
     module: ModuleApiName,
     ids: readonly RecordId[],
     options?: RecordWriteOptions,
   ): Promise<void>;
+  /** Changes nothing; `delete` checks everything again. */
+  previewDelete?(module: ModuleApiName, ids: readonly RecordId[]): Promise<DeletePreview>;
   /** Saved views need `tools.manageViews`; changing one also its owner or an administrator. */
   createView?(module: ModuleApiName, input: CustomViewInput): Promise<ListView>;
   updateView?(module: ModuleApiName, id: string, input: CustomViewInput): Promise<ListView>;

@@ -129,6 +129,7 @@ export function RecycleBinPage({ actions }: { actions: BinActions }) {
           type: entry.module === "Events" ? "Meetings" : entry.module,
           deletedBy: entry.deletedByName ?? entry.deletedBy,
           deletedTime: formatDateTime(entry.deletedAt, orgFormat),
+          relatedCount: entry.relatedCount ?? 0,
         }))}
         busy={busy}
         search={query.search}

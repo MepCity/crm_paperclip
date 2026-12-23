@@ -230,6 +230,7 @@
       "share": "Share",
       "printView": "Print View",
       "findAndMerge": "Find & Merge",
+      "lock": "Lock",
       "enrollInCadence": "Enroll in Cadence",
       "manageViews": "Manage Views",
       "tags": "Tags",
@@ -250,7 +251,8 @@
       "managePortals": "Manage Portals",
       "dataManagement": "Data Management",
       "manageCompliance": "Manage Compliance Settings",
-      "manageMotivator": "Manage Motivator"
+      "manageMotivator": "Manage Motivator",
+      "manageTeamspace": "Manage Teamspaces"
     },
     "features": {
       "reports": "Reports",
@@ -389,6 +391,8 @@
       "note_added": "Note added",
       "attachment_added": "Attachment added",
       "attachment_deleted": "Attachment deleted",
+      "locked": "Locked",
+      "unlocked": "Unlocked",
       "password_link_created": "Password reset link created",
       "password_reset": "Password reset with a link",
       "downloaded": "Downloaded"
@@ -409,7 +413,13 @@
       "modules_fields": "Modules and Fields",
       "validation_rules": "Validation Rules",
       "layout_rules": "Layout Rules",
+      "custom_links": "Links",
+      "custom_buttons": "Buttons",
+      "record_locking": "Record Locking",
       "canvas": "Canvas",
+      "segmentation": "Segmentation",
+      "teamspaces": "Teamspaces",
+      "home_pages": "Home Pages",
       "web_tabs": "Web Tabs",
       "kiosks": "Kiosks",
       "translations": "Translations",
