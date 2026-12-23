@@ -101,12 +101,15 @@ export async function exportRecords(
     names.set(key, name);
     return name;
   };
-  /** Name column first; reference fields also get an id column beside it. */
-  const cells = async (
+  /**
+   * Name column first; reference fields also get an id column beside it. Only a name that has to
+   * be looked up is a promise: a large export has millions of cells.
+   */
+  const cells = (
     field: FieldDefinition,
     value: FieldValue | undefined,
     record: RecordData,
-  ) => {
+  ): string[] | Promise<string[]> => {
     if (field.picklist && typeof value === "string") {
       // Stage keys preserve the source stage even when its UI label is expanded.
       if (request.module === "Deals" && field.apiName === "Stage") return [value];
@@ -142,7 +145,9 @@ export async function exportRecords(
       const id = String(value.id);
       const own = "name" in value && typeof value.name === "string" ? value.name : "";
       const module = "module" in value ? String(value.module) : (field.lookup?.module ?? "");
-      return [own || (module ? await displayName(module, id) : "") || id, id];
+      return own || !module
+        ? [own || id, id]
+        : displayName(module, id).then((name) => [name || id, id]);
     }
     return [text(value), ""];
   };
@@ -171,12 +176,11 @@ export async function exportRecords(
     rowCount++;
     if (rowCount > limits.exportRows)
       throw new AppError("export_too_large", "Export exceeds the row budget.");
-    const row = [
-      record.id,
-      ...(
-        await Promise.all(fields.map((field) => cells(field, record.fields[field.apiName], record)))
-      ).flat(),
-    ];
+    const values = fields.map((field) => cells(field, record.fields[field.apiName], record));
+    const ready = values.every((value) => Array.isArray(value))
+      ? values
+      : await Promise.all(values);
+    const row = [record.id, ...ready.flat()];
     // Serialize each complete row, preserving the serializer's newline and quoting rules.
     const line = serializeCsv(headers, [row]).slice(lines[0]?.length ?? 0);
     bytes += new TextEncoder().encode(line).byteLength;
