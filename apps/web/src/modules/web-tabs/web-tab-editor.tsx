@@ -13,6 +13,7 @@ import {
   webAddress,
   webTabParameterSchema,
 } from "@crm/core/web-tabs/model";
+import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
@@ -48,6 +49,8 @@ const parameterOf = ({ name, choice, text }: ParameterRow): WebTabParameter | nu
     : null;
 
 /** Creates a web tab, or changes `tab`. */
+const ADDRESS_START = "https://";
+
 export function WebTabEditor({
   orgSlug,
   tab,
@@ -163,7 +166,7 @@ export function WebTabEditor({
           <input
             className={controlClass}
             type="url"
-            placeholder="https://"
+            placeholder={ADDRESS_START}
             value={url}
             maxLength={WEB_TAB_LIMITS.url}
             onChange={(event) => setUrl(event.target.value)}
@@ -218,7 +221,7 @@ export function WebTabEditor({
                       aria-label={t("webTabs.removeParameter", { number })}
                       onPress={() => setRows(rows.filter(({ key }) => key !== row.key))}
                     >
-                      ×
+                      <X className="size-3" aria-hidden="true" />
                     </Button>
                   )}
                 </div>
