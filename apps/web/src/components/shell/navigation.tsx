@@ -53,7 +53,6 @@ function NavigationLink({
       href={link.href(orgSlug)}
       variant={nested ? "railNested" : "rail"}
       aria-current={active ? "page" : undefined}
-      className={link.module ? "min-w-0 flex-1" : undefined}
     >
       <span className={nested ? "ml-(--size-rail-nested-icon-offset) inline-flex" : "inline-flex"}>
         <IconComponent
@@ -61,14 +60,16 @@ function NavigationLink({
           aria-hidden
         />
       </span>
-      <span className={link.module ? "truncate" : undefined}>{name}</span>
+      <span>{name}</span>
     </Link>
   );
   if (!link.module || link.feature) return row;
   return (
-    <div className="group flex items-center">
+    <div className="group relative">
       {row}
-      <ModuleSetupMenu orgSlug={orgSlug} module={link.module} name={name} />
+      <span className="absolute inset-y-0 right-1 flex items-center">
+        <ModuleSetupMenu orgSlug={orgSlug} module={link.module} name={name} />
+      </span>
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { controlClass } from "@/modules/automation-rules/controls";
 import { problemsOf } from "@/modules/home-pages/share-dialog";
 import { ModuleFrame } from "@/modules/settings-modules/module-frame";
@@ -36,6 +37,7 @@ const GROUPS: readonly { id: string; actions: readonly TeamAction[] }[] = [
 export interface ProfileField {
   apiName: string;
   label: string;
+  custom?: boolean | undefined;
   /** Can be neither hidden nor made read only. */
   required: boolean;
   /** Written by the system, so it cannot be hidden. */
@@ -57,6 +59,7 @@ export function TeamProfilesScreen({
   fields: readonly ProfileField[];
 }) {
   const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
   const router = useRouter();
   const text = (key: string) => t(`teamModules.profiles.${key}` as MessageKey);
   const [{ revision, profiles }, setStored] = useState({
@@ -187,30 +190,32 @@ export function TeamProfilesScreen({
                 </tr>
               </thead>
               <tbody>
-                {fields.map(({ apiName, label, required, managed }) => (
-                  <tr key={apiName} className="border-b border-border last:border-0">
-                    <td className="py-2 text-text">{label}</td>
-                    <td className="py-2">
-                      {required ? (
-                        <span className="text-text-muted">{text("requiredField")}</span>
-                      ) : (
-                        <select
-                          className={controlClass}
-                          aria-label={t("teamModules.profiles.access", { field: label })}
-                          disabled={busy}
-                          value={draft.fields[apiName] ?? ""}
-                          onChange={(event) =>
-                            restrict(apiName, event.target.value as TeamFieldAccess | "")
-                          }
-                        >
-                          <option value="">{text("readWrite")}</option>
-                          <option value="read_only">{text("readOnly")}</option>
-                          {!managed && <option value="hidden">{text("hidden")}</option>}
-                        </select>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {fields
+                  .map((field) => ({ ...field, label: display.getFieldLabel(module, field) }))
+                  .map(({ apiName, label, required, managed }) => (
+                    <tr key={apiName} className="border-b border-border last:border-0">
+                      <td className="py-2 text-text">{label}</td>
+                      <td className="py-2">
+                        {required ? (
+                          <span className="text-text-muted">{text("requiredField")}</span>
+                        ) : (
+                          <select
+                            className={controlClass}
+                            aria-label={t("teamModules.profiles.access", { field: label })}
+                            disabled={busy}
+                            value={draft.fields[apiName] ?? ""}
+                            onChange={(event) =>
+                              restrict(apiName, event.target.value as TeamFieldAccess | "")
+                            }
+                          >
+                            <option value="">{text("readWrite")}</option>
+                            <option value="read_only">{text("readOnly")}</option>
+                            {!managed && <option value="hidden">{text("hidden")}</option>}
+                          </select>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           )}

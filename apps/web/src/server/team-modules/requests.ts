@@ -5,7 +5,7 @@ import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records"
 import { getMadeModules } from "@/lib/made-modules";
 import { getRecordService } from "@/lib/records";
 
-const PAGE = 25;
+const PAGE = 20;
 
 export interface RequestModule {
   module: string;
@@ -27,6 +27,9 @@ const NEVER_ASKED: ReadonlySet<string> = new Set(["Owner", "Email_Opt_Out", "Tag
 const TEAM_ONLY: ReadonlySet<string> = new Set([
   ...["subform", "imageupload", "fileupload", "multiselectlookup", "profileimage"],
 ]);
+
+/** Tell a requester nothing about the request. */
+const OF_SYSTEM: ReadonlySet<string> = new Set(["id", "Last_Activity_Time", "Locked__s"]);
 
 /** The team modules somebody only makes requests in. */
 export async function requestModules(ctx: OrgContext): Promise<RequestModule[]> {
@@ -91,8 +94,13 @@ const summary = ({ id, fields }: RecordData): RequestSummary => ({
 
 export async function myRequests(ctx: OrgContext, module: string, page = 1) {
   const { records } = await opened(ctx, module);
+  // The ready-made view of everything; the profile leaves only the records of the person in it.
+  const all = (await records.listViews(module)).find(
+    (view) => view.systemDefined && !view.criteria && !view.criteriaHidden,
+  );
+  if (!all) return { requests: [], more: false };
   const found = await records.list(module, {
-    viewId: "",
+    viewId: all.id,
     page,
     perPage: PAGE,
     fields: ["Name", "Created_Time", "Modified_Time"],
@@ -140,7 +148,10 @@ export async function myRequest(
   const record = await records.get(module, id);
   return {
     module: found,
-    fields: shown.filter((field) => field.views.view && field.dataType !== "profileimage"),
+    fields: shown.filter(
+      ({ apiName, views }) =>
+        views.view && (apiName === "Owner" || !NEVER_ASKED.has(apiName)) && !OF_SYSTEM.has(apiName),
+    ),
     record,
   };
 }

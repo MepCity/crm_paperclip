@@ -32,8 +32,8 @@ export default async function TeamProfilesPage({
         profiles={profiles}
         fields={fields
           .filter(({ views, apiName }) => views.view && apiName !== "id")
-          .map(({ apiName, label, required }) => ({
-            ...{ apiName, label, required },
+          .map(({ apiName, label, required, custom }) => ({
+            ...{ apiName, label, required, custom },
             managed: MANAGED_SYSTEM_FIELDS.includes(apiName),
           }))}
       />

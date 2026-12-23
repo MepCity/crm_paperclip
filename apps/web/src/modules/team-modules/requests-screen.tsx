@@ -70,15 +70,13 @@ function ModuleRequests({ orgSlug, list }: { orgSlug: string; list: RequestList 
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-border">
-              {[
-                singular,
-                t("teamModules.requests.created"),
-                t("teamModules.requests.changed"),
-              ].map((head) => (
-                <th key={head} scope="col" className="py-2 font-semibold text-text">
-                  {head}
-                </th>
-              ))}
+              {[singular, t("teamModules.requests.created"), t("teamModules.requests.changed")].map(
+                (head) => (
+                  <th key={head} scope="col" className="py-2 font-semibold text-text">
+                    {head}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
