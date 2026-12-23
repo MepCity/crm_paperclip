@@ -1,5 +1,6 @@
 "use client";
 
+import type { WorkCalendar } from "@crm/core";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
 import type {
@@ -56,6 +57,7 @@ import {
   type ListPresentation,
 } from "../presentations/presentation";
 import { SheetView } from "../presentations/sheet-view";
+import { TimelineView } from "../presentations/timeline-view";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
 import { ExportLauncher } from "../transfer/export-launcher";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
@@ -275,6 +277,8 @@ export interface ModuleListScreenProps {
   viewId?: string;
   /** The signed-in user; a quick-create dialog uses it as the default Host. */
   currentUserId?: string;
+  /** Working week and holidays of the organization, for the Timeline presentation. */
+  workCalendar?: WorkCalendar;
 }
 
 function ListNotFound() {
@@ -303,6 +307,7 @@ export function ModuleListScreen({
   config,
   viewId: routeViewId,
   currentUserId,
+  workCalendar,
 }: ModuleListScreenProps) {
   const viewsQuery = useViews(config.module);
   // Choosing another default must not move the list the user is reading.
@@ -321,7 +326,7 @@ export function ModuleListScreen({
 
   return (
     // biome-ignore format: preserve line numbers
-    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} />
+    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} workCalendar={workCalendar} />
   );
 }
 
@@ -332,6 +337,7 @@ function ModuleListScreenLoaded({
   routeViewId,
   viewId,
   currentUserId,
+  workCalendar,
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
   const t = useUiTranslations();
@@ -1412,6 +1418,19 @@ function ModuleListScreenLoaded({
               fields={adaptedFields}
               query={countQuery}
               ownerNames={ownerNames}
+            />
+          ) : presentation === "timeline" ? (
+            <TimelineView
+              module={config.module}
+              label={pluralLabel}
+              fields={adaptedFields}
+              query={listQuery}
+              linkField={config.linkField}
+              linkFieldLabel={linkFieldLabel}
+              recordHref={(id) => config.paths.record(orgSlug, config.module, id)}
+              ownerNames={ownerNames}
+              workCalendar={workCalendar}
+              footer={footer}
             />
           ) : config.emptyState && records.length === 0 && total === 0 && !hasActiveFilter && !searchParams.get("search") ? (
             <ModuleListEmptyState

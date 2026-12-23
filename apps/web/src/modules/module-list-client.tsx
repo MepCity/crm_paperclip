@@ -1,5 +1,6 @@
 "use client";
 
+import type { WorkCalendar } from "@crm/core";
 import { useMemo } from "react";
 import { readTagCatalogueAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { ModuleListScreen } from "@/components/records/list/module-list-screen";
@@ -20,11 +21,13 @@ export function ModuleListClient({
   viewId,
   definition,
   currentUserId,
+  workCalendar,
 }: {
   orgSlug: string;
   viewId?: string;
   definition: ModuleScreenDefinition;
   currentUserId?: string;
+  workCalendar?: WorkCalendar;
 }) {
   const tagClient = useMemo<TagCatalogClient>(
     () => ({
@@ -82,6 +85,7 @@ export function ModuleListClient({
         config={config}
         viewId={viewId}
         currentUserId={currentUserId}
+        workCalendar={workCalendar}
       />
     </TagCatalogProvider>
   );

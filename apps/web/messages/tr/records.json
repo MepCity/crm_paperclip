@@ -931,5 +931,30 @@
     "type": "Grafik türü",
     "anyTime": "Herhangi Bir Zaman",
     "noFields": "Bu modülde grafiği gruplandıracak bir alan yok."
+  },
+  "timelineView": {
+    "label": "{module} zaman çizelgesi",
+    "earlier": "Daha önce",
+    "later": "Daha sonra",
+    "unit": "Dönem uzunluğu",
+    "settings": "Zaman çizelgesi ayarları",
+    "start": "Başlangıç Tarihi",
+    "end": "Bitiş Tarihi",
+    "sameDates": "İki farklı tarih seçin.",
+    "visibility": "Tarih Görünürlüğü",
+    "allDays": "Tüm Günler",
+    "workingDays": "Yalnızca İş Günleri",
+    "colorBy": "Renklendirme Ölçütü",
+    "defaultColors": "Varsayılan (tamamlanan, süren, gelecek)",
+    "fields": "Çubuktaki alanlar",
+    "field": "{number}. alan",
+    "noEnd": "Bitiş tarihi yok",
+    "notShown": "Bu sayfada gösterilmeyen: {count} (başlangıç tarihi yok veya bitişi daha önce)",
+    "periodCounts": "Bu sayfada: {started} başladı, {ended} bitti",
+    "empty": "Bu sayfadaki hiçbir kayıtta zaman çizelgesinin tarihleri yok.",
+    "jump": "{name} kaydına git, {day}",
+    "moveStart": "{name} başlangıcını değiştir",
+    "moveEnd": "{name} bitişini değiştir",
+    "moveFailed": "Tarihler değiştirilemedi."
   }
 }

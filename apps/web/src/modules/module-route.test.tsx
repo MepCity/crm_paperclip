@@ -31,6 +31,10 @@ const records = vi.hoisted(() => ({
   listViews: vi.fn(),
   count: vi.fn(),
 }));
+vi.mock("@crm/core", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getWorkCalendar: async () => ({ hours: null, holidays: [] }),
+}));
 vi.mock("@/lib/records", () => ({ getRecordService: () => records }));
 vi.mock("@/lib/session", () => ({
   requireOrgContext: async () => ({ userId: "route-author" }),

@@ -35,4 +35,5 @@ export const BUILT_PRESENTATIONS: readonly ListPresentation[] = [
   "board",
   "sheet",
   "chart",
+  "timeline",
 ];

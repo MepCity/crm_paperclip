@@ -931,5 +931,30 @@
     "type": "Chart type",
     "anyTime": "Any Time",
     "noFields": "This module has no field to group a chart by."
+  },
+  "timelineView": {
+    "label": "{module} timeline",
+    "earlier": "Earlier",
+    "later": "Later",
+    "unit": "Length of a period",
+    "settings": "Timeline settings",
+    "start": "Start Date",
+    "end": "End Date",
+    "sameDates": "Choose two different dates.",
+    "visibility": "Date Visibility",
+    "allDays": "All Days",
+    "workingDays": "Working Days Only",
+    "colorBy": "Color By",
+    "defaultColors": "Default (completed, in progress, future)",
+    "fields": "Fields on the bar",
+    "field": "Field {number}",
+    "noEnd": "No end date",
+    "notShown": "Not shown on this page: {count} (no start date, or an end before it)",
+    "periodCounts": "On this page: {started} started, {ended} ended",
+    "empty": "No record on this page has the dates of the timeline.",
+    "jump": "Go to {name}, {day}",
+    "moveStart": "Change the start of {name}",
+    "moveEnd": "Change the end of {name}",
+    "moveFailed": "The dates could not be changed."
   }
 }

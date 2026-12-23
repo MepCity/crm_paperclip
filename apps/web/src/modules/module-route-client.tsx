@@ -1,5 +1,6 @@
 "use client";
 
+import type { WorkCalendar } from "@crm/core";
 import type { FieldValue } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { DedupConflictRoute } from "@/components/records/deduplicate/dedup-conflict-route";
@@ -68,6 +69,8 @@ interface ModuleRouteProps {
   currentUserId: string;
   orgName?: string;
   createPrefill?: Readonly<Record<string, FieldValue>>;
+  /** Given to the list, whose timeline can leave the days off out. */
+  workCalendar?: WorkCalendar;
 }
 
 export function ModuleRouteClient(props: ModuleRouteProps) {
@@ -95,6 +98,7 @@ function ModuleRoute({
   currentUserId,
   orgName = "",
   createPrefill,
+  workCalendar,
 }: ModuleRouteProps) {
   const definition = resolveModuleScreen(moduleTab);
   if (!definition) throw new Error("Unknown module screen.");
@@ -140,6 +144,7 @@ function ModuleRoute({
         orgSlug={orgSlug}
         viewId={viewId}
         currentUserId={currentUserId}
+        workCalendar={workCalendar}
       />
     );
   if (kind === "print-list")
