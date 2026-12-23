@@ -82,6 +82,7 @@ import {
 } from "@/modules/approvals/record-approval-notice";
 import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
+import { RecordLinks } from "@/modules/custom-actions/record-links";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
@@ -617,6 +618,14 @@ export function RecordDetailScreen({
               railLayout={railVisible ? "shown" : "hidden"}
               activity={activityLayout}
             />
+            {hasRelatedLists && !activityLayout ? null : (
+              <RecordLinks
+                orgSlug={orgSlug}
+                module={moduleApiName}
+                recordId={recordId}
+                place="card"
+              />
+            )}
             {hasRelatedLists ? (
               <RelatedCardsContainer
                 relatedLists={shownRelatedLists}
@@ -701,21 +710,13 @@ export function RecordDetailScreen({
         {t("records.detail.addRelatedList")}
       </button>
       {detailSlots?.relatedRailAfterFooter}
-      {railChrome?.linksGroup ? (
-        <>
-          <h3 className="px-(--size-record-rail-text-inset) pt-2 text-sm font-semibold text-text-muted">
-            {adapter.getRelatedListTitle("links", railChrome.linksGroup.title)}
-          </h3>
-          <Link
-            href={`#${railChrome.linksGroup.addLink.id}`}
-            variant="body"
-            laterModule={railChrome.linksGroup.addLink.moduleKey}
-            className="flex items-center h-(--size-menu-item-height) px-(--size-record-rail-text-inset) text-md font-normal text-primary hover:underline"
-          >
-            {adapter.getRelatedListTitle("addLink", railChrome.linksGroup.addLink.label)}
-          </Link>
-        </>
-      ) : null}
+      <RecordLinks
+        orgSlug={orgSlug}
+        module={moduleApiName}
+        recordId={recordId}
+        place="rail"
+        offerAdd={Boolean(railChrome?.linksGroup)}
+      />
     </div>
   ) : undefined;
 

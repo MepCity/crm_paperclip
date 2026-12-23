@@ -9,6 +9,7 @@ import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
 import criteriaEn from "../../messages/en/criteria.json" with { type: "json" };
 import crmEn from "../../messages/en/crm.json" with { type: "json" };
+import customActionsEn from "../../messages/en/customActions.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
@@ -34,6 +35,7 @@ import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
 import criteriaTr from "../../messages/tr/criteria.json" with { type: "json" };
 import crmTr from "../../messages/tr/crm.json" with { type: "json" };
+import customActionsTr from "../../messages/tr/customActions.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
@@ -60,6 +62,7 @@ export const english = {
   records: recordsEn,
   modules: modulesEn,
   chat: chatEn,
+  customActions: customActionsEn,
   dashboards: dashboardsEn,
   feeds: feedsEn,
   forecasts: forecastsEn,
@@ -87,6 +90,7 @@ export const turkish = {
   records: recordsTr,
   modules: modulesTr,
   chat: chatTr,
+  customActions: customActionsTr,
   dashboards: dashboardsTr,
   feeds: feedsTr,
   forecasts: forecastsTr,
