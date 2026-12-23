@@ -395,11 +395,13 @@ export function PolicyEditor({
       )}
 
       {problems.length > 0 && (
-        <ul role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">
-          {problems.map((problem) => (
-            <li key={problem}>{problem}</li>
-          ))}
-        </ul>
+        <div role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">
+          <ul>
+            {problems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        </div>
       )}
       <div className="flex gap-2">
         <Button isDisabled={busy || (!isDefault && !name.trim())} onPress={() => void save()}>
