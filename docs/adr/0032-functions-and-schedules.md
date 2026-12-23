@@ -149,7 +149,8 @@ reason. Its own scripting language is not imitated.
 ## Open
 
 - A schedule cannot give values to arguments; their default values are used.
-- Functions are not offered after blueprint transitions.
+- Functions are not offered after blueprint transitions or on wizard buttons; only the run of a
+  workflow rule can start one.
 - Nobody is notified when a schedule switches itself off; the list and the failures show it.
 - The engine is a dependency to keep current: a bug in it stays in its memory, but may give wrong
   results.

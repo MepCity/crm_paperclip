@@ -376,6 +376,20 @@ describe("a workflow rule", () => {
     await lead();
   });
 
+  it("is the only thing whose actions start a function, whoever they name", async () => {
+    const { ctx, functions, write, records, lead, work } = await setup();
+    const fn = await write("return 1", { category: "automation" });
+    const { id } = await lead();
+    await getAutomation().followWizard(ctx, {
+      key: "forged",
+      wizard: { id: crypto.randomUUID(), name: "Forged", module: "Leads" },
+      record: await records.get("Leads", id),
+      actions: [{ ...call(fn.id), runAs: ctx.userId } as RuleAction],
+    });
+    await work();
+    expect(await functions.runs(ctx, { functionId: fn.id })).toEqual([]);
+  });
+
   it("shows a failed function on the run of the rule", async () => {
     const { ctx, write, rule, lead, work } = await setup();
     const fn = await write("throw new Error('no')", { category: "automation" });
