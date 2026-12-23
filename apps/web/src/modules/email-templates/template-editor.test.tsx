@@ -113,6 +113,21 @@ it("uploads an image, stores its file and changes it later", async () => {
   );
 });
 
+it("formats the marked text once the menu gave the focus back", async () => {
+  const { user } = await edit();
+  // A browser keeps the focus in an open menu; this page only tells what ran, and where.
+  const focused: unknown[] = [];
+  document.execCommand = vi.fn((command: string) => {
+    if (command === "fontName") focused.push(document.activeElement);
+    return true;
+  });
+  await user.click(screen.getByRole("button", { name: "Font" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Georgia" }));
+  await waitFor(() => expect(focused).toEqual([body()]));
+  expect(document.execCommand).toHaveBeenCalledWith("fontName", false, "Georgia");
+  Reflect.deleteProperty(document, "execCommand");
+});
+
 it("adds and removes attachments, and refuses more than the limit", async () => {
   const { user, saved } = await edit();
   await user.click(screen.getByRole("button", { name: "Attachments" }));

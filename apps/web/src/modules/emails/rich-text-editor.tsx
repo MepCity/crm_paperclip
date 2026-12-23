@@ -42,6 +42,9 @@ export interface RichTextEditorHandle {
 /** These cannot stand inside a paragraph; the browser would split it when it reads them again. */
 const BLOCK_HTML = /<(?:table|div|hr|blockquote|h[1-6]|ul|ol)\b/i;
 
+const FOCUS_RETRY_MS = 20;
+const FOCUS_RETRIES = 50;
+
 /** The editable body of an email. It keeps its own markup; `initial` only fills it once. */
 export function RichTextEditor({
   ref,
@@ -81,9 +84,21 @@ export function RichTextEditor({
 
   useImperativeHandle(ref, () => ({
     command(command, value, text) {
-      if (!editor.current) return;
-      applyEmailEditorCommand(editor.current, command, value, text, range.current);
-      changed();
+      const run = (tries: number) => {
+        const root = editor.current;
+        if (!root) return;
+        const at = range.current;
+        root.focus();
+        // These commands act on the focused field only, and a menu or colour picker keeps the
+        // focus until it has closed.
+        if (document.activeElement !== root && tries > 0) {
+          setTimeout(run, FOCUS_RETRY_MS, tries - 1);
+          return;
+        }
+        applyEmailEditorCommand(root, command, value, text, at);
+        changed();
+      };
+      run(FOCUS_RETRIES);
     },
     insertHtml(html, typed) {
       const root = editor.current;

@@ -146,7 +146,8 @@ const previewSchema = z.object({
 
 /** Unsaved text shown with a real record: the given one, or the newest the reader can open. */
 export async function previewTemplate(ctx: OrgContext, input: unknown) {
-  const { module, subject, bodyHtml, recordId } = parseInput(previewSchema, input);
+  const { module, subject, recordId, ...text } = parseInput(previewSchema, input);
+  const bodyHtml = sanitizeEmailHtml(text.bodyHtml);
   const service = getRecordService(ctx);
   const view = (await service.listViews(module)).find((entry) => entry.isDefault);
   const newest = view
