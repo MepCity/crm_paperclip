@@ -18,7 +18,7 @@ describe("settingsNavFor", () => {
   it("adds the access links after the General group", () => {
     const ids = settingsNavFor(true).map((link) => link.id);
     expect(ids).toHaveLength(settingsNav.length + accessSettingsNav.length);
-    expect(ids.slice(0, 7)).toEqual([
+    expect(ids.slice(0, 8)).toEqual([
       "general",
       "users",
       "personal-settings",
@@ -26,8 +26,9 @@ describe("settingsNavFor", () => {
       "currencies",
       "taxes",
       "calendar-booking",
+      "motivator-settings",
     ]);
-    expect(ids.slice(7, 10)).toEqual(["profiles", "roles", "field-permissions"]);
+    expect(ids.slice(8, 11)).toEqual(["profiles", "roles", "field-permissions"]);
     // Groups and Data Sharing Settings are tabs of the Users and Roles pages.
     const roles = accessSettingsNav.find((link) => link.id === "roles");
     expect(roles?.label).toBe("Roles and Sharing");

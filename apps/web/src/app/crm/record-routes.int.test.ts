@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { withOrg } from "@crm/core";
 import { cloneProfile, listProfiles, putModuleDefaults, updateProfile } from "@crm/core/access";
 import { createCadenceService } from "@crm/core/cadences";
+import { complianceSettings, saveComplianceSettings } from "@crm/core/compliance";
 import { EmailTemplateStore } from "@crm/core/mail";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
@@ -139,6 +140,7 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
     GET: { params: service, query: () => ({ from: "2030-01-01T00:00:00Z" }) },
   },
   "v2.2/[module]/[recordId]/signals": { GET: lead },
+  "v2.2/data_privacy/[module]/[recordId]": { GET: lead },
   "v2.2/feeds/follows/record/[module]/[recordId]": { GET: lead, PUT: lead, DELETE: lead },
   "v2.2/feeds/records/[module]/[recordId]": { GET: lead },
   "v9/[module]/[recordId]/timelines": { GET: lead },
@@ -279,6 +281,13 @@ describe("record routes apply record-level access", () => {
         { module: "Services__s", level: "private" },
       ],
     });
+    // Switched off, the section answers nothing for every record alike.
+    const { revision, ...compliance } = await complianceSettings(org.ctx);
+    await saveComplianceSettings(
+      org.ctx,
+      { ...compliance, enabled: true, modules: ["Leads"] },
+      revision,
+    );
     const records = createFixtureRecordService(org.ctx);
     const product = await records.create("Products", { Product_Name: "Hidden" });
     const account = await records.create("Accounts", { Account_Name: "Hidden" });

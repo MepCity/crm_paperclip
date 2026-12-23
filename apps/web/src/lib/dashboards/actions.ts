@@ -11,6 +11,7 @@ import type { DefinitionResult } from "@crm/core/definitions";
 import { ForbiddenError } from "@crm/core/errors";
 import { getUiTranslations } from "@/i18n/request";
 import { requireActionPermission } from "@/lib/access/action-guard";
+import { throughChannel } from "@/lib/access/channel";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { componentTitle } from "@/modules/analytics/labels";
@@ -85,7 +86,7 @@ export async function exportDashboard(
   return act(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "export" }),
-    (ctx) => runStored(ctx, id, period, undefined, filters),
+    (ctx) => throughChannel("export", () => runStored(ctx, id, period, undefined, filters)),
   );
 }
 

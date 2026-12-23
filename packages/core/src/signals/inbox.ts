@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { iso, isUuid, type Row, rowsOf } from "../approvals/shared";
-import { NotFoundError, ValidationError } from "../errors";
+import { isAppError, NotFoundError, ValidationError } from "../errors";
 import { recordLabel } from "../feeds/service";
 import { getNotificationService, type NotificationPage } from "../notifications";
 import type { RecordScanner } from "../records/contract";
@@ -48,7 +48,8 @@ export async function readable(
     try {
       for (const record of await reader.scan(module, { ids }))
         if (record) names.set(`${module}:${record.id}`, titleOf(record));
-    } catch {
+    } catch (error) {
+      if (!isAppError(error)) throw error;
       // The person has no access to the module, or it was deleted: none of its records shows.
     }
   const found = new Map<string, Names>();

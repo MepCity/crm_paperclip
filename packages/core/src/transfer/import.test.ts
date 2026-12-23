@@ -661,6 +661,31 @@ describe("importRows", () => {
     expect(missing.rows[0]).toMatchObject({ code: "not_found", field: "Email" });
   });
 
+  it("leaves out people who were erased and blocked, whatever the row would do", async () => {
+    const metadata = await records.getModule("Contacts");
+    const rows = [
+      ["Gone", " Erased@Example.test "],
+      ["Fine", "fine@example.test"],
+    ];
+    const s = settings({});
+    const file = upload(["a", "b"], rows);
+    const job = newJob();
+    const erasedAddresses = vi.fn(async () => new Set(["erased@example.test"]));
+    const matchField = validateMapping(metadata, "Contacts", file, s);
+    await importRows(
+      ctx,
+      records,
+      { ...deps, erasedAddresses },
+      file,
+      s,
+      metadata,
+      matchField,
+      job,
+    );
+    expect(job.counts).toEqual({ created: 1, updated: 0, skipped: 1, errors: 0 });
+    expect(job.rows).toEqual([{ row: 2, outcome: "skipped", code: "person_erased" }]);
+  });
+
   it("excludes subform line item fields from writable fields", async () => {
     const quotesMeta = await records.getModule("Quotes");
     const quotedItemsField = quotesMeta.fields.find((f) => f.apiName === "Quoted_Items");

@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { type ZipEntry, zipOf } from "../../../packages/core/src/client-code/zip-fixture";
 import { expectNoA11yViolations } from "./support/a11y";
 import { AUTH_NAVIGATION_TIMEOUT_MS, signUpNewUser } from "./support/auth";
@@ -19,6 +21,18 @@ const REACH = `
     .then(() => got.push("network"), () => got.push("network refused"));
 `;
 
+/** A site that is not the CRM, and what it was asked for. */
+async function outsideSite() {
+  const asked: string[] = [];
+  const server = createServer((request, response) => {
+    asked.push(request.url ?? "");
+    response.end("outside");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return { address: `http://127.0.0.1:${port}`, asked, close: () => server.close() };
+}
+
 test("scripts, their files and widgets run apart from the page, for everybody", async ({
   page,
   browser,
@@ -26,6 +40,7 @@ test("scripts, their files and widgets run apart from the page, for everybody", 
   pageErrors,
 }) => {
   test.setTimeout(240_000);
+  const outside = await outsideSite();
   await signUpNewUser(page);
   const org = await createOrganization(page);
   const settings = `/crm/${org.slug}/settings`;
@@ -93,7 +108,8 @@ if (!allowed(page.values.City)) {
         body: `const { recordId } = await crm.page;${REACH}
 got.push("record " + (await crm.get("Leads", recordId)).Last_Name);
 document.getElementById("out").textContent = got.join(", ");
-await crm.message("<b>Ready</b>");`,
+await crm.message("<b>Ready</b>");
+document.getElementById("out").onclick = () => { location.href = "${outside.address}/?" + got.at(-1); };`,
       },
     ),
   );
@@ -153,11 +169,17 @@ await crm.message("<b>Ready</b>");`,
     await expect(
       bea
         .frameLocator("[title='Reach (widget)']")
+        .frameLocator("iframe")
         .getByText(
           "cookie refused, storage refused, page refused, leave refused, network refused, record Yılmaz",
         ),
     ).toBeVisible();
-    const address = await window.locator("iframe").getAttribute("src");
+    const inside = window.frameLocator("iframe").locator("iframe");
+    const address = await inside.getAttribute("src");
+    // It cannot carry the record away by moving its own frame.
+    await inside.contentFrame().locator("#out").click();
+    await expect(window.getByText(/left its page/)).toBeVisible();
+    expect(outside.asked).toEqual([]);
 
     // One switch ends all of it, also for files somebody has the address of.
     await page.goto(`${settings}/widgets`);
@@ -170,6 +192,7 @@ await crm.message("<b>Ready</b>");`,
     await expect(bea.getByRole("button", { name: "Reach", exact: true })).toHaveCount(0);
   } finally {
     await context.close();
+    outside.close();
   }
   // The refused archive and the refused file.
   ignoreFailedResponses(pageErrors, [400]);
