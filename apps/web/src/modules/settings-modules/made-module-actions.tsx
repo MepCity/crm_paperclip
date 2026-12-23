@@ -27,6 +27,7 @@ const CONTENTS = [
   "assignmentRules",
   "blueprints",
   "approvalProcesses",
+  "wizards",
   "reports",
   "dashboardComponents",
 ] as const satisfies readonly (keyof ModuleDeletion)[];

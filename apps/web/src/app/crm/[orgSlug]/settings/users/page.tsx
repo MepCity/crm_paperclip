@@ -16,6 +16,7 @@ import { UsersScreen } from "@/modules/settings-access/users-screen";
 import {
   changeMemberRoleAction,
   createInvitationAction,
+  createPasswordResetLinkAction,
   removeMemberAction,
 } from "../members/actions";
 
@@ -96,6 +97,7 @@ export default async function UsersSettingsPage({
         inviteOptions={choices}
         onChangeRole={changeMemberRoleAction.bind(null, orgSlug)}
         onRemove={removeMemberAction.bind(null, orgSlug)}
+        onResetPassword={createPasswordResetLinkAction.bind(null, orgSlug)}
       />
     </>
   );

@@ -98,3 +98,29 @@ export const invitations = pgTable(
     check("invitations_email_lower_check", sql`${table.email} = lower(${table.email})`),
   ],
 );
+
+/** One-time links an administrator hands over (`packages/core/src/auth/admin-reset.ts`). */
+export const passwordResetLinks = pgTable(
+  "password_reset_links",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    issuedBy: uuid("issued_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("password_reset_links_user_idx").on(table.userId, table.createdAt.desc()),
+    index("password_reset_links_issuer_idx").on(table.issuedBy, table.createdAt.desc()),
+  ],
+);

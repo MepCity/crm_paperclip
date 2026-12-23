@@ -1,0 +1,38 @@
+import { frameSandbox } from "@crm/core/web-tabs";
+import { notFound } from "next/navigation";
+import { PageTitle } from "@/components/shell/page-title";
+import { requireFound } from "@/lib/access/require-found";
+import { titleMetadata } from "@/lib/page-language";
+import { requireOrgContext } from "@/lib/session";
+import { appOrigin, getWebTabs } from "@/lib/web-tabs";
+import { WebTabView } from "@/modules/web-tabs/web-tab-view";
+
+export const generateMetadata = titleMetadata("webTabs.title");
+
+export default async function WebTabPage({
+  params,
+}: {
+  params: Promise<{ orgSlug: string; tabId: string }>;
+}) {
+  const { orgSlug, tabId } = await params;
+  const ctx = await requireOrgContext(orgSlug);
+  await requireFound(tabId, (id) => getWebTabs().open(ctx, id));
+  const { name, url } = await getWebTabs().open(ctx, tabId);
+  const origin = appOrigin();
+  const sandbox = frameSandbox(url, { origin });
+  if (sandbox === null) notFound();
+  return (
+    <>
+      <PageTitle title={name} />
+      <WebTabView
+        key={tabId}
+        orgSlug={orgSlug}
+        id={tabId}
+        name={name}
+        address={url}
+        sandbox={sandbox}
+        mixed={origin.startsWith("https:") && url.toLowerCase().startsWith("http:")}
+      />
+    </>
+  );
+}

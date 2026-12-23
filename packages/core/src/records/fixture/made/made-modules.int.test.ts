@@ -236,6 +236,10 @@ describe("made modules in the database", () => {
           description, columns, idempotency_key, created_by, updated_by)
           VALUES (${ctx.orgId}, ${module}, 'Report', '', '[]', ${module}, 'x', 'x')`);
       }
+      for (const module of [name, other.apiName])
+        await tx.execute(sql`INSERT INTO wizards (organization_id, module, name, layout_id,
+          definition, created_by, updated_by)
+          VALUES (${ctx.orgId}, ${module}, 'Steps', 'x', '{}', ${ctx.userId}, ${ctx.userId})`);
       await tx.execute(sql`INSERT INTO dashboards (organization_id, name, description, access,
         components, idempotency_key, created_by, updated_by)
         VALUES (${ctx.orgId}, 'Board', '', 'everyone',
@@ -253,6 +257,7 @@ describe("made modules in the database", () => {
     expect(await service(ctx).deletion(name)).toMatchObject({
       records: 1,
       workflowRules: 1,
+      wizards: 1,
       reports: 1,
       dashboardComponents: 1,
       pointers: [],
@@ -267,6 +272,8 @@ describe("made modules in the database", () => {
       const { rows } = await tx.execute(sql`SELECT
         (SELECT json_agg(module) FROM workflow_rules
           WHERE organization_id = ${ctx.orgId}) AS rules,
+        (SELECT json_agg(module) FROM wizards
+          WHERE organization_id = ${ctx.orgId}) AS wizards,
         (SELECT json_agg(module) FROM report_definitions
           WHERE organization_id = ${ctx.orgId} AND deleted_at IS NULL) AS reports,
         (SELECT components FROM dashboards WHERE organization_id = ${ctx.orgId}) AS parts,
@@ -275,6 +282,7 @@ describe("made modules in the database", () => {
     });
     expect(left).toMatchObject({
       rules: [other.apiName],
+      wizards: [other.apiName],
       reports: [other.apiName],
       parts: [{ id: "b" }],
       queues: [{ id: "b" }],

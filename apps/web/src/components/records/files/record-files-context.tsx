@@ -11,6 +11,8 @@ export interface RecordFilesPlace {
   module: string;
   /** The record that holds the files shown; absent while a new one is written. */
   recordId?: string;
+  /** The reader's own wizard draft that the form was opened from. */
+  draftId?: string;
   /** The subform whose rows are written, so an upload can name its column. */
   subform?: string;
 }
@@ -21,9 +23,10 @@ const PlaceContext = createContext<RecordFilesPlace | null>(null);
 export function RecordFilesProvider({
   module,
   recordId,
+  draftId,
   children,
 }: RecordFilesPlace & { children: ReactNode }) {
-  const place = useMemo(() => ({ module, recordId }), [module, recordId]);
+  const place = useMemo(() => ({ module, recordId, draftId }), [module, recordId, draftId]);
   return <PlaceContext.Provider value={place}>{children}</PlaceContext.Provider>;
 }
 
@@ -37,9 +40,11 @@ export const useRecordFilesPlace = () => useContext(PlaceContext);
 
 const contentKey = (id: string) => ["record-file", id] as const;
 
-/** Keeps what was just uploaded, as no saved record gives it out yet. */
-export const rememberContent = (client: QueryClient, id: string, content: Blob) =>
+/** Keeps what was just uploaded as long as the page is open: no saved record gives it out yet. */
+export function rememberContent(client: QueryClient, id: string, content: Blob) {
+  client.setQueryDefaults(contentKey(id), { gcTime: Number.POSITIVE_INFINITY });
   client.setQueryData(contentKey(id), content);
+}
 
 /** The bytes of a file, read once; `enabled` false waits until they are wanted. */
 export function useFileContent(file: RecordFile, enabled = true) {
@@ -47,16 +52,23 @@ export function useFileContent(file: RecordFile, enabled = true) {
   const place = useRecordFilesPlace();
   return useQuery({
     queryKey: contentKey(file.id),
-    enabled: enabled && Boolean(org && place?.recordId),
+    enabled: enabled && Boolean(org && (place?.recordId || place?.draftId)),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
     queryFn: async (): Promise<Blob> => {
-      const response = await fetch(
-        `/crm/v2.2/${encodeURIComponent(place?.module ?? "")}/${encodeURIComponent(
-          place?.recordId ?? "",
-        )}/files/${encodeURIComponent(file.id)}`,
-        { credentials: "same-origin", headers: { [CRM_ORG_HEADER]: org ?? "" } },
+      const read = (holder: string) =>
+        fetch(`/crm/v2.2/${holder}/files/${encodeURIComponent(file.id)}`, {
+          credentials: "same-origin",
+          headers: { [CRM_ORG_HEADER]: org ?? "" },
+        });
+      const draft = place?.draftId && `wizards/drafts/${encodeURIComponent(place.draftId)}`;
+      let response = await read(
+        place?.recordId || !draft
+          ? `${encodeURIComponent(place?.module ?? "")}/${encodeURIComponent(place?.recordId ?? "")}`
+          : draft,
       );
+      // The draft of a change also holds files that the record does not have yet.
+      if (response.status === 404 && place?.recordId && draft) response = await read(draft);
       if (!response.ok) throw decodeError(response.status, await response.json().catch(() => null));
       return response.blob();
     },

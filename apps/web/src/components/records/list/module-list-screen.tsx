@@ -532,6 +532,10 @@ function ModuleListScreenLoaded({
   );
   // Read for the mark of locked rows; it is no column.
   const lockable = isLockable(moduleQuery.data?.fields ?? []);
+  const dependencies = useMemo(() => {
+    const names = new Set(moduleQuery.data?.fields.map(({ apiName }) => apiName));
+    return moduleQuery.data?.fieldDependencies?.filter(({ parent }) => names.has(parent));
+  }, [moduleQuery.data]);
   const listQuery = useMemo(() => {
     if (columnApiNames.length === 0) return null;
     // Row presentation may need a field that is not a visible column.
@@ -540,6 +544,8 @@ function ModuleListScreenLoaded({
         ...columnApiNames,
         ...(config.allDayField ? [config.allDayField] : []),
         ...(lockable ? [LOCK_FIELD] : []),
+        // What the mass update may offer depends on these.
+        ...(dependencies?.map(({ parent }) => parent) ?? []),
         ...(listCanvas.active ? [config.linkField, ...listCanvas.fields] : []),
       ]),
     ];
@@ -559,6 +565,7 @@ function ModuleListScreenLoaded({
     config.allDayField,
     config.activityRibbon,
     lockable,
+    dependencies,
     config.linkField,
     listCanvas.active,
     listCanvas.fields,
@@ -1321,6 +1328,8 @@ function ModuleListScreenLoaded({
           module={config.module}
           recordIds={pageSelectedIds}
           fields={massUpdateFields}
+          records={records.filter(({ id }) => pageSelectedIds.includes(id))}
+          dependencies={dependencies}
           users={ownerOptions}
           onSuccess={clearSelection}
         />

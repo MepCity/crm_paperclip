@@ -1,4 +1,9 @@
-import { NotFoundError, RecordLockedForApprovalError } from "@crm/core/errors";
+import {
+  errorText,
+  NotFoundError,
+  RecordLockedForApprovalError,
+  ValidationError,
+} from "@crm/core/errors";
 import { expect, test, vi } from "vitest";
 
 const session = vi.hoisted(() => ({ language: "tr" as "en" | "tr" | null }));
@@ -25,4 +30,14 @@ test("an unreadable language keeps the English message", async () => {
     status: "error",
     message: "Record not found.",
   });
+});
+
+test("translated field errors are plain objects, the only kind an action can return", async () => {
+  session.language = "tr";
+  const state = await actionErrorState(
+    new ValidationError({ name: [errorText("moduleNameMissing", "Enter a name.")] }),
+  );
+  expect(state).toMatchObject({ status: "error", fieldErrors: { name: ["Bir ad girin."] } });
+  if (state.status !== "error") throw new Error("Expected an error");
+  expect(Object.getPrototypeOf(state.fieldErrors)).toBe(Object.prototype);
 });
