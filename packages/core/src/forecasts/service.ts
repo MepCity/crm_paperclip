@@ -417,7 +417,12 @@ export function createForecastService({
         hierarchy === "territories" ? byTerritory : viewer,
       sees,
       // The numbers would tell what a hidden field holds that the forecast is limited by.
-      seesForecast: ({ revenueField, criteria }: Pick<Row, "revenueField" | "criteria">) =>
+      seesForecast: ({
+        revenueField,
+        criteria,
+        hierarchy,
+      }: Pick<Row, "revenueField" | "criteria" | "hierarchy">) =>
+        (hierarchy !== "territories" || sees(TERRITORY_FIELD)) &&
         (!revenueField || sees(revenueField)) &&
         criteriaRows(criteria).every((row) => sees(row.field)),
     };
