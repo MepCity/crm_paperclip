@@ -15,7 +15,9 @@ import { parseRecipientList } from "@crm/core/mail/recipient-list";
 import { assertRecipientAllowed } from "@crm/core/mail/recipient-policy";
 import { createMailService } from "@crm/core/mail/service";
 import { mailRecordModuleSchema } from "@crm/core/mail/types";
+import type { ModuleApiName } from "@crm/core/records";
 import { z } from "zod";
+import { getRecordService } from "@/lib/records";
 import { isOwnConnected, mailReadSource } from "./service";
 import { getMailState } from "./state";
 
@@ -35,6 +37,13 @@ const sharingRequest = z.object({ shared: z.boolean() }).strict();
 const linkRequest = z
   .object({ module: mailRecordModuleSchema, recordId: z.string().min(1).max(256) })
   .strict();
+
+/** The record a message is written on, sent along with it. */
+const aboutRequest = z.looseObject({
+  record: z
+    .strictObject({ module: z.string().min(1).max(100), id: z.string().min(1).max(256) })
+    .nullish(),
+});
 
 export const mailWriteSource = {
   async create(ctx: OrgContext) {
@@ -61,11 +70,18 @@ async function ownMailbox(
   if (box.ownerUserId !== ctx.userId) throw new ForbiddenError();
 }
 
-export async function composeMail(ctx: OrgContext, input: unknown) {
+export async function composeMail(ctx: OrgContext, request: unknown) {
+  const { record, ...input } = parseInput(aboutRequest, request);
+  if (record)
+    await getRecordService(ctx).locking.assertAllowed(
+      record.module as ModuleApiName,
+      record.id,
+      "send_email",
+    );
   const source = await mailWriteSource.create(ctx);
   // Without an account there is no mailbox to name, and the message must not look sent.
   const { mailboxes } = await source.repository.read(ctx.orgId);
-  const named = typeof input === "object" && input !== null && "mailboxId" in input;
+  const named = "mailboxId" in input;
   if (!named && !mailboxes.some((box) => isOwnConnected(ctx, box))) {
     throw new AppError(
       "mail_not_connected",

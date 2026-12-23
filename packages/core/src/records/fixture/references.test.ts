@@ -13,55 +13,60 @@ function makeService() {
 }
 
 describe("cross-module lookup references", () => {
-  it("returns null Account_Name on Contact after the linked account is deleted", async () => {
+  it("returns null Parent_Account on Account after the linked account is deleted", async () => {
     const service = makeService();
-    const account = await service.create("Accounts", { Account_Name: "Acme Corp" });
-    const contact = await service.create("Contacts", {
-      Last_Name: "Doe",
-      Account_Name: { module: "Accounts", id: account.id },
+    const parent = await service.create("Accounts", { Account_Name: "Acme Corp" });
+    const account = await service.create("Accounts", {
+      Account_Name: "Acme Branch",
+      Parent_Account: { module: "Accounts", id: parent.id },
     });
     // Verify the lookup resolves before deletion.
-    expect(contact.fields.Account_Name).toMatchObject({
+    expect(account.fields.Parent_Account).toMatchObject({
       module: "Accounts",
-      id: account.id,
+      id: parent.id,
       name: expect.any(String),
     });
 
-    await service.delete("Accounts", [account.id]);
+    await service.delete("Accounts", [parent.id]);
 
-    const fetched = await service.get("Contacts", contact.id);
-    expect(fetched.fields.Account_Name).toBeNull();
+    const fetched = await service.get("Accounts", account.id);
+    expect(fetched.fields.Parent_Account).toBeNull();
 
     const listed = (
-      await service.list("Contacts", { viewId: "all-contacts", page: 1, perPage: 100 })
-    ).records.find((row) => row.id === contact.id);
-    expect(listed?.fields.Account_Name).toBeNull();
+      await service.list("Accounts", { viewId: "all-accounts", page: 1, perPage: 100 })
+    ).records.find((row) => row.id === account.id);
+    expect(listed?.fields.Parent_Account).toBeNull();
   });
 
-  it("returns null Account_Name on Deal after the linked account is deleted", async () => {
+  it("returns null Campaign_Source on Deal after the linked campaign is deleted", async () => {
     const service = makeService();
     const account = await service.create("Accounts", { Account_Name: "Deals Account" });
+    const campaign = await service.create("Campaigns", {
+      Type: "Conference",
+      Campaign_Name: "Source",
+    });
     const deal = await service.create("Deals", {
       Deal_Name: "Test Deal",
       Stage: "Qualification",
       Closing_Date: "2027-01-01",
       Account_Name: { module: "Accounts", id: account.id },
+      Campaign_Source: { module: "Campaigns", id: campaign.id },
     });
-    expect(deal.fields.Account_Name).toMatchObject({
-      module: "Accounts",
-      id: account.id,
+    expect(deal.fields.Campaign_Source).toMatchObject({
+      module: "Campaigns",
+      id: campaign.id,
       name: expect.any(String),
     });
 
-    await service.delete("Accounts", [account.id]);
+    await service.delete("Campaigns", [campaign.id]);
 
     const fetched = await service.get("Deals", deal.id);
-    expect(fetched.fields.Account_Name).toBeNull();
+    expect(fetched.fields.Campaign_Source).toBeNull();
 
     const listed = (
       await service.list("Deals", { viewId: "all-deals", page: 1, perPage: 100 })
     ).records.find((row) => row.id === deal.id);
-    expect(listed?.fields.Account_Name).toBeNull();
+    expect(listed?.fields.Campaign_Source).toBeNull();
   });
 
   it("returns null Contact_Name on Deal after the linked contact is deleted", async () => {

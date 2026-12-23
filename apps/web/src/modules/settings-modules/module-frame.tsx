@@ -9,6 +9,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useMadeModules } from "@/lib/made-modules-context";
 import {
+  hasModulePage,
   MODULE_TABS,
   type ModulePage,
   PREFERENCE_MODULES,
@@ -47,7 +48,7 @@ export function ModuleFrame({
       )
     : MODULE_TABS;
   const href = (name: string, target: ModulePage) =>
-    `/crm/${orgSlug}/settings/modules/${encodeURIComponent(name)}/${target}`;
+    `/crm/${orgSlug}/settings/modules/${encodeURIComponent(name)}/${hasModulePage(name, target) ? target : "layouts"}`;
 
   return (
     <div
@@ -143,7 +144,7 @@ export function ModuleFrame({
                 </button>
               );
             }
-            if (target) {
+            if (target && hasModulePage(module, target)) {
               return (
                 <Link
                   key={label}

@@ -20,11 +20,14 @@ export function RecordTags({
   module,
   recordId,
   label,
+  readOnly = false,
 }: {
   orgSlug: string;
   module: string;
   recordId: string;
   label: string;
+  /** Shows the tags without a way to change them. */
+  readOnly?: boolean;
 }) {
   const copy = useUtilityLabel();
   const t = useStableTranslations();
@@ -105,85 +108,87 @@ export function RecordTags({
   return (
     <div className="mt-1 flex items-center gap-1.5">
       <Icons.recordTag aria-hidden className="size-3.5 shrink-0 text-text-muted" />
-      <PopoverTrigger isOpen={open} onOpenChange={changeOpen}>
-        <Button variant="ghost" size="compact">
-          {label}
-        </Button>
-        <Popover
-          title={copy("Add Tags")}
-          hideTitle
-          placement="bottom start"
-          offset={-16}
-          crossOffset={-20}
-          className="w-150 max-w-full"
-          isNonModal
-        >
-          <div className="flex items-start gap-2">
-            <Icons.recordTag aria-hidden className="mt-2 size-4 shrink-0 text-text-muted" />
-            <div className="min-w-0 flex-1">
-              {pending.length ? (
-                <div className="mb-2 flex flex-wrap gap-1">
-                  {pending.map((name) => (
-                    <span
-                      key={name}
-                      className="inline-flex items-center gap-1 rounded bg-bg px-2 py-1 text-sm"
-                    >
-                      {name}
-                      <Button
-                        variant="ghost"
-                        size="compact"
-                        aria-label={t("recordUi.tags.removePending", { name })}
-                        isDisabled={busy}
-                        onPress={() => setPending(pending.filter((item) => item !== name))}
+      {readOnly ? null : (
+        <PopoverTrigger isOpen={open} onOpenChange={changeOpen}>
+          <Button variant="ghost" size="compact">
+            {label}
+          </Button>
+          <Popover
+            title={copy("Add Tags")}
+            hideTitle
+            placement="bottom start"
+            offset={-16}
+            crossOffset={-20}
+            className="w-150 max-w-full"
+            isNonModal
+          >
+            <div className="flex items-start gap-2">
+              <Icons.recordTag aria-hidden className="mt-2 size-4 shrink-0 text-text-muted" />
+              <div className="min-w-0 flex-1">
+                {pending.length ? (
+                  <div className="mb-2 flex flex-wrap gap-1">
+                    {pending.map((name) => (
+                      <span
+                        key={name}
+                        className="inline-flex items-center gap-1 rounded bg-bg px-2 py-1 text-sm"
                       >
-                        ×
-                      </Button>
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              <TagEntry
-                value={input}
-                onChange={setInput}
-                onAdd={add}
-                suggestions={catalogue}
-                disabled={busy}
-              />
+                        {name}
+                        <Button
+                          variant="ghost"
+                          size="compact"
+                          aria-label={t("recordUi.tags.removePending", { name })}
+                          isDisabled={busy}
+                          onPress={() => setPending(pending.filter((item) => item !== name))}
+                        >
+                          ×
+                        </Button>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                <TagEntry
+                  value={input}
+                  onChange={setInput}
+                  onAdd={add}
+                  suggestions={catalogue}
+                  disabled={busy}
+                />
+              </div>
             </div>
-          </div>
-          {error ? (
-            <p role="alert" className="mt-2 text-sm text-danger">
-              {error}
-            </p>
-          ) : null}
-          <div className="mt-5 flex justify-end gap-3">
-            <Button
-              variant="secondary"
-              size="sm"
-              isDisabled={busy}
-              onPress={() => changeOpen(false)}
-            >
-              {copy("Cancel")}
-            </Button>
-            <Button
-              size="sm"
-              isDisabled={busy || (!pending.length && !input.trim())}
-              onPress={() =>
-                void mutate(
-                  () =>
-                    saveRecordTagsAction(orgSlug, module, recordId, [
-                      ...pending,
-                      ...(input.trim() ? [input] : []),
-                    ]),
-                  true,
-                )
-              }
-            >
-              {copy("Save")}
-            </Button>
-          </div>
-        </Popover>
-      </PopoverTrigger>
+            {error ? (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                {error}
+              </p>
+            ) : null}
+            <div className="mt-5 flex justify-end gap-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                isDisabled={busy}
+                onPress={() => changeOpen(false)}
+              >
+                {copy("Cancel")}
+              </Button>
+              <Button
+                size="sm"
+                isDisabled={busy || (!pending.length && !input.trim())}
+                onPress={() =>
+                  void mutate(
+                    () =>
+                      saveRecordTagsAction(orgSlug, module, recordId, [
+                        ...pending,
+                        ...(input.trim() ? [input] : []),
+                      ]),
+                    true,
+                  )
+                }
+              >
+                {copy("Save")}
+              </Button>
+            </div>
+          </Popover>
+        </PopoverTrigger>
+      )}
       <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
         {tags.map((tag) => (
           <span
@@ -192,17 +197,19 @@ export function RecordTags({
             style={tag.color ? { borderColor: tag.color } : undefined}
           >
             {tag.name}
-            <Button
-              variant="ghost"
-              size="compact"
-              aria-label={t("recordUi.tags.remove", { name: tag.name })}
-              isDisabled={busy}
-              onPress={() =>
-                void mutate(() => removeRecordTagAction(orgSlug, module, recordId, tag.id), false)
-              }
-            >
-              ×
-            </Button>
+            {readOnly ? null : (
+              <Button
+                variant="ghost"
+                size="compact"
+                aria-label={t("recordUi.tags.remove", { name: tag.name })}
+                isDisabled={busy}
+                onPress={() =>
+                  void mutate(() => removeRecordTagAction(orgSlug, module, recordId, tag.id), false)
+                }
+              >
+                ×
+              </Button>
+            )}
           </span>
         ))}
       </div>

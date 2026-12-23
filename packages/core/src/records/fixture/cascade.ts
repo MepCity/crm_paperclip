@@ -1,0 +1,94 @@
+import type { RecordData } from "../contract";
+import { cascadeRelations } from "../delete-cascade";
+import { attachmentParent } from "./attachments/hooks";
+import type { FixtureModuleStore } from "./hooks";
+
+export interface CascadeRow {
+  module: string;
+  record: RecordData;
+}
+
+const parentKey = (module: string, id: string) => `${module}:${id}`;
+
+/** By related module: its reference fields, each with the parents whose deletion it follows. */
+function parentsByField(modules: Iterable<string>) {
+  const result = new Map<string, Map<string, Set<string>>>();
+  for (const parent of modules)
+    for (const { module, fields } of cascadeRelations(parent)) {
+      const known = result.get(module) ?? new Map<string, Set<string>>();
+      for (const field of fields)
+        known.set(field, (known.get(field) ?? new Set<string>()).add(parent));
+      result.set(module, known);
+    }
+  return result;
+}
+
+/** The records whose deletion takes this one along. */
+export function cascadeParents(module: string, record: RecordData, modules: Iterable<string>) {
+  return [...(parentsByField(modules).get(module) ?? [])].flatMap(([field, parents]) => {
+    const ref = attachmentParent(record.fields[field]);
+    return ref && parents.has(ref.module) ? [{ field, ...ref }] : [];
+  });
+}
+
+/**
+ * Each root with everything that is deleted with it: its related records, theirs, and so on. A
+ * record two roots share goes with the first of them, and so does a root another root owns, which
+ * then has no tree of its own. Every related module is read once, however many roots there are.
+ */
+export function cascadeTrees(
+  stores: ReadonlyMap<string, FixtureModuleStore>,
+  module: string,
+  roots: readonly RecordData[],
+): CascadeRow[][] {
+  const byField = parentsByField(stores.keys());
+  const indexes = new Map<string, Map<string, RecordData[]>>();
+  const childrenOf = (child: string, parent: string) => {
+    let index = indexes.get(child);
+    if (!index) {
+      index = new Map();
+      const fields = [...(byField.get(child) ?? [])];
+      for (const record of stores.get(child)?.records.values() ?? [])
+        for (const [field, parents] of fields) {
+          const ref = attachmentParent(record.fields[field]);
+          if (!ref || !parents.has(ref.module)) continue;
+          const key = parentKey(ref.module, ref.id);
+          const known = index.get(key);
+          if (known) known.push(record);
+          else index.set(key, [record]);
+        }
+      indexes.set(child, index);
+    }
+    return index.get(parent) ?? [];
+  };
+  const taken = new Set<string>();
+  return roots.flatMap((root) => {
+    if (taken.has(parentKey(module, root.id))) return [];
+    taken.add(parentKey(module, root.id));
+    const tree: CascadeRow[] = [{ module, record: root }];
+    // The list grows while it is walked, so a loop of parents ends at the first repetition.
+    for (const row of tree)
+      for (const relation of cascadeRelations(row.module)) {
+        if (!stores.has(relation.module)) continue;
+        for (const record of childrenOf(relation.module, parentKey(row.module, row.record.id))) {
+          const key = parentKey(relation.module, record.id);
+          if (taken.has(key)) continue;
+          taken.add(key);
+          tree.push({ module: relation.module, record });
+        }
+      }
+    return [tree];
+  });
+}
+
+/** Rows of several trees by module, the module of the roots first. */
+export function rowsByModule(trees: readonly (readonly CascadeRow[])[]): Map<string, RecordData[]> {
+  const result = new Map<string, RecordData[]>();
+  for (const tree of trees)
+    for (const { module, record } of tree) {
+      const known = result.get(module);
+      if (known) known.push(record);
+      else result.set(module, [record]);
+    }
+  return result;
+}

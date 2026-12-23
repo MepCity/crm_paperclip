@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { criteriaSchema } from "../automation/model";
 import { type FieldDefinition, type FieldValue, isCalculated } from "./contract";
+import { isSegmentField } from "./segmentation";
 
 /**
  * Scoring rules. Client-safe.
@@ -172,9 +173,12 @@ const NOT_STORED: ReadonlySet<string> = new Set([
   "Overall_Sales_Duration",
 ]);
 
-/** Whether the record itself holds the value, not a formula, a rollup or its scoring rules. */
+/** Whether the record itself holds the value: no formula, rollup, score or segment. */
 export const isStored = (field: FieldDefinition | undefined): boolean =>
-  field !== undefined && !isCalculated(field) && !isScoreField(field.apiName);
+  field !== undefined &&
+  !isCalculated(field) &&
+  !isScoreField(field.apiName) &&
+  !isSegmentField(field.apiName);
 
 /**
  * Fields a field rule may ask about: values stored in the record itself, so that a score can only

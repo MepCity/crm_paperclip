@@ -296,6 +296,8 @@ const ACTION_BY_KIND: Record<HistoryEventKind, string> = {
   records_merged: "merged",
   record_converted: "converted",
   record_restored: "restored",
+  record_locked: "locked",
+  record_unlocked: "unlocked",
   approval_action: "approval",
   blueprint_action: "blueprint",
 };
@@ -308,6 +310,8 @@ const KIND_BY_ACTION: Record<string, HistoryEventKind> = {
   merged: "records_merged",
   converted: "record_converted",
   restored: "record_restored",
+  locked: "record_locked",
+  unlocked: "record_unlocked",
 };
 
 function actionOf(event: RecordHistoryEvent): string {

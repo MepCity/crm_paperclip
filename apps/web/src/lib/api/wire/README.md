@@ -300,7 +300,7 @@ Paging defaults to page 1 and 30 items. Values must be positive safe integers
 with a safe page-size product. Empty pages/collections return bodyless 204.
 `info` contains `page,per_page,count,more_records`; count is page length.
 Catalogue rows: `id,module,name,color,Created_By{id},Created_Time,Modified_By{id},Modified_Time`.
-Bin rows: `id,record_id,Name,Type,Deleted_By{id},Deleted_Time,expires_at`.
+Bin rows: `id,record_id,Name,Type,Deleted_By{id},Deleted_Time,expires_at,related_count`.
 Bin IDs select deletion manifests, never ordinary record IDs. Bin filters combine
 with AND: name contains, exact module, exact actor ID and/or actor-ID substring,
 and a UTC date or minute (`YYYY-MM-DD`, optional `HH:mm`). Display-name actor

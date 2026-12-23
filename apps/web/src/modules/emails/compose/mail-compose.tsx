@@ -268,6 +268,7 @@ function ComposeWindow({
         contentType: resolveAllowedType({ fileName: file.name }).mediaType,
         blobRef: `draft:${id}:${file.id}`,
       })),
+      ...(about ? { record: about } : {}),
     };
     // Whatever the answer is, the message is in Drafts first.
     const kept = await store(latest.current);
@@ -284,7 +285,9 @@ function ComposeWindow({
       const reason =
         isAppError(failure) && failure.code === "mail_not_connected"
           ? t("modules.emails.notConnectedError")
-          : t("modules.emails.sendError");
+          : isAppError(failure) && failure.code === "record_locked"
+            ? failure.message
+            : t("modules.emails.sendError");
       setError(`${reason} ${t(kept ? "modules.emails.keptInDrafts" : "modules.emails.notKept")}`);
     } finally {
       busy.current = false;
