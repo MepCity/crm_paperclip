@@ -533,6 +533,9 @@
     "weeks": "Hafta",
     "weekCount": "{count}",
     "effect": "Raporlar, panolar ve filtreler çeyrek ve mali yıllarda bu ayarı kullanır.",
-    "saved": "Mali yıl kaydedildi."
+    "saved": "Mali yıl kaydedildi.",
+    "deletesTitle": "Öngörüler silinsin mi?",
+    "deletes": "Bugünkü mali yıla göre kurulmuş {count, plural, one {# öngörü} other {# öngörü}}, bitmiş ve arşivlenmiş olanlar dahil, kalıcı olarak silinecek. Bu geri alınamaz.",
+    "deletesConfirm": "Kaydet ve Sil"
   }
 }

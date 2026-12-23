@@ -5,7 +5,7 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { FiscalYearForm } from "@/modules/settings-company/fiscal-year-screen";
-import { saveFiscalYearAction } from "../actions";
+import { previewFiscalYearAction, saveFiscalYearAction } from "../actions";
 
 export const generateMetadata = titleMetadata("shell.settings");
 
@@ -27,6 +27,7 @@ export default async function EditFiscalYearPage({
         orgSlug={orgSlug}
         settings={settings}
         today={zonedDay(new Date(), timeZone)}
+        onPreview={previewFiscalYearAction.bind(null, orgSlug)}
         onSave={saveFiscalYearAction.bind(null, orgSlug)}
       />
     </>

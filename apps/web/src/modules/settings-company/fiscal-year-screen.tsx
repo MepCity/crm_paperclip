@@ -22,6 +22,7 @@ import { type ReactNode, useId, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { RadioGroup } from "@/components/ui/radio-group";
@@ -122,13 +123,16 @@ export function FiscalYearForm({
   orgSlug,
   settings,
   today,
+  onPreview,
   onSave,
 }: {
   orgSlug: string;
   settings: FiscalYearSettings;
   /** The current day in the organization's time zone. */
   today: string;
-  onSave(input: FiscalYearInput): Promise<ActionState>;
+  /** Checks the fiscal year and counts the forecasts it would delete. */
+  onPreview(input: FiscalYearInput): Promise<ActionState & { deletes?: number }>;
+  onSave(input: FiscalYearInput, deletedForecasts: number): Promise<ActionState>;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -139,6 +143,7 @@ export function FiscalYearForm({
   const unsaved = useUnsavedChanges(changed);
   const [pending, setPending] = useState(false);
   const formatId = useId();
+  const [deletes, setDeletes] = useState<number | null>(null);
   const [preview, setPreview] = useState(false);
   const [failure, setFailure] = useState<Extract<ActionState, { status: "error" }> | null>(null);
   const update = (next: FiscalYearInput) => {
@@ -149,9 +154,19 @@ export function FiscalYearForm({
   const quarter = fiscalSpanOf(applied, "quarter", today);
   const startDay = (month: number, day: number) => Math.min(day, daysInMonth(month));
 
-  async function save() {
+  async function save(agreed?: number) {
     setPending(true);
-    const result = await onSave(draft).catch(() => null);
+    const effect = agreed === undefined ? await onPreview(draft).catch(() => null) : null;
+    if (effect?.status === "success" && effect.deletes) {
+      setPending(false);
+      setDeletes(effect.deletes);
+      return;
+    }
+    const result =
+      effect?.status === "error" || (agreed === undefined && !effect)
+        ? effect
+        : await onSave(draft, agreed ?? 0).catch(() => null);
+    setDeletes(null);
     setPending(false);
     if (result?.status === "success") {
       keep(draft);
@@ -349,6 +364,19 @@ export function FiscalYearForm({
           </Button>
         </div>
       </form>
+      {deletes !== null && (
+        <ConfirmDialog
+          isOpen
+          tone="danger"
+          title={t("settings.fiscalYear.deletesTitle")}
+          message={t("settings.fiscalYear.deletes", { count: deletes })}
+          confirmLabel={t("settings.fiscalYear.deletesConfirm")}
+          cancelLabel={t("common.actions.cancel")}
+          busy={pending}
+          onOpenChange={(open) => !open && setDeletes(null)}
+          onConfirm={() => save(deletes)}
+        />
+      )}
       {preview && <FiscalCalendar settings={applied} onClose={() => setPreview(false)} />}
     </Page>
   );

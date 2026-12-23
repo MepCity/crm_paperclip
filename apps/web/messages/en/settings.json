@@ -533,6 +533,9 @@
     "weeks": "Weeks",
     "weekCount": "{count}",
     "effect": "Reports, dashboards and filters use this year for quarters and fiscal years.",
-    "saved": "Fiscal year saved."
+    "saved": "Fiscal year saved.",
+    "deletesTitle": "Delete forecasts?",
+    "deletes": "{count, plural, one {# forecast} other {# forecasts}} built on the present fiscal year will be deleted for good, closed and archived ones included. This cannot be undone.",
+    "deletesConfirm": "Save and Delete"
   }
 }
