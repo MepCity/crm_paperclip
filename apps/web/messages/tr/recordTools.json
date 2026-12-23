@@ -61,5 +61,21 @@
     "and": "ve",
     "failedTitle": "Tekrarlananları düzeltme başarısız oldu",
     "failed": "Tekrarlananları düzeltme başarısız oldu."
+  },
+  "page": {
+    "backTo": "{name} sayfasına dön",
+    "noRight": "Profiliniz buna izin vermiyor.",
+    "noLists": "Bu sayfada ilgili liste yok.",
+    "editLayout": "Sayfanın alanlarını ve bölümlerini düzenle",
+    "cardTitle": "Kartvizit Görünümü",
+    "cardShown": "Kartı göster",
+    "cardLimit": "Kartvizit görünümünde en fazla {max} alan görünebilir.",
+    "cardSearch": "Alan ara",
+    "cardNoField": "Aramanızla eşleşen alan yok.",
+    "cardNote": "Not: Değişiklikler yalnız bu düzende, onu kullanan herkes için geçerli olur.",
+    "cardSaved": "Kartvizit kaydedildi.",
+    "cardStale": "Bu sırada biri düzeni değiştirdi. Alanları kontrol edip yeniden kaydedin.",
+    "reviewEmpty": "Bu kayıt gözden geçirme sürecine girmedi.",
+    "reviewFailed": "Gözden geçirme geçmişi yüklenemedi. Lütfen yeniden deneyin."
   }
 }

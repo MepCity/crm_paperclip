@@ -61,5 +61,21 @@
     "and": "and",
     "failedTitle": "Deduplication failed",
     "failed": "Deduplication failed."
+  },
+  "page": {
+    "backTo": "Back to {name}",
+    "noRight": "Your profile does not allow this.",
+    "noLists": "This page has no related lists.",
+    "editLayout": "Edit the fields and sections of the page",
+    "cardTitle": "Business Card View",
+    "cardShown": "Show the card",
+    "cardLimit": "The business card can show up to {max} fields.",
+    "cardSearch": "Search fields",
+    "cardNoField": "No field matches your search.",
+    "cardNote": "Note: The changes apply to this layout only, for everybody who uses it.",
+    "cardSaved": "The business card was saved.",
+    "cardStale": "Somebody changed the layout in the meantime. Check the fields and save again.",
+    "reviewEmpty": "This record has not been through a review process.",
+    "reviewFailed": "The review history could not be loaded. Please try again."
   }
 }

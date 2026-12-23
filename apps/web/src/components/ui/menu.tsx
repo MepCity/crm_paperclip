@@ -72,6 +72,7 @@ export function MenuItem<T extends object>({
   appearance = "default",
   className,
   laterModule,
+  unavailableReason,
   ref: forwardedRef,
   onAction,
   ...props
@@ -79,6 +80,8 @@ export function MenuItem<T extends object>({
   variant?: "default" | "danger";
   appearance?: "default" | "measured" | "record";
   laterModule?: ModuleKey;
+  /** Says why a `laterModule` row does nothing, in place of the general reason. */
+  unavailableReason?: string;
   ref?: Ref<HTMLDivElement>;
 }) {
   const rootMenuTriggerState = useContext(
@@ -138,12 +141,13 @@ export function MenuItem<T extends object>({
 
   const laterRef = useLaterModule(laterModule, forwardedRef, {
     blockSubmenuArrows: true,
+    reason: unavailableReason,
   });
 
   return (
     <AriaMenuItem
       {...props}
-      {...(laterModule ? laterModuleProps(laterModule) : {})}
+      {...(laterModule ? laterModuleProps(laterModule, unavailableReason) : {})}
       ref={laterRef}
       onAction={laterModule ? undefined : onAction}
       onHoverChange={laterModule ? () => {} : props.onHoverChange}
