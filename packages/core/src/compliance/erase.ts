@@ -9,6 +9,7 @@ import { type Person, peopleIn, personIn, recordStoreOf } from "../records/fixtu
 import type { FixtureStore } from "../records/fixture/store";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
+import { forgetInTransfers } from "../transfer/postgres-store";
 import { requireEnabled, seen } from "./records";
 import { peopleModules, requireComplianceManager } from "./settings";
 import { listOf } from "./standing";
@@ -152,8 +153,14 @@ export async function erasePerson(
     );
   const emails = [...new Set(people.map((person) => person.email))].filter(Boolean);
   const texts = emails.length ? emails : [""];
+  // Shorter names are words of their own too often, as in the audit log.
+  const words = [
+    ...emails,
+    ...people.map((person) => person.name.trim()).filter((name) => name.length >= 5),
+  ];
   const receipts = await withOrg(ctx, async (tx) => {
     for (const email of texts) await forget(tx, ctx.orgId, people, email);
+    await forgetInTransfers(tx, ctx.orgId, people, words);
     const subjects = [...new Set(people.map((person) => subjectOf(ctx.orgId, person)))];
     await tx.execute(sql`DELETE FROM compliance_consents WHERE organization_id = ${ctx.orgId}
       AND subject IN ${listOf(subjects)}`);
@@ -192,6 +199,7 @@ export async function erasePerson(
   // Again with the notes and files, and with what was written while the records were still there.
   await withOrg(ctx, async (tx) => {
     for (const email of texts) await forget(tx, ctx.orgId, result.gone, email);
+    await forgetInTransfers(tx, ctx.orgId, result.gone, words);
     const names = JSON.stringify(people.map((person) => person.name.trim()));
     await tx.execute(
       sql`SELECT compliance_forget_names(ARRAY(SELECT jsonb_array_elements_text(${names}::jsonb)))`,

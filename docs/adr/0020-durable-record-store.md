@@ -98,8 +98,7 @@ tags, history, the recycle bin and attachment metadata.
 - A commit of another process costs the next reader about 10 ms with 50,000 leads, because the
   collections it touched are copied; a conflict costs the writer that and a second run.
 - Records, definitions, views and settings of the record store are safe with several processes.
-  Other things are still kept per process: import and export history and uploaded files waiting
-  for their import, mail, sign-in attempt limits, and the limits on functions and queries that run
+  Other things are still kept per process: uploaded files waiting for their import, mail, sign-in attempt limits, and the limits on functions and queries that run
   at the same time. Runs over stored records (scores, segments, territories) can be done twice.
 - Every organization in use is held in memory completely, and loading time grows with it.
 - A list, count or search evaluates the whole module (about 0.1 s for 50,000 leads). A record
@@ -137,4 +136,10 @@ tags, history, the recycle bin and attachment metadata.
   approval request is stored.
 - An approval decision and the field updates it causes are still two transactions.
 - Attachment bytes stay on local disk (20 MB per file) and need their own backup.
-- Import history and undo information are still in memory.
+- The history of imports and exports, their row results and what Undo deletes are in `transfer_imports`
+  and `transfer_exports` for 7 days. A job is stored as running before it starts and renews its
+  `busy_until`; when that runs out it is shown as interrupted. An import stores its result just before
+  its records and a mark (`unit_mark`) in the same commit as the records, so after a crash the mark
+  tells whether they were stored. This needs an import to be **one** commit.
+- Files uploaded for an import that was not started yet (30 minutes) are still in memory: after a
+  restart, or on another process, the wizard asks for the file again.

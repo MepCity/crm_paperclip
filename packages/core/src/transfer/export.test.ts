@@ -4,7 +4,7 @@ import { AppError, ValidationError } from "../errors";
 import type { FieldDefinition, FieldValue } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { neutralizeCell, parseCsv, serializeCsv } from "./csv";
-import { exportFields, exportRecords as exportFile } from "./export";
+import { exportFields, exportRecords as exportFile, exportScope } from "./export";
 import type { ExportRequest, TransferLimits } from "./types";
 
 const limits: TransferLimits = {
@@ -293,8 +293,15 @@ describe("exportRecords", () => {
       fields,
       { ...limits, selectedIds: 3, exportRows: 2 },
     );
-    expect(result).toMatchObject({ rowCount: 2, scope: "Selected records" });
+    expect(result).toMatchObject({ rowCount: 2 });
     expect(parse(result.body).rows.map((row) => row[0])).toEqual([record.id, second.id]);
+    expect(
+      await exportScope(
+        records,
+        { module: "Accounts", ids: [record.id, second.id, record.id] },
+        await records.getModule("Accounts"),
+      ),
+    ).toEqual({ kind: "selected", count: 2 });
   });
 
   it.each(["selected", "view", "all"] as const)(
@@ -319,6 +326,20 @@ describe("exportRecords", () => {
     "returns the matching scope and all rows across pages for %s",
     async (scope) => {
       const { records, fields, view } = await setup();
+      const metadata = await records.getModule("Accounts");
+      expect(
+        await exportScope(
+          records,
+          { module: "Accounts", ...(scope === "view" ? { viewId: view.id } : {}) },
+          metadata,
+        ),
+      ).toEqual({
+        kind: "view",
+        id: view.id,
+        name: "All Accounts",
+        systemDefined: true,
+        plural: "Accounts",
+      });
       const count = await records.count("Accounts", { viewId: view.id });
       expect(count).toBeGreaterThan(100);
       const result = await exportRecords(
@@ -327,7 +348,7 @@ describe("exportRecords", () => {
         fields,
         { ...limits, exportRows: count },
       );
-      expect(result).toMatchObject({ rowCount: count, scope: view.name });
+      expect(result).toMatchObject({ rowCount: count });
       expect(parse(result.body).rows).toHaveLength(count);
       expect(new Set(parse(result.body).rows.map((row) => row[0])).size).toBe(count);
       await expect(
@@ -351,7 +372,14 @@ describe("exportRecords", () => {
     expect(expected.records.length).toBeGreaterThan(0);
     expect(expected.moreRecords).toBe(false);
     const result = await exportRecords(records, { ...request, viewId: view.id }, fields, limits);
-    expect(result).toMatchObject({ rowCount: expected.records.length, scope: view.name });
+    expect(result).toMatchObject({ rowCount: expected.records.length });
+    expect(
+      await exportScope(
+        records,
+        { module: "Accounts", viewId: view.id },
+        await records.getModule("Accounts"),
+      ),
+    ).toMatchObject({ kind: "view", name: "All Locked Accounts" });
     const ids = parse(result.body).rows.map((row) => row[0]);
     expect(ids).toEqual(expected.records.map((row) => row.id));
     expect(ids).not.toContain(record.id);
@@ -367,7 +395,7 @@ describe("exportRecords", () => {
       ...limits,
       exportBytes: bytes(body),
     });
-    expect(result).toEqual({ body, rowCount: 1, scope: "Selected records" });
+    expect(result).toEqual({ body, rowCount: 1 });
     await expect(
       exportRecords(records, scoped, fields, { ...limits, exportBytes: bytes(body) - 1 }),
     ).rejects.toMatchObject({ code: "export_too_large" });
@@ -386,7 +414,7 @@ describe("exportRecords", () => {
         exportBytes: bytes(body),
         exportRows: 0,
       }),
-    ).resolves.toEqual({ body, rowCount: 0, scope: "Selected records" });
+    ).resolves.toEqual({ body, rowCount: 0 });
   });
 
   it("excludes subform line items from Quotes and Invoices export fields", async () => {

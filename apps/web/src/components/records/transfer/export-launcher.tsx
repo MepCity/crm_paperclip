@@ -1,6 +1,6 @@
 "use client";
 
-import type { ExportJob, TransferModule } from "@crm/core";
+import type { ExportJob, ExportRequest, TransferModule } from "@crm/core";
 import { exportableFields } from "@crm/core/transfer/mapping";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -20,6 +20,7 @@ export function ExportLauncher({
   moduleLabel,
   viewId,
   selectedIds,
+  initialFields,
   open,
   onOpenChange,
 }: {
@@ -27,6 +28,7 @@ export function ExportLauncher({
   moduleLabel: string;
   viewId?: string;
   selectedIds?: string[];
+  initialFields?: ExportRequest["fields"];
   open: boolean;
   onOpenChange(open: boolean): void;
 }) {
@@ -62,6 +64,12 @@ export function ExportLauncher({
       })),
     [viewsQuery.data, moduleQuery.data?.pluralLabel, moduleLabel, displayModuleLabel, t],
   );
+  // A view that was deleted, or that belongs to somebody else, gives way to all records.
+  const everything =
+    viewsQuery.data?.find(
+      (view) => view.systemDefined && view.name === `All ${moduleQuery.data?.pluralLabel}`,
+    ) ?? viewsQuery.data?.find((view) => view.isDefault);
+  const initialViewId = views.some((view) => view.id === viewId) ? viewId : everything?.id;
   const historyHref = exportHistoryPath(orgSlug);
   /** Fetches the file and saves it through a temporary link, so one click always downloads. */
   async function download(job: ExportJob) {
@@ -98,7 +106,15 @@ export function ExportLauncher({
       module={module}
       moduleLabel={displayModuleLabel}
       views={views}
-      defaultViewId={viewId}
+      defaultViewId={initialViewId}
+      initialFields={initialFields}
+      state={
+        moduleQuery.data && viewsQuery.data
+          ? undefined
+          : moduleQuery.isError || viewsQuery.isError
+            ? "failed"
+            : "loading"
+      }
       selectedIds={selectedIds}
       fields={fields}
       onExport={async (request) => {

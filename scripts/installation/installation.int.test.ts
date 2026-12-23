@@ -37,7 +37,10 @@ let blobId: string;
 let backup: Awaited<ReturnType<typeof backupInstallation>>;
 
 const stream = (text: string) => new Blob([text]).stream();
-/** A database name that does not exist yet and two folders beside it. */
+const EXPORTED = "00000000-0000-4000-8000-000000000001";
+const EXPORT_LOST = "00000000-0000-4000-8000-000000000002";
+
+/** A database name that does not exist yet and three folders beside it. */
 function emptyTarget() {
   const name = `crm_restored_${randomBytes(4).toString("hex")}`;
   databases.push(name);
@@ -47,6 +50,7 @@ function emptyTarget() {
     roots: {
       attachments: path.join(folder, name, "attachments"),
       backups: path.join(folder, name, "backups"),
+      exports: path.join(folder, name, "exports"),
     },
   };
 }
@@ -68,6 +72,7 @@ beforeAll(async () => {
   source = {
     attachments: path.join(folder, "source/attachments"),
     backups: path.join(folder, "source/backups"),
+    exports: path.join(folder, "source/exports"),
   };
   first = await createTestOrganization();
   second = await createTestOrganization();
@@ -146,6 +151,17 @@ beforeAll(async () => {
   }
   await mkdir(path.join(source.backups, first.ctx.orgId, "done"), { recursive: true });
   await writeFile(path.join(source.backups, first.ctx.orgId, "done/1.zip"), "archive");
+  await query(
+    sourceUrl(),
+    `INSERT INTO transfer_exports (organization_id, id, module, file_name, scope, request, columns,
+        created_by, created_at, finished_at, status, file)
+      SELECT $1, id, 'Leads', 'Leads.csv', '{"kind":"selected"}', '{}', '[]', $2, now(), now(),
+        'completed', 'stored' FROM unnest($3::uuid[]) AS id`,
+    [first.ctx.orgId, first.ctx.userId, [EXPORTED, EXPORT_LOST]],
+  );
+  await mkdir(path.join(source.exports, first.ctx.orgId), { recursive: true });
+  await writeFile(path.join(source.exports, first.ctx.orgId, `${EXPORTED}.csv.gz`), "export");
+  await writeFile(path.join(source.exports, first.ctx.orgId, ".next.part"), "half");
   // Both are unfinished work of the running application.
   await mkdir(path.join(source.backups, first.ctx.orgId, "next.lease"), { recursive: true });
   await writeFile(path.join(source.backups, first.ctx.orgId, "next.lease/1.zip"), "half");
@@ -193,11 +209,15 @@ it("writes a private backup without any secret and names the files that were los
   expect(manifest).not.toContain(folder);
   expect(backup.manifest.fileProblems).toEqual([
     { root: "attachments", path: `${org()}/gone`, problem: "missing" },
+    { root: "exports", path: `${org()}/${EXPORT_LOST}.csv.gz`, problem: "missing" },
   ]);
-  expect(backup.manifest.files.attachments.map((file) => file.path)).toEqual([
+  expect(backup.manifest.files.exports?.map((file) => file.path)).toEqual([
+    `${org()}/${EXPORTED}.csv.gz`,
+  ]);
+  expect(backup.manifest.files.attachments?.map((file) => file.path)).toEqual([
     `${org()}/${blobId}`,
   ]);
-  expect(backup.manifest.files.backups.map((file) => file.path)).toEqual([`${org()}/done/1.zip`]);
+  expect(backup.manifest.files.backups?.map((file) => file.path)).toEqual([`${org()}/done/1.zip`]);
 });
 
 it("restores the frozen moment into an empty installation", async () => {

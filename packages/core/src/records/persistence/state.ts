@@ -109,6 +109,7 @@ function changedCollections(
     tallies,
     blueprints,
     blueprintRecords,
+    unitMarks,
     events,
     ...unknown
   } = after;
@@ -148,6 +149,7 @@ function changedCollections(
   add("assignment_tally", "", before?.tallies ?? NONE, tallies);
   add("blueprint", "", before?.blueprints ?? NONE, blueprints);
   add("blueprint_record", "", before?.blueprintRecords ?? NONE, blueprintRecords);
+  add("unit_mark", "", before?.unitMarks ?? NONE, unitMarks);
   add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
     add(
@@ -272,6 +274,7 @@ const STATE_MAPS: Readonly<Record<string, StateMap | undefined>> = {
   assignment_tally: "tallies",
   blueprint: "blueprints",
   blueprint_record: "blueprintRecords",
+  unit_mark: "unitMarks",
   event: "events",
 };
 const emptyState = (): RecordState => ({
@@ -305,6 +308,7 @@ const emptyState = (): RecordState => ({
   tallies: new Map(),
   blueprints: new Map(),
   blueprintRecords: new Map(),
+  unitMarks: new Map(),
   events: new Map(),
 });
 

@@ -18,12 +18,13 @@ import type {
 import { fileNames, isFileField } from "../records/files";
 import { isMultiLookup, linkedRefs } from "../records/multi-lookup";
 import { serializeCsv, serializeRow } from "./csv";
-import { type ExportFile, exportFileWriter } from "./export-file";
+import { type ExportFile, type ExportFileWriter, exportFileWriter } from "./export-file";
 import { allView, nameFieldOf } from "./import";
 import { exportableFields, isReferenceType, OPTION_SEPARATOR } from "./mapping";
 import {
   type Actor,
   type ExportRequest,
+  type ExportScope,
   englishLocale,
   type TransferLimits,
   type TransferLocale,
@@ -50,6 +51,24 @@ export function exportFields(
         ? request.fields.include.includes(field.apiName)
         : !request.fields.exclude.includes(field.apiName)),
   );
+}
+/** What the request covers, as a kind and its data: the history shows it in the reader's words. */
+export async function exportScope(
+  records: RecordService & RecordViewReader,
+  request: Omit<ExportRequest, "fields">,
+  metadata: Pick<ModuleMetadata, "pluralLabel">,
+): Promise<ExportScope> {
+  if (request.ids) return { kind: "selected", count: new Set(request.ids).size };
+  const view = request.viewId
+    ? await records.getView(request.module, request.viewId)
+    : await allView(records, request.module);
+  return {
+    kind: "view",
+    id: view.id,
+    name: view.name,
+    systemDefined: view.systemDefined,
+    plural: metadata.pluralLabel,
+  };
 }
 /** `2026-06-02T00:30:00+03:00`: the reader's clock, and still an exact instant when read back. */
 function zonedIso(value: string, timeZone: string): string {
@@ -90,7 +109,7 @@ export async function writeRecordsCsv(
   write: CsvOutput,
   /** Without a view or a selection: every record instead of the view of all of them. */
   everything = false,
-): Promise<{ rowCount: number; scope: string }> {
+): Promise<{ rowCount: number }> {
   const locale = context.locale ?? englishLocale;
   const actorNames = new Map((context.actors ?? []).map((actor) => [actor.id, actor.name]));
   const modules = new Map<string, ModuleMetadata>();
@@ -215,7 +234,7 @@ export async function writeRecordsCsv(
   await write(serializeCsv(headers, []));
   if (rows) for await (const record of rows) await append(record);
   else for (const id of new Set(request.ids)) await append(await records.get(request.module, id));
-  return { rowCount, scope: view?.name ?? "Selected records" };
+  return { rowCount };
 }
 
 export async function exportRecords(
@@ -224,8 +243,8 @@ export async function exportRecords(
   fields: FieldDefinition[],
   limits: TransferLimits,
   context: ExportContext = {},
-): Promise<{ file: ExportFile; rowCount: number; scope: string }> {
-  const file = exportFileWriter();
+  file: ExportFileWriter = exportFileWriter(),
+): Promise<{ file: ExportFile; rowCount: number }> {
   try {
     const written = await writeRecordsCsv(records, request, fields, limits, context, (text) => {
       const wait = file.write(text);
@@ -235,7 +254,7 @@ export async function exportRecords(
     });
     return { file: await file.finish(), ...written };
   } catch (error) {
-    file.abort();
+    await file.abort();
     throw error;
   }
 }

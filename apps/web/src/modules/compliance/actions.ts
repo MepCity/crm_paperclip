@@ -30,6 +30,7 @@ import type {
 } from "@crm/core/compliance/model";
 import type { FieldDefinition, RecordData } from "@crm/core/records";
 import { requireActionPermission } from "@/lib/access/action-guard";
+import { getTransferService } from "@/lib/api/transfer-route";
 import { getRecordService } from "@/lib/records";
 import { answered, type Result } from "@/modules/functions/result";
 import { noteSettings } from "@/server/audit-log/record";
@@ -211,6 +212,10 @@ export async function erase(
   return answered(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageCompliance" });
     const result = await erasePerson(ctx, new LocalDiskBlobStore(), module, id, options);
+    // The history already says that the export files are gone; the runtime repeats this if it fails.
+    await getTransferService()
+      .clean(ctx)
+      .catch((error) => console.error("Export files of an erased person remain", error));
     // No name and no number of the record: the entry must not lead back to the person.
     await audited(ctx, "purged", module);
     return result;

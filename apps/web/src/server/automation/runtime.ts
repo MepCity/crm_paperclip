@@ -19,6 +19,7 @@ import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/j
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createInMemoryMailRepository } from "@crm/core/mail/repository";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
+import { exportFiles, getTransferService } from "@/lib/api/transfer-route";
 import { getAutomation } from "@/lib/automation";
 import { getCircuits } from "@/lib/circuits";
 import { getFunctionSchedules, getFunctions } from "@/lib/functions";
@@ -120,6 +121,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     redistribution: () => redistributeRecords(ctx),
     "data backup": () => backups.runDue(orgId),
     "backup cleanup": () => backups.clean(orgId),
+    "transfer cleanup": () => getTransferService().clean(ctx),
     // What a restart left without a job.
     signals: () => getSignals().deliver(orgId),
   });
@@ -164,6 +166,10 @@ export function startAutomation(): Runtime {
   const pass = async () => {
     // Every tenth pass, and the first one, also reads the stored activities.
     const deep = round++ % 10 === 0;
+    if (deep)
+      await exportFiles
+        .sweep()
+        .catch((error: unknown) => console.error("automation: export files not swept", error));
     try {
       for (const orgId of await listOrganizationIds()) {
         if (stopped) return;

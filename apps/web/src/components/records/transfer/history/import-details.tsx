@@ -36,6 +36,7 @@ export function ImportDetails({
       >
         {({ close }) => (
           <div className="flex flex-col gap-4">
+            {job.code ? <p className="text-sm text-text">{reasonMessage(job.code, t)}</p> : null}
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <dt className="text-text-muted">{t("records.transfer.countAdded")}</dt>
               <dd>{counts.created}</dd>

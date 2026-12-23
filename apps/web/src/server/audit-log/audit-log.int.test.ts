@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { handleAuthRequest } from "@crm/core";
 import { type AuditQuery, listAudit, listLogins, recordSettingChanges } from "@crm/core/audit-log";
 import { ForbiddenError, ValidationError } from "@crm/core/errors";
@@ -6,6 +9,7 @@ import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DELETE as deleteRole } from "@/app/crm/v9/settings/roles/[roleId]/route";
 import { POST as createRole, GET as listRoles } from "@/app/crm/v9/settings/roles/route";
+import { getTransferService } from "@/lib/api/transfer-route";
 import { getRecordService } from "@/lib/records";
 import { getRecycleBinService } from "@/lib/recycle-bin";
 import { notingPurge } from "./purge";
@@ -114,6 +118,32 @@ describe("audit log", () => {
     expect((await entries({ action: "purged" })).map((e) => [e.module, e.targetName])).toEqual([
       ["Leads", "Purged"],
     ]);
+  });
+
+  it("removes the export files that may hold a record deleted for good", async () => {
+    const folder = await mkdtemp(path.join(tmpdir(), "exports-"));
+    vi.stubEnv("MEP_EXPORTS_DIR", folder);
+    try {
+      const transfer = getTransferService();
+      const records = getRecordService(org.ctx);
+      const { id } = await records.create("Contacts", { Last_Name: "Exported" });
+      const contacts = await transfer.runExport(org.ctx, { module: "Contacts", fields: "all" });
+      const deals = await transfer.runExport(org.ctx, { module: "Deals", fields: "all" });
+      await records.delete("Contacts", [id]);
+      const bin = getRecycleBinService(org.ctx);
+      const { entries: deleted } = await bin.list({ page: 1, perPage: 30 });
+      const entry = deleted.find((row) => row.name === "Exported");
+      await notingPurge(org.ctx, [entry?.id ?? ""], () => bin.purge([entry?.id ?? ""]));
+      const files = (await transfer.listExports(org.ctx)).map((job) => [job.id, job.file]);
+      expect(files).toEqual([
+        [deals.id, "stored"],
+        [contacts.id, "erased"],
+      ]);
+      expect(await readdir(path.join(folder, org.ctx.orgId))).toEqual([`${deals.id}.csv.gz`]);
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 
   it("stays inside the organization and closed to members without the right", async () => {
