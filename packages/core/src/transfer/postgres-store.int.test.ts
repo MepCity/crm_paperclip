@@ -144,6 +144,36 @@ describe("a restart", () => {
   );
 });
 
+it("finds an import that stored its records after it was taken for dead, and then died", async () => {
+  const { ctx } = await createTestOrganization();
+  let store = () => {};
+  const held = new Promise<void>((resolve) => {
+    store = resolve;
+  });
+  let prepared = () => {};
+  const ready = new Promise<void>((resolve) => {
+    prepared = resolve;
+  });
+  const kept = createPostgresTransferStore();
+  const slow = start({
+    async prepareImport(...args) {
+      await kept.prepareImport(...args);
+      prepared();
+      await held;
+    },
+    completeImport: () => new Promise<void>(() => {}),
+  });
+  void runImport(slow, ctx, ["Ada", "Can"]);
+  await ready;
+  const service = start({}, () => new Date(Date.now() + TRANSFER_LEASE_MS + 1000));
+  expect(await service.listImports(ctx)).toMatchObject([{ status: "failed", undoable: false }]);
+  store();
+  await vi.waitFor(async () => expect(await leads(ctx)).toBe(2));
+  expect(await service.listImports(ctx)).toMatchObject([
+    { status: "completed", undoable: true, counts: { created: 2 } },
+  ]);
+});
+
 describe("what is stored", () => {
   it("goes with the organization", async () => {
     const { ctx } = await createTestOrganization();

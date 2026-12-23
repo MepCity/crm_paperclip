@@ -52,7 +52,9 @@ const importOf = (row: Row, query: TransferQuery): TransferEntry<ImportJob> => {
       undoable: done && row.undoable === true && !working,
       rows: done ? (row.results as ImportJob["rows"]) : [],
     },
-    silent: status === "running" && !working,
+    silent:
+      (status === "running" && !working) ||
+      (row.code === "interrupted" && row.result !== null && row.settled !== true),
   };
 };
 const exportOf = (row: Row, query: TransferQuery): TransferEntry<ExportJob> => ({
