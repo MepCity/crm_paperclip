@@ -1423,6 +1423,8 @@ describe("ModuleListScreen", () => {
         "Phone",
         "Lead_Source",
         "Owner",
+        // For the mark of locked rows.
+        "Locked__s",
       ]);
     });
   });

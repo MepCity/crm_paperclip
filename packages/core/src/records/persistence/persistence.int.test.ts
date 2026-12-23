@@ -21,6 +21,8 @@ import {
 } from "../fixture";
 import { fixtureCustomizationPort } from "../fixture/metadata-projection";
 import { forgetRecordStoresForTests, readyStore } from "../fixture/open-store";
+import { ScoringService } from "../fixture/scoring-service";
+import { ThresholdService } from "../fixture/threshold-service";
 import { describeKanbanViewContract } from "../kanban-contract-suite";
 import { describeNotesContract } from "../notes-contract-suite";
 import { WriteObserverFailure } from "../write-observer";
@@ -118,6 +120,9 @@ function snapshot(ctx: OrgContext) {
     links: list(store.links),
     locking: list(store.locking),
     locks: list(store.locks),
+    scoringRules: list(store.scoringRules),
+    thresholds: list(store.thresholds),
+    tallies: list(store.tallies),
     events: list(store.events),
     sequence: store.sequence,
   };
@@ -766,3 +771,101 @@ async function someLeads(ctx: OrgContext, count: number): Promise<string[]> {
   const store = readyStore(ctx, () => new Date());
   return [...(store?.modules.get("Leads")?.records.keys() ?? [])].slice(0, count);
 }
+
+describe("scoring rules and assignment thresholds", () => {
+  const calendar = { timeZone: "Europe/Istanbul", weekStartsOn: 1 };
+  const steel = {
+    name: "Steel",
+    description: "",
+    module: "Leads",
+    active: true,
+    fieldRules: [
+      {
+        id: "a",
+        criteria: {
+          rows: [{ field: "Company", comparator: "contains", value: "Steel" }],
+          pattern: "1",
+        },
+        points: 20,
+      },
+    ],
+    signalRules: [{ id: "b", signal: "call_missed", points: -5 }],
+  };
+
+  it("keeps rules and scores over a restart, and goes on with an interrupted run", async () => {
+    const ctx = context();
+    const before = service(ctx);
+    const old = await before.create("Leads", lead("Old", { Company: "Steel" }));
+    const saved = await new ScoringService(ctx).save(steel);
+    const scored = await before.create("Leads", lead("New", { Company: "Steel" }));
+    const store = readyStore(ctx, () => new Date());
+    if (!store) throw new Error("The store is not open.");
+    // As if the process ended right after the run was started.
+    await store.transact(() => {
+      store.scoringRules = new Map(store.scoringRules).set(saved.id, {
+        ...saved,
+        run: {
+          id: "run",
+          startedBy: ctx.userId,
+          startedAt: new Date().toISOString(),
+          done: 0,
+          total: 0,
+          cursor: null,
+          finishedAt: null,
+        },
+      });
+    });
+    restart();
+    const scoring = new ScoringService(ctx);
+    expect((await service(ctx).get("Leads", scored.id)).fields.Score).toBe(20);
+    expect((await service(ctx).get("Leads", old.id)).fields.Score).toBeNull();
+    await scoring.resume();
+    expect((await service(ctx).get("Leads", old.id)).fields.Score).toBe(20);
+    expect((await scoring.get(saved.id)).run?.finishedAt).toEqual(expect.any(String));
+    restart();
+    await service(ctx).create("Calls", {
+      Subject: "Call",
+      Call_Type: "Missed",
+      Call_Start_Time: "2026-01-05T09:00:00Z",
+      Who_Id: { module: "Leads", id: old.id },
+    });
+    expect((await service(ctx).get("Leads", old.id)).fields.Score).toBe(15);
+    const kept = snapshot(ctx);
+    restart();
+    await openRecordStore(ctx);
+    expect(snapshot(ctx)).toEqual(kept);
+  });
+
+  it("keeps a limit exact for simultaneous records and over a restart", async () => {
+    const ctx = context();
+    const listMemberIds = async () => [ctx.userId, "ann", "dora"];
+    const thresholds = () =>
+      new ThresholdService(ctx, { listMemberIds, calendar: async () => calendar });
+    const saved = await thresholds().save({
+      module: "Leads",
+      active: true,
+      period: "month",
+      users: [{ userId: "ann", max: 5 }],
+      backlog: null,
+      defaultAssigneeId: "dora",
+      exemption: null,
+      applyTo: { workflow: true, api: true },
+      redistribution: null,
+    });
+    const give = async () =>
+      (
+        await service(ctx, { listMemberIds }).create("Leads", lead("L", { Owner: "ann" }), {
+          assignment: { ruleId: "rule", channel: "rule", calendar },
+        })
+      ).fields.Owner;
+    const first = await Promise.all([give(), give(), give()]);
+    restart();
+    const then = await Promise.all(Array.from({ length: 12 }, give));
+    expect([...first, ...then].filter((owner) => owner === "ann")).toHaveLength(5);
+    restart();
+    expect(await thresholds().stats(saved.id)).toMatchObject({
+      waiting: 10,
+      users: [{ userId: "ann", assigned: 5, remaining: 0 }],
+    });
+  });
+});

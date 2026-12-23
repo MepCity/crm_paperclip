@@ -12,6 +12,7 @@ import type { OrgContext } from "../../tenancy/types";
 import type { Criteria, RecordData } from "../contract";
 import type { LockingInput } from "../locking";
 import { createFixtureRecordService, type FixtureRecordServiceOptions } from ".";
+import { ScoringService } from "./scoring-service";
 
 const context = (orgId: string, userId = "admin"): OrgContext => ({
   orgId,
@@ -204,6 +205,43 @@ describe("automatic locks", () => {
     await as("admin", { source: "automation" }).update("Leads", other.id, { City: "Rome" });
     expect(await locked(admin, other)).toBe(false);
     await admin.update("Leads", other.id, { Company: "Free" });
+  });
+
+  it("see the score that the same write gives", async () => {
+    const { orgId, admin } = organization();
+    await new ScoringService(context(orgId)).save({
+      name: "Fit",
+      description: "",
+      module: "Leads",
+      active: true,
+      fieldRules: [
+        {
+          id: "a",
+          criteria: {
+            rows: [{ field: "City", comparator: "equal", value: "Berlin" }],
+            pattern: "1",
+          },
+          points: 20,
+        },
+      ],
+      signalRules: [],
+    });
+    await admin.locking.configure(
+      "Leads",
+      config({
+        automatic: true,
+        rules: [
+          { name: "Hot", criteria: { field: "Score", comparator: "greater_than", value: 10 } },
+        ],
+      }),
+    );
+    const { id, fields } = await admin.create("Leads", {
+      Last_Name: "A",
+      Company: "B",
+      City: "Berlin",
+    });
+    expect(fields).toMatchObject({ Score: 20, Locked__s: true });
+    expect((await admin.locking.info("Leads", id)).lock?.rule?.name).toBe("Hot");
   });
 
   it("lock stored records only when asked to", async () => {

@@ -1674,7 +1674,7 @@ ADR 0013 › Implementation says how, and what is not built.
 | M12-R1-06 | Metadata and safe evidence | Workflow export unsupported; Assignment export null; not schema sources. All capture click/step arrays empty; background writes blocked |
 
 | M12-R2-01 | Workflow bounded recapture / paint evidence | W2/W3: exactly two attempts (12s/20s final wait), painted shell and route-model errors; no normal list/empty/detail certified (U1/U2/U5) |
-| M12-R2-02 | Assignment Thresholds and assistant tab targets | Navigation-only requests via exported links; both skipped by dangerous-attribute guard. No destination body certified; no additional UI slice unlocked |
+| M12-R2-02 | Assignment Thresholds and assistant tab targets | Navigation-only requests via exported links; both skipped by dangerous-attribute guard. No destination body certified; no additional UI slice unlocked. Thresholds were built later (ADR 0013) from a look at the form and the vendor's help; the assistant tab is still missing |
 | M12-R2-03 | Assignment existing detail | No existing row exposed; U3 remains open; no creation or guessed identifier |
 
 ### Module 12 — R3 documentation-based read-only continuation
