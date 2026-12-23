@@ -29,8 +29,34 @@
     "errors": {
       "invalidCredentials": "Invalid email or password.",
       "requestFailed": "The request failed. Please try again.",
-      "emailTaken": "An account with this email already exists.",
-      "network": "Network error. Please try again."
+      "network": "Network error. Please try again.",
+      "signUpRefused": "An account could not be created with this email. Sign in if you already have one, or ask your administrator for an invitation.",
+      "tooMany": "Too many attempts. Wait a few minutes and try again."
+    },
+    "tagline": "Customers, deals, quotes and follow-ups, in one place.",
+    "language": "Language",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "capsLock": "Caps Lock is on.",
+    "remember": "Keep me signed in for 7 days",
+    "notRemembered": "You will be signed out when you close the browser, and after one day at the latest.",
+    "forgotLink": "Forgot password?",
+    "needsScripts": "Turn on JavaScript in your browser to continue.",
+    "reset": {
+      "forgotTitle": "Forgot password",
+      "forgotIntro": "Enter the email of your account. If it has one, we send a link to choose a new password.",
+      "send": "Send link",
+      "sent": "If this email belongs to an account, a link is on its way. It works once and expires after 1 hour.",
+      "devPrinted": "Local development: the link is printed in the server output instead of being mailed.",
+      "noMail": "This CRM cannot send email yet, so there is no reset link to send. Ask your administrator for help.",
+      "title": "Choose a new password",
+      "intro": "You will be signed out on all your devices.",
+      "newPassword": "New password",
+      "save": "Save password",
+      "done": "Your password was changed. Sign in with the new one.",
+      "invalid": "This link was already used, has expired or is not complete.",
+      "again": "Request a new link",
+      "back": "Back to sign in"
     }
   },
   "notFound": {

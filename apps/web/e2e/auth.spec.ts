@@ -62,9 +62,12 @@ test("signing up again with the same email shows an error", async ({ page, pageE
   await page.getByLabel("Password").fill(user.password);
   await page.getByRole("button", { name: "Sign up" }).click();
 
-  await expect(page.getByText("An account with this email already exists.")).toBeVisible();
+  // One answer for every refusal: it never says that the account exists.
+  await expect(
+    page.getByText("An account could not be created with this email.", { exact: false }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/\/sign-up$/);
-  ignoreFailedResponses(pageErrors, [422]);
+  ignoreFailedResponses(pageErrors, [403]);
 });
 
 test("sign in follows a safe next path", async ({ page }) => {
@@ -149,6 +152,14 @@ test("auth screens have no accessibility violations", async ({ page }) => {
   await page.goto("/sign-up");
   await expect(page.getByRole("heading", { name: "Sign up" })).toBeVisible();
   await expectNoA11yViolations(page);
+
+  await page.goto("/forgot-password");
+  await expect(page.getByRole("heading", { name: "Forgot password" })).toBeVisible();
+  await expectNoA11yViolations(page);
+
+  await page.goto("/reset-password#t=test");
+  await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  await expectNoA11yViolations(page);
 });
 
 test("auth links keep the next path", async ({ page }) => {
@@ -169,6 +180,8 @@ test("sign up can be completed from the keyboard", async ({ page }) => {
   await page.keyboard.press("Tab");
   await page.keyboard.type("long-password-1");
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Show password" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL("/orgs/new", { timeout: AUTH_NAVIGATION_TIMEOUT_MS });
@@ -187,4 +200,84 @@ test("production rejects temporary local credentials and keeps email-only sign i
     });
     expect(response.ok()).toBe(false);
   }
+});
+
+test("the language picked on a signed-out page lasts, and typed text survives it", async ({
+  page,
+}) => {
+  await page.goto("/sign-in");
+  await page.getByRole("textbox", { name: "Email" }).fill("ada@example.test");
+  await page.getByRole("button", { name: "Türkçe" }).click();
+  await expect(page.getByRole("heading", { name: "Oturum aç" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "E-posta" })).toHaveValue("ada@example.test");
+  await page.goto("/sign-up");
+  await expect(page.getByRole("heading", { name: "Kaydol" })).toBeVisible();
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.getByRole("heading", { name: "Sign up" })).toBeVisible();
+});
+
+test("only a kept sign-in leaves a cookie that outlives the browser", async ({ page, context }) => {
+  const user = await signUpNewUser(page);
+  const expiry = async () =>
+    (await context.cookies()).find((cookie) => cookie.name.endsWith("session_token"))?.expires;
+  for (const kept of [true, false]) {
+    await context.clearCookies();
+    await page.goto("/sign-in");
+    await page.getByRole("textbox", { name: "Email" }).fill(user.email);
+    await page.getByLabel("Password").fill(user.password);
+    if (!kept) await page.getByText("Keep me signed in for 7 days").click();
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL("/orgs/new", { timeout: AUTH_NAVIGATION_TIMEOUT_MS });
+    if (kept) expect(await expiry()).toBeGreaterThan(Date.now() / 1000 + 6 * 86_400);
+    else expect(await expiry()).toBe(-1);
+  }
+});
+
+test("without a mail service the forgotten password page says so and offers no form", async ({
+  page,
+}) => {
+  await page.goto("/sign-in");
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page.getByText("This CRM cannot send email yet", { exact: false })).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  const response = await page.request.post("/api/auth/request-password-reset", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { email: "ada@example.test" },
+  });
+  expect(response.status()).toBe(503);
+});
+
+test("signed-out pages fit a 320 px screen and stand still with reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/sign-in", "/sign-up", "/forgot-password"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
+    expect(
+      await page.evaluate(() => [
+        document.documentElement.scrollWidth,
+        document.getAnimations().length,
+      ]),
+    ).toEqual([320, 0]);
+  }
+});
+
+test.describe("without scripts", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("a sent form keeps the password out of the address and the language still changes", async ({
+    page,
+  }) => {
+    await page.goto("/sign-in");
+    await expect(page.getByText("Turn on JavaScript", { exact: false })).toBeVisible();
+    await page.getByRole("textbox", { name: "Email" }).fill("ada@example.test");
+    await page.getByLabel("Password").fill("typed-too-early");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    expect(page.url()).not.toContain("typed-too-early");
+    await page.goto("/sign-in");
+    await page.getByRole("button", { name: "Türkçe" }).click();
+    await expect(page.getByRole("heading", { name: "Oturum aç" })).toBeVisible();
+  });
 });

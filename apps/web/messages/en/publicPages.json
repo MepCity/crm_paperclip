@@ -74,13 +74,14 @@
       "password": "Password",
       "forgotPassword": "Forgot password?",
       "submitting": "Signing in...",
-      "submit": "Sign In"
+      "submit": "Sign In",
+      "enterPassword": "Enter your password."
     },
     "password": {
       "newPassword": "New Password",
       "confirmPassword": "Confirm Password",
       "placeholder": "At least 12 characters",
-      "rules": "Must be at least 12 characters with upper, lower, numbers, and symbols.",
+      "rules": "At least 12 characters. Longer is better.",
       "mismatch": "Passwords do not match.",
       "tooShort": "Password must be at least 12 characters."
     },
@@ -104,7 +105,8 @@
       "forgotIntro": "Enter your email address to receive a secure link to reset your password.",
       "sending": "Sending...",
       "send": "Send Reset Link",
-      "backToSignIn": "Back to Sign In"
+      "backToSignIn": "Back to Sign In",
+      "noMail": "This portal cannot send email yet, so there is no reset link to send. Ask your contact at the company for help."
     },
     "list": {
       "moduleUnavailableTitle": "Module Not Available",

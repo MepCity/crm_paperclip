@@ -74,13 +74,14 @@
       "password": "Parola",
       "forgotPassword": "Parolanızı mı unuttunuz?",
       "submitting": "Oturum açılıyor...",
-      "submit": "Oturum Aç"
+      "submit": "Oturum Aç",
+      "enterPassword": "Parolanızı girin."
     },
     "password": {
       "newPassword": "Yeni Parola",
       "confirmPassword": "Parolayı Onayla",
       "placeholder": "En az 12 karakter",
-      "rules": "En az 12 karakter olmalı; büyük harf, küçük harf, rakam ve simge içermelidir.",
+      "rules": "En az 12 karakter. Uzun olması daha iyidir.",
       "mismatch": "Parolalar eşleşmiyor.",
       "tooShort": "Parola en az 12 karakter olmalıdır."
     },
@@ -104,7 +105,8 @@
       "forgotIntro": "Parolanızı sıfırlamak üzere güvenli bir bağlantı almak için e-posta adresinizi girin.",
       "sending": "Gönderiliyor...",
       "send": "Sıfırlama Bağlantısı Gönder",
-      "backToSignIn": "Oturum Açma Sayfasına Dön"
+      "backToSignIn": "Oturum Açma Sayfasına Dön",
+      "noMail": "Bu portal henüz e-posta gönderemiyor, bu yüzden size sıfırlama bağlantısı iletemeyiz. Şirketteki yetkilinizden yardım isteyin."
     },
     "list": {
       "moduleUnavailableTitle": "Modül Kullanılamıyor",
