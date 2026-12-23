@@ -1,17 +1,15 @@
 import type { OrgContext } from "../../tenancy/types";
 import type { BookingCalendar } from "../booking";
+import type { ServiceAccess } from "./deferred-service";
 import { createSeedState } from "./seed-state";
-import { FixtureStore, type RecordState, type StorePersistence } from "./store";
+import { FixtureStore, type LoadedState, type RecordUnit, type StorePersistence } from "./store";
 
 const storeKey = Symbol.for("mepcity.records.fixture.stores");
 const openingKey = Symbol.for("mepcity.records.fixture.opening");
 const persistenceKey = Symbol.for("mepcity.records.persistence");
 /** Installed once per process by the application; the pure in-memory adapter has none. */
 export interface RecordPersistence {
-  open(
-    ctx: OrgContext,
-    now: () => Date,
-  ): Promise<{ state: RecordState; persistence: StorePersistence }>;
+  open(ctx: OrgContext, now: () => Date): Promise<LoadedState & { persistence: StorePersistence }>;
   /** Opening hours, holidays and the unavailable times that end after `from`. */
   bookingCalendar?(ctx: OrgContext, from: Date): Promise<BookingCalendar>;
 }
@@ -29,10 +27,13 @@ export function installRecordPersistence(persistence: RecordPersistence | undefi
   runtime[persistenceKey] = persistence;
 }
 
-/** The organization's store, or undefined while its durable state still has to be loaded. */
+/**
+ * The organization's store, or undefined while its durable state still has to be loaded. It may
+ * lack what another process has just stored: a reader calls `openRecordStore` first.
+ */
 export function readyStore(ctx: OrgContext, now: () => Date): FixtureStore | undefined {
   const store = stores.get(ctx.orgId);
-  if (runtime[persistenceKey]) return store?.persistence && !store.stale ? store : undefined;
+  if (runtime[persistenceKey]) return store?.persistence ? store : undefined;
   if (store) return store;
   const created = new FixtureStore(createSeedState(ctx.userId, now()));
   stores.set(ctx.orgId, created);
@@ -48,18 +49,22 @@ export function loadedStore(orgId: string): FixtureStore | undefined {
   return stores.get(orgId);
 }
 
-/** Loads the organization once per process; concurrent first requests share the same load. */
+/**
+ * Loads the organization once per process; concurrent first requests share the same load. Later
+ * calls ask the database whether another process has written since, and load only that. Inside a
+ * write unit nothing is asked: the unit keeps the state it started on.
+ */
 export async function openRecordStore(ctx: OrgContext, now = () => new Date()): Promise<void> {
   const persistence = runtime[persistenceKey];
   if (!persistence) return;
   const store = stores.get(ctx.orgId);
-  if (store?.persistence) return store.stale ? store.refresh() : undefined;
+  if (store?.persistence) return store.freshen();
   let pending = opening.get(ctx.orgId);
   if (!pending) {
     pending = persistence
       .open(ctx, now)
       .then(async (opened) => {
-        const store = new FixtureStore(opened.state, opened.persistence);
+        const store = new FixtureStore(opened.state, opened.persistence, opened.revision);
         // Submits what a crash left between a commit and its approval request.
         await store.refresh();
         stores.set(ctx.orgId, store);
@@ -68,6 +73,84 @@ export async function openRecordStore(ctx: OrgContext, now = () => new Date()): 
     opening.set(ctx.orgId, pending);
   }
   return pending;
+}
+
+/** A service that rests longer is taken for one of another request, which reads anew. */
+const RESTING_MS = 5_000;
+/** Reads that go on for a while; they and what they return keep one state to the end. */
+const LONG_READS: ReadonlySet<string> = new Set(["openView", "scan"]);
+
+/**
+ * How a record service of durable storage is used (`deferredService`): its first call makes the
+ * state current, and its next ones stay on that state, so the pages of a list fit together. A
+ * commit of this process shows at once, as it does in plain memory. Undefined where a service
+ * works on the store directly: in plain memory and inside a write unit.
+ */
+export function storedServiceAccess<T extends object>(
+  ctx: OrgContext,
+  now: () => Date,
+  build: () => T,
+): ServiceAccess<T> | undefined {
+  if (!runtime[persistenceKey] || stores.get(ctx.orgId)?.inUnit) return undefined;
+  stores.get(ctx.orgId)?.memberIds.add(ctx.userId);
+  let service: T | undefined;
+  let store: FixtureStore | undefined;
+  let reader: RecordUnit | undefined;
+  let opening: Promise<void> | undefined;
+  let running = 0;
+  let rested = 0;
+  const open = async () => {
+    await (store ? store.freshen() : openRecordStore(ctx, now));
+    store ??= stores.get(ctx.orgId);
+    if (!store) throw new Error("Record state is unavailable");
+    service ??= store.reading(store.reader(), build);
+    // Inside a write unit nothing was asked, so the next call outside of it has to.
+    reader = store.inUnit ? undefined : store.reader();
+  };
+  const isOpen = () =>
+    store?.inUnit
+      ? service !== undefined
+      : reader !== undefined && (running > 0 || Date.now() - rested < RESTING_MS);
+  return {
+    direct() {
+      if (!readyStore(ctx, now)) return undefined;
+      service ??= build();
+      return service;
+    },
+    async call(name, work) {
+      if (!isOpen()) {
+        opening ??= open().finally(() => {
+          opening = undefined;
+        });
+        await opening;
+      }
+      const [opened, target] = [store, service];
+      if (!opened || !target) throw new Error("Record state is unavailable");
+      const kept = reader ?? opened.reader();
+      const own = LONG_READS.has(name) ? opened.longReader(kept) : kept;
+      running++;
+      try {
+        const result = await opened.reading(own, () => work(target));
+        return own === kept ? result : keeping(result, (step) => opened.reading(own, step));
+      } finally {
+        running--;
+        rested = Date.now();
+      }
+    },
+  };
+}
+
+/** Lets a result that is worked out while it is read do so on the state of its call. */
+function keeping(result: unknown, on: <R>(step: () => R) => R): unknown {
+  if (typeof result !== "object" || result === null || !(Symbol.iterator in result)) return result;
+  const rows = result as Iterable<unknown>;
+  return {
+    *[Symbol.iterator]() {
+      const steps = rows[Symbol.iterator]();
+      for (let step = on(() => steps.next()); !step.done; step = on(() => steps.next()))
+        yield step.value;
+    },
+  };
 }
 
 /** Drops every loaded organization, as a process restart does. Tests only. */
