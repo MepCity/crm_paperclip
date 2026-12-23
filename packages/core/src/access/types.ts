@@ -92,6 +92,8 @@ export type AccessSnapshot = {
   profileKind: ProfileKind;
   permissions: ProfilePermissions;
   fieldAccess: ReadonlyMap<string, ReadonlyMap<string, FieldAccessMode>>;
+  /** Fields that the way of reading leaves out for everybody, administrators too (ADR 0042). */
+  withheld?: ReadonlyMap<string, ReadonlySet<string>>;
   roleId: string;
   /** module -> owner user id -> level the viewer gets on records that user owns. */
   ownerLevels: ReadonlyMap<string, ReadonlyMap<string, AccessLevel>>;
@@ -146,6 +148,8 @@ export type ClientPermissions = {
     manageJourneys: boolean;
     manageIntegrations: boolean;
     managePortals: boolean;
+    manageCompliance: boolean;
+    manageMotivator: boolean;
     manageTeamspace: boolean;
   };
   onlyListSubordinates: boolean;
