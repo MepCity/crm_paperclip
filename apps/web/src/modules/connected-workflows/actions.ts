@@ -31,14 +31,13 @@ interface Input {
   definition: ConnectedDefinition;
 }
 
-/** Every change of a connected workflow: checks the permission, does it and notes it. */
+/** Does a change of a connected workflow and notes it; `work` checks the permission first. */
 async function changed(
   orgSlug: string,
   action: AuditAction,
   work: (ctx: OrgContext) => Promise<ConnectedWorkflow>,
 ): Promise<Result<ConnectedWorkflow>> {
   return answered(orgSlug, async (ctx) => {
-    await requireActionPermission(ctx, { admin: "manageAutomation" });
     const workflow = await work(ctx);
     await note(ctx, action, workflow);
     return workflow;
@@ -49,7 +48,10 @@ export async function createConnected(
   orgSlug: string,
   input: ConnectedHead & { module: string },
 ): Promise<Result<ConnectedWorkflow>> {
-  return changed(orgSlug, "created", (ctx) => getConnectedWorkflows().create(ctx, input));
+  return changed(orgSlug, "created", async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getConnectedWorkflows().create(ctx, input);
+  });
 }
 
 export async function saveConnectedDraft(
@@ -58,9 +60,10 @@ export async function saveConnectedDraft(
   revision: number,
   input: Input,
 ): Promise<Result<ConnectedWorkflow>> {
-  return changed(orgSlug, "updated", (ctx) =>
-    getConnectedWorkflows().saveDraft(ctx, id, revision, input),
-  );
+  return changed(orgSlug, "updated", async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getConnectedWorkflows().saveDraft(ctx, id, revision, input);
+  });
 }
 
 export async function publishConnected(
@@ -69,9 +72,10 @@ export async function publishConnected(
   revision: number,
   input: Input,
 ): Promise<Result<ConnectedWorkflow>> {
-  return changed(orgSlug, "published", (ctx) =>
-    getConnectedWorkflows().publish(ctx, id, revision, input),
-  );
+  return changed(orgSlug, "published", async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getConnectedWorkflows().publish(ctx, id, revision, input);
+  });
 }
 
 export async function discardConnectedDraft(
@@ -79,9 +83,10 @@ export async function discardConnectedDraft(
   id: string,
   revision: number,
 ): Promise<Result<ConnectedWorkflow>> {
-  return changed(orgSlug, "updated", (ctx) =>
-    getConnectedWorkflows().discardDraft(ctx, id, revision),
-  );
+  return changed(orgSlug, "updated", async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getConnectedWorkflows().discardDraft(ctx, id, revision);
+  });
 }
 
 export async function setConnectedActive(
@@ -89,16 +94,20 @@ export async function setConnectedActive(
   id: string,
   active: boolean,
 ): Promise<Result<ConnectedWorkflow>> {
-  return changed(orgSlug, active ? "activated" : "deactivated", (ctx) =>
-    getConnectedWorkflows().setActive(ctx, id, active),
-  );
+  return changed(orgSlug, active ? "activated" : "deactivated", async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getConnectedWorkflows().setActive(ctx, id, active);
+  });
 }
 
 export async function deleteConnected(
   orgSlug: string,
   id: string,
 ): Promise<Result<ConnectedWorkflow>> {
-  return changed(orgSlug, "deleted", (ctx) => getConnectedWorkflows().remove(ctx, id));
+  return changed(orgSlug, "deleted", async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getConnectedWorkflows().remove(ctx, id);
+  });
 }
 
 export async function loadConnectedRuns(
