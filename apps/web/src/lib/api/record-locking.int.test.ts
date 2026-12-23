@@ -195,6 +195,8 @@ describe("record locking over HTTP", () => {
     const send = (record: unknown) =>
       call(SEND as Handler, locker, "POST", "/crm/v2.2/mail/messages", { body: { record } });
     expect(JSON.stringify((await send({ module: "Leads", id })).body)).toContain("locked");
+    // Not even whether it is locked is told about a record nobody of this organization has.
+    expect((await send({ module: "Leads", id: "404404" })).status).toBe(404);
     const free = await lead(locker.user.id);
     // Past the lock, the missing account is what stops it.
     expect(JSON.stringify((await send({ module: "Leads", id: free })).body)).toContain("connected");

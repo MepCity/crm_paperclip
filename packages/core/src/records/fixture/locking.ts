@@ -593,6 +593,7 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
     async assertAllowed(module, id, action: LockAction) {
       await deps.access();
       const record = deps.record(module, id);
+      await deps.assertLevel(module, id, "read");
       if (record.fields[LOCK_FIELD] !== true) return;
       const config = state.locking.get(module);
       // Locks from before the configuration never stopped anything but writes.

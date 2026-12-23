@@ -101,6 +101,11 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
     POST: { ...lead, body: () => transition },
     PUT: { ...lead, body: () => transition },
   },
+  "v2.2/[module]/[recordId]/locking_information": { GET: lead },
+  "v2.2/[module]/[recordId]/actions/lock": {
+    POST: { ...lead, body: () => ({ reason: "Probe" }) },
+  },
+  "v2.2/[module]/[recordId]/actions/unlock": { POST: lead },
   "v2.2/[module]/[recordId]/price_books": {
     GET: { params: (t) => ({ module: "Products", recordId: t.product }) },
   },
