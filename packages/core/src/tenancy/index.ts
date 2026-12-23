@@ -3,6 +3,14 @@ import { schema } from "@crm/db";
 import { and, eq, gt, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { buildAccessSnapshot } from "../access/evaluate";
+import {
+  assertInvitationHolds,
+  assertNotOwnAccess,
+  assertPersonWithin,
+  assertRoleWithin,
+  loadAccessState,
+  withinOwnRights,
+} from "../access/rank";
 import { bumpAccessVersion, rootRoleId, systemProfileId } from "../access/seed";
 import { loadAccessData } from "../access/store";
 import { requireUser, type SessionUser } from "../auth";
@@ -16,6 +24,7 @@ import {
   ValidationError,
 } from "../errors";
 import { isValidTimeZone } from "../format";
+import { assertEntry } from "../security/entry";
 import { insertOrganization } from "./create-organization";
 import { personalFormatOf } from "./personal-settings";
 import type {
@@ -161,8 +170,11 @@ export async function listOrganizationsForUser(
 export async function requireOrgContext(headers: Headers, orgSlug: string): Promise<OrgContext> {
   const user = await requireUser(headers);
   if (!slugInput.safeParse(orgSlug).success) throw missingOrg();
-  const ctx = await contextOf(eq(schema.organizations.slug, orgSlug), user.id);
-  if (!ctx) throw missingOrg();
+  const found = await findContext(eq(schema.organizations.slug, orgSlug), user.id);
+  if (!found) throw missingOrg();
+  const { ctx, secured } = found;
+  if (secured)
+    await assertEntry({ id: ctx.orgId, accessVersion: ctx.accessVersion ?? 0 }, user, headers);
   return ctx;
 }
 
@@ -171,10 +183,13 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
  * later. Null once they are no longer a member.
  */
 export async function memberContext(orgId: string, userId: string): Promise<OrgContext | null> {
-  return contextOf(eq(schema.organizations.id, orgId), userId);
+  return (await findContext(eq(schema.organizations.id, orgId), userId))?.ctx ?? null;
 }
 
-async function contextOf(organization: SQL, userId: string): Promise<OrgContext | null> {
+async function findContext(
+  organization: SQL,
+  userId: string,
+): Promise<{ ctx: OrgContext; secured: boolean } | null> {
   const [row] = await getDb()
     .select({
       org: schema.organizations,
@@ -194,7 +209,7 @@ async function contextOf(organization: SQL, userId: string): Promise<OrgContext 
     )
     .where(and(organization, eq(schema.memberships.userId, userId)));
   if (!row) return null;
-  return {
+  const ctx: OrgContext = {
     orgId: row.org.id,
     orgSlug: row.org.slug,
     orgName: row.org.name,
@@ -206,6 +221,7 @@ async function contextOf(organization: SQL, userId: string): Promise<OrgContext 
     orgTimeZone: row.org.timeZone,
     format: personalFormatOf(row),
   };
+  return { ctx, secured: row.org.securityRules };
 }
 
 const timeZoneInput = z.object({
@@ -593,7 +609,10 @@ async function preserveAdmin(tx: Transaction, ctx: OrgContext, targetRole: strin
     .where(
       and(eq(schema.memberships.organizationId, ctx.orgId), eq(schema.memberships.role, "admin")),
     );
-  if ((count?.total ?? 0) <= 1) throw new ConflictError("An organization must have an admin.");
+  if ((count?.total ?? 0) <= 1)
+    throw new ConflictError(
+      errorText("lastAdministrator", "An organization must have an Administrator."),
+    );
 }
 
 // The organization owner (ADR 0017 §2) always keeps the Administrator profile and cannot be removed.
@@ -626,37 +645,43 @@ export async function changeMemberRole(
         ),
       );
     if (!target) throw new NotFoundError();
-    if (target.role === "admin" && values.role !== "admin") {
-      await assertNotOwner(tx, ctx, values.userId);
-      await preserveAdmin(tx, ctx, target.role);
-    }
-    await tx
-      .update(schema.memberships)
-      .set({ role: values.role })
-      .where(
-        and(
-          eq(schema.memberships.organizationId, ctx.orgId),
-          eq(schema.memberships.userId, values.userId),
-        ),
-      );
-    // Keep the compatibility column and the access profile in step (ADR 0017 §2), only when
-    // the admin/member side changes; a custom profile must survive member -> member.
-    if ((target.role === "admin") !== (values.role === "admin"))
+    await withinOwnRights(tx, ctx, async (actor, state) => {
+      if (target.role !== values.role) {
+        assertNotOwnAccess(actor, values.userId);
+        assertPersonWithin(actor, state, values.userId);
+      }
+      if (target.role === "admin" && values.role !== "admin") {
+        await assertNotOwner(tx, ctx, values.userId);
+        await preserveAdmin(tx, ctx, target.role);
+      }
       await tx
-        .update(schema.memberAccess)
-        .set({
-          profileId: await systemProfileId(
-            tx,
-            ctx.orgId,
-            values.role === "admin" ? "administrator" : "standard",
-          ),
-        })
+        .update(schema.memberships)
+        .set({ role: values.role })
         .where(
           and(
-            eq(schema.memberAccess.organizationId, ctx.orgId),
-            eq(schema.memberAccess.userId, values.userId),
+            eq(schema.memberships.organizationId, ctx.orgId),
+            eq(schema.memberships.userId, values.userId),
           ),
         );
+      // Keep the compatibility column and the access profile in step (ADR 0017 §2), only when
+      // the admin/member side changes; a custom profile must survive member -> member.
+      if ((target.role === "admin") !== (values.role === "admin"))
+        await tx
+          .update(schema.memberAccess)
+          .set({
+            profileId: await systemProfileId(
+              tx,
+              ctx.orgId,
+              values.role === "admin" ? "administrator" : "standard",
+            ),
+          })
+          .where(
+            and(
+              eq(schema.memberAccess.organizationId, ctx.orgId),
+              eq(schema.memberAccess.userId, values.userId),
+            ),
+          );
+    });
     await bumpAccessVersion(tx, ctx.orgId);
   });
 }
@@ -677,6 +702,9 @@ export async function removeMember(ctx: OrgContext, input: { userId: string }): 
       );
     if (!target) throw new NotFoundError();
     await assertNotOwner(tx, ctx, values.userId);
+    await withinOwnRights(tx, ctx, async (actor, state) => {
+      if (values.userId !== ctx.userId) assertPersonWithin(actor, state, values.userId);
+    });
     await preserveAdmin(tx, ctx, target.role);
     await bumpAccessVersion(tx, ctx.orgId);
     await tx
@@ -748,59 +776,64 @@ export async function createInvitation(
         and(eq(schema.memberships.organizationId, ctx.orgId), eq(schema.users.email, values.email)),
       );
     if (member) throw new ValidationError({ email: ["This email is already a member."] });
-    const now = new Date();
-    await tx
-      .update(schema.invitations)
-      .set({ revokedAt: now })
-      .where(
-        and(
-          eq(schema.invitations.organizationId, ctx.orgId),
-          eq(schema.invitations.email, values.email),
-          pending(now),
-        ),
-      );
-    let legacyRole: OrgRole = values.role;
-    if (values.profileId) {
-      const [profile] = await tx
-        .select({ kind: schema.accessProfiles.kind })
-        .from(schema.accessProfiles)
+    return withinOwnRights(tx, ctx, async (actor, state) => {
+      const now = new Date();
+      await tx
+        .update(schema.invitations)
+        .set({ revokedAt: now })
         .where(
           and(
-            eq(schema.accessProfiles.organizationId, ctx.orgId),
-            eq(schema.accessProfiles.id, values.profileId),
+            eq(schema.invitations.organizationId, ctx.orgId),
+            eq(schema.invitations.email, values.email),
+            pending(now),
           ),
         );
-      if (!profile) throw new ValidationError({ profileId: ["Choose an existing profile."] });
-      legacyRole = profile.kind === "administrator" ? "admin" : "member";
-    }
-    if (values.roleId) {
-      const [role] = await tx
-        .select({ id: schema.accessRoles.id })
-        .from(schema.accessRoles)
-        .where(
-          and(
-            eq(schema.accessRoles.organizationId, ctx.orgId),
-            eq(schema.accessRoles.id, values.roleId),
-          ),
-        );
-      if (!role) throw new ValidationError({ roleId: ["Choose an existing role."] });
-    }
-    const { token, hash } = createInvitationToken();
-    const [row] = await tx
-      .insert(schema.invitations)
-      .values({
-        organizationId: ctx.orgId,
-        email: values.email,
-        role: legacyRole,
-        profileId: values.profileId ?? null,
-        roleId: values.roleId ?? null,
-        tokenHash: hash,
-        expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-        invitedBy: ctx.userId,
-      })
-      .returning(invitationColumns);
-    if (!row) throw new Error("Invitation insert returned no row");
-    return { invitation: toInvitation(row), token };
+      let legacyRole: OrgRole = values.role;
+      if (values.profileId) {
+        const [profile] = await tx
+          .select({ kind: schema.accessProfiles.kind })
+          .from(schema.accessProfiles)
+          .where(
+            and(
+              eq(schema.accessProfiles.organizationId, ctx.orgId),
+              eq(schema.accessProfiles.id, values.profileId),
+            ),
+          );
+        if (!profile) throw new ValidationError({ profileId: ["Choose an existing profile."] });
+        legacyRole = profile.kind === "administrator" ? "admin" : "member";
+      }
+      if (values.roleId) {
+        const [role] = await tx
+          .select({ id: schema.accessRoles.id })
+          .from(schema.accessRoles)
+          .where(
+            and(
+              eq(schema.accessRoles.organizationId, ctx.orgId),
+              eq(schema.accessRoles.id, values.roleId),
+            ),
+          );
+        if (!role) throw new ValidationError({ roleId: ["Choose an existing role."] });
+      }
+      // Without a choice the person joins the top role, which only administrators may fill.
+      const roleId = values.roleId ?? (actor.administrator ? null : actor.snapshot.roleId);
+      if (roleId) assertRoleWithin(actor, state.roles, roleId);
+      const { token, hash } = createInvitationToken();
+      const [row] = await tx
+        .insert(schema.invitations)
+        .values({
+          organizationId: ctx.orgId,
+          email: values.email,
+          role: legacyRole,
+          profileId: values.profileId ?? null,
+          roleId,
+          tokenHash: hash,
+          expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+          invitedBy: ctx.userId,
+        })
+        .returning(invitationColumns);
+      if (!row) throw new Error("Invitation insert returned no row");
+      return { invitation: toInvitation(row), token };
+    });
   });
 }
 
@@ -915,6 +948,7 @@ export async function acceptInvitation(
         ),
       );
     if (existing) throw new ConflictError("You are already a member.");
+    assertInvitationHolds(await loadAccessState(tx, ctx.orgId), invitation);
     const profileId =
       invitation.profileId ??
       (await systemProfileId(

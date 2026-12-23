@@ -5,6 +5,7 @@ export * from "./context";
 export * from "./evaluate";
 export * from "./groups";
 export { profileChoices } from "./made-modules";
+export { type GrantableAccess, invitedPerson } from "./rank";
 export * from "./seed";
 export * from "./store";
 export * from "./types";
