@@ -132,8 +132,11 @@ function schemaProblems(issues: readonly z.core.$ZodIssue[]): Problems {
   return problems;
 }
 
-/** Runs that this process is working on, by rule id. */
-const running = new Set<string>();
+const runningKey = Symbol.for("mepcity.records.scoring.running");
+const shared = globalThis as typeof globalThis & { [runningKey]?: Set<string> };
+shared[runningKey] ??= new Set();
+/** Runs that this process is working on, by rule id; its module copies share them. */
+const running = shared[runningKey];
 const pause = () => new Promise<void>((resolve) => setImmediate(resolve));
 /** Ids are whole numbers, so shorter ones come first. */
 const inIdOrder = (a: string, b: string) => a.length - b.length || (a < b ? -1 : Number(a > b));

@@ -3632,7 +3632,8 @@ export function createFixtureRecordService(
           }
           fields[bundle.displayNameField] = bundle.fullName(fields);
           const updated = { id, fields };
-          if (options?.assignment) placeOwner(module, updated, options.assignment, members);
+          if (options?.assignment && fields.Owner !== record.fields.Owner)
+            placeOwner(module, updated, options.assignment, members);
           assertRules(module, updated, record);
           if (!options?.webformSubmission) assertLayoutRules(module, updated, record, writer);
           const moduleState = moduleStore(module);

@@ -125,6 +125,9 @@ export interface ThresholdUserStats extends AssignmentPermit {
   userId: string;
 }
 
+/** What the chooser of an owner knows; the writer adds where the choice counts. */
+export type ChosenOwner = Pick<RuleAssignment, "ruleId" | "calendar">;
+
 /** Why a write names an owner: an assignment rule chose the person, not the writer. */
 export interface RuleAssignment {
   ruleId: string;

@@ -1,15 +1,17 @@
 import { sql } from "drizzle-orm";
 import { isUuid, rowsOf } from "../approvals/shared";
-import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import type { FieldDefinition, FieldValue } from "../records/contract";
 import { matches } from "../records/fixture/query";
-import { automationTx } from "./database";
+import type { ChosenOwner } from "../records/thresholds";
+import { automationTx, calendarOf } from "./database";
 import { criteriaTree } from "./model";
 import { expandPeople } from "./people";
 import { assignmentRow } from "./rows";
 
 export interface AssignmentPick {
   userId: string;
+  /** For the write, so that the assignment thresholds of the module hold for it. */
+  chosen: ChosenOwner;
   /** Gives the turn back when the record could not be saved. */
   release(): Promise<void>;
 }
@@ -43,13 +45,13 @@ export async function pickOwner(
     const byName = new Map(input.definitions.map((field) => [field.apiName, field]));
     const record = { id: "", fields: { ...input.fields } };
     const [organization] = rowsOf(
-      await tx.execute(sql`SELECT time_zone FROM organizations WHERE id = ${orgId}`),
+      await tx.execute(
+        sql`SELECT time_zone, business_hours FROM organizations WHERE id = ${orgId}`,
+      ),
     );
-    const runtime = {
-      userId: input.userId,
-      now: input.now,
-      timeZone: String(organization?.time_zone ?? DEFAULT_ORGANIZATION_TIME_ZONE),
-    };
+    const calendar = calendarOf(organization);
+    const chosen = { ruleId: rule.id, calendar };
+    const runtime = { userId: input.userId, now: input.now, timeZone: calendar.timeZone };
     const entry = rule.entries.find(({ criteria }) => {
       const tree = criteriaTree(criteria);
       return !tree || matches(record, tree, runtime, byName);
@@ -59,7 +61,7 @@ export async function pickOwner(
       const [fallback] = rule.defaultOwnerId
         ? await expandPeople(tx, orgId, [{ kind: "user", id: rule.defaultOwnerId }])
         : [];
-      return fallback ? { userId: fallback, release: async () => {} } : null;
+      return fallback ? { userId: fallback, chosen, release: async () => {} } : null;
     }
     const turn = sql`organization_id = ${orgId} AND rule_id = ${rule.id} AND entry_id = ${entry.id}`;
     await tx.execute(sql`INSERT INTO assignment_turns (organization_id, rule_id, entry_id)
@@ -71,6 +73,7 @@ export async function pickOwner(
     await tx.execute(sql`UPDATE assignment_turns SET last_user_id = ${userId} WHERE ${turn}`);
     return {
       userId,
+      chosen,
       release: () =>
         automationTx(orgId, async (inner) => {
           await inner.execute(sql`UPDATE assignment_turns SET last_user_id = ${last}
