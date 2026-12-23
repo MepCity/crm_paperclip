@@ -549,6 +549,10 @@ describe("operation routes", () => {
           operations.pendingAppointments,
           operations.retireService,
           operations.deduplicate,
+          // Only documents with lines have these; tested with the routes of their rules.
+          operations.previewLines,
+          operations.guidedFlows,
+          operations.guidedProducts,
           operations.create,
           operations.update,
           operations.delete,
