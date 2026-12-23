@@ -1,7 +1,15 @@
 "use client";
 
 import { isAppError, ValidationError } from "@crm/core/errors";
-import type { FieldDefinition, FieldValue, ModuleApiName, RecordId } from "@crm/core/records";
+import type {
+  FieldDefinition,
+  FieldValue,
+  ModuleApiName,
+  ModuleMetadata,
+  RecordData,
+  RecordId,
+} from "@crm/core/records";
+import { offeredField } from "@crm/core/records/field-dependencies";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FieldInput, type OwnerOption } from "@/components/records/form/field-input";
 import { normalizeFormValue } from "@/components/records/form/form-model";
@@ -23,6 +31,9 @@ export interface MassUpdateDialogProps {
   module: ModuleApiName;
   recordIds: readonly RecordId[];
   fields: readonly FieldDefinition[];
+  /** The chosen records as the list shows them; a dependent field offers what fits all of them. */
+  records?: readonly Pick<RecordData, "fields">[];
+  dependencies?: ModuleMetadata["fieldDependencies"] | undefined;
   users?: readonly OwnerOption[];
   onSuccess: () => void;
 }
@@ -39,6 +50,8 @@ export function MassUpdateDialog({
   module,
   recordIds,
   fields,
+  records = [],
+  dependencies,
   users = [],
   onSuccess,
 }: MassUpdateDialogProps) {
@@ -53,10 +66,14 @@ export function MassUpdateDialog({
   const [generalError, setGeneralError] = useState<string | null>(null);
   const massUpdate = useMassUpdate(module);
 
-  const selectedField = useMemo(
-    () => fields.find((field) => field.apiName === selectedApiName) ?? null,
-    [fields, selectedApiName],
-  );
+  const selectedField = useMemo(() => {
+    const field = fields.find((item) => item.apiName === selectedApiName);
+    const parent = dependencies?.find(({ child }) => child === selectedApiName)?.parent;
+    if (!field || !parent) return field ?? null;
+    return records
+      .filter((record) => Object.hasOwn(record.fields, parent))
+      .reduce((offered, record) => offeredField(dependencies, offered, record.fields), field);
+  }, [fields, selectedApiName, records, dependencies]);
 
   useEffect(() => {
     if (!isOpen) return;
