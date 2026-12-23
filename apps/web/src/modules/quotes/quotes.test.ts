@@ -44,6 +44,8 @@ test("list config", () => {
   // The reference Quotes list menu has no mass transfer, delete or update.
   expect(quotesListPageConfig.inventory?.actions.map((action) => action.id)).toEqual([
     "tags",
+    "drafts",
+    "client-script",
     "export",
     "print",
   ]);
