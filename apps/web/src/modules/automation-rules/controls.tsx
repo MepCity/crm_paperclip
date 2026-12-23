@@ -120,6 +120,9 @@ const PROBLEMS = [
   "deleted_record",
   "before_trigger",
   "assignment_rule",
+  "function",
+  "function_admin",
+  "function_arguments",
 ] as const;
 
 export function Problem({ result }: { result: RuleResult<unknown> | null }) {

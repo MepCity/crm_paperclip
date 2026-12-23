@@ -348,6 +348,7 @@ export function TransitionPanel({
             actions={transition.after}
             choices={choices}
             deleting={false}
+            functions={false}
             onChange={(after) => onChange({ ...transition, after })}
           />
         </TabPanel>

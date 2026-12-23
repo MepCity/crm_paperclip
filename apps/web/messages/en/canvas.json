@@ -1,0 +1,483 @@
+{
+  "title": "Canvas",
+  "intro": "Design how a record page and a list look, without code. Everybody keeps exactly the rights they have: a design only decides where something is shown.",
+  "tabs": {
+    "detail": "Record page",
+    "list": "Lists",
+    "rules": "Rules",
+    "home": "Home",
+    "form": "Forms",
+    "print": "Print",
+    "templates": "Templates"
+  },
+  "later": {
+    "home": "Designing the home page is not available yet. The home page can be arranged with its own settings.",
+    "form": "Designing create and edit forms is not available yet. Their fields are arranged under Modules and Fields.",
+    "print": "Designing print pages is not available yet. Records are printed with the standard print page.",
+    "templates": "A library of saved templates is not available yet. A new design starts from the ready-made ones, and any design can be copied or exported.",
+    "mobile": "A design for the mobile app is not available yet."
+  },
+  "kinds": {
+    "detail": "Record page"
+  },
+  "styles": {
+    "custom": "Custom list",
+    "tile": "Tiles",
+    "table": "Table"
+  },
+  "readyNames": {
+    "custom": "Custom list (ready-made)",
+    "tile": "Tiles (ready-made)",
+    "table": "Table (ready-made)"
+  },
+  "list": {
+    "name": "Name",
+    "module": "Module",
+    "layout": "Layout",
+    "standardLayout": "Standard",
+    "profiles": "Profiles",
+    "nobody": "Not assigned",
+    "modified": "Last changed",
+    "readyMade": "Ready-made",
+    "enabled": "On",
+    "enable": "{name} is on",
+    "actions": "Actions",
+    "actionsOf": "Actions for {name}",
+    "create": "New design",
+    "search": "Search designs",
+    "allModules": "All modules",
+    "rename": "Rename",
+    "copy": "Copy",
+    "copyName": "{name} copy",
+    "export": "Export",
+    "orphaned": "Its module or layout no longer exists.",
+    "counts": "{parts, plural, one {# part} other {# parts}}, {rules, plural, one {# rule} other {# rules}}",
+    "device": "Device",
+    "web": "Browser",
+    "mobile": "Mobile"
+  },
+  "empty": {
+    "detail": {
+      "title": "No record page design yet",
+      "text": "Start from a ready-made design or a blank page, then choose which profiles see it. The standard page always stays available."
+    },
+    "list": {
+      "title": "No list design",
+      "text": "A list design can be chosen from the presentation menu of the module's list."
+    }
+  },
+  "create": {
+    "detail": "New record page design",
+    "list": "New list design",
+    "type": "Type",
+    "next": "Next",
+    "explain": {
+      "custom": "Each record is a row you arrange freely.",
+      "tile": "Each record is a card, side by side.",
+      "table": "Columns that can hold several fields."
+    }
+  },
+  "gallery": {
+    "title": "Choose a starting point",
+    "hint": "Everything can be changed afterwards. Nothing is stored until you save.",
+    "use": "Use this",
+    "useOf": "Use {name}"
+  },
+  "ready": {
+    "names": {
+      "side": "Side summary",
+      "cover": "Cover and tabs",
+      "numbers": "Key figures",
+      "compact": "Compact",
+      "plain": "Ready-made",
+      "accent": "Accent",
+      "blank": "Blank"
+    },
+    "about": {
+      "side": "The most important fields stay at the side, details and related lists next to them.",
+      "cover": "A coloured heading with buttons; details, related lists and timeline in tabs.",
+      "numbers": "Four values at a glance above the details.",
+      "compact": "As many fields as possible on one screen.",
+      "plain": "Name, contact details and owner in a clear order.",
+      "accent": "The same with a coloured edge and background.",
+      "blank": "An empty sheet."
+    },
+    "texts": {
+      "details": "Details",
+      "related": "Related lists",
+      "timeline": "Timeline",
+      "feeds": "Feeds"
+    }
+  },
+  "fresh": {
+    "section": "New section",
+    "tab": "New tab",
+    "column": "New column",
+    "text": "Text"
+  },
+  "parts": {
+    "section": "Section",
+    "box": "Box",
+    "row": "Row",
+    "stack": "Stack",
+    "grid": "Grid",
+    "table": "Table",
+    "tabs": "Tabs",
+    "tab": "Tab",
+    "column": "Column",
+    "field": "Field",
+    "text": "Text",
+    "icon": "Icon",
+    "image": "Picture",
+    "line": "Line",
+    "button": "Button",
+    "related": "Related list",
+    "block": "Page piece",
+    "sealed": "Not visible to you"
+  },
+  "blocks": {
+    "title": "Record name",
+    "status": "Status bar",
+    "card": "Business card",
+    "tags": "Tags",
+    "timeline": "Timeline",
+    "feeds": "Feeds",
+    "scores": "Scores by rule",
+    "lines": "Line items"
+  },
+  "editor": {
+    "loading": "Opening the designer",
+    "sheet": "Design sheet",
+    "empty": "Drag fields and components here",
+    "undo": "Undo",
+    "redo": "Redo",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Reset zoom",
+    "preview": "Preview",
+    "previewWidth": "Width of the preview",
+    "name": "Name of the design",
+    "needsName": "Give the design a name.",
+    "saved": "Design saved",
+    "panels": "Panels",
+    "data": "Data",
+    "components": "Components",
+    "layers": "Layers",
+    "rules": "Rules",
+    "inspector": "Settings of the chosen part",
+    "properties": "Properties",
+    "style": "Style",
+    "search": "Search fields",
+    "show": "Show",
+    "filter": {
+      "all": "All",
+      "used": "Used",
+      "unused": "Unused"
+    },
+    "used": "used",
+    "nothingFound": "Nothing found",
+    "noLayers": "The sheet is empty.",
+    "otherFields": "Other fields",
+    "pagePieces": "Page pieces",
+    "relatedLists": "Related lists",
+    "buttons": "Buttons",
+    "sampleName": "Sample record",
+    "goneField": "This field no longer exists",
+    "goneList": "This related list no longer exists",
+    "goneBlock": "Not part of this module's page",
+    "goneButton": "This button no longer exists",
+    "sealed": "Not visible to you",
+    "sealedHint": "This part shows something you may not see, or something that no longer exists. You can move or remove it; it is kept when you save.",
+    "pageSettings": "Page",
+    "rowSettings": "Each record",
+    "pageHint": "Choose a part on the sheet to change it. These settings are for the sheet itself.",
+    "buttonHint": "The button appears only for people who may do this.",
+    "hiddenHint": "Shown only when a rule shows it.",
+    "inTurkish": "{name} in Turkish",
+    "inEnglish": "{name} in English",
+    "help": "Arrow keys choose a part, Alt with an arrow key moves it, Delete removes it. Ctrl or Command with Z undoes, with D duplicates, with C and V copies and pastes, with S saves."
+  },
+  "widths": {
+    "full": "Full width",
+    "tablet": "Tablet width",
+    "split": "Split view"
+  },
+  "said": {
+    "added": "{name} added",
+    "placed": "{name} placed",
+    "refused": "{name} cannot go there",
+    "pasted": "{name} pasted",
+    "removed": "{name} removed",
+    "moved": "{name} moved",
+    "edge": "{name} cannot go further",
+    "chosen": "{name} chosen"
+  },
+  "contrast": {
+    "weak": "{spot} is hard to read here: contrast {ratio} to 1.",
+    "count": "{count, plural, one {# text is hard to read} other {# texts are hard to read}}",
+    "text": "The text",
+    "label": "The label",
+    "value": "The value",
+    "title": "The title"
+  },
+  "props": {
+    "title": "Title",
+    "collapsible": "Can be collapsed",
+    "gap": "Gap",
+    "direction": "Direction",
+    "align": "Alignment",
+    "justify": "Distribution",
+    "wrap": "Wrap when narrow",
+    "columns": "Columns",
+    "sticky": "Stays when scrolling sideways",
+    "field": "Field",
+    "label": "Label",
+    "caption": "Own caption",
+    "icon": "Icon",
+    "text": "Text",
+    "image": "Picture of",
+    "round": "Round",
+    "size": "Size",
+    "thickness": "Thickness",
+    "action": "Does",
+    "look": "Look",
+    "more": "More",
+    "name": "Name in the layers",
+    "hidden": "Hidden at first",
+    "layout": "Layout",
+    "tileWidth": "Width of a tile",
+    "maxWidth": "Greatest width",
+    "fullWidth": "Full",
+    "hover": "Under the pointer"
+  },
+  "directions": {
+    "row": "Side by side",
+    "column": "One below another",
+    "horizontal": "Horizontal",
+    "vertical": "Vertical"
+  },
+  "aligns": {
+    "start": "Start",
+    "center": "Centre",
+    "end": "End",
+    "stretch": "Stretch",
+    "between": "Spread out",
+    "left": "Left",
+    "right": "Right"
+  },
+  "labels": {
+    "left": "Left",
+    "top": "Above",
+    "right": "Right",
+    "bottom": "Below",
+    "none": "No label"
+  },
+  "images": {
+    "record": "Record",
+    "owner": "Owner"
+  },
+  "looks": {
+    "primary": "Filled",
+    "secondary": "Outlined",
+    "link": "Text only"
+  },
+  "spots": {
+    "style": "Whole part",
+    "labelStyle": "Label",
+    "valueStyle": "Value",
+    "titleStyle": "Title"
+  },
+  "style": {
+    "of": "Style of",
+    "none": "None",
+    "pick": "{name}: pick",
+    "digits": "{name}: six digits",
+    "clear": "{name}: remove",
+    "text": "Text",
+    "fontSize": "Size",
+    "weight": "Weight",
+    "look": "Look",
+    "italic": "Italic",
+    "underline": "Underlined",
+    "strike": "Struck through",
+    "align": "Alignment",
+    "letterCase": "Letters",
+    "lineHeight": "Line height",
+    "color": "Colour",
+    "fill": "Fill",
+    "background": "Background",
+    "gradient": "Colour gradient",
+    "from": "From",
+    "to": "To",
+    "angle": "Angle",
+    "border": "Border and corners",
+    "side": "Border",
+    "borderWidth": "Border width",
+    "line": "Line",
+    "borderColor": "Border colour",
+    "radius": "Rounded corners",
+    "shadow": "Shadow",
+    "space": "Space and size",
+    "padding": "Space inside",
+    "margin": "Space outside",
+    "width": "Width",
+    "unit": "Unit",
+    "minHeight": "Least height"
+  },
+  "weights": {
+    "auto": "Automatic",
+    "w400": "Regular",
+    "w500": "Medium",
+    "w600": "Semibold",
+    "w700": "Bold"
+  },
+  "cases": {
+    "none": "As typed",
+    "upper": "CAPITALS",
+    "lower": "small letters"
+  },
+  "sides": {
+    "none": "None",
+    "all": "All sides",
+    "top": "Top",
+    "right": "Right",
+    "bottom": "Bottom",
+    "left": "Left"
+  },
+  "lines": {
+    "solid": "Solid",
+    "dashed": "Dashed",
+    "dotted": "Dotted"
+  },
+  "shadows": {
+    "none": "None",
+    "small": "Small",
+    "medium": "Medium",
+    "large": "Large"
+  },
+  "icons": {
+    "phone": "Phone",
+    "mail": "Mail",
+    "globe": "Globe",
+    "user": "Person",
+    "users": "People",
+    "building": "Building",
+    "briefcase": "Briefcase",
+    "calendar": "Calendar",
+    "clock": "Clock",
+    "tag": "Tag",
+    "star": "Star",
+    "check": "Tick",
+    "alert": "Warning",
+    "info": "Information",
+    "money": "Money",
+    "target": "Target",
+    "pin": "Place",
+    "file": "File",
+    "folder": "Folder",
+    "flag": "Flag",
+    "heart": "Heart",
+    "chart": "Chart",
+    "home": "House",
+    "cart": "Basket",
+    "package": "Parcel",
+    "handshake": "Handshake",
+    "message": "Message",
+    "sparkles": "Sparkles"
+  },
+  "rules": {
+    "title": "Rule",
+    "hint": "A rule shows, hides or restyles parts depending on what a record holds.",
+    "add": "New rule",
+    "sealed": "A rule about something you may not see",
+    "activeOf": "{name} is active",
+    "remove": "Remove rule {name}",
+    "partCount": "{count, plural, one {# part} other {# parts}}",
+    "name": "Name of the rule",
+    "when": "When",
+    "then": "Then",
+    "parts": "Parts",
+    "active": "Active",
+    "apply": "Apply",
+    "effects": {
+      "show": "Show",
+      "hide": "Hide",
+      "style": "Change style"
+    },
+    "explain": {
+      "show": "These parts are hidden unless a rule shows them.",
+      "hide": "These parts are hidden while the condition holds. Hiding wins over showing.",
+      "style": "These parts get the style below while the condition holds."
+    },
+    "needsName": "Give the rule a name.",
+    "needsCondition": "Complete the condition.",
+    "needsParts": "Choose at least one part.",
+    "needsStyle": "Choose at least one style.",
+    "overview": "Rules belong to a design and are changed in its editor. This is an overview of all of them.",
+    "design": "Design",
+    "fields": "Depends on",
+    "status": "Status",
+    "on": "Active",
+    "off": "Not active",
+    "none": "No design has a rule yet."
+  },
+  "assign": {
+    "title": "Assign to profiles",
+    "hint": "Choose what each profile sees on the record page. Everybody can switch to the standard page.",
+    "profile": "Profile",
+    "design": "Page",
+    "for": "Page for {profile}",
+    "standard": "Standard page",
+    "none": "Create a record page design first."
+  },
+  "versions": {
+    "title": "Version history",
+    "hint": "The 50 newest versions are kept.",
+    "number": "Version {number}",
+    "current": "Current",
+    "restore": "Restore",
+    "bring": "Bring into the editor"
+  },
+  "stale": {
+    "title": "Somebody else saved this design",
+    "message": "{who} saved it on {when}, after you had opened it. Your work is still here. Choose what happens to it.",
+    "somebody": "Somebody",
+    "copy": "Keep mine as a design of its own",
+    "copyName": "{name} (mine)",
+    "saveCopy": "Save as a copy",
+    "openHint": "Open their version. Undo brings yours back.",
+    "open": "Open theirs",
+    "overHint": "Save mine over theirs. Theirs stays in the version history.",
+    "over": "Save over it",
+    "back": "Back to my work"
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "message": "The changes since the last save will be lost.",
+    "confirm": "Leave",
+    "stay": "Stay"
+  },
+  "remove": {
+    "title": "Delete {name}?",
+    "message": "The design and its versions are deleted. This cannot be undone.",
+    "inUse": "Profiles see this design now; they get the standard page again. The design and its versions are deleted. This cannot be undone."
+  },
+  "import": {
+    "title": "Import",
+    "file": "Design file",
+    "notOne": "This is not a design file.",
+    "otherKind": "This file holds the other kind of design. Import it on the other tab.",
+    "noModule": "The module of this design does not exist here.",
+    "dropped": "{count, plural, one {# part was left out because its field does not exist here.} other {# parts were left out because their fields do not exist here.}}"
+  },
+  "page": {
+    "standard": "Standard page",
+    "designed": "Designed page"
+  },
+  "menu": {
+    "title": "Designed lists",
+    "empty": "No list design is switched on for this module.",
+    "manage": "Manage designs",
+    "gone": "This list design is no longer available."
+  }
+}

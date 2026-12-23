@@ -52,6 +52,8 @@ import {
 import type { AppliedFilter } from "@/lib/records/filter-operators";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
+import { CanvasListView } from "@/modules/canvas/list/canvas-list-view";
+import { ListCanvasContext, useListCanvas } from "@/modules/canvas/list/use-list-canvas";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -377,6 +379,7 @@ function ModuleListScreenLoaded({
     fallback: config.defaultPresentation ?? "table",
     offered: config.presentations ?? LIST_PRESENTATIONS,
   });
+  const listCanvas = useListCanvas(orgSlug, config.module, presentation === "table");
   const openSplit = presentation === "split" ? searchParams.get(SPLIT_PARAM) : null;
   const [filterOpen, setFilterOpen] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -537,6 +540,7 @@ function ModuleListScreenLoaded({
         ...columnApiNames,
         ...(config.allDayField ? [config.allDayField] : []),
         ...(lockable ? [LOCK_FIELD] : []),
+        ...(listCanvas.active ? [config.linkField, ...listCanvas.fields] : []),
       ]),
     ];
     const base = listQueryFromSearchState(viewId, queryFields, searchState, eligibleSortFields);
@@ -555,6 +559,9 @@ function ModuleListScreenLoaded({
     config.allDayField,
     config.activityRibbon,
     lockable,
+    config.linkField,
+    listCanvas.active,
+    listCanvas.fields,
     eligibleSortFields,
     listCriteria,
     searchState,
@@ -837,17 +844,20 @@ function ModuleListScreenLoaded({
     setSelectedIds([]);
   }
 
-  function changePresentation(next: ListPresentation) {
+  function changePresentation(next: ListPresentation, canvasId = "") {
     const params = searchParamsFromListState(searchState);
     params.set("presentation", next);
     setSelectedIds([]);
     savePresentation(next);
+    listCanvas.save(canvasId);
     router.push(withSearchParams(listBasePath, params));
   }
 
+  const canvasRecordHref = (id: string) => config.paths.record(orgSlug, config.module, id);
   const appliedSort = appliedSortFromState(searchState, eligibleSortFields);
   const emptyMessage = t("records.list.emptyModule", { plural: pluralLabel });
   const initialLoading =
+    listCanvas.pending ||
     moduleQuery.isLoading ||
     (viewQuery.isLoading && !view) ||
     (listQuery !== null && list.isLoading && !list.data);
@@ -1232,6 +1242,9 @@ function ModuleListScreenLoaded({
           actions={selectionActions}
         />
       ) : (
+        <ListCanvasContext.Provider
+          value={{ ...listCanvas, choose: (id) => changePresentation("table", id ?? "") }}
+        >
         <ListToolbar
           presentations={config.presentations}
           actionsMenuWidth={config.actionsMenuWidth}
@@ -1280,6 +1293,7 @@ function ModuleListScreenLoaded({
             moreLaterModule: config.inventory && transferModule === null ? "M6" : undefined,
           }}
         />
+        </ListCanvasContext.Provider>
       )}
       {presentation === "board" ? (
         <div className="module-list-board-toolbar">{boardToolbar}</div>
@@ -1524,6 +1538,21 @@ function ModuleListScreenLoaded({
               metadata={{ ...moduleQuery.data, fields: adaptedFields }}
               columns={columnApiNames}
               selection={{ ids: selectedIds, onChange: setSelectedIds }}
+            />
+          ) : listCanvas.active && moduleQuery.data ? (
+            <CanvasListView
+              label={pluralLabel}
+              design={listCanvas.active}
+              fields={adaptedFields}
+              records={records}
+              linkField={config.linkField}
+              recordHref={canvasRecordHref}
+              selectedIds={pageSelectedIds}
+              onSelectedIdsChange={setSelectedIds}
+              ownerNames={ownerNames}
+              format={orgFormat}
+              emptyMessage={emptyMessage}
+              footer={footer}
             />
           ) : (
             <RecordTable

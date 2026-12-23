@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useLaterModuleReason } from "@/components/ui/later-module";
@@ -15,15 +15,16 @@ export interface DraftsPageProps {
   onHelp?: () => void;
   /** Add criterion callback (PS-15). */
   onAddCriterion?: () => void;
+  /** The drafts there are; without them the page says there are none. */
+  children?: ReactNode;
 }
 
 /**
- * Drafts unwired empty page component (PS-07–PS-16).
- * Displays header, collapsible Criteria card with disabled first criterion row,
- * and an empty results card. Drafts are e-mail drafts, which nothing can create yet: controls
- * without a handler are disabled so the page never offers a click that does nothing.
+ * Drafts page (PS-07–PS-16): header, collapsible Criteria card with a disabled first criterion row,
+ * and the results. E-mail drafts cannot be made yet, half-filled wizards come in as children.
+ * Controls without a handler are disabled so the page never offers a click that does nothing.
  */
-export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPageProps) {
+export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion, children }: DraftsPageProps) {
   const copy = useUtilityLabel();
   const titleId = useId();
   // A disabled control says why, by hover and to screen readers.
@@ -167,10 +168,11 @@ export function DraftsPage({ onBack, onInfo, onHelp, onAddCriterion }: DraftsPag
         )}
       </div>
 
-      {/* Results card: empty status */}
-      <div className="mt-4 rounded-lg border border-border bg-surface p-6 text-center shadow-xs">
-        <p className="text-sm text-text-muted">{copy("No records available")}</p>
-      </div>
+      {children ?? (
+        <div className="mt-4 rounded-lg border border-border bg-surface p-6 text-center shadow-xs">
+          <p className="text-sm text-text-muted">{copy("No records available")}</p>
+        </div>
+      )}
     </div>
   );
 }

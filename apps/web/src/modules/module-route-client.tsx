@@ -127,15 +127,17 @@ function ModuleRoute({
   }
   if (kind === "drafts") {
     const listHref = moduleListDefaultPath(orgSlug, definition.tab);
-    return drafts ? (
-      <WizardDrafts
-        orgSlug={orgSlug}
-        tab={definition.tab}
-        module={definition.apiName}
-        drafts={drafts}
-      />
-    ) : (
-      <DraftsPage onBack={() => router.push(listHref)} />
+    return (
+      <DraftsPage onBack={() => router.push(listHref)}>
+        {drafts && (
+          <WizardDrafts
+            orgSlug={orgSlug}
+            tab={definition.tab}
+            module={definition.apiName}
+            drafts={drafts}
+          />
+        )}
+      </DraftsPage>
     );
   }
   if (kind === "submissions")

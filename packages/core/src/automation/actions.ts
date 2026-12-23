@@ -2,6 +2,9 @@ import { sql } from "drizzle-orm";
 import { rowsOf } from "../approvals/shared";
 import { isAppError } from "../errors";
 import { zonedDay } from "../format";
+import type { FunctionArgument } from "../functions/model";
+import type { Functions } from "../functions/service";
+import { toArgument } from "../functions/values";
 import { getNotificationService } from "../notifications";
 import type { FieldValue, RecordData, RecordWriteOptions } from "../records/contract";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -37,6 +40,7 @@ interface Step {
   timeZone: string;
   now: Date;
   webhook: WebhookSender;
+  functions?: FunctionStarter;
   /** Notes that a call that cannot be repeated is about to leave. */
   beforeSend: () => Promise<void>;
 }
@@ -194,6 +198,58 @@ async function callWebhook(
   }
 }
 
+/** Runs functions for the rules; the application hands over the ones people wrote. */
+export interface FunctionStarter {
+  /** Null when the function is gone or not meant for rules. */
+  find(
+    orgId: string,
+    functionId: string,
+  ): Promise<{ name: string; arguments: readonly FunctionArgument[] } | null>;
+  enqueue: Functions["enqueue"];
+}
+
+/** Hands a function over to the job queue; the rule goes on without waiting for it. */
+async function startFunction(
+  step: Step,
+  action: Extract<RuleAction, { kind: "function" }>,
+): Promise<StepResult> {
+  const { ctx, run, record, index, functions } = step;
+  const { functionId, runAs } = action;
+  // Only saving a workflow rule checks whose rights a function gets; no other owner of actions does.
+  if (!run.ruleId) return { state: "failed", reason: "function_gone" };
+  // A function has one turn in a chain, like a rule: it cannot start itself again.
+  if (run.path.includes(`function:${functionId}`))
+    return { state: "skipped", reason: "loop_limit" };
+  const found = await functions?.find(ctx.orgId, functionId);
+  if (!functions || !found || !runAs) return { state: "failed", reason: "function_gone" };
+  const reference = { module: run.module, id: record.id };
+  const types = new Map(found.arguments.map(({ name, type }) => [name, type]));
+  const values = Object.fromEntries(
+    action.arguments.flatMap(({ name, from }) => {
+      const type = types.get(name);
+      if (!type) return [];
+      if (from.kind === "value") return [[name, from.value]];
+      const value = from.kind === "record" ? reference : record.fields[from.field];
+      return [[name, toArgument(type, value)]];
+    }),
+  );
+  return {
+    state: "done",
+    detail: found.name,
+    also: async (tx) => {
+      await functions.enqueue(tx, ctx.orgId, {
+        functionId,
+        source: "automation",
+        userId: runAs,
+        values,
+        record: reference,
+        chain: { rootId: run.rootId, path: run.path },
+        automation: { runId: run.id, step: index },
+      });
+    },
+  };
+}
+
 /** Does one action. What it throws is logged on the run; the record itself is never undone. */
 export async function runAction(step: Step): Promise<StepResult> {
   const { action, ctx, run, record } = step;
@@ -208,6 +264,8 @@ export async function runAction(step: Step): Promise<StepResult> {
       return addTags(step, action.tags);
     case "webhook":
       return callWebhook(step, action);
+    case "function":
+      return startFunction(step, action);
     case "notification":
     case "email": {
       const { people, names } = await automationTx(ctx.orgId, async (tx) => {
