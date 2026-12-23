@@ -151,7 +151,11 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "templates",
         href: (slug) => `/crm/${slug}/settings/templates?type=email`,
       },
-      { id: "teamspace", disabled: true, badge: "sparkles" },
+      {
+        id: "teamspace",
+        href: (slug) => `/crm/${slug}/settings/teamspace`,
+        badge: "sparkles",
+      },
     ],
   },
   {

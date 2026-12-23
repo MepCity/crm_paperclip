@@ -242,6 +242,7 @@
       "manageWebforms": "Manage Webforms",
       "manageJourneys": "Manage Journeys",
       "managePortals": "Manage Portals",
+      "manageTeamspace": "Manage Teamspaces",
       "dataManagement": "Data Management"
     },
     "features": {
@@ -399,6 +400,7 @@
       "validation_rules": "Validation Rules",
       "layout_rules": "Layout Rules",
       "canvas": "Canvas",
+      "teamspaces": "Teamspaces",
       "home_pages": "Home Pages",
       "web_tabs": "Web Tabs",
       "kiosks": "Kiosks",

@@ -62,6 +62,7 @@ describe("interface language and catalogs", () => {
       ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
       ...["Custom AI Studio", "Journey Builder", "PathFinder", "BCC Dropbox", "Verdana⌄"],
       ...["Audit Information", "Invited By", "Confirmed Time"],
+      ...["Kiosk", "CRM Teamspace", "Teamspace: {name}"],
       ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
     ]);
     const en = leaves(english);

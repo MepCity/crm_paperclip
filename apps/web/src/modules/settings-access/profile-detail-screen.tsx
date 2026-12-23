@@ -138,6 +138,11 @@ const AUTOMATION_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.manageWebforms", group: "admin", key: "manageWebforms" },
   { labelKey: "access.permissions.rows.manageJourneys", group: "admin", key: "manageJourneys" },
   { labelKey: "access.permissions.rows.managePortals", group: "admin", key: "managePortals" },
+  {
+    labelKey: "access.permissions.rows.manageTeamspace",
+    group: "admin",
+    key: "manageTeamspace",
+  },
 ];
 const DATA_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.dataManagement", group: "admin", key: "dataManagement" },
