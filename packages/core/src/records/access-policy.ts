@@ -18,6 +18,7 @@ export type AdminKey =
   | "manageJourneys"
   | "manageIntegrations"
   | "managePortals";
+export type AppointmentAction = "complete" | "reschedule" | "cancel";
 export type ModuleTool =
   | "convert"
   | "findAndMerge"
@@ -48,6 +49,8 @@ export interface RecordAccessChecker {
    * child modules use their feature key, non-catalogue modules their parent module (MEP-1516).
    */
   canView(module: string): boolean;
+  /** What the profile may do with an appointment besides editing it. */
+  appointment(action: AppointmentAction): boolean;
   /** Organisation-level administration key (`admin.dataManagement`, ...). */
   admin(name: AdminKey): boolean;
   /** Module-list tool permission (`tools.convert`, `tools.findAndMerge`, ...). */
@@ -110,6 +113,8 @@ export function createRecordAccessChecker(
     hiddenOf: (module: string) => ReadonlySet<string>,
     canView: (module: string) => boolean,
   ) => ReadonlySet<string>,
+  /** Records of others that the viewer may read for their own work. */
+  readable?: (module: string, id: string) => boolean,
 ): RecordAccessChecker {
   const hiddenCache = new Map<string, ReadonlySet<string>>();
   const readOnlyCache = new Map<string, ReadonlySet<string>>();
@@ -131,7 +136,10 @@ export function createRecordAccessChecker(
     if (child) return child;
     // Never a full grant for a module outside the catalogue (MEP-1516).
     if (!isCatalogueModule(catalogueNameOf(module))) return "none";
-    return recordLevel(snapshot, catalogueNameOf(module), ownerOf(fields));
+    const own = recordLevel(snapshot, catalogueNameOf(module), ownerOf(fields));
+    return own === "none" && typeof fields.id === "string" && readable?.(module, fields.id)
+      ? "read"
+      : own;
   };
   const checker: RecordAccessChecker = {
     level,
@@ -152,6 +160,9 @@ export function createRecordAccessChecker(
     },
     can: (module, action) => can(snapshot, catalogueNameOf(module), action),
     canView: (module) => moduleViewAllowed(snapshot, module),
+    appointment: (action) =>
+      snapshot.profileKind === "administrator" ||
+      snapshot.permissions.features.appointments[action],
     admin: (name) => snapshot.profileKind === "administrator" || snapshot.permissions.admin[name],
     tool(name, module) {
       if (snapshot.profileKind === "administrator") return true;

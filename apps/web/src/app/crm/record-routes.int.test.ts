@@ -22,6 +22,7 @@ type Target = {
   record: string;
   quote: string;
   product: string;
+  service: string;
   enrollment: string;
   instance: string;
   cadence: string;
@@ -45,6 +46,7 @@ const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 
 const record = (module: string) => (t: Target) => ({ module, recordId: t.record });
 const lead: Probe = { params: record("Leads") };
+const service = (t: Target) => ({ module: "Services__s", recordId: t.service });
 const instance = (t: Target) => ({ id: t.journey, instanceId: t.instance });
 
 const productsOf = (t: Target) => ({ ...record("Leads")(t), related: "Products" });
@@ -108,6 +110,21 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.2/[module]/[recordId]/actions/unlock": { POST: lead },
   "v2.2/[module]/[recordId]/price_books": {
     GET: { params: (t) => ({ module: "Products", recordId: t.product }) },
+  },
+  "v2.2/[module]/[recordId]/actions/retire": {
+    POST: {
+      params: service,
+      body: () => ({ from: "2030-01-01T00:00:00Z", pending: "keep" }),
+    },
+  },
+  "v2.2/[module]/[recordId]/booking_times": {
+    GET: {
+      params: service,
+      query: () => ({ from: "2030-01-01T00:00:00Z", to: "2030-01-03T00:00:00Z" }),
+    },
+  },
+  "v2.2/[module]/[recordId]/pending_appointments": {
+    GET: { params: service, query: () => ({ from: "2030-01-01T00:00:00Z" }) },
   },
   "v2.2/feeds/follows/record/[module]/[recordId]": { GET: lead, PUT: lead, DELETE: lead },
   "v2.2/feeds/records/[module]/[recordId]": { GET: lead },
@@ -185,6 +202,7 @@ describe("record routes apply record-level access", () => {
     record: "",
     quote: "",
     product: "",
+    service: "",
     enrollment: "",
     instance: "",
     cadence: "",
@@ -197,6 +215,7 @@ describe("record routes apply record-level access", () => {
     record: "999999999999999999",
     quote: "999999999999999999",
     product: "999999999999999999",
+    service: "999999999999999999",
     enrollment: "",
     instance: "",
     cadence: "",
@@ -212,8 +231,13 @@ describe("record routes apply record-level access", () => {
     missing.owner = org.ctx.userId;
     const member = await addAccessTestMember(org.ctx, { profile: await powerfulProfile() });
     restricted = member.headers;
-    // Products are readable for everyone by default.
-    await putModuleDefaults(org.ctx, { defaults: [{ module: "Products", level: "private" }] });
+    // Products and services are readable for everyone by default.
+    await putModuleDefaults(org.ctx, {
+      defaults: [
+        { module: "Products", level: "private" },
+        { module: "Services__s", level: "private" },
+      ],
+    });
     const records = createFixtureRecordService(org.ctx);
     const product = await records.create("Products", { Product_Name: "Hidden" });
     const account = await records.create("Accounts", { Account_Name: "Hidden" });
@@ -225,6 +249,13 @@ describe("record routes apply record-level access", () => {
       ],
     });
     hidden.product = product.id;
+    hidden.service = (
+      await records.create("Services__s", {
+        Service_Name: "Hidden",
+        Members: [org.ctx.userId],
+        Price: 1,
+      })
+    ).id;
     hidden.quote = quote.id;
     const lead = await records.create("Leads", {
       Last_Name: "Hidden",

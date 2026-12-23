@@ -1,4 +1,5 @@
 import type { OrgContext } from "../../tenancy/types";
+import type { BookingCalendar } from "../booking";
 import { createSeedState } from "./seed-state";
 import { FixtureStore, type RecordState, type StorePersistence } from "./store";
 
@@ -11,6 +12,8 @@ export interface RecordPersistence {
     ctx: OrgContext,
     now: () => Date,
   ): Promise<{ state: RecordState; persistence: StorePersistence }>;
+  /** Opening hours, holidays and the unavailable times that end after `from`. */
+  bookingCalendar?(ctx: OrgContext, from: Date): Promise<BookingCalendar>;
 }
 const runtime = globalThis as typeof globalThis & {
   [storeKey]?: Map<string, FixtureStore>;
@@ -35,6 +38,10 @@ export function readyStore(ctx: OrgContext, now: () => Date): FixtureStore | und
   stores.set(ctx.orgId, created);
   return created;
 }
+
+/** The organization's calendar as the application keeps it; undefined in plain memory. */
+export const storedBookingCalendar = (ctx: OrgContext, from: Date) =>
+  runtime[persistenceKey]?.bookingCalendar?.(ctx, from);
 
 /** The store as last loaded; a running unit sees its own changes through it. */
 export function loadedStore(orgId: string): FixtureStore | undefined {

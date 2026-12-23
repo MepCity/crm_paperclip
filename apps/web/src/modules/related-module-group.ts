@@ -1,7 +1,7 @@
 import type { RelatedFilterModule } from "@crm/core/records";
 import {
   relatedFilterRelations,
-  relatedFilterRows,
+  relatedFilterRowsOf,
 } from "@crm/core/records/related-module-filters";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
 import { english } from "@/i18n/catalogs";
@@ -84,7 +84,7 @@ export function relatedModuleGroup(parentModule: string): FilterGroup {
   return {
     id: "related",
     label: english.records.filter.byRelated,
-    items: (relatedFilterRows[parentModule] ?? []).map(({ label, relation }, index) => {
+    items: relatedFilterRowsOf(parentModule).map(({ label, relation }, index) => {
       const fieldLabels =
         relation && OBSERVED_FIELDS[relation === "Invited_Meetings" ? "Meetings" : relation];
       return {

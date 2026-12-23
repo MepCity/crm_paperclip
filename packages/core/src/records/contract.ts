@@ -1,6 +1,12 @@
 import type { ErrorText } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import type { AutoNumberFormat } from "./auto-number-format";
+import type {
+  BookingPreferences,
+  BookingSettings,
+  BookingSlot,
+  BookingTimesQuery,
+} from "./booking";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { FormulaFormat } from "./formula";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
@@ -318,7 +324,7 @@ export interface ListView {
 /** A view without what it filters, sorts and shows. */
 export type ListViewSummary = Omit<ListView, "columns" | "criteria" | "sort">;
 
-export type ActivityKind = "task" | "meeting" | "call";
+export type ActivityKind = "task" | "meeting" | "call" | "appointment";
 export type ActivityDueRange = "today" | "tomorrow" | "next_7_days" | "today_overdue";
 export type ActivityFilterValue =
   | { choice: "without_open_activity" | "overdue" | "without_any_activity" | "activity_done" }
@@ -357,6 +363,7 @@ export interface SystemFiltersValue {
 export type FieldCriterion = Extract<Criteria, { field: string }>;
 /** Wire name of a relation; `related-module-filters.ts` says which records it links. */
 export type RelatedFilterModule =
+  | "Appointments"
   | "Calls"
   | "Cases"
   | "Child_Campaigns"
@@ -580,6 +587,14 @@ export interface RecordService {
   /** Taxes of the organisation; every member reads them, `admin.manageCurrencies` changes them. */
   listTaxes?(): Promise<readonly TaxDefinition[]>;
   saveTaxes?(taxes: readonly TaxDefinition[]): Promise<readonly TaxDefinition[]>;
+  /** How appointments are booked, with the opening hours that apply. */
+  bookingSettings?(): Promise<BookingSettings>;
+  /** Needs `admin.moduleCustomization`. */
+  saveBookingPreferences?(preferences: BookingPreferences): Promise<BookingPreferences>;
+  /** Times a service can be booked at, without telling what keeps its members busy. */
+  bookingTimes?(serviceId: RecordId, query: BookingTimesQuery): Promise<readonly BookingSlot[]>;
+  /** Appointments of a service that start at or after `from` and are still to be held. */
+  pendingAppointments?(serviceId: RecordId, from: string): Promise<readonly RecordId[]>;
   deduplicate(
     module: ModuleApiName,
     fields: readonly string[],

@@ -1,15 +1,18 @@
 "use client";
 
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { foldCase } from "@crm/core/text";
 import { ArrowLeft, HelpCircle, Search } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import { useMadeModules } from "@/lib/made-modules-context";
 import {
   hasModulePage,
   MODULE_TABS,
   type ModulePage,
+  PREFERENCE_MODULES,
   SIDEBAR_MODULES,
   settingsModuleLabel,
   settingsModuleOf,
@@ -35,9 +38,15 @@ export function ModuleFrame({
   const [moduleQuery, setModuleQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const current = settingsModuleLabel(module);
-  const modules = SIDEBAR_MODULES.filter((m) =>
+  const made = useMadeModules().map(({ apiName }) => apiName);
+  const modules = [...SIDEBAR_MODULES, ...made].filter((m) =>
     foldCase(copy(m)).includes(foldCase(moduleQuery.trim())),
   );
+  const tabs = PREFERENCE_MODULES.includes(module)
+    ? MODULE_TABS.flatMap((tab) =>
+        tab.name === "Summary" ? [{ name: "Preferences", page: "preferences" as const }, tab] : tab,
+      )
+    : MODULE_TABS;
   const href = (name: string, target: ModulePage) =>
     `/crm/${orgSlug}/settings/modules/${encodeURIComponent(name)}/${hasModulePage(name, target) ? target : "layouts"}`;
 
@@ -84,9 +93,16 @@ export function ModuleFrame({
                   >
                     {copy(m)}
                   </span>
-                ) : settingsModuleOf(m) ? (
+                ) : settingsModuleOf(m) || isMadeModule(m) ? (
                   <Link
-                    href={href(settingsModuleOf(m) ?? m, page)}
+                    href={href(
+                      settingsModuleOf(m) ?? m,
+                      // Most modules have no preferences: their first page opens instead.
+                      page === "preferences" &&
+                        !PREFERENCE_MODULES.includes(settingsModuleOf(m) ?? m)
+                        ? "layouts"
+                        : page,
+                    )}
                     className="block px-2 py-2 text-sm text-text-muted hover:text-text"
                   >
                     {copy(m)}
@@ -114,7 +130,7 @@ export function ModuleFrame({
           aria-label={copy("Module configuration")}
           className="flex items-center gap-6 border-b border-border px-6"
         >
-          {MODULE_TABS.map(({ name: label, page: target }) => {
+          {tabs.map(({ name: label, page: target }) => {
             if (target === page) {
               return (
                 <button

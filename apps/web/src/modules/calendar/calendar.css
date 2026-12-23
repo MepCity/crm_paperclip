@@ -80,6 +80,9 @@
 .calendar-item--task {
   border-left-color: var(--color-warning);
 }
+.calendar-item--appointment {
+  border-left-color: var(--color-accent-purple);
+}
 .calendar-item--overdue {
   border-left-color: var(--color-danger);
 }

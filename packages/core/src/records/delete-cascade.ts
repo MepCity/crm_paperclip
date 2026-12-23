@@ -1,5 +1,7 @@
-import { ATTACHMENT_PARENT_MODULES } from "../attachments/modules";
-import { activityParentModules, activityRules } from "./activities";
+import { isAttachmentParent } from "../attachments/modules";
+import { activityRules, isActivityParent } from "./activities";
+import { APPOINTMENTS } from "./booking";
+import { isMadeModule } from "./made-modules";
 
 /** Modules whose reference metadata lists Notes as a related list. */
 export const notesParentModules = [
@@ -16,11 +18,17 @@ export const notesParentModules = [
   "Invoices",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
   "Tasks",
   "Events",
   "Calls",
   "Products",
 ] as const;
+
+/** Whether a record of the module can have notes. */
+export const isNoteParent = (module: string): boolean =>
+  (notesParentModules as readonly string[]).includes(module) || isMadeModule(module);
 
 /** The reference field of each module whose links to a campaign go with the record. */
 export const CAMPAIGN_MEMBER_FIELDS: Readonly<Record<string, "Campaign" | "Lead" | "Contact">> = {
@@ -55,7 +63,15 @@ const OWNED_RECORDS: Readonly<Record<string, readonly CascadeRelation[]>> = {
 };
 /** Campaigns and products own the activities about them, though their lists do not filter by them. */
 const ownsActivities = (module: string) =>
-  activityParentModules.has(module) || module === "Campaigns" || module === "Products";
+  isActivityParent(module) || module === "Campaigns" || module === "Products";
+
+/** Whom an appointment can be for. */
+const APPOINTMENT_PARENTS: ReadonlySet<string> = new Set([
+  "Contacts",
+  "Leads",
+  "Accounts",
+  "Vendors",
+]);
 
 /** Rows that belong to one record and have neither a page nor an access rule of their own. */
 export const DEPENDENT_MODULES: ReadonlySet<string> = new Set([
@@ -77,20 +93,19 @@ export function cascadeRelations(module: string): CascadeRelation[] {
           fields: ["Who_Id", "What_Id"],
         }))
       : []),
+    ...(APPOINTMENT_PARENTS.has(module)
+      ? [{ module: APPOINTMENTS, fields: ["Appointment_For"] }]
+      : []),
     ...(OWNED_RECORDS[module] ?? []),
-    ...((notesParentModules as readonly string[]).includes(module)
-      ? [{ module: "Notes", fields: ["Parent_Id"] }]
-      : []),
-    ...(module === "Notes" || ATTACHMENT_PARENT_MODULES.includes(module)
-      ? [{ module: "Attachments", fields: ["Parent_Id"] }]
-      : []),
+    ...(isNoteParent(module) ? [{ module: "Notes", fields: ["Parent_Id"] }] : []),
+    ...(isAttachmentParent(module) ? [{ module: "Attachments", fields: ["Parent_Id"] }] : []),
     ...(memberField ? [{ module: "Campaign_Members", fields: [memberField] }] : []),
     ...(roleField ? [{ module: "Contact_Roles", fields: [roleField] }] : []),
     ...(module === "Deals" ? [{ module: "DealHistory", fields: ["Potential_Name"] }] : []),
   ];
 }
 
-/** "Activities" stands for tasks, meetings and calls; the stage history of a deal goes unnamed. */
+/** "Activities" stands for tasks, meetings, calls and appointments; the stage history of a deal goes unnamed. */
 export function cascadeName(module: string): string | null {
   if (module === "DealHistory") return null;
   return Object.hasOwn(activityRules, module) ? "Activities" : module;
@@ -109,7 +124,7 @@ export function deletedWith(module: string): string[] {
     for (const name of level) reached.add(name);
   }
   // Files hang on a note only where the record itself can have files; a call has none.
-  const takesFiles = (name: string) => name !== "Notes" && ATTACHMENT_PARENT_MODULES.includes(name);
+  const takesFiles = (name: string) => name !== "Notes" && isAttachmentParent(name);
   if (module !== "Notes" && ![module, ...reached].some(takesFiles)) reached.delete("Attachments");
   const names = new Set([...reached].flatMap((name) => cascadeName(name) ?? []));
   // The lists every record has come last, as in the confirmation of a record without the others.

@@ -56,6 +56,14 @@ export const queueDefinitions = [
     linkField: "Subject",
   },
   {
+    id: "appointments",
+    section: "My Open Activity",
+    label: english.shell.appointments,
+    module: "Appointments__s",
+    view: "all-appointments",
+    linkField: "Appointment_Name",
+  },
+  {
     id: "leads",
     section: "Leads",
     label: english.modules.workqueue.myLeads,
@@ -190,7 +198,7 @@ async function loadRecentlyAssigned(
 }
 
 const ACTIVITY_SCAN_PAGE_SIZE = 100;
-const ACTIVITY_QUEUES = new Set<QueueId>(["tasks", "meetings", "calls"]);
+const ACTIVITY_QUEUES = new Set<QueueId>(["tasks", "meetings", "calls", "appointments"]);
 
 /**
  * A day criterion only narrows the candidates: whether the engine reads it as a UTC day or a day
@@ -270,6 +278,20 @@ async function loadActivityQueue(
       ],
     };
     startOf = (record) => Date.parse(String(record.fields.Start_DateTime));
+  } else if (queue.id === "appointments") {
+    const open = period === "overdue" ? ["Overdue"] : ["Scheduled", "Overdue"];
+    filters = {
+      groupOperator: "and",
+      group: [
+        owner,
+        candidateDays("Appointment_Start_Time", bounds.from, bounds.before),
+        {
+          groupOperator: "or",
+          group: open.map((value) => ({ field: "Status", comparator: "equal", value }) as const),
+        },
+      ],
+    };
+    startOf = (record) => Date.parse(String(record.fields.Appointment_Start_Time));
   } else {
     filters = {
       groupOperator: "and",

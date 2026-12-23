@@ -16,6 +16,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useUtilityLabel } from "@/i18n/utility-labels";
 import { useFormat } from "@/lib/format-context";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { ImportDetails } from "./import-details";
 import {
   displayStatus,
@@ -46,6 +47,7 @@ export function ImportHistory({
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const [tab, setTab] = useState("history");
+  const modules = useWithMadeModules(TRANSFER_MODULES);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
   const details = jobs.find((j) => j.id === detailsId);
@@ -78,7 +80,7 @@ export function ImportHistory({
         <div role="tabpanel" className="p-6">
           <h2 className="mb-4 font-semibold">{t("records.utilities.chooseImportModule")}</h2>
           <ul className="space-y-3">
-            {TRANSFER_MODULES.map((module) => (
+            {modules.map((module) => (
               <li key={module}>
                 {importHref ? (
                   <a href={importHref(module)} className="text-accent-blue">

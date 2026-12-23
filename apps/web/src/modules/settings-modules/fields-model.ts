@@ -58,6 +58,8 @@ export const SETTINGS_MODULES = {
   Cases: "Cases",
   Vendors: "Vendors",
   "Price Books": "Price_Books",
+  Services: "Services__s",
+  Appointments: "Appointments__s",
   Solutions: "Solutions",
 } as const;
 export type AllowedSettingsModule = (typeof SETTINGS_MODULES)[keyof typeof SETTINGS_MODULES];
@@ -96,6 +98,8 @@ export const SIDEBAR_MODULES = [
   "Campaigns",
   "Vendors",
   "Price Books",
+  "Services",
+  "Appointments",
   "Cases",
   "Solutions",
 ];
@@ -106,7 +110,8 @@ export type ModulePage =
   | "layout-rules"
   | "validation-rules"
   | "fields"
-  | "locking-configuration";
+  | "locking-configuration"
+  | "preferences";
 
 /** A tab without a page is one the reference has and this CRM does not. */
 export const MODULE_TABS: readonly { name: string; page?: ModulePage }[] = [
@@ -127,6 +132,9 @@ const NEVER_LOCKED: ReadonlySet<string> = new Set(["Events", "Calls", "Campaigns
 /** Whether the configuration of this module has this page. */
 export const hasModulePage = (module: string, page: ModulePage): boolean =>
   page !== "locking-configuration" || !NEVER_LOCKED.has(module);
+
+/** Modules with a page of preferences of their own. */
+export const PREFERENCE_MODULES: readonly string[] = ["Services__s", "Appointments__s"];
 
 export const TYPE_LABELS: Record<FieldDataType, string> = {
   multireminder: "Reminder",

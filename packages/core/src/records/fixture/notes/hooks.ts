@@ -1,8 +1,8 @@
 import { type FieldErrors, ValidationError } from "../../../errors";
 import type { FieldValue, ModuleRecordReference } from "../../contract";
+import { isNoteParent } from "../../delete-cascade";
 import { sanitizeNoteHtml } from "../../note-html";
 import type { FixtureHookContext, FixtureModuleHooks } from "../hooks";
-import { notesParentModules } from "./metadata";
 
 function parentReference(value: FieldValue | undefined): ModuleRecordReference | undefined {
   if (
@@ -21,7 +21,7 @@ export const notesHooks: FixtureModuleHooks = {
   applyRules(fields, _input, previous, ctx) {
     const errors: FieldErrors = {};
     const parent = parentReference(fields.Parent_Id);
-    if (!parent || !notesParentModules.some((module) => module === parent.module)) {
+    if (!parent || !isNoteParent(parent.module)) {
       errors.Parent_Id = ["Choose a supported parent record."];
     } else if (
       !ctx.registeredModules.includes(parent.module) ||

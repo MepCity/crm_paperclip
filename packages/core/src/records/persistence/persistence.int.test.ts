@@ -124,6 +124,7 @@ function snapshot(ctx: OrgContext) {
     thresholds: list(store.thresholds),
     tallies: list(store.tallies),
     events: list(store.events),
+    booking: list(store.booking),
     sequence: store.sequence,
   };
 }
@@ -150,6 +151,53 @@ describe("stored record contracts", () => {
 });
 
 describe("restart", () => {
+  it("keeps services, appointments and their preferences", async () => {
+    const ctx = context();
+    await admin.query(
+      "insert into organizations (id, name, slug) values ($1::uuid, 'Booked', $1::text)",
+      [ctx.orgId],
+    );
+    const options = { now: () => new Date("2027-01-13T07:00:00.000Z") };
+    const records = service(ctx, options);
+    const contact = await records.create("Contacts", { Last_Name: "Client" });
+    const offered = await records.create("Services__s", {
+      Service_Name: "Consulting",
+      Members: [ctx.userId],
+      Price: 100,
+    });
+    const visit = await records.create("Appointments__s", {
+      Appointment_Name: "Visit",
+      Appointment_For: { module: "Contacts", id: contact.id },
+      Service_Name: { module: "Services__s", id: offered.id },
+      Appointment_Start_Time: "2027-01-21T08:00:00Z",
+    });
+    await records.update("Appointments__s", visit.id, {
+      Appointment_Start_Time: "2027-01-21T09:00:00Z",
+      Reschedule_Reason: "By Customer",
+      Reschedule_Note: "Asked by phone",
+    });
+    const { preferences } = await records.bookingSettings();
+    await records.saveBookingPreferences({ ...preferences, useJobSheet: true });
+    const before = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(before);
+    const again = service(ctx, options);
+    expect((await again.bookingSettings()).preferences.useJobSheet).toBe(true);
+    expect((await again.get("Services__s", offered.id)).fields.Members).toEqual([ctx.userId]);
+    expect((await again.get("Appointments__s", visit.id)).fields).toMatchObject({
+      Appointment_Start_Time: "2027-01-21T09:00:00.000Z",
+      Rescheduled_Count: 1,
+      Reschedule_History: [expect.objectContaining({ note: "Asked by phone" })],
+    });
+    await expect(
+      again.create("Appointments__s", {
+        Appointment_Name: "Second",
+        Appointment_For: { module: "Contacts", id: contact.id },
+        Service_Name: { module: "Services__s", id: offered.id },
+        Appointment_Start_Time: "2027-01-21T09:00:00Z",
+      }),
+    ).rejects.toMatchObject({ code: "validation" });
+  });
+
   it("restores everything the engine owns, in the same order", async () => {
     const ctx = context();
     const records = service(ctx);

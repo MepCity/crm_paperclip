@@ -16,6 +16,7 @@ import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
+import { useCustomRelatedLists } from "@/components/records/detail/custom-related-lists";
 import { DetailsCard } from "@/components/records/detail/details-card";
 import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
 import { NumericDatesProvider } from "@/components/records/detail/numeric-dates-context";
@@ -100,7 +101,7 @@ import type {
 } from "@/modules/types";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
 import { InlineEditProvider } from "./inline-edit-context";
-import { ACTIVITY_PARENT_MODULES, RecordCallProvider } from "./record-call-context";
+import { createsActivities, RecordCallProvider } from "./record-call-context";
 import { RelatedCardsContainer } from "./related-cards-container";
 import {
   applyRelatedListLayout,
@@ -180,6 +181,8 @@ function RecordLoadingShell({ definition }: { definition: ModuleScreenDefinition
   );
 }
 
+const APPOINTMENT_ACTIONS = ["complete", "reschedule", "cancel"] as const;
+
 export function RecordDetailScreen({
   orgSlug,
   recordId,
@@ -211,6 +214,7 @@ export function RecordDetailScreen({
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [headerConfirm, setHeaderConfirm] = useState<HeaderConfirmRequest | null>(null);
+  const [headerDialog, setHeaderDialog] = useState<((close: () => void) => ReactNode) | null>(null);
   const [headerConfirmBusy, setHeaderConfirmBusy] = useState(false);
   const [headerConfirmError, setHeaderConfirmError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -275,10 +279,14 @@ export function RecordDetailScreen({
   );
 
   const permissions = usePermissions();
+  const customLists = useCustomRelatedLists(orgSlug, definition, recordQuery.data);
   const rawRelatedLists = useMemo(() => {
-    if (recordQuery.data && buildRelatedLists) return buildRelatedLists(recordQuery.data);
-    return rules.relatedLists ?? [];
-  }, [buildRelatedLists, recordQuery.data, rules.relatedLists]);
+    const lists =
+      recordQuery.data && buildRelatedLists
+        ? buildRelatedLists(recordQuery.data)
+        : (rules.relatedLists ?? []);
+    return activityLayout ? lists : [...lists, ...customLists];
+  }, [activityLayout, buildRelatedLists, customLists, recordQuery.data, rules.relatedLists]);
   const linkCounts = useLinkCounts(
     moduleApiName,
     recordId,
@@ -525,7 +533,12 @@ export function RecordDetailScreen({
   const canSendEmail = (moduleFlags?.sendEmail ?? true) && !lock.forbids("send_email");
   const showTimeline = permissions ? permissions.tools.recordTimeline : true;
   const hiddenActionIds = new Set<string>([
-    ...(canEdit ? [] : ["edit"]),
+    ...(canEdit ? [] : ["edit", "service-state"]),
+    ...APPOINTMENT_ACTIONS.flatMap((action) =>
+      canEdit && permissions?.features.appointments?.[action] !== false
+        ? []
+        : [`appointment-${action}`],
+    ),
     ...(canDelete ? [] : ["delete"]),
     ...(canCreate ? [] : ["clone"]),
     ...(canChangeOwner ? [] : ["change-owner"]),
@@ -581,7 +594,7 @@ export function RecordDetailScreen({
       <AllDayProvider value={record.fields.All_day === true}>
         <RecordCallProvider
           value={
-            ACTIVITY_PARENT_MODULES.includes(moduleApiName)
+            createsActivities(moduleApiName)
               ? () =>
                   openActivityCreate(
                     orgSlug,
@@ -862,6 +875,10 @@ export function RecordDetailScreen({
         />
       ) : null}
       {lockOpen ? <LockRecordDialog {...lockTarget} onClose={() => setLockOpen(false)} /> : null}
+      {headerDialog?.(() => {
+        setHeaderDialog(null);
+        void recordQuery.refetch();
+      })}
       {composeOpen ? (
         <RecordCompose
           record={{ module: moduleApiName, id: recordId }}
@@ -908,6 +925,7 @@ export function RecordDetailScreen({
                     setHeaderConfirmError(null);
                     setHeaderConfirm(request);
                   },
+                  dialog: (content) => setHeaderDialog(() => content),
                   convertTo: (target) => convertDocument.mutateAsync(target),
                   convertTargets,
                   findRecords: recordService

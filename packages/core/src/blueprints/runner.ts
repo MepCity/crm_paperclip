@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AccessSnapshot } from "../access/types";
-import { ATTACHMENT_PARENT_MODULES } from "../attachments/modules";
+import { isAttachmentParent } from "../attachments/modules";
 import { criteriaTree } from "../automation/model";
 import { mergeFields } from "../automation/records";
 import { parse } from "../automation/validate";
@@ -20,8 +20,8 @@ import type {
   RecordData,
   RecordInput,
 } from "../records/contract";
+import { bundleOf } from "../records/fixture/made/store";
 import { matches } from "../records/fixture/query";
-import { fixtureModules } from "../records/fixture/registry";
 import type { FixtureStore } from "../records/fixture/store";
 import { lockStopsTransition } from "../records/locking";
 import { isEmptyValue } from "../records/validation-rules";
@@ -362,7 +362,7 @@ export class BlueprintRunner {
     { module, recordId, attachments }: z.output<typeof takeSchema>,
     since: string,
   ): Promise<number> {
-    if (!attachments.length || !ATTACHMENT_PARENT_MODULES.includes(module as never)) return 0;
+    if (!attachments.length || !isAttachmentParent(module)) return 0;
     const system = this.options.system(ctx);
     let count = 0;
     for (const id of new Set(attachments)) {
@@ -520,7 +520,7 @@ export class BlueprintRunner {
         return !tree || matches(record, tree, runtime, known);
       });
       if (!transitions.length) continue;
-      const nameField = fixtureModules[module]?.displayNameField ?? "";
+      const nameField = bundleOf(module)?.displayNameField ?? "";
       const name = access?.get(nameField) === "hidden" ? null : stored.fields[nameField];
       jobs.push({
         module,

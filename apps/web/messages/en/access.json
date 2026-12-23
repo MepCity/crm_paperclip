@@ -254,6 +254,7 @@
       "feeds": "Feeds",
       "cadences": "Cadences",
       "journeys": "Journeys",
+      "appointments": "Appointments",
       "forecasts": "Forecasts"
     },
     "actions": {
@@ -267,7 +268,10 @@
       "createTeamFolder": "Create team folder",
       "associateTeamFolder": "Associate team folder",
       "editTeamFolder": "Edit team folder",
-      "post": "Post"
+      "post": "Post",
+      "complete": "Complete",
+      "reschedule": "Reschedule",
+      "cancel": "Cancel"
     }
   },
   "dataSharing": {

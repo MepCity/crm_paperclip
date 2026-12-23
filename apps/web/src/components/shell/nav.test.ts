@@ -160,6 +160,8 @@ describe("shellNav", () => {
       "vendors",
       "cases",
       "my-jobs",
+      "services",
+      "appointments",
     ]);
   });
 
@@ -181,6 +183,7 @@ describe("shellNav", () => {
       "cases",
       "my-jobs",
       "services",
+      "appointments",
     ]);
   });
 

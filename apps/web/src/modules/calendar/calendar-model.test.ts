@@ -4,6 +4,7 @@ import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { expect, test, vi } from "vitest";
 import {
   type CalendarItem,
+  calendarAppointment,
   calendarCall,
   calendarEvent,
   calendarSearch,
@@ -328,14 +329,14 @@ test("the address keeps view, date, calendar and types, and rejects what it cann
     view: "day",
     date: "2026-01-31",
     mine: true,
-    kinds: ["meeting", "call", "task"],
+    kinds: ["meeting", "call", "task", "appointment"],
   });
   expect(
     calendarSearch({
       view: "day",
       date: "2026-01-31",
       mine: true,
-      kinds: ["meeting", "call", "task"],
+      kinds: ["meeting", "call", "task", "appointment"],
     }),
   ).toBe("?view=day&date=2026-01-31");
   expect(parseCalendarLocation({}, "2026-01-31", "month").view).toBe("month");
@@ -361,4 +362,41 @@ test("preferences accept only hours and days a user could choose", () => {
     null,
   ])
     expect(validCalendarPreferences(bad)).toBeNull();
+});
+
+test("an appointment keeps the length of its service and is fixed once it is over", () => {
+  const appointment = (Status: string) =>
+    calendarAppointment(
+      {
+        id: "a",
+        fields: {
+          Appointment_Name: "Visit",
+          Appointment_Start_Time: "2026-03-28T07:00:00Z",
+          Appointment_End_Time: "2026-03-28T08:00:00Z",
+          Status,
+        },
+      },
+      "Europe/Berlin",
+    ) as CalendarItem;
+  const open = appointment("Overdue");
+  expect(open).toMatchObject({
+    title: "Visit",
+    start: "2026-03-28T08:00",
+    end: "2026-03-28T09:00",
+    overdue: true,
+    locked: false,
+  });
+  // The next day is the first of summer time: eight o'clock stays eight o'clock.
+  expect(movePatch(open, { kind: "days", days: 1 }, "Europe/Berlin")).toEqual({
+    Appointment_Start_Time: "2026-03-29T06:00:00.000Z",
+  });
+  expect(
+    movePatch(
+      open,
+      { kind: "time", start: "2026-03-28T08:00", end: "2026-03-28T11:00" },
+      "Europe/Berlin",
+    ),
+  ).toBeNull();
+  for (const status of ["Completed", "Cancelled"])
+    expect(appointment(status)).toMatchObject({ done: true, locked: true, overdue: false });
 });

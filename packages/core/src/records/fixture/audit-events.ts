@@ -2,8 +2,8 @@ import type { AuditAction } from "../../audit-log/model";
 import { newestFirst, type Position } from "../../audit-log/page";
 import type { OrgContext } from "../../tenancy/types";
 import type { HistoryEventKind } from "../history";
+import { bundleOf } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
-import { fixtureModules } from "./registry";
 
 /** Links between records are part of the record's own timeline, not changes of a record. */
 const ACTIONS: Partial<Record<HistoryEventKind, AuditAction>> = {
@@ -45,9 +45,7 @@ export interface RecordAuditQuery {
 function nameOf(orgId: string, module: string, id: string) {
   const store = loadedStore(orgId)?.modules.get(module);
   const record = store?.records.get(id);
-  const field = Object.hasOwn(fixtureModules, module)
-    ? fixtureModules[module]?.displayNameField
-    : undefined;
+  const field = bundleOf(module)?.displayNameField;
   const name = field && (record ?? store?.deletedRecords?.get(id))?.fields[field];
   return { name: typeof name === "string" && name ? name : null, open: Boolean(record) };
 }

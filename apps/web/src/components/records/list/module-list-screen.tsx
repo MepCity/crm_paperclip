@@ -18,8 +18,9 @@ import type {
   SystemFiltersValue,
 } from "@crm/core/records";
 import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
-import { notesParentModules } from "@crm/core/records/note-parents";
-import { IMPORT_MODULES, TRANSFER_MODULES } from "@crm/core/transfer/types";
+import { isMadeModule } from "@crm/core/records/made-modules";
+import { isNoteParent } from "@crm/core/records/note-parents";
+import { isTransferModule } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { KanbanToolbar } from "@/components/records/board/kanban-toolbar";
@@ -269,10 +270,6 @@ function activeFilterItemIds(applied: AppliedListFilter, groups: readonly Filter
   ];
 }
 
-function isTransferModule(module: string): module is (typeof TRANSFER_MODULES)[number] {
-  return (TRANSFER_MODULES as readonly string[]).includes(module);
-}
-
 export interface ModuleListScreenProps {
   orgSlug: string;
   config: ModuleListScreenConfig;
@@ -352,7 +349,6 @@ function ModuleListScreenLoaded({
   const adapter = useMetadataDisplayAdapter();
   const singularLabel = adapter.getModuleSingular(config.module, config.singularLabel);
   const pluralLabel = adapter.getModulePlural(config.module, config.pluralLabel);
-  const linkFieldLabel = adapter.getFieldLabel(config.module, { apiName: config.linkField, label: config.linkFieldLabel });
   const orgFormat = useFormat();
   const router = useRouter();
   const refreshModuleListData = useRefreshModuleListData(config.module);
@@ -435,6 +431,14 @@ function ModuleListScreenLoaded({
 
   const viewsQuery = useViews(config.module);
   const moduleQuery = useModule(config.module);
+  // The organization named the first field of a module it made.
+  const linkFieldLabel = adapter.getFieldLabel(config.module, {
+    apiName: config.linkField,
+    label:
+      (isMadeModule(config.module) &&
+        moduleQuery.data?.fields.find((field) => field.apiName === config.linkField)?.label) ||
+      config.linkFieldLabel,
+  });
   const viewQuery = useView(config.module, viewId);
   const users = useUsers();
   const view = viewQuery.data;
@@ -487,8 +491,13 @@ function ModuleListScreenLoaded({
     [savedColumns, view?.columns],
   );
   const sortFields = useMemo(
-    () => resolveSortFieldLabels(config, moduleQuery.data?.fields ?? []),
-    [config, moduleQuery.data?.fields],
+    () =>
+      resolveSortFieldLabels(config, moduleQuery.data?.fields ?? []).map((field) =>
+        isMadeModule(config.module) && field.apiName === config.linkField
+          ? { ...field, label: linkFieldLabel }
+          : field,
+      ),
+    [config, moduleQuery.data?.fields, linkFieldLabel],
   );
   const eligibleSortFields = useMemo(
     () => new Set(sortFields.map((field) => field.apiName)),
@@ -1064,7 +1073,6 @@ function ModuleListScreenLoaded({
   );
   const transferModule = isTransferModule(config.module) ? config.module : null;
   const exportSelectedTooLarge = pageSelectedIds.length > MAX_EXPORT_SELECTION;
-  const importEnabled = (IMPORT_MODULES as readonly string[]).includes(config.module);
   const isStandardCreate = config.createLabel === `Create ${config.singularLabel}`;
   const createLabel = isStandardCreate
     ? t("records.actions.create", { module: singularLabel })
@@ -1074,7 +1082,7 @@ function ModuleListScreenLoaded({
     ? t("records.filter.filterBy", { plural: pluralLabel })
     : config.filterTitle;
   const importItemKey = config.pluralLabel.replaceAll(" ", "_");
-  const mayImport = importEnabled && allow.import;
+  const mayImport = transferModule !== null && allow.import;
   // The reference puts the image row first; it is missing on Leads.
   const createItems: readonly MenuAction[] = [
     ...(allow.create && config.module !== "Leads"
@@ -1101,7 +1109,7 @@ function ModuleListScreenLoaded({
     ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
     ...(mayImport &&
     (permissions?.features.notes.create ?? true) &&
-    (notesParentModules as readonly string[]).includes(config.module)
+    isNoteParent(config.module)
       ? [
           {
             id: "import-notes",
@@ -1244,7 +1252,7 @@ function ModuleListScreenLoaded({
             href: config.quickCreate ? undefined : config.paths.create(orgSlug, config.module),
             onPress: config.quickCreate ? () => setQuickCreateOpen(true) : undefined,
             items: createItems,
-            moreLaterModule: config.inventory && !importEnabled ? "M6" : undefined,
+            moreLaterModule: config.inventory && transferModule === null ? "M6" : undefined,
           }}
         />
       )}

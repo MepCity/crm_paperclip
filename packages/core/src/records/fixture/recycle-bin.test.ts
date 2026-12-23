@@ -417,6 +417,19 @@ describe("recoverable fixture record deletion contract", () => {
           Size: "0",
         },
       };
+      const booked = await service.create("Services__s", {
+        Service_Name: "Unrelated",
+        Duration: 60,
+        Members: ["admin"],
+        Price: 1,
+      });
+      // One member cannot be in two places, so each appointment has a week of its own.
+      let week = 0;
+      const appointment = (): RecordInput => ({
+        Appointment_Name: "Child",
+        Service_Name: ref("Services__s", booked.id),
+        Appointment_Start_Time: new Date(Date.UTC(2027, 2, 1 + 7 * week++, 12)).toISOString(),
+      });
       const children: { module: string; id: string }[] = [];
       const grow = async (parentModule: string, id: string, depth: number, above = "") => {
         for (const relation of cascadeRelations(parentModule)) {
@@ -438,7 +451,7 @@ describe("recoverable fixture record deletion contract", () => {
                   : { Deal: ref("Deals", deal.id) }
                 : {};
           const child = await service.create(relation.module, {
-            ...inputs[relation.module],
+            ...(relation.module === "Appointments__s" ? appointment() : inputs[relation.module]),
             ...pair,
             [field]: ref(parentModule, id),
           });

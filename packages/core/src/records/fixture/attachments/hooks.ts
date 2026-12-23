@@ -1,7 +1,7 @@
+import { isAttachmentParent } from "../../../attachments/modules";
 import { errorText, NotFoundError, ValidationError } from "../../../errors";
 import type { FieldValue, ModuleRecordReference, RecordData } from "../../contract";
 import type { FixtureHookContext, FixtureModuleHooks } from "../hooks";
-import { attachmentParentModules } from "./metadata";
 
 export function attachmentParent(value: FieldValue | undefined): ModuleRecordReference | undefined {
   if (
@@ -24,7 +24,7 @@ export function attachmentUltimateParent(
   let parent = attachmentParent(fields.Parent_Id);
   if (
     !parent ||
-    !attachmentParentModules.some((module) => module === parent?.module) ||
+    !isAttachmentParent(parent.module) ||
     !ctx.registeredModules.includes(parent.module)
   )
     throw new ValidationError({ Parent_Id: ["Choose a supported parent record."] });
@@ -34,7 +34,7 @@ export function attachmentUltimateParent(
     if (
       !parent ||
       parent.module === "Notes" ||
-      !attachmentParentModules.some((module) => module === parent?.module) ||
+      !isAttachmentParent(parent.module) ||
       !ctx.registeredModules.includes(parent.module)
     )
       throw new ValidationError({ Parent_Id: ["Choose a supported ultimate parent record."] });

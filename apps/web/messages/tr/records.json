@@ -314,7 +314,9 @@
     "otherUsersViews": "Diğer Kullanıcıların Görünümleri",
     "organizeDetails": "{module} Detaylarını Düzenle",
     "createFromImage": "Görüntüden Oluştur",
-    "createFromImageUnavailable": "Görüntüden kayıt oluşturma kullanılamıyor."
+    "createFromImageUnavailable": "Görüntüden kayıt oluşturma kullanılamıyor.",
+    "openAppointments": "Açık Randevular",
+    "closedAppointments": "Kapalı Randevular"
   },
   "calls": {
     "schedule": "Çağrı zamanla",
@@ -729,7 +731,9 @@
       "Sales_Orders": "Satış Siparişlerini Dışa Aktar",
       "Purchase_Orders": "Satın Alma Siparişlerini Dışa Aktar",
       "Vendors": "Tedarikçileri Dışa Aktar",
-      "Price_Books": "Fiyat Listelerini Dışa Aktar"
+      "Price_Books": "Fiyat Listelerini Dışa Aktar",
+      "Services__s": "Hizmetleri Dışa Aktar",
+      "Appointments__s": "Randevuları Dışa Aktar"
     },
     "importItem": {
       "Leads": "Müşteri Adaylarını İçe Aktar",
@@ -748,7 +752,9 @@
       "Purchase_Orders": "Satın Alma Siparişlerini İçe Aktar",
       "Vendors": "Tedarikçileri İçe Aktar",
       "Price_Books": "Fiyat Listelerini İçe Aktar",
-      "Notes": "Notları İçe Aktar"
+      "Notes": "Notları İçe Aktar",
+      "Services__s": "Hizmetleri İçe Aktar",
+      "Appointments__s": "Randevuları İçe Aktar"
     },
     "undoTitle": "İçe Aktarmayı Geri Al",
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",

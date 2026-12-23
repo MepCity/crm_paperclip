@@ -9,7 +9,7 @@ import {
   type SelectionKind,
   selectionBudget,
 } from "@crm/core/attachments";
-import { ATTACHMENT_PARENT_MODULES } from "@crm/core/attachments/modules";
+import { isAttachmentParent } from "@crm/core/attachments/modules";
 import type { DocumentContent } from "@crm/core/documents";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { OrgContext, RecordData, RecordService } from "@crm/core/records";
@@ -112,7 +112,7 @@ function row(record: RecordData, names: ReadonlyMap<string, string>) {
 
 /** Parent existence/visibility; a missing, foreign or unsupported parent is a 404. */
 async function requireParent(deps: AttachmentDeps, params: AttachmentParams): Promise<void> {
-  if (!ATTACHMENT_PARENT_MODULES.includes(params.module)) throw new NotFoundError();
+  if (!isAttachmentParent(params.module)) throw new NotFoundError();
   await deps.records.get(params.module, params.recordId);
 }
 
