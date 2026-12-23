@@ -459,6 +459,11 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   access?: RecordAccessSource;
   /** Marks an intentional system actor (automation, worker, approval write-back). */
   system?: boolean;
+  /**
+   * `getModule` answers a system actor the same object until the definition changes, instead of a
+   * copy each time. Only for callers that never change it.
+   */
+  sharedMetadata?: boolean;
   /** Bounded principal (ADR 0019 §3.1). */
   actor?: ActorRef;
   /** Definitions and records commit through it; shared by every service for this organization. */
@@ -501,6 +506,8 @@ interface EffectiveBundle extends FixtureModuleBundle {
 }
 // By definition object: a publication replaces it, and nothing else does.
 const effectiveBundles = new WeakMap<EffectiveModuleDefinition, EffectiveBundle>();
+/** One copy per definition, for readers that ask for every record (`sharedMetadata`). */
+const sharedMetadata = new WeakMap<ModuleMetadata, ModuleMetadata>();
 const NO_NAMES: ReadonlySet<string> = new Set();
 /** Added fields of these types are found by the search box; a long text or a choice is filtered. */
 const SEARCHED_TYPES: ReadonlySet<string> = new Set([
@@ -4389,6 +4396,11 @@ export function createFixtureRecordService(
       assertWebformCanRead();
       const acc = await accessFor();
       const metadata = bundleFor(module).metadata;
+      if (!acc && options?.sharedMetadata) {
+        const known = sharedMetadata.get(metadata) ?? copy(metadata);
+        sharedMetadata.set(metadata, known);
+        return known;
+      }
       return copy(
         acc
           ? projectMetadataForViewer(metadata, {
