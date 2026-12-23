@@ -138,6 +138,12 @@ export const recentItemTableContracts: readonly TableContract[] = [
   { name: "recent_items", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Queues people make for the work queue page, and what each person chose there. */
+export const workQueueTableContracts: readonly TableContract[] = [
+  { name: "work_queue_views", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "work_queue_preferences", privileges: ["SELECT", "INSERT", "UPDATE"] },
+];
+
 /** Report schedules and the record of each run (A5-20). */
 export const reportScheduleTableContracts: readonly TableContract[] = [
   { name: "report_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -237,6 +243,7 @@ export async function assertRuntimeCatalog(
     ...automationTableContracts,
     ...customViewTableContracts,
     ...recentItemTableContracts,
+    ...workQueueTableContracts,
     ...reportScheduleTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
