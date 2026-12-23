@@ -68,7 +68,10 @@ test("sends only the parts that are set", async () => {
   const idle = screen.getByLabelText(/Signed out after/);
   await userEvent.type(idle, "2");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(screen.getByRole("alert").textContent).toContain("5");
+  // Both the field and the list under the form name the limit.
+  const alerts = screen.getAllByRole("alert").map((alert) => alert.textContent);
+  expect(alerts).toHaveLength(2);
+  for (const alert of alerts) expect(alert).toContain("5");
   expect(actions.savePolicyAction).not.toHaveBeenCalled();
   await userEvent.type(idle, "0");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
