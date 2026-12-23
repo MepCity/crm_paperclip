@@ -280,8 +280,9 @@ activities, and scheduled actions and date rules of workflow rules (migration 00
 
 - **Placement.** The worker runs inside the web server process, started by
   `apps/web/src/instrumentation.ts` for `pnpm dev` and for the production start alike.
-  [ADR 0020](0020-durable-record-store.md) allows one process to write records, and every job
-  writes records. `CRM_AUTOMATION=off` starts a server without it. `apps/worker` keeps the
+  Every job works on records, and the server already holds them in memory; a process of its own
+  would be safe ([ADR 0020](0020-durable-record-store.md), decision 10) but hold them once more.
+  `CRM_AUTOMATION=off` starts a server without it. `apps/worker` keeps the
   bootstrap for a later separate process.
 - **Role.** There is no `crm_worker` login yet. `crm_app` enqueues under row level security and
   claims only through `SECURITY DEFINER` functions; the organization comes from the claimed row.

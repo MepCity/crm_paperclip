@@ -214,7 +214,7 @@ import {
   settledLinks,
   withLiveLinks,
 } from "./multi-lookups";
-import { openRecordStore, readyStore, storedBookingCalendar } from "./open-store";
+import { readyStore, storedBookingCalendar, storedServiceAccess } from "./open-store";
 import {
   DEFAULT_LIST_SORT,
   listSearchMatcher,
@@ -833,6 +833,8 @@ const FIXTURE_SERVICE_SHAPE = {
 export function createFixtureRecordService(
   context: OrgContext,
   options?: FixtureRecordServiceOptions,
+  /** The store is open and current: only for the service behind a deferred one. */
+  opened = false,
 ): FixtureRecordService {
   const ctx = { ...context };
   const isWebformActor = options?.actor?.kind === "webform";
@@ -897,13 +899,12 @@ export function createFixtureRecordService(
   const { fiscalYear } = ctx;
   /** What records hold for everyone is worked out in the organization's zone, not the reader's. */
   const orgTimeZone = ctx.orgTimeZone ?? timeZone;
-  const store = readyStore(ctx, clock);
-  if (!store)
-    return deferredService(FIXTURE_SERVICE_SHAPE, async () => {
-      await openRecordStore(ctx, clock);
-      return createFixtureRecordService(context, options);
-    });
-  const state = store;
+  const access = opened
+    ? undefined
+    : storedServiceAccess(ctx, clock, () => createFixtureRecordService(context, options, true));
+  if (access) return deferredService(FIXTURE_SERVICE_SHAPE, access);
+  const state = readyStore(ctx, clock);
+  if (!state) throw new Error("Record state is unavailable");
   if (state.schema && options?.schema && state.schema !== options.schema)
     throw new ConflictError("Organization already has a schema coordinator.");
   // Every service of the organization reads the same fields, also one nobody configured.

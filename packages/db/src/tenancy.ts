@@ -101,6 +101,7 @@ export const portalTableContracts: readonly TableContract[] = [
 export const recordStoreTableContracts: readonly TableContract[] = [
   { name: "record_store_heads", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "record_store_entries", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "record_store_commits", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
 
 /** Documents module (ADR 0008, Addendum B). */

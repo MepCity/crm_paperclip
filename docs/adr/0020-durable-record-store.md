@@ -20,10 +20,11 @@ tags, history, the recycle bin and attachment metadata.
    acknowledged. A failed commit drops the copy. Convert, merge, mass delete and import are one
    transaction each.
 3. **Loading.** The first use of an organization loads it once; concurrent callers share the load.
-   A failed load is retried by the next request. There is no fallback to memory.
+   A failed load is retried by the next request. There is no fallback to memory. Decision 10 says
+   how later commits of other processes come in.
 4. **Fence.** A commit names the revision it is based on. When another process has written, the
-   state is reloaded and the write runs once more on it, while a lock keeps other processes from
-   committing. If that fails too, the caller gets `records_changed` (409), which is not a
+   state is brought up to date and the write runs once more on it, while a lock keeps other
+   processes from committing. If that fails too, the caller gets `records_changed` (409), which is not a
    duplicate-value conflict. The same reload settles a commit whose answer was lost.
 5. **First state.** The synthetic records are stored once, when an organization has no head row
    (`CRM_DEMO_RECORDS`, default: outside production). They are ordinary records afterwards.
@@ -67,10 +68,38 @@ tags, history, the recycle bin and attachment metadata.
    commit. The same write queue is the single writer: a definition cannot change between the check
    of a record and its save. Personal view state (favourites, last used view) is a table of its own.
 
+10. **Several processes.** A read that starts after another process has committed sees that commit.
+    - **Check.** When a record service (one per request or job) is used for the first time, and at
+      every `openRecordStore`, the process reads the one head row of the organization by its
+      primary key. Callers that come while a check is on its way share the next one, never the one
+      that has already asked. The head names its writer, so a process never loads its own commit.
+    - **Only what changed.** Each commit stores the keys it touched in `record_store_commits`. A
+      process that is behind loads those entries in one statement; a key without an entry was
+      deleted. Collections nobody touched stay the same objects, so what is cached for them stays.
+      The last 500 commits are kept. A process further behind, or a commit of more than 20,000
+      entries, costs a full load.
+    - **One state per piece of work.** A write unit works on its own copy and asks nothing. A
+      service keeps the state it started on, so the pages of a list fit together; a commit of its
+      own process still shows at once. A service that rested for 5 s or is a minute old checks
+      again. An export and a scan (`openView`, `scan`) keep one state to their end.
+    - **Readers never wait for the write queue.** While a write runs, a newer state is kept beside
+      the one the write builds on and takes its place afterwards. Waiting could block for good: a
+      write waits for its approval request, which may need a row the reader holds.
+    - **Observers.** Undelivered events of another process are left to it for 60 s. If they are
+      still stored then, that process is taken for dead and this one delivers them.
+
+    `LISTEN`/`NOTIFY` was considered instead of the check. A notification arrives after the commit
+    is acknowledged and is lost while the connection is down, so it cannot promise what the check
+    does. As an extra it would only save a query that takes less than a millisecond.
+
 ## Limits
 
-- Several processes can write safely, but each conflict loads the organization again, and a
-  process does not see another one's writes until its own next write. Plan for one process.
+- Reads need the database: when it cannot be reached they fail instead of answering from memory.
+- A commit of another process costs the next reader about 10 ms with 50,000 leads, because the
+  collections it touched are copied; a conflict costs the writer that and a second run.
+- Records, definitions, views and settings of the record store are safe with several processes.
+  Other things are still kept per process: uploaded files waiting for their import, mail, sign-in attempt limits, and the limits on functions and queries that run
+  at the same time. Runs over stored records (scores, segments, territories) can be done twice.
 - Every organization in use is held in memory completely, and loading time grows with it.
 - A list, count or search evaluates the whole module (about 0.1 s for 50,000 leads). A record
   service keeps its last scans until the next commit, so walking the pages of a list within one

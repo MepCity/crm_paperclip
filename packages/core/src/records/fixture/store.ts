@@ -102,6 +102,14 @@ export interface RecordUnit {
   /** Runs many writes, so their copies of the collections are versions of one map. */
   long?: boolean;
   notice?: Notice;
+  /** Set for a reader: it keeps `state` until this process commits, or (`always`) to its end. */
+  reads?: number | "always";
+}
+
+/** A state and the revision of the database it stands for. */
+export interface LoadedState {
+  state: RecordState;
+  revision: number;
 }
 
 /** The state of a finished unit with plain maps, which the rest of the application works with. */
@@ -133,13 +141,16 @@ function memoryUnits(): AsyncLocalStorage<RecordUnit> | undefined {
 /** Durable side of one organization's store (ADR 0020); absent in the pure in-memory adapter. */
 export interface StorePersistence {
   units: AsyncLocalStorage<RecordUnit>;
-  /** Resolves only after the change is durable. */
-  commit(before: RecordState, after: RecordState): Promise<void>;
+  /** Stores a change made on `revision`; resolves with the new one, once it is durable. */
+  commit(before: RecordState, after: RecordState, revision: number): Promise<number>;
   /** Runs `work` while no other process can commit; only from the store's own write queue. */
   exclusively<T>(work: () => Promise<T>): Promise<T>;
   /** Whether memory can no longer be trusted to match the database after this failure. */
   outdated(error: unknown): boolean;
-  reload(): Promise<RecordState>;
+  /** The stored revision, and whether this process wrote it. */
+  head(): Promise<{ revision: number; own: boolean }>;
+  /** The stored state now: only what changed since `known` where the database can tell. */
+  load(known: LoadedState): Promise<LoadedState>;
   /** The application's observer for writes whose own service is gone (after a restart). */
   observer(actor: OrgContext, origin?: WriteOrigin): RecordWriteObserver | undefined;
   /** Runs observers outside the caller's transaction and unit. */
@@ -154,6 +165,8 @@ const movesOf = (entry: PendingWrites): RecordMoves => ({
 const DELIVERY_ATTEMPTS = 10;
 const RETRY_MS = 5_000;
 const LONGEST_RETRY_MS = 300_000;
+/** Another process delivers its own writes; after this long it is taken for dead. */
+const FOREIGN_GRACE_MS = 60_000;
 
 /** `before` with the id counters of `after`: an id that was given out is never given out again. */
 export function undone(before: RecordState, after: RecordState): RecordState {
@@ -176,15 +189,34 @@ export function undone(before: RecordState, after: RecordState): RecordState {
  * With it, writes queue up one at a time: each works on its own copy, is stored, and only then
  * becomes visible, so a failed store leaves nothing to undo and readers never see it. The
  * observer's `submit` also runs before the change becomes visible and before the next write.
+ *
+ * Commits of other processes come in through `freshen`, which every reader calls before it starts.
+ * It never waits for the write queue: a write may itself wait for something a reader holds.
  */
 export class FixtureStore {
   schema?: InMemorySchemaCoordinator;
   memberIds = new Set<string>();
   deduplicating = new Set<string>();
   cursors: Parameters<typeof fixtureHistoryReader>[6] = new Map();
-  /** Set after a failure that leaves the stored state unknown; the next use reloads. */
-  stale = false;
   private committed: RecordState;
+  /** What the database held when `committed` was the stored state. */
+  private revision: number;
+  /** The last revision this process stored or loaded; the next write builds on it. */
+  private fence: number;
+  /** A newer state that readers loaded while a write was running; the write must not see it. */
+  private ahead: LoadedState | undefined;
+  /** Set when a write failed because `committed` is out of date, or its outcome is unknown. */
+  private behind = false;
+  private writing = false;
+  private storing = false;
+  /** Counts the commits of this process: they end what a reader keeps. */
+  private commits = 0;
+  private checking: Promise<void> | undefined;
+  private nextCheck: Promise<void> | undefined;
+  /** Writes of this process that are not delivered yet, and when foreign ones were first seen. */
+  private own = new Set<string>();
+  private foreign = new Map<string, number>();
+  private foreignCheck: ReturnType<typeof setTimeout> | undefined;
   private tail: Promise<unknown> = Promise.resolve();
   private delivering = new Set<string>();
   private retry: ReturnType<typeof setTimeout> | undefined;
@@ -196,8 +228,11 @@ export class FixtureStore {
   constructor(
     state: RecordState,
     readonly persistence?: StorePersistence,
+    revision = 0,
   ) {
     this.committed = state;
+    this.revision = revision;
+    this.fence = revision;
     this.units = persistence ? persistence.units : memoryUnits();
   }
 
@@ -206,7 +241,129 @@ export class FixtureStore {
     return unit?.open ? unit : undefined;
   }
   private get current(): RecordState {
-    return this.unit()?.state ?? this.committed;
+    const unit = this.units?.getStore();
+    if (unit && (unit.open || unit.reads === "always" || unit.reads === this.commits))
+      return unit.state;
+    return this.latest.state;
+  }
+  private get latest(): LoadedState {
+    return this.ahead ?? { state: this.committed, revision: this.revision };
+  }
+
+  /** Whether the caller runs inside a write unit, which keeps the state it started on. */
+  get inUnit(): boolean {
+    return this.unit() !== undefined;
+  }
+
+  /** What a reader keeps while it runs; a commit of this process ends it, a refresh does not. */
+  reader(): RecordUnit {
+    return { state: this.latest.state, open: false, reads: this.commits };
+  }
+
+  /** The same for one long read, which not even a commit of this process ends. */
+  longReader(reader: RecordUnit): RecordUnit {
+    const { state } = reader.reads === this.commits ? reader : this.latest;
+    return { state, open: false, reads: "always" };
+  }
+
+  /** Runs `work` on the reader's state; inside a write unit on that unit's. */
+  reading<T>(reader: RecordUnit, work: () => T): T {
+    if (!this.persistence || this.inUnit) return work();
+    return this.persistence.units.run(reader, work);
+  }
+
+  /**
+   * Resolves once every commit that was stored before this call is visible here. Callers share one
+   * question to the database, but never one that was already on its way when they came.
+   */
+  freshen(): Promise<void> {
+    if (!this.persistence || this.inUnit) return Promise.resolve();
+    if (!this.checking) {
+      this.checking = this.check().finally(() => {
+        this.checking = undefined;
+      });
+      return this.checking;
+    }
+    this.nextCheck ??= this.checking
+      .catch(() => undefined)
+      .then(() => {
+        this.nextCheck = undefined;
+        return this.freshen();
+      });
+    return this.nextCheck;
+  }
+
+  private async check(): Promise<void> {
+    const { persistence } = this;
+    if (!persistence) return;
+    const { revision, own } = await persistence.head();
+    if (revision <= Math.max(this.fence, this.latest.revision)) return;
+    // Our own commit whose answer is still on its way: visible when the write is done.
+    if (this.storing && own && revision === this.fence + 1) return;
+    const known = this.latest;
+    const loaded = await persistence.load(known);
+    if (loaded.revision <= Math.max(this.fence, this.latest.revision)) return;
+    if (this.writing) {
+      this.noteForeign(known.state, loaded.state);
+      this.ahead = loaded;
+    } else {
+      const unknownOutcome = this.behind;
+      this.adopt(loaded);
+      if (unknownOutcome) this.refresh().catch(() => this.scheduleRetry());
+    }
+  }
+
+  /** Makes a loaded state the one that writes build on. */
+  private adopt({ state, revision }: LoadedState): void {
+    this.noteForeign(this.committed, state);
+    // That a write was submitted is only known here until its observers are done.
+    let events: RecordState["events"] | undefined;
+    for (const [id, entry] of state.events)
+      if (!entry.submitted && this.committed.events.get(id)?.submitted) {
+        events ??= new Map(state.events);
+        events.set(id, { ...entry, submitted: true });
+      }
+    this.committed = events ? { ...state, events } : state;
+    this.revision = revision;
+    this.fence = revision;
+    this.behind = false;
+    if (this.ahead && this.ahead.revision <= revision) this.ahead = undefined;
+  }
+
+  /** Remembers since when writes of other processes wait for their observers. */
+  private noteForeign(known: RecordState, loaded: RecordState): void {
+    for (const id of this.foreign.keys()) if (!loaded.events.has(id)) this.foreign.delete(id);
+    for (const id of loaded.events.keys())
+      if (!known.events.has(id) && !this.own.has(id) && !this.foreign.has(id))
+        this.foreign.set(id, Date.now());
+    if (this.foreign.size) this.watchForeign();
+  }
+
+  private watchForeign(): void {
+    if (this.foreignCheck) return;
+    this.foreignCheck = setTimeout(() => {
+      this.foreignCheck = undefined;
+      this.refresh().catch(() => this.scheduleRetry());
+    }, FOREIGN_GRACE_MS);
+    this.foreignCheck.unref?.();
+  }
+
+  /** Shows a stored write of this process. */
+  private publish(state: RecordState): void {
+    this.committed = state;
+    this.revision = this.fence;
+    this.commits++;
+    if (this.ahead && this.ahead.revision <= this.revision) this.ahead = undefined;
+  }
+
+  private async store(before: RecordState, after: RecordState): Promise<void> {
+    if (!this.persistence) return;
+    this.storing = true;
+    try {
+      this.fence = await this.persistence.commit(before, after, this.fence);
+    } finally {
+      this.storing = false;
+    }
   }
   get modules() {
     return this.current.modules;
@@ -474,13 +631,23 @@ export class FixtureStore {
     });
   }
 
-  /** Loads the stored state again if needed and finishes what a crash or an outage left open. */
+  /** Catches up after a failed write and finishes what a crash or an outage left open. */
   refresh(): Promise<void> {
     return this.exclusive(() => this.prepare());
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
-    const result = this.tail.then(work);
+    const result = this.tail.then(async () => {
+      this.writing = true;
+      try {
+        return await work();
+      } finally {
+        this.writing = false;
+        const { ahead } = this;
+        this.ahead = undefined;
+        if (ahead && ahead.revision > this.fence) this.adopt(ahead);
+      }
+    });
     this.tail = result.catch(() => undefined);
     return result;
   }
@@ -488,12 +655,18 @@ export class FixtureStore {
   private async prepare(): Promise<void> {
     const { persistence } = this;
     if (!persistence) return;
-    if (this.stale) {
-      this.committed = await persistence.reload();
-      this.stale = false;
-    }
+    const waits = (id: string) =>
+      Date.now() - (this.foreign.get(id) ?? Number.NEGATIVE_INFINITY) < FOREIGN_GRACE_MS;
+    // Before another process's writes are taken over: it may have finished them long ago.
+    const overdue = [...this.foreign.keys()].some((id) => !waits(id));
+    if (this.behind || overdue) this.adopt(await persistence.load(this.latest));
     for (const entry of [...this.committed.events.values()]) {
       if (this.delivering.has(entry.id)) continue;
+      if (waits(entry.id)) {
+        this.watchForeign();
+        continue;
+      }
+      this.foreign.delete(entry.id);
       const observer = persistence.observer(entry.actor, entry.origin);
       if (!observer) continue;
       if (!entry.submitted) {
@@ -504,15 +677,15 @@ export class FixtureStore {
             submitted: true,
           });
           const next = { ...this.committed, events };
-          await persistence.commit(this.committed, next);
-          this.committed = next;
+          await this.store(this.committed, next);
+          this.publish(next);
         } catch (error) {
           // Another process may just be finishing the same writes; that is not worth a log line.
           if (!(error instanceof RecordsChangedError))
             console.error("Stored record writes are still waiting for approval", error);
           this.scheduleRetry();
           if (!persistence.outdated(error)) continue;
-          this.stale = true;
+          this.behind = true;
           return;
         }
       }
@@ -524,8 +697,10 @@ export class FixtureStore {
 
   /** After a commit with an unknown or refused outcome; on failure the next use tries again. */
   private async reload(): Promise<void> {
-    this.stale = true;
+    this.behind = true;
     await this.prepare().catch((error) => console.error("Record state was not reloaded", error));
+    // The write may be in what was loaded, so nobody keeps the state from before it.
+    this.commits++;
   }
 
   private scheduleRetry(): void {
@@ -550,7 +725,7 @@ export class FixtureStore {
         // Another process was faster: once more on its data, while it cannot write.
         return persistence.exclusively(async () => {
           await this.reload();
-          if (this.stale) throw error;
+          if (this.behind) throw error;
           return this.commit(persistence, work, long);
         });
       }
@@ -575,17 +750,23 @@ export class FixtureStore {
     }
     const { notice } = unit;
     const state = released(unit.state);
-    if (notice) state.events = new Map(state.events).set(notice.entry.id, notice.entry);
+    if (notice) {
+      if (!this.behind)
+        for (const id of this.own)
+          if (!this.delivering.has(id) && !before.events.has(id)) this.own.delete(id);
+      state.events = new Map(state.events).set(notice.entry.id, notice.entry);
+      this.own.add(notice.entry.id);
+    }
     try {
-      await persistence.commit(before, state);
+      await this.store(before, state);
     } catch (error) {
-      if (error instanceof RecordsChangedError) this.stale = true;
+      if (error instanceof RecordsChangedError) this.behind = true;
       else if (persistence.outdated(error)) await this.reload();
       throw error;
     }
     if (notice) this.delivering.add(notice.entry.id);
     if (notice && !notice.entry.submitted) await this.submit(before, state, notice);
-    else this.committed = state;
+    else this.publish(state);
     return { result, notice };
   }
 
@@ -600,25 +781,25 @@ export class FixtureStore {
     try {
       await persistence.detached(async () => observer.submit?.(entry.writes, movesOf(entry)));
       const events = new Map(after.events).set(entry.id, { ...entry, submitted: true });
-      this.committed = { ...after, events };
+      this.publish({ ...after, events });
       return;
     } catch (refusal) {
       const next = undone(before, after);
       try {
-        await persistence.commit(after, next);
-        this.committed = next;
+        await this.store(after, next);
+        this.publish(next);
       } catch (error) {
         console.error("A refused record write was not undone", error);
         if (persistence.outdated(error)) await this.reload();
-        else this.committed = after;
+        else this.publish(after);
         const left = this.committed.events.get(entry.id);
-        if (!this.stale && !left) {
+        if (!this.behind && !left) {
           // Another process has submitted and finished these writes; otherwise the undo arrived.
           if (error instanceof RecordsChangedError) return;
           this.delivering.delete(entry.id);
           throw refusal;
         }
-        if (!this.stale && left?.submitted) return;
+        if (!this.behind && left?.submitted) return;
         // Still stored and locked; the retry submits it instead of leaving it without a request.
         this.delivering.delete(entry.id);
         this.scheduleRetry();
@@ -668,6 +849,7 @@ export class FixtureStore {
       this.scheduleRetry();
     } finally {
       this.delivering.delete(id);
+      this.own.delete(id);
     }
   }
 }

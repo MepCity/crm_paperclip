@@ -1,26 +1,17 @@
 import { isDeepStrictEqual } from "node:util";
-import type { RecordStoreChanges, RecordStoreEntry, StoredRecordEntry } from "@crm/db/record-store";
-import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
+import type {
+  RecordStoreChanges,
+  RecordStoreDelta,
+  RecordStoreEntry,
+  StoredRecordEntry,
+} from "@crm/db/record-store";
 import { withSamples } from "../../blueprints/samples";
-import type { StoredCustomization } from "../../customization/memory";
 import { turnTaker } from "../../turns";
-import type { BookingPreferences } from "../booking";
 import type { RecordData } from "../contract";
-import type { CpqRule } from "../cpq/model";
-import type { StoredCurrency } from "../currencies";
-import type { CustomView } from "../fixture/custom-views";
 import type { FixtureModuleStore } from "../fixture/hooks";
 import { bundleOf } from "../fixture/made/store";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
-import type { AssignmentTally } from "../fixture/thresholds";
-import type { LockingConfiguration, RecordLock } from "../locking";
-import type { MadeModule } from "../made-modules";
-import type { ScoringRule } from "../scoring";
-import type { Segmentation } from "../segmentation";
-import type { TaxDefinition } from "../tax";
-import type { Territory, TerritoryRun, TerritorySettings } from "../territories";
-import type { AssignmentThreshold } from "../thresholds";
 import { decodeValue, encodeSteps } from "./codec";
 
 type Collection = { kind: string; module: string; values: ReadonlyMap<string, unknown> };
@@ -254,134 +245,169 @@ function storedRecord(module: string, value: unknown): RecordData {
   };
 }
 
-/** Rebuilds the state from its stored entries, given in insertion order. */
-export function restoreState(entries: readonly StoredRecordEntry[]): RecordState {
-  const state: RecordState = {
-    // Modules added to the application after the organization was stored start empty.
-    modules: new Map(
-      Object.entries(fixtureModules).map(([name, bundle]) => [
-        name,
-        { records: new Map(), nextId: bundle.initialNextId } satisfies FixtureModuleStore,
-      ]),
-    ),
-    history: new Map(),
-    sequence: 0,
-    deletions: new Map(),
-    kanban: new Map(),
-    customization: new Map(),
-    made: new Map(),
-    views: new Map(),
-    currencies: new Map(),
-    links: new Map(),
-    taxes: new Map(),
-    locking: new Map(),
-    locks: new Map(),
-    booking: new Map(),
-    scoringRules: new Map(),
-    segmentations: new Map(),
-    territories: new Map(),
-    territorySettings: new Map(),
-    territoryRun: new Map(),
-    thresholds: new Map(),
-    cpqRules: new Map(),
-    tallies: new Map(),
-    blueprints: new Map(),
-    blueprintRecords: new Map(),
-    unitMarks: new Map(),
-    events: new Map(),
+type StateMap = Exclude<keyof RecordState, "modules" | "sequence">;
+/** The organization-wide collections, by the kind of their entries. */
+const STATE_MAPS: Readonly<Record<string, StateMap | undefined>> = {
+  history: "history",
+  deletion: "deletions",
+  kanban: "kanban",
+  customization: "customization",
+  made_module: "made",
+  view: "views",
+  currency: "currencies",
+  link: "links",
+  tax: "taxes",
+  locking: "locking",
+  lock: "locks",
+  booking: "booking",
+  scoring_rule: "scoringRules",
+  segmentation: "segmentations",
+  territory: "territories",
+  territory_settings: "territorySettings",
+  territory_run: "territoryRun",
+  threshold: "thresholds",
+  cpq_rule: "cpqRules",
+  assignment_tally: "tallies",
+  blueprint: "blueprints",
+  blueprint_record: "blueprintRecords",
+  unit_mark: "unitMarks",
+  event: "events",
+};
+const emptyState = (): RecordState => ({
+  // Modules added to the application after the organization was stored start empty.
+  modules: new Map(
+    Object.entries(fixtureModules).map(([name, bundle]) => [
+      name,
+      { records: new Map(), nextId: bundle.initialNextId } satisfies FixtureModuleStore,
+    ]),
+  ),
+  sequence: 0,
+  history: new Map(),
+  deletions: new Map(),
+  kanban: new Map(),
+  customization: new Map(),
+  made: new Map(),
+  views: new Map(),
+  currencies: new Map(),
+  links: new Map(),
+  taxes: new Map(),
+  locking: new Map(),
+  locks: new Map(),
+  booking: new Map(),
+  scoringRules: new Map(),
+  segmentations: new Map(),
+  territories: new Map(),
+  territorySettings: new Map(),
+  territoryRun: new Map(),
+  thresholds: new Map(),
+  cpqRules: new Map(),
+  tallies: new Map(),
+  blueprints: new Map(),
+  blueprintRecords: new Map(),
+  unitMarks: new Map(),
+  events: new Map(),
+});
+
+/** Entries to put into a state; `moved` ones go to the end of their collection. */
+interface StateEntries {
+  entries: readonly (StoredRecordEntry & { moved?: boolean })[];
+  deletes: RecordStoreChanges["deletes"];
+}
+
+/** `base` with the entries applied. `base` stays as it is, and untouched collections are shared. */
+function withEntries(base: RecordState, { entries, deletes }: StateEntries): RecordState {
+  const state = { ...base };
+  // Collections of this call; every other one belongs to a state that somebody may be reading.
+  const owned = new WeakSet<object>();
+  const own = (map: ReadonlyMap<string, unknown> | undefined, keep: (copy: never) => void) => {
+    if (map && owned.has(map)) return map as Map<string, unknown>;
+    const copy = new Map(map);
+    owned.add(copy);
+    keep(copy as never);
+    return copy;
   };
-  const customization = new Map<string, StoredCustomization>();
-  const made = new Map<string, MadeModule>();
-  const views = new Map<string, CustomView>();
-  const taxes = new Map<string, readonly TaxDefinition[]>();
-  const booking = new Map<string, BookingPreferences>();
-  const currencies = new Map<string, StoredCurrency>();
-  const locking = new Map<string, LockingConfiguration>();
-  const locks = new Map<string, RecordLock>();
-  const scoringRules = new Map<string, ScoringRule>();
-  const segmentations = new Map<string, Segmentation>();
-  const territories = new Map<string, Territory>();
-  const territorySettings = new Map<string, TerritorySettings>();
-  const territoryRun = new Map<string, TerritoryRun>();
-  const thresholds = new Map<string, AssignmentThreshold>();
-  const cpqRules = new Map<string, CpqRule>();
-  const tallies = new Map<string, AssignmentTally>();
-  const blueprints = new Map<string, StoredBlueprint>();
-  const blueprintRecords = new Map<string, BlueprintMembership>();
-  const unitMarks = new Map<string, string>();
-  for (const { kind, module, key, data } of entries) {
+  const moduleStore = (module: string): FixtureModuleStore => {
+    const known = state.modules.get(module);
+    if (known && owned.has(known)) return known;
+    // An unknown one is kept so that a later write does not drop rows this version lacks.
+    const store: FixtureModuleStore = known ? { ...known } : { records: new Map(), nextId: 1n };
+    owned.add(store);
+    own(state.modules, (copy) => {
+      state.modules = copy;
+    }).set(module, store);
+    return store;
+  };
+  const collection = (kind: string, module: string): Map<string, unknown> => {
+    const name = STATE_MAPS[kind];
+    if (name)
+      return own(state[name], (copy) => {
+        state[name] = copy;
+      });
+    const part = MODULE_MAPS[kind as ModuleKind];
+    if (!part) throw new Error("Stored record state has an unknown entry kind.");
+    const store = moduleStore(module);
+    return own(store[part], (copy) => {
+      store[part] = copy;
+    });
+  };
+
+  const gone = new Set<string>();
+  for (const { kind, module, key } of deletes) {
+    if (kind === "counters") gone.add(module);
+    else if (kind !== "sequence") collection(kind, module).delete(key);
+  }
+  for (const { kind, module, key, data, moved } of entries) {
     const value = decodeValue(data);
-    if (kind === "history") state.history.set(key, value as never);
-    else if (kind === "deletion") state.deletions.set(key, value as never);
-    else if (kind === "kanban") state.kanban.set(key, value as never);
-    else if (kind === "customization") customization.set(key, value as StoredCustomization);
-    else if (kind === "made_module") made.set(key, value as MadeModule);
-    else if (kind === "view") views.set(key, value as CustomView);
-    else if (kind === "currency") currencies.set(key, value as StoredCurrency);
-    else if (kind === "link") state.links.set(key, value as never);
-    else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
-    else if (kind === "locking") locking.set(key, value as LockingConfiguration);
-    else if (kind === "lock") locks.set(key, value as RecordLock);
-    else if (kind === "booking") booking.set(key, value as BookingPreferences);
-    else if (kind === "scoring_rule") scoringRules.set(key, value as ScoringRule);
-    else if (kind === "segmentation") segmentations.set(key, value as Segmentation);
-    else if (kind === "territory") territories.set(key, value as Territory);
-    else if (kind === "territory_settings") territorySettings.set(key, value as TerritorySettings);
-    else if (kind === "territory_run") territoryRun.set(key, value as TerritoryRun);
-    else if (kind === "threshold") thresholds.set(key, value as AssignmentThreshold);
-    else if (kind === "cpq_rule") cpqRules.set(key, value as CpqRule);
-    else if (kind === "assignment_tally") tallies.set(key, value as AssignmentTally);
-    else if (kind === "blueprint") blueprints.set(key, value as StoredBlueprint);
-    else if (kind === "blueprint_record") blueprintRecords.set(key, value as BlueprintMembership);
-    else if (kind === "unit_mark") unitMarks.set(key, value as string);
-    else if (kind === "event") state.events.set(key, value as never);
-    else if (kind === "sequence") state.sequence = value as number;
-    else {
-      let store = state.modules.get(module);
-      if (!store) {
-        // Kept so that a later write does not drop rows of a module this version lacks.
-        store = { records: new Map(), nextId: 1n };
-        state.modules.set(module, store);
-      }
-      if (kind === "counters") Object.assign(store, value);
-      else {
-        const name = MODULE_MAPS[kind as ModuleKind];
-        if (!name) throw new Error("Stored record state has an unknown entry kind.");
-        store[name] ??= new Map() as never;
-        (store[name] as Map<string, unknown>).set(
-          key,
-          kind === "record" || kind === "deleted_record" ? storedRecord(module, value) : value,
-        );
-      }
+    if (kind === "sequence") state.sequence = value as number;
+    else if (kind === "counters") {
+      const store = moduleStore(module);
+      // The counters travel as one entry: one that is not in it any more has no value.
+      delete store.nextAutoNumber;
+      delete store.addedAutoNumbers;
+      delete store.attachmentCleanupIntents;
+      Object.assign(store, value);
+    } else {
+      const target = collection(kind, module);
+      if (moved) target.delete(key);
+      target.set(
+        key,
+        kind === "record" || kind === "deleted_record" ? storedRecord(module, value) : value,
+      );
     }
   }
-  for (const [name, entry] of made)
+  // A module deleted for good took its rows along.
+  for (const module of gone)
+    if (!(module in fixtureModules))
+      own(state.modules, (copy) => {
+        state.modules = copy;
+      }).delete(module);
+  for (const [name, entry] of state.made)
     if (!entry.deletedTime && !state.modules.has(name))
-      state.modules.set(name, {
-        records: new Map(),
-        nextId: bundleOf(name)?.initialNextId ?? 1n,
-      });
-  return {
-    ...state,
-    customization,
-    made,
-    views,
-    currencies,
-    taxes,
-    booking,
-    scoringRules,
-    segmentations,
-    territories,
-    territorySettings,
-    territoryRun,
-    thresholds,
-    cpqRules,
-    tallies,
-    // Organizations from before blueprints get the samples too; a stored one wins.
-    blueprints: withSamples(blueprints),
-    blueprintRecords,
-    unitMarks,
-    locking,
-    locks,
-  };
+      own(state.modules, (copy) => {
+        state.modules = copy;
+      }).set(name, { records: new Map(), nextId: bundleOf(name)?.initialNextId ?? 1n });
+  // Organizations from before blueprints get the samples too; a stored one wins.
+  if (state.blueprints !== base.blueprints || !base.blueprints.size)
+    state.blueprints = withSamples(state.blueprints);
+  return state;
+}
+
+/** Rebuilds the state from its stored entries, given in insertion order. */
+export function restoreState(entries: readonly StoredRecordEntry[]): RecordState {
+  return withEntries(emptyState(), { entries, deletes: [] });
+}
+
+/**
+ * The state after commits of another process. Rows stored after `revision` go to the end, like
+ * the engine puts them there. Collections nobody touched stay the same objects.
+ */
+export function advancedState(
+  base: RecordState,
+  revision: number,
+  { entries, deletes }: RecordStoreDelta,
+): RecordState {
+  return withEntries(base, {
+    entries: entries.map((entry) => ({ ...entry, moved: entry.createdRevision > revision })),
+    deletes,
+  });
 }

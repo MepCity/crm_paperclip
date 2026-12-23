@@ -140,8 +140,8 @@ const runtimeKey = Symbol.for("crm.automationRuntime");
 const shared = globalThis as typeof globalThis & { [runtimeKey]?: Runtime };
 
 /**
- * Starts the worker inside the web server. The record engine allows one writing process per
- * organization (ADR 0020), so the process that serves requests is also the one that runs due work.
+ * Starts the worker inside the web server, which already holds the records in memory; a process
+ * of its own would hold them once more (ADR 0020).
  */
 export function startAutomation(): Runtime {
   const running = shared[runtimeKey];
