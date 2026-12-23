@@ -214,8 +214,11 @@ export function fixtureCustomizationPort(): InMemoryCustomizationAdapter {
 
 /** The active rules of a module as its records use them, by API name; nothing when it has none. */
 export function activeRules(
-  effective: Pick<EffectiveModuleDefinition, "fields" | "validationRules">,
-): Pick<ModuleMetadata, "validationRules"> {
+  effective: Pick<
+    EffectiveModuleDefinition,
+    "fields" | "layouts" | "validationRules" | "layoutRules"
+  >,
+): Pick<ModuleMetadata, "validationRules" | "layoutRules"> {
   const names = new Map(effective.fields.map((field) => [field.id, field.apiName]));
   const name = (id: string) => names.get(id) ?? id;
   const validationRules = effective.validationRules.flatMap((rule) =>
@@ -231,7 +234,33 @@ export function activeRules(
         ]
       : [],
   );
-  return validationRules.length ? { validationRules } : {};
+  const sections = new Map(
+    effective.layouts[0]?.sections.map((section) => [section.id, section.fields.map(name)]),
+  );
+  const layoutRules = effective.layoutRules.flatMap((rule) =>
+    rule.active
+      ? [
+          {
+            id: rule.id,
+            name: rule.name,
+            primaryField: name(rule.primaryField),
+            conditions: rule.conditions.map((condition) => ({
+              criteria: renameCriteria(condition.criteria, name),
+              showFields: condition.showFields.map(name),
+              showSections: condition.showSections.map((id) => ({
+                id,
+                fields: sections.get(id) ?? [],
+              })),
+              requireFields: condition.requireFields.map(name),
+            })),
+          },
+        ]
+      : [],
+  );
+  return {
+    ...(validationRules.length ? { validationRules } : {}),
+    ...(layoutRules.length ? { layoutRules } : {}),
+  };
 }
 
 export async function readFixtureModuleProjection(

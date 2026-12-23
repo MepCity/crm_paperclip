@@ -56,11 +56,23 @@ export type WireValidationRule = {
   alert_message: string;
   executes_on: import("@crm/core/records").RuleOccasion;
 };
+export type WireLayoutRule = {
+  id: string;
+  name: string;
+  primary_field: { api_name: string };
+  conditions: readonly {
+    criteria: WireCriteria;
+    show_fields: readonly { api_name: string }[];
+    show_sections: readonly { id: string; fields: readonly { api_name: string }[] }[];
+    set_mandatory_fields: readonly { api_name: string }[];
+  }[];
+};
 export type WireLayout = {
   id: string;
   default: true;
   /** The active rules of the module, for the forms; absent without any. */
   validation_rules?: readonly WireValidationRule[];
+  layout_rules?: readonly WireLayoutRule[];
   sections: readonly {
     display_label: string;
     column_count: number;

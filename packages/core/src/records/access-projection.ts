@@ -5,7 +5,7 @@ import type {
   ListView,
   ModuleMetadata,
 } from "./contract";
-import { ruleFields } from "./validation-rules";
+import { criteriaFields, ruleFields } from "./validation-rules";
 
 /** What the viewer may not see or change in a module (ADR 0017 §8, per-field bullet). */
 export interface FieldRestrictions {
@@ -58,6 +58,32 @@ export function projectMetadataForViewer<
           validationRules: metadata.validationRules.filter(
             (rule) => !ruleFields(rule).some((name) => hidden.has(name)),
           ),
+        }
+      : {}),
+    ...(metadata.layoutRules
+      ? {
+          layoutRules: metadata.layoutRules
+            .filter(
+              (rule) =>
+                !rule.conditions.some(({ criteria }) =>
+                  criteriaFields(criteria).some((name) => hidden.has(name)),
+                ),
+            )
+            .map((rule) => ({
+              ...rule,
+              conditions: rule.conditions.map((condition) => ({
+                ...condition,
+                showFields: condition.showFields.filter((name) => !hidden.has(name)),
+                showSections: condition.showSections.map((section) => ({
+                  ...section,
+                  fields: section.fields.filter((name) => !hidden.has(name)),
+                })),
+                // Nobody is asked for a value they cannot enter.
+                requireFields: condition.requireFields.filter(
+                  (name) => !hidden.has(name) && !readOnly.has(name),
+                ),
+              })),
+            })),
         }
       : {}),
   };

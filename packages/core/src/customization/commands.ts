@@ -3,6 +3,7 @@ import { ADDABLE_FIELD_TYPES } from "./field-types";
 import {
   conversionMappingSchema,
   fieldSchema,
+  layoutRuleSchema,
   layoutSchema,
   propertiesSchema,
   validationRuleSchema,
@@ -82,6 +83,20 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
     active: z.boolean(),
   }),
   z.strictObject({ type: z.literal("validationRule.delete"), ruleId: id }),
+  z.strictObject({
+    type: z.literal("layoutRule.save"),
+    /** Absent for a new rule. */
+    ruleId: id.optional(),
+    rule: layoutRuleSchema.pick({
+      name: true,
+      description: true,
+      primaryField: true,
+      conditions: true,
+      active: true,
+    }),
+  }),
+  z.strictObject({ type: z.literal("layoutRule.activate"), ruleId: id, active: z.boolean() }),
+  z.strictObject({ type: z.literal("layoutRule.delete"), ruleId: id }),
 ]);
 export const customizationRequestSchema = z.strictObject({
   expectedRevision: z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/),

@@ -19,6 +19,7 @@ export type {
   FieldProperties,
   FieldProperty,
   LayoutDefinition,
+  LayoutRuleDefinition,
   ModuleBaseline,
   RuleStamp,
   SavedViewDefinition,

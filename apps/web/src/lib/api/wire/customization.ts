@@ -25,6 +25,7 @@ function mutation(
   };
 }
 const fields = "/crm/v2.2/settings/fields";
+const layoutRules = "/crm/v2.2/settings/layout_rules";
 const validationRules = "/crm/v2.2/settings/validation_rules";
 export const customizationOperations = {
   validationRules: {
@@ -46,6 +47,22 @@ export const customizationOperations = {
     "validationRule.activate",
   ]),
   deleteValidationRule: mutation("DELETE", validationRules, ["validationRule.delete"]),
+  layoutRules: {
+    method: "GET",
+    path: layoutRules,
+    async run({ customization }, input) {
+      const service = customization?.();
+      if (!service) throw new ForbiddenError();
+      await service.prepare();
+      const { revision, rules } = await service.layoutRules(
+        input.query.module ?? invalid("module"),
+      );
+      return { status: 200, body: { revision, layout_rules: rules } };
+    },
+  } satisfies Operation,
+  createLayoutRule: mutation("POST", layoutRules, ["layoutRule.save"]),
+  patchLayoutRule: mutation("PATCH", layoutRules, ["layoutRule.save", "layoutRule.activate"]),
+  deleteLayoutRule: mutation("DELETE", layoutRules, ["layoutRule.delete"]),
   createField: mutation("POST", fields, ["field.create"]),
   patchField: mutation("PATCH", fields, ["field.patch", "field.restore"]),
   retireField: mutation("DELETE", fields, ["field.retire"]),

@@ -38,6 +38,7 @@
     "./records/note-html": "./src/records/note-html.ts",
     "./records/activities": "./src/records/activities.ts",
     "./records/criteria": "./src/records/fixture/query.ts",
+    "./records/layout-rules": "./src/records/layout-rules.ts",
     "./records/validation-rules": "./src/records/validation-rules.ts",
     "./records/record-guard": "./src/records/record-guard.ts",
     "./records/conversion-fit": "./src/records/conversion-fit.ts",

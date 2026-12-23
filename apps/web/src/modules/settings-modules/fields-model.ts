@@ -101,7 +101,7 @@ export type ModulePage = "layouts" | "layout-rules" | "validation-rules" | "fiel
 /** A tab without a page is one the reference has and this CRM does not. */
 export const MODULE_TABS: readonly { label: string; page?: ModulePage }[] = [
   { label: "Layouts", page: "layouts" },
-  { label: "Layout Rules" },
+  { label: "Layout Rules", page: "layout-rules" },
   { label: "Validation Rules", page: "validation-rules" },
   { label: "Fields", page: "fields" },
   { label: "Record Locking Configuration" },

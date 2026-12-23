@@ -92,6 +92,8 @@
     "restoreDefault": "Varsayılana dön"
   },
   "form": {
+    "mandatoryTitle": "Zorunlu alanlar formu",
+    "mandatoryHelp": "Değişikliği kaydetmek için bu alanları doldurun.",
     "createTitle": "{module} Oluştur",
     "editTitle": "{module} Düzenle",
     "cloneTitle": "{module} Kopyala",

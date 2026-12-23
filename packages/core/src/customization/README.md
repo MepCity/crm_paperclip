@@ -30,7 +30,8 @@ over the built-in definitions. ADR 0011 describes the model, ADR 0020 how it is 
 `CustomizationService` takes a freshly resolved `OrgContext`, checks
 `admin.moduleCustomization` (ADR 0017) before reading the payload and publishes one command at a
 time: `field.create`, `field.patch`, `field.retire`, `field.restore`, `layout.patch`,
-`module.patch`, `conversion.patch`, and `validationRule.save`, `.activate` and `.delete`. A field command can carry the layout that places the field.
+`module.patch`, `conversion.patch`, and `validationRule` and `layoutRule`
+with `.save`, `.activate` and `.delete`. A field command can carry the layout that places the field.
 Every command states the revision it was made for (`schemaRevision`); a stale one is refused with
 `SCHEMA_REVISION_MISMATCH` (409) and changes nothing.
 
@@ -57,6 +58,23 @@ the server for every write.
   recycle bin and undoing an import.
 - A field that a rule uses cannot be deleted. A rule that names a field hidden from the reader is
   left out of the metadata that reader gets; the server still applies it.
+
+## Layout rules
+
+A rule depends on one primary field. Each of its conditions shows fields, shows sections or makes
+fields mandatory. `records/layout-rules.ts` turns the active rules and a record into the hidden and
+the required fields; forms, quick create and the record page use that result.
+
+- A field or section that a rule can show is hidden until one of its conditions is met. Its stored
+  value stays, and the API still reads and writes it. A required field cannot be hidden.
+- Mandatory fields are checked on the server for create, edit, inline edit, boards and the API. On
+  an edit they are asked for when the write changes a field of the condition or empties the
+  mandatory field. Outside a form, `MandatoryFieldsGate` asks for them in a window and repeats the
+  write.
+- Imports, web forms, the portal, conversion, merging and automatic updates do not apply them.
+  Fields that decide what is mandatory cannot be mass updated.
+- A field or section that a rule uses cannot be deleted. Limits: 10 rules, 25 conditions a rule,
+  5 criteria a condition.
 
 ## Storage
 

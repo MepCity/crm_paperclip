@@ -18,7 +18,7 @@ import { useUnsavedWork } from "@/lib/api/client/unsaved-work";
 import { useFormat } from "@/lib/format-context";
 import { useCurrentUserId } from "@/lib/preferences";
 import { activeCurrencies } from "@/lib/records/record-format";
-import { ruleMessages } from "@/lib/records/record-rules";
+import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { FieldInput } from "./field-input";
 import {
   defaultFormValues,
@@ -81,7 +81,7 @@ export function QuickCreateDialog({
   const t = useUiTranslations();
   const validationTexts = useValidationTexts();
   const metadata = useMetadataDisplayAdapter().adaptModule(rawMetadata);
-  const fields = quickCreateFields(metadata);
+  const offered = quickCreateFields(metadata);
   const format = useFormat();
   const { timeZone } = format;
   const users = useUsers();
@@ -90,8 +90,8 @@ export function QuickCreateDialog({
   const titleId = useId();
   const saving = useRef(false);
   const [values, setValues] = useState<Record<string, FieldValue>>(() =>
-    initialFormValues(fields, {
-      ...defaultFormValues(fields, timeZone),
+    initialFormValues(offered, {
+      ...defaultFormValues(offered, timeZone),
       ...startValues(metadata, nameField, initialName),
     }),
   );
@@ -99,15 +99,30 @@ export function QuickCreateDialog({
   const [banner, setBanner] = useState<string | null>(null);
   useUnsavedWork(true);
 
+  const entered = Object.fromEntries(
+    metadata.fields.flatMap((field) =>
+      field.apiName in values
+        ? [[field.apiName, normalizeFormValue(field, values[field.apiName])]]
+        : [],
+    ),
+  );
+  const ruled = recordLayoutState(metadata, entered, { userId, timeZone });
+  // A layout rule can ask for a field that this window does not offer on its own.
+  const fields = metadata.fields
+    .filter(
+      (field) =>
+        (offered.includes(field) || ruled.required.has(field.apiName)) &&
+        !ruled.hidden.has(field.apiName),
+    )
+    .map((field) => (ruled.required.has(field.apiName) ? { ...field, required: true } : field));
+
   const save = async () => {
     if (saving.current) return;
     const invalid = validateRecordForm(fields, values, (field) => field.label, validationTexts);
     const broken = ruleMessages(
       metadata,
       new Set(fields.map((field) => field.apiName)),
-      Object.fromEntries(
-        fields.map((field) => [field.apiName, normalizeFormValue(field, values[field.apiName])]),
-      ),
+      entered,
       undefined,
       { userId, timeZone },
     );

@@ -87,6 +87,12 @@ export class CustomizationService {
     return { revision: schemaRevision(current), rules: current.validationRules };
   }
 
+  async layoutRules(module: string) {
+    this.assertAllowed();
+    const current = await this.metadata.readEffective(this.context.orgId, module);
+    return { revision: schemaRevision(current), rules: current.layoutRules };
+  }
+
   /** A mapping copies a value only between fields that can hold the same kind of value. */
   private assertMapping(mapping: ConversionMapping): void {
     const fieldsOf = (module: string) =>
@@ -213,6 +219,25 @@ export class CustomizationService {
                 rule.id === ruleId ? { ...rule, active: command.active, ...modified(stamp) } : rule,
               );
         targetIds.push(ruleId, field);
+        break;
+      }
+      case "layoutRule.save": {
+        const saved = saveRule(current.layoutRules, command.ruleId, command.rule, stamp);
+        patch.layoutRules = saved.rules;
+        targetIds.push(saved.id, command.rule.primaryField);
+        break;
+      }
+      case "layoutRule.activate":
+      case "layoutRule.delete": {
+        const { ruleId } = command;
+        const { primaryField } = existingRule(current.layoutRules, ruleId);
+        patch.layoutRules =
+          command.type === "layoutRule.delete"
+            ? current.layoutRules.filter((rule) => rule.id !== ruleId)
+            : current.layoutRules.map((rule) =>
+                rule.id === ruleId ? { ...rule, active: command.active, ...modified(stamp) } : rule,
+              );
+        targetIds.push(ruleId, primaryField);
         break;
       }
     }

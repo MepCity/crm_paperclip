@@ -62,7 +62,7 @@ import {
 import { useOptionalClientRecordService } from "@/lib/api/client/provider";
 import { moduleRecordPrintPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { usePreference } from "@/lib/preferences";
+import { useCurrentUserId, usePreference } from "@/lib/preferences";
 import { coordinatesText } from "@/lib/records/composite-address";
 import { recordFormat } from "@/lib/records/record-format";
 import {
@@ -72,6 +72,7 @@ import {
   subscribeRecordListContext,
 } from "@/lib/records/record-list-context";
 import { recordNeighborsOnPage } from "@/lib/records/record-neighbors";
+import { recordLayoutState } from "@/lib/records/record-rules";
 import { openActivityCreate } from "@/modules/activity-add-new";
 import {
   RecordApprovalNotice,
@@ -242,6 +243,7 @@ export function RecordDetailScreen({
   );
 
   const ownerNames = useUserNames();
+  const currentUserId = useCurrentUserId() ?? "";
 
   const timelineUserOptions = useMemo(
     () =>
@@ -394,15 +396,34 @@ export function RecordDetailScreen({
     format: orgFormat,
   });
   const lastUpdate = rules.lastUpdate(record, now, orgFormat);
-  const businessFields = rules.businessCard(adaptedModule ?? module, displayRecord);
+  const { hidden } = recordLayoutState(module, displayRecord.fields, {
+    userId: currentUserId,
+    timeZone: baseFormat.timeZone,
+  });
+  // Lines made of several fields, such as an address, leave out the hidden ones as well.
+  const shownRecord = hidden.size
+    ? {
+        ...displayRecord,
+        fields: {
+          ...displayRecord.fields,
+          ...Object.fromEntries([...hidden].map((name) => [name, null])),
+        },
+      }
+    : displayRecord;
+  const visible = (entry: { field: { apiName: string } }) => !hidden.has(entry.field.apiName);
+  const businessFields = rules.businessCard(adaptedModule ?? module, shownRecord).filter(visible);
   const detailSections = rules
-    .sections({ ...(adaptedModule ?? module), layout: module.layout }, displayRecord)
+    .sections({ ...(adaptedModule ?? module), layout: module.layout }, shownRecord)
+    .flatMap((section) => {
+      const shown = section.fields.filter(visible);
+      return section.fields.length && !shown.length ? [] : [{ ...section, fields: shown }];
+    })
     .map((section) => ({
       ...section,
       title: adapter.getLayoutSectionLabel(moduleApiName, section.title),
       fields: section.fields.map((entry) => ({
         ...entry,
-        value: coordinatesText(entry.field.apiName, displayRecord.fields, orgFormat) ?? entry.value,
+        value: coordinatesText(entry.field.apiName, shownRecord.fields, orgFormat) ?? entry.value,
       })),
     }));
 

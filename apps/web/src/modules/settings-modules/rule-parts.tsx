@@ -50,7 +50,7 @@ export function useRuleFields(module: string, data: RulesPageData) {
 export function useRuleCommands(
   orgSlug: string,
   module: string,
-  resource: "validationRules",
+  resource: "validationRules" | "layoutRules",
   revision: string,
 ) {
   const t = useUiTranslations();

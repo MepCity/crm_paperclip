@@ -35,7 +35,7 @@ import {
   isoToDateTimeParts,
 } from "@/lib/records/datetime-parts";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
-import { ruleMessages } from "@/lib/records/record-rules";
+import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import {
   cloneLineItems,
   headerFromValues,
@@ -329,9 +329,21 @@ function LoadedRecordForm({
   const valuesRef = useRef(values);
   valuesRef.current = values;
   const dynamic = rules.dynamic?.(values);
-  const isHidden = (apiName: string) => dynamic?.hidden?.includes(apiName) ?? false;
+  const layoutRuled = recordLayoutState(
+    metadata,
+    {
+      ...(intent === "edit" ? sourceRecord?.fields : {}),
+      ...Object.fromEntries(
+        fields.map((field) => [field.apiName, normalizeFormValue(field, values[field.apiName])]),
+      ),
+    },
+    { userId: currentUserId, timeZone: orgFormat.timeZone },
+  );
+  const isHidden = (apiName: string) =>
+    layoutRuled.hidden.has(apiName) || (dynamic?.hidden?.includes(apiName) ?? false);
   const isRequired = (field: FieldDefinition) =>
-    dynamic?.required?.[field.apiName] ?? field.required;
+    layoutRuled.required.has(field.apiName) ||
+    (dynamic?.required?.[field.apiName] ?? field.required);
   const [lookupModules, setLookupModules] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const orgSlug = useOptionalOrgSlug();
@@ -1165,6 +1177,8 @@ function LoadedRecordForm({
             column.filter((field) => byName.has(field.apiName)),
           );
           const sectionFields = columns.flat();
+          if (sectionFields.length && sectionFields.every((field) => isHidden(field.apiName)))
+            return null;
           const sectionFieldNames = new Set(sectionFields.map((field) => field.apiName));
           const addressRules = addressRulesList(rules);
           const groupsInSection = addressRules.flatMap((rule) => {
@@ -1175,6 +1189,7 @@ function LoadedRecordForm({
               rule,
               sectionFieldNames,
             );
+            if (subfieldApiNames.length && subfieldApiNames.every(isHidden)) return [];
             return [{ parent, rule, subfieldApiNames }];
           });
           if (sectionFields.length === 0 && groupsInSection.length === 0) return null;

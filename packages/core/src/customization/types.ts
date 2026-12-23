@@ -94,6 +94,24 @@ export interface ValidationRuleDefinition extends RuleStamp {
   active: boolean;
 }
 
+export interface LayoutRuleConditionDefinition {
+  criteria: Criteria;
+  showFields: readonly string[];
+  /** Section ids of the module's layout. */
+  showSections: readonly string[];
+  requireFields: readonly string[];
+}
+
+/** Shows fields and sections, or requires fields, by the value of one field. Stable field IDs. */
+export interface LayoutRuleDefinition extends RuleStamp {
+  id: string;
+  name: string;
+  description: string;
+  primaryField: string;
+  conditions: readonly LayoutRuleConditionDefinition[];
+  active: boolean;
+}
+
 export interface CustomizationSnapshot {
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   baselineVersion: string;
@@ -106,6 +124,7 @@ export interface CustomizationSnapshot {
   /** Leads only. */
   conversionMapping?: ConversionMapping;
   validationRules?: readonly ValidationRuleDefinition[];
+  layoutRules?: readonly LayoutRuleDefinition[];
 }
 
 export interface CustomizationPatch {
@@ -119,6 +138,7 @@ export interface CustomizationPatch {
   views?: readonly SavedViewDefinition[];
   /** Replaces the whole list, like layouts. */
   validationRules?: readonly ValidationRuleDefinition[];
+  layoutRules?: readonly LayoutRuleDefinition[];
 }
 
 export interface EffectiveModuleDefinition {
@@ -137,6 +157,7 @@ export interface EffectiveModuleDefinition {
   conversionMapping?: ConversionMapping;
   /** Inactive rules included; empty without any. */
   validationRules: readonly ValidationRuleDefinition[];
+  layoutRules: readonly LayoutRuleDefinition[];
   /** Engine intersection only. The authorization service must narrow this further. */
   capabilities: Readonly<Record<string, boolean>>;
 }

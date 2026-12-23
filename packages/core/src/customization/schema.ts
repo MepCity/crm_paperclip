@@ -153,6 +153,25 @@ export const validationRuleSchema = z.strictObject({
   active: z.boolean(),
   ...ruleStamp,
 });
+export const MAX_RULE_NAME = 100;
+export const layoutRuleSchema = z.strictObject({
+  id,
+  name: z.string().trim().min(1).max(MAX_RULE_NAME),
+  description: z.string().trim().max(MAX_RULE_MESSAGE),
+  primaryField: id,
+  conditions: z
+    .array(
+      z.strictObject({
+        criteria: criteriaSchema,
+        showFields: z.array(id),
+        showSections: z.array(id),
+        requireFields: z.array(id),
+      }),
+    )
+    .min(1),
+  active: z.boolean(),
+  ...ruleStamp,
+});
 export const baselineSchema = z.strictObject({
   apiName: id,
   version: id,
@@ -207,6 +226,7 @@ export const patchSchema = z.strictObject({
   views: z.array(viewSchema).optional(),
   conversionMapping: conversionMappingSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
+  layoutRules: z.array(layoutRuleSchema).optional(),
 });
 export const snapshotSchema = z.strictObject({
   moduleProperties: z
@@ -225,6 +245,7 @@ export const snapshotSchema = z.strictObject({
   views: z.array(viewSchema).optional(),
   conversionMapping: conversionMappingSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
+  layoutRules: z.array(layoutRuleSchema).optional(),
 });
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);

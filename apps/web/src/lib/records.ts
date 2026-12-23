@@ -58,10 +58,15 @@ export function recordWriteObserver(
 /** The single application adapter selection point for record data. */
 export function getRecordService(
   ctx: OrgContext,
-  { source, ...rules }: { background?: boolean; source?: HistorySource } = {},
+  {
+    source,
+    layoutRules,
+    ...rules
+  }: { background?: boolean; source?: HistorySource; layoutRules?: boolean } = {},
 ): RecordService & ModuleMetadataReader & RecordReader {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
+    ...(layoutRules === undefined ? {} : { layoutRules }),
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),

@@ -1,6 +1,7 @@
 import type { OrgContext } from "../tenancy/types";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
+import type { LayoutRule } from "./layout-rules";
 import type { ProductPriceBooks } from "./price-books";
 import type { TaxDefinition } from "./tax";
 import type { ValidationRule } from "./validation-rules";
@@ -151,6 +152,8 @@ export interface ModuleMetadata {
   layout: readonly LayoutSection[];
   /** Active rules only; absent without any. */
   validationRules?: readonly ValidationRule[];
+  /** Active layout rules; absent without any. */
+  layoutRules?: readonly LayoutRule[];
 }
 
 /** One atomic, organization-bound settings read; record engine integration is separate. */

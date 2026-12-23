@@ -92,6 +92,8 @@
     "restoreDefault": "Restore default"
   },
   "form": {
+    "mandatoryTitle": "Mandatory fields form",
+    "mandatoryHelp": "Fill in these fields to save the change.",
     "createTitle": "Create {module}",
     "editTitle": "Edit {module}",
     "cloneTitle": "Clone {module}",

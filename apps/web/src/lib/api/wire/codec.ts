@@ -10,6 +10,7 @@ import type {
   CustomViewInput,
   FieldDefinition,
   FieldValue,
+  LayoutRule,
   ListResult,
   ListView,
   ListViewSummary,
@@ -43,6 +44,7 @@ import type {
   WireField,
   WireInfo,
   WireLayout,
+  WireLayoutRule,
   WireMember,
   WireModule,
   WireRecord,
@@ -382,8 +384,42 @@ export function encodeLayout(metadata: ModuleMetadata & { layoutId?: string }): 
     ...(metadata.validationRules?.length
       ? { validation_rules: metadata.validationRules.map(encodeValidationRule) }
       : {}),
+    ...(metadata.layoutRules?.length
+      ? { layout_rules: metadata.layoutRules.map(encodeLayoutRule) }
+      : {}),
   };
 }
+const encodeNames = (names: readonly string[]) => names.map((api_name) => ({ api_name }));
+const decodeNames = (fields: readonly { api_name: string }[]) =>
+  fields.map((field) => field.api_name);
+const encodeLayoutRule = (rule: LayoutRule): WireLayoutRule => ({
+  id: rule.id,
+  name: rule.name,
+  primary_field: { api_name: rule.primaryField },
+  conditions: rule.conditions.map((condition) => ({
+    criteria: encodeCriteria(condition.criteria),
+    show_fields: encodeNames(condition.showFields),
+    show_sections: condition.showSections.map(({ id, fields }) => ({
+      id,
+      fields: encodeNames(fields),
+    })),
+    set_mandatory_fields: encodeNames(condition.requireFields),
+  })),
+});
+const decodeLayoutRule = (rule: WireLayoutRule): LayoutRule => ({
+  id: rule.id,
+  name: rule.name,
+  primaryField: rule.primary_field.api_name,
+  conditions: rule.conditions.map((condition) => ({
+    criteria: decodeCriteria(condition.criteria),
+    showFields: decodeNames(condition.show_fields),
+    showSections: condition.show_sections.map(({ id, fields }) => ({
+      id,
+      fields: decodeNames(fields),
+    })),
+    requireFields: decodeNames(condition.set_mandatory_fields),
+  })),
+});
 const encodeValidationRule = (rule: ValidationRule): WireValidationRule => ({
   id: rule.id,
   field: { api_name: rule.field },
@@ -423,6 +459,9 @@ export function decodeModule(
     })),
     ...(layout.validation_rules?.length
       ? { validationRules: layout.validation_rules.map(decodeValidationRule) }
+      : {}),
+    ...(layout.layout_rules?.length
+      ? { layoutRules: layout.layout_rules.map(decodeLayoutRule) }
       : {}),
   };
 }
