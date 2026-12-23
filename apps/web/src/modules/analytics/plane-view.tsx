@@ -27,6 +27,7 @@ const CHARACTER = 6.6;
 const WIDEST = 140;
 const SMALL = 5;
 const LARGE = 18;
+const HALO = Array.from({ length: 4 }, () => "0 0 2px var(--color-surface)").join(",");
 
 /** The drawn size in pixels; a usual one until it is known. */
 function useSize() {
@@ -226,12 +227,14 @@ export function PlaneView({
                   key={point.key ?? "\u0000"}
                   href={link?.({ group: point.key }) ?? null}
                   label={text}
-                  className="group absolute block rounded-full border border-surface hover:z-10"
+                  className="group absolute block border border-surface hover:z-10"
                   style={{
                     left: item.left - r,
                     top: item.top - r,
                     width: 2 * r,
                     height: 2 * r,
+                    // A link has corners of its own.
+                    borderRadius: r,
                     backgroundColor: zone ? "#9a3412" : colorAt(quarter),
                     ...(sizes ? { opacity: 0.8 } : {}),
                   }}
@@ -247,6 +250,15 @@ export function PlaneView({
                         width: item.width,
                         height: LABEL_HEIGHT,
                         lineHeight: `${LABEL_HEIGHT}px`,
+                        // Lines of other names may pass behind it.
+                        textShadow: HALO,
+                        // The name begins at the side of its dot.
+                        textAlign:
+                          label.x > item.left
+                            ? "left"
+                            : label.x + item.width < item.left
+                              ? "right"
+                              : "center",
                       }}
                     >
                       {name}

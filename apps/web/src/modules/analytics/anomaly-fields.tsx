@@ -233,12 +233,7 @@ export function AnomalyFields({
             label={t("dashboards.form.useSplit")}
             isSelected={split !== undefined}
             isDisabled={!fields.length}
-            onChange={(on) => {
-              const [first] = byLabel((field) => field.dataType === "picklist");
-              onChange({
-                split: on && first ? { field: first.apiName, direction: "asc" } : undefined,
-              });
-            }}
+            onChange={(on) => onChange({ split: on ? { field: "", direction: "asc" } : undefined })}
           />
         </FormRow>
       )}

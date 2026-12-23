@@ -419,7 +419,7 @@ export function ComponentDialog({
   const part = { draft, fields, users, onChange: update, onIncomplete };
   const conditions = simple && fields.length > 0 && (
     <CriteriaPart
-      key={module}
+      key={`criteria ${module}`}
       module={module}
       fields={fields}
       users={users}
@@ -543,7 +543,7 @@ export function ComponentDialog({
             )}
             {stage && (
               <StageFields
-                key={module}
+                key={`stage ${module}`}
                 draft={draft}
                 fields={fields}
                 dated={dated}
@@ -553,12 +553,17 @@ export function ComponentDialog({
             )}
             {type === "anomaly" && (
               <>
-                <AnomalyFields {...part} key={module} second={other} modules={modules} />
+                <AnomalyFields
+                  {...part}
+                  key={`anomaly ${module}`}
+                  second={other}
+                  modules={modules}
+                />
                 <p className="text-sm text-text-muted">{t("dashboards.form.anomalyHint")}</p>
               </>
             )}
             {elapsed && (
-              <CohortFields {...part} key={module}>
+              <CohortFields {...part} key={`cohort ${module}`}>
                 {conditions}
               </CohortFields>
             )}
@@ -576,7 +581,7 @@ export function ComponentDialog({
                     })
                   }
                 />
-                <CategoryFields {...part} key={grouping?.field ?? ""} />
+                <CategoryFields {...part} key={`category ${grouping?.field}`} />
                 {sameMeasures && module && (
                   <p role="status" className="text-sm">
                     {t("dashboards.form.sameMeasures")}
