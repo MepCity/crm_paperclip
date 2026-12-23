@@ -11,6 +11,7 @@ export const NOTIFICATION_KINDS = [
   "workflow_rule",
   "journey_notification",
   "activity_reminder",
+  "data_backup",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

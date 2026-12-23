@@ -40,6 +40,9 @@ export const AUDIT_AREAS = [
   "review_processes",
   "journeys",
   "recycle_bin",
+  "data_backup",
+  "sample_data",
+  "admin_tools",
 ] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 
@@ -61,6 +64,7 @@ export const AUDIT_ACTIONS = [
   "attachment_deleted",
   "password_link_created",
   "password_reset",
+  "downloaded",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

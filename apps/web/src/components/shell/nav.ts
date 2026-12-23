@@ -81,10 +81,17 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   webforms: "manageWebforms",
   portals: "managePortals",
   "google-extensions": "manageIntegrations",
+  storage: "dataManagement",
+  "admin-tools": "dataManagement",
 };
 
 /** Pages that no permission of a profile opens to anybody but administrators. */
-const ADMINISTRATOR_PAGES: readonly string[] = ["functions", "schedules"];
+const ADMINISTRATOR_PAGES: readonly string[] = [
+  "functions",
+  "schedules",
+  "data-backup",
+  "remove-sample-data",
+];
 
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
 export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
@@ -424,6 +431,38 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["export-history"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/export-history`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "data-backup",
+    label: english.shell["data-backup"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/data-backup`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "remove-sample-data",
+    label: english.shell["remove-sample-data"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/remove-sample-data`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "storage",
+    label: english.shell.storage,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/storage`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "admin-tools",
+    label: english.shell["admin-tools"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/admintools`,
     match: "exact",
     group: "Data Administration",
   },
