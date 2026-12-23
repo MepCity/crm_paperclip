@@ -16,6 +16,7 @@ import type {
   ViewUserState,
   ViewUserStateChange,
 } from "@crm/core/records";
+import { SUMMARY_AGGREGATES, SUMMARY_INTERVALS } from "@crm/core/records/summary-groups";
 import {
   decodeActivityFilter,
   decodeCampaignFilter,
@@ -488,11 +489,17 @@ export const operations = {
     path: "/crm/v2.2/{module}/actions/grouped_counts",
     async run({ records }, input) {
       const groupBy = input.query.group_by || invalid("groupBy");
+      const interval = SUMMARY_INTERVALS.find((name) => name === input.query.interval);
+      if (input.query.interval !== undefined && !interval) invalid("interval");
+      const aggregate = SUMMARY_AGGREGATES.find((name) => name === input.query.aggregate);
+      if (input.query.aggregate !== undefined && !aggregate) invalid("aggregate");
       return ok({
         groups: await records.summarize(moduleOf(input), {
           viewId: viewIdOf(input),
           groupBy,
           ...(input.query.sum === undefined ? {} : { sum: input.query.sum }),
+          ...(interval ? { interval } : {}),
+          ...(aggregate ? { aggregate } : {}),
           ...(await restrictions(input)),
         }),
       });

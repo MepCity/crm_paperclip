@@ -346,6 +346,8 @@ export interface ListQuery {
   includeActivitySummary?: boolean;
 }
 
+export type SummaryInterval = "day" | "week" | "month" | "quarter" | "year";
+export type SummaryAggregate = "sum" | "avg" | "min" | "max";
 export type SummaryQuery = Pick<
   ListQuery,
   | "viewId"
@@ -356,13 +358,21 @@ export type SummaryQuery = Pick<
   | "systemFilters"
   | "relatedModules"
 > & {
+  /** A picklist, user, yes/no, date or date-time field. */
   groupBy: string;
+  /** Length of a date group; a day when omitted. */
+  interval?: SummaryInterval;
+  /** Numeric field to add up. */
   sum?: string;
+  /** What `sum` does with its field; adds up when omitted. */
+  aggregate?: SummaryAggregate;
 };
 
 export interface GroupSummary {
+  /** Stored value; the first day of the period for dates. Null: the records without a value. */
   value: string | null;
   count: number;
+  /** Null without `sum`, or when no record has a value to average or compare. */
   sum: number | null;
 }
 

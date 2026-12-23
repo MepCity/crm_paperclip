@@ -131,6 +131,14 @@ describe("read-path matrix (ADR 0017 §11.3)", () => {
     await forbidden(
       service.summarize("Leads", { viewId: "all-leads", filters: hidden, groupBy: "Company" }),
     );
+    const noRevenue = viewerFor(snapshotFor("standard", "other", ["Annual_Revenue"]));
+    await forbidden(
+      noRevenue.summarize("Leads", {
+        viewId: "all-leads",
+        groupBy: "Lead_Source",
+        sum: "Annual_Revenue",
+      }),
+    );
     await forbidden(service.findDuplicateGroups("Leads", ["Lead_Source"]));
     expect(s.standardIds.length).toBeGreaterThan(0);
   });

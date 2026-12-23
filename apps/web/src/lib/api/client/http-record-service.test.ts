@@ -402,6 +402,17 @@ describe("HTTP record service", () => {
       "POST",
       body,
     );
+    await service.summarize("Leads", {
+      viewId: "view-1",
+      groupBy: "Created_Time",
+      interval: "month",
+      sum: "Amount",
+      aggregate: "avg",
+    });
+    expectRequest(
+      "/crm/v2.2/Leads/actions/grouped_counts?cvid=view-1&group_by=Created_Time&sum=Amount&interval=month&aggregate=avg",
+      "POST",
+    );
     await service.count("Leads", { viewId: "view-1" });
     expectRequest("/crm/v2.2/Leads/actions/count?cvid=view-1", "POST");
     await service.summarize("Leads", { viewId: "view-1", groupBy: "Owner" });
