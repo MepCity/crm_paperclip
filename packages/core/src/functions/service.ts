@@ -501,8 +501,16 @@ export class Functions {
       given: values,
       record,
     });
-    // The log and the code's own words are for administrators, in the history.
-    return { runId: run.id, ok: run.status === "done", reason: run.reason, result: run.result };
+    // The log and the code's own words are for administrators, in the history. Why the CRM refused
+    // this person something is their own business.
+    const refusal = run.message?.startsWith(CRM_ERROR) ? run.message.slice(CRM_ERROR.length) : null;
+    return {
+      runId: run.id,
+      ok: run.status === "done",
+      reason: run.reason,
+      refusal,
+      result: run.result,
+    };
   }
 
   private async runNow(
@@ -848,6 +856,9 @@ export class Functions {
   }
 }
 
+/** How the code sees an error of the CRM; the sandbox puts the name before its sentence. */
+const CRM_ERROR = "CrmError: ";
+
 export interface ButtonRun {
   functionId: string;
   /** The record whose page the button is on. */
@@ -859,6 +870,8 @@ export interface ButtonResult {
   runId: string;
   ok: boolean;
   reason: FunctionRunReason | null;
+  /** The sentence of the CRM that ended the run, such as that the record is locked. */
+  refusal: string | null;
   /** What the function gave back. */
   result: unknown;
 }

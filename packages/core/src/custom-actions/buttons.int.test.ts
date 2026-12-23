@@ -26,6 +26,7 @@ const source: ButtonSource = {
     runId: "run",
     ok: true,
     reason: null,
+    refusal: null,
     result: JSON.parse(JSON.stringify(run)),
   }),
   kiosks: {

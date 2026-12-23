@@ -385,11 +385,13 @@ it("shows what a function gave back, why it stopped, and a refusal", async () =>
     await user.click(dialog.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   };
-  const result = { runId: "r", ok: true, reason: null, result: null };
+  const result = { runId: "r", ok: true, reason: null, refusal: null, result: null };
   await answer({ result: { ...result, result: "2 leads" } }, "2 leads");
   await answer({ result: { ...result, result: { count: 2 } } }, /"count": 2/);
   await answer({ result }, "The function has run.");
   await answer({ result: { ...result, ok: false, reason: "time_limit" } }, /It took too long/);
+  const refused = { ...result, ok: false, reason: "script_error" as const };
+  await answer({ result: { ...refused, refusal: "The record is locked." } }, /record is locked/);
   await answer(new NotFoundError("The button is gone."), "The button is gone.");
   expect(api.startButton).toHaveBeenCalledWith(
     "acme",

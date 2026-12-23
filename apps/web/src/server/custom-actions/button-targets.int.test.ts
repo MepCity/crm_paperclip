@@ -128,6 +128,7 @@ it("runs a function as the person who presses, with the records of the place", a
         runId: expect.any(String),
         ok: true,
         reason: null,
+        refusal: null,
         result: {
           ids: [one.id, two.id],
           names: "Bir,İki",
@@ -208,6 +209,8 @@ it("gives nobody more rights: a locked record and an error in the code stay with
   expect((await press(id, { record_ids: [locked.id] })).body.result).toMatchObject({
     ok: false,
     reason: "script_error",
+    // The sentence of the lock, without the words of the code.
+    refusal: expect.stringMatching(/kilitli|locked/i),
     result: null,
   });
   expect((await getRecordService(ctx).get("Leads", locked.id)).fields.Company).toBe("Mep");

@@ -67,7 +67,7 @@ export function useFunctionRun(onClosed: () => void) {
         ) : (
           <Alert variant="danger">
             {t("customActions.run.stopped")}{" "}
-            {answer.reason ? t(`functions.reason.${answer.reason}`) : null}
+            {answer.refusal ?? (answer.reason ? t(`functions.reason.${answer.reason}`) : null)}
           </Alert>
         )}
         {answer ? (

@@ -313,6 +313,7 @@ describe("a button", () => {
       runId: expect.any(String),
       ok: true,
       reason: null,
+      refusal: null,
       result: [expected, true, member.userId, foreign.id],
     });
     expect(await problems(functions.getRun(member, result.runId))).toBe("forbidden");
