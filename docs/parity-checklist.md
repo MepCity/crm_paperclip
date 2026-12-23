@@ -135,7 +135,7 @@ flows, from the public documentation), with `request-shapes.md` and
 | View authoring and sharing (Edit, Pin, Clone, Close and Delete View sit in the menu on the open view's tab; favourites in Manage Custom View), Manage Columns, Reset Column Size, view types other than the table | M11 | `list-views.md` › Actions |
 | Column header menu entries Pin Column, Hide Column and Filter by | M11 | `list-views.md` › Filters / views / sorting / search |
 | Customize Business Card, Organize Lead Details, Add Related List, Links and Add Link, custom record page, Create Button, layout and validation rules, dependent picklist authoring, layout editor and field permission administration; Settings entry | M11 | `leads.md` › Actions; `leads-fields-and-layout.md` › Layout |
-| Assignment Rules, Run Macro, blueprints | M12 | `leads.md` › Actions |
+| Assignment Rules, Run Macro | M12 | `leads.md` › Actions |
 | Filter panel: system defined filters and filters by related module | with the module that owns the data (activities M5, notes M6, campaigns M7, email M10, cadences P3) | `list-views.md` › Filters / views / sorting / search |
 | Filter panel: email operators for blocked addresses | M10 | `list-views.md` › Filter operators by field type |
 | Home components (onboarding and setup steps) | M14 | `app-shell.md` › Home components currently shown |
@@ -162,7 +162,7 @@ assigned to M2 moved to "Module 2 — Contacts".
 | Connected Records card | Unresolved: its use in our organization is unknown | `record-detail.md` › Related-list structure and use |
 | Recycle Bin: deleted records are kept 60 days, can be restored, and are removed for good only by an administrator | M6, with the other data administration tools; keeping deleted records is decided in ADR 0002 | `leads-write-behaviour.md` › A1 |
 | Mass Update, Mass Transfer and Mass Delete tool pages with a criteria step (list Actions menu) | M11, with view criteria editing | `leads-write-behaviour.md` › A4–A6 |
-| Filter panel: owner operators by role and by group; date operators by fiscal year and fiscal quarter | Unresolved: they need roles, groups and a fiscal-year setting, which the module order does not name | `list-views.md` › Filter operators by field type |
+| Filter panel: owner operators by role and by group; date operators by fiscal year and fiscal quarter | Fiscal operators done, from Company Details › Fiscal Year. Role and group operators unresolved | `list-views.md` › Filter operators by field type |
 | Mass actions on every record of a view; progress indicator of a running mass action | Unresolved: availability depends on the edition | `leads-write-behaviour.md` › A3 |
 
 ### Module 1 gate
@@ -428,7 +428,7 @@ Save and New reset, the whole Edit Account form and the clone rule.
 | AL-02.10–AL-02.12 | Customization items in view menu: Dropdown toggle, New Custom View (M11), Manage Custom View (M11) | `view-tab-strip.test.tsx`. **AL-02.10: e2e "Accounts view menu: show custom views as Dropdown stays inert"** (item is inert; the strip never switches to a dropdown) |
 | AL-03, AL-64 | Filter toggle button, list refresh button | `accounts-list.spec.ts` |
 | AL-04 | Sort popover by Account Name and field dictionary labels | `accounts-list.spec.ts`, `list-config.test.ts` |
-| AL-05–AL-11 | Seven shared view type icons: List, Kanban, Sheet, Chart, Timeline, Two horizontal bars, Down chevron | Shared component tests. AL-06 – AL-11: drawn inert; only list presentation is active (interim rule) |
+| AL-05–AL-11 | Seven shared view type icons: List, Kanban, Sheet, Chart, Timeline, Two horizontal bars, Down chevron | Shared component tests. AL-06 – AL-10 open their presentation; AL-11 stays inert (contents unknown) |
 | AL-12, AL-13 | Create Account primary button; attached arrow dropdown (M6, inert) | `accounts-list.spec.ts` |
 | AL-14.1–AL-14.10 | 10 Actions menu items in reference order; Mass Update and Deduplicate Accounts dialogs open from Actions | `accounts-list.spec.ts`. Drafts opens the drafts page, Print View its submenu; same as Contacts |
 | AL-15, AL-16, AL-20–AL-25 | System defined filter rows including Locked, Record Action, Related Records Action, Touched Records, Untouched Records, and Cadences (P3); no Activities/Campaigns/Latest Email Status (L-17–L-19 absent) | `list-filters.test.ts`, `accounts-list.spec.ts`. AL-20 – AL-24: rows drawn disabled; open filter behaviour not observed (same as Contacts) |
@@ -605,7 +605,7 @@ Inventory is DP-05, DP-06, DP-70–DP-81, DD-L01–DD-L03.
 | Board drag & drop | Dragging card updates Stage. Moving into Closed Won / Closed Lost opens Verify Details dialog (`StageChangeDialog`: Amount, Closing Date, Stage, Reason for Loss for Lost). Save writes, Cancel rolls back. Service error rolls back card and shows danger toast | `deals-board.spec.ts`, `deals-board.tsx` |
 
 Interim rules:
-- Filter panel, views, and sort apply to board cards. Pagination, row selection, and selection bar are omitted in board presentation.
+- Filter panel, views, and sort apply to board cards. Columns load their cards page by page; ticked cards bring up the selection bar.
 - Column footer Create Deal sets session prefill and opens `/tab/Deals/create` with preselected Stage.
 - Dragging cards between open stages calls `update("Deals", id, { Stage })` immediately. Dragging into terminal stages (Closed Won, Closed Lost, Closed Lost to Competition) opens the Verify Details dialog.
 
@@ -661,7 +661,7 @@ Closing QA: MEP-453 (Deals form, record detail, stage transitions, earlier modul
 
 **Interim rules**
 
-- Stage board is the default presentation (`defaultPresentation: "board"`); view switcher toggles between board and table presentation.
+- Stage board is the default presentation (`defaultPresentation: "board"`); the view switcher offers all six presentations.
 - Stage board drag-and-drop between open stages updates Stage immediately; dragging into terminal stages (Closed Won, Closed Lost, Closed Lost to Competition) opens the Verify Details dialog.
 - Verify Details dialog on record detail and board verifies Amount, Closing Date, Stage, and Reason for Loss (for Closed Lost / Lost to Competition) with home currency symbol (`TL`).
 - Column footer `+ Create Deal` button on board sets session prefill (`writeRecordCreatePrefill`) and navigates to the create form with preselected Stage.
@@ -696,7 +696,7 @@ Inventory is SH-20, TL-01 – TL-66, TL-02.1 – TL-02.20, TL-14.1 – TL-14.6.
 | --- | --- | --- |
 | Shell entry | SH-19, SH-20 (Tasks is the first entry of the Activities group) | `tasks-list.spec.ts`, `definition.test.ts` |
 | View strip and menu | TL-01, TL-02, TL-02.1 – TL-02.20 (Search filters rows by name; interim) | `tasks-list.spec.ts`, `view-tab-strip.test.tsx` |
-| Toolbar | TL-03 – TL-13, TL-65 (no Sheet tile; Kanban and Timeline tiles inert; Import Tasks is now live) | `tasks-list.spec.ts`, `list-config.test.ts` |
+| Toolbar | TL-03 – TL-13, TL-65 (no Sheet tile; Import Tasks is now live) | `tasks-list.spec.ts`, `list-config.test.ts` |
 | Actions | TL-14, TL-14.1 – TL-14.6 (Export Tasks now opens the export dialog) | `tasks-list.spec.ts`, `list-config.test.ts` |
 | Filter panel | TL-15 – TL-26, TL-53 – TL-61, TL-66 (no Activities, Latest Email Status, Cadences, related-modules group) | `tasks-list.spec.ts`, `list-filters.test.ts` |
 | Table and footer | TL-33 – TL-42, TL-62 – TL-64, TL-48 – TL-51 (TL-33 `laterModule` M11) | `tasks-list.spec.ts` |
@@ -1089,7 +1089,7 @@ Closing QA 1/2 inventory result (MEP-852):
 | CL-02.6 | Defect | The dropdown choice closes without changing the view strip. The menu is also narrow enough to wrap its label to two lines, while `m7-list-views` shows one line. |
 | CL-02.7–CL-02.8 | Pass | M11 entries remain inert. |
 | CL-03–CL-05, CL-12, CL-15–CL-16, CL-21–CL-29, CL-31, CL-33–CL-40 | Pass for visible inventory and sampled behavior | Create route, sort, filter panel, Campaign Name/Status filters, alphabet, columns, empty text and total use the shared list flow. The reference has no populated Campaigns row. CL-32 is correctly inert as M11. |
-| CL-06–CL-11 | Defect | Five alternate presentation tiles and the overflow arrow are disabled; activation leaves the list unchanged despite their M7 inventory assignment. |
+| CL-06–CL-11 | Pass for CL-06–CL-10 | The five alternate presentations open; the overflow arrow (CL-11) stays disabled because its contents are unknown. |
 | CL-13 | Defect | The Create Campaign split arrow carries an inert M6 marker. Its reference menu contents were blocked by the capture guard, so only the M7 functionality threshold can be assessed. |
 | CL-14.1–CL-14.3, CL-14.5 | Pass for menu inventory and sampled behavior | Actions rows appear in reference order; the shared mass-update selection dialog and Drafts route are wired. |
 | CL-14.4, CL-14.7 | Pass | Manage Tags and Export Campaigns work. |
@@ -1194,8 +1194,8 @@ upper detail and earlier-module links were exercised in the local app at the
 reference capture's 1470×835 CSS viewport and 2× screenshot scale. The list
 and view/Actions menus were compared with `m7-list-base`, `m7-list-views` and
 `m7-list-actions`; the empty Leads/Contacts cards were compared with their CX
-captures. The gate is **not clean**: the CL-02.6 menu, CL-06–CL-11 presentations,
-CL-13 split arrow, CL-14.4/CL-14.7/CL-14.9 Actions entries, CL-17–CL-20 and
+captures. The gate is **not clean**: the CL-02.6 menu, CL-13 split
+arrow, CL-14.4/CL-14.7/CL-14.9 Actions entries, CL-17–CL-20 and
 CL-30 filters, populated selection-strip M6 controls, and both empty-card text
 positions need correction or a CTO gate decision. No correction task was opened
 from this QA slice. The Campaigns detail and CX-200–CX-205 picker/member behavior
@@ -1539,7 +1539,7 @@ persistence readiness; it does not certify full operational parity.
 | EC-04 | Emails related card on Leads, Contacts, Accounts and Deals: Mails/Drafts/Scheduled scope, empty states and record-scoped mail reads | `email-record-detail.md` › Control inventory, Fields and metadata, Flows and empty/error states | MEP-1049 (card), MEP-1106 (loader), MEP-1108 (record reads), MEP-1143 / MEP-1218 (port wiring continuation), MEP-1232 (scope and guard coverage); `apps/web/e2e/record-emails-card.spec.ts`. Automatic address matching does not include Deals. Drafts lists the reader's own drafts about the record and reopens them. |
 | EC-05 | Native Events calendar in Day, Week and Month views, date navigation and event presentation | `calendar.md` › Layout, Control inventory, Documented views | MEP-1062 (views), MEP-1170 (range filtering and slot prefill), under MEP-1036; `apps/web/e2e/calendar.spec.ts`. Day resting evidence and documented alternative views are distinguished in the spec; external sync is not claimed. |
 | EC-06 | Read-only email settings pages with resting controls and explicit setup/access gaps | `email-settings.md` › Final disposition — MEP-1160 accepted scope closure | MEP-1187; `apps/web/e2e/settings-email.spec.ts`. Scope includes Compose, sharing, organization addresses, custom fields, Parser access-gap and BCC resting surfaces; mailbox setup stays disabled; unobserved pages and settings writes remain gaps. |
-| EC-07 | Email templates list, folders, module selector, list controls and later-module entries | `email-templates.md` › Layout, Control inventory, Flows and states | MEP-1080; `apps/web/e2e/settings-email-templates.spec.ts`. Create, edit, clone, move, favorite, share and delete are stored (ADR 0009 Addendum A). Associated Templates lists the templates chosen in cadence email steps. Attachments, columns, images, folder order and statistics are not built. |
+| EC-07 | Email templates list, folders, module selector, list controls and later-module entries | `email-templates.md` › Layout, Control inventory, Flows and states | MEP-1080; `apps/web/e2e/settings-email-templates.spec.ts`. Create, edit, clone, move, favorite, share and delete are stored (ADR 0009 Addendum A). Associated Templates lists the templates chosen in cadence email steps and workflow emails. The editor has HTML source, tables, images, quotes and attachments, and a block layout (text, image, button, divider, spacer, columns) with gallery layouts; the reference's own editor body was not observed, so blocks, settings and gallery texts are ours. Folder order and statistics are not built. |
 | EC-08 | Calendar Booking settings entry and business-hours prerequisite dialog | `calendar-settings.md` › Layout and observed prerequisite, Implementation boundary and gate questions | MEP-1121 (MEP-1036 child); `apps/web/e2e/settings-calendar-booking.spec.ts`. The prerequisite is delivered; booking administration and public reservations are not certified. |
 
 ### Write flows and operational readiness — open / deferred
@@ -1556,7 +1556,7 @@ is absent. W-numbers refer to `research/module-10-write-only-flows.md`.
 | Actual send, receive, scheduled delivery, reply/reply-all/forward and attachment transfer | MEP-1093/MEP-1219 provide staging routes and selection only; durable outbox, connected-account provisioning, sender/worker wiring and provider delivery remain open under MEP-1036. Literal validation, quote format and result states remain research gaps. | W1–W4, W7/W8, W18; `email-message.md`; mail HTTP adapter README |
 | Invitation delivery, RSVP, recurring-event write UI, drag/resize and external calendar synchronization | ADR 0009 calendar direction and W5/W6/W10/W17 do not certify these end-to-end flows; MEP-1062 delivers native views. Provider conflicts, deletion propagation and reference-specific RSVP vocabulary remain open at MEP-1239. | `calendar.md` › Open questions; `calendar-settings.md` › Documented scope and access gaps |
 | Settings changes: signatures, mailbox connection, sharing preferences, organization addresses, custom fields, parser, BCC configuration, deliverability, tracking and unsubscribe | MEP-1187 is read-only UI; signatures are kept per user since (editor and rules are a guess, the reference form was not seen). MEP-1160 closes further R5 capture scope with accepted gaps; it does not supply missing settings forms, saves or effects. BCC page-load side effects remain an explicit uncertainty. | `email-settings.md` › Final disposition; write-only register R5 and W7/W8/W12/W14/W15/W19 |
-| Template attachments, layouts, sharing of whole folders and folder order | Templates themselves are stored (EC-07); W9/N4 and R7 observation limits remain open for MEP-1239. | `email-templates.md` › Open questions; write-only register §9 |
+| Sharing of whole folders and folder order | Templates themselves are stored (EC-07); W9/N4 and R7 observation limits remain open for MEP-1239. | `email-templates.md` › Open questions; write-only register §9 |
 | Business/personal hours, calendar defaults, meeting-provider setup, booking create/edit/publish and public reservations | MEP-1043 accepts documentation-only R6 closure; MEP-1121 delivers the prerequisite only. Post-configuration screens, defaults and validation remain gaps for MEP-1239. | `calendar-settings.md` › Implementation boundary and gate questions; write-only register R6 |
 | Notify Email (CSV-09), tracking/bounce/unsubscribe results, mass email/mail merge and complete record-link/sharing behaviour | ADR 0009 and W11–W15/W19 retain the missing integrated flows and reference result-state questions. MEP-1093 supplies bounded manual link/sharing routes, not full UI/provider parity. Workflow-triggered mail W16 belongs to M12. | Write-only register W11–W16/W19; `email-record-detail.md` › Open questions and gate handoff |
 
@@ -1787,6 +1787,7 @@ reference interaction; R1 entry evidence and safety boundaries remain unchanged.
 | HW-R2-01 | Home page model and catalogue | D1/D4/D5; HD01–HD17 | U1 partly; actual page list, formulas and most empties unknown; default-page documentation conflict retained |
 | HW-R2-02 | Home Open Activities | D2; HD13 field matrix and four timeline choices | Phased availability; not Workqueue options; preference controls never operated |
 | HW-R2-03 | Workqueue functional candidates | D3; WD01–WD10 | U4 partly; exhaustive periods, sort, row geometry and empty results unresolved |
+| HW-R2-06 | Queues made by users (WD05–WD07) | Done: a queue is a module plus a list view; queue views are ordered, hidden, shared and deleted, at most 15 queues each; read with the viewer's rights | Suggested queues, the look of the queue view chooser and exact sharing rules unobserved; Filter, other users' queues and job queues still unavailable |
 | HW-R2-04 | Research limits | U1/U4 partly; U2/U3/U5/U6 still open | Welcome, blocked preference PUT and runtime completeness unresolved; no re-entry or guard changes |
 | HW-R2-05 | Fixture proposals | H-F1/H-F2/W-F1/W-F2; reuse shell/list/record components | Research approval and bounded implementation scope required; no code, Phase 2 or module-gate claim |
 
@@ -1871,3 +1872,19 @@ UI Lead approval. R1–R3 observations and stop boundaries remain unchanged.
 | RP-R4-02 | Reports management | RD09–RD11, RD13–RD14: sharing, scheduling, export, Favorites folder and permission vocabulary | U6 partly answered; menu order, favorite persistence, account grants and validation open; no writes authorized |
 | RP-R4-03 | Analytics catalogue and configuration | AD01–AD11: catalogue, component families, periods, filter scopes, sharing, drilldown and permissions | R2 gaps narrowed through docs only; U5 open; no re-entry or initialization acceptance |
 | RP-R4-04 | Question disposition / fixture handoff | U1/U2/U4/U6 partly answered; U3/U5/U7 open; F1–F5 map to existing read-only ports/screens | Grouped/matrix, catalogue and drilldown contracts need separate approval; no app code or module gate |
+
+## Phase 2 — Forecasts
+
+The reference was observed on an account without forecasts; behaviour behind the first screens
+follows its public documentation. Rows marked "guess" were neither seen nor documented.
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-FC-01 | Empty page with three cards and Configure Now | Done; only the Administrator profile configures | `modules/forecasts/forecasts.test.tsx` |
+| P2-FC-02 | Configuration: model, hierarchy, Deal Revenue (Amount or Expected Revenue), Deal Quantity, fiscal year with Manage, category names and stages, two own categories | Done. Territories are shown but off, as they do not exist here | `packages/core/src/forecasts/service.int.test.ts` |
+| P2-FC-03 | Forecast for a month, period or quarter, two years back to one ahead, all deals or conditions, at most 20 open | Done. Clone proposes the next period (guess) | `forecasts.test.tsx`, `service.int.test.ts` |
+| P2-FC-04 | Targets for company, roles and users; a target that differs from the sum below is marked and can be saved | Done. Bottom-up: a person proposes, the superior approves or rejects (details are guesses) | `target-drafts.test.ts`, `service.int.test.ts` |
+| P2-FC-05 | Target, achieved, gap, open deals per category, with the deals behind each number; filters by type, year, role or user | Done. Numbers are read live, not every two hours; the gap is target minus achieved | `lib/forecasts/actions.int.test.ts` |
+| P2-FC-06 | A member sees only their part of the hierarchy, a shared role included | Done | `service.int.test.ts` |
+| P2-FC-07 | An ended period keeps numbers, targets, hierarchy and deals | Done, within a minute of the end and at the latest when it is read | `service.int.test.ts` |
+| P2-FC-08 | Changing the model deletes open and archives completed forecasts; changing the days of the fiscal year deletes all | Done, each after a warning with the count | `service.int.test.ts`, `fiscal-year-screen.test.tsx` |

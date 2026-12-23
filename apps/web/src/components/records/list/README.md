@@ -231,6 +231,22 @@ Also:
   selection was not observed; the header box is checked only when every row on
   the page is selected.
 
+# Presentations
+
+`components/records/presentations/` holds the other ways a list shows its records. All of
+them get the view, filters and conditions of the list; none has a query of its own kind.
+The choice is in the address (`presentation=table|board|sheet|chart|timeline|split`) and is
+remembered per person and module (`chosenPresentation`).
+
+- `SheetView`: the page of the list as a grid. Arrow keys walk the cells; a double click,
+  Enter or F2 edits a field the record page edits in place, and each cell is saved alone.
+- `ChartView`: `summarize` over all matching records, by a picklist, user, yes/no or date
+  field, drawn by the chart components of the dashboards. Sort is disabled.
+- `TimelineView`: the page of the list as bars between two dates. Dragging a bar or its
+  ends, or the arrow keys on an end, changes the dates the reader may edit. Settings need
+  the "manage views" permission and are kept per person.
+- `SplitView`: the page of the list with the open record (`record=` in the address) beside it.
+
 # Record list presentation components
 
 These components compose UI primitives without fetching data. Core imports are type-only.
@@ -290,7 +306,7 @@ any service port. IDs are stable. Option values are option IDs, never display la
 | currency | = → equal; != → not_equal; < → less_than; <= → less_equal; > → greater_than; >= → greater_equal; between → between; not between → not_between; is empty → is_empty; is not empty → is_not_empty | equal | number or [number, number], optional currency code prefix |
 | boolean | is → equal | equal | boolean, Selected / Not Selected |
 | ownerlookup | is → equal; is not → not_equal; is empty → is_empty; is not empty → is_not_empty; belongs to Role / does not belong to Role / belongs to Group (observed labels) | equal | string[], searchable users, Click to Select Users.; role/group rows use the 141 × 25 px search cap (placeholder None) with empty option source and block Apply until criteria exist |
-| datetime | Full operator list and screen order match `list-views.md` › Filter operators by field type (`datetime` / Created Time), including Previous/Next, On/before/after, between/not between, fiscal presets and empty operators | age in | number + `days` / `weeks` / `months` for age/due/Previous/Next; `DD.MM.YYYY` for On/before/after; From/To range for between/not between; fiscal presets block Apply until fiscal settings exist |
+| datetime | Full operator list and screen order match `list-views.md` › Filter operators by field type (`datetime` / Created Time), including Previous/Next, On/before/after, between/not between, fiscal presets and empty operators | age in | number + `days` / `weeks` / `months` for age/due/Previous/Next; `DD.MM.YYYY` for On/before/after; From/To range for between/not between; fiscal presets use the fiscal year of the organization |
 | tag | is → equal; is not → not_equal; is empty → is_empty; is not empty → is_not_empty | equal | multi-select button, empty tag source; Apply blocked until criteria exist |
 | multilookup | Same eight text operators as `text` with connected_to value control | equal | text input plus module dropdown (default Contacts); Apply blocked until criteria exist |
 | compound_address | is nearby → is_nearby | is_nearby | Choose Location input and radius dropdown; Apply blocked until criteria exist |
@@ -347,8 +363,6 @@ select two rows. Only synthetic data appears in demos and tests.
 - Tag, Connected To and Address option sources and Apply criteria: editors drawn;
   Apply stays disabled until the Platform contract lands (MEP-255). System-defined
   and related-module editors: their respective modules.
-- Fiscal period presets (Current/Previous/Next FY/FQ): operator list and zero-control
-  rows are drawn; Apply stays disabled until fiscal settings and criteria exist.
 - textarea, double, bigint, lookup, multi_module_lookup,
   profileimage: no observed operator catalog.
 
@@ -413,10 +427,10 @@ Visual layout (View Settings popover; Data and trailing column widths), Actions
   `create` takes the `SplitButton` props. `actions` takes `MenuAction[]` from the menu
   primitive (`id`, `label`, `onAction`, optional `isDisabled`). No Actions button is
   rendered for an empty collection.
-- `ViewTypeSwitcher()`: presentation switcher row consisting of six view-type tiles and
-  a trailing overflow chevron. All glyphs are original outline drawings (`fill="none"`,
-  `stroke="currentColor"`). The active list presentation is highlighted in primary colors
-  while the unselected tiles appear in `--color-text-muted`.
+- `ViewTypeSwitcher({ presentation, onPresentationChange, offered? })`: one tile per
+  presentation (List, Kanban, Sheet, Chart, Timeline, Split) and a trailing overflow
+  chevron, which stays disabled because its contents were never observed. `offered` leaves
+  out what a module does not have. The glyphs are original outline drawings.
 - `SelectionBar({ selectedCount, onClear, onDelete, onMassUpdate?, actions? })`: replaces
   the toolbar while `selectedCount > 0`. Shows the measured toolbar height, a count
   (`1 Record Selected` / `3 Records Selected`), a `Clear` text control, `Delete`, an

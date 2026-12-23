@@ -83,6 +83,10 @@
     "Contact_Roles": {
       "singular": "Contact Role",
       "plural": "Contact Roles"
+    },
+    "Notes": {
+      "singular": "Note",
+      "plural": "Notes"
     }
   },
   "fields": {
@@ -406,7 +410,12 @@
     "GL_Account": "GL Account",
     "Vendor_Owner": "Vendor Owner",
     "Vendor_Image": "Vendor Image",
-    "Header_Tax_Rates": "Header Tax Rates"
+    "Header_Tax_Rates": "Header Tax Rates",
+    "Note_Owner": "Note Owner",
+    "Note_Title": "Note Title",
+    "Note_Content": "Note Content",
+    "Parent_Id": "Parent ID",
+    "Related_Module": "Related Module"
   },
   "sections": {
     "Lead Information": "Lead Information",

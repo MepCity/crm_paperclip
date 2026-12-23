@@ -128,6 +128,7 @@ async function computeOptions(
       return roles;
     },
     timeZone: format.timeZone,
+    fiscalYear: ctx.fiscalYear,
     ownerNames,
     period,
     userId: ctx.userId,

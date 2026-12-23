@@ -79,6 +79,23 @@ describe("Create button chevron menu", () => {
     },
   );
 
+  it.each([
+    ["Leads", leadsListPageConfig, ["Import Leads", "Import Notes"]],
+    ["Accounts", accountsListPageConfig, ["Create from Image", "Import Accounts", "Import Notes"]],
+    ["Calls", callsListPageConfig, ["Create from Image", "Import Calls", "Import Notes"]],
+  ])("lists the reference's rows for %s", async (_name, config, labels) => {
+    const user = userEvent.setup();
+    renderScreen(config as typeof leadsListPageConfig);
+    await user.click(await screen.findByRole("button", { name: "More" }));
+    const rows = await screen.findAllByRole("menuitem");
+    expect(rows.map((row) => row.textContent)).toEqual(labels);
+    const image = screen.queryByRole("menuitem", { name: "Create from Image" });
+    if (image) expect(image.getAttribute("aria-disabled")).toBe("true");
+    await user.click(screen.getByRole("menuitem", { name: "Import Notes" }));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledTimes(1));
+    expect(String(navigation.push.mock.calls[0]?.[0])).toMatch(/\/import\?content=notes$/);
+  });
+
   it("closes on a second click of the chevron and reopens on a third", async () => {
     const user = userEvent.setup();
     renderScreen(leadsListPageConfig);

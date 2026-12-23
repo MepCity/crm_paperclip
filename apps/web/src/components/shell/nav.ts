@@ -51,7 +51,7 @@ export interface NavLink {
   /** Module API name; the link is hidden when the profile cannot view the module. */
   module?: string;
   /** Feature area with a `view` flag; hidden when the profile cannot view it. */
-  feature?: "reports" | "analytics" | "documents" | "cadences" | "journeys";
+  feature?: "reports" | "analytics" | "documents" | "cadences" | "journeys" | "forecasts";
   /** Settings link shown only to viewers with `admin.userManagement`. */
   requiresUserManagement?: boolean;
 }
@@ -192,6 +192,15 @@ function flatNavLinks(): NavLink[] {
       match: "prefix",
     },
   ];
+  entries.push({
+    id: "forecasts",
+    module: "Deals",
+    feature: "forecasts",
+    label: english.shell.forecasts,
+    icon: Icons.barChart,
+    href: (slug) => moduleTabPath(slug, "Forecasts"),
+    match: "prefix",
+  });
   return entries.sort((a, b) => rank(a.id) - rank(b.id));
 }
 
@@ -319,6 +328,7 @@ export const settingsNav: readonly NavLink[] = [
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/company-details`,
     alsoActive: (slug) => [
+      `/crm/${slug}/settings/fiscal-year`,
       `/crm/${slug}/settings/business-hours`,
       `/crm/${slug}/settings/holidays`,
     ],

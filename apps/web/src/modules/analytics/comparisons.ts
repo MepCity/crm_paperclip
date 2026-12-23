@@ -1,5 +1,6 @@
 import type { DashboardMeasure } from "@crm/core/dashboards/types";
 import type { ReportDateUnit } from "@crm/core/definitions";
+import type { FiscalYearSettings } from "@crm/core/format";
 import { amountOf, rounded } from "@/modules/reports/chart";
 import { nextPeriodStart, periodStart } from "@/modules/reports/engine";
 import type { ChartPoint, ReportGroupNode } from "@/modules/reports/port";
@@ -53,6 +54,7 @@ export function anomalyPoints(
     empty,
     grows,
     floor,
+    fiscalYear,
   }: {
     unit: ReportDateUnit;
     /** First shown period; null shows them all. */
@@ -63,6 +65,7 @@ export function anomalyPoints(
     /** Counts and sums only grow while a period runs. */
     grows: boolean;
     floor: number | null;
+    fiscalYear?: FiscalYearSettings | undefined;
   },
 ) {
   const known = new Map(
@@ -73,12 +76,12 @@ export function anomalyPoints(
   const periods: (ChartPoint & { key: string })[] = [];
   const keys = [...known.keys()].sort();
   if (keys.length) {
-    const latest = [keys.at(-1) as string, periodStart(end, unit)].sort()[1] as string;
+    const latest = [keys.at(-1) as string, periodStart(end, unit, fiscalYear)].sort()[1] as string;
     // Nothing since then is news too, so the axis goes on to the last counted day.
-    for (let key = keys[0] as string; key <= latest; key = nextPeriodStart(key, unit))
+    for (let key = keys[0] as string; key <= latest; key = nextPeriodStart(key, unit, fiscalYear))
       periods.push({ ...(known.get(key) ?? { value: key, count: 0, amount: empty }), key });
   }
-  const bands = expectedBands(periods, { unit, end, adds: grows, floor });
+  const bands = expectedBands(periods, { unit, end, adds: grows, floor, fiscalYear });
   const begin = start === null ? 0 : periods.findIndex((period) => period.key >= start);
   const from = begin < 0 ? periods.length : begin;
   const cut = Math.max(from, periods.length - MAX_PERIODS);

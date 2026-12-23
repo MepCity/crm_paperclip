@@ -42,13 +42,20 @@ export function ManageColumnsDialog({
     }
   }
 
+  // The shown columns come first, in their order on the list; ticking does not move a row.
+  const orderedFields = useMemo(() => {
+    const place = new Map(selectedColumns.map((name, index) => [name, index]));
+    const rank = (field: FieldDefinition) => place.get(field.apiName) ?? place.size;
+    return [...allFields].sort((a, b) => rank(a) - rank(b));
+  }, [allFields, selectedColumns]);
+
   const filteredFields = useMemo(() => {
     const q = foldCase(search.trim());
-    if (!q) return allFields;
-    return allFields.filter(
+    if (!q) return orderedFields;
+    return orderedFields.filter(
       (f) => foldCase(f.label).includes(q) || foldCase(f.apiName).includes(q),
     );
-  }, [allFields, search]);
+  }, [orderedFields, search]);
 
   const atLimit = draft.length >= MAX_SELECTED_COLUMNS;
 

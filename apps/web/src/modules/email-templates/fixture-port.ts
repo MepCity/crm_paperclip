@@ -12,6 +12,7 @@ export function createFixtureTemplatesPort(
     id: `template-${++count}`,
     subject: "",
     bodyHtml: "",
+    attachments: [],
     module: "Leads",
     status: "active",
     visibility: "private",
@@ -27,6 +28,32 @@ export function createFixtureTemplatesPort(
   });
   const templates = new Map(seed.map(make).map((row) => [row.id, row]));
   const shares = new Map<string, { type: "user" | "role"; id: string; name: string }[]>();
+  const files = new Map<string, File>();
+  const store = (file: File) => {
+    const id = crypto.randomUUID();
+    files.set(id, file);
+    return id;
+  };
+  const readStored = async (id: string) => {
+    const file = files.get(id);
+    if (!file) throw new Error("No such file");
+    return file;
+  };
+  /** Turns the chosen file ids into the template's attachments, as the server does. */
+  const stored = <T extends { attachmentIds?: readonly string[] }>({
+    attachmentIds,
+    ...input
+  }: T) =>
+    attachmentIds
+      ? {
+          ...input,
+          attachments: attachmentIds.map((id) => ({
+            id,
+            name: files.get(id)?.name ?? id,
+            size: files.get(id)?.size ?? 0,
+          })),
+        }
+      : input;
   const users = [{ id: "user-1", name: "Sam Lee" }];
   const roles = [{ id: "role-1", name: "Manager" }];
   const find = (id: string) => {
@@ -46,8 +73,8 @@ export function createFixtureTemplatesPort(
   return {
     list: async () => ({ templates: [...templates.values()], folders: [...folders] }),
     get: async (id) => find(id),
-    create: async (input) => add(make(input)),
-    update: async (id, input) => change(id, input),
+    create: async (input) => add(make(stored(input))),
+    update: async (id, input) => change(id, stored(input)),
     clone: async (id, name) => {
       const { id: _id, ...source } = find(id);
       return add(
@@ -97,6 +124,13 @@ export function createFixtureTemplatesPort(
       recordId: "record-1",
       records: [{ id: "record-1", name: "Example Record" }],
     }),
-    render: async (id) => ({ subject: find(id).subject, bodyHtml: find(id).bodyHtml }),
+    uploadAttachment: async (file) => ({ id: store(file), name: file.name, size: file.size }),
+    uploadImage: async (file) => ({ imageId: store(file) }),
+    readAttachment: readStored,
+    readImage: readStored,
+    render: async (id) => {
+      const { subject, bodyHtml, attachments } = find(id);
+      return { subject, bodyHtml, hasFiles: attachments.length > 0 || bodyHtml.includes("cid:") };
+    },
   };
 }

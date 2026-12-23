@@ -27,6 +27,12 @@ const periodByOperator: Partial<Record<FilterOperatorId, CriteriaPeriod>> = {
   this_year: "THIS_YEAR",
   previous_year: "PREVIOUS_YEAR",
   next_year: "NEXT_YEAR",
+  current_fy: "CURRENT_FY",
+  previous_fy: "PREVIOUS_FY",
+  next_fy: "NEXT_FY",
+  current_fq: "CURRENT_FQ",
+  previous_fq: "PREVIOUS_FQ",
+  next_fq: "NEXT_FQ",
 };
 
 function isoDateValue(value: AppliedFilterValue): string {
@@ -107,17 +113,17 @@ function criterionValue(
     case "previous_month":
     case "this_year":
     case "previous_year":
-    case "next_year": {
-      const name = periodByOperator[operatorId];
-      if (!name) throw new Error(`Missing period for ${operatorId}`);
-      return { token: "PERIOD", name };
-    }
+    case "next_year":
     case "current_fy":
     case "current_fq":
     case "previous_fy":
     case "previous_fq":
     case "next_fy":
-    case "next_fq":
+    case "next_fq": {
+      const name = periodByOperator[operatorId];
+      if (!name) throw new Error(`Missing period for ${operatorId}`);
+      return { token: "PERIOD", name };
+    }
     case "belongs_to_role":
     case "not_belongs_to_role":
     case "belongs_to_group":
@@ -193,13 +199,13 @@ function comparatorForOperator(operatorId: FilterOperatorId): Comparator {
     case "this_year":
     case "previous_year":
     case "next_year":
-      return "equal";
     case "current_fy":
     case "current_fq":
     case "previous_fy":
     case "previous_fq":
     case "next_fy":
     case "next_fq":
+      return "equal";
     case "belongs_to_role":
     case "not_belongs_to_role":
     case "belongs_to_group":

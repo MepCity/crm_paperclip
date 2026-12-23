@@ -32,7 +32,7 @@ import type {
   TransferModule,
   TransferService,
 } from "./types";
-import { englishLocale, IMPORT_MODULES } from "./types";
+import { canImport, englishLocale } from "./types";
 
 export const DEFAULT_TRANSFER_LIMITS: Readonly<TransferLimits> = {
   fileBytes: 25_000_000,
@@ -74,7 +74,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
   const localeOf = async (ctx: OrgContext): Promise<TransferLocale> =>
     (await deps.locale?.(ctx)) ?? englishLocale;
   const requireImportModule = (module: TransferModule) => {
-    if (!(IMPORT_MODULES as readonly string[]).includes(module))
+    if (!canImport(module))
       throw new ValidationError({ module: ["Import is not supported for this module."] });
   };
   return {
@@ -264,6 +264,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       return copy(entry.job);
     },
     async runExport(ctx, request) {
+      if (request.module === "Notes")
+        throw new ValidationError({ module: ["Export is not supported for this module."] });
       const createdBy = await actor(ctx);
       await deps.authorize(ctx, request.module, "export");
       const records = deps.records(ctx);
@@ -343,7 +345,10 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         .filter(writable)
         .filter(
           (field) =>
-            field.required || ["Email", "Phone", "First_Name", "Company"].includes(field.apiName),
+            field.required ||
+            ["Email", "Phone", "First_Name", "Company", "Note_Title", "Note_Content"].includes(
+              field.apiName,
+            ),
         );
       return {
         fileName: `${module}_Sample.csv`,

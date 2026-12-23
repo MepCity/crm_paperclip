@@ -1,6 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import { isAdmin, isUuid, pgCode, requireProcessAdmin, rowsOf } from "../approvals/shared";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { EmailTemplateStore } from "../mail/templates";
 import type { FieldDefinition } from "../records/contract";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -21,6 +22,20 @@ export interface RuleUsage {
   notSent: number;
   lastRunAt: string | null;
 }
+
+type Branches = StoredWorkflowRule["branches"];
+const actionsOf = ({ actions, scheduled }: Branches[number]) => [
+  ...actions,
+  ...scheduled.flatMap((entry) => entry.actions),
+];
+const emailTemplateIds = (branches: Branches): ReadonlySet<string> =>
+  new Set(
+    branches
+      .flatMap(actionsOf)
+      .flatMap((action) =>
+        action.kind === "email" && action.templateId ? [action.templateId.toLowerCase()] : [],
+      ),
+  );
 
 /** Setup of workflow and assignment rules. Every call checks the caller's profile. */
 export class AutomationRules {
@@ -130,8 +145,19 @@ export class AutomationRules {
     existing?: { id: string; revision: number },
   ): Promise<StoredWorkflowRule> {
     const rule = parseWorkflow(input, await this.fieldsOf(ctx, input));
+    const templates = emailTemplateIds(rule.branches);
+    const own = templates.size
+      ? new Set((await new EmailTemplateStore(ctx).list()).map((template) => template.id))
+      : new Set<string>();
     const saved = await this.managed(ctx, async (tx) => {
       await this.checkTargets(tx, ctx, rule);
+      if (templates.size) {
+        // Somebody else's choice may stay in the rule although this person cannot open it.
+        const kept = existing
+          ? emailTemplateIds(workflowRow(await this.row(tx, ctx, "workflow", existing.id)).branches)
+          : new Set<string>();
+        await this.checkTemplates(tx, ctx, rule, (id) => own.has(id) || kept.has(id));
+      }
       const values = sql`${rule.name}, ${rule.description}, ${rule.active},
         ${JSON.stringify(rule.trigger)}::jsonb, ${JSON.stringify(rule.branches)}::jsonb, ${ctx.userId}`;
       if (!existing) {
@@ -204,15 +230,31 @@ export class AutomationRules {
     rule: ReturnType<typeof parseWorkflow>,
   ) {
     for (const [index, branch] of rule.branches.entries())
-      for (const action of [
-        ...branch.actions,
-        ...branch.scheduled.flatMap((scheduled) => scheduled.actions),
-      ]) {
+      for (const action of actionsOf(branch)) {
         if (action.kind !== "assign_owner" || action.to.kind !== "rule") continue;
         const target = await this.row(tx, ctx, "assignment", action.to.id).catch(() => null);
         if (target?.module !== rule.module)
           throw new ValidationError({ [`branches.${index}.actions`]: ["assignment_rule"] });
       }
+  }
+
+  /** An email can use an active template of the same module that `usable` accepts. */
+  private async checkTemplates(
+    tx: Transaction,
+    ctx: OrgContext,
+    rule: ReturnType<typeof parseWorkflow>,
+    usable: (id: string) => boolean,
+  ) {
+    const active = new Set(
+      rowsOf(
+        await tx.execute(sql`SELECT id FROM email_templates
+          WHERE organization_id = ${ctx.orgId} AND module = ${rule.module} AND status = 'active'`),
+      ).map((row) => String(row.id)),
+    );
+    for (const [index, branch] of rule.branches.entries())
+      for (const id of emailTemplateIds([branch]))
+        if (!active.has(id) || !usable(id))
+          throw new ValidationError({ [`branches.${index}.actions`]: ["email_template"] });
   }
 
   async setActive(ctx: OrgContext, kind: RuleKind, id: string, active: boolean): Promise<void> {
@@ -294,21 +336,35 @@ export class AutomationRules {
   runs(ctx: OrgContext, ruleId: string, limit = 50): Promise<AutomationRun[]> {
     return this.managed(ctx, async (tx) => {
       await this.row(tx, ctx, "workflow", ruleId);
-      return rowsOf(
-        await tx.execute(sql`SELECT * FROM automation_runs
-          WHERE organization_id = ${ctx.orgId} AND rule_id = ${ruleId}
-          ORDER BY created_at DESC, id DESC LIMIT ${Math.min(Math.max(limit, 1), 200)}`),
-      ).map((row) => {
-        const {
-          snapshot: _s,
-          scheduledId: _i,
-          actorUserId: _a,
-          rootId: _r,
-          path: _p,
-          ...run
-        } = runRow(row);
-        return run;
-      });
+      return this.log(tx, ctx, sql`rule_id = ${ruleId}`, limit);
+    });
+  }
+
+  /** What followed the transitions of blueprints, the newest first. */
+  blueprintRuns(ctx: OrgContext, limit = 50): Promise<AutomationRun[]> {
+    return this.managed(ctx, (tx) => this.log(tx, ctx, sql`blueprint_id IS NOT NULL`, limit));
+  }
+
+  private async log(
+    tx: Transaction,
+    ctx: OrgContext,
+    which: SQL,
+    limit: number,
+  ): Promise<AutomationRun[]> {
+    return rowsOf(
+      await tx.execute(sql`SELECT * FROM automation_runs
+        WHERE organization_id = ${ctx.orgId} AND ${which}
+        ORDER BY created_at DESC, id DESC LIMIT ${Math.min(Math.max(limit, 1), 200)}`),
+    ).map((row) => {
+      const {
+        snapshot: _s,
+        scheduledId: _i,
+        actorUserId: _a,
+        rootId: _r,
+        path: _p,
+        ...run
+      } = runRow(row);
+      return run;
     });
   }
 
@@ -320,7 +376,7 @@ export class AutomationRules {
               count(*) FILTER (WHERE status = 'failed') AS failed,
               count(*) FILTER (WHERE status = 'not_sent') AS not_sent,
               max(finished_at) AS last_run
-            FROM automation_runs WHERE organization_id = ${ctx.orgId}
+            FROM automation_runs WHERE organization_id = ${ctx.orgId} AND rule_id IS NOT NULL
               AND status NOT IN ('scheduled', 'skipped') GROUP BY rule_id`),
         ).map((row) => [
           String(row.rule_id),

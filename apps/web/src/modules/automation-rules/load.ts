@@ -2,6 +2,7 @@ import { listMembers, type OrgContext } from "@crm/core";
 import type { AutomationModule } from "@crm/core/automation";
 import { getAutomationRules } from "@/lib/automation";
 import { getRecordService } from "@/lib/records";
+import { getTemplateStore } from "@/server/mail/templates";
 import type { EditorChoices, Named } from "./types";
 
 export async function loadUsers(ctx: OrgContext): Promise<Named[]> {
@@ -16,12 +17,13 @@ export async function loadChoices(
 ): Promise<EditorChoices> {
   const records = getRecordService(ctx);
   const rules = getAutomationRules();
-  const [{ fields }, tasks, users, directory, assignmentRules] = await Promise.all([
+  const [{ fields }, tasks, users, directory, assignmentRules, templates] = await Promise.all([
     records.getModule(module),
     records.getModule("Tasks"),
     loadUsers(ctx),
     rules.directory(ctx),
     rules.activeAssignments(ctx, module),
+    getTemplateStore(ctx).list(),
   ]);
   return {
     module,
@@ -29,6 +31,9 @@ export async function loadChoices(
     users,
     ...directory,
     assignmentRules,
+    emailTemplates: templates
+      .filter((template) => template.module === module && template.status === "active")
+      .map(({ id, name }) => ({ id, name })),
     taskFields: tasks.fields.filter(({ apiName }) => ["Priority", "Status"].includes(apiName)),
   };
 }

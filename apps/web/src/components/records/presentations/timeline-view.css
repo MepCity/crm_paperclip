@@ -1,0 +1,124 @@
+.timeline-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.timeline-row {
+  display: flex;
+  min-width: 900px;
+  border-bottom: 1px solid var(--color-row-separator);
+}
+.timeline-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--color-surface);
+}
+.timeline-name {
+  width: 200px;
+  flex: none;
+  overflow: hidden;
+  padding: 8px 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timeline-lane {
+  position: relative;
+  min-height: 38px;
+  flex: 1;
+}
+.timeline-period {
+  position: absolute;
+  inset-block: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--color-panel-border);
+  padding: 8px 4px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+.timeline-period[data-today] {
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+.timeline-group {
+  background: var(--color-surface-hover);
+  padding: 6px 12px;
+  font-weight: 600;
+}
+.timeline-bar {
+  position: absolute;
+  top: 5px;
+  display: flex;
+  height: 28px;
+  min-width: 14px;
+  align-items: center;
+  border-left: 3px solid var(--timeline-color);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--timeline-color) 28%, var(--color-surface));
+  font-size: 12px;
+  touch-action: none;
+}
+/* No end yet: the bar runs out instead of closing. */
+.timeline-bar[data-open-end] {
+  border: 1px dashed var(--timeline-color);
+  border-right: 0;
+  border-radius: 4px 0 0 4px;
+}
+.timeline-bar[data-movable] {
+  cursor: grab;
+}
+.timeline-bar[data-moving] {
+  z-index: 1;
+  cursor: grabbing;
+  opacity: 0.8;
+}
+.timeline-text {
+  flex: 1;
+  overflow: hidden;
+  padding-inline: 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timeline-bar[data-open-end] .timeline-text {
+  overflow: visible;
+}
+.timeline-owner {
+  border-radius: 999px;
+  background: var(--color-surface);
+  padding: 1px 5px;
+}
+/* Half outside the bar, so that a bar of one day can still be taken in the middle. */
+.timeline-handle {
+  position: absolute;
+  inset-block: 0;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.timeline-handle-start {
+  left: -5px;
+}
+.timeline-handle-end {
+  right: -5px;
+}
+.timeline-handle:hover,
+.timeline-handle:focus-visible {
+  background: var(--timeline-color);
+  outline: none;
+}
+.timeline-jump {
+  position: absolute;
+  top: 9px;
+  left: 6px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.timeline-jump[data-side="after"] {
+  right: 6px;
+  left: auto;
+}
+.timeline-jump:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+}

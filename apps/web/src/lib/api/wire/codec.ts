@@ -478,6 +478,12 @@ const criteriaPeriods = new Set<CriteriaPeriod>([
   "THIS_YEAR",
   "PREVIOUS_YEAR",
   "NEXT_YEAR",
+  "CURRENT_FY",
+  "PREVIOUS_FY",
+  "NEXT_FY",
+  "CURRENT_FQ",
+  "PREVIOUS_FQ",
+  "NEXT_FQ",
 ]);
 function ageDueWirePrefix(token: "AGEINDAYS" | "DUEINDAYS", unit: string): string {
   if (token === "AGEINDAYS") {

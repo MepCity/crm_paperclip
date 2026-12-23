@@ -164,3 +164,32 @@ describe("composeMime", () => {
     expect(p.headers.to).toBe('"Doe, \\"J\\"" <j@example.com>');
   });
 });
+
+it("puts the images of the HTML beside it and other files after the message", () => {
+  const file = (filename: string, contentId?: string) => ({
+    filename,
+    contentType: "image/png",
+    content: new Uint8Array([1, 2, 3]),
+    contentId,
+  });
+  const input = {
+    ...base,
+    html: '<img src="cid:logo-1">',
+    attachments: [file("logo.png", "logo-1"), file("liste.png")],
+    generateBoundary: gen,
+  };
+  const mail = composeMime(input);
+  const order = [
+    "multipart/mixed",
+    "multipart/alternative",
+    "text/plain",
+    "multipart/related",
+    "text/html",
+    "Content-ID: <logo-1>",
+    'inline; filename="logo.png"',
+    'attachment; filename="liste.png"',
+  ].map((part) => mail.indexOf(part));
+  expect(order).not.toContain(-1);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  expect(() => composeMime({ ...input, attachments: [file("a.png", "x>\r\nBcc: y")] })).toThrow();
+});

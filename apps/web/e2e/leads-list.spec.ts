@@ -1720,10 +1720,14 @@ test.describe("Leads list page", () => {
     const message = dialog.locator("p").first();
     await expect(title).toHaveCSS("color", await tokenColor(page, "--color-text-strong"));
     await expect(message).toHaveCSS("color", await tokenColor(page, "--color-confirm-dialog-body"));
+    // The last paragraph names what is deleted together with the record.
+    const note = dialog.locator("p").last();
+    await expect(note).toContainText("related records will also be deleted");
     const cancel = dialog.getByRole("button", { name: "Cancel" });
     const confirmDelete = dialog.getByRole("button", { name: "Delete" });
     const titleBox = requireBox(await title.boundingBox(), "confirm title");
     const messageBox = requireBox(await message.boundingBox(), "confirm message");
+    const noteBox = requireBox(await note.boundingBox(), "confirm note");
     const cancelBox = requireBox(await cancel.boundingBox(), "confirm cancel");
     const confirmBox = requireBox(await confirmDelete.boundingBox(), "confirm delete");
 
@@ -1741,7 +1745,7 @@ test.describe("Leads list page", () => {
     expectEdge(titleBox.x - panelBox.x, paddingInline);
     expectEdge(panelBox.y + panelBox.height - (confirmBox.y + confirmBox.height), paddingBottom);
     expectEdge(messageBox.y - (titleBox.y + titleBox.height), titleGap);
-    expectEdge(cancelBox.y - (messageBox.y + messageBox.height), messageActionsGap);
+    expectEdge(cancelBox.y - (noteBox.y + noteBox.height), messageActionsGap);
     expectEdge(confirmBox.x - (cancelBox.x + cancelBox.width), actionsGap);
     expectEdge(cancelBox.height, buttonHeight);
     expectEdge(confirmBox.height, buttonHeight);
@@ -2119,7 +2123,7 @@ test.describe("Leads list page", () => {
     await expect(filter.locator("svg")).toHaveCSS("color", "rgb(97, 110, 136)");
 
     // View type switcher: seven controls on a 6 px gap, the first tile on the measured edge,
-    // the unimplemented presentations aria-disabled (Interim).
+    // the overflow arrow aria-disabled (its contents are unknown).
     const switcher = listPage.locator("[data-view-type-switcher]");
     await expect(switcher.locator("button")).toHaveCount(7);
     const listTile = requireBox(
@@ -2129,11 +2133,11 @@ test.describe("Leads list page", () => {
     expect(Math.abs(listTile.width - 26)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(listTile.x - 500)).toBeLessThanOrEqual(2);
     const splitTile = requireBox(
-      await listPage.getByRole("button", { name: "Split presentation" }).boundingBox(),
+      await listPage.getByRole("button", { name: "Kanban presentation" }).boundingBox(),
       "split tile",
     );
     expect(Math.abs(splitTile.x - (listTile.x + listTile.width + 6))).toBeLessThanOrEqual(0.5);
-    await expect(switcher.getByRole("button", { name: "Grid presentation" })).toHaveAttribute(
+    await expect(switcher.getByRole("button", { name: "More presentations" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );

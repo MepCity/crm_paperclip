@@ -194,6 +194,30 @@ describe("custom reports", () => {
     ).toMatchObject({ rowCount: 0, rows: [], groups: [] });
   });
 
+  it("groups quarters and years by the fiscal year of the organization", async () => {
+    const { deal, run } = setup();
+    for (const day of ["2026-01-31", "2026-02-01", "2026-04-30", "2026-05-01", "2027-01-31"])
+      await deal(day, { Closing_Date: day });
+    const fiscalYear = { kind: "standard", startMonth: 2, yearName: "start" } as const;
+    const keys = async (unit: "quarter" | "year") =>
+      outline(
+        await run(
+          { grouping: [{ field: "Closing_Date", direction: "asc", unit }] },
+          { fiscalYear },
+        ),
+      ).map(([key, count]) => [key, count]);
+    expect(await keys("quarter")).toEqual([
+      ["2025-11-01", 1],
+      ["2026-02-01", 2],
+      ["2026-05-01", 1],
+      ["2026-11-01", 1],
+    ]);
+    expect(await keys("year")).toEqual([
+      ["2025-02-01", 1],
+      ["2026-02-01", 4],
+    ]);
+  });
+
   it("forms date groups in the organization's time zone", async () => {
     const { create, run } = setup();
     const event = (name: string, start: string) =>

@@ -15,7 +15,7 @@ import {
   reportModules,
 } from "@crm/core/definitions/report-relations";
 import { ForbiddenError } from "@crm/core/errors";
-import { addDays, zonedDay } from "@crm/core/format";
+import { addDays, type FiscalYearSettings, zonedDay } from "@crm/core/format";
 import type { Criteria } from "@crm/core/records";
 import type { FieldChanges } from "@crm/core/records/field-changes";
 import { amountOf, chartPoints } from "@/modules/reports/chart";
@@ -50,6 +50,8 @@ export { sharedSource } from "./sources";
 export interface ComputeOptions {
   now: Date;
   timeZone: string;
+  /** Decides quarters and years; the calendar year when omitted. */
+  fiscalYear?: FiscalYearSettings | undefined;
   ownerNames: ReadonlyMap<string, string>;
   /** Replaces the period of every component while it is set. */
   period: DashboardPeriod | null;
@@ -97,11 +99,21 @@ function reportOf(
 function rangesOf(component: DashboardComponent, options: ComputeOptions) {
   const period = options.period ?? component.period;
   if (!period) return { current: null, previous: null };
-  const ranges = dashboardPeriodDays(period, zonedDay(options.now, options.timeZone));
+  const ranges = dashboardPeriodDays(
+    period,
+    zonedDay(options.now, options.timeZone),
+    options.fiscalYear,
+  );
   const unit = component.type === "anomaly" ? component.grouping?.unit : undefined;
   // Half a month cannot be compared with whole ones: the first period is always a whole one.
   return unit
-    ? { ...ranges, current: { ...ranges.current, from: periodStart(ranges.current.from, unit) } }
+    ? {
+        ...ranges,
+        current: {
+          ...ranges.current,
+          from: periodStart(ranges.current.from, unit, options.fiscalYear),
+        },
+      }
     : ranges;
 }
 
@@ -154,6 +166,7 @@ function runner(service: ReportSource, options: ComputeOptions): Run {
     executeReport(from, reportOf(query, range, grouping, [], others), {
       now: () => options.now,
       timeZone: options.timeZone,
+      fiscalYear: options.fiscalYear,
       ownerNames: options.ownerNames,
       limit: 0,
       canViewModule: options.canViewModule,
@@ -271,14 +284,16 @@ async function comparedBy(
     case "picklist":
       return by(comparison.field);
     case "time": {
-      const starts = comparison.values.map((value) => periodStart(value, comparison.unit)).sort();
+      const starts = comparison.values
+        .map((value) => periodStart(value, comparison.unit, options.fiscalYear))
+        .sort();
       const last = starts.at(-1) as string;
       return {
         source: service,
         grouping: { field: row.dateField, direction: "asc", unit: comparison.unit },
         range: {
           from: starts[0] as string,
-          to: addDays(nextPeriodStart(last, comparison.unit), -1),
+          to: addDays(nextPeriodStart(last, comparison.unit, options.fiscalYear), -1),
         },
       };
     }
@@ -303,7 +318,7 @@ async function computeComparator(
       columns.push({ key: String(index), name: null, range });
   else if (comparison.by === "time")
     for (const value of comparison.values)
-      columns.push({ key: periodStart(value, comparison.unit), name: null });
+      columns.push({ key: periodStart(value, comparison.unit, options.fiscalYear), name: null });
   else if (comparison.by === "picklist") {
     const { fields } = await service.getModule(component.module);
     const found = fields.find((item) => item.apiName === comparison.field);
@@ -381,6 +396,7 @@ async function readStages(
     executeReport(service, reportOf(component, range, [], [stages.field, CREATED]), {
       now: () => options.now,
       timeZone: options.timeZone,
+      fiscalYear: options.fiscalYear,
       ownerNames: options.ownerNames,
       limit: Number.MAX_SAFE_INTEGER,
       canViewModule: options.canViewModule,
@@ -416,7 +432,7 @@ async function computeAnomaly(
   if (ratio && !options.canViewModule(ratio.module)) throw new Unavailable("forbidden");
   const today = zonedDay(options.now, options.timeZone);
   const before = current && {
-    from: periodsBefore(current.from, unit, HISTORY_PERIODS),
+    from: periodsBefore(current.from, unit, HISTORY_PERIODS, options.fiscalYear),
     to: addDays(current.from, -1),
   };
   const read = async (query: Measured, others: readonly ReportGroup[] = []) => {
@@ -431,6 +447,7 @@ async function computeAnomaly(
   const below = ratio && (await read(ratio));
   const spec = {
     unit,
+    fiscalYear: options.fiscalYear,
     start: current?.from ?? null,
     end: current && current.to < today ? current.to : today,
     empty: emptyAmount(measure),
@@ -588,7 +605,7 @@ async function computeDurations(
         across: across.map((result) => result.groups),
         metrics: more.map((result) => result.groups),
       },
-      { ...component, elapsed, grouping },
+      { ...component, elapsed, grouping, fiscalYear: options.fiscalYear },
     ),
     ...(second ? { against: second } : {}),
     metrics: infos,
@@ -666,6 +683,7 @@ export async function computeComponent(
           limit: component.limit,
           grouping: component.grouping,
           breakdown,
+          fiscalYear: options.fiscalYear,
         }),
         count: result.rowCount,
         amount: amountOf(component.measure, result.rowCount, result.totals),
@@ -680,11 +698,12 @@ export async function computeComponent(
       component.compare && previous ? run(component, previous) : null,
     ]);
     usable(result);
-    const { points, rest } = chartPoints(result.groups, {
-      ...component,
+    const { points, rest } = chartPoints(
+      result.groups,
       // A group without records has no place between two measures.
-      grouping: second ? null : grouping,
-    });
+      { ...component, grouping: second ? null : grouping },
+      options.fiscalYear,
+    );
     const byKey = new Map(result.groups.map((group) => [group.key, group]));
     const beside = (measure: DashboardMeasure, skipped: number) => ({
       measure: {
@@ -929,6 +948,7 @@ export async function componentRecords(
   const result = await executeReport(source, reportOf(query, range, grouping, columns), {
     now: () => options.now,
     timeZone: options.timeZone,
+    fiscalYear: options.fiscalYear,
     ownerNames: options.ownerNames,
     limit: Number.MAX_SAFE_INTEGER,
     canViewModule: options.canViewModule,

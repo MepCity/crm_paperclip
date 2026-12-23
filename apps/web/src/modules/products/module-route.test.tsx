@@ -21,6 +21,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/records", () => ({
   getRecordService: () => ({ get: async () => ({}), getView: async () => ({}) }),
 }));
+vi.mock("@crm/core", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getWorkCalendar: async () => ({ hours: null, holidays: [] }),
+}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
   getSession: async () => null,

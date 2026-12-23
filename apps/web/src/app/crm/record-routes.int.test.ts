@@ -47,6 +47,8 @@ const instance = (t: Target) => ({ id: t.journey, instanceId: t.instance });
 
 const productsOf = (t: Target) => ({ ...record("Leads")(t), related: "Products" });
 
+const transition = { blueprintId: "none", version: 1, transitionId: "none", from: "" };
+
 const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.1/[module]/[recordId]/ad_attribution": {
     GET: lead,
@@ -87,6 +89,11 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   "v2.2/[module]/[recordId]/actions/convert": {
     GET: { params: (t) => ({ module: "Quotes", recordId: t.quote }) },
     POST: { ...lead, body: () => ({}) },
+  },
+  "v2.2/[module]/[recordId]/blueprint": {
+    GET: lead,
+    POST: { ...lead, body: () => transition },
+    PUT: { ...lead, body: () => transition },
   },
   "v2.2/[module]/[recordId]/price_books": {
     GET: { params: (t) => ({ module: "Products", recordId: t.product }) },
@@ -242,6 +249,7 @@ describe("record routes apply record-level access", () => {
           ...permissions.features,
           cadences: { view: true, manage: true },
           journeys: { view: true },
+          forecasts: { view: true },
         },
         admin: {
           ...permissions.admin,

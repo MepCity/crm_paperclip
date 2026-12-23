@@ -110,3 +110,6 @@
 .record-board-footer button {
   color: var(--color-primary);
 }
+.record-board-column[data-collapsed] {
+  flex-basis: 150px;
+}

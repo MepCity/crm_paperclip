@@ -16,7 +16,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { loadRuns } from "./actions";
+import { loadBlueprintRuns, loadRuns } from "./actions";
 import { Problem } from "./controls";
 import type { RunsResult } from "./types";
 
@@ -27,7 +27,8 @@ export function ExecutionLog({
   initial,
 }: {
   orgSlug: string;
-  ruleId: string;
+  /** Null lists what followed the transitions of blueprints. */
+  ruleId: string | null;
   initial: readonly AutomationRun[];
 }) {
   const t = useUiTranslations();
@@ -47,9 +48,10 @@ export function ExecutionLog({
           isPending={loading}
           onPress={async () => {
             setLoading(true);
-            const next = await loadRuns(orgSlug, ruleId).catch(
-              (): RunsResult => ({ ok: false, code: "error" }),
-            );
+            const next = await (ruleId
+              ? loadRuns(orgSlug, ruleId)
+              : loadBlueprintRuns(orgSlug)
+            ).catch((): RunsResult => ({ ok: false, code: "error" }));
             setLoading(false);
             setResult(next);
             if (next.ok) setRuns(next.value);
@@ -85,7 +87,7 @@ export function ExecutionLog({
               <TableCell>
                 {t(`automation.trigger.${run.trigger}`)}
                 <span className="block text-text-muted">
-                  {t("automation.condition", { count: run.branch + 1 })}
+                  {ruleId ? t("automation.condition", { count: run.branch + 1 }) : run.ruleName}
                 </span>
               </TableCell>
               <TableCell>

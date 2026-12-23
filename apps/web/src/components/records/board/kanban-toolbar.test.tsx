@@ -1,9 +1,8 @@
 import type { KanbanView } from "@crm/core/records";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { setSelectedDealsKanbanViewId } from "./deals-kanban-selection";
-import { DealsKanbanToolbar } from "./deals-kanban-toolbar";
-import { dealMetadata } from "./test-metadata";
+import { dealMetadata } from "@/modules/deals/test-metadata";
+import { KanbanToolbar } from "./kanban-toolbar";
 
 const views: KanbanView[] = [
   {
@@ -50,15 +49,19 @@ vi.mock("@/lib/api/client/hooks", () => ({
   useSaveKanbanView: () => ({ mutateAsync }),
 }));
 
-describe("DealsKanbanToolbar", () => {
+/** Choices are remembered per module, so every test looks at a module of its own. */
+let moduleNumber = 0;
+const nextModule = () => `Module_${moduleNumber}`;
+
+describe("KanbanToolbar", () => {
   afterEach(cleanup);
   beforeEach(() => {
     mutateAsync.mockReset();
-    setSelectedDealsKanbanViewId(null);
+    moduleNumber += 1;
   });
 
   test("fills the selector from saved views and switches selection", () => {
-    render(<DealsKanbanToolbar />);
+    render(<KanbanToolbar module={nextModule()} linkField="Deal_Name" />);
     const select = screen.getByRole("combobox", { name: "Board grouping" }) as HTMLSelectElement;
     expect(select.value).toBe("v1");
     fireEvent.change(select, { target: { value: "v2" } });
@@ -67,7 +70,7 @@ describe("DealsKanbanToolbar", () => {
 
   test("pencil opens edit settings and save updates the view then closes", async () => {
     mutateAsync.mockResolvedValue(views[0]);
-    render(<DealsKanbanToolbar />);
+    render(<KanbanToolbar module={nextModule()} linkField="Deal_Name" />);
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Board settings" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
@@ -78,7 +81,7 @@ describe("DealsKanbanToolbar", () => {
   });
 
   test("Create Kanban View opens a blank create window", async () => {
-    render(<DealsKanbanToolbar />);
+    render(<KanbanToolbar module={nextModule()} linkField="Deal_Name" />);
     fireEvent.change(screen.getByRole("combobox", { name: "Board grouping" }), {
       target: { value: "__create_kanban_view__" },
     });
@@ -86,7 +89,7 @@ describe("DealsKanbanToolbar", () => {
   });
 
   test("Manage Kanban Views lists the views, opens Create and closes with Escape and the cross", async () => {
-    render(<DealsKanbanToolbar />);
+    render(<KanbanToolbar module={nextModule()} linkField="Deal_Name" />);
     const select = screen.getByRole("combobox", { name: "Board grouping" });
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.change(select, { target: { value: "__manage_kanban_views__" } });
@@ -108,7 +111,7 @@ describe("DealsKanbanToolbar", () => {
 
   test("Create from the manage window opens the create settings; sharing defaults to Only me", async () => {
     mutateAsync.mockResolvedValue({ ...views[0], id: "v3" });
-    render(<DealsKanbanToolbar />);
+    render(<KanbanToolbar module={nextModule()} linkField="Deal_Name" />);
     fireEvent.change(screen.getByRole("combobox", { name: "Board grouping" }), {
       target: { value: "__manage_kanban_views__" },
     });
@@ -129,7 +132,7 @@ describe("DealsKanbanToolbar", () => {
   });
 
   test("edit mode has no sharing choice", async () => {
-    render(<DealsKanbanToolbar />);
+    render(<KanbanToolbar module={nextModule()} linkField="Deal_Name" />);
     fireEvent.click(screen.getByRole("button", { name: "Board settings" }));
     await screen.findByRole("dialog");
     expect(screen.queryByRole("radio", { name: "Only me" })).toBeNull();

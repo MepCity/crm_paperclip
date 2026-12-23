@@ -1,4 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { LEAVE_GUARD_STATE_KEY, type LeaveRequest, useLeaveGuard } from "./use-leave-guard";
 
@@ -89,4 +90,22 @@ test("a changed form asks the browser before a reload", () => {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
+});
+
+test("a released form navigates only after the router has heard the step back", async () => {
+  const order: string[] = [];
+  let release: () => Promise<void> = async () => {};
+  function Form() {
+    const guard = useLeaveGuard({ isDirty: () => true, ask: () => {}, navigate: () => {} });
+    release = guard.release;
+    useEffect(() => guard.arm(), [guard.arm]);
+    return null;
+  }
+  render(<Form />);
+  // On a page opened by its address the router listens after the form does.
+  const router = () => order.push("router");
+  window.addEventListener("popstate", router);
+  await release().then(() => order.push("navigate"));
+  window.removeEventListener("popstate", router);
+  expect(order).toEqual(["router", "navigate"]);
 });

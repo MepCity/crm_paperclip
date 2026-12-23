@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  TASKS_SORT_FIELD_LABELS,
-  TASKS_VIEW_TYPE_TILE_IDS,
-  tasksListPageConfig,
-} from "./list-config";
+import { TASKS_PRESENTATIONS, TASKS_SORT_FIELD_LABELS, tasksListPageConfig } from "./list-config";
 
 test("defines Tasks identity labels and routes using the Subject link column", () => {
   expect(tasksListPageConfig.module).toBe("Tasks");
@@ -18,7 +14,7 @@ test("defines Tasks identity labels and routes using the Subject link column", (
 });
 
 test("draws five view type tiles without Sheet", () => {
-  expect(TASKS_VIEW_TYPE_TILE_IDS).toEqual(["list", "split", "chart", "connected", "cards"]);
+  expect(TASKS_PRESENTATIONS).toEqual(["table", "board", "chart", "timeline", "split"]);
 });
 
 test("keeps the Tasks Actions inventory in reference order and assigns later modules", () => {

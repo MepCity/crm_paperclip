@@ -5,16 +5,30 @@ import type {
   DashboardOrder,
 } from "@crm/core/dashboards/types";
 import type { ReportDateUnit, ReportGroup } from "@crm/core/definitions";
+import {
+  CALENDAR_FISCAL_YEAR,
+  type FiscalYearSettings,
+  fiscalIndex,
+  fiscalSpanOf,
+} from "@crm/core/format";
 import { amountOf, chartPoints } from "@/modules/reports/chart";
 import type { ReportGroupNode } from "@/modules/reports/port";
 import type { CohortColumn, CohortRow } from "./port";
 
 /** Whole periods from the one starting on `from` to the one starting on `to`. */
-export function periodsBetween(from: string, to: string, unit: ReportDateUnit): number {
+export function periodsBetween(
+  from: string,
+  to: string,
+  unit: ReportDateUnit,
+  fiscalYear: FiscalYearSettings = CALENDAR_FISCAL_YEAR,
+): number {
   if (unit === "day" || unit === "week")
     return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 / (unit === "week" ? 7 : 1));
-  const month = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
-  return Math.round((month(to) - month(from)) / { month: 1, quarter: 3, year: 12 }[unit]);
+  const index = (day: string) =>
+    unit === "month"
+      ? Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))
+      : fiscalIndex(fiscalYear, fiscalSpanOf(fiscalYear, unit, day));
+  return index(to) - index(from);
 }
 
 const MAX_COLUMNS = 60;
@@ -32,6 +46,7 @@ export function cohortTable(
     limit: number | null;
     grouping: ReportGroup;
     breakdown: ReportGroup;
+    fiscalYear?: FiscalYearSettings | undefined;
   },
 ): {
   elapsed: ReportDateUnit | null;
@@ -44,10 +59,10 @@ export function cohortTable(
   const { measure, grouping, breakdown } = spec;
   const elapsed =
     grouping.unit !== undefined && grouping.unit === breakdown.unit ? grouping.unit : null;
-  const { points, rest } = chartPoints(rows, spec);
+  const { points, rest } = chartPoints(rows, spec, spec.fiscalYear);
   const nodes = new Map(rows.map((node) => [node.key, node.groups]));
   const offsetOf = (row: string, column: string) =>
-    periodsBetween(row, column, elapsed as ReportDateUnit);
+    periodsBetween(row, column, elapsed as ReportDateUnit, spec.fiscalYear);
 
   let columns: CohortColumn[];
   if (elapsed) {
@@ -106,6 +121,7 @@ export function durationTable(
   spec: Pick<DashboardComponent, "measure" | "against" | "metrics" | "order" | "limit"> & {
     grouping: ReportGroup;
     elapsed: DashboardElapsed;
+    fiscalYear?: FiscalYearSettings | undefined;
   },
 ) {
   const { measure, against, metrics = [], elapsed } = spec;
@@ -125,6 +141,7 @@ export function durationTable(
       return { ...node, count: own?.count ?? 0, aggregates: own?.aggregates ?? [] };
     }),
     spec,
+    spec.fiscalYear,
   );
   const columns: CohortColumn[] = Array.from(
     { length: elapsed.last - elapsed.first + 1 },

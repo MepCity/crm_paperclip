@@ -1813,7 +1813,7 @@ export function describeRecordServiceContract(
         {
           field: sys.createdTime,
           comparator: "equal",
-          value: { token: "PERIOD", name: "CURRENT_FY" },
+          value: { token: "PERIOD", name: "CURRENT_FISCAL" },
         },
         { field: markerField, comparator: "equal", value: { token: "UNKNOWN" } },
         ...["AGEINDAYS", "DUEINDAYS"].flatMap((token) =>

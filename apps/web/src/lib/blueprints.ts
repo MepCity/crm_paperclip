@@ -1,0 +1,34 @@
+import { listMembers } from "@crm/core";
+import { BlueprintRunner, BlueprintSetup } from "@crm/core/blueprints";
+import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { requireActionPermission } from "@/lib/access/action-guard";
+import { getAutomationRules } from "./automation";
+import { getCustomizationCoordinator } from "./customization";
+import { getRecordService } from "./records";
+
+let setup: BlueprintSetup | undefined;
+
+/** Setup of blueprints; what it may do is decided by the caller's profile. */
+export const getBlueprintSetup = (): BlueprintSetup =>
+  (setup ??= new BlueprintSetup({
+    assertManager: (ctx) => requireActionPermission(ctx, { admin: "manageAutomation" }),
+    records: getRecordService,
+    assignmentRules: async (ctx, module) =>
+      (await getAutomationRules().listAssignments(ctx))
+        .filter((rule) => rule.module === module)
+        .map(({ id }) => id),
+  }));
+
+let runner: BlueprintRunner | undefined;
+
+/** Takes records through their blueprints; the transition owners decide who may do what. */
+export const getBlueprintRunner = (): BlueprintRunner =>
+  (runner ??= new BlueprintRunner({
+    records: (ctx, blueprint) => getRecordService(ctx, blueprint ? { blueprint } : {}),
+    system: (ctx) =>
+      createFixtureRecordService(ctx, {
+        system: true,
+        schema: getCustomizationCoordinator(),
+        listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
+      }),
+  }));

@@ -564,7 +564,7 @@ export function createHttpRecordService({
 
     async summarize(module, query) {
       const body = (await request(
-        `${operationPath(operations.summarize, { module })}${queryString({ cvid: query.viewId, group_by: query.groupBy, sum: query.sum })}`,
+        `${operationPath(operations.summarize, { module })}${queryString({ cvid: query.viewId, group_by: query.groupBy, sum: query.sum, interval: query.interval, aggregate: query.aggregate })}`,
         {
           method: operations.summarize.method,
           read: true,

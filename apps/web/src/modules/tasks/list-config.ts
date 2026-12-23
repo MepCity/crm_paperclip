@@ -30,7 +30,7 @@ export const TASKS_SORT_FIELD_LABELS = [
 ] as const;
 
 /** View type tiles drawn for Tasks (TL-05 – TL-11): the Sheet tile is absent. */
-export const TASKS_VIEW_TYPE_TILE_IDS = ["list", "split", "chart", "connected", "cards"] as const;
+export const TASKS_PRESENTATIONS = ["table", "board", "chart", "timeline", "split"] as const;
 
 export const tasksListPageConfig: ModuleListScreenConfig = {
   module: "Tasks",
@@ -46,7 +46,7 @@ export const tasksListPageConfig: ModuleListScreenConfig = {
   listVariant: "activities",
   actionsMenuWidth: 143,
   viewMenuSearch: true,
-  viewTypeTileIds: TASKS_VIEW_TYPE_TILE_IDS,
+  presentations: TASKS_PRESENTATIONS,
   badgeColumn: false,
   inventory: {
     actions: [

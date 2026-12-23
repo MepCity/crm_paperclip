@@ -85,6 +85,7 @@ describe("catalogue", () => {
         ...std.features,
         cadences: { view: true, manage: true },
         journeys: { view: true },
+        forecasts: { view: true },
       },
       tools: { ...std.tools, enrollInCadence: admin.tools.enrollInCadence },
     }).toEqual({ ...admin, admin: null });

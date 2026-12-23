@@ -29,8 +29,8 @@ test("Calls shell entry, single tab, view menu with search, columns and sorting"
   // CL-05 – CL-09: four view type tiles and the arrow, no Sheet or Timeline tile
   const switcher = list.locator("[data-view-type-switcher]");
   await expect(switcher.getByRole("button")).toHaveCount(5);
-  await expect(switcher.getByRole("button", { name: "Grid presentation" })).toHaveCount(0);
-  await expect(switcher.getByRole("button", { name: "Connected presentation" })).toHaveCount(0);
+  await expect(switcher.getByRole("button", { name: "Sheet presentation" })).toHaveCount(0);
+  await expect(switcher.getByRole("button", { name: "Timeline presentation" })).toHaveCount(0);
   await expect(switcher.getByRole("button", { name: "List presentation" })).toHaveAttribute(
     "data-active",
     "true",

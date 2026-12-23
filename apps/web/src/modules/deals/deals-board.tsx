@@ -11,13 +11,15 @@ import {
 import {
   type FieldDefinition,
   homeAmount,
-  type ListQuery,
+  type KanbanView,
   type ModuleMetadata,
   type RecordData,
 } from "@crm/core/records";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { useSelectedKanbanView } from "@/components/records/board/kanban-selection";
+import { ModuleBoard } from "@/components/records/board/module-board";
 import {
   type BoardCard,
   type BoardColumn,
@@ -25,6 +27,7 @@ import {
   RecordBoard,
   type RecordBoardProps,
 } from "@/components/records/board/record-board";
+import { useBoardCards } from "@/components/records/board/use-board-cards";
 import {
   type StageBarStage,
   StageChangeDialog,
@@ -34,13 +37,13 @@ import {
 import { formatFieldValue } from "@/components/records/field-format";
 import type { ModuleListBoardProps } from "@/components/records/list/module-list-screen";
 import { toast } from "@/components/ui/toast";
+import { recordAllows, useModulePermission } from "@/lib/access";
 import { invalidateModuleLists, useRecordSummary } from "@/lib/api/client/hooks";
 import { useClientRecordService } from "@/lib/api/client/provider";
-import { apiKeys, summarizeQueriesPrefix } from "@/lib/api/client/query-keys";
+import { summarizeQueriesPrefix } from "@/lib/api/client/query-keys";
 import { moduleCreatePath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { DEFAULT_FORMAT } from "@/lib/locale";
-import { combineCriteriaAnd } from "@/lib/records/filter-criteria";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import {
   amountCurrencyCode,
@@ -50,7 +53,6 @@ import {
 } from "@/lib/records/record-format";
 import { useCrmTranslate } from "../leads/crm-i18n";
 import { DealCardActions } from "./deal-card-actions";
-import { useSelectedDealsKanbanView } from "./deals-kanban-selection";
 import { dealsBoardToolbar } from "./deals-kanban-toolbar";
 
 export function buildOptimisticDealCard(card: BoardCard, targetColumn: BoardColumn): BoardCard {
@@ -274,7 +276,17 @@ interface PendingMoveState {
   resolve: (result: BoardMoveResult) => void;
 }
 
-export function DealsBoard({
+/** Stages have their own rules; a board by any other picklist is the shared one. */
+export function DealsBoard(props: ModuleListBoardProps) {
+  const { view } = useSelectedKanbanView("Deals");
+  return view && view.categorizeBy !== "Stage" ? (
+    <ModuleBoard {...props} />
+  ) : (
+    <StageBoard {...props} view={view} />
+  );
+}
+
+function StageBoard({
   metadata,
   orgSlug,
   ownerNames,
@@ -284,7 +296,9 @@ export function DealsBoard({
   sort,
   perPage,
   conditions,
-}: ModuleListBoardProps) {
+  selection,
+  view: kanbanView,
+}: ModuleListBoardProps & { view: KanbanView | undefined }) {
   const orgFormat = useFormat();
   const t = useCrmTranslate();
   const router = useRouter();
@@ -329,7 +343,6 @@ export function DealsBoard({
   }, [metadata.fields]);
 
   // Summarize query for stage header counts and sums
-  const { view: kanbanView } = useSelectedDealsKanbanView();
   const aggregateBy = kanbanView ? kanbanView.aggregateBy : "Amount";
   const cardFields = kanbanView?.fields ?? DEFAULT_DEAL_CARD_FIELDS;
   const summaryQuery = useMemo(
@@ -355,40 +368,37 @@ export function DealsBoard({
     return map;
   }, [summary.data]);
 
-  // Stage queries: per-column card loading
-  const stageQueries = useQueries({
-    queries: stageOptions.map((stage) => {
-      const stageCriteria = combineCriteriaAnd([
-        filters,
-        { field: "Stage", comparator: "equal", value: stage.storedValue },
-      ]);
-      const query: ListQuery = {
-        viewId,
-        page: 1,
-        perPage,
-        ...(stageCriteria ? { filters: stageCriteria } : {}),
-        ...(sort ? { sort } : {}),
-        ...(search ? { search } : {}),
-        ...conditions,
-      };
-      return {
-        queryKey: apiKeys.list(orgSlug, "Deals", query),
-        queryFn: () => service.list("Deals", query),
-        enabled: Boolean(viewId),
-      };
-    }),
+  const { cards: stageCards, loading: cardsLoading } = useBoardCards({
+    module: "Deals",
+    orgSlug,
+    query: {
+      viewId,
+      perPage,
+      ...(filters ? { filters } : {}),
+      ...(sort ? { sort } : {}),
+      ...(search ? { search } : {}),
+      ...conditions,
+    },
+    columns: stageOptions.map((stage) => ({
+      key: stage.storedValue,
+      criteria: { field: "Stage", comparator: "equal", value: stage.storedValue },
+    })),
+    enabled: Boolean(viewId),
   });
+  const mayCreate = useModulePermission("Deals", "create");
+  const mayEdit = useModulePermission("Deals", "edit");
 
   const columns = useMemo((): readonly BoardColumn[] => {
-    return stageOptions.map((stage, index) => {
-      const queryData = stageQueries[index]?.data;
-      const records = queryData?.records ?? [];
+    return stageOptions.map((stage) => {
+      const own = stageCards.get(stage.storedValue);
+      const records = own?.records ?? [];
       const summaryItem = summaryMap.get(stage.storedValue);
       const count = summaryItem?.count ?? records.length;
       const sum = summaryItem?.sum ?? 0;
 
       const cards: BoardCard[] = records.map((deal) => ({
         id: deal.id,
+        locked: !mayEdit || !recordAllows(deal.$access, "edit"),
         rows: buildDealCardRows(deal, stageDisplayMap, ownerNames, orgSlug, {
           closedStages,
           fields: cardFields,
@@ -404,12 +414,14 @@ export function DealsBoard({
         count,
         percentage: `${stage.stage?.probability ?? 0}%`,
         totalText: formatColumnTotal(sum ?? 0, aggregateBy, metadata.fields, orgFormat),
+        ...(own?.showMore ? { onShowMore: own.showMore } : {}),
         cards,
       };
     });
   }, [
     stageOptions,
-    stageQueries,
+    stageCards,
+    mayEdit,
     summaryMap,
     stageDisplayMap,
     ownerNames,
@@ -439,8 +451,8 @@ export function DealsBoard({
 
       // Look up card's deal data across stage queries
       let deal: RecordData | undefined;
-      for (const query of stageQueries) {
-        deal = query.data?.records.find((r) => r.id === cardId);
+      for (const { records } of stageCards.values()) {
+        deal = records.find((r) => r.id === cardId);
         if (deal) break;
       }
 
@@ -485,7 +497,7 @@ export function DealsBoard({
         });
       });
     },
-    [orgSlug, queryClient, service, stageOptions, stageQueries, t],
+    [orgSlug, queryClient, service, stageOptions, stageCards, t],
   );
 
   const handleDialogSubmit = useCallback(
@@ -534,14 +546,15 @@ export function DealsBoard({
     }
   }, [pendingMove]);
 
-  const isLoading = summary.isLoading || stageQueries.some((q) => q.isLoading && !q.data);
+  const isLoading = summary.isLoading || cardsLoading;
 
   return (
     <>
       <RecordBoard
         columns={columns}
         createLabel="Create Deal"
-        onCreate={handleCreate}
+        onCreate={mayCreate ? handleCreate : undefined}
+        selection={selection}
         onMove={handleMove}
         buildOptimisticCard={buildOptimisticDealCard}
         loading={isLoading}

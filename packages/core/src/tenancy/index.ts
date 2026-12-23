@@ -38,6 +38,12 @@ import {
 } from "./validation";
 
 export {
+  type FiscalYearRecord,
+  getFiscalYear,
+  previewFiscalYear,
+  saveFiscalYear,
+} from "./fiscal-year";
+export {
   getPersonalSettings,
   type PersonalFormatInput,
   type PersonalSettings,
@@ -84,6 +90,23 @@ export function systemOrgContext(orgId: string, userId = ""): OrgContext {
     orgSlug: "",
     orgName: "",
     role: "admin",
+  };
+}
+
+/** A system context that reads days, quarters and years as the organization does. */
+export async function organizationSystemContext(orgId: string): Promise<OrgContext> {
+  const [row] = await getDb()
+    .select({
+      timeZone: schema.organizations.timeZone,
+      fiscalYear: schema.organizations.fiscalYear,
+    })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
+  if (!row) throw missingOrg();
+  return {
+    ...systemOrgContext(orgId),
+    timeZone: row.timeZone,
+    ...(row.fiscalYear ? { fiscalYear: row.fiscalYear } : {}),
   };
 }
 
@@ -165,6 +188,7 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
     role: row.role as OrgRole,
     accessVersion: row.accessVersion ?? null,
     timeZone: row.userTimeZone ?? row.org.timeZone,
+    ...(row.org.fiscalYear ? { fiscalYear: row.org.fiscalYear } : {}),
     format: personalFormatOf(row),
   };
 }

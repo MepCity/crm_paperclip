@@ -17,6 +17,7 @@ const definition = {
   tab: "contacts",
   list: { title: "Contacts", linkField: "Full_Name" },
   buildFilterGroups: () => [],
+  detail: { inlineEditable: () => true },
 } as unknown as ModuleScreenDefinition;
 
 afterEach(() => {

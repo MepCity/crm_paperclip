@@ -55,6 +55,12 @@ export const RELATIVE_DAYS: readonly ("TODAY" | CriteriaPeriod)[] = [
   "THIS_YEAR",
   "PREVIOUS_YEAR",
   "NEXT_YEAR",
+  "CURRENT_FY",
+  "PREVIOUS_FY",
+  "NEXT_FY",
+  "CURRENT_FQ",
+  "PREVIOUS_FQ",
+  "NEXT_FQ",
 ];
 export const relativeDay = (name: (typeof RELATIVE_DAYS)[number]): CriteriaToken =>
   name === "TODAY" ? { token: "TODAY" } : { token: "PERIOD", name };

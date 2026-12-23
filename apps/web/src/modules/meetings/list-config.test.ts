@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import {
+  MEETINGS_PRESENTATIONS,
   MEETINGS_SORT_FIELD_LABELS,
-  MEETINGS_VIEW_TYPE_TILE_IDS,
   meetingsListPageConfig,
 } from "./list-config";
 
@@ -30,7 +30,7 @@ test("defines Meetings identity labels and routes using the Event_Title link col
 });
 
 test("draws four view type tiles without Timeline or Sheet", () => {
-  expect(MEETINGS_VIEW_TYPE_TILE_IDS).toEqual(["list", "split", "chart", "cards"]);
+  expect(MEETINGS_PRESENTATIONS).toEqual(["table", "board", "chart", "split"]);
 });
 
 test("keeps the Meetings Actions inventory in reference order and assigns later modules", () => {

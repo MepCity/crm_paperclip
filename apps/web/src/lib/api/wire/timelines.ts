@@ -40,6 +40,7 @@ const WIRE_TO_SOURCE: Record<string, HistorySource> = {
   recurrence: "recurrence",
   portal: "portal",
   automation: "automation",
+  blueprint: "blueprint",
 };
 const SOURCE_TO_WIRE: Record<HistorySource, string> = {
   manual: "crm_ui",
@@ -51,6 +52,7 @@ const SOURCE_TO_WIRE: Record<HistorySource, string> = {
   recurrence: "recurrence",
   portal: "portal",
   automation: "automation",
+  blueprint: "blueprint",
 };
 const DEFAULT_PER_PAGE = 25;
 const MAX_PER_PAGE = 200;
@@ -290,6 +292,7 @@ const ACTION_BY_KIND: Record<HistoryEventKind, string> = {
   record_converted: "converted",
   record_restored: "restored",
   approval_action: "approval",
+  blueprint_action: "blueprint",
 };
 const KIND_BY_ACTION: Record<string, HistoryEventKind> = {
   added: "record_created",

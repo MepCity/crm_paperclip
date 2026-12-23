@@ -252,7 +252,8 @@
       "attachments": "Attachments",
       "feeds": "Feeds",
       "cadences": "Cadences",
-      "journeys": "Journeys"
+      "journeys": "Journeys",
+      "forecasts": "Forecasts"
     },
     "actions": {
       "view": "View",
@@ -384,6 +385,8 @@
       "groups": "Groups",
       "data_sharing": "Data Sharing Settings",
       "company_details": "Company Details",
+      "fiscal_year": "Fiscal Year",
+      "forecasts": "Forecasts",
       "business_hours": "Business Hours",
       "holidays": "Holidays",
       "currencies": "Currencies",
@@ -399,6 +402,7 @@
       "ads": "Ads",
       "workflow_rules": "Workflow Rules",
       "assignment_rules": "Assignment Rules",
+      "blueprints": "Blueprints",
       "cadences": "Cadences",
       "approval_processes": "Approval Processes",
       "review_processes": "Review Processes",

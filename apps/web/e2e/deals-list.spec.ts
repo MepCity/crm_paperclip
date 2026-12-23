@@ -23,12 +23,8 @@ test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) =>
   // View type switcher DL-05–DL-11: Deals defaults to Board presentation (DP-06)
   const switcher = list.locator("[data-view-type-switcher]");
   await expect(switcher).toBeVisible();
-  await expect(switcher.getByRole("button", { name: "Board presentation" })).toHaveAttribute(
+  await expect(switcher.getByRole("button", { name: "Kanban presentation" })).toHaveAttribute(
     "data-active",
-    "true",
-  );
-  await expect(switcher.getByRole("button", { name: "Grid presentation" })).toHaveAttribute(
-    "aria-disabled",
     "true",
   );
   await expect(switcher.getByRole("button", { name: "More presentations" })).toHaveAttribute(

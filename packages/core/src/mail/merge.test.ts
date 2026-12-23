@@ -26,3 +26,17 @@ it("keeps a subject on one line and leaves it unescaped", () => {
   expect(mergeLine(`Re: ${mergeToken("Leads", "Notes")}`, values)).toBe("Re: a b");
   expect(mergeLine(mergeToken("Leads", "Last_Name"), values)).toContain("<img");
 });
+
+it("fills a link and never reads a value as another merge field", () => {
+  const link = `<a href="${mergeToken("Leads", "Website")}">x</a>`;
+  const filled = (value: string) =>
+    mergeHtml(link, (_, field) => (field === "Website" ? value : "SECRET"));
+  expect(filled("www.örnek.com.tr/a?b=1&c")).toBe(
+    '<a href="https://www.örnek.com.tr/a?b=1&amp;c">x</a>',
+  );
+  expect(filled("https://a.test")).toBe('<a href="https://a.test">x</a>');
+  expect(filled("ayse@example.com")).toBe('<a href="mailto:ayse@example.com">x</a>');
+  expect(filled('"><script>')).not.toContain("<script>");
+  expect(filled(`https://a.test/?q=${mergeToken("Leads", "Phone")}`)).not.toContain("SECRET");
+  expect(mergeHtml(link, () => undefined)).toBe(link);
+});

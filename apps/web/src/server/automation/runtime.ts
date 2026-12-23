@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { listOrganizationIds, systemOrgContext } from "@crm/core";
+import { listOrganizationIds, organizationSystemContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import {
   createReminderHandler,
@@ -19,6 +19,7 @@ import { createInMemoryMailRepository } from "@crm/core/mail/repository";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { getAutomation } from "@/lib/automation";
 import { journeyDeps } from "@/lib/journeys";
+import { forecasts } from "@/server/forecasts/service";
 import { openedMailState } from "@/server/mail/state";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
 import { jobCatalog, jobQueue } from "./queue";
@@ -66,7 +67,7 @@ export const jobHandlers = (): JobHandler[] => [
  * members of cadence views, and removes old finished jobs. Every part can be repeated safely.
  */
 async function reconcile(orgId: string, deep: boolean): Promise<void> {
-  const ctx = systemOrgContext(orgId);
+  const ctx = await organizationSystemContext(orgId);
   await sweepDueEnrollments(ctx, { deps: cadenceDeps });
   await sweepDueJourneyActions(ctx, { deps: journeyDeps });
   await sweepAudienceCustomViews(ctx, {
@@ -75,6 +76,8 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   });
   await getAutomation().recover(orgId);
   await reportSchedules.recover(orgId);
+  // A forecast keeps the numbers of the moment its period ended.
+  await forecasts().freezeDue(ctx);
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);
     await pruneJobs(orgId);

@@ -8,6 +8,8 @@
  * Client-safe: this module imports nothing from outside its own directory.
  */
 
+import type { FiscalYearSettings } from "./fiscal-year";
+
 /** How an organization writes the amounts of one currency. */
 export type CurrencyFormat = {
   symbol: string;
@@ -37,10 +39,13 @@ export type FormatOptions = {
   homeCurrency?: string;
   /** ISO code of the amounts being shown, when they belong to a record with its own currency. */
   amountCurrency?: string;
+  /** The organization's fiscal year; the calendar year when absent. */
+  fiscalYear?: FiscalYearSettings;
   /** Interface language for relative time and UI-dependent date text. */
   language?: string;
 };
 
+export * from "./fiscal-year";
 export {
   formatNumberInput,
   type NumberSeparators,

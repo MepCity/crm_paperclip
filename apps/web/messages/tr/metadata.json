@@ -83,6 +83,10 @@
     "Contact_Roles": {
       "singular": "Kişi Rolü",
       "plural": "Kişi Rolleri"
+    },
+    "Notes": {
+      "singular": "Not",
+      "plural": "Notlar"
     }
   },
   "fields": {
@@ -406,7 +410,12 @@
     "GL_Account": "DK Hesabı",
     "Vendor_Owner": "Tedarikçi Kayıt Sahibi",
     "Vendor_Image": "Tedarikçi Resim",
-    "Header_Tax_Rates": "Genel Vergi Oranları"
+    "Header_Tax_Rates": "Genel Vergi Oranları",
+    "Note_Owner": "Not Sahibi",
+    "Note_Title": "Not Başlığı",
+    "Note_Content": "Not İçeriği",
+    "Parent_Id": "Üst Kayıt Kimliği",
+    "Related_Module": "İlgili Modül"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",

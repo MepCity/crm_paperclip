@@ -92,3 +92,36 @@ test("email template create opens module, gallery, full-page editor and stores t
   await page.getByRole("searchbox", { name: "Search Template" }).fill("nothing like it");
   await expect(page.getByText("No records to display.")).toBeVisible();
 });
+
+test("a block layout is built, moved with the keyboard and dragged, and stays after a reload", async ({
+  page,
+}) => {
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.goto(`/crm/${org.slug}/settings/templates?type=email`);
+  await page.getByRole("button", { name: "New Template" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Two columns", exact: true }).click();
+  await page.getByRole("textbox", { name: "Template name" }).fill("Block layout");
+  const canvas = page.getByRole("region", { name: "Email layout" });
+  const blocks = canvas.getByRole("group");
+
+  await page
+    .getByRole("button", { name: "Add Divider" })
+    .dragTo(canvas.getByRole("group", { name: "Text, 1 of 1" }).first(), {
+      targetPosition: { x: 20, y: 4 },
+    });
+  await expect(canvas.getByRole("group", { name: "Divider, 1 of 2" })).toBeVisible();
+  await canvas.getByRole("button", { name: "Choose Image" }).click();
+  await canvas.getByRole("button", { name: "Move Image", exact: true }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(canvas.getByRole("group", { name: "Image, 2 of 4" })).toBeVisible();
+  const order = await blocks.evaluateAll((all) => all.map((one) => one.ariaLabel));
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Save now", exact: true }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Block layout", exact: true }).click();
+  await expect(blocks).toHaveCount(order.length);
+  expect(await blocks.evaluateAll((all) => all.map((one) => one.ariaLabel))).toEqual(order);
+});

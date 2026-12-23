@@ -72,6 +72,9 @@
     "year": "Year"
   },
   "quarterLabel": "Q{quarter} {year}",
+  "fiscalYearLabel": "FY {year}",
+  "periodLabel": "P{period} {year}",
+  "quarterPeriodLabel": "Q{quarter} P{period} {year}",
   "weekLabel": "Week of {day}",
   "fieldBy": "{field} by {unit}",
   "yes": "Yes",

@@ -82,7 +82,7 @@ function PeriodList({
   const add = () => {
     if (!from) return;
     if (comparison.by === "time") {
-      const start = periodStart(from, comparison.unit);
+      const start = periodStart(from, comparison.unit, format.fiscalYear);
       onChange({
         ...comparison,
         values: [...new Set([...comparison.values, start])].sort(),

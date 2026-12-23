@@ -71,6 +71,21 @@ describe("ManageColumnsDialog", () => {
     }
   });
 
+  it("lists the shown columns first, in list order, and keeps rows in place while ticking", async () => {
+    const user = userEvent.setup();
+    renderDialog({ selectedColumns: ["field_2", "last_name"] });
+    const rows = () => checkboxes().map((c) => c.closest("label")?.textContent);
+    const expected = [
+      "Field 2",
+      "Last Name",
+      ...fields.map((f) => f.label).filter((l) => !["Field 2", "Last Name"].includes(l)),
+    ];
+    expect(rows()).toEqual(expected);
+    await user.click(checkbox("First Name"));
+    await user.click(checkbox("Field 2"));
+    expect(rows()).toEqual(expected);
+  });
+
   it("filters by label and API name, ignoring case and surrounding spaces", async () => {
     const user = userEvent.setup();
     renderDialog();

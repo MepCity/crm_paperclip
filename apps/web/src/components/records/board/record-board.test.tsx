@@ -309,3 +309,41 @@ it("emphasises only non-title rows that set strong", () => {
   expect(screen.getByText("Plain link row").className).not.toContain("font-semibold");
   expect(screen.getByText("Title row").className).toContain("font-semibold");
 });
+
+it("keeps a locked card in place and hides Create without the right to it", () => {
+  const onMove = vi.fn();
+  render(
+    <RecordBoard
+      columns={columns.map((column) => ({
+        ...column,
+        cards: column.cards.map((card) => ({ ...card, locked: true })),
+      }))}
+      createLabel="Create"
+      onMove={onMove}
+    />,
+  );
+  expect(element('[data-board-card="card"]').getAttribute("draggable")).toBe("false");
+  expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+});
+
+it("folds a column, loads more cards and ticks a card", () => {
+  const onShowMore = vi.fn();
+  const onChange = vi.fn();
+  render(
+    <RecordBoard
+      columns={columns.map((column) => (column.key === "a" ? { ...column, onShowMore } : column))}
+      createLabel="Create"
+      onCreate={vi.fn()}
+      onMove={vi.fn()}
+      selection={{ ids: ["other"], onChange }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  expect(onShowMore).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(onChange).toHaveBeenCalledWith(["other", "card"]);
+  fireEvent.click(screen.getByRole("button", { name: "Collapse First" }));
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Expand First" }));
+  expect(screen.getByRole("checkbox")).toBeTruthy();
+});

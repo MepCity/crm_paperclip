@@ -38,5 +38,6 @@ test("list config names the link column, labels and Actions rows for Solutions",
   );
   expect(clientScript?.laterModule).toBe("M11");
   const sheet = solutionsListPageConfig.inventory?.actions.find((a) => a.id === "sheet");
-  expect(sheet?.laterModule).toBe("P3");
+  expect(sheet).toBeDefined();
+  expect(sheet?.laterModule).toBeUndefined();
 });

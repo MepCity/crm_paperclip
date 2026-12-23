@@ -162,3 +162,10 @@ export async function loadRuns(
     return getAutomationRules().runs(ctx, ruleId);
   });
 }
+
+export async function loadBlueprintRuns(orgSlug: string): Promise<RuleResult<AutomationRun[]>> {
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getAutomationRules().blueprintRuns(ctx);
+  });
+}

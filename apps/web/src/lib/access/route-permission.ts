@@ -34,7 +34,8 @@ export type FeatureKey =
   | "attachments"
   | "feeds"
   | "cadences"
-  | "journeys";
+  | "journeys"
+  | "forecasts";
 export type AdminKey =
   | "userManagement"
   | "moduleCustomization"
@@ -144,6 +145,13 @@ export function permissionAllows(
   if (!("module" in permission)) return false;
   const module = canonicalModule(requestModule(permission.module, request));
   if ("moduleList" in permission) {
+    // Notes are in no module list; they are imported from the list of the module they belong to.
+    if (module === "Notes")
+      return (
+        permission.moduleList === "importModules" &&
+        perms.features.notes.view &&
+        perms.importModules.length > 0
+      );
     return can(snapshot, module, "view") && listAllows(snapshot, permission.moduleList, module);
   }
   if (module === "Notes") {

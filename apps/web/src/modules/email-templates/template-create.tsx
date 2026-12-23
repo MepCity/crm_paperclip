@@ -3,36 +3,19 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { useLaterModuleReason } from "@/components/ui/later-module";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import type { Block } from "./blocks";
+import { GALLERY, type GalleryCategory, type GalleryLayout, layoutBlocks } from "./gallery-layouts";
+import { LayoutThumbnail } from "./layout-thumbnail";
 import { type EmailTemplateContent, type EmailTemplatesPort, TEMPLATE_MODULES } from "./port";
 import { TemplateEditor } from "./template-editor";
 
-const categories = [
-  "all",
-  "basic",
-  "celebration",
-  "invitation",
-  "followUp",
-  "productPromotion",
-  "notification",
-] as const;
-const layouts = [
-  "blank",
-  "singleColumn",
-  "twoColumns",
-  "twoColumnsImage1",
-  "twoColumnsImage2",
-  "threeColumns",
-] as const;
+const CATEGORIES = Object.keys(GALLERY) as GalleryCategory[];
 
-/**
- * Module → gallery → editor (L05–L11). The editor has no columns or images yet, so only the blank
- * layout can be chosen.
- */
+/** Module → gallery → editor (L05–L11). A layout opens as blocks, "Add HTML" as one text. */
 export function TemplateCreate({
   port,
   folderId = null,
@@ -45,12 +28,16 @@ export function TemplateCreate({
   onClose: () => void;
 }) {
   const t = useUiTranslations();
-  const laterReason = useLaterModuleReason();
   const display = useMetadataDisplayAdapter();
   const titleId = useId();
   const [step, setStep] = useState<"module" | "gallery" | "editor">("module");
   const [module, setModule] = useState<string>("Leads");
-  const [category, setCategory] = useState<(typeof categories)[number]>("all");
+  const [category, setCategory] = useState<"all" | GalleryCategory>("all");
+  const [layout, setLayout] = useState<readonly Block[]>([]);
+  function open(blocks: readonly Block[]) {
+    setLayout(blocks);
+    setStep("editor");
+  }
   return (
     <TopAlignedModal
       isOpen
@@ -110,7 +97,7 @@ export function TemplateCreate({
               {t("modules.observedFlows.templateGallery")}
             </h2>
             <span>{display.getModulePlural(module)}</span>
-            <Button variant="secondary" className="ml-auto" onPress={() => setStep("editor")}>
+            <Button variant="secondary" className="ml-auto" onPress={() => open([])}>
               {t("modules.observedFlows.addHTMLPlainText")}
             </Button>
           </header>
@@ -119,7 +106,7 @@ export function TemplateCreate({
               aria-label={t("modules.observedFlows.galleryCategories")}
               className="w-64 shrink-0 border-r border-border bg-bg p-8 space-y-2"
             >
-              {categories.map((item) => (
+              {(["all", ...CATEGORIES] as const).map((item) => (
                 <Button
                   key={item}
                   variant="ghost"
@@ -132,52 +119,35 @@ export function TemplateCreate({
               ))}
             </nav>
             <div className="flex-1 p-10">
-              <h3 className="mb-6 flex items-center gap-2 font-semibold">
-                {t(
-                  `modules.observedFlows.galleryCategoriesLabels.${category === "all" ? "basic" : category}`,
-                )}{" "}
-                {(category === "all" || category === "basic") && (
-                  <span className="inline-flex min-w-6 items-center justify-center rounded bg-surface-muted px-2 py-0.5 text-sm font-normal text-text-muted">
-                    6
-                  </span>
-                )}
-              </h3>
-              {(category === "all" || category === "basic") && (
-                <div className="grid grid-cols-2 lg:grid-cols-5 gap-8">
-                  {layouts.map((layout, index) => (
-                    <div key={layout} className="text-center">
-                      {index === 0 ? (
-                        <button
-                          type="button"
-                          aria-label={t("modules.observedFlows.galleryLayouts.blank")}
-                          onClick={() => setStep("editor")}
-                          className="h-64 w-full rounded-lg border border-border p-3 hover:border-primary"
-                        />
-                      ) : (
-                        <div
-                          aria-disabled="true"
-                          data-later-module="M10"
-                          title={laterReason}
-                          aria-description={laterReason}
-                          className="h-64 rounded-lg border border-border p-3 opacity-50"
-                        >
-                          <div aria-hidden className="h-full bg-surface-muted p-3">
-                            <div className="h-24 bg-border" />
-                            <div className="mt-5 space-y-2">
-                              {[1, 2, 3, 4, 5].map((line) => (
-                                <div key={line} className="h-1 bg-border" />
-                              ))}
-                            </div>
-                          </div>
+              {CATEGORIES.filter((item) => category === "all" || category === item).map((item) => (
+                <section key={item} className="mb-10">
+                  <h3 className="mb-6 flex items-center gap-2 font-semibold">
+                    {t(`modules.observedFlows.galleryCategoriesLabels.${item}`)}{" "}
+                    <span className="inline-flex min-w-6 items-center justify-center rounded bg-surface-muted px-2 py-0.5 text-sm font-normal text-text-muted">
+                      {GALLERY[item].length}
+                    </span>
+                  </h3>
+                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-8">
+                    {GALLERY[item].map((id: GalleryLayout) => {
+                      const name = t(`modules.observedFlows.galleryLayouts.${id}`);
+                      const blocks = layoutBlocks(id, module, t);
+                      return (
+                        <div key={id} className="text-center">
+                          <button
+                            type="button"
+                            aria-label={name}
+                            onClick={() => open(blocks)}
+                            className="flex h-64 w-full flex-col overflow-hidden rounded-lg border border-border p-3 hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                          >
+                            {id === "blank" ? null : <LayoutThumbnail blocks={blocks} />}
+                          </button>
+                          <p className="mt-4 text-text-muted">{name}</p>
                         </div>
-                      )}
-                      <p className="mt-4 text-text-muted">
-                        {t(`modules.observedFlows.galleryLayouts.${layout}`)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
           </div>
         </div>
@@ -187,6 +157,7 @@ export function TemplateCreate({
           port={port}
           module={module}
           folderId={folderId}
+          layout={layout}
           onSaved={onSaved}
           onClose={onClose}
         />

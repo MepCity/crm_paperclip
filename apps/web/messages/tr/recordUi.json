@@ -244,12 +244,11 @@
   },
   "viewTypes": {
     "list": "Liste görünümü",
-    "split": "Bölünmüş görünüm",
-    "grid": "Izgara görünümü",
+    "kanban": "Kanban görünümü",
+    "sheet": "Çalışma sayfası görünümü",
     "chart": "Grafik görünümü",
-    "connected": "Bağlantılı görünüm",
-    "cards": "Kart görünümü",
-    "board": "Pano görünümü",
+    "timeline": "Zaman çizelgesi görünümü",
+    "split": "Bölünmüş görünüm",
     "more": "Diğer görünümler"
   },
   "list": {
@@ -401,7 +400,14 @@
     "attachmentAdded": "Eklenti eklendi",
     "attachmentAddedNamed": "Eklenti eklendi: {name}",
     "attachmentDeleted": "Eklenti silindi",
-    "attachmentDeletedNamed": "Eklenti silindi: {name}"
+    "attachmentDeletedNamed": "Eklenti silindi: {name}",
+    "blueprint": {
+      "entered": "{blueprint} şemasına girdi: {to}",
+      "transition": "{transition}: {from} → {to} ({blueprint})",
+      "moved": "{blueprint} şemasında ilerledi: {from} → {to}",
+      "completed": "{blueprint} şemasını tamamladı: {to}",
+      "left": "{blueprint} şemasından çıktı"
+    }
   },
   "cards": {
     "webformUsageFailed": "Webform kullanımı yüklenemedi.",

@@ -28,7 +28,10 @@ export const IMPORT_MODULES = [
   "Price_Books",
 ] as const;
 export const TRANSFER_MODULES = IMPORT_MODULES;
-export type TransferModule = (typeof TRANSFER_MODULES)[number];
+/** Notes have no list page: they are imported from the menu of their parent's list, never exported. */
+export type TransferModule = (typeof TRANSFER_MODULES)[number] | "Notes";
+export const canImport = (module: string): module is TransferModule =>
+  module === "Notes" || (IMPORT_MODULES as readonly string[]).includes(module);
 export type ImportMode = "add" | "update" | "both";
 export type Charset = "UTF-8" | "ISO-8859-1" | "ISO-8859-9" | "WINDOWS-1254";
 export type CsvDelimiter = "," | ";" | "\t";

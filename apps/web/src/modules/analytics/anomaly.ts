@@ -1,5 +1,5 @@
 import type { ReportDateUnit } from "@crm/core/definitions";
-import { addDays } from "@crm/core/format";
+import { addDays, type FiscalYearSettings } from "@crm/core/format";
 import { nextPeriodStart, periodStart } from "@/modules/reports/engine";
 
 /** What a period was expected to be, judged by the periods before it. */
@@ -15,9 +15,14 @@ const NEEDED_PERIODS = 3;
 const SMALLEST_SHARE = 0.1;
 
 /** First day of the period that lies `count` periods before the one starting on `start`. */
-export function periodsBefore(start: string, unit: ReportDateUnit, count: number): string {
+export function periodsBefore(
+  start: string,
+  unit: ReportDateUnit,
+  count: number,
+  fiscalYear?: FiscalYearSettings,
+): string {
   let day = start;
-  for (let index = 0; index < count; index++) day = periodStart(addDays(day, -1), unit);
+  for (let index = 0; index < count; index++) day = periodStart(addDays(day, -1), unit, fiscalYear);
   return day;
 }
 
@@ -35,6 +40,7 @@ export function expectedBands(
     adds: boolean;
     /** Counts cannot fall below zero. */
     floor: number | null;
+    fiscalYear?: FiscalYearSettings | undefined;
   },
 ): (ExpectedBand | null)[] {
   return periods.map(({ key, amount }, index) => {
@@ -48,7 +54,8 @@ export function expectedBands(
     const spread = Math.max(2 * Math.sqrt(variance), Math.abs(mean) * SMALLEST_SHARE);
     const low = Math.max(options.floor ?? Number.NEGATIVE_INFINITY, mean - spread);
     const high = mean + spread;
-    const complete = addDays(nextPeriodStart(key, options.unit), -1) <= options.end;
+    const complete =
+      addDays(nextPeriodStart(key, options.unit, options.fiscalYear), -1) <= options.end;
     const flag =
       amount === null
         ? null

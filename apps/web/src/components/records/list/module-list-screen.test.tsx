@@ -1765,7 +1765,7 @@ it("clears explicit sort parameters when None is applied", async () => {
   expect(navigation.params.has("sort_order")).toBe(false);
 });
 
-it("uses URL presentation state for configured boards and keeps table-only modules unchanged", async () => {
+it("uses URL presentation state for configured boards and remembers the choice", async () => {
   const records = createFixtureRecordService(ctx);
   const service = createClientRecordService(records, { listUsers: async () => [] });
   const config = {
@@ -1784,20 +1784,32 @@ it("uses URL presentation state for configured boards and keeps table-only modul
   await screen.findByRole("region", { name: "Test stage" });
   expect(screen.queryByRole("table", { name: "Records" })).toBeNull();
   expect(
-    screen.getByRole("button", { name: "Board presentation" }).getAttribute("aria-pressed"),
+    screen.getByRole("button", { name: "Kanban presentation" }).getAttribute("aria-pressed"),
   ).toBe("true");
   await userEvent.click(screen.getByRole("button", { name: "List presentation" }));
   expect(navigation.push).toHaveBeenLastCalledWith(expect.stringContaining("presentation=table"));
   rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />);
   await screen.findByRole("table", { name: "Records" });
-  await userEvent.click(screen.getByRole("button", { name: "Board presentation" }));
+  await userEvent.click(screen.getByRole("button", { name: "Kanban presentation" }));
   rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />);
   await screen.findByRole("region", { name: "Test stage" });
-  rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />);
+  // Without the address the last choice in the module decides.
+  navigation.params = new URLSearchParams();
+  rerender(
+    <ModuleListScreen
+      orgSlug={ctx.orgSlug}
+      config={{ ...config, defaultPresentation: "table" as const }}
+    />,
+  );
+  await screen.findByRole("region", { name: "Test stage" });
+  // A presentation the module does not have is not shown, whatever the address says.
+  rerender(
+    <ModuleListScreen
+      orgSlug={ctx.orgSlug}
+      config={{ ...config, defaultPresentation: "table" as const, presentations: ["table"] }}
+    />,
+  );
   await screen.findByRole("table", { name: "Records" });
-  expect(
-    screen.getByRole("button", { name: "Split presentation" }).getAttribute("aria-disabled"),
-  ).toBe("true");
 });
 
 it("offers table-only menu rows on the table and not on the board", async () => {
@@ -2151,4 +2163,48 @@ it("opens View Settings and the column dialog on a screen with the inventory chr
   await user.click(trigger);
   await user.click(await screen.findByRole("menuitem", { name: "Manage Columns" }));
   expect(await screen.findByRole("dialog", { name: /^Manage Columns/ })).toBeTruthy();
+});
+
+describe("presentations of a list", () => {
+  it("opens each one with the page, order and filter of the list", async () => {
+    navigation.params = new URLSearchParams("per_page=10&page=2&sort_by=Company&sort_order=desc");
+    const records = createFixtureRecordService(ctx);
+    const service = createClientRecordService(records, { listUsers: async () => [] });
+    const list = vi.spyOn(service, "list");
+    const screenOf = () => (
+      <ModuleListScreen
+        orgSlug={ctx.orgSlug}
+        config={leadsListPageConfig}
+        renderRecord={(id) => <p>Record {id}</p>}
+      />
+    );
+    const { rerender } = render(screenOf(), { wrapper: wrapper(service) });
+    await screen.findByRole("table", { name: "Records" });
+    const user = userEvent.setup();
+    const open = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: `${name} presentation` }));
+      rerender(screenOf());
+      const [, query] = list.mock.lastCall ?? [];
+      expect(query).toMatchObject({
+        page: 2,
+        perPage: 10,
+        sort: { field: "Company", order: "desc" },
+      });
+    };
+    await open("Sheet");
+    await screen.findByRole("grid", { name: "Leads" });
+    expect(screen.getAllByRole("rowheader")[0]?.textContent).toBe("11");
+    await open("Timeline");
+    await screen.findByRole("region", { name: "Leads timeline" });
+    await open("Split");
+    const names = await screen.findByRole("region", { name: "Leads" });
+    expect(within(names).getAllByRole("listitem")).toHaveLength(10);
+    // Mass actions work on the ticked rows of the split list.
+    await user.click(within(names).getAllByRole("checkbox")[1] as HTMLElement);
+    expect(await screen.findByText(/1 Record Selected/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    await open("Chart");
+    await screen.findByRole("region", { name: "Leads chart" });
+    expect(screen.getByRole("button", { name: "Sort" }).hasAttribute("disabled")).toBe(true);
+  });
 });

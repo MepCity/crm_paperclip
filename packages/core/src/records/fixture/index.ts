@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { childRecordLevel } from "../../access/evaluate";
 import { ATTACHMENT_PARENT_MODULES } from "../../attachments/modules";
+import { AUTOMATION_MODULES } from "../../automation/model";
+import {
+  type BlueprintEvent,
+  type RecordChange,
+  settleProcesses,
+  type TransitionWrite,
+} from "../../blueprints/process";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
 import { refusalText } from "../../customization/refusals";
 import { viewWithApiNames } from "../../customization/resolver";
@@ -93,6 +100,14 @@ import {
 } from "../related-module-filters";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
+import {
+  canSummarizeAmount,
+  canSummarizeBy,
+  SUMMARY_AGGREGATES,
+  SUMMARY_INTERVALS,
+  summaryAmount,
+  summaryGroupKey,
+} from "../summary-groups";
 import { matchesSystemFilters, validateSystemFilters } from "../system-filters";
 import type { TagService } from "../tags";
 import {
@@ -196,6 +211,11 @@ const stringFieldNames = (bundle: FixtureModuleBundle) =>
       )
       .map((field) => field.apiName),
   );
+
+const isBlueprintModule = (module: string) =>
+  (AUTOMATION_MODULES as readonly string[]).includes(module);
+const hasDeleted = (store: FixtureModuleStore, id: string) =>
+  store.deletedRecords?.has(id) ?? false;
 
 /** The message belongs to the organization: it is shown as typed, in every language. */
 const ruleMessage = (message: string) => errorText("validationRule", message, { message });
@@ -367,6 +387,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   listRoleIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
   userNames?: () => Promise<ReadonlyMap<string, string>>;
+  /** The blueprint transition the one update of this service takes. */
+  transition?: TransitionWrite & { event: NonNullable<RecordWriteEvent["transition"]> };
   /** Approval lock and submission observer (ADR 0018 §5). Omitted for system writes. */
   writeObserver?: RecordWriteObserver;
 }
@@ -682,6 +704,7 @@ export function createFixtureRecordService(
 
   const clock = () => options?.now?.() ?? new Date();
   const timeZone = ctx.timeZone ?? DEFAULT_ORGANIZATION_TIME_ZONE;
+  const { fiscalYear } = ctx;
   const store = readyStore(ctx, clock);
   if (!store)
     return deferredService(FIXTURE_SERVICE_SHAPE, async () => {
@@ -932,7 +955,7 @@ export function createFixtureRecordService(
       validationRules,
       resolveRead(module, after, now, false),
       before && resolveRead(module, before, now, false),
-      { userId: ctx.userId, now, timeZone },
+      { userId: ctx.userId, now, timeZone, fiscalYear },
       new Map(fields.map((field) => [field.apiName, field])),
     );
     if (!broken.length) return;
@@ -961,7 +984,7 @@ export function createFixtureRecordService(
       layoutRules,
       resolveRead(module, after, now, false),
       before && resolveRead(module, before, now, false),
-      { userId: ctx.userId, now, timeZone },
+      { userId: ctx.userId, now, timeZone, fiscalYear },
       new Map(fields.map((field) => [field.apiName, field])),
     ).filter(
       (name) =>
@@ -1160,6 +1183,8 @@ export function createFixtureRecordService(
     currencies: state.currencies,
     links: state.links,
     taxes: state.taxes,
+    blueprints: state.blueprints,
+    blueprintRecords: state.blueprintRecords,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
@@ -1235,6 +1260,9 @@ export function createFixtureRecordService(
     kind,
     record: copy(record),
     previous,
+    ...(options?.transition?.recordId === record.id && options.transition.module === module
+      ? { transition: options.transition.event }
+      : {}),
     label: String(record.fields[bundleFor(module).displayNameField] ?? ""),
   });
   /**
@@ -1250,6 +1278,7 @@ export function createFixtureRecordService(
       state.deletions = deletions;
       state.history = history;
       state.sequence = sequence;
+      state.blueprintRecords = before.blueprintRecords;
       return;
     }
     const [firstModule] = committed.modules.keys();
@@ -1429,7 +1458,7 @@ export function createFixtureRecordService(
     );
     const acc = await accessFor();
     const now = clock();
-    const runtimeCtx = { userId: ctx.userId, now, timeZone };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
     const readable = (childModule: string, record: RecordData | undefined) =>
       record !== undefined &&
       options?.canReadRecord?.(childModule, record.id) !== false &&
@@ -1600,7 +1629,7 @@ export function createFixtureRecordService(
       ? await relatedModuleMatcher(module, query.relatedModules)
       : undefined;
     const activities = query.activityFilter ? linkedActivities(module, now) : undefined;
-    const runtimeCtx = { userId: ctx.userId, now, timeZone };
+    const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
     const hiddenFields = acc?.hiddenFields(module);
     // A search that found records by a hidden value would tell what the value is.
     const searched = listSearchMatcher(
@@ -1678,10 +1707,47 @@ export function createFixtureRecordService(
     state.transact(() => atomicNow(operation, write));
   const atomicNow = <T>(operation: FixtureHistoryOperation, write: () => T): T =>
     schema.commit(ctx.orgId, () => atomicWrite(operation, write));
+  /** Moves the records of this commit through their blueprints, or refuses the commit. */
+  const settleBlueprints = (
+    previous: ReadonlyMap<string, FixtureModuleStore>,
+    { mechanism }: FixtureHistoryOperation,
+  ): readonly BlueprintEvent[] => {
+    const now = clock();
+    const changes: RecordChange[] = [];
+    for (const [module, current] of state.modules) {
+      const prior = previous.get(module);
+      if (prior === current || !isBlueprintModule(module)) continue;
+      for (const id of new Set([...(prior?.records.keys() ?? []), ...current.records.keys()])) {
+        const before = prior?.records.get(id);
+        const after = current.records.get(id);
+        if (before !== after)
+          changes.push({ module, id, before, after, recoverable: hasDeleted(current, id) });
+      }
+      // A purge takes records out of the recycle bin, where they are no rows any more.
+      for (const id of prior?.deletedRecords?.keys() ?? [])
+        if (!current.records.has(id) && !hasDeleted(current, id))
+          changes.push({ module, id, before: undefined, after: undefined, recoverable: false });
+    }
+    if (!changes.length) return [];
+    const { records, events } = settleProcesses({
+      state,
+      changes,
+      mechanism,
+      manual: followsRules,
+      transition: options?.transition,
+      fieldsOf: (module) =>
+        new Map(bundleFor(module).metadata.fields.map((field) => [field.apiName, field])),
+      read: (module, record) => resolveRead(module, record, now, false),
+      runtime: { userId: ctx.userId, now, timeZone },
+    });
+    state.blueprintRecords = records;
+    return events;
+  };
   const atomicWrite = <T>(operation: FixtureHistoryOperation, write: () => T): T => {
     const previous = state.modules;
     const previousDeletions = state.deletions;
     const previousLinks = state.links;
+    const previousMembers = state.blueprintRecords;
     state.deletions = new Map(previousDeletions);
     const staged = new Map(previous);
     state.modules = staged;
@@ -1769,6 +1835,24 @@ export function createFixtureRecordService(
       );
       if (operation.mechanism === "link")
         events.push(...linkHistory(previousLinks, state.links, commit, operationId, nextOrdinal()));
+      if (operation.mechanism !== "rollback")
+        for (const { module, recordId, payload } of settleBlueprints(previous, operation)) {
+          const ref = { module, recordId };
+          events.push({
+            id: randomUUID(),
+            schemaVersion: 1,
+            stream: ref,
+            subject: ref,
+            kind: "blueprint_action",
+            ...commit,
+            source: "blueprint",
+            operationId,
+            ordinal: nextOrdinal(),
+            mechanism: "blueprint",
+            changes: [],
+            payload,
+          });
+        }
       const nextHistory = new Map(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);
@@ -1789,6 +1873,7 @@ export function createFixtureRecordService(
       state.modules = previous;
       state.deletions = previousDeletions;
       state.links = previousLinks;
+      state.blueprintRecords = previousMembers;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -2647,7 +2732,7 @@ export function createFixtureRecordService(
         query.filters,
         new Map([...projected].filter(([name]) => query.columns.includes(name))),
       );
-    const runtime = { userId: ctx.userId, now: clock(), timeZone };
+    const runtime = { userId: ctx.userId, now: clock(), timeZone, fiscalYear };
     return copy(
       evaluatePortalSelect(
         {
@@ -2885,6 +2970,16 @@ export function createFixtureRecordService(
             const name = state.modules.get(module)?.records.get(recordId)?.fields[displayNameField];
             const readable = !historyAccess?.hiddenFields(module).has(displayNameField);
             return { ...(readable && typeof name === "string" ? { name } : {}), payload: null };
+          }
+          if (event.kind === "blueprint_action") {
+            // The states are values of the field, so they are as hidden as it is.
+            const field = event.payload?.field;
+            if (
+              typeof field !== "string" ||
+              historyAccess?.hiddenFields(event.subject.module).has(field)
+            )
+              return null;
+            return { payload: event.payload };
           }
           // Only the reviewed submission's form name; other payloads may hold hidden values.
           const webform = event.payload?.webform;
@@ -3237,39 +3332,53 @@ export function createFixtureRecordService(
     },
     async summarize(module, query) {
       assertWebformCanRead();
-      (await accessFor())?.assertCriteria(module, query.filters, undefined, query.groupBy);
+      const acc = await accessFor();
+      acc?.assertCriteria(module, query.filters, undefined, query.groupBy);
+      acc?.assertCriteria(module, undefined, undefined, query.sum);
       const metadata = bundleFor(module).metadata;
       const groupField = metadata.fields.find((field) => field.apiName === query.groupBy);
-      if (groupField?.dataType !== "picklist")
-        throw new ValidationError({ groupBy: ["Choose a known picklist field."] });
+      if (!groupField || !canSummarizeBy(groupField))
+        throw new ValidationError({ groupBy: ["Choose a known picklist, user or date field."] });
+      const interval = query.interval ?? "day";
+      if (!SUMMARY_INTERVALS.includes(interval))
+        throw new ValidationError({ interval: ["Choose a known period."] });
+      const aggregate = query.aggregate ?? "sum";
+      if (!SUMMARY_AGGREGATES.includes(aggregate))
+        throw new ValidationError({ aggregate: ["Choose a known function."] });
       const sumField = metadata.fields.find((field) => field.apiName === query.sum);
-      if (
-        query.sum !== undefined &&
-        (!sumField || !["currency", "integer", "double"].includes(sumField.dataType))
-      )
+      if (query.sum !== undefined && (!sumField || !canSummarizeAmount(sumField)))
         throw new ValidationError({ sum: ["Choose a known numeric field."] });
-      const rows = await matching(module, query);
-      const values: (string | null)[] = (groupField.picklist ?? []).map(
-        (option) => option.storedValue,
-      );
-      if (rows.some((row) => row.fields[query.groupBy] == null)) values.push(null);
-      return values.map((value) => {
-        const members = rows.filter((row) => (row.fields[query.groupBy] ?? null) === value);
+      const groups = new Map<string | null, RecordData[]>();
+      // Every option of a picklist is a group, also one no record has.
+      for (const option of groupField.dataType === "picklist" ? (groupField.picklist ?? []) : [])
+        groups.set(option.storedValue, []);
+      const fixed = groupField.dataType === "picklist";
+      const empty: RecordData[] = [];
+      for (const row of await matching(module, query)) {
+        const key = summaryGroupKey(groupField, row.fields[query.groupBy], interval, timeZone);
+        if (key === null) empty.push(row);
+        else if (groups.has(key)) groups.get(key)?.push(row);
+        else groups.set(key, [row]);
+      }
+      const ordered = [...groups];
+      if (!fixed) ordered.sort(([a], [b]) => (String(a) < String(b) ? -1 : 1));
+      if (empty.length) ordered.push([null, empty]);
+      return ordered.map(([value, members]) => {
+        const amount = !sumField
+          ? null
+          : summaryAmount(
+              members.flatMap((row) => {
+                const stored = row.fields[sumField.apiName];
+                if (stored === null || stored === undefined || stored === "") return [];
+                const number = Number(stored);
+                return [sumField.dataType === "currency" ? homeAmount(row.fields, number) : number];
+              }),
+              aggregate,
+            );
         return {
           value,
           count: members.length,
-          sum:
-            query.sum === undefined
-              ? null
-              : roundMoneyTwoDecimals(
-                  members.reduce((total, row) => {
-                    const value = Number(row.fields[query.sum as string] ?? 0);
-                    return (
-                      total +
-                      (sumField?.dataType === "currency" ? homeAmount(row.fields, value) : value)
-                    );
-                  }, 0),
-                ),
+          sum: amount === null ? null : roundMoneyTwoDecimals(amount),
         };
       });
     },

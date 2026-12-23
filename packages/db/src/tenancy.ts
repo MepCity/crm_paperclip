@@ -116,6 +116,7 @@ export const mailContentTableContracts: readonly TableContract[] = [
   { name: "email_templates", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "email_template_shares", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "email_template_favorites", privileges: ["SELECT", "INSERT", "DELETE"] },
+  { name: "email_template_files", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "mail_drafts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "mail_draft_attachments", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
@@ -137,6 +138,12 @@ export const customViewTableContracts: readonly TableContract[] = [
 /** What each user opened last (bottom bar "Recent Items"). */
 export const recentItemTableContracts: readonly TableContract[] = [
   { name: "recent_items", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+/** Queues people make for the work queue page, and what each person chose there. */
+export const workQueueTableContracts: readonly TableContract[] = [
+  { name: "work_queue_views", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "work_queue_preferences", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
 
 /** Report schedules and the record of each run (A5-20). */
@@ -186,6 +193,12 @@ function unsafe(): never {
   // Do not expose catalog details, database messages or key values to callers.
   throw new Error("Unsafe CRM persistence configuration");
 }
+
+export const forecastTableContracts: readonly TableContract[] = [
+  { name: "forecast_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "forecasts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "forecast_targets", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
 
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
@@ -245,7 +258,9 @@ export async function assertRuntimeCatalog(
     ...automationTableContracts,
     ...customViewTableContracts,
     ...recentItemTableContracts,
+    ...workQueueTableContracts,
     ...reportScheduleTableContracts,
+    ...forecastTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
