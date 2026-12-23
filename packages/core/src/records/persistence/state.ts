@@ -12,6 +12,7 @@ import type { FixtureModuleStore } from "../fixture/hooks";
 import { bundleOf } from "../fixture/made/store";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
+import { changedKeys } from "../fixture/versioned-map";
 import { decodeValue, encodeSteps } from "./codec";
 
 type Collection = { kind: string; module: string; values: ReadonlyMap<string, unknown> };
@@ -197,8 +198,11 @@ function* changeSteps(
   const deletes: { kind: string; module: string; key: string }[] = [];
   for (const [old, next] of changedCollections(before, after)) {
     const { kind, module } = next;
-    for (const [key, value] of next.values) {
+    const changed = changedKeys(old.values, next.values);
+    for (const key of changed ?? next.values.keys()) {
+      const value = next.values.get(key);
       const previous = old.values.get(key);
+      if (value === undefined && !next.values.has(key)) continue;
       if (previous === value) continue;
       if (previous !== undefined && isDeepStrictEqual(previous, value)) {
         if (kind === "record") (next.values as Map<string, unknown>).set(key, previous);
@@ -207,8 +211,8 @@ function* changeSteps(
       upserts.push({ kind, module, key, json: yield* encodeSteps(value) });
       yield;
     }
-    for (const key of old.values.keys())
-      if (!next.values.has(key)) deletes.push({ kind, module, key });
+    for (const key of changed ?? old.values.keys())
+      if (old.values.has(key) && !next.values.has(key)) deletes.push({ kind, module, key });
   }
   return { upserts, deletes };
 }

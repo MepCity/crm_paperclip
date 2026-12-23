@@ -297,12 +297,46 @@ export class VersionedMap<K, V> implements Map<K, V> {
   }
 }
 
+const TRACKED = Symbol.for("mepcity.records.tracked-map");
+interface Tracking {
+  /** Weak, or every state would keep the one before it. */
+  prior: WeakRef<object>;
+  touched: Set<unknown>;
+}
+/** An ordinary copy of a map for one write, which `changedKeys` can compare with the original. */
+export function trackedCopy<K, V>(map: ReadonlyMap<K, V>): Map<K, V> {
+  const copy = new Map(map);
+  const touched = new Set<K>();
+  const { prototype } = Map;
+  // On the copy itself: a subclass would fill its rows one by one through its own `set`.
+  const own = (name: string, value: unknown) => Object.defineProperty(copy, name, { value });
+  own("set", (key: K, value: V) => {
+    // A row that returns goes to the end, and so does its key.
+    if (!copy.has(key)) touched.delete(key);
+    touched.add(key);
+    return prototype.set.call(copy, key, value);
+  });
+  own("delete", (key: K) => {
+    if (copy.has(key)) touched.add(key);
+    return prototype.delete.call(copy, key);
+  });
+  own("clear", () => {
+    for (const key of [...copy.keys()]) copy.delete(key);
+  });
+  const tracking: Tracking = { prior: new WeakRef(map), touched };
+  Object.defineProperty(copy, TRACKED, { value: tracking });
+  return copy;
+}
+
 /** What `current` changed since `prior`, when that is known without comparing every row. */
 export function changedKeys<K>(
   prior: ReadonlyMap<K, unknown> | undefined,
   current: ReadonlyMap<K, unknown> | undefined,
 ): readonly K[] | undefined {
-  return current instanceof VersionedMap ? current.changedSince(prior) : undefined;
+  if (current instanceof VersionedMap) return current.changedSince(prior);
+  const tracking = (current as { [TRACKED]?: Tracking } | undefined)?.[TRACKED];
+  if (!tracking || !prior || tracking.prior.deref() !== prior) return undefined;
+  return [...tracking.touched] as K[];
 }
 
 const plainRows = new WeakMap<object, Rows<unknown, unknown>>();

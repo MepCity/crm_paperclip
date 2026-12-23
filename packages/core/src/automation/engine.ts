@@ -128,6 +128,8 @@ export const MAX_RUNS_PER_CHANGE = 100;
 const LEASE_MS = 5 * 60_000;
 /** A date that has just passed still counts, for example "at the due time" set to now. */
 const GRACE_MS = 5 * 60_000;
+const QUIET_MS = 50;
+const QUIET_AT_MOST_MS = 30_000;
 
 export class AutomationEngine {
   private readonly jobs: JobQueue;
@@ -171,7 +173,10 @@ export class AutomationEngine {
       complete: true,
       ...(origin ? { origin } : {}),
       assertEditable: async () => {},
-      afterWrite: (event) => outsideOrg(() => this.afterWrite(writer, event, chain(), start)),
+      afterWrite: (event) => {
+        if (background) this.heard = Date.now();
+        return outsideOrg(() => this.afterWrite(writer, event, chain(), start));
+      },
       afterDelete: (deleted) => outsideOrg(() => this.afterDelete(writer, deleted, chain(), start)),
     };
   }
@@ -419,11 +424,20 @@ export class AutomationEngine {
 
   private inBackground(work: () => Promise<void>) {
     const job: Promise<void> = this.lastJob
+      .then(() => this.quiet())
       .then(work)
       .catch((error) => console.error("Automation run failed", error))
       .finally(() => this.background.delete(job));
     this.lastJob = job;
     this.background.add(job);
+  }
+  /** When a bulk write was last heard of. */
+  private heard = 0;
+  /** Lets a bulk write finish telling of its records first: its member waits for that. */
+  private async quiet(): Promise<void> {
+    const longest = Date.now() + QUIET_AT_MOST_MS;
+    while (Date.now() - this.heard < QUIET_MS && Date.now() < longest)
+      await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
   }
   /** Background work runs one after the other, so a large import cannot flood the database. */
   private lastJob: Promise<void> = Promise.resolve();

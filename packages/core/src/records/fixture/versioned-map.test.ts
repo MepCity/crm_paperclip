@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { changedKeys, indexedRows, VersionedMap } from "./versioned-map";
+import { changedKeys, indexedRows, trackedCopy, VersionedMap } from "./versioned-map";
 
 type Row = { id: string; group: string };
 const row = (id: string, group: string): Row => ({ id, group });
@@ -130,5 +130,26 @@ describe("a map that another copy of the module made", () => {
     const other = await import("../../errors");
     expect(new RecordsChangedError()).toBeInstanceOf(other.RecordsChangedError);
     expect(new ConflictError("Taken.")).not.toBeInstanceOf(other.RecordsChangedError);
+  });
+});
+
+describe("a copy for one ordinary write", () => {
+  it("names the rows it wrote and deleted, a returned one last", () => {
+    const first = seed();
+    const copy = trackedCopy(first);
+    copy.set("b", row("b", "two")).set("e", row("e", "two"));
+    copy.delete("a");
+    copy.set("a", row("a", "two"));
+    copy.delete("d");
+    copy.delete("nobody");
+    expect(changedKeys(first, copy)).toEqual(["b", "e", "a", "d"]);
+    expect([...copy.keys()]).toEqual(["b", "c", "e", "a"]);
+    expect(first).toEqual(seed());
+    // Only against what it was copied from.
+    expect(changedKeys(seed(), copy)).toBeUndefined();
+    expect(changedKeys(first, trackedCopy(copy))).toBeUndefined();
+    copy.clear();
+    expect(new Set(changedKeys(first, copy))).toEqual(new Set(["a", "b", "c", "d", "e"]));
+    expect(structuredClone(trackedCopy(first))).toEqual(first);
   });
 });
