@@ -29,6 +29,8 @@ import { Check, ColourBox, Group, NumberBox, Pick, Segments, TextBox } from "./c
 import { partLabel } from "./labels";
 import type { EditorStore } from "./store";
 
+const WIDTH_UNITS = ["%", "px"] as const;
+
 type Spot = "style" | "labelStyle" | "valueStyle" | "titleStyle";
 
 export function Inspector({
@@ -646,10 +648,7 @@ export function StyleEditor({
               <Pick
                 label={t("canvas.style.unit")}
                 value={style.width.unit}
-                options={[
-                  { id: "%", label: "%" },
-                  { id: "px", label: "px" },
-                ]}
+                options={WIDTH_UNITS.map((unit) => ({ id: unit, label: unit }))}
                 onChange={(unit) => set({ width: { value: unit === "%" ? 50 : 240, unit } })}
               />
             ) : null}

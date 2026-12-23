@@ -17,6 +17,7 @@ import {
 } from "@/components/records/criteria/criteria-draft";
 import { CriteriaEditor } from "@/components/records/criteria/criteria-editor";
 import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useUsers } from "@/lib/api/client/hooks";
@@ -105,7 +106,7 @@ export function RulesPanel({
               aria-label={t("canvas.rules.remove", { name: isSealedRule(rule) ? "" : rule.name })}
               onClick={() => store.setRules(rules.filter((item) => item.id !== rule.id))}
             >
-              ×
+              <Icons.close aria-hidden className="size-3" />
             </button>
           </li>
         ))}

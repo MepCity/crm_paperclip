@@ -47,6 +47,8 @@ const LISTS: Readonly<Record<string, () => readonly RelatedListDefinition[]>> = 
   Deals: () => createDealsRelatedLists(),
 };
 const nothing = () => {};
+/** The English label under which commands are looked up for translation. */
+const EDIT = "Edit";
 
 function actionsOf(definition: ModuleScreenDefinition): { id: string; label: string }[] {
   const { detail } = definition;
@@ -56,7 +58,7 @@ function actionsOf(definition: ModuleScreenDefinition): { id: string; label: str
         { id: "", fields: {} },
         { editHref: "", save: async () => {}, navigate: nothing, confirm: nothing },
       )
-    : [...(detail.headerCommands ?? []), { id: "edit", label: "Edit" }];
+    : [...(detail.headerCommands ?? []), { id: "edit", label: EDIT }];
   for (const command of commands) if (!command.laterModule) found.set(command.id, command.label);
   const groups = detail.moreOptions({
     onEdit: nothing,

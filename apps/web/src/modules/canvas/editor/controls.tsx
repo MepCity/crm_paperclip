@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useId, useState } from "react";
+import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 
 /** One line of the inspector: a name and its control. */
@@ -140,7 +141,7 @@ export function ColourBox({
             title={t("canvas.style.clear", { name: label })}
             onClick={() => onChange(undefined)}
           >
-            ×
+            <Icons.close aria-hidden className="size-3" />
           </button>
         )}
       </div>

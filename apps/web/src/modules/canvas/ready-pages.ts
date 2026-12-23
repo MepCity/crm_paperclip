@@ -11,6 +11,9 @@ import { readyList } from "@crm/core/canvas/ready-lists";
 import { english, turkish } from "@/i18n/catalogs";
 import type { ModuleFacts } from "./module-facts";
 
+/** Where the caption of a field stands. */
+const ABOVE = "top";
+
 export const READY_PAGES = ["side", "cover", "numbers", "compact"] as const;
 export const READY_LISTS = ["plain", "accent"] as const;
 export type ReadyId = (typeof READY_PAGES)[number] | (typeof READY_LISTS)[number] | "blank";
@@ -101,7 +104,7 @@ function side(facts: Facts): CanvasDefinition {
                 { type: "line", direction: "horizontal", thickness: 1 },
                 row([
                   { type: "image", image: "owner", size: 32, round: true },
-                  field("Owner", { label: "top" }),
+                  field("Owner", { label: ABOVE }),
                 ]),
               ],
             },
@@ -155,7 +158,7 @@ function cover(facts: Facts): CanvasDefinition {
           gap: 16,
           children: key.slice(0, 4).map((name) =>
             field(name, {
-              label: "top",
+              label: ABOVE,
               labelStyle: soft,
               valueStyle: { ...white, weight: 600 },
             }),
@@ -220,7 +223,7 @@ function numbers(facts: Facts): CanvasDefinition {
           },
           children: [
             field(name, {
-              label: "top",
+              label: ABOVE,
               labelStyle: { ...MUTED, letterCase: "none" },
               valueStyle: { fontSize: 20, weight: 700 },
             }),
