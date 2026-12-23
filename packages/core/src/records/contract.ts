@@ -1,8 +1,11 @@
 import type { OrgContext } from "../tenancy/types";
+import type { AutoNumberFormat } from "./auto-number-format";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
+import type { FormulaFormat } from "./formula";
 import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
 import type { ProductPriceBooks } from "./price-books";
+import type { RollupFormat } from "./rollup";
 import type { TaxDefinition } from "./tax";
 import type { ValidationRule } from "./validation-rules";
 
@@ -93,6 +96,13 @@ export interface PicklistOption {
   stage?: PicklistStageMeta;
 }
 
+/** How a pick list of few options is drawn: round buttons or one row of joined buttons. */
+export interface RadioFormat {
+  style: "radio" | "group";
+  /** What a record page shows: every option with the chosen one marked, or only the chosen one. */
+  show: "all" | "selected";
+}
+
 export interface FieldViewFlags {
   view: boolean;
   create: boolean;
@@ -123,10 +133,25 @@ export interface FieldDefinition {
   /** Help text beside the field on forms. */
   tooltip?: string;
   /** Format of an auto number the organization added. */
-  autoNumber?: { prefix: string; start: number; suffix: string };
+  autoNumber?: AutoNumberFormat;
+  /** A pick list drawn as radio buttons. */
+  radio?: RadioFormat;
+  /** Worked out from the other fields whenever the record is read; never stored. */
+  formula?: FormulaFormat;
+  /** Summed up from the records of another module at every read; never stored. */
+  rollup?: RollupFormat;
   /** Added by the organization: its label is shown as typed, in every language. */
   custom?: boolean;
 }
+
+/** An added field whose value the system gives; forms never ask for it. */
+export const isSystemGiven = (
+  field: Pick<FieldDefinition, "autoNumber" | "formula" | "rollup">,
+): boolean => field.autoNumber !== undefined || isCalculated(field);
+
+/** An added field that is worked out from others at every read. */
+export const isCalculated = (field: Pick<FieldDefinition, "formula" | "rollup">): boolean =>
+  field.formula !== undefined || field.rollup !== undefined;
 
 /** Most decimals a numeric field keeps: none for integers, 2 for money, 9 for other decimals. */
 export function fieldFractionDigits(

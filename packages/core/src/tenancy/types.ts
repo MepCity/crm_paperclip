@@ -14,6 +14,8 @@ export type OrgContext = {
   timeZone?: string;
   /** The organization's fiscal year. Absent while it is the calendar year, and in system contexts. */
   fiscalYear?: FiscalYearSettings;
+  /** The organization's own zone, without the user's choice. Absent in system contexts. */
+  orgTimeZone?: string;
   /** Formats this user chose over the organization's. Absent in system contexts. */
   format?: PersonalFormat;
 };

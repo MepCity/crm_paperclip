@@ -8,7 +8,7 @@ import { useOptionalOrgSlug } from "@/lib/api/client/provider";
 import { automationFieldText } from "@/lib/records/automation-text";
 import { BooleanValue } from "../boolean-value";
 import { EMPTY_FIELD_DISPLAY, formatFieldValue, isFieldValueEmpty } from "../field-format";
-import { coloredOptions } from "../picklist-color";
+import { ColoredOption, coloredOptions } from "../picklist-color";
 import { useDayOnly } from "./all-day-context";
 import { CommentList } from "./comment-list";
 import { useNumericDates } from "./numeric-dates-context";
@@ -49,6 +49,31 @@ export function FieldValueView({
   const automation = automationFieldText(field, value, t, format);
   if (automation !== undefined)
     return <span className="detail-field-value">{automation ?? EMPTY_FIELD_DISPLAY}</span>;
+
+  if (field.radio?.show === "all" && field.picklist)
+    return (
+      <span className="detail-field-value inline-flex flex-wrap gap-x-3">
+        {field.picklist.map((option) => {
+          const chosen = option.storedValue === value;
+          return (
+            <span
+              key={option.storedValue}
+              data-radio-chosen={chosen || undefined}
+              className={`inline-flex items-center gap-1 ${chosen ? "" : "text-text-muted"}`}
+            >
+              <span role="img" aria-label={t(`recordUi.detail.${chosen ? "chosen" : "notChosen"}`)}>
+                {chosen ? "◉" : "○"}
+              </span>
+              {option.color && chosen ? (
+                <ColoredOption color={option.color}>{option.displayValue}</ColoredOption>
+              ) : (
+                option.displayValue
+              )}
+            </span>
+          );
+        })}
+      </span>
+    );
 
   if (field.dataType === "boolean" || isFieldValueEmpty(field, value)) {
     return <span className="detail-field-value">{EMPTY_FIELD_DISPLAY}</span>;

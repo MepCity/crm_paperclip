@@ -54,11 +54,16 @@ const samples: Record<string, [FieldValue, string]> = {
   Day: ["2026-03-01", "1 Mar 2026"],
   Moment: ["2026-02-28T22:30:00.000Z", "1 Mar 2026 01:30"],
   Choice: ["a", "a label"],
+  Grade: ["gold", "gold label"],
   Choices: [["x", "z"], "x label, z label"],
   Product: [{ module: "Products", id: "1", name: "Boiler" }, "Boiler"],
   Engineer: ["user", "Ayşe"],
   Number: ["K-7/26", "K-7/26"],
+  Total: [5003, "₺5.003,00"],
 };
+
+/** Fields the system fills in. */
+const GIVEN = ["Number", "Total"];
 
 /**
  * Every place that shows, asks for or uses fields reads the module's live fields. A place with a
@@ -88,8 +93,9 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
       const sections = buildFormModel(module, "create", rules, rules.readOnlyFields);
       const form = formFields(module, sections, "create", rules);
       // A number the system gives appears once the record exists.
-      expect(missing(names(form), ["Number"])).toEqual([]);
-      expect(missing(names(quickCreateFields(module)), ["Number"])).toEqual([]);
+      expect(missing(names(form), GIVEN)).toEqual([]);
+      for (const name of GIVEN) expect(names(form)).not.toContain(name);
+      expect(missing(names(quickCreateFields(module)), GIVEN)).toEqual([]);
       expect(defaultFormValues(form, "Europe/Istanbul")).toMatchObject({
         Count: 3,
         Checked: true,
@@ -105,7 +111,7 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
       const rows = sections.flatMap((section) => section.fields ?? []);
       expect(missing(rows.map((row) => row.field.apiName))).toEqual([]);
       const editable = added.filter(definition.detail.inlineEditable);
-      expect(missing(names(editable), ["Number"])).toEqual([]);
+      expect(missing(names(editable), GIVEN)).toEqual([]);
     });
 
     it("reach filters, views, sorting, mass update and duplicate search", () => {
@@ -138,7 +144,7 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
           ["Choices"],
         ),
       ).toEqual([]);
-      expect(missing(names(massUpdateFieldsInLayoutOrder(module)), ["Number"])).toEqual([]);
+      expect(missing(names(massUpdateFieldsInLayoutOrder(module)), GIVEN)).toEqual([]);
       if (definition.merge)
         expect(
           missing(names(resolveMergeCriterionFields(definition.merge, module.fields)), [
@@ -153,7 +159,7 @@ describe.each(moduleScreens.map((screenOf) => [screenOf.apiName, screenOf] as co
     it("reach reports, dashboards, rules and approvals", () => {
       const used = added.filter((field) => isReportGroupable(field) || isReportNumber(field));
       expect(missing(names(used), ["Memo", "Choices"])).toEqual([]);
-      expect(missing(names(added.filter(isRuleWritable)), ["Number"])).toEqual([]);
+      expect(missing(names(added.filter(isRuleWritable)), GIVEN)).toEqual([]);
     });
   },
 );

@@ -189,6 +189,7 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
     accessVersion: row.accessVersion ?? null,
     timeZone: row.userTimeZone ?? row.org.timeZone,
     ...(row.org.fiscalYear ? { fiscalYear: row.org.fiscalYear } : {}),
+    orgTimeZone: row.org.timeZone,
     format: personalFormatOf(row),
   };
 }

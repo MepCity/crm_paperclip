@@ -188,7 +188,10 @@
     "hours24": "24 saat",
     "unitedStates": "Amerika Birleşik Devletleri",
     "kilometers": "Kilometre (km)",
-    "salutationFirstLast": "Hitap, Adı, Soyadı"
+    "salutationFirstLast": "Hitap, Adı, Soyadı",
+    "radio": "Radyo Düğmesi",
+    "formula": "Formül",
+    "rollupSummary": "Özet Alan"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",
@@ -243,7 +246,9 @@
       "lookup": "Arama (Kayıt Bağlantısı)",
       "ownerlookup": "Kullanıcı",
       "autonumber": "Otomatik Numara",
-      "formula": "Formül (henüz kullanılamıyor)"
+      "formula": "Formül",
+      "radio": "Radyo Düğmesi",
+      "rollup": "Özet Alan"
     },
     "section": "Bölüm",
     "required": "Zorunlu",
@@ -280,7 +285,11 @@
       "defaultValue": "Varsayılan değer alana uymuyor.",
       "stale": "Bu sayfa açıldıktan sonra alanlar değişti. Son tanımı yüklemek için yenileyin, sonra tekrar kaydedin; girdikleriniz korunur.",
       "save": "Değişiklik kaydedilemedi.",
-      "requiredUnused": "Zorunlu bir alanı düzenin bir bölümüne yerleştirin."
+      "requiredUnused": "Zorunlu bir alanı düzenin bir bölümüne yerleştirin.",
+      "radioLimit": "Radyo alanında en fazla {max} seçenek olabilir.",
+      "rollupModule": "İlişkili bir modül seçin.",
+      "rollupField": "Özetlenecek alanı seçin.",
+      "rollupCriteria": "Koşulları tamamlayın."
     },
     "refresh": "Yenile",
     "editField": "{field} alanını düzenle",
@@ -311,7 +320,60 @@
       "red": "Kırmızı",
       "pink": "Pembe",
       "purple": "Mor"
-    }
+    },
+    "numberDates": "Ön ek ve son ek, kaydın oluşturulduğu günü taşıyabilir: {tokens}",
+    "preview": "Önizleme",
+    "renumber": "Mevcut kayıtları da bu biçimde yeniden numarala",
+    "radioStyle": "Biçim",
+    "radioStyles": {
+      "radio": "Radyo düğmeleri",
+      "group": "Grup düğmeleri"
+    },
+    "radioShow": "Kayıt sayfasında gösterilen",
+    "radioShows": {
+      "all": "Tüm seçenekler",
+      "selected": "Yalnızca seçilen"
+    },
+    "sortOptions": "Alfabetik sırala",
+    "returnType": "Dönüş türü",
+    "returnTypes": {
+      "double": "Ondalık",
+      "currency": "Para Birimi",
+      "text": "Metin",
+      "date": "Tarih",
+      "datetime": "Tarih/Saat",
+      "boolean": "Evet/Hayır"
+    },
+    "formulaFields": "Alan ekle",
+    "formulaFunctions": "İşlev ekle",
+    "formulaChoose": "Seçin...",
+    "expression": "Formül",
+    "formulaHelp": "Metinler tek tırnak içine yazılır. Sonuç, bir kayıt her değiştiğinde, mevcut kayıtlar için de yeniden hesaplanır.",
+    "checkSyntax": "Sözdizimini denetle",
+    "syntaxRight": "Formül doğru.",
+    "blank": "Formülde kullanılan bir alan boşsa",
+    "blanks": {
+      "empty": "Sonuç boş olur",
+      "zero": "0 veya boş metin sayılır"
+    },
+    "autoRefresh": "Now() son kayıt zamanı yerine şu anki zamanı göstersin",
+    "rollupModule": "İlişkili modül",
+    "rollupFunction": "İşlev",
+    "rollupFunctions": {
+      "count": "Sayı",
+      "sum": "Toplam",
+      "average": "Ortalama",
+      "maximum": "En büyük",
+      "minimum": "En küçük",
+      "earliest": "En erken",
+      "latest": "En geç",
+      "recent": "En son geçen",
+      "upcoming": "Sıradaki"
+    },
+    "rollupField": "Özetlenecek alan",
+    "rollupCriteria": "Yalnızca uyan kayıtlar",
+    "rollupNested": "Bu koşullar API ile yazılmış ve olduğu gibi kalır.",
+    "rollupHelp": "Her kullanıcı, görebildiği ilişkili kayıtların sonucunu görür."
   },
   "layoutEditor": {
     "back": "Düzenlere Dön",

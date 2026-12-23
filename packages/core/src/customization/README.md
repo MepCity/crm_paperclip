@@ -16,7 +16,15 @@ over the built-in definitions. ADR 0011 describes the model, ADR 0020 how it is 
   `custom: true` on a field means the organization named it, so its label is shown as typed.
 - `field-types.ts` lists the types an organization can add. A percent is a `double` with
   `percent`, a user field an `ownerlookup`, a multi-select pick list holds a list of stored
-  values. There is no formula type; the settings show it as unavailable.
+  values and a radio field is a pick list with `radio`.
+- A formula and a rollup summary have the data type of their result plus `formula` or `rollup`.
+  They are worked out from what the reader may see at every read and never stored, so they are
+  right after any write, restore or restart, and a changed formula holds for old records at once.
+  A calculated field is hidden from everyone who cannot see all of what it uses. It takes no part
+  in searches, timelines, conversions, layout rules and portals. `records/formula` parses and
+  bounds formulas; `records/rollup.ts` says what a rollup can add up. A rollup never builds on
+  another one, so modules cannot wait for each other's results. The coordinator refuses to delete
+  or change a field of another module that a rollup uses.
 - A system-required field stays required, a system-owned field stays read-only and a built-in
   length can only be made shorter. A required field has to be placed in the layout.
 - One default layout per module. Array positions are the order of sections, columns and fields. A

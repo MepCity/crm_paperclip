@@ -2,7 +2,7 @@
 
 import type { LayoutRuleDefinition } from "@crm/core/customization";
 import { formatDateTime } from "@crm/core/format";
-import type { Criteria } from "@crm/core/records";
+import { type Criteria, isCalculated } from "@crm/core/records";
 import { criteriaFields, renameCriteria } from "@crm/core/records/validation-rules";
 import { type ReactNode, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
@@ -216,7 +216,10 @@ function LayoutRuleDialog({
   const [name, setName] = useState(rule?.name ?? "");
   const [description, setDescription] = useState(rule?.description ?? "");
   const [primaryField, setPrimaryField] = useState(rule?.primaryField ?? "");
-  const usable = fields.filter((field) => comparatorsFor(field).length > 0);
+  const usable = fields.filter(
+    // The form cannot work a calculated field out, so no layout can follow it.
+    (field) => comparatorsFor(field).length > 0 && !isCalculated(field),
+  );
   const comparatorOf = (apiName: string) => {
     const field = usable.find((candidate) => candidate.apiName === apiName);
     return (field && comparatorsFor(field)[0]) ?? "equal";

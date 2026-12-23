@@ -40,6 +40,14 @@ export const everyField: NewField[] = [
   },
   {
     ...fieldBase,
+    apiName: "Grade",
+    label: "Grade",
+    dataType: "picklist",
+    picklist: fieldOptions("gold", "silver"),
+    radio: { style: "radio", show: "all" },
+  },
+  {
+    ...fieldBase,
     apiName: "Choices",
     label: "Choices",
     dataType: "multiselectpicklist",
@@ -61,6 +69,13 @@ export const everyField: NewField[] = [
     dataType: "autonumber",
     readOnly: true,
     autoNumber: { prefix: "K-", start: 7, suffix: "/26" },
+  },
+  {
+    ...{ ...fieldBase, readOnly: true, massUpdate: false },
+    apiName: "Total",
+    label: "Total",
+    dataType: "currency",
+    formula: { expression: `\${Cost} * \${Count}`, blank: "empty" },
   },
 ];
 

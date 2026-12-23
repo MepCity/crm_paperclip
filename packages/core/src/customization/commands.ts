@@ -40,11 +40,18 @@ const field = fieldSchema.omit({ id: true, lifecycle: true }).extend({
 });
 const layout = { layout: layoutSchema.optional() };
 export const customizationCommandSchema = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("field.create"), field, ...layout }),
+  z.strictObject({
+    type: z.literal("field.create"),
+    field,
+    renumber: z.literal(true).optional(),
+    ...layout,
+  }),
   z.strictObject({
     type: z.literal("field.patch"),
     fieldId: id,
     properties: propertyPatch,
+    /** Gives every existing record a new number in the order they were created. */
+    renumber: z.literal(true).optional(),
     ...layout,
   }),
   z.strictObject({ type: z.literal("field.retire"), fieldId: id, ...layout }),

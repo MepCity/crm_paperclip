@@ -349,7 +349,9 @@
     "hideRail": "Hide Related List",
     "showRail": "Show Related List",
     "leadName": "Lead Name",
-    "roleName": "Role Name"
+    "roleName": "Role Name",
+    "chosen": "Chosen",
+    "notChosen": "Not chosen"
   },
   "timeline": {
     "byline": "by {name} {date}",
