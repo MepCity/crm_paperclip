@@ -10,6 +10,7 @@ build/
 next-env.d.ts
 coverage/
 .data/
+crm-backup-*/
 test-results/
 playwright-report/
 *.tsbuildinfo
