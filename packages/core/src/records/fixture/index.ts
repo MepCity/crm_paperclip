@@ -497,6 +497,22 @@ const SEARCHED_TYPES: ReadonlySet<string> = new Set([
   "autonumber",
 ]);
 
+const isTerritoryField = (field: FieldDefinition) =>
+  "id" in field && field.id === TERRITORY_FIELD_ID;
+/** What the engine keeps in a record for itself. */
+const SERVER_KEYS: ReadonlySet<string> = new Set([
+  SCORES_KEY,
+  OVERFLOW_KEY,
+  SEGMENT_KEY,
+  TERRITORY_KEY,
+]);
+
+/** Stored records as they are read, while the territories in them are the same list. */
+const territoryCopies = new WeakMap<
+  RecordData,
+  { ids: readonly string[] | null; bundle: EffectiveBundle; copy: RecordData }
+>();
+
 function effectiveBundle(
   bundle: FixtureModuleBundle,
   schema: InMemorySchemaCoordinator,
@@ -554,11 +570,12 @@ function effectiveBundle(
           : [],
       ),
     ],
-    added: fields.filter((field) => !baseline.has(field.apiName)),
+    // Every read gives the territories their value anyway (`withScores`).
+    added: fields.filter((field) => !baseline.has(field.apiName) && !isTerritoryField(field)),
     constrained: fields.filter((field) => {
       const original = baseline.get(field.apiName);
       // The engine alone writes the territories, and a restored record may name a deleted one.
-      if ("id" in field && field.id === TERRITORY_FIELD_ID) return false;
+      if (isTerritoryField(field)) return false;
       return (
         !original ||
         (["maxLength", "picklist"] as const).some(
@@ -1319,6 +1336,11 @@ export function createFixtureRecordService(
    */
   const withScores = (module: string, record: RecordData, own = false): RecordData => {
     const bundle = bundleFor(module);
+    const territorial = isTerritoryModule(module) && territories.settings() !== undefined;
+    const ids = territorial ? territoryValue(module, record, own) : null;
+    // A list looks at every record, so what is stored is copied once and not for every reader.
+    const known = territorial ? territoryCopies.get(record) : undefined;
+    if (known && known.ids === ids && known.bundle === bundle) return known.copy;
     const marked =
       Object.hasOwn(record.fields, SCORES_KEY) ||
       Object.hasOwn(record.fields, OVERFLOW_KEY) ||
@@ -1327,19 +1349,20 @@ export function createFixtureRecordService(
     const scores = hasScores(bundle);
     const segment = hasSegment(bundle);
     const placed = isTerritoryModule(module) && Object.hasOwn(record.fields, TERRITORY_FIELD);
-    const territorial = territories.settings() !== undefined && isTerritoryModule(module);
     if (!marked && !scores && !segment && !placed && !territorial) return record;
-    const {
-      [SCORES_KEY]: points,
-      [OVERFLOW_KEY]: _waits,
-      [SEGMENT_KEY]: _segment,
-      [TERRITORY_KEY]: _marks,
-      ...rest
-    } = record.fields;
+    const points = record.fields[SCORES_KEY];
+    const fields: Record<string, FieldValue> = {};
+    for (const name in record.fields)
+      if (!SERVER_KEYS.has(name)) fields[name] = record.fields[name] as FieldValue;
     // Without the feature the field is not there, whatever is stored.
-    const { [TERRITORY_FIELD]: _territories, ...fields } = placed
-      ? rest
-      : { ...rest, [TERRITORY_FIELD]: null };
+    if (territorial) fields[TERRITORY_FIELD] = ids?.length ? [...ids] : null;
+    else if (placed) delete fields[TERRITORY_FIELD];
+    if (!scores && !segment) {
+      const copy = { ...record, fields };
+      if (territorial && state.modules.get(module)?.records.get(record.id) === record)
+        territoryCopies.set(record, { ids, bundle, copy });
+      return copy;
+    }
     const source =
       points === undefined && !own ? state.modules.get(module)?.records.get(record.id) : record;
     return {
@@ -1348,15 +1371,13 @@ export function createFixtureRecordService(
         ...fields,
         ...(scores ? projectedScores(module, source ?? record, state.scoringRules) : {}),
         ...(segment ? projectedSegment(module, record, state.segmentations) : {}),
-        ...(territorial ? territoryValue(module, record, own) : {}),
       },
     };
   };
   /** Settled at the end of a commit, like the points above. */
   const territoryValue = (module: string, record: RecordData, own: boolean) => {
     const settled = own ? undefined : state.modules.get(module)?.records.get(record.id);
-    const ids = territories.territoriesOf(module, (settled ?? record).fields);
-    return { [TERRITORY_FIELD]: ids.length ? [...ids] : null };
+    return territories.territoriesOf(module, (settled ?? record).fields);
   };
   /** `masked` is off only for internal hand-offs (write observers). */
   const resolveRead = (

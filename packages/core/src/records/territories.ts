@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { criteriaSchema } from "../automation/model";
 
-/** Territory management (ADR 0038). Client-safe. */
+/** Territory management (ADR 0040). Client-safe. */
 export const TERRITORY_FIELD = "Territories";
 export const TERRITORY_FIELD_ID = `system:${TERRITORY_FIELD}`;
 export const TERRITORY_MODULES = ["Accounts", "Leads", "Contacts", "Deals"] as const;
@@ -163,6 +163,14 @@ export interface RecordTerritories {
   choices: readonly { id: string; name: string; depth: number }[];
   limit: number;
 }
+/** A territory in the order of the hierarchy, for the lists of a module. */
+export interface TerritoryChoice {
+  id: string;
+  name: string;
+  depth: number;
+  /** Whether this reader may give it to records by hand. */
+  assignable: boolean;
+}
 export interface TerritoryChange {
   add?: readonly string[];
   remove?: readonly string[];
@@ -170,8 +178,8 @@ export interface TerritoryChange {
 export interface RecordTerritoryService {
   /** Null while territories are off, in other modules, and for a reader who may not see the field. */
   of(module: string, id: string): Promise<RecordTerritories | null>;
-  /** The territories the caller may give to records by hand. */
-  choices(module: string): Promise<RecordTerritories["choices"]>;
+  /** Every territory; none while they are off and for a reader who may not see the field. */
+  choices(module: string): Promise<readonly TerritoryChoice[]>;
   /** Puts records in territories by hand, or takes them out; all of them or none. */
   assign(module: string, ids: readonly string[], change: TerritoryChange): Promise<void>;
 }

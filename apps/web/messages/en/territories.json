@@ -71,5 +71,22 @@
     "Accounts": "Account rule",
     "Leads": "Lead rule",
     "Deals": "Deal rule"
-  }
+  },
+  "section": "Territories",
+  "all": "All Territories",
+  "inNone": "This record is in no territory.",
+  "byRule": "Assigned by a rule",
+  "byHand": "Assigned by hand",
+  "byHandOn": "Assigned by hand on {date}",
+  "remove": "Remove",
+  "takeOut": "Remove from {name}",
+  "choose": "Choose a territory",
+  "assign": "Assign",
+  "assignTitle": "Assign Territories",
+  "assignCount": "{count, plural, one {# record is} other {# records are}} selected.",
+  "mode": {
+    "add": "Add to territories",
+    "remove": "Remove from territories"
+  },
+  "noneToGive": "There is no territory you can assign."
 }

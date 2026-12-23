@@ -6,6 +6,7 @@ import {
   type RecordTerritories,
   type RecordTerritoryService,
   TERRITORY_FIELD,
+  type TerritoryChoice,
   territoryLimit,
   territoryTree,
 } from "../territories";
@@ -15,7 +16,7 @@ import { type TerritoryMarks, type territoryEngine, territoryMarks } from "./ter
 const refuse = (text: ErrorText) => new ValidationError({ territories: [text] });
 const missing = () => refuse(errorText("territoryMissing", "Territory not found."));
 
-/** Records and their territories by hand (ADR 0038). */
+/** Records and their territories by hand (ADR 0040). */
 export function fixtureTerritoryRecords(deps: {
   engine: ReturnType<typeof territoryEngine>;
   state: Pick<FixtureStore, "territories">;
@@ -43,12 +44,14 @@ export function fixtureTerritoryRecords(deps: {
     (acc.can(module, "edit") &&
       !acc.hiddenFields(module).has(TERRITORY_FIELD) &&
       !acc.readOnlyFields(module).has(TERRITORY_FIELD));
-  const offered = (acc: RecordAccessChecker | undefined, module: string) =>
-    on(module) && mayWrite(acc, module)
-      ? territoryTree(state.territories.values()).flatMap(({ node: { id, name }, depth }) =>
-          !acc || acc.managesTerritory(id) ? [{ id, name, depth }] : [],
-        )
-      : [];
+  const all = (acc: RecordAccessChecker | undefined, module: string): TerritoryChoice[] => {
+    if (!on(module) || acc?.hiddenFields(module).has(TERRITORY_FIELD)) return [];
+    const writes = mayWrite(acc, module);
+    return territoryTree(state.territories.values()).map(({ node: { id, name }, depth }) => ({
+      ...{ id, name, depth },
+      assignable: writes && (!acc || acc.managesTerritory(id)),
+    }));
+  };
   return {
     async of(module, id): Promise<RecordTerritories | null> {
       if (!on(module)) return null;
@@ -69,13 +72,15 @@ export function fixtureTerritoryRecords(deps: {
       return {
         assigned,
         choices: open
-          ? offered(acc, module).filter((choice) => !assigned.some(({ id }) => id === choice.id))
+          ? all(acc, module).flatMap(({ assignable, ...choice }) =>
+              assignable && !assigned.some(({ id }) => id === choice.id) ? [choice] : [],
+            )
           : [],
         limit: territoryLimit(module),
       };
     },
     async choices(module) {
-      return offered(await deps.access(), module);
+      return all(await deps.access(), module);
     },
     async assign(module, ids, { add = [], remove = [] }) {
       if (!on(module)) throw missing();

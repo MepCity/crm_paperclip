@@ -71,5 +71,22 @@
     "Accounts": "Firma kuralı",
     "Leads": "Müşteri adayı kuralı",
     "Deals": "Satış fırsatı kuralı"
-  }
+  },
+  "section": "Bölgeler",
+  "all": "Tüm Bölgeler",
+  "inNone": "Bu kayıt hiçbir bölgede değil.",
+  "byRule": "Kural ile atandı",
+  "byHand": "Elle atandı",
+  "byHandOn": "{date} tarihinde elle atandı",
+  "remove": "Kaldır",
+  "takeOut": "{name} bölgesinden kaldır",
+  "choose": "Bölge seçin",
+  "assign": "Ata",
+  "assignTitle": "Bölge Ata",
+  "assignCount": "{count} kayıt seçildi.",
+  "mode": {
+    "add": "Bölgelere ekle",
+    "remove": "Bölgelerden kaldır"
+  },
+  "noneToGive": "Atayabileceğiniz bir bölge yok."
 }
