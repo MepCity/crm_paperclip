@@ -8,6 +8,8 @@ import { useUiTranslations } from "./client-provider";
 export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   home: "home",
   workqueue: "workqueue",
+  motivator: "motivator",
+  "motivator-settings": "motivator",
   reports: "reports",
   analytics: "analytics",
   teamspace: "teamspace",

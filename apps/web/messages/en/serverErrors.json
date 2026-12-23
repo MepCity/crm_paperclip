@@ -39,7 +39,11 @@
     "requestNotFound": "The request was not found.",
     "eraseChanged": "The records of this person changed meanwhile. Close the window and open it again.",
     "eraseBusy": "The records are in use at the moment. Try again shortly.",
-    "mailStopped": "The compliance settings allow no mail to this person."
+    "mailStopped": "The compliance settings allow no mail to this person.",
+    "motivatorOff": "Motivator is switched off.",
+    "motivatorInUse": "Still in use: {names}.",
+    "motivatorStarted": "The game has started or is over, so this is not possible any more.",
+    "motivatorNotRunning": "The game is not running."
   },
   "field": {
     "invalid": "This value is not valid."

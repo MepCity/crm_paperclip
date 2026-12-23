@@ -20,6 +20,7 @@ import functionsEn from "../../messages/en/functions.json" with { type: "json" }
 import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
+import motivatorEn from "../../messages/en/motivator.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
 import recordsEn from "../../messages/en/records.json" with { type: "json" };
 import recordToolsEn from "../../messages/en/recordTools.json" with { type: "json" };
@@ -55,6 +56,7 @@ import functionsTr from "../../messages/tr/functions.json" with { type: "json" }
 import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
+import motivatorTr from "../../messages/tr/motivator.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
 import recordsTr from "../../messages/tr/records.json" with { type: "json" };
 import recordToolsTr from "../../messages/tr/recordTools.json" with { type: "json" };
@@ -79,6 +81,7 @@ export const english = {
   functions: functionsEn,
   developer: developerEn,
   compliance: complianceEn,
+  motivator: motivatorEn,
   metadata: metadataEn,
   records: recordsEn,
   modules: modulesEn,
@@ -116,6 +119,7 @@ export const turkish = {
   functions: functionsTr,
   developer: developerTr,
   compliance: complianceTr,
+  motivator: motivatorTr,
   metadata: metadataTr,
   records: recordsTr,
   modules: modulesTr,

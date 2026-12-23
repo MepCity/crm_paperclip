@@ -39,7 +39,11 @@
     "requestNotFound": "Talep bulunamadı.",
     "eraseChanged": "Bu kişiye ait kayıtlar bu sırada değişti. Pencereyi kapatıp yeniden açın.",
     "eraseBusy": "Kayıtlar şu anda kullanılıyor. Biraz sonra yeniden deneyin.",
-    "mailStopped": "Uyumluluk ayarları bu kişiye e-posta gönderilmesine izin vermiyor."
+    "mailStopped": "Uyumluluk ayarları bu kişiye e-posta gönderilmesine izin vermiyor.",
+    "motivatorOff": "Motivator kapalı.",
+    "motivatorInUse": "Hâlâ kullanılıyor: {names}.",
+    "motivatorStarted": "Oyun başlamış veya bitmiş; bu artık yapılamaz.",
+    "motivatorNotRunning": "Oyun şu anda sürmüyor."
   },
   "field": {
     "invalid": "Bu değer geçerli değil."

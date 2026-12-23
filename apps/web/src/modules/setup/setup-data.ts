@@ -61,7 +61,7 @@ export const setupCategories: readonly SetupCategory[] = [
       },
       {
         id: "motivator",
-        disabled: true,
+        href: (slug) => `/crm/${slug}/settings/motivator`,
       },
       {
         id: "agents",
