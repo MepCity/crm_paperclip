@@ -200,22 +200,20 @@ describe("simple operations", () => {
 });
 
 describe("runImport decoding", () => {
-  it("round-trips settings, dropping unknown fields", async () => {
+  it("round-trips settings and refuses what it would not read", async () => {
     const svc = service();
     await runImportWith(
       {
         uploadId: "u1",
-        extra: 1,
         settings: {
           mode: "both",
           matchField: "Email",
           ignoreEmptyOnUpdate: true,
-          junk: true,
           mapping: [
-            { column: 0, field: "Email", replaceEmptyWith: "n/a", junk: 1 },
+            { column: 0, field: "Email", replaceEmptyWith: "n/a" },
             { column: 9_007_199_254_740_991, field: null },
           ],
-          defaults: [{ field: "Lead_Source", value: "Web", junk: 1 }],
+          defaults: [{ field: "Lead_Source", value: "Web" }],
         },
       },
       svc,
@@ -319,13 +317,17 @@ describe("runExport decoding", () => {
   it("accepts fields all, include and exclude", async () => {
     const svc = service();
     await run({ fields: "all" }, svc);
-    await run({ fields: { include: ["A"] }, viewId: "v", ids: [], extra: 1 }, svc);
+    await run({ fields: { include: ["A"] }, viewId: "v", ids: [] }, svc);
     await run({ fields: { exclude: [] }, ids: ["1", "2"] }, svc);
     expect(svc.runExport.mock.calls.map((c) => c[1])).toEqual([
       { module: "Leads", fields: "all" },
       { module: "Leads", viewId: "v", ids: [], fields: { include: ["A"] } },
       { module: "Leads", ids: ["1", "2"], fields: { exclude: [] } },
     ]);
+  });
+
+  it("refuses what it would not read", async () => {
+    expect(Object.keys(await fieldErrors(run({ fields: "all", extra: 1 })))).toEqual(["extra"]);
   });
 
   it("rejects bad fields specs", async () => {

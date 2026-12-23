@@ -346,6 +346,12 @@ export function createBackupService(deps: BackupDeps) {
 
     /** Ends backups whose days are over and removes every folder that belongs to none. */
     async clean(orgId: string): Promise<void> {
+      const folder = folderOf(orgId);
+      // Read first: a backup that begins from now on is in neither list and keeps its folder.
+      const names = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return [];
+        throw error;
+      });
       const kept = await withOrg(systemOrgContext(orgId), async (tx) => {
         const { rows } = await tx.execute(sql`
           UPDATE data_backups b SET status = 'expired'
@@ -360,11 +366,6 @@ export function createBackupService(deps: BackupDeps) {
           SELECT id FROM data_backups
           WHERE organization_id = ${orgId} AND status IN ('queued', 'running', 'ready')`);
         return new Set(left.rows.map((row) => String(row.id)));
-      });
-      const folder = folderOf(orgId);
-      const names = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
-        if (error.code === "ENOENT") return [];
-        throw error;
       });
       for (const name of names)
         if (!kept.has(name.split(".")[0] ?? ""))

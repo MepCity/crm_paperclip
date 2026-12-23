@@ -1,3 +1,4 @@
+import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/core/format";
 import type { FieldDefinition } from "@crm/core/records";
 import type { ScoringRule } from "@crm/core/records/scoring";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
@@ -146,6 +147,33 @@ it("shows the progress of a run in Turkish and what the server refused", async (
   expect((await screen.findByRole("alert")).textContent).toContain(
     "en fazla 25 etkin puanlama kuralı",
   );
+});
+
+it("reads points in the notation of the organization and never as another number", async () => {
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider language="tr">
+      <FormatProvider format={formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT)}>
+        <ScoringEditor orgSlug="acme" module="Leads" fields={fields} users={[]} rule={rule()} />
+      </FormatProvider>
+    </LanguageProvider>,
+  );
+  const typed = async (text: string) => {
+    const points = screen.getByLabelText("Puan");
+    await user.clear(points);
+    await user.type(points, text);
+    await user.tab();
+    await user.click(screen.getByRole("button", { name: "Kaydet" }));
+    const [, input] = actions.saveScoringRule.mock.lastCall as unknown as [
+      string,
+      { fieldRules: { points: number }[] },
+    ];
+    return input.fieldRules[0]?.points;
+  };
+  expect(await typed("1.000")).toBe(1000);
+  expect(await typed("1.234,56")).toBeNaN();
+  expect(screen.getByText("Lütfen geçerli bir Puan girin.")).toBeTruthy();
+  expect((screen.getByLabelText("Puan") as HTMLInputElement).value).toBe("1.234,56");
 });
 
 it("saves conditions, signals and points with the revision it started from", async () => {

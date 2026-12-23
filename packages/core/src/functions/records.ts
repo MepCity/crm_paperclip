@@ -85,7 +85,7 @@ export interface RecordGate {
   call: (request: string) => Promise<string>;
   used: { calls: number; writes: number };
   /** Values the code read under a secret name: its log and result must not show them. */
-  secrets: Record<string, unknown>;
+  secrets: Record<string, unknown[]>;
 }
 
 /** `$access` says what the person may do, not what the record holds. */
@@ -148,7 +148,7 @@ export function recordGate(deps: {
 }): RecordGate {
   const limits = deps.limits ?? FUNCTION_LIMITS;
   const used = { calls: 0, writes: 0 };
-  const secrets: Record<string, unknown> = {};
+  const secrets: Record<string, unknown[]> = {};
   let requests = 0;
   const refusal = (code: string, message: string) => JSON.stringify({ error: { code, message } });
   return {
@@ -183,8 +183,9 @@ export function recordGate(deps: {
       if (!ctx) throw new StopRunError("no_access");
       try {
         const value = await perform(ctx, deps.records(ctx), deps.tools, request);
+        // Every value it ever had in this run: a replaced key may still open the other service.
         if (request[0] === "getVariable" || request[0] === "setVariable")
-          secrets[request[1]] = value;
+          secrets[request[1]] = [...(secrets[request[1]] ?? []), value];
         const answer = JSON.stringify({ value: value ?? null });
         return Buffer.byteLength(answer) > limits.answerBytes
           ? refusal("too_large", "The answer is too large. Ask for fewer records or fields.")

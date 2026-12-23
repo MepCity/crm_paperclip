@@ -17,10 +17,6 @@ export async function objectBody(request: Request): Promise<Record<string, unkno
   return value as Record<string, unknown>;
 }
 
-export function exactKeys(body: Record<string, unknown>, keys: string[]): void {
-  if (Object.keys(body).some((key) => !keys.includes(key))) invalid("body", "Unknown field.");
-}
-
 export function requiredString(value: unknown, field: string): string {
   if (typeof value !== "string" || !value.trim()) return invalid(field);
   return value;
