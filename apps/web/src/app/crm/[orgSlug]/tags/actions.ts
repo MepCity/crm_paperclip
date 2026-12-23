@@ -6,6 +6,7 @@ import { requireActionPermission } from "@/lib/access/action-guard";
 import { actionErrorState } from "@/lib/action-language";
 import { getTagService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
+import { noteSettings } from "@/server/audit-log/record";
 
 export type RecordTagResult =
   | { status: "success"; tags: readonly Tag[]; catalogue: readonly Tag[] }
@@ -126,10 +127,22 @@ export async function mutateTagCatalogueAction(
   try {
     await requireActionPermission(ctx, { admin: "moduleCustomization" });
     const service = getTagService(ctx);
+    // A deleted tag is named from the catalogue as it was.
+    const before = mutation.kind === "delete" ? await service.listTags(module) : [];
     if (mutation.kind === "create") await service.createTag(module, { name: mutation.name });
     else if (mutation.kind === "rename")
       await service.renameTag(module, mutation.id, mutation.name);
     else await service.deleteTag(module, mutation.id);
+    await noteSettings(ctx, {
+      area: "tags",
+      action: ({ create: "created", rename: "updated", delete: "deleted" } as const)[mutation.kind],
+      module,
+      targetId: mutation.kind === "create" ? null : mutation.id,
+      targetName:
+        mutation.kind === "delete"
+          ? before.find((tag) => tag.id === mutation.id)?.name
+          : mutation.name,
+    });
     revalidatePath(`/crm/${orgSlug}/tab/${module}`, "layout");
     return await readTagCatalogueAction(orgSlug, module);
   } catch (error) {

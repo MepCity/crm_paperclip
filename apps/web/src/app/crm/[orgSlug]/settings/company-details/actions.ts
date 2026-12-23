@@ -11,6 +11,7 @@ import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
 import { getAutomation } from "@/lib/automation";
 import { requireOrgContext } from "@/lib/session";
+import { noteSettings } from "@/server/audit-log/record";
 
 export async function saveOrganizationTimeZoneAction(
   orgSlug: string,
@@ -20,6 +21,11 @@ export async function saveOrganizationTimeZoneAction(
   try {
     await requireActionPermission(org, { admin: "userManagement" });
     await setOrganizationTimeZone(org, { timeZone });
+    await noteSettings(org, {
+      area: "company_details",
+      action: "updated",
+      targetName: timeZone,
+    });
   } catch (error) {
     return await actionErrorState(error);
   }
@@ -41,6 +47,7 @@ export async function saveCompanyDetailsAction(
   try {
     await requireActionPermission(org, { admin: "userManagement" });
     await setOrganizationCompanyDetails(org, input);
+    await noteSettings(org, { area: "company_details", action: "updated" });
   } catch (error) {
     return await actionErrorState(error);
   }

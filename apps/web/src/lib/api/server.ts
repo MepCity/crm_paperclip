@@ -9,6 +9,7 @@ import {
 } from "@crm/core/errors";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
 import { assertRoutePermission, type PermissionSpec } from "@/lib/access/route-permission";
+import { watchSettingRequest } from "@/server/audit-log/record";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { errorLocalizer } from "./error-language";
 import { encodeError } from "./wire/errors";
@@ -35,6 +36,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * 3. The `X-CRM-ORG` header must be present.
  * 4. `requireOrgContext` must resolve that organization for this session.
  * 5. The declared `permission` must pass the profile gate (403 `permission_denied`).
+ *
+ * A finished change of a setting is noted in the audit log.
  *
  * A returned `Response` (CSV downloads) is passed through as is; it sets its own headers.
  * `null` becomes 204 with no body. Any other return value becomes 200 JSON.
@@ -76,7 +79,9 @@ export function apiRoute<Params extends Record<string, string>>(
           method: request.method,
         });
       }
+      const noteSetting = await watchSettingRequest(request, ctx, params, query);
       const result = await handler({ ctx, request, params, query });
+      await noteSetting?.(result);
       if (result instanceof Response) return result;
       if (result === null) return new Response(null, { status: 204, headers: NO_STORE });
       return Response.json(result, { status: 200, headers: NO_STORE });

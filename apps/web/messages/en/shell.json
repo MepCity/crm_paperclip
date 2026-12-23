@@ -120,6 +120,8 @@
   "profiles": "Profiles",
   "roles": "Roles and Sharing",
   "field-permissions": "Field Permissions",
+  "login-history": "Login History",
+  "audit-log": "Audit Log",
   "usersAndControl": "Users and Control",
   "vendor": "Vendor",
   "priceBook": "Price Book",

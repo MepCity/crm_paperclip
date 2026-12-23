@@ -1,0 +1,30 @@
+import type { OrgContext } from "@crm/core";
+import { deletedRecordNames } from "@crm/core/audit-log/deleted-names";
+import { noteSettings } from "./record";
+
+/**
+ * Deletes for good and notes every record by the name it had; nothing keeps that name afterwards.
+ * `ids` null means the whole recycle bin.
+ */
+export async function notingPurge(
+  ctx: OrgContext,
+  ids: readonly string[] | null,
+  purge: () => Promise<unknown>,
+): Promise<void> {
+  const before = await deletedRecordNames(ctx, ids);
+  await purge();
+  // Only what is really gone: emptying leaves the entries the caller may not see.
+  const left = new Set((await deletedRecordNames(ctx, ids)).map((record) => record.id));
+  await noteSettings(
+    ctx,
+    ...before
+      .filter((record) => !left.has(record.id))
+      .map(({ module, id, name }) => ({
+        area: "recycle_bin" as const,
+        action: "purged" as const,
+        module,
+        targetId: id,
+        targetName: name,
+      })),
+  );
+}
