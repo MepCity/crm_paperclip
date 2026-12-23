@@ -227,7 +227,7 @@ test("later-module header menu actions keep the menu open without dispatching", 
   await user.keyboard("{Enter} ");
   expect(action).not.toHaveBeenCalled();
   expect(screen.getByRole("menu")).toBeTruthy();
-  expect(item.hasAttribute("title")).toBe(false);
+  expect(item.getAttribute("title")).toBe("Not available in this CRM yet.");
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("menu")).toBeNull();
 });
@@ -240,7 +240,7 @@ test("later-module subtitle is a focusable inert link", async () => {
   expect(link.getAttribute("data-later-module")).toBe("M4");
   expect(link.getAttribute("aria-disabled")).toBe("true");
   expect(link.hasAttribute("href")).toBe(false);
-  expect(link.hasAttribute("title")).toBe(false);
+  expect(link.getAttribute("title")).toBe("Not available in this CRM yet.");
   await user.click(link);
   link.focus();
   await user.keyboard("{Enter} ");
