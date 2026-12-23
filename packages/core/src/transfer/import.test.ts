@@ -726,6 +726,44 @@ describe("importRows", () => {
     expect(createdQuote.fields.Discount).toBe(0);
   });
 
+  it("imports a price book without its ranges", async () => {
+    const metadata = await records.getModule("Price_Books");
+    const upload: Upload = {
+      id: "u-books",
+      userId: ctx.userId,
+      module: "Price_Books",
+      fileName: "books.csv",
+      charset: "UTF-8",
+      headers: ["Price Book Name", "Active", "Pricing Model"],
+      rows: [["Imported book", "true", "Flat"]],
+      at: 0,
+    };
+    const settings: ImportSettings = {
+      mode: "add",
+      ignoreEmptyOnUpdate: false,
+      mapping: [
+        { column: 0, field: "Price_Book_Name" },
+        { column: 1, field: "Active" },
+        { column: 2, field: "Pricing_Model" },
+      ],
+      defaults: [],
+    };
+    const job: ImportJob = {
+      id: "j-books",
+      module: "Price_Books",
+      fileName: "books.csv",
+      createdBy: { id: ctx.userId, name: "Example User" },
+      createdAt: "2026-01-01T00:00:00.000Z",
+      status: "completed",
+      counts: { created: 0, updated: 0, skipped: 0, errors: 0 },
+      undoable: false,
+      rows: [],
+    };
+    const matchField = validateMapping(metadata, "Price_Books", upload, settings);
+    await importRows(ctx, records, deps, upload, settings, metadata, matchField, job);
+    expect(job.counts).toEqual({ created: 1, updated: 0, skipped: 0, errors: 0 });
+  });
+
   it("updates a Product by matching Product_Name", async () => {
     const metadata = await records.getModule("Products");
     const productUpload: Upload = {

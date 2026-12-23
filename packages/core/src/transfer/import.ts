@@ -665,11 +665,14 @@ export async function importRows(
           } else throw error;
         }
       }
-      const allowEmptyLines = ["Quotes", "Sales_Orders", "Purchase_Orders", "Invoices"].includes(
-        upload.module,
-      )
-        ? true
-        : undefined;
+      // A file cannot carry the rows of a document or a price book.
+      const allowEmptyLines = [
+        "Quotes",
+        "Sales_Orders",
+        "Purchase_Orders",
+        "Invoices",
+        "Price_Books",
+      ].includes(upload.module);
       const options =
         settings.expectedRevision === undefined &&
         !sourceTimes.createdTime &&
