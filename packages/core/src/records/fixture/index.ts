@@ -38,6 +38,18 @@ import {
   selectActivitySummary,
   validateActivityFilter,
 } from "../activities";
+import {
+  APPOINTMENTS,
+  appointmentStatus,
+  type BookingCalendar,
+  type BookingPreferences,
+  bookingSlots,
+  checkedBookingPreferences,
+  DEFAULT_BOOKING_CALENDAR,
+  DEFAULT_BOOKING_PREFERENCES,
+  memberIdsOf,
+  SERVICES,
+} from "../booking";
 import { validateCampaignFilter } from "../campaigns";
 import { isCommentList } from "../comments";
 import type {
@@ -117,6 +129,7 @@ import type {
   RecordWriteEvent,
   RecordWriteObserver,
 } from "../write-observer";
+import { assertMemberFree, memberAppointments } from "./appointments/rules";
 import {
   attachmentParent,
   attachmentUltimateParent,
@@ -124,6 +137,7 @@ import {
   removeAttachmentIds,
 } from "./attachments/hooks";
 import { assignAddedAutoNumbers, assignAutoNumber } from "./auto-number";
+import { referenceId } from "./campaigns/hooks";
 import { mergeComments } from "./comment-rules";
 import { leadConvertMapping } from "./convert-mapping";
 import { transferLeadRelations } from "./convert-related";
@@ -156,7 +170,7 @@ import {
   recordSource,
 } from "./metadata-projection";
 import { notesParentModules } from "./notes/metadata";
-import { openRecordStore, readyStore } from "./open-store";
+import { openRecordStore, readyStore, storedBookingCalendar } from "./open-store";
 import {
   DEFAULT_LIST_SORT,
   listSearchMatcher,
@@ -375,6 +389,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   listRoleIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
   userNames?: () => Promise<ReadonlyMap<string, string>>;
+  /** Opening hours and absences; defaults to the installed application's, then to plain ones. */
+  bookingCalendar?: (from: Date) => Promise<BookingCalendar>;
   /** Approval lock and submission observer (ADR 0018 §5). Omitted for system writes. */
   writeObserver?: RecordWriteObserver;
 }
@@ -472,6 +488,17 @@ function effectiveBundle(
   return result;
 }
 
+const UNIQUE_NAMES: Readonly<Record<string, { field: string; message: ErrorText }>> = {
+  Products: {
+    field: "Product_Name",
+    message: errorText("duplicateProductName", "A product with this name already exists."),
+  },
+  [SERVICES]: {
+    field: "Service_Name",
+    message: errorText("duplicateServiceName", "A service with this name already exists."),
+  },
+};
+
 const TAX_FIELDS: ReadonlySet<string> = new Set(["Tax", "Header_Tax"]);
 const taxedBundles = new WeakMap<readonly TaxDefinition[], Map<ModuleMetadata, EffectiveBundle>>();
 
@@ -543,6 +570,10 @@ export type FixtureRecordService = RecordService &
       | "priceBooksOf"
       | "listTaxes"
       | "saveTaxes"
+      | "bookingSettings"
+      | "saveBookingPreferences"
+      | "bookingTimes"
+      | "pendingAppointments"
       | "atomically"
       | "createView"
       | "updateView"
@@ -581,6 +612,10 @@ const FIXTURE_SERVICE_SHAPE = {
   priceBooksOf: "call",
   listTaxes: "call",
   saveTaxes: "call",
+  bookingSettings: "call",
+  saveBookingPreferences: "call",
+  bookingTimes: "call",
+  pendingAppointments: "call",
   merge: "call",
   findDuplicateGroups: "call",
   deduplicate: "call",
@@ -738,6 +773,8 @@ export function createFixtureRecordService(
       effectiveBundle(moduleBundle(module), schema, ctx.orgId, module),
       state.taxes.get("list"),
     );
+  const bookingPreferences = () => state.booking.get("preferences") ?? DEFAULT_BOOKING_PREFERENCES;
+  const readSettings = () => ({ preferences: bookingPreferences(), timeZone });
   const kanbanViews = createFixtureKanbanViews(ctx, bundleFor, state);
   let transactionOriginal: Map<string, FixtureModuleStore> | undefined;
   let hookCopies = new Set<string>();
@@ -856,6 +893,26 @@ export function createFixtureRecordService(
   const assertModuleView = (acc: RecordAccessChecker | undefined, module: string) => {
     if (acc && !acc.canView(module)) throw new ForbiddenError(undefined, "permission_denied");
   };
+  /** The records this user has appointments with, while the organization shares those. */
+  let shared: { appointments: unknown; ids: ReadonlySet<string> } | undefined;
+  const sharedByAppointment = (module: string, id: string) => {
+    if (!bookingPreferences().shareRelatedRecord) return false;
+    const appointments = moduleStore(APPOINTMENTS).records;
+    if (shared?.appointments !== appointments)
+      shared = {
+        appointments,
+        ids: new Set(
+          [...appointments.values()].flatMap(({ fields }) => {
+            if (fields.Owner !== ctx.userId || fields.Status === "Cancelled") return [];
+            return [fields.Appointment_For, fields.Contact_Name].flatMap((value) => {
+              const ref = attachmentParent(value);
+              return ref ? [`${ref.module}:${ref.id}`] : [];
+            });
+          }),
+        ),
+      };
+    return shared.ids.has(`${module}:${id}`);
+  };
   let checkerPromise: Promise<RecordAccessChecker | undefined> | undefined;
   /** The loaded checker, for the synchronous read projection. */
   let reader: RecordAccessChecker | undefined;
@@ -892,7 +949,7 @@ export function createFixtureRecordService(
     // One snapshot per service instance (one request); undefined = system actor.
     (checkerPromise ??= options?.access
       ? options.access().then((snapshot) => {
-          reader = createRecordAccessChecker(snapshot, childLevel);
+          reader = createRecordAccessChecker(snapshot, childLevel, sharedByAppointment);
           return reader;
         })
       : Promise.resolve(undefined));
@@ -1018,10 +1075,11 @@ export function createFixtureRecordService(
             },
           }
         : publicRecord;
+    const computed = bundle.readRecord?.(activeRecord, now, readSettings()) ?? activeRecord;
     const resolved = resolveRecordReferences(
       bundle.metadata.fields.some((field) => field.apiName === "Tag")
-        ? projectTags(moduleStore(module), bundle.readRecord?.(activeRecord, now) ?? activeRecord)
-        : (bundle.readRecord?.(activeRecord, now) ?? activeRecord),
+        ? projectTags(moduleStore(module), computed)
+        : computed,
       bundle.metadata.fields,
       referenceModules,
     );
@@ -1114,6 +1172,8 @@ export function createFixtureRecordService(
     const chosen = bundleFor(module).added.filter(
       (field) => field.dataType === "ownerlookup" && input[field.apiName] != null,
     );
+    if (module === SERVICES && input.Members != null)
+      chosen.push(...bundleFor(module).metadata.fields.filter((f) => f.apiName === "Members"));
     if (!Object.hasOwn(input, "Owner") && !chosen.length) return;
     const members = options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds];
     const refuse = (name: string) =>
@@ -1126,16 +1186,65 @@ export function createFixtureRecordService(
     )
       throw refuse("Owner");
     for (const { apiName } of chosen)
-      if (!members.includes(String(input[apiName]))) throw refuse(apiName);
+      if (![input[apiName]].flat().every((id) => members.includes(String(id))))
+        throw refuse(apiName);
   };
   const assertModuleWritable = (module: string) => {
     if (bundleFor(module).readOnly) throw new ForbiddenError("This module is read-only.");
+  };
+  let bookingCalendar = DEFAULT_BOOKING_CALENDAR;
+  let bookingMembers: ReadonlySet<string> | undefined;
+  const readBookingCalendar = async (from: Date) =>
+    (await (options?.bookingCalendar?.(from) ?? storedBookingCalendar(ctx, from))) ??
+    DEFAULT_BOOKING_CALENDAR;
+  /** Reads the calendar that the synchronous rules of these modules check a write against. */
+  const loadBooking = async (
+    module: string,
+    input: RecordInput = {},
+    ids: readonly string[] = [],
+  ) => {
+    if (module !== SERVICES && module !== APPOINTMENTS) return;
+    const starts = [
+      input.Appointment_Start_Time,
+      ...ids.map((id) => moduleStore(module).records.get(id)?.fields.Appointment_Start_Time),
+    ].flatMap((value) => {
+      const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
+      return Number.isFinite(at) ? [at] : [];
+    });
+    bookingCalendar = await readBookingCalendar(new Date(Math.min(clock().getTime(), ...starts)));
+    if (options?.listMemberIds) bookingMembers = new Set(await options.listMemberIds());
+  };
+  /** Completing, moving and cancelling an appointment are permissions of their own. */
+  const assertAppointmentAction = (
+    module: string,
+    input: RecordInput,
+    stored: Readonly<Record<string, FieldValue>>,
+    acc: RecordAccessChecker | undefined,
+  ) => {
+    if (module !== APPOINTMENTS || !acc) return;
+    const { Appointment_Start_Time: start, Status: status } = input;
+    const shown = appointmentStatus(stored, clock(), bookingPreferences());
+    const refused =
+      (start !== undefined &&
+        !sameValue(start, stored.Appointment_Start_Time) &&
+        !acc.appointment("reschedule")) ||
+      (status === "Cancelled" && shown !== status && !acc.appointment("cancel")) ||
+      (status === "Completed" && shown !== status && !acc.appointment("complete"));
+    if (refused) throw new ForbiddenError(undefined, "permission_denied");
   };
   const hookContext: FixtureHookContext = {
     moduleStore: hookModuleStore,
     registeredModules: Object.keys(fixtureModules),
     timeZone,
     taxes: taxList,
+    booking: () => ({
+      records: (module) => moduleStore(module).records,
+      now: clock(),
+      imported: options?.layoutRules === false,
+      preferences: bookingPreferences(),
+      calendar: bookingCalendar,
+      isMember: (userId) => !bookingMembers || bookingMembers.has(userId),
+    }),
     priceBookProducts: (bookId) => linkedIds(state.links, "Price_Books", bookId, "Products"),
   };
   const observer = options?.writeObserver;
@@ -1168,6 +1277,7 @@ export function createFixtureRecordService(
     currencies: state.currencies,
     links: state.links,
     taxes: state.taxes,
+    booking: state.booking,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
@@ -1353,22 +1463,27 @@ export function createFixtureRecordService(
   /** New work belongs to the contact, account or deal, never to the closed lead. */
   /**
    * Product Name is unique in the reference metadata (A7-6): a new or renamed product may not take
-   * another product's name. Names already shared before this rule stay editable.
+   * another product's name, and services are chosen by name too. Names already shared before this
+   * rule stay editable.
    */
-  const assertUniqueProductName = (module: string, id: string | undefined, input: RecordInput) => {
-    if (module !== "Products" || typeof input.Product_Name !== "string") return;
-    const key = foldCase(input.Product_Name.trim());
-    const records = moduleStore("Products").records;
-    const current = id === undefined ? undefined : records.get(id)?.fields.Product_Name;
-    if (typeof current === "string" && foldCase(current.trim()) === key) return;
+  const assertUniqueName = (
+    module: string,
+    id: string | undefined,
+    input: RecordInput,
+    /** A restored record competes for the name it already has. */
+    restored = false,
+  ) => {
+    const unique = UNIQUE_NAMES[module];
+    const wanted = unique && input[unique.field];
+    if (!unique || typeof wanted !== "string") return;
+    const key = foldCase(wanted.trim());
+    const records = moduleStore(module).records;
+    const current = id === undefined ? undefined : records.get(id)?.fields[unique.field];
+    if (!restored && typeof current === "string" && foldCase(current.trim()) === key) return;
     for (const [otherId, record] of records) {
-      const name = record.fields.Product_Name;
+      const name = record.fields[unique.field];
       if (otherId !== id && typeof name === "string" && foldCase(name.trim()) === key)
-        throw new ValidationError({
-          Product_Name: [
-            errorText("duplicateProductName", "A product with this name already exists."),
-          ],
-        });
+        throw new ValidationError({ [unique.field]: [unique.message] });
     }
   };
   /** An account may not be its own parent, directly or through its own child accounts. */
@@ -1410,14 +1525,18 @@ export function createFixtureRecordService(
     if (!activityParentModules.has(module)) return result;
     for (const [activityModule, rule] of Object.entries(activityRules)) {
       if (!Object.hasOwn(fixtureModules, activityModule)) continue;
+      const { readRecord } = bundleFor(activityModule);
       for (const record of moduleStore(activityModule).records.values()) {
-        for (const id of activityParentIds(module, record)) {
+        const ids = activityParentIds(module, record);
+        if (!ids.length) continue;
+        const computed = readRecord?.(record, now, readSettings()) ?? record;
+        for (const id of ids) {
           const items = result.get(id) ?? [];
           items.push({
             kind: rule.kind,
             activityId: record.id,
             date: activityDate(activityModule, record),
-            state: activityState(activityModule, record, now, timeZone),
+            state: activityState(activityModule, computed, now, timeZone),
           });
           result.set(id, items);
         }
@@ -1490,6 +1609,7 @@ export function createFixtureRecordService(
     state.modules,
     state.history,
     state.currencies,
+    state.booking,
     bundleFor(module).metadata,
   ];
   const scanOnce = (
@@ -1553,7 +1673,7 @@ export function createFixtureRecordService(
         relatedModules: [
           ...((notesParentModules as readonly string[]).includes(module) ? ["Notes"] : []),
           ...(ATTACHMENT_PARENT_MODULES.includes(module) ? ["Attachments"] : []),
-          ...(activityParentModules.has(module) ? ["Tasks", "Events", "Calls"] : []),
+          ...(activityParentModules.has(module) ? Object.keys(activityRules) : []),
         ],
       });
     const systemFilters =
@@ -1923,6 +2043,9 @@ export function createFixtureRecordService(
       validateReferences(module, record.fields);
       assertNoteParentVisible(module, record.fields);
       if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
+      if (module === APPOINTMENTS && record.fields.Status !== "Cancelled")
+        assertMemberFree(record, moduleStore(module).records);
+      if (module === SERVICES) assertUniqueName(module, record.id, record.fields, true);
     },
   });
   const writeBatch = (
@@ -1984,6 +2107,7 @@ export function createFixtureRecordService(
   ) => {
     const unique = [...new Set(ids)];
     await assertUnlocked(module, unique, "update");
+    await loadBooking(module, input, unique);
     await writeBatch(module, ids, input, mechanism);
   };
 
@@ -2095,6 +2219,7 @@ export function createFixtureRecordService(
     await validateUsers(module, normalized);
     // The same field-level check as an update of the master: unwritable fields keep its value.
     mergeAccess?.assertWrite(module, normalized, recordFor(module, input.masterId).fields);
+    await loadBooking(module, normalized, group);
     // The approval lock covers the master (edited) and the duplicates (deleted) (MEP-1518).
     await assertUnlocked(module, [input.masterId], "update");
     await assertUnlocked(module, ids, "delete");
@@ -2754,6 +2879,65 @@ export function createFixtureRecordService(
         return copy(next);
       });
     },
+    async bookingSettings() {
+      assertWebformCanRead();
+      const { timeZone, hours, holidays, businessAddress } = await readBookingCalendar(clock());
+      return copy({
+        preferences: bookingPreferences(),
+        timeZone,
+        hours,
+        holidays,
+        businessAddress,
+      });
+    },
+    async saveBookingPreferences(input) {
+      assertWebformCanMutate();
+      const acc = await accessFor();
+      if (acc ? !acc.admin("moduleCustomization") : ctx.role !== "admin" && !options?.system)
+        throw new ForbiddenError(undefined, "permission_denied");
+      const next: BookingPreferences = checkedBookingPreferences(input);
+      return state.transact(() => {
+        state.booking = new Map([["preferences", next]]);
+        return copy(next);
+      });
+    },
+    async bookingTimes(serviceId, { from, to, exceptId }) {
+      assertWebformCanRead();
+      const range = { start: Date.parse(from), end: Date.parse(to) };
+      if (!(range.end > range.start && range.end - range.start <= 31 * 86_400_000))
+        throw new ValidationError({ from: ["Choose a range of at most 31 days."] });
+      assertModuleView(await accessFor(), SERVICES);
+      const service = recordFor(SERVICES, serviceId).fields;
+      await assertRecordLevel(SERVICES, [serviceId], "read");
+      const calendar = await readBookingCalendar(new Date(range.start));
+      const members = options?.listMemberIds && (await options.listMemberIds());
+      const appointments = moduleStore(APPOINTMENTS).records;
+      return bookingSlots(
+        {
+          ...service,
+          Members: memberIdsOf(service.Members).filter((id) => !members || members.includes(id)),
+        },
+        range,
+        calendar,
+        (memberId) => memberAppointments(appointments, memberId, exceptId),
+      );
+    },
+    async pendingAppointments(serviceId, from) {
+      assertWebformCanRead();
+      const start = Date.parse(from);
+      if (!Number.isFinite(start)) throw new ValidationError({ from: ["Enter a valid time."] });
+      assertModuleView(await accessFor(), SERVICES);
+      recordFor(SERVICES, serviceId);
+      await assertRecordLevel(SERVICES, [serviceId], "edit");
+      return [...moduleStore(APPOINTMENTS).records.values()]
+        .filter(
+          ({ fields }) =>
+            referenceId(fields.Service_Name) === serviceId &&
+            Date.parse(String(fields.Appointment_Start_Time)) >= start &&
+            appointmentStatus(fields, clock(), bookingPreferences()) === "Scheduled",
+        )
+        .map(({ id }) => id);
+    },
     portalSelect,
     attachmentLifecycle: {
       ...attachmentLifecycle,
@@ -3013,7 +3197,7 @@ export function createFixtureRecordService(
             if (!target || field.dataType !== "lookup") return searchableText(value);
             return searchableText(target.getRecord(id)?.fields[target.displayNameField]);
           },
-          readRecord && ((record) => readRecord(record, now)),
+          readRecord && ((record) => readRecord(record, now, readSettings())),
         );
         const rows = sortRecords(
           await matching(module, { viewId: "", filters: query.filters }, false, now, found),
@@ -3365,10 +3549,14 @@ export function createFixtureRecordService(
       if (source !== undefined) await assertRecordLevel(module, [source], "read");
       const restored =
         source === undefined ? undefined : restoreRefs(module, safe, source, "clone");
+      const { Owner: chosen, ...withoutOwner } = restored?.input ?? safe;
+      // A form without a chosen member leaves the choice to the booking rules.
+      const given =
+        module === APPOINTMENTS && chosen === null ? withoutOwner : (restored?.input ?? safe);
       const normalized = dropIgnored(
         bundle,
         normalizeInput(
-          withDefaults(restored?.input ?? safe, bundle.metadata.fields, clock(), timeZone),
+          withDefaults(given, bundle.metadata.fields, clock(), timeZone),
           stringFields,
           bundle.metadata.fields,
         ),
@@ -3380,10 +3568,11 @@ export function createFixtureRecordService(
         bundle.managedFields,
       );
       validateValueRules(normalized, bundle.metadata.fields);
-      assertUniqueProductName(module, undefined, normalized);
+      assertUniqueName(module, undefined, normalized);
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
+      await loadBooking(module, normalized);
       const writer = await accessFor();
       writer?.assertWrite(module, normalized);
       let replayed = false;
@@ -3446,12 +3635,14 @@ export function createFixtureRecordService(
       );
       validateValueRules(normalized, bundle.metadata.fields, recordFor(module, id).fields);
       assertNoParentLoop(module, id, normalized);
-      assertUniqueProductName(module, id, normalized);
+      assertUniqueName(module, id, normalized);
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
+      await loadBooking(module, normalized, [id]);
       const writer = await accessFor();
       writer?.assertWrite(module, normalized, recordFor(module, id).fields);
+      assertAppointmentAction(module, normalized, recordFor(module, id).fields, writer);
       await assertUnlocked(module, [id], "update");
       let previous: RecordData | undefined;
       const updatedRecord = await observedAtomic(

@@ -30,7 +30,7 @@ const seedModules = notesParentModules.filter(
 );
 
 describe("Notes metadata and seed", () => {
-  it("supports all seventeen note parents", () => {
+  it("supports every note parents", () => {
     expect(notesParentModules).toEqual([
       "Leads",
       "Contacts",
@@ -45,6 +45,8 @@ describe("Notes metadata and seed", () => {
       "Invoices",
       "Vendors",
       "Price_Books",
+      "Services__s",
+      "Appointments__s",
       "Tasks",
       "Events",
       "Calls",

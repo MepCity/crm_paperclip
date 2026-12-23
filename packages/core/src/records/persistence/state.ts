@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { RecordStoreChanges, RecordStoreEntry, StoredRecordEntry } from "@crm/db/record-store";
 import type { StoredCustomization } from "../../customization/memory";
+import type { BookingPreferences } from "../booking";
 import type { RecordData } from "../contract";
 import type { StoredCurrency } from "../currencies";
 import type { CustomView } from "../fixture/custom-views";
@@ -90,6 +91,7 @@ function changedCollections(
     currencies,
     links,
     taxes,
+    booking,
     events,
     ...unknown
   } = after;
@@ -110,6 +112,7 @@ function changedCollections(
   add("currency", "", before?.currencies ?? NONE, currencies);
   add("link", "", before?.links ?? NONE, links);
   add("tax", "", before?.taxes ?? NONE, taxes);
+  add("booking", "", before?.booking ?? NONE, booking);
   add("event", "", before?.events ?? NONE, events);
   if (before?.sequence !== sequence)
     add(
@@ -197,11 +200,13 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     currencies: new Map(),
     links: new Map(),
     taxes: new Map(),
+    booking: new Map(),
     events: new Map(),
   };
   const customization = new Map<string, StoredCustomization>();
   const views = new Map<string, CustomView>();
   const taxes = new Map<string, readonly TaxDefinition[]>();
+  const booking = new Map<string, BookingPreferences>();
   const currencies = new Map<string, StoredCurrency>();
   for (const { kind, module, key, data } of entries) {
     const value = decodeValue(data);
@@ -213,6 +218,7 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "currency") currencies.set(key, value as StoredCurrency);
     else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
+    else if (kind === "booking") booking.set(key, value as BookingPreferences);
     else if (kind === "event") state.events.set(key, value as never);
     else if (kind === "sequence") state.sequence = value as number;
     else {
@@ -234,5 +240,5 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
       }
     }
   }
-  return { ...state, customization, views, currencies, taxes };
+  return { ...state, customization, views, currencies, taxes, booking };
 }

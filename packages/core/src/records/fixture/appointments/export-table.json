@@ -1,0 +1,796 @@
+{
+  "fields": [
+    {
+      "apiName": "Owner",
+      "label": "Member",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Appointment_Name",
+      "label": "Appointment Name",
+      "dataType": "text",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Appointment_For",
+      "label": "Appointment For",
+      "dataType": "lookup",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120,
+      "lookup": {
+        "module": "Contacts",
+        "modules": ["Contacts", "Leads", "Accounts", "Vendors"]
+      }
+    },
+    {
+      "apiName": "Contact_Name",
+      "label": "Contact Name",
+      "dataType": "lookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120,
+      "lookup": {
+        "module": "Contacts"
+      }
+    },
+    {
+      "apiName": "Service_Name",
+      "label": "Service Name",
+      "dataType": "lookup",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120,
+      "lookup": {
+        "module": "Services__s"
+      }
+    },
+    {
+      "apiName": "Appointment_Start_Time",
+      "label": "Start Time",
+      "dataType": "datetime",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Appointment_End_Time",
+      "label": "End Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Duration",
+      "label": "Duration (Minutes)",
+      "dataType": "integer",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 4
+    },
+    {
+      "apiName": "Location",
+      "label": "Location",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Address",
+      "label": "Address",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "Remind_At",
+      "label": "Reminder",
+      "dataType": "multireminder",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 100,
+      "acceptsJsonArray": true
+    },
+    {
+      "apiName": "Additional_Information",
+      "label": "Additional Information",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 32000
+    },
+    {
+      "apiName": "Status",
+      "label": "Status",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Completed_Time",
+      "label": "Completed Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Job_Sheet",
+      "label": "Job Sheet",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 32000
+    },
+    {
+      "apiName": "Rescheduled_Count",
+      "label": "Rescheduled Count",
+      "dataType": "integer",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 2
+    },
+    {
+      "apiName": "Reschedule_Reason",
+      "label": "Reschedule Reason",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Reschedule_Note",
+      "label": "Reschedule Note",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "Reschedule_History",
+      "label": "Reschedule History",
+      "dataType": "text",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "acceptsJsonArray": true
+    },
+    {
+      "apiName": "Cancelled_Time",
+      "label": "Cancelled Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Cancellation_Reason",
+      "label": "Cancellation Reason",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Cancellation_Note",
+      "label": "Cancellation Note",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "Created_By",
+      "label": "Created By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_By",
+      "label": "Modified By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Created_Time",
+      "label": "Created Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_Time",
+      "label": "Modified Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Tag",
+      "label": "Tag",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "id",
+      "label": "Record Id",
+      "dataType": "bigint",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 18
+    },
+    {
+      "apiName": "Locked__s",
+      "label": "Locked",
+      "dataType": "boolean",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 5
+    },
+    {
+      "apiName": "Last_Activity_Time",
+      "label": "Last Activity Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    }
+  ],
+  "layout": [
+    {
+      "label": "Appointment Information",
+      "columnCount": 2,
+      "columns": [
+        [
+          "Owner",
+          "Appointment_For",
+          "Service_Name",
+          "Appointment_End_Time",
+          "Location",
+          "Remind_At",
+          "Created_By",
+          "Created_Time",
+          "id"
+        ],
+        [
+          "Appointment_Name",
+          "Contact_Name",
+          "Appointment_Start_Time",
+          "Duration",
+          "Status",
+          "Modified_By",
+          "Modified_Time",
+          "Tag",
+          "Last_Activity_Time"
+        ]
+      ],
+      "fields": [
+        "Owner",
+        "Appointment_For",
+        "Service_Name",
+        "Appointment_End_Time",
+        "Location",
+        "Remind_At",
+        "Created_By",
+        "Created_Time",
+        "id",
+        "Appointment_Name",
+        "Contact_Name",
+        "Appointment_Start_Time",
+        "Duration",
+        "Status",
+        "Modified_By",
+        "Modified_Time",
+        "Tag",
+        "Last_Activity_Time"
+      ]
+    },
+    {
+      "label": "Address and Notes",
+      "columnCount": 1,
+      "columns": [["Address", "Additional_Information"]],
+      "fields": ["Address", "Additional_Information"]
+    },
+    {
+      "label": "Changes",
+      "columnCount": 2,
+      "columns": [
+        ["Rescheduled_Count", "Reschedule_Reason", "Reschedule_Note", "Completed_Time"],
+        ["Cancelled_Time", "Cancellation_Reason", "Cancellation_Note"]
+      ],
+      "fields": [
+        "Rescheduled_Count",
+        "Reschedule_Reason",
+        "Reschedule_Note",
+        "Completed_Time",
+        "Cancelled_Time",
+        "Cancellation_Reason",
+        "Cancellation_Note"
+      ]
+    },
+    {
+      "label": "Job Sheet",
+      "columnCount": 1,
+      "columns": [["Job_Sheet"]],
+      "fields": ["Job_Sheet"]
+    }
+  ],
+  "picklists": {
+    "Location": [
+      {
+        "displayValue": "Business Address",
+        "storedValue": "Business Address"
+      },
+      {
+        "displayValue": "Client Address",
+        "storedValue": "Client Address"
+      }
+    ],
+    "Status": [
+      {
+        "displayValue": "Scheduled",
+        "storedValue": "Scheduled"
+      },
+      {
+        "displayValue": "Overdue",
+        "storedValue": "Overdue"
+      },
+      {
+        "displayValue": "Completed",
+        "storedValue": "Completed"
+      },
+      {
+        "displayValue": "Cancelled",
+        "storedValue": "Cancelled"
+      }
+    ],
+    "Reschedule_Reason": [
+      {
+        "displayValue": "By Customer",
+        "storedValue": "By Customer"
+      },
+      {
+        "displayValue": "By Team",
+        "storedValue": "By Team"
+      }
+    ],
+    "Cancellation_Reason": [
+      {
+        "displayValue": "By Customer",
+        "storedValue": "By Customer"
+      },
+      {
+        "displayValue": "By Team",
+        "storedValue": "By Team"
+      }
+    ]
+  },
+  "views": [
+    {
+      "id": "all-appointments",
+      "name": "All Appointments",
+      "systemDefined": true,
+      "isDefault": true,
+      "columns": [
+        "Appointment_Name",
+        "Appointment_For",
+        "Service_Name",
+        "Appointment_Start_Time",
+        "Status",
+        "Owner"
+      ],
+      "criteria": null,
+      "sort": null
+    },
+    {
+      "id": "my-appointments",
+      "name": "My Appointments",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": [
+        "Appointment_Name",
+        "Appointment_For",
+        "Service_Name",
+        "Appointment_Start_Time",
+        "Status",
+        "Owner"
+      ],
+      "criteria": {
+        "field": "Owner",
+        "comparator": "equal",
+        "value": {
+          "token": "CURRENTUSER"
+        }
+      },
+      "sort": null
+    },
+    {
+      "id": "scheduled-appointments",
+      "name": "Scheduled Appointments",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": [
+        "Appointment_Name",
+        "Appointment_For",
+        "Service_Name",
+        "Appointment_Start_Time",
+        "Status",
+        "Owner"
+      ],
+      "criteria": {
+        "field": "Status",
+        "comparator": "equal",
+        "value": "Scheduled"
+      },
+      "sort": null
+    },
+    {
+      "id": "overdue-appointments",
+      "name": "Overdue Appointments",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": [
+        "Appointment_Name",
+        "Appointment_For",
+        "Service_Name",
+        "Appointment_Start_Time",
+        "Status",
+        "Owner"
+      ],
+      "criteria": {
+        "field": "Status",
+        "comparator": "equal",
+        "value": "Overdue"
+      },
+      "sort": null
+    },
+    {
+      "id": "my-overdue-appointments",
+      "name": "My Overdue Appointments",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": [
+        "Appointment_Name",
+        "Appointment_For",
+        "Service_Name",
+        "Appointment_Start_Time",
+        "Status",
+        "Owner"
+      ],
+      "criteria": {
+        "groupOperator": "and",
+        "group": [
+          {
+            "field": "Status",
+            "comparator": "equal",
+            "value": "Overdue"
+          },
+          {
+            "field": "Owner",
+            "comparator": "equal",
+            "value": {
+              "token": "CURRENTUSER"
+            }
+          }
+        ]
+      },
+      "sort": null
+    },
+    {
+      "id": "completed-appointments",
+      "name": "Completed Appointments",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": [
+        "Appointment_Name",
+        "Appointment_For",
+        "Service_Name",
+        "Appointment_Start_Time",
+        "Status",
+        "Owner"
+      ],
+      "criteria": {
+        "field": "Status",
+        "comparator": "equal",
+        "value": "Completed"
+      },
+      "sort": null
+    },
+    {
+      "id": "cancelled-appointments",
+      "name": "Cancelled Appointments",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": [
+        "Appointment_Name",
+        "Appointment_For",
+        "Service_Name",
+        "Appointment_Start_Time",
+        "Status",
+        "Owner"
+      ],
+      "criteria": {
+        "field": "Status",
+        "comparator": "equal",
+        "value": "Cancelled"
+      },
+      "sort": null
+    },
+    {
+      "id": "all-locked-appointments",
+      "name": "All Locked Appointments",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": [
+        "Appointment_Name",
+        "Appointment_For",
+        "Service_Name",
+        "Appointment_Start_Time",
+        "Status",
+        "Owner"
+      ],
+      "criteria": {
+        "field": "Locked__s",
+        "comparator": "equal",
+        "value": true
+      },
+      "sort": null
+    }
+  ]
+}

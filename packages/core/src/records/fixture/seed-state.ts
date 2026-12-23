@@ -48,6 +48,7 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     links: new Map(),
     // No entry: the organisation follows the default rates until it saves its own.
     taxes: new Map(),
+    booking: new Map(),
     events: new Map(),
   };
   const seedContext: FixtureHookContext = {

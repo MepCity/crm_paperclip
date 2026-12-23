@@ -1,3 +1,4 @@
+import { ValidationError } from "../errors";
 import {
   addDays,
   DEFAULT_ORGANIZATION_TIME_ZONE,
@@ -64,6 +65,26 @@ export const DEFAULT_BOOKING_PREFERENCES: BookingPreferences = {
   useJobSheet: false,
 };
 
+export function checkedBookingPreferences(input: unknown): BookingPreferences {
+  const sent = (input ?? {}) as Record<string, unknown>;
+  const names = Object.keys(DEFAULT_BOOKING_PREFERENCES) as (keyof BookingPreferences)[];
+  const wrong = [
+    ...names.filter((name) => typeof sent[name] !== "boolean"),
+    ...Object.keys(sent).filter((name) => !(names as string[]).includes(name)),
+  ];
+  if (wrong.length)
+    throw new ValidationError(
+      Object.fromEntries(wrong.map((name) => [name, ["Choose on or off."]])),
+    );
+  const next = Object.fromEntries(names.map((name) => [name, sent[name]])) as unknown;
+  const preferences = next as BookingPreferences;
+  return {
+    ...preferences,
+    allowOutsideBusinessHours:
+      preferences.allowOutsideAvailability && preferences.allowOutsideBusinessHours,
+  };
+}
+
 export interface OpeningHours {
   weekStartsOn: number;
   /** Sunday 0 … Saturday 6. */
@@ -96,6 +117,21 @@ export const DEFAULT_BOOKING_CALENDAR: BookingCalendar = {
   unavailable: [],
   businessAddress: "",
 };
+
+export interface BookingSettings {
+  preferences: BookingPreferences;
+  timeZone: string;
+  hours: OpeningHours;
+  holidays: readonly string[];
+  businessAddress: string;
+}
+export interface BookingTimesQuery {
+  /** ISO instants `[from, to)`, at most 31 days. */
+  from: string;
+  to: string;
+  /** The appointment being moved, which does not stand in its own way. */
+  exceptId?: string;
+}
 
 type Fields = Readonly<Record<string, FieldValue>>;
 /** Instants `[start, end)` in epoch milliseconds. */
@@ -345,4 +381,28 @@ export function bookingSlots(
       if (memberIds.length) slots.push({ start: new Date(start).toISOString(), memberIds });
     }
   return slots;
+}
+
+export const CLOSURE_CHOICES = ["day", "tomorrow", "week", "month", "date"] as const;
+export type ClosureChoice = (typeof CLOSURE_CHOICES)[number];
+
+/** The moment a service opens again: midnight in the organization's zone after the last day. */
+export function closureEnd(
+  choice: ClosureChoice,
+  now: Date,
+  { timeZone, weekStartsOn }: { timeZone: string; weekStartsOn: number },
+  lastDay?: string,
+): string | null {
+  const today = zonedDay(now, timeZone);
+  let next: string;
+  if (choice === "day") next = addDays(today, 1);
+  else if (choice === "tomorrow") next = addDays(today, 2);
+  else if (choice === "week")
+    next = addDays(today, 7 - ((weekdayOf(today) - weekStartsOn + 7) % 7));
+  else if (choice === "month") {
+    const [year = 0, month = 0] = today.split("-").map(Number);
+    next = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+  } else if (lastDay && /^\d{4}-\d{2}-\d{2}$/.test(lastDay)) next = addDays(lastDay, 1);
+  else return null;
+  return new Date(startOfZonedDay(next, timeZone)).toISOString();
 }

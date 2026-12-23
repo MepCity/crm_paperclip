@@ -18,6 +18,8 @@ export const AUTOMATION_MODULES = [
   "Invoices",
   "Vendors",
   "Price_Books",
+  "Services__s",
+  "Appointments__s",
   "Campaigns",
   "Cases",
   "Solutions",

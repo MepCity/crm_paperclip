@@ -3,6 +3,7 @@ import {
   appointmentStatus,
   type BookingCalendar,
   bookingSlots,
+  closureEnd,
   DEFAULT_BOOKING_CALENDAR,
   DEFAULT_BOOKING_PREFERENCES,
   memberRefusal,
@@ -206,4 +207,24 @@ it("reads times written by hand and refuses anything else", () => {
     ["13:00", "24:00"],
   ]);
   expect(parseTimings("9-10")).toBeNull();
+});
+
+describe("closureEnd", () => {
+  const zone = { timeZone: "Europe/Istanbul", weekStartsOn: 1 };
+  // Wednesday 13 January 2027, 23:30 in Istanbul.
+  const now = new Date("2027-01-13T20:30:00Z");
+  it.each([
+    ["day", "2027-01-13T21:00:00.000Z"],
+    ["tomorrow", "2027-01-14T21:00:00.000Z"],
+    ["week", "2027-01-17T21:00:00.000Z"],
+    ["month", "2027-01-31T21:00:00.000Z"],
+  ] as const)("opens again after the %s", (choice, end) => {
+    expect(closureEnd(choice, now, zone)).toBe(end);
+  });
+  it("counts the last day in full, also across a clock change", () => {
+    const berlin = { timeZone: "Europe/Berlin", weekStartsOn: 0 };
+    expect(closureEnd("date", now, berlin, "2027-03-28")).toBe("2027-03-28T22:00:00.000Z");
+    expect(closureEnd("week", now, berlin)).toBe("2027-01-16T23:00:00.000Z");
+    expect(closureEnd("date", now, zone)).toBeNull();
+  });
 });

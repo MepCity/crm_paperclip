@@ -24,6 +24,7 @@ import type { FixtureStore } from "./store";
 const HOME_ONLY_MODULES: ReadonlySet<string> = new Set([
   "Products",
   "Price_Books",
+  "Services__s",
   "Quotes",
   "Sales_Orders",
   "Purchase_Orders",

@@ -1,0 +1,712 @@
+{
+  "fields": [
+    {
+      "apiName": "Record_Image",
+      "label": "Service Image",
+      "dataType": "profileimage",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 255
+    },
+    {
+      "apiName": "Owner",
+      "label": "Service Owner",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Service_Name",
+      "label": "Service Name",
+      "dataType": "text",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Duration",
+      "label": "Duration (Minutes)",
+      "dataType": "integer",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 4,
+      "defaultValue": 30
+    },
+    {
+      "apiName": "Location",
+      "label": "Location",
+      "dataType": "picklist",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 120,
+      "defaultValue": "Business Address"
+    },
+    {
+      "apiName": "Members",
+      "label": "Members",
+      "dataType": "ownerlookup",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "acceptsJsonArray": true
+    },
+    {
+      "apiName": "Availability_Type",
+      "label": "Available Days",
+      "dataType": "picklist",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120,
+      "defaultValue": "Every Business Day"
+    },
+    {
+      "apiName": "Available_From",
+      "label": "Available From",
+      "dataType": "date",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 20
+    },
+    {
+      "apiName": "Available_Till",
+      "label": "Available Till",
+      "dataType": "date",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 20
+    },
+    {
+      "apiName": "Available_Dates",
+      "label": "Available Dates",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "Available_Weekdays",
+      "label": "Available Weekdays",
+      "dataType": "multiselectpicklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 1000
+    },
+    {
+      "apiName": "Available_Timings",
+      "label": "Available Time",
+      "dataType": "picklist",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 120,
+      "defaultValue": "Same as Business Hours"
+    },
+    {
+      "apiName": "Custom_Timings",
+      "label": "Custom Time",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 100
+    },
+    {
+      "apiName": "Price",
+      "label": "Price",
+      "dataType": "currency",
+      "required": true,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": true,
+        "create": true
+      },
+      "maxLength": 16
+    },
+    {
+      "apiName": "Tax",
+      "label": "Tax",
+      "dataType": "multiselectpicklist",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 1000
+    },
+    {
+      "apiName": "Job_Sheet_Required",
+      "label": "Job Sheet Required",
+      "dataType": "boolean",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": true,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 5
+    },
+    {
+      "apiName": "Status",
+      "label": "Status",
+      "dataType": "picklist",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Unavailable_From",
+      "label": "Unavailable From",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Unavailable_Till",
+      "label": "Unavailable Until",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Not_In_Use_From",
+      "label": "Not in Use From",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Description",
+      "label": "Description",
+      "dataType": "textarea",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": true,
+        "quickCreate": false,
+        "create": true
+      },
+      "maxLength": 32000
+    },
+    {
+      "apiName": "Created_By",
+      "label": "Created By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_By",
+      "label": "Modified By",
+      "dataType": "ownerlookup",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Created_Time",
+      "label": "Created Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Modified_Time",
+      "label": "Modified Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    },
+    {
+      "apiName": "Tag",
+      "label": "Tag",
+      "dataType": "text",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 2000
+    },
+    {
+      "apiName": "id",
+      "label": "Record Id",
+      "dataType": "bigint",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 18
+    },
+    {
+      "apiName": "Locked__s",
+      "label": "Locked",
+      "dataType": "boolean",
+      "required": false,
+      "readOnly": true,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": false,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 5
+    },
+    {
+      "apiName": "Last_Activity_Time",
+      "label": "Last Activity Time",
+      "dataType": "datetime",
+      "required": false,
+      "readOnly": false,
+      "unique": false,
+      "massUpdate": false,
+      "views": {
+        "view": true,
+        "edit": false,
+        "quickCreate": false,
+        "create": false
+      },
+      "maxLength": 120
+    }
+  ],
+  "layout": [
+    {
+      "label": "Service Image",
+      "columnCount": 1,
+      "columns": [["Record_Image"]],
+      "fields": ["Record_Image"]
+    },
+    {
+      "label": "Service Information",
+      "columnCount": 2,
+      "columns": [
+        [
+          "Owner",
+          "Duration",
+          "Members",
+          "Status",
+          "Unavailable_From",
+          "Not_In_Use_From",
+          "Created_By",
+          "Created_Time",
+          "id"
+        ],
+        [
+          "Service_Name",
+          "Location",
+          "Job_Sheet_Required",
+          "Unavailable_Till",
+          "Modified_By",
+          "Modified_Time",
+          "Tag",
+          "Last_Activity_Time"
+        ]
+      ],
+      "fields": [
+        "Owner",
+        "Duration",
+        "Members",
+        "Status",
+        "Unavailable_From",
+        "Not_In_Use_From",
+        "Created_By",
+        "Created_Time",
+        "id",
+        "Service_Name",
+        "Location",
+        "Job_Sheet_Required",
+        "Unavailable_Till",
+        "Modified_By",
+        "Modified_Time",
+        "Tag",
+        "Last_Activity_Time"
+      ]
+    },
+    {
+      "label": "Availability",
+      "columnCount": 2,
+      "columns": [
+        ["Availability_Type", "Available_From", "Available_Dates", "Available_Weekdays"],
+        ["Available_Timings", "Available_Till", "Custom_Timings"]
+      ],
+      "fields": [
+        "Availability_Type",
+        "Available_From",
+        "Available_Dates",
+        "Available_Weekdays",
+        "Available_Timings",
+        "Available_Till",
+        "Custom_Timings"
+      ]
+    },
+    {
+      "label": "Price Information",
+      "columnCount": 2,
+      "columns": [["Price"], ["Tax"]],
+      "fields": ["Price", "Tax"]
+    },
+    {
+      "label": "Description Information",
+      "columnCount": 1,
+      "columns": [["Description"]],
+      "fields": ["Description"]
+    }
+  ],
+  "picklists": {
+    "Location": [
+      {
+        "displayValue": "Business Address",
+        "storedValue": "Business Address"
+      },
+      {
+        "displayValue": "Client Address",
+        "storedValue": "Client Address"
+      },
+      {
+        "displayValue": "Business and Client Address",
+        "storedValue": "Business and Client Address"
+      }
+    ],
+    "Availability_Type": [
+      {
+        "displayValue": "Every Business Day",
+        "storedValue": "Every Business Day"
+      },
+      {
+        "displayValue": "Specific Date Range",
+        "storedValue": "Specific Date Range"
+      },
+      {
+        "displayValue": "Specific Date(s)",
+        "storedValue": "Specific Date(s)"
+      },
+      {
+        "displayValue": "Specific Day(s)",
+        "storedValue": "Specific Day(s)"
+      }
+    ],
+    "Available_Weekdays": [
+      {
+        "displayValue": "Monday",
+        "storedValue": "Monday"
+      },
+      {
+        "displayValue": "Tuesday",
+        "storedValue": "Tuesday"
+      },
+      {
+        "displayValue": "Wednesday",
+        "storedValue": "Wednesday"
+      },
+      {
+        "displayValue": "Thursday",
+        "storedValue": "Thursday"
+      },
+      {
+        "displayValue": "Friday",
+        "storedValue": "Friday"
+      },
+      {
+        "displayValue": "Saturday",
+        "storedValue": "Saturday"
+      },
+      {
+        "displayValue": "Sunday",
+        "storedValue": "Sunday"
+      }
+    ],
+    "Available_Timings": [
+      {
+        "displayValue": "Same as Business Hours",
+        "storedValue": "Same as Business Hours"
+      },
+      {
+        "displayValue": "Custom Time",
+        "storedValue": "Custom Time"
+      }
+    ],
+    "Status": [
+      {
+        "displayValue": "Active",
+        "storedValue": "Active"
+      },
+      {
+        "displayValue": "Scheduled",
+        "storedValue": "Scheduled"
+      },
+      {
+        "displayValue": "Temporarily Unavailable",
+        "storedValue": "Temporarily Unavailable"
+      },
+      {
+        "displayValue": "Not in Use",
+        "storedValue": "Not in Use"
+      }
+    ]
+  },
+  "views": [
+    {
+      "id": "all-services",
+      "name": "All Services",
+      "systemDefined": true,
+      "isDefault": true,
+      "columns": ["Service_Name", "Duration", "Location", "Price", "Status", "Owner"],
+      "criteria": null,
+      "sort": null
+    },
+    {
+      "id": "active-services",
+      "name": "Active Services",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Service_Name", "Duration", "Location", "Price", "Status", "Owner"],
+      "criteria": {
+        "field": "Status",
+        "comparator": "equal",
+        "value": "Active"
+      },
+      "sort": null
+    },
+    {
+      "id": "services-not-in-use",
+      "name": "Services Not in Use",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Service_Name", "Duration", "Location", "Price", "Status", "Owner"],
+      "criteria": {
+        "field": "Status",
+        "comparator": "equal",
+        "value": "Not in Use"
+      },
+      "sort": null
+    },
+    {
+      "id": "my-services",
+      "name": "My Services",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Service_Name", "Duration", "Location", "Price", "Status", "Owner"],
+      "criteria": {
+        "field": "Owner",
+        "comparator": "equal",
+        "value": {
+          "token": "CURRENTUSER"
+        }
+      },
+      "sort": null
+    },
+    {
+      "id": "all-locked-services",
+      "name": "All Locked Services",
+      "systemDefined": true,
+      "isDefault": false,
+      "columns": ["Service_Name", "Duration", "Location", "Price", "Status", "Owner"],
+      "criteria": {
+        "field": "Locked__s",
+        "comparator": "equal",
+        "value": true
+      },
+      "sort": null
+    }
+  ]
+}
