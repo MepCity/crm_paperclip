@@ -32,6 +32,7 @@ export {
 export type * from "./custom-views";
 export { MAX_VIEW_CRITERIA, VIEW_ACCESS } from "./custom-views";
 export { fieldDefaultValue, NOW_DEFAULT, TODAY_DEFAULT } from "./field-defaults";
+export type { FieldDependency } from "./field-dependencies";
 export { campaignMemberStatuses } from "./fixture/campaign-members/picklists";
 export {
   compileFormula,

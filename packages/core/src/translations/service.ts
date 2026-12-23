@@ -356,7 +356,7 @@ export function readNameTranslations(
     if (!found.rows[0]) return null;
     const key = `${ctx.orgId} ${language}`;
     const known = lastRead.get(key);
-    if (known?.version === found.rows[0].version) return known.names;
+    if (known && known.version === found.rows[0].version) return known.names;
     const { rows } = await tx.execute(sql`SELECT l.xmin::text AS version, l.names ${row}`);
     if (!rows[0]) return null;
     const names = rows[0].names as StoredTranslations;

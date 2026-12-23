@@ -4,6 +4,7 @@ import { StageChangeSubmitError } from "@/components/records/detail/stage-bar";
 import {
   buildStageBarStages,
   mapStageChangeError,
+  moduleForDeal,
   stageChangeToRecordInput,
 } from "./deals-stage-utils";
 import { dealField, dealMetadata } from "./test-metadata";
@@ -98,4 +99,25 @@ test("maps unmapped service validation errors to general message", () => {
   expect((mapped as StageChangeSubmitError).generalMessage).toBe(
     "Choose an integer between 0 and 100.",
   );
+});
+
+test("a deal is offered the stages of its pipeline, and keeps the one it is in", () => {
+  const option = (value: string) => ({ displayValue: value, storedValue: value });
+  const module = {
+    ...dealMetadata([
+      dealField("Stage", {
+        dataType: "picklist",
+        picklist: ["New", "Talks", "Won"].map(option),
+      }),
+    ]),
+    fieldDependencies: [
+      { parent: "Pipeline", child: "Stage", values: { Renewals: ["Won", "Talks"] }, ordered: true },
+    ] as const,
+  };
+  const stages = (fields: Record<string, string>) =>
+    buildStageBarStages(moduleForDeal(module, { id: "1", fields })).map(({ value }) => value);
+  expect(stages({ Pipeline: "Renewals", Stage: "Talks" })).toEqual(["Won", "Talks"]);
+  expect(stages({ Pipeline: "Renewals", Stage: "New" })).toEqual(["New", "Won", "Talks"]);
+  // The pipeline of a closed deal may be gone: it opens again anywhere.
+  expect(stages({ Pipeline: "Gone", Stage: "Won" })).toEqual(["New", "Talks", "Won"]);
 });

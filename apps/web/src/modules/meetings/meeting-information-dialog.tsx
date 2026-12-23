@@ -30,6 +30,7 @@ import {
   dateTimePartsToIso,
   isoToDateTimeParts,
 } from "@/lib/records/datetime-parts";
+import { useDependentFields } from "@/lib/records/dependent-fields";
 import { buildMeetingsFormDefaults, meetingsFormRules } from "./meetings-form-rules";
 
 /** MF-01 – MF-11 in the reference order. */
@@ -134,6 +135,7 @@ export function MeetingInformationDialog({
     ];
   }, [expanded, windowFields, extraFields]);
 
+  const dependent = useDependentFields(metadata.data && adapter.adaptModule(metadata.data));
   function change(name: string, value: FieldValue) {
     const writes: Record<string, FieldValue> = {
       [name]: value,
@@ -149,11 +151,13 @@ export function MeetingInformationDialog({
         writes[apiName] = dateTimePartsToIso({ date: parts.date, time }, timeZone, dayOnly);
       });
     }
+    const cleared = dependent.cleared(values, writes);
+    Object.assign(writes, cleared.writes);
     setValues((previous) => ({ ...previous, ...writes }));
     setErrors((previous) => {
       const next = { ...previous };
       for (const key of Object.keys(writes)) delete next[key];
-      return next;
+      return { ...next, ...cleared.notes };
     });
   }
 
@@ -268,7 +272,7 @@ export function MeetingInformationDialog({
                         id={`meeting-information-${field.apiName}`}
                         hideLabel
                         variant="activity"
-                        field={adapter.adaptField(MODULE, field)}
+                        field={dependent.offered(adapter.adaptField(MODULE, field), values)}
                         value={values[field.apiName] ?? null}
                         onChange={(next) => change(field.apiName, next)}
                         errorMessage={errors[field.apiName]}

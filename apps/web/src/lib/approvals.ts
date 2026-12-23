@@ -37,3 +37,17 @@ export function getApprovals(): ApprovalService {
       }),
   });
 }
+
+const NOBODY = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * Throws for records that wait for a decision. Work the application does acts for nobody: an
+ * administrator's or approver's right to edit is not its own.
+ */
+export const assertUnlockedForRules = (
+  ctx: OrgContext,
+  module: string,
+  ids: readonly string[],
+  operation: "update" | "delete" = "update",
+) =>
+  getApprovals().assertEditable({ ...ctx, userId: NOBODY, role: "member" }, module, ids, operation);
