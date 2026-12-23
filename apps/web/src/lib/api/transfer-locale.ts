@@ -1,4 +1,5 @@
 import type { OrgContext, TransferLocale } from "@crm/core";
+import { defaultLanguage } from "@crm/core/default-language";
 import type { FieldDefinition } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { openModules } from "@crm/core/records/made";
@@ -136,13 +137,13 @@ export function createTransferLocale(language: UiLanguage): TransferLocale {
   };
 }
 
-/** Uses the signed-in user's saved interface language; English when it cannot be read. */
+/** Uses the signed-in user's saved interface language; the default one when it cannot be read. */
 export async function transferLocale(ctx: OrgContext): Promise<TransferLocale> {
-  let language: UiLanguage = "en";
+  let language: UiLanguage;
   try {
     language = resolveLanguage(await readSavedLanguage(ctx.userId));
   } catch {
-    language = "en";
+    language = defaultLanguage();
   }
   const locale = createTransferLocale(language);
   await openModules(ctx);

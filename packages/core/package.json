@@ -12,6 +12,7 @@
     "./access/catalogue": "./src/access/catalogue.ts",
     "./records/fixture/convert-mapping": "./src/records/fixture/convert-mapping.ts",
     "./records/fixture/metadata-projection": "./src/records/fixture/metadata-projection.ts",
+    "./default-language": "./src/default-language.ts",
     "./errors": "./src/errors.ts",
     "./forecasts": "./src/forecasts/index.ts",
     "./forecasts/model": "./src/forecasts/model.ts",

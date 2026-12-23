@@ -7,6 +7,10 @@
 - Tier: high
 - Decision owner: CTO, after Gemini Reviewer review
 - Scope: Phase 1 interface language infrastructure; no runtime changes
+- Amended 2026-12-23: Turkish is the default interface language. People without a saved preference
+  and signed-out pages use it, whatever the browser asks for; `CRM_DEFAULT_LANGUAGE=en` makes
+  English the default again. `users.ui_language` is null until somebody picks a language. English
+  remains the fallback for a missing message. Public web forms still follow the visitor's browser.
 
 ## Context and evidence boundary
 

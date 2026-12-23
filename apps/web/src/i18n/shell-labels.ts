@@ -5,7 +5,7 @@ import { english, type MessageKey } from "./catalogs";
 import { useUiTranslations } from "./client-provider";
 
 /** Explicit presentation map; IDs, routes and customized/unknown labels stay verbatim. */
-const keys: Record<string, keyof typeof english.shell> = {
+export const shellLabelKeys: Record<string, keyof typeof english.shell> = {
   home: "home",
   workqueue: "workqueue",
   reports: "reports",
@@ -31,6 +31,9 @@ const keys: Record<string, keyof typeof english.shell> = {
   "sales-orders": "sales-orders",
   "purchase-orders": "purchase-orders",
   vendors: "vendors",
+  services: "services",
+  appointments: "appointments",
+  forecasts: "forecasts",
   documents: "documents",
   visits: "visits",
   social: "social",
@@ -89,7 +92,7 @@ export function useShellLabel() {
   // Stable until the language changes, so it can sit in effect and memo dependencies.
   return useMemo(
     () => (id: string, label: string) => {
-      const key = keys[id];
+      const key = shellLabelKeys[id];
       return key && english.shell[key] === label ? t(`shell.${key}` as MessageKey) : label;
     },
     [t],
