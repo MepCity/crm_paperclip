@@ -2,6 +2,7 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { closeDb, createDb } from "@crm/db";
 import { pickFreePort } from "@crm/db/ports";
 import { registerSignalShutdown, stopApplicationChild } from "@crm/db/signal-shutdown";
 import {
@@ -11,6 +12,7 @@ import {
   type TestPostgres,
 } from "@crm/db/testing";
 import pg from "pg";
+import { seedDevAdmin } from "../packages/core/src/auth/seed-dev-admin";
 import { runCleanupSteps } from "./e2e-cleanup";
 import { acquireE2eLock, releaseE2eLock } from "./e2e-lock";
 import { timeE2eStage } from "./e2e-timing";
@@ -233,7 +235,16 @@ async function main(): Promise<number> {
       E2E_PORT: String(port),
     };
 
-    if (process.env.MEP_E2E_DEV_LOGIN !== "1") {
+    if (process.env.MEP_E2E_DEV_LOGIN === "1") {
+      // The development start never plants its admin in a database it was given. This one is
+      // thrown away after the run, so the runner may.
+      const db = createDb(database.url);
+      try {
+        await seedDevAdmin(db, { NODE_ENV: "development", APP_URL: env.APP_URL });
+      } finally {
+        await closeDb(db);
+      }
+    } else {
       console.log("e2e: building the production bundle");
       const buildCode = await timeE2eStage("next build", () => run("next", ["build"], env));
       if (interrupted) return interruptedExitCode;

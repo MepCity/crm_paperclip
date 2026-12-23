@@ -48,7 +48,7 @@
       "send": "Bağlantı gönder",
       "sent": "Bu e-posta bir hesaba aitse bağlantı yolda. Bir kez kullanılabilir ve 1 saat sonra geçersiz olur.",
       "devPrinted": "Yerel geliştirme: bağlantı postalanmaz, sunucu çıktısına yazılır.",
-      "noMail": "Bu CRM henüz e-posta gönderemiyor, bu yüzden size sıfırlama bağlantısı iletemeyiz. Yöneticinizden yardım isteyin.",
+      "noMail": "Bu CRM henüz e-posta gönderemiyor. Kuruluşunuzun bir yöneticisinden sıfırlama bağlantısı isteyin; yönetici bağlantıyı Ayarlar > Kullanıcılar sayfasında oluşturur.",
       "title": "Yeni parola seçin",
       "intro": "Tüm cihazlarınızdaki oturumlarınız kapatılacak.",
       "newPassword": "Yeni parola",
@@ -74,7 +74,9 @@
     "signUp": "Kaydol",
     "signIn": "Oturum aç",
     "sentTo": "Bu davet {email} adresine gönderildi.",
-    "join": "{organization} kuruluşuna katıl"
+    "join": "{organization} kuruluşuna katıl",
+    "askAgain": "Sizi davet eden kişiden yeni bir bağlantı isteyin.",
+    "openCrm": "CRM'i aç"
   },
   "orgs": {
     "title": "Kuruluş oluştur",

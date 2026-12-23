@@ -85,7 +85,7 @@ Conventions: primary keys are UUIDv7 (`uuidv7()` is native in PostgreSQL 18); ti
 - Its tables (`users`, `sessions`, `accounts`, `verifications`) live in our Drizzle schema and are migrated like every other table.
 - Organizations, memberships and permissions are our own tables and code. We do not use Better Auth's organization plugin, because the permission model has to become reference CRM's roles, profiles and sharing rules.
 - The rest of the code calls `@crm/core` (`getSession`, `requireUser`, `requireOrgContext`), never the library directly.
-- Not in the skeleton: email verification, password reset, invite-only sign-up, rate limiting, API keys. They need email delivery or belong to later phases. (Later: rate limiting and password reset exist. Reset links need a mail provider registered with `setPasswordResetMailer`; without one the page says so.)
+- Not in the skeleton: email verification, password reset, invite-only sign-up, rate limiting, API keys. They need email delivery or belong to later phases. (Later: rate limiting and password reset exist. Reset links need a mail provider registered with `setPasswordResetMailer`; without one the page says so, and an administrator can hand over a link: `docs/security/password-reset.md`.)
 
 ### 5. Designing for runtime extensibility
 

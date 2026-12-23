@@ -427,6 +427,11 @@
     "kioskWebhookOff": "Hiçbir şey gönderilmedi: önce bir yöneticinin iş akışı kurallarında webhook'lara izin vermesi gerekir.",
     "kioskWebhookStatus": "Sunucu {status} yanıtını verdi.",
     "kioskWebhookBlocked": "Webhook adresi iç ağda bulunuyor.",
-    "kioskWebhookSilent": "Webhook sunucusu zamanında yanıt vermedi."
+    "kioskWebhookSilent": "Webhook sunucusu zamanında yanıt vermedi.",
+    "passwordResetOwn": "Kendiniz için sıfırlama bağlantısı oluşturamazsınız.",
+    "passwordResetOwner": "Kuruluş sahibinin parolasını başka kimse sıfırlayamaz.",
+    "passwordResetHigher": "Bu kişinin yetkileri sizinkilerden fazla.",
+    "passwordResetElsewhere": "Bu hesap bu kuruluşun dışında da kullanıldığı için parolası buradan sıfırlanamaz.",
+    "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin."
   }
 }
