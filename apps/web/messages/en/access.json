@@ -115,7 +115,13 @@
     "createInvitation": "Create invitation",
     "copied": "Copied",
     "copyLink": "Copy link",
-    "linkOnce": "This link is shown only once. It will not be shown again after you close this dialog."
+    "linkOnce": "This link is shown only once. It will not be shown again after you close this dialog.",
+    "resetPassword": "Reset password",
+    "resetPasswordOf": "Reset password of {name}",
+    "resetIntro": "This creates a link with which {name} chooses a new password. It works once and expires after 1 hour. The current password stays valid until the link is used. An earlier link stops working.",
+    "createResetLink": "Create link",
+    "resetHandOver": "Give this link only to {name}, after making sure that the request really came from them. Whoever opens it can choose the password.",
+    "resetFailed": "The link could not be created. Please try again."
   },
   "roles": {
     "title": "Roles",
@@ -381,7 +387,9 @@
       "reordered": "Reordered",
       "note_added": "Note added",
       "attachment_added": "Attachment added",
-      "attachment_deleted": "Attachment deleted"
+      "attachment_deleted": "Attachment deleted",
+      "password_link_created": "Password reset link created",
+      "password_reset": "Password reset with a link"
     },
     "areas": {
       "users": "Users",

@@ -455,6 +455,11 @@
     "kioskWebhookOff": "Nothing was sent: an administrator has to allow webhooks in the workflow rules first.",
     "kioskWebhookStatus": "The server answered {status}.",
     "kioskWebhookBlocked": "The webhook's address is on an internal network.",
-    "kioskWebhookSilent": "The webhook's server did not answer in time."
+    "kioskWebhookSilent": "The webhook's server did not answer in time.",
+    "passwordResetOwn": "You cannot create a reset link for yourself.",
+    "passwordResetOwner": "Nobody else can reset the password of the organization owner.",
+    "passwordResetHigher": "This person has more rights than you.",
+    "passwordResetElsewhere": "This account is also used outside this organization, so its password cannot be reset from here.",
+    "passwordResetTooMany": "Too many reset links were created. Try again in an hour."
   }
 }

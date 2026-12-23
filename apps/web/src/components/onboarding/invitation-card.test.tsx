@@ -22,22 +22,24 @@ function renderState(state: InvitationCardState) {
   render(<InvitationCard state={state} />);
 }
 
-test("unknown token says the link is not valid", () => {
-  renderState({ kind: "invalid" });
-  expect(screen.getByText("This invitation link is not valid.")).toBeTruthy();
-});
-
-test("expired, revoked and used invitations explain that status", () => {
-  renderState({ kind: "expired" });
-  expect(screen.getByText("This invitation has expired.")).toBeTruthy();
+test.each([
+  ["invalid", "This invitation link is not valid."],
+  ["expired", "This invitation has expired."],
+  ["revoked", "This invitation has been revoked."],
+  ["accepted", "This invitation has already been used."],
+] as const)("a link that is %s says so and leads on", (kind, message) => {
+  renderState({ kind, signedIn: false });
+  expect(screen.getByText(message)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in");
+  // Someone who already joined needs no new invitation.
+  expect(screen.queryByText("Ask the person who invited you for a new link.") === null).toBe(
+    kind === "accepted",
+  );
   cleanup();
 
-  renderState({ kind: "revoked" });
-  expect(screen.getByText("This invitation has been revoked.")).toBeTruthy();
-  cleanup();
-
-  renderState({ kind: "accepted" });
-  expect(screen.getByText("This invitation has already been used.")).toBeTruthy();
+  renderState({ kind, signedIn: true });
+  expect(screen.getByRole("link", { name: "Open the CRM" }).getAttribute("href")).toBe("/");
+  expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
 });
 
 test("a signed-out visitor sees the organization, email and auth links", () => {

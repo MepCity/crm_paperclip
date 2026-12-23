@@ -115,7 +115,13 @@
     "createInvitation": "Davet oluştur",
     "copied": "Kopyalandı",
     "copyLink": "Bağlantıyı kopyala",
-    "linkOnce": "Bu bağlantı yalnızca bir kez gösterilir. Bu pencereyi kapattıktan sonra yeniden gösterilmez."
+    "linkOnce": "Bu bağlantı yalnızca bir kez gösterilir. Bu pencereyi kapattıktan sonra yeniden gösterilmez.",
+    "resetPassword": "Parolayı sıfırla",
+    "resetPasswordOf": "Parolayı sıfırla: {name}",
+    "resetIntro": "{name} bu bağlantıyla yeni parolasını kendisi seçer. Bağlantı bir kez kullanılabilir ve 1 saat sonra geçersiz olur. Bağlantı kullanılana kadar mevcut parola geçerli kalır. Daha önce oluşturulan bağlantı artık çalışmaz.",
+    "createResetLink": "Bağlantı oluştur",
+    "resetHandOver": "İsteğin gerçekten {name} tarafından yapıldığından emin olun ve bağlantıyı yalnızca bu kişiye verin. Bağlantıyı açan herkes parolayı belirleyebilir.",
+    "resetFailed": "Bağlantı oluşturulamadı. Lütfen yeniden deneyin."
   },
   "roles": {
     "title": "Roller",
@@ -381,7 +387,9 @@
       "reordered": "Yeniden sıralandı",
       "note_added": "Not eklendi",
       "attachment_added": "Ek eklendi",
-      "attachment_deleted": "Ek silindi"
+      "attachment_deleted": "Ek silindi",
+      "password_link_created": "Parola sıfırlama bağlantısı oluşturuldu",
+      "password_reset": "Parola bağlantıyla sıfırlandı"
     },
     "areas": {
       "users": "Kullanıcılar",
