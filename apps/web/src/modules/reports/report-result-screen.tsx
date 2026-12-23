@@ -1,7 +1,9 @@
 "use client";
 
 import { formatNumber } from "@crm/core/format";
+import type { Criteria } from "@crm/core/records";
 import { useEffect, useState } from "react";
+import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
@@ -20,6 +22,8 @@ import {
   SHOWN_EXPORT_ROWS,
 } from "./present";
 import { type ReportItemActions, reportErrorKey } from "./report-actions";
+import { useReportFields } from "./report-fields";
+import { ReportFilter } from "./report-filter";
 import { reportPath, reportTitle } from "./report-paths";
 import { ReportScheduleDialog } from "./report-schedule-dialog";
 import { ReportTable, useReportPresenter } from "./report-table";
@@ -59,7 +63,10 @@ export function ReportResultScreen({
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  /** The conditions added on this page; refresh and export keep them. */
+  const [filter, setFilter] = useState<Criteria | null>(null);
   const presenter = useReportPresenter(result);
+  const fields = useReportFields(item.id, initialResult, actions.fields);
   const name = reportTitle(item, t);
   const edit = `${reportPath(orgSlug, item.id)}/edit`;
 
@@ -68,35 +75,38 @@ export function ReportResultScreen({
     actions.viewed(item.id).catch(() => undefined);
   }, [actions, item.id]);
 
-  /** Runs one action at a time and shows why it failed. */
+  /** Runs one action at a time and shows why it failed. True when it worked. */
   async function perform<T>(
     work: () => Promise<{ ok: true; value: T } | { ok: false; error: { code: string } }>,
     done: (value: T) => void,
-  ) {
-    if (busy) return;
+  ): Promise<boolean> {
+    if (busy) return false;
     setBusy(true);
     setMessage(null);
     try {
       const outcome = await work();
       if (outcome.ok) done(outcome.value);
       else setMessage({ error: true, text: t(reportErrorKey(outcome.error.code)) });
+      return outcome.ok;
     } catch {
       setMessage({ error: true, text: t("reports.actionError") });
+      return false;
     } finally {
       setBusy(false);
     }
   }
-  const refresh = () =>
+  const show = (next: Criteria | null) =>
     perform(
-      () => actions.refresh(item.id),
+      () => actions.refresh(item.id, next),
       (value) => {
+        setFilter(next);
         setResult(value);
         setNow(Date.now());
       },
     );
   const save = (fileFormat: ExportFormat, layout: ExportLayout) =>
     perform(
-      () => actions.export(item.id),
+      () => actions.export(item.id, filter),
       (value) => {
         if (layout === "shown" && value.rowCount > SHOWN_EXPORT_ROWS) {
           const count = formatNumber(SHOWN_EXPORT_ROWS, format);
@@ -152,7 +162,7 @@ export function ReportResultScreen({
             variant="icon"
             aria-label={t("modules.reports.refreshReport")}
             isDisabled={busy}
-            onPress={() => void refresh()}
+            onPress={() => void show(filter)}
           >
             <Icons.refresh className="size-4" aria-hidden />
           </Button>
@@ -213,18 +223,35 @@ export function ReportResultScreen({
           {message.text}
         </p>
       )}
-      <div className="flex items-center justify-between gap-3 px-3 py-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-3 py-3">
+        <ReportFilter
+          module={result.module}
+          fields={fields}
+          busy={busy}
+          applied={filter !== null}
+          onApply={show}
+        />
         <p>
           {t(result.relations.length ? "reports.rows" : "reports.records", {
             count: formatNumber(result.rowCount, format),
           })}
         </p>
+        {result.aggregates.map((aggregate, index) => (
+          <p key={`${aggregate.function} ${aggregate.field.apiName}`}>
+            {t("reports.totalOf", {
+              name: presenter.aggregateLabel(aggregate),
+              value:
+                presenter.aggregateValue(aggregate, result.totals[index] ?? null) ||
+                EMPTY_FIELD_DISPLAY,
+            })}
+          </p>
+        ))}
         {result.groups.length > 0 && (
           <button
             type="button"
             aria-pressed={details}
             onClick={() => setDetails((shown) => !shown)}
-            className="cursor-pointer px-1 text-text underline decoration-dashed underline-offset-4"
+            className="ml-auto cursor-pointer px-1 text-text underline decoration-dashed underline-offset-4"
           >
             {t(details ? "reports.hideDetails" : "reports.showDetails")}
           </button>

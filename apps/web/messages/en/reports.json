@@ -200,5 +200,14 @@
   "runNotSent": "{time}: not sent, because no mail account is connected.",
   "runFailed": "{time}: the run failed.",
   "runSent": "{time}: sent.",
-  "noRuns": "It has not run yet."
+  "noRuns": "It has not run yet.",
+  "filter": {
+    "title": "Filter",
+    "by": "Filter By",
+    "apply": "Apply Filter",
+    "clear": "Clear",
+    "remove": "Clear the filter"
+  },
+  "fieldsError": "The fields could not be read.",
+  "totalOf": "{name}: {value}"
 }

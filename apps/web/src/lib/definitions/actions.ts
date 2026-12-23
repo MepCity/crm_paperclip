@@ -8,6 +8,7 @@ import type {
   ReportInput,
 } from "@crm/core/definitions";
 import { ForbiddenError } from "@crm/core/errors";
+import type { Criteria, FieldDefinition } from "@crm/core/records";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { requireOrgContext } from "@/lib/session";
 import type { ReportListItem, ReportResult } from "@/modules/reports/port";
@@ -178,21 +179,44 @@ export async function listReports(
 async function stored(
   ctx: OrgContext,
   id: string,
+  filter: Criteria | null = null,
   limit?: number,
 ): Promise<DefinitionResult<ReportResult>> {
-  const { runStoredReport } = await import("./reports");
-  const value = await runStoredReport(ctx, id, limit);
+  const { isFilterFor, runStoredReport } = await import("./reports");
+  if (filter && !(await isFilterFor(ctx, id, filter)))
+    return { ok: false, error: { code: "validation" } };
+  const value = await runStoredReport(ctx, id, { filter, ...(limit ? { limit } : {}) });
   return value ? { ok: true, value } : { ok: false, error: { code: "not_found" } };
 }
 
 export async function refreshReport(
   orgSlug: string,
   id: string,
+  filter?: Criteria | null,
 ): Promise<DefinitionResult<ReportResult>> {
   return reportAction(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
-    (ctx) => stored(ctx, id),
+    (ctx) => stored(ctx, id, filter),
+  );
+}
+
+/** Fields and people for the filter and the chart of an open report. */
+export async function storedReportFields(
+  orgSlug: string,
+  id: string,
+): Promise<DefinitionResult<{ fields: FieldDefinition[]; users: { id: string; name: string }[] }>> {
+  return reportAction(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
+    async (ctx) => {
+      const { listMembers } = await import("@crm/core");
+      const { readReportFields } = await import("./reports");
+      const [fields, members] = await Promise.all([readReportFields(ctx, id), listMembers(ctx)]);
+      if (!fields) return { ok: false, error: { code: "not_found" } };
+      const users = members.map((member) => ({ id: member.userId, name: member.name }));
+      return { ok: true, value: { fields, users } };
+    },
   );
 }
 
@@ -200,13 +224,14 @@ export async function refreshReport(
 export async function exportReport(
   orgSlug: string,
   id: string,
+  filter?: Criteria | null,
 ): Promise<DefinitionResult<ReportResult>> {
   return reportAction(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "export" }),
     async (ctx) => {
       const { EXPORT_ROWS } = await import("@/modules/reports/record-port");
-      return stored(ctx, id, EXPORT_ROWS);
+      return stored(ctx, id, filter, EXPORT_ROWS);
     },
   );
 }

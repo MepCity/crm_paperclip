@@ -1,6 +1,6 @@
 import type { DefinitionResult, ReportDefinition, ReportInput } from "@crm/core/definitions";
 import type { ReportRelationOption } from "@crm/core/definitions/report-relations";
-import type { FieldDefinition } from "@crm/core/records";
+import type { Criteria, FieldDefinition } from "@crm/core/records";
 import type { ReportSchedule, ReportScheduleInput } from "@crm/core/report-schedules";
 import type { ValueUser } from "@/components/records/criteria/value-input";
 import type { MessageKey } from "@/i18n/catalogs";
@@ -26,8 +26,13 @@ export interface ReportBuilderActions {
 /** What the list and the report itself can do with a stored report. */
 export interface ReportItemActions {
   list(): Promise<DefinitionResult<readonly ReportListItem[]>>;
-  refresh(id: string): Promise<DefinitionResult<ReportResult>>;
-  export(id: string): Promise<DefinitionResult<ReportResult>>;
+  /** With a filter, only the records of the report that also meet it. */
+  refresh(id: string, filter?: Criteria | null): Promise<DefinitionResult<ReportResult>>;
+  export(id: string, filter?: Criteria | null): Promise<DefinitionResult<ReportResult>>;
+  /** What a condition or chart on the report can use. */
+  fields(
+    id: string,
+  ): Promise<DefinitionResult<{ fields: readonly FieldDefinition[]; users: readonly ValueUser[] }>>;
   favorite(id: string, favorite: boolean): Promise<DefinitionResult<null>>;
   viewed(id: string): Promise<DefinitionResult<null>>;
   remove(id: string): Promise<DefinitionResult<null>>;

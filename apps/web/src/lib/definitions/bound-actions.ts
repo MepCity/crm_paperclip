@@ -11,6 +11,7 @@ import {
   restoreReport,
   runReport,
   saveReport,
+  storedReportFields,
 } from "./actions";
 import { getReportSchedule, removeReportSchedule, saveReportSchedule } from "./schedule-actions";
 
@@ -18,6 +19,7 @@ import { getReportSchedule, removeReportSchedule, saveReportSchedule } from "./s
 export const reportItemActions = (orgSlug: string): ReportItemActions => ({
   list: listReports.bind(null, orgSlug),
   refresh: refreshReport.bind(null, orgSlug),
+  fields: storedReportFields.bind(null, orgSlug),
   export: exportReport.bind(null, orgSlug),
   favorite: favoriteReport.bind(null, orgSlug),
   viewed: markReportViewed.bind(null, orgSlug),
