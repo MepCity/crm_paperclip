@@ -39,6 +39,7 @@ export const FIELD_USE_KINDS = [
   "kiosk",
   "wizard",
   "canvas",
+  "component",
   "emailTemplate",
 ] as const;
 export type FieldUseKind = (typeof FIELD_USE_KINDS)[number];
@@ -146,6 +147,14 @@ const storedDefinitions = (orgId: string) => {
       FROM wizards WHERE ${mine("wizards")}
     UNION ALL SELECT 'canvas', name, module, definition
       FROM canvas_designs WHERE ${mine("canvas_designs")}
+    UNION ALL SELECT 'component', name, module, jsonb_build_object('fields',
+        jsonb_path_query_array(given, '$.*.field'))
+      FROM (
+        SELECT title AS name, target AS module, arguments AS given
+          FROM ui_component_places WHERE ${mine("ui_component_places")} AND kind = 'record'
+        UNION ALL SELECT name, module, component_arguments
+          FROM custom_buttons WHERE ${mine("custom_buttons")}
+      ) opened
     UNION ALL SELECT 'emailTemplate', name, module, jsonb_build_array(subject, body_html)
       FROM email_templates WHERE ${mine("email_templates")}`;
 };

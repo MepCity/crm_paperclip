@@ -117,6 +117,16 @@ const DEFINITIONS: Record<string, (ctx: OrgContext, field: string) => SQL[]> = {
     sql`INSERT INTO canvas_designs (organization_id, kind, module, layout_id, name, definition)
       VALUES (${orgId}, 'detail', 'Leads', 'l', 'It', ${json({ sections: [{ items: [{ field }] }] })})`,
   ],
+  component: ({ orgId, userId }, field) => [
+    sql`WITH made AS (
+        INSERT INTO ui_components
+          (organization_id, name, name_key, api_name, draft, created_by, updated_by)
+        VALUES (${orgId}, 'It', 'it', 'It', '{}', ${userId}, ${userId}) RETURNING id)
+      INSERT INTO ui_component_places
+        (organization_id, component_id, kind, target, title, arguments, created_by)
+      SELECT ${orgId}, id, 'record', 'Leads', 'It', ${json({ value: { kind: "field", field } })}, ${userId}
+        FROM made`,
+  ],
   emailTemplate: ({ orgId, userId }, field) => [
     sql`INSERT INTO email_templates
         (organization_id, module, name, status, visibility, body_html, created_by, modified_by)

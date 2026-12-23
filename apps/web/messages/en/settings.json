@@ -359,6 +359,7 @@
       "kiosk": "Kiosks",
       "wizard": "Wizards",
       "canvas": "Canvas designs",
+      "component": "Interface components",
       "emailTemplate": "Email templates"
     },
     "deleteConfirm": "Delete Field",
