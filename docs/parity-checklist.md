@@ -1709,13 +1709,22 @@ observed read-only Reports list only, pending UI Lead review.
 The Reports list and report pages are functional: search, categories, folders,
 favourites and last views per person, clone, delete and restore; reports on all
 14 record modules with nested groups, summaries, sorting and conditions; CSV and
-spreadsheet export "as shown" or "details only". Known gaps:
+spreadsheet export "as shown" or "details only". An open report can be filtered by
+up to five date, checkbox, person or picklist conditions; the filter is never
+stored. One chart per report (`report_charts`) draws the same records as the
+table, filter included. Whoever may edit a report may change its chart;
+administrators may also give ready-made reports one. Known gaps:
 
-- Scheduled report mails do not exist; the category is shown and stays empty.
+- Reports are never mailed: "Send Email" and schedules say that no mail account
+  is connected.
 - Per-message metrics (opened, clicked, bounced, replied, …) are not recorded.
   Ready-made outreach reports leave these columns empty and say so.
 - Records hold no currency of their own; amounts are in the home currency.
-- Joined modules and matrix reports are not offered. Sharing is organization-wide:
+- Dashboards offer Anomaly Detector, Cohort and Quadrant. The evidence only names
+  these, so their rules are our own reading: two standard deviations around the
+  six periods before, two groupings against each other, and two measures split at
+  their averages. Comparator, Zone and Stage stay disabled until they are measured.
+- Matrix reports are not offered. Sharing is organization-wide:
   "Shared Reports" lists the reports other people created.
 
 ### Module 13 — R2 evidence audit and accepted access gaps (MEP-1224)
