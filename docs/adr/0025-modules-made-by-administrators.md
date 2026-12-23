@@ -20,7 +20,7 @@ organization, without another organization noticing.
 2. **What the name means is code, that it exists is data.**
    - `records/made-modules.ts` answers "is this the name of a made module" from the name alone. The
      standard fields, the views, the hooks, the screen and the abilities of every made module are
-     the same, so they come from one template (`fixture/made/bundle.ts`, `modules/made/definition.ts`)
+     the same, so they come from one template (`fixture/made/template.ts`, `modules/made/definition.ts`)
      and are shared by all organizations. Nothing in them comes from an organization, so a process
      that serves several cannot mix them up.
    - Whether an organization *has* the module is one entry of kind `made_module` in its own record
@@ -42,10 +42,10 @@ organization, without another organization noticing.
 6. **Access lives in another connection**, so it cannot be part of that commit. The entry says
    `pending: "access"` with the chosen profiles until the profile rights are written. Nobody but an
    administrator can see the module in between: a right that is not stored is a refusal. The step
-   first removes whatever is stored for the name, can be repeated, and is finished after a crash at
-   the next start and whenever the module list is read. Deleting for good works the same way:
+   first removes whatever is stored for the name, can be repeated, and is finished after a crash
+   whenever the module list is read. Deleting for good works the same way:
    the commit removes records, definition and links and says `pending: "cleanup"`; what other tables
-   hold (reports, rules, templates, rights) goes in a step that can be repeated.
+   hold (reports, dashboard components, work queues, rules, rights) goes in a step that can be repeated.
 7. **Rights.** A chosen profile gets view, create, edit and delete, and those tools (import, export,
    mass update, ...) that it already has for some other module. A profile that was not chosen gets
    nothing. The organization default is private, as for every other module.
@@ -57,14 +57,19 @@ organization, without another organization noticing.
 
 Only a made module can be deleted for good. The dialog lists what goes with it, with counts. It is
 refused while a lookup field of another module points to it or a rollup of another module reads it.
-The entry stays as a tombstone, so the number is not given out again.
+The entry stays as a tombstone, so the number is not given out again and the audit log still knows
+the name. A lookup field that was deleted before cannot be restored once its module is gone.
+
+A hidden module keeps its records, rules and addresses; it only leaves the menu, the create menu,
+the search and the pickers. Status and order are changed on the module list.
 
 ## Not decided here
 
 - Team modules need users grouped in teamspaces, which this CRM does not have. The choice is shown
   and disabled.
 - Web forms, portals, cadences, journeys, ads and e-mail lists know a fixed set of modules in their
-  database constraints. Made modules are absent there.
+  database constraints. Made modules are absent there, and in scoring rules and assignment
+  thresholds, which name their modules in code.
 
 ## Rejected
 
