@@ -249,6 +249,7 @@
       "manageWebforms": "Manage Webforms",
       "manageJourneys": "Manage Journeys",
       "managePortals": "Manage Portals",
+      "manageTeamspace": "Manage Teamspaces",
       "dataManagement": "Data Management"
     },
     "features": {
@@ -414,6 +415,9 @@
       "custom_buttons": "Buttons",
       "record_locking": "Record Locking",
       "canvas": "Canvas",
+      "segmentation": "Segmentation",
+      "teamspaces": "Teamspaces",
+      "home_pages": "Home Pages",
       "web_tabs": "Web Tabs",
       "kiosks": "Kiosks",
       "translations": "Translations",

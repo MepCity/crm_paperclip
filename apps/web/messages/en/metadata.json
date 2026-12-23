@@ -465,7 +465,11 @@
     "Touch_Point_Score": "Touch Point Score",
     "Touch_Point_Positive_Score": "Positive Touch Point Score",
     "Touch_Point_Negative_Score": "Negative Touch Point Score",
-    "Image": "Image"
+    "Image": "Image",
+    "Segment__s": "Segment",
+    "Recency_Score__s": "Recency Score",
+    "Frequency_Score__s": "Frequency Score",
+    "Monetary_Score__s": "Monetary Score"
   },
   "sections": {
     "Lead Information": "Lead Information",

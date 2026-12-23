@@ -27,6 +27,7 @@ import {
 import { fixtureCustomizationPort } from "../fixture/metadata-projection";
 import { forgetRecordStoresForTests, readyStore } from "../fixture/open-store";
 import { ScoringService } from "../fixture/scoring-service";
+import { SegmentationService } from "../fixture/segmentation-service";
 import { ThresholdService } from "../fixture/threshold-service";
 import { describeKanbanViewContract } from "../kanban-contract-suite";
 import { describeNotesContract } from "../notes-contract-suite";
@@ -962,6 +963,49 @@ describe("scoring rules and assignment thresholds", () => {
       Who_Id: { module: "Leads", id: old.id },
     });
     expect((await service(ctx).get("Leads", old.id)).fields.Score).toBe(15);
+    const kept = snapshot(ctx);
+    restart();
+    await openRecordStore(ctx);
+    expect(snapshot(ctx)).toEqual(kept);
+  });
+
+  it("finishes a count of segments that a restart cut off, and keeps its result", async () => {
+    const ctx = context();
+    const account = await service(ctx).create("Accounts", { Account_Name: "Buyer" });
+    await service(ctx).create("Deals", {
+      Deal_Name: "Order",
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: "Qualification",
+      Closing_Date: "2026-01-05",
+      // More than any sample deal, so the best score is certain.
+      Amount: 90_000_000,
+    });
+    const label = { recency: [1, 5], frequency: [1, 5], monetary: [1, 5] };
+    const { id } = await new SegmentationService(ctx).save({
+      ...{ name: "Buyers", description: "", module: "Accounts", criteria: null },
+      ...{ source: "Deals", sourceCriteria: null, link: "Account_Name" },
+      ...{ recencyField: "Closing_Date", frequencyField: null, monetaryField: "Amount" },
+      ...{ maxScore: 5, method: "automatic" },
+      bounds: { recency: [], frequency: [], monetary: [] },
+      labels: [{ id: "all", name: "Everybody", ...label }],
+    });
+    const store = readyStore(ctx, () => new Date());
+    if (!store) throw new Error("Store missing");
+    // The count is published and stored, and the process ends before its first part.
+    const published = new SegmentationService(ctx);
+    const running = vi.spyOn(published, "resume").mockResolvedValue();
+    await published.publish(id);
+    expect(running).toHaveBeenCalled();
+    restart();
+    expect((await service(ctx).get("Accounts", account.id)).fields.Segment__s).toBeNull();
+    const after = new SegmentationService(ctx);
+    expect((await after.get(id)).run?.finishedAt).toBeNull();
+    await after.resume();
+    restart();
+    expect((await service(ctx).get("Accounts", account.id)).fields).toMatchObject({
+      Segment__s: "Everybody",
+      Monetary_Score__s: 5,
+    });
     const kept = snapshot(ctx);
     restart();
     await openRecordStore(ctx);

@@ -965,6 +965,14 @@ reports them.
   the clock or with other records, without a write that would settle the points.
 - A score that changes because of an activity starts no workflow rule and adds no history.
 
+## Segmentation
+
+`SegmentationService` (`@crm/core/records/segmentation-service`, administrators only) scores the
+records of one module by the records of another that name them. The outcome is the hidden key
+`$segment`, read as the `system:Segment__s` and score fields of the published segmentation. Counts run
+in parts, daily and after a change; `resume` finishes one that a restart cut off. How empty, negative,
+foreign and equal values count: [ADR 0036](../../../../docs/adr/0036-home-pages-teamspaces-segmentation.md).
+
 ## Assignment thresholds
 
 `ThresholdService` (`@crm/core/records/threshold-service`) keeps the limits. A write that carries

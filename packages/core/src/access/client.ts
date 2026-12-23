@@ -68,6 +68,7 @@ export function toClientPermissions(
       manageJourneys: admin || p.admin.manageJourneys,
       manageIntegrations: admin || p.admin.manageIntegrations,
       managePortals: admin || p.admin.managePortals,
+      manageTeamspace: admin || p.admin.manageTeamspace,
     },
     onlyListSubordinates: !admin && p.tools.onlyListSubordinates,
   };

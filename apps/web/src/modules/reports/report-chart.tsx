@@ -41,7 +41,7 @@ const asComponent = (chart: ReportChart, title: string): DashboardComponent => (
   ...chart,
 });
 /** The records of the report as a chart, or why this person cannot see it. */
-function ChartDrawing({ result, title }: { result: ReportResult; title: string }) {
+export function ChartDrawing({ result, title }: { result: ReportResult; title: string }) {
   const t = useUiTranslations();
   if (!result.chart) return null;
   const { definition, drawing } = result.chart;

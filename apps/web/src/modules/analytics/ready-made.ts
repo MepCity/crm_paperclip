@@ -106,3 +106,11 @@ export const ORG_OVERVIEW: DashboardInput = {
     ),
   ],
 };
+
+/** Open deals by stage, for home pages; on no dashboard. */
+export const PIPELINE: DashboardComponent = component(
+  "pipeline",
+  "column",
+  { ...deals, criteria: stage("Open") },
+  { grouping: { field: "Stage", direction: "asc" } },
+);

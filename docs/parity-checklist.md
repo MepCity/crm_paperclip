@@ -1940,3 +1940,20 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-DA-02 | Storage of data, files and e-mail, by module and by user | Done. Junk and untouched records, limits and purchase are left out | `data-admin/stored-records.int.test.ts` |
 | P2-DA-03 | Remove sample data | Done, stricter than the reference: changed or used sample records stay; count and confirmation | `data-admin/stored-records.int.test.ts` |
 | P2-DA-04 | Admin tools: find unused items of seven features, delete them in bulk, deletion history | Done. Submission percentage, description and subject are not offered as criteria | `server/data-admin/admin-tools.int.test.ts`, `data-admin/unused.test.ts` |
+
+## Phase 2 — Home pages, teamspaces, segmentation
+
+Observed: the settings pages. The rest follows the public help; guesses are listed in
+[ADR 0036](adr/0036-home-pages-teamspaces-segmentation.md).
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-HP-01 | Customize Home Page: list, switch, share, delete; at most 5 pages a role or profile | Done | `home-pages.int.test.ts`, `e2e/home-teamspace-segmentation.spec.ts` |
+| P2-HP-02 | Builder with dashboard components, views, reports, kiosks, open activities, pipeline, text and links | Done. Widgets and agents show an empty tab: this CRM has none | `modules/home/home.test.tsx` |
+| P2-HP-03 | Choice of page, own page with its components, return to the default | Done | `modules/home/home.test.tsx` |
+| P2-HP-04 | Numbers and lists follow the rights of the reader | Done | `lib/home-components.int.test.ts` |
+| P2-TS-01 | Teamspace: create, folders, order, icon letters, administrator, accessible to everybody or chosen people | Done | `teamspaces.int.test.ts`, `teamspaces.test.tsx` |
+| P2-TS-02 | Switcher in the side bar; the menu changes, rights do not | Done | `menu.test.ts`, `e2e/home-teamspace-segmentation.spec.ts` |
+| P2-SG-01 | Segmentation by recency, frequency and monetary value: modules, conditions, fields, scale, automatic or manual scores, up to 8 labels | Done. The reference has no other model | `segmentation.test.ts` |
+| P2-SG-02 | Publish, unpublish, count in the background, daily count, restart | Done | `segmentation.test.ts` (50,000 records), `persistence.int.test.ts` |
+| P2-SG-03 | Segment section on the record page; label and scores in filters, sorting and views | Done | `segmentation.test.ts` |

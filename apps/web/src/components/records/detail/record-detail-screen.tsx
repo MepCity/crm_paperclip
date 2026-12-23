@@ -25,6 +25,7 @@ import { RECORD_DETAIL_RAIL_VISIBLE_KEY } from "@/components/records/detail/reco
 import { type RecordCommand, RecordHeader } from "@/components/records/detail/record-header";
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { RuleScores } from "@/components/records/detail/rule-scores";
+import { SegmentCard } from "@/components/records/detail/segment-card";
 import { TimelineSurface } from "@/components/records/detail/timeline";
 import { useLinkCounts } from "@/components/records/links/use-record-links";
 import {
@@ -640,7 +641,12 @@ export function RecordDetailScreen({
   const businessCard = (
     <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
   );
-  const ruleScores = <RuleScores module={moduleApiName} record={record} />;
+  const ruleScores = (
+    <>
+      <SegmentCard module={moduleApiName} record={record} />
+      <RuleScores module={moduleApiName} record={record} />
+    </>
+  );
   const relatedContext = {
     orgSlug,
     record,

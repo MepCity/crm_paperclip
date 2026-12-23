@@ -1,5 +1,6 @@
 import type { FieldDefinition } from "@crm/core/records";
 import { isScoreField } from "@crm/core/records/scoring";
+import { isSegmentField } from "@crm/core/records/segmentation";
 
 export interface SortFieldOption {
   apiName: string;
@@ -34,10 +35,10 @@ export function resolveSortFieldLabels(
     options.push({ apiName: field.apiName, label });
   }
   // The labels name the fields every organization has; the ones it added and the
-  // scores of its rules follow them.
+  // scores and segments the server gives follow them.
   for (const field of fields)
     if (
-      (field.custom || isScoreField(field.apiName)) &&
+      (field.custom || isScoreField(field.apiName) || isSegmentField(field.apiName)) &&
       field.views.view &&
       !field.acceptsJsonArray
     )

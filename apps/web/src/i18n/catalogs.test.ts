@@ -70,6 +70,7 @@ describe("interface language and catalogs", () => {
         "Unicode",
       ],
       ...["Audit Information", "Invited By", "Confirmed Time"],
+      ...["Kiosk", "CRM Teamspace", "Teamspace: {name}", "Segment"],
       ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
     ]);
     const en = leaves(english);

@@ -249,6 +249,7 @@
       "manageWebforms": "Web Formlarını Yönet",
       "manageJourneys": "Journey’leri Yönet",
       "managePortals": "Portalları Yönet",
+      "manageTeamspace": "Teamspace Yönetimi",
       "dataManagement": "Veri Yönetimi"
     },
     "features": {
@@ -414,6 +415,9 @@
       "custom_buttons": "Düğmeler",
       "record_locking": "Kayıt Kilitleme",
       "canvas": "Canvas",
+      "segmentation": "Segmentasyon",
+      "teamspaces": "Teamspace'ler",
+      "home_pages": "Ana Sayfalar",
       "web_tabs": "Web Sekmeleri",
       "kiosks": "Kiosklar",
       "translations": "Çeviriler",
