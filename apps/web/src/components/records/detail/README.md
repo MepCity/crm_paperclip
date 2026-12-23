@@ -45,14 +45,13 @@ Shared formatting with list `CellValue` lives in `../field-format.ts`.
 ## Interim
 
 - Detail **Delete** (MEP-163): confirmation title `Delete Lead`, body
-  `Are you sure you want to delete this Lead?`, buttons `Cancel` and `Delete`; on
+  `Are you sure you want to delete “<record name>”?`, a note naming the related records that are
+  deleted with it (`deletedWith` in core, the same table the delete itself uses), buttons `Cancel` and `Delete`; on
   success navigate to the same list URL as Back (list context or default view) with
-  no toast. Related child records (notes, open/closed activities) are not removed
-  in Module 1; when Activities (M5) and notes/attachments (M6) ship, delete should
-  cascade per `leads-write-behaviour.md` › A1.
+  no toast. Everything named in the note comes back together from the Recycle Bin.
 - Lead status ribbon (MEP-167): stage changes apply immediately with no confirmation or toast;
-  failed writes revert the ribbon and show form-style error text beneath it; only the current-stage
-  and terminal menus change `Lead_Status` (other chevrons are not clickable); rejected-stage groups
+  failed writes revert the ribbon and show form-style error text beneath it; one click on any
+  step saves it, and the terminal menu offers the rejected ones; rejected-stage groups
   (`Junk`, `Not Qualified`) are fixed in `leads-status-ribbon.ts` because metadata does not expose
   `record_category_value` on the client.
 - `Hide Details` collapsed state and `Show Details` label are implemented locally;

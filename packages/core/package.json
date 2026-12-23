@@ -36,6 +36,7 @@
     "./records/price-books": "./src/records/price-books.ts",
     "./records/campaigns": "./src/records/campaigns.ts",
     "./records/note-html": "./src/records/note-html.ts",
+    "./records/delete-cascade": "./src/records/delete-cascade.ts",
     "./records/activities": "./src/records/activities.ts",
     "./records/criteria": "./src/records/fixture/query.ts",
     "./records/record-guard": "./src/records/record-guard.ts",

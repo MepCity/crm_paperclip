@@ -117,7 +117,7 @@ flows, from the public documentation), with `request-shapes.md` and
 | 21 | Edit Lead form | `record-detail.md` › Create and edit forms | — |
 | 22 | Save validation (required and format messages, focus) and the unsaved-changes dialog on Cancel | `record-detail.md` › Create and edit forms, Flows; `leads-write-behaviour.md` › A10 | Look of server errors on the form. |
 | 23 | Save and Save and New results | `record-detail.md` › Flows; `leads-write-behaviour.md` › A7 | Destination and message after a successful save. |
-| 24 | Delete Lead | `leads.md` › Actions; `leads-write-behaviour.md` › A1 | Confirmation dialog and where the page goes afterwards. |
+| 24 | Delete Lead | `leads.md` › Actions; `leads-write-behaviour.md` › A1 | The confirmation names the record and the related records deleted with it, then the page returns to the list, as measured. The reference also deletes the contacts, deals, quotes, orders, invoices and cases of an account; ours keeps them. |
 | 25 | Clone Lead | `leads.md` › Actions; `leads-write-behaviour.md` › A2 | Look of the clone form, the fields it leaves out and where the page goes after Save. |
 | 26 | Lead schema: fields, types, required fields, limits, picklists | `leads-fields-and-layout.md` › Fields, Picklists | Country and State offer the same lists as the Contacts address fields. |
 | 27 | Field permissions of the two profiles applied to list, detail and forms | `leads-fields-and-layout.md` › Field permissions by profile | Whether the shell differs by profile. Not delivered yet: one profile exists until profile-based field permissions arrive with the database adapter (ADR 0002). |

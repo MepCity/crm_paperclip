@@ -12,6 +12,7 @@ import type {
 } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { DeleteNote } from "@/components/records/delete-note";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { BusinessCard } from "@/components/records/detail/business-card";
 import { DetailsCard } from "@/components/records/detail/details-card";
@@ -341,9 +342,6 @@ export function RecordDetailScreen({
   const isStandardDeleteMessage =
     !rules.deleteMessage ||
     rules.deleteMessage === `Are you sure you want to delete this ${definition.singularLabel}?`;
-  const deleteMessage = isStandardDeleteMessage
-    ? t("records.detail.deleteMessage", { module: singularLabel })
-    : rules.deleteMessage;
 
   const loading =
     moduleQuery.isLoading ||
@@ -744,7 +742,12 @@ export function RecordDetailScreen({
             if (!open && !deleteRecords.isPending) setDeleteOpen(false);
           }}
           title={deleteTitle}
-          message={deleteMessage}
+          message={
+            isStandardDeleteMessage
+              ? t("records.detail.deleteMessage", { name: title })
+              : rules.deleteMessage
+          }
+          details={<DeleteNote module={moduleApiName} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"

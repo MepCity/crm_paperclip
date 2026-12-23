@@ -444,6 +444,14 @@ describe("LeadRecordScreen", () => {
     await user.click(more);
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
     const dialog = await waitFor(() => screen.getByRole("alertdialog"));
+    expect(dialog.textContent).toContain(
+      `Are you sure you want to delete “${record.fields.Full_Name}”?`,
+    );
+    expect(
+      within(dialog).getByText(
+        "Note: related records will also be deleted: Activities, Notes, Attachments, Campaign Members.",
+      ),
+    ).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith("Leads", [record.id]);

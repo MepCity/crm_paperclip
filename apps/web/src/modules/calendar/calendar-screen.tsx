@@ -16,6 +16,7 @@ import {
 import { CalendarMonthGrid } from "@/components/calendar/calendar-month-grid";
 import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid";
 import type { CalendarEvent } from "@/components/calendar/layout-timed-events";
+import { DeleteNote } from "@/components/records/delete-note";
 import { DateField } from "@/components/records/form/field-input";
 import {
   type SeriesScope,
@@ -934,6 +935,7 @@ export function CalendarScreen({
           isOpen
           title={t("modules.calendar.deleteTitle", { title: titleOf(deleting) })}
           message={t("modules.calendar.deleteMessage")}
+          details={<DeleteNote module={CALENDAR_MODULE[deleting.kind]} />}
           confirmLabel={t("modules.calendar.delete")}
           cancelLabel={t("modules.calendar.cancel")}
           tone="danger"
