@@ -6,7 +6,7 @@ import { expect } from "./test";
 const LINES = [
   { qty: "2", price: "100", discount: { mode: "percent", value: "10" } },
   { qty: "1", price: "50", discount: { mode: "amount", value: "5" } },
-  { qty: "3", price: "20", discount: null, tax: "Vat - 20 %" },
+  { qty: "3", price: "20", discount: null, tax: "Vat - 20.0 %" },
 ] as const;
 const HEADER_DISCOUNT = 10;
 const ADJUSTMENT = 5;
