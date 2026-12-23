@@ -27,5 +27,8 @@ export async function notingPurge(
       targetName: name,
     })),
   );
-  await getTransferService().eraseExportFiles(ctx, [...new Set(gone.map(({ module }) => module))]);
+  // The records are gone for good by now: an error here must not say that they are not.
+  await getTransferService()
+    .eraseExportFiles(ctx, [...new Set(gone.map(({ module }) => module))])
+    .catch((error) => console.error("Export files of deleted records remain", error));
 }
