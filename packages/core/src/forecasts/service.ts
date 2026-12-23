@@ -361,7 +361,10 @@ export function createForecastService({
     return {
       viewer,
       sees,
-      seesForecast: (row: Pick<Row, "revenueField">) => !row.revenueField || sees(row.revenueField),
+      // The numbers would tell what a hidden field holds that the forecast is limited by.
+      seesForecast: ({ revenueField, criteria }: Pick<Row, "revenueField" | "criteria">) =>
+        (!revenueField || sees(revenueField)) &&
+        criteriaRows(criteria).every((row) => sees(row.field)),
     };
   }
 
