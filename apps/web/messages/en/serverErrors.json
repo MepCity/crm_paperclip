@@ -15,6 +15,12 @@
     "too_many_columns": "The file has too many columns.",
     "too_many_rows": "The file has too many rows.",
     "malformed_csv": "The file is not a valid CSV file.",
+    "malformed_xlsx": "The file is not a valid XLSX file.",
+    "old_spreadsheet": "Old .xls files and files with a password cannot be read. Save the file as .xlsx without a password.",
+    "unpacked_too_large": "The file holds too much data once unpacked.",
+    "sheet_not_found": "The file has no sheet with this name. Choose the file again.",
+    "malformed_vcf": "The file is not a valid VCF file.",
+    "unsupported_file": "This type of file cannot be imported into this module.",
     "empty_file": "The file is empty.",
     "no_header": "The file has no header row.",
     "duplicate_header": "The file has duplicate column headers.",
@@ -736,7 +742,8 @@
     "trustedDomainNotFound": "Domain not found.",
     "trustedDomainAdministratorsOnly": "Only administrators can see and change trusted domains.",
     "trustedDomainTooMany": "There can be at most {count} trusted domains.",
-    "trustedDomainTaken": "This domain is already listed."
+    "trustedDomainTaken": "This domain is already listed.",
+    "importRowsGone": "The rows of this import are not kept any more."
   },
   "0": "The file of this export is not kept any more."
 }

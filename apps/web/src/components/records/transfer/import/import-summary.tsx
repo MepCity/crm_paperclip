@@ -21,7 +21,8 @@ import {
   issuesCsv,
   issuesFileName,
 } from "./issues";
-import { codeMessage, type ImportJob } from "./types";
+import { RefusedRowsButton } from "./refused-rows-button";
+import { codeMessage, type ImportJob, type RefusedRows } from "./types";
 
 const TITLES = {
   running: "records.transfer.importing",
@@ -36,6 +37,7 @@ export interface ImportSummaryProps {
   job: ImportJob;
   historyHref: string;
   onDone(job: ImportJob): void;
+  loadRefused?: ((job: ImportJob) => Promise<RefusedRows>) | undefined;
 }
 
 /** Rows of one kind, shown a page at a time so that none is out of reach. */
@@ -99,7 +101,7 @@ function IssueTable({
   );
 }
 
-export function ImportSummary({ job, historyHref, onDone }: ImportSummaryProps) {
+export function ImportSummary({ job, historyHref, onDone, loadRefused }: ImportSummaryProps) {
   const t = useUiTranslations();
   const issues = issueRows(job);
   const failures = issues.filter((r) => r.outcome === "error" || r.outcome === "skipped");
@@ -151,6 +153,7 @@ export function ImportSummary({ job, historyHref, onDone }: ImportSummaryProps) 
             {t("records.transfer.downloadIssues")}
           </Button>
         ) : null}
+        <RefusedRowsButton job={job} load={loadRefused} />
         <Link href={historyHref} variant="text">
           {t("records.transfer.viewHistory")}
         </Link>

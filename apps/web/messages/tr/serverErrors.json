@@ -15,6 +15,12 @@
     "too_many_columns": "Dosyada çok fazla sütun var.",
     "too_many_rows": "Dosyada çok fazla satır var.",
     "malformed_csv": "Dosya geçerli bir CSV dosyası değil.",
+    "malformed_xlsx": "Dosya geçerli bir XLSX dosyası değil.",
+    "old_spreadsheet": "Eski .xls dosyaları ve parolalı dosyalar okunamaz. Dosyayı parolasız olarak .xlsx biçiminde kaydedin.",
+    "unpacked_too_large": "Dosya açıldığında çok fazla veri içeriyor.",
+    "sheet_not_found": "Dosyada bu adda bir sayfa yok. Dosyayı yeniden seçin.",
+    "malformed_vcf": "Dosya geçerli bir VCF dosyası değil.",
+    "unsupported_file": "Bu dosya türü bu modüle aktarılamaz.",
     "empty_file": "Dosya boş.",
     "no_header": "Dosyada başlık satırı yok.",
     "duplicate_header": "Dosyada yinelenen sütun başlıkları var.",
@@ -736,7 +742,8 @@
     "trustedDomainNotFound": "Alan bulunamadı.",
     "trustedDomainAdministratorsOnly": "Güvenilir alanları yalnızca yöneticiler görebilir ve değiştirebilir.",
     "trustedDomainTooMany": "En fazla {count} güvenilir alan olabilir.",
-    "trustedDomainTaken": "Bu alan zaten listede."
+    "trustedDomainTaken": "Bu alan zaten listede.",
+    "importRowsGone": "Bu içe aktarmanın satırları artık saklanmıyor."
   },
   "0": "Bu dışa aktarmanın dosyası artık saklanmıyor."
 }
