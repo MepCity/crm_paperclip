@@ -18,6 +18,7 @@ import type { RollupFormat } from "../rollup";
 import type { RecordWriteEvent } from "../write-observer";
 import { createFixtureRecordService } from "./index";
 import { loadedStore } from "./open-store";
+import { PipelineService } from "./pipeline-service";
 import { ScoringService } from "./scoring-service";
 import { ThresholdService } from "./threshold-service";
 
@@ -135,6 +136,27 @@ describe("scores beside formulas and rollups", () => {
     expect(await shown()).toMatchObject({ Heat: 40, Hot: 2, Warmth: 41 });
     await records.update("Contacts", first.id, { Title: "Clerk" });
     expect(await shown()).toMatchObject({ Heat: 20, Hot: 1, Warmth: 21 });
+  });
+
+  it("follows a new probability of the stage", async () => {
+    const { ctx, records, scoring } = setup();
+    await scoring.save(rule("Deals", when("Probability", "greater_than", 50)));
+    const account = await records.create("Accounts", { Account_Name: "A" });
+    const { id } = await records.create("Deals", {
+      ...{ Deal_Name: "D", Stage: "Qualification", Closing_Date: "2026-12-31" },
+      Account_Name: { module: "Accounts", id: account.id },
+    } as never);
+    const score = async () => (await records.get("Deals", id)).fields.Score;
+    expect(await score()).toBe(0);
+    const pipelines = new PipelineService(ctx);
+    const { revision, stages } = await pipelines.read();
+    await pipelines.saveStages(
+      revision,
+      stages.map(({ deals: _, ...stage }) =>
+        stage.value === "Qualification" ? { ...stage, probability: 80 } : stage,
+      ),
+    );
+    expect(await score()).toBe(20);
   });
 
   it("refuses rules on values that change without the record", async () => {
