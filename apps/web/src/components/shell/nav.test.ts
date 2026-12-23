@@ -255,6 +255,7 @@ describe("settingsNav", () => {
       "translations",
       "pipelines",
       "workflow-rules",
+      "schedules",
       "assignment-rules",
       "scoring-rules",
       "cadences",
@@ -262,6 +263,7 @@ describe("settingsNav", () => {
       "review-processes",
       "commandcenter",
       "google-extensions",
+      "functions",
     ]);
     const [general, members] = settingsNav;
     const calendarBooking = settingsNav.find((link) => link.id === "calendar-booking");

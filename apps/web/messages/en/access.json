@@ -399,6 +399,7 @@
       "modules_fields": "Modules and Fields",
       "validation_rules": "Validation Rules",
       "layout_rules": "Layout Rules",
+      "canvas": "Canvas",
       "translations": "Translations",
       "map_dependency": "Map Dependency Fields",
       "pipelines": "Pipelines",
@@ -421,7 +422,9 @@
       "recycle_bin": "Recycle Bin",
       "data_backup": "Data Backup",
       "sample_data": "Sample Data",
-      "admin_tools": "Admin Tools"
+      "admin_tools": "Admin Tools",
+      "functions": "Functions",
+      "schedules": "Schedules"
     }
   },
   "loginHistory": {

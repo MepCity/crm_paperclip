@@ -399,6 +399,7 @@
       "modules_fields": "Modüller ve Alanlar",
       "validation_rules": "Doğrulama Kuralları",
       "layout_rules": "Düzen Kuralları",
+      "canvas": "Canvas",
       "translations": "Çeviriler",
       "map_dependency": "İlişkili Alanları Tanımlama",
       "pipelines": "İşlem Hatları",
@@ -421,7 +422,9 @@
       "recycle_bin": "Geri Dönüşüm Kutusu",
       "data_backup": "Veri Yedeklemesi",
       "sample_data": "Örnek Veriler",
-      "admin_tools": "Yönetici Araçları"
+      "admin_tools": "Yönetici Araçları",
+      "functions": "İşlevler",
+      "schedules": "Programlar"
     }
   },
   "loginHistory": {

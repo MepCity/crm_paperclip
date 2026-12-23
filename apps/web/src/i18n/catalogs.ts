@@ -4,6 +4,7 @@ import appEn from "../../messages/en/app.json" with { type: "json" };
 import approvalsEn from "../../messages/en/approvals.json" with { type: "json" };
 import automationEn from "../../messages/en/automation.json" with { type: "json" };
 import blueprintsEn from "../../messages/en/blueprints.json" with { type: "json" };
+import canvasEn from "../../messages/en/canvas.json" with { type: "json" };
 import chatEn from "../../messages/en/chat.json" with { type: "json" };
 import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
@@ -13,6 +14,7 @@ import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json"
 import dataAdminEn from "../../messages/en/dataAdmin.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
+import functionsEn from "../../messages/en/functions.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
@@ -33,6 +35,7 @@ import appTr from "../../messages/tr/app.json" with { type: "json" };
 import approvalsTr from "../../messages/tr/approvals.json" with { type: "json" };
 import automationTr from "../../messages/tr/automation.json" with { type: "json" };
 import blueprintsTr from "../../messages/tr/blueprints.json" with { type: "json" };
+import canvasTr from "../../messages/tr/canvas.json" with { type: "json" };
 import chatTr from "../../messages/tr/chat.json" with { type: "json" };
 import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
@@ -42,6 +45,7 @@ import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json"
 import dataAdminTr from "../../messages/tr/dataAdmin.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
+import functionsTr from "../../messages/tr/functions.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
@@ -64,6 +68,7 @@ export const english = {
   shell: shellEn,
   reports: reportsEn,
   settings: settingsEn,
+  functions: functionsEn,
   metadata: metadataEn,
   records: recordsEn,
   modules: modulesEn,
@@ -75,6 +80,7 @@ export const english = {
   approvals: approvalsEn,
   automation: automationEn,
   blueprints: blueprintsEn,
+  canvas: canvasEn,
   criteria: criteriaEn,
   recordUi: recordUiEn,
   access: accessEn,
@@ -95,6 +101,7 @@ export const turkish = {
   shell: shellTr,
   reports: reportsTr,
   settings: settingsTr,
+  functions: functionsTr,
   metadata: metadataTr,
   records: recordsTr,
   modules: modulesTr,
@@ -106,6 +113,7 @@ export const turkish = {
   approvals: approvalsTr,
   automation: automationTr,
   blueprints: blueprintsTr,
+  canvas: canvasTr,
   criteria: criteriaTr,
   recordUi: recordUiTr,
   access: accessTr,
