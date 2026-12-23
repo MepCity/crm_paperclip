@@ -235,6 +235,8 @@ export interface ModuleMetadata {
   singularLabel: string;
   pluralLabel: string;
   businessCardFields: readonly string[];
+  /** Present once somebody customized the card: exactly those fields, or no card at all. */
+  businessCard?: { shown: boolean };
   fields: readonly FieldDefinition[];
   layout: readonly LayoutSection[];
   /** Active rules only; absent without any. */

@@ -638,6 +638,14 @@ describe("wire codec", () => {
         { api_name: "phone" },
       ],
     });
+    const hiddenCard = { ...module, businessCard: { shown: false } };
+    expect(
+      decodeModule(
+        json(encodeModule(hiddenCard)),
+        json(module.fields.map(encodeField)),
+        json(encodeLayout(module)),
+      ),
+    ).toEqual(hiddenCard);
     expect(encodeLayout(module).sections[0]).toMatchObject({
       display_label: "Information",
       column_count: 2,

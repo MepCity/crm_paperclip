@@ -188,6 +188,44 @@ describe("admin customization commands", () => {
     }
   });
 
+  it("keeps the business card of a layout, and drops deleted fields from it", async () => {
+    const t = setup();
+    const layoutId = required(t.read().layouts[0]).id;
+    const builtIn = (await t.records.getModule("Leads")).businessCardFields;
+    await t.execute({ type: "field.create", field: scalarField });
+    const custom = required(t.read().fields.find((field) => field.label === "Custom note")).id;
+    const card = { layoutId, shown: true, fields: ["field:Email", custom] };
+    await t.execute({ type: "businessCard.save", card });
+    expect(await t.records.getModule("Leads")).toMatchObject({
+      businessCardFields: ["Email", "Custom_Note"],
+      businessCard: { shown: true },
+    });
+    expect(t.read().inheritsBaselineLayouts).toBe(true);
+    await t.execute({ type: "field.retire", fieldId: custom });
+    expect((await t.records.getModule("Leads")).businessCardFields).toEqual(["Email"]);
+    await t.execute({ type: "businessCard.save", card: { layoutId, shown: false, fields: [] } });
+    expect(await t.records.getModule("Leads")).toMatchObject({
+      businessCardFields: [],
+      businessCard: { shown: false },
+    });
+    expect(builtIn.length).toBeGreaterThan(0);
+
+    const before = t.read();
+    const six = ["Email", "Phone", "Owner", "Company", "Mobile", "Website"];
+    for (const refused of [
+      { ...card, layoutId: "other", fields: [] },
+      { ...card, fields: ["missing"] },
+      { ...card, fields: [custom] },
+      { ...card, fields: ["field:Email", "field:Email"] },
+      { ...card, fields: ["field:Record_Image"] },
+      { ...card, fields: six.map((name) => `field:${name}`) },
+    ])
+      await expect(t.execute({ type: "businessCard.save", card: refused })).rejects.toBeInstanceOf(
+        ValidationError,
+      );
+    expect(t.read()).toEqual(before);
+  });
+
   it("requires a field only from the next save on, not of the records that already exist", async () => {
     const t = setup();
     const layout = layoutSchema.parse(t.read().layouts[0]);

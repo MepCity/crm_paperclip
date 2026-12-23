@@ -572,9 +572,12 @@ function effectiveBundle(
       ...bundle.metadata,
       singularLabel: effective.singularLabel,
       pluralLabel: effective.pluralLabel,
-      businessCardFields: bundle.metadata.businessCardFields.filter((field) =>
-        effective.fields.some((candidate) => candidate.apiName === field),
-      ),
+      businessCardFields:
+        effective.businessCard?.fields.map(name) ??
+        bundle.metadata.businessCardFields.filter((field) =>
+          effective.fields.some((candidate) => candidate.apiName === field),
+        ),
+      ...(effective.businessCard ? { businessCard: { shown: effective.businessCard.shown } } : {}),
       fields,
       layout: effective.inheritsBaselineLayouts
         ? bundle.metadata.layout

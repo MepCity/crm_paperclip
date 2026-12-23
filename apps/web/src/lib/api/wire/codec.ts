@@ -506,6 +506,7 @@ export function encodeModule(metadata: ModuleMetadata): WireModule {
     singular_label: metadata.singularLabel,
     plural_label: metadata.pluralLabel,
     business_card_fields: metadata.businessCardFields.map((api_name) => ({ api_name })),
+    ...(metadata.businessCard ? { show_business_card: metadata.businessCard.shown } : {}),
     ...(metadata.linkedLists?.length ? { linked_lists: metadata.linkedLists } : {}),
   };
 }
@@ -609,6 +610,9 @@ export function decodeModule(
     businessCardFields: module.business_card_fields
       .map((field) => field.api_name)
       .filter((name) => fields.some((field) => field.api_name === name)),
+    ...(module.show_business_card === undefined
+      ? {}
+      : { businessCard: { shown: module.show_business_card } }),
     fields: fields.map(decodeField),
     layout: layout.sections.map((section) => ({
       label: section.display_label,

@@ -33,6 +33,10 @@ describe("customizationChange", () => {
 
   it("reports a changed module without a target", () => {
     expect(run({ type: "layout.patch" })).toMatchObject({ action: "updated", targetName: null });
+    expect(run({ type: "businessCard.save" })).toMatchObject({
+      action: "updated",
+      targetName: null,
+    });
     expect(customizationChange(null, before, before)).toBeNull();
   });
 });
