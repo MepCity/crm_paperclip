@@ -28,6 +28,7 @@ export const AUDIT_AREAS = [
   "assignment_thresholds",
   "scoring_rules",
   "blueprints",
+  "wizards",
   "cadences",
   "approval_processes",
   "review_processes",

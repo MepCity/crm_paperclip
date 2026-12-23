@@ -5,6 +5,7 @@ import type { FieldDefinition, FieldValue, ModuleMetadata, RecordData } from "@c
 import { CURRENCY_FIELD, lookupTargetModules } from "@crm/core/records";
 import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
+import type { WizardButton } from "@crm/core/wizards/model";
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
@@ -39,6 +40,20 @@ import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
+import { useWizardApi } from "@/modules/wizards/use-wizard-api";
+import { useWizardForm } from "@/modules/wizards/use-wizard-form";
+import {
+  mergedMessage,
+  WizardChoice,
+  WizardFooter,
+  WizardMessage,
+  WizardNotice,
+  WizardProgress,
+  WizardScreenBody,
+  WizardSummary,
+} from "@/modules/wizards/wizard-form";
+import type { WizardUse } from "@/server/wizards";
+import { formatFieldValue } from "../field-format";
 import { RecordFilesProvider } from "../files/record-files-context";
 import {
   cloneLineItems,
@@ -165,7 +180,11 @@ export interface RecordFormConfig {
     /** Create route of another module with prefill query parameters (follow-up actions). */
     createIn?: (module: string, params: Readonly<Record<string, string>>) => string;
     cancel: string;
+    /** This page with another wizard, or with `standard` for the form without one. */
+    wizard?: (choice: string) => string;
   };
+  /** The wizards offered here and the one the form is filled in with. */
+  wizards?: WizardUse;
   navigate: (path: string) => void;
   currencyPrefix?: string;
   sectionColumnOverrides?: Readonly<Record<string, readonly (readonly string[])[]>>;
@@ -209,6 +228,7 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
       : `create:${JSON.stringify(
           Object.entries(props.config.createPrefill ?? {}).sort(([a], [b]) => a.localeCompare(b)),
         )}`;
+  const { wizard, draft } = props.config.wizards ?? {};
 
   return (
     <RecordFilesProvider
@@ -216,7 +236,7 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
       recordId={props.cloneSourceId ?? props.recordId}
     >
       <LoadedRecordForm
-        key={formKey}
+        key={wizard ? `${formKey}:${wizard.id}:${draft?.id ?? ""}` : formKey}
         {...props}
         intent={intent}
         refreshMetadata={async () => {
@@ -341,13 +361,31 @@ function LoadedRecordForm({
             : {}),
         },
   );
-  const [values, setValues] = useState(() =>
-    intent === "create" && !cloneSeed
+  const [typed, setValues] = useState(() => ({
+    ...(intent === "create" && !cloneSeed
       ? emptyValues()
       : intent === "edit" && config.editIntent?.set
         ? { ...baseline, ...config.editIntent.set }
-        : baseline,
-  );
+        : baseline),
+    ...config.wizards?.draft?.values,
+  }));
+  const wizard = useWizardForm(config.wizards, {
+    metadata,
+    rules,
+    fields,
+    mode,
+    values: typed,
+    stored: intent === "edit" ? sourceRecord?.fields : undefined,
+    runtime: {
+      userId: currentUserId,
+      timeZone: orgFormat.timeZone,
+      fiscalYear: orgFormat.fiscalYear,
+    },
+  });
+  // A value that a rule of the wizard sets stands in for what was typed while the rule is met.
+  const values: typeof typed = wizard
+    ? { ...typed, ...Object.fromEntries(wizard.state.set) }
+    : typed;
   const valuesRef = useRef(values);
   valuesRef.current = values;
   const dynamic = rules.dynamic?.(values);
@@ -362,9 +400,12 @@ function LoadedRecordForm({
     { userId: currentUserId, timeZone: orgFormat.timeZone, fiscalYear: orgFormat.fiscalYear },
   );
   const isHidden = (apiName: string) =>
-    layoutRuled.hidden.has(apiName) || (dynamic?.hidden?.includes(apiName) ?? false);
+    layoutRuled.hidden.has(apiName) ||
+    (dynamic?.hidden?.includes(apiName) ?? false) ||
+    (wizard?.state.hidden.has(apiName) ?? false);
   const isRequired = (field: FieldDefinition) =>
     layoutRuled.required.has(field.apiName) ||
+    wizard?.state.required.has(field.apiName) ||
     (dynamic?.required?.[field.apiName] ?? field.required);
   const [lookupModules, setLookupModules] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -376,7 +417,7 @@ function LoadedRecordForm({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [leaveRequest, setLeaveRequest] = useState<LeaveRequest | null>(null);
   const leaving = useRef(false);
-  const [dirtyBaseline, setDirtyBaseline] = useState(() => ({ ...values }));
+  const [dirtyBaseline, setDirtyBaseline] = useState(() => ({ ...typed }));
   const rootRef = useRef<HTMLDivElement>(null);
   const pickerTrigger = useRef<HTMLElement | null>(null);
   const writeInFlight = useRef(false);
@@ -387,7 +428,13 @@ function LoadedRecordForm({
   // After a save that leaves the form, the form stays locked until the next page shows: a second
   // Save in between would write the record again.
   const [savedAndLeaving, setSavedAndLeaving] = useState(false);
-  const saving = create.isPending || update.isPending || savedAndLeaving;
+  const wizardApi = useWizardApi(rawMetadata);
+  const [wizardBusy, setWizardBusy] = useState(false);
+  /** The save button whose summary is open. */
+  const [confirming, setConfirming] = useState<WizardButton | null>(null);
+  const [thanks, setThanks] = useState<{ text: string; id: string } | null>(null);
+  const [draftNote, setDraftNote] = useState("");
+  const saving = create.isPending || update.isPending || wizardBusy || savedAndLeaving;
   const editing = intent === "edit" ? sourceRecord : undefined;
   const title =
     intent === "clone"
@@ -655,9 +702,11 @@ function LoadedRecordForm({
     requestAnimationFrame(() => pickerTrigger.current?.focus());
   }
 
-  function runClientValidation(): boolean {
+  /** Checks the whole form, or the named fields alone. */
+  function runClientValidation(only?: ReadonlySet<string>): boolean {
+    const checkedFields = only ? fields.filter((field) => only.has(field.apiName)) : fields;
     const messages = validateRecordForm(
-      fields
+      checkedFields
         .filter((field) => !isHidden(field.apiName))
         .map((field) => ({ ...field, required: isRequired(field) })),
       values,
@@ -666,13 +715,15 @@ function LoadedRecordForm({
       editing ? baseline : undefined,
     );
     const checked = validateRanges(
-      rules.ranges,
+      only
+        ? rules.ranges?.filter(({ start, end }) => only.has(start) && only.has(end))
+        : rules.ranges,
       values,
       messages,
       (apiName) => labelsByField.get(apiName) ?? apiName,
       validationTexts,
     );
-    if (subformField) {
+    if (subformField && (!only || only.has(subformField.apiName))) {
       const lineErrors = validateLineItems(
         rowsFromValue(values[subformField.apiName], orgFormat),
         headerFromValues(values, orgFormat),
@@ -684,10 +735,10 @@ function LoadedRecordForm({
         checked[key === "" || key.startsWith("[") ? `${subformField.apiName}${key}` : key] =
           message;
     }
-    const ranges = byName.get(PRICE_RANGES_FIELD);
+    const ranges = checkedFields.find((field) => field.apiName === PRICE_RANGES_FIELD);
     if (ranges && !isHidden(PRICE_RANGES_FIELD))
       Object.assign(checked, priceRangeErrors(values[PRICE_RANGES_FIELD], language));
-    const shown = fields.filter((field) => !field.readOnly && !isHidden(field.apiName));
+    const shown = checkedFields.filter((field) => !field.readOnly && !isHidden(field.apiName));
     const written = (current: Readonly<Record<string, FieldValue | undefined>>) =>
       Object.fromEntries(
         shown.map((field) => [field.apiName, normalizeFormValue(field, current[field.apiName])]),
@@ -703,11 +754,12 @@ function LoadedRecordForm({
     if (Object.keys(checked).length === 0) return true;
     errorFocusPending.current = true;
     setErrors(checked);
+    wizard?.reveal(Object.keys(checked));
     return false;
   }
 
   function isDirty(): boolean {
-    return !formValuesEqual(fields, values, dirtyBaseline);
+    return !formValuesEqual(fields, typed, dirtyBaseline);
   }
 
   const leaveGuard = useLeaveGuard({
@@ -730,13 +782,13 @@ function LoadedRecordForm({
     void leaveGuard.release().then(() => config.navigate(path));
   }
 
-  function requestCancel() {
+  function requestCancel(path = config.paths.cancel) {
     if (!isDirty()) {
-      leaveTo(config.paths.cancel);
+      leaveTo(path);
       return;
     }
     leaving.current = false;
-    setLeaveRequest({ leave: () => leaveTo(config.paths.cancel), stay: () => {} });
+    setLeaveRequest({ leave: () => leaveTo(path), stay: () => {} });
   }
 
   async function refreshFields() {
@@ -767,6 +819,156 @@ function LoadedRecordForm({
     if (changed.includes("Recurring_Activity")) return [];
     return changed.filter((name) => name !== "Due_Date" && name !== "Status");
   }
+
+  function showSaveError(error: unknown) {
+    if (isAppError(error) && error.code === "unauthenticated") {
+      setBannerMessage(t("records.form.sessionExpired"));
+      return;
+    }
+    const fieldMessages = formSaveFieldErrors(error);
+    if (fieldMessages) {
+      errorFocusPending.current = true;
+      setErrors(fieldMessages);
+      const names = Object.keys(fieldMessages).map((name) => name.split(/[[.]/)[0] ?? name);
+      wizard?.reveal(names);
+      // A message about a field that is not on the form has to be read somewhere too.
+      const elsewhere = Object.values(fieldMessages).filter((_, index) => {
+        const field = names[index] ?? "";
+        return !byName.has(field) || isHidden(field) || wizard?.asked.has(field) === false;
+      });
+      if (elsewhere.length) setBannerMessage([...new Set(elsewhere)].join(" "));
+      return;
+    }
+    if (error instanceof SchemaRevisionMismatchError) setSchemaChanged(true);
+    const message = formSaveBannerMessage(error);
+    if (message) setBannerMessage(message);
+  }
+
+  /** What the page was opened with belongs to the record, also when no screen asks for it. */
+  const isCarried = (name: string) =>
+    config.createPrefill?.[name] !== undefined && wizard?.asked.has(name) === false;
+
+  /** A button of the wizard: the next screen, the summary, or the save. */
+  async function pressWizardButton(button: WizardButton) {
+    if (!wizard || writeInFlight.current) return;
+    setDraftNote("");
+    setBannerMessage(null);
+    if (!button.save) {
+      if (!button.link || !runClientValidation(wizard.walked)) return;
+      setErrors({});
+      wizard.goTo(button.link);
+      return;
+    }
+    const way = wizard.wayOf(button);
+    const written = fields.filter(({ apiName }) => way.has(apiName) || isCarried(apiName));
+    if (!runClientValidation(new Set(written.map((field) => field.apiName)))) {
+      setConfirming(null);
+      return;
+    }
+    if (!confirming && (button.summary === "always" || button.summary === mode)) {
+      setConfirming(button);
+      return;
+    }
+    writeInFlight.current = true;
+    setWizardBusy(true);
+    setErrors({});
+    let done = false;
+    try {
+      const payload = formPayload(
+        written.filter((field) => !isHidden(field.apiName)),
+        values,
+        editing ? baseline : undefined,
+      );
+      const input =
+        subformField && way.has(subformField.apiName)
+          ? { ...payload, ...pickLineItemExtras(values), ...headerPayload(values) }
+          : payload;
+      const id = await wizardApi.submit(
+        wizard.id,
+        { token: wizard.token, button: button.id, record: editing?.id ?? null },
+        input,
+      );
+      done = true;
+      setSavedAndLeaving(true);
+      if (button.message.trim())
+        setThanks({
+          id,
+          text: mergedMessage(button.message, (name) => {
+            const field = byName.get(name);
+            const shown =
+              field && formatFieldValue(field, values[name] ?? null, ownerNames, orgFormat);
+            return shown && "text" in shown
+              ? shown.text
+              : shown?.kind === "link"
+                ? shown.link.text
+                : "";
+          }),
+        });
+      else leaveTo(config.paths.detail(id));
+    } catch (error) {
+      setConfirming(null);
+      showSaveError(error);
+    } finally {
+      setWizardBusy(false);
+      if (!done) writeInFlight.current = false;
+    }
+  }
+
+  async function saveDraft() {
+    if (!wizard || writeInFlight.current) return;
+    writeInFlight.current = true;
+    setWizardBusy(true);
+    setBannerMessage(null);
+    setDraftNote("");
+    const kept = fields.filter(({ apiName }) => wizard.asked.has(apiName) || isCarried(apiName));
+    try {
+      await wizardApi.keep(
+        {
+          id: wizard.token,
+          wizard: wizard.id,
+          record: editing?.id ?? null,
+          screen: wizard.screen.id,
+        },
+        {
+          ...formPayload(kept, typed, editing ? baseline : undefined),
+          ...(subformField && wizard.asked.has(subformField.apiName)
+            ? pickLineItemExtras(typed)
+            : {}),
+        },
+      );
+      setDirtyBaseline({ ...typed });
+      setDraftNote(t("wizards.use.draftSaved"));
+    } catch (error) {
+      setBannerMessage(
+        (isAppError(error) && error.code === "unauthenticated"
+          ? t("records.form.sessionExpired")
+          : formSaveBannerMessage(error)) ??
+          Object.values(formSaveFieldErrors(error) ?? {})[0] ??
+          t("wizards.use.draftFailed"),
+      );
+    } finally {
+      setWizardBusy(false);
+      writeInFlight.current = false;
+    }
+  }
+
+  const wizardScreen = wizard?.screen.id;
+  const openedScreen = useRef(confirming ? "" : wizardScreen);
+  // The next screen starts at its top, with its first field.
+  useEffect(() => {
+    if (!wizardScreen || openedScreen.current === wizardScreen) return;
+    openedScreen.current = wizardScreen;
+    if (errorFocusPending.current) return;
+    const frame = requestAnimationFrame(() => {
+      rootRef.current?.scrollIntoView?.({ block: "start" });
+      rootRef.current
+        ?.querySelector<HTMLElement>(
+          "form [data-record-form-control-slot] :is(input,textarea,button):not(:disabled)",
+        )
+        ?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [wizardScreen]);
 
   async function save(andNew: boolean, scope?: SeriesScope) {
     if (writeInFlight.current) return;
@@ -832,31 +1034,15 @@ function LoadedRecordForm({
         leaveTo(config.paths.detail(saved.id));
       }
     } catch (error) {
-      if (isAppError(error) && error.code === "unauthenticated") {
-        setBannerMessage(t("records.form.sessionExpired"));
-        return;
-      }
-      const fieldMessages = formSaveFieldErrors(error);
-      if (fieldMessages) {
-        errorFocusPending.current = true;
-        setErrors(fieldMessages);
-        // A message about a field that is not on the form has to be read somewhere too.
-        const elsewhere = Object.entries(fieldMessages).flatMap(([name, message]) => {
-          const field = name.split(/[[.]/)[0] ?? name;
-          return byName.has(field) && !isHidden(field) ? [] : [message];
-        });
-        if (elsewhere.length) setBannerMessage([...new Set(elsewhere)].join(" "));
-        return;
-      }
-      if (error instanceof SchemaRevisionMismatchError) setSchemaChanged(true);
-      const message = formSaveBannerMessage(error);
-      if (message) setBannerMessage(message);
+      showSaveError(error);
     } finally {
       if (!leaving) writeInFlight.current = false;
     }
   }
 
-  function row(field: FieldDefinition, column: FormRowColumn, parent?: FieldDefinition): ReactNode {
+  function row(asked: FieldDefinition, column: FormRowColumn, parent?: FieldDefinition): ReactNode {
+    const locked = wizard?.state.locked.has(asked.apiName) ?? false;
+    const field = locked ? { ...asked, readOnly: true } : asked;
     const addressRules = addressRulesList(rules);
     if (
       rules.omitted?.includes(field.apiName) ||
@@ -878,7 +1064,7 @@ function LoadedRecordForm({
             field={field.apiName}
             title={field.label}
             value={values[field.apiName]}
-            disabled={saving}
+            disabled={saving || locked}
             errors={errors}
             onChange={(next) => change(field.apiName, next)}
           />
@@ -911,7 +1097,7 @@ function LoadedRecordForm({
             field={field.apiName}
             title={field.label}
             values={values}
-            disabled={saving}
+            disabled={saving || locked}
             errors={errors}
             onChange={changeMany}
           />
@@ -1024,7 +1210,7 @@ function LoadedRecordForm({
           label={label}
           name={field.apiName}
           value={textValue(values[field.apiName])}
-          isRequired={field.required}
+          isRequired={isRequired(field)}
           isDisabled={saving || field.readOnly}
           maxLength={field.maxLength}
           validationBehavior="aria"
@@ -1032,7 +1218,7 @@ function LoadedRecordForm({
           errorMessage={errors[field.apiName]}
           onChange={(next) => change(field.apiName, next || null)}
           prefixId={`record-form-${prefix.apiName}`}
-          prefixDisabled={saving || prefix.readOnly}
+          prefixDisabled={saving || prefix.readOnly || locked}
           prefixErrorMessage={errors[prefix.apiName]}
           prefixLabel={prefix.label}
           prefixValue={textValue(values[prefix.apiName]) || null}
@@ -1199,6 +1385,40 @@ function LoadedRecordForm({
     );
   }
 
+  const clearAddress = (apiNames: readonly string[]) => {
+    for (const apiName of apiNames) {
+      const field = byName.get(apiName);
+      if (field && !field.readOnly && !wizard?.state.locked.has(apiName)) change(apiName, null);
+    }
+  };
+  /** A field as a screen of a wizard holds it: an address comes with all its parts. */
+  function wizardRow(name: string, column: FormRowColumn): ReactNode {
+    const field = byName.get(name);
+    if (!field) return null;
+    const rule = addressRulesList(rules).find((one) => one.field === name);
+    // The rows of a subform need the whole width.
+    if (!rule) return row(field, field.subform ? "full" : column);
+    const parts = orderedAddressSubfieldApiNames(name, rule, new Set(byName.keys()));
+    if (isHidden(name) || (parts.length && parts.every(isHidden))) return null;
+    return (
+      <AddressFieldGroups
+        key={name}
+        groups={[{ parent: field, subfieldApiNames: parts }]}
+        disabled={saving}
+        renderGroupFields={(parent) =>
+          parts.map((part) => {
+            const child = byName.get(part);
+            return child ? row(child, "left", parent) : null;
+          })
+        }
+        onClearGroup={clearAddress}
+      />
+    );
+  }
+  const isWide = (name: string) =>
+    byName.get(name)?.dataType === "subform" ||
+    addressRulesList(rules).some((rule) => rule.field === name);
+
   return (
     <div ref={rootRef}>
       {config.inventoryChrome && config.variant !== "activity" ? (
@@ -1215,7 +1435,31 @@ function LoadedRecordForm({
         }
         title={title}
         formAriaLabel={title}
-        titleAccessory={config.inventoryChrome ? <RecordFormEditPageLayoutLink /> : undefined}
+        titleAccessory={
+          <>
+            {config.inventoryChrome ? <RecordFormEditPageLayoutLink /> : null}
+            <WizardChoice
+              use={config.wizards}
+              disabled={saving}
+              onChoose={(choice) => {
+                const path = config.paths.wizard?.(choice);
+                if (path) requestCancel(path);
+              }}
+            />
+          </>
+        }
+        actions={
+          wizard ? (
+            <Button
+              variant="secondary"
+              size="formAction"
+              isDisabled={saving}
+              onPress={() => void saveDraft()}
+            >
+              {t("wizards.use.saveDraft")}
+            </Button>
+          ) : undefined
+        }
         actionLabels={{
           cancel: t("common.actions.cancel"),
           saveAndNew: rules.followUp
@@ -1244,7 +1488,7 @@ function LoadedRecordForm({
           ) : null
         }
         disabled={saving}
-        onCancel={requestCancel}
+        onCancel={() => requestCancel()}
         onSave={() => {
           void save(false);
         }}
@@ -1253,9 +1497,12 @@ function LoadedRecordForm({
         }}
         onSubmit={(event) => {
           event.preventDefault();
-          void save(false);
+          const first = confirming ?? wizard?.buttons.find((one) => one.state === "shown")?.button;
+          if (first) void pressWizardButton(first);
+          else if (!wizard) void save(false);
         }}
       >
+        <WizardNotice use={config.wizards} />
         {blueprint && labelsByField.has(blueprint.field) && (
           <Alert>
             {t("blueprints.run.locked", {
@@ -1264,7 +1511,57 @@ function LoadedRecordForm({
             })}
           </Alert>
         )}
-        {sections.map((section) => {
+        {wizard && config.wizards ? (
+          <>
+            <WizardProgress
+              use={config.wizards}
+              form={wizard}
+              disabled={saving}
+              onOpen={(id) => {
+                setConfirming(null);
+                wizard.goTo(id);
+              }}
+            />
+            {draftNote ? (
+              <p role="status" className="mb-4 text-md text-text">
+                {draftNote}
+              </p>
+            ) : null}
+            {confirming ? (
+              <WizardSummary
+                form={wizard}
+                button={confirming}
+                values={values}
+                fields={byName}
+                ownerNames={ownerNames}
+                label={(field) => labelsByField.get(field.apiName) ?? field.label}
+                isWide={isWide}
+                onEdit={(id) => {
+                  setConfirming(null);
+                  wizard.goTo(id);
+                }}
+              />
+            ) : (
+              <WizardScreenBody
+                screen={wizard.screen}
+                form={wizard}
+                isWide={isWide}
+                row={wizardRow}
+              />
+            )}
+            <WizardFooter
+              form={wizard}
+              only={confirming}
+              disabled={saving}
+              onBack={() => {
+                if (confirming) setConfirming(null);
+                else wizard.goTo(wizard.path[wizard.index - 1]?.id ?? "");
+              }}
+              onPress={(button) => void pressWizardButton(button)}
+            />
+          </>
+        ) : null}
+        {(wizard ? [] : sections).map((section) => {
           if (rules.omittedSections?.includes(section.label)) return null;
           if (dynamic?.hiddenSections?.includes(section.label)) return null;
           const placed = section.columns.map((column) =>
@@ -1352,12 +1649,7 @@ function LoadedRecordForm({
                       return field ? row(field, "left", parent) : null;
                     });
                   }}
-                  onClearGroup={(apiNames) => {
-                    for (const apiName of apiNames) {
-                      const field = byName.get(apiName);
-                      if (field && !field.readOnly) change(apiName, null);
-                    }
-                  }}
+                  onClearGroup={clearAddress}
                 />
                 {subforms}
               </FormSection>
@@ -1381,7 +1673,7 @@ function LoadedRecordForm({
             </FormSection>
           );
         })}
-        {config.inventoryChrome && config.variant !== "activity" ? (
+        {config.inventoryChrome && config.variant !== "activity" && !wizard ? (
           <RecordFormInventoryFooter
             alignEnd={config.inventoryFooterEnd}
             pinBottom={config.inventoryFooterPinned}
@@ -1403,6 +1695,15 @@ function LoadedRecordForm({
           request?.leave();
         }}
       />
+      {thanks ? (
+        <WizardMessage
+          text={thanks.text}
+          onClose={() => {
+            setThanks(null);
+            leaveTo(config.paths.detail(thanks.id));
+          }}
+        />
+      ) : null}
       {seriesQuestion ? (
         <SeriesScopeDialog
           action="edit"

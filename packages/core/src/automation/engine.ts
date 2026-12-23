@@ -234,6 +234,36 @@ export class AutomationEngine {
     });
   }
 
+  /** Does what a wizard's save button starts, once per `key`; the record is already stored. */
+  async followWizard(
+    ctx: OrgContext,
+    save: {
+      key: string;
+      wizard: { id: string; name: string; module: string };
+      record: RecordData;
+      actions: readonly RunAction["action"][];
+    },
+  ): Promise<void> {
+    const { key, wizard, record } = save;
+    const actions = save.actions.map((action) => ({ action, state: "pending" }));
+    const id = await automationTx(ctx.orgId, async (tx) => {
+      const [row] = rowsOf(
+        await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key, wizard_id,
+            rule_name, module, record_id, record_label, trigger, branch, status, actions,
+            actor_user_id, root_id, path, created_at)
+          VALUES (${ctx.orgId}, ${key}, ${wizard.id}, ${wizard.name}, ${wizard.module},
+            ${record.id}, ${labelOf(record)}, 'wizard', 0, 'pending',
+            ${JSON.stringify(actions)}::jsonb, ${ctx.userId}, ${randomUUID()},
+            ${JSON.stringify([`wizard:${wizard.id}`])}::jsonb,
+            ${this.now().toISOString()}::timestamptz)
+          ON CONFLICT (organization_id, event_key) WHERE wizard_id IS NOT NULL
+          DO NOTHING RETURNING id`),
+      );
+      return row ? String(row.id) : null;
+    });
+    if (id) this.inBackground(() => outsideOrg(() => this.runAll(ctx, [id])));
+  }
+
   private async startRules(
     ctx: OrgContext,
     event: RecordWriteEvent,
