@@ -65,6 +65,7 @@
     "./documents": "./src/documents/index.ts",
     "./mail": "./src/mail/index.ts",
     "./mail/merge": "./src/mail/merge.ts",
+    "./mail/email-html": "./src/mail/email-html.ts",
     "./mail/service": "./src/mail/service.ts",
     "./mail/repository": "./src/mail/repository.ts",
     "./mail/types": "./src/mail/types.ts",

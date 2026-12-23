@@ -2,9 +2,9 @@
 
 import { isAppError } from "@crm/core/errors";
 import { formatDateTime } from "@crm/core/format";
+import { hasEmailContent } from "@crm/core/mail/email-html";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { NoteColorPicker } from "@/components/records/notes/note-color-picker";
-import { isNoteContentEmpty } from "@/components/records/notes/note-editor-commands";
 import { NoteFormatToolbar } from "@/components/records/notes/note-format-toolbar";
 import { NoteLinkPopover } from "@/components/records/notes/note-link-popover";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import type { EmailTemplateItem, EmailTemplatesPort } from "@/modules/email-temp
 import { resolveAllowedType } from "../../../../../../packages/core/src/attachments/file-policy";
 import { htmlToPlainText } from "../../../../../../packages/core/src/mail/html-text";
 import { parseRecipientList } from "../../../../../../packages/core/src/mail/recipient-list";
+import { createEmailImages } from "../email-images";
 import { RichTextEditor, type RichTextEditorHandle } from "../rich-text-editor";
 import {
   createHttpDraftsPort,
@@ -161,6 +162,10 @@ function ComposeWindow({
   const busy = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const editor = useRef<RichTextEditorHandle>(null);
+  const images = useMemo(
+    () => createEmailImages((image) => templates.readImage(image)),
+    [templates],
+  );
   const [signatures, setSignatures] = useState<readonly ComposeSignature[]>([]);
   const [signatureId, setSignatureId] = useState("");
   const signed = useRef<string | null>(null);
@@ -186,7 +191,7 @@ function ComposeWindow({
 
   /** Nothing was written yet: the body is empty or still the signature that was put there. */
   const unwritten = () =>
-    isNoteContentEmpty(latest.current.bodyHtml) || latest.current.bodyHtml === signed.current;
+    !hasEmailContent(latest.current.bodyHtml) || latest.current.bodyHtml === signed.current;
 
   function chooseSignature(id: string) {
     const signature = signatures.find((item) => item.id === id);
@@ -204,7 +209,7 @@ function ComposeWindow({
       (list) => {
         setSignatures(list);
         const own = list.find((item) => item.isDefault);
-        if (!draft && own && isNoteContentEmpty(latest.current.bodyHtml)) sign(own);
+        if (!draft && own && !hasEmailContent(latest.current.bodyHtml)) sign(own);
       },
       // Without its signatures the window still writes and sends.
       () => {},
@@ -238,7 +243,7 @@ function ComposeWindow({
       return;
     }
     const noSubject = !subject.trim();
-    const noBody = !htmlToPlainText(bodyHtml).trim() && files.length === 0;
+    const noBody = !hasEmailContent(bodyHtml) && files.length === 0;
     if (!confirmed && (noSubject || noBody)) {
       setDialog(noSubject && noBody ? "empty" : noSubject ? "noSubject" : "noBody");
       return;
@@ -254,6 +259,7 @@ function ComposeWindow({
       bcc: parsed[2]?.recipients ?? [],
       subject,
       body,
+      bodyHtml,
       summary: body.slice(0, 2000),
       attachments: files.map((file) => ({
         id: file.id,
@@ -338,6 +344,11 @@ function ComposeWindow({
 
   async function insertTemplate(template: EmailTemplateItem) {
     const filled = await templates.render(template.id, about);
+    if (filled.hasFiles) {
+      // The message keeps its own copy: the template may change or go before it is sent.
+      if (!(await store(latest.current))) throw new Error("draft");
+      setFiles(await drafts.addTemplateFiles(id, template.id));
+    }
     if (unwritten())
       sign(
         signatures.find((item) => item.id === signatureId),
@@ -518,6 +529,7 @@ function ComposeWindow({
                 ref={editor}
                 label={t("modules.emails.message")}
                 initial={content.bodyHtml}
+                images={images}
                 isDisabled={pending}
                 onChange={(bodyHtml) => update({ bodyHtml })}
                 className="min-h-48 overflow-auto p-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"

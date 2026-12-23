@@ -42,6 +42,9 @@ export const DROPPED_TAGS: ReadonlySet<string> = new Set([
   "title",
 ]);
 
+/** These have no closing tag, so nothing after them belongs to them. */
+const DROPPED_ALONE: ReadonlySet<string> = new Set(["embed", "link", "meta"]);
+
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 const LIST_STYLES = new Set(["disc", "circle", "square", "decimal", "lower-alpha", "lower-roman"]);
 
@@ -127,7 +130,7 @@ export function decodeEntities(text: string): string {
   });
 }
 
-function escapeAttr(value: string): string {
+export function escapeAttr(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 
@@ -154,12 +157,44 @@ function styleAttr(style: SafeStyle | undefined): string {
   return parts.length ? ` style="${escapeAttr(parts.join("; "))}"` : "";
 }
 
+/** What an allowlist keeps. `open` writes one opening tag; null leaves the tag out. */
+export interface HtmlPolicy {
+  tags: ReadonlySet<string>;
+  /** Tags without a closing tag. */
+  empty: ReadonlySet<string>;
+  rename: Readonly<Record<string, string>>;
+  open: (tag: string, attrs: ReadonlyMap<string, string>) => string | null;
+}
+
+const NOTE_POLICY: HtmlPolicy = {
+  tags: ALLOWED_TAGS,
+  empty: new Set(["br"]),
+  rename: { font: "span" },
+  open(tag, attrs) {
+    if (tag === "br") return "<br>";
+    if (tag === "a") {
+      const href = safeHref(attrs.get("href"));
+      return href
+        ? `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">`
+        : "<a>";
+    }
+    if (tag === "font") {
+      return `<span${styleAttr(sanitizeStyle(`color:${attrs.get("color") ?? ""}`, "span"))}>`;
+    }
+    return `<${tag}${styleAttr(sanitizeStyle(attrs.get("style"), tag))}>`;
+  },
+};
+
 /**
  * Rebuilds note HTML from the allowlist only: allowed tags with allowed
  * attributes, safe link schemes and safe inline styles. Dropped tags lose their
  * contents, other tags are unwrapped. Never touches a DOM.
  */
-export function sanitizeNoteHtml(html: string): string {
+export const sanitizeNoteHtml = (html: string): string => rebuildHtml(html, NOTE_POLICY);
+
+/** Writes the HTML again with only what the policy keeps. */
+export function rebuildHtml(html: string, policy: HtmlPolicy): string {
+  const lastTagEnd = html.lastIndexOf(">");
   let out = "";
   let i = 0;
   while (i < html.length) {
@@ -179,6 +214,11 @@ export function sanitizeNoteHtml(html: string): string {
       i = end < 0 ? html.length : end + 1;
       continue;
     }
+    if (lt > lastTagEnd) {
+      // No tag can end any more; without this a text of many "<" is read again and again.
+      out += html.slice(lt).replaceAll("<", "&lt;");
+      break;
+    }
     TAG_RE.lastIndex = lt;
     const m = TAG_RE.exec(html);
     if (!m) {
@@ -190,7 +230,7 @@ export function sanitizeNoteHtml(html: string): string {
     const closing = m[1] === "/";
     const tag = (m[2] ?? "").toLowerCase();
     if (DROPPED_TAGS.has(tag)) {
-      if (!closing) {
+      if (!closing && !DROPPED_ALONE.has(tag)) {
         const close = new RegExp(`</${tag}\\s*>`, "i");
         const rest = html.slice(i);
         const found = close.exec(rest);
@@ -198,25 +238,12 @@ export function sanitizeNoteHtml(html: string): string {
       }
       continue;
     }
-    if (!ALLOWED_TAGS.has(tag)) continue;
-    const outTag = tag === "font" ? "span" : tag;
+    if (!policy.tags.has(tag)) continue;
     if (closing) {
-      if (tag !== "br") out += `</${outTag}>`;
+      if (!policy.empty.has(tag)) out += `</${policy.rename[tag] ?? tag}>`;
       continue;
     }
-    const attrs = parseAttrs(m[3] ?? "");
-    if (tag === "br") {
-      out += "<br>";
-    } else if (tag === "a") {
-      const href = safeHref(attrs.get("href"));
-      out += href
-        ? `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">`
-        : "<a>";
-    } else if (tag === "font") {
-      out += `<span${styleAttr(sanitizeStyle(`color:${attrs.get("color") ?? ""}`, "span"))}>`;
-    } else {
-      out += `<${tag}${styleAttr(sanitizeStyle(attrs.get("style"), tag))}>`;
-    }
+    out += policy.open(tag, parseAttrs(m[3] ?? "")) ?? "";
   }
   return out;
 }

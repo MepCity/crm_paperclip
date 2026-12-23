@@ -153,12 +153,19 @@ export const actionSchema = z.discriminatedUnion("kind", [
     recipients: z.array(recipientSchema).min(1).max(20),
     message: text(500),
   }),
-  z.object({
-    kind: z.literal("email"),
-    recipients: z.array(recipientSchema).min(1).max(20),
-    subject: text(255),
-    body: z.string().max(10_000),
-  }),
+  z
+    .object({
+      kind: z.literal("email"),
+      recipients: z.array(recipientSchema).min(1).max(20),
+      /** Empty only when a template brings its own. */
+      subject: z.string().trim().max(255),
+      body: z.string().max(10_000),
+      /** An email template of the rule's module; it is used instead of the two texts. */
+      templateId: z.uuid().optional(),
+    })
+    .refine(({ subject, templateId }) => subject !== "" || templateId !== undefined, {
+      path: ["subject"],
+    }),
   z.object({
     kind: z.literal("webhook"),
     method: z.enum(["POST", "PUT", "GET"]),

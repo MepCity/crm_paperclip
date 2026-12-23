@@ -36,6 +36,8 @@ export interface MailDraftsPort {
   attach(id: string, file: File, onProgress?: (share: number) => void): Promise<DraftAttachment>;
   detach(id: string, attachmentId: string): Promise<void>;
   readAttachment(id: string, attachmentId: string): Promise<Blob>;
+  /** Copies the images and attachments of a template into the draft; answers all attachments. */
+  addTemplateFiles(id: string, templateId: string): Promise<readonly DraftAttachment[]>;
 }
 
 const BASE = "/crm/v2.2/mail/drafts";
@@ -114,6 +116,12 @@ export function createHttpDraftsPort(
       }
       return response.blob();
     },
+    async addTemplateFiles(id, templateId) {
+      return data<DraftAttachment[]>(
+        await fetcher(`${at(id)}/template_files`, { method: "POST", body: { templateId } }),
+        Array.isArray,
+      );
+    },
   };
 }
 
@@ -152,5 +160,6 @@ export function createMemoryDraftsPort(): MailDraftsPort {
       drafts.set(id, { ...draft, attachments });
     },
     readAttachment: async () => new Blob([]),
+    addTemplateFiles: async (id) => find(id).attachments,
   };
 }

@@ -59,6 +59,7 @@ const choices: EditorChoices = {
   roles: [{ id: "sales", name: "Sales" }],
   groups: [],
   assignmentRules: [{ id: "web", name: "Web leads" }],
+  emailTemplates: [{ id: "0192f0aa-1111-7222-8333-444455556666", name: "Welcome" }],
   taskFields: [],
 };
 const rule = (id: string, values: Partial<StoredWorkflowRule> = {}): StoredWorkflowRule => ({
@@ -186,6 +187,25 @@ it("takes a Turkish number and offers only writable fields to a field update", a
     criteria: { rows: [{ field: "Annual_Revenue", value: 2500.5 }] },
     actions: [{ kind: "field_update", field: "Annual_Revenue", value: 1234.5 }],
   });
+});
+
+it("uses an email template instead of the two texts, and back", async () => {
+  const user = userEvent.setup();
+  render(
+    <WorkflowEditor orgSlug="acme" choices={choices} start={{ name: "Mail", description: "" }} />,
+  );
+  await user.selectOptions(screen.getByLabelText("Instant actions: + Add action"), "email");
+  await user.type(screen.getByLabelText("Subject"), "Hi");
+  await user.selectOptions(screen.getByLabelText("Email template"), "Welcome");
+  expect(screen.queryByLabelText("Subject")).toBeNull();
+  expect(screen.getByText(/records this email as not sent/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  const action = () => vi.mocked(actions.saveWorkflowRule).mock.lastCall?.[1];
+  expect(action()).toMatchObject({
+    branches: [{ actions: [{ kind: "email", templateId: choices.emailTemplates[0]?.id }] }],
+  });
+  await user.selectOptions(screen.getByLabelText("Email template"), "");
+  expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("");
 });
 
 it("offers a deleted record only what does not need it", async () => {
