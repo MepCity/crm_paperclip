@@ -27,10 +27,10 @@ test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) =>
     "data-active",
     "true",
   );
-  await expect(switcher.getByRole("button", { name: "More presentations" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
+  await switcher.getByRole("button", { name: "More presentations" }).click();
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 
   // Switch to List presentation (table)
   await switcher.getByRole("button", { name: "List presentation" }).click();

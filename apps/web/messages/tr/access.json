@@ -388,7 +388,8 @@
       "attachment_added": "Ek eklendi",
       "attachment_deleted": "Ek silindi",
       "password_link_created": "Parola sıfırlama bağlantısı oluşturuldu",
-      "password_reset": "Parola bağlantıyla sıfırlandı"
+      "password_reset": "Parola bağlantıyla sıfırlandı",
+      "downloaded": "İndirildi"
     },
     "areas": {
       "users": "Kullanıcılar",
@@ -429,6 +430,9 @@
       "review_processes": "İnceleme Süreçleri",
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
+      "data_backup": "Veri Yedeklemesi",
+      "sample_data": "Örnek Veriler",
+      "admin_tools": "Yönetici Araçları",
       "functions": "İşlevler",
       "schedules": "Programlar"
     }

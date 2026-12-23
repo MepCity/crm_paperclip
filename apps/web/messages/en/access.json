@@ -388,7 +388,8 @@
       "attachment_added": "Attachment added",
       "attachment_deleted": "Attachment deleted",
       "password_link_created": "Password reset link created",
-      "password_reset": "Password reset with a link"
+      "password_reset": "Password reset with a link",
+      "downloaded": "Downloaded"
     },
     "areas": {
       "users": "Users",
@@ -429,6 +430,9 @@
       "review_processes": "Review Processes",
       "journeys": "Journeys",
       "recycle_bin": "Recycle Bin",
+      "data_backup": "Data Backup",
+      "sample_data": "Sample Data",
+      "admin_tools": "Admin Tools",
       "functions": "Functions",
       "schedules": "Schedules"
     }

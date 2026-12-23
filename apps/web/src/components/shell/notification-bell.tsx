@@ -40,6 +40,8 @@ const DECIDED_KEYS = {
 } as const;
 
 function decidedKey(item: NotificationItem) {
+  if (item.kind === "data_backup")
+    return item.subject.outcome === "failed" ? "feeds.bellBackupFailed" : "feeds.bellBackupReady";
   if (item.kind !== "approval_decided" && item.kind !== "review_decided") return null;
   return DECIDED_KEYS[item.kind][item.subject.outcome === "rejected" ? "rejected" : "approved"];
 }
@@ -56,6 +58,7 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   const { recordModule, recordId } = item.subject;
   if (typeof recordModule === "string" && typeof recordId === "string")
     return moduleRecordPath(orgSlug, recordModule, recordId);
+  if (item.kind === "data_backup") return `/crm/${orgSlug}/settings/data-backup`;
   if (item.subject.postId) return `/crm/${orgSlug}/tab/Feeds`;
   return null;
 }

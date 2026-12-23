@@ -15,6 +15,13 @@ export async function requireSettingsOrg(orgSlug: string, key: AdminKey) {
   return ctx;
 }
 
+/** Server-side gate of a section that only the administrator profile opens. */
+export async function requireAdministratorOrg(orgSlug: string) {
+  const ctx = await requireOrgContext(orgSlug);
+  if ((await getAccessSnapshot(ctx)).profileKind !== "administrator") notFound();
+  return ctx;
+}
+
 /**
  * Server-side `view` gate of a feature page (Reports, Analytics; ADR 0017 §7.3): the navigation
  * hides the link, and a guessed URL renders the denied state instead of the data.

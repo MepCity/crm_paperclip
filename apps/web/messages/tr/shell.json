@@ -171,5 +171,9 @@
   "appointments": "Randevular",
   "appointment": "Randevu",
   "emailTo": "{name} kişisine e-posta gönder",
-  "callTo": "{name} kişisini ara"
+  "callTo": "{name} kişisini ara",
+  "data-backup": "Veri Yedeklemesi",
+  "storage": "Depolama",
+  "remove-sample-data": "Örnek Verileri Kaldır",
+  "admin-tools": "Yönetici Araçları"
 }
