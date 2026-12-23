@@ -23,11 +23,13 @@ import {
   IMPORT_STATUS_KEYS,
   type ImportHistoryProps,
   type ImportJob,
+  reasonMessage,
   TRANSFER_MODULES,
 } from "./types";
 import { UndoImportDialog } from "./undo-import-dialog";
 
 const STATUS_VARIANT = {
+  running: "neutral",
   completed: "success",
   completed_with_warnings: "success",
   completed_with_errors: "warning",
@@ -42,12 +44,13 @@ export function ImportHistory({
   canUndo,
   moduleLabel,
   importHref,
+  canImport = () => true,
 }: ImportHistoryProps) {
   const copy = useUtilityLabel();
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const [tab, setTab] = useState("history");
-  const modules = useWithMadeModules(TRANSFER_MODULES);
+  const modules = useWithMadeModules(TRANSFER_MODULES).filter(canImport);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
   const details = jobs.find((j) => j.id === detailsId);
@@ -131,16 +134,21 @@ export function ImportHistory({
                       <Badge variant={STATUS_VARIANT[displayStatus(j)]}>
                         {t(IMPORT_STATUS_KEYS[displayStatus(j)])}
                       </Badge>
+                      {j.code ? (
+                        <span className="ml-2 text-text-muted">{reasonMessage(j.code, t)}</span>
+                      ) : null}
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-2">
-                        <Button
-                          variant="secondary"
-                          size="record"
-                          onPress={() => setDetailsId(j.id)}
-                        >
-                          {copy("View Details")}
-                        </Button>
+                        {j.status === "running" ? null : (
+                          <Button
+                            variant="secondary"
+                            size="record"
+                            onPress={() => setDetailsId(j.id)}
+                          >
+                            {copy("View Details")}
+                          </Button>
+                        )}
                         {showUndo(j) ? (
                           <Button variant="secondary" size="record" onPress={() => setUndoId(j.id)}>
                             {copy("Undo Import")}

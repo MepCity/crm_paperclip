@@ -8,6 +8,14 @@ import type { ExportJob, ImportJob } from "./types";
 
 afterEach(cleanup);
 const label = (m: string) => m;
+const view = (name: string): ExportJob["scope"] => ({
+  kind: "view",
+  id: name,
+  name,
+  systemDefined: true,
+  plural: "Leads",
+});
+const scopeLabel = ({ scope }: ExportJob) => (scope.kind === "view" ? scope.name : "Selected");
 const actor = { id: "u1", name: "Ada" };
 function imp(over: Partial<ImportJob> = {}): ImportJob {
   return {
@@ -30,7 +38,9 @@ function exp(over: Partial<ExportJob> = {}): ExportJob {
   return {
     id: "e1",
     module: "Leads",
-    scope: "All Leads",
+    scope: view("All Leads"),
+    request: { fields: "all" },
+    file: "stored",
     createdBy: actor,
     createdAt: "2026-10-14T10:00:00Z",
     status: "completed",
@@ -122,12 +132,19 @@ test("export history empty, download, retry", async () => {
   const user = userEvent.setup();
   const onRetry = vi.fn();
   const { unmount } = render(
-    <ExportHistory jobs={[]} downloadHref={() => "/x"} onRetry={onRetry} moduleLabel={label} />,
+    <ExportHistory
+      scopeLabel={scopeLabel}
+      jobs={[]}
+      downloadHref={() => "/x"}
+      onRetry={onRetry}
+      moduleLabel={label}
+    />,
   );
   expect(screen.getByText("No exports in the last 7 days.")).toBeTruthy();
   unmount();
   render(
     <ExportHistory
+      scopeLabel={scopeLabel}
       jobs={[exp(), exp({ id: "e2", status: "failed", code: "export_too_large" })]}
       downloadHref={(j) => `/dl/${j.id}`}
       onRetry={onRetry}
@@ -146,7 +163,8 @@ test("export module filter", async () => {
   const user = userEvent.setup();
   render(
     <ExportHistory
-      jobs={[exp(), exp({ id: "e3", module: "Deals", scope: "Open Deals" })]}
+      scopeLabel={scopeLabel}
+      jobs={[exp(), exp({ id: "e3", module: "Deals", scope: view("Open Deals") })]}
       downloadHref={() => "/x"}
       onRetry={() => {}}
       moduleLabel={label}
@@ -174,6 +192,7 @@ test("loading state displays skeleton", () => {
 
   render(
     <ExportHistory
+      scopeLabel={scopeLabel}
       jobs={[]}
       loading
       downloadHref={() => "/x"}
@@ -198,4 +217,68 @@ test("history counts each row once: a fully failed job shows skipped and failed 
     .getAllByRole("cell")
     .map((cell) => cell.textContent);
   expect(cells.slice(4, 8)).toEqual(["0", "0", "2", "9"]);
+});
+
+test("an export without its file says why and can be run again, a running one has no action", async () => {
+  const user = userEvent.setup();
+  const onRetry = vi.fn();
+  const props = { scopeLabel, downloadHref: () => "/x", onRetry, moduleLabel: label };
+  const { unmount } = render(
+    <ExportHistory
+      {...props}
+      jobs={[
+        exp({ id: "a", file: "dropped" }),
+        exp({ id: "b", file: "missing" }),
+        exp({ id: "c", file: "erased" }),
+        exp({ id: "d", status: "running", file: "none" }),
+        exp({ id: "e", status: "failed", file: "none", code: "interrupted" }),
+      ]}
+    />,
+  );
+  expect(screen.queryByRole("link", { name: "Download" })).toBeNull();
+  expect(screen.getByText("The file was removed to make room for newer exports.")).toBeTruthy();
+  expect(screen.getByText("The file is no longer on the server.")).toBeTruthy();
+  expect(screen.getByText(/because records were permanently deleted/)).toBeTruthy();
+  expect(screen.getByText(/The server stopped while this was running/)).toBeTruthy();
+  const running = screen.getByText("Running").closest("tr") as HTMLElement;
+  expect(within(running).queryByRole("button")).toBeNull();
+  await user.click(screen.getAllByRole("button", { name: "Export again" })[0] as HTMLElement);
+  expect(onRetry).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
+  unmount();
+  render(<ExportHistory {...props} canExport={() => false} jobs={[exp()]} />);
+  expect(screen.queryByRole("link", { name: "Download" })).toBeNull();
+});
+
+test("an interrupted import says so, a running one offers nothing yet", async () => {
+  const user = userEvent.setup();
+  const counts = { created: 0, updated: 0, skipped: 0, errors: 0 };
+  renderImports([
+    imp({ id: "r", status: "running", counts, undoable: false, rows: [] }),
+    imp({ id: "x", status: "failed", code: "interrupted", counts, undoable: false, rows: [] }),
+  ]);
+  const running = screen.getByText("Running").closest("tr") as HTMLElement;
+  expect(within(running).queryByRole("button")).toBeNull();
+  expect(screen.getByText(/The server stopped while this was running/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "View Details" }));
+  expect(
+    within(await screen.findByRole("dialog")).getByText(/The server stopped while this/),
+  ).toBeTruthy();
+});
+
+test("the import tab lists the modules the viewer may import into", async () => {
+  const user = userEvent.setup();
+  render(
+    <ImportHistory
+      jobs={[]}
+      onUndo={async () => {}}
+      canUndo={() => true}
+      moduleLabel={label}
+      importHref={(module) => `/import/${module}`}
+      canImport={(module) => module === "Contacts"}
+    />,
+  );
+  await user.click(screen.getByRole("tab", { name: "Import" }));
+  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+    "/import/Contacts",
+  ]);
 });

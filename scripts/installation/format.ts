@@ -16,7 +16,7 @@ export class InstallationError extends Error {
   override name = "InstallationError";
 }
 
-export type RootName = "attachments" | "backups";
+export type RootName = "attachments" | "backups" | "exports";
 export type Roots = Record<RootName, string>;
 
 export interface FileEntry {
@@ -58,7 +58,8 @@ export interface Manifest {
   sequences: SequenceEntry[];
   /** Rules, rights and shape of the database, one line each; compared after a restore. */
   catalog: string[];
-  files: Record<RootName, FileEntry[]>;
+  /** A backup made before a folder existed does not name it. */
+  files: Partial<Record<RootName, FileEntry[]>>;
   /** Files that the database names and that were already wrong when the backup was made. */
   fileProblems: { root: RootName; path: string; problem: "missing" | "different" }[];
   settings: SettingState[];
@@ -99,7 +100,7 @@ export async function writePrivate(file: string, content: string): Promise<void>
 export function* contentsOf(manifest: Manifest): Generator<[string, FileEntry]> {
   for (const table of manifest.tables) yield [table.file.path, table.file];
   for (const root of Object.keys(manifest.files) as RootName[])
-    for (const file of manifest.files[root]) yield [`files/${root}/${file.path}`, file];
+    for (const file of manifest.files[root] ?? []) yield [`files/${root}/${file.path}`, file];
 }
 
 /** Reads the manifest and compares every file of the backup with it. Changes nothing. */

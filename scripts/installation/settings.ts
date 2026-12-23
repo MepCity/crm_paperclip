@@ -47,6 +47,7 @@ export const SETTINGS: readonly Setting[] = [
   { name: "PORT", kind: "address", note: "port of the server" },
   { name: "MEP_ATTACHMENTS_DIR", kind: "address", note: "folder of the uploaded files" },
   { name: "MEP_BACKUPS_DIR", kind: "address", note: "folder of the Data Backup archives" },
+  { name: "MEP_EXPORTS_DIR", kind: "address", note: "folder of the exported CSV files" },
   { name: "TRUST_PROXY", kind: "option", note: "client addresses behind a proxy" },
   { name: "ALLOW_PUBLIC_SIGNUP", kind: "option", note: "sign-up without an invitation" },
   { name: "CRM_AUTOMATION", kind: "option", note: "off: no scheduled work on this server" },
@@ -65,11 +66,12 @@ export const settingStates = (env: Environment): SettingState[] =>
 export function storageRoots(env: Environment): Roots {
   const web = path.join(repositoryRoot, "apps/web");
   const attachments = path.resolve(web, env.MEP_ATTACHMENTS_DIR || ".data/attachments");
+  const beside = (folder: string | undefined, name: string) =>
+    folder ? path.resolve(web, folder) : path.join(path.dirname(attachments), name);
   return {
     attachments,
-    backups: env.MEP_BACKUPS_DIR
-      ? path.resolve(web, env.MEP_BACKUPS_DIR)
-      : path.join(path.dirname(attachments), "backups"),
+    backups: beside(env.MEP_BACKUPS_DIR, "backups"),
+    exports: beside(env.MEP_EXPORTS_DIR, "exports"),
   };
 }
 

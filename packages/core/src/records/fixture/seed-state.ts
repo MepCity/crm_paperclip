@@ -63,6 +63,7 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     tallies: new Map(),
     blueprints: withSamples(),
     blueprintRecords: new Map(),
+    unitMarks: new Map(),
     events: new Map(),
   };
   const seedContext: FixtureHookContext = {

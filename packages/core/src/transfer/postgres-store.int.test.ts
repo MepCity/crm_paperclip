@@ -1,0 +1,186 @@
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { closeDb, createDb, type Database } from "@crm/db";
+import { createRecordStoreRepository } from "@crm/db/record-store";
+import { createTenantDatabase } from "@crm/db/tenancy";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createFixtureRecordService } from "../records/fixture";
+import { forgetRecordStoresForTests } from "../records/fixture/open-store";
+import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
+import type { OrgContext } from "../tenancy";
+import { createTestOrganization } from "../testing";
+import { createDiskExportFiles } from "./disk-export-files";
+import { createPostgresTransferStore } from "./postgres-store";
+import { createTransferService, TRANSFER_LEASE_MS } from "./service";
+import type { TransferStore } from "./store";
+import { describeTransferStoreContract } from "./store-contract-suite";
+
+let db: Database;
+let admin: pg.Client;
+let root: string;
+beforeAll(async () => {
+  admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await admin.connect();
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.username = "crm_app";
+  url.password = "test-runtime";
+  db = createDb(url.toString());
+  const repository = createRecordStoreRepository(await createTenantDatabase(db.$client, []));
+  installRecordPersistence(
+    createRecordPersistence({
+      repository: async () => repository,
+      demoRecords: false,
+      firstUser: async (ctx) => ctx.userId,
+    }),
+  );
+  root = await mkdtemp(path.join(tmpdir(), "exports-"));
+});
+afterAll(async () => {
+  installRecordPersistence(undefined);
+  forgetRecordStoresForTests();
+  if (db) await closeDb(db);
+  await admin?.end();
+  await rm(root, { recursive: true, force: true });
+});
+
+describeTransferStoreContract("postgres", async () => {
+  const { ctx } = await createTestOrganization();
+  return { store: createPostgresTransferStore(), org: ctx, userId: ctx.userId };
+});
+
+/** The service of a server that has just started: nothing is left of the memory of the last one. */
+function start(change: Partial<TransferStore> = {}, now?: () => Date) {
+  forgetRecordStoresForTests();
+  return createTransferService({
+    records: (ctx) => createFixtureRecordService(ctx),
+    authorize: async () => {},
+    listActors: async (ctx) => [{ id: ctx.userId, name: "Example User" }],
+    store: { ...createPostgresTransferStore(), ...change },
+    files: createDiskExportFiles(root),
+    ...(now ? { now } : {}),
+  });
+}
+type Service = ReturnType<typeof start>;
+async function runImport(service: Service, ctx: OrgContext, names: string[]) {
+  const upload = await service.previewImport(ctx, "Leads", {
+    name: "leads.csv",
+    bytes: new TextEncoder().encode(`Last Name,Company\n${names.map((n) => `${n},C\n`).join("")}`),
+    charset: "UTF-8",
+  });
+  return service.runImport(ctx, "Leads", upload.uploadId, {
+    mode: "add",
+    ignoreEmptyOnUpdate: false,
+    mapping: [
+      { column: 0, field: "Last_Name" },
+      { column: 1, field: "Company" },
+    ],
+    defaults: [],
+  });
+}
+const leads = async (ctx: OrgContext) =>
+  (
+    await createFixtureRecordService(ctx).list("Leads", {
+      viewId: "all-leads",
+      page: 1,
+      perPage: 100,
+    })
+  ).records.length;
+
+describe("a restart", () => {
+  it("keeps the history, the file and the undo of an import", async () => {
+    const { ctx } = await createTestOrganization();
+    let service = start();
+    const job = await runImport(service, ctx, ["Ada", "Can", "Ece"]);
+    expect(job).toMatchObject({ status: "completed", undoable: true });
+    const exported = await service.runExport(ctx, {
+      module: "Leads",
+      fields: { include: ["Last_Name"] },
+    });
+    expect(exported).toMatchObject({ rowCount: 3, file: "stored" });
+
+    service = start();
+    expect(await service.listImports(ctx)).toEqual([job]);
+    expect(await service.listExports(ctx)).toEqual([exported]);
+    const file = await service.downloadExport(ctx, exported.id);
+    expect(await new Response(file.body).text()).toContain("Ece");
+    expect((await service.undoImport(ctx, job.id)).status).toBe("undone");
+    expect(await leads(ctx)).toBe(0);
+
+    service = start();
+    expect(await service.listImports(ctx)).toMatchObject([{ status: "undone", undoable: false }]);
+  });
+
+  it.each([
+    ["before", { prepareImport: () => new Promise<void>(() => {}) }, "failed", 0],
+    ["after", { completeImport: () => new Promise<void>(() => {}) }, "completed", 2],
+  ] as const)(
+    "settles an import that was cut off %s its records were stored",
+    async (_name, change, status, stored) => {
+      const { ctx } = await createTestOrganization();
+      void runImport(start(change), ctx, ["Ada", "Can"]);
+      const { rows } = await vi.waitFor(async () => {
+        const found = await admin.query(
+          `select id from transfer_imports where organization_id = $1
+           and ($2 = 0 or exists (select from record_store_entries e
+             where e.organization_id = $1 and e.kind = 'unit_mark'))`,
+          [ctx.orgId, stored],
+        );
+        expect(found.rows).toHaveLength(1);
+        return found;
+      });
+      const later = () => new Date(Date.now() + TRANSFER_LEASE_MS + 1000);
+      const service = start({}, later);
+      expect(await service.getImport(ctx, rows[0].id)).toMatchObject({
+        status,
+        undoable: stored > 0,
+        counts: { created: stored },
+        ...(stored ? {} : { code: "interrupted" }),
+      });
+      expect(await leads(ctx)).toBe(stored);
+    },
+  );
+});
+
+describe("what is stored", () => {
+  it("goes with the organization", async () => {
+    const { ctx } = await createTestOrganization();
+    const service = start();
+    await runImport(service, ctx, ["Ada"]);
+    await service.runExport(ctx, { module: "Leads", fields: "all" });
+    await admin.query("delete from organizations where id = $1", [ctx.orgId]);
+    for (const table of ["transfer_imports", "transfer_exports"]) {
+      const { rows } = await admin.query(
+        `select count(*)::int as n from ${table} where organization_id = $1`,
+        [ctx.orgId],
+      );
+      expect(rows).toEqual([{ n: 0 }]);
+    }
+  });
+
+  it("is closed to a session of another organization, by row level security", async () => {
+    const { ctx } = await createTestOrganization();
+    const store = createPostgresTransferStore();
+    await store.addExport(
+      ctx,
+      {
+        id: randomUUID(),
+        module: "Leads",
+        scope: { kind: "selected", count: 1 },
+        request: { ids: ["1"], fields: "all" },
+        createdBy: { id: ctx.userId, name: "" },
+        createdAt: new Date().toISOString(),
+        status: "running",
+        rowCount: 0,
+        fileName: "Leads.csv",
+        file: "none",
+      },
+      [],
+      new Date(),
+    );
+    const { rows } = await db.$client.query("select count(*)::int as n from transfer_exports");
+    expect(rows).toEqual([{ n: 0 }]);
+  });
+});

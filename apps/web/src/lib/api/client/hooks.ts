@@ -569,12 +569,17 @@ export function useTransferClient(): TransferClient {
   return useMemo(() => createHttpTransferClient(orgSlug), [orgSlug]);
 }
 
+/** A job that another tab or person started changes without this page. */
+const whileRunning = (query: { state: { data?: readonly { status: string }[] } }) =>
+  query.state.data?.some(({ status }) => status === "running") ? 5_000 : false;
+
 export function useImportHistory(options?: { enabled?: boolean }) {
   const orgSlug = useOrgSlug();
   const client = useTransferClient();
   return useQuery({
     queryKey: apiKeys.imports(orgSlug),
     queryFn: () => client.listImports(),
+    refetchInterval: whileRunning,
     enabled: options?.enabled ?? true,
   });
 }
@@ -585,6 +590,7 @@ export function useExportHistory(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: apiKeys.exports(orgSlug),
     queryFn: () => client.listExports(),
+    refetchInterval: whileRunning,
     enabled: options?.enabled ?? true,
   });
 }

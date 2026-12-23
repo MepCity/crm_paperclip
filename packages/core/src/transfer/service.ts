@@ -11,10 +11,10 @@ import type { FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 import { turnTaker } from "../turns";
 import { CsvError, parseCsv, serializeCsv } from "./csv";
-import { exportFields, exportRecords } from "./export";
-import { createHistory, newest, stored, trimExportFiles } from "./history";
+import { exportFields, exportRecords, exportScope } from "./export";
+import { createMemoryExportFiles } from "./export-file";
+import { createUploads, EXPORT_FILES_BYTES, HISTORY_DAYS, HISTORY_TTL } from "./history";
 import {
-  allView,
   importable,
   importMetadata,
   importRows,
@@ -24,8 +24,10 @@ import {
   writable,
 } from "./import";
 import { suggestMapping } from "./mapping";
+import { createMemoryTransferStore, type TransferEntry, type TransferQuery } from "./store";
 import type {
   Actor,
+  ExportJob,
   ImportJob,
   TransferDependencies,
   TransferLimits,
@@ -46,23 +48,133 @@ export const DEFAULT_TRANSFER_LIMITS: Readonly<TransferLimits> = {
   selectedIds: 500,
 };
 const copy = <T>(value: T): T => structuredClone(value);
-/** Bounded, process-local adapter; deliberately offers no crash recovery. */
+/** How long a job counts as running after its process was last heard of. */
+export const TRANSFER_LEASE_MS = 60_000;
+const RENEW_MS = 15_000;
+const importMark = (id: string) => `import:${id}`;
+/**
+ * Runs imports and exports within the request that asks for them. Their history, results and
+ * files are kept by `deps.store` and `deps.files` and outlive the process.
+ */
 export function createTransferService(deps: TransferDependencies): TransferService {
   const limits = { ...DEFAULT_TRANSFER_LIMITS, ...deps.limits };
   for (const limit of Object.values(limits))
     if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("Invalid transfer budget.");
   const clock = () => deps.now?.() ?? new Date();
-  const history = createHistory();
-  const state = (ctx: OrgContext) => history(ctx.orgId, clock().getTime());
+  const store = deps.store ?? createMemoryTransferStore();
+  const files = deps.files ?? createMemoryExportFiles();
+  const uploadsOf = createUploads();
+  const uploadsIn = (ctx: OrgContext) => uploadsOf(ctx.orgId, clock().getTime());
+  const lease = () => new Date(clock().getTime() + TRANSFER_LEASE_MS);
+  /** Tells the store that the job is alive for as long as `work` takes. */
+  const working = async <T>(
+    ctx: OrgContext,
+    kind: "import" | "export",
+    id: string,
+    work: () => Promise<T>,
+  ): Promise<T> => {
+    const timer = setInterval(() => {
+      store
+        .renew(ctx, kind, id, lease())
+        .catch((error) => console.error("A transfer job was not renewed", error));
+    }, RENEW_MS);
+    timer.unref?.();
+    try {
+      return await work();
+    } finally {
+      clearInterval(timer);
+    }
+  };
   const actor = async (ctx: OrgContext): Promise<Actor> => {
     const member = (await deps.listActors(ctx)).find((item) => item.id === ctx.userId);
     if (!member) throw new ForbiddenError();
     return copy(member);
   };
   /** Own jobs only, unless the actor holds `admin.dataManagement`; others' jobs read as missing. */
-  const scopeOf = async (ctx: OrgContext) => {
-    const all = (await deps.canManageAll?.(ctx)) === true;
-    return (job: { createdBy: Actor }) => all || job.createdBy.id === ctx.userId;
+  const queryOf = async (ctx: OrgContext): Promise<TransferQuery> => {
+    const now = clock();
+    return {
+      now,
+      since: new Date(now.getTime() - HISTORY_TTL),
+      ...((await deps.canManageAll?.(ctx)) === true ? {} : { userId: ctx.userId }),
+    };
+  };
+  /** The people of the jobs by the names they have now. */
+  const named = async <Job extends ImportJob | ExportJob>(
+    ctx: OrgContext,
+    jobs: readonly Job[],
+  ): Promise<Job[]> => {
+    if (!jobs.length) return [];
+    const names =
+      (await deps.userNames?.(ctx)) ??
+      new Map((await deps.listActors(ctx)).map(({ id, name }) => [id, name]));
+    return jobs.map((job) => ({
+      ...job,
+      createdBy: {
+        id: job.createdBy.id,
+        name: names.get(job.createdBy.id) ?? (job.createdBy.name || job.createdBy.id),
+      },
+    }));
+  };
+  /**
+   * Ends an import whose process is gone or whose run failed. Its result was stored before its
+   * records, so it counts exactly if the mark that was stored with the records is there.
+   */
+  const settleImport = async (ctx: OrgContext, id: string, code: "interrupted" | "stopped") => {
+    if (await deps.records(ctx).unitStored?.(importMark(id))) await store.completeImport(ctx, id);
+    else await store.failImport(ctx, id, code);
+  };
+  const importOf = async (
+    ctx: OrgContext,
+    id: string,
+    query: TransferQuery,
+  ): Promise<ImportJob> => {
+    let entry = await store.import(ctx, id, query);
+    if (entry?.silent) {
+      await settleImport(ctx, id, "interrupted");
+      entry = await store.import(ctx, id, query);
+    }
+    if (!entry) throw new NotFoundError();
+    return entry.job;
+  };
+  const one = async <Job extends ImportJob | ExportJob>(ctx: OrgContext, job: Job): Promise<Job> =>
+    (await named(ctx, [job]))[0] ?? job;
+  const failSilentExports = async (ctx: OrgContext, entries: TransferEntry<ExportJob>[]) => {
+    const silent = entries.filter((entry) => entry.silent).map(({ job }) => job.id);
+    for (const id of silent) await store.failExport(ctx, id, "interrupted");
+    if (silent.length) await files.remove(ctx.orgId, silent);
+    return silent.length > 0;
+  };
+  /** A file is removed after the history says so: a crash in between leaves it to `clean`. */
+  const loseFiles = async (
+    ctx: OrgContext,
+    which: Parameters<typeof store.loseFiles>[1],
+    state: "missing" | "erased",
+  ) => files.remove(ctx.orgId, await store.loseFiles(ctx, which, state));
+  const clean = async (ctx: OrgContext) => {
+    // Read first: an export that begins from now on has its entry before its file.
+    const present = await files.list(ctx.orgId);
+    const now = clock();
+    const since = new Date(now.getTime() - HISTORY_TTL);
+    await store.expire(ctx, since);
+    let entries = await store.exports(ctx, { now, since });
+    if (await failSilentExports(ctx, entries)) entries = await store.exports(ctx, { now, since });
+    const kept = new Set(
+      entries
+        .filter(({ job }) => job.status === "running" || job.file === "stored")
+        .map(({ job }) => job.id),
+    );
+    await files.remove(
+      ctx.orgId,
+      present.filter((id) => !kept.has(id)),
+    );
+    // A restored database can name files that this server never had.
+    let lost = entries.filter(({ job }) => job.file === "stored").map(({ job }) => job.id);
+    if (lost.some((id) => !present.includes(id))) {
+      const now = new Set(await files.list(ctx.orgId));
+      lost = lost.filter((id) => !now.has(id));
+      await loseFiles(ctx, { ids: lost }, "missing");
+    }
   };
   const authorizeImport = async (
     ctx: OrgContext,
@@ -126,7 +238,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         };
       });
       const uploadId = crypto.randomUUID();
-      const uploads = state(ctx).uploads;
+      const uploads = uploadsIn(ctx);
       while (uploads.size >= 5) {
         const oldest = uploads.keys().next().value;
         if (oldest) uploads.delete(oldest);
@@ -167,7 +279,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       requireImportModule(module);
       const createdBy = await actor(ctx);
       await authorizeImport(ctx, module, settings.mode);
-      const uploads = state(ctx).uploads;
+      const uploads = uploadsIn(ctx);
       const upload = uploads.get(uploadId);
       if (!upload || upload.userId !== ctx.userId || upload.module !== module)
         throw new AppError("upload_expired", errorText("uploadAgain", "Upload again to continue."));
@@ -175,16 +287,17 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const metadata = importMetadata(await records.getModule(module), module);
       const matchField = validateMapping(metadata, module, upload, settings);
       // Claim once after asynchronous preflight, preventing concurrent reuse.
-      if (state(ctx).uploads.get(uploadId) !== upload)
+      if (uploadsIn(ctx).get(uploadId) !== upload)
         throw new AppError("upload_expired", errorText("uploadAgain", "Upload again to continue."));
       uploads.delete(uploadId);
       const job: ImportJob = {
         id: crypto.randomUUID(),
         module,
-        fileName: upload.fileName,
+        // A name a text column accepts.
+        fileName: upload.fileName.replaceAll("\u0000", "").slice(0, 500),
         createdBy,
         createdAt: clock().toISOString(),
-        status: "failed",
+        status: "running",
         counts: { created: 0, updated: 0, skipped: 0, errors: 0 },
         undoable: false,
         rows: [],
@@ -192,8 +305,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const clean = copy(job);
       const locale = await localeOf(ctx);
       // Starts from nothing each time: it runs again when another process wrote meanwhile.
-      const run = () =>
-        importRows(
+      const run = async () => {
+        const createdIds = await importRows(
           ctx,
           deps.records(ctx),
           deps,
@@ -204,68 +317,84 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           Object.assign(job, copy(clean)),
           locale,
         );
-      // Refused rows are reported; a failure that stops the run keeps none of its rows.
-      const createdIds = await (records.atomically ? records.atomically(run) : run());
-      state(ctx).imports.set(job.id, { job, createdIds });
+        // The last step before the records are stored, all of them or none.
+        await store.prepareImport(ctx, job, createdIds);
+        await records.markUnit?.(importMark(job.id), HISTORY_DAYS + 1);
+      };
+      await store.addImport(ctx, job, lease());
+      try {
+        // Refused rows are reported; a failure that stops the run keeps none of its rows.
+        await working(ctx, "import", job.id, () =>
+          records.atomically ? records.atomically(run) : run(),
+        );
+      } catch (error) {
+        await settleImport(ctx, job.id, "stopped").catch((failure) =>
+          console.error("The end of an import was not stored", failure),
+        );
+        throw error;
+      }
+      // The records are stored: should this fail, the next look at the history repeats it.
+      await store
+        .completeImport(ctx, job.id)
+        .catch((failure) => console.error("The end of an import was not stored", failure));
       return copy(job);
     },
     async listImports(ctx) {
       await actor(ctx);
-      const mine = await scopeOf(ctx);
-      return newest(
-        [...state(ctx).imports.values()].filter((entry) => mine(entry.job)).map((e) => e.job),
+      const query = await queryOf(ctx);
+      let entries = await store.imports(ctx, query);
+      const silent = entries.filter((entry) => entry.silent);
+      for (const { job } of silent) await settleImport(ctx, job.id, "interrupted");
+      if (silent.length) entries = await store.imports(ctx, query);
+      return named(
+        ctx,
+        entries.map(({ job }) => job),
       );
     },
     async getImport(ctx, id) {
       await actor(ctx);
-      const entry = stored(state(ctx).imports, id);
-      if (!(await scopeOf(ctx))(entry.job)) throw new NotFoundError();
-      return copy(entry.job);
+      return one(ctx, await importOf(ctx, id, await queryOf(ctx)));
     },
     async undoImport(ctx, id) {
       await actor(ctx);
-      const entry = stored(state(ctx).imports, id);
-      if (!(await scopeOf(ctx))(entry.job)) throw new NotFoundError();
-      if (!entry.job.undoable)
-        throw new AppError(
+      const query = await queryOf(ctx);
+      const job = await importOf(ctx, id, query);
+      const refused = () =>
+        new AppError(
           "not_undoable",
           errorText("importNotUndoable", "This import cannot be undone."),
         );
-      await deps.authorize(ctx, entry.job.module, "delete");
-      if (!entry.job.undoable)
-        throw new AppError(
-          "not_undoable",
-          errorText("importNotUndoable", "This import cannot be undone."),
-        );
-      entry.job.undoable = false;
+      if (!job.undoable) throw refused();
+      await deps.authorize(ctx, job.module, "delete");
+      // One undo at a time. A process that dies here leaves the claim to run out.
+      const createdIds = await store.claimUndo(ctx, id, clock(), lease());
+      if (!createdIds) throw refused();
       const records = deps.records(ctx);
-      const createdIds = entry.createdIds;
       const undo = async () => {
-        entry.createdIds = createdIds;
         const turn = turnTaker();
-        for (const recordId of [...entry.createdIds]) {
+        for (const recordId of createdIds) {
           const wait = turn();
           if (wait) await wait;
-          await deps.authorize(ctx, entry.job.module, "delete");
+          await deps.authorize(ctx, job.module, "delete");
           try {
-            await records.get(entry.job.module, recordId);
-            await records.delete(entry.job.module, [recordId]);
+            await records.get(job.module, recordId);
+            await records.delete(job.module, [recordId]);
           } catch (error) {
+            // Already gone: by hand, or by an undo that was cut off.
             if (!isAppError(error) || error.code !== "not_found") throw error;
           }
-          entry.createdIds = entry.createdIds.filter((candidate) => candidate !== recordId);
         }
       };
+      let undone = false;
       try {
-        await (records.atomically ? records.atomically(undo) : undo());
-        entry.job.status = "undone";
-      } catch (error) {
-        // A retry skips the records that are already gone.
-        entry.createdIds = createdIds;
-        entry.job.undoable = createdIds.length > 0;
-        throw error;
+        await working(ctx, "import", id, () =>
+          records.atomically ? records.atomically(undo) : undo(),
+        );
+        undone = true;
+      } finally {
+        await store.endUndo(ctx, id, undone);
       }
-      return copy(entry.job);
+      return one(ctx, await importOf(ctx, id, query));
     },
     async runExport(ctx, request) {
       if (request.module === "Notes")
@@ -279,65 +408,110 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const locale = await localeOf(ctx);
       const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
       const numberFormat = await deps.numberFormat?.(ctx);
-      const scope = request.ids
-        ? "Selected records"
-        : (request.viewId
-            ? await records.getView(request.module, request.viewId)
-            : await allView(records, request.module)
-          ).name;
-      const job = {
+      const { module, ...asked } = request;
+      const job: ExportJob = {
         id: crypto.randomUUID(),
-        module: request.module,
-        scope,
+        module,
+        scope: await exportScope(records, request, metadata),
+        // A selection that is refused for its size is not worth keeping.
+        request: copy(
+          request.ids && request.ids.length > limits.selectedIds
+            ? { fields: request.fields }
+            : asked,
+        ),
         createdBy,
         createdAt: now.toISOString(),
-        status: "completed" as "completed" | "failed",
+        status: "running",
         rowCount: 0,
-        fileName: `${locale.moduleLabel?.(request.module) ?? request.module}_${zonedDay(now, timeZone)}.csv`,
+        fileName: `${locale.moduleLabel?.(module) ?? module}_${zonedDay(now, timeZone)}.csv`,
+        file: "none",
       };
-      const entry: import("./history").StoredExport = {
+      await store.addExport(
+        ctx,
         job,
-        fields: fields.map((field) => field.apiName),
-      };
+        fields.map((field) => field.apiName),
+        lease(),
+      );
+      const writer = await files.create(ctx.orgId, job.id).catch(async (error) => {
+        await store.failExport(ctx, job.id, "stopped");
+        throw error;
+      });
       try {
-        const result = await exportRecords(records, request, fields, limits, {
-          locale,
-          timeZone,
-          ...(numberFormat ? { numberFormat } : {}),
-          actors: await deps.listActors(ctx),
+        const result = await working(ctx, "export", job.id, async () => {
+          const written = await exportRecords(
+            records,
+            request,
+            fields,
+            limits,
+            {
+              locale,
+              timeZone,
+              ...(numberFormat ? { numberFormat } : {}),
+              actors: await deps.listActors(ctx),
+            },
+            writer,
+          );
+          await deps.authorize(ctx, module, "export");
+          return written;
         });
-        await deps.authorize(ctx, request.module, "export");
-        entry.file = result.file;
-        job.scope = result.scope;
-        job.rowCount = result.rowCount;
+        const over = await store.completeExport(
+          ctx,
+          job.id,
+          { rowCount: result.rowCount, bytes: result.file.storedBytes },
+          EXPORT_FILES_BYTES,
+        );
+        if (!over) {
+          await writer.abort();
+          return { ...copy(job), status: "failed", code: "erased" };
+        }
+        await files
+          .remove(ctx.orgId, over)
+          .catch((error) => console.error("An export file was not removed", error));
+        return { ...copy(job), status: "completed", rowCount: result.rowCount, file: "stored" };
       } catch (error) {
-        if (!isAppError(error) || error.code !== "export_too_large") throw error;
-        entry.job = { ...job, status: "failed", code: "export_too_large" };
+        await writer.abort();
+        if (isAppError(error) && error.code === "export_too_large") {
+          await store.failExport(ctx, job.id, "export_too_large");
+          return { ...copy(job), status: "failed", code: "export_too_large" };
+        }
+        // What was refused never was an export; anything else is one that broke off.
+        await (isAppError(error)
+          ? store.removeExport(ctx, job.id)
+          : store.failExport(ctx, job.id, "stopped"));
+        throw error;
       }
-      const { exports } = state(ctx);
-      exports.set(job.id, entry);
-      trimExportFiles(exports);
-      return copy(entry.job);
     },
     async listExports(ctx) {
       await actor(ctx);
-      const mine = await scopeOf(ctx);
-      return newest(
-        [...state(ctx).exports.values()].filter((entry) => mine(entry.job)).map((e) => e.job),
+      const query = await queryOf(ctx);
+      let entries = await store.exports(ctx, query);
+      if (await failSilentExports(ctx, entries)) entries = await store.exports(ctx, query);
+      return named(
+        ctx,
+        entries.map(({ job }) => job),
       );
     },
     async downloadExport(ctx, id) {
       await actor(ctx);
-      const entry = stored(state(ctx).exports, id);
-      if (!(await scopeOf(ctx))(entry.job)) throw new NotFoundError();
-      await deps.authorize(ctx, entry.job.module, "export");
-      const metadata = await deps.records(ctx, "export").getModule(entry.job.module);
-      exportFields(metadata.fields, {
-        module: entry.job.module,
-        fields: { include: entry.fields },
-      });
-      if (!entry.file) throw new NotFoundError();
-      return { fileName: entry.job.fileName, body: entry.file.stream() };
+      const entry = await store.export(ctx, id, await queryOf(ctx));
+      if (!entry) throw new NotFoundError();
+      const { job, columns } = entry;
+      await deps.authorize(ctx, job.module, "export");
+      const metadata = await deps.records(ctx, "export").getModule(job.module);
+      // The columns that were written, not those the request would give today.
+      exportFields(metadata.fields, { module: job.module, fields: { include: columns } });
+      const body = job.file === "stored" ? await files.open(ctx.orgId, id) : undefined;
+      if (!body) {
+        if (job.file === "stored") await loseFiles(ctx, { ids: [id] }, "missing");
+        throw new NotFoundError(
+          errorText("exportFileGone", "The file of this export is not kept any more."),
+        );
+      }
+      return { fileName: job.fileName, body };
+    },
+    clean,
+    async eraseExportFiles(ctx, modules) {
+      if (modules.length) await loseFiles(ctx, { modules }, "erased");
     },
     async sampleCsv(ctx, module) {
       requireImportModule(module);

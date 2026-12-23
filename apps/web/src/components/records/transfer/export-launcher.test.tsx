@@ -20,12 +20,23 @@ vi.mock("@/lib/api/client/hooks", () => ({
   useTransferClient: () => ({}),
   useModule: () => ({ data: { pluralLabel: "Accounts", fields: [] } }),
   useViews: () => ({
-    data: [{ id: "all", name: "All Accounts", systemDefined: true, isDefault: true }],
+    data: [
+      { id: "all", name: "All Accounts", systemDefined: true, isDefault: true },
+      { id: "mine", name: "Mine", systemDefined: false, isDefault: false },
+    ],
   }),
 }));
 vi.mock("./export/export-dialog", () => ({
-  ExportDialog: ({ moduleLabel, views }: { moduleLabel: string; views: { name: string }[] }) => (
-    <div>
+  ExportDialog: ({
+    moduleLabel,
+    views,
+    defaultViewId,
+  }: {
+    moduleLabel: string;
+    views: { name: string }[];
+    defaultViewId?: string;
+  }) => (
+    <div data-testid="dialog" data-view={defaultViewId}>
       <span>{moduleLabel}</span>
       <span>{views[0]?.name}</span>
     </div>
@@ -40,4 +51,21 @@ test.each([
   render(<ExportLauncher module="Accounts" moduleLabel="Accounts" open onOpenChange={() => {}} />);
   expect(screen.getByText(label)).toBeTruthy();
   expect(screen.getByText(language === "tr" ? "Tüm Firmalar" : "All Accounts")).toBeTruthy();
+});
+
+test.each([
+  ["mine", "mine"],
+  ["deleted-view", "all"],
+  [undefined, "all"],
+])("a view %s starts with %s", (viewId, expected) => {
+  render(
+    <ExportLauncher
+      module="Accounts"
+      moduleLabel="Accounts"
+      viewId={viewId}
+      open
+      onOpenChange={() => {}}
+    />,
+  );
+  expect(screen.getByTestId("dialog").dataset.view).toBe(expected);
 });

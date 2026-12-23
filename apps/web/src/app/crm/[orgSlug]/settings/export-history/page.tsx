@@ -1,7 +1,5 @@
 import { ExportHistoryScreen } from "@/components/records/transfer/transfer-screens";
-import { PageHeader } from "@/components/shell/page-header";
 import { PageTitle } from "@/components/shell/page-title";
-import { getUiTranslations } from "@/i18n/request";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
@@ -16,11 +14,9 @@ export default async function ExportHistoryPage({
 }) {
   const { orgSlug } = await params;
   await requireOrgContext(orgSlug);
-  const t = await getUiTranslations();
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
-      <PageHeader description={t("records.transfer.exportHistoryDescription")} />
       <ApiProvider key={orgSlug} orgSlug={orgSlug}>
         <ExportHistoryScreen />
       </ApiProvider>

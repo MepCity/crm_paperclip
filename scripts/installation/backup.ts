@@ -62,6 +62,7 @@ export async function backupInstallation(
     const copied: Record<RootName, Map<string, FileEntry>> = {
       attachments: new Map(),
       backups: new Map(),
+      exports: new Map(),
     };
     /** Copies what is new and returns what is on the disk now. */
     const copyNew = async (root: RootName): Promise<string[]> => {
@@ -116,6 +117,7 @@ export async function backupInstallation(
       files: {
         attachments: [...copied.attachments.values()],
         backups: [...copied.backups.values()],
+        exports: [...copied.exports.values()],
       },
       fileProblems,
       settings: settingStates(options.env),

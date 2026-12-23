@@ -53,6 +53,10 @@ Order: the tables of the database and the receipt, then the record store, then t
 the names in the audit log, then the bytes of files. A stop in between leaves nothing that a repeat
 does not finish.
 
+Every stored export file of the organization goes, whatever its module: a file of deals or calls can
+name the person too. An export that is running then ends without a file. The history of imports
+loses the numbers of the erased records, and the name of a file that holds the name or the address.
+
 What stays, and why:
 
 | Stays | Why |
@@ -66,7 +70,8 @@ What stays, and why:
 | Backups of the whole installation | The operator deletes them by age, and repeats erasures after a restore ([guide](../ops/backup-and-restore.md)) |
 | Snapshots of forecasts with names of deals | A past forecast cannot be changed |
 | Names typed by hand into other records and their timelines | Shown as a list once, to be cleared by hand |
-| Import and export files in process memory, downloaded files, mail already sent | Out of reach |
+| A file uploaded for an import that was not started, up to 30 minutes | It is in the memory of one process |
+| Downloaded files, mail already sent | Out of reach |
 
 ## Motivator
 

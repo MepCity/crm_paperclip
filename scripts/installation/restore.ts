@@ -190,7 +190,7 @@ export async function restoreInstallation(options: RestoreOptions): Promise<Rest
         await stageFiles(
           path.join(options.from, "files", name),
           roots[name],
-          manifest.files[name],
+          manifest.files[name] ?? [],
           stamp,
         ),
       );

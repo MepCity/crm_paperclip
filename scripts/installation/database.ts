@@ -361,6 +361,9 @@ export async function referencedFiles(
     UNION
     SELECT 'backups', organization_id || '/' || id || '/' || (p ->> 'file'), NULL
     FROM data_backups, jsonb_array_elements(parts) p WHERE status = 'ready'
+    UNION
+    SELECT 'exports', organization_id || '/' || id || '.csv.gz', NULL
+    FROM transfer_exports WHERE file = 'stored'
     ORDER BY 1, 2`);
   return rows;
 }

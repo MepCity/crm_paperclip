@@ -700,6 +700,12 @@ export interface RecordService {
    * process wrote meanwhile. Adapters without durable storage just run it.
    */
   atomically?<T>(work: () => Promise<T>): Promise<T>;
+  /**
+   * Stores `key` with the running unit, so that a caller who never got its answer can ask later
+   * whether it was stored. Kept for the days given and then dropped by the next mark.
+   */
+  markUnit?(key: string, days: number): Promise<void>;
+  unitStored?(key: string): Promise<boolean>;
   /** The points each scoring rule gave the record, for a reader who may see its score. */
   ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;
   /** The segment of the record, for a reader who may see its fields. */

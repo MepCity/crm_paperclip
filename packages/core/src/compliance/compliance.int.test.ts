@@ -14,6 +14,7 @@ import { createRecordPersistence, installRecordPersistence } from "../records/pe
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
+import { createPostgresTransferStore } from "../transfer/postgres-store";
 import {
   addRequest,
   addressesWithoutMail,
@@ -455,6 +456,77 @@ describe("erasing a person", () => {
     forgetRecordStoresForTests();
     await expect(service.get("Leads", twin.id)).rejects.toMatchObject({ code: "not_found" });
     expect((await service.get("Deals", deal.id)).fields.Deal_Name).toBe("Big deal");
+  });
+
+  it("takes the person out of the history of imports and exports, and every file with it", async () => {
+    const ctx = await setup();
+    const other = await setup();
+    const service = records(ctx);
+    const email = "kemal.silinecek@example.test";
+    const person = await service.create("Contacts", {
+      First_Name: "Kemal",
+      Last_Name: "Silinecek",
+      Email: email,
+    } as never);
+    const history = createPostgresTransferStore();
+    const base = (userId: string) => ({
+      id: randomUUID(),
+      createdBy: { id: userId, name: "" },
+      createdAt: new Date().toISOString(),
+      status: "running" as const,
+    });
+    const later = new Date(Date.now() + 60_000);
+    const imported = async (fileName: string) => {
+      const job = {
+        ...base(ctx.userId),
+        module: "Contacts" as const,
+        fileName,
+        counts: { created: 2, updated: 0, skipped: 0, errors: 0 },
+        undoable: true,
+        rows: [],
+      };
+      await history.addImport(ctx, job, later);
+      await history.prepareImport(ctx, { ...job, status: "completed" }, [person.id, "42"]);
+      await history.completeImport(ctx, job.id);
+      return job.id;
+    };
+    const exported = async (org: OrgContext, finish = true) => {
+      const job = {
+        ...base(org.userId),
+        module: "Deals" as const,
+        fileName: "Deals.csv",
+        scope: { kind: "selected" as const, count: 2 },
+        request: { ids: [person.id, "42"], fields: "all" as const },
+        rowCount: 0,
+        file: "none" as const,
+      };
+      await history.addExport(org, job, ["Deal_Name"], later);
+      if (finish) await history.completeExport(org, job.id, { rowCount: 2, bytes: 1 }, 100);
+      return job.id;
+    };
+    const named = await imported("kemal silinecek.csv");
+    const plain = await imported("contacts.csv");
+    const done = await exported(ctx);
+    const running = await exported(ctx, false);
+    const foreign = await exported(other);
+
+    await erasePerson(ctx, blobs, "Contacts", person.id, { block: false, expected: 1 });
+
+    const query = { now: new Date(), since: new Date(0) };
+    expect((await history.import(ctx, named, query))?.job.fileName).toBe("—");
+    expect((await history.import(ctx, plain, query))?.job.fileName).toBe("contacts.csv");
+    expect(await history.claimUndo(ctx, plain, new Date(), later)).toEqual(["42"]);
+    expect((await history.export(ctx, done, query))?.job).toMatchObject({
+      status: "completed",
+      file: "erased",
+      request: { ids: ["42"], fields: "all" },
+    });
+    expect((await history.export(ctx, running, query))?.job).toMatchObject({
+      status: "failed",
+      code: "erased",
+    });
+    expect(await history.completeExport(ctx, running, { rowCount: 1, bytes: 1 }, 100)).toBeNull();
+    expect((await history.export(other, foreign, query))?.job.file).toBe("stored");
   });
 
   it("changes nothing in another organization with the same person", async () => {
