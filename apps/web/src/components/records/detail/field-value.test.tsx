@@ -74,6 +74,11 @@ test("email and website values use links", () => {
   show(field("Website", "website"), "example.org");
   const site = screen.getByRole("link", { name: "example.org" });
   expect(site.getAttribute("href")).toBe("https://example.org");
+
+  cleanup();
+  show(field("Website", "website"), "ftp://example.org");
+  const files = screen.getByRole("link", { name: "ftp://example.org" });
+  expect(files.getAttribute("href")).toBe("ftp://example.org");
 });
 
 test("date shows the formatted calendar day in a detail row", () => {

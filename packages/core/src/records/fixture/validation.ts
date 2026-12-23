@@ -1,5 +1,6 @@
 import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
 import { isRecordDay, isRecordInstant, MAX_RECORD_YEAR, MIN_RECORD_YEAR } from "../../format";
+import { isValidPhone, isValidWebsite } from "../contact-values";
 import {
   type FieldDefinition,
   type FieldValue,
@@ -169,7 +170,8 @@ export function isEmailAddress(value: string): boolean {
 
 /**
  * Value rules every write path shares (form, API, import, mass update): an e-mail must be an
- * address and a coordinate must be on the globe. Only values the caller changes are checked, so a
+ * address, a phone number and a website must have their format and a coordinate must be on the
+ * globe. Only values the caller changes are checked, so a
  * value stored before the rule existed never blocks an edit of another field (`previous`).
  */
 export function validateValueRules(
@@ -185,6 +187,10 @@ export function validateValueRules(
     if (previous && previous[field.apiName] === value) continue;
     if (field.dataType === "email" && typeof value === "string" && !isEmailAddress(value.trim()))
       errors[field.apiName] = [errorText("invalidEmail", "Enter a valid e-mail address.")];
+    if (field.dataType === "phone" && typeof value === "string" && !isValidPhone(value))
+      errors[field.apiName] = [errorText("invalidPhone", "Enter a valid phone number.")];
+    if (field.dataType === "website" && typeof value === "string" && !isValidWebsite(value))
+      errors[field.apiName] = [errorText("invalidWebsite", "Enter a valid web address.")];
     const range = coordinateRange(field.apiName);
     if (range !== undefined && typeof value === "number" && Math.abs(value) > range)
       errors[field.apiName] = [

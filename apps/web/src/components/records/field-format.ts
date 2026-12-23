@@ -125,6 +125,6 @@ function mailHref(value: string): string | null {
 function websiteHref(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(?:https?|ftp):\/\//i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
