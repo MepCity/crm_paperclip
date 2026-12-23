@@ -552,6 +552,8 @@
     "passwordResetOwner": "Kuruluş sahibinin parolasını başka kimse sıfırlayamaz.",
     "passwordResetHigher": "Bu kişinin yetkileri sizinkilerden fazla.",
     "passwordResetElsewhere": "Bu hesap bu kuruluşun dışında da kullanıldığı için parolası buradan sıfırlanamaz.",
-    "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin."
+    "passwordResetTooMany": "Çok fazla sıfırlama bağlantısı oluşturuldu. Bir saat sonra yeniden deneyin.",
+    "unknownInput": "Bu çağrı şunları kabul etmez: {fields}.",
+    "fieldInUse": "Alan şuralarda kullanılıyor: {uses}. Önce oralardan kaldırın."
   }
 }

@@ -552,6 +552,8 @@
     "passwordResetOwner": "Nobody else can reset the password of the organization owner.",
     "passwordResetHigher": "This person has more rights than you.",
     "passwordResetElsewhere": "This account is also used outside this organization, so its password cannot be reset from here.",
-    "passwordResetTooMany": "Too many reset links were created. Try again in an hour."
+    "passwordResetTooMany": "Too many reset links were created. Try again in an hour.",
+    "unknownInput": "This call does not take: {fields}.",
+    "fieldInUse": "The field is used by: {uses}. Remove it there first."
   }
 }

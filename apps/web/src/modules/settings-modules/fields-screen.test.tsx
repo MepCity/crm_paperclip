@@ -430,6 +430,39 @@ describe("FieldsScreen", () => {
       });
     }, 20_000);
 
+    it("names what uses a field instead of offering to delete it", async () => {
+      const fetchMock = vi.fn(async () =>
+        Response.json({
+          uses: [
+            { kind: "report", name: "Bölge raporu" },
+            { kind: "report", name: "Aylık" },
+            { kind: "threshold", name: "", module: "Leads" },
+          ],
+        }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      render(
+        <LanguageProvider language="tr">
+          <FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={editor} />
+        </LanguageProvider>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Custom A alanını sil" }));
+      const dialog = await screen.findByRole("dialog", { name: "Custom A silinemez" });
+      expect([...dialog.querySelectorAll("dt, dd")].map((row) => row.textContent)).toEqual([
+        "Raporlar",
+        "Bölge raporu",
+        "Aylık",
+        "Atama eşikleri",
+        "Müşteri Adayları",
+      ]);
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(fetchMock.mock.calls).toEqual([
+        ["/crm/v2.2/settings/fields/uses?module=Leads&id=f1", expect.anything()],
+      ]);
+      await userEvent.click(within(dialog).getByRole("button", { name: "Kapat" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
     it("warns what a deletion does, keeps the dialog on a refusal and restores", async () => {
       const refused = {
         code: "INVALID_DATA",
@@ -437,20 +470,24 @@ describe("FieldsScreen", () => {
       };
       const fetchMock = vi
         .fn(async () => Response.json({ revision: "r2" }))
+        .mockResolvedValueOnce(Response.json({ uses: [] }))
         .mockResolvedValueOnce(Response.json(refused, { status: 400 }));
       vi.stubGlobal("fetch", fetchMock);
       const data = { ...editor, retired: [{ ...field, id: "f2", label: "Old" }] };
       render(<FieldsScreen orgSlug="o" module="Leads" rows={editRows} editor={data} />);
       await userEvent.click(screen.getByRole("button", { name: "Delete Custom A" }));
       const dialog = screen.getByRole("alertdialog");
-      expect(dialog.textContent).toContain("values already in the records are kept");
-      expect(fetchMock).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(dialog.textContent).toContain("values already in the records are kept"),
+      );
+      // Only the question what uses the field was sent.
+      expect(fetchMock).toHaveBeenCalledTimes(1);
       await userEvent.click(screen.getByRole("button", { name: "Delete Field" }));
       expect((await screen.findByRole("alert")).textContent).toContain("Used by these views");
       await userEvent.click(screen.getByRole("button", { name: "Delete Field" }));
       await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
       await userEvent.click(screen.getByRole("button", { name: "Restore Old" }));
-      const [, init] = fetchMock.mock.calls[2] as unknown as [string, RequestInit];
+      const [, init] = fetchMock.mock.calls[3] as unknown as [string, RequestInit];
       expect(JSON.parse(String(init.body)).command).toMatchObject({
         type: "field.restore",
         fieldId: "f2",

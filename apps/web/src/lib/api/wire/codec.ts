@@ -39,6 +39,7 @@ import {
   validateRelatedModules,
 } from "@crm/core/records/related-module-filters";
 import { validateSystemFilters } from "@crm/core/records/system-filters";
+import { onlyKeys } from "../only-keys";
 import type {
   WireCriteria,
   WireCriteriaValue,
@@ -946,7 +947,9 @@ export function encodeViewInput(view: CustomViewInput): Record<string, unknown> 
   };
 }
 export function decodeViewInput(value: unknown): CustomViewInput {
-  const view = object(value, "custom_views");
+  const view = onlyKeys(object(value, "custom_views"), [
+    ...["name", "fields", "criteria", "sort_by", "sort_order", "access_type", "shared_to"],
+  ]);
   if (typeof view.name !== "string") invalid("name", "Enter a name.");
   if (!Array.isArray(view.fields)) invalid("columns", "Choose at least one column.");
   const columns = view.fields.map((field) => {
@@ -1071,9 +1074,7 @@ export function encodeCurrency(currency: CurrencyDefinition): WireCurrency {
 export function decodeCurrency(value: unknown): CurrencyDefinition {
   const currency = object(value, "currencies");
   const keys = ["symbol", "iso_code", "name", "prefix_symbol"];
-  for (const key of Object.keys(currency)) {
-    if (!keys.includes(key)) invalid(key, "Unknown field.");
-  }
+  onlyKeys(currency, keys);
   if (typeof currency.iso_code !== "string" || !/^[A-Z]{3}$/.test(currency.iso_code))
     invalid("iso_code");
   if (typeof currency.symbol !== "string" || !currency.symbol.trim()) invalid("symbol");
