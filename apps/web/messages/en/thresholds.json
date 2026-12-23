@@ -79,7 +79,7 @@
   "applies": "Where the limits hold",
   "appliesHint": "Assignment rules for web forms always follow the limits. Records created or edited by hand, transfers and imports only show a warning.",
   "applyWorkflow": "Workflow rules",
-  "applyApi": "API",
+  "applyApi": "API requests",
   "redistribution": "Automatic redistribution",
   "redistributionHint": "Offer the records that wait with the default assignee again.",
   "every": "Check every",

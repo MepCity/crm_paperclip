@@ -18,10 +18,11 @@ export type SaveResult =
 async function change(
   ctx: OrgContext,
   action: AuditAction,
+  allowed: Promise<void>,
   work: (rules: ScoringService) => Promise<ScoringRule>,
 ): Promise<SaveResult> {
   try {
-    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    await allowed;
     const rule = await work(scoringRules(ctx));
     await noteSettings(ctx, {
       area: "scoring_rules",
@@ -42,7 +43,12 @@ export async function saveScoringRule(
   existing?: { id: string; revision: number },
 ): Promise<SaveResult> {
   const ctx = await requireOrgContext(orgSlug);
-  return change(ctx, existing ? "updated" : "created", (rules) => rules.save(input, existing));
+  return change(
+    ctx,
+    existing ? "updated" : "created",
+    requireActionPermission(ctx, { admin: "manageAutomation" }),
+    (rules) => rules.save(input, existing),
+  );
 }
 
 export async function setScoringRuleActive(
@@ -51,25 +57,45 @@ export async function setScoringRuleActive(
   active: boolean,
 ): Promise<SaveResult> {
   const ctx = await requireOrgContext(orgSlug);
-  return change(ctx, active ? "activated" : "deactivated", (rules) => rules.setActive(id, active));
+  return change(
+    ctx,
+    active ? "activated" : "deactivated",
+    requireActionPermission(ctx, { admin: "manageAutomation" }),
+    (rules) => rules.setActive(id, active),
+  );
 }
 
 export async function cloneScoringRule(orgSlug: string, id: string): Promise<SaveResult> {
   const ctx = await requireOrgContext(orgSlug);
-  return change(ctx, "cloned", (rules) => rules.clone(id));
+  return change(
+    ctx,
+    "cloned",
+    requireActionPermission(ctx, { admin: "manageAutomation" }),
+    (rules) => rules.clone(id),
+  );
 }
 
 /** Starts scoring the records that were there before the rule; it goes on in the background. */
 export async function runScoringRule(orgSlug: string, id: string): Promise<SaveResult> {
   const ctx = await requireOrgContext(orgSlug);
-  return change(ctx, "updated", (rules) => rules.run(id));
+  return change(
+    ctx,
+    "updated",
+    requireActionPermission(ctx, { admin: "manageAutomation" }),
+    (rules) => rules.run(id),
+  );
 }
 
 export async function deleteScoringRule(orgSlug: string, id: string): Promise<SaveResult> {
   const ctx = await requireOrgContext(orgSlug);
-  return change(ctx, "deleted", async (rules) => {
-    const rule = await rules.get(id);
-    await rules.remove(id);
-    return rule;
-  });
+  return change(
+    ctx,
+    "deleted",
+    requireActionPermission(ctx, { admin: "manageAutomation" }),
+    async (rules) => {
+      const rule = await rules.get(id);
+      await rules.remove(id);
+      return rule;
+    },
+  );
 }

@@ -4,11 +4,9 @@ import { scoringRules } from "@/lib/scoring-rules";
 
 export const dynamic = "force-dynamic";
 
-const permission = { admin: "manageAutomation" } as const;
-
 export const GET = apiRoute<{ id: string }>(
   async ({ ctx, params }) => ({ scoring_rule: await scoringRules(ctx).get(params.id) }),
-  { permission },
+  { permission: { admin: "manageAutomation" } },
 );
 
 export const PUT = apiRoute<{ id: string }>(
@@ -16,7 +14,7 @@ export const PUT = apiRoute<{ id: string }>(
     const { input, existing } = await readSettingChange(request, params.id);
     return { scoring_rule: await scoringRules(ctx).save(input, existing) };
   },
-  { permission },
+  { permission: { admin: "manageAutomation" } },
 );
 
 export const DELETE = apiRoute<{ id: string }>(
@@ -24,5 +22,5 @@ export const DELETE = apiRoute<{ id: string }>(
     await scoringRules(ctx).remove(params.id);
     return null;
   },
-  { permission },
+  { permission: { admin: "manageAutomation" } },
 );

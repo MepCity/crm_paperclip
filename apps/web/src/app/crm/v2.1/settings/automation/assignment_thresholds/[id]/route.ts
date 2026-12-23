@@ -4,13 +4,11 @@ import { assignmentThresholds } from "@/lib/assignment-thresholds";
 
 export const dynamic = "force-dynamic";
 
-const permission = { admin: "manageAutomation" } as const;
-
 export const GET = apiRoute<{ id: string }>(
   async ({ ctx, params }) => ({
     assignment_threshold: await assignmentThresholds(ctx).get(params.id),
   }),
-  { permission },
+  { permission: { admin: "manageAutomation" } },
 );
 
 export const PUT = apiRoute<{ id: string }>(
@@ -18,7 +16,7 @@ export const PUT = apiRoute<{ id: string }>(
     const { input, existing } = await readSettingChange(request, params.id);
     return { assignment_threshold: await assignmentThresholds(ctx).save(input, existing) };
   },
-  { permission },
+  { permission: { admin: "manageAutomation" } },
 );
 
 export const DELETE = apiRoute<{ id: string }>(
@@ -26,5 +24,5 @@ export const DELETE = apiRoute<{ id: string }>(
     await assignmentThresholds(ctx).remove(params.id);
     return null;
   },
-  { permission },
+  { permission: { admin: "manageAutomation" } },
 );

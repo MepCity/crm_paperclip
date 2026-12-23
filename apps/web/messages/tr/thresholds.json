@@ -79,7 +79,7 @@
   "applies": "Sınırların uygulandığı yerler",
   "appliesHint": "Web formlarının atama kuralları sınırlara her zaman uyar. Elle oluşturma ve düzenleme, toplu devir ve içe aktarma yalnız uyarı gösterir.",
   "applyWorkflow": "İş akışı kuralları",
-  "applyApi": "API",
+  "applyApi": "API istekleri",
   "redistribution": "Otomatik yeniden dağıtım",
   "redistributionHint": "Varsayılan atananda bekleyen kayıtları yeniden dağıt.",
   "every": "Denetim sıklığı",
