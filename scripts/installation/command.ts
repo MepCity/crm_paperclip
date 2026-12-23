@@ -34,7 +34,9 @@ export const fromHere = (folder: string) => path.resolve(process.env.INIT_CWD ??
  * The database of this installation: DATABASE_URL, or the embedded one of `pnpm dev`. An embedded
  * server that already runs belongs to the application and is left running.
  */
-export async function openInstallation(): Promise<{ databaseUrl: string; stop(): Promise<void> }> {
+export async function openInstallation(
+  use: "read" | "replace",
+): Promise<{ databaseUrl: string; stop(): Promise<void> }> {
   if (process.env.DATABASE_URL)
     return { databaseUrl: process.env.DATABASE_URL, stop: async () => undefined };
   const dataDir = path.join(repositoryRoot, ".data/postgres");
@@ -43,6 +45,11 @@ export async function openInstallation(): Promise<{ databaseUrl: string; stop():
     const started = await startLocalPostgres({ dataDir });
     return started.adopted ? { ...started, stop: async () => undefined } : started;
   });
+  // An idle application holds no connection, so this is the only sign that it is still there.
+  if (use === "replace" && server.adopted)
+    throw new InstallationError(
+      "The embedded database is running. Stop the application first. If none runs, end the process that the first line of .data/postgres/postmaster.pid names.",
+    );
   return { databaseUrl: server.urlFor("crm"), stop: server.stop };
 }
 

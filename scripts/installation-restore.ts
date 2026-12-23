@@ -22,7 +22,7 @@ await runCommand(async () => {
     console.log(`The backup of ${manifest.snapshotAt} is complete and unchanged.`);
     return;
   }
-  const installation = await openInstallation();
+  const installation = await openInstallation("replace");
   try {
     const { manifest, setAside, lostKeys } = await restoreInstallation({
       from: fromHere(from),

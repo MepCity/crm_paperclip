@@ -18,7 +18,7 @@ if (!args) {
 
 await runCommand(async () => {
   const to = args.get("--to");
-  const installation = await openInstallation();
+  const installation = await openInstallation("read");
   try {
     const { folder, manifest } = await backupInstallation({
       to: to ? fromHere(to) : path.join(repositoryRoot, ".data/installation-backups"),
