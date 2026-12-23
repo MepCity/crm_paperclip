@@ -200,17 +200,25 @@ export async function fetchAuthEvents(orgSlug: string): Promise<PortalAuthEvent[
 
 export async function fetchContacts(orgSlug: string): Promise<ContactOption[]> {
   try {
-    const res = await fetch("/crm/v2.2/Contacts/bulk?cvid=all-contacts&per_page=100", {
-      method: "POST",
-      headers: {
-        ...headers(orgSlug),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({}),
-    });
-    if (!res.ok) return [];
-    const json = await res.json();
-    const rows = (json.data ?? []) as Array<Record<string, unknown>>;
+    const rows: Array<Record<string, unknown>> = [];
+    for (let page = 1; ; page += 1) {
+      const res = await fetch(
+        `/crm/v2.2/Contacts/bulk?cvid=all-contacts&page=${page}&per_page=100`,
+        {
+          method: "POST",
+          headers: {
+            ...headers(orgSlug),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({}),
+        },
+      );
+      if (!res.ok) return [];
+      const json = await res.json();
+      const batch = (json.data ?? []) as Array<Record<string, unknown>>;
+      rows.push(...batch);
+      if (!json.info?.more_records || batch.length === 0) break;
+    }
     return rows
       .filter((r) => typeof r.Email === "string" && r.Email.trim() !== "")
       .map((r) => ({

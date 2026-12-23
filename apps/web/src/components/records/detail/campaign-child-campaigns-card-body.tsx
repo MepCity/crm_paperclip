@@ -1,8 +1,9 @@
 "use client";
 
 import type { Criteria, RecordData, RecordId } from "@crm/core/records";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
 import { useRecordLabel } from "@/i18n/record-labels";
@@ -43,10 +44,11 @@ export function CampaignChildCampaignsCardBody({
     () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? "all-campaigns",
     [viewsQuery.data],
   );
+  const [page, setPage] = useState(1);
   const filter = useMemo(() => childCampaignsFilter(parentRecord.id), [parentRecord.id]);
   const listQuery = useMemo(
-    () => ({ viewId: defaultViewId, page: 1, perPage: LIST_PAGE_SIZE, filters: filter }),
-    [defaultViewId, filter],
+    () => ({ viewId: defaultViewId, page, perPage: LIST_PAGE_SIZE, filters: filter }),
+    [defaultViewId, filter, page],
   );
   const list = useRecordList("Campaigns", listQuery, { enabled: Boolean(defaultViewId) });
   const fieldsByName = useMemo(
@@ -68,7 +70,7 @@ export function CampaignChildCampaignsCardBody({
     return <RelatedRecordsListError />;
   }
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && page === 1) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         {recordLabel("No records found")}
@@ -125,6 +127,7 @@ export function CampaignChildCampaignsCardBody({
           ))}
         </tbody>
       </table>
+      <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
     </div>
   );
 }

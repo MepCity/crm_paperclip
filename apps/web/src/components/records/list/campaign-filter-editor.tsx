@@ -1,11 +1,11 @@
 "use client";
 
-import type { CampaignFilterValue, ListQuery } from "@crm/core/records";
+import type { CampaignFilterValue } from "@crm/core/records";
 import { campaignMemberStatuses } from "@crm/core/records/campaigns";
 import { useMemo, useState } from "react";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useRecordList, useViews } from "@/lib/api/client/hooks";
+import { useAllRecordPages, useViews } from "@/lib/api/client/hooks";
 
 export interface CampaignFilterEditorProps {
   value: CampaignFilterValue;
@@ -73,23 +73,22 @@ function DynamicCampaignSelect({
     [viewsQuery.data],
   );
 
-  const listQuery: ListQuery = useMemo(
+  const listQuery = useMemo(
     () => ({
       viewId: defaultViewId,
-      page: 1,
       perPage: 100,
-      sort: { field: "id", order: "asc" },
+      sort: { field: "id", order: "asc" as const },
     }),
     [defaultViewId],
   );
 
-  const campaignsList = useRecordList("Campaigns", listQuery, {
+  const campaignsList = useAllRecordPages("Campaigns", listQuery, {
     enabled: Boolean(defaultViewId),
   });
 
   const options = useMemo(() => {
-    if (!campaignsList.data?.records) return [];
-    return campaignsList.data.records.map((record) => ({
+    if (!campaignsList.data) return [];
+    return campaignsList.data.map((record) => ({
       id: record.id,
       label:
         typeof record.fields.Campaign_Name === "string" && record.fields.Campaign_Name

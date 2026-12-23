@@ -12,7 +12,7 @@ import { formatFieldValue } from "@/components/records/field-format";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useModulePermission } from "@/lib/access/permissions";
-import { useModule, useRecord, useRecordList, useViews } from "@/lib/api/client/hooks";
+import { useAllRecordPages, useModule, useRecord, useViews } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
@@ -90,11 +90,10 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
         : undefined,
     [isContact, personRef],
   );
-  const dealList = useRecordList(
+  const dealList = useAllRecordPages(
     "Deals",
     {
       viewId: dealViewId ?? "pending",
-      page: 1,
       perPage: 100,
       filters: dealFilter,
     },
@@ -111,7 +110,7 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
       });
       return formatted.kind === "text" || formatted.kind === "multiline" ? formatted.text : null;
     };
-    return (dealList.data?.records ?? []).map((row) => ({
+    return (dealList.data ?? []).map((row) => ({
       id: row.id,
       name: text(row.fields.Deal_Name) ?? row.id,
       summaryText: ["Amount", "Stage", "Closing_Date"]

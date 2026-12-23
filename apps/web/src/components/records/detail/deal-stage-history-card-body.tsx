@@ -1,8 +1,9 @@
 "use client";
 
 import type { Criteria, RecordId } from "@crm/core/records";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
@@ -50,15 +51,16 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
     () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? "all-deal-history",
     [viewsQuery.data],
   );
+  const [page, setPage] = useState(1);
   const filter = useMemo(() => dealHistoryFilter(dealId), [dealId]);
   const listQuery = useMemo(
     () => ({
       viewId: defaultViewId,
-      page: 1,
+      page,
       perPage: LIST_PAGE_SIZE,
       filters: filter,
     }),
-    [defaultViewId, filter],
+    [defaultViewId, filter, page],
   );
   const list = useRecordList("DealHistory", listQuery, {
     enabled: viewsQuery.isSuccess || viewsQuery.isError,
@@ -82,7 +84,7 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
     return <RelatedRecordsListError />;
   }
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && page === 1) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         {recordLabel("No records found")}
@@ -126,6 +128,7 @@ export function DealStageHistoryCardBody({ dealId }: DealStageHistoryCardBodyPro
           ))}
         </tbody>
       </table>
+      <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
     </div>
   );
 }

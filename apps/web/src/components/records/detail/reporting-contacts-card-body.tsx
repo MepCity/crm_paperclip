@@ -1,8 +1,10 @@
 "use client";
 
 import type { Criteria, RecordData, RecordId } from "@crm/core/records";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
+import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -40,6 +42,7 @@ export function ReportingContactsCardBody({
     () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? null,
     [viewsQuery.data],
   );
+  const [page, setPage] = useState(1);
   const reportingFilter = useMemo(() => reportingToFilter(managerRecord), [managerRecord]);
   const listReady = defaultViewId !== null && reportingFilter !== null;
   const listQuery = useMemo(
@@ -47,12 +50,12 @@ export function ReportingContactsCardBody({
       listReady
         ? {
             viewId: defaultViewId,
-            page: 1,
+            page,
             perPage: LIST_PAGE_SIZE,
             filters: reportingFilter,
           }
-        : { viewId: "pending", page: 1, perPage: LIST_PAGE_SIZE },
-    [defaultViewId, reportingFilter, listReady],
+        : { viewId: "pending", page, perPage: LIST_PAGE_SIZE },
+    [defaultViewId, reportingFilter, listReady, page],
   );
   const list = useRecordList("Contacts", listQuery, { enabled: listReady });
   const columnApiNames = useMemo(() => {
@@ -76,7 +79,11 @@ export function ReportingContactsCardBody({
     );
   }
 
-  if (rows.length === 0) {
+  if (list.isError || moduleQuery.isError || viewsQuery.isError) {
+    return <RelatedRecordsListError />;
+  }
+
+  if (rows.length === 0 && page === 1) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         {recordLabel("No records found")}
@@ -134,6 +141,7 @@ export function ReportingContactsCardBody({
           ))}
         </tbody>
       </table>
+      <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
     </div>
   );
 }

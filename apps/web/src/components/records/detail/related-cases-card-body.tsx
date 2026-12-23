@@ -3,6 +3,7 @@
 import type { Criteria, RecordData, RecordId } from "@crm/core/records";
 import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -159,26 +160,7 @@ export function RelatedCasesCardBody({
           ))}
         </tbody>
       </table>
-      {page > 1 || list.data?.moreRecords ? (
-        <div data-part="pager" className="flex justify-end gap-3 px-2 py-2 text-md">
-          <button
-            type="button"
-            className="text-primary hover:underline disabled:text-text-muted disabled:no-underline"
-            disabled={page === 1}
-            onClick={() => setPage(page - 1)}
-          >
-            <UiText k="records.list.previous" />
-          </button>
-          <button
-            type="button"
-            className="text-primary hover:underline disabled:text-text-muted disabled:no-underline"
-            disabled={!list.data?.moreRecords}
-            onClick={() => setPage(page + 1)}
-          >
-            <UiText k="records.list.next" />
-          </button>
-        </div>
-      ) : null}
+      <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
     </div>
   );
 }
