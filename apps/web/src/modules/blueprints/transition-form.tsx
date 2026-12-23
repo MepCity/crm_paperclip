@@ -18,6 +18,8 @@ import { useFormat } from "@/lib/format-context";
 import { activeCurrencies } from "@/lib/records/record-format";
 import { errorText } from "@/modules/approvals/error-text";
 import { controlClass } from "@/modules/automation-rules/controls";
+import { startKiosk } from "@/modules/kiosks/run-api";
+import { useKiosk } from "@/modules/kiosks/run-dialog";
 import {
   type BlueprintStatus,
   type FormItem,
@@ -72,6 +74,17 @@ export function TransitionForm({
   const [files, setFiles] = useState<readonly File[]>([]);
   /** Files already on the record: a second try must not put them there again. */
   const uploaded = useRef(new Map<File, string>());
+  /** Kiosks finished while this form was open; the server looks again. */
+  const [finished, setFinished] = useState<ReadonlySet<string>>(new Set());
+  const goingThrough = useRef("");
+  const kiosk = useKiosk({
+    orgSlug,
+    onClosed: (done) => {
+      if (!done) return;
+      setFinished(new Set(finished).add(goingThrough.current));
+      setErrors({});
+    },
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<"take" | "draft" | null>(null);
@@ -110,6 +123,8 @@ export function TransitionForm({
       const missing =
         (item.kind === "note" && item.required && !note.trim()) ||
         (item.kind === "attachment" && item.required && !files.length);
+      if (item.kind === "kiosk" && item.required && !item.finished && !finished.has(item.kiosk))
+        found[at] = t("serverErrors.messages.blueprintKiosk");
       if (missing) found[at] = t("serverErrors.messages.requiredField");
       if (
         item.kind === "checklist" &&
@@ -293,6 +308,37 @@ export function TransitionForm({
           {error(place)}
         </div>
       );
+    if (item.kind === "kiosk")
+      return (
+        <div key={item.id} className="text-sm text-text">
+          <p className="font-semibold">
+            {item.name}
+            {star}
+          </p>
+          <div className="mt-1 flex items-center gap-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              isDisabled={busy !== null || kiosk.busy}
+              aria-label={t("kiosks.openNamed", { name: item.name })}
+              onPress={() => {
+                goingThrough.current = item.kiosk;
+                kiosk.open(item.name, (fresh) =>
+                  startKiosk(orgSlug, {
+                    from: { kind: "blueprint", kiosk: item.kiosk },
+                    record: { module, recordId },
+                    fresh,
+                  }),
+                );
+              }}
+            >
+              {t("kiosks.open")}
+            </Button>
+            {(item.finished || finished.has(item.kiosk)) && <span>{t("kiosks.doneOnce")}</span>}
+          </div>
+          {error(place)}
+        </div>
+      );
     return (
       <fieldset key={item.id}>
         <legend className="text-sm font-semibold text-text">
@@ -321,60 +367,66 @@ export function TransitionForm({
   };
 
   return (
-    <TopAlignedModal
-      isOpen
-      aria-labelledby={titleId}
-      onOpenChange={(open) => {
-        if (!open && !busy) onClose();
-      }}
-      panelStyle={{ width: "min(640px, 95vw)" }}
-    >
-      <form
-        noValidate
-        className="space-y-5 p-8"
-        aria-busy={busy !== null}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send(false);
+    <>
+      {/* Beside the form: what is sent in the kiosk must not send the transition too. */}
+      {kiosk.dialog}
+      <TopAlignedModal
+        isOpen
+        aria-labelledby={titleId}
+        onOpenChange={(open) => {
+          if (!open && !busy) onClose();
         }}
+        panelStyle={{ width: "min(640px, 95vw)" }}
       >
-        <div>
-          <h2 id={titleId} className="text-xl font-semibold text-text">
-            {transition.name}
-          </h2>
-          <p className="text-sm text-text-muted">
-            {t("blueprints.run.moves", {
-              from: status.state.label || t("blueprints.noField"),
-              to: transition.to.label || t("blueprints.noField"),
-            })}
-          </p>
-          {transition.description && <p className="mt-2 text-text">{transition.description}</p>}
-        </div>
-        {transition.draft && (
-          <p className="text-sm text-text-muted">
-            {t("blueprints.run.draftFrom", { date: formatDate(transition.draft.savedAt, format) })}
-          </p>
-        )}
-        {problem && <Alert variant="danger">{problem}</Alert>}
-        {metadata ? transition.form.map(row) : <p role="status">{t("common.formLoading")}</p>}
-        <div className="flex justify-end gap-3">
-          <Button variant="secondary" isDisabled={busy !== null} onPress={onClose}>
-            {t("common.actions.cancel")}
-          </Button>
-          {transition.draftsAllowed && (
-            <Button
-              variant="secondary"
-              isDisabled={busy !== null || !metadata}
-              onPress={() => void send(true)}
-            >
-              {t("blueprints.run.saveDraft")}
-            </Button>
+        <form
+          noValidate
+          className="space-y-5 p-8"
+          aria-busy={busy !== null}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send(false);
+          }}
+        >
+          <div>
+            <h2 id={titleId} className="text-xl font-semibold text-text">
+              {transition.name}
+            </h2>
+            <p className="text-sm text-text-muted">
+              {t("blueprints.run.moves", {
+                from: status.state.label || t("blueprints.noField"),
+                to: transition.to.label || t("blueprints.noField"),
+              })}
+            </p>
+            {transition.description && <p className="mt-2 text-text">{transition.description}</p>}
+          </div>
+          {transition.draft && (
+            <p className="text-sm text-text-muted">
+              {t("blueprints.run.draftFrom", {
+                date: formatDate(transition.draft.savedAt, format),
+              })}
+            </p>
           )}
-          <Button type="submit" isDisabled={busy !== null || !metadata}>
-            {t(busy ? "blueprints.run.saving" : "blueprints.run.save")}
-          </Button>
-        </div>
-      </form>
-    </TopAlignedModal>
+          {problem && <Alert variant="danger">{problem}</Alert>}
+          {metadata ? transition.form.map(row) : <p role="status">{t("common.formLoading")}</p>}
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" isDisabled={busy !== null} onPress={onClose}>
+              {t("common.actions.cancel")}
+            </Button>
+            {transition.draftsAllowed && (
+              <Button
+                variant="secondary"
+                isDisabled={busy !== null || !metadata}
+                onPress={() => void send(true)}
+              >
+                {t("blueprints.run.saveDraft")}
+              </Button>
+            )}
+            <Button type="submit" isDisabled={busy !== null || !metadata}>
+              {t(busy ? "blueprints.run.saving" : "blueprints.run.save")}
+            </Button>
+          </div>
+        </form>
+      </TopAlignedModal>
+    </>
   );
 }

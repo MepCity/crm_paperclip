@@ -73,7 +73,8 @@
     "common": "mark it as a common transition to start from several states",
     "repeated": "the field is asked for twice",
     "assignment_rule": "choose an existing assignment rule",
-    "attachment": "this module takes no attachments"
+    "attachment": "this module takes no attachments",
+    "kiosk": "choose a kiosk that is switched on and fits the module"
   },
   "copy": "Copy",
   "back": "Back to blueprints",
@@ -128,7 +129,8 @@
     "message": "Message",
     "note": "Note",
     "attachment": "Attachment",
-    "checklist": "Checklist"
+    "checklist": "Checklist",
+    "kiosk": "Kiosk"
   },
   "itemNumber": "Item {count}",
   "itemUp": "Move item {count} up",
@@ -200,5 +202,7 @@
     "transitions": "Transition occurrences",
     "times": "Times taken",
     "nothing": "Nothing to show yet"
-  }
+  },
+  "chooseKiosk": "Choose a kiosk",
+  "noKiosks": "No kiosk is switched on for this module."
 }

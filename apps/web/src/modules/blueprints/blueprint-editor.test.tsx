@@ -196,3 +196,29 @@ it("draws the exported picture with escaped names", () => {
     "A <b> & C",
   ]);
 });
+
+it("lets a transition ask for a kiosk that fits its module", async () => {
+  const user = userEvent.setup();
+  render(
+    <BlueprintEditor
+      orgSlug="acme"
+      blueprint={blueprint({ draft: called() })}
+      choices={choices}
+      kiosks={[
+        { id: "k1", name: "Size", module: "Leads" },
+        { id: "k2", name: "Other", module: "Deals" },
+      ]}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: /Call/ }));
+  await user.click(screen.getByRole("tab", { name: "During" }));
+  await user.selectOptions(screen.getByLabelText("+ Add item"), "kiosk");
+  const choice = screen.getByRole("combobox", { name: "Kiosk" });
+  expect(within(choice).queryByRole("option", { name: "Other" })).toBeNull();
+  await user.selectOptions(choice, "Size");
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  const input = actions.publishBlueprint.mock.calls[0]?.[3];
+  expect(input.definition.transitions[0].during).toMatchObject([
+    { kind: "kiosk", kiosk: "k1", required: true },
+  ]);
+});

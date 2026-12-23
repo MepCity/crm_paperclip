@@ -14,7 +14,7 @@ import type { EditorChoices } from "@/modules/automation-rules/types";
 import { STATE_MIME } from "./canvas";
 import { COLORS } from "./colors";
 import { leavingState, type ProcessDraft, type TransitionDraft } from "./draft";
-import { DuringEditor } from "./during-editor";
+import { DuringEditor, type KioskChoice } from "./during-editor";
 
 export interface StateOption {
   value: string;
@@ -196,6 +196,7 @@ export function TransitionPanel({
   labels,
   choices,
   processField,
+  kiosks,
   onChange,
   onRemove,
 }: {
@@ -204,6 +205,7 @@ export function TransitionPanel({
   labels: ReadonlyMap<string, string>;
   choices: EditorChoices;
   processField: string;
+  kiosks: readonly KioskChoice[];
   onChange: (transition: TransitionDraft) => void;
   onRemove: () => void;
 }) {
@@ -339,6 +341,7 @@ export function TransitionPanel({
             choices={choices}
             processField={processField}
             items={transition.during}
+            kiosks={kiosks}
             onChange={(during) => onChange({ ...transition, during })}
           />
         </TabPanel>
