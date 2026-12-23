@@ -1,0 +1,271 @@
+import { randomUUID } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConflictError, ForbiddenError } from "../errors";
+import type { RecordInput } from "../records/contract";
+import { createFixtureRecordService } from "../records/fixture";
+import { loadedStore } from "../records/fixture/open-store";
+import type { OrgContext } from "../tenancy/types";
+import { serializeCsv } from "./csv";
+import { createTransferService } from "./service";
+import type { ImportSettings, TransferDependencies } from "./types";
+
+const EXISTING = 6_000;
+afterEach(() => vi.restoreAllMocks());
+
+const NAMES = { Contacts: "Last_Name", Leads: "Last_Name", Deals: "Deal_Name" } as const;
+type Module = keyof typeof NAMES;
+const required: Record<Module, RecordInput> = {
+  Contacts: {},
+  Leads: { Company: "Example" },
+  Deals: { Stage: "Qualification", Closing_Date: "2027-01-01" },
+};
+
+/** People are recognized by their address, deals by their name. */
+const address = (module: Module, name: string): RecordInput =>
+  module === "Deals" ? {} : { Email: `${name.replace(" ", ".").toLowerCase()}@example.test` };
+
+/** An organization whose module holds `EXISTING` more records, named `Old 0`, `Old 1`, ... */
+async function organization(
+  module: Module = "Contacts",
+  options: Partial<TransferDependencies> = {},
+) {
+  const ctx: OrgContext = {
+    orgId: randomUUID(),
+    orgSlug: "scale",
+    orgName: "Example",
+    userId: "importer",
+    role: "admin",
+  };
+  const name = NAMES[module];
+  const records = createFixtureRecordService(ctx);
+  const account = await records.create("Accounts", { Account_Name: "Only account" });
+  const link: RecordInput =
+    module === "Deals" ? { Account_Name: { module: "Accounts", id: account.id } } : {};
+  const { id: model } = await records.create(module, {
+    ...required[module],
+    ...link,
+    [name]: "Model",
+  });
+  const store = loadedStore(ctx.orgId);
+  const state = store?.modules.get(module);
+  const stored = state?.records.get(model);
+  if (!store || !state || !stored) throw new Error("The module is missing.");
+  const rows = new Map(state.records);
+  let nextId = state.nextId;
+  for (let i = 0; i < EXISTING; i++) {
+    const id = String(nextId++);
+    const own = { [name]: `Old ${i}`, ...address(module, `Old ${i}`) };
+    rows.set(id, { id, fields: { ...stored.fields, id, ...own } });
+  }
+  store.modules = new Map(store.modules).set(module, { ...state, records: rows, nextId });
+  const transfers = createTransferService({
+    records: (context) => createFixtureRecordService(context),
+    authorize: async () => {},
+    listActors: async () => [{ id: ctx.userId, name: "Importer" }],
+    ...options,
+  });
+  const start = async (names: readonly string[], mode: ImportSettings["mode"] = "add") => {
+    const headers = [
+      name,
+      ...Object.keys(required[module]),
+      ...Object.keys(address(module, name)),
+      ...(module === "Deals" ? ["Account_Name"] : []),
+    ];
+    const fixed = Object.values(required[module]).map(String);
+    const links = module === "Deals" ? ["Only account"] : [];
+    const { uploadId } = await transfers.previewImport(ctx, module, {
+      name: "example.csv",
+      bytes: new TextEncoder().encode(
+        serializeCsv(
+          headers,
+          names.map((item) => [
+            item,
+            ...fixed,
+            ...Object.values(address(module, item)).map(String),
+            ...links,
+          ]),
+        ),
+      ),
+      charset: "UTF-8",
+    });
+    return () =>
+      transfers.runImport(ctx, module, uploadId, {
+        mode,
+        ignoreEmptyOnUpdate: false,
+        mapping: headers.map((field, column) => ({ field, column })),
+        defaults: [],
+        ...(module === "Deals" ? { matchField: name } : {}),
+      });
+  };
+  const visible = async () => {
+    const other = createFixtureRecordService({ ...ctx, userId: "reader" });
+    const [view] = await other.listViews(module);
+    return other.count(module, { viewId: view?.id ?? "" });
+  };
+  return { ctx, records, transfers, start, visible };
+}
+const names = (prefix: string, count: number) =>
+  Array.from({ length: count }, (_, i) => `${prefix} ${i}`);
+
+/** How many entries of maps `work` walks through: a scan of the module counts all its records. */
+async function walked(work: () => Promise<unknown>): Promise<number> {
+  let entries = 0;
+  const { prototype } = Map;
+  const real = { entries: prototype.entries, keys: prototype.keys, values: prototype.values };
+  const iterator = prototype[Symbol.iterator];
+  const counting = <T>(walk: () => T) =>
+    function (this: Map<unknown, unknown>): T {
+      entries += this.size;
+      return walk.call(this);
+    };
+  Object.assign(prototype, {
+    entries: counting(real.entries),
+    keys: counting(real.keys),
+    values: counting(real.values),
+    [Symbol.iterator]: counting(iterator),
+  });
+  try {
+    await work();
+  } finally {
+    Object.assign(prototype, { ...real, [Symbol.iterator]: iterator });
+  }
+  return entries;
+}
+
+/** Makes every look at the clock a turn's end, so that an import yields after each row. */
+function endTurnsAtOnce() {
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => {
+    now += 1_000;
+    return now;
+  });
+}
+const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+describe("the size of an import", () => {
+  it.each([
+    ["Contacts", "add"],
+    ["Contacts", "update"],
+    ["Contacts", "both"],
+    ["Leads", "both"],
+    ["Deals", "both"],
+  ] as const)("costs the same for every row of %s (%s)", async (module, mode) => {
+    const cost = async (rows: number) => {
+      const { start } = await organization(module);
+      const half = mode === "both" ? rows / 2 : mode === "update" ? rows : 0;
+      const run = await start([...names("Old", half), ...names("New", rows - half)], mode);
+      let job: Awaited<ReturnType<typeof run>> | undefined;
+      const entries = await walked(async () => {
+        job = await run();
+      });
+      expect(job?.counts).toMatchObject({ created: rows - half, updated: half, errors: 0 });
+      return entries;
+    };
+    const [few, many] = [await cost(50), await cost(150)];
+    // One walk through the module per row would be 6,000 entries and more.
+    expect((many - few) / 100).toBeLessThan(EXISTING / 2);
+  });
+
+  it("does not grow with the records when it is undone", async () => {
+    const cost = async (rows: number) => {
+      const { ctx, start, transfers, visible } = await organization();
+      const before = await visible();
+      const job = await (await start(names("New", rows)))();
+      const entries = await walked(() => transfers.undoImport(ctx, job.id));
+      expect(await visible()).toBe(before);
+      return entries;
+    };
+    const [few, many] = [await cost(20), await cost(60)];
+    expect((many - few) / 40).toBeLessThan(EXISTING / 2);
+  });
+});
+
+describe("while an import runs", () => {
+  it("lets other requests in, and shows them none of it until it is complete", async () => {
+    const { ctx, start, visible, records } = await organization();
+    const before = await visible();
+    const run = await start(names("New", 40));
+    endTurnsAtOnce();
+    let done = false;
+    const job = run().finally(() => {
+      done = true;
+    });
+    let turns = 0;
+    const seen = new Set<number>();
+    const other = createFixtureRecordService({ ...ctx, userId: "writer" });
+    let saved: { id: string; done: boolean } | undefined;
+    let taken: Promise<unknown> | undefined;
+    while (!done) {
+      await turn();
+      const count = await visible();
+      if (done) break;
+      turns++;
+      seen.add(count);
+      if (turns !== 5) continue;
+      void other.create("Contacts", { Last_Name: "Saved" }).then(({ id }) => {
+        saved = { id, done };
+      });
+      // The address of a row that is still to come: checked against the complete import.
+      taken = other
+        .create("Contacts", { Last_Name: "Twin", ...address("Contacts", "New 39") })
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+    }
+    expect(turns).toBeGreaterThan(20);
+    expect([...seen]).toEqual([before]);
+    expect((await job).counts).toMatchObject({ created: 40, errors: 0 });
+    await vi.waitFor(() => expect(saved).toBeDefined());
+    // The save waited, and neither of the two was lost.
+    expect(saved?.done).toBe(true);
+    expect(await taken).toBeInstanceOf(ConflictError);
+    expect(await visible()).toBe(before + 41);
+    expect(await records.get("Contacts", saved?.id ?? "")).toMatchObject({
+      fields: { Last_Name: "Saved" },
+    });
+  });
+
+  it("keeps no row of a failed one, and every save that waited for it", async () => {
+    let rows = 0;
+    const { ctx, start, visible, records } = await organization("Contacts", {
+      authorize: async () => {
+        if (++rows > 20) throw new Error("connection lost");
+      },
+    });
+    const before = await visible();
+    const run = await start(names("New", 40));
+    endTurnsAtOnce();
+    const job = run();
+    const failed = expect(job).rejects.toThrow("connection lost");
+    await turn();
+    await turn();
+    const saved = createFixtureRecordService({ ...ctx, userId: "writer" }).create("Contacts", {
+      Last_Name: "Meanwhile",
+    });
+    await failed;
+    const { id } = await saved;
+    expect(await visible()).toBe(before + 1);
+    expect((await records.history.list("Contacts", id, { perPage: 10 })).events).toHaveLength(1);
+  });
+
+  it("stops the rows of somebody who loses the right to import", async () => {
+    let allowed = true;
+    const { start, visible } = await organization("Contacts", {
+      authorize: async () => {
+        if (!allowed) throw new ForbiddenError();
+      },
+    });
+    const before = await visible();
+    const run = await start(names("New", 40));
+    endTurnsAtOnce();
+    const job = run();
+    for (let i = 0; i < 5; i++) await turn();
+    allowed = false;
+    const { counts, rows } = await job;
+    expect(counts.created).toBeLessThan(40);
+    expect(counts.errors).toBe(40 - counts.created);
+    expect(rows.at(-1)).toMatchObject({ outcome: "error", code: "permission_denied" });
+    expect(await visible()).toBe(before + counts.created);
+  });
+});

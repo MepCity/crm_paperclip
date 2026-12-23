@@ -20,6 +20,7 @@ import { sameValue } from "../same-value";
 import { rowChanges } from "../subform";
 import type { FixtureModuleStore } from "./hooks";
 import type { FixtureModuleBundle } from "./registry";
+import { changedKeys } from "./versioned-map";
 
 const audit = new Set([
   "id",
@@ -128,7 +129,8 @@ export function historyBatch(
     const previous = before.get(module);
     if (!previous) throw new Error("Missing staged module.");
     if (previous === store) continue;
-    for (const id of new Set([...previous.records.keys(), ...store.records.keys()])) {
+    for (const id of changedKeys(previous.records, store.records) ??
+      new Set([...previous.records.keys(), ...store.records.keys()])) {
       const old = previous.records.get(id);
       const next = store.records.get(id);
       if (old === next) continue;

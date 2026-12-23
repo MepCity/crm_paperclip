@@ -192,7 +192,7 @@ import {
 } from "./discovery";
 import { filesOf, settledFiles } from "./files";
 import { type FixtureHistoryPermissions, fixtureHistoryReader } from "./history-read";
-import { fixtureHistoryStore } from "./history-store";
+import { fixtureHistoryStore, noteHistory } from "./history-store";
 import { type FixtureHistoryOperation, historyBatch } from "./history-write";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
@@ -252,8 +252,9 @@ import {
   settleAssignments,
   thresholdOf,
 } from "./thresholds";
-import { assertUniqueFieldValues, projectRecordsWithOverrides } from "./unique";
+import { assertUniqueFieldValues, assertUniqueOverrides } from "./unique";
 import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
+import { changedKeys, indexedRows, VersionedMap } from "./versioned-map";
 
 const copy = <T>(value: T): T => structuredClone(value);
 
@@ -505,6 +506,12 @@ const SEARCHED_TYPES: ReadonlySet<string> = new Set([
 
 const isTerritoryField = (field: FieldDefinition) =>
   "id" in field && field.id === TERRITORY_FIELD_ID;
+const NUMBER_TYPES: ReadonlySet<string> = new Set(["integer", "double", "currency"]);
+/** Fields whose stored value is the one that a condition compares. */
+const INDEXED_TYPES: ReadonlySet<string> = new Set([
+  ...["text", "email", "phone", "website", "autonumber"],
+  ...NUMBER_TYPES,
+]);
 /** What the engine keeps in a record for itself. */
 const SERVER_KEYS: ReadonlySet<string> = new Set([
   SCORES_KEY,
@@ -971,7 +978,7 @@ export function createFixtureRecordService(
     if (!moduleState) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
     // Generic writes replace rows; copy the map without duplicating untouched rows.
     if (transactionOriginal?.get(module) === moduleState) {
-      const staged = { ...moduleState, records: new Map(moduleState.records) };
+      const staged = { ...moduleState, records: state.fork(moduleState.records) };
       state.modules.set(module, staged);
       return staged;
     }
@@ -983,12 +990,14 @@ export function createFixtureRecordService(
     // owned rows once per module, before any mutable access is returned.
     if (transactionOriginal && !hookCopies.has(module)) {
       const original = transactionOriginal.get(module);
-      staged.records = new Map(
-        [...staged.records].map(([id, record]) => [
-          id,
-          original?.records.get(id) === record ? copy(record) : record,
-        ]),
-      );
+      if (staged.records instanceof VersionedMap) staged.records.ownRows(original?.records, copy);
+      else
+        staged.records = new Map(
+          [...staged.records].map(([id, record]) => [
+            id,
+            original?.records.get(id) === record ? copy(record) : record,
+          ]),
+        );
       hookCopies.add(module);
     }
     return staged;
@@ -1476,6 +1485,8 @@ export function createFixtureRecordService(
     const current = state.modules.get(module)?.records;
     // Inside a write the rows still change, so they are looked through one by one. A write of very
     // many records takes what was stored before it; every later read is exact again.
+    if (current instanceof VersionedMap)
+      return [...(rowsByParent(current, field, parent).get(id) ?? [])];
     if (current && current !== committed && ++stagedScans <= MAX_STAGED_SCANS)
       return [...current.values()].filter((row) => pointsAt(row.fields[field], parent, id));
     return committed ? (rowsByParent(committed, field, parent).get(id) ?? []) : [];
@@ -1921,7 +1932,8 @@ export function createFixtureRecordService(
         if (!before.deletions.has(id)) state.deletions.delete(id);
     });
   };
-  const atomically = <T>(work: () => Promise<T>): Promise<T> => state.startUnit(work) ?? work();
+  const atomically = <T>(work: () => Promise<T>): Promise<T> =>
+    state.startUnit(work) ?? state.startMemoryUnit(work) ?? work();
   /**
    * The cascade deletes related records, so it needs what deleting them directly needs: no write
    * lock, no open approval and the deleter's delete right on each one. Any refusal stops the
@@ -2041,7 +2053,18 @@ export function createFixtureRecordService(
     const records = moduleStore(module).records;
     const current = id === undefined ? undefined : records.get(id)?.fields[unique.field];
     if (!restored && typeof current === "string" && foldCase(current.trim()) === key) return;
-    for (const [otherId, record] of records) {
+    const rows = state.inLongUnit
+      ? indexedRows(
+          records,
+          `name ${unique.field}`,
+          ({ fields }) => {
+            const name = fields[unique.field];
+            return typeof name === "string" ? [foldCase(name.trim())] : [];
+          },
+          key,
+        ).map((record) => [record.id, record] as const)
+      : records;
+    for (const [otherId, record] of rows) {
       const name = record.fields[unique.field];
       if (otherId !== id && typeof name === "string" && foldCase(name.trim()) === key)
         throw new ValidationError({ [unique.field]: [unique.message] });
@@ -2396,10 +2419,38 @@ export function createFixtureRecordService(
     bundleFor(module).orderRows?.(rows);
     return rows;
   };
+  /**
+   * The only records that `filters` can match, when it asks for one value of a field: an import
+   * asks this for every row, after it has written the rows before.
+   */
+  const candidates = (module: string, filters: ListQuery["filters"]): RecordData[] | undefined => {
+    if (!state.inLongUnit || !filters || "group" in filters || filters.comparator !== "equal")
+      return undefined;
+    const { field: name, value } = filters;
+    const bundle = bundleFor(module);
+    const field = bundle.metadata.fields.find((item) => item.apiName === name);
+    // A value that is worked out when a record is read is not in the stored one.
+    if (!field || !INDEXED_TYPES.has(field.dataType) || isCalculated(field)) return undefined;
+    if (field.acceptsJsonArray) return undefined;
+    // What a module works out by itself (`readRecord`) are numbers and choices, never a text.
+    if (bundle.readRecord && NUMBER_TYPES.has(field.dataType)) return undefined;
+    if ((typeof value !== "string" && typeof value !== "number") || value === "") return undefined;
+    return indexedRows(
+      moduleStore(module).records,
+      `value ${name}`,
+      ({ fields }) => {
+        const stored = fields[name];
+        return stored == null || stored === "" ? [] : [foldCase(String(stored))];
+      },
+      foldCase(String(value)),
+    );
+  };
   /** Shared between callers: the result and its records are read, never changed. */
   const matching = async (...input: Parameters<typeof listReader>): Promise<RecordData[]> => {
     const [module, query, applyView = true, now = clock(), found] = input;
     const { key, read } = await listReader(module, query, applyView, now, found);
+    const few = candidates(module, query.filters);
+    if (few) return few.flatMap((record) => read(record) ?? []);
     return scanOnce(key, module, now, () =>
       storedInOrder(module).flatMap((record) => read(record) ?? []),
     );
@@ -2430,13 +2481,15 @@ export function createFixtureRecordService(
     for (const [module, current] of state.modules) {
       const prior = previous.get(module);
       if (prior === current || !isAutomationModule(module)) continue;
-      for (const id of new Set([...(prior?.records.keys() ?? []), ...current.records.keys()])) {
+      for (const id of changedKeys(prior?.records, current.records) ??
+        new Set([...(prior?.records.keys() ?? []), ...current.records.keys()])) {
         const before = prior?.records.get(id);
         const after = current.records.get(id);
         if (before !== after)
           changes.push({ module, id, before, after, recoverable: hasDeleted(current, id) });
       }
       // A purge takes records out of the recycle bin, where they are no rows any more.
+      if (prior?.deletedRecords === current.deletedRecords) continue;
       for (const id of prior?.deletedRecords?.keys() ?? [])
         if (!current.records.has(id) && !hasDeleted(current, id))
           changes.push({ module, id, before: undefined, after: undefined, recoverable: false });
@@ -2464,7 +2517,7 @@ export function createFixtureRecordService(
     const previousLocking = state.locking;
     const previousTallies = state.tallies;
     const previousMembers = state.blueprintRecords;
-    state.deletions = new Map(previousDeletions);
+    state.deletions = state.fork(previousDeletions);
     const staged = new Map(previous);
     state.modules = staged;
     transactionOriginal = previous;
@@ -2477,9 +2530,10 @@ export function createFixtureRecordService(
         if (prior === current || !registered(module)) continue;
         const { constrained } = bundleFor(module);
         if (!constrained.length) continue;
-        for (const record of current.records.values()) {
-          const before = prior?.records.get(record.id);
-          if (before === record) continue;
+        for (const id of changedKeys(prior?.records, current.records) ?? current.records.keys()) {
+          const record = current.records.get(id);
+          const before = prior?.records.get(id);
+          if (!record || before === record) continue;
           // Only what this commit changed: a hook must not fail on an older value beside it.
           validateSchemaRecord(
             constrained.filter(
@@ -2537,14 +2591,10 @@ export function createFixtureRecordService(
         { ...operation, operationId },
         commit,
       );
-      const noteIds = new Set(
-        [...state.history.values()]
-          .filter((event) => event.kind === "note_added")
-          .map((event) => event.subject.recordId),
-      );
+      const notes = noteHistory(state.history);
       events.push(
         ...relatedFilterHistory(previous, state.modules, events, commit, operationId).filter(
-          (event) => event.kind !== "note_added" || !noteIds.has(event.subject.recordId),
+          (event) => event.kind !== "note_added" || !notes.of(event.subject.recordId).length,
         ),
       );
       // The filter above can leave a gap, so counting the events would use a number twice.
@@ -2620,19 +2670,24 @@ export function createFixtureRecordService(
             payload,
           });
         }
-      const nextHistory = new Map(state.history);
+      const nextHistory = state.fork(state.history);
       if (events.length) options?.beforeHistoryAppend?.(copy(events));
       fixtureHistoryStore(nextHistory).appendBatch(events);
-      for (const [id, event] of nextHistory) {
-        if (event.kind !== "note_added") continue;
-        const note = state.modules.get("Notes")?.records.get(event.subject.recordId);
-        const parent = attachmentParent(note?.fields.Parent_Id);
-        if (
-          parent &&
-          (event.stream.module !== parent.module || event.stream.recordId !== parent.id)
-        )
-          nextHistory.set(id, { ...event, stream: { module: parent.module, recordId: parent.id } });
-      }
+      // The entry of a note follows the note, which only a commit that writes notes can move.
+      const oldNotes = previous.get("Notes")?.records;
+      const newNotes = state.modules.get("Notes")?.records;
+      if (oldNotes !== newNotes)
+        for (const event of noteHistory(nextHistory).all(changedKeys(oldNotes, newNotes))) {
+          const parent = attachmentParent(newNotes?.get(event.subject.recordId)?.fields.Parent_Id);
+          if (
+            parent &&
+            (event.stream.module !== parent.module || event.stream.recordId !== parent.id)
+          )
+            nextHistory.set(event.id, {
+              ...event,
+              stream: { module: parent.module, recordId: parent.id },
+            });
+        }
       state.history = nextHistory;
       if (events.length) state.sequence++;
       state.tallies = settleAssignments({
@@ -2888,9 +2943,11 @@ export function createFixtureRecordService(
           overrides.set(record.id, fields);
           return { id: record.id, fields };
         });
-        assertUniqueFieldValues(
+        assertUniqueOverrides(
           bundle.metadata.fields,
-          projectRecordsWithOverrides(moduleState.records, overrides),
+          moduleState.records,
+          overrides,
+          state.inLongUnit,
         );
         for (const record of updates) {
           bundle.afterWrite?.(record, copy(moduleState.records.get(record.id)), hookContext);
@@ -3030,9 +3087,11 @@ export function createFixtureRecordService(
     const record = { id, fields };
     if (options?.assignment) placeOwner(module, record, options.assignment, members);
     assertRules(module, record);
-    assertUniqueFieldValues(
+    assertUniqueOverrides(
       bundle.metadata.fields,
-      projectRecordsWithOverrides(moduleState.records, new Map([[id, fields]])),
+      moduleState.records,
+      new Map([[id, fields]]),
+      state.inLongUnit,
     );
     moduleState.records.set(id, record);
     bundle.afterWrite?.(record, undefined, hookContext);
@@ -3153,7 +3212,14 @@ export function createFixtureRecordService(
         const updated = { id: master.id, fields };
         assertRules(module, updated, master);
         const projected = new Map<string, Map<string, RecordData>>();
-        const staged = copy(state.modules);
+        const staged = copy(
+          new Map(
+            [...state.modules].map(([name, store]) => [
+              name,
+              { ...store, records: new Map(store.records) },
+            ]),
+          ),
+        );
         bundle.transferMergedRecords?.(ids, master.id, {
           registeredModules: hookContext.registeredModules,
           moduleStore: (name) => {
@@ -3502,9 +3568,11 @@ export function createFixtureRecordService(
             fields[bundle.displayNameField] = bundle.fullName(fields);
             if (sameValue(fields, existing.fields)) record = existing;
             else {
-              assertUniqueFieldValues(
+              assertUniqueOverrides(
                 bundle.metadata.fields,
-                projectRecordsWithOverrides(moduleState.records, new Map([[existing.id, fields]])),
+                moduleState.records,
+                new Map([[existing.id, fields]]),
+                state.inLongUnit,
               );
               record = { id: existing.id, fields };
               assertRules(module, record, existing);
@@ -4864,9 +4932,11 @@ export function createFixtureRecordService(
           assertRules(module, updated, record);
           if (!options?.webformSubmission) assertLayoutRules(module, updated, record, writer);
           const moduleState = moduleStore(module);
-          assertUniqueFieldValues(
+          assertUniqueOverrides(
             bundle.metadata.fields,
-            projectRecordsWithOverrides(moduleState.records, new Map([[id, fields]])),
+            moduleState.records,
+            new Map([[id, fields]]),
+            state.inLongUnit,
           );
           bundle.afterWrite?.(updated, copy(record), hookContext);
           moduleState.records.set(id, updated);
