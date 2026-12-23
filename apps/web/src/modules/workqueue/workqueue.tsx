@@ -465,7 +465,7 @@ export function Workqueue({
               )}
               <div className="min-h-0 flex-1 overflow-auto">
                 <table
-                  className="w-full border-collapse text-left text-md"
+                  className={`w-full border-collapse text-left text-md ${madeQueue ? "workqueue-made" : ""}`}
                   // Every column of a wide list view stays readable; the table scrolls sideways.
                   style={columns.length > 6 ? { minWidth: `${columns.length * 10}rem` } : undefined}
                 >

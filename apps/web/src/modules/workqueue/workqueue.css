@@ -85,6 +85,11 @@
   white-space: nowrap;
 }
 
+/* Any field can be a column here: its long name wraps instead of running into the next one. */
+.workqueue-table .workqueue-made th {
+  white-space: normal;
+}
+
 .workqueue-table th:last-child,
 .workqueue-table td:last-child {
   width: 40px;
