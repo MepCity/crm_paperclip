@@ -1,4 +1,4 @@
-import { can, getAccessSnapshot, levelAllows, recordLevel } from "@crm/core/access";
+import { getAccessSnapshot } from "@crm/core/access";
 import {
   ATTRIBUTION_RECORD_MODULES,
   type AttributionRecordModule,
@@ -6,6 +6,7 @@ import {
 } from "@crm/core/ads";
 import { ForbiddenError, NotFoundError } from "@crm/core/errors";
 import type { OrgContext } from "@crm/core/records";
+import { recordEditable } from "@crm/core/records/record-guard";
 import { getAds, getAttribution } from "@/lib/ads";
 import { apiRoute } from "@/lib/api/server";
 import { parseBody } from "@/lib/api/wire/chat";
@@ -19,21 +20,10 @@ function attributionModule(raw: string): AttributionRecordModule {
   return found;
 }
 
-function ownerIdOf(owner: unknown): string | null {
-  if (typeof owner === "string") return owner;
-  if (owner && typeof owner === "object" && "id" in owner && typeof owner.id === "string")
-    return owner.id;
-  return null;
-}
-
 /** Reads the record through the record service (record-level read) and resolves edit right. */
 async function recordAccess(ctx: OrgContext, module: AttributionRecordModule, recordId: string) {
   const record = await getRecordService(ctx).get(module, recordId);
-  const snapshot = await getAccessSnapshot(ctx);
-  const canEdit =
-    can(snapshot, module, "edit") &&
-    levelAllows(recordLevel(snapshot, module, ownerIdOf(record.fields.Owner)), "edit");
-  return { canEdit };
+  return { canEdit: recordEditable(await getAccessSnapshot(ctx), module, record) };
 }
 
 async function payload(ctx: OrgContext, module: AttributionRecordModule, recordId: string) {

@@ -16,6 +16,7 @@ import type { OutboxOptions } from "../mail/outbox";
 import { createMailOutbox } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
+import { recordTerritories } from "../records/access-policy";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { callToMake, computeDueAt, dueDateAfter } from "./delays";
@@ -304,7 +305,13 @@ export async function executeCadenceStep(
         const snapshot = await params.deps.accessSnapshotProvider(ctx, enrollment.enrolledBy);
         if (currentStep.kind === "email") {
           const ownerId = record ? (record.fields.Owner as string | undefined) : undefined;
-          const canRead = canOnRecord(snapshot, enrollment.recordModule, "view", ownerId);
+          const canRead = canOnRecord(
+            snapshot,
+            enrollment.recordModule,
+            "view",
+            ownerId,
+            record ? recordTerritories(enrollment.recordModule, record.fields) : undefined,
+          );
           if (!canRead) hasRight = false;
         } else if (currentStep.kind === "task") {
           if (!can(snapshot, "Tasks", "create")) hasRight = false;
