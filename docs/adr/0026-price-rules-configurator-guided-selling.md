@@ -61,14 +61,51 @@ A changed, switched off or deleted rule therefore never changes a saved document
 **Copies.** A conversion, a clone, and an order or invoice that names its source keep the prices of
 the lines they repeat, together with the name of the rule.
 
-### 4. Money
+### 4. Product configurator
+
+A product rule works on the **first line of each of its products**, as the document is made, as it is
+changed, or both. "Any product" means the ones somebody chose, never a line that a rule added.
+
+| Action | What it does |
+| --- | --- |
+| Mandatory product | Added when the document is saved, with a fixed quantity or one that follows the product (exact, rounded up or down). |
+| Suggested product | Offered before saving when it is not in the document. Taking it is up to the user. |
+| Excluded product | The two cannot be in one document (our addition). |
+| Field update | Quantity and description of the rule's own line. |
+| Limits | Units of the product over all its lines (our addition). |
+
+- The rule works when its line is new, or has another product or quantity, or the document changed in
+  something the rule asks about. An unchanged line is left alone, so a new, changed or deleted rule
+  never changes a saved document by itself, nor stops one from being saved.
+- The line remembers its rule and the product it came with (`Product_Rule`). A mandatory line follows
+  the quantity of that product and leaves with it, unless another product of the same rule needs it;
+  it then belongs to that one (guess). Somebody who takes a mandatory line out gets it back while the
+  rule works on changes; with "Create" only it stays out (guess).
+- When the user already added a mandatory product, the rule adds it once more, takes over the user's
+  line, or adds nothing. The product alone decides what a duplicate is; the reference can also compare
+  other fields.
+- Exclusions and limits look at the whole document at every change, also beside lines that stay as
+  they are. Products that already stood together may stay together, and so may a quantity that does
+  not change (guess).
+- A free product costs 0 until a price rule sets a price for it.
+- Mandatory products may bring others. A rule that would close a circle is refused when it is saved or
+  switched on. "Any product" cannot use a formula, as in the reference.
+- A product that is deleted or not active is neither added nor suggested (guess).
+- A copy keeps the lines of its source. No rule adds them a second time.
+
+Before saving, the form shows what the rules will do and what goes with the products. The browser sends
+only the user's own lines; the service works out the rest again. A caller of the API gets the same
+result without the question. A line that claims to be a suggestion is checked against the rule.
+
+### 5. Money
 
 `records/decimal.ts` calculates in whole numbers of any size; every step rounds once, half away from
 zero, to the decimals of the home currency, in which documents are kept. A list price keeps nine
 decimals where it is an average of slabs or was entered with them, so that the line total is right to
 the cent; every other calculated price is rounded to the currency.
 
-### 5. Rights
+### 6. Rights
 
-`features.priceRules` has view, create, edit and delete. Administrators have all of them, every other
-profile none until somebody grants it. The service checks each call; pages and buttons follow.
+`features.priceRules` and `features.productRules` have view, create, edit and delete. Administrators have all of them, every other
+profile none until somebody grants it. Profiles stored before these rights existed are read the same
+way. The service checks each call; pages and buttons follow.
