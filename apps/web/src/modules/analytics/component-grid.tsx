@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { ComponentFilterButton, type ComponentFiltering } from "./component-filter";
 import { ComponentView } from "./component-view";
 import { componentTitle } from "./labels";
 import type { ComponentResult, RecordsRequest } from "./port";
@@ -36,6 +37,7 @@ export function ComponentGrid({
   readyMade = false,
   recordsHref,
   onRefresh,
+  filtering,
   editing,
 }: {
   components: readonly DashboardComponent[];
@@ -44,6 +46,8 @@ export function ComponentGrid({
   readyMade?: boolean;
   recordsHref: ((request: RecordsRequest) => string) | null;
   onRefresh(id: string): void;
+  /** Undefined while a dashboard is only being built. */
+  filtering?: ComponentFiltering;
   editing: {
     onChange(components: DashboardComponent[]): void;
     onEdit(component: DashboardComponent): void;
@@ -99,6 +103,7 @@ export function ComponentGrid({
       {components.map((component, index) => {
         const shown = sizing?.id === component.id ? sizing : component;
         const title = componentTitle(component.title, readyMade, t);
+        const own = filtering?.values[component.id];
         const resize = (width: number, height: number) =>
           replace(resized(component, width, height));
         return (
@@ -141,6 +146,15 @@ export function ComponentGrid({
                 {title}
               </h2>
               <span className="flex shrink-0 items-center print:hidden">
+                {filtering && component.filter && (
+                  <ComponentFilterButton
+                    // Conditions of an older definition must not stay in the form.
+                    key={JSON.stringify(component.filter)}
+                    component={component}
+                    title={title}
+                    filtering={filtering}
+                  />
+                )}
                 <Button
                   variant="icon"
                   size="compact"
@@ -199,9 +213,16 @@ export function ComponentGrid({
                 result={results[component.id]}
                 readyMade={readyMade}
                 period={period}
+                own={own}
                 link={
                   recordsHref &&
-                  ((request) => recordsHref({ ...request, component: component.id, period }))
+                  ((request) =>
+                    recordsHref({
+                      ...request,
+                      component: component.id,
+                      period,
+                      ...(own ? { filter: own } : {}),
+                    }))
                 }
               />
             </div>

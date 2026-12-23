@@ -4,6 +4,7 @@ import {
   type DashboardComponent,
   type DashboardComponentType,
   MAX_DASHBOARD_COMPONENTS,
+  stylesOf,
 } from "@crm/core/dashboards/types";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,22 +12,23 @@ import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { ComponentDialog, copyComponent, newComponent, SourceDialog } from "./component-dialog";
-import type { DashboardActions, ReportSourceOption } from "./port";
+import { styleLabel } from "./labels";
+import type { DashboardActions, ReportSourceOption, ShareSubjects } from "./port";
 
-/** Kinds of components on offer. Those without a type are not built in this application yet. */
+/** Kinds of components on offer. */
 export function ComponentPalette({ onChoose }: { onChoose(type: DashboardComponentType): void }) {
   const t = useUiTranslations();
   const kinds = [
     { label: t("modules.observedFlows.chart"), icon: Icons.barChart, type: "column" },
     { label: t("modules.observedFlows.kpi"), icon: Icons.activity, type: "kpi" },
-    { label: t("modules.observedFlows.comparator"), icon: Icons.users },
+    { label: t("modules.observedFlows.comparator"), icon: Icons.users, type: "comparator" },
     { label: t("modules.observedFlows.anomalyDetector"), icon: Icons.sparkles, type: "anomaly" },
     { label: t("modules.observedFlows.targetMeter"), icon: Icons.target, type: "target" },
     { label: t("modules.observedFlows.funnel"), icon: Icons.filter, type: "funnel" },
     { label: t("modules.observedFlows.cohort"), icon: Icons.calendar, type: "cohort" },
     { label: t("modules.observedFlows.quadrant"), icon: Icons.columns, type: "quadrant" },
-    { label: t("modules.observedFlows.zone"), icon: Icons.target },
-    { label: t("modules.observedFlows.stage"), icon: Icons.columns },
+    { label: t("modules.observedFlows.zone"), icon: Icons.target, type: "zone" },
+    { label: t("modules.observedFlows.stage"), icon: Icons.columns, type: "stage" },
     { label: t("modules.observedFlows.waterfall"), icon: Icons.barChart, type: "waterfall" },
   ] as const;
   return (
@@ -36,9 +38,7 @@ export function ComponentPalette({ onChoose }: { onChoose(type: DashboardCompone
           key={kind.label}
           variant="secondary"
           className="w-full justify-start gap-3 py-2"
-          {...("type" in kind
-            ? { onPress: () => onChoose(kind.type) }
-            : { laterModule: "M13" as const })}
+          onPress={() => onChoose(kind.type)}
         >
           <kind.icon className="size-5 text-text-muted" aria-hidden />
           {kind.label}
@@ -51,6 +51,7 @@ export function ComponentPalette({ onChoose }: { onChoose(type: DashboardCompone
 type Step =
   | { step: "palette" }
   | { step: "source" }
+  | { step: "style"; type: DashboardComponentType }
   | { step: "form"; component: DashboardComponent; isNew: boolean; fromReport?: boolean };
 
 /** The dialogs that add, change and copy components, for the dashboard and for its editor. */
@@ -59,12 +60,16 @@ export function useComponentForms({
   onChange,
   reports,
   modules,
+  people,
+  roles,
   actions,
 }: {
   components: readonly DashboardComponent[];
   onChange(components: DashboardComponent[]): void;
   reports: readonly ReportSourceOption[];
   modules: readonly string[];
+  people: ShareSubjects["users"];
+  roles: ShareSubjects["roles"];
   actions: DashboardActions;
 }) {
   const t = useUiTranslations();
@@ -75,7 +80,9 @@ export function useComponentForms({
     setState(
       type === "column"
         ? { step: "source" }
-        : { step: "form", component: newComponent(type), isNew: true },
+        : stylesOf(type).length
+          ? { step: "style", type }
+          : { step: "form", component: newComponent(type), isNew: true },
     );
   const chart = (fromReport: boolean) =>
     setState({ step: "form", component: newComponent("column"), isNew: true, fromReport });
@@ -113,6 +120,43 @@ export function useComponentForms({
             </div>
           </TopAlignedModal>
         )}
+        {state?.step === "style" && (
+          <TopAlignedModal
+            isOpen
+            aria-labelledby={titleId}
+            onOpenChange={(open) => !open && close()}
+            panelStyle={{ width: "min(420px, 95vw)" }}
+          >
+            <div className="space-y-5 p-8">
+              <header className="flex items-center justify-between">
+                <h2 id={titleId} className="text-xl font-semibold">
+                  {t("dashboards.styles.title", { type: t(`dashboards.types.${state.type}`) })}
+                </h2>
+                <Button variant="icon" aria-label={t("common.actions.close")} onPress={close}>
+                  <Icons.close className="size-5" aria-hidden />
+                </Button>
+              </header>
+              <div className="space-y-2">
+                {stylesOf(state.type).map((style) => (
+                  <Button
+                    key={style}
+                    variant="secondary"
+                    className="w-full justify-start py-2"
+                    onPress={() =>
+                      setState({
+                        step: "form",
+                        component: newComponent(state.type, style),
+                        isNew: true,
+                      })
+                    }
+                  >
+                    {styleLabel(state.type, style, t)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </TopAlignedModal>
+        )}
         {state?.step === "source" && (
           <SourceDialog
             onQuick={() => chart(false)}
@@ -127,6 +171,8 @@ export function useComponentForms({
             fromReport={state.fromReport ?? false}
             reports={reports}
             modules={modules}
+            people={people}
+            roles={roles}
             actions={actions}
             onCancel={close}
             onDone={(component) => {

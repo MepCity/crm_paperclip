@@ -3,6 +3,7 @@ import {
   CALENDAR_FISCAL_YEAR,
   type FiscalYearSettings,
   fiscalSpanOf,
+  fiscalWeekStart,
   shiftFiscalSpan,
   zonedDay,
 } from "@crm/core/format";
@@ -43,6 +44,8 @@ export function periodStart(
 ): string {
   if (unit === "month") return `${day.slice(0, 7)}-01`;
   if (unit === "quarter" || unit === "year") return fiscalSpanOf(fiscalYear, unit, day).from;
+  if (unit === "calendar_year") return `${day.slice(0, 4)}-01-01`;
+  if (unit === "fiscal_week") return fiscalWeekStart(fiscalYear, day);
   if (unit === "week") {
     const date = new Date(`${day}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
@@ -61,8 +64,8 @@ export function nextPeriodStart(
     return shiftFiscalSpan(fiscalYear, fiscalSpanOf(fiscalYear, unit, start), 1).from;
   const date = new Date(`${start}T00:00:00Z`);
   if (unit === "day") date.setUTCDate(date.getUTCDate() + 1);
-  else if (unit === "week") date.setUTCDate(date.getUTCDate() + 7);
-  else date.setUTCMonth(date.getUTCMonth() + 1);
+  else if (unit === "week" || unit === "fiscal_week") date.setUTCDate(date.getUTCDate() + 7);
+  else date.setUTCMonth(date.getUTCMonth() + (unit === "calendar_year" ? 12 : 1));
   return date.toISOString().slice(0, 10);
 }
 

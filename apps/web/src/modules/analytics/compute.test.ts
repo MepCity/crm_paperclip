@@ -1,107 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { DashboardComponent } from "@crm/core/dashboards";
-import type { RecordInput } from "@crm/core/records";
-import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { describe, expect, it } from "vitest";
 import { executeReport, type ReportSource } from "@/modules/reports/record-port";
-import { type ComputeOptions, componentRecords, computeComponent, sharedSource } from "./compute";
+import { componentRecords, computeComponent, sharedSource } from "./compute";
+import { base, byStage, outline, setup, sumOfAmount, without } from "./fixtures";
 import type { ReadyResult } from "./port";
 import { ORG_OVERVIEW } from "./ready-made";
-
-const NOW = "2026-03-15T12:00:00Z";
-const base: DashboardComponent = {
-  id: "c",
-  type: "column",
-  title: "Test",
-  reportId: null,
-  module: "Deals",
-  criteria: null,
-  measure: { function: "count" },
-  dateField: "Created_Time",
-  grouping: null,
-  order: "group",
-  limit: null,
-  period: null,
-  compare: false,
-  target: null,
-  rows: [],
-  width: 6,
-  height: 3,
-};
-const sumOfAmount = { function: "sum", field: "Amount" } as const;
-const byStage = { field: "Stage", direction: "asc" } as const;
-
-function setup() {
-  const readable = new Set<string>();
-  const ctx = {
-    orgId: randomUUID(),
-    orgSlug: "dashboards-test",
-    orgName: "Dashboards test",
-    userId: "rep-one",
-    role: "admin" as const,
-  };
-  let clock = NOW;
-  const writer = createFixtureRecordService(ctx, {
-    now: () => new Date(clock),
-    listMemberIds: async () => ["rep-one", "rep-two"],
-  });
-  // Only the records of one test: the fixture service also holds sample records.
-  const service: ReportSource = createFixtureRecordService(ctx, {
-    canReadRecord: (_module, id) => readable.has(id),
-  });
-  const options: ComputeOptions = {
-    now: new Date(NOW),
-    timeZone: "Europe/Istanbul",
-    ownerNames: new Map([
-      ["rep-one", "Zeynep"],
-      ["rep-two", "Ali"],
-    ]),
-    period: null,
-    canViewModule: () => true,
-    report: async () => null,
-  };
-  const lead = async (createdAt: string, input: RecordInput = {}) => {
-    clock = createdAt;
-    const record = await writer.create("Leads", { Last_Name: "L", Company: "C", ...input });
-    readable.add(record.id);
-    clock = NOW;
-  };
-  const deal = async (name: string, input: RecordInput) => {
-    const account = await writer.create("Accounts", { Account_Name: "Account" });
-    const record = await writer.create("Deals", {
-      Account_Name: { module: "Accounts", id: account.id },
-      Deal_Name: name,
-      Stage: "Qualification",
-      Closing_Date: "2026-03-01",
-      ...input,
-    });
-    readable.add(record.id);
-  };
-  const run = (
-    patch: Partial<DashboardComponent>,
-    extra: Partial<ComputeOptions> = {},
-    source = service,
-  ) => computeComponent(source, { ...base, ...patch }, { ...options, ...extra });
-  const ready = async (...args: Parameters<typeof run>): Promise<ReadyResult> => {
-    const result = await run(...args);
-    if (result.state !== "ready") throw new Error(JSON.stringify(result));
-    return result;
-  };
-  return { service, options, lead, deal, run, ready };
-}
-/** The same service as a person sees it whose profile hides one field. */
-function without(service: ReportSource, hidden: string): ReportSource {
-  return {
-    getHomeCurrency: () => service.getHomeCurrency(),
-    readAll: (module, query) => service.readAll(module, query),
-    getModule: async (module) => {
-      const metadata = await service.getModule(module);
-      return { ...metadata, fields: metadata.fields.filter((f) => f.apiName !== hidden) };
-    },
-  };
-}
-const outline = (result: ReadyResult) =>
-  result.points.map((point) => [point.key, point.count, point.amount]);
 
 describe("dashboard numbers", () => {
   it("counts days in the organization's zone and compares with the previous period", async () => {

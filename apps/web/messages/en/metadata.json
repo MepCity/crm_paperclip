@@ -390,6 +390,7 @@
     "Closed_Time": "Closed Time",
     "Send_Notification_Email": "Send Notification Email",
     "Stage_Duration_Calendar_Days": "Stage Duration (Calendar Days)",
+    "Stage_Entered_Time": "Entered Stage On",
     "Stage_Modified_Time": "Stage Modified Time",
     "CTI_Entry": "CTI Entry",
     "Scheduled_In_CRM": "Scheduled in CRM",

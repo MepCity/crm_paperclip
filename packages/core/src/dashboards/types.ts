@@ -2,10 +2,12 @@ import type {
   CreateOptions,
   DefinitionResult,
   ReportChartOrder,
+  ReportDateUnit,
   ReportGroup,
   ReportMeasure,
+  StoredDateUnit,
 } from "../definitions/types";
-import type { Criteria } from "../records/contract";
+import type { Criteria, FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 
 export const DASHBOARD_COMPONENT_TYPES = [
@@ -27,6 +29,12 @@ export const DASHBOARD_COMPONENT_TYPES = [
   "cohort",
   /** Two measures against each other. */
   "quadrant",
+  /** Two measures over four nested areas, from the best to the worst. */
+  "zone",
+  /** People, roles, periods or picklist values side by side. */
+  "comparator",
+  /** How records moved through the values of a picklist. */
+  "stage",
 ] as const;
 export type DashboardComponentType = (typeof DASHBOARD_COMPONENT_TYPES)[number];
 /** Components that show one number instead of one element per group. */
@@ -47,6 +55,7 @@ export const DASHBOARD_PERIODS = [
   "last_7_days",
   "last_30_days",
   "last_90_days",
+  "last_365_days",
 ] as const;
 export type DashboardPeriodName = (typeof DASHBOARD_PERIODS)[number];
 /** Both ends of a custom period are calendar days that belong to it. */
@@ -66,6 +75,79 @@ export interface DashboardMonitorRow extends DashboardQuery {
   title: string;
 }
 export type DashboardOrder = ReportChartOrder;
+
+/** Looks a kind of component is offered in; the first one is the default. */
+export const DASHBOARD_STYLES = {
+  cohort: ["basic", "standard", "advanced"],
+  quadrant: ["standard", "advanced"],
+  zone: ["standard", "advanced"],
+  comparator: ["elegant", "sport", "classic"],
+  stage: ["basic", "advanced", "table", "stacked"],
+} as const;
+export type DashboardStyle = (typeof DASHBOARD_STYLES)[keyof typeof DASHBOARD_STYLES][number];
+export const stylesOf = (type: DashboardComponentType): readonly DashboardStyle[] =>
+  Object.hasOwn(DASHBOARD_STYLES, type)
+    ? DASHBOARD_STYLES[type as keyof typeof DASHBOARD_STYLES]
+    : [];
+
+export const SHORT_UNITS = ["K", "M", "B", "L", "C"] as const;
+/** Large numbers in thousands, millions, billions, lakhs or crores. */
+export interface DashboardShortNumbers {
+  unit: (typeof SHORT_UNITS)[number];
+  decimals: number;
+  /** Which measures, by their place in the component; the first one is 0. */
+  measures: readonly number[];
+}
+/** Group values that count as one. Values in no category stay on their own. */
+export type DashboardCategory =
+  | { name: string; values: readonly string[] }
+  /** A number belongs to it from `from` up to, but not including, `to`. */
+  | { name: string; from: number | null; to: number | null };
+/** How long a record took from one date to another, as the columns of a cohort. */
+export interface DashboardElapsed {
+  from: string;
+  to: string;
+  unit: StoredDateUnit;
+  first: number;
+  last: number;
+}
+/** Another number over the module of the component, with conditions of its own. */
+export interface DashboardMetric {
+  measure: DashboardMeasure;
+  criteria: Criteria | null;
+}
+/** What a comparator puts side by side. */
+export type DashboardComparison =
+  | { by: "users"; values: readonly string[] }
+  | { by: "roles"; values: readonly string[] }
+  /** Values of a picklist of the component's module. */
+  | { by: "picklist"; field: string; values: readonly string[] }
+  /** A day of each period, so that the periods follow a changed fiscal year. */
+  | { by: "time"; unit: ReportDateUnit; values: readonly string[] }
+  | { by: "custom"; values: readonly { from: string; to: string }[] };
+export interface DashboardStages {
+  field: string;
+  won: readonly string[];
+  lost: readonly string[];
+  /** Days a record may stay in a stage before it counts as late. */
+  days: number;
+  /** Stages with a limit of their own. */
+  eachDays?: Readonly<Record<string, number>>;
+}
+/** What people who look at the dashboard may narrow a component by. */
+export interface DashboardComponentFilter {
+  fields: readonly string[];
+  /** Conditions kept for everybody. */
+  criteria: Criteria | null;
+}
+/** Fields people can narrow a component by while looking at it. */
+export const isFilterField = (field: FieldDefinition | undefined): boolean =>
+  field !== undefined &&
+  ["date", "datetime", "ownerlookup", "picklist", "boolean"].includes(field.dataType);
+export const MAX_COMPONENT_CRITERIA = 10;
+export const MAX_FILTER_FIELDS = 2;
+export const COHORT_PERIODS = 10;
+
 export interface DashboardComponent extends DashboardQuery {
   /** Unique within its dashboard. */
   id: string;
@@ -83,10 +165,31 @@ export interface DashboardComponent extends DashboardQuery {
   /** Goal of a target meter; null while nobody has set one. */
   target: number | null;
   rows: readonly DashboardMonitorRow[];
-  /** Columns of a cohort; `grouping` makes its rows. */
+  style?: DashboardStyle;
+  /** Columns of a cohort made before `elapsed`; `grouping` makes its rows. */
   breakdown?: ReportGroup;
-  /** Horizontal measure of a quadrant; `measure` is the vertical one. */
+  elapsed?: DashboardElapsed;
+  /** Second number of every cell of a cohort. */
+  against?: DashboardMetric;
+  /** More columns of an advanced cohort. */
+  metrics?: readonly DashboardMetric[];
+  /** Horizontal measure of a quadrant or zone; `measure` is the vertical one. */
   second?: DashboardMeasure;
+  /** Decides how large the points of an advanced quadrant or zone are. */
+  size?: DashboardMeasure;
+  /** Borders on both axes: one for a quadrant, three for a zone. Absent: equal parts. */
+  borders?: { x: readonly number[]; y: readonly number[] };
+  /** Measures where less is better: `x` and `y` of a zone, `y` of an anomaly detector. */
+  lessIsBetter?: readonly ("x" | "y")[];
+  categories?: readonly DashboardCategory[];
+  /** An anomaly detector judges the ratio of its measure to this one. */
+  ratio?: DashboardQuery;
+  /** One line per group in an anomaly detector. */
+  split?: ReportGroup;
+  comparison?: DashboardComparison;
+  stages?: DashboardStages;
+  short?: DashboardShortNumbers;
+  filter?: DashboardComponentFilter;
   /** Twelfths of the width, and rows of the grid. */
   width: number;
   height: number;

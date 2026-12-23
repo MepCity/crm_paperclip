@@ -188,5 +188,160 @@ export function dashboardContract(
         unwrap(await port.validateComponents(owner, [chart, { ...filtered, id: "b" }])),
       ).toEqual([chart, { ...filtered, id: "b" }]);
     });
+
+    it("accepts the options of every kind and refuses those of another", async () => {
+      const port = await create();
+      const count = { function: "count" } as const;
+      const revenue = { function: "sum", field: "Annual_Revenue" } as const;
+      const byMonth = { field: "Created_Time", direction: "asc", unit: "month" } as const;
+      const bySource = { field: "Lead_Source", direction: "asc" } as const;
+      const elapsed = {
+        from: "Created_Time",
+        to: "Modified_Time",
+        unit: "day",
+        first: 1,
+        last: 10,
+      } as const;
+      const quarters = [1, 2, 3];
+      const line = {
+        title: "Leads",
+        module: "Leads",
+        criteria: null,
+        measure: count,
+        dateField: "Created_Time",
+      };
+      const statuses = { field: "Lead_Status", won: ["Contacted"], lost: ["Junk Lead"], days: 1 };
+      const zone: DashboardComponent = { ...chart, id: "zone", type: "zone", second: revenue };
+      const cohort: DashboardComponent = {
+        ...chart,
+        id: "cohort",
+        type: "cohort",
+        grouping: byMonth,
+        elapsed,
+      };
+      const anomaly: DashboardComponent = {
+        ...chart,
+        id: "anomaly",
+        type: "anomaly",
+        grouping: byMonth,
+      };
+      const comparator: DashboardComponent = {
+        ...chart,
+        id: "comparator",
+        type: "comparator",
+        grouping: null,
+        rows: [line],
+        comparison: { by: "users", values: ["a", "b"] },
+      };
+      const stage: DashboardComponent = {
+        ...chart,
+        id: "stage",
+        type: "stage",
+        grouping: null,
+        stages: statuses,
+      };
+      const condition = { field: "Company", comparator: "contains", value: "a" } as const;
+      const accepted: DashboardComponent[] = [
+        {
+          ...zone,
+          style: "advanced",
+          size: count,
+          borders: { x: quarters, y: quarters },
+          lessIsBetter: ["x"],
+          short: { unit: "K", decimals: 1, measures: [0, 1] },
+        },
+        {
+          ...cohort,
+          against: { measure: count, criteria: condition },
+          metrics: [line].map(({ measure, criteria }) => ({ measure, criteria })),
+        },
+        {
+          ...anomaly,
+          lessIsBetter: ["y"],
+          ratio: { module: "Deals", criteria: null, measure: count, dateField: "Created_Time" },
+        },
+        { ...anomaly, id: "split", split: bySource, period: "last_365_days" },
+        comparator,
+        {
+          ...comparator,
+          id: "years",
+          comparison: { by: "time", unit: "year", values: ["2025-01-01", "2026-01-01"] },
+        },
+        stage,
+        {
+          ...chart,
+          id: "filter",
+          filter: {
+            fields: ["Lead_Source"],
+            criteria: { field: "Lead_Source", comparator: "equal", value: "Partner" },
+          },
+        },
+      ];
+      expect(unwrap(await port.validateComponents(owner, accepted))).toEqual(accepted);
+      const refused: DashboardComponent[] = [
+        { ...chart, borders: { x: [1], y: [1] } },
+        { ...zone, borders: { x: [1], y: [1] } },
+        { ...zone, borders: { x: [3, 2, 1], y: quarters } },
+        { ...zone, categories: [{ name: "A", from: 0, to: 1 }] },
+        { ...cohort, elapsed: { ...elapsed, to: "Created_Time" } },
+        { ...cohort, elapsed: { ...elapsed, to: "Company" } },
+        { ...cohort, elapsed: { ...elapsed, last: 11 } },
+        { ...cohort, against: { measure: { function: "sum", field: "Company" }, criteria: null } },
+        {
+          ...anomaly,
+          measure: { ...revenue, function: "average" },
+          ratio: { module: "Deals", criteria: null, measure: count, dateField: "Created_Time" },
+        },
+        { ...comparator, comparison: { by: "users", values: ["a"] } },
+        {
+          ...comparator,
+          comparison: { by: "picklist", field: "Lead_Source", values: ["Nowhere", "Partner"] },
+        },
+        { ...stage, stages: { ...statuses, won: [], lost: [] } },
+        { ...stage, stages: { ...statuses, days: 0 } },
+        { ...stage, stages: { ...statuses, field: "Company" } },
+        { ...chart, filter: { fields: ["Company"], criteria: null } },
+        { ...chart, filter: { fields: ["Lead_Source"], criteria: condition } },
+        { ...chart, style: "advanced" },
+      ];
+      for (const item of refused)
+        expect(await port.validateComponents(owner, [item])).toEqual(failure("validation"));
+    });
+
+    it("limits new conditions and components, but keeps those already stored", async () => {
+      const { repository, customization } = await setup();
+      const port = createDashboardPort({
+        repository,
+        customization,
+        canManage: async () => true,
+        roleOf: async () => null,
+      });
+      const conditions = (total: number) => ({
+        groupOperator: "and" as const,
+        group: Array.from({ length: total }, (_, index) => ({
+          field: "Company",
+          comparator: "not_equal" as const,
+          value: `Company ${index}`,
+        })),
+      });
+      const long = { ...chart, criteria: conditions(11) };
+      const ten = { ...chart, criteria: conditions(10) };
+      expect((await port.validateComponents(owner, [ten])).ok).toBe(true);
+      expect(await port.validateComponents(owner, [long])).toEqual(failure("validation"));
+      const many = Array.from({ length: 21 }, (_, index) => ({ ...chart, id: `c${index}` }));
+      expect((await port.validateComponents(owner, many.slice(1))).ok).toBe(true);
+      expect(await port.validateComponents(owner, many)).toEqual(failure("validation"));
+      // Stored before the limit: it stays, also when something around or in it changes.
+      const row = await repository.create(owner, { ...dashboardInput, components: [long] }, "old");
+      const input = { ...dashboardInput, id: row.id, name: "New name" };
+      const saved = unwrap(
+        await port.update(
+          owner,
+          { ...input, components: [{ ...long, width: 8 }] },
+          { expectedRevision: row.revision },
+        ),
+      );
+      expect(saved.components[0]?.width).toBe(8);
+    });
   });
 }

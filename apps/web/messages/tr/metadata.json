@@ -390,6 +390,7 @@
     "Closed_Time": "Kapanma Zamanı",
     "Send_Notification_Email": "Bildirim E-postası Gönder",
     "Stage_Duration_Calendar_Days": "Aşama Süresi (Takvim Günleri)",
+    "Stage_Entered_Time": "Aşamaya Giriş Zamanı",
     "Stage_Modified_Time": "Aşama Değiştirilme Zamanı",
     "CTI_Entry": "CTI Girişi",
     "Scheduled_In_CRM": "CRM’de zamanlandı",
