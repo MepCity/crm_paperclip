@@ -342,6 +342,16 @@ export const motivatorTableContracts: readonly TableContract[] = [
   "motivator_results",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
+/** The history and the decisions of incentives can be added to and never changed (ADR 0045). */
+export const incentiveTableContracts: readonly TableContract[] = [
+  { name: "incentive_plans", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "incentive_commissions", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "incentive_payments", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "incentive_entries", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "incentive_decisions", privileges: ["SELECT", "INSERT"] },
+  { name: "incentive_history", privileges: ["SELECT", "INSERT"] },
+];
+
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
   client: pg.PoolClient,
@@ -422,6 +432,7 @@ export async function assertRuntimeCatalog(
     ...transferTableContracts,
     ...complianceTableContracts,
     ...motivatorTableContracts,
+    ...incentiveTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
