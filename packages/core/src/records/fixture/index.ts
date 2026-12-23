@@ -2618,6 +2618,8 @@ export function createFixtureRecordService(
     options?.transition?.recordId === id && options.transition.module === module;
   /** The record a write returned, with the lock that its commit set or took away. */
   const withLock = (module: string, record: RecordData): RecordData => {
+    // A module without a lock, such as Calls, answers without the field.
+    if (!Object.hasOwn(record.fields, LOCK_FIELD)) return record;
     const locked = state.modules.get(module)?.records.get(record.id)?.fields[LOCK_FIELD];
     return locked === undefined || locked === record.fields[LOCK_FIELD]
       ? record
