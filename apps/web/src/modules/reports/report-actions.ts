@@ -1,4 +1,9 @@
-import type { DefinitionResult, ReportDefinition, ReportInput } from "@crm/core/definitions";
+import type {
+  DefinitionResult,
+  ReportChart,
+  ReportDefinition,
+  ReportInput,
+} from "@crm/core/definitions";
 import type { ReportRelationOption } from "@crm/core/definitions/report-relations";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
 import type { ReportSchedule, ReportScheduleInput } from "@crm/core/report-schedules";
@@ -33,6 +38,13 @@ export interface ReportItemActions {
   fields(
     id: string,
   ): Promise<DefinitionResult<{ fields: readonly FieldDefinition[]; users: readonly ValueUser[] }>>;
+  previewChart(
+    id: string,
+    chart: ReportChart,
+    filter?: Criteria | null,
+  ): Promise<DefinitionResult<ReportResult>>;
+  /** Null removes the chart. */
+  saveChart(id: string, chart: ReportChart | null): Promise<DefinitionResult<null>>;
   favorite(id: string, favorite: boolean): Promise<DefinitionResult<null>>;
   viewed(id: string): Promise<DefinitionResult<null>>;
   remove(id: string): Promise<DefinitionResult<null>>;

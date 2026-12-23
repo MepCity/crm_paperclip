@@ -2,7 +2,9 @@ import { type OrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import {
   type DefinitionResult,
+  type ReportChart,
   type ReportInput,
+  validateReportChart,
   validateReportDefinition,
 } from "@crm/core/definitions";
 import {
@@ -118,7 +120,7 @@ const runOptions = async (ctx: OrgContext, limit?: number): Promise<ReportRunOpt
   timeZone: (await loadUserFormat(ctx)).timeZone,
   userId: ctx.userId,
   canViewModule: (await reportAccess(ctx)).canViewModule,
-  ...(limit ? { limit } : {}),
+  ...(limit === undefined ? {} : { limit }),
 });
 
 /** Runs a draft or a stored definition with the names and time zone of this organization. */
@@ -147,14 +149,25 @@ async function storedInput(
 export async function runStoredReport(
   ctx: OrgContext,
   id: string,
-  { limit, filter = null }: { limit?: number; filter?: Criteria | null } = {},
+  {
+    limit,
+    filter = null,
+    chart,
+  }: {
+    limit?: number;
+    filter?: Criteria | null;
+    /** Undefined: the stored one. Null: none. */
+    chart?: ReportChart | null;
+  } = {},
 ): Promise<ReportResult | null> {
   const stored = await storedInput(ctx, id);
   if (!stored) return null;
+  const drawn =
+    chart === undefined ? unwrap(await (await definitionPorts()).reports.chart(ctx, id)) : chart;
   return executeReport(
     getRecordService(ctx),
     { ...withFilter(stored.input, filter), id },
-    await runOptions(ctx, limit),
+    { ...(await runOptions(ctx, limit)), chart: drawn },
     stored.readyMade,
   );
 }
@@ -179,6 +192,45 @@ export async function readReportFields(
     ),
   ]);
   return [...(own ?? []), ...related.flat()];
+}
+
+/** Whether the chart fits the report: known fields, a number to add up, a date to group by. */
+export async function checkedChart(
+  ctx: OrgContext,
+  id: string,
+  chart: ReportChart,
+): Promise<ReportChart | null> {
+  const input = (await storedInput(ctx, id))?.input;
+  if (!input) return null;
+  try {
+    return await validateReportChart(definitionMetadata(), ctx, input, chart);
+  } catch (error) {
+    if (error && typeof error === "object" && "definitionCode" in error) return null;
+    throw error;
+  }
+}
+
+/** Stores or removes the chart. It may not name a field this person cannot see. */
+export async function storeChart(
+  ctx: OrgContext,
+  id: string,
+  chart: ReportChart | null,
+): Promise<DefinitionResult<null>> {
+  const stored = await storedInput(ctx, id);
+  if (!stored) return { ok: false, error: { code: "not_found" } };
+  if (chart) {
+    const seen = new Set((await readReportFields(ctx, id))?.map((field) => field.apiName));
+    const used = [
+      chart.grouping?.field,
+      ...(chart.measure?.function === "count" ? [] : [chart.measure?.field]),
+    ];
+    // A name that exists nowhere is refused as invalid by the port below.
+    const valid = await checkedChart(ctx, id, chart);
+    if (valid && !used.every((name) => seen.has(name)))
+      return { ok: false, error: { code: "forbidden" } };
+  }
+  const { reports } = await definitionPorts();
+  return reports.setChart(ctx, stored.readyMade ? { id, builtIn: stored.input } : { id }, chart);
 }
 
 /** Whether the conditions fit the report: known fields and values, at most five on one level. */

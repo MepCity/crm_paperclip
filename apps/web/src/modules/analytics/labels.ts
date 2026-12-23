@@ -25,7 +25,7 @@ export const periodLabel = (period: DashboardPeriod, t: Translate, format: Forma
 
 /** Texts of one computed component, through the same formatting as reports. */
 export function createComponentPresenter(
-  result: Pick<ReadyResult, "ownerNames" | "currency"> & { module: string },
+  result: Pick<ReadyResult, "ownerNames" | "currency" | "relations"> & { module: string },
   t: Translate,
   display: MetadataDisplayAdapter,
   format: FormatOptions,

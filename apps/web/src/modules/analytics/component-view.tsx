@@ -421,6 +421,7 @@ function useComponentPresenter(result: ComponentResult) {
       module: result.state === "ready" ? result.module : "",
       ownerNames: result.state === "unavailable" ? {} : result.ownerNames,
       currency: result.state === "unavailable" ? null : result.currency,
+      relations: (result.state === "ready" && result.relations) || [],
     };
     return createComponentPresenter(context, t, display, format);
   }, [result, t, display, format]);

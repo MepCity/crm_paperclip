@@ -76,6 +76,7 @@ export function ReportFilter({
             <Button
               variant="secondary"
               size="compact"
+              className="px-3"
               isDisabled={busy}
               aria-label={t("reports.filter.remove")}
               onPress={() => void clear()}

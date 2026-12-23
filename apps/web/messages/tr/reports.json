@@ -209,5 +209,15 @@
     "remove": "Filtreyi temizle"
   },
   "fieldsError": "Alanlar okunamadı.",
-  "totalOf": "{name}: {value}"
+  "totalOf": "{name}: {value}",
+  "chart": {
+    "title": "Grafik",
+    "create": "Grafik Oluştur",
+    "edit": "Grafiği Düzenle",
+    "remove": "Grafiği Sil",
+    "removeText": "Bu raporun grafiği silinsin mi? Raporu açan kimse artık onu görmez. Kayıtlar silinmez.",
+    "save": "Grafiği Kaydet",
+    "incomplete": "Neyin ölçüleceğini ve nasıl gruplanacağını seçin.",
+    "restricted": "Bu grafik göremediğiniz bir alanı kullanıyor."
+  }
 }

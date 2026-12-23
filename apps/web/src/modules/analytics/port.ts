@@ -5,25 +5,20 @@ import type {
   DashboardPeriod,
   DayRange,
 } from "@crm/core/dashboards";
-import type { DefinitionResult, ReportAggregateFunction } from "@crm/core/definitions";
-import type { FieldDefinition, FieldValue } from "@crm/core/records";
+import type { DefinitionResult } from "@crm/core/definitions";
+import type { FieldDefinition } from "@crm/core/records";
 import type { ValueUser } from "@/components/records/criteria/value-input";
-import type { ReportGrouping, ReportResult } from "@/modules/reports/port";
+import type {
+  ChartPoint,
+  ChartRest,
+  MeasureInfo,
+  ReportGrouping,
+  ReportRelationInfo,
+  ReportResult,
+} from "@/modules/reports/port";
 
-export interface MeasureInfo {
-  function: "count" | ReportAggregateFunction;
-  /** Null for the record count. */
-  field: FieldDefinition | null;
-}
-/** One bar, slice, point or line of a component. */
-export interface DashboardPoint {
-  /** Null: the records without a value. */
-  key: string | null;
-  value: FieldValue;
-  count: number;
-  /** Null: no record of the group has a value, which is not zero. */
-  amount: number | null;
-}
+export type { ChartPoint as DashboardPoint, MeasureInfo } from "@/modules/reports/port";
+
 interface Computed {
   id: string;
   /** Every amount is in the organization's currency; null when no money is shown. */
@@ -47,12 +42,13 @@ export type ComponentResult =
       module: string;
       measure: MeasureInfo;
       grouping: ReportGrouping | null;
-      points: readonly DashboardPoint[];
+      points: readonly ChartPoint[];
       /** Over every matching record, also those of groups that are not shown. */
       count: number;
       amount: number | null;
-      /** Groups left out by "first N"; `amount` only where a sum of them means something. */
-      rest: { groups: number; count: number; amount: number | null } | null;
+      rest: ChartRest | null;
+      /** Names the fields of joined modules; set for the chart of a report. */
+      relations?: readonly ReportRelationInfo[];
       previous: { range: DayRange; amount: number | null; count: number } | null;
     })
   | (Computed & { state: "monitor"; months: readonly string[]; lines: readonly MonitorLine[] })

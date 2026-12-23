@@ -209,5 +209,15 @@
     "remove": "Clear the filter"
   },
   "fieldsError": "The fields could not be read.",
-  "totalOf": "{name}: {value}"
+  "totalOf": "{name}: {value}",
+  "chart": {
+    "title": "Chart",
+    "create": "Create Chart",
+    "edit": "Edit Chart",
+    "remove": "Delete Chart",
+    "removeText": "Delete the chart of this report? Everybody who opens the report stops seeing it. No records are deleted.",
+    "save": "Save Chart",
+    "incomplete": "Choose what to measure and how to group it.",
+    "restricted": "This chart uses a field you may not see."
+  }
 }

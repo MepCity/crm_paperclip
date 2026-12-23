@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReportChart } from "@crm/core/definitions";
 import { formatNumber } from "@crm/core/format";
 import type { Criteria } from "@crm/core/records";
 import { useEffect, useState } from "react";
@@ -22,6 +23,7 @@ import {
   SHOWN_EXPORT_ROWS,
 } from "./present";
 import { type ReportItemActions, reportErrorKey } from "./report-actions";
+import { ReportChartCard, ReportChartDialog } from "./report-chart";
 import { useReportFields } from "./report-fields";
 import { ReportFilter } from "./report-filter";
 import { reportPath, reportTitle } from "./report-paths";
@@ -62,6 +64,7 @@ export function ReportResultScreen({
       : null;
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [charting, setCharting] = useState<"form" | "remove" | null>(null);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   /** The conditions added on this page; refresh and export keep them. */
   const [filter, setFilter] = useState<Criteria | null>(null);
@@ -104,6 +107,23 @@ export function ReportResultScreen({
         setNow(Date.now());
       },
     );
+  const openChart = () => {
+    setMessage(null);
+    fields.load();
+    setCharting("form");
+  };
+  /** Stores the chart, then reads the report again: the server draws it. */
+  const saveChart = (chart: ReportChart | null) =>
+    perform(
+      async () => {
+        const saved = await actions.saveChart(item.id, chart);
+        return saved.ok ? actions.refresh(item.id, filter) : saved;
+      },
+      (value) => {
+        setResult(value);
+        setNow(Date.now());
+      },
+    ).then((done) => done && setCharting(null));
   const save = (fileFormat: ExportFormat, layout: ExportLayout) =>
     perform(
       () => actions.export(item.id, filter),
@@ -246,6 +266,11 @@ export function ReportResultScreen({
             })}
           </p>
         ))}
+        {item.canChart && !result.chart && (
+          <Button variant="secondary" isDisabled={busy} onPress={openChart}>
+            <Icons.barChart className="size-4" aria-hidden /> {t("reports.chart.create")}
+          </Button>
+        )}
         {result.groups.length > 0 && (
           <button
             type="button"
@@ -257,7 +282,42 @@ export function ReportResultScreen({
           </button>
         )}
       </div>
+      {result.chart && (
+        <ReportChartCard
+          result={result}
+          canEdit={item.canChart}
+          busy={busy}
+          onEdit={openChart}
+          onRemove={() => {
+            setMessage(null);
+            setCharting("remove");
+          }}
+        />
+      )}
       <ReportTable result={result} details={details} />
+      {charting === "form" && (
+        <ReportChartDialog
+          result={result}
+          fields={fields}
+          busy={busy}
+          error={message?.error ? message.text : null}
+          preview={(chart) => actions.previewChart(item.id, chart, filter)}
+          onSave={(chart) => void saveChart(chart)}
+          onCancel={() => setCharting(null)}
+        />
+      )}
+      <ConfirmDialog
+        isOpen={charting === "remove"}
+        onOpenChange={(open) => !open && setCharting(null)}
+        title={t("reports.chart.remove")}
+        message={t("reports.chart.removeText")}
+        confirmLabel={t("reports.chart.remove")}
+        cancelLabel={t("common.actions.cancel")}
+        tone="danger"
+        busy={busy}
+        errorMessage={message?.error ? message.text : null}
+        onConfirm={() => void saveChart(null)}
+      />
       {scheduleActions ? (
         <ReportScheduleDialog
           reportId={item.id}

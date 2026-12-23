@@ -1,4 +1,4 @@
-import type { ReportInput } from "@crm/core/definitions";
+import type { ReportChart, ReportInput } from "@crm/core/definitions";
 import { DOTTED_DAY_FIRST_FORMAT } from "@crm/core/format";
 import type { Criteria, RecordInput } from "@crm/core/records";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -222,5 +222,142 @@ describe("filter inside a report", () => {
     expect(fields.ok && fields.value.fields.some((field) => field.apiName === "Stage")).toBe(false);
     backend().hiddenModules.add("Deals");
     expect(await actions.fields(id)).toEqual({ ok: false, error: { code: "forbidden" } });
+  });
+});
+
+describe("chart of a report", () => {
+  const byStage: ReportChart = {
+    type: "column",
+    measure: { function: "sum", field: "Amount" },
+    grouping: { field: "Stage", direction: "asc" },
+    order: "group",
+    limit: null,
+  };
+  const card = () => screen.getByRole("region", { name: "Chart" });
+  const elements = (root: HTMLElement) =>
+    within(root)
+      .getAllByRole("img")
+      .map((element) => element.getAttribute("aria-label"));
+  async function read(id: string, filter?: Criteria) {
+    const result = await actions.refresh(id, filter);
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value;
+  }
+
+  it("is created with a live preview, equals the subtotals, follows the filter and is deleted", async () => {
+    await deal("a", 0.1, "Qualification");
+    await deal("b", 0.2, "Qualification");
+    await deal("c", 4000, "Closed Won");
+    const id = await save();
+    let user = await open(id);
+    await user.click(screen.getByRole("button", { name: "Create Chart" }));
+    const dialog = await screen.findByRole("dialog", { name: "Create Chart" });
+    // It starts from the grouping and summary of the report.
+    const preview = within(dialog).getByRole("region", { name: "Chart preview" });
+    await waitFor(() => expect(elements(preview)).toHaveLength(2), { timeout: 3000 });
+    await user.selectOptions(within(dialog).getByLabelText("Chart type"), "Bar chart");
+    await user.selectOptions(within(dialog).getByLabelText("Order"), "Highest value first");
+    await user.click(within(dialog).getByRole("button", { name: "Save Chart" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const shown = elements(card());
+    expect(shown[0]).toMatch(/^Closed Won: .*4\.000,00/);
+    expect(shown[1]).toMatch(/^Qualification: .*0,30/);
+
+    // Everybody who opens the report finds it.
+    user = await open(id);
+    expect(elements(card())).toEqual(shown);
+    const result = await read(id);
+    const points = result.chart?.drawing?.points.map((point) => [point.key, point.amount]);
+    expect(new Map(points as never)).toEqual(
+      new Map(result.groups.map((group) => [group.key, group.aggregates[0]])),
+    );
+    expect(result.chart?.drawing?.amount).toBe(result.totals[0]);
+    const won = await read(id, { field: "Stage", comparator: "equal", value: "Closed Won" });
+    expect(won.chart?.drawing?.points).toMatchObject([{ key: "Closed Won", amount: 4000 }]);
+    // A file has rows only.
+    expect(await actions.export(id)).toMatchObject({ ok: true, value: { chart: null } });
+
+    await user.click(within(card()).getByRole("button", { name: "Delete Chart" }));
+    const confirm = await screen.findByRole("alertdialog");
+    await user.click(within(confirm).getByRole("button", { name: "Delete Chart" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Chart" })).toBeNull());
+    expect((await read(id)).chart).toBeNull();
+  });
+
+  it("shows each person their own numbers and never a hidden field", async () => {
+    await deal("mine", 5, "Qualification", { Owner: "member" });
+    await deal("theirs", 70, "Closed Won");
+    const id = await save();
+    expect(await actions.saveChart(id, byStage)).toEqual({ ok: true, value: null });
+    backend().privateModules.add("Deals");
+    backend().signInAs("member");
+    expect((await read(id)).chart?.drawing?.points).toMatchObject([
+      { key: "Qualification", count: 1, amount: 5 },
+    ]);
+    // Not their report: no button, and the server refuses too.
+    await open(id, "tr");
+    expect(screen.getByRole("region", { name: "Grafik" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Grafiği Düzenle" })).toBeNull();
+    const forbidden = { ok: false, error: { code: "forbidden" } };
+    expect(await actions.saveChart(id, null)).toEqual(forbidden);
+    expect(await actions.saveChart("sample-report-23", byStage)).toEqual(forbidden);
+    // The report itself does not use the field, so only the chart is affected.
+    const other = await save({
+      name: "Mine",
+      columns: ["Deal_Name"],
+      grouping: [],
+      aggregates: [],
+    });
+    expect(await actions.saveChart(other, byStage)).toEqual({ ok: true, value: null });
+    backend().hiddenFields.add("Deals.Amount");
+    const hidden = await read(other);
+    expect(hidden).toMatchObject({ rowCount: 1, notes: [], chart: { drawing: null } });
+    await open(other);
+    expect(within(card()).getByRole("alert").textContent).toContain("a field you may not see");
+    expect(await actions.saveChart(other, byStage)).toEqual(forbidden);
+  });
+
+  it("works on ready-made reports, comes along with a copy and refuses what does not fit", async () => {
+    const id = "sample-report-23";
+    expect(await actions.saveChart(id, byStage)).toEqual({ ok: true, value: null });
+    const original = await read(id);
+    expect(original.chart?.drawing?.points.map((point) => point.count)).toEqual(
+      original.groups.map((group) => group.count),
+    );
+    const copy = await actions.clone(id, "Copy");
+    if (!copy.ok) throw new Error(copy.error.code);
+    expect((await read(copy.value.id)).chart).toEqual(original.chart);
+    const invalid = { ok: false, error: { code: "validation" } };
+    for (const wrong of [
+      { ...byStage, measure: { function: "sum", field: "Deal_Name" } },
+      { ...byStage, grouping: { field: "Created_Time", direction: "asc" } },
+      {} as ReportChart,
+    ] as ReportChart[]) {
+      expect(await actions.saveChart(id, wrong)).toEqual(invalid);
+      expect(await actions.previewChart(id, wrong)).toEqual(invalid);
+    }
+  });
+
+  it("groups by a field of a related module and says when an amount counts more than once", async () => {
+    await deal("a", 10, "Qualification");
+    const id = await save({
+      module: "Accounts",
+      columns: ["Account_Name"],
+      criteria: { field: "Account_Name", comparator: "starts_with", value: "RT " },
+      grouping: [],
+      aggregates: [],
+      related: [{ type: "child", module: "Deals", link: "Account_Name", include: "all" }],
+    });
+    const chart: ReportChart = {
+      ...byStage,
+      measure: { function: "sum", field: "Deals<Account_Name.Amount" },
+      grouping: { field: "Deals<Account_Name.Stage", direction: "asc" },
+    };
+    expect(await actions.saveChart(id, chart)).toEqual({ ok: true, value: null });
+    await open(id);
+    expect(within(card()).getByRole("heading").textContent).toBe(
+      "Sum of Amount (Deals) by Stage (Deals)",
+    );
+    expect(elements(card())).toEqual([expect.stringMatching(/^Qualification: .*10,00/)]);
   });
 });
