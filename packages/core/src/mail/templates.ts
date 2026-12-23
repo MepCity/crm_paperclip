@@ -49,7 +49,7 @@ export interface EmailTemplate {
   lastUsedAt: string | null;
   isFavorite: boolean;
   isMine: boolean;
-  /** A cadence has an email step that uses it. */
+  /** An email of a cadence or a workflow rule uses it. */
   isAssociated: boolean;
 }
 
@@ -157,6 +157,9 @@ export class EmailTemplateStore {
         on v.organization_id = c.organization_id and v.id in (c.draft_version_id, c.published_version_id)
         where c.organization_id = ${orgId} and v.steps @> jsonb_build_array(
           jsonb_build_object('kind', 'email', 'templateId', t.id::text))
+      ) or exists (select 1 from workflow_rules w
+        where w.organization_id = ${orgId} and jsonb_path_exists(w.branches,
+          '$.**.templateId ? (@ == $id)', jsonb_build_object('id', t.id::text))
       ) as associated
       from email_templates t
       where t.organization_id = ${orgId} and ${this.visible()} and ${where}

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { ApprovalService } from "../approvals";
 import { addTestFields } from "../customization/test-fields";
+import { EmailTemplateStore } from "../mail/templates";
 import { getNotificationService } from "../notifications";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
@@ -383,6 +384,57 @@ describe("workflow rules", () => {
         ],
       },
     ]);
+  });
+
+  it("lets an e-mail use a template the person may use, of the rule's module", async () => {
+    const { ctx, rules, lead } = await setup();
+    const store = new EmailTemplateStore(ctx);
+    const make = (values: object) =>
+      store.create({ module: "Leads", name: "Welcome", subject: "Hi", ...values });
+    const welcome = await make({ bodyHtml: '<div data-block="page"></div>' });
+    const using = (templateId?: string) =>
+      rule({
+        branches: only({
+          kind: "email",
+          recipients: [{ kind: "record_owner" }],
+          subject: "",
+          body: "",
+          ...(templateId ? { templateId } : {}),
+        }),
+      });
+    const saved = await rules.saveWorkflow(ctx, using(welcome.id));
+    expect(saved.branches[0]?.actions[0]).toMatchObject({ templateId: welcome.id });
+    expect((await store.get(welcome.id)).isAssociated).toBe(true);
+    await lead();
+    // Still honest: a template does not make the message sent.
+    expect(await rules.runs(ctx, saved.id)).toMatchObject([
+      { status: "not_sent", actions: [{ state: "not_sent", reason: "no_mail_account" }] },
+    ]);
+
+    const other = await addAccessTestMember(ctx, { profile: "administrator" });
+    const wrong = [
+      (await make({ module: "Deals" })).id,
+      (await make({ status: "draft" })).id,
+      crypto.randomUUID(),
+      (await new EmailTemplateStore(other.ctx).create({ module: "Leads", name: "Private" })).id,
+    ];
+    for (const id of wrong)
+      await expect(rules.saveWorkflow(ctx, { ...using(id), name: "Other" })).rejects.toMatchObject({
+        fieldErrors: { "branches.0.actions": ["email_template"] },
+      });
+    await expect(rules.saveWorkflow(ctx, using())).rejects.toMatchObject({ code: "validation" });
+
+    // Another administrator can change the rule without seeing its template.
+    const renamed = await rules.saveWorkflow(
+      other.ctx,
+      { ...using(welcome.id), name: "Renamed" },
+      saved,
+    );
+    expect(renamed.name).toBe("Renamed");
+    await store.delete(welcome.id);
+    await expect(rules.saveWorkflow(ctx, using(welcome.id), renamed)).rejects.toMatchObject({
+      fieldErrors: { "branches.0.actions": ["email_template"] },
+    });
   });
 
   it("never reports e-mail or a switched-off webhook as sent", async () => {

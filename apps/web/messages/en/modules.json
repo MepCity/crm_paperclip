@@ -1148,7 +1148,7 @@
     "plainTitle": "Remove formatting?",
     "plainMessage": "Plain text keeps the words and removes colors, links and lists.",
     "removeFormatting": "Remove formatting",
-    "deleteUsedMessage": "A cadence uses {name}. It will be permanently deleted, and the cadence's email step will have no template.",
+    "deleteUsedMessage": "A cadence or a workflow rule uses {name}. It will be permanently deleted, and that email will have no template.",
     "tools": {
       "font": "Font",
       "fontSize": "Font size",

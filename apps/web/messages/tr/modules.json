@@ -1148,7 +1148,7 @@
     "plainTitle": "Biçimlendirme kaldırılsın mı?",
     "plainMessage": "Düz metin yalnızca yazıyı korur; renkler, bağlantılar ve listeler kaldırılır.",
     "removeFormatting": "Biçimlendirmeyi kaldır",
-    "deleteUsedMessage": "{name} bir cadence tarafından kullanılıyor. Kalıcı olarak silinecek ve cadence'in e-posta adımı şablonsuz kalacak.",
+    "deleteUsedMessage": "{name} bir cadence veya iş akışı kuralı tarafından kullanılıyor. Kalıcı olarak silinecek ve o e-posta şablonsuz kalacak.",
     "tools": {
       "font": "Yazı tipi",
       "fontSize": "Yazı boyutu",
