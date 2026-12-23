@@ -437,7 +437,8 @@
       "schedules": "Programlar",
       "variables": "Değişkenler",
       "queries": "Sorgular",
-      "connections": "Bağlantılar"
+      "connections": "Bağlantılar",
+      "signals": "Sinyaller"
     }
   },
   "loginHistory": {

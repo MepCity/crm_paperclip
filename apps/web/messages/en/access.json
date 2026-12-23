@@ -437,7 +437,8 @@
       "schedules": "Schedules",
       "variables": "Variables",
       "queries": "Queries",
-      "connections": "Connections"
+      "connections": "Connections",
+      "signals": "Signals"
     }
   },
   "loginHistory": {
