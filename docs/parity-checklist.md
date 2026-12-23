@@ -1944,6 +1944,8 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-DA-02 | Storage of data, files and e-mail, by module and by user | Done. Junk and untouched records, limits and purchase are left out | `data-admin/stored-records.int.test.ts` |
 | P2-DA-03 | Remove sample data | Done, stricter than the reference: changed or used sample records stay; count and confirmation | `data-admin/stored-records.int.test.ts` |
 | P2-DA-04 | Admin tools: find unused items of seven features, delete them in bulk, deletion history | Done. Submission percentage, description and subject are not offered as criteria | `server/data-admin/admin-tools.int.test.ts`, `data-admin/unused.test.ts` |
+| P2-DA-05 | Sandbox: copy of the configuration with sample or partial data, access list, rebuild, change set, deployment and its history | Done, ADR 0043 lists what is not copied or deployed. A deployment refuses the deletion of a module and items with files | `server/data-admin/sandbox.int.test.ts`, `server/data-admin/configuration-kinds.int.test.ts`, `e2e/sandbox.spec.ts` |
+| P2-DA-06 | Copy customization to another organization with a key of 24 hours, at most three times | Done. The receiver deletes its own made modules first; its other configuration is replaced in one step | `server/data-admin/copy-customization.int.test.ts`, `copy-customization/package.test.ts`, `e2e/sandbox.spec.ts` |
 
 ## Phase 2 — Compliance settings
 

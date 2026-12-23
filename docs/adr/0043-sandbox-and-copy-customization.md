@@ -28,6 +28,9 @@ query instead.
   the switcher) leaves sandboxes out.
 - Members, invitations, security policies, trusted domains, data backups and further sandboxes cannot be
   managed inside a sandbox.
+- A person whose rights shrink in production keeps those of the copy until the list of users changes
+  or the sandbox is rebuilt. Leaving production, or the list, ends the access at once.
+- Erasing a person in production (ADR 0042) erases the copies in every sandbox too.
 - A rebuild makes a new organization and drops the old one. Nothing that still holds the old id can
   write into the new copy.
 - At most two sandboxes exist at a time.
@@ -37,6 +40,8 @@ query instead.
 - Webhooks and connections refuse for a sandbox in front of the network and the run says so.
 - The worker runs only what a change of a record in the sandbox started. Everything driven by the
   clock (schedules, reports, reminders, cadences, journeys, backups) is dropped for a sandbox.
+- What still runs inside: rules, connected workflows, circuits and functions after a change of a record,
+  and the next activity of a series. A test keeps that list.
 - No mail provider exists yet. A future one has to ask `isSandbox` as well.
 
 ### Data
@@ -70,6 +75,8 @@ Reading replaces every secret by a random-looking mark: addresses and parameters
 the name of a secret, and variables that are not meant for templates. Only the marked form is copied,
 hashed or packed for another organization. A deployment puts production's own value back where a
 mark is met; a mark without a known value leaves the item switched off. Connections are never copied.
+The value comes only from the same item in production: a mark that was moved into another item reveals
+nothing. An address typed in the sandbox itself is deployed as it is.
 Literal secrets that somebody wrote into the code of a function cannot be recognised.
 
 ### What travels
@@ -94,13 +101,23 @@ and code need the administrator profile, so nobody gains rights through a sandbo
 - The receiving organization makes a key: valid 24 hours, shown once, stored as a hash.
 - An administrator of the sending organization enters it and confirms. The configuration is packed
   at that moment, with marks in place of secrets, and kept until the receiver has finished or the key ends.
-- The receiver sees the source, and starts and confirms. A receiving organization with a
-  configuration of its own has to delete it first (own step, same transaction).
-- People named in rules become the owner of the receiving organization. System profiles and the top role
-  are matched to those of the receiver.
-- At most three receipts per organization, and fewer than 100,000 records. A history tab lists them.
-- Left out as in the reference: web forms, report schedules, regional settings, connections,
-  logo, price and product rules, currencies.
+- The receiver sees the source, how many items arrive and are deleted and what was left behind, then
+  starts and confirms. Its own configuration goes in the same transaction, together with what records
+  held in deleted fields. The reference locks the screen meanwhile and has a separate step for the
+  deletion; one transaction needs neither.
+- Modules the receiver made hold records, so it has to delete them itself first. Until then the copy
+  refuses to start.
+- Made modules get numbers the receiver never used, because deleted ones are not given out again.
+- People named in rules become the owner of the receiving organization. System profiles, the top role
+  and default groups are matched to those of the receiver. Its profiles and roles that a member has stay.
+- Private lists and reports of the receiver's members stay unless they need something that is deleted;
+  those of the source are never sent.
+- An item that names a record of the source, or has files, stays behind with everything that needs it.
+  The receiver sees the list before it starts.
+- At most three receipts per organization, and fewer than 100,000 records. A history tab on both
+  sides lists them. A package has to be started within the 24 hours of its key and is then dropped.
+- Neither side may be a sandbox.
+- Left out: everything a deployment leaves out (table above), and price and product rules.
 
 ## Consequences
 
