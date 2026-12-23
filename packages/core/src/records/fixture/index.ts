@@ -70,6 +70,7 @@ import {
   homeAmount,
   isSystemFieldId,
   recordCurrency,
+  SYSTEM_FIELD_PREFIX,
 } from "../currencies";
 import type { ViewSharing } from "../custom-views";
 import { fieldDefaultValue } from "../field-defaults";
@@ -176,9 +177,19 @@ import {
 } from "./restricted-refs";
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
+import { projectedScores, recordScores, SCORES_KEY, settleScores } from "./scoring";
 import { type RecordState, undone } from "./store";
 import { relatedFilterHistory } from "./system-filter-history";
 import { fixtureTagService, projectTags } from "./tags";
+import {
+  isExempt,
+  OVERFLOW_KEY,
+  overflowValue,
+  permitOf,
+  placeWithinThreshold,
+  settleAssignments,
+  thresholdOf,
+} from "./thresholds";
 import { assertUniqueFieldValues, projectRecordsWithOverrides } from "./unique";
 import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
 
@@ -472,6 +483,11 @@ function effectiveBundle(
   return result;
 }
 
+/** Only the scoring service adds this field, together with the module's first rule. */
+const SCORE_ID = `${SYSTEM_FIELD_PREFIX}Score`;
+const hasScores = (bundle: EffectiveBundle) =>
+  bundle.added.some((field) => "id" in field && field.id === SCORE_ID);
+
 const TAX_FIELDS: ReadonlySet<string> = new Set(["Tax", "Header_Tax"]);
 const taxedBundles = new WeakMap<readonly TaxDefinition[], Map<ModuleMetadata, EffectiveBundle>>();
 
@@ -543,6 +559,8 @@ export type FixtureRecordService = RecordService &
       | "priceBooksOf"
       | "listTaxes"
       | "saveTaxes"
+      | "ruleScores"
+      | "assignmentPermit"
       | "atomically"
       | "createView"
       | "updateView"
@@ -581,6 +599,8 @@ const FIXTURE_SERVICE_SHAPE = {
   priceBooksOf: "call",
   listTaxes: "call",
   saveTaxes: "call",
+  ruleScores: "call",
+  assignmentPermit: "call",
   merge: "call",
   findDuplicateGroups: "call",
   deduplicate: "call",
@@ -990,9 +1010,32 @@ export function createFixtureRecordService(
     assertNoteParentVisible(module, record.fields);
     return record;
   };
-  /** `masked` is off only for internal hand-offs (write observers). */
-  const resolveRead = (module: string, record: RecordData, now = clock(), masked = true) => {
+  /**
+   * The record without the server's own marks and with the sum of what the scoring rules gave it.
+   * A record read before the commit ended takes its points from the stored one, unless only its
+   * `own` are wanted.
+   */
+  const withScores = (module: string, record: RecordData, own = false): RecordData => {
     const bundle = bundleFor(module);
+    const marked =
+      Object.hasOwn(record.fields, SCORES_KEY) || Object.hasOwn(record.fields, OVERFLOW_KEY);
+    const scores = hasScores(bundle);
+    if (!marked && !scores) return record;
+    const { [SCORES_KEY]: points, [OVERFLOW_KEY]: _waits, ...fields } = record.fields;
+    const source =
+      points === undefined && !own ? state.modules.get(module)?.records.get(record.id) : record;
+    return {
+      ...record,
+      fields: {
+        ...fields,
+        ...(scores ? projectedScores(module, source ?? record, state.scoringRules) : {}),
+      },
+    };
+  };
+  /** `masked` is off only for internal hand-offs (write observers). */
+  const resolveRead = (module: string, stored: RecordData, now = clock(), masked = true) => {
+    const bundle = bundleFor(module);
+    const record = withScores(module, stored);
     if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
     // Some modules have no public lock field; their fixture lock remains server-only.
     const publicRecord =
@@ -1168,6 +1211,9 @@ export function createFixtureRecordService(
     currencies: state.currencies,
     links: state.links,
     taxes: state.taxes,
+    scoringRules: state.scoringRules,
+    thresholds: state.thresholds,
+    tallies: state.tallies,
     events: state.events,
   });
   /** Imports carry source times and never submit approvals; only `complete` observers hear them. */
@@ -1241,8 +1287,8 @@ export function createFixtureRecordService(
     eventId: randomUUID(),
     module,
     kind,
-    record: copy(record),
-    previous,
+    record: copy(withScores(module, record)),
+    previous: previous && withScores(module, previous, true),
     label: String(record.fields[bundleFor(module).displayNameField] ?? ""),
   });
   /**
@@ -1252,7 +1298,8 @@ export function createFixtureRecordService(
    */
   const rollback = ({ before, after: committed }: ObservedCommit) => {
     if (state.modules === committed.modules) {
-      const { modules, deletions, links, history, sequence } = undone(before, committed);
+      const { modules, deletions, links, history, sequence, tallies } = undone(before, committed);
+      state.tallies = tallies;
       state.links = links;
       state.modules = modules;
       state.deletions = deletions;
@@ -1490,6 +1537,7 @@ export function createFixtureRecordService(
     state.modules,
     state.history,
     state.currencies,
+    state.scoringRules,
     bundleFor(module).metadata,
   ];
   const scanOnce = (
@@ -1690,6 +1738,7 @@ export function createFixtureRecordService(
     const previous = state.modules;
     const previousDeletions = state.deletions;
     const previousLinks = state.links;
+    const previousTallies = state.tallies;
     state.deletions = new Map(previousDeletions);
     const staged = new Map(previous);
     state.modules = staged;
@@ -1792,11 +1841,27 @@ export function createFixtureRecordService(
       }
       state.history = nextHistory;
       if (events.length) state.sequence++;
+      const settling = {
+        before: previous,
+        after: state.modules,
+        fieldsOf: (module: string) => bundleFor(module).metadata.fields,
+        writable: (module: string) => moduleStore(module).records,
+      };
+      state.tallies = settleAssignments({
+        ...settling,
+        thresholds: state.thresholds,
+        tallies: state.tallies,
+        mechanism: operation.mechanism,
+        now: clock(),
+        timeZone,
+      });
+      settleScores({ ...settling, history: state.history, rules: state.scoringRules });
       return result;
     } catch (error) {
       state.modules = previous;
       state.deletions = previousDeletions;
       state.links = previousLinks;
+      state.tallies = previousTallies;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -1987,12 +2052,49 @@ export function createFixtureRecordService(
     await writeBatch(module, ids, input, mechanism);
   };
 
+  const placeOwner = (
+    module: string,
+    record: RecordData,
+    assignment: NonNullable<RecordWriteOptions["assignment"]>,
+    members: readonly string[],
+  ) => {
+    const placed = placeWithinThreshold({
+      assignment,
+      thresholds: state.thresholds,
+      tallies: state.tallies,
+      module,
+      record,
+      records: moduleStore(module).records,
+      fields: new Map(bundleFor(module).metadata.fields.map((field) => [field.apiName, field])),
+      now: clock(),
+      members,
+      writerId: ctx.userId,
+    });
+    if (placed === "refused")
+      throw new ConflictError(
+        errorText("thresholdReached", "This person has reached their assignment threshold."),
+      );
+    if (!placed) return;
+    record.fields = {
+      ...record.fields,
+      Owner: placed.Owner,
+      ...(placed.overflow ? { [OVERFLOW_KEY]: overflowValue(placed.overflow) } : {}),
+    };
+  };
+  const membersFor = async (writeOptions: RecordWriteOptions | undefined) =>
+    writeOptions?.assignment
+      ? options?.listMemberIds
+        ? await options.listMemberIds()
+        : [...state.memberIds]
+      : [];
+
   /** Synchronous insert shared by create and the conversion coordinator; callers validate first. */
   const insertRecord = (
     module: string,
     normalized: Record<string, FieldValue>,
     options?: RecordWriteOptions,
     copiedLines?: readonly unknown[],
+    members: readonly string[] = [],
   ): RecordData => {
     const bundle = bundleFor(module);
     const moduleState = moduleStore(module);
@@ -2026,6 +2128,7 @@ export function createFixtureRecordService(
     assertNoteParentVisible(module, fields);
     fields[bundle.displayNameField] = bundle.fullName(fields);
     const record = { id, fields };
+    if (options?.assignment) placeOwner(module, record, options.assignment, members);
     assertRules(module, record);
     assertUniqueFieldValues(
       bundle.metadata.fields,
@@ -2203,7 +2306,7 @@ export function createFixtureRecordService(
       undefined,
       () => ({ deleted: [duplicates], restored: [] }),
     );
-    const shown = mask(module, merged);
+    const shown = mask(module, withScores(module, merged));
     return mergeAccess ? mergeAccess.project(module, shown) : shown;
   };
   /** Groups with their links unmasked, for the server's own use; answers go through `shownGroups`. */
@@ -3308,6 +3411,50 @@ export function createFixtureRecordService(
       const acc = await accessFor();
       return copy(acc ? acc.project(module, resolved) : resolved);
     },
+    async ruleScores(module, id) {
+      const { fields } = await service.get(module, id);
+      // Who may not see the score may not see what it is made of.
+      if (!Object.hasOwn(fields, "Score")) return [];
+      const acc = await accessFor();
+      const people = !acc?.hiddenFields(module).has("Touch_Point_Score");
+      return recordScores(module, recordFor(module, id), state.scoringRules).map((score) =>
+        people ? score : { ...score, touchPositive: 0, touchNegative: 0 },
+      );
+    },
+    async assignmentPermit(module, ownerId, calendar, id) {
+      assertWebformCanRead();
+      assertCadenceCanAccess(module);
+      const acc = await accessFor();
+      assertModuleView(acc, module);
+      if (id !== undefined) await assertRecordLevel(module, [id], "read");
+      const free = {
+        allow: true,
+        remaining: null,
+        assigned: 0,
+        max: null,
+        backlog: 0,
+        maxBacklog: null,
+      };
+      const threshold = thresholdOf(state.thresholds, module, ownerId);
+      if (!threshold?.active) return { ...free, reason: "no_threshold" };
+      const fields = new Map(
+        bundleFor(module).metadata.fields.map((field) => [field.apiName, field]),
+      );
+      const now = clock();
+      if (
+        id !== undefined &&
+        isExempt(threshold, recordFor(module, id), fields, now, calendar.timeZone)
+      )
+        return { ...free, reason: "exempt" };
+      return permitOf(threshold, ownerId, {
+        tallies: state.tallies,
+        records: moduleStore(module).records,
+        fields,
+        now,
+        calendar,
+        ...(id === undefined ? {} : { recordId: id }),
+      });
+    },
     async create(module, rawInput, createOpts) {
       assertCadenceCanAccess(module);
       const input = portalActor ? portalCaseInput(module, rawInput) : rawInput;
@@ -3351,7 +3498,7 @@ export function createFixtureRecordService(
           const existingRecord = moduleState.records.get(existingId);
           if (existingRecord) {
             const writer = await accessFor();
-            const shown = mask(module, existingRecord);
+            const shown = mask(module, withScores(module, existingRecord));
             return copy(writer ? writer.project(module, shown) : shown);
           }
         }
@@ -3384,6 +3531,7 @@ export function createFixtureRecordService(
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
+      const members = await membersFor(createOpts);
       const writer = await accessFor();
       writer?.assertWrite(module, normalized);
       let replayed = false;
@@ -3393,7 +3541,7 @@ export function createFixtureRecordService(
           replayed = false;
           const key = createOpts?.idempotencyKey;
           const insert = () => {
-            const record = insertRecord(module, normalized, createOpts);
+            const record = insertRecord(module, normalized, createOpts, undefined, members);
             if (!createOpts?.webformSubmission)
               assertLayoutRules(module, record, undefined, writer);
             return record;
@@ -3415,7 +3563,7 @@ export function createFixtureRecordService(
           replayed ? [] : [{ module, kind: "create" as const, record, previous: undefined }],
         createOpts,
       );
-      const shown = () => mask(module, created);
+      const shown = () => mask(module, withScores(module, created));
       if (replayed) return writer ? writer.project(module, shown()) : shown();
       return writer ? writer.project(module, shown()) : shown();
     },
@@ -3452,6 +3600,7 @@ export function createFixtureRecordService(
       await validateUsers(module, normalized);
       const writer = await accessFor();
       writer?.assertWrite(module, normalized, recordFor(module, id).fields);
+      const members = await membersFor(options);
       await assertUnlocked(module, [id], "update");
       let previous: RecordData | undefined;
       const updatedRecord = await observedAtomic(
@@ -3483,6 +3632,7 @@ export function createFixtureRecordService(
           }
           fields[bundle.displayNameField] = bundle.fullName(fields);
           const updated = { id, fields };
+          if (options?.assignment) placeOwner(module, updated, options.assignment, members);
           assertRules(module, updated, record);
           if (!options?.webformSubmission) assertLayoutRules(module, updated, record, writer);
           const moduleState = moduleStore(module);
@@ -3498,7 +3648,7 @@ export function createFixtureRecordService(
         options,
       );
       const viewer = await accessFor();
-      const shown = mask(module, updatedRecord);
+      const shown = mask(module, withScores(module, updatedRecord));
       return viewer ? viewer.project(module, shown) : shown;
     },
     async validateUpdate(module: string, input: RecordInput) {

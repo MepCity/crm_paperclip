@@ -1,0 +1,253 @@
+import { criteriaTree } from "../../automation/model";
+import { activityLinkIds } from "../activities";
+import type { Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
+import type { RecordHistoryEvent } from "../history";
+import { isJsonObject } from "../json";
+import { sameValue } from "../same-value";
+import {
+  addScores,
+  PEOPLE_MODULES,
+  type RecordRuleScore,
+  type ScoreParts,
+  type ScoringRule,
+  type ScoringSignal,
+  scoreFields,
+} from "../scoring";
+import type { FixtureModuleStore } from "./hooks";
+import { matches } from "./query";
+
+/** Server-only field: the points of each rule for this record, by rule id. */
+export const SCORES_KEY = "$scores";
+
+type Modules = ReadonlyMap<string, FixtureModuleStore>;
+type Rules = ReadonlyMap<string, ScoringRule>;
+type Fields = ReadonlyMap<string, FieldDefinition>;
+type SignalCounts = Partial<Record<ScoringSignal, number>>;
+type StoredScores = Readonly<Record<string, readonly [number, number, number, number]>>;
+
+const storedScores = (record: RecordData | undefined): StoredScores =>
+  (record?.fields[SCORES_KEY] ?? {}) as unknown as StoredScores;
+
+/** The modules whose records are signals. */
+export const SIGNAL_MODULES = ["Calls", "Events", "Tasks", "Campaign_Members"] as const;
+
+/** The leads or contacts a call, a meeting, a task or a campaign membership is about. */
+function peopleOf(module: string, record: RecordData, people: string): readonly string[] {
+  if (module === "Campaign_Members") {
+    const ref = record.fields[people === "Leads" ? "Lead" : "Contact"];
+    return isJsonObject(ref) && typeof ref.id === "string" ? [ref.id] : [];
+  }
+  const linked = activityLinkIds(people, record);
+  const participants = record.fields.Participants;
+  if (module !== "Events" || !Array.isArray(participants)) return linked;
+  const type = people === "Leads" ? "lead" : "contact";
+  return [
+    ...new Set([
+      ...linked,
+      ...participants.flatMap((item) => {
+        const { type: kind, id } = (item ?? {}) as { type?: unknown; id?: unknown };
+        return kind === type && typeof id === "string" ? [id] : [];
+      }),
+    ]),
+  ];
+}
+
+function signalsOf(module: string, { fields }: RecordData): readonly ScoringSignal[] {
+  switch (module) {
+    case "Calls":
+      if (fields.Call_Type === "Inbound") return ["call_received"];
+      if (fields.Call_Type === "Missed") return ["call_missed"];
+      return fields.Outgoing_Call_Status === "Completed" ? ["call_made"] : [];
+    case "Events":
+      return ["meeting_added"];
+    case "Tasks":
+      return fields.Status === "Completed" ? ["task_completed"] : [];
+    case "Campaign_Members":
+      return fields.Member_Status === "Responded"
+        ? ["campaign_added", "campaign_responded"]
+        : ["campaign_added"];
+    default:
+      return [];
+  }
+}
+
+/** How often each signal happened, per person; `only` limits the work to some people. */
+export function signalCounts(
+  people: string,
+  modules: Modules,
+  history: ReadonlyMap<string, RecordHistoryEvent>,
+  only?: ReadonlySet<string>,
+): ReadonlyMap<string, SignalCounts> {
+  const counts = new Map<string, SignalCounts>();
+  const count = (id: string, signal: ScoringSignal) => {
+    if (only && !only.has(id)) return;
+    const known = counts.get(id) ?? {};
+    known[signal] = (known[signal] ?? 0) + 1;
+    counts.set(id, known);
+  };
+  for (const module of SIGNAL_MODULES)
+    for (const record of modules.get(module)?.records.values() ?? [])
+      for (const id of peopleOf(module, record, people))
+        for (const signal of signalsOf(module, record)) count(id, signal);
+  // A submission either created the person or was merged into them; the history keeps both.
+  for (const { stream, source, kind, mechanism } of history.values())
+    if (
+      stream.module === people &&
+      ((source === "webform" && kind === "record_created") || mechanism === "webform_merge")
+    )
+      count(stream.recordId, "webform_submitted");
+  return counts;
+}
+
+const trees = new WeakMap<ScoringRule, readonly { tree: Criteria; points: number }[]>();
+const names = (tree: Criteria): readonly string[] =>
+  "group" in tree ? tree.group.flatMap(names) : [tree.field];
+
+function fieldRulesOf(rule: ScoringRule) {
+  let known = trees.get(rule);
+  if (!known) {
+    known = rule.fieldRules.flatMap(({ criteria, points }) => {
+      const tree = criteriaTree(criteria);
+      return tree ? [{ tree, points }] : [];
+    });
+    trees.set(rule, known);
+  }
+  return known;
+}
+
+/** What one rule gives one record. Depends on stored values and signals only, never on the clock. */
+export function ruleScore(
+  rule: ScoringRule,
+  record: RecordData,
+  fields: Fields,
+  signals: SignalCounts | undefined,
+): ScoreParts {
+  const runtime = { userId: "", now: new Date(0), timeZone: rule.timeZone };
+  let positive = 0;
+  let negative = 0;
+  for (const { tree, points } of fieldRulesOf(rule)) {
+    // A condition on a field that was deleted since cannot be met.
+    if (!names(tree).every((name) => fields.has(name)) || !matches(record, tree, runtime, fields))
+      continue;
+    if (points > 0) positive += points;
+    else negative += points;
+  }
+  let touchPositive = 0;
+  let touchNegative = 0;
+  for (const { signal, points } of rule.signalRules) {
+    const total = (signals?.[signal] ?? 0) * points;
+    if (points > 0) touchPositive += total;
+    else touchNegative += total;
+  }
+  return {
+    positive: positive + touchPositive,
+    negative: negative + touchNegative,
+    touchPositive,
+    touchNegative,
+  };
+}
+
+export const usesSignals = (rules: Iterable<ScoringRule>) =>
+  [...rules].some((rule) => rule.signalRules.length > 0);
+
+/** The record with the points of `rules` renewed and those of deleted rules removed. */
+export function scored(
+  record: RecordData,
+  rules: readonly ScoringRule[],
+  known: Rules,
+  fields: Fields,
+  signals: SignalCounts | undefined,
+): RecordData {
+  const before = storedScores(record);
+  const next: Record<string, readonly [number, number, number, number]> = {};
+  for (const [id, value] of Object.entries(before)) if (known.has(id)) next[id] = value;
+  for (const rule of rules) {
+    const score = ruleScore(rule, record, fields, signals);
+    next[rule.id] = [score.positive, score.negative, score.touchPositive, score.touchNegative];
+  }
+  if (sameValue(before, next)) return record;
+  return { ...record, fields: { ...record.fields, [SCORES_KEY]: next as unknown as FieldValue } };
+}
+
+const EMPTY: ReadonlyMap<string, SignalCounts> = new Map();
+
+/**
+ * Renews the scores that a commit may have changed: of every record it wrote, and of the people
+ * whose calls, meetings, tasks or campaign memberships it wrote, moved or removed.
+ */
+export function settleScores(input: {
+  before: Modules;
+  after: Modules;
+  history: ReadonlyMap<string, RecordHistoryEvent>;
+  rules: Rules;
+  fieldsOf(module: string): readonly FieldDefinition[];
+  /** Gives a map of the module's records that this commit may write to. */
+  writable(module: string): Map<string, RecordData>;
+}): void {
+  const { before, after, history, rules } = input;
+  const active = [...rules.values()].filter((rule) => rule.active);
+  for (const module of new Set(active.map((rule) => rule.module))) {
+    const mine = active.filter((rule) => rule.module === module);
+    const signals = PEOPLE_MODULES.has(module) && usesSignals(mine);
+    const touched = new Set<string>();
+    const compare = (name: string, found: (record: RecordData) => void) => {
+      const old = before.get(name)?.records;
+      const next = after.get(name)?.records;
+      if (old === next) return;
+      for (const [id, record] of next ?? []) {
+        const previous = old?.get(id);
+        if (previous === record || (previous && sameValue(previous, record))) continue;
+        found(record);
+        if (previous) found(previous);
+      }
+      for (const [id, record] of old ?? []) if (!next?.has(id)) found(record);
+    };
+    compare(module, (record) => touched.add(record.id));
+    if (signals)
+      for (const name of SIGNAL_MODULES)
+        compare(name, (record) => {
+          for (const id of peopleOf(name, record, module)) touched.add(id);
+        });
+    if (!touched.size) continue;
+    const counts = signals ? signalCounts(module, after, history, touched) : EMPTY;
+    const fields = new Map(input.fieldsOf(module).map((field) => [field.apiName, field]));
+    const changed = [...touched].flatMap((id) => {
+      const record = after.get(module)?.records.get(id);
+      if (!record) return [];
+      const next = scored(record, mine, rules, fields, counts.get(id));
+      return next === record ? [] : [next];
+    });
+    if (!changed.length) continue;
+    const records = input.writable(module);
+    for (const record of changed) records.set(record.id, record);
+  }
+}
+
+/** The points of each rule that still exists, for the page and the API of one record. */
+export const recordScores = (
+  module: string,
+  record: RecordData,
+  rules: Rules,
+): readonly RecordRuleScore[] =>
+  Object.entries(storedScores(record)).flatMap(([id, score]) => {
+    const rule = rules.get(id);
+    if (!rule || rule.module !== module) return [];
+    const [positive, negative, touchPositive, touchNegative] = score;
+    return [
+      {
+        ruleId: id,
+        ruleName: rule.name,
+        active: rule.active,
+        positive,
+        negative,
+        touchPositive,
+        touchNegative,
+      },
+    ];
+  });
+
+/** The score fields as readers see them. */
+export function projectedScores(module: string, record: RecordData, rules: Rules) {
+  const scores = recordScores(module, record, rules);
+  return scoreFields(module, scores.length ? addScores(scores) : null);
+}

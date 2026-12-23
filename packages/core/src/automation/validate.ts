@@ -31,7 +31,7 @@ function finish(problems: Problems): void {
   if (Object.keys(problems).length) throw new ValidationError(problems as FieldErrors);
 }
 
-function criteriaProblem(
+export function criteriaProblem(
   criteria: RuleCriteria,
   fields: ReadonlyMap<string, FieldDefinition>,
 ): string | null {

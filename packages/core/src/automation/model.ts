@@ -58,7 +58,7 @@ export const fieldUpdateValueSchema = z.union([
   }),
 ]);
 
-const criteriaSchema = z.object({
+export const criteriaSchema = z.object({
   rows: z
     .array(
       z.object({
