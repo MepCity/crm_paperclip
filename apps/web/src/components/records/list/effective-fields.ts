@@ -52,12 +52,18 @@ export function effectiveFilterGroups(
   });
 }
 
+/** Shown together as the full name, so they have no place of their own on a record page. */
+const NAME_PARTS: ReadonlySet<string> = new Set(["First_Name", "Last_Name"]);
+
+/** A view's own columns. "Open Leads" and "Junk Leads" list the two name parts separately. */
 export function effectiveColumns(
   names: readonly string[],
   fields: readonly FieldDefinition[],
 ): FieldDefinition[] {
   const byName = new Map(
-    fields.filter((field) => field.views.view).map((field) => [field.apiName, field]),
+    fields
+      .filter((field) => field.views.view || NAME_PARTS.has(field.apiName))
+      .map((field) => [field.apiName, field]),
   );
   return names.flatMap((name) => {
     const field = byName.get(name);

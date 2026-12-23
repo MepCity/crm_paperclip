@@ -649,7 +649,16 @@ function LoadedRecordForm({
     writeInFlight.current = true;
     const shared = changedSharedFields();
     if (editing && orgSlug && shared.length && !scope) {
-      const series = await fetchSeries(orgSlug, config.module, editing.id).catch(() => null);
+      let series: Awaited<ReturnType<typeof fetchSeries>>;
+      try {
+        series = await fetchSeries(orgSlug, config.module, editing.id);
+      } catch (error) {
+        // Without the answer nobody would be asked whether the later occurrences change too.
+        writeInFlight.current = false;
+        const signedOut = isAppError(error) && error.code === "unauthenticated";
+        setBannerMessage(t(signedOut ? "records.form.sessionExpired" : "records.series.unknown"));
+        return;
+      }
       if (series?.upcoming) {
         writeInFlight.current = false;
         setSeriesQuestion({ andNew });

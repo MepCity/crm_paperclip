@@ -142,6 +142,10 @@ export function RecordTable({
 }: RecordTableProps) {
   const t = useUiTranslations();
   const empty = records.length === 0;
+  // A view without the name column still needs a way into its records.
+  const openField = columns.some((field) => field.apiName === linkField)
+    ? linkField
+    : columns.find((field) => field.dataType === "text")?.apiName;
 
   const selected = new Set(selectedIds);
   const pageIds = records.map((record) => record.id);
@@ -376,7 +380,7 @@ export function RecordTable({
                             }
                             field={field}
                             value={record.fields[field.apiName] ?? null}
-                            href={field.apiName === linkField ? rowHref(record) : undefined}
+                            href={field.apiName === openField ? rowHref(record) : undefined}
                             linkWebsite={linkWebsite}
                             ownerNames={ownerNames}
                             format={recordFormat(format, record.fields)}

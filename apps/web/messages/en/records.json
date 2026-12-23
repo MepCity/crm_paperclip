@@ -824,7 +824,8 @@
     "deleteMessage": "This activity repeats. Which ones do you want to delete?",
     "onlyThis": "Only this one",
     "thisAndLater": "This and the later ones",
-    "partial": "This one was saved, but the later ones could not all be changed."
+    "partial": "This one was saved, but the later ones could not all be changed.",
+    "unknown": "Nothing was saved: it could not be checked whether this activity repeats. Please try again."
   },
   "lookup": {
     "unmatched": "No matching record for \"{text}\". Choose a record for {field} from the list.",
