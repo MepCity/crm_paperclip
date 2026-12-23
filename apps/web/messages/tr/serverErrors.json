@@ -193,6 +193,19 @@
     "forecastLimit": "En fazla {max} öngörü açık olabilir.",
     "forecastClosed": "Dönem bittiği için bu öngörü değiştirilemez.",
     "forecastLocked": "Bu öngörünün hedefleri kilitli.",
-    "forecastProposal": "Öneri bu arada değişti."
+    "forecastProposal": "Öneri bu arada değişti.",
+    "blueprintNotFound": "Şema bulunamadı.",
+    "blueprintChanged": "Bu şemayı başkası değiştirdi. Yeniden açın.",
+    "blueprintName": "Modülde bu adda bir şema zaten var.",
+    "blueprintLimit": "Bir modülde en fazla {count} şema olabilir.",
+    "blueprintUnpublished": "Şemayı açmadan önce yayımlayın.",
+    "blueprintOff": "Kayıtları dahil etmeden önce şemayı açın.",
+    "blueprintFieldGone": "Bu şemanın alanı kullanılamıyor.",
+    "blueprintMoved": "Kayıt bu arada ilerledi. Şimdiki durumuna bakıp yeniden deneyin.",
+    "blueprintCriteria": "Kayıt bu geçişin koşullarını karşılamıyor.",
+    "blueprintAttachment": "En az bir dosya ekleyin.",
+    "blueprintChecklist": "Kontrol listesindeki her maddeyi işaretleyin.",
+    "recordInBlueprint": "Bu alan yalnızca kaydın içinde olduğu \"{name}\" şemasıyla değişir.",
+    "blueprintNoDraft": "Bu geçiş taslak olarak kaydedilemez."
   }
 }

@@ -200,6 +200,47 @@ export class AutomationEngine {
     start: Start,
   ): Promise<void> {
     const key = event.eventId ?? randomUUID();
+    await this.startRules(ctx, event, key, chain, start);
+    if (!event.transition?.actions.length) return;
+    const stored = await this.storeTransition(ctx, event, event.transition, key, chain);
+    if (!stored) return;
+    if (start) start(() => this.runAll(ctx, [stored]));
+    else await this.runAll(ctx, [stored]);
+  }
+
+  /** The run of what follows a blueprint transition; null when this write already has it. */
+  private async storeTransition(
+    { orgId, userId }: OrgContext,
+    event: RecordWriteEvent,
+    transition: NonNullable<RecordWriteEvent["transition"]>,
+    key: string,
+    chain: Chain,
+  ): Promise<string | null> {
+    const actions = transition.actions.map((action) => ({ action, state: "pending" }));
+    const path = [...chain.path, `blueprint:${transition.blueprintId}`];
+    return automationTx(orgId, async (tx) => {
+      const [row] = rowsOf(
+        await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key, blueprint_id,
+            rule_name, module, record_id, record_label, trigger, branch, status, actions,
+            actor_user_id, root_id, path, created_at)
+          VALUES (${orgId}, ${key}, ${transition.blueprintId}, ${transition.blueprintName},
+            ${event.module}, ${event.record.id}, ${event.label || labelOf(event.record)},
+            'transition', 0, 'pending', ${JSON.stringify(actions)}::jsonb, ${userId},
+            ${chain.rootId}, ${JSON.stringify(path)}::jsonb, ${this.now().toISOString()}::timestamptz)
+          ON CONFLICT (organization_id, event_key) WHERE blueprint_id IS NOT NULL
+          DO NOTHING RETURNING id`),
+      );
+      return row ? String(row.id) : null;
+    });
+  }
+
+  private async startRules(
+    ctx: OrgContext,
+    event: RecordWriteEvent,
+    key: string,
+    chain: Chain,
+    start: Start,
+  ): Promise<void> {
     const base = { key, actorUserId: ctx.userId, chain };
     if (event.module === "Notes") {
       const parent = event.record.fields.Parent_Id as { module?: string; id?: string } | null;

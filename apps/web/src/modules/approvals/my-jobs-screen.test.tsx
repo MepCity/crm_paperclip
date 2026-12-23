@@ -20,6 +20,10 @@ vi.mock("@/lib/api/client/hooks", () => ({
   }),
 }));
 
+vi.mock("@/modules/blueprints/blueprint-jobs", () => ({
+  BlueprintJobs: ({ orgSlug }: { orgSlug: string }) => <p>Transitions of {orgSlug}</p>,
+}));
+
 vi.mock("./api", () => ({
   fetchApprovalCounts: vi.fn(),
   fetchQueue: vi.fn(),
@@ -137,15 +141,17 @@ describe("MyJobsScreen", () => {
     expect(screen.queryByRole("button", { name: "In review" })).toBeNull();
   });
 
-  it("switches to Blueprint tab and shows empty state", async () => {
+  it("shows the waiting transitions on the Blueprint tab, also from the address", async () => {
     const user = userEvent.setup();
     render(<MyJobsScreen orgSlug="test-org" />);
 
     const blueprintTab = screen.getByRole("tab", { name: /Blueprint/ });
     await user.click(blueprintTab);
 
-    expect(screen.getByRole("columnheader", { name: "Blueprint" })).toBeTruthy();
-    expect(screen.getByText("No pending approvals")).toBeTruthy();
+    expect(screen.getByText("Transitions of test-org")).toBeTruthy();
+    cleanup();
+    render(<MyJobsScreen orgSlug="test-org" initialTab="blueprint" />);
+    expect(screen.getByText("Transitions of test-org")).toBeTruthy();
   });
 
   it("switches to Vision tab and shows empty state", async () => {

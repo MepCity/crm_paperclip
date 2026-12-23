@@ -193,6 +193,19 @@
     "forecastLimit": "At most {max} forecasts can be open.",
     "forecastClosed": "The period is over, so this forecast cannot be changed.",
     "forecastLocked": "The targets of this forecast are locked.",
-    "forecastProposal": "The proposal has changed in the meantime."
+    "forecastProposal": "The proposal has changed in the meantime.",
+    "blueprintNotFound": "Blueprint not found.",
+    "blueprintChanged": "Somebody else changed this blueprint. Open it again.",
+    "blueprintName": "The module already has a blueprint with this name.",
+    "blueprintLimit": "A module can have {count} blueprints at most.",
+    "blueprintUnpublished": "Publish the blueprint before you switch it on.",
+    "blueprintOff": "Switch the blueprint on before you include records.",
+    "blueprintFieldGone": "The field of this blueprint cannot be used.",
+    "blueprintMoved": "The record has moved on in the meantime. Look at its present state and try again.",
+    "blueprintCriteria": "The record does not meet the conditions of this transition.",
+    "blueprintAttachment": "Attach at least one file.",
+    "blueprintChecklist": "Tick every entry of the checklist.",
+    "recordInBlueprint": "This field is changed only through the blueprint \"{name}\" the record is in.",
+    "blueprintNoDraft": "This transition cannot be saved as a draft."
   }
 }

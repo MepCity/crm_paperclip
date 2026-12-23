@@ -400,7 +400,14 @@
     "attachmentAdded": "Eklenti eklendi",
     "attachmentAddedNamed": "Eklenti eklendi: {name}",
     "attachmentDeleted": "Eklenti silindi",
-    "attachmentDeletedNamed": "Eklenti silindi: {name}"
+    "attachmentDeletedNamed": "Eklenti silindi: {name}",
+    "blueprint": {
+      "entered": "{blueprint} şemasına girdi: {to}",
+      "transition": "{transition}: {from} → {to} ({blueprint})",
+      "moved": "{blueprint} şemasında ilerledi: {from} → {to}",
+      "completed": "{blueprint} şemasını tamamladı: {to}",
+      "left": "{blueprint} şemasından çıktı"
+    }
   },
   "cards": {
     "webformUsageFailed": "Webform kullanımı yüklenemedi.",
