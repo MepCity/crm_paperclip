@@ -116,7 +116,7 @@ export function ComponentForm<T extends HomeComponent | NewHomeComponent>({
                   <input
                     className={`${controlClass} min-w-0 flex-1`}
                     aria-label={t("homePages.linkUrl", { number })}
-                    placeholder="https://"
+                    placeholder={t("homePages.linkUrl", { number })}
                     value={link.url}
                     maxLength={2000}
                     onChange={(event) => setLink(link.key, { url: event.target.value })}
