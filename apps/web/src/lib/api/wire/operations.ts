@@ -17,6 +17,7 @@ import type {
   ViewUserStateChange,
 } from "@crm/core/records";
 import { SUMMARY_AGGREGATES, SUMMARY_INTERVALS } from "@crm/core/records/summary-groups";
+import type { ChosenOwner } from "@crm/core/records/thresholds";
 import {
   decodeActivityFilter,
   decodeCampaignFilter,
@@ -68,7 +69,7 @@ export type OperationDeps = {
     module: string,
     ruleId: string,
     fields: RecordInput,
-  ) => Promise<{ userId: string; release(): Promise<void> } | null>;
+  ) => Promise<{ userId: string; chosen?: ChosenOwner; release(): Promise<void> } | null>;
   /** Runs after a committed lead conversion (ad attribution copy, ADR 0019 §7). */
   afterLeadConvert?: (leadId: string, result: ConvertLeadResult) => Promise<void>;
 };
@@ -123,6 +124,12 @@ function createOptions(body: Record<string, unknown>): [] | [RecordWriteOptions]
   if (typeof source !== "string" || !/^[0-9]{1,32}$/.test(source)) invalid("clone_from");
   return [{ ...options, cloneFrom: source }];
 }
+/** An owner that an assignment rule chose keeps to the assignment thresholds. */
+const withAssignment = (
+  [options]: [] | [RecordWriteOptions],
+  chosen: ChosenOwner | undefined,
+): [] | [RecordWriteOptions] =>
+  chosen ? [{ ...options, assignment: { ...chosen, channel: "api" } }] : options ? [options] : [];
 function sourcesOf(value: unknown): Record<string, string> {
   const sources = object(value, "sources");
   if (Object.values(sources).some((id) => typeof id !== "string")) invalid("sources");
@@ -580,7 +587,7 @@ export const operations = {
         .create(
           module,
           assigned ? { ...fields, Owner: assigned.userId } : fields,
-          ...createOptions(body),
+          ...withAssignment(createOptions(body), assigned?.chosen),
         )
         .catch(async (error: unknown) => {
           await assigned?.release();

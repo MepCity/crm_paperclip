@@ -13,6 +13,7 @@ import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   assignSubmissionOwner,
   finishAcceptedSubmission,
+  recordOwner,
   resolveSubmissionOwner,
   type SubmissionAttribution,
   withDeferredAutomation,
@@ -385,7 +386,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
             if (!access.can(form.module, "create"))
               throw new ForbiddenError(undefined, "permission_denied");
             // The member approves what the visitor sent, including fields hidden from the member.
-            const { ownerId, release } = await assignSubmissionOwner(
+            const { ownerId, assignment, release } = await assignSubmissionOwner(
               tx,
               form,
               version.settings,
@@ -409,7 +410,11 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
               .create(
                 form.module,
                 { ...payload, Owner: ownerId },
-                { idempotencyKey: `webform-submission:${id}`, webformSubmission },
+                {
+                  idempotencyKey: `webform-submission:${id}`,
+                  webformSubmission,
+                  ...(assignment ? { assignment } : {}),
+                },
               )
               .catch(async (error) => {
                 await release();
@@ -419,7 +424,7 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
               form,
               settings: version.settings,
               submissionId: id,
-              ownerId,
+              ownerId: recordOwner(record) ?? ownerId,
               record,
               submitted: payload,
               attribution: submission.attribution as SubmissionAttribution | null,
