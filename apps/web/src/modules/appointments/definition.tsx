@@ -21,8 +21,10 @@ export function appointmentCommands(
   record: RecordData,
   { editHref, dialog }: Actions,
 ): RecordCommand[] {
+  const actions = appointmentActions(record);
+  const over = actions.length === 0;
   return [
-    ...appointmentActions(record).map(
+    ...actions.map(
       (action): RecordCommand => ({
         id: `appointment-${action}`,
         label: documentLanguageText(APPOINTMENT_ACTION_LABELS[action]),
@@ -33,7 +35,17 @@ export function appointmentCommands(
           )),
       }),
     ),
-    { id: "edit", label: english.common.actions.edit, variant: "secondary", href: editHref },
+    // A completed or cancelled appointment stays as it was.
+    ...(over
+      ? []
+      : [
+          {
+            id: "edit",
+            label: english.common.actions.edit,
+            variant: "secondary",
+            href: editHref,
+          } as const,
+        ]),
   ];
 }
 

@@ -533,6 +533,11 @@ describe("operation routes", () => {
           operations.conversionTargets,
           operations.priceBooks,
           operations.saveTaxes,
+          // Settings and one service at a time; tested on their own above.
+          operations.saveBookingSettings,
+          operations.bookingTimes,
+          operations.pendingAppointments,
+          operations.retireService,
           operations.deduplicate,
           operations.create,
           operations.update,
