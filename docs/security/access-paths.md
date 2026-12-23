@@ -30,13 +30,15 @@ Scope: every server-side entry point that reads or writes CRM data, and the guar
 
 Guard legend: **S** = session + `X-CRM-ORG` + membership (what `apiRoute` gives every route below; "tenant only" in practice). **A** = additionally admin check. **O** = owner/participant check inside the service. "none" = no auth at all. Every row in the "Record / list" group below has guard **S only** and no per-module, per-record, per-field or owner check.
 
-### 2.1 Auth / platform (4 route handlers)
+### 2.1 Auth / platform (6 route handlers)
 | Entry point | Op | Guard | Core call |
 |---|---|---|---|
 | `apps/web/src/app/api/auth/[...all]/route.ts` GET, POST | sign-in/up, session, password reset | none (this *is* auth); origin check on non-GET; attempts limited; no answer tells whether an account exists; links handed over by an administrator are checked again (`docs/security/password-reset.md`) | `handleAuthRequest` |
 | `apps/web/src/app/api/health/route.ts` GET | health | none | `checkHealth` |
 | `apps/web/src/app/api/personal-settings/language/route.ts` GET, PUT | personal setting | session only (no org) | `persistLanguage` |
 | `apps/web/src/app/crm/v9/users/route.ts` GET | list members (user lookup) | S | `listMembers` |
+| `apps/web/src/app/crm/v2.2/widget_files/[key]/[...path]/route.ts` GET | a file of a widget (ADR 0034) | no cookie: a signed key names a session, an organization, a widget and a version for one hour; session, membership, the widget and the switch of the organization are checked on every request | `Widgets.file` |
+| `apps/web/src/app/widget-sdk/v1.js/route.ts` GET | the script widgets load | none; the same text for everybody | — |
 
 ### 2.2 Records (modules: leads, contacts, accounts, deals, tasks, meetings, calls, campaigns, cases, solutions, products, quotes, invoices, notes…) — 26 handlers / 36 method bindings
 All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]` param is a path segment, so one handler serves every module.
