@@ -39,7 +39,7 @@
   "deleteText": "{name} silinir ve verdiği puanlar tüm kayıtlardan kalkar.",
   "run": "Var olan kayıtlarda çalıştır",
   "runRule": "{name} kuralını var olan kayıtlarda çalıştır",
-  "runText": "{name} modüldeki tüm kayıtları yeniden puanlar. Bu sırada çalışmaya devam edebilirsiniz.",
+  "runText": "“{name}” kuralı modüldeki tüm kayıtları yeniden puanlar. Bu sırada çalışmaya devam edebilirsiniz.",
   "runHint": "Yeni ve değişen kayıtlar hemen puanlanır. Bu kuraldan önceki kayıtlar, kuralı çalıştırdığınızda puan alır.",
   "neverRun": "Henüz çalıştırılmadı",
   "running": "Çalışıyor: {done} / {total}",
