@@ -1665,7 +1665,8 @@ MEP-1253 R3 documentation-based inventory pending UI Lead review). MEP-1234 acce
 the documentation-based continuation; R3 certifies no unseen visual parity or
 implementation completion. Earlier R1/R2 gap rows below remain historical evidence.
 Workflow and assignment rules can now be built, act on records and keep an execution log;
-ADR 0013 › Implementation says how, and what is not built.
+ADR 0013 › Implementation says how, and what is not built. Functions (JavaScript only) and
+schedules exist too; ADR 0032 says how they run and what is left out.
 
 | # | Capability | Research evidence / disposition |
 | --- | --- | --- |

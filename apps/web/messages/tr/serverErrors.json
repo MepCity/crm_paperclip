@@ -373,6 +373,14 @@
     "moduleNameCharacters": "Harf veya rakamla başlayın; yalnızca harf, rakam, boşluk ve _ - & ' ( ) . , / kullanın.",
     "moduleLimit": "Bir kuruluşun en fazla {max} özel modülü olabilir.",
     "moduleProfileUnknown": "Bu kuruluşun profillerinden seçin.",
-    "moduleInUse": "Başka bir modülün \"{field}\" alanı bu modüle bağlı. Önce onu kaldırın."
+    "moduleInUse": "Başka bir modülün \"{field}\" alanı bu modüle bağlı. Önce onu kaldırın.",
+    "functionNotFound": "İşlev bulunamadı.",
+    "functionRunNotFound": "Çalıştırma bulunamadı.",
+    "functionSyntax": "Satır {line}: {message}",
+    "functionInUse": "Bir program veya iş akışı kuralı bu işlevi çalıştırıyor. Önce oradan kaldırın.",
+    "functionsBusy": "Şu anda başka işlevler çalışıyor. Biraz sonra yeniden deneyin.",
+    "functionChanged": "Bu sırada başka biri bunu değiştirdi. Sayfayı yenileyin.",
+    "scheduleNotFound": "Program bulunamadı.",
+    "scheduleOver": "Bu programın yapılacak çalıştırması kalmadı. Önce zamanlarını değiştirin."
   }
 }

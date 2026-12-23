@@ -87,6 +87,8 @@ export function assertPublishable(
       add(path, criteriaProblem(item.validation.criteria, fields));
     });
     transition.after.forEach((action, position) => {
+      // Nobody is named there with whose rights a function would run.
+      if (action.kind === "function") add(`${at}.after.${position}`, "function");
       add(`${at}.after.${position}`, actionProblem(action, fields));
     });
   });
