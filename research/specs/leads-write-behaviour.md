@@ -256,11 +256,11 @@ Public documentation sources relied upon are referenced throughout this document
   - UI presentation and styling of validation or server errors when inline save fails.
 
 ### A9: Stage Ribbon Application & Terminal Transitions
-- **Status**: `Not documented`
-- **Explanatory Details**:
-  - Public documentation does not document the interactive click behavior of the stage ribbon in Leads.
-  - Specifically, whether clicking an open stage chevron opens a confirmation modal, prompts for additional fields, displays a notification, or commits immediately is undocumented in public guides.
-  - `D6` client script documentation does not define stage ribbon click events for the Leads module.
+- **Status**: `Measured on the live system (2026-12-23, test record)`
+- **Behaviour**:
+  - One click on any step saves that status at once: no confirmation, no notification. The negative steps (Junk Lead, Not Qualified) behave the same.
+  - The ribbon slides to the chosen step; the card field and "Last Update" refresh; every click is its own timeline line.
+  - The red button on the right opens a searchable menu with the headings `Junk` and `Not Qualified`; the current status is checked.
 
 ### A10: Duplicate Checking & Server Error Handling
 - **Status**: `Documented, depends on edition or setting [D2, D5]`
@@ -438,7 +438,6 @@ The following functional behaviors, presentation details, and UI feedback mechan
 - **A6**: Mass delete confirmation modal title, warning text, button labels, and result notification message.
 - **A7**: All post-action UI feedback for `Save` and `Save and New` (redirect target, toast notification text, form reset behavior).
 - **A8**: Inline editing hover affordance, cancel button, field-specific inline editor controls, and failure/error states.
-- **A9**: Interactive click behavior of stage chevrons in the lead status ribbon (confirmation dialog, additional fields, notification). A ribbon with an empty field value was never observed either; as an interim rule (MEP-436) our ribbon renders every non-terminal stage label as a button that selects that stage while the value is empty.
 - **A10**: Web UI display and styling of server-side errors on form submission (outside duplicate alert).
 - **A11**: Sample error response body (none on the pages read); the `status` value of an error response; position and types of the keys `api_name`, `json_path`, `expected_fields` and `ambiguity_due_to`; HTTP status, message and body of `MULTIPLE_OR_MULTI_ERRORS`.
 - **A12**: Unsaved-input warning on leave paths other than `Cancel` (browser back, shell navigation links, tab close): only the `Cancel` path was observed in the reference; our form warns only there until this is observed.
@@ -475,7 +474,7 @@ This specification definitively resolves the following open questions from prior
    - Comprehensive Error Codes table and HTTP error series (`D2`, `D3`, `D7`, `D8`, `D17`, `D18`, `D19`, `D20`, `D21`, `D22`, `D23`).
    - Error response structure and field-level error detail keys (`api_name`, `json_path`, `expected_fields`, `ambiguity_due_to`) (`D18`); discrepancies with interim shapes identified; the decision stays with the CTO.
 
-*Note: `research/specs/record-detail.md › Open questions #1, #4` remain unresolved because public documentation does not specify UI stage ribbon click interactions or quick create subset selection rules. `research/specs/list-views.md › Open questions #2, #6` have now been largely resolved by the live capture research in MEP-223 (`w2d-*` captures), which documented filter operators across remaining field types, operator-specific value controls, value list structures, row selection toolbar layout, counter format, and bulk action menu items.*
+*Note: `research/specs/record-detail.md › Open questions #4` remains unresolved because public documentation does not specify quick create subset selection rules. `research/specs/list-views.md › Open questions #2, #6` have now been largely resolved by the live capture research in MEP-223 (`w2d-*` captures), which documented filter operators across remaining field types, operator-specific value controls, value list structures, row selection toolbar layout, counter format, and bulk action menu items.*
 
 ---
 

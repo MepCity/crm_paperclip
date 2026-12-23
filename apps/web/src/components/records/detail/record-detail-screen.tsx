@@ -2,6 +2,7 @@
 
 import { NotFoundError } from "@crm/core/errors";
 import type {
+  FieldDefinition,
   ListQuery,
   ModuleApiName,
   ModuleMetadata,
@@ -118,6 +119,8 @@ export type RecordDetailSlotsContext = {
   record: RecordData;
   orgSlug: string;
   saveRecord: (input: RecordInput) => Promise<void>;
+  /** Whether the viewer may change this field of the record now. */
+  canChange: (field: FieldDefinition) => boolean;
 };
 
 export type RecordDetailSlots = {
@@ -415,13 +418,6 @@ export function RecordDetailScreen({
     await recordQuery.refetch();
   }
 
-  const detailSlots = buildDetailSlots?.({
-    module,
-    record: displayRecord,
-    orgSlug,
-    saveRecord: persistRecord,
-  });
-
   async function openDeleteDialog() {
     setDeleteError(null);
     if (hasSeries(moduleApiName)) {
@@ -462,6 +458,16 @@ export function RecordDetailScreen({
     (moduleFlags?.edit ?? true) &&
     recordAllows(recordAccess, "edit") &&
     (approval?.canEdit ?? true);
+  /** The bars above the cards save one field at once, so a refusal must be known beforehand. */
+  const canChange = (field: FieldDefinition) =>
+    canEdit && !field.readOnly && record.fields.Locked__s !== true;
+  const detailSlots = buildDetailSlots?.({
+    module,
+    record: displayRecord,
+    orgSlug,
+    saveRecord: persistRecord,
+    canChange,
+  });
   const canDelete =
     (moduleFlags?.delete ?? true) &&
     recordAllows(recordAccess, "delete") &&
@@ -540,7 +546,7 @@ export function RecordDetailScreen({
               field={statusField}
               value={displayStatus}
               onValueChange={setStatusOverride}
-              readOnly={!canEdit}
+              readOnly={!canChange(statusField)}
             />
           ) : null}
           <InlineEditProvider

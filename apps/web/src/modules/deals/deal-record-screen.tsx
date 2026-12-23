@@ -40,6 +40,7 @@ import {
   readStageValue,
   reasonForLossPicklist,
   stageChangeToRecordInput,
+  stageFieldDefinition,
   stageOptionKind,
 } from "./deals-stage-utils";
 
@@ -169,18 +170,20 @@ export function DealRecordScreen({
   );
 
   const buildDetailSlots = useCallback(
-    ({ module, record, orgSlug: slotOrgSlug }: RecordDetailSlotsContext) => {
+    ({ module, record, orgSlug: slotOrgSlug, canChange }: RecordDetailSlotsContext) => {
+      const stageField = stageFieldDefinition(module);
       moduleRef.current = module;
       recordRef.current = record;
       return {
-        overviewPrefix: (
+        overviewPrefix: stageField ? (
           <DealsStageOverview
             module={module}
             record={record}
             saveRecord={saveRecord}
             isSaving={updateRecord.isPending}
+            readOnly={!canChange(stageField)}
           />
-        ),
+        ) : null,
         contactSummary: (
           <>
             <DealsContactPersonSummary
