@@ -12,6 +12,7 @@ import crmEn from "../../messages/en/crm.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
+import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
@@ -40,6 +41,7 @@ import crmTr from "../../messages/tr/crm.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
+import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
@@ -85,6 +87,7 @@ export const english = {
   recordTools: recordToolsEn,
   scoring: scoringEn,
   thresholds: thresholdsEn,
+  kiosks: kiosksEn,
   webTabs: webTabsEn,
 };
 export const turkish = {
@@ -115,6 +118,7 @@ export const turkish = {
   recordTools: recordToolsTr,
   scoring: scoringTr,
   thresholds: thresholdsTr,
+  kiosks: kiosksTr,
   webTabs: webTabsTr,
 };
 export type Messages = typeof english;
