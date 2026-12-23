@@ -263,6 +263,7 @@ describe("settingsNav", () => {
       "variables",
       "queries",
       "connections",
+      "api",
     ]);
     const [general, members] = settingsNav;
     const calendarBooking = settingsNav.find((link) => link.id === "calendar-booking");

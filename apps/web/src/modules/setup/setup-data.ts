@@ -253,7 +253,7 @@ export const setupCategories: readonly SetupCategory[] = [
     icon: Code2,
     items: [
       { id: "ai-agents", disabled: true, badge: "sparkles" },
-      { id: "apis-sdks", disabled: true },
+      { id: "apis-sdks", href: (slug) => `/crm/${slug}/settings/api` },
       { id: "connections", href: (slug) => `/crm/${slug}/settings/connections` },
       { id: "variables", href: (slug) => `/crm/${slug}/settings/crmvariables` },
       { id: "circuits", disabled: true },

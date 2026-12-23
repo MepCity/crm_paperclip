@@ -85,7 +85,7 @@ import type {
   RelatedModuleFilter,
   SortSpec,
 } from "../contract";
-import { isCalculated } from "../contract";
+import { isCalculated, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "../contract";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
@@ -2235,7 +2235,7 @@ export function createFixtureRecordService(
     );
   };
   const validateIds = (ids: readonly string[]) => {
-    if (ids.length < 1 || ids.length > 500)
+    if (ids.length < 1 || ids.length > MAX_SELECTED_RECORDS)
       throw new ValidationError(
         { ids: [errorText("selectionLimit", "Choose between 1 and 500 records.")] },
         undefined,
@@ -3986,7 +3986,7 @@ export function createFixtureRecordService(
       const errors: Record<string, string[]> = {};
       if (!Number.isSafeInteger(query.page) || query.page < 1)
         errors.page = ["Choose a positive integer page."];
-      if (![10, 20, 30, 40, 50, 100].includes(query.perPage))
+      if (!(RECORD_PAGE_SIZES as readonly number[]).includes(query.perPage))
         errors.perPage = ["Choose a supported page size."];
       if (
         query.fields?.some(

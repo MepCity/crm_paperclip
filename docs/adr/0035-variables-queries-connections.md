@@ -71,3 +71,13 @@ Developer Hub. What was neither seen nor documented is marked "guess".
 - The audit log names the connection. The page shows the time and HTTP status of the last request.
 - Every function of the organization can use every connection (guess): administrators write both.
 - Open: OAuth; the call from web hooks.
+
+## The page about the REST API
+
+- Only what is true here: calls counted by us, limits that are constants of the code, API names from
+  the metadata, addresses that a test holds against the route files. There are no credits, no keys
+  and no SDKs, and the page says so.
+- Calls are counted for the hour, method, path without values, module and user, and kept for seven
+  days. They gather in memory and are written every five seconds and when the page opens; a server
+  that stops without warning loses the last seconds. The screens of the application use the same API,
+  and the page says that they are counted too. Calls without an organization are not counted.

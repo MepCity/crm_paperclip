@@ -127,6 +127,11 @@ export interface FieldViewFlags {
   quickCreate: boolean;
 }
 
+/** Records one change of many may name. */
+export const MAX_SELECTED_RECORDS = 500;
+/** Sizes a page of a list may have. */
+export const RECORD_PAGE_SIZES = [10, 20, 30, 40, 50, 100] as const;
+
 export interface FieldDefinition {
   /** Opt-in opaque array values, independent of the exported JSON representation. */
   acceptsJsonArray?: boolean;

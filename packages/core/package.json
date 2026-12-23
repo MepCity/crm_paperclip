@@ -113,6 +113,7 @@
     "./functions/runner": "./src/functions/runner.mjs",
     "./queries": "./src/queries/index.ts",
     "./queries/model": "./src/queries/model.ts",
+    "./api-usage": "./src/api-usage/index.ts",
     "./connections": "./src/connections/index.ts",
     "./connections/model": "./src/connections/model.ts",
     "./connections/fake-service": "./src/connections/fake-service.ts",
