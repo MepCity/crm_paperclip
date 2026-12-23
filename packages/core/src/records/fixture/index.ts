@@ -86,6 +86,7 @@ import type {
 } from "../contract";
 import { isCalculated } from "../contract";
 import { isCpqModule, LINES_FIELD } from "../cpq/model";
+import type { Configured } from "../cpq/products";
 import {
   CURRENCY_FIELD,
   EXCHANGE_RATE_FIELD,
@@ -3511,13 +3512,27 @@ export function createFixtureRecordService(
       validateReferences(module, fields);
       // Prices depend on the lines, not on the discount of a document that is still being filled in.
       for (const name of ["Discount", "Discount_Percentage", "Adjustment"]) fields[name] = null;
-      bundle.applyRules?.(fields, input, stored && copy(stored), hookContext, {
+      let configured: Configured | undefined;
+      const hooks = {
+        ...hookContext,
+        configured: (result: Configured) => {
+          configured = result;
+        },
+      };
+      bundle.applyRules?.(fields, input, stored && copy(stored), hooks, {
         allowEmptyLines: true,
         ...(cloneFrom === undefined ? {} : { cloneFrom }),
       });
       return {
         lines: copy(fields[LINES_FIELD[module]]) as unknown as LineItemTotals[],
+        from: configured?.from ?? [],
         rules: [...state.cpqRules.values()].some((rule) => rule.active && rule.module === module),
+        changes: configured?.problems.length ? [] : (configured?.changes ?? []),
+        // Somebody who may not see products is not told about others.
+        suggestions:
+          configured?.problems.length || acc?.can("Products", "view") === false
+            ? []
+            : (configured?.suggestions ?? []),
       };
     },
     async priceBooksOf(productId) {

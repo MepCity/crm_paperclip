@@ -174,6 +174,7 @@ export const profilePermissionsSchema = z.object({
     forecasts: forecastsFeature.default({ view: true }),
     // Rules around the product lines of documents: only administrators until a profile says otherwise.
     priceRules: crudFeature.default(NO_ACTIONS),
+    productRules: crudFeature.default(NO_ACTIONS),
   }),
   importModules: moduleList,
   exportModules: moduleList,
@@ -223,8 +224,8 @@ export const profilePermissionsWriteSchema = profilePermissionsSchema.strict();
 export function parseStoredPermissions(value: unknown, kind?: string): ProfilePermissions {
   const permissions = profilePermissionsSchema.parse(value);
   if (kind !== "administrator") return permissions;
-  const { priceRules } = administratorPermissions().features;
-  return { ...permissions, features: { ...permissions.features, priceRules } };
+  const { priceRules, productRules } = administratorPermissions().features;
+  return { ...permissions, features: { ...permissions.features, priceRules, productRules } };
 }
 
 const all = (): ModuleApiName[] => [...OWNED_MODULES];
@@ -306,6 +307,7 @@ export function administratorPermissions(opts?: {
             appointments: { complete: true, reschedule: true, cancel: true },
             forecasts: { view: true },
             priceRules: { ...full },
+            productRules: { ...full },
           },
     importModules: all(),
     exportModules: all(),
@@ -399,6 +401,7 @@ export function standardPermissions(opts?: {
       cadences: { view: true, manage: false },
       journeys: { view: false },
       priceRules: { ...NO_ACTIONS },
+      productRules: { ...NO_ACTIONS },
     },
     tools: {
       ...base.tools,

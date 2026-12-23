@@ -21,8 +21,8 @@ export interface CpqContext {
   runtime: CriteriaRuntime;
   fields: (module: string) => readonly FieldDefinition[];
 }
-type Fields = Readonly<Record<string, FieldValue>>;
-type StoredLine = Readonly<Record<string, unknown>>;
+export type Fields = Readonly<Record<string, FieldValue>>;
+export type StoredLine = Readonly<Record<string, unknown>>;
 
 export const inOrder = (a: CpqRule, b: CpqRule): number =>
   a.position - b.position || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0);
@@ -227,16 +227,18 @@ export function applyPriceRules(
     const old = markOf(stored);
     const unitPrice = products.get(product)?.fields.Unit_Price;
     const listed = typeof unitPrice === "number" ? unitPrice : null;
+    // Without a price rule a companion that comes free costs nothing.
+    const usual = line.Product_Rule?.free ? 0 : listed;
     // The browser may say that a value came from a rule: all that does is to take it away.
     let plain: LineItemInput = line;
-    if (hint && !hint.typed) plain = withoutRule(plain, hint.field, listed);
+    if (hint && !hint.typed) plain = withoutRule(plain, hint.field, usual);
     else if (
       stored &&
       old &&
       !old.typed &&
       (old.field === "Discount" ? sameDiscount(line, stored) : samePrice(line, stored))
     )
-      plain = withoutRule(plain, old.field, listed);
+      plain = withoutRule(plain, old.field, usual);
     const found = conditions && firstRule(plain, rules, conditions, listed, places);
     if (!found) return plain;
     const { rule, outcome } = found;

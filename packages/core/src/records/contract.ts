@@ -6,6 +6,7 @@ import type {
   BookingSlot,
   BookingTimesQuery,
 } from "./booking";
+import type { LineChange, LineSuggestion } from "./cpq/model";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
 import type { FieldDependency } from "./field-dependencies";
 import type { UploadFormat } from "./files";
@@ -36,8 +37,14 @@ export interface LinesDraft {
 export interface LinesPreview {
   /** In the order they were sent. */
   lines: readonly LineItemTotals[];
+  /** For each line the place it was sent at; null for one that a rule adds. */
+  from: readonly (number | null)[];
   /** Whether a rule is switched on for the lines of this module. */
   rules: boolean;
+  /** What saving will do to the lines; empty while they cannot be saved. */
+  changes: readonly LineChange[];
+  /** Products that go with the new lines and are not there yet. */
+  suggestions: readonly LineSuggestion[];
 }
 
 /** Documents that become another document, and what they become. */

@@ -7,6 +7,7 @@ import type {
   RecordWriteOptions,
 } from "../contract";
 import type { CpqContext } from "../cpq/apply";
+import type { Configured } from "../cpq/products";
 import type { Tag } from "../tags";
 import type { TaxDefinition } from "../tax";
 
@@ -37,6 +38,8 @@ export interface FixtureHookContext {
   amountDecimals?: () => number;
   /** Price rules of the organization, and what their conditions are read with. */
   cpq?: () => CpqContext;
+  /** Set by a preview, which wants to hear what the product rules did. */
+  configured?: (result: Configured) => void;
   /** Products a price book is limited to; none means every product. */
   priceBookProducts?: (bookId: string) => readonly string[];
   /** The options a pick list has now, with what the organization made of them. */

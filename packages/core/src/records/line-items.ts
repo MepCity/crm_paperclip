@@ -1,5 +1,5 @@
 import { type ErrorText, errorText, type FieldErrorInput, ValidationError } from "../errors";
-import type { LinePriceRule } from "./cpq/model";
+import type { LinePriceRule, LineProductRule } from "./cpq/model";
 import { Decimal, roundAmount } from "./decimal";
 import { findTax, organisationTaxes, type TaxDefinition } from "./tax";
 
@@ -27,6 +27,8 @@ export interface LineItemInput {
   Price_Book_Name?: { module: string; id: string; name?: string } | null;
   /** The price rule behind the price or the discount; the service decides, a caller only hints. */
   Price_Rule?: LinePriceRule | null;
+  /** The product rule that brought the line; a caller only names the suggestion it took. */
+  Product_Rule?: LineProductRule | null;
 }
 
 export interface LineTaxValue {
@@ -51,6 +53,8 @@ export interface LineItemTotals {
   Price_Book_Name: NonNullable<LineItemInput["Price_Book_Name"]> | null;
   /** Only on lines that a price rule set. */
   Price_Rule?: LinePriceRule;
+  /** Only on lines that a product rule brought. */
+  Product_Rule?: LineProductRule;
 }
 
 export interface HeaderInput {
@@ -160,6 +164,7 @@ export function computeLineItemTotals(
       Line_Tax: lineTax,
       Price_Book_Name: item.Price_Book_Name ?? null,
       ...(item.Price_Rule ? { Price_Rule: item.Price_Rule } : {}),
+      ...(item.Product_Rule ? { Product_Rule: item.Product_Rule } : {}),
     };
   });
   const subTotal = Decimal.sum(lines.map((line) => line.Net_Total)).round(places);

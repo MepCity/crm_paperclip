@@ -3,6 +3,7 @@ import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
 import type { FieldValue, JsonObject } from "../contract";
 import { applyPriceRules } from "../cpq/apply";
 import { isPriceField } from "../cpq/model";
+import { applyProductRules, type Configured, type ProductDefaults } from "../cpq/products";
 import {
   AMOUNT_DECIMALS,
   computeLineItemTotals,
@@ -90,6 +91,7 @@ function toItem(
     }),
     Price_Book_Name: priceBook,
     ...ruleHint(raw.Price_Rule),
+    ...suggestionHint(raw.Product_Rule),
   };
 }
 
@@ -97,6 +99,35 @@ function toItem(
 function ruleHint(value: unknown): Pick<LineItemInput, "Price_Rule"> {
   if (!isObject(value) || !isPriceField(value.field) || value.typed === true) return {};
   return { Price_Rule: { id: "", name: "", field: value.field } };
+}
+
+/** Which suggestion a caller says it took; the rule itself says what that means. */
+function suggestionHint(value: unknown): Pick<LineItemInput, "Product_Rule"> {
+  if (!isObject(value) || typeof value.id !== "string") return {};
+  return { Product_Rule: { id: value.id, name: "", kind: "suggested", for: "" } };
+}
+
+/** A line cannot stand beside another one, or has too few or too many units. */
+function assertConfiguration({ problems, from }: Configured, itemsField: string): void {
+  if (!problems.length) return;
+  const errors: FieldErrorInput = {};
+  for (const { index, kind, rule, product, other = "", limit = 0 } of problems) {
+    const field = kind === "excluded" ? "Product_Name" : "Quantity";
+    const params = { rule, product, other, limit: String(limit) };
+    const sent = from[index];
+    errors[sent == null ? itemsField : `${itemsField}[${sent}].${field}`] ??= [
+      kind === "excluded"
+        ? errorText(
+            "cpqExcluded",
+            `${product} and ${other} cannot be in one document (${rule}).`,
+            params,
+          )
+        : kind === "tooFew"
+          ? errorText("cpqTooFew", `${product}: at least ${limit} units (${rule}).`, params)
+          : errorText("cpqTooMany", `${product}: at most ${limit} units (${rule}).`, params),
+    ];
+  }
+  throw new ValidationError(errors);
 }
 
 type StoredLine = Stored;
@@ -267,17 +298,36 @@ export function lineItemRules(
     // A stored or converted row keeps the rate it was calculated with; every other row, a clone
     // included, takes today's.
     const keepsRates = Boolean(previous ?? ctx.copiedLines);
-    const priced = applyPriceRules(applyPriceBooks(checked, kept, ctx, itemsField), {
-      module,
-      document: fields,
-      previous,
-      kept,
-      products,
-      places: ctx.amountDecimals?.() ?? AMOUNT_DECIMALS,
-      context: ctx.cpq?.(),
+    const places = ctx.amountDecimals?.() ?? AMOUNT_DECIMALS;
+    const context = ctx.cpq?.();
+    const defaults: ProductDefaults = (id) => {
+      const product = products.get(id)?.fields;
+      if (!product || product.Product_Active === false) return null;
+      return {
+        name: String(product.Product_Name ?? ""),
+        unitPrice: typeof product.Unit_Price === "number" ? product.Unit_Price : 0,
+        description: typeof product.Description === "string" ? product.Description : null,
+        taxes: productTaxNames(product as Parameters<typeof productTaxNames>[0], organisation).map(
+          (name) => ({ name }),
+        ),
+      };
+    };
+    const base = { module, document: fields, previous, products, places, context };
+    const configured = applyProductRules(checked, { ...base, stored, kept, defaults });
+    // A preview shows what it can; only a write is refused.
+    if (ctx.configured) ctx.configured(configured);
+    else assertConfiguration(configured, itemsField);
+    // Lines that a rule added or took away move the others, which are looked up by their old place.
+    const keptAt = (item: LineItemInput, index: number): readonly StoredLine[] => {
+      const from = configured.from[index];
+      return from === null || from === undefined ? [] : kept(item, from);
+    };
+    const priced = applyPriceRules(applyPriceBooks(configured.items, keptAt, ctx, itemsField), {
+      ...base,
+      kept: keptAt,
     });
     const items = priced.map((item, index) => {
-      const own = kept(item, index).filter((row) => productId(row) === item.Product_Name?.id);
+      const own = keptAt(item, index).filter((row) => productId(row) === item.Product_Name?.id);
       return {
         ...item,
         Line_Tax: (item.Line_Tax ?? []).map(({ name }) => {

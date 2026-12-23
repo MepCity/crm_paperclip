@@ -95,6 +95,7 @@ describe("catalogue", () => {
         journeys: { view: true },
         forecasts: { view: true },
         priceRules: admin.features.priceRules,
+        productRules: admin.features.productRules,
       },
       tools: { ...std.tools, enrollInCadence: admin.tools.enrollInCadence },
     }).toEqual({ ...admin, admin: null });
@@ -102,6 +103,7 @@ describe("catalogue", () => {
     // Prices are set up by administrators until a profile is given the right to.
     const nothing = { view: false, create: false, edit: false, delete: false };
     expect(std.features.priceRules).toEqual(nothing);
+    expect(std.features.productRules).toEqual(nothing);
     expect(std.tools.enrollInCadence).toEqual(["Leads", "Contacts", "Deals"]);
     expect(std.admin.userManagement).toBe(false);
     expect(std.admin.viewAllRecords).toEqual([]);

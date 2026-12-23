@@ -19,7 +19,7 @@ import { fixtureSchemaCoordinator } from "../fixture/metadata-projection";
 import { openRecordStore, readyStore } from "../fixture/open-store";
 import type { FixtureStore } from "../fixture/store";
 import { LINE_ITEM_DECIMALS } from "../line-items";
-import { inOrder } from "./apply";
+import { activeRules, inOrder } from "./apply";
 import {
   CPQ_LIMITS,
   type CpqKind,
@@ -27,9 +27,14 @@ import {
   documentCriteriaFields,
   lineCriteriaFields,
   type PriceRuleInput,
+  type ProductQuantity,
+  type ProductRule,
+  type ProductRuleInput,
   priceRuleSchema,
+  productRuleSchema,
 } from "./model";
 import { rangeProblems } from "./pricing";
+import { requirementCircle } from "./products";
 
 type Problems = Record<string, ErrorText[]>;
 export type CpqAction = "view" | "create" | "edit" | "delete";
@@ -50,6 +55,13 @@ const TEXTS = {
   cpqRangeOrder: "The end of a range cannot be before its beginning.",
   cpqRangeOverlap: "Ranges cannot overlap.",
   cpqRanges: "Add between 1 and 50 ranges.",
+  cpqQuantity: "Enter a number above 0 with at most 9 decimals.",
+  cpqFormulaAny: "A formula needs named products.",
+  cpqContradiction: "A product cannot be excluded and added by the same rule.",
+  cpqCircle: "These products would require each other for ever: {products}.",
+  cpqLimits: "The smallest number of units cannot be above the largest.",
+  cpqNoAction: "Choose at least one thing the rule does.",
+  cpqCompanions: "Choose at most 50 products.",
   cpqFixed: "The module and the type of a rule cannot be changed.",
   cpqLimit: "An organization can have at most 500 rules of a kind.",
   cpqMissing: "This rule no longer exists.",
@@ -57,7 +69,15 @@ const TEXTS = {
   invalidChange: "This change is not possible.",
 } as const;
 type TextKey = keyof typeof TEXTS;
-const text = (key: TextKey) => errorText(key, TEXTS[key]);
+const text = (key: TextKey, params?: Record<string, string>) =>
+  errorText(
+    key,
+    Object.entries(params ?? {}).reduce(
+      (filled, [name, value]) => filled.replace(`{${name}}`, value),
+      TEXTS[key] as string,
+    ),
+    params,
+  );
 
 function schemaProblems(issues: readonly z.core.$ZodIssue[]): Problems {
   const problems: Problems = {};
@@ -74,13 +94,22 @@ function schemaProblems(issues: readonly z.core.$ZodIssue[]): Problems {
             ? "cpqDescription"
             : last === "products"
               ? "cpqProducts"
-              : last === "ranges"
-                ? "cpqRanges"
-                : last === "value"
-                  ? "cpqValue"
-                  : last === "from" || last === "to"
-                    ? "cpqRangeWhole"
-                    : "invalidChange";
+              : last === "required" || last === "suggested" || last === "excluded"
+                ? "cpqCompanions"
+                : last === "ranges"
+                  ? "cpqRanges"
+                  : last === "value"
+                    ? path.includes("quantity")
+                      ? "cpqQuantity"
+                      : "cpqValue"
+                    : last === "multiplier" ||
+                        last === "Quantity" ||
+                        last === "min" ||
+                        last === "max"
+                      ? "cpqQuantity"
+                      : last === "from" || last === "to"
+                        ? "cpqRangeWhole"
+                        : "invalidChange";
     problems[(at >= 0 ? path.slice(0, at + 1) : path).join(".") || "rule"] = [text(key)];
   }
   return problems;
@@ -91,6 +120,9 @@ interface Known {
   document: ReadonlyMap<string, FieldDefinition>;
   line: ReadonlyMap<string, FieldDefinition>;
   product: (id: string) => boolean;
+  productName: (id: string) => string;
+  /** The switched-on product rules of the same module, without the checked one. */
+  productRules: () => readonly ProductRule[];
 }
 const byName = (fields: readonly FieldDefinition[]) =>
   new Map(fields.map((field) => [field.apiName, field]));
@@ -161,11 +193,94 @@ function checkPriceRule(rule: PriceRuleInput, known: Known): Problems {
   return problems;
 }
 
+const CIRCLE = " → ";
+/** Refuses products that would bring each other for ever. */
+function circleOf(
+  rule: Pick<ProductRule, "products" | "required">,
+  known: Pick<Known, "productName" | "productRules">,
+): ErrorText | null {
+  const circle = requirementCircle([...known.productRules(), rule]);
+  if (!circle) return null;
+  const products = [...circle, circle[0] as string].map(known.productName).join(CIRCLE);
+  return text("cpqCircle", { products });
+}
+
+function checkProductRule(rule: ProductRuleInput, known: Known): Problems {
+  const { problems, add, criteria } = checker();
+  criteria("criteria", rule.criteria, known.document);
+  const own = new Set<string | null>();
+  rule.products.forEach(({ productId, criteria: condition }, index) => {
+    const at = `products.${index}`;
+    if (own.has(productId)) add(`${at}.productId`, "cpqProductTwice");
+    own.add(productId);
+    if (productId === null) {
+      if (rule.products.length > 1) add("products", "invalidChange");
+    } else if (!known.product(productId)) add(`${at}.productId`, "cpqProductGone");
+    criteria(`${at}.criteria`, condition, known.line);
+  });
+  const positive = (path: string, value: number) => {
+    if (value <= 0 || Decimal.of(value).round(LINE_ITEM_DECIMALS) !== value)
+      add(path, "cpqQuantity");
+  };
+  const quantity = (path: string, value: ProductQuantity) => {
+    if (value.kind === "absolute") return positive(`${path}.value`, value.value);
+    positive(`${path}.multiplier`, value.multiplier);
+    if (own.has(null)) add(path, "cpqFormulaAny");
+  };
+  const named = (place: string, ids: readonly string[]) => {
+    const seen = new Set<string>();
+    ids.forEach((productId, index) => {
+      const path = `${place}.${index}.productId`;
+      if (seen.has(productId)) add(path, "cpqProductTwice");
+      seen.add(productId);
+      if (!known.product(productId)) add(path, "cpqProductGone");
+    });
+  };
+  for (const place of ["required", "suggested"] as const) {
+    named(
+      place,
+      rule[place].map(({ productId }) => productId),
+    );
+    rule[place].forEach((one, index) => {
+      quantity(`${place}.${index}.quantity`, one.quantity);
+    });
+  }
+  named("excluded", rule.excluded);
+  const brought = new Set([...rule.required, ...rule.suggested].map(({ productId }) => productId));
+  rule.excluded.forEach((productId, index) => {
+    if (own.has(productId) || brought.has(productId))
+      add(`excluded.${index}.productId`, "cpqContradiction");
+  });
+  if (rule.update?.Quantity != null) positive("update.Quantity", rule.update.Quantity);
+  const { min = null, max = null } = rule.limits ?? {};
+  if (min !== null) positive("limits.min", min);
+  if (max !== null) positive("limits.max", max);
+  if (min !== null && max !== null && min > max) add("limits.max", "cpqLimits");
+  const acts =
+    brought.size > 0 ||
+    rule.excluded.length > 0 ||
+    rule.update?.Quantity != null ||
+    Boolean(rule.update?.Description) ||
+    min !== null ||
+    max !== null;
+  if (!acts) add("actions", "cpqNoAction");
+  // A rule that is off is checked once somebody switches it on.
+  const circle = rule.active ? circleOf(rule, known) : null;
+  if (circle) problems.required = [circle];
+  return problems;
+}
+
 /** Each kind of rule: how it is read, what it is checked for and who may change it. */
 const KINDS = {
   price: { schema: priceRuleSchema, check: checkPriceRule, feature: "priceRules" },
+  product: { schema: productRuleSchema, check: checkProductRule, feature: "productRules" },
 } as const;
 type RuleOf<Kind extends CpqKind> = Extract<CpqRule, { kind: Kind }>;
+type InputOf<Kind extends CpqKind> = z.infer<(typeof KINDS)[Kind]["schema"]>;
+interface KindOf<Input> {
+  schema: z.ZodType<Input>;
+  check: (rule: Input, known: Known) => Problems;
+}
 
 /** Whether the profile lets this member do something with the rules of a kind. */
 export async function cpqPermitted(
@@ -232,19 +347,26 @@ export class CpqService<Kind extends CpqKind> {
     );
   }
 
-  private parse(store: FixtureStore, input: unknown) {
-    const { schema, check } = KINDS[this.kind];
-    const result = schema.safeParse(input);
-    if (!result.success) throw new ValidationError(schemaProblems(result.error.issues));
+  /** What a rule of this module may name, apart from the one with the id `own`. */
+  private known(store: FixtureStore, module: string, own: string | undefined): Known {
     const { metadata } = store.schema ?? fixtureSchemaCoordinator();
-    const fields = (module: string) =>
-      metadata.readEffectiveSync(this.context.orgId, module).fields;
+    const fields = (name: string) => metadata.readEffectiveSync(this.context.orgId, name).fields;
     const products = store.modules.get("Products")?.records;
-    const problems = check(result.data, {
-      document: byName(documentCriteriaFields(fields(result.data.module))),
+    return {
+      document: byName(documentCriteriaFields(fields(module))),
       line: byName(lineCriteriaFields(fields("Products"))),
       product: (id) => products?.has(id) === true,
-    });
+      productName: (id) => String(products?.get(id)?.fields.Product_Name ?? id),
+      productRules: () =>
+        activeRules(store.cpqRules, "product", module).filter(({ id }) => id !== own),
+    };
+  }
+
+  private parse(store: FixtureStore, input: unknown, own: string | undefined): InputOf<Kind> {
+    const { schema, check } = KINDS[this.kind] as unknown as KindOf<InputOf<Kind>>;
+    const result = schema.safeParse(input);
+    if (!result.success) throw new ValidationError(schemaProblems(result.error.issues));
+    const problems = check(result.data, this.known(store, result.data.module, own));
     if (Object.keys(problems).length) throw new ValidationError(problems);
     return result.data;
   }
@@ -280,7 +402,7 @@ export class CpqService<Kind extends CpqKind> {
     return this.unit(store, () => {
       const before = current && this.existing(store, current.id);
       if (before && before.revision !== current.revision) throw new ConflictError(text("cpqStale"));
-      const value = this.parse(store, input);
+      const value = this.parse(store, input, before?.id);
       const others = this.all(store).filter(({ id }) => id !== before?.id);
       if (others.some(({ name }) => foldCase(name) === foldCase(value.name)))
         throw new ValidationError({ name: [text("cpqNameTaken")] });
@@ -297,6 +419,9 @@ export class CpqService<Kind extends CpqKind> {
     return this.unit(store, () => {
       const rule = this.existing(store, id);
       if (rule.active === active) return rule;
+      const circle =
+        active && isProductRule(rule) && circleOf(rule, this.known(store, rule.module, id));
+      if (circle) throw new ValidationError({ required: [circle] });
       return this.put(store, { active }, rule);
     });
   }
@@ -353,7 +478,12 @@ export class CpqService<Kind extends CpqKind> {
   }
 }
 
+const isProductRule = (rule: CpqRule): rule is ProductRule => rule.kind === "product";
+
 /** Its popup asks for these once; the design of the rule depends on them. */
-function sameTarget(before: CpqRule, next: PriceRuleInput): boolean {
-  return before.kind !== "price" || (before.type === next.type && before.field === next.field);
+function sameTarget(before: CpqRule, next: PriceRuleInput | ProductRuleInput): boolean {
+  return (
+    before.kind !== "price" ||
+    ("type" in next && before.type === next.type && before.field === next.field)
+  );
 }
