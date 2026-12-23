@@ -116,6 +116,14 @@ export interface LayoutRuleDefinition extends RuleStamp {
   active: boolean;
 }
 
+/** Child options by parent value. Stable field IDs; values are stored values. */
+export interface FieldDependencyDefinition extends RuleStamp {
+  id: string;
+  parent: string;
+  child: string;
+  values: Readonly<Record<string, readonly string[]>>;
+}
+
 export interface CustomizationSnapshot {
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   baselineVersion: string;
@@ -129,6 +137,7 @@ export interface CustomizationSnapshot {
   conversionMapping?: ConversionMapping;
   validationRules?: readonly ValidationRuleDefinition[];
   layoutRules?: readonly LayoutRuleDefinition[];
+  fieldDependencies?: readonly FieldDependencyDefinition[];
 }
 
 export interface CustomizationPatch {
@@ -145,6 +154,7 @@ export interface CustomizationPatch {
   /** Replaces the whole list, like layouts. */
   validationRules?: readonly ValidationRuleDefinition[];
   layoutRules?: readonly LayoutRuleDefinition[];
+  fieldDependencies?: readonly FieldDependencyDefinition[];
 }
 
 export interface EffectiveModuleDefinition {
@@ -164,6 +174,7 @@ export interface EffectiveModuleDefinition {
   /** Inactive rules included; empty without any. */
   validationRules: readonly ValidationRuleDefinition[];
   layoutRules: readonly LayoutRuleDefinition[];
+  fieldDependencies: readonly FieldDependencyDefinition[];
   /** Engine intersection only. The authorization service must narrow this further. */
   capabilities: Readonly<Record<string, boolean>>;
 }

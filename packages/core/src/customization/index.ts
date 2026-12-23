@@ -16,6 +16,7 @@ export type {
   CustomizationRevision,
   CustomizationSnapshot,
   EffectiveModuleDefinition,
+  FieldDependencyDefinition,
   FieldProperties,
   FieldProperty,
   LayoutDefinition,

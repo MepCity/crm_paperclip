@@ -5,6 +5,7 @@ import type { Criteria, FieldDefinition, ListView } from "../records/contract";
 import { isCalculated } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { NOW_DEFAULT, TODAY_DEFAULT } from "../records/field-defaults";
+import { canDepend, parentChoices } from "../records/field-dependencies";
 import { validateCriteria } from "../records/fixture/query";
 import { validateInput } from "../records/fixture/validation";
 import { FORMULA_RETURN_TYPES, FormulaError } from "../records/formula";
@@ -23,6 +24,7 @@ import type {
   CustomizationField,
   CustomizationSnapshot,
   EffectiveModuleDefinition,
+  FieldDependencyDefinition,
   LayoutDefinition,
   ModuleBaseline,
   SavedViewDefinition,
@@ -248,6 +250,59 @@ function assertLayoutRules(
       }
     }
   }
+}
+
+/** Checks the mappings and leaves out options that no longer exist. */
+function resolvedDependencies(
+  dependencies: CustomizationSnapshot["fieldDependencies"] = [],
+  active: ReadonlyMap<string, CustomizationField>,
+  known: readonly CustomizationField[],
+  module: string,
+): readonly FieldDependencyDefinition[] {
+  unique(
+    dependencies.map((dependency) => dependency.id),
+    "dependency identity",
+  );
+  const parentOf = new Map<string, string>();
+  const resolved = dependencies.map((dependency) => {
+    const parent = active.get(dependency.parent);
+    const child = active.get(dependency.child);
+    const label = (id: string) => known.find((field) => field.id === id)?.label ?? id;
+    const names = { parent: label(dependency.parent), child: label(dependency.child) };
+    const retired = (id: string) => !active.has(id) && known.some((field) => field.id === id);
+    if (retired(dependency.parent) || retired(dependency.child))
+      throw refusal("customization", "Used by a dependency.", "usedByDependency", names);
+    if (
+      !parent ||
+      !child ||
+      parent === child ||
+      !canDepend(module, parent, "parent") ||
+      !canDepend(module, child, "child")
+    )
+      throw refusal("child", "Unusable fields.", "dependencyField");
+    if (parentOf.has(child.id))
+      throw refusal("child", "Already depends.", "dependencyTaken", names);
+    parentOf.set(child.id, parent.id);
+    const offered = new Set(child.picklist?.map((option) => option.storedValue));
+    const rows = new Set(parentChoices(parent).map((option) => option.storedValue));
+    return {
+      ...dependency,
+      values: Object.fromEntries(
+        Object.entries(dependency.values).flatMap(([value, mapped]) => {
+          const kept = mapped.filter((item) => offered.has(item));
+          return rows.has(value) && kept.length ? [[value, kept] as const] : [];
+        }),
+      ),
+    };
+  });
+  for (const start of parentOf.keys()) {
+    const seen = new Set<string>();
+    for (let id: string | undefined = start; id; id = parentOf.get(id)) {
+      if (seen.has(id)) throw refusal("child", "Circular.", "dependencyLoop");
+      seen.add(id);
+    }
+  }
+  return resolved;
 }
 
 function assertDefault(field: CustomizationField): void {
@@ -519,6 +574,12 @@ export function resolveEffectiveModule(
   }
   assertValidationRules(overlay.validationRules, active, allFields);
   assertLayoutRules(overlay.layoutRules, active, allFields, layouts[0]);
+  const fieldDependencies = resolvedDependencies(
+    overlay.fieldDependencies,
+    active,
+    allFields,
+    baseline.apiName,
+  );
   const capabilities = Object.fromEntries(
     Object.entries(baseline.capabilities).map(([key, enabled]) => [
       key,
@@ -539,6 +600,7 @@ export function resolveEffectiveModule(
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
     validationRules: overlay.validationRules ?? [],
     layoutRules: overlay.layoutRules ?? [],
+    fieldDependencies,
     capabilities,
   });
 }

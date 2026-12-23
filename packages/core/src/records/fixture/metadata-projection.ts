@@ -231,9 +231,9 @@ export function fixtureCustomizationPort(): InMemoryCustomizationAdapter {
 export function activeRules(
   effective: Pick<
     EffectiveModuleDefinition,
-    "fields" | "layouts" | "validationRules" | "layoutRules"
+    "fields" | "layouts" | "validationRules" | "layoutRules" | "fieldDependencies"
   >,
-): Pick<ModuleMetadata, "validationRules" | "layoutRules"> {
+): Pick<ModuleMetadata, "validationRules" | "layoutRules" | "fieldDependencies"> {
   const names = new Map(effective.fields.map((field) => [field.id, field.apiName]));
   const name = (id: string) => names.get(id) ?? id;
   const validationRules = effective.validationRules.flatMap((rule) =>
@@ -272,9 +272,15 @@ export function activeRules(
         ]
       : [],
   );
+  const fieldDependencies = effective.fieldDependencies.map(({ parent, child, values }) => ({
+    parent: name(parent),
+    child: name(child),
+    values,
+  }));
   return {
     ...(validationRules.length ? { validationRules } : {}),
     ...(layoutRules.length ? { layoutRules } : {}),
+    ...(fieldDependencies.length ? { fieldDependencies } : {}),
   };
 }
 

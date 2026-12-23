@@ -67,6 +67,17 @@ the server for every write.
 - A field that a rule uses cannot be deleted. A rule that names a field hidden from the reader is
   left out of the metadata that reader gets; the server still applies it.
 
+## Dependent fields
+
+A snapshot can say which options of a pick list follow the value of another one
+(`fieldDependencies`; commands `fieldDependency.save` and `fieldDependency.delete`).
+`records/field-dependencies.ts` is the only reader: forms ask it which options to offer and which
+values to empty, and `settleChoices` of the record service asks it on every write. A person's own
+choice that does not fit is refused; a value left behind by a change of its parent is emptied, down
+the whole chain. Automation and web forms are never refused: the value that does not fit is left
+out. An unmapped parent value offers everything, and a stored pair from before a mapping stays
+until one of the two fields changes. A child has one parent, and circles are refused.
+
 ## Layout rules
 
 A rule depends on one primary field. Each of its conditions shows fields, shows sections or makes

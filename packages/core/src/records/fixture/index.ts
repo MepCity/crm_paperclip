@@ -82,6 +82,7 @@ import {
 } from "../currencies";
 import type { ViewSharing } from "../custom-views";
 import { fieldDefaultValue } from "../field-defaults";
+import { settleDependencies } from "../field-dependencies";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
@@ -995,6 +996,51 @@ export function createFixtureRecordService(
     for (const { field, message } of broken)
       errors[field] = [...(errors[field] ?? []), ruleMessage(message)];
     throw new ValidationError(errors, ruleMessage(broken[0]?.message ?? ""), "rule");
+  };
+  /**
+   * Holds choices that follow another field to what that field allows, before the module's own
+   * rules read them. Automated work and web forms never stop here: a value that does not fit is
+   * left out, so that a visitor's request is not lost over it.
+   */
+  const settleChoices = (
+    module: string,
+    fields: Record<string, FieldValue>,
+    before: Readonly<Record<string, FieldValue>> | undefined,
+    input: RecordInput,
+  ) => {
+    const { fields: definitions, fieldDependencies } = bundleFor(module).metadata;
+    if (!fieldDependencies) return;
+    const strict = followsRules && !isWebformActor && options?.source !== "webform";
+    const { misfits, cleared } = settleDependencies(
+      fieldDependencies,
+      fields,
+      before,
+      strict ? input : {},
+    );
+    const field = (name: string) => definitions.find((item) => item.apiName === name);
+    if (misfits.length)
+      throw new ValidationError(
+        Object.fromEntries(
+          misfits.map(({ child }) => [
+            child,
+            [
+              errorText(
+                "dependentValue",
+                "This value is not available for the value of the field it depends on.",
+              ),
+            ],
+          ]),
+        ),
+      );
+    const missing = cleared.filter((name) => field(name)?.required && isEmptyValue(fields[name]));
+    if (strict && missing.length)
+      throw new ValidationError(
+        Object.fromEntries(
+          missing.map((name) => [name, [errorText("requiredField", "This field is required.")]]),
+        ),
+        undefined,
+        "mandatory",
+      );
   };
   const followsLayout =
     followsRules &&
@@ -2145,6 +2191,7 @@ export function createFixtureRecordService(
             Modified_Time: stamp,
           };
           settleCurrency(bundle, fields, record.fields);
+          settleChoices(module, fields, record.fields, input);
           bundle.applyRules?.(fields, input, copy(record.fields), hookContext);
           fields[bundle.displayNameField] = bundle.fullName(fields);
           assertRules(module, { id: record.id, fields }, record);
@@ -2211,6 +2258,7 @@ export function createFixtureRecordService(
     if (bundle.autoNumberField) assignAutoNumber(moduleState, bundle.autoNumberField, fields);
     assignAddedAutoNumbers(moduleState, bundle.added, fields, new Date(stamp), orgTimeZone);
     settleCurrency(bundle, fields, undefined);
+    settleChoices(module, fields, undefined, normalized);
     const context = copiedLines ? { ...hookContext, copiedLines } : hookContext;
     if (options !== undefined) {
       bundle.applyRules?.(fields, normalized, undefined, context, options);
@@ -2326,6 +2374,7 @@ export function createFixtureRecordService(
         };
         if (bundle.metadata.fields.some(isCommentList)) mergeComments(fields, group);
         settleCurrency(bundle, fields, master.fields);
+        settleChoices(module, fields, master.fields, normalized);
         bundle.applyRules?.(fields, normalized, copy(master.fields), hookContext);
         fields[bundle.displayNameField] = bundle.fullName(fields);
         const removed = new Set(ids);
@@ -2639,6 +2688,7 @@ export function createFixtureRecordService(
               Modified_Time: stamp,
             };
             settleCurrency(bundle, fields, existing.fields);
+            settleChoices(module, fields, existing.fields, normalized);
             bundle.applyRules?.(fields, normalized, copy(existing.fields), hookContext);
             fields[bundle.displayNameField] = bundle.fullName(fields);
             if (sameValue(fields, existing.fields)) record = existing;
@@ -3683,6 +3733,7 @@ export function createFixtureRecordService(
             Modified_Time: options?.sourceTimes?.modifiedTime ?? clock().toISOString(),
           };
           settleCurrency(bundle, fields, record.fields);
+          settleChoices(module, fields, record.fields, normalized);
           if (options !== undefined) {
             bundle.applyRules?.(fields, normalized, copy(record.fields), hookContext, options);
           } else {

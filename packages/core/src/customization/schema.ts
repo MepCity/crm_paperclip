@@ -192,6 +192,13 @@ export const layoutRuleSchema = z.strictObject({
   active: z.boolean(),
   ...ruleStamp,
 });
+export const fieldDependencySchema = z.strictObject({
+  id,
+  parent: id,
+  child: id,
+  values: z.record(id, z.array(id)),
+  ...ruleStamp,
+});
 export const baselineSchema = z.strictObject({
   apiName: id,
   version: id,
@@ -252,6 +259,7 @@ export const patchSchema = z.strictObject({
   conversionMapping: conversionMappingSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
   layoutRules: z.array(layoutRuleSchema).optional(),
+  fieldDependencies: z.array(fieldDependencySchema).optional(),
 });
 export const snapshotSchema = z.strictObject({
   moduleProperties: z
@@ -271,6 +279,7 @@ export const snapshotSchema = z.strictObject({
   conversionMapping: conversionMappingSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
   layoutRules: z.array(layoutRuleSchema).optional(),
+  fieldDependencies: z.array(fieldDependencySchema).optional(),
 });
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
