@@ -498,11 +498,12 @@ it("forecasts by territory: rows, what managers and members see, and the end of 
     fieldErrors: { hierarchy: [expect.any(String)] },
   });
   const [world, north, south] = [randomUUID(), randomUUID(), randomUUID()];
+  let ordinal = 0;
   const store = (kind: string, key: string, data: unknown) =>
     withOrg(admin, (tx) =>
       tx.execute(sql`INSERT INTO record_store_entries
           (organization_id, kind, module, entry_key, data, created_revision, created_ordinal)
-        VALUES (${admin.orgId}, ${kind}, '', ${key}, ${JSON.stringify(data)}::jsonb, 1, 1)
+        VALUES (${admin.orgId}, ${kind}, '', ${key}, ${JSON.stringify(data)}::jsonb, 1, ${++ordinal})
         ON CONFLICT (organization_id, kind, module, entry_key) DO UPDATE SET data = excluded.data`),
     );
   await withOrg(admin, (tx) =>

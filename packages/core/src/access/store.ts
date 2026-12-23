@@ -82,7 +82,8 @@ export async function loadTerritories(
         WHERE t.organization_id = ${orgId} AND t.kind = 'territory' AND EXISTS (
           SELECT 1 FROM record_store_entries s
           WHERE s.organization_id = ${orgId} AND s.kind = 'territory_settings'
-            AND s.entry_key = 'settings' AND s.data->'active' = 'true'::jsonb)`,
+            AND s.entry_key = 'settings' AND s.data->'active' = 'true'::jsonb)
+        ORDER BY t.created_revision, t.created_ordinal, t.entry_key`,
   );
   return (result as unknown as { rows: Record<string, unknown>[] }).rows.map((row) => ({
     id: String(row.id),
