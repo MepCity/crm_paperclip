@@ -111,10 +111,13 @@ export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
   });
+  // One read of the members per request, however many timelines it opens.
+  let members: ReturnType<typeof userNameMap> | undefined;
   return {
     async list(module, recordId, query) {
       const page = await history.list(module, recordId, query);
-      const names = await userNameMap(ctx);
+      members ??= userNameMap(ctx);
+      const names = await members;
       return { ...page, events: page.events.map((event) => withUserNames(event, names)) };
     },
   };

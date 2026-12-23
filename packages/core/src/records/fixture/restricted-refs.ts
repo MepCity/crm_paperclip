@@ -10,7 +10,9 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /** Fields that can hold a reference. Everything else is opaque data and is left alone. */
 export function referenceFieldNames(fields: readonly FieldDefinition[]): ReadonlySet<string> {
-  return new Set(
+  const known = referenceNames.get(fields);
+  if (known) return known;
+  const names = new Set(
     fields
       .filter(
         (field) =>
@@ -21,7 +23,11 @@ export function referenceFieldNames(fields: readonly FieldDefinition[]): Readonl
       )
       .map((field) => field.apiName),
   );
+  referenceNames.set(fields, names);
+  return names;
 }
+/** Asked for every record of a list; a changed definition is a new list of fields. */
+const referenceNames = new WeakMap<readonly FieldDefinition[], ReadonlySet<string>>();
 
 /** Participant entries (meetings) name a Lead or Contact without the lookup shape. */
 const PARTICIPANT_MODULE: Readonly<Record<string, string>> = { lead: "Leads", contact: "Contacts" };
@@ -94,15 +100,16 @@ export function maskRestrictedRefs(
     });
     return changed ? Object.fromEntries(entries) : value;
   };
-  let changed = false;
-  const fields = Object.fromEntries(
-    Object.entries(record.fields).map(([name, value]) => {
-      const next = names.has(name) ? mask(value, name) : value;
-      changed ||= next !== value;
-      return [name, next] as const;
-    }),
-  ) as RecordData["fields"];
-  return changed ? { ...record, fields } : record;
+  let fields: Record<string, FieldValue> | undefined;
+  for (const name of names) {
+    if (!Object.hasOwn(record.fields, name)) continue;
+    const value = record.fields[name] as FieldValue;
+    const next = mask(value, name) as FieldValue;
+    if (next === value) continue;
+    fields ??= { ...record.fields };
+    fields[name] = next;
+  }
+  return fields ? { ...record, fields } : record;
 }
 
 /**

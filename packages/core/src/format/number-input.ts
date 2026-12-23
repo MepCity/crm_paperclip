@@ -18,9 +18,15 @@ export type ParsedNumber =
   /** `precision`: a readable number with more decimals than the field keeps. */
   | { kind: "invalid"; reason: "malformed" | "precision" };
 
+const samples = new Map<FormatOptions["locale"], Intl.NumberFormatPart[]>();
+
 /** The separators typed numbers use: the organization's, else the locale's. */
 export function numberSeparators(options: SeparatorOptions): NumberSeparators {
-  const parts = new Intl.NumberFormat(options.locale).formatToParts(1234567.5);
+  let parts = samples.get(options.locale);
+  if (!parts) {
+    parts = new Intl.NumberFormat(options.locale).formatToParts(1234567.5);
+    samples.set(options.locale, parts);
+  }
   const pick = (type: string, fallback: string) =>
     parts.find((part) => part.type === type)?.value ?? fallback;
   const decimal = options.decimalSeparator ?? pick("decimal", ".");
@@ -93,6 +99,11 @@ export function parseNumberInput(
   return { kind: "number", value: value === 0 ? 0 : sign && sign !== "+" ? -value : value };
 }
 
+const PLAIN_NUMBER = new Intl.NumberFormat("en-US", {
+  useGrouping: false,
+  maximumFractionDigits: 20,
+});
+
 /**
  * The text an input shows for a stored number: the organization's decimal sign, no grouping and
  * no rounding, so `parseNumberInput` always gives the same number back.
@@ -102,10 +113,7 @@ export function formatNumberInput(
   options: SeparatorOptions,
 ): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "";
-  const plain = new Intl.NumberFormat("en-US", {
-    useGrouping: false,
-    maximumFractionDigits: 20,
-  }).format(value);
+  const plain = PLAIN_NUMBER.format(value);
   const text = plain.replace(".", numberSeparators(options).decimal);
   return text;
 }

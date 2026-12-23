@@ -717,6 +717,8 @@ export function listSearchMatcher(
 }
 
 function compareDecimal(left: string, right: string): number {
+  // Whole numbers of the same length sort as text, which is much cheaper on a long list.
+  if (left.length === right.length) return left < right ? -1 : left > right ? 1 : 0;
   const a = BigInt(left);
   const b = BigInt(right);
   return a < b ? -1 : a > b ? 1 : 0;
