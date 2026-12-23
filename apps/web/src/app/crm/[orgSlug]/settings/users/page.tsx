@@ -1,6 +1,7 @@
 import { listMembers } from "@crm/core";
 import {
   getAccessSnapshot,
+  getGrantableAccess,
   listGroups,
   listMemberAccess,
   listProfiles,
@@ -39,6 +40,7 @@ export default async function UsersSettingsPage({
         listRoles(org),
         listMemberAccess(org),
         listGroups(org),
+        getGrantableAccess(org),
       ]).catch(() => null)
     : null;
   const orgFormat = await loadUserFormat(org);
@@ -56,6 +58,10 @@ export default async function UsersSettingsPage({
         roles: accessData[1].map(({ id, name }) => ({ id, name })),
       }
     : undefined;
+
+  const grantable = accessData?.[4] ?? undefined;
+  const offered = <T extends { id: string }>(items: T[], ids: string[] | undefined) =>
+    ids ? items.filter(({ id }) => ids.includes(id)) : items;
 
   return (
     <>
@@ -76,6 +82,7 @@ export default async function UsersSettingsPage({
             ? {
                 orgSlug,
                 ...choices,
+                grantable,
                 byUser: Object.fromEntries(
                   accessData[2].map((m) => [
                     m.userId,
@@ -94,7 +101,13 @@ export default async function UsersSettingsPage({
           timeZone: orgFormat.timeZone,
         }}
         inviteAction={canManage ? createInvitationAction.bind(null, orgSlug) : undefined}
-        inviteOptions={choices}
+        inviteOptions={
+          choices && {
+            profiles: offered(choices.profiles, grantable?.profileIds),
+            roles: offered(choices.roles, grantable?.roleIds),
+            mayGrantAdmin: !grantable,
+          }
+        }
         onChangeRole={changeMemberRoleAction.bind(null, orgSlug)}
         onRemove={removeMemberAction.bind(null, orgSlug)}
         onResetPassword={createPasswordResetLinkAction.bind(null, orgSlug)}

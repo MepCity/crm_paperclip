@@ -124,6 +124,9 @@ export function UsersScreen({
   const checkable = visible.filter((u) => u.userId !== ownerId);
   const allChecked = checkable.length > 0 && checkable.every((u) => checked.has(u.userId));
 
+  const mayChange = (userId: string) =>
+    canManage && (access?.grantable?.userIds.includes(userId) ?? true);
+
   const nameOf = (list: readonly { id: string; name: string }[], id: string | undefined) =>
     list.find((item) => item.id === id)?.name ?? "";
 
@@ -281,7 +284,7 @@ export function UsersScreen({
             key={selected.userId}
             user={selected}
             isOwner={selected.userId === ownerId}
-            canManage={canManage}
+            canManage={mayChange(selected.userId)}
             access={access}
             groups={groupsByUser[selected.userId] ?? []}
             localization={localization}
@@ -291,7 +294,9 @@ export function UsersScreen({
             onRemove={onRemove}
             onResetPassword={
               // One's own password and the owner's are never reset from here.
-              canManage && selected.userId !== currentUserId && selected.userId !== ownerId
+              mayChange(selected.userId) &&
+              selected.userId !== currentUserId &&
+              selected.userId !== ownerId
                 ? onResetPassword
                 : undefined
             }
@@ -426,6 +431,7 @@ function UserDetail({
               role={user.role}
               onChangeRole={onChangeRole}
               report={report}
+              mayGrantAdmin={!access?.grantable}
             />
           </div>
           {access ? (

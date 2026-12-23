@@ -1,5 +1,6 @@
 "use client";
 
+import type { GrantableAccess } from "@crm/core/access";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -12,7 +13,18 @@ export type MemberAccessInfo = {
   profiles: readonly { id: string; name: string }[];
   roles: readonly { id: string; name: string }[];
   byUser: Readonly<Record<string, { profileId: string; roleId: string; isOwner: boolean }>>;
+  /** What a viewer who is no administrator may hand out and whom they may change. */
+  grantable?: GrantableAccess;
 };
+
+/** The choices of a picker: what may be handed out, and what the person has now. */
+function choices<T extends { id: string }>(
+  items: readonly T[],
+  allowed: readonly string[] | undefined,
+  current: string | undefined,
+): readonly T[] {
+  return allowed ? items.filter(({ id }) => id === current || allowed.includes(id)) : items;
+}
 
 /** Profile and access-role pickers of one member (ADR 0017 §9); admin only. */
 export function MemberAccessPickers({
@@ -58,7 +70,7 @@ export function MemberAccessPickers({
         <Select
           label={t("access.members.profileOf", { name })}
           hideLabel
-          items={access.profiles}
+          items={choices(access.profiles, access.grantable?.profileIds, current?.profileId)}
           selectedKey={profileId || null}
           isDisabled={locked}
           onSelectionChange={(key) => {
@@ -78,7 +90,7 @@ export function MemberAccessPickers({
         <Select
           label={t("access.members.accessRoleOf", { name })}
           hideLabel
-          items={access.roles}
+          items={choices(access.roles, access.grantable?.roleIds, current?.roleId)}
           selectedKey={roleId || null}
           isDisabled={locked}
           onSelectionChange={(key) => {
