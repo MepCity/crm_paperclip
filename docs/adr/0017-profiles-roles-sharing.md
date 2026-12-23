@@ -63,7 +63,7 @@ type ProfilePermissions = {
   exportModules: ModuleApiName[];       // Export
   email: { send: ModuleApiName[]; mass: ModuleApiName[]; delete: ModuleApiName[] };
   tools: {                               // each a module list unless noted
-    massUpdate; massDelete; changeOwner; massTransfer; convert; share; printView; findAndMerge;
+    massUpdate; massDelete; changeOwner; massTransfer; convert; share; printView; findAndMerge; lock;
     manageViews: boolean; tags: boolean; recordTimeline: boolean; onlyListSubordinates: boolean;
   };
   admin: {                               // administrator-level permissions

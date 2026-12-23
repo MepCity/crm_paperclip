@@ -192,6 +192,22 @@ Interim until per-record failure behavior is documented (ADR 0004 §5).
 ValidationError has an optional internal reason (`invalid`, `mandatory`, `limit`)
 to distinguish error wire codes without inspecting translated message text.
 
+### Record locking
+
+`service.locking` (`locking.ts`, `fixture/locking.ts`) keeps one configuration per module and
+organization: locking by hand, up to five rules with criteria, the profiles a lock does not bind,
+the actions it forbids and the fields it leaves open. The configuration and why each record is
+locked are stored as the record-store kinds `locking` and `lock`; `Locked__s` on the record is only
+the flag that lists and views read.
+
+- Every write goes through one check, so a form, a list, an import, a merge, a conversion or the
+  API meets the same lock. Automation is not bound by locks.
+- Rules are looked at when a record is written, never by a clock. A rule's lock ends when the
+  record no longer meets it, or with the rule; a lock set by hand is ended by the person who set
+  it or an administrator.
+- A lock from before a module was configured stays strict: it allows no change at all, and only an
+  administrator ends it.
+
 ## Adapter verification
 
 Import `describeRecordServiceContract` from `@crm/core/records/contract-suite` in a
