@@ -87,6 +87,7 @@ import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
+import { RecordKiosks } from "@/modules/kiosks/offered-kiosks";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import type {
   HeaderConfirmRequest,
@@ -582,6 +583,9 @@ export function RecordDetailScreen({
               status={blueprint}
               onMoved={() => setStatusOverride(undefined)}
             />
+          ) : null}
+          {orgSlug ? (
+            <RecordKiosks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} />
           ) : null}
           {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
           {statusField && StatusSection ? (

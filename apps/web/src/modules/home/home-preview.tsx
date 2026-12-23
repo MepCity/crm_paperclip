@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { HomeKiosks } from "@/modules/kiosks/offered-kiosks";
 import {
   type ActivityRow,
   type ActivityType,
@@ -280,6 +281,7 @@ export function HomeContent({
   return (
     <div className="min-h-full bg-surface" data-testid="home-canvas">
       <HomeOnboarding orgSlug={orgSlug} userName={userName} />
+      <HomeKiosks orgSlug={orgSlug} />
     </div>
   );
 }
