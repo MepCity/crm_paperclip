@@ -15,6 +15,11 @@ export const MOTIVATOR_LIMITS = {
   participants: 100,
   gameTeams: 15,
   rounds: 60,
+  channels: 20,
+  slides: 20,
+  /** How long one slide of a channel stays, in seconds. */
+  shortest: 5,
+  longest: 600,
 } as const;
 export const BADGES = ["star", "rocket", "medal", "trophy", "target", "flame"] as const;
 export type Badge = (typeof BADGES)[number];
@@ -75,6 +80,31 @@ export interface GameInput {
 export interface Game extends GameInput {
   id: string;
   endedOn: string | null;
+}
+/** Whether a slide of this kind needs a period of its own. */
+export const byPeriod = (kind: SlideKind): boolean => kind === "kpi" || kind === "leaderboard";
+/** What a slide of a channel shows, taken from its source each time the numbers are read. */
+export const SLIDE_KINDS = ["kpi", "leaderboard", "target", "game"] as const;
+export type SlideKind = (typeof SLIDE_KINDS)[number];
+export interface SlideInput {
+  kind: SlideKind;
+  /** The KPI of a number or a leaderboard, the target or the game. */
+  id: string;
+  /** The period of a number or a leaderboard; targets and games have their own. */
+  unit: TargetUnit | null;
+  seconds: number;
+}
+export interface ChannelInput {
+  name: string;
+  slides: SlideInput[];
+  /** Every member of the organization may open it, not only `viewers`. */
+  everyone: boolean;
+  viewers: string[];
+}
+export interface Channel extends ChannelInput {
+  id: string;
+  /** Who saved it last: the channel shares no number this person may not see. */
+  sharedBy: string;
 }
 export type GameState = "upcoming" | "running" | "completed";
 
@@ -141,6 +171,29 @@ export const gameInputSchema = z.strictObject({
         .max(MOTIVATOR_LIMITS.rounds, "rounds"),
     })
     .nullable(),
+});
+
+export const channelInputSchema = z.strictObject({
+  name,
+  slides: z
+    .array(
+      z
+        .strictObject({
+          kind: z.enum(SLIDE_KINDS),
+          id: z.uuid("required"),
+          unit: z.enum(TARGET_UNITS).nullable(),
+          seconds: z
+            .number("seconds")
+            .int("seconds")
+            .min(MOTIVATOR_LIMITS.shortest, "seconds")
+            .max(MOTIVATOR_LIMITS.longest, "seconds"),
+        })
+        .refine(({ kind, unit }) => (unit !== null) === byPeriod(kind), "required"),
+    )
+    .min(1, "required")
+    .max(MOTIVATOR_LIMITS.slides, "limit"),
+  everyone: z.boolean(),
+  viewers: ids(MOTIVATOR_LIMITS.participants),
 });
 
 const utc = (value: string) => new Date(`${value}T00:00:00Z`);

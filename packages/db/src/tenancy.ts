@@ -341,6 +341,7 @@ export const motivatorTableContracts: readonly TableContract[] = [
   "motivator_teams",
   "motivator_games",
   "motivator_results",
+  "motivator_channels",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */

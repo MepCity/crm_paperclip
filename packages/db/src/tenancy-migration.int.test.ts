@@ -116,6 +116,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0224_record_store_commits.sql",
       "0230_transfer_history.sql",
       "0260_compliance_health.sql",
+      "0261_motivator_channels.sql",
     ]);
     expect(await runMigrations(url)).toEqual({ applied: [], skipped: first.applied });
     const client = new pg.Client({ connectionString: url });
