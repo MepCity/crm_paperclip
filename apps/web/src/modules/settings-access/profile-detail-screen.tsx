@@ -154,6 +154,7 @@ const FEATURE_KEYS: Record<keyof Perms["features"], MessageKey> = {
   journeys: "access.permissions.features.journeys",
   appointments: "access.permissions.features.appointments",
   forecasts: "access.permissions.features.forecasts",
+  priceRules: "access.permissions.features.priceRules",
 };
 
 const ACTION_KEYS: Record<string, MessageKey> = {

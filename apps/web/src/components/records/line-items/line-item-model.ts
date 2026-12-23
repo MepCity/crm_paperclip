@@ -1,4 +1,5 @@
 import { type FormatOptions, formatNumberInput, parseNumberInput } from "@crm/core/format";
+import type { LinePriceRule } from "@crm/core/records/cpq";
 import {
   computeLineItemTotals,
   type DocumentTotals,
@@ -30,6 +31,21 @@ export interface LineRow {
   rates?: TaxRates;
   /** The price book the list price comes from; typing a price removes it. */
   priceBook?: { module: string; id: string; name?: string } | null;
+  /** The price rule that set the price or the discount, as the service last said. */
+  rule?: LinePriceRule | null;
+  /** The product and quantity the row is stored with; such a row keeps what is typed into it. */
+  stored?: { product: string; quantity: number };
+}
+
+/** A rule decides over every line until it is stored; after that a person may (ADR 0026 §3). */
+export function ruleLocks(row: LineRow, field: LinePriceRule["field"], format: FormatOptions) {
+  if (!row.rule || row.rule.typed || row.rule.field !== field) return false;
+  const { stored } = row;
+  return !(
+    stored &&
+    stored.product === row.product?.id &&
+    stored.quantity === parseNumber(row.quantity, format)
+  );
 }
 
 export interface HeaderState {
@@ -109,7 +125,49 @@ export function rowsFromValue(value: unknown, format: FormatOptions): LineRow[] 
       taxes: taxes.map((tax) => tax.name),
       rates: ratesOf(taxes),
       priceBook: (entry.Price_Book_Name as LineRow["priceBook"]) ?? null,
+      rule: (entry.Price_Rule as LineRow["rule"]) ?? null,
+      stored: storedLine(entry),
     } satisfies LineRow;
+  });
+}
+
+const storedLine = (entry: Json): LineRow["stored"] => {
+  const product = (entry.Product_Name as LineRow["product"])?.id;
+  return typeof entry.id === "string" && product && typeof entry.Quantity === "number"
+    ? { product, quantity: entry.Quantity }
+    : undefined;
+};
+
+/**
+ * The rows with what the service would store: prices and discounts that a rule sets, and what is
+ * left of them where no rule does so any more. `sent` are the rows the answer is about; a row that
+ * changed since waits for the next one.
+ */
+export function withRulePrices(
+  rows: readonly LineRow[],
+  sent: readonly LineRow[],
+  lines: readonly LineItemTotals[],
+  format: FormatOptions,
+): LineRow[] {
+  const answers = new Map(sent.map((row, index) => [row.key, { row, line: lines[index] }]));
+  return rows.map((row) => {
+    const { row: asked, line } = answers.get(row.key) ?? {};
+    if (asked !== row || !line) return row;
+    const rule = line.Price_Rule ?? null;
+    if (!rule && !row.rule) return row;
+    const percent = line.Discount_Percentage;
+    return {
+      ...row,
+      rule,
+      listPrice: numberText(line.List_Price, format),
+      priceBook: line.Price_Book_Name,
+      ...((rule ?? row.rule)?.field === "Discount"
+        ? {
+            discountMode: percent === null ? ("amount" as const) : ("percent" as const),
+            discountValue: optionalText(percent ?? line.Discount, format),
+          }
+        : {}),
+    };
   });
 }
 
@@ -163,6 +221,7 @@ export function rowsToValue(
       }),
       Price_Book_Name: row.priceBook ?? null,
     };
+    if (row.rule) entry.Price_Rule = row.rule;
     if (row.id) entry.id = row.id;
     const discount = parseNumber(row.discountValue, format) ?? 0;
     if (row.discountMode === "percent") {

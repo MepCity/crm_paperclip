@@ -27,6 +27,7 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
   review_processes: "review_processes",
   journeys: "journeys",
   scoring_rules: "scoring_rules",
+  price_rules: "price_rules",
   assignment_thresholds: "assignment_thresholds",
 };
 

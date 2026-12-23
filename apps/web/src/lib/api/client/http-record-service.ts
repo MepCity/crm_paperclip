@@ -5,6 +5,7 @@ import type {
   DeduplicateResult,
   DuplicateGroup,
   GroupSummary,
+  LinesPreview,
   ListQuery,
   ListResult,
   ListView,
@@ -401,6 +402,13 @@ export function createHttpRecordService({
         recordId: productId,
       });
       return (await request(path, { method: operations.priceBooks.method })) as ProductPriceBooks;
+    },
+    async previewLines(module, { id, cloneFrom, input }) {
+      const metadata = await loadModuleMetadata(module);
+      return (await request(operationPath(operations.previewLines, { module }), {
+        method: operations.previewLines.method,
+        body: { id, clone_from: cloneFrom, data: encodeInput(input, metadata) },
+      })) as LinesPreview;
     },
     async bookingSettings() {
       const result = await request(operationPath(operations.bookingSettings), {

@@ -369,6 +369,28 @@ export const operations = {
       return ok(await records.priceBooksOf(recordIdOf(input)));
     },
   },
+  previewLines: {
+    method: "POST",
+    path: "/crm/v2.2/{module}/actions/preview_lines",
+    async run({ records }, input) {
+      const module = moduleOf(input);
+      if (!records.previewLines)
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+      const body = object(await bodyOf(input), "data");
+      const named = (key: "id" | "clone_from") => {
+        const value = body[key];
+        if (value !== undefined && typeof value !== "string") invalid(key);
+        return value as string | undefined;
+      };
+      return ok(
+        await records.previewLines(module, {
+          id: named("id"),
+          cloneFrom: named("clone_from"),
+          input: decodeInput(body.data, await records.getModule(module)),
+        }),
+      );
+    },
+  },
   bookingSettings: {
     method: "GET",
     path: "/crm/v2.2/settings/booking",

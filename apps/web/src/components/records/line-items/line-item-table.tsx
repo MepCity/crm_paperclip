@@ -7,6 +7,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { currencySymbol } from "@/lib/records/record-format";
 import { formatMoney } from "./money";
+import { LineRuleName } from "./rule-name";
 import "./line-items.css";
 
 export interface LineItemTableProps {
@@ -101,9 +102,15 @@ export function LineItemTable({
                 </td>
                 <td className="line-items__num">{formatNumberInput(num(item.Quantity), format)}</td>
                 {/* Money shows the currency's two decimals, as in lists and print; the stored price keeps its precision. */}
-                <td className="line-items__num">{formatMoney(num(item.List_Price), format)}</td>
+                <td className="line-items__num">
+                  {formatMoney(num(item.List_Price), format)}
+                  <LineRuleName item={item} field="List_Price" />
+                </td>
                 <td className="line-items__num">{formatMoney(num(item.Total), format)}</td>
-                <td className="line-items__num">{formatMoney(num(item.Discount), format)}</td>
+                <td className="line-items__num">
+                  {formatMoney(num(item.Discount), format)}
+                  <LineRuleName item={item} field="Discount" />
+                </td>
                 <td className="line-items__num">{formatMoney(num(item.Tax), format)}</td>
                 <td className="line-items__num">{formatMoney(num(item.Net_Total), format)}</td>
               </tr>

@@ -45,6 +45,7 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "GET /crm/v2.2/{module}/{recordId}/price_books": {
     allOf: [record("view"), { module: "Price_Books", action: "view" }],
   },
+  "POST /crm/v2.2/{module}/actions/preview_lines": { anyOf: [record("create"), record("edit")] },
   "POST /crm/v2.2/{module}/actions/deduplicate": tool("findAndMerge", "edit"),
   "GET /crm/v2.2/org/currencies": { memberOnly: "Currency list is read by every record form." },
   "GET /crm/v2.2/settings/booking": {

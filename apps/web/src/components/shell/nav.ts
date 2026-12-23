@@ -88,6 +88,7 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
   if (!permissions) return true;
   if (id === "cadences") return permissions.features.cadences?.view ?? false;
   if (id === "commandcenter") return permissions.features.journeys?.view ?? false;
+  if (id === "price-rules") return permissions.features.priceRules?.view ?? false;
   if (id === "translations") return permissions.profile.kind === "administrator";
   const adminKey = settingsAdminKey[id];
   return !adminKey || permissions.admin[adminKey];

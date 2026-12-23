@@ -1100,6 +1100,18 @@ function LoadedRecordForm({
             disabled={saving || locked}
             errors={errors}
             onChange={changeMany}
+            document={{
+              id: editing?.id,
+              cloneFrom: intent === "clone" ? sourceRecord?.id : undefined,
+              input: () => ({
+                ...formPayload(
+                  fields.filter((one) => one !== subformField && !isHidden(one.apiName)),
+                  values,
+                  editing ? baseline : undefined,
+                ),
+                ...pickLineItemExtras(values),
+              }),
+            }}
           />
         </div>
       );

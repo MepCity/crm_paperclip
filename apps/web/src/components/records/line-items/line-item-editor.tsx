@@ -21,12 +21,14 @@ import {
   MAX_LINE_ITEMS,
   numberText,
   parseNumber,
+  ruleLocks,
 } from "./line-item-model";
 import "./line-items.css";
 import { formatMoney } from "./money";
 import { DiscountPopup, TaxPopup } from "./popups";
 import { PriceBookPicker } from "./price-book-picker";
 import { ProductPicker } from "./product-picker";
+import { RuleName } from "./rule-name";
 import type { TaxesState } from "./use-taxes";
 
 export interface LineItemEditorProps {
@@ -119,6 +121,10 @@ export function LineItemEditor({
     if (moved) next.splice(target, 0, moved);
     onRowsChange(next);
   }
+  const ruleNote = (row: LineRow, field: "List_Price" | "Discount") =>
+    row.rule && ruleLocks(row, field, format)
+      ? t("cpq.price.locked", { name: row.rule.name })
+      : undefined;
   const headerDiscountError = errors.Discount ?? errors.Discount_Percentage;
   const rowError = (index: number, field: string) => errors[`[${index}].${field}`];
   const rowLabel = (key: MessageKey, index: number) =>
@@ -260,6 +266,7 @@ export function LineItemEditor({
                               : [],
                         rates: undefined,
                         priceBook: null,
+                        rule: null,
                       });
                     }}
                   />
@@ -309,12 +316,14 @@ export function LineItemEditor({
                     aria-label={rowLabel("records.print.listPrice", index)}
                     aria-invalid={Boolean(rowError(index, "List_Price")) || undefined}
                     disabled={disabled}
+                    readOnly={ruleLocks(row, "List_Price", format)}
+                    title={ruleNote(row, "List_Price")}
                     value={row.listPrice}
                     onChange={(event) =>
                       patch(index, { listPrice: event.target.value, priceBook: null })
                     }
                   />
-                  {row.product && mayUseBooks ? (
+                  {row.product && mayUseBooks && !ruleLocks(row, "List_Price", format) ? (
                     <PriceBookPicker
                       label={rowLabel("commerce.priceBooks.choose", index)}
                       quantity={parseNumber(row.quantity, format) || 1}
@@ -328,6 +337,7 @@ export function LineItemEditor({
                       }
                     />
                   ) : null}
+                  {row.rule?.field === "List_Price" && <RuleName rule={row.rule} />}
                   {row.priceBook ? (
                     <p className="line-items__menu-note">{row.priceBook.name}</p>
                   ) : null}
@@ -351,11 +361,12 @@ export function LineItemEditor({
                     mode={row.discountMode}
                     value={row.discountValue}
                     amount={computed?.Discount ?? null}
-                    disabled={disabled}
+                    disabled={disabled || ruleLocks(row, "Discount", format)}
                     onChange={(next) =>
                       patch(index, { discountMode: next.mode, discountValue: next.value })
                     }
                   />
+                  {row.rule?.field === "Discount" && <RuleName rule={row.rule} />}
                   {(rowError(index, "Discount") || rowError(index, "Discount_Percentage")) && (
                     <p className="line-items__error" role="alert">
                       {rowError(index, "Discount") ?? rowError(index, "Discount_Percentage")}

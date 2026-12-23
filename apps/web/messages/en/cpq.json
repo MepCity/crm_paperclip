@@ -1,0 +1,142 @@
+{
+  "back": "Back to the list",
+  "cancel": "Cancel",
+  "next": "Next",
+  "save": "Save",
+  "close": "Close",
+  "done": "Done",
+  "none": "None",
+  "name": "Name",
+  "module": "Module",
+  "layout": "Layout",
+  "standardLayout": "Standard",
+  "subform": "Subform",
+  "lookup": "Lookup Field",
+  "productLookup": "Product Name - Products",
+  "description": "Description",
+  "status": "Status",
+  "actions": "Actions",
+  "modules": "Modules",
+  "layouts": "Layouts",
+  "allModules": "Modules - All",
+  "allStatus": "Status - All",
+  "active": "Active",
+  "inactive": "Inactive",
+  "filterModule": "Filter by module",
+  "filterStatus": "Filter by status",
+  "noMatch": "No rule matches.",
+  "edit": "Edit",
+  "clone": "Clone",
+  "delete": "Delete",
+  "editOf": "Edit {name}",
+  "cloneOf": "Clone {name}",
+  "deleteOf": "Delete {name}",
+  "activate": "{name}: active",
+  "moveUp": "Move {name} up",
+  "moveDown": "Move {name} down",
+  "order": "Order",
+  "deleteTitle": "Delete rule",
+  "deleteText": "The rule \"{name}\" is deleted for good. Saved documents keep their prices and products.",
+  "error": "The change could not be saved. Try again.",
+  "saved": "Saved.",
+  "productGone": "Deleted product",
+  "products": "Products",
+  "specificProducts": "Specific Products",
+  "anyProduct": "Any Product",
+  "chooseProducts": "Choose Products",
+  "chosen": "Selected {count} / {most}",
+  "tooMany": "Choose at most {most} products.",
+  "removeProduct": "Remove {name}",
+  "condition": "Set additional condition",
+  "conditionOf": "Additional condition: {name}",
+  "criteria": "Criteria",
+  "criteriaAll": "The rule is applied to all {module}.",
+  "criteriaSome": "The rule is applied when these conditions are met.",
+  "setCriteria": "Set criteria",
+  "removeCriteria": "Remove criteria",
+  "summary": "Rule",
+  "lineLabel": "Line: {field}",
+  "productLabel": "Product: {field}",
+  "line": {
+    "Quantity": "Quantity",
+    "List_Price": "List Price",
+    "Discount": "Discount",
+    "Description": "Description"
+  },
+  "price": {
+    "title": "Price Rules",
+    "intro": "Define conditional pricing for your products. For each line the first rule in this order that fits is used.",
+    "create": "Create Price Rule",
+    "edit": "Edit Price Rule",
+    "column": "Price Rule",
+    "empty": "No price rules found.",
+    "type": "Type",
+    "field": "Field",
+    "unit": "Unit",
+    "chooseField": "Select Field",
+    "volumeField": "Select the field to calculate the volume",
+    "quantity": "Quantity",
+    "types": {
+      "direct": "Direct",
+      "volume": "Volume"
+    },
+    "typeHints": {
+      "direct": "One price for every quantity.",
+      "volume": "The price depends on the quantity."
+    },
+    "fields": {
+      "List_Price": "List Price",
+      "Discount": "Discount"
+    },
+    "set": {
+      "List_Price": "Set List Price",
+      "Discount": "Set Discount"
+    },
+    "setHint": {
+      "List_Price": "Set a list price for the products you chose.",
+      "Discount": "Set a discount for the products you chose."
+    },
+    "base": "Calculate the value as",
+    "bases": {
+      "rate": "Rate",
+      "absolute": "Absolute"
+    },
+    "baseHints": {
+      "List_Price": {
+        "rate": "Percent of the unit price of the product.",
+        "absolute": "The price of one unit."
+      },
+      "Discount": {
+        "rate": "Percent off the line.",
+        "absolute": "Amount off for one unit."
+      }
+    },
+    "method": "Type of calculation",
+    "methods": {
+      "flat": "Flat",
+      "slab": "Slab"
+    },
+    "methodHints": {
+      "flat": "The range that holds the quantity prices all units.",
+      "slab": "Every range prices only its own units. Units outside the ranges cost the unit price."
+    },
+    "value": {
+      "List_Price": "List price",
+      "Discount": "Discount"
+    },
+    "valueOf": "{name}: value",
+    "ranges": "Quantity range",
+    "from": "From (≥)",
+    "to": "To (≤)",
+    "rangeCell": "{field}, range {n}",
+    "addRange": "Add range",
+    "removeRange": "Remove range {n}",
+    "choose": "Choose",
+    "by": "Price rule: {name}",
+    "typed": "Price rule: {name} (changed by hand)",
+    "locked": "Set by the price rule {name}. It can be changed after saving."
+  },
+  "search": "Search by rule name",
+  "incomplete": "Fill in every value marked with * to save.",
+  "readOnly": "Your profile lets you see this rule but not change it."
+}

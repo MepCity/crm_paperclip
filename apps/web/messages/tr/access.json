@@ -254,7 +254,8 @@
       "cadences": "Cadence’ler",
       "journeys": "Journey’ler",
       "appointments": "Randevular",
-      "forecasts": "Öngörüler"
+      "forecasts": "Öngörüler",
+      "priceRules": "Fiyat Kuralları"
     },
     "actions": {
       "view": "Görüntüle",
@@ -417,7 +418,8 @@
       "approval_processes": "Onay Süreçleri",
       "review_processes": "İnceleme Süreçleri",
       "journeys": "Yolculuklar",
-      "recycle_bin": "Geri Dönüşüm Kutusu"
+      "recycle_bin": "Geri Dönüşüm Kutusu",
+      "price_rules": "Fiyat Kuralları"
     }
   },
   "loginHistory": {

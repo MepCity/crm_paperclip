@@ -7,6 +7,7 @@ import blueprintsEn from "../../messages/en/blueprints.json" with { type: "json"
 import chatEn from "../../messages/en/chat.json" with { type: "json" };
 import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
+import cpqEn from "../../messages/en/cpq.json" with { type: "json" };
 import criteriaEn from "../../messages/en/criteria.json" with { type: "json" };
 import crmEn from "../../messages/en/crm.json" with { type: "json" };
 import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json" };
@@ -35,6 +36,7 @@ import blueprintsTr from "../../messages/tr/blueprints.json" with { type: "json"
 import chatTr from "../../messages/tr/chat.json" with { type: "json" };
 import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
+import cpqTr from "../../messages/tr/cpq.json" with { type: "json" };
 import criteriaTr from "../../messages/tr/criteria.json" with { type: "json" };
 import crmTr from "../../messages/tr/crm.json" with { type: "json" };
 import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json" };
@@ -86,6 +88,7 @@ export const english = {
   recordTools: recordToolsEn,
   scoring: scoringEn,
   thresholds: thresholdsEn,
+  cpq: cpqEn,
 };
 export const turkish = {
   common: commonTr,
@@ -116,6 +119,7 @@ export const turkish = {
   recordTools: recordToolsTr,
   scoring: scoringTr,
   thresholds: thresholdsTr,
+  cpq: cpqTr,
 };
 export type Messages = typeof english;
 type Paths<T> = {

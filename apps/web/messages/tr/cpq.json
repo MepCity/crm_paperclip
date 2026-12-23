@@ -1,0 +1,142 @@
+{
+  "back": "Listeye dön",
+  "cancel": "İptal",
+  "next": "Sonraki",
+  "save": "Kaydet",
+  "close": "Kapat",
+  "done": "Bitti",
+  "none": "Hiçbiri",
+  "name": "Ad",
+  "module": "Modül",
+  "layout": "Düzen",
+  "standardLayout": "Standart",
+  "subform": "Alt Form",
+  "lookup": "Arama Alanı",
+  "productLookup": "Ürün Adı - Ürünler",
+  "description": "Açıklama",
+  "status": "Durum",
+  "actions": "İşlemler",
+  "modules": "Modüller",
+  "layouts": "Düzenler",
+  "allModules": "Modüller - Tümü",
+  "allStatus": "Durum - Tümü",
+  "active": "Etkin",
+  "inactive": "Etkin değil",
+  "filterModule": "Modüle göre süz",
+  "filterStatus": "Duruma göre süz",
+  "noMatch": "Eşleşen kural yok.",
+  "edit": "Düzenle",
+  "clone": "Kopyala",
+  "delete": "Sil",
+  "editOf": "{name}: düzenle",
+  "cloneOf": "{name}: kopyala",
+  "deleteOf": "{name}: sil",
+  "activate": "{name}: etkin",
+  "moveUp": "{name}: yukarı taşı",
+  "moveDown": "{name}: aşağı taşı",
+  "order": "Sıra",
+  "deleteTitle": "Kuralı sil",
+  "deleteText": "\"{name}\" kuralı kalıcı olarak silinir. Kaydedilmiş belgeler fiyatlarını ve ürünlerini korur.",
+  "error": "Değişiklik kaydedilemedi. Yeniden deneyin.",
+  "saved": "Kaydedildi.",
+  "productGone": "Silinmiş ürün",
+  "products": "Ürünler",
+  "specificProducts": "Belirli Ürünler",
+  "anyProduct": "Herhangi bir Ürün",
+  "chooseProducts": "Ürün Seç",
+  "chosen": "Seçili {count} / {most}",
+  "tooMany": "En fazla {most} ürün seçin.",
+  "removeProduct": "{name}: çıkar",
+  "condition": "Ek koşul ayarla",
+  "conditionOf": "Ek koşul: {name}",
+  "criteria": "Ölçüt",
+  "criteriaAll": "Kural, tüm kayıtlara uygulanır: {module}.",
+  "criteriaSome": "Kural, bu koşullar sağlandığında uygulanır.",
+  "setCriteria": "Ölçüt ayarla",
+  "removeCriteria": "Ölçütü kaldır",
+  "summary": "Kural",
+  "lineLabel": "Satır: {field}",
+  "productLabel": "Ürün: {field}",
+  "line": {
+    "Quantity": "Miktar",
+    "List_Price": "Liste Fiyatı",
+    "Discount": "İndirim",
+    "Description": "Açıklama"
+  },
+  "price": {
+    "title": "Fiyat Kuralları",
+    "intro": "Ürünleriniz için koşullu fiyatlandırma tanımlayın. Her satırda, bu sıradaki ilk uygun kural kullanılır.",
+    "create": "Fiyat Kuralı Oluştur",
+    "edit": "Fiyat Kuralını Düzenle",
+    "column": "Fiyat Kuralı",
+    "empty": "Fiyat kuralı bulunamadı.",
+    "type": "Tür",
+    "field": "Alan",
+    "unit": "Birim",
+    "chooseField": "Alan Seç",
+    "volumeField": "Hacmi hesaplamak için alan seçin",
+    "quantity": "Miktar",
+    "types": {
+      "direct": "Direkt",
+      "volume": "Birim"
+    },
+    "typeHints": {
+      "direct": "Her miktar için tek fiyat.",
+      "volume": "Fiyat miktara göre değişir."
+    },
+    "fields": {
+      "List_Price": "Liste Fiyatı",
+      "Discount": "İndirim"
+    },
+    "set": {
+      "List_Price": "Liste Fiyatını Ayarla",
+      "Discount": "İndirimi Ayarla"
+    },
+    "setHint": {
+      "List_Price": "Seçtiğiniz ürünler için bir liste fiyatı ayarlayın.",
+      "Discount": "Seçtiğiniz ürünler için bir indirim ayarlayın."
+    },
+    "base": "Şuradaki değeri hesapla",
+    "bases": {
+      "rate": "Oran",
+      "absolute": "Mutlak"
+    },
+    "baseHints": {
+      "List_Price": {
+        "rate": "Ürünün birim fiyatının yüzdesi.",
+        "absolute": "Bir birimin fiyatı."
+      },
+      "Discount": {
+        "rate": "Satırdan düşülecek yüzde.",
+        "absolute": "Birim başına düşülecek tutar."
+      }
+    },
+    "method": "Hesaplama türü",
+    "methods": {
+      "flat": "Düz",
+      "slab": "Fark"
+    },
+    "methodHints": {
+      "flat": "Miktarın düştüğü aralık tüm birimleri fiyatlar.",
+      "slab": "Her aralık yalnızca kendi birimlerini fiyatlar. Aralık dışındaki birimler birim fiyattan hesaplanır."
+    },
+    "value": {
+      "List_Price": "Liste fiyatı",
+      "Discount": "İndirim"
+    },
+    "valueOf": "{name}: değer",
+    "ranges": "Miktar aralığı",
+    "from": "Başlangıç (≥)",
+    "to": "Bitiş (≤)",
+    "rangeCell": "{field}, {n}. aralık",
+    "addRange": "Aralık ekle",
+    "removeRange": "{n}. aralığı kaldır",
+    "choose": "Seçin",
+    "by": "Fiyat kuralı: {name}",
+    "typed": "Fiyat kuralı: {name} (elle değiştirildi)",
+    "locked": "{name} fiyat kuralı belirledi. Kaydettikten sonra değiştirilebilir."
+  },
+  "search": "Kural adına göre ara",
+  "incomplete": "Kaydetmek için * ile işaretli her değeri doldurun.",
+  "readOnly": "Profiliniz bu kuralı görmenize izin veriyor, değiştirmenize izin vermiyor."
+}
