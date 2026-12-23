@@ -15,6 +15,7 @@ import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import {
   HOME_QUEUE_VIEW,
   MAX_QUEUES,
+  readableQueueView,
   type WorkQueue,
   type WorkQueueView,
 } from "@crm/core/work-queues";
@@ -22,6 +23,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getRecordService } from "@/lib/records";
 import { getModuleScreens } from "@/modules/registry";
 import { loadMadeQueue } from "@/modules/workqueue/made-queues";
+import { isSuggestedAdded, suggestedAsQueue, suggestedQueues } from "@/modules/workqueue/suggested";
 import {
   createQueueView,
   loadQueueLayout,
@@ -257,6 +259,105 @@ describe("work queues", () => {
     await expect(make(member, ONLY_ME, [], " ")).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it("keeps the queues made before the other bases existed", async () => {
+    const view = await make(member);
+    const [old] = view.queues;
+    expect(old).not.toHaveProperty("owner");
+    const all = await load(org.ctx, old as WorkQueue);
+    const mine = await load(org.ctx, { ...(old as WorkQueue), owner: "me" });
+    if ("problem" in all || "problem" in mine) throw new Error("Queue not opened");
+    // Without a choice a queue shows everybody's records, as it always did.
+    expect(all.count).toBeGreaterThan(mine.count);
+  });
+
+  it("bases a queue on a date field or on criteria and shows the records of the chosen owner", async () => {
+    const date = { field: "Created_Time", comparator: "in_last", count: 1, unit: "hours" } as const;
+    const criteria = { field: "Company", comparator: "equal", value: "Queue Co" } as const;
+    const based = (change: Partial<WorkQueue>) => {
+      const { viewId: _, ...rest } = queue(change);
+      return rest;
+    };
+    const mine = based({ criteria, owner: "me" });
+    const recent = based({ date, owner: { userId: limited.userId } });
+    const everybodys = based({ criteria });
+    const reps = based({ criteria, owner: { userId: limited.userId } });
+    const view = await make(org.ctx, EVERYONE, [mine, everybodys, reps, recent]);
+    const names = async (ctx: OrgContext, item: WorkQueue) => {
+      const loaded = await load(ctx, item);
+      return "problem" in loaded
+        ? loaded.problem
+        : loaded.result.records.map((record) => record.fields.Last_Name).sort();
+    };
+    expect(await names(org.ctx, mine)).toEqual(["Boss"]);
+    expect(await names(org.ctx, everybodys)).toEqual(["Boss", "Mine"]);
+    expect(await names(org.ctx, reps)).toEqual(["Mine"]);
+    expect(await names(org.ctx, recent)).toEqual(["Mine"]);
+    // Everybody gets their own records, and never those they may not open.
+    expect(await names(limited, mine)).toEqual(["Mine"]);
+    expect(await names(limited, everybodys)).toEqual(["Mine"]);
+    expect(await queueViewCounts(org.ctx, view.id)).toEqual({
+      [mine.id]: 1,
+      [everybodys.id]: 2,
+      [reps.id]: 1,
+      [recent.id]: 1,
+    });
+    expect(await queueViewCounts(limited, view.id)).toEqual({
+      [mine.id]: 1,
+      [everybodys.id]: 1,
+      [reps.id]: 1,
+      [recent.id]: 1,
+    });
+    expect(await queueViewCounts(closed, view.id)).toEqual({
+      [mine.id]: null,
+      [everybodys.id]: null,
+      [reps.id]: null,
+      [recent.id]: null,
+    });
+  });
+
+  it("does not tell a reader what a queue filters by a field hidden from them", async () => {
+    const { viewId: _, ...item } = queue({
+      criteria: { field: "Email", comparator: "contains", value: "boss@" },
+    });
+    const view = await make(org.ctx, EVERYONE, [item]);
+    expect(await load(org.ctx, item)).toMatchObject({ count: 1 });
+    expect(await load(limited, item)).toEqual({ id: item.id, problem: "field" });
+    expect(await queueViewCounts(limited, view.id)).toEqual({ [item.id]: null });
+    const sent = readableQueueView((await seen(limited, view)) as WorkQueueView);
+    expect(sent.queues).toEqual([{ id: item.id, name: item.name, module: "Leads" }]);
+    // Nor can they make such a queue.
+    await expect(make(limited, ONLY_ME, [{ ...item, id: randomUUID() }])).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+  });
+
+  it("refuses a queue without one clear basis", async () => {
+    const date = { field: "Created_Time", comparator: "in_last", count: 1, unit: "days" };
+    const { viewId: _, ...bare } = queue();
+    for (const wrong of [
+      bare,
+      { ...queue(), date },
+      { ...bare, date: { ...date, field: "Nothing" } },
+      { ...bare, date: { ...date, field: "Company" } },
+      { ...bare, date: { ...date, count: 0 } },
+      { ...bare, criteria: { groupOperator: "and", group: [] } },
+      { ...bare, criteria: { field: "Company", comparator: "less_than", value: "a" } },
+      { ...queue(), owner: { userId: "nobody" } },
+    ])
+      await expect(
+        make(member, ONLY_ME, [wrong as WorkQueue]),
+        JSON.stringify(wrong),
+      ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("adds and opens every suggested queue", async () => {
+    const queues = suggestedQueues.map((suggested) => suggestedAsQueue(suggested, suggested.id));
+    const view = await make(member, ONLY_ME, queues);
+    for (const item of queues) expect(await load(member, item), item.name).toHaveProperty("count");
+    const stored = (await seen(member, view))?.queues ?? [];
+    expect(suggestedQueues.every((suggested) => isSuggestedAdded(suggested, stored))).toBe(true);
+  });
+
   it("does not overwrite a change made meanwhile", async () => {
     const view = await make(member);
     await save(member, view, { name: "First" });
@@ -276,6 +377,13 @@ describe("work queues", () => {
     expect(mine.views[0]?.id).toBe(view.id);
     expect(mine.preferences).toMatchObject({ currentView: view.id, currentQueue: item.id });
     expect(await queueViewCounts(member, view.id)).toEqual({});
+    expect(mine.preferences.layout).toBe("category");
+    await setQueuePreferences(member, { layout: "list" });
+    expect((await loadQueueLayout(member)).preferences).toEqual({
+      ...mine.preferences,
+      layout: "list",
+    });
+    expect((await loadQueueLayout(other)).preferences.layout).toBe("category");
     expect((await loadQueueLayout(other)).preferences.hiddenQueues).toEqual([]);
     expect(await queueViewCounts(other, view.id)).toEqual({ [item.id]: 0 });
     await expect(setQueuePreferences(member, { userId: other.userId })).rejects.toBeInstanceOf(

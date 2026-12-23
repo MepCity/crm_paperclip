@@ -1,5 +1,5 @@
 import type { WorkQueueView } from "@crm/core/work-queues/types";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -101,7 +101,7 @@ function mount(
           layout={{
             view: team,
             views: [home, team],
-            preferences: { hiddenViews: [], hiddenQueues: [] },
+            preferences: { hiddenViews: [], hiddenQueues: [], layout: "category" },
             ...layout,
           }}
           {...props}
@@ -171,13 +171,20 @@ it("says why a queue or a queue view cannot be opened", () => {
   const second = mount({}, { made: { id: A.id, problem: "module" } });
   expect(screen.getByRole("alert")).toBeTruthy();
   second.unmount();
+  const third = mount({}, { made: { id: A.id, problem: "field" } });
+  expect(screen.getByRole("alert").textContent).toContain("field");
+  third.unmount();
   mount({ view: home, missing: "view" }, { queue: "tasks", made: undefined });
   expect(screen.getByText(/^The queue view was deleted/)).toBeTruthy();
 });
 
 it("moves, hides and deletes queues in one save", async () => {
   mount({
-    preferences: { hiddenViews: [], hiddenQueues: ["home/leads", "team/queue-c"] },
+    preferences: {
+      hiddenViews: [],
+      hiddenQueues: ["home/leads", "team/queue-c"],
+      layout: "category",
+    },
   });
   expect(within(rail()).queryByRole("button", { name: /^Late suppliers/ })).toBeNull();
   await userEvent.click(within(rail()).getByRole("button", { name: "Customize queue" }));
@@ -217,14 +224,21 @@ it("lets the reader of a shared queue view hide queues, not change them", async 
   expect(written()[0]?.path).toBe("/crm/v2.2/work_queues/preferences");
 });
 
-it("adds a queue named like its list view and opens it", async () => {
+function mountWithService() {
   const service = {
     listViewSummaries: async () => [
       { id: "all-vendors", name: "All Vendors", systemDefined: true },
       { id: "mine", name: "Slow payers", systemDefined: false },
     ],
-    getModule: async () => ({ apiName: "Vendors", fields: [] }),
-    listUsers: async () => [],
+    getModule: async () => ({
+      apiName: "Vendors",
+      fields: [
+        taskField("Vendor_Name", { label: "Vendor Name" }),
+        taskField("Created_Time", { label: "Created Time", dataType: "datetime" }),
+        taskField("Birthday", { label: "Birthday", dataType: "date" }),
+      ],
+    }),
+    listUsers: async () => [{ userId: "boss", name: "The Boss" }],
   } as unknown as ComponentProps<typeof ApiProvider>["service"];
   render(
     <ApiProvider orgSlug="test" {...(service ? { service } : {})}>
@@ -238,28 +252,174 @@ it("adds a queue named like its list view and opens it", async () => {
         layout={{
           view: team,
           views: [home, team],
-          preferences: { hiddenViews: [], hiddenQueues: [] },
+          preferences: { hiddenViews: [], hiddenQueues: [], layout: "category" },
         }}
       />
     </ApiProvider>,
   );
+}
+const added = () => {
+  const { body } = written()[0] as { body: WorkQueueView };
+  return body.queues.slice(3);
+};
+
+it("adds a queue named like its list view and opens it", async () => {
+  mountWithService();
   await userEvent.click(within(rail()).getByRole("button", { name: "Add Vendors queue" }));
-  const dialog = screen.getByRole("dialog", { name: "New queue" });
+  const dialog = screen.getByRole("dialog", { name: "Create New Queue" });
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   expect(within(dialog).getByRole("alert")).toBeTruthy();
   await within(dialog).findByRole("option", { name: "Slow payers" });
-  await userEvent.selectOptions(within(dialog).getByLabelText("List view"), "mine");
+  await userEvent.selectOptions(
+    within(dialog).getByRole("combobox", { name: "Custom View" }),
+    "mine",
+  );
   expect(within(dialog).getByLabelText<HTMLInputElement>(/Queue name/).value).toBe("Slow payers");
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  const { body } = written()[0] as { body: WorkQueueView };
-  const added = body.queues.at(-1);
-  expect(body.queues).toHaveLength(4);
-  expect(added).toMatchObject({ name: "Slow payers", module: "Vendors", viewId: "mine" });
+  const [queue, ...rest] = added();
+  expect(rest).toEqual([]);
+  expect(queue).toEqual({
+    id: expect.any(String),
+    name: "Slow payers",
+    module: "Vendors",
+    viewId: "mine",
+    owner: "me",
+  });
   expect(replace).toHaveBeenCalledWith(
-    `/crm/test/workqueue?view=team&queue=${added && "id" in added ? added.id : ""}`,
+    `/crm/test/workqueue?view=team&queue=${queue && "id" in queue ? queue.id : ""}`,
     { scroll: false },
   );
+});
+
+it("adds a queue about a date field for the records of one user", async () => {
+  mountWithService();
+  await userEvent.click(within(rail()).getByRole("button", { name: "Add Vendors queue" }));
+  const dialog = screen.getByRole("dialog", { name: "Create New Queue" });
+  const choose = (name: string, value: string) =>
+    userEvent.selectOptions(within(dialog).getByRole("combobox", { name }), value);
+  await userEvent.click(within(dialog).getByRole("radio", { name: "Date Field" }));
+  await within(dialog).findByRole("option", { name: "Birthday" });
+  await choose("Date Field", "Created_Time");
+  await choose("Unit", "hours");
+  // A date has no hours.
+  await choose("Date Field", "Birthday");
+  expect(within(dialog).queryByRole("option", { name: "Hours" })).toBeNull();
+  await choose("Condition", "due_in");
+  await userEvent.clear(within(dialog).getByRole("textbox", { name: "Number" }));
+  await userEvent.type(within(dialog).getByRole("textbox", { name: /Queue name/ }), "Birthdays");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(within(dialog).getByRole("alert").textContent).toContain("999");
+  await userEvent.type(within(dialog).getByRole("textbox", { name: "Number" }), "14");
+  await userEvent.click(within(dialog).getByRole("radio", { name: "Selected User" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(within(dialog).getByRole("alert").textContent).toBe("Choose a user.");
+  await choose("Selected User", "boss");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(added()).toEqual([
+    {
+      id: expect.any(String),
+      name: "Birthdays",
+      module: "Vendors",
+      date: { field: "Birthday", comparator: "due_in", count: 14, unit: "days" },
+      owner: { userId: "boss" },
+    },
+  ]);
+});
+
+it("adds a queue with its own criteria for everybody's records", async () => {
+  mountWithService();
+  await userEvent.click(within(rail()).getByRole("button", { name: "Add Vendors queue" }));
+  const dialog = screen.getByRole("dialog", { name: "Create New Queue" });
+  await userEvent.click(within(dialog).getByRole("radio", { name: "Criteria" }));
+  await userEvent.type(within(dialog).getByRole("textbox", { name: /Queue name/ }), "Named");
+  await userEvent.click(within(dialog).getByRole("radio", { name: "All Users" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(within(dialog).getByRole("alert").textContent).toContain("condition");
+  await userEvent.click(within(dialog).getByRole("button", { name: /Add/ }));
+  await userEvent.selectOptions(
+    within(dialog).getByRole("combobox", { name: /Field/ }),
+    "Vendor_Name",
+  );
+  await userEvent.selectOptions(
+    within(dialog).getByRole("combobox", { name: /Operator/ }),
+    "is_not_empty",
+  );
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(added()).toEqual([
+    {
+      id: expect.any(String),
+      name: "Named",
+      module: "Vendors",
+      criteria: { field: "Vendor_Name", comparator: "is_not_empty", value: null },
+    },
+  ]);
+});
+
+it("offers suggested queues, each one once", async () => {
+  mount({
+    view: {
+      ...team,
+      queues: [
+        {
+          id: "queue-d",
+          name: "Tasks",
+          owner: "me",
+          viewId: "my-open-tasks",
+          module: "Tasks",
+        },
+      ],
+    },
+  });
+  await userEvent.click(within(rail()).getByRole("button", { name: "Add queue" }));
+  await userEvent.click(screen.getByRole("button", { name: "Suggested Queues" }));
+  const dialog = screen.getByRole("dialog", { name: "Suggested Queues" });
+  expect(within(dialog).getByText("Total Queues 8")).toBeTruthy();
+  const add = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Add to Queue" });
+  expect(add.disabled).toBe(true);
+  expect(
+    within(dialog).getByRole<HTMLInputElement>("checkbox", { name: "My Tasks" }).disabled,
+  ).toBe(true);
+  await userEvent.click(within(dialog).getByRole("checkbox", { name: "Deals closing next week" }));
+  await userEvent.click(within(dialog).getByRole("checkbox", { name: "My Scheduled Calls" }));
+  await userEvent.click(add);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const { body } = written()[0] as { body: WorkQueueView };
+  expect(body.queues.slice(1)).toMatchObject([
+    { name: "Deals closing next week", module: "Deals", owner: "me" },
+    { name: "My Scheduled Calls", module: "Calls", viewId: "my-scheduled-calls", owner: "me" },
+  ]);
+});
+
+it("shows the queues as one list once the reader chose so", async () => {
+  const first = mount();
+  await userEvent.click(within(rail()).getByRole("button", { name: "Customize queue" }));
+  const dialog = screen.getByRole("dialog");
+  const saveButton = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Save" });
+  expect(saveButton.disabled).toBe(true);
+  // A group is dragged as a whole.
+  const groups = within(dialog).getAllByRole("region");
+  const dataTransfer = {};
+  fireEvent.dragStart(groups[1] as HTMLElement, { dataTransfer });
+  fireEvent.dragOver(groups[0] as HTMLElement, { dataTransfer });
+  fireEvent.drop(groups[0] as HTMLElement, { dataTransfer });
+  expect(saveButton.disabled).toBe(false);
+  await userEvent.click(within(dialog).getByRole("radio", { name: "List" }));
+  // In the list a queue passes those of other modules.
+  await userEvent.click(within(dialog).getByRole("button", { name: "Move Price lists down" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Move Price lists down" }));
+  await userEvent.click(saveButton);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(written()).toMatchObject([
+    { path: "/crm/v2.2/work_queues/team", body: { queues: [A, C, B] } },
+    { path: "/crm/v2.2/work_queues/preferences", body: { hiddenQueues: [], layout: "list" } },
+  ]);
+  first.unmount();
+  mount({ preferences: { hiddenViews: [], hiddenQueues: [], layout: "list" } });
+  expect(within(rail()).queryAllByRole("heading", { level: 3 })).toEqual([]);
+  expect(within(rail()).getByRole("button", { name: /^Price lists/ })).toBeTruthy();
 });
 
 it("makes, hides and deletes queue views", async () => {

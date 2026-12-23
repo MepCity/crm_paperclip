@@ -278,7 +278,20 @@ export type CriteriaToken =
       count: number;
       unit: CriteriaUnit;
     }
-  | { token: "PERIOD"; name: CriteriaPeriod };
+  | { token: "PERIOD"; name: CriteriaPeriod }
+  | RollingWindow;
+
+/**
+ * The time just before or after the moment of the query: "in the last 3 hours", "due in 2 weeks".
+ * A date-time field compares instants, a date field whole days with today among them. Only the
+ * server builds it, for the date queues of the work queue; the wire has no form for it.
+ */
+export type RollingWindow = {
+  token: "WITHIN";
+  direction: "last" | "next";
+  count: number;
+  unit: "hours" | "days" | "weeks";
+};
 
 export type CriteriaValue = FieldValue | readonly FieldValue[] | CriteriaToken;
 

@@ -57,7 +57,7 @@ All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]
 | `v9/[module]/[recordId]/timelines` GET | timeline / history | S | `getRecordHistoryService` (`apps/web/src/lib/records.ts:25`) |
 | `v9/settings/custom_views` GET, POST; `[viewId]` GET, PATCH, DELETE | list/create/update/delete shared views | S (create/patch/delete are **not** admin-checked server-side) | `records.getView…` |
 | `v9/settings/kanban_views` GET, POST; `[viewId]` GET, PUT | kanban views | S | `records.*Kanban*` |
-| `v2.2/work_queues` POST; `[viewId]` PUT, DELETE; `[viewId]/counts` GET; `preferences` PUT | own and shared work queue views, their counts, personal choices | S + owner or administrator to change, `manageViews` to share; private views of others answer 404 | `apps/web/src/server/work-queues.ts`; rows and counts go through the viewer's own `records.list`/`count`, after the module's `view` permission |
+| `v2.2/work_queues` POST; `[viewId]` PUT, DELETE; `[viewId]/counts` GET; `preferences` PUT | own and shared work queue views, their counts, personal choices; a queue is based on a list view, a date field or criteria and is checked against the rights of its maker, then read with those of the reader, who never receives the conditions of a queue they cannot change | S + owner or administrator to change, `manageViews` to share; private views of others answer 404 | `apps/web/src/server/work-queues.ts`; rows and counts go through the viewer's own `records.list`/`count`, after the module's `view` permission |
 
 ### 2.3 Tags and recycle bin — 8 handlers
 `tagsBinRoute` builds `createFixtureRecordService(ctx)` per call (`apps/web/src/server/tags-bin/route.ts:31`). All S only.

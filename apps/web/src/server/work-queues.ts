@@ -2,9 +2,11 @@ import { listMembers, type OrgContext } from "@crm/core";
 import { getAccessSnapshot, isCatalogueModule, listRoleNames } from "@crm/core/access";
 import { errorText, isAppError, ValidationError } from "@crm/core/errors";
 import type { ViewSharing } from "@crm/core/records";
+import { criteriaFit } from "@crm/core/records/criteria-fit";
 import {
   createWorkQueues,
   HOME_QUEUE_VIEW,
+  queueFilters,
   queueKey,
   type WorkQueue,
   type WorkQueuePreferences,
@@ -48,23 +50,36 @@ const store = createWorkQueues({
         ],
       });
   },
-  async checkQueue(ctx, { module, viewId }) {
-    const opens =
-      (await queueModuleGate(ctx))(module) &&
-      (await getRecordService(ctx)
-        .getView(module, viewId)
-        .then(
-          () => true,
-          (error: unknown) => {
-            if (isAppError(error)) return false;
-            throw error;
-          },
-        ));
-    if (!opens)
+  async checkQueue(ctx, queue) {
+    const { module, viewId, owner } = queue;
+    const service = getRecordService(ctx);
+    const opened = async <T>(read: Promise<T>) =>
+      read.catch((error: unknown) => {
+        if (isAppError(error)) return undefined;
+        throw error;
+      });
+    const metadata = (await queueModuleGate(ctx))(module)
+      ? await opened(service.getModule(module))
+      : undefined;
+    if (!metadata || (viewId && !(await opened(service.getView(module, viewId)))))
       throw new ValidationError({
         queues: [
           errorText("queueViewUnknown", "Choose a module and a list view that you can open."),
         ],
+      });
+    const filters = queueFilters(queue);
+    if (filters && !criteriaFit(filters, metadata.fields))
+      throw new ValidationError({
+        queues: [
+          errorText("queueFieldUnknown", "Choose fields and values that the module offers you."),
+        ],
+      });
+    if (
+      typeof owner === "object" &&
+      !(await listMembers(ctx)).some((member) => member.userId === owner.userId)
+    )
+      throw new ValidationError({
+        queues: [errorText("queueOwnerUnknown", "Choose a user of this organization.")],
       });
   },
 });
@@ -88,6 +103,7 @@ async function narrowerQueues(ctx: OrgContext, view: WorkQueueView): Promise<str
   const service = getRecordService(ctx);
   const names = await Promise.all(
     view.queues.filter(isMadeQueue).map(async ({ module, viewId, name }) => {
+      if (!viewId) return [];
       try {
         const { details } = await service.getView(module, viewId);
         return !details || covers(details.sharing, view.sharing, details.createdBy) ? [] : [name];
