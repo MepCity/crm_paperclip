@@ -71,6 +71,8 @@ the search and the pickers. Status and order are changed on the module list.
   database constraints. Made modules are absent there, and in scoring rules and assignment
   thresholds, which name their modules in code.
 
+> Note, 2026-12-23: teamspaces exist now (ADR 0036). Team modules are still not offered.
+
 ## Rejected
 
 - *A name taken from the label* (`Projects`): readable addresses, but whether `Projects` is a module

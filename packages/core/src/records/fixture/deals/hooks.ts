@@ -1,4 +1,6 @@
 import type { FixtureModuleHooks } from "../hooks";
+import { pointsAt, rowsByParent } from "../rollups";
+import { VersionedMap } from "../versioned-map";
 import { calendarDays, historyRow } from "./history";
 import { applyDealRules, withSalesDurations } from "./rules";
 
@@ -31,17 +33,14 @@ export const dealsHooks: FixtureModuleHooks = {
   afterWrite(record, previous, ctx) {
     if (previous?.fields.Stage === record.fields.Stage) return;
     const history = ctx.moduleStore("DealHistory");
-    const prior = [...history.records.values()]
-      .filter((row) => {
-        const reference = row.fields.Potential_Name;
-        return (
-          typeof reference === "object" &&
-          reference !== null &&
-          "id" in reference &&
-          reference.id === record.id
-        );
-      })
-      .at(-1);
+    const last =
+      history.records instanceof VersionedMap
+        ? rowsByParent(history.records, "Potential_Name", "Deals").get(record.id)?.at(-1)
+        : [...history.records.values()]
+            .filter((row) => pointsAt(row.fields.Potential_Name, "Deals", record.id))
+            .at(-1);
+    // Read from the store again: only what it hands out may be changed here.
+    const prior = last && history.records.get(last.id);
     if (prior)
       prior.fields = {
         ...prior.fields,

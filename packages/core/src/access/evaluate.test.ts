@@ -143,6 +143,9 @@ describe("field access", () => {
     { module: "Leads", field: "Phone", access: "read_only" as const },
     { module: "Leads", field: "Email", access: "hidden" as const },
     { module: "Leads", field: "Created_By", access: "hidden" as const },
+    // Without them a total would add amounts of different currencies one to one.
+    { module: "Leads", field: "Currency", access: "hidden" as const },
+    { module: "Leads", field: "Exchange_Rate", access: "hidden" as const },
   ];
   it("defaults to read_write, honours rows, never hides system fields, fixes Administrator", () => {
     const s = snap("u-rep", { fieldRows: rows });
@@ -150,6 +153,8 @@ describe("field access", () => {
     expect(fieldAccess(s, "Leads", "Phone")).toBe("read_only");
     expect(fieldAccess(s, "Leads", "Email")).toBe("hidden");
     expect(fieldAccess(s, "Leads", "Created_By")).toBe("read_only");
+    expect(fieldAccess(s, "Leads", "Currency")).toBe("read_only");
+    expect(fieldAccess(s, "Leads", "Exchange_Rate")).toBe("read_only");
     expect(fieldAccess(s, "Contacts", "Email")).toBe("read_write");
     const admin = snap("u-ceo", { kind: "administrator", fieldRows: rows });
     expect(fieldAccess(admin, "Leads", "Email")).toBe("read_write");

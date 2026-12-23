@@ -54,6 +54,8 @@ see [the removal checklist](docs/dev-login-removal.md) (MEP-963).
 | `pnpm test:e2e` | Playwright (Chromium) against a production build |
 | `pnpm check` | Biome and type check |
 | `pnpm verify` | `check` + `test`; the merge gate |
+| `pnpm installation:backup` | Backs up the whole installation; see [Backup and restore](docs/ops/backup-and-restore.md) |
+| `pnpm installation:restore` | Restores such a backup into an empty installation |
 
 Tests never touch the dev database. Integration tests start a throwaway PostgreSQL, migrate a template
 database and clone it for every test file. End-to-end tests build the app and serve it on a free port

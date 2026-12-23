@@ -501,5 +501,9 @@
     "Standard": "Standard",
     "CEO": "CEO",
     "Manager": "Manager"
+  },
+  "systemActors": {
+    "recurrence": "Recurring activity",
+    "threshold": "Assignment threshold"
   }
 }

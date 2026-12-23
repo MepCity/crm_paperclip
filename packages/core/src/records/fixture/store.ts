@@ -29,6 +29,7 @@ import type { ModuleKanbanState } from "./kanban-views";
 import type { RecordLinks } from "./links";
 import type { DeletionManifest } from "./recycle-bin";
 import type { Tallies } from "./thresholds";
+import { VersionedMap } from "./versioned-map";
 
 /**
  * What the write observers still have to hear about one commit. Stored in that commit, so a
@@ -96,6 +97,8 @@ interface Notice {
 export interface RecordUnit {
   state: RecordState;
   open: boolean;
+  /** Runs many writes, so their copies of the collections are versions of one map. */
+  long?: boolean;
   notice?: Notice;
   /** Set for a reader: it keeps `state` until this process commits, or (`always`) to its end. */
   reads?: number | "always";
@@ -105,6 +108,32 @@ export interface RecordUnit {
 export interface LoadedState {
   state: RecordState;
   revision: number;
+}
+
+/** The state of a finished unit with plain maps, which the rest of the application works with. */
+function released(state: RecordState): RecordState {
+  const plain = <K, V>(map: Map<K, V>) => (map instanceof VersionedMap ? map.release() : map);
+  let { modules } = state;
+  for (const [name, store] of state.modules) {
+    if (!(store.records instanceof VersionedMap)) continue;
+    if (modules === state.modules) modules = new Map(modules);
+    modules.set(name, { ...store, records: plain(store.records) });
+  }
+  return {
+    ...state,
+    modules,
+    history: plain(state.history),
+    deletions: plain(state.deletions),
+  };
+}
+
+/**
+ * Looked up at run time, as in the schema coordinator: the component catalogue runs this store in
+ * the browser, which has no async context.
+ */
+function memoryUnits(): AsyncLocalStorage<RecordUnit> | undefined {
+  const hooks = globalThis.process?.getBuiltinModule?.("node:async_hooks");
+  return hooks && new hooks.AsyncLocalStorage<RecordUnit>();
 }
 
 /** Durable side of one organization's store (ADR 0020); absent in the pure in-memory adapter. */
@@ -190,6 +219,9 @@ export class FixtureStore {
   private delivering = new Set<string>();
   private retry: ReturnType<typeof setTimeout> | undefined;
   private retryMs = RETRY_MS;
+  private readonly units: AsyncLocalStorage<RecordUnit> | undefined;
+  /** Units of plain memory that run or wait; every other write waits for them. */
+  private memoryUnitsOpen = 0;
 
   constructor(
     state: RecordState,
@@ -199,14 +231,15 @@ export class FixtureStore {
     this.committed = state;
     this.revision = revision;
     this.fence = revision;
+    this.units = persistence ? persistence.units : memoryUnits();
   }
 
   private unit(): RecordUnit | undefined {
-    const unit = this.persistence?.units.getStore();
+    const unit = this.units?.getStore();
     return unit?.open ? unit : undefined;
   }
   private get current(): RecordState {
-    const unit = this.persistence?.units.getStore();
+    const unit = this.units?.getStore();
     if (unit && (unit.open || unit.reads === "always" || unit.reads === this.commits))
       return unit.state;
     return this.latest.state;
@@ -482,6 +515,16 @@ export class FixtureStore {
     this.current.events = value;
   }
 
+  /** Whether a unit of many writes is running for the caller. */
+  get inLongUnit(): boolean {
+    return this.unit()?.long === true;
+  }
+  /** A copy of a collection for one write; within a long unit it costs what the write changes. */
+  fork<K, V>(map: Map<K, V>): Map<K, V> {
+    if (map instanceof VersionedMap) return map.fork();
+    return this.inLongUnit ? VersionedMap.from(map) : new Map(map);
+  }
+
   /** Whether the record's write, delete or restore still waits for its approval request. */
   awaitsApproval(recordId: string): boolean {
     for (const entry of this.current.events.values())
@@ -505,7 +548,7 @@ export class FixtureStore {
     { deleted, restored }: RecordMoves,
   ): boolean {
     const unit = this.unit();
-    if (!unit) return false;
+    if (!unit || !this.persistence) return false;
     if (unit.notice && unit.notice.observer !== observer)
       throw new Error("The writes of one commit report to one observer.");
     const { orgId, orgSlug, orgName, userId, role, timeZone, orgTimeZone } = actor;
@@ -545,8 +588,9 @@ export class FixtureStore {
    * runs again when another process wrote first.
    */
   transact<T>(work: () => T): T | Promise<T> {
-    if (!this.persistence || this.unit()) return work();
-    return this.run(work);
+    if (this.unit()) return work();
+    if (this.persistence) return this.run(work);
+    return this.memoryUnitsOpen ? this.exclusive(async () => work()) : work();
   }
 
   /**
@@ -555,7 +599,28 @@ export class FixtureStore {
    */
   startUnit<T>(work: () => Promise<T>): Promise<T> | undefined {
     if (!this.persistence || this.unit()) return undefined;
-    return this.run(work);
+    return this.run(work, true);
+  }
+
+  /**
+   * The same for plain memory: nobody sees the writes of `work` before all of them are done, no
+   * other write gets between them, and a failure leaves none.
+   */
+  startMemoryUnit<T>(work: () => Promise<T>): Promise<T> | undefined {
+    const { units } = this;
+    if (!units || this.persistence || this.unit()) return undefined;
+    this.memoryUnitsOpen++;
+    return this.exclusive(async () => {
+      const unit: RecordUnit = { state: { ...this.committed }, open: true, long: true };
+      try {
+        const result = await units.run(unit, work);
+        this.committed = released(unit.state);
+        return result;
+      } finally {
+        unit.open = false;
+        this.memoryUnitsOpen--;
+      }
+    });
   }
 
   /** Catches up after a failed write and finishes what a crash or an outage left open. */
@@ -640,20 +705,20 @@ export class FixtureStore {
     this.retryMs = Math.min(this.retryMs * 2, LONGEST_RETRY_MS);
   }
 
-  private async run<T>(work: () => T | Promise<T>): Promise<T> {
+  private async run<T>(work: () => T | Promise<T>, long = false): Promise<T> {
     const { persistence } = this;
     if (!persistence) throw new Error("A record unit needs persistence.");
     const { result, notice } = await this.exclusive(async () => {
       await this.prepare();
       try {
-        return await this.commit(persistence, work);
+        return await this.commit(persistence, work, long);
       } catch (error) {
         if (!(error instanceof RecordsChangedError)) throw error;
         // Another process was faster: once more on its data, while it cannot write.
         return persistence.exclusively(async () => {
           await this.reload();
           if (this.behind) throw error;
-          return this.commit(persistence, work);
+          return this.commit(persistence, work, long);
         });
       }
     });
@@ -664,9 +729,10 @@ export class FixtureStore {
   private async commit<T>(
     persistence: StorePersistence,
     work: () => T | Promise<T>,
+    long: boolean,
   ): Promise<{ result: T; notice: Notice | undefined }> {
     const before = { ...this.committed };
-    const unit: RecordUnit = { state: { ...before }, open: true };
+    const unit: RecordUnit = { state: { ...before }, open: true, long };
     let result: T;
     try {
       result = await persistence.units.run(unit, async () => work());
@@ -674,7 +740,8 @@ export class FixtureStore {
       // A stray continuation must not write into a finished unit.
       unit.open = false;
     }
-    const { state, notice } = unit;
+    const { notice } = unit;
+    const state = released(unit.state);
     if (notice) {
       if (!this.behind)
         for (const id of this.own)

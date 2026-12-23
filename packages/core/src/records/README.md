@@ -334,6 +334,8 @@ not evidence of reference CRM behavior and must not determine screen parity.
   (`research/specs/list-views.md` › Fields absent from the Leads field metadata).
   The Contacts Mailing Labels view omits the same five legacy address columns
   because they are absent from the Contacts field export.
+- Vendors All Locked Vendors selects `Old_Country`, which the Vendors field export
+  lacks too; the published view shows `Country` in its place.
 - The reference's storage of the -None- placeholder is unverified. Published lists
   include it, but the fixture represents empty picklists with null.
 - Leads has unique=false on every field. Contacts Email uniqueness is enforced in

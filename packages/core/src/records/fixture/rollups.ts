@@ -1,6 +1,7 @@
 import type { FieldDefinition, FieldValue, RecordData } from "../contract";
 import { isJsonObject } from "../json";
 import { linkedRefs } from "../multi-lookup";
+import { indexedRows, VersionedMap } from "./versioned-map";
 
 /** How many times one write may look through all rows of another module. */
 export const MAX_STAGED_SCANS = 100;
@@ -31,27 +32,42 @@ const NONE: ReadonlyMap<string, readonly RecordData[]> = new Map();
 /** A write replaces the map of the rows it changes, so an index stays right as long as it lives. */
 const indexes = new WeakMap<Rows, Map<string, ReadonlyMap<string, readonly RecordData[]>>>();
 
+function parentIds(row: RecordData, field: string, parent: string): string[] {
+  const value = row.fields[field];
+  return (Array.isArray(value) ? linkedRefs(value) : [value]).flatMap((ref) =>
+    typeof ref === "object" &&
+    ref !== null &&
+    "id" in ref &&
+    "module" in ref &&
+    ref.module === parent &&
+    typeof ref.id === "string"
+      ? [ref.id]
+      : [],
+  );
+}
+
 /** The stored rows by the id of the record of `parent` that they name in `field`. */
 export function rowsByParent(
   rows: Rows,
   field: string,
   parent: string,
-): ReadonlyMap<string, readonly RecordData[]> {
+): Pick<ReadonlyMap<string, readonly RecordData[]>, "get"> {
   if (!rows.size) return NONE;
   const key = `${field} ${parent}`;
+  if (rows instanceof VersionedMap)
+    return {
+      get: (id) => indexedRows(rows, `parent ${key}`, (row) => parentIds(row, field, parent), id),
+    };
   const known = indexes.get(rows) ?? new Map<string, ReadonlyMap<string, readonly RecordData[]>>();
   indexes.set(rows, known);
   const cached = known.get(key);
   if (cached) return cached;
   const index = new Map<string, RecordData[]>();
   for (const row of rows.values()) {
-    const value = row.fields[field];
-    for (const ref of Array.isArray(value) ? linkedRefs(value) : [value]) {
-      if (typeof ref !== "object" || ref === null || !("id" in ref)) continue;
-      if (!("module" in ref) || ref.module !== parent || typeof ref.id !== "string") continue;
-      const list = index.get(ref.id);
+    for (const id of parentIds(row, field, parent)) {
+      const list = index.get(id);
       if (list) list.push(row);
-      else index.set(ref.id, [row]);
+      else index.set(id, [row]);
     }
   }
   known.set(key, index);

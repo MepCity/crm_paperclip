@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY_FIELD, EXCHANGE_RATE_FIELD } from "../records/currencies";
 import { isMadeModule } from "../records/made-modules";
 
 /**
@@ -67,6 +68,9 @@ export const MANAGED_SYSTEM_FIELDS: readonly string[] = [
   "Modified_By",
   "Created_Time",
   "Modified_Time",
+  // An amount is unreadable without its currency, and totals convert with the record's rate.
+  CURRENCY_FIELD,
+  EXCHANGE_RATE_FIELD,
 ];
 
 const moduleName = z.custom<ModuleApiName>(

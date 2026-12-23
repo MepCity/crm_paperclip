@@ -6,12 +6,13 @@ import type {
   StoredRecordEntry,
 } from "@crm/db/record-store";
 import { withSamples } from "../../blueprints/samples";
+import { turnTaker } from "../../turns";
 import type { RecordData } from "../contract";
 import type { FixtureModuleStore } from "../fixture/hooks";
 import { bundleOf } from "../fixture/made/store";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
-import { decodeValue, encodeValue } from "./codec";
+import { decodeValue, encodeSteps } from "./codec";
 
 type Collection = { kind: string; module: string; values: ReadonlyMap<string, unknown> };
 
@@ -157,14 +158,41 @@ function changedCollections(
   return pairs;
 }
 
-/**
- * What one commit has to store. Rows that were only copied keep their previous object, so the
- * next comparison is an identity check again.
- */
+/** What one commit has to store. */
 export function stateChanges(
   before: RecordState | undefined,
   after: RecordState,
 ): RecordStoreChanges {
+  const steps = changeSteps(before, after);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** The same, serving other requests in between; nobody else may change the two states. */
+export async function stateChangesInTurns(
+  before: RecordState,
+  after: RecordState,
+): Promise<RecordStoreChanges> {
+  const steps = changeSteps(before, after);
+  const turn = turnTaker();
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    const wait = turn();
+    if (wait) await wait;
+  }
+}
+
+/**
+ * Rows that were only copied keep their previous object, so the next comparison is an identity
+ * check again.
+ */
+function* changeSteps(
+  before: RecordState | undefined,
+  after: RecordState,
+): Generator<undefined, RecordStoreChanges> {
   const upserts: RecordStoreEntry[] = [];
   const deletes: { kind: string; module: string; key: string }[] = [];
   for (const [old, next] of changedCollections(before, after)) {
@@ -176,7 +204,8 @@ export function stateChanges(
         if (kind === "record") (next.values as Map<string, unknown>).set(key, previous);
         continue;
       }
-      upserts.push({ kind, module, key, json: encodeValue(value) });
+      upserts.push({ kind, module, key, json: yield* encodeSteps(value) });
+      yield;
     }
     for (const key of old.values.keys())
       if (!next.values.has(key)) deletes.push({ kind, module, key });

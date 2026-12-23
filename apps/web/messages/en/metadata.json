@@ -759,8 +759,8 @@
         "Not in Use": "Not in Use"
       },
       "Tax": {
-        "Sales Tax": "Sales Tax - 0 %",
-        "Vat": "Vat - 0 %"
+        "Sales Tax": "Sales Tax - 0.0 %",
+        "Vat": "Vat - 0.0 %"
       }
     },
     "Appointments__s": {
@@ -795,8 +795,8 @@
         "CRM Applications": "CRM Applications"
       },
       "Tax": {
-        "Sales Tax": "Sales Tax - 0 %",
-        "Vat": "Vat - 0 %"
+        "Sales Tax": "Sales Tax - 0.0 %",
+        "Vat": "Vat - 0.0 %"
       },
       "Usage_Unit": {
         "Box": "Box",
@@ -835,8 +835,8 @@
         "BlueDart": "BlueDart"
       },
       "Header_Tax": {
-        "Sales Tax": "Sales Tax - 0 %",
-        "Vat": "Vat - 0 %"
+        "Sales Tax": "Sales Tax - 0.0 %",
+        "Vat": "Vat - 0.0 %"
       }
     },
     "Sales_Orders": {
@@ -854,8 +854,8 @@
         "Cancelled": "Cancelled"
       },
       "Header_Tax": {
-        "Sales Tax": "Sales Tax - 0 %",
-        "Vat": "Vat - 0 %"
+        "Sales Tax": "Sales Tax - 0.0 %",
+        "Vat": "Vat - 0.0 %"
       }
     },
     "Purchase_Orders": {
@@ -873,8 +873,8 @@
         "Cancelled": "Cancelled"
       },
       "Header_Tax": {
-        "Sales Tax": "Sales Tax - 0 %",
-        "Vat": "Vat - 0 %"
+        "Sales Tax": "Sales Tax - 0.0 %",
+        "Vat": "Vat - 0.0 %"
       }
     },
     "Invoices": {
@@ -885,8 +885,8 @@
         "Cancelled": "Cancelled"
       },
       "Header_Tax": {
-        "Sales Tax": "Sales Tax - 0 %",
-        "Vat": "Vat - 0 %"
+        "Sales Tax": "Sales Tax - 0.0 %",
+        "Vat": "Vat - 0.0 %"
       }
     },
     "Vendors": {

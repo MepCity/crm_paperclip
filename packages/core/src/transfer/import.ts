@@ -11,6 +11,7 @@ import {
 import type {
   FieldDefinition,
   FieldValue,
+  ListView,
   ModuleMetadata,
   PicklistOption,
   RecordData,
@@ -22,6 +23,7 @@ import { emailField } from "../records/person";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
+import { turnTaker } from "../turns";
 import type { Upload } from "./history";
 import {
   isReferenceType,
@@ -250,6 +252,24 @@ export async function allView(
   if (!view) throw new NotFoundError(errorText("viewNotFound", "View not found."));
   return view;
 }
+/** Definitions as one run sees them; its unit keeps every change of them out. */
+const definitions = new WeakMap<
+  RecordService,
+  Map<string, { metadata: Promise<ModuleMetadata>; view: Promise<ListView> }>
+>();
+function definitionOf(records: RecordService, module: string) {
+  const known = definitions.get(records) ?? new Map();
+  definitions.set(records, known);
+  let definition = known.get(module);
+  if (!definition) {
+    definition = { metadata: records.getModule(module), view: allView(records, module) };
+    // Whoever needs one of them hears of its failure.
+    definition.metadata.catch(() => {});
+    definition.view.catch(() => {});
+    known.set(module, definition);
+  }
+  return definition;
+}
 async function matching(
   records: RecordService,
   module: string,
@@ -265,7 +285,7 @@ async function matching(
       throw error;
     }
   }
-  const view = await allView(records, module);
+  const view = await definitionOf(records, module).view;
   return (
     await records.list(module, {
       viewId: view.id,
@@ -453,7 +473,7 @@ async function convert(
         continue;
       }
       // A target module this deployment does not hold (for example Products) has no records.
-      const metadata = await records.getModule(module).catch((error: unknown) => {
+      const metadata = await definitionOf(records, module).metadata.catch((error: unknown) => {
         if (isAppError(error) && error.code === "not_found") return undefined;
         throw error;
       });
@@ -500,7 +520,8 @@ async function fuzzyByName(
   let index = perService.get(key);
   if (!index) {
     index = new Map();
-    const view = await allView(records, module);
+    const { view: views } = definitionOf(records, module);
+    const view = await views;
     for (let page = 1; page <= NAME_INDEX_PAGES; page++) {
       const result = await records.list(module, {
         viewId: view.id,
@@ -512,7 +533,9 @@ async function fuzzyByName(
         const value = record.fields[nameField];
         if (typeof value !== "string") continue;
         const name = normalizeKey(stripSalutation(value));
-        index.set(name, [...(index.get(name) ?? []), record]);
+        const same = index.get(name);
+        if (same) same.push(record);
+        else index.set(name, [record]);
       }
       if (!result.moreRecords || !result.records.length) break;
     }
@@ -531,6 +554,8 @@ export async function importRows(
   job: ImportJob,
   locale: TransferLocale = englishLocale,
 ): Promise<string[]> {
+  // A service that is used for a second run must not answer with what the first one read.
+  definitions.delete(records);
   const actors = await deps.listActors(ctx);
   const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
   const calendar = await deps.thresholdCalendar?.(ctx);
@@ -554,7 +579,20 @@ export async function importRows(
   const createdIds: string[] = [];
   const used = new Set<string>();
   const referenceCache = new Map<string, { resolved: FieldValue } | { failure: RowError }>();
+  // The related record is read first: it tells apart several contacts of the same name.
+  const fieldOrder = [...metadata.fields].sort(
+    (a, b) => Number(b.apiName === "What_Id") - Number(a.apiName === "What_Id"),
+  );
+  // Other requests are served between the rows; none of them sees or changes this unit.
+  const turn = turnTaker();
+  /** Actions allowed in this turn: whoever loses the right meanwhile is stopped at the next. */
+  const allowed = new Set<string>();
   for (const [index, row] of upload.rows.entries()) {
+    const wait = turn();
+    if (wait) {
+      await wait;
+      allowed.clear();
+    }
     try {
       if (erased?.has(addressOf(row))) {
         job.counts.skipped++;
@@ -612,14 +650,13 @@ export async function importRows(
         throw new RowError("not_found", matchField);
       const target = matches[0];
       const action = target ? "update" : "create";
-      await deps.authorize(ctx, upload.module, action);
+      if (!allowed.has(action)) {
+        await deps.authorize(ctx, upload.module, action);
+        allowed.add(action);
+      }
       const values: Record<string, FieldValue> = Object.create(null);
       const warnings: { field: string; code: string }[] = [];
       const sourceTimes: { createdTime?: string; modifiedTime?: string } = {};
-      // The related record is read first: it tells apart several contacts of the same name.
-      const fieldOrder = [...metadata.fields].sort(
-        (a, b) => Number(b.apiName === "What_Id") - Number(a.apiName === "What_Id"),
-      );
       // An all-day event is stored on its day, whatever zone the file was written in.
       const allDay =
         upload.module === "Events" &&

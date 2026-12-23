@@ -9,6 +9,7 @@ import {
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import type { FieldDefinition } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
+import { turnTaker } from "../turns";
 import { CsvError, parseCsv, serializeCsv } from "./csv";
 import { exportFields, exportRecords } from "./export";
 import { createHistory, newest, stored, trimExportFiles } from "./history";
@@ -241,7 +242,10 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const createdIds = entry.createdIds;
       const undo = async () => {
         entry.createdIds = createdIds;
+        const turn = turnTaker();
         for (const recordId of [...entry.createdIds]) {
+          const wait = turn();
+          if (wait) await wait;
           await deps.authorize(ctx, entry.job.module, "delete");
           try {
             await records.get(entry.job.module, recordId);

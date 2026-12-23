@@ -4,6 +4,7 @@ import type { HistoryEventKind, HistoryRef, RecordHistoryEvent } from "../histor
 import { isMadeModule } from "../made-modules";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureModuleStore } from "./hooks";
+import { changedKeys } from "./versioned-map";
 
 /** Made modules an activity belongs to; the list of built-in parents cannot name them. */
 const madeParents = (...activities: readonly (RecordData | undefined)[]) =>
@@ -54,10 +55,8 @@ export function relatedFilterHistory(
     const oldStore = before.get(module);
     const nextStore = after.get(module);
     if (oldStore === nextStore) continue;
-    for (const id of new Set([
-      ...(oldStore?.records.keys() ?? []),
-      ...(nextStore?.records.keys() ?? []),
-    ])) {
+    for (const id of changedKeys(oldStore?.records, nextStore?.records) ??
+      new Set([...(oldStore?.records.keys() ?? []), ...(nextStore?.records.keys() ?? [])])) {
       const old = oldStore?.records.get(id);
       const next = nextStore?.records.get(id);
       if (old === next) continue;

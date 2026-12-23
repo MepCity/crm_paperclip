@@ -43,6 +43,8 @@ const CHUNK = 2_000;
 const COMMITS_KEPT = 500;
 /** A commit that touched more is not listed: loading everything is about as fast. */
 const LONGEST_LIST = 20_000;
+/** Text in one statement: preparing more of it at once would hold up the other requests. */
+const CHUNK_LENGTH = 4_000_000;
 const LOCK = "select pg_advisory_xact_lock(hashtextextended('record_store:' || $1, 0))";
 
 async function upsert(
@@ -51,13 +53,20 @@ async function upsert(
   revision: number,
   entries: readonly RecordStoreEntry[],
 ) {
-  for (let start = 0; start < entries.length; start += CHUNK) {
-    const rows = entries.slice(start, start + CHUNK);
+  for (let start = 0, end = 0; start < entries.length; start = end) {
+    for (let length = 0; end < entries.length && end - start < CHUNK; end++) {
+      length += entries[end]?.json.length ?? 0;
+      if (end > start && length > CHUNK_LENGTH) break;
+    }
+    const rows = entries.slice(start, end);
+    const [only] = rows;
+    // The event of an import can be tens of megabytes; as an array it would be escaped first.
+    const alone = rows.length === 1 && only;
     await tx.query(
       `insert into record_store_entries
          (organization_id, kind, module, entry_key, data, created_revision, created_ordinal)
        select $1::uuid, e.kind, e.module, e.entry_key, e.data::jsonb, $2::bigint, $7::int + e.ordinal
-       from unnest($3::text[], $4::text[], $5::text[], $6::text[])
+       from unnest($3::text[], $4::text[], $5::text[], ${alone ? "array[$6::text]" : "$6::text[]"})
          with ordinality as e(kind, module, entry_key, data, ordinal)
        on conflict (organization_id, kind, module, entry_key)
          do update set data = excluded.data, updated_at = now()`,
@@ -67,7 +76,7 @@ async function upsert(
         rows.map((row) => row.kind),
         rows.map((row) => row.module),
         rows.map((row) => row.key),
-        rows.map((row) => row.json),
+        alone ? alone.json : rows.map((row) => row.json),
         start,
       ],
     );

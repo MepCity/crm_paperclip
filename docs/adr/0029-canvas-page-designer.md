@@ -93,3 +93,7 @@ Home, form, print and template designers and the mobile sheet are shown but unav
 CSS properties, uploaded images, client scripts, queries and reusable components are left out.
 Export is a file instead of the reference's timed key. Rules belong to one design and travel with
 its versions and exports; the reference keeps them per module.
+
+> Note, 2026-12-23: client scripts (ADR 0034), stored queries (ADR 0035) and interface components
+> (ADR 0041) exist now as features of their own. The designs of this ADR still cannot hold queries or
+> components, and the home, form, print and template designers are still unavailable.

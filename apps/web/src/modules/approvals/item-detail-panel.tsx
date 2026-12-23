@@ -21,6 +21,7 @@ import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { decideApprovalAction, fetchApprovalDetail } from "./api";
+import { approvalComment } from "./comment";
 import { errorText } from "./error-text";
 import type { ApprovalDetail, ApproverState, RequestStatus } from "./types";
 
@@ -430,7 +431,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
                           )}
                           {act.comment && (
                             <p className="rounded bg-surface-secondary/70 p-2 text-text italic">
-                              "{act.comment}"
+                              "{approvalComment(act.comment, t)}"
                             </p>
                           )}
                         </div>

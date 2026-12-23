@@ -105,8 +105,25 @@ tags, history, the recycle bin and attachment metadata.
 - A list, count or search evaluates the whole module (about 0.1 s for 50,000 leads). A record
   service keeps its last scans until the next commit, so walking the pages of a list within one
   request is one scan; separate requests scan again.
-- One writer at a time per organization. An import blocks other saves of that organization, and
-  its computation occupies the process: about 5 s for 4,000 rows.
+- One writer at a time per organization. An import and its undo make other saves of that
+  organization wait until they are stored. Reads are answered meanwhile and show the state before:
+  the work gives way to other requests every 10 ms, also while it writes its commit. Within such a
+  unit the maps of the store are versions of one map (`versioned-map.ts`), so a row costs what it
+  changes and not a copy of its module. Measured on PostgreSQL with 10,000 contacts in the module
+  (December 2026, one laptop):
+
+  | Rows | Mode | Before | After | Longest pause before | after |
+  |---:|---|---:|---:|---:|---:|
+  | 1,000 | add | 46.5 s | 0.20 s | 46.4 s | 31 ms |
+  | 2,000 | add | 97.1 s | 0.37 s | 97.0 s | 28 ms |
+  | 5,000 | add | not measured | 0.93 s | - | 34 ms |
+  | 5,000 | update | not measured | 1.19 s | - | 28 ms |
+  | 5,000 | both | not measured | 1.00 s | - | 29 ms |
+
+  Undoing 5,000 created contacts takes about 4 s (in memory), because each is a delete of its own.
+- The right to import is checked again after each time an import gave way, not for every row.
+- Mass update, delete and change of owner are single writes and do not give way: about 30 ms for
+  500 of 10,000 contacts.
 - Every observed write costs a second commit, and other writes of the organization wait while its
   approval request is stored.
 - An approval decision and the field updates it causes are still two transactions.
