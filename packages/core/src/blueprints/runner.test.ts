@@ -8,6 +8,7 @@ import {
   fixtureCustomizationPort,
   fixtureSchemaCoordinator,
 } from "../records/fixture/metadata-projection";
+import { ScoringService } from "../records/fixture/scoring-service";
 import type { RecordWriteEvent, RecordWriteObserver } from "../records/write-observer";
 import type { OrgContext } from "../tenancy/types";
 import type { BlueprintTransition } from "./model";
@@ -120,6 +121,30 @@ beforeEach(() => {
   events = [];
   editable = async () => {};
   time = new Date("2026-12-01T09:00:00.000Z");
+});
+
+describe("entering a process by the score", () => {
+  it("waits for the next save after a scoring rule was run on existing records", async () => {
+    const { id } = await lead();
+    const scoring = new ScoringService(admin);
+    const criteria = (field: string, comparator: string, value: unknown) => ({
+      rows: [{ field, comparator, value }],
+      pattern: "1",
+    });
+    const rule = await scoring.save({
+      ...{ name: "Fit", description: "", module: "Leads", active: true, signalRules: [] },
+      fieldRules: [{ id: "a", criteria: criteria("Company", "contains", "Kaya"), points: 20 }],
+    });
+    await start(undefined, { criteria: criteria("Score", "greater_than", 10) });
+    await scoring.run(rule.id);
+    await vi.waitFor(async () => expect((await stored(id)).Score).toBe(20));
+    expect(await runner.status(as("rep"), "Leads", id)).toBeNull();
+    expect(events).toEqual([]);
+
+    await records(as("rep")).update("Leads", id, { City: "Van" });
+    expect(events).toHaveLength(1);
+    expect(await runner.status(as("rep"), "Leads", id)).toMatchObject({ field: "Lead_Status" });
+  });
 });
 
 describe("taking a transition", () => {
