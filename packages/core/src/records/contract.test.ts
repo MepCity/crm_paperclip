@@ -111,6 +111,7 @@ describe("record port type boundary", () => {
       "rollupType",
       "roundMoneyTwoDecimals",
       "sameValue",
+      "shownRows",
       "subformColumns",
       "subformRows",
       "taxLabel",
