@@ -55,9 +55,17 @@ the record service. Where the proposal below differs, this section is right.
   `lar_id`, and through the "assign owner" action. Records added by hand keep their owner:
   "Rules apply to imported, webform and API records rather than ordinary manual creation"
   ([Automation R1](../../research/specs/automation-rules.md), help articles D2 and D3).
+- **Assignment thresholds**: a threshold limits what an assignment rule gives a person of a module in
+  a day, week or month of the organization's calendar; a record over the limit goes to its default
+  assignee, never to the next person. The record engine decides while it writes, so the limit is
+  exact when records arrive together, and it counts every new owner however the record got one.
+  Rules for imports, records and owners set by hand only warn. Workflow rules and the API can be
+  left out per threshold. Waiting records are offered again by the minute pass of the server
+  (`redistribute`); once the longest time is over the limits no longer count.
 - **Rights** (Q6): `manageAutomation`; webhook delivery needs an administrator.
 
-Not built: availability and shifts, the follow-up task of an entry, score triggers, functions,
+Not built: availability and shifts, the follow-up task of an entry, rules that start when a score
+changes (see scoring rules in the [records README](../../packages/core/src/records/README.md)), functions,
 record creation and conversion as actions.
 
 ## Context and evidence boundary
