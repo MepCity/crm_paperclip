@@ -165,7 +165,7 @@ it("narrows the products with Turkish numbers and adds the chosen ones", async (
     "Boru seç",
   );
   const dialog = within(await screen.findByRole("dialog"));
-  await user.click(dialog.getByRole("checkbox", { name: "Hardware" }));
+  await user.click(dialog.getByRole("checkbox", { name: "Donanım" }));
   expect(dialog.queryByRole("checkbox", { name: "-None-" })).toBeNull();
   await user.type(dialog.getByRole("textbox", { name: /en çok/ }), "1.500,25");
   await waitFor(() =>
@@ -202,6 +202,6 @@ it("says that products could not be loaded, and lets nobody add more than fits",
   expect(dialog.getByText(/250 üründen 2 tanesi/)).toBeTruthy();
   guidedProducts.mockRejectedValue(new Error("offline"));
   await user.click(dialog.getByRole("button", { name: "Yanıtları Düzenle" }));
-  await user.click(dialog.getByRole("checkbox", { name: "Software" }));
+  await user.click(dialog.getByRole("checkbox", { name: "Yazılım" }));
   expect(await dialog.findByText(/Ürünler yüklenemedi/)).toBeTruthy();
 });

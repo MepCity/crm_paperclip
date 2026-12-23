@@ -152,15 +152,20 @@ it("reads Turkish numbers, and does not save ranges that overlap", async () => {
   form();
   const save = () => screen.getByRole("button", { name: "Kaydet" }) as HTMLButtonElement;
   await user.click(screen.getByRole("button", { name: "+ Aralık ekle" }));
-  const from = screen.getByRole("spinbutton", { name: /Başlangıç.*2\. aralık/ });
+  const from = screen.getByRole("textbox", { name: /Başlangıç.*2\. aralık/ });
   expect((from as HTMLInputElement).value).toBe("10");
   await user.clear(from);
   await user.type(from, "9");
-  await user.type(screen.getByRole("spinbutton", { name: /Bitiş.*2\. aralık/ }), "99");
+  await user.type(screen.getByRole("textbox", { name: /Bitiş.*2\. aralık/ }), "99");
   const value = screen.getByRole("textbox", { name: /Liste fiyatı.*2\. aralık/ });
   await user.type(value, "87,25");
   await user.tab();
   expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
+  expect(save().disabled).toBe(true);
+  // Half a unit is no beginning; what was typed stays to be corrected.
+  await user.clear(from);
+  await user.type(from, "9,5");
+  expect((from as HTMLInputElement).value).toBe("9,5");
   expect(save().disabled).toBe(true);
   await user.clear(from);
   await user.type(from, "10");
