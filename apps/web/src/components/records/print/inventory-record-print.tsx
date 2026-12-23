@@ -4,6 +4,7 @@ import { formatCurrency, formatDate, formatNumber } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { DISCOUNT_FIRST_FIELDS } from "../line-items/line-item-model";
@@ -103,6 +104,10 @@ export function InventoryRecordPrint({
   orgFormat,
 }: InventoryRecordPrintProps) {
   const t = useUiTranslations();
+  const singular = useMetadataDisplayAdapter().getModuleSingular(
+    definition.apiName,
+    definition.singularLabel,
+  );
   const document = isPrintedDocument(definition.apiName)
     ? DOCUMENTS[definition.apiName]
     : DOCUMENTS.Invoices;
@@ -147,10 +152,7 @@ export function InventoryRecordPrint({
 
   return (
     <div className="print-page" data-print-kind="inventory">
-      <PrintToolbar
-        title={subject || recordNumber || definition.singularLabel}
-        moduleLabel={definition.singularLabel}
-      />
+      <PrintToolbar title={subject || recordNumber || singular} moduleLabel={singular} />
 
       <div className="print-page__doc-header">
         <div>

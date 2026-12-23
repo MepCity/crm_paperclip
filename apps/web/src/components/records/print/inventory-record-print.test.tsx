@@ -50,7 +50,8 @@ test("the document is labelled in the reader's language", () => {
   );
   for (const text of ["Fatura adresi girilmemiş", "Teslimat adresi girilmemiş", "Genel Toplam"])
     expect(screen.getByText(text, { exact: false })).toBeDefined();
-  expect(screen.queryByText(/Billing|Shipping|Sub Total/)).toBeNull();
+  expect(document.querySelector(".print-page__module")?.textContent).toBe("Teklif");
+  expect(screen.queryByText(/^Quote$|Billing|Shipping|Sub Total/)).toBeNull();
 });
 
 test("an order prints in the home currency and lists the discount before the tax", () => {
