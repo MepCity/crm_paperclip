@@ -48,6 +48,13 @@ describe("parentActivityCriteria", () => {
       value: { module, id: "7" },
     });
   });
+  it.each(["Products", "Quotes", "Invoices"])("reads the activities related to %s", (module) => {
+    expect(parentActivityCriteria(module, "7")).toEqual({
+      field: "What_Id",
+      comparator: "equal",
+      value: { module, id: "7" },
+    });
+  });
   it("adds one condition per child record", () => {
     expect(
       parentActivityCriteria("Accounts", "7", [{ module: "Deals", id: "9", name: "D" }]),

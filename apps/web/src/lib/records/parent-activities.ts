@@ -36,7 +36,17 @@ export function referenceCriteria(
     : { groupOperator: "or", group: conditions };
 }
 
-/** Leads and Contacts link through Who_Id; Accounts and Deals through What_Id. */
+const RELATED_TO_PARENTS: ReadonlySet<string> = new Set([
+  "Accounts",
+  "Deals",
+  "Campaigns",
+  "Cases",
+  "Products",
+  "Quotes",
+  "Invoices",
+]);
+
+/** Leads and Contacts link through Who_Id; every other parent through What_Id. */
 export function parentActivityCriteria(
   parentModule: string,
   parentId: string,
@@ -46,10 +56,7 @@ export function parentActivityCriteria(
   const field =
     parentModule === "Leads" || parentModule === "Contacts"
       ? "Who_Id"
-      : parentModule === "Accounts" ||
-          parentModule === "Deals" ||
-          parentModule === "Campaigns" ||
-          parentModule === "Cases"
+      : RELATED_TO_PARENTS.has(parentModule)
         ? "What_Id"
         : null;
   if (!field) return null;

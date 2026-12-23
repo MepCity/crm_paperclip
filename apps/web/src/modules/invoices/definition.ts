@@ -7,11 +7,8 @@ import {
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
+import { buildDocumentBusinessCardFields, buildDocumentDetailSections } from "../document-detail";
 import type { ModuleScreenDefinition } from "../types";
-import {
-  buildInvoicesBusinessCardFields,
-  buildInvoicesDetailSections,
-} from "./invoices-detail-sections";
 import {
   INVOICES_DELETE_CONFIRM_MESSAGE,
   INVOICES_DELETE_CONFIRM_TITLE,
@@ -25,8 +22,8 @@ import { INVOICES_LIST_CURRENCY_CODE, invoicesListPageConfig } from "./list-conf
 import { buildInvoicesFilterGroups } from "./list-filters";
 
 /**
- * Registered in `registry.ts`. The more-options menu and the timeline are temporary
- * Accounts bindings. The line-item table is integrated separately (ADR 0016).
+ * Registered in `registry.ts`. The timeline is a temporary
+ * Accounts binding. The line-item table is integrated separately (ADR 0016).
  */
 export const invoicesScreenDefinition: ModuleScreenDefinition = {
   apiName: "Invoices",
@@ -64,8 +61,8 @@ export const invoicesScreenDefinition: ModuleScreenDefinition = {
         href: editHref,
       },
     ],
-    businessCard: buildInvoicesBusinessCardFields,
-    sections: buildInvoicesDetailSections,
+    businessCard: buildDocumentBusinessCardFields,
+    sections: buildDocumentDetailSections,
     inlineEditable: isInvoiceInlineEditable,
     lastUpdate: formatInvoicesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",

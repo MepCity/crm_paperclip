@@ -32,6 +32,14 @@ describe("activityPrefillFields", () => {
   });
 });
 
+describe("document activity prefill", () => {
+  it.each(["Quotes", "Invoices"] as const)("fills What for %s", (module) => {
+    expect(activityPrefillFields(module, { id: "r1", fields: { Subject: "First" } })).toEqual({
+      What_Id: { module, id: "r1", name: "First" },
+    });
+  });
+});
+
 describe("campaign activity prefill", () => {
   it("fills What with the campaign", () => {
     expect(
