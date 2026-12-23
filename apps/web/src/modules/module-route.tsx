@@ -1,9 +1,10 @@
-import { ForbiddenError, NotFoundError } from "@crm/core/errors";
+import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { supportsListPrint, supportsRecordPrint } from "@/components/records/print/print-modules";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
+import { RecordDeletedMessage } from "@/components/shell/not-found-message";
 import { PageTitle } from "@/components/shell/page-title";
 import type { MessageKey } from "@/i18n/catalogs";
 import { renamedModules } from "@/i18n/module-names";
@@ -59,8 +60,19 @@ async function requireExisting(read: () => Promise<unknown>) {
   try {
     await read();
   } catch (error) {
+    if (error instanceof RecordDeletedError) throw error;
     if (error instanceof NotFoundError) notFound();
     if (!(error instanceof ForbiddenError)) throw error;
+  }
+}
+
+/** As `requireExisting`, but a deleted record this reader knew is answered instead of a 404. */
+async function requireRecord(read: () => Promise<unknown>) {
+  try {
+    await requireExisting(read);
+  } catch (error) {
+    if (error instanceof RecordDeletedError) return error;
+    throw error;
   }
 }
 
@@ -110,8 +122,18 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
     kind === "print-list" && props.searchParams ? (await props.searchParams).viewId : undefined;
   const context = await requireOrgContext(route.orgSlug);
   const { recordId, viewId } = route;
-  if (recordId)
-    await requireExisting(() => getRecordService(context).get(definition.apiName, recordId));
+  if (recordId) {
+    const deleted = await requireRecord(() =>
+      getRecordService(context).get(definition.apiName, recordId),
+    );
+    if (deleted)
+      return (
+        <div className="p-6 text-text">
+          <PageTitle title={definition.pageTitle} />
+          <RecordDeletedMessage restorable={deleted.restorable} />
+        </div>
+      );
+  }
   if (viewId)
     await requireExisting(() => getRecordService(context).getView(definition.apiName, viewId));
   const createPrefill =

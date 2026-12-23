@@ -10,6 +10,7 @@ import {
   errorText,
   ForbiddenError,
   NotFoundError,
+  RecordDeletedError,
   RecordLockedError,
   RecordLockedForApprovalError,
   ValidationError,
@@ -152,7 +153,7 @@ import {
   validateCriteria,
   withLineItemFilterFields,
 } from "./query";
-import { fixtureRecycleBinService, retainDeletion } from "./recycle-bin";
+import { deletionOf, fixtureRecycleBinService, retainDeletion } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import { type FixtureModuleBundle, fixtureModules } from "./registry";
 import {
@@ -1765,6 +1766,27 @@ export function createFixtureRecordService(
     moduleStore,
     bundle: bundleFor,
   };
+  /** Why a record is not there, as far as this reader may know. */
+  const missingRecord = async (module: string, id: string) => {
+    const acc = await accessFor();
+    const row = moduleStore(module).deletedRecords?.get(id);
+    const entry = row && deletionOf(recycleDependencies, module, id);
+    if (
+      !row ||
+      !entry ||
+      portalActor ||
+      // Notes and files have no page of their own; their readers are those of the record.
+      module === "Notes" ||
+      module === "Attachments" ||
+      (acc && !acc.visible(module, row.fields)) ||
+      options?.canReadRecord?.(module, id) === false
+    )
+      return new NotFoundError(errorText("recordNotFound", "Record not found."));
+    const manager = acc ? acc.admin("dataManagement") : ctx.role === "admin";
+    return new RecordDeletedError(
+      manager || (entry.deletedBy === ctx.userId && (!acc || acc.can(entry.module, "delete"))),
+    );
+  };
   const recycleBin = fixtureRecycleBinService({
     ...recycleDependencies,
     userNames: options?.userNames,
@@ -3174,6 +3196,7 @@ export function createFixtureRecordService(
       assertWebformCanRead();
       assertCadenceCanAccess(module);
       assertModuleView(await accessFor(), module);
+      if (!moduleStore(module).records.has(id)) throw await missingRecord(module, id);
       const record = recordFor(module, id);
       await assertRecordLevel(module, [id], "read");
       if (module === "Attachments" && record.fields.$state !== "ready")

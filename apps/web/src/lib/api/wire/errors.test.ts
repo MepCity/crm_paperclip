@@ -5,6 +5,7 @@ import {
   ForbiddenError,
   isAppError,
   NotFoundError,
+  RecordDeletedError,
   RecordLockedError,
   SchemaStaleError,
   UnauthenticatedError,
@@ -30,6 +31,7 @@ describe("encodeError / decodeError", () => {
     ["unauthenticated", new UnauthenticatedError("Sign in again.")],
     ["forbidden", new ForbiddenError("You cannot change this record.")],
     ["not_found", new NotFoundError("That view does not exist.")],
+    ["record_deleted", new RecordDeletedError(true)],
     ["record_locked", new RecordLockedError()],
     ["conflict", new ConflictError("That record was changed.")],
     ["validation", new ValidationError(fieldErrors, "Check the highlighted fields.")],
@@ -46,6 +48,7 @@ describe("encodeError / decodeError", () => {
         unauthenticated: 401,
         forbidden: 403,
         not_found: 404,
+        record_deleted: 404,
         conflict: 400,
         validation: 400,
         record_locked: 400,
@@ -53,6 +56,7 @@ describe("encodeError / decodeError", () => {
     );
     expect(encoded.body.status).toBe("error");
     expect(Object.keys(encoded.body).sort()).toEqual(["code", "details", "message", "status"]);
+    if (error instanceof RecordDeletedError) expect(decoded).toMatchObject({ restorable: true });
     if (error instanceof ValidationError && decoded instanceof ValidationError) {
       expect(decoded.fieldErrors).toEqual(error.fieldErrors);
       expect(decoded.fieldErrors).not.toBe(error.fieldErrors);

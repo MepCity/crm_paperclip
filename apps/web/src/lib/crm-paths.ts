@@ -137,6 +137,10 @@ export function importHistoryPath(orgSlug: string): string {
   return `${orgBasePath(orgSlug)}/settings/import-history`;
 }
 
+export function recycleBinPath(orgSlug: string): string {
+  return `${orgBasePath(orgSlug)}/settings/recycle-bin`;
+}
+
 export function exportHistoryPath(orgSlug: string): string {
   return `${orgBasePath(orgSlug)}/settings/export-history`;
 }

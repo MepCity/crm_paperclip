@@ -35,7 +35,7 @@ import {
   type SeriesInfo,
 } from "@/components/records/series/use-series";
 import { RecordTags } from "@/components/records/tags/record-tags";
-import { NotFoundMessage } from "@/components/shell/not-found-message";
+import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
@@ -152,10 +152,10 @@ function useModuleListContext(
   );
 }
 
-function RecordNotFound() {
+function RecordNotFound({ error }: { error: Error }) {
   return (
     <div className="p-6 text-md text-text">
-      <NotFoundMessage />
+      <RecordNotFoundMessage error={error} />
     </div>
   );
 }
@@ -355,7 +355,8 @@ export function RecordDetailScreen({
   if (loading) return <RecordLoadingShell definition={definition} />;
 
   if (recordQuery.isError) {
-    if (recordQuery.error instanceof NotFoundError) return <RecordNotFound />;
+    if (recordQuery.error instanceof NotFoundError)
+      return <RecordNotFound error={recordQuery.error} />;
     throw recordQuery.error;
   }
   if (moduleQuery.isError) throw moduleQuery.error;

@@ -106,6 +106,20 @@ export function retainDeletion(
   deps.manifests().set(entry.id, { entry, operationId, graph });
 }
 
+/** The deletion a record left with, while it can still be restored. */
+export function deletionOf(
+  deps: Pick<Dependencies, "manifests" | "now">,
+  module: string,
+  id: string,
+): RecycleBinEntry | undefined {
+  for (const { entry, graph } of deps.manifests().values())
+    if (
+      Date.parse(entry.expiresAt) > deps.now().getTime() &&
+      graph.some((ref) => ref.module === module && ref.id === id)
+    )
+      return entry;
+}
+
 /** Half-open interval of the chosen day, or minute, in the reader's time zone. */
 function deletedOnRange(
   value: RecycleBinQuery["deletedOn"],

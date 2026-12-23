@@ -1,7 +1,8 @@
+import { NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
-import { NotFoundMessage } from "./not-found-message";
+import { NotFoundMessage, RecordNotFoundMessage } from "./not-found-message";
 
 const navigation = vi.hoisted(() => ({ pathname: null as string | null }));
 vi.mock("next/navigation", async (original) => ({
@@ -38,3 +39,26 @@ test.each(["/crm/demo/tab/Unknown/1", "/crm/demo/nowhere", "/crm/demo/tab/Accoun
     expect(screen.queryByRole("link")).toBeNull();
   },
 );
+
+test("a deleted record leads to the Recycle Bin", () => {
+  navigation.pathname = "/crm/demo/tab/Accounts/999";
+  render(<RecordNotFoundMessage error={new RecordDeletedError(true)} />);
+  expect(screen.getByText("This action cannot be performed.")).toBeTruthy();
+  expect(screen.getByText(/has been deleted.*restore it from the Recycle Bin/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Go to the Recycle Bin" }).getAttribute("href")).toBe(
+    "/crm/demo/settings/recycle-bin",
+  );
+});
+
+test("someone who cannot restore it is sent to an administrator, without the link", () => {
+  navigation.pathname = "/crm/demo/tab/Accounts/999";
+  render(<RecordNotFoundMessage error={new RecordDeletedError(false)} />);
+  expect(screen.getByText(/An administrator can restore it/)).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Go to the Recycle Bin" })).toBeNull();
+});
+
+test("any other missing record stays a plain not-found", () => {
+  render(<RecordNotFoundMessage error={new NotFoundError()} />);
+  expect(screen.getByText("The requested page could not be found.")).toBeTruthy();
+  expect(screen.queryByText(/deleted/)).toBeNull();
+});

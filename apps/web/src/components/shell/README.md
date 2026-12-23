@@ -15,6 +15,9 @@ marker alone is a client component. Do not duplicate the title in content.
 organization route fallback, the module list fallback and the record fallback. Each screen keeps
 its own wrapper, `PageTitle` and controls, and renders `<NotFoundMessage />` for the copy instead
 of retyping it. When the address names a module, it also links to that module's list.
+A record screen passes its error to `<RecordNotFoundMessage />` instead: a record in the Recycle Bin
+says that it was deleted, with a link to the bin, or, for someone who cannot restore it, that an
+administrator can. A reader who could not see the record gets the plain not-found page.
 
 For our settings screens, add `<PageHeader description="…" actions={…} />` above
 the content. Both slots are optional. Module screens follow their own toolbar spec.
