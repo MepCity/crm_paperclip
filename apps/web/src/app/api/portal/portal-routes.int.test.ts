@@ -131,6 +131,7 @@ describe("portal route inventory (ADR 0019a §1.6)", () => {
       "/api/portal/[slug]/accept POST": 410,
       "/api/portal/[slug]/password-reset/complete POST": 410,
       "/api/portal/[slug]/password-reset POST": 202,
+      "/api/portal/[slug]/forms/[module] GET": 401,
       "/api/portal/[slug]/records/[module] GET": 401,
       "/api/portal/[slug]/records/[module] POST": 401,
       "/api/portal/[slug]/records/[module]/[id] GET": 401,
