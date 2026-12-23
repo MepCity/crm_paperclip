@@ -297,17 +297,21 @@ export function ActionList({
   actions,
   choices,
   deleting,
+  only = KINDS,
   onChange,
 }: {
   label: string;
   actions: readonly ActionDraft[];
   choices: EditorChoices;
   deleting: boolean;
+  /** Offers these kinds alone. */
+  only?: readonly RuleAction["kind"][];
   onChange: (actions: ActionDraft[]) => void;
 }) {
   const t = useUiTranslations();
   const kinds = KINDS.filter(
     (kind) =>
+      only.includes(kind) &&
       (!deleting || AFTER_DELETE.includes(kind)) &&
       (kind !== "create_task" || choices.module in TASK_PARENT_FIELD),
   );
