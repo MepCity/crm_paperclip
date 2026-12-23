@@ -13,8 +13,10 @@ import { bundleOf } from "../fixture/made/store";
 import { fixtureModules } from "../fixture/registry";
 import type { RecordState } from "../fixture/store";
 import type { AssignmentTally } from "../fixture/thresholds";
+import type { LockingConfiguration, RecordLock } from "../locking";
 import type { MadeModule } from "../made-modules";
 import type { ScoringRule } from "../scoring";
+import type { Segmentation } from "../segmentation";
 import type { TaxDefinition } from "../tax";
 import type { AssignmentThreshold } from "../thresholds";
 import { decodeValue, encodeValue } from "./codec";
@@ -100,8 +102,11 @@ function changedCollections(
     currencies,
     links,
     taxes,
+    locking,
+    locks,
     booking,
     scoringRules,
+    segmentations,
     thresholds,
     cpqRules,
     tallies,
@@ -132,8 +137,11 @@ function changedCollections(
   add("currency", "", before?.currencies ?? NONE, currencies);
   add("link", "", before?.links ?? NONE, links);
   add("tax", "", before?.taxes ?? NONE, taxes);
+  add("locking", "", before?.locking ?? NONE, locking);
+  add("lock", "", before?.locks ?? NONE, locks);
   add("booking", "", before?.booking ?? NONE, booking);
   add("scoring_rule", "", before?.scoringRules ?? NONE, scoringRules);
+  add("segmentation", "", before?.segmentations ?? NONE, segmentations);
   add("threshold", "", before?.thresholds ?? NONE, thresholds);
   add("cpq_rule", "", before?.cpqRules ?? NONE, cpqRules);
   add("assignment_tally", "", before?.tallies ?? NONE, tallies);
@@ -227,8 +235,11 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     currencies: new Map(),
     links: new Map(),
     taxes: new Map(),
+    locking: new Map(),
+    locks: new Map(),
     booking: new Map(),
     scoringRules: new Map(),
+    segmentations: new Map(),
     thresholds: new Map(),
     cpqRules: new Map(),
     tallies: new Map(),
@@ -242,7 +253,10 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
   const taxes = new Map<string, readonly TaxDefinition[]>();
   const booking = new Map<string, BookingPreferences>();
   const currencies = new Map<string, StoredCurrency>();
+  const locking = new Map<string, LockingConfiguration>();
+  const locks = new Map<string, RecordLock>();
   const scoringRules = new Map<string, ScoringRule>();
+  const segmentations = new Map<string, Segmentation>();
   const thresholds = new Map<string, AssignmentThreshold>();
   const cpqRules = new Map<string, CpqRule>();
   const tallies = new Map<string, AssignmentTally>();
@@ -259,8 +273,11 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     else if (kind === "currency") currencies.set(key, value as StoredCurrency);
     else if (kind === "link") state.links.set(key, value as never);
     else if (kind === "tax") taxes.set(key, value as readonly TaxDefinition[]);
+    else if (kind === "locking") locking.set(key, value as LockingConfiguration);
+    else if (kind === "lock") locks.set(key, value as RecordLock);
     else if (kind === "booking") booking.set(key, value as BookingPreferences);
     else if (kind === "scoring_rule") scoringRules.set(key, value as ScoringRule);
+    else if (kind === "segmentation") segmentations.set(key, value as Segmentation);
     else if (kind === "threshold") thresholds.set(key, value as AssignmentThreshold);
     else if (kind === "cpq_rule") cpqRules.set(key, value as CpqRule);
     else if (kind === "assignment_tally") tallies.set(key, value as AssignmentTally);
@@ -302,11 +319,14 @@ export function restoreState(entries: readonly StoredRecordEntry[]): RecordState
     taxes,
     booking,
     scoringRules,
+    segmentations,
     thresholds,
     cpqRules,
     tallies,
     // Organizations from before blueprints get the samples too; a stored one wins.
     blueprints: withSamples(blueprints),
     blueprintRecords,
+    locking,
+    locks,
   };
 }

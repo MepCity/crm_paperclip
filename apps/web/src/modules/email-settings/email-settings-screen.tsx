@@ -9,8 +9,8 @@ import { Icons } from "@/components/ui/icon";
 import { Switch } from "@/components/ui/switch";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useSettingsLabel } from "@/i18n/settings-labels";
 import { type OrganizationAddressActions, OrganizationAddresses } from "./organization-addresses";
 import {
   configurationTabs,
@@ -281,10 +281,9 @@ function ConfigurationContent({
 
 function Sharing({ data }: { data: EmailSettingsData }) {
   const t = useUiTranslations();
-  const copy = useSettingsLabel();
   const [query, setQuery] = useState("");
   const users = data.users.filter((user) =>
-    foldCase(`${user.name} ${copy(user.profile)}`).includes(foldCase(query.trim())),
+    foldCase(`${user.name} ${accessName(user.profile, t)}`).includes(foldCase(query.trim())),
   );
   return (
     <>
@@ -329,12 +328,12 @@ function Sharing({ data }: { data: EmailSettingsData }) {
                       <div>
                         {user.name}
                         <p className="mt-1 text-sm text-text-muted">
-                          {[user.role, copy(user.profile)].filter(Boolean).map((name) => (
+                          {[user.role, user.profile].filter(Boolean).map((name) => (
                             <span
                               key={name}
                               className="mr-2 rounded border border-border px-2 py-0.5"
                             >
-                              {name}
+                              {accessName(name, t)}
                             </span>
                           ))}
                         </p>

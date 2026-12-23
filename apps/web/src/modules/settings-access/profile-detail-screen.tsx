@@ -16,6 +16,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { TextArea } from "@/components/ui/text-area";
 import { TextField } from "@/components/ui/text-field";
+import { accessName } from "@/i18n/access-names";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMadeModules } from "@/lib/made-modules-context";
@@ -85,6 +86,7 @@ const TOOL_LIST_ROWS: ListRowDef[] = [
     labelKey: "access.permissions.rows.findAndMerge",
     path: ["tools", "findAndMerge"],
   },
+  { id: "lock", labelKey: "access.permissions.rows.lock", path: ["tools", "lock"] },
   {
     id: "enrollInCadence",
     labelKey: "access.permissions.rows.enrollInCadence",
@@ -138,6 +140,11 @@ const AUTOMATION_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.manageWebforms", group: "admin", key: "manageWebforms" },
   { labelKey: "access.permissions.rows.manageJourneys", group: "admin", key: "manageJourneys" },
   { labelKey: "access.permissions.rows.managePortals", group: "admin", key: "managePortals" },
+  {
+    labelKey: "access.permissions.rows.manageTeamspace",
+    group: "admin",
+    key: "manageTeamspace",
+  },
 ];
 const DATA_ROWS: FlagRowDef[] = [
   { labelKey: "access.permissions.rows.dataManagement", group: "admin", key: "dataManagement" },
@@ -608,7 +615,7 @@ function ProfileBody({
             <Icons.arrowLeft aria-hidden="true" className="h-5 w-5" />
           </Link>
           <h2 className="text-lg font-semibold text-text">
-            {t("access.profiles.heading", { name: profile.name })}
+            {t("access.profiles.heading", { name: accessName(profile.name, t) })}
           </h2>
         </div>
         <div className="flex items-center gap-2">
@@ -652,7 +659,9 @@ function ProfileBody({
                           selectedKey={replacement || null}
                           onSelectionChange={(key) => setReplacement(String(key))}
                         >
-                          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+                          {(item) => (
+                            <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>
+                          )}
                         </Select>
                       </>
                     ) : (

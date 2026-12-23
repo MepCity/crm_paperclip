@@ -13,7 +13,16 @@ const choiceKeys = ["team", "pipeline", "email", "migrate", "integration"] as co
 
 const actionClass = `inline-flex h-9 items-center rounded-md px-4 text-sm ${buttonStyles.primary}`;
 
-export function HomeOnboarding({ orgSlug, userName }: { orgSlug: string; userName: string }) {
+export function HomeOnboarding({
+  orgSlug,
+  userName,
+  onSkip,
+}: {
+  orgSlug: string;
+  userName: string;
+  /** Leaves this page for the person's own one. */
+  onSkip?: () => void;
+}) {
   const t = useUiTranslations();
   const [selected, setSelected] = useState<(typeof choiceKeys)[number]>("team");
   const mayCustomize = useAdminPermission("moduleCustomization");
@@ -30,7 +39,11 @@ export function HomeOnboarding({ orgSlug, userName }: { orgSlug: string; userNam
 
   return (
     <div className="relative mx-auto flex max-w-6xl gap-6 px-8 py-10" data-testid="home-onboarding">
-      <Button variant="secondary" laterModule="P3" className="absolute right-8 top-2">
+      <Button
+        variant="secondary"
+        {...(onSkip ? { onPress: onSkip } : { laterModule: "P3" as const })}
+        className="absolute right-8 top-2"
+      >
         {t("modules.home.skip")}
       </Button>
       <section className="flex w-[34%] flex-col rounded-[48px] bg-linear-to-b from-sky-100 to-white p-10">

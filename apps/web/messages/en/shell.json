@@ -67,6 +67,10 @@
   "scoring-rules": "Scoring Rules",
   "schedules": "Schedules",
   "functions": "Functions",
+  "variables": "Variables",
+  "queries": "Queries",
+  "connections": "Connections",
+  "api": "APIs & SDKs",
   "cadences": "Cadences",
   "commandcenter": "CommandCenter",
   "journey-builder": "Journey Builder",
@@ -169,5 +173,11 @@
   "services": "Services",
   "service": "Service",
   "appointments": "Appointments",
-  "appointment": "Appointment"
+  "appointment": "Appointment",
+  "emailTo": "Email {name}",
+  "callTo": "Call {name}",
+  "data-backup": "Data Backup",
+  "storage": "Storage",
+  "remove-sample-data": "Remove Sample Data",
+  "admin-tools": "Admin Tools"
 }

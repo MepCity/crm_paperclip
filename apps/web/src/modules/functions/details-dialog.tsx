@@ -18,7 +18,7 @@ const LATER_CATEGORIES = ["related_list", "signals"] as const;
 const LATER_LANGUAGES = ["Java", "Python", "Node.js"];
 
 /** "Teklif Hatırlat" as `Teklif_Hatirlat`. */
-const apiNameOf = (name: string) =>
+export const apiNameOf = (name: string) =>
   name
     .replaceAll("ı", "i")
     .normalize("NFKD")

@@ -68,6 +68,8 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "guided-selling": "moduleCustomization",
   wizards: "moduleCustomization",
   pipelines: "moduleCustomization",
+  "customize-home-page": "customizeHome",
+  teamspace: "manageTeamspace",
   "workflow-rules": "manageAutomation",
   "assignment-rules": "manageAutomation",
   "scoring-rules": "manageAutomation",
@@ -82,10 +84,22 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   webforms: "manageWebforms",
   portals: "managePortals",
   "google-extensions": "manageIntegrations",
+  storage: "dataManagement",
+  "admin-tools": "dataManagement",
 };
 
 /** Pages that no permission of a profile opens to anybody but administrators. */
-const ADMINISTRATOR_PAGES: readonly string[] = ["functions", "schedules"];
+const ADMINISTRATOR_PAGES: readonly string[] = [
+  "functions",
+  "schedules",
+  "data-backup",
+  "remove-sample-data",
+  "variables",
+  "queries",
+  "connections",
+  "api",
+  "segmentation",
+];
 
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
 export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
@@ -431,6 +445,38 @@ export const settingsNav: readonly NavLink[] = [
     group: "Data Administration",
   },
   {
+    id: "data-backup",
+    label: english.shell["data-backup"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/data-backup`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "remove-sample-data",
+    label: english.shell["remove-sample-data"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/remove-sample-data`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "storage",
+    label: english.shell.storage,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/storage`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "admin-tools",
+    label: english.shell["admin-tools"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/admintools`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
     id: "modules-and-fields",
     label: english.shell["modules-and-fields"],
     icon: Icons.settings,
@@ -543,6 +589,38 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell.functions,
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/functions`,
+    match: "prefix",
+    group: "Developer Hub",
+  },
+  {
+    id: "variables",
+    label: english.shell.variables,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/crmvariables`,
+    match: "prefix",
+    group: "Developer Hub",
+  },
+  {
+    id: "queries",
+    label: english.shell.queries,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/queries`,
+    match: "prefix",
+    group: "Developer Hub",
+  },
+  {
+    id: "connections",
+    label: english.shell.connections,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/connections`,
+    match: "prefix",
+    group: "Developer Hub",
+  },
+  {
+    id: "api",
+    label: english.shell.api,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/api`,
     match: "prefix",
     group: "Developer Hub",
   },

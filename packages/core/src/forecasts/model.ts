@@ -103,7 +103,9 @@ export interface ForecastDeal {
   id: string;
   name: string;
   owner: string;
+  /** Name of the stage; `stageValue` is what the deal stores. */
   stage: string;
+  stageValue: string;
   closingDate: string;
   category: ForecastCategory;
   /** In the home currency; null when the deal has no amount. One per deal for quantities. */

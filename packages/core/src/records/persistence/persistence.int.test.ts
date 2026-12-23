@@ -27,6 +27,7 @@ import {
 import { fixtureCustomizationPort } from "../fixture/metadata-projection";
 import { forgetRecordStoresForTests, readyStore } from "../fixture/open-store";
 import { ScoringService } from "../fixture/scoring-service";
+import { SegmentationService } from "../fixture/segmentation-service";
 import { ThresholdService } from "../fixture/threshold-service";
 import { describeKanbanViewContract } from "../kanban-contract-suite";
 import { describeNotesContract } from "../notes-contract-suite";
@@ -124,6 +125,8 @@ function snapshot(ctx: OrgContext) {
     customization: list(store.customization),
     views: list(store.views),
     links: list(store.links),
+    locking: list(store.locking),
+    locks: list(store.locks),
     scoringRules: list(store.scoringRules),
     thresholds: list(store.thresholds),
     cpqRules: list(store.cpqRules),
@@ -415,6 +418,104 @@ describe("commit", () => {
       What_Id: { module: "Deals", id: done[0]?.dealId },
     });
     expect((await after.get("Leads", open.id)).fields.Converted__s).toBe(true);
+  });
+
+  it("deletes an account with its related records in one commit, or nothing of it", async () => {
+    const ctx = context();
+    const records = service(ctx);
+    const account = await records.create("Accounts", { Account_Name: "Tree" });
+    const Account_Name = { module: "Accounts", id: account.id };
+    const contact = await records.create("Contacts", { Last_Name: "Child", Account_Name });
+    const deal = await records.create("Deals", {
+      Deal_Name: "Child",
+      Account_Name,
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+    });
+    const note = await records.create("Notes", {
+      Parent_Id: { module: "Contacts", id: contact.id },
+      Note_Content: "Deep",
+    });
+    const before = await reopened(ctx);
+    // The last related record cannot be stored: the ones before it must not be gone.
+    await admin.query(`create function refuse_deleted_note() returns trigger language plpgsql as $$
+      begin
+        if new.kind = 'deleted_record' and new.module = 'Notes' then raise exception 'refused'; end if;
+        return new;
+      end $$;
+      grant execute on function refuse_deleted_note() to crm_app;
+      create trigger refuse_deleted_note before insert on record_store_entries
+        for each row execute function refuse_deleted_note();`);
+    try {
+      await expect(service(ctx).delete("Accounts", [account.id])).rejects.toThrow();
+    } finally {
+      await admin.query(
+        "drop trigger refuse_deleted_note on record_store_entries; drop function refuse_deleted_note();",
+      );
+    }
+    expect(snapshot(ctx)).toEqual(before);
+    expect(await reopened(ctx)).toEqual(before);
+
+    await service(ctx).delete("Accounts", [account.id]);
+    await reopened(ctx);
+    const rows = [
+      ["Accounts", account.id],
+      ["Contacts", contact.id],
+      ["Deals", deal.id],
+      ["Notes", note.id],
+    ] as const;
+    for (const [module, id] of rows)
+      await expect(service(ctx).get(module, id)).rejects.toThrow("Record not found.");
+    const [entry] = (await service(ctx).recycleBin.list()).entries;
+    expect(entry).toMatchObject({ recordId: account.id, relatedCount: 3 });
+    await service(ctx).recycleBin.restore([entry?.id ?? ""]);
+    await reopened(ctx);
+    for (const [module, id] of rows) expect((await service(ctx).get(module, id)).id).toBe(id);
+  });
+
+  it("keeps the record locking of an organization across a restart, or nothing of it", async () => {
+    const ctx = context();
+    const other = context();
+    const inBerlin = (name: string) => ({
+      name,
+      criteria: { field: "City", comparator: "equal" as const, value: "Berlin" },
+    });
+    const configuration = {
+      manual: true,
+      automatic: true,
+      rules: [inBerlin("Berlin")],
+      exemptProfiles: [],
+      restrictedActions: ["edit" as const],
+      editableFields: ["Phone"],
+    };
+    const { locking } = service(ctx);
+    const stored = await service(ctx).create("Leads", lead("Stored", { City: "Berlin" }));
+    await expect(
+      locking.configure("Leads", {
+        ...configuration,
+        rules: [inBerlin("REFUSE_ME")],
+        applyToExisting: true,
+      }),
+    ).rejects.toThrow();
+    expect((await locking.setup("Leads")).configuration).toBeNull();
+    expect((await service(ctx).get("Leads", stored.id)).fields.Locked__s).toBe(false);
+    await locking.configure("Leads", { ...configuration, applyToExisting: true });
+    const byHand = await service(ctx).create("Leads", lead("By hand"));
+    await locking.lock("Leads", byHand.id, "Signed");
+    const elsewhere = await service(other).create("Leads", lead("Other", { City: "Berlin" }));
+    expect(elsewhere.fields.Locked__s).toBe(false);
+    const before = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(before);
+    expect((await service(ctx).locking.info("Leads", stored.id)).lock?.rule?.name).toBe("Berlin");
+    expect((await service(ctx).locking.info("Leads", byHand.id)).lock?.reason).toBe("Signed");
+    for (const { id } of [stored, byHand])
+      await expect(service(ctx).update("Leads", id, { Company: "X" })).rejects.toMatchObject({
+        code: "record_locked",
+      });
+    expect((await service(other).locking.setup("Leads")).configuration).toBeNull();
+    await service(ctx).locking.remove("Leads");
+    await reopened(ctx);
+    await service(ctx).update("Leads", stored.id, { Company: "X" });
   });
 
   it("shows a write to other requests only once it is stored", async () => {
@@ -863,6 +964,49 @@ describe("scoring rules and assignment thresholds", () => {
       Who_Id: { module: "Leads", id: old.id },
     });
     expect((await service(ctx).get("Leads", old.id)).fields.Score).toBe(15);
+    const kept = snapshot(ctx);
+    restart();
+    await openRecordStore(ctx);
+    expect(snapshot(ctx)).toEqual(kept);
+  });
+
+  it("finishes a count of segments that a restart cut off, and keeps its result", async () => {
+    const ctx = context();
+    const account = await service(ctx).create("Accounts", { Account_Name: "Buyer" });
+    await service(ctx).create("Deals", {
+      Deal_Name: "Order",
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: "Qualification",
+      Closing_Date: "2026-01-05",
+      // More than any sample deal, so the best score is certain.
+      Amount: 90_000_000,
+    });
+    const label = { recency: [1, 5], frequency: [1, 5], monetary: [1, 5] };
+    const { id } = await new SegmentationService(ctx).save({
+      ...{ name: "Buyers", description: "", module: "Accounts", criteria: null },
+      ...{ source: "Deals", sourceCriteria: null, link: "Account_Name" },
+      ...{ recencyField: "Closing_Date", frequencyField: null, monetaryField: "Amount" },
+      ...{ maxScore: 5, method: "automatic" },
+      bounds: { recency: [], frequency: [], monetary: [] },
+      labels: [{ id: "all", name: "Everybody", ...label }],
+    });
+    const store = readyStore(ctx, () => new Date());
+    if (!store) throw new Error("Store missing");
+    // The count is published and stored, and the process ends before its first part.
+    const published = new SegmentationService(ctx);
+    const running = vi.spyOn(published, "resume").mockResolvedValue();
+    await published.publish(id);
+    expect(running).toHaveBeenCalled();
+    restart();
+    expect((await service(ctx).get("Accounts", account.id)).fields.Segment__s).toBeNull();
+    const after = new SegmentationService(ctx);
+    expect((await after.get(id)).run?.finishedAt).toBeNull();
+    await after.resume();
+    restart();
+    expect((await service(ctx).get("Accounts", account.id)).fields).toMatchObject({
+      Segment__s: "Everybody",
+      Monetary_Score__s: 5,
+    });
     const kept = snapshot(ctx);
     restart();
     await openRecordStore(ctx);

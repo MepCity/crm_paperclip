@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type AccessData, buildAccessSnapshot, standardPermissions } from "../access";
-import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { ForbiddenError, NotFoundError, RecordLockedError, ValidationError } from "../errors";
 import type { Criteria, RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { RESTRICTED_NAME } from "../records/restricted";
@@ -71,6 +71,27 @@ describe("a multi-select lookup", () => {
     await service.update("Deals", id, { Partners: [] });
     expect((await service.get("Deals", id)).fields.Partners).toBeNull();
     expect((await service.links.list("Accounts", b, LIST)).total).toBe(0);
+  });
+
+  it("follows the lock of the record that holds it, from either side", async () => {
+    const { service, ids } = await setup("links-locked");
+    const [a, b] = ids;
+    const id = await deal(service, to(a));
+    const configure = (editableFields: string[]) =>
+      service.locking.configure("Deals", {
+        ...{ manual: true, automatic: false, rules: [], exemptProfiles: [] },
+        ...{ restrictedActions: ["edit"], editableFields },
+      });
+    await configure([]);
+    await service.locking.lock("Deals", id, "Signed");
+    await expect(service.links.add("Accounts", b, LIST, [id])).rejects.toThrow(RecordLockedError);
+    await expect(service.links.remove("Accounts", a, LIST, [id])).rejects.toThrow(
+      RecordLockedError,
+    );
+    expect(await partners(service, id)).toEqual(["Alpha"]);
+    await configure(["Partners"]);
+    await service.links.add("Accounts", b, LIST, [id]);
+    expect(await partners(service, id)).toEqual(["Alpha", "Beta"]);
   });
 
   it("pages and searches the list of the other side, newest first", async () => {

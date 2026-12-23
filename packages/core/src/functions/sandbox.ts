@@ -106,8 +106,16 @@ function locate(): Files {
   throw new Error("The function runner is not installed.");
 }
 
+/** Before this version `--permission` leaves the network open. */
+const FIRST_NODE = 25;
+export function requireClosedNetwork(version: string = process.versions.node): void {
+  if (Number.parseInt(version, 10) < FIRST_NODE)
+    throw new Error(`Functions need Node.js ${FIRST_NODE} or newer; this is ${version}.`);
+}
+
 /** The command line of the process; its walls are checked by tests. */
 export function runnerArguments(memoryBytes: number = FUNCTION_LIMITS.memoryBytes): string[] {
+  requireClosedNetwork();
   const { runner, readable } = locate();
   return [
     "--permission",

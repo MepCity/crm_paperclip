@@ -92,6 +92,7 @@ function withModule(
     share: tool(next.tools.share),
     printView: tool(next.tools.printView),
     findAndMerge: tool(next.tools.findAndMerge),
+    lock: tool(next.tools.lock),
     convert: tool(next.tools.convert, false),
     enrollInCadence: tool(next.tools.enrollInCadence, false),
   };

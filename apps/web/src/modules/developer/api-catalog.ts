@@ -1,0 +1,47 @@
+import { operations } from "@/lib/api/wire/operations";
+
+/** Calls the page names, in its order. `api-catalog.test.ts` holds them against the route files. */
+const RECORDS = [
+  "bulk",
+  "count",
+  "summarize",
+  "search",
+  "record",
+  "create",
+  "update",
+  "delete",
+  "massUpdate",
+  "massDelete",
+  "changeOwner",
+  "convertLead",
+  "duplicateGroups",
+  "merge",
+  "module",
+  "fields",
+  "layouts",
+  "views",
+  "view",
+  "users",
+  "currencies",
+  "taxes",
+] as const satisfies readonly (keyof typeof operations)[];
+
+const VARIABLES = "/crm/v2.2/settings/variables";
+const DEVELOPER = [
+  { id: "variables", method: "GET", path: VARIABLES },
+  { id: "createVariables", method: "POST", path: VARIABLES },
+  { id: "variable", method: "GET", path: `${VARIABLES}/{variable}` },
+  { id: "updateVariable", method: "PUT", path: `${VARIABLES}/{variable}` },
+  { id: "deleteVariable", method: "DELETE", path: `${VARIABLES}/{variable}` },
+  { id: "variableGroups", method: "GET", path: "/crm/v2.2/settings/variable_groups" },
+] as const;
+
+export interface ApiCallEntry {
+  id: (typeof RECORDS)[number] | (typeof DEVELOPER)[number]["id"];
+  method: string;
+  path: string;
+}
+export const apiCatalog: readonly ApiCallEntry[] = [
+  ...RECORDS.map((id) => ({ id, method: operations[id].method, path: operations[id].path })),
+  ...DEVELOPER,
+];

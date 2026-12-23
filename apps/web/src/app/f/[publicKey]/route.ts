@@ -12,6 +12,7 @@ import {
   type Transaction,
   withOrg,
 } from "@crm/core";
+import { namedOptions } from "@/i18n/name-translations";
 import { exemptRoute } from "@/lib/access/route-permission";
 import { loadOrganizationFormat } from "@/lib/format-settings";
 import { visitorLanguage } from "@/lib/public-language";
@@ -20,6 +21,7 @@ import {
   renderRateLimitHtml,
   renderWebformHtml,
 } from "@/lib/webform-public-html";
+import { shownTranslations } from "@/server/translations/names";
 
 export const dynamic = "force-dynamic";
 
@@ -109,16 +111,26 @@ export const GET = exemptRoute(
     });
 
     const numberFormat = await loadOrganizationFormat(undefined);
+    const system = systemOrgContext(resolved.form.organizationId);
+    const { module } = resolved.form;
+    const translations = await shownTranslations(system, language);
+    const eligible = await getEligibleFieldsForModule(system, module);
     const html = renderWebformHtml({
       language,
       publicKey,
       formName: resolved.form.name,
       token,
       fields: resolved.version.fields,
-      eligibleFields: await getEligibleFieldsForModule(
-        systemOrgContext(resolved.form.organizationId),
-        resolved.form.module,
-      ),
+      eligibleFields: eligible.map((field) => ({
+        ...field,
+        picklistOptions: namedOptions(
+          translations,
+          language,
+          module,
+          field.apiName,
+          field.picklistOptions,
+        ),
+      })),
       buttonLabel: resolved.version.settings.buttonLabel,
       captureAttribution: resolved.version.settings.captureAttribution,
       challengeSvg,

@@ -31,6 +31,7 @@ export function PrefixInput({
   options,
   ...props
 }: PrefixInputProps) {
+  const t = useUiTranslations();
   return (
     <TextField
       {...props}
@@ -45,7 +46,7 @@ export function PrefixInput({
             mutedEmpty
             value={prefixValue}
             onChange={onPrefixChange}
-            options={picklistChoices(options, prefixValue)}
+            options={picklistChoices(options, prefixValue, t("records.form.multiselectNone"))}
             disabled={prefixDisabled || props.isDisabled || props.isReadOnly}
           />
           <span className="record-prefix-divider" aria-hidden />

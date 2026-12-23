@@ -19,6 +19,7 @@ import { useId, useState } from "react";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
@@ -264,7 +265,7 @@ export function WebTabEditor({
                 )
               }
             />
-            {profile}
+            {accessName(profile, t)}
           </label>
         ))}
       </fieldset>

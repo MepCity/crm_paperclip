@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ApproverOptions, ProcessStep } from "./types";
 
@@ -34,7 +35,7 @@ export function ApproverPicker({
             // The two built-in membership roles come before the organization's own roles.
             { id: "admin", name: t("approvals.form.adminRole") },
             { id: "member", name: t("approvals.form.memberRole") },
-            ...options.roles,
+            ...accessNames(options.roles, t),
           ];
   // A chosen approver that no longer exists stays visible, so it can be removed.
   const missing = refs

@@ -70,6 +70,8 @@ export interface ComparedColumn {
   key: string;
   /** Name of a person or role; null when `field`, `unit` or `range` say it. */
   name: string | null;
+  /** The name is that of a role. */
+  role?: true;
   range?: DayRange;
 }
 export interface ComparedLine {

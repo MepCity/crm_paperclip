@@ -74,6 +74,9 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0090_services_appointments.sql",
       "0110_work_queue_layout.sql",
       "0111_split_views.sql",
+      "0125_custom_links.sql",
+      "0126_custom_buttons.sql",
+      "0127_button_web_tabs.sql",
       "0130_translations.sql",
       "0135_canvas.sql",
       "0140_wizards.sql",
@@ -84,6 +87,14 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0151_kiosks.sql",
       "0160_password_reset_links.sql",
       "0170_default_interface_language.sql",
+      "0171_data_backups.sql",
+      "0172_admin_tool_deletions.sql",
+      "0180_variables.sql",
+      "0181_queries.sql",
+      "0182_connections.sql",
+      "0183_api_usage.sql",
+      "0190_home_pages.sql",
+      "0191_teamspaces.sql",
     ]);
     expect(await runMigrations(url)).toEqual({ applied: [], skipped: first.applied });
     const client = new pg.Client({ connectionString: url });

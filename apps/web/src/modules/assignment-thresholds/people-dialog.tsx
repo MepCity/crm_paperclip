@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { controlClass } from "@/modules/automation-rules/controls";
 import type { Person } from "./people";
@@ -85,9 +86,9 @@ export function PeopleDialog({
                       {name}
                     </label>
                   </TableCell>
-                  <TableCell>{role ?? "—"}</TableCell>
+                  <TableCell>{role ? accessName(role, t) : "—"}</TableCell>
                   <TableCell>{email ?? "—"}</TableCell>
-                  <TableCell>{profile ?? "—"}</TableCell>
+                  <TableCell>{profile ? accessName(profile, t) : "—"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

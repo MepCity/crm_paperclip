@@ -119,7 +119,9 @@ export function LayoutsScreen({
                         type="button"
                         role="switch"
                         aria-checked={row.status}
-                        aria-label={`${row.id === "standard" ? copy(row.name) : row.name} layout status`}
+                        aria-label={t("settings.layoutStatus", {
+                          name: row.id === "standard" ? copy(row.name) : row.name,
+                        })}
                         disabled
                         title={t("settings.notAvailable")}
                         className={`relative inline-flex h-5 w-9 rounded-full opacity-60 cursor-not-allowed ${row.status ? "bg-success" : "bg-border"}`}

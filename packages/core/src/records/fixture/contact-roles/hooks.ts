@@ -43,19 +43,6 @@ export const contactRolesHooks: FixtureModuleHooks = {
   },
 };
 
-/** Not wired yet: drop role rows whose parent deal or contact was deleted. */
-export function removeContactRolesFor(
-  field: "Deal" | "Contact",
-  ids: readonly string[],
-  ctx: FixtureHookContext,
-): void {
-  const store = ctx.moduleStore(MODULE);
-  for (const row of [...store.records.values()]) {
-    const id = referenceId(row.fields[field]);
-    if (id && ids.includes(id)) store.records.delete(row.id);
-  }
-}
-
 /** Not wired yet: move duplicate contacts' rows to the master; repeated deals drop. */
 export function transferContactRolesToMaster(
   duplicateIds: readonly string[],

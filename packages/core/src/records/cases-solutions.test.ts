@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ValidationError } from "../errors";
+import { NotFoundError, ValidationError } from "../errors";
 import { recordComments } from "./comments";
 import { describeRecordServiceContract } from "./contract-suite";
 import {
@@ -260,7 +260,7 @@ for (const [module, field, input] of [
   ["Contacts", "Related_To", { Last_Name: "Linked contact" }],
   ["Deals", "Deal_Name", { Deal_Name: "Linked deal", Stage: "Qualification" }],
 ] as const) {
-  it(`lists/counts Cases for ${module} and applies shared dangling-reference deletion`, async () => {
+  it(`lists/counts Cases for ${module} and follows the deletion of the linked record`, async () => {
     const service = make();
     const account = await service.create("Accounts", { Account_Name: "Deal parent" });
     const parent = await service.create(
@@ -285,7 +285,10 @@ for (const [module, field, input] of [
     expect(await service.count("Cases", query)).toBe(1);
     expect((await service.get("Cases", row.id)).fields[field]).toMatchObject(ref);
     await service.delete(module, [parent.id]);
-    expect((await service.get("Cases", row.id)).fields[field]).toBeNull();
+    // An account or a deal takes its cases along; a contact is only linked.
+    if (module === "Contacts")
+      expect((await service.get("Cases", row.id)).fields[field]).toBeNull();
+    else await expect(service.get("Cases", row.id)).rejects.toBeInstanceOf(NotFoundError);
     expect(await service.count("Cases", query)).toBe(0);
   });
 }

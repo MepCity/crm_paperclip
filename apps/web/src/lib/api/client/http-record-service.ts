@@ -3,6 +3,7 @@ import type {
   ConvertLeadResult,
   ConvertTarget,
   DeduplicateResult,
+  DeletePreview,
   DuplicateGroup,
   GroupSummary,
   LinesPreview,
@@ -700,6 +701,14 @@ export function createHttpRecordService({
         body: { data: [encodeInput(input, metadata)] },
       })) as import("../wire/types").WireWriteResult;
       return service.get(module, requiredWire(write.data[0], "Updated record").details.id);
+    },
+
+    async previewDelete(module, ids) {
+      const path = operationPath(operations.deletePreview, { module });
+      return (await request(path, {
+        method: operations.deletePreview.method,
+        body: { ids },
+      })) as DeletePreview;
     },
 
     async delete(module: ModuleApiName, ids: readonly RecordId[]): Promise<void> {

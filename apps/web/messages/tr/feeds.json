@@ -58,5 +58,7 @@
   "bellReviewRejected": "{actor} incelemede kaydınızı reddetti",
   "deletePostTitle": "Bu gönderi silinsin mi?",
   "deleteCommentTitle": "Bu yorum silinsin mi?",
-  "deleteMessage": "Herkes için kaldırılır ve geri getirilemez."
+  "deleteMessage": "Herkes için kaldırılır ve geri getirilemez.",
+  "bellBackupReady": "CRM yedeğiniz indirilmeye hazır.",
+  "bellBackupFailed": "CRM yedeği hazırlanamadı."
 }

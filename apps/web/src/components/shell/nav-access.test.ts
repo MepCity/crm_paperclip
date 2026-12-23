@@ -53,6 +53,32 @@ describe("navWithoutLink", () => {
   });
 });
 
+describe("the pages of data administration", () => {
+  const allowed = (kind: string, dataManagement: boolean) =>
+    settingsNav
+      .filter(({ group }) => group === "Data Administration")
+      .filter((link) =>
+        isNavLinkAllowed(link, {
+          profile: { kind },
+          modules: {},
+          features: {},
+          admin: { dataManagement },
+        } as never),
+      )
+      .map(({ id }) => id);
+
+  it("shows storage and tools with data management, the rest to administrators only", () => {
+    const custom = allowed("custom", true);
+    expect(custom).toEqual(expect.arrayContaining(["storage", "admin-tools"]));
+    expect(custom).not.toContain("data-backup");
+    expect(custom).not.toContain("remove-sample-data");
+    for (const id of ["data-backup", "remove-sample-data", "storage", "admin-tools"]) {
+      expect(allowed("administrator", true)).toContain(id);
+      expect(allowed("standard", false)).not.toContain(id);
+    }
+  });
+});
+
 describe("the Forecasts entry", () => {
   const link = shellNav.sections
     .flatMap((section) => section.links ?? [])

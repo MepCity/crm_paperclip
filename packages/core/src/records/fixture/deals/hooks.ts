@@ -54,20 +54,6 @@ export const dealsHooks: FixtureModuleHooks = {
     const row = historyRow(record, String(history.nextId++));
     history.records.set(row.id, row);
   },
-  afterDelete(ids, ctx) {
-    const history = ctx.moduleStore("DealHistory");
-    for (const row of history.records.values()) {
-      const reference = row.fields.Potential_Name;
-      if (
-        typeof reference === "object" &&
-        reference &&
-        "id" in reference &&
-        typeof reference.id === "string" &&
-        ids.includes(reference.id)
-      )
-        history.records.delete(row.id);
-    }
-  },
   mergeRelatedRecords: [{ module: "DealHistory", field: "Potential_Name" }],
 };
 

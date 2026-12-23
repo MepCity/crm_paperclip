@@ -11,6 +11,7 @@ import type {
   RecordInput,
 } from "@crm/core/records";
 import { offeredField } from "@crm/core/records/field-dependencies";
+import { LOCK_ACTIONS } from "@crm/core/records/locking";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { DeleteNote } from "@/components/records/delete-note";
@@ -24,8 +25,14 @@ import { RECORD_DETAIL_RAIL_VISIBLE_KEY } from "@/components/records/detail/reco
 import { type RecordCommand, RecordHeader } from "@/components/records/detail/record-header";
 import { RecordRailToggle } from "@/components/records/detail/record-rail-toggle";
 import { RuleScores } from "@/components/records/detail/rule-scores";
+import { SegmentCard } from "@/components/records/detail/segment-card";
 import { TimelineSurface } from "@/components/records/detail/timeline";
 import { useLinkCounts } from "@/components/records/links/use-record-links";
+import {
+  LockRecordDialog,
+  RecordLockNotice,
+  useRecordLock,
+} from "@/components/records/locking/record-lock";
 import { supportsRecordPrint } from "@/components/records/print/print-modules";
 import {
   type SeriesScope,
@@ -86,6 +93,12 @@ import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
 import { DesignedCards, DesignedRecordFrame } from "@/modules/canvas/record/designed-record";
 import { useRecordCanvas } from "@/modules/canvas/record/use-record-canvas";
+import {
+  PlacedButtonsProvider,
+  splitButtons,
+  useCustomButtons,
+} from "@/modules/custom-actions/placed-buttons";
+import { RecordLinks } from "@/modules/custom-actions/record-links";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
 import { hasRecordFeed, RecordFeedTab, useFollowMenuGroup } from "@/modules/feeds/use-record-feed";
@@ -231,6 +244,10 @@ export function RecordDetailScreen({
   const recordQuery = useRecord(moduleApiName, recordId);
   const approval = useRecordApproval(orgSlug, moduleApiName, recordId);
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
+  const customButtons = useCustomButtons(orgSlug, moduleApiName);
+  const detailButtons = splitButtons(customButtons.at("details"));
+  const lock = useRecordLock(orgSlug, moduleQuery.data, recordQuery.data);
+  const [lockOpen, setLockOpen] = useState(false);
   const canvas = useRecordCanvas(orgSlug, moduleApiName);
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
@@ -514,13 +531,16 @@ export function RecordDetailScreen({
   const recordAccess = (displayRecord as { $access?: RecordAccess }).$access;
   // ADR 0018 §5: a pending approval leaves edit to approvers and administrators, delete to
   // administrators; the controls the lock would refuse are not offered.
-  const canEdit =
+  const mayEdit =
     (moduleFlags?.edit ?? true) &&
     recordAllows(recordAccess, "edit") &&
     (approval?.canEdit ?? true);
+  const editForbidden = lock.forbids("edit");
+  /** A lock that leaves fields open still lets the member edit those. */
+  const canEdit = mayEdit && (!editForbidden || Boolean(lock.info?.lock?.editableFields.length));
   /** The bars above the cards save one field at once, so a refusal must be known beforehand. */
   const canChange = (field: FieldDefinition) =>
-    canEdit && !field.readOnly && record.fields.Locked__s !== true;
+    canEdit && !field.readOnly && !lock.holds(field.apiName);
   const detailSlots = buildDetailSlots?.({
     module,
     record: displayRecord,
@@ -531,18 +551,24 @@ export function RecordDetailScreen({
   const canDelete =
     (moduleFlags?.delete ?? true) &&
     recordAllows(recordAccess, "delete") &&
-    (approval?.canDelete ?? true);
+    (approval?.canDelete ?? true) &&
+    !lock.forbids("delete");
   const canCreate = moduleFlags?.create ?? true;
-  const canChangeOwner = (moduleFlags?.changeOwner ?? true) && canEdit;
+  const canChangeOwner =
+    (moduleFlags?.changeOwner ?? true) && mayEdit && !lock.forbids("change_owner");
   // The profile's convert tool is about leads. A document offers the targets the user may create.
-  const canConvert = (moduleApiName !== "Leads" || (moduleFlags?.convert ?? true)) && canEdit;
-  const canMerge = (moduleFlags?.merge ?? true) && canEdit;
+  const canConvert =
+    (moduleApiName !== "Leads" || (moduleFlags?.convert ?? true)) &&
+    mayEdit &&
+    !lock.forbids("convert");
+  // A merge edits one record and deletes the others, so no lock allows it.
+  const canMerge = (moduleFlags?.merge ?? true) && mayEdit && !LOCK_ACTIONS.some(lock.forbids);
   const canPrint = moduleFlags?.print ?? true;
   const canEnrollCadence =
     ["Leads", "Contacts", "Accounts", "Deals"].includes(moduleApiName) &&
     (moduleFlags?.enrollCadence ?? true) &&
-    canEdit;
-  const canSendEmail = moduleFlags?.sendEmail ?? true;
+    mayEdit;
+  const canSendEmail = (moduleFlags?.sendEmail ?? true) && !lock.forbids("send_email");
   const showTimeline = permissions ? permissions.tools.recordTimeline : true;
   const hiddenActionIds = new Set<string>([
     ...(canEdit ? [] : ["edit", "service-state"]),
@@ -581,6 +607,23 @@ export function RecordDetailScreen({
       : {}),
   });
 
+  const lockTarget = {
+    orgSlug,
+    module: moduleApiName,
+    recordId,
+    onChanged: () => void recordQuery.refetch(),
+  };
+  const lockGroup = lock.info?.canLock
+    ? [
+        {
+          id: "locking",
+          items: [
+            { id: "lock", label: t("recordUi.lock.lock"), onAction: () => setLockOpen(true) },
+          ],
+        },
+      ]
+    : [];
+
   // Module rules supply the optional status ribbon after the update label.
   // Accounts and Contacts draw the update label in the tab row instead (AD-35 / D-35).
   const lastUpdateInTabRow = rules.lastUpdatePlacement === "tab-row";
@@ -598,7 +641,12 @@ export function RecordDetailScreen({
   const businessCard = (
     <BusinessCard fields={businessFields} ownerNames={ownerNames} format={orgFormat} />
   );
-  const ruleScores = <RuleScores module={moduleApiName} record={record} />;
+  const ruleScores = (
+    <>
+      <SegmentCard module={moduleApiName} record={record} />
+      <RuleScores module={moduleApiName} record={record} />
+    </>
+  );
   const relatedContext = {
     orgSlug,
     record,
@@ -607,6 +655,10 @@ export function RecordDetailScreen({
       paths.record(orgSlug, targetModule, id),
   };
   const designed = Boolean(canvas.design) && !canvas.standard;
+  // A page without the list of related lists, designed ones too, shows the links as a card.
+  const linksCard = (
+    <RecordLinks orgSlug={orgSlug} module={moduleApiName} recordId={recordId} place="card" />
+  );
   const overview = (
     <RecordFilesProvider module={moduleApiName} recordId={record.id}>
       <NumericDatesProvider value={NUMERIC_DATE_MODULES.has(moduleApiName)}>
@@ -627,6 +679,14 @@ export function RecordDetailScreen({
             }
           >
             {approval ? <RecordApprovalNotice approval={approval} /> : null}
+            {lock.info?.lock ? (
+              <RecordLockNotice
+                {...lockTarget}
+                lock={lock.info.lock}
+                metadata={module}
+                userNames={ownerNames}
+              />
+            ) : null}
             {blueprint ? (
               <BlueprintStrip
                 orgSlug={orgSlug}
@@ -646,6 +706,7 @@ export function RecordDetailScreen({
               eligible={(field) =>
                 canEdit &&
                 !field.readOnly &&
+                !lock.holds(field.apiName) &&
                 field.apiName !== blueprint?.field &&
                 rules.inlineEditable(field)
               }
@@ -666,46 +727,50 @@ export function RecordDetailScreen({
               module={moduleApiName}
               recordId={recordId}
             >
-              <DesignedCards
-                canvas={canvas}
-                record={shownRecord}
-                fields={(adaptedModule ?? module).fields.filter(
-                  ({ apiName }) => !hidden.has(apiName),
-                )}
-                businessFields={businessFields}
-                sections={detailSections}
-                relatedLists={relatedLists}
-                relatedContext={relatedContext}
-                ownerNames={ownerNames}
-                format={orgFormat}
-                blocks={{ status: statusBar, card: businessCard, scores: ruleScores }}
-              >
-                {detailSlots?.overviewPrefix}
-                {businessCard}
-                {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
-                {detailSlots?.contactSummary ??
-                  (rules.linkedContactSummary && linkedContactSummaryPath ? (
-                    <AccountsLinkedContactSummary
-                      accountRecord={displayRecord}
-                      contactRecordPath={linkedContactSummaryPath}
-                    />
-                  ) : null)}
-                <DetailsCard
+              <PlacedButtonsProvider value={customButtons}>
+                <DesignedCards
+                  canvas={canvas}
+                  record={shownRecord}
+                  fields={(adaptedModule ?? module).fields.filter(
+                    ({ apiName }) => !hidden.has(apiName),
+                  )}
+                  businessFields={businessFields}
                   sections={detailSections}
+                  relatedLists={relatedLists}
+                  relatedContext={relatedContext}
                   ownerNames={ownerNames}
                   format={orgFormat}
-                  railLayout={railVisible ? "shown" : "hidden"}
-                  activity={activityLayout}
-                />
-                {ruleScores}
-                {hasRelatedLists ? (
-                  <RelatedCardsContainer
-                    relatedLists={shownRelatedLists}
-                    onAddRelatedList={() => setOrganizeOpen(true)}
-                    context={relatedContext}
+                  blocks={{ status: statusBar, card: businessCard, scores: ruleScores }}
+                >
+                  {detailSlots?.overviewPrefix}
+                  {businessCard}
+                  {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
+                  {detailSlots?.contactSummary ??
+                    (rules.linkedContactSummary && linkedContactSummaryPath ? (
+                      <AccountsLinkedContactSummary
+                        accountRecord={displayRecord}
+                        contactRecordPath={linkedContactSummaryPath}
+                      />
+                    ) : null)}
+                  <DetailsCard
+                    sections={detailSections}
+                    ownerNames={ownerNames}
+                    format={orgFormat}
+                    railLayout={railVisible ? "shown" : "hidden"}
+                    activity={activityLayout}
                   />
-                ) : null}
-              </DesignedCards>
+                  {ruleScores}
+                  {hasRelatedLists && !activityLayout ? null : linksCard}
+                  {hasRelatedLists ? (
+                    <RelatedCardsContainer
+                      relatedLists={shownRelatedLists}
+                      onAddRelatedList={() => setOrganizeOpen(true)}
+                      context={relatedContext}
+                    />
+                  ) : null}
+                </DesignedCards>
+              </PlacedButtonsProvider>
+              {canvas.design && !canvas.standard ? linksCard : null}
             </InlineEditProvider>
           </RecordCallProvider>
         </AllDayProvider>
@@ -779,21 +844,13 @@ export function RecordDetailScreen({
         {t("records.detail.addRelatedList")}
       </button>
       {detailSlots?.relatedRailAfterFooter}
-      {railChrome?.linksGroup ? (
-        <>
-          <h3 className="px-(--size-record-rail-text-inset) pt-2 text-sm font-semibold text-text-muted">
-            {adapter.getRelatedListTitle("links", railChrome.linksGroup.title)}
-          </h3>
-          <Link
-            href={`#${railChrome.linksGroup.addLink.id}`}
-            variant="body"
-            laterModule={railChrome.linksGroup.addLink.moduleKey}
-            className="flex items-center h-(--size-menu-item-height) px-(--size-record-rail-text-inset) text-md font-normal text-primary hover:underline"
-          >
-            {adapter.getRelatedListTitle("addLink", railChrome.linksGroup.addLink.label)}
-          </Link>
-        </>
-      ) : null}
+      <RecordLinks
+        orgSlug={orgSlug}
+        module={moduleApiName}
+        recordId={recordId}
+        place="rail"
+        offerAdd={Boolean(railChrome?.linksGroup)}
+      />
     </div>
   ) : undefined;
 
@@ -865,7 +922,7 @@ export function RecordDetailScreen({
               ? t("records.detail.deleteMessage", { name: title })
               : rules.deleteMessage
           }
-          details={<DeleteNote module={moduleApiName} />}
+          details={<DeleteNote module={moduleApiName} ids={[recordId]} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"
@@ -892,6 +949,7 @@ export function RecordDetailScreen({
           recordIds={[recordId]}
         />
       ) : null}
+      {lockOpen ? <LockRecordDialog {...lockTarget} onClose={() => setLockOpen(false)} /> : null}
       {headerDialog?.(() => {
         setHeaderDialog(null);
         void recordQuery.refetch();
@@ -924,11 +982,13 @@ export function RecordDetailScreen({
                   module={definition.apiName}
                   recordId={recordId}
                   label={recordLabel("Add Tags")}
+                  readOnly={lock.forbids("tags")}
                 />
               ) : undefined
             }
             back={{ label: t("common.actions.back"), href: backHref }}
             titleGlyph={rules.titleGlyph}
+            lockedLabel={lock.locked ? t("recordUi.lock.icon") : undefined}
             titleSuffix={titleSuffix}
             commands={(rules.buildHeaderCommands
               ? rules.buildHeaderCommands(displayRecord, {
@@ -976,8 +1036,15 @@ export function RecordDetailScreen({
                   ...command,
                   label,
                 };
-              })}
-            menuGroups={[...moreMenuGroups, ...(followGroup ? [followGroup] : [])]
+              })
+              .concat(
+                detailButtons.shown.map((button) => ({
+                  id: button.id,
+                  label: button.name,
+                  onPress: () => customButtons.press(button, { recordIds: [recordId] }),
+                })),
+              )}
+            menuGroups={[...moreMenuGroups, ...lockGroup, ...(followGroup ? [followGroup] : [])]
               .map((group) => ({
                 ...group,
                 items: group.items.filter((item) => !hiddenActionIds.has(item.id)),
@@ -990,7 +1057,19 @@ export function RecordDetailScreen({
                   label: recordLabel(item.label),
                   ...(item.id === "send-email" ? { onAction: () => setComposeOpen(true) } : {}),
                 })),
-              }))}
+              }))
+              .concat(
+                detailButtons.rest.length
+                  ? {
+                      id: "custom-buttons",
+                      items: detailButtons.rest.map((button) => ({
+                        id: button.id,
+                        label: button.name,
+                        onAction: () => customButtons.press(button, { recordIds: [recordId] }),
+                      })),
+                    }
+                  : [],
+              )}
             moreLabel={t("records.actions.moreOptions")}
             previousLabel={t("records.detail.previousRecord")}
             nextLabel={t("records.detail.nextRecord")}

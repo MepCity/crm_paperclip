@@ -1,5 +1,6 @@
 import { getSession, type OrgContext, parseEnv, requireOrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
+import { countApiCall } from "@crm/core/api-usage";
 import { defaultLanguage } from "@crm/core/default-language";
 import {
   errorText,
@@ -13,6 +14,7 @@ import { assertRoutePermission, type PermissionSpec } from "@/lib/access/route-p
 import { watchSettingRequest } from "@/server/audit-log/record";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { errorLocalizer } from "./error-language";
+import { routeOf } from "./route-of";
 import { encodeError } from "./wire/errors";
 
 export type ApiHandlerInput<Params extends Record<string, string>> = {
@@ -38,7 +40,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * 4. `requireOrgContext` must resolve that organization for this session.
  * 5. The declared `permission` must pass the profile gate (403 `permission_denied`).
  *
- * A finished change of a setting is noted in the audit log.
+ * A finished change of a setting is noted in the audit log. Every call that belongs to an
+ * organization is counted for the page of the API (ADR 0035).
  *
  * A returned `Response` (CSV downloads) is passed through as is; it sets its own headers.
  * `null` becomes 204 with no body. Any other return value becomes 200 JSON.
@@ -52,6 +55,7 @@ export function apiRoute<Params extends Record<string, string>>(
 ) {
   return async (request: Request, context: { params?: Promise<Params> }): Promise<Response> => {
     let userId: string | undefined;
+    let count: ((ok: boolean, found: boolean) => void) | undefined;
     try {
       assertSameOrigin(request);
       const session = await getSession(request.headers);
@@ -68,6 +72,14 @@ export function apiRoute<Params extends Record<string, string>>(
       }
       const ctx = await requireOrgContext(request.headers, orgSlug);
       const params = (await context.params) ?? ({} as Params);
+      count = (ok, found) =>
+        countApiCall(ctx, {
+          method: request.method.toUpperCase(),
+          route: routeOf(new URL(request.url).pathname, params),
+          // A name that does not exist is not worth a row of its own.
+          ...(found && params.module ? { module: params.module } : {}),
+          ok,
+        });
       const query = readQuery(request);
       // Profile gate (ADR 0017 §7.1): declared per entry point, runs before the handler.
       const spec = options.permission;
@@ -83,11 +95,13 @@ export function apiRoute<Params extends Record<string, string>>(
       const noteSetting = await watchSettingRequest(request, ctx, params, query);
       const result = await handler({ ctx, request, params, query });
       await noteSetting?.(result);
+      count(!(result instanceof Response) || result.ok, true);
       if (result instanceof Response) return result;
       if (result === null) return new Response(null, { status: 204, headers: NO_STORE });
       return Response.json(result, { status: 200, headers: NO_STORE });
     } catch (error) {
       if (!isAppError(error)) console.error("Unexpected API error", error);
+      count?.(false, !(isAppError(error) && error.code === "not_found"));
       const encoded = encodeError(error, errorLocalizer(await errorLanguage(userId)));
       return Response.json(encoded.body, { status: encoded.status, headers: NO_STORE });
     }

@@ -58,5 +58,7 @@
   "bellReviewRejected": "{actor} rejected your record in review",
   "deletePostTitle": "Delete this post?",
   "deleteCommentTitle": "Delete this comment?",
-  "deleteMessage": "It is removed for everyone and cannot be brought back."
+  "deleteMessage": "It is removed for everyone and cannot be brought back.",
+  "bellBackupReady": "Your CRM backup is ready to download.",
+  "bellBackupFailed": "The CRM backup could not be prepared."
 }

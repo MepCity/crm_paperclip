@@ -12,6 +12,7 @@ import {
 } from "@crm/core/wizards/model";
 import { ValueInput } from "@/components/records/criteria/value-input";
 import { Button } from "@/components/ui/button";
+import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { Choice } from "@/modules/automation-rules/controls";
 import { Conditions } from "./button-panel";
@@ -197,7 +198,7 @@ export function RulesEditor({
           {rule.lockFields.length > 0 && (
             <Checklist
               legend={t("wizards.lockExcept")}
-              options={choices.profiles}
+              options={accessNames(choices.profiles, t)}
               value={rule.lockExcept}
               onChange={(lockExcept) => update({ ...rule, lockExcept })}
             />

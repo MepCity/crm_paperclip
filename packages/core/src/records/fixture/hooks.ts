@@ -89,6 +89,7 @@ export interface FixtureModuleHooks {
     previous: RecordData | undefined,
     ctx: FixtureHookContext,
   ) => void;
+  /** The record and what `delete-cascade.ts` deletes with it are gone; remove nothing here. */
   afterDelete?: (ids: readonly string[], ctx: FixtureHookContext) => void;
   /** Transfer children on staged stores, before generic lookup reassignment. */
   transferMergedRecords?: (

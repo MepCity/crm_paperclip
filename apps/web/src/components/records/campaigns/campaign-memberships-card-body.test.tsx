@@ -13,6 +13,9 @@ const state = vi.hoisted(() => ({
   calls: [] as { module: string; query: unknown }[],
 }));
 
+vi.mock("@/lib/api/client/value-text", () => ({
+  useValueText: () => (_field: string, value: unknown) => (typeof value === "string" ? value : ""),
+}));
 vi.mock("@/lib/api/client/hooks", () => ({
   useViews: () => ({ data: [{ id: "all", isDefault: true }], isLoading: false, isError: false }),
   useRecordList: (module: string, query: unknown) => {

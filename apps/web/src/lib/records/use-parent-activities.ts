@@ -10,6 +10,8 @@ import type {
 import { activityState, storedInstant } from "@crm/core/records/activities";
 import { APPOINTMENTS } from "@crm/core/records/booking";
 import { useEffect, useMemo, useState } from "react";
+import { english } from "@/i18n/catalogs";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModulePermission } from "@/lib/access";
 import {
   useAccountChildren,
@@ -18,6 +20,7 @@ import {
   useUsers,
   useViews,
 } from "@/lib/api/client/hooks";
+import { useValueText } from "@/lib/api/client/value-text";
 import { useFormat } from "@/lib/format-context";
 import {
   type ActivityKind,
@@ -101,6 +104,12 @@ export function useParentActivities(
   const isLoading = parts.some((part) => part.isLoading) || users.isLoading;
   const isError = parts.some((part) => part.isError);
 
+  const display = useMetadataDisplayAdapter();
+  const taskText = useValueText("Tasks", { enabled: tasks.records.length > 0 });
+  const callText = useValueText("Calls", { enabled: calls.records.length > 0 });
+  const appointmentText = useValueText(APPOINTMENTS, {
+    enabled: appointments.records.length > 0,
+  });
   const orgFormat = useFormat();
   const { timeZone } = orgFormat;
   const [now, setNow] = useState(() => new Date());
@@ -135,6 +144,16 @@ export function useParentActivities(
         now,
         classify: (kind, record, now) =>
           activityState(MODULE_BY_KIND[kind], record, now, orgFormat.timeZone),
+        fieldLabel: (kind, apiName) =>
+          display.getFieldLabel(MODULE_BY_KIND[kind], {
+            apiName,
+            label: (english.metadata.fields as Record<string, string>)[apiName] ?? apiName,
+          }),
+        fieldValue: (kind, apiName, value) =>
+          ({ task: taskText, meeting: null, call: callText, appointment: appointmentText })[kind]?.(
+            apiName,
+            value,
+          ) ?? value,
         recordPath: (kind, id) => recordPath(MODULE_BY_KIND[kind], id),
         formatDate: (iso) => formatDate(iso, orgFormat),
         formatDateTime: (iso) => formatDateTime(iso, orgFormat),
@@ -170,6 +189,10 @@ export function useParentActivities(
     recordPath,
     now,
     orgFormat,
+    display,
+    taskText,
+    callText,
+    appointmentText,
   ]);
 }
 

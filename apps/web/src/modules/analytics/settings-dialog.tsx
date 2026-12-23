@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ShareSubjects } from "./port";
 
@@ -110,7 +111,7 @@ export function SettingsDialog({
             <MultiSelect
               label={t("dashboards.sharedRoles")}
               placeholder={t("dashboards.chooseRoles")}
-              options={choices(subjects.roles)}
+              options={choices(accessNames(subjects.roles, t))}
               value={draft.sharedRoles}
               onChange={(sharedRoles) => update({ sharedRoles })}
             />

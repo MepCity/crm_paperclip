@@ -14,6 +14,7 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
   conversion_mapping: "modules_fields",
   validation_rules: "validation_rules",
   layout_rules: "layout_rules",
+  record_locking_configurations: "record_locking",
   translations: "translations",
   map_dependency: "map_dependency",
   tags: "tags",
@@ -31,6 +32,8 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
   product_rules: "product_rules",
   guided_flows: "guided_flows",
   assignment_thresholds: "assignment_thresholds",
+  variables: "variables",
+  variable_groups: "variables",
 };
 
 /** Requests below a setting that change no setting: previews, a user's own marks, running items. */
