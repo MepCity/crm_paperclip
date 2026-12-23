@@ -101,9 +101,10 @@ import {
   relatedParentIds,
   validateRelatedModules,
 } from "../related-module-filters";
-import { rollupFields, rollupValue } from "../rollup";
+import { rollupFields, rollupSource, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
+import { isSubform, subformColumns, subformRows } from "../subform";
 import {
   canSummarizeAmount,
   canSummarizeBy,
@@ -196,6 +197,7 @@ import { fieldsByName, MAX_STAGED_SCANS, pointsAt, rollupsOf, rowsByParent } fro
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
 import { type RecordState, undone } from "./store";
+import { checkRows, currentRows, normalizedRows, relinkedRows, withHiddenLinks } from "./subforms";
 import { relatedFilterHistory } from "./system-filter-history";
 import { fixtureTagService, projectTags } from "./tags";
 import { assertUniqueFieldValues, projectRecordsWithOverrides } from "./unique";
@@ -203,9 +205,10 @@ import { assertSourceTimes, validateInput, validateValueRules } from "./validati
 
 const copy = <T>(value: T): T => structuredClone(value);
 
-const stringFieldNames = (bundle: FixtureModuleBundle) =>
+const stringFieldNames = (bundle: FixtureModuleBundle) => stringNames(bundle.metadata.fields);
+const stringNames = (fields: readonly FieldDefinition[]) =>
   new Set(
-    bundle.metadata.fields
+    fields
       .filter(
         (field) =>
           !field.acceptsJsonArray &&
@@ -239,6 +242,7 @@ const normalizeInput = (
   stringFields: Set<string>,
   fields: readonly FieldDefinition[],
 ): RecordInput => {
+  const lists = new Map(fields.filter(isSubform).map((field) => [field.apiName, field]));
   for (const field of fields) {
     const value = input[field.apiName];
     if (
@@ -269,7 +273,11 @@ const normalizeInput = (
             ? (toRecordInstant(value) ?? value)
             : links.has(name) && areRefs(value)
               ? storedLinks(value)
-              : value,
+              : lists.has(name) && value != null
+                ? normalizedRows(lists.get(name) as FieldDefinition, value, (row, columns) =>
+                    normalizeInput(row, stringNames(columns), columns),
+                  )
+                : value,
       ]),
     ),
   );
@@ -912,7 +920,11 @@ export function createFixtureRecordService(
   const isRecoverable = (module: string, id: string) =>
     state.modules.get(module)?.deletedRecords?.has(id) === true;
   const liveLinks = (module: string, fields: RecordData["fields"]) =>
-    withLiveLinks(bundleFor(module).metadata.fields, fields, isLive);
+    withLiveLinks(
+      bundleFor(module).metadata.fields,
+      currentRows(bundleFor(module).metadata.fields, fields, isLive),
+      isLive,
+    );
   /** Hidden links look like "No access" to this reader (ADR 0017 §4.5). */
   const mask = (module: string, record: RecordData) =>
     maskRestrictedRefs(
@@ -945,6 +957,7 @@ export function createFixtureRecordService(
     const { fields } = bundleFor(module).metadata;
     const rollups = fields.filter(({ rollup }) => {
       if (!rollup) return false;
+      if (rollup.subform) return hidden.has(rollup.field);
       if (!canView(rollup.module)) return true;
       const children = bundleFor(rollup.module).metadata.fields;
       const unseen = hiddenWithFormulas(hiddenOf(rollup.module), children, rollup.module);
@@ -1116,8 +1129,10 @@ export function createFixtureRecordService(
     const { fields } = bundleFor(module).metadata;
     const formulas = formulasOf(fields, module);
     const summed = rollups ? rollupsOf(fields) : [];
-    if (!formulas.length && !summed.length) return record;
+    const rows = fields.filter((field) => field.subform?.columns.some(({ formula }) => formula));
+    if (!formulas.length && !summed.length && !rows.length) return record;
     const skip = masked ? reader?.hiddenFields(module) : undefined;
+    for (const field of rows) record = withRowFormulas(module, record, field, now);
     return {
       ...record,
       fields: withFormulas(
@@ -1156,9 +1171,16 @@ export function createFixtureRecordService(
     for (const field of summed) {
       const { rollup } = field;
       if (!rollup || skip?.has(field.apiName)) continue;
-      const known = fieldsByName(bundleFor(rollup.module).metadata.fields);
+      const known = fieldsByName(rollupSource(rollup, bundleFor(rollup.module).metadata.fields));
       const { criteria } = rollup;
       const children: RecordData["fields"][] = [];
+      if (rollup.subform) {
+        for (const row of subformRows(record.fields[rollup.field]))
+          if (!criteria || matches({ id: record.id, fields: row }, criteria, runtime, known))
+            children.push(row);
+        fields[field.apiName] = rollupValue(field, children, record.fields, times);
+        continue;
+      }
       for (const row of namedIn(rollup.module, rollup.field, module, record.id)) {
         if (viewer && !viewer.visible(rollup.module, row.fields)) continue;
         if (masked && options?.canReadRecord?.(rollup.module, row.id) === false) continue;
@@ -1172,6 +1194,25 @@ export function createFixtureRecordService(
       fields[field.apiName] = rollupValue(field, children, record.fields, times);
     }
     return fields;
+  };
+  /** The columns of a subform that are worked out from the others, row by row. */
+  const withRowFormulas = (
+    module: string,
+    record: RecordData,
+    field: FieldDefinition,
+    now: Date,
+  ): RecordData => {
+    const rows = subformRows(record.fields[field.apiName]);
+    if (!rows.length) return record;
+    const formulas = formulasOf(subformColumns(field), module);
+    const options = { now: now.getTime(), timeZone: orgTimeZone };
+    return {
+      ...record,
+      fields: {
+        ...record.fields,
+        [field.apiName]: rows.map((row) => withFormulas(row, formulas, options)) as FieldValue,
+      },
+    };
   };
   /** An unmasked record as this reader sees it. */
   const shownRecord = (module: string, record: RecordData) =>
@@ -1263,7 +1304,12 @@ export function createFixtureRecordService(
     const chosen = bundleFor(module).added.filter(
       (field) => field.dataType === "ownerlookup" && input[field.apiName] != null,
     );
-    if (!Object.hasOwn(input, "Owner") && !chosen.length) return;
+    const rowsWithUsers = bundleFor(module).added.filter(
+      (field) =>
+        input[field.apiName] != null &&
+        subformColumns(field).some(({ dataType }) => dataType === "ownerlookup"),
+    );
+    if (!Object.hasOwn(input, "Owner") && !chosen.length && !rowsWithUsers.length) return;
     const members = options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds];
     const refuse = (name: string) =>
       new ValidationError({
@@ -1276,6 +1322,15 @@ export function createFixtureRecordService(
       throw refuse("Owner");
     for (const { apiName } of chosen)
       if (!members.includes(String(input[apiName]))) throw refuse(apiName);
+    const errors = rowsWithUsers.map((field) =>
+      checkRows(field, input[field.apiName], (cells, columns) => {
+        for (const { apiName, dataType } of columns)
+          if (dataType === "ownerlookup" && cells[apiName] != null)
+            if (!members.includes(String(cells[apiName]))) throw refuse(apiName);
+      }),
+    );
+    const wrong = Object.assign({}, ...errors);
+    if (Object.keys(wrong).length) throw new ValidationError(wrong);
   };
   const assertModuleWritable = (module: string) => {
     if (bundleFor(module).readOnly) throw new ForbiddenError("This module is read-only.");
@@ -1581,7 +1636,15 @@ export function createFixtureRecordService(
     stored: RecordData["fields"],
   ): RecordInput => {
     const { fields } = bundleFor(module).metadata;
-    const settled = settledLinks(fields, input, stored, isLive, isRecoverable);
+    const settled = settledLinks(
+      fields,
+      withHiddenLinks(fields, input, stored, (target, targetId) =>
+        isLive(target, targetId) ? false : isRecoverable(target, targetId),
+      ),
+      stored,
+      isLive,
+      isRecoverable,
+    );
     for (const field of fields.filter(isMultiLookup)) {
       const before = new Set(linkedRefs(stored[field.apiName]).map((ref) => ref.id));
       const added = linkedRefs(settled[field.apiName]).flatMap((ref) =>
@@ -2156,8 +2219,9 @@ export function createFixtureRecordService(
         (field) =>
           !field.readOnly && !bundle.managedFields.has(field.apiName) && field.apiName !== "Tag",
       );
+      const stored = currentRows(writableFields, record.fields, isLive);
       const restoreInput = Object.fromEntries(
-        writableFields.map((field) => [field.apiName, record.fields[field.apiName] ?? null]),
+        writableFields.map((field) => [field.apiName, stored[field.apiName] ?? null]),
       );
       const optional = bundle.optionalFields?.(record.fields) ?? [];
       validateInput(
@@ -2359,7 +2423,9 @@ export function createFixtureRecordService(
       const field = bundle.metadata.fields.find((candidate) => candidate.apiName === name);
       if (!field || field.readOnly || bundle.managedFields.has(name) || !group.includes(sourceId))
         throw new ValidationError({ sources: ["Choose a field of one of the merged records."] });
-      const value = recordFor(module, sourceId).fields[name];
+      const value = field.subform
+        ? liveLinks(module, recordFor(module, sourceId).fields)[name]
+        : recordFor(module, sourceId).fields[name];
       if (value !== undefined) sourced[name] = copy(value);
     }
     const values = restoreRefs(
@@ -2456,6 +2522,8 @@ export function createFixtureRecordService(
                   master.id,
                   name === module ? record.id : undefined,
                 );
+              else if (field.subform)
+                nextFields[field.apiName] = relinkedRows(field, value, module, removed, master.id);
               else if (
                 (field.dataType === "lookup" || field.dataType === "multi_module_lookup") &&
                 typeof value === "object" &&

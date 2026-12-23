@@ -19,6 +19,7 @@ export type FieldProperties = Pick<
   | "formula"
   | "rollup"
   | "relatedLabel"
+  | "subform"
 >;
 
 export type ConversionTarget = "Accounts" | "Contacts" | "Deals";

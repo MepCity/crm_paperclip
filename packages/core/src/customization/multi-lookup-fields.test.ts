@@ -63,6 +63,9 @@ describe("a multi-select lookup", () => {
     expect(await partners(service, id)).toEqual(["Alpha", "Beta", "Gamma"]);
     await service.links.remove("Accounts", a, LIST, [id]);
     expect(await partners(service, id)).toEqual(["Beta", "Gamma"]);
+    const single = await deal(service, to(a));
+    await service.links.remove("Accounts", a, LIST, [single]);
+    expect((await service.get("Deals", single)).fields.Partners).toBeNull();
     await service.update("Accounts", b, { Account_Name: "Beta Ltd" });
     expect(await partners(service, id)).toEqual(["Beta Ltd", "Gamma"]);
     await service.update("Deals", id, { Partners: [] });

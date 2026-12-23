@@ -15,6 +15,7 @@ import type {
 } from "../history";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import { sameValue } from "../same-value";
+import { rowChanges } from "../subform";
 import type { FixtureModuleStore } from "./hooks";
 import type { FixtureModuleBundle } from "./registry";
 
@@ -63,11 +64,17 @@ export function historyChanges(
   after: RecordData,
   snapshot: (value: FieldValue, previous: boolean) => FieldValue = (value) => value,
 ): HistoryChange[] {
-  return bundle.metadata.fields.flatMap((field) => {
+  return bundle.metadata.fields.flatMap((field): HistoryChange[] => {
     if (audit.has(field.apiName)) return [];
     const old = before.fields[field.apiName] ?? null;
     const next = after.fields[field.apiName] ?? null;
     if (sameValue(comparable(old), comparable(next))) return [];
+    if (field.subform) {
+      const rows = rowChanges(field, old, next, (a, b) => sameValue(comparable(a), comparable(b)));
+      if (!rows.length) return [];
+      const told = { old: null, new: null, oldDisplay: null, newDisplay: null, rows };
+      return [{ apiName: field.apiName, label: field.label, dataType: field.dataType, ...told }];
+    }
     return [
       {
         apiName: field.apiName,

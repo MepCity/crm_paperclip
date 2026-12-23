@@ -7,6 +7,7 @@ import type { LayoutRule } from "./layout-rules";
 import type { LinkedList } from "./multi-lookup";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
+import type { SubformFormat } from "./subform";
 import type { TaxDefinition } from "./tax";
 import type { ValidationRule } from "./validation-rules";
 
@@ -145,6 +146,8 @@ export interface FieldDefinition {
   rollup?: RollupFormat;
   /** Title of the list that a multi-select lookup shows on the pages of the records it names. */
   relatedLabel?: string;
+  /** Columns and rules of a list of rows the organization added. */
+  subform?: SubformFormat;
   /** Added by the organization: its label is shown as typed, in every language. */
   custom?: boolean;
 }

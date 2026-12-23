@@ -1,6 +1,8 @@
 import { ValidationError } from "../../errors";
 import type { FieldDefinition, FieldValue, ModuleRecordReference, RecordData } from "../contract";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
+import { isSubform, shownRows, subformColumns } from "../subform";
+import { checkRows } from "./subforms";
 import { acceptsFieldValue } from "./validation";
 
 /** Adapter configuration, deliberately separate from public module metadata. */
@@ -41,6 +43,26 @@ export function resolveRecordReferences(
 ): RecordData {
   const resolved = { ...record.fields };
   for (const field of fields) {
+    if (isSubform(field)) {
+      // An input without the field leaves the rows alone; a record always shows its fixed rows.
+      if (!Object.hasOwn(resolved, field.apiName)) continue;
+      const columns = subformColumns(field).filter(({ dataType }) => dataType === "lookup");
+      if (options?.requireRegisteredTargets) {
+        const errors = checkRows(field, resolved[field.apiName], (cells) =>
+          resolveRecordReferences({ id: "", fields: cells }, columns, modules, options),
+        );
+        if (Object.keys(errors).length) throw new ValidationError(errors);
+        continue;
+      }
+      const rows = shownRows(field, resolved[field.apiName]);
+      const linked = columns.length
+        ? rows.map(
+            (row) => resolveRecordReferences({ id: "", fields: row }, columns, modules).fields,
+          )
+        : rows;
+      resolved[field.apiName] = linked.length ? (linked as FieldValue) : null;
+      continue;
+    }
     if (isMultiLookup(field)) {
       const value = resolved[field.apiName];
       if (value != null)

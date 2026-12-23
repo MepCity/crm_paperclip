@@ -1,5 +1,6 @@
 import { type FieldDefinition, isCalculated } from "./contract";
 import { isMultiLookup } from "./multi-lookup";
+import { isSubform, subformColumns } from "./subform";
 
 const TEXT = new Set(["text", "textarea", "email", "phone", "website", "bigint", "autonumber"]);
 const PLAIN_TEXT = new Set(["text", "textarea"]);
@@ -11,6 +12,7 @@ export function conversionFits(source: FieldDefinition, target: FieldDefinition)
   const { dataType: to } = target;
   // The lead holds no value of its own for a calculated field.
   if (isCalculated(source) || isCalculated(target)) return false;
+  if (isSubform(source) || isSubform(target)) return rowsFit(source, target);
   if (isMultiLookup(source) && isMultiLookup(target))
     return source.lookup?.module === target.lookup?.module;
   if (target.acceptsJsonArray || source.acceptsJsonArray)
@@ -24,6 +26,19 @@ export function conversionFits(source: FieldDefinition, target: FieldDefinition)
   if (NUMBERS.has(from)) return NUMBERS.has(to) && (to !== "integer" || from === "integer");
   if (from === to) return true;
   return TEXT.has(from) && PLAIN_TEXT.has(to);
+}
+
+/** Rows are copied when the other subform has a column for each value and room for all rows. */
+function rowsFit(source: FieldDefinition, target: FieldDefinition): boolean {
+  if (source.subform?.type !== "standard" || target.subform?.type !== "standard") return false;
+  const columns = new Map(subformColumns(target).map((column) => [column.apiName, column]));
+  return (
+    target.subform.maxRows >= source.subform.maxRows &&
+    subformColumns(source).every((column) => {
+      const other = columns.get(column.apiName);
+      return column.readOnly || (other !== undefined && conversionFits(column, other));
+    })
+  );
 }
 
 function optionsFit(source: FieldDefinition, target: FieldDefinition): boolean {

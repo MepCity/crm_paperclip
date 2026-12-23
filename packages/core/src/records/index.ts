@@ -85,11 +85,29 @@ export {
   type RollupFormat,
   type RollupFunction,
   rollupDependents,
+  rollupSource,
   rollupTakes,
   rollupType,
 } from "./rollup";
 export { roundMoneyTwoDecimals } from "./rounding";
 export { sameValue } from "./same-value";
+export {
+  DEFAULT_SUBFORM_ROWS,
+  isBlankRow,
+  isSubform,
+  MAX_FIXED_ROWS,
+  MAX_SUBFORM_COLUMNS,
+  MAX_SUBFORM_ROWS,
+  NO_SUBFORM_MODULES,
+  SUBFORM_COLUMN_TYPES,
+  SUBFORM_TITLE_TYPES,
+  type SubformColumn,
+  type SubformFormat,
+  type SubformRow,
+  type SubformRowChange,
+  subformColumns,
+  subformRows,
+} from "./subform";
 export type * from "./tags";
 export type { TaxDefinition } from "./tax";
 export { findTax, organisationTaxes, taxLabel } from "./tax";

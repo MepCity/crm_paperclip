@@ -10,7 +10,9 @@ import {
 import { isJsonArray, isJsonObject } from "../json";
 import { isMultiLookup, MAX_LINKED_RECORDS, singleLookup } from "../multi-lookup";
 import { OPEN_PICKLIST_FIELDS } from "../picklist-policy";
+import { isSubform, subformRows } from "../subform";
 import { coordinateRange } from "../value-rules";
+import { checkRows, rowListErrors } from "./subforms";
 
 function valueLength(value: FieldValue): number | undefined {
   if (typeof value === "string") return value.length;
@@ -129,7 +131,21 @@ export function validateInput(
     } else if (present) {
       if (value === undefined || !acceptsFieldValue(field, value))
         errors[field.apiName] = [typeMessage(field)];
-      else if (hasControlCharacter(value)) errors[field.apiName] = ["Invalid characters."];
+      else if (isSubform(field)) {
+        Object.assign(errors, rowListErrors(field, value));
+        if (!errors[field.apiName])
+          Object.assign(
+            errors,
+            checkRows(field, value, (cells, columns) => {
+              try {
+                validateInput(cells, false, columns, new Set());
+              } catch (error) {
+                mandatory ||= error instanceof ValidationError && error.reason === "mandatory";
+                throw error;
+              }
+            }),
+          );
+      } else if (hasControlCharacter(value)) errors[field.apiName] = ["Invalid characters."];
       else if (
         !field.acceptsJsonArray &&
         field.dataType !== "ALARM" &&
@@ -192,6 +208,16 @@ export function validateValueRules(
     const value = input[field.apiName];
     if (value === null || value === undefined) continue;
     if (previous && previous[field.apiName] === value) continue;
+    if (isSubform(field)) {
+      const before = new Map(subformRows(previous?.[field.apiName]).map((row) => [row.id, row]));
+      Object.assign(
+        errors,
+        checkRows(field, value, (cells, columns, row) =>
+          validateValueRules(cells, columns, before.get(row.id)),
+        ),
+      );
+      continue;
+    }
     if (field.dataType === "email" && typeof value === "string" && !isEmailAddress(value.trim()))
       errors[field.apiName] = [errorText("invalidEmail", "Enter a valid e-mail address.")];
     if (field.dataType === "phone" && typeof value === "string" && !isValidPhone(value))
