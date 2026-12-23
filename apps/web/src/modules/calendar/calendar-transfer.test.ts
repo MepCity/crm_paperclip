@@ -1,7 +1,7 @@
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { expect, test } from "vitest";
-import { exportOwnMeetings, importEvents, ownMeetings } from "./calendar-transfer";
-import { parseIcs } from "./ics";
+import { importEvents, ownMeetings } from "./calendar-transfer";
+import { meetingsToIcs, parseIcs } from "./ics";
 
 test("importing the same calendar twice adds its events once, and exports only own meetings", async () => {
   const ctx = {
@@ -54,7 +54,7 @@ test("importing the same calendar twice adds its events once, and exports only o
     End_DateTime: "2027-01-06T08:00:00.000Z",
     Meeting_Venue__s: "Client location",
   });
-  const exported = await exportOwnMeetings(service, "crm.test");
+  const exported = meetingsToIcs(await ownMeetings(service), new Date(), "crm.test");
   expect(exported).toContain("SUMMARY:Imported review");
   expect(exported).toContain("DTSTART:20270105T070000Z");
   expect(exported).not.toContain("Not mine");
@@ -97,7 +97,10 @@ test("a second import skips all-day events, and repeating events keep their repe
   });
   expect(await importEvents(service, events, ctx.userId)).toMatchObject({ created: 0, skipped: 3 });
   // What the app writes itself is recognised as well.
-  const exported = parseIcs(await exportOwnMeetings(service, "crm.test"), "Europe/Istanbul");
+  const exported = parseIcs(
+    meetingsToIcs(await ownMeetings(service), new Date(), "crm.test"),
+    "Europe/Istanbul",
+  );
   expect(await importEvents(service, exported, ctx.userId)).toMatchObject({ created: 0 });
   const weekly = (
     await service.list("Events", { viewId: "all-meetings", page: 1, perPage: 100 })

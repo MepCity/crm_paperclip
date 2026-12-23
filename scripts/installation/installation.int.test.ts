@@ -127,6 +127,10 @@ beforeAll(async () => {
         [ctx.orgId],
       );
       await db.query(
+        "INSERT INTO compliance_health (organization_id, enabled, updated_by) VALUES ($1, true, 'x')",
+        [ctx.orgId],
+      );
+      await db.query(
         `INSERT INTO compliance_records (organization_id, module, record_id, basis, updated_by)
           VALUES ($1, 'Leads', '1', 'consent', 'x')`,
         [ctx.orgId],
@@ -170,6 +174,11 @@ beforeAll(async () => {
           earned, state, payment_id)
         VALUES ($1, $2, 1, 'earning', 50.25, 1000, 50.25, 'approved', $3)`,
       [org, commission.rows[0].id, payment.rows[0].id],
+    );
+    await db.query(
+      `INSERT INTO motivator_channels (organization_id, name, slides, viewers, updated_by)
+        VALUES ($1, 'Hall', '[]', '[]', 'x')`,
+      [org],
     );
   } finally {
     await db.end();

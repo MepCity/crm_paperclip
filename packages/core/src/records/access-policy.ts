@@ -1,8 +1,9 @@
 import { catalogueNameOf, isCatalogueModule, profileModuleOf } from "../access/catalogue";
 import { can, fieldAccess, levelAllows, recordLevel } from "../access/evaluate";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
-import { errorText, ForbiddenError, NotFoundError } from "../errors";
+import { errorText, ForbiddenError, NotFoundError, RecordLockedError } from "../errors";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
+import { PROCESSING_STOPPED } from "./restrictions";
 import { sameValue } from "./same-value";
 import { isTerritoryModule, TERRITORY_FIELD } from "./territories";
 
@@ -148,14 +149,27 @@ export function createRecordAccessChecker(
       if (fieldAccess(snapshot, module, field) === mode) found.add(field);
     return found;
   };
-  const level: RecordAccessChecker["level"] = (module, fields) => {
+  /** Whether nobody may read the record this way, or the one that a note or file belongs to. */
+  const isHeld: RecordAccessChecker["visible"] = (module, fields) => {
+    if (!snapshot.held?.size) return false;
+    if (typeof fields.id === "string" && snapshot.held.get(module)?.has(fields.id)) return true;
+    let held = false;
+    resolveChild?.(module, fields, (parent, values) => {
+      held ||= isHeld(parent, values);
+      return "read_write_delete";
+    });
+    return held;
+  };
+  const level: RecordAccessChecker["level"] = (module, fields) =>
+    isHeld(module, fields) ? "none" : ownLevel(module, fields);
+  const ownLevel: RecordAccessChecker["level"] = (module, fields) => {
     if (snapshot.profileKind === "administrator") return "read_write_delete";
     // Profile gate AND record level (ADR 0017 §1): a module the profile cannot view has no
     // readable record, on every path that reads through the record service (MEP-1516).
     if (!moduleViewAllowed(snapshot, module)) return "none";
     // Child modules (Notes, Attachments, ...) follow their parent record (ADR 0017 §4.3 item 5);
     // the parent's own module gate applies through `level` again.
-    const child = resolveChild?.(module, fields, level);
+    const child = resolveChild?.(module, fields, ownLevel);
     if (child) return child;
     // Never a full grant for a module outside the catalogue (MEP-1516).
     if (!isCatalogueModule(catalogueNameOf(module))) return "none";
@@ -182,6 +196,9 @@ export function createRecordAccessChecker(
     visible: (module, fields) => level(module, fields) !== "none",
     assert(module, fields, operation) {
       const have = level(module, fields);
+      // Who may see the record on the screen is told why it cannot be used here.
+      if (have === "none" && ownLevel(module, fields) !== "none")
+        throw new RecordLockedError(PROCESSING_STOPPED);
       if (have === "none")
         throw new NotFoundError(errorText("recordNotFound", "Record not found."));
       if (!levelAllows(have, operation)) throw new ForbiddenError(undefined, "permission_denied");

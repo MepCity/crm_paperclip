@@ -29,6 +29,7 @@ vi.mock("@/components/records/series/use-series", () => ({
 }));
 vi.mock("@/app/crm/[orgSlug]/calendar/actions", () => ({
   saveCalendarPreferencesAction: saveAction,
+  ownMeetingsForFile: vi.fn(),
 }));
 // The meeting window has its own tests; here it shows what the calendar handed it.
 vi.mock("@/modules/meetings/meeting-information-dialog", () => ({

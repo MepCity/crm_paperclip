@@ -23,7 +23,7 @@ import { saveGame, saveTarget, saveTeam } from "./actions";
 import { FormDialog } from "./form-dialog";
 import { Amount } from "./number-input";
 
-interface DialogProps {
+export interface DialogProps {
   orgSlug: string;
   setup: MotivatorSetup;
   onClose: () => void;

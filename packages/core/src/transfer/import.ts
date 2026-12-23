@@ -21,6 +21,7 @@ import { isFileField } from "../records/files";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { emailField } from "../records/person";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
+import { isRestricted } from "../records/restrictions";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
 import { turnTaker } from "../turns";
@@ -860,13 +861,15 @@ export async function importRows(
                 : "invalid_value"
             : error.code === "forbidden"
               ? "permission_denied"
-              : error.code === "not_found"
-                ? "not_found"
-                : error.code === "conflict"
-                  ? "already_exists"
-                  : error.code === "schema_stale"
-                    ? "schema_stale"
-                    : "invalid_value";
+              : isRestricted(error)
+                ? "processing_stopped"
+                : error.code === "not_found"
+                  ? "not_found"
+                  : error.code === "conflict"
+                    ? "already_exists"
+                    : error.code === "schema_stale"
+                      ? "schema_stale"
+                      : "invalid_value";
       job.counts.errors++;
       job.rows.push({
         row: index + 2,

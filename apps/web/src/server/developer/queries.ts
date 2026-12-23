@@ -1,4 +1,5 @@
 import type { OrgContext } from "@crm/core";
+import { throughChannel } from "@crm/core/access";
 import {
   checkQuery,
   type QueryParams,
@@ -12,12 +13,18 @@ import { getRecordService } from "@/lib/records";
 
 const zoneOf = (ctx: OrgContext) => ctx.timeZone ?? DEFAULT_TIME_ZONE;
 
-/** A query for the person of `ctx`; the record service decides which rows and fields are theirs. */
+/**
+ * A query for the person of `ctx`; the record service decides which rows and fields are theirs.
+ * Its answer goes to somebody's code, so it lacks what other programs may not get.
+ */
 export const answerQuery = (
   ctx: OrgContext,
   text: string,
   params: QueryParams,
-): Promise<QueryResult> => runQuery(getRecordService(ctx), text, { params, timeZone: zoneOf(ctx) });
+): Promise<QueryResult> =>
+  throughChannel("external", () =>
+    runQuery(getRecordService(ctx), text, { params, timeZone: zoneOf(ctx) }),
+  );
 
 export const validateQuery = (ctx: OrgContext, text: string): Promise<void> =>
   checkQuery(getRecordService(ctx), text, zoneOf(ctx));

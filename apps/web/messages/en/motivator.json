@@ -19,7 +19,8 @@
     "achievements": "Achievements",
     "kpis": "KPIs",
     "targets": "Targets",
-    "teams": "Teams"
+    "teams": "Teams",
+    "channels": "TV Channels"
   },
   "units": {
     "day": "Daily",
@@ -198,6 +199,51 @@
     "past": "It cannot start before today.",
     "before_start": "It cannot be before the start.",
     "overlap": "The next round starts before one is over. Shorten the game or repeat it less often.",
-    "current_user": "The numbers are the same for everyone; choose people instead of the current user."
+    "current_user": "The numbers are the same for everyone; choose people instead of the current user.",
+    "seconds": "Enter between 5 and 600 seconds."
+  },
+  "slides": {
+    "kpi": "KPI",
+    "leaderboard": "Leaderboard",
+    "target": "Target",
+    "game": "Game"
+  },
+  "channel": {
+    "new": "New Channel",
+    "edit": "Edit Channel",
+    "empty": "No channels yet.",
+    "help": "A channel shows KPIs, leaderboards, targets and games in turn on a big screen and refreshes by itself. The screen needs a signed-in user; there is no public address.",
+    "slides": "Slides",
+    "slide": "Slide {number}",
+    "kind": "Slide {number} shows",
+    "source": "Content {number}",
+    "unit": "Period {number}",
+    "seconds": "Seconds {number}",
+    "add": "Add Slide",
+    "up": "Move Up",
+    "upOf": "Move slide {number} up",
+    "remove": "Remove",
+    "removeOf": "Remove slide {number}",
+    "everyone": "Everyone in the organization can open it",
+    "everybody": "Everyone",
+    "viewers": "Who can open it",
+    "sharedBy": "Shared by",
+    "sharing": "Viewers see every number on the channel, also those they cannot see elsewhere. It holds only what you may see yourself; whoever saves it last decides that.",
+    "deleteTitle": "Delete the channel “{name}”?",
+    "deleteText": "Screens stop showing it within a minute. KPIs, targets and games stay.",
+    "place": "{number} of {count}",
+    "before": "against the period before",
+    "more": "{count, plural, one {and # more} other {and # more}}",
+    "hidden": "Whoever shares this channel may not see these numbers.",
+    "nothing": "There is nothing left to show. Its KPIs, targets or games were deleted.",
+    "gone": "This channel is no longer shared with you.",
+    "at": "Numbers from {time}",
+    "late": "No connection. Numbers from {time}",
+    "previous": "Previous",
+    "next": "Next",
+    "pause": "Pause",
+    "play": "Continue",
+    "full": "Full Screen",
+    "leave": "Leave"
   }
 }

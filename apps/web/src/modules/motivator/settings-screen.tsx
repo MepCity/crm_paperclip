@@ -1,7 +1,7 @@
 "use client";
 
 import type { KpiModule, MotivatorSetup } from "@crm/core/motivator";
-import type { Game, Kpi, Target, Team } from "@crm/core/motivator/model";
+import type { Channel, Game, Kpi, Target, Team } from "@crm/core/motivator/model";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -21,20 +21,22 @@ import type { Result } from "@/modules/functions/result";
 import { NO_ANSWER, panelClass } from "@/modules/functions/shared";
 import { endGame, remove, setEnabled } from "./actions";
 import { BadgeMark } from "./badge-mark";
+import { ChannelDialog } from "./channel-dialog";
 import { GameDialog, TargetDialog, TeamDialog } from "./dialogs";
 import { KpiDialog } from "./kpi-dialog";
 import { KpiViewDialog } from "./kpi-view";
 import { Problem, StateBadge, useMotivatorText } from "./shared";
 import { TargetTable } from "./target-table";
 
-const TABS = ["kpis", "targets", "games", "teams"] as const;
+const TABS = ["kpis", "targets", "games", "teams", "channels"] as const;
 type TabId = (typeof TABS)[number];
-type Kind = "kpi" | "target" | "team" | "game";
+type Kind = "kpi" | "target" | "team" | "game" | "channel";
 type Open =
   | { form: "kpi"; value: Kpi | null }
   | { form: "target"; value: Target | null }
   | { form: "team"; value: Team | null }
   | { form: "game"; value: Game | null }
+  | { form: "channel"; value: Channel | null }
   | { form: "view"; value: Kpi };
 interface Question {
   title: string;
@@ -348,7 +350,56 @@ export function SettingsScreen({
             )),
           )}
         </TabPanel>
+        <TabPanel id="channels" className="space-y-4">
+          <p className="max-w-3xl text-sm text-text-muted">{t("motivator.channel.help")}</p>
+          <Button isDisabled={noKpis} onPress={() => setOpen({ form: "channel", value: null })}>
+            {t("motivator.channel.new")}
+          </Button>
+          {list(
+            [
+              t("motivator.form.name"),
+              t("motivator.channel.slides"),
+              t("motivator.channel.viewers"),
+              t("motivator.channel.sharedBy"),
+            ],
+            t(noKpis ? "motivator.kpi.empty" : "motivator.channel.empty"),
+            setup.screens.map((channel) => (
+              <TableRow key={channel.id}>
+                <TableCell>
+                  {setup.channels.some(({ id }) => id === channel.id) ? (
+                    <Link href={`/screen/${orgSlug}/${channel.id}`}>{channel.name}</Link>
+                  ) : (
+                    channel.name
+                  )}
+                </TableCell>
+                <TableCell>{channel.slides.length}</TableCell>
+                <TableCell>
+                  {channel.everyone
+                    ? t("motivator.channel.everybody")
+                    : channel.viewers
+                        .map((id) => names.get(id) ?? t("motivator.unknown"))
+                        .join(", ") || t("motivator.form.nobody")}
+                </TableCell>
+                <TableCell>{names.get(channel.sharedBy) ?? t("motivator.unknown")}</TableCell>
+                <TableCell>
+                  {rowActions("channel", channel, () =>
+                    setOpen({ form: "channel", value: channel }),
+                  )}
+                </TableCell>
+              </TableRow>
+            )),
+          )}
+        </TabPanel>
       </Tabs>
+      {open?.form === "channel" && (
+        <ChannelDialog
+          orgSlug={orgSlug}
+          channel={open.value}
+          setup={setup}
+          onClose={() => setOpen(null)}
+          onSaved={saved}
+        />
+      )}
       {open?.form === "kpi" && (
         <KpiDialog
           orgSlug={orgSlug}
