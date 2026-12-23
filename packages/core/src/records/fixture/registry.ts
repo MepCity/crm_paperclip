@@ -20,6 +20,7 @@ import { campaignsViews } from "./campaigns/views";
 import { casesMetadata } from "./cases/metadata";
 import { fullName as casesFullName, generateFixtureCases } from "./cases/seed";
 import { casesViews } from "./cases/views";
+import { applyCommentRules } from "./comment-rules";
 import {
   contactRolesHooks,
   removeContactRolesFor,
@@ -177,6 +178,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   Quotes: documentBundle("Quotes", "Quoted_Items", "Quote_Number", 340000000000000000n),
   Invoices: documentBundle("Invoices", "Invoiced_Items", "Invoice_Number", 360000000000000000n),
   Solutions: {
+    applyRules: applyCommentRules,
     autoNumberField: "Solution_Number",
     afterDelete: parentDeleteHook("Solutions"),
     transferMergedRecords: parentMergeHook("Solutions"),
@@ -194,6 +196,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
 
   Cases: {
+    applyRules: applyCommentRules,
     autoNumberField: "Case_Number",
     afterDelete: parentDeleteHook("Cases"),
     transferMergedRecords: parentMergeHook("Cases"),
@@ -443,7 +446,7 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
 };
 
-/** Tag support follows metadata, including modules added after this slice. */
+/** Tags and comments are lists; tag support follows metadata, including modules added later. */
 export const fixtureModules: Readonly<Record<string, FixtureModuleBundle>> = Object.fromEntries(
   Object.entries(moduleBundles).map(([module, bundle]) => {
     if (!bundle.metadata.fields.some((field) => field.apiName === "Tag")) return [module, bundle];
@@ -454,7 +457,9 @@ export const fixtureModules: Readonly<Record<string, FixtureModuleBundle>> = Obj
         metadata: {
           ...bundle.metadata,
           fields: bundle.metadata.fields.map((field) =>
-            field.apiName === "Tag" ? { ...field, acceptsJsonArray: true } : field,
+            field.apiName === "Tag" || field.apiName === "Comments"
+              ? { ...field, acceptsJsonArray: true }
+              : field,
           ),
         },
         afterDelete(

@@ -7,7 +7,13 @@ import {
   formatNumericDate,
   formatNumericDateTime,
 } from "@crm/core/format";
-import type { FieldDefinition, FieldValue, HistoryChange } from "@crm/core/records";
+import {
+  commentsText,
+  type FieldDefinition,
+  type FieldValue,
+  type HistoryChange,
+  isCommentList,
+} from "@crm/core/records";
 import { translator } from "@/i18n/catalogs";
 import { amountCurrencyCode } from "./record-format";
 
@@ -24,6 +30,7 @@ export function valueText(
   },
 ): string | null {
   if (value === null || value === "") return null;
+  if (isCommentList(field)) return commentsText(value);
 
   if (field.dataType === "ownerlookup" && typeof value === "string") {
     return ownerNames[value] ?? value;

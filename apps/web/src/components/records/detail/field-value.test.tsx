@@ -259,3 +259,15 @@ test("numeric dates context renders list-style dd.mm.yyyy values", () => {
   expect(screen.getByText("19.10.2026 11:20 AM")).toBeTruthy();
   expect(screen.getByText("05.07.2026")).toBeTruthy();
 });
+
+test("comments show their author, time and lines, oldest first", () => {
+  const at = "2026-10-05T09:30:00.000Z";
+  show(field("Comments", "text", { acceptsJsonArray: true }), [
+    { commented_by: "user-1", commented_time: at, comment_content: "Called back" },
+    { commented_by: "gone", commented_time: at, comment_content: "Closed" },
+  ]);
+  const comments = screen.getAllByRole("listitem").map((item) => item.textContent);
+  expect(comments).toHaveLength(2);
+  expect(comments[0]).toMatch(/^Alex Morgan · .*2026.*Called back$/);
+  expect(comments[1]).toContain("Closed");
+});

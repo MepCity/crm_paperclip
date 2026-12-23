@@ -511,7 +511,7 @@ export const casesRecordServiceContractModule: RecordServiceContractModuleDefini
     updated: "Contract updated",
     tenantOther: "Other tenant",
   },
-  duplicatePermittedField: "Add_Comment",
+  duplicatePermittedField: "Description",
   sortFields: ["Subject", "Status"],
   expectedUniqueFields: [],
   typeValidationCases: [
@@ -539,7 +539,7 @@ export const solutionsRecordServiceContractModule: RecordServiceContractModuleDe
     updated: "Contract updated",
     tenantOther: "Other tenant",
   },
-  duplicatePermittedField: "Add_Comment",
+  duplicatePermittedField: "Answer",
   sortFields: ["Solution_Title", "Status"],
   expectedUniqueFields: [],
   typeValidationCases: [

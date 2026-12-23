@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
+import { recordComments } from "./comments";
 import { describeRecordServiceContract } from "./contract-suite";
 import {
   casesRecordServiceContractModule,
@@ -40,7 +41,7 @@ for (const [module, title, size, build, table] of [
       expect(metadata.fields).toEqual(
         table.fields.map((field) => ({
           ...field,
-          ...(field.apiName === "Tag" ? { acceptsJsonArray: true } : {}),
+          ...(["Tag", "Comments"].includes(field.apiName) ? { acceptsJsonArray: true } : {}),
           // Mandatory in the create layout, not flagged in the field export.
           ...(["Question", "Answer"].includes(field.apiName) ? { required: true } : {}),
           ...(field.dataType === "picklist"
@@ -105,6 +106,51 @@ for (const [module, title, size, build, table] of [
       expect(clone.fields[number]).toBe(String(size + 2));
       await service.delete(module, [clone.id]);
       expect((await service.create(module, build())).fields[number]).toBe(String(size + 3));
+    });
+    it("moves what is written in Add Comment to the comments, with author and time", async () => {
+      const service = make();
+      const viewId = `all-${module.toLowerCase()}`;
+      const row = await service.create(module, build());
+      const first = await service.update(module, row.id, { Add_Comment: "  Called back\ntwice " });
+      expect(first.fields).toMatchObject({
+        Add_Comment: null,
+        No_of_comments: 1,
+        Comments: [
+          {
+            commented_by: "test-user",
+            commented_time: now.toISOString(),
+            comment_content: "Called back\ntwice",
+          },
+        ],
+      });
+      await service.update(module, row.id, { Add_Comment: "Second", [title]: "Changed" });
+      // Neither another change nor an empty entry adds a comment, and the list cannot be written.
+      await service.update(module, row.id, { [title]: "Again" });
+      await service.update(module, row.id, { Add_Comment: "  " });
+      await expect(service.update(module, row.id, { Comments: [] })).rejects.toBeInstanceOf(
+        ValidationError,
+      );
+      const stored = await service.get(module, row.id);
+      expect(stored.fields.No_of_comments).toBe(2);
+      expect(recordComments(stored.fields.Comments).map((comment) => comment.text)).toEqual([
+        "Called back\ntwice",
+        "Second",
+      ]);
+      // Comments are found and sorted by their words.
+      const found = await service.list(module, {
+        viewId,
+        page: 1,
+        perPage: 100,
+        filters: { field: "Comments", comparator: "contains", value: "back" },
+      });
+      expect(found.records.map((record) => record.id)).toEqual([row.id]);
+      const sorted = await service.list(module, {
+        viewId,
+        page: 1,
+        perPage: 100,
+        sort: { field: "Comments", order: "asc" },
+      });
+      expect(sorted.records[0]?.id).toBe(row.id);
     });
     it("retains numbers on mass update and merge", async () => {
       const service = make();

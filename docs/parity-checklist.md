@@ -1348,7 +1348,7 @@ Implemented; QA pending (MEP-896).
 | SF-14, SF-16 | Answer multiline input with required marker and resize grip | `solutions-form.spec.ts`, `solutions-form-rules.test.ts` |
 | SF-17, SF-18 | Form footer: Create Form Views label with Standard View and Create a custom form page (M11, inert) | `solutions-form.spec.ts` |
 | SF-19 | Client Script tab on the page's right edge (M11, inert) | `solutions-form.spec.ts` |
-| — | Published checkbox, Add Comment, Comments, No. of comments, Tag, Connected To, and system audit fields omitted from form layout | `solutions-form.spec.ts`, `solutions-form-rules.test.ts` |
+| — | Published checkbox, Comments, No. of comments, Tag, Connected To, and system audit fields omitted from form layout; Add Comment is on the edit form only | `solutions-form.spec.ts`, `solutions-form-rules.test.ts` |
 
 Provisional rules (behaviour not observed in reference):
 - Edit form reuses the create form layout populated with saved record values (Accounts edit behaviour).

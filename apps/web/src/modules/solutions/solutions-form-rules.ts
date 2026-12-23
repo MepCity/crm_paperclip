@@ -54,7 +54,7 @@ export function buildSolutionsFormDefaults(): Record<string, FieldValue> {
  * Owner defaults to the signed-in user and receives initial focus (SF-09, SF-10);
  * Status picklist defaults to Draft (SF-08.1);
  * Product Name is a product lookup (SF-11);
- * Published, Add Comment, Comments, image section, and system audit fields are omitted (item 5).
+ * Published, Comments, image section, and system audit fields are omitted (item 5).
  */
 export const solutionsFormRules: FormRules = {
   owner: "Owner",
@@ -66,7 +66,6 @@ export const solutionsFormRules: FormRules = {
   omitted: [
     "Connected_To__s",
     "Published",
-    "Add_Comment",
     "Comments",
     "No_of_comments",
     "Tag",
