@@ -902,7 +902,7 @@ formula values) instead of rejecting them.
 ### Taxes, products, conversion
 
 `service.listTaxes()` returns the taxes of the organisation and `saveTaxes()` replaces them
-(ADR 0022 §5); `organisationTaxes` is the list of organisations that never changed theirs.
+(ADR 0022 §5); `organisationTaxes` (0 %) is the list of organisations that never changed theirs.
 `taxLabel` renders `Name - P %`.
 `productLineDefaults(product, currentRow)` fills a line from a product (§6). The
 lookup shows only active products: filter `Product_Active equal true` (the

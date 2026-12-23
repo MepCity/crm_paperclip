@@ -10,6 +10,15 @@ const make = () =>
     userId: "test-user",
     role: "admin",
   });
+/** An organisation that set its own rate: until then Vat is 0 %. */
+const makeTaxed = async () => {
+  const service = make();
+  await service.saveTaxes([
+    { name: "Sales Tax", percentage: 0 },
+    { name: "Vat", percentage: 20 },
+  ]);
+  return service;
+};
 type Service = ReturnType<typeof make>;
 type Line = Record<string, unknown> & { id: string };
 
@@ -47,7 +56,7 @@ async function stored(service: Service) {
 
 describe("taxes of a quote or invoice line", () => {
   it("accepts the product's taxes, two at once, with percent and amount discounts", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const both = await product(service, ["Sales Tax", "Vat"]);
     const record = await quote(service, [
       line(both, [sales, vat], { Quantity: 12.5, Discount_Percentage: 12.5 }),
@@ -57,7 +66,7 @@ describe("taxes of a quote or invoice line", () => {
   });
 
   it("rejects a tax the product does not carry, or of a product that is not taxable", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const vatOnly = await product(service, ["Vat"]);
     await expect(quote(service, [line(vatOnly, [vat, sales])])).rejects.toMatchObject(
       notOfProduct("Sales Tax"),
@@ -70,7 +79,7 @@ describe("taxes of a quote or invoice line", () => {
   });
 
   it("keeps a stored line as it is through other edits, and lets its tax be removed", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const { record, rows } = await stored(service);
     const header = await service.update("Quotes", record.id, { Adjustment: 1 });
     expect(header.fields.Grand_Total).toBe(121);
@@ -88,7 +97,7 @@ describe("taxes of a quote or invoice line", () => {
   });
 
   it("checks a changed tax, a changed product and a new line", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const { record, Product, rows } = await stored(service);
     const save = (next: unknown[]) =>
       service.update("Quotes", record.id, { Quoted_Items: next as never });
@@ -103,7 +112,7 @@ describe("taxes of a quote or invoice line", () => {
   });
 
   it("treats a removed product as having no taxes but keeps its stored line", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const Product = await product(service, ["Vat"]);
     const record = await quote(service, [line(Product, [vat])]);
     await service.delete("Products", [Product.id]);
@@ -118,7 +127,7 @@ describe("taxes of a quote or invoice line", () => {
   });
 
   it("clones and converts stored lines with the same numbers", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const { record, rows } = await stored(service);
     const { id: _id, ...copy } = rows[0] as Line;
     const clone = await service.create(
@@ -135,7 +144,7 @@ describe("taxes of a quote or invoice line", () => {
 
 describe("product checkboxes on create", () => {
   it("keeps Taxable and Product Active as sent", async () => {
-    const service = make();
+    const service = await makeTaxed();
     const sent = await service.create("Products", {
       Product_Name: "P",
       Taxable: true,

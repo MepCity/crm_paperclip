@@ -53,7 +53,7 @@ export interface RecordState {
   currencies: ReadonlyMap<string, StoredCurrency>;
   /** Many-to-many relations between records of two modules. */
   links: RecordLinks;
-  /** The tax list under the key `list`; no entry means the fixed list from before the setting. */
+  /** The tax list under the key `list`; no entry means the default list of `records/tax.ts`. */
   taxes: ReadonlyMap<string, readonly TaxDefinition[]>;
   events: Map<string, PendingWrites>;
 }

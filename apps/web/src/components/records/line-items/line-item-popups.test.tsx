@@ -65,6 +65,10 @@ beforeEach(async () => {
     userId: "u",
     role: "admin",
   });
+  await service.saveTaxes([
+    { name: "Sales Tax", percentage: 0 },
+    { name: "Vat", percentage: 20 },
+  ]);
   const make = async (Product_Name: string, Tax: string[]) =>
     (await service.create("Products", { Product_Name, Tax, Taxable: true })).id;
   ids = {
