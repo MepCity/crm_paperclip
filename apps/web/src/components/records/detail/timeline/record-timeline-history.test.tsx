@@ -281,7 +281,7 @@ it("leaves the list of moves of an appointment to its own table", () => {
     old: null,
     new: value as string,
     oldDisplay: null,
-    newDisplay: null,
+    newDisplay: String(value),
   });
   const shown = historyEventToTimeline(
     event("move", {
