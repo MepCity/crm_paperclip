@@ -9,7 +9,6 @@ import {
   MAX_INBOUND_ATTACHMENT_BYTES,
   type MailboxAccount,
   type MailMessage,
-  type MailRepository,
   type MailSnapshot,
   mailAttachmentMetaSchema,
   mailboxAccountSchema,

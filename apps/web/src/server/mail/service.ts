@@ -14,7 +14,7 @@ import { getRecordService } from "@/lib/records";
 import type { EmailConversation, EmailFolder } from "@/modules/emails/inbox/view-model";
 import { mailStates } from "./state";
 
-/** How many conversations a page has, and how much text; one more is always read. */
+/** A page ends with this many conversations, or once their text is larger than this. */
 const PAGE_SIZE = 50;
 const PAGE_BYTES = 4_000_000;
 const READ_AT_ONCE = 10;
