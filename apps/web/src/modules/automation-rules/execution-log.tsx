@@ -148,6 +148,7 @@ export function ExecutionLog({
                         <>
                           {" "}
                           <Link
+                            className="underline"
                             href={`/crm/${orgSlug}/settings/circuits/runs/${step.circuitRunId}`}
                           >
                             {t("circuits.log")}

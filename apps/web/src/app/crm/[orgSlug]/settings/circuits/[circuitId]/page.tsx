@@ -1,4 +1,4 @@
-import { NotFoundError } from "@crm/core/errors";
+import { isAppError } from "@crm/core/errors";
 import { isFunctionAdmin } from "@crm/core/functions";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
@@ -21,7 +21,7 @@ export default async function CircuitPage({
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   const circuits = getCircuits();
   const circuit = await circuits.get(ctx, circuitId).catch((error: unknown) => {
-    if (error instanceof NotFoundError) notFound();
+    if (isAppError(error) && error.code === "not_found") notFound();
     throw error;
   });
   const [others, users, functions] = await Promise.all([

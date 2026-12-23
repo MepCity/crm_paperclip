@@ -1,5 +1,5 @@
 import type { AutomationModule } from "@crm/core/automation";
-import { NotFoundError } from "@crm/core/errors";
+import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
@@ -21,7 +21,7 @@ export default async function ConnectedWorkflowPage({
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   const setup = getConnectedWorkflows();
   const workflow = await setup.get(ctx, workflowId).catch((error: unknown) => {
-    if (error instanceof NotFoundError) notFound();
+    if (isAppError(error) && error.code === "not_found") notFound();
     throw error;
   });
   const names = (workflow.draft ?? workflow.published)?.modules.map(({ module }) => module) ?? [
@@ -35,7 +35,7 @@ export default async function ConnectedWorkflowPage({
         loadChoices(ctx, module as AutomationModule).then(
           (found) => [[module, found] as const],
           (error: unknown) => {
-            if (error instanceof NotFoundError) return [];
+            if (isAppError(error) && error.code === "not_found") return [];
             throw error;
           },
         ),

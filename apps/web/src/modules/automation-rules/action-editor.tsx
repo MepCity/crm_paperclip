@@ -391,7 +391,9 @@ function SavedAction({ id, choices }: { id: string; choices: EditorChoices }) {
   return (
     <p className="text-sm text-text">
       <span className="text-text-muted">{t(`automation.kind.${saved.kind}`)}: </span>
-      <Link href={`/crm/${orgSlug}/settings/actions/${tabOf(saved.kind)}`}>{saved.name}</Link>
+      <Link className="underline" href={`/crm/${orgSlug}/settings/actions/${tabOf(saved.kind)}`}>
+        {saved.name}
+      </Link>
     </p>
   );
 }

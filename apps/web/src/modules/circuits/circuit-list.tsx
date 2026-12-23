@@ -171,7 +171,9 @@ export function CircuitList({
                               <span className="text-text-muted">
                                 {t(`circuits.use.${use.kind}`)}:{" "}
                               </span>
-                              <Link href={`${settings}/${pathOfUse(use)}`}>{use.name}</Link>
+                              <Link className="underline" href={`${settings}/${pathOfUse(use)}`}>
+                                {use.name}
+                              </Link>
                             </li>
                           ))}
                         </ul>
