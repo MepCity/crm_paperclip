@@ -8,6 +8,7 @@ import {
   listRoles,
 } from "@crm/core/access";
 import { formatDate } from "@crm/core/format";
+import { listSecondFactors } from "@crm/core/security";
 import { PageTitle } from "@/components/shell/page-title";
 import { loadUserFormat } from "@/lib/format-settings";
 import { titleMetadata } from "@/lib/page-language";
@@ -19,6 +20,7 @@ import {
   createInvitationAction,
   createPasswordResetLinkAction,
   removeMemberAction,
+  removeSecondFactorAction,
 } from "../members/actions";
 
 export const generateMetadata = titleMetadata("shell.settings");
@@ -111,6 +113,8 @@ export default async function UsersSettingsPage({
         onChangeRole={changeMemberRoleAction.bind(null, orgSlug)}
         onRemove={removeMemberAction.bind(null, orgSlug)}
         onResetPassword={createPasswordResetLinkAction.bind(null, orgSlug)}
+        secondFactors={canManage ? await listSecondFactors(org) : undefined}
+        onRemoveSecondFactor={removeSecondFactorAction.bind(null, orgSlug)}
       />
     </>
   );

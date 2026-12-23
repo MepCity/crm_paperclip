@@ -88,7 +88,10 @@ export const setupCategories: readonly SetupCategory[] = [
       { id: "trusted-domain", disabled: true },
       { id: "support-access", disabled: true },
       { id: "sso-saml", disabled: true },
-      { id: "security-policies", disabled: true },
+      {
+        id: "security-policies",
+        href: (slug) => `/crm/${slug}/settings/security-policies`,
+      },
       { id: "active-directory-sync", disabled: true },
       { id: "login-history", href: (slug) => `/crm/${slug}/settings/login-history` },
       { id: "audit-log", href: (slug) => `/crm/${slug}/settings/audit-log` },

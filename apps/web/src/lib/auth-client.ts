@@ -1,9 +1,11 @@
+import type { PasswordFault } from "@crm/core/security/model";
 import type { Translate } from "@/components/auth/validation";
 import { type MessageKey, translator } from "@/i18n/catalogs";
 import type { UiLanguage } from "@/i18n/resolve-language";
 
 export type AuthResult =
-  | { ok: true }
+  /** `secondFactor`: the password was right, and a code is asked for before there is a session. */
+  | { ok: true; secondFactor?: boolean }
   | {
       ok: false;
       message: string;
@@ -27,7 +29,17 @@ const REFUSALS: Record<string, MessageKey> = {
   SIGN_UP_REFUSED: "app.auth.errors.signUpRefused",
   TOO_MANY_ATTEMPTS: "app.auth.errors.tooMany",
   MAIL_NOT_AVAILABLE: "app.auth.reset.noMail",
+  SECOND_FACTOR_WRONG: "security.signIn.wrong",
+  SECOND_FACTOR_LOCKED: "security.signIn.locked",
 };
+
+export const passwordRuleText = (fault: PasswordFault, t: Translate): string =>
+  "value" in fault
+    ? t(`security.account.demand.${fault.rule}`, { value: fault.value })
+    : t(`security.account.demand.${fault.rule}`);
+
+const passwordRulesText = (faults: readonly PasswordFault[], t: Translate): string =>
+  `${t("security.account.demands")} ${faults.map((fault) => passwordRuleText(fault, t)).join(" · ")}`;
 
 /** Messages are English unless the form passes its interface translator. */
 async function post(path: string, input: object | undefined, t: Translate): Promise<AuthResult> {
@@ -38,8 +50,11 @@ async function post(path: string, input: object | undefined, t: Translate): Prom
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input ?? {}),
     });
-    if (response.ok) return { ok: true };
     const body: unknown = await response.json().catch(() => null);
+    if (response.ok)
+      return (body as { secondFactor?: unknown } | null)?.secondFactor === true
+        ? { ok: true, secondFactor: true }
+        : { ok: true };
     const error = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
     const code = typeof error.code === "string" ? error.code : "";
     if (
@@ -47,6 +62,14 @@ async function post(path: string, input: object | undefined, t: Translate): Prom
       (code === "INVALID_EMAIL_OR_PASSWORD" || code === "USER_NOT_FOUND")
     ) {
       return { ok: false, message: t("app.auth.errors.invalidCredentials") };
+    }
+    if (code === "PASSWORD_RULES" && Array.isArray(error.faults)) {
+      const message = passwordRulesText(error.faults as PasswordFault[], t);
+      return { ok: false, message, fieldErrors: { password: [message] } };
+    }
+    if (path === "change-password" && code === "INVALID_PASSWORD") {
+      const message = t("security.account.wrong");
+      return { ok: false, message, fieldErrors: { currentPassword: [message] } };
     }
     const fieldError =
       code === "VALIDATION_ERROR" &&
@@ -60,6 +83,8 @@ async function post(path: string, input: object | undefined, t: Translate): Prom
     }
     if (code === "INVALID_TOKEN" || (path === "reset-password" && code === "USER_NOT_FOUND"))
       return { ok: false, message: t("app.auth.reset.invalid"), linkInvalid: true };
+    if (code === "SECOND_FACTOR_EXPIRED")
+      return { ok: false, message: t("security.signIn.expired"), linkInvalid: true };
     const refusal = REFUSALS[code] ?? (response.status === 429 && REFUSALS.TOO_MANY_ATTEMPTS);
     if (refusal) return { ok: false, message: t(refusal) };
     return { ok: false, message: t("app.auth.errors.requestFailed") };
@@ -74,6 +99,12 @@ export const signUp = (input: SignUpInput, t: Translate = english): Promise<Auth
   post("sign-up/email", input, t);
 export const signIn = (input: SignInInput, t: Translate = english): Promise<AuthResult> =>
   post("sign-in/email", input, t);
+export const signInSecondFactor = (code: string, t: Translate = english): Promise<AuthResult> =>
+  post("sign-in/second-factor", { code }, t);
+export const changePassword = (
+  input: { currentPassword: string; newPassword: string },
+  t: Translate = english,
+): Promise<AuthResult> => post("change-password", input, t);
 export const signOut = (t: Translate = english): Promise<AuthResult> =>
   post("sign-out", undefined, t);
 

@@ -14,6 +14,10 @@ import {
 } from "@/components/members/member-access-cells";
 import { RemoveMemberButton } from "@/components/members/remove-member-button";
 import {
+  type RemoveSecondFactorAction,
+  RemoveSecondFactorButton,
+} from "@/components/members/remove-second-factor-button";
+import {
   type CreateResetLinkAction,
   ResetPasswordButton,
 } from "@/components/members/reset-password-button";
@@ -82,6 +86,8 @@ export function UsersScreen({
   onChangeRole,
   onRemove,
   onResetPassword,
+  secondFactors,
+  onRemoveSecondFactor,
 }: {
   orgSlug: string;
   users: readonly UserRow[];
@@ -95,6 +101,9 @@ export function UsersScreen({
   onChangeRole?: ChangeRoleAction;
   onRemove?: RemoveUserAction;
   onResetPassword?: CreateResetLinkAction;
+  /** Who uses two-step sign-in; absent when the viewer does not manage users. */
+  secondFactors?: readonly string[];
+  onRemoveSecondFactor?: RemoveSecondFactorAction;
 }) {
   const router = useRouter();
   const t = useUiTranslations();
@@ -126,6 +135,10 @@ export function UsersScreen({
 
   const mayChange = (userId: string) =>
     canManage && (access?.grantable?.userIds.includes(userId) ?? true);
+
+  /** One's own password and second step, and the owner's, are never taken away from here. */
+  const mayHelp = (userId: string) =>
+    mayChange(userId) && userId !== currentUserId && userId !== ownerId;
 
   const nameOf = (list: readonly { id: string; name: string }[], id: string | undefined) =>
     list.find((item) => item.id === id)?.name ?? "";
@@ -292,12 +305,11 @@ export function UsersScreen({
             profileName={nameOf(access?.profiles ?? [], access?.byUser[selected.userId]?.profileId)}
             onChangeRole={onChangeRole}
             onRemove={onRemove}
-            onResetPassword={
-              // One's own password and the owner's are never reset from here.
-              mayChange(selected.userId) &&
-              selected.userId !== currentUserId &&
-              selected.userId !== ownerId
-                ? onResetPassword
+            onResetPassword={mayHelp(selected.userId) ? onResetPassword : undefined}
+            secondFactor={secondFactors?.includes(selected.userId)}
+            onRemoveSecondFactor={
+              mayHelp(selected.userId) && secondFactors?.includes(selected.userId)
+                ? onRemoveSecondFactor
                 : undefined
             }
             report={setError}
@@ -368,6 +380,8 @@ function UserDetail({
   onChangeRole,
   onRemove,
   onResetPassword,
+  secondFactor,
+  onRemoveSecondFactor,
   report,
 }: {
   user: UserRow;
@@ -381,6 +395,8 @@ function UserDetail({
   onChangeRole?: ChangeRoleAction;
   onRemove?: RemoveUserAction;
   onResetPassword?: CreateResetLinkAction;
+  secondFactor?: boolean;
+  onRemoveSecondFactor?: RemoveSecondFactorAction;
   report: (message: string | null) => void;
 }) {
   const t = useUiTranslations();
@@ -412,6 +428,13 @@ function UserDetail({
             ) : null}
             {onResetPassword ? (
               <ResetPasswordButton userId={user.userId} name={user.name} action={onResetPassword} />
+            ) : null}
+            {onRemoveSecondFactor ? (
+              <RemoveSecondFactorButton
+                userId={user.userId}
+                name={user.name}
+                action={onRemoveSecondFactor}
+              />
             ) : null}
           </div>
           {roleName ? <p className="text-md text-text-muted">{roleName}</p> : null}
@@ -478,6 +501,11 @@ function UserDetail({
               {roleName || translatedRoleLabel(user.role, t)}
             </Row>
             <Row label={t("access.common.profile")}>{profileName}</Row>
+            {secondFactor === undefined ? null : (
+              <Row label={t("security.remove.status")}>
+                {t(secondFactor ? "security.remove.on" : "security.remove.off")}
+              </Row>
+            )}
             <Row label={t("access.users.fields.alias")} />
             <Row label={t("access.users.fields.phone")} />
             <Row label={t("access.users.fields.mobile")} />
