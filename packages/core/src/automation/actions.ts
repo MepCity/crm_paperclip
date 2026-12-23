@@ -9,11 +9,10 @@ import { pickOwner } from "./assignment";
 import { automationTx } from "./database";
 import {
   type AssignmentRecipient,
-  type AutomationModule,
   type RuleAction,
   type RuleRecipient,
   type RunAction,
-  TASK_PARENT_FIELD,
+  taskParentField,
 } from "./model";
 import { expandPeople, peopleNames } from "./people";
 import { mergeFields, type RuleRecordsFactory, sameFieldValue } from "./records";
@@ -90,7 +89,7 @@ async function createTask(
   action: Extract<RuleAction, { kind: "create_task" }>,
 ): Promise<StepResult> {
   const { records, run, record, deleted, timeZone, now } = step;
-  const parentField = deleted ? undefined : TASK_PARENT_FIELD[run.module as AutomationModule];
+  const parentField = deleted ? undefined : taskParentField(run.module);
   const due =
     action.dueInDays === null
       ? null

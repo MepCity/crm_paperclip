@@ -2,7 +2,7 @@
 
 import type { OrgContext } from "@crm/core";
 import type { AuditAction } from "@crm/core/audit-log";
-import { AUTOMATION_MODULES } from "@crm/core/automation/model";
+import { isAutomationModule } from "@crm/core/automation/model";
 import type { RuleCriteria } from "@crm/core/automation/pattern";
 import type {
   BlueprintRow,
@@ -66,9 +66,8 @@ export async function loadModuleChoices(
 ): Promise<BlueprintResult<EditorChoices>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageAutomation" });
-    const known = AUTOMATION_MODULES.find((name) => name === module);
-    if (!known) throw new NotFoundError();
-    return loadChoices(ctx, known);
+    if (!isAutomationModule(module)) throw new NotFoundError();
+    return loadChoices(ctx, module);
   });
 }
 

@@ -1,6 +1,7 @@
 import { userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { listAudit } from "@crm/core/audit-log";
+import { deletedModuleNames, madeModuleNames } from "@crm/core/records/made";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { titleMetadata } from "@/lib/page-language";
@@ -14,10 +15,11 @@ export const generateMetadata = titleMetadata("shell.audit-log");
 export default async function AuditLogPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "userManagement");
-  const [first, names, snapshot] = await Promise.all([
+  const [first, names, snapshot, deletedModules] = await Promise.all([
     listAudit(ctx, {}),
     userNameMap(ctx),
     getAccessSnapshot(ctx),
+    deletedModuleNames(ctx),
   ]);
   return (
     <>
@@ -26,7 +28,12 @@ export default async function AuditLogPage({ params }: { params: Promise<{ orgSl
         orgSlug={orgSlug}
         first={first}
         users={userOptions(names)}
-        modules={snapshot.profileKind === "administrator" ? AUDITED_MODULES : []}
+        modules={
+          snapshot.profileKind === "administrator"
+            ? [...AUDITED_MODULES, ...(await madeModuleNames(ctx))]
+            : []
+        }
+        deletedModules={deletedModules}
         load={loadAuditLogAction.bind(null, orgSlug)}
       />
     </>

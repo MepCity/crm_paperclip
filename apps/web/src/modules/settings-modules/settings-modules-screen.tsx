@@ -27,6 +27,8 @@ import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
+import { CreateModuleDialog } from "./create-module-dialog";
+import { MadeModuleActions, MadeModuleStatus } from "./made-module-actions";
 import type { ModuleSummary } from "./port";
 import { RenameModuleDialog } from "./rename-module-dialog";
 
@@ -65,6 +67,7 @@ export function SettingsModulesScreen({
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
   const [query, setQuery] = useState("");
+  const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
 
   const builtIn = translator(useUiLanguage());
@@ -73,13 +76,16 @@ export function SettingsModulesScreen({
     // The module keeps its built-in name beside the one the organization gave it.
     original: Object.hasOwn(english.metadata.modules, row.apiName)
       ? builtIn(`metadata.modules.${row.apiName}.plural` as MessageKey)
-      : copy(row.label),
+      : row.made
+        ? row.label
+        : copy(row.label),
     name: row.editor ? display.getModulePlural(row.apiName, row.label) : copy(row.label),
   }));
   const q = foldCase(query.trim());
   const shown = rows.filter(
     (r) => !q || foldCase(r.name).includes(q) || foldCase(r.original).includes(q),
   );
+  const madeOrder = rows.filter((row) => row.made).map((row) => row.apiName);
   const renamed = rows.find((row) => row.apiName === renaming);
 
   return (
@@ -130,9 +136,8 @@ export function SettingsModulesScreen({
           <div className="ml-auto flex items-center gap-4">
             <button
               type="button"
-              disabled
-              title={t("settings.moduleNames.noCreate")}
-              className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text opacity-60"
+              onClick={() => setCreating(true)}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-text"
             >
               {copy("Create New Module")}
             </button>
@@ -161,7 +166,7 @@ export function SettingsModulesScreen({
                   <tr key={r.apiName} className="border-b border-border last:border-0">
                     <td className="px-4 py-4">
                       <span className="flex items-center gap-2">
-                        <ModuleIcon apiName={r.apiName} />
+                        <ModuleIcon apiName={r.apiName} made={Boolean(r.made)} />
                         {r.editor ? (
                           <>
                             <Link
@@ -178,6 +183,14 @@ export function SettingsModulesScreen({
                             >
                               {t("settings.moduleNames.rename")}
                             </button>
+                            {r.made ? (
+                              <MadeModuleActions
+                                orgSlug={orgSlug}
+                                module={r.apiName}
+                                name={r.name}
+                                order={madeOrder}
+                              />
+                            ) : null}
                           </>
                         ) : (
                           r.name
@@ -186,7 +199,9 @@ export function SettingsModulesScreen({
                     </td>
                     <td className="px-4 py-4">{r.original}</td>
                     <td className="px-4 py-4 text-accent-blue">1 {copy("Teamspace")}</td>
-                    <td className="px-4 py-4">{copy("All Profiles")}</td>
+                    <td className="px-4 py-4">
+                      {r.made ? r.made.profiles.join(", ") : copy("All Profiles")}
+                    </td>
                     <td className="px-4 py-4">
                       {r.lastModifiedAt ? (
                         <span className="flex items-center gap-2">
@@ -206,20 +221,29 @@ export function SettingsModulesScreen({
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked
-                          aria-label={`${r.name} status`}
-                          disabled
-                          title={t("settings.moduleNames.fixed")}
-                          className="relative inline-flex h-5 w-9 rounded-full bg-success opacity-60"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="absolute right-0.5 top-0.5 size-4 rounded-full bg-surface"
+                        {r.made ? (
+                          <MadeModuleStatus
+                            orgSlug={orgSlug}
+                            module={r.apiName}
+                            name={r.name}
+                            hidden={r.made.hidden}
                           />
-                        </button>
+                        ) : (
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked
+                            aria-label={`${r.name} status`}
+                            disabled
+                            title={t("settings.moduleNames.fixed")}
+                            className="relative inline-flex h-5 w-9 rounded-full bg-success opacity-60"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="absolute right-0.5 top-0.5 size-4 rounded-full bg-surface"
+                            />
+                          </button>
+                        )}
                         {(r.apiName === "Leads" || r.apiName === "Contacts") && (
                           <Info
                             data-testid="status-info-icon"
@@ -238,6 +262,9 @@ export function SettingsModulesScreen({
           </table>
         </div>
       </div>
+      {creating ? (
+        <CreateModuleDialog orgSlug={orgSlug} onClose={() => setCreating(false)} />
+      ) : null}
       {renamed?.editor ? (
         <RenameModuleDialog
           orgSlug={orgSlug}
@@ -250,7 +277,7 @@ export function SettingsModulesScreen({
   );
 }
 
-function ModuleIcon({ apiName }: { apiName: string }) {
+function ModuleIcon({ apiName, made }: { apiName: string; made: boolean }) {
   const Icon = MODULE_ICONS[apiName] ?? LayoutGrid;
   return (
     <span
@@ -259,6 +286,7 @@ function ModuleIcon({ apiName }: { apiName: string }) {
       className="flex size-6 items-center justify-center rounded-md bg-surface-muted text-text-muted"
     >
       <Icon className="size-4" />
+      {made ? <Settings className="-ml-1.5 size-2 self-end" /> : null}
     </span>
   );
 }

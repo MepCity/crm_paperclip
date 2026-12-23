@@ -8,7 +8,9 @@ import type {
   RecordData,
 } from "@crm/core/records";
 import { activityState, storedInstant } from "@crm/core/records/activities";
+import { APPOINTMENTS } from "@crm/core/records/booking";
 import { useEffect, useMemo, useState } from "react";
+import { useModulePermission } from "@/lib/access";
 import {
   useAccountChildren,
   useAllRecordPages,
@@ -23,6 +25,7 @@ import {
   buildParentActivityCategories,
   type ParentActivityCategory,
   parentActivityCriteria,
+  parentAppointmentCriteria,
 } from "./parent-activities";
 
 const PAGE_SIZE = 100;
@@ -31,6 +34,7 @@ const MODULE_BY_KIND: Record<ActivityKind, ModuleApiName> = {
   task: "Tasks",
   meeting: "Events",
   call: "Calls",
+  appointment: APPOINTMENTS,
 };
 
 export interface ParentActivitiesResult {
@@ -48,14 +52,24 @@ function useActivityList(
   parentId: string,
   children: readonly ModuleRecordReference[],
 ) {
-  const views = useViews(module);
+  const readable = useModulePermission(module, "view");
+  const appointments = module === APPOINTMENTS;
+  // Appointments are part of the card only for a customer whose reader may see them.
+  const wanted =
+    !appointments || (readable && parentAppointmentCriteria(parentModule, parentId) !== null);
+  const views = useViews(module, { enabled: wanted });
   const viewId = useMemo(
     () => views.data?.find((view) => view.isDefault)?.id ?? views.data?.[0]?.id ?? null,
     [views.data],
   );
   const filters = useMemo(
-    () => parentActivityCriteria(parentModule, parentId, children),
-    [parentModule, parentId, children],
+    () =>
+      !wanted
+        ? null
+        : appointments
+          ? parentAppointmentCriteria(parentModule, parentId)
+          : parentActivityCriteria(parentModule, parentId, children),
+    [parentModule, parentId, children, wanted, appointments],
   );
   const query = useMemo(
     () => ({ viewId: viewId ?? "pending", perPage: PAGE_SIZE, filters: filters ?? undefined }),
@@ -80,9 +94,10 @@ export function useParentActivities(
   const tasks = useActivityList("Tasks", parentModule, parentId, deals);
   const meetings = useActivityList("Events", parentModule, parentId, deals);
   const calls = useActivityList("Calls", parentModule, parentId, deals);
+  const appointments = useActivityList(APPOINTMENTS, parentModule, parentId, deals);
   const users = useUsers();
   const userNames = useUserNames();
-  const parts = [tasks, meetings, calls];
+  const parts = [tasks, meetings, calls, appointments];
   const isLoading = parts.some((part) => part.isLoading) || users.isLoading;
   const isError = parts.some((part) => part.isError);
 
@@ -107,7 +122,12 @@ export function useParentActivities(
   }, [nextBoundary]);
 
   return useMemo(() => {
-    const records = { task: tasks.records, meeting: meetings.records, call: calls.records };
+    const records = {
+      task: tasks.records,
+      meeting: meetings.records,
+      call: calls.records,
+      appointment: appointments.records,
+    };
     const build = (variant: ActivityVariant) =>
       buildParentActivityCategories({
         records,
@@ -143,6 +163,7 @@ export function useParentActivities(
     tasks.records,
     meetings.records,
     calls.records,
+    appointments.records,
     userNames,
     isLoading,
     isError,

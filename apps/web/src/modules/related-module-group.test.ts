@@ -25,6 +25,7 @@ const inventory = (module: string) =>
 
 const groups = {
   Accounts: accountsFilterGroups,
+  Appointments__s: inventory("Appointments__s"),
   Calls: callsFilterGroups,
   Campaigns: campaignsFilterGroups,
   Cases: casesFilterGroups,
@@ -38,6 +39,7 @@ const groups = {
   Purchase_Orders: inventory("Purchase_Orders"),
   Quotes: quotesFilterGroups,
   Sales_Orders: inventory("Sales_Orders"),
+  Services__s: inventory("Services__s"),
   Solutions: solutionsFilterGroups,
   Tasks: tasksFilterGroups,
   Vendors: inventory("Vendors"),
@@ -61,6 +63,7 @@ test("Accounts can be filtered by the records that name an account", () => {
   const items = accountsFilterGroups.find((group) => group.id === "related")?.items ?? [];
   expect(items.filter((item) => item.relatedModule).map((item) => item.label)).toEqual([
     "Accounts (Member Accounts)",
+    "Appointments",
     "Cases",
     "Contacts",
     "Deals",

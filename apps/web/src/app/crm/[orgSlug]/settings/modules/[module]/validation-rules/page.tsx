@@ -5,8 +5,8 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
 import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
-import { isAllowedSettingsModule } from "@/modules/settings-modules/fields-model";
 import { loadRulesPage } from "@/modules/settings-modules/load-rules";
+import { requireSettingsModule } from "@/modules/settings-modules/require-module";
 import { ValidationRulesScreen } from "@/modules/settings-modules/validation-rules-screen";
 
 export const generateMetadata = titleMetadata("shell.settings");
@@ -18,8 +18,7 @@ export default async function ValidationRulesPage({
 }) {
   const { orgSlug, module } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
-  const name = decodeURIComponent(module);
-  if (!isAllowedSettingsModule(name)) notFound();
+  const name = await requireSettingsModule(ctx, module);
   if (!(await getCustomizationService(ctx).prepare()).capabilities(name).fields) notFound();
   const { effective, page, name: apiName } = await loadRulesPage(ctx, name);
   return (

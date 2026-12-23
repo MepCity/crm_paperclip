@@ -70,6 +70,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0080_fiscal_year.sql",
       "0081_forecasts.sql",
       "0085_blueprint_runs.sql",
+      "0090_services_appointments.sql",
       "0110_work_queue_layout.sql",
       "0111_split_views.sql",
     ]);

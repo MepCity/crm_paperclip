@@ -9,6 +9,7 @@ import { dropDatabase, withDatabase } from "./testing";
 
 const MIGRATION = "0008_access_control.sql";
 const INVENTORY = "0060_inventory_modules.sql";
+const BOOKING = "0090_services_appointments.sql";
 
 /** The migration appends modules; the order of a permission list means nothing. */
 const sortedLists = (value: unknown): unknown => {
@@ -134,7 +135,14 @@ it("backfills profiles, roles, defaults, members and owner on an existing organi
       };
       const nothing = { view: false, create: false, edit: false, delete: false };
       const readOnly = { ...nothing, view: true };
-      for (const added of ["Sales_Orders", "Purchase_Orders", "Vendors", "Price_Books"])
+      for (const added of [
+        "Sales_Orders",
+        "Purchase_Orders",
+        "Vendors",
+        "Price_Books",
+        "Services__s",
+        "Appointments__s",
+      ])
         delete custom.modules[added];
       custom.modules.Invoices = readOnly;
       custom.modules.Products = nothing;
@@ -180,6 +188,36 @@ it("backfills profiles, roles, defaults, members and owner on an existing organi
           { module: "Price_Books", level: "public_read" },
         ]),
       );
+
+      // Services follow Products, Appointments follow Meetings; nobody gains access.
+      await copyFile(join(defaultMigrationsDir, BOOKING), join(dir, BOOKING));
+      await runOwnerMigrations(owner.toString(), dir);
+      const booking = (
+        await db.query("select permissions from access_profiles where name = 'Limited'")
+      ).rows[0].permissions;
+      expect(booking).toEqual({
+        ...limited,
+        modules: {
+          ...limited.modules,
+          Services__s: nothing,
+          Appointments__s: custom.modules.Meetings,
+        },
+        exportModules: expect.arrayContaining(["Services__s", "Appointments__s"]),
+        email: expect.anything(),
+        tools: expect.anything(),
+      });
+      expect(booking.importModules).toEqual(["Leads"]);
+      expect(
+        (
+          await db.query(
+            "select module, level from access_module_defaults where organization_id = $1 and module like '%\\_\\_s' order by module",
+            [org],
+          )
+        ).rows,
+      ).toEqual([
+        { module: "Appointments__s", level: "private" },
+        { module: "Services__s", level: "public_read" },
+      ]);
 
       // The seeded JSON documents are exactly the catalogue defaults.
       const stored = (
