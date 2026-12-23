@@ -134,7 +134,11 @@ export const setupCategories: readonly SetupCategory[] = [
         href: (slug) => `/crm/${slug}/settings/wizard`,
       },
       { id: "kiosk-studio", disabled: true },
-      { id: "canvas", disabled: true, badge: "sparkles" },
+      {
+        id: "canvas",
+        href: (slug) => `/crm/${slug}/settings/canvas`,
+        badge: "sparkles",
+      },
       { id: "customize-home-page", disabled: true },
       {
         id: "translations",
@@ -156,7 +160,7 @@ export const setupCategories: readonly SetupCategory[] = [
         href: (slug) => `/crm/${slug}/settings/workflow-rules`,
       },
       { id: "actions", disabled: true },
-      { id: "schedules", disabled: true },
+      { id: "schedules", href: (slug) => `/crm/${slug}/settings/schedules` },
       {
         id: "assignment-rules",
         href: (slug) => `/crm/${slug}/settings/assignment-rules`,
@@ -253,7 +257,7 @@ export const setupCategories: readonly SetupCategory[] = [
       { id: "connections", disabled: true },
       { id: "variables", disabled: true },
       { id: "circuits", disabled: true },
-      { id: "functions", disabled: true },
+      { id: "functions", href: (slug) => `/crm/${slug}/settings/functions` },
       { id: "widgets", disabled: true },
       { id: "data-model", disabled: true },
       { id: "ui-builder", disabled: true },

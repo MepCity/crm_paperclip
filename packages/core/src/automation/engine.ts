@@ -14,7 +14,7 @@ import type {
 import { outsideOrg, systemOrgContext } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { allView } from "../transfer/import";
-import { runAction, type StepResult } from "./actions";
+import { type FunctionStarter, runAction, type StepResult } from "./actions";
 import {
   automationTx,
   organizationFiscalYear,
@@ -42,6 +42,8 @@ export interface AutomationEngineOptions {
   /** Where scheduled actions and date rules wait; the application shares one with all its work. */
   jobQueue?: JobQueue;
   webhook?: WebhookSender;
+  /** Without it, actions that run a function fail. */
+  functions?: FunctionStarter;
   now?: () => Date;
   /** Zone of calendar days and times of day in rules; by default the organization's own. */
   timeZone?: (orgId: string) => Promise<string>;
@@ -631,6 +633,14 @@ export class AutomationEngine {
     );
   }
 
+  /** A function that a run started ended badly: the run shows it, also when it is closed already. */
+  async functionFailed(orgId: string, runId: string): Promise<void> {
+    await automationTx(orgId, (tx) =>
+      tx.execute(sql`UPDATE automation_runs SET status = 'failed'
+        WHERE organization_id = ${orgId} AND id = ${runId} AND finished_at IS NOT NULL`),
+    );
+  }
+
   /** Shows on the run that its job failed for good. */
   async giveUp(orgId: string, runId: string): Promise<void> {
     const run = await this.load(orgId, runId);
@@ -721,7 +731,8 @@ export class AutomationEngine {
     reason: RunReason | null,
   ): Promise<void> {
     await automationTx(orgId, (tx) =>
-      tx.execute(sql`UPDATE automation_runs SET status = ${status}, reason = ${reason},
+      tx.execute(sql`UPDATE automation_runs SET reason = ${reason},
+          status = CASE WHEN ${FUNCTION_FAILED} THEN 'failed' ELSE ${status} END,
           actions = ${JSON.stringify(run.actions)}::jsonb, claimed_until = NULL,
           finished_at = ${this.now().toISOString()}::timestamptz
         WHERE organization_id = ${orgId} AND id = ${run.id}`),
@@ -801,6 +812,7 @@ export class AutomationEngine {
               timeZone,
               now: this.now(),
               webhook: this.options.webhook ?? sendWebhook,
+              functions: this.options.functions,
               beforeSend: () => {
                 step.state = "started";
                 return save();
@@ -852,6 +864,11 @@ export class AutomationEngine {
     }
   }
 }
+
+/** Whether a function of this run has failed before the run itself was closed. */
+const FUNCTION_FAILED = sql`EXISTS (SELECT 1 FROM function_runs f
+  WHERE f.organization_id = automation_runs.organization_id
+    AND f.automation_run_id = automation_runs.id AND f.status = 'failed')`;
 
 function failureOf(error: unknown): Pick<RunAction, "state" | "reason" | "detail"> {
   if (isAppError(error) && error.code.startsWith("record_locked"))

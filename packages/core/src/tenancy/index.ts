@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { schema } from "@crm/db";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { buildAccessSnapshot } from "../access/evaluate";
 import { bumpAccessVersion, rootRoleId, systemProfileId } from "../access/seed";
@@ -161,6 +161,20 @@ export async function listOrganizationsForUser(
 export async function requireOrgContext(headers: Headers, orgSlug: string): Promise<OrgContext> {
   const user = await requireUser(headers);
   if (!slugInput.safeParse(orgSlug).success) throw missingOrg();
+  const ctx = await contextOf(eq(schema.organizations.slug, orgSlug), user.id);
+  if (!ctx) throw missingOrg();
+  return ctx;
+}
+
+/**
+ * The context of a member who is not signed in here, for work that runs with this person's rights
+ * later. Null once they are no longer a member.
+ */
+export async function memberContext(orgId: string, userId: string): Promise<OrgContext | null> {
+  return contextOf(eq(schema.organizations.id, orgId), userId);
+}
+
+async function contextOf(organization: SQL, userId: string): Promise<OrgContext | null> {
   const [row] = await getDb()
     .select({
       org: schema.organizations,
@@ -178,13 +192,13 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
       schema.accessVersions,
       eq(schema.accessVersions.organizationId, schema.organizations.id),
     )
-    .where(and(eq(schema.organizations.slug, orgSlug), eq(schema.memberships.userId, user.id)));
-  if (!row) throw missingOrg();
+    .where(and(organization, eq(schema.memberships.userId, userId)));
+  if (!row) return null;
   return {
     orgId: row.org.id,
     orgSlug: row.org.slug,
     orgName: row.org.name,
-    userId: user.id,
+    userId,
     role: row.role as OrgRole,
     accessVersion: row.accessVersion ?? null,
     timeZone: row.userTimeZone ?? row.org.timeZone,

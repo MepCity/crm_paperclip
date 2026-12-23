@@ -281,6 +281,7 @@ describe("rule actions", () => {
       "create_task", // links the task to the record that triggered the rule, nothing else
       "email",
       "field_update", // plain values only, see below
+      "function", // writes through the ordinary service with the rights of a named administrator
       "notification",
       "webhook",
     ]);
