@@ -75,6 +75,14 @@ describe("catalogue", () => {
     const read = parseStoredPermissions({ ...standardPermissions(), extra: 1 });
     expect("extra" in read).toBe(false);
   });
+  it("gives administrators a right that is younger than their stored profile", () => {
+    const stored = administratorPermissions() as { features: Record<string, unknown> };
+    delete stored.features.priceRules;
+    const rights = (kind: string) => parseStoredPermissions(stored, kind).features.priceRules;
+    expect(rights("administrator")).toEqual(administratorPermissions().features.priceRules);
+    expect(rights("custom").view).toBe(false);
+  });
+
   it("Standard is Administrator minus admin.* with standard defaults for cadences", () => {
     const admin = administratorPermissions();
     const std = standardPermissions();
@@ -86,10 +94,14 @@ describe("catalogue", () => {
         cadences: { view: true, manage: true },
         journeys: { view: true },
         forecasts: { view: true },
+        priceRules: admin.features.priceRules,
       },
       tools: { ...std.tools, enrollInCadence: admin.tools.enrollInCadence },
     }).toEqual({ ...admin, admin: null });
     expect(std.features.cadences).toEqual({ view: true, manage: false });
+    // Prices are set up by administrators until a profile is given the right to.
+    const nothing = { view: false, create: false, edit: false, delete: false };
+    expect(std.features.priceRules).toEqual(nothing);
     expect(std.tools.enrollInCadence).toEqual(["Leads", "Contacts", "Deals"]);
     expect(std.admin.userManagement).toBe(false);
     expect(std.admin.viewAllRecords).toEqual([]);

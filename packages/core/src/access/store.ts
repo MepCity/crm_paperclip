@@ -131,7 +131,7 @@ export async function loadAccessData(
       id: profile.id,
       name: profile.name,
       kind: profile.kind as ProfileKind,
-      permissions: parseStoredPermissions(profile.permissions),
+      permissions: parseStoredPermissions(profile.permissions, profile.kind),
     },
     fieldRows: fieldRows.map((r) => ({
       module: r.module,
