@@ -14,6 +14,8 @@ import {
 import { useFormat } from "@/lib/format-context";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { type TagCatalogClient, TagCatalogProvider } from "@/lib/records/tags";
+import { ConvertedLeadGate } from "./leads/converted-lead-gate";
+import { ModuleRecordDetail } from "./module-record-detail";
 import type { ModuleScreenDefinition } from "./types";
 
 export function ModuleListClient({
@@ -86,6 +88,18 @@ export function ModuleListClient({
         viewId={viewId}
         currentUserId={currentUserId}
         workCalendar={workCalendar}
+        renderRecord={(recordId) => {
+          const record = (
+            <ModuleRecordDetail definition={definition} orgSlug={orgSlug} recordId={recordId} />
+          );
+          return definition.apiName === "Leads" ? (
+            <ConvertedLeadGate orgSlug={orgSlug} leadId={recordId} stay>
+              {record}
+            </ConvertedLeadGate>
+          ) : (
+            record
+          );
+        }}
       />
     </TagCatalogProvider>
   );

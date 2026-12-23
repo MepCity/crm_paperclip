@@ -28,12 +28,3 @@ export function chosenPresentation(input: {
   if (usable(input.saved)) return input.saved;
   return input.fallback;
 }
-
-/** Presentations that are built; the tiles of the others stay disabled. */
-export const BUILT_PRESENTATIONS: readonly ListPresentation[] = [
-  "table",
-  "board",
-  "sheet",
-  "chart",
-  "timeline",
-];

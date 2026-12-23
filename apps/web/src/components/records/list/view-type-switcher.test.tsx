@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { BUILT_PRESENTATIONS } from "../presentations/presentation";
+import { LIST_PRESENTATIONS } from "../presentations/presentation";
 import { ViewTypeSwitcher } from "./view-type-switcher";
 
 afterEach(cleanup);
@@ -29,7 +29,7 @@ test("offers only what the module has, in the same order", () => {
 
 test("a tile reports its presentation, the pressed one does nothing", async () => {
   const user = userEvent.setup();
-  for (const id of BUILT_PRESENTATIONS) {
+  for (const id of LIST_PRESENTATIONS) {
     const onChange = vi.fn();
     render(
       <ViewTypeSwitcher

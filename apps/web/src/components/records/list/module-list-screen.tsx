@@ -57,6 +57,7 @@ import {
   type ListPresentation,
 } from "../presentations/presentation";
 import { SheetView } from "../presentations/sheet-view";
+import { SplitView } from "../presentations/split-view";
 import { TimelineView } from "../presentations/timeline-view";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
 import { ExportLauncher } from "../transfer/export-launcher";
@@ -279,6 +280,8 @@ export interface ModuleListScreenProps {
   currentUserId?: string;
   /** Working week and holidays of the organization, for the Timeline presentation. */
   workCalendar?: WorkCalendar;
+  /** The record page inside the list, for the Split presentation. */
+  renderRecord?: (recordId: string) => ReactNode;
 }
 
 function ListNotFound() {
@@ -308,6 +311,7 @@ export function ModuleListScreen({
   viewId: routeViewId,
   currentUserId,
   workCalendar,
+  renderRecord,
 }: ModuleListScreenProps) {
   const viewsQuery = useViews(config.module);
   // Choosing another default must not move the list the user is reading.
@@ -326,7 +330,7 @@ export function ModuleListScreen({
 
   return (
     // biome-ignore format: preserve line numbers
-    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} workCalendar={workCalendar} />
+    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} workCalendar={workCalendar} renderRecord={renderRecord} />
   );
 }
 
@@ -338,6 +342,7 @@ function ModuleListScreenLoaded({
   viewId,
   currentUserId,
   workCalendar,
+  renderRecord,
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
   const t = useUiTranslations();
@@ -376,6 +381,8 @@ function ModuleListScreenLoaded({
     fallback: config.defaultPresentation ?? "table",
     offered: config.presentations ?? LIST_PRESENTATIONS,
   });
+  // The record open beside the list; another page, order or filter opens its own first one.
+  const openRecord = presentation === "split" ? searchParams.get("record") : null;
   const [filterOpen, setFilterOpen] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   // The address owns the applied filter, so reload, back and "back to list" restore it.
@@ -515,9 +522,13 @@ function ModuleListScreenLoaded({
   const listQuery = useMemo(() => {
     if (columnApiNames.length === 0) return null;
     // Row presentation may need a field that is not a visible column.
-    const queryFields = config.allDayField
-      ? [...new Set([...columnApiNames, config.allDayField])]
-      : columnApiNames;
+    const queryFields = [
+      ...new Set([
+        ...columnApiNames,
+        ...(config.allDayField ? [config.allDayField] : []),
+        ...(presentation === "split" ? [config.linkField] : []),
+      ]),
+    ];
     const base = listQueryFromSearchState(viewId, queryFields, searchState, eligibleSortFields);
     return {
       ...base,
@@ -533,6 +544,8 @@ function ModuleListScreenLoaded({
     columnApiNames,
     config.allDayField,
     config.activityRibbon,
+    config.linkField,
+    presentation,
     eligibleSortFields,
     listCriteria,
     searchState,
@@ -665,8 +678,9 @@ function ModuleListScreenLoaded({
     if (!listBasePath) return null;
     const params = searchParamsFromListState(searchState);
     if (requestedPresentation) params.set("presentation", presentation);
+    if (openRecord) params.set("record", openRecord);
     return withSearchParams(listBasePath, params);
-  }, [listBasePath, searchState, requestedPresentation, presentation]);
+  }, [listBasePath, searchState, requestedPresentation, presentation, openRecord]);
 
   useEffect(() => {
     const pageData = list.data;
@@ -1168,7 +1182,7 @@ function ModuleListScreenLoaded({
         viewId={viewId}
         {...viewActions.actions}
       />
-      {selectionActive && ["table", "board"].includes(presentation) ? (
+      {selectionActive && ["table", "board", "split"].includes(presentation) ? (
         <SelectionBar
           onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
           selectedCount={pageSelectedIds.length}
@@ -1452,6 +1466,26 @@ function ModuleListScreenLoaded({
               recordHref={(id) => config.paths.record(orgSlug, config.module, id)}
               inlineEditable={config.inlineEditable ?? (() => false)}
               users={ownerOptions}
+              ownerNames={ownerNames}
+              format={orgFormat}
+              emptyMessage={emptyMessage}
+              footer={footer}
+            />
+          ) : presentation === "split" ? (
+            <SplitView
+              label={pluralLabel}
+              columns={columns}
+              records={records}
+              linkField={config.linkField}
+              openId={openRecord}
+              onOpen={(id) => {
+                const params = new URLSearchParams(window.location.search);
+                params.set("record", id);
+                window.history.pushState(null, "", withSearchParams(listBasePath, params));
+              }}
+              renderRecord={(id) => renderRecord?.(id)}
+              selectedIds={pageSelectedIds}
+              onSelectedIdsChange={setSelectedIds}
               ownerNames={ownerNames}
               format={orgFormat}
               emptyMessage={emptyMessage}

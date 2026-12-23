@@ -5,11 +5,7 @@ import { Icons } from "@/components/ui/icon";
 import { useLaterModuleReason } from "@/components/ui/later-module";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import {
-  BUILT_PRESENTATIONS,
-  LIST_PRESENTATIONS,
-  type ListPresentation,
-} from "../presentations/presentation";
+import { LIST_PRESENTATIONS, type ListPresentation } from "../presentations/presentation";
 
 interface ViewTypeTile {
   id: ListPresentation;
@@ -93,7 +89,6 @@ export function ViewTypeSwitcher({
         const active = tile.id === presentation;
         const label = t(tile.labelKey);
         const Icon = tile.icon;
-        const built = BUILT_PRESENTATIONS.includes(tile.id);
         return (
           <button
             key={tile.id}
@@ -101,10 +96,8 @@ export function ViewTypeSwitcher({
             aria-label={label}
             title={label}
             aria-pressed={active}
-            {...(built ? {} : unavailable)}
-            aria-disabled={!built || undefined}
             onClick={() => {
-              if (built && !active) onPresentationChange?.(tile.id);
+              if (!active) onPresentationChange?.(tile.id);
             }}
             data-active={active}
             className={TILE_BASE}

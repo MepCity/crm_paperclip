@@ -2163,3 +2163,47 @@ it("opens View Settings and the column dialog on a screen with the inventory chr
   await user.click(await screen.findByRole("menuitem", { name: "Manage Columns" }));
   expect(await screen.findByRole("dialog", { name: /^Manage Columns/ })).toBeTruthy();
 });
+
+describe("presentations of a list", () => {
+  it("opens each one with the page, order and filter of the list", async () => {
+    navigation.params = new URLSearchParams("per_page=10&page=2&sort_by=Company&sort_order=desc");
+    const records = createFixtureRecordService(ctx);
+    const service = createClientRecordService(records, { listUsers: async () => [] });
+    const list = vi.spyOn(service, "list");
+    const screenOf = () => (
+      <ModuleListScreen
+        orgSlug={ctx.orgSlug}
+        config={leadsListPageConfig}
+        renderRecord={(id) => <p>Record {id}</p>}
+      />
+    );
+    const { rerender } = render(screenOf(), { wrapper: wrapper(service) });
+    await screen.findByRole("table", { name: "Records" });
+    const user = userEvent.setup();
+    const open = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: `${name} presentation` }));
+      rerender(screenOf());
+      const [, query] = list.mock.lastCall ?? [];
+      expect(query).toMatchObject({
+        page: 2,
+        perPage: 10,
+        sort: { field: "Company", order: "desc" },
+      });
+    };
+    await open("Sheet");
+    await screen.findByRole("grid", { name: "Leads" });
+    expect(screen.getAllByRole("rowheader")[0]?.textContent).toBe("11");
+    await open("Timeline");
+    await screen.findByRole("region", { name: "Leads timeline" });
+    await open("Split");
+    const names = await screen.findByRole("region", { name: "Leads" });
+    expect(within(names).getAllByRole("listitem")).toHaveLength(10);
+    // Mass actions work on the ticked rows of the split list.
+    await user.click(within(names).getAllByRole("checkbox")[1] as HTMLElement);
+    expect(await screen.findByText(/1 Record Selected/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    await open("Chart");
+    await screen.findByRole("region", { name: "Leads chart" });
+    expect(screen.getByRole("button", { name: "Sort" }).hasAttribute("disabled")).toBe(true);
+  });
+});
