@@ -1,0 +1,79 @@
+# ADR 0046 — Team modules
+
+- Status: Accepted
+- Date: 2026-12-24
+- Depends on: [ADR 0017](0017-profiles-roles-sharing.md),
+  [ADR 0025](0025-modules-made-by-administrators.md),
+  [ADR 0036](0036-home-pages-teamspaces-segmentation.md)
+
+A module that belongs to a team instead of the whole organization. Whoever makes it adds the people
+and gives each of them one of the module's own profiles. What the reference neither showed nor
+documents is marked "guess".
+
+## What it is
+
+- A made module (`CustomModule<N>`, ADR 0025) with `team: true`. Its records, fields, layouts and
+  deletion are those of every made module. `team_modules` holds its teamspace and the settings of its
+  profiles, `team_module_members` one row for each person with their profile.
+- It stands in exactly one teamspace and stays there. Another teamspace cannot take its entry, and a
+  teamspace that holds team modules cannot be deleted.
+- `admin.createTeamModule` in the profile allows making one, in a teamspace the person is in. The
+  founder becomes its first administrator.
+- Limits: 2,000 people and 5 administrators; at least one administrator always stays.
+
+## Who decides
+
+The module's own profile decides, and nothing else: not the organization profile, the role hierarchy,
+the sharing defaults and rules, "view all" rights or territories.
+
+| Profile | Records of others | Own records | Opens the module |
+| --- | --- | --- | --- |
+| Administrator | all | all | yes, and sets it up |
+| Manager | all | all | yes |
+| Member | read | change and delete | yes |
+| Participant | none | change and delete | yes |
+| Requester | none | make and follow in "My Requests" | no |
+
+`buildAccessSnapshot` puts these rights in place of whatever the profile says (`withTeamModules` in
+`packages/core/src/access/evaluate.ts`). Every way to a record already asks the snapshot, so there is
+one place where team modules differ. To everybody else the module does not exist: lists of modules
+leave it out, and its addresses answer 403 or 404 without its name.
+
+- **Administrators of the organization keep full access** to every team module without being a
+  member, as the documentation of the reference says. They do not count towards the five.
+- Access needs the membership and the teamspace. Whoever leaves either loses the module with the
+  next request, its administrator included. The reference lets people stay who leave the teamspace;
+  the stricter rule was asked for. Requesters may come from outside the teamspace.
+- Every change raises the version of the access rights, so no cached snapshot outlives it.
+- Notes and files are off for all profiles until the administrator switches them on.
+- A field can be read-only or hidden for each profile except the administrator's.
+
+## Setting it up
+
+Its administrators do what "module customization" allows elsewhere: fields, layouts, layout and
+validation rules, buttons, links, locking, names, profiles, people, hiding and deleting. Rules,
+blueprints, approvals, canvas and wizards need the right of the organization **and** the
+administrator profile of the module (`configures`, `closedSetups`): a rule could hand the records to
+anybody. Notifications and approvals go only to people who open the module.
+
+## Requests
+
+A requester has the page "My Requests". It reads with `requestAccess`, a copy of the snapshot that
+opens the records they made in that one module. "Made" is `Created_By`, so a request stays visible
+to them after somebody else becomes its owner (guess). A foreign id answers like a missing one. The
+form leaves out the owner, tags, files, subforms and lookups to modules the person cannot open
+(guess); a required field among those is named on the form.
+
+## Not available
+
+Review processes and circuits refuse team modules, as do web forms, portals, cadences, journeys,
+scoring rules and assignment thresholds, which name their modules in code. A lookup of an
+organization module cannot point to a team module; one of a team module can point to both. Backups
+contain team modules and stay with the administrators of the organization.
+
+## Guesses
+
+- The choice of fields while creating, and the seven starts (from scratch and six templates).
+- The ready-made teamspace has no folders of its own until it is changed; a module made there before
+  that stands below its folders.
+- Somebody who takes the place out of the menu does not hide the module: it then stands at the end.
