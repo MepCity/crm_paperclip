@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { RecordLockedForApprovalError } from "../../errors";
 import type { RecordInput } from "../../records/contract";
 import { createFixtureRecordService } from "../../records/fixture";
 import { listMembers, withOrg } from "../../tenancy";
@@ -39,7 +40,7 @@ const ticket = {
   ],
 };
 
-async function setup() {
+async function setup({ refuses }: { refuses?: () => Error } = {}) {
   const { ctx } = await createTestOrganization();
   const listMemberIds = async () => (await listMembers(ctx)).map(({ userId }) => userId);
   const factory: RuleRecordsFactory = (at, of) =>
@@ -51,6 +52,7 @@ async function setup() {
         ...(of ? { actorName: of.name, writeObserver: of.observer } : {}),
       }),
       { assertUnlocked: async () => {} },
+      refuses && { update: () => Promise.reject(refuses()) },
     );
   const engine = new AutomationEngine({ records: factory });
   const fields = async (at: OrgContext, module: string) =>
@@ -285,6 +287,34 @@ describe("connected workflows", () => {
       status: "failed",
       actions: [{ state: "failed", reason: "error" }, { state: "done" }],
     });
+  });
+
+  it("says so when an approval holds the records", async () => {
+    const { ctx, connected, publish, deal } = await setup({
+      refuses: () => new RecordLockedForApprovalError(),
+    });
+    const { id } = await publish(
+      flow([
+        "Deals",
+        [
+          trigger({
+            actions: [
+              {
+                kind: "update_records",
+                module: "Deals",
+                target: "current",
+                criteria: null,
+                values: [{ field: "Next_Step", from: { kind: "value", value: "Invoice" } }],
+              },
+            ],
+          }),
+        ],
+      ]),
+    );
+    await deal();
+    expect((await connected.runs(ctx, id))[0]?.actions).toMatchObject([
+      { state: "failed", reason: "approval_lock", detail: "1/1" },
+    ]);
   });
 
   it("refuses to publish what cannot work", async () => {

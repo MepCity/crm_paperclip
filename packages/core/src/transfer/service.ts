@@ -272,7 +272,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         throw new ValidationError({ module: ["Export is not supported for this module."] });
       const createdBy = await actor(ctx);
       await deps.authorize(ctx, request.module, "export");
-      const records = deps.records(ctx);
+      const records = deps.records(ctx, "export");
       const metadata = await records.getModule(request.module);
       const fields = exportFields(metadata.fields, request);
       const now = clock();
@@ -331,7 +331,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const entry = stored(state(ctx).exports, id);
       if (!(await scopeOf(ctx))(entry.job)) throw new NotFoundError();
       await deps.authorize(ctx, entry.job.module, "export");
-      const metadata = await deps.records(ctx).getModule(entry.job.module);
+      const metadata = await deps.records(ctx, "export").getModule(entry.job.module);
       exportFields(metadata.fields, {
         module: entry.job.module,
         fields: { include: entry.fields },

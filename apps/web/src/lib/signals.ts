@@ -1,5 +1,6 @@
 import { listMemberIds, systemOrgContext } from "@crm/core";
 import { catalogueNameOf, fieldAccess, getAccessSnapshot } from "@crm/core/access";
+import { isAppError } from "@crm/core/errors";
 import { isJsonObject, type OrgContext } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { keyOfRecord, type SignalReader, Signals } from "@crm/core/signals";
@@ -45,7 +46,10 @@ export function getSignals(): Signals {
       for (const module of new Set(wanted.map((ref) => ref.module))) {
         const ids = new Set(wanted.filter((ref) => ref.module === module).map(({ id }) => id));
         // Notes and campaign members have the owner of their record, who is asked for anyway.
-        const found = await records.scan(module, { ids }).catch(() => []);
+        const found = await records.scan(module, { ids }).catch((error: unknown) => {
+          if (isAppError(error)) return [];
+          throw error;
+        });
         for (const record of found) {
           const owner = record?.fields.Owner;
           const id = isJsonObject(owner) ? owner.id : owner;

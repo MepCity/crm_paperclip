@@ -19,6 +19,7 @@ import type {
 } from "../records/contract";
 import { isFileField } from "../records/files";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
+import { emailField } from "../records/person";
 import { OPEN_PICKLIST_FIELDS } from "../records/picklist-policy";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
@@ -565,6 +566,16 @@ export async function importRows(
     const field = byName.get(name);
     return !!field && !field.required && name !== matchField;
   };
+  const addresses = emailField(metadata.fields);
+  const addressOf = (row: readonly string[]) =>
+    settings.mapping
+      .flatMap(({ field, column }) => (field && field === addresses ? [row[column] ?? ""] : []))
+      .join("")
+      .trim()
+      .toLowerCase();
+  const erased = addresses
+    ? await deps.erasedAddresses?.(ctx, [...new Set(upload.rows.map(addressOf))])
+    : undefined;
   const createdIds: string[] = [];
   const used = new Set<string>();
   const referenceCache = new Map<string, { resolved: FieldValue } | { failure: RowError }>();
@@ -583,6 +594,11 @@ export async function importRows(
       allowed.clear();
     }
     try {
+      if (erased?.has(addressOf(row))) {
+        job.counts.skipped++;
+        job.rows.push({ row: index + 2, outcome: "skipped", code: "person_erased" });
+        continue;
+      }
       const raw: Record<string, string> = Object.create(null);
       for (const mapping of settings.mapping) {
         if (mapping.field === null) continue;

@@ -85,6 +85,8 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "territory-management": "userManagement",
   "login-history": "userManagement",
   "audit-log": "userManagement",
+  "compliance-settings": "manageCompliance",
+  "motivator-settings": "manageMotivator",
   email: "emailSettings",
   webforms: "manageWebforms",
   signals: "manageAutomation",
@@ -319,6 +321,15 @@ export const shellNav: NavConfig = {
       match: "prefix",
       iconAccentToken: "--color-accent-purple",
     },
+    // Shown while the organization has it switched on.
+    {
+      id: "motivator",
+      label: english.shell.motivator,
+      icon: Icons.target,
+      href: (slug) => `/crm/${slug}/motivator`,
+      match: "prefix",
+      iconAccentToken: "--color-accent-orange",
+    },
   ],
   sections: [
     {
@@ -410,6 +421,22 @@ export const settingsNav: readonly NavLink[] = [
     href: (slug) => `/crm/${slug}/settings/calendar-booking`,
     match: "exact",
     group: "General",
+  },
+  {
+    id: "motivator-settings",
+    label: english.shell.motivator,
+    icon: Icons.target,
+    href: (slug) => `/crm/${slug}/settings/motivator`,
+    match: "exact",
+    group: "General",
+  },
+  {
+    id: "compliance-settings",
+    label: english.shell.compliance,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/compliance`,
+    match: "exact",
+    group: english.shell.usersAndControl,
   },
   {
     id: "email",
