@@ -11,6 +11,14 @@ import {
   updateProfile,
 } from "@crm/core/access";
 import { listAudit } from "@crm/core/audit-log";
+import {
+  complianceOverview,
+  overviewRecords,
+  previewErase,
+  recordsOfPerson,
+  saveComplianceSettings,
+} from "@crm/core/compliance";
+import { NO_COMPLIANCE } from "@crm/core/compliance/model";
 import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
 import type { DashboardComponent } from "@crm/core/dashboards";
 import { NotFoundError } from "@crm/core/errors";
@@ -569,6 +577,32 @@ describe("the ways to a record of a team module", () => {
     expect(await seen("manager")).toEqual([second]);
     for (const who of ["member", "participant", "requester", "neighbour", "outsider"])
       expect(await seen(who)).toEqual([]);
+  });
+
+  it("shows the people inside to no other manager of the compliance settings", async () => {
+    const { revision, ...off } = NO_COMPLIANCE;
+    const modules = ["Leads", module];
+    await saveComplianceSettings(org.ctx, { ...off, enabled: true, modules }, revision);
+    const lead = await getRecordService(actor("outsider").ctx).create("Leads", {
+      ...{ Last_Name: "Same person", Company: "None", Email: "first@example.test" },
+    });
+    const counted = async (who: string) => {
+      const { ctx } = actor(who);
+      const overview = await complianceOverview(ctx);
+      const records = await overviewRecords(ctx, module, { basis: "not_applicable" }).catch(
+        refused,
+      );
+      expect(seenIn(records)).toEqual(who === "administrator" ? OWNERS : []);
+      expect(seenIn(await recordsOfPerson(ctx, "Leads", lead.id))).toEqual(READS[who]);
+      return overview.modules.map((one) => one.module);
+    };
+    expect(await counted("administrator")).toEqual(modules);
+    for (const who of ["manager", "participant", "neighbour", "outsider"])
+      expect(await counted(who)).toEqual(["Leads"]);
+    const erased = await previewErase(actor("outsider").ctx, "Leads", lead.id);
+    expect(erased.people).toHaveLength(OWNERS.length + 1);
+    expect(seenIn(erased)).toEqual([]);
+    await saveComplianceSettings(org.ctx, off, revision + 1);
   });
 
   it("does not let a right to automate reach inside", async () => {
