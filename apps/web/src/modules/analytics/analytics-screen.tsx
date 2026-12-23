@@ -21,7 +21,14 @@ import { dashboardRows } from "./export";
 import { dashboardTitle } from "./labels";
 import { dashboardPath, recordsPath } from "./paths";
 import { PeriodSelect } from "./period-select";
-import type { ComponentResult, DashboardActions, DashboardListItem, DashboardView } from "./port";
+import type {
+  ComponentFilters,
+  ComponentFilterValue,
+  ComponentResult,
+  DashboardActions,
+  DashboardListItem,
+  DashboardView,
+} from "./port";
 import { ORG_OVERVIEW_ID } from "./ready-made";
 import { SettingsDialog } from "./settings-dialog";
 import { useComponentForms } from "./use-component-forms";
@@ -40,6 +47,7 @@ export function inCategory(item: DashboardListItem, category: Category, userId: 
 }
 
 const NO_EDITOR: EditorContext = {
+  people: [],
   folders: [],
   subjects: { users: [], roles: [] },
   reports: [],
@@ -87,8 +95,15 @@ export function AnalyticsScreen({
 
   /** Newest request per component; an older answer never replaces a newer one. */
   const requests = useRef(new Map<string, number>());
+  /** What this person narrowed components by; nobody else sees it. */
+  const [filters, setFilters] = useState<ComponentFilters>({});
   const load = useCallback(
-    async (ids: readonly string[], chosen: DashboardPeriod | null, only?: string) => {
+    async (
+      ids: readonly string[],
+      chosen: DashboardPeriod | null,
+      only: string | undefined,
+      narrowed: ComponentFilters,
+    ) => {
       const tickets = new Map(
         ids.map((id) => {
           const next = (requests.current.get(id) ?? 0) + 1;
@@ -96,7 +111,7 @@ export function AnalyticsScreen({
           return [id, next];
         }),
       );
-      const answer = await actions.run(initialView.id, chosen, only).catch(() => null);
+      const answer = await actions.run(initialView.id, chosen, only, narrowed).catch(() => null);
       const found = new Map(
         answer?.ok ? answer.value.results.map((result) => [result.id, result]) : [],
       );
@@ -121,7 +136,15 @@ export function AnalyticsScreen({
     load(
       view.components.map(({ id }) => id),
       chosen,
+      undefined,
+      filters,
     );
+  const filter = (id: string, value: ComponentFilterValue | null) => {
+    const { [id]: _, ...others } = filters;
+    const next = value ? { ...others, [id]: value } : others;
+    setFilters(next);
+    void load([id], period, id, next);
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: later loads follow an action.
   useEffect(() => {
     if (view.components.length) void loadAll();
@@ -145,7 +168,11 @@ export function AnalyticsScreen({
   /** Changes on the dashboard itself are stored at once, one after the other. */
   const saved = useRef(initialView);
   const queue = useRef(Promise.resolve());
-  const change = (patch: Partial<DashboardInput>, reload: readonly string[] = []) => {
+  const change = (
+    patch: Partial<DashboardInput>,
+    reload: readonly string[] = [],
+    narrowed = filters,
+  ) => {
     setView((current) => ({ ...current, ...patch }));
     setErrorCode(null);
     queue.current = queue.current.then(async () => {
@@ -163,7 +190,8 @@ export function AnalyticsScreen({
         return;
       }
       saved.current = outcome.value;
-      if (reload.length) await load(reload, period, reload.length === 1 ? reload[0] : undefined);
+      if (reload.length)
+        await load(reload, period, reload.length === 1 ? reload[0] : undefined, narrowed);
       if (patch.name !== undefined || patch.access !== undefined) router.refresh();
     });
   };
@@ -171,19 +199,28 @@ export function AnalyticsScreen({
     components: view.components,
     onChange: (components) => {
       const before = new Map(view.components.map((item) => [item.id, item]));
+      const changed = components.filter((item) => before.get(item.id) !== item);
+      // A filter chosen for the old definition may not fit the new one.
+      const kept = Object.fromEntries(
+        Object.entries(filters).filter(([id]) => !changed.some((item) => item.id === id)),
+      );
+      setFilters(kept);
       change(
         { components },
-        components.filter((item) => before.get(item.id) !== item).map(({ id }) => id),
+        changed.map(({ id }) => id),
+        kept,
       );
     },
     reports: editor?.reports ?? [],
     modules: editor?.modules ?? [],
+    people: editor?.people ?? [],
+    roles: editor?.subjects.roles ?? [],
     actions,
   });
 
   const save = (fileFormat: ExportFormat) =>
     perform(
-      () => actions.export(view.id, period),
+      () => actions.export(view.id, period, filters),
       (run) =>
         download(
           exportFile(
@@ -211,10 +248,13 @@ export function AnalyticsScreen({
           setView(dashboard);
           setPeriod(dashboard.period);
           setResults({});
+          setFilters({});
           setMode("view");
           void load(
             dashboard.components.map(({ id }) => id),
             dashboard.period,
+            undefined,
+            {},
           );
           router.refresh();
         }}
@@ -423,8 +463,36 @@ export function AnalyticsScreen({
             results={results}
             period={period}
             readyMade={readyMade}
+            filtering={{
+              values: filters,
+              fields: (id) => actions.filterFields(view.id, id),
+              onApply: filter,
+              ...(canEdit
+                ? {
+                    onSave: (id: string, value: ComponentFilterValue) => {
+                      const { [id]: _, ...others } = filters;
+                      setFilters(others);
+                      change(
+                        {
+                          components: view.components.map((item) =>
+                            item.id === id && item.filter
+                              ? {
+                                  ...item,
+                                  filter: { ...item.filter, criteria: value.criteria },
+                                  ...(value.period ? { period: value.period } : {}),
+                                }
+                              : item,
+                          ),
+                        },
+                        [id],
+                        others,
+                      );
+                    },
+                  }
+                : {}),
+            }}
             recordsHref={(request) => recordsPath(orgSlug, view.id, request)}
-            onRefresh={(id) => void load([id], period, id)}
+            onRefresh={(id) => void load([id], period, id, filters)}
             editing={
               canEdit
                 ? {

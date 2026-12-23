@@ -85,6 +85,8 @@ export function dashboardPeriodDays(
       return byDays(addDays(today, -29), today);
     case "last_90_days":
       return byDays(addDays(today, -89), today);
+    case "last_365_days":
+      return byDays(addDays(today, -364), today);
   }
 }
 

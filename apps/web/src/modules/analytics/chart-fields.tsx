@@ -59,8 +59,14 @@ export function MeasureFields({
   fields,
   label,
   measure,
+  averages = true,
   onChange,
-}: FieldsProps & { measure: ReportMeasure; onChange(measure: ReportMeasure): void }) {
+}: FieldsProps & {
+  measure: ReportMeasure;
+  /** False where an average would mean nothing. */
+  averages?: boolean;
+  onChange(measure: ReportMeasure): void;
+}) {
   const t = useUiTranslations();
   const { byLabel, options } = useFieldChoices(module, fields);
   const numeric = byLabel(isReportNumber);
@@ -80,7 +86,7 @@ export function MeasureFields({
       >
         <option value="count">{t("dashboards.form.countOption")}</option>
         {numeric.length > 0 &&
-          FUNCTIONS.map((name) => (
+          FUNCTIONS.filter((name) => averages || name !== "average").map((name) => (
             <option key={name} value={name}>
               {t(`reports.function.${name}`)}
             </option>

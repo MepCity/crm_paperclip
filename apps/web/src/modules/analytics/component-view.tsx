@@ -2,95 +2,40 @@
 
 import type { DashboardComponent } from "@crm/core/dashboards/types";
 import { formatNumber } from "@crm/core/format";
-import { type ReactNode, useMemo } from "react";
-import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import type { ExpectedBand } from "./anomaly";
 import {
+  BAD,
+  colorAt,
+  Element,
+  EmptyComponent,
+  GOOD,
+  type RecordsLink,
+  useComponentPresenter,
+} from "./chart-parts";
+import { ComparatorView } from "./comparator-view";
+import {
   changePercent,
   componentTitle,
-  createComponentPresenter,
   dayRange,
   isEmptyResult,
+  measureName,
   periodLabel,
 } from "./labels";
-import type { CohortResult, ComponentResult, ReadyResult, RecordsRequest } from "./port";
+import { axisTicks } from "./plane";
+import { PlaneView } from "./plane-view";
+import type {
+  CohortResult,
+  ComponentFilterValue,
+  ComponentResult,
+  MeasureInfo,
+  ReadyResult,
+} from "./port";
+import { StageView } from "./stage-view";
 
-const COLORS = ["#1f6be8", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#64748b"];
-const FLAGGED = "#dc2626";
-const colorAt = (index: number) => COLORS[index % COLORS.length];
-
-export type RecordsLink = (request: Omit<RecordsRequest, "component" | "period">) => string;
-
-/** A chart element that opens its records; plain while the component is only a draft. */
-function Element({
-  href,
-  label,
-  className,
-  style,
-  children,
-}: {
-  href: string | null;
-  label: string;
-  className?: string;
-  style?: React.CSSProperties;
-  children?: ReactNode;
-}) {
-  return href ? (
-    <Link
-      href={href}
-      variant="body"
-      aria-label={label}
-      className={className ?? ""}
-      {...(style ? { style } : {})}
-    >
-      {children}
-    </Link>
-  ) : (
-    <span role="img" aria-label={label} className={className} style={style}>
-      {children}
-    </span>
-  );
-}
-
-export function EmptyComponent() {
-  const t = useUiTranslations();
-  return (
-    <div
-      data-testid="empty-illustration"
-      className="flex h-full flex-col items-center justify-center p-3 text-center"
-    >
-      <svg
-        className="mb-2 size-12 text-border"
-        viewBox="0 0 48 48"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        aria-hidden="true"
-      >
-        <rect x="6" y="8" width="36" height="32" rx="4" />
-        <path d="M12 32l8-10 6 6 10-12" />
-      </svg>
-      <span className="text-xs text-text-muted">{t("modules.analytics.noDataAvailable")}</span>
-    </div>
-  );
-}
-
-/** Round axis steps around the data, always including zero. */
-export function axisTicks(amounts: readonly number[]): number[] {
-  const low = Math.min(0, ...amounts);
-  const high = Math.max(0, ...amounts);
-  const span = high - low || 1;
-  const power = 10 ** Math.floor(Math.log10(span / 4));
-  const step = ([1, 2, 5, 10].find((factor) => factor * power * 4 >= span) ?? 10) * power;
-  const first = Math.floor(low / step + 1e-9);
-  const last = Math.max(first + 1, Math.ceil(high / step - 1e-9));
-  return Array.from({ length: last - first + 1 }, (_, index) =>
-    Number(((first + index) * step).toPrecision(12)),
-  );
-}
+export type { RecordsLink } from "./chart-parts";
 
 interface Item {
   key: string;
@@ -100,15 +45,26 @@ interface Item {
   href: string | null;
   /** What was expected of this period. */
   band?: ExpectedBand | null;
+  /** Colour of a period that is not as expected. */
+  flagged?: string;
+}
+/** One line of a chart with several. */
+interface Line {
+  key: string;
+  label: string;
+  items: readonly Item[];
 }
 
 /** Vertical axis, columns or a line, and labels; many groups scroll sideways. */
 function AxisChart({
   items,
+  series,
   type,
   tickText,
 }: {
   items: readonly Item[];
+  /** Several lines over the same periods, instead of the one of `items`. */
+  series?: readonly Line[];
   type: "column" | "line" | "waterfall";
   tickText(value: number): string;
 }) {
@@ -120,7 +76,8 @@ function AxisChart({
     return { from, to: item.amount === null ? null : running };
   });
   const ticks = axisTicks([
-    ...bars.flatMap(({ from, to }) => (to === null ? [] : [from, to])),
+    ...(series ?? []).flatMap((line) => line.items.flatMap(({ amount }) => amount ?? [])),
+    ...(series ? [] : bars).flatMap(({ from, to }) => (to === null ? [] : [from, to])),
     ...items.flatMap(({ band }) => (band ? [band.low, band.high] : [])),
   ]);
   const low = ticks[0] as number;
@@ -128,11 +85,15 @@ function AxisChart({
   const top = (value: number) => ((high - value) / (high - low)) * 100;
   const left = (index: number) => ((index + 0.5) / items.length) * 100;
   // A missing value interrupts the line instead of drawing a zero.
-  const lines: string[][] = [[]];
-  items.forEach((item, index) => {
-    if (item.amount === null) lines.push([]);
-    else lines.at(-1)?.push(`${left(index)},${top(item.amount)}`);
-  });
+  const strokes = (list: readonly Item[]) => {
+    const lines: string[][] = [[]];
+    list.forEach((item, index) => {
+      if (item.amount === null) lines.push([]);
+      else lines.at(-1)?.push(`${left(index)},${top(item.amount)}`);
+    });
+    return lines.filter((points) => points.length > 1);
+  };
+  const drawn = series ?? [{ key: "", label: "", items }];
   const areas: { index: number; band: ExpectedBand }[][] = [[]];
   items.forEach(({ band }, index) => {
     if (band) areas.at(-1)?.push({ index, band });
@@ -183,73 +144,79 @@ function AxisChart({
                           .map(({ index, band }) => `${left(index)},${top(band.low)}`)
                           .reverse(),
                       ].join(" ")}
-                      fill={COLORS[0]}
+                      fill={colorAt(0)}
                       opacity="0.12"
                     />
                   ))}
-                {lines
-                  .filter((points) => points.length > 1)
-                  .map((points) => (
+                {drawn.map((line, color) =>
+                  strokes(line.items).map((points) => (
                     <polyline
-                      key={points[0]}
+                      key={`${line.key} ${points[0]}`}
                       points={points.join(" ")}
                       fill="none"
-                      stroke={COLORS[0]}
+                      stroke={colorAt(color)}
                       strokeWidth="2"
                       vectorEffect="non-scaling-stroke"
                     />
-                  ))}
+                  )),
+                )}
               </svg>
             )}
-            {items.map((item, index) => {
-              const bar = bars[index] as (typeof bars)[number];
-              if (bar.to === null) return null;
-              const upper = top(Math.max(bar.from, bar.to));
-              const lower = top(Math.min(bar.from, bar.to));
-              return (
-                <Element
-                  key={item.key}
-                  href={item.href}
-                  label={item.text}
-                  className="group absolute block"
-                  style={
-                    type === "line"
-                      ? {
-                          left: `calc(${left(index)}% - 6px)`,
-                          top: `calc(${top(bar.to)}% - 6px)`,
-                          width: 12,
-                          height: 12,
-                          borderRadius: 6,
-                          backgroundColor: item.band?.flag ? FLAGGED : (COLORS[0] as string),
-                        }
-                      : {
-                          left: `${((index + 0.15) / items.length) * 100}%`,
-                          width: `${70 / items.length}%`,
-                          top: `${upper}%`,
-                          height: `max(${lower - upper}%, 2px)`,
-                          backgroundColor: colorAt(
-                            type === "waterfall" ? ((item.amount ?? 0) < 0 ? 4 : 1) : index,
-                          ) as string,
-                        }
-                  }
-                >
-                  {type !== "line" && (
+            {drawn.map((line, color) =>
+              line.items.map((item, index) => {
+                const bar = type === "line" ? { from: 0, to: item.amount } : bars[index];
+                if (!bar || bar.to === null) return null;
+                const upper = top(Math.max(bar.from, bar.to));
+                const lower = top(Math.min(bar.from, bar.to));
+                // Two lines need smaller dots; an unusual one stands out.
+                const size = series && !item.band?.flag ? 8 : 12;
+                return (
+                  <Element
+                    key={`${line.key} ${item.key}`}
+                    href={item.href}
+                    label={item.text}
+                    className="group absolute block"
+                    style={
+                      type === "line"
+                        ? {
+                            left: `calc(${left(index)}% - ${size / 2}px)`,
+                            top: `calc(${top(bar.to)}% - ${size / 2}px)`,
+                            width: size,
+                            height: size,
+                            borderRadius: size / 2,
+                            backgroundColor: item.band?.flag
+                              ? (item.flagged ?? BAD)
+                              : colorAt(color),
+                          }
+                        : {
+                            left: `${((index + 0.15) / items.length) * 100}%`,
+                            width: `${70 / items.length}%`,
+                            top: `${upper}%`,
+                            height: `max(${lower - upper}%, 2px)`,
+                            backgroundColor: colorAt(
+                              type === "waterfall" ? ((item.amount ?? 0) < 0 ? 4 : 1) : index,
+                            ),
+                          }
+                    }
+                  >
+                    {type !== "line" && (
+                      <span
+                        aria-hidden
+                        className="absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap text-text group-hover:hidden"
+                      >
+                        {item.amount === null ? "" : tickText(item.amount)}
+                      </span>
+                    )}
                     <span
                       aria-hidden
-                      className="absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap text-text group-hover:hidden"
+                      className={`absolute bottom-full z-10 hidden whitespace-nowrap rounded border border-border bg-surface px-1 text-text group-hover:block ${type !== "line" ? "left-1/2 -translate-x-1/2" : left(index) > 50 ? "right-0" : "left-0"}`}
                     >
-                      {item.amount === null ? "" : tickText(item.amount)}
+                      {item.text}
                     </span>
-                  )}
-                  <span
-                    aria-hidden
-                    className="absolute bottom-full left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded border border-border bg-surface px-1 text-text group-hover:block"
-                  >
-                    {item.text}
-                  </span>
-                </Element>
-              );
-            })}
+                  </Element>
+                );
+              }),
+            )}
           </div>
           <div className="absolute inset-x-0 bottom-0 flex h-9" aria-hidden>
             {items.map((item) => (
@@ -305,7 +272,7 @@ function BarRows({
                     ? `${(100 - width) / 2}%`
                     : `${((Math.min(0, amount) - low) / span) * 100}%`,
                   width: `max(${width}%, 2px)`,
-                  backgroundColor: colorAt(funnel ? index : 0) as string,
+                  backgroundColor: colorAt(funnel ? index : 0),
                 }}
               />
             </span>
@@ -408,7 +375,7 @@ function TargetMeter({
             key={index === 0 ? "track" : "achieved"}
             d="M 35 90 A 65 65 0 0 1 165 90"
             fill="none"
-            stroke={index === 0 ? "var(--color-border)" : COLORS[1]}
+            stroke={index === 0 ? "var(--color-border)" : colorAt(1)}
             strokeWidth="14"
             strokeDasharray={`${length} ${arc}`}
             // A round cap would paint a dot for zero.
@@ -437,21 +404,6 @@ function TargetMeter({
       )}
     </div>
   );
-}
-
-function useComponentPresenter(result: ComponentResult) {
-  const t = useUiTranslations();
-  const display = useMetadataDisplayAdapter();
-  const format = useFormat();
-  return useMemo(() => {
-    const context = {
-      module: result.state === "ready" || result.state === "cohort" ? result.module : "",
-      ownerNames: result.state === "unavailable" ? {} : result.ownerNames,
-      currency: result.state === "unavailable" ? null : result.currency,
-      relations: (result.state === "ready" && result.relations) || [],
-    };
-    return createComponentPresenter(context, t, display, format);
-  }, [result, t, display, format]);
 }
 
 function MonitorTable({
@@ -525,13 +477,33 @@ function MonitorTable({
 }
 
 /** Rows by columns; the darker a cell, the closer it is to the highest one. */
-function CohortTable({ result, link }: { result: CohortResult; link: RecordsLink | null }) {
+function CohortTable({
+  component,
+  result,
+  link,
+}: {
+  component: DashboardComponent;
+  result: CohortResult;
+  link: RecordsLink | null;
+}) {
   const t = useUiTranslations();
-  const presenter = useComponentPresenter(result);
-  const amount = (value: number | null) => presenter.amount(result.measure, value);
+  const presenter = useComponentPresenter(result, component);
+  const { against, metrics = [] } = result;
+  /** The number of a place, with the second one behind it when there are two. */
+  const both = (value: number | null, second: number | null | undefined, exact = false) => {
+    const write = (slot: number, measure: CohortResult["measure"], number: number | null) =>
+      exact ? presenter.amount(measure, number) : presenter.brief(slot, measure, number);
+    const first = write(0, result.measure, value);
+    return against
+      ? t("dashboards.compared", { first, second: write(1, against, second ?? null) })
+      : first;
+  };
+  /** With two numbers the colour follows the first as a part of the second. */
+  const weigh = (cell: { amount: number | null; against?: number | null }) =>
+    Math.max(0, against ? (cell.amount ?? 0) / (cell.against || Infinity) : (cell.amount ?? 0));
   const highest = Math.max(
     0,
-    ...result.rows.flatMap((row) => row.cells.map((cell) => cell?.amount ?? 0)),
+    ...result.rows.flatMap((row) => row.cells.map((cell) => (cell ? weigh(cell) : 0))),
   );
   const keyOf = (key: string | null) => key ?? "\u0000";
   return (
@@ -543,13 +515,23 @@ function CohortTable({ result, link }: { result: CohortResult; link: RecordsLink
               {presenter.grouping(result.grouping)}
             </th>
             {result.columns.map((column) => (
-              <th key={keyOf(column.key)} scope="col" className="px-2 py-1.5 text-right">
+              <th
+                key={keyOf(column.key)}
+                scope="col"
+                className="whitespace-nowrap px-2 py-1.5 text-right"
+              >
                 {presenter.column(result, column)}
               </th>
             ))}
             <th scope="col" className="py-1.5 pl-2 text-right">
               {t("dashboards.total")}
             </th>
+            {metrics.map((measure, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: two metrics may be alike.
+              <th key={index} scope="col" className="py-1.5 pl-3 text-right">
+                {presenter.measure(measure)}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -563,36 +545,52 @@ function CohortTable({ result, link }: { result: CohortResult; link: RecordsLink
                 {result.columns.map((column, index) => {
                   const cell = row.cells[index];
                   if (!cell) return <td key={keyOf(column.key)} />;
-                  const share = highest > 0 ? Math.max(0, cell.amount ?? 0) / highest : 0;
+                  const share = highest > 0 ? weigh(cell) / highest : 0;
                   return (
                     <td
                       key={keyOf(column.key)}
-                      className="px-2 py-1.5 text-right"
+                      className="whitespace-nowrap px-2 py-1.5 text-right"
                       style={{ backgroundColor: `rgb(31 107 232 / ${0.45 * share})` }}
                     >
                       <Element
-                        href={link?.({ group: row.key, breakdown: cell.key }) ?? null}
+                        href={
+                          (cell.count > 0 && link?.({ group: row.key, breakdown: cell.key })) ||
+                          null
+                        }
                         label={t("dashboards.element", {
                           name: t("dashboards.cell", {
                             row: name,
                             column: presenter.column(result, column),
                           }),
-                          value: amount(cell.amount),
+                          value: both(cell.amount, cell.against, true),
                         })}
                       >
-                        {amount(cell.amount)}
+                        {both(cell.amount, cell.against)}
                       </Element>
                     </td>
                   );
                 })}
-                <td className="py-1.5 pl-2 text-right font-semibold">
+                <td className="whitespace-nowrap py-1.5 pl-2 text-right font-semibold">
                   <Element
                     href={(row.count > 0 && link?.({ group: row.key })) || null}
-                    label={t("dashboards.element", { name, value: amount(row.amount) })}
+                    label={t("dashboards.element", {
+                      name,
+                      value: both(row.amount, row.against, true),
+                    })}
                   >
-                    {amount(row.amount)}
+                    {both(row.amount, row.against)}
                   </Element>
                 </td>
+                {metrics.map((measure, index) => (
+                  <td
+                    // biome-ignore lint/suspicious/noArrayIndexKey: two metrics may be alike.
+                    key={index}
+                    className="py-1.5 pl-3 text-right"
+                    title={presenter.amount(measure, row.metrics?.[index] ?? null)}
+                  >
+                    {presenter.brief(index + 2, measure, row.metrics?.[index] ?? null)}
+                  </td>
+                ))}
               </tr>
             );
           })}
@@ -602,137 +600,16 @@ function CohortTable({ result, link }: { result: CohortResult; link: RecordsLink
             <td className="py-1.5">{t("dashboards.total")}</td>
             {result.columns.map((column, index) => (
               <td key={keyOf(column.key)} className="px-2 py-1.5 text-right">
-                {result.totals && amount(result.totals[index] ?? null)}
+                {result.totals && presenter.brief(0, result.measure, result.totals[index] ?? null)}
               </td>
             ))}
-            <td className="py-1.5 pl-2 text-right">{amount(result.amount)}</td>
+            <td className="py-1.5 pl-2 text-right">
+              {presenter.brief(0, result.measure, result.amount)}
+            </td>
+            {metrics.length > 0 && <td colSpan={metrics.length} />}
           </tr>
         </tfoot>
       </table>
-    </div>
-  );
-}
-
-/** Every group as a point between two measures, with lines at their averages. */
-function Quadrant({
-  result,
-  grouping,
-  link,
-}: {
-  result: ReadyResult;
-  grouping: NonNullable<ReadyResult["grouping"]>;
-  link: RecordsLink | null;
-}) {
-  const t = useUiTranslations();
-  const format = useFormat();
-  const presenter = useComponentPresenter(result);
-  const { measure, second } = result;
-  if (!second) return null;
-  const points = result.points.flatMap((point, index) => {
-    const x = second.amounts[index] ?? null;
-    return x === null || point.amount === null ? [] : [{ point, x, y: point.amount }];
-  });
-  if (!points.length) return <EmptyComponent />;
-  const mean = (values: readonly number[]) =>
-    values.reduce((sum, value) => sum + value, 0) / values.length;
-  const middle = { x: mean(points.map(({ x }) => x)), y: mean(points.map(({ y }) => y)) };
-  const xTicks = axisTicks(points.map(({ x }) => x));
-  const yTicks = axisTicks(points.map(({ y }) => y));
-  const place = (ticks: readonly number[], value: number) => {
-    const low = ticks[0] as number;
-    return ((value - low) / ((ticks.at(-1) as number) - low)) * 100;
-  };
-  const left = (value: number) => place(xTicks, value);
-  const top = (value: number) => 100 - place(yTicks, value);
-  const tick = (value: number) => formatNumber(value, format);
-  return (
-    <div className="flex h-full min-h-0 flex-col text-xs text-text-muted">
-      <span className="truncate pb-1" title={presenter.measure(measure)}>
-        ↑ {presenter.measure(measure)}
-      </span>
-      <div className="flex min-h-0 flex-1 gap-2">
-        <div className="relative mb-5 w-16 shrink-0" aria-hidden>
-          {yTicks.map((value) => (
-            <span
-              key={value}
-              className="absolute right-0 -translate-y-1/2 whitespace-nowrap"
-              style={{ top: `${top(value)}%` }}
-            >
-              {tick(value)}
-            </span>
-          ))}
-        </div>
-        <div className="relative mr-8 min-w-0 flex-1">
-          <div className="absolute inset-x-0 top-0 bottom-5 border-b border-l border-text-muted">
-            <span
-              role="img"
-              aria-label={t("dashboards.average", {
-                value: presenter.amount(second.measure, middle.x),
-              })}
-              title={t("dashboards.average", { value: presenter.amount(second.measure, middle.x) })}
-              className="absolute inset-y-0 border-l border-dashed border-text-muted"
-              style={{ left: `${left(middle.x)}%` }}
-            />
-            <span
-              role="img"
-              aria-label={t("dashboards.average", { value: presenter.amount(measure, middle.y) })}
-              title={t("dashboards.average", { value: presenter.amount(measure, middle.y) })}
-              className="absolute inset-x-0 border-t border-dashed border-text-muted"
-              style={{ top: `${top(middle.y)}%` }}
-            />
-            {points.map(({ point, x, y }) => {
-              const name = presenter.group(grouping, point);
-              const text = t("dashboards.pair", {
-                name,
-                first: `${presenter.measure(measure)} ${presenter.amount(measure, y)}`,
-                second: `${presenter.measure(second.measure)} ${presenter.amount(second.measure, x)}`,
-              });
-              return (
-                <Element
-                  key={point.key ?? "\u0000"}
-                  href={link?.({ group: point.key }) ?? null}
-                  label={text}
-                  className="group absolute block size-3 rounded-full"
-                  style={{
-                    left: `calc(${left(x)}% - 6px)`,
-                    top: `calc(${top(y)}% - 6px)`,
-                    backgroundColor: colorAt(
-                      (y >= middle.y ? 0 : 2) + (x >= middle.x ? 0 : 1),
-                    ) as string,
-                  }}
-                >
-                  <span
-                    aria-hidden
-                    className={`absolute top-1/2 max-w-32 -translate-y-1/2 truncate whitespace-nowrap text-text group-hover:hidden ${left(x) > 70 ? "right-full mr-1" : "left-full ml-1"}`}
-                  >
-                    {name}
-                  </span>
-                  <span
-                    aria-hidden
-                    className={`absolute bottom-full z-10 hidden whitespace-nowrap rounded border border-border bg-surface px-1 text-text group-hover:block ${left(x) > 50 ? "right-0" : "left-0"}`}
-                  >
-                    {text}
-                  </span>
-                </Element>
-              );
-            })}
-          </div>
-          <div className="absolute inset-x-0 bottom-0 h-4" aria-hidden>
-            {xTicks.map((value) => (
-              <span
-                key={value}
-                className="absolute -translate-x-1/2 whitespace-nowrap"
-                style={{ left: `${left(value)}%` }}
-              >
-                {tick(value)}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-      <span className="truncate pt-1 text-right" title={presenter.measure(second.measure)}>
-        {presenter.measure(second.measure)} →
-      </span>
     </div>
   );
 }
@@ -752,8 +629,10 @@ function Drawing({
 }) {
   const t = useUiTranslations();
   const format = useFormat();
-  const presenter = useComponentPresenter(result);
+  const presenter = useComponentPresenter(result, component);
   const amount = (value: number | null) => presenter.amount(result.measure, value);
+  /** What is written on the chart; names for assistive technology keep the exact number. */
+  const brief = (value: number | null) => presenter.brief(0, result.measure, value);
   const percent = (share: number) => formatNumber(Math.round(share * 10000) / 100, format);
 
   if (component.type === "kpi") {
@@ -766,7 +645,7 @@ function Drawing({
           label={t("dashboards.element", { name: title, value: amount(result.amount) })}
           className="text-3xl font-semibold tracking-tight text-text"
         >
-          {amount(result.amount)}
+          <span title={amount(result.amount)}>{brief(result.amount)}</span>
         </Element>
         {change !== null && (
           <span
@@ -786,7 +665,7 @@ function Drawing({
           >
             {t("dashboards.previous", {
               period: dayRange(previous.range, t, format),
-              value: amount(previous.amount),
+              value: brief(previous.amount),
             })}
           </Element>
         )}
@@ -798,7 +677,7 @@ function Drawing({
       <TargetMeter
         amount={result.amount ?? 0}
         target={component.target}
-        text={amount}
+        text={brief}
         href={link?.({}) ?? null}
         readyMade={readyMade}
         label={t("dashboards.element", { name: title, value: amount(result.amount) })}
@@ -807,26 +686,49 @@ function Drawing({
 
   const { grouping } = result;
   if (!grouping) return <EmptyComponent />;
-  if (result.second) return <Quadrant result={result} grouping={grouping} link={link} />;
-  const items = result.points.map((point, index): Item => {
-    const label = presenter.group(grouping, point);
-    const text = t("dashboards.element", { name: label, value: amount(point.amount) });
-    const band = result.bands?.[index] ?? null;
-    return {
-      key: point.key ?? "\u0000",
-      label,
-      amount: point.amount,
-      band,
-      text: band?.flag
-        ? t(`dashboards.anomalyText.${band.flag}`, {
-            text,
-            low: amount(band.low),
-            high: amount(band.high),
-          })
-        : text,
-      href: link && point.count > 0 ? link({ group: point.key }) : null,
-    };
-  });
+  if (result.second)
+    return <PlaneView component={component} result={result} grouping={grouping} link={link} />;
+  const less = component.lessIsBetter?.includes("y") ?? false;
+  const itemsOf = (
+    points: ReadyResult["points"],
+    bands: ReadyResult["bands"],
+    line?: { key: string | null; name: string },
+  ) =>
+    points.map((point, index): Item => {
+      const label = presenter.group(grouping, point);
+      const name = line ? t("dashboards.cell", { row: line.name, column: label }) : label;
+      const text = t("dashboards.element", { name, value: amount(point.amount) });
+      const band = bands?.[index] ?? null;
+      const good = (band?.flag === "high") !== less;
+      return {
+        key: point.key ?? "\u0000",
+        label,
+        amount: point.amount,
+        band,
+        flagged: good ? GOOD : BAD,
+        text: band?.flag
+          ? t(good ? "dashboards.flagGood" : "dashboards.flagBad", {
+              text: t(`dashboards.anomalyText.${band.flag}`, {
+                text,
+                low: amount(band.low),
+                high: amount(band.high),
+              }),
+            })
+          : text,
+        href:
+          link && point.count > 0
+            ? link({ group: point.key, ...(line ? { breakdown: line.key } : {}) })
+            : null,
+      };
+    });
+  const items = itemsOf(result.points, result.bands);
+  const { split } = result;
+  const series =
+    split &&
+    result.series?.map(({ key, value, points, bands }): Line => {
+      const name = presenter.group(split, { key, value });
+      return { key: key ?? "\u0000", label: name, items: itemsOf(points, bands, { key, name }) };
+    });
   if (component.type === "table")
     return (
       <div className="h-full overflow-auto">
@@ -850,7 +752,7 @@ function Drawing({
                 </td>
                 <td className="py-1.5 pl-2 text-right font-semibold">
                   <Element href={item.href} label={item.text}>
-                    {amount(item.amount)}
+                    {brief(item.amount)}
                   </Element>
                 </td>
               </tr>
@@ -860,12 +762,12 @@ function Drawing({
             {result.rest && result.rest.amount !== null && (
               <tr className="text-text-muted">
                 <td className="py-1.5">{t("dashboards.rest", { count: result.rest.groups })}</td>
-                <td className="py-1.5 pl-2 text-right">{amount(result.rest.amount)}</td>
+                <td className="py-1.5 pl-2 text-right">{brief(result.rest.amount)}</td>
               </tr>
             )}
             <tr className="font-semibold">
               <td className="py-1.5">{t("dashboards.total")}</td>
-              <td className="py-1.5 pl-2 text-right">{amount(result.amount)}</td>
+              <td className="py-1.5 pl-2 text-right">{brief(result.amount)}</td>
             </tr>
           </tfoot>
         </table>
@@ -891,7 +793,7 @@ function Drawing({
         total={slices.reduce((sum, item) => sum + (item.amount ?? 0), 0)}
         donut={component.type === "donut"}
         shareText={(item, share) =>
-          t("dashboards.share", { value: amount(item.amount), percent: percent(share) })
+          t("dashboards.share", { value: brief(item.amount), percent: percent(share) })
         }
       />
     );
@@ -905,17 +807,18 @@ function Drawing({
         valueText={(item) =>
           component.type === "funnel" && first && first > 0 && item.amount !== null
             ? t("dashboards.share", {
-                value: amount(item.amount),
+                value: brief(item.amount),
                 percent: percent(item.amount / first),
               })
-            : amount(item.amount)
+            : brief(item.amount)
         }
       />
     );
   }
-  return (
+  const chart = (
     <AxisChart
       items={items}
+      {...(series ? { series } : {})}
       type={
         component.type === "waterfall"
           ? "waterfall"
@@ -925,12 +828,32 @@ function Drawing({
       }
       // Room is short above a column; pointing at it shows the exact value.
       tickText={(value) =>
+        presenter.briefly(0, value) ??
         formatNumber(Number(value.toFixed(Math.abs(value) >= 1000 ? 0 : 2)), format)
       }
     />
   );
+  return series ? (
+    <div className="flex h-full min-h-0 flex-col">
+      <ul className="flex max-h-9 flex-wrap gap-x-3 overflow-y-auto pb-1 text-xs" aria-hidden>
+        {series.map((line, index) => (
+          <li key={line.key} className="flex items-center gap-1">
+            <span
+              className="inline-block size-2.5 rounded-full"
+              style={{ backgroundColor: colorAt(index) }}
+            />
+            {line.label}
+          </li>
+        ))}
+      </ul>
+      <div className="min-h-0 flex-1">{chart}</div>
+    </div>
+  ) : (
+    chart
+  );
 }
 
+const NOTHING = { id: "", state: "unavailable", reason: "failed" } as const;
 /** One computed component: numbers, chart, what they cover, or why there is nothing to see. */
 export function ComponentView({
   component,
@@ -938,6 +861,7 @@ export function ComponentView({
   readyMade = false,
   period,
   link = null,
+  own,
 }: {
   component: DashboardComponent;
   result: ComponentResult | undefined;
@@ -946,9 +870,13 @@ export function ComponentView({
   period: DashboardComponent["period"];
   /** Null while the component is only a draft. */
   link?: RecordsLink | null;
+  /** What this person narrowed the component by. */
+  own?: ComponentFilterValue | undefined;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
+  const display = useMetadataDisplayAdapter();
+  const texts = useComponentPresenter(result ?? NOTHING);
   if (!result)
     return (
       <p role="status" className="m-auto text-xs text-text-muted">
@@ -962,7 +890,8 @@ export function ComponentView({
       </p>
     );
   const title = componentTitle(component.title, readyMade, t);
-  const applied = period ?? component.period;
+  const applied = own?.period ?? period ?? component.period;
+  const filtered = (own ? own.criteria : component.filter?.criteria) != null;
   const shownGroups =
     result.state === "ready"
       ? result.points.length
@@ -975,14 +904,32 @@ export function ComponentView({
           (point, index) => point.amount === null || result.second?.amounts[index] == null,
         ).length
       : 0;
+  const ratioName = (part: { module: string; measure: MeasureInfo } | undefined) =>
+    part ? measureName(part.module, part.measure, t, display, format) : "";
+  const flags = (
+    result.state === "ready" ? (result.series?.map(({ bands }) => bands) ?? [result.bands]) : []
+  ).flatMap((bands) => bands ?? []);
   const notes = [
+    filtered ? t("dashboards.filter.note") : null,
     applied && result.range
       ? typeof applied === "string"
         ? `${periodLabel(applied, t, format)} (${dayRange(result.range, t, format)})`
         : dayRange(result.range, t, format)
       : null,
     result.currency ? t("dashboards.currency", { code: result.currency }) : null,
-    result.state !== "monitor" && result.rest
+    result.state === "ready" && result.ratio
+      ? t("dashboards.ratio", {
+          first: ratioName(result.ratio[0]),
+          second: ratioName(result.ratio[1]),
+        })
+      : null,
+    result.state === "cohort" && result.against
+      ? t("dashboards.compared", {
+          first: texts.measure(result.measure),
+          second: texts.measure(result.against),
+        })
+      : null,
+    "rest" in result && result.rest
       ? t(component.type === "anomaly" ? "dashboards.lastNote" : "dashboards.restNote", {
           shown: shownGroups,
           total: shownGroups + result.rest.groups,
@@ -994,10 +941,22 @@ export function ComponentView({
           total: result.columns.length + result.hiddenColumns,
         })
       : null,
-    result.state === "ready" && result.bands?.length
-      ? result.bands.some((band) => band)
-        ? t("dashboards.anomalies", { count: result.bands.filter((band) => band?.flag).length })
+    flags.length
+      ? flags.some((band) => band)
+        ? t("dashboards.anomalies", { count: flags.filter((band) => band?.flag).length })
         : t("dashboards.fewPeriods")
+      : null,
+    result.state === "ready" && result.hiddenSeries
+      ? t("dashboards.seriesNote", {
+          shown: result.series?.length ?? 0,
+          total: (result.series?.length ?? 0) + result.hiddenSeries,
+        })
+      : null,
+    result.state === "cohort" && result.unplaced
+      ? t("dashboards.unplaced", { count: result.unplaced })
+      : null,
+    result.state === "stage" && result.summary.incomplete
+      ? t("dashboards.stages.incomplete", { count: result.summary.incomplete })
       : null,
     result.state === "ready" && result.second && unplaced
       ? t("dashboards.noPlace", { count: unplaced })
@@ -1011,7 +970,11 @@ export function ComponentView({
         ) : result.state === "monitor" ? (
           <MonitorTable result={result} readyMade={readyMade} link={link} />
         ) : result.state === "cohort" ? (
-          <CohortTable result={result} link={link} />
+          <CohortTable component={component} result={result} link={link} />
+        ) : result.state === "comparator" ? (
+          <ComparatorView component={component} result={result} link={link} />
+        ) : result.state === "stage" ? (
+          <StageView component={component} result={result} link={link} />
         ) : (
           <Drawing
             component={component}

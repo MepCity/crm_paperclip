@@ -6,6 +6,7 @@ import {
   fiscalIndex,
   fiscalSpan,
   fiscalSpanOf,
+  fiscalWeekStart,
   fiscalYear,
   fiscalYearNumber,
   periodsPerYear,
@@ -102,4 +103,13 @@ it("steps across years and counts the steps", () => {
     30,
   );
   expect(quarterOfPeriod({ ...custom, format: "3-3-4-3" }, 10)).toEqual({ quarter: 3, number: 4 });
+});
+
+it("starts weeks with the year of a custom calendar and on Mondays otherwise", () => {
+  // 1 April 2026 is a Wednesday.
+  expect(fiscalWeekStart(april, "2026-04-01")).toBe("2026-03-30");
+  const wednesday = { ...custom, startMonth: 4 };
+  expect(fiscalWeekStart(wednesday, "2026-04-07")).toBe("2026-04-01");
+  expect(fiscalWeekStart(wednesday, "2026-04-08")).toBe("2026-04-08");
+  expect(fiscalWeekStart(wednesday, "2026-03-31")).toBe("2026-03-25");
 });

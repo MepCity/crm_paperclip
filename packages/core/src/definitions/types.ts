@@ -11,7 +11,19 @@ export type DefinitionResult<T> =
   | { ok: false; error: { code: DefinitionCode } };
 export type ReportDirection = "asc" | "desc";
 export const REPORT_DATE_UNITS = ["day", "week", "month", "quarter", "year"] as const;
-export type ReportDateUnit = (typeof REPORT_DATE_UNITS)[number];
+/** What reports are stored with: quarters and years are fiscal ones, weeks calendar ones. */
+export type StoredDateUnit = (typeof REPORT_DATE_UNITS)[number];
+/** Dashboards also compare fiscal weeks and calendar years. */
+export const COMPARED_DATE_UNITS = [
+  "day",
+  "week",
+  "fiscal_week",
+  "month",
+  "quarter",
+  "calendar_year",
+  "year",
+] as const;
+export type ReportDateUnit = (typeof COMPARED_DATE_UNITS)[number];
 export interface ReportGroup {
   field: string;
   direction: ReportDirection;
