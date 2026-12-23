@@ -175,6 +175,16 @@ export function fiscalSpanOf(
     : (quarter.periods.find((item) => item.to >= day) as FiscalSpan);
 }
 
+/**
+ * First day of the fiscal week a day belongs to. The years of a custom calendar are made of whole
+ * weeks and count them from their first day; those of a standard one keep the calendar weeks,
+ * from Monday, so that no year ends with a week of a day or two.
+ */
+export function fiscalWeekStart(settings: FiscalYearSettings, day: string): string {
+  if (settings.kind === "standard") return addDays(day, -((new Date(day).getUTCDay() + 6) % 7));
+  return addDays(day, -(daysBetween(fiscalSpanOf(settings, "year", day).from, day) % 7));
+}
+
 const perYear = (settings: FiscalYearSettings, unit: FiscalUnit) =>
   unit === "year" ? 1 : unit === "quarter" ? 4 : periodsPerYear(settings);
 

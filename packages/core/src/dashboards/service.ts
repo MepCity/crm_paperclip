@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { isReportDate, isReportNumber } from "../definitions/report-fields";
 import {
   parse,
   reject,
@@ -8,22 +9,37 @@ import {
   safe,
   validateReportDefinition,
 } from "../definitions/service";
-import { REPORT_CHART_ORDERS, type ReportGroup } from "../definitions/types";
+import {
+  COMPARED_DATE_UNITS,
+  REPORT_CHART_ORDERS,
+  REPORT_DATE_UNITS,
+  type ReportGroup,
+} from "../definitions/types";
 import { isRecordDay } from "../format";
+import { type Criteria, criteriaRows } from "../records";
 import type { OrgContext } from "../tenancy/types";
 import {
+  COHORT_PERIODS,
   DASHBOARD_ACCESS,
   DASHBOARD_COMPONENT_TYPES,
   DASHBOARD_PERIODS,
+  DASHBOARD_STYLES,
   type Dashboard,
   type DashboardComponent,
+  type DashboardComponentType,
   type DashboardInput,
   type DashboardMeasure,
   type DashboardPort,
   type DashboardQuery,
   type DashboardRepository,
+  type DashboardStyle,
+  isFilterField,
   isSingleValue,
+  MAX_COMPONENT_CRITERIA,
   MAX_DASHBOARD_COMPONENTS,
+  MAX_FILTER_FIELDS,
+  SHORT_UNITS,
+  stylesOf,
 } from "./types";
 
 export interface DashboardDependencies {
@@ -34,6 +50,14 @@ export interface DashboardDependencies {
   /** The role of the acting person in this organization. */
   roleOf(ctx: OrgContext): Promise<string | null>;
 }
+
+const MAX_COMPARED = 20;
+const ALL_STYLES = [...new Set(Object.values(DASHBOARD_STYLES).flat())] as [
+  DashboardStyle,
+  ...DashboardStyle[],
+];
+const hasRows = (type: DashboardComponentType) => type === "monitor" || type === "comparator";
+const hasGroups = (type: DashboardComponentType) => !isSingleValue(type) && type !== "stage";
 
 const text = z.string().trim().min(1).max(255);
 const day = z.string().refine(isRecordDay);
@@ -53,6 +77,71 @@ const query = z
     dateField: text,
   })
   .strict();
+const metric = z.object({ measure: reportMeasureShape, criteria: z.json().nullable() }).strict();
+const names = (most: number) =>
+  z
+    .array(text)
+    .min(2)
+    .max(most)
+    .refine((list) => new Set(list).size === list.length);
+const comparison = z.union([
+  z.object({ by: z.enum(["users", "roles"]), values: names(MAX_COMPARED) }).strict(),
+  z.object({ by: z.literal("picklist"), field: text, values: names(MAX_COMPARED) }).strict(),
+  z
+    .object({
+      by: z.literal("time"),
+      unit: z.enum(COMPARED_DATE_UNITS),
+      values: names(MAX_COMPARED).refine((list) => list.every(isRecordDay)),
+    })
+    .strict(),
+  z
+    .object({
+      by: z.literal("custom"),
+      values: z
+        .array(
+          z
+            .object({ from: day, to: day })
+            .strict()
+            .refine((range) => range.from <= range.to),
+        )
+        .min(2)
+        .max(MAX_COMPARED),
+    })
+    .strict(),
+]);
+const days = z.number().int().min(1).max(3650);
+const stages = z
+  .object({
+    field: text,
+    won: z.array(text).max(50),
+    lost: z.array(text).max(50),
+    days,
+    eachDays: z.record(text, days).optional(),
+  })
+  .strict()
+  .refine(({ won, lost }) => won.length + lost.length > 0 && !won.some((v) => lost.includes(v)));
+const ascending = (list: readonly number[]) =>
+  list.every((value, index) => index === 0 || value > (list[index - 1] as number));
+const borders = z.array(z.number()).min(1).max(3).refine(ascending);
+const category = z.union([
+  z.object({ name: text, values: z.array(text).min(1).max(200) }).strict(),
+  z
+    .object({ name: text, from: z.number().nullable(), to: z.number().nullable() })
+    .strict()
+    .refine(
+      ({ from, to }) =>
+        (from !== null || to !== null) && (from === null || to === null || from < to),
+    ),
+]);
+const categories = z
+  .array(category)
+  .min(1)
+  .max(20)
+  .refine((list) => new Set(list.map(({ name }) => name)).size === list.length)
+  .refine((list) => {
+    const values = list.flatMap((item) => ("values" in item ? item.values : []));
+    return new Set(values).size === values.length;
+  });
 const component = query
   .extend({
     id: z.string().regex(/^[\w-]{1,60}$/),
@@ -66,25 +155,94 @@ const component = query
     compare: z.boolean(),
     target: z.number().positive().nullable(),
     rows: z.array(query.extend({ title: text }).strict()).max(20),
+    style: z.enum(ALL_STYLES).optional(),
     breakdown: reportGroupShape.optional(),
+    elapsed: z
+      .object({
+        from: text,
+        to: text,
+        unit: z.enum(REPORT_DATE_UNITS),
+        first: z.number().int().min(1).max(COHORT_PERIODS),
+        last: z.number().int().min(1).max(COHORT_PERIODS),
+      })
+      .strict()
+      .refine((value) => value.first <= value.last && value.from !== value.to)
+      .optional(),
+    against: metric.optional(),
+    metrics: z.array(metric).min(1).max(5).optional(),
     second: reportMeasureShape.optional(),
+    size: reportMeasureShape.optional(),
+    borders: z.object({ x: borders, y: borders }).strict().optional(),
+    lessIsBetter: z
+      .array(z.enum(["x", "y"]))
+      .max(2)
+      .optional(),
+    categories: categories.optional(),
+    ratio: query.optional(),
+    split: reportGroupShape.optional(),
+    comparison: comparison.optional(),
+    stages: stages.optional(),
+    short: z
+      .object({
+        unit: z.enum(SHORT_UNITS),
+        decimals: z.number().int().min(0).max(3),
+        measures: z.array(z.number().int().min(0).max(20)).min(1).max(20),
+      })
+      .strict()
+      .optional(),
+    filter: z
+      .object({
+        fields: z
+          .array(text)
+          .min(1)
+          .max(MAX_FILTER_FIELDS)
+          .refine((list) => new Set(list).size === list.length),
+        criteria: z.json().nullable(),
+      })
+      .strict()
+      .optional(),
     width: z.number().int().min(2).max(12),
     height: z.number().int().min(1).max(6),
   })
   .strict()
   .refine((value) =>
-    value.type === "monitor"
+    hasRows(value.type)
       ? value.rows.length > 0 && value.grouping === null && value.reportId === null
-      : value.rows.length === 0 && isSingleValue(value.type) === (value.grouping === null),
+      : value.rows.length === 0 && hasGroups(value.type) === (value.grouping !== null),
   )
-  .refine(
-    (value) =>
-      (value.type === "cohort") === (value.breakdown !== undefined) &&
-      (value.type === "quadrant") === (value.second !== undefined) &&
+  .refine((value) => {
+    const { type } = value;
+    const only = (field: unknown, ...types: DashboardComponentType[]) =>
+      field === undefined || types.includes(type);
+    const plane = type === "quadrant" || type === "zone";
+    const parts = type === "zone" ? 3 : 1;
+    return (
+      (type === "cohort") === ((value.breakdown === undefined) !== (value.elapsed === undefined)) &&
+      plane === (value.second !== undefined) &&
+      (type === "comparator") === (value.comparison !== undefined) &&
+      (type === "stage") === (value.stages !== undefined) &&
+      only(value.against, "cohort") &&
+      only(value.metrics, "cohort") &&
+      only(value.size, "quadrant", "zone") &&
+      only(value.categories, "cohort", "quadrant", "zone") &&
+      only(value.lessIsBetter, "zone", "anomaly") &&
+      only(value.ratio, "anomaly") &&
+      only(value.split, "anomaly") &&
+      (value.style === undefined || stylesOf(type).includes(value.style)) &&
+      (value.borders === undefined ||
+        (plane && value.borders.x.length === parts && value.borders.y.length === parts)) &&
+      // The columns of an older cohort are groups, not a duration: nothing to set against them.
+      (value.elapsed !== undefined || (!value.against && !value.metrics && !value.categories)) &&
+      // Averages have no meaningful ratio, and a ratio has no groups.
+      (value.ratio === undefined ||
+        (value.split === undefined &&
+          value.measure.function !== "average" &&
+          value.ratio.measure.function !== "average")) &&
       // The periods before the shown ones are found by the same date.
-      (value.type !== "anomaly" ||
-        (value.grouping?.unit !== undefined && value.grouping.field === value.dateField)),
-  );
+      (type !== "anomaly" ||
+        (value.grouping?.unit !== undefined && value.grouping.field === value.dateField))
+    );
+  });
 const components = z
   .array(component)
   .max(MAX_DASHBOARD_COMPONENTS)
@@ -105,6 +263,29 @@ const dashboard = z
 const key = z.string().min(1).max(200);
 const stateKey = z.string().min(1).max(100);
 const isId = (id: string) => z.uuid().safeParse(id).success;
+
+/** A report refuses the same summary twice; two axes may well show the same number. */
+const distinct = (measures: readonly (DashboardMeasure | undefined)[]) => [
+  ...new Map(
+    measures.flatMap((measure) =>
+      !measure || measure.function === "count"
+        ? []
+        : [[`${measure.function} ${measure.field}`, measure] as const],
+    ),
+  ).values(),
+];
+/** Every set of conditions somebody wrote into a component. */
+const conditionsOf = (item: DashboardComponent): (Criteria | null)[] => [
+  item.criteria,
+  ...item.rows.map((row) => row.criteria),
+  item.ratio?.criteria ?? null,
+  item.against?.criteria ?? null,
+  ...(item.metrics ?? []).map((part) => part.criteria),
+];
+/** Rules that came later than some stored components; those stay as they are. */
+const breaksLimits = (item: DashboardComponent) =>
+  conditionsOf(item).some((criteria) => criteriaRows(criteria).length > MAX_COMPONENT_CRITERIA) ||
+  (item.type === "anomaly" && item.period === "this_year" && item.grouping?.unit === "day");
 
 /** Administrators open every dashboard, as they do with reports. */
 export const canReadDashboard = (
@@ -138,7 +319,7 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
     ctx: OrgContext,
     value: T,
     grouping: readonly ReportGroup[] = [],
-    second?: DashboardMeasure,
+    others: readonly (DashboardMeasure | undefined)[] = [],
   ): Promise<T> {
     const between = {
       field: value.dateField,
@@ -157,14 +338,72 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
         group: value.criteria === null ? [between] : [between, value.criteria],
       },
       grouping,
-      aggregates: [value.measure, second].flatMap((measure) =>
-        !measure || measure.function === "count" ? [] : [measure],
-      ),
+      aggregates: distinct([value.measure, ...others]),
       sort: null,
     });
     const criteria =
       checked.criteria && "group" in checked.criteria ? checked.criteria.group[1] : undefined;
     return { ...value, module: checked.module, criteria: criteria ?? null };
+  }
+  /** The picklist and the values a component names must exist when it is saved. */
+  async function checkPicklist(ctx: OrgContext, module: string, name: string, values: string[]) {
+    const { fields } = await deps.customization.readEffective(ctx.orgId, module);
+    const field = fields.find((item) => item.apiName === name && item.lifecycle === "active");
+    const known = new Set(field?.picklist?.map((option) => option.storedValue));
+    if (field?.dataType !== "picklist" || values.some((value) => !known.has(value)))
+      reject("validation");
+    return known;
+  }
+  async function checkParts(ctx: OrgContext, item: DashboardComponent) {
+    const { module, dateField, elapsed, categories, comparison, stages, filter } = item;
+    const read = async () => {
+      const { fields } = await deps.customization.readEffective(ctx.orgId, module);
+      return (name: string | undefined) =>
+        fields.find((field) => field.apiName === name && field.lifecycle === "active");
+    };
+    const part = async <T extends { measure: DashboardMeasure; criteria: Criteria | null }>(
+      metric: T,
+    ): Promise<T> => {
+      const { criteria } = await checkQuery(ctx, { ...metric, module, dateField });
+      return { ...metric, criteria };
+    };
+    if (elapsed) {
+      const find = await read();
+      const dates = [find(elapsed.from), find(elapsed.to)];
+      if (!dates.every((field) => field && isReportDate(field))) reject("validation");
+    }
+    if (categories) {
+      const field = (await read())(item.grouping?.field);
+      const picklist = categories.every((entry) => "values" in entry);
+      const range = categories.every((entry) => !("values" in entry));
+      if (!field || !(picklist ? field.dataType === "picklist" : range && isReportNumber(field)))
+        reject("validation");
+    }
+    if (comparison?.by === "picklist") {
+      if (item.rows.some((row) => row.module !== module)) reject("validation");
+      await checkPicklist(ctx, module, comparison.field, [...comparison.values]);
+    }
+    if (stages) {
+      const known = await checkPicklist(ctx, module, stages.field, [...stages.won, ...stages.lost]);
+      if (known.size < 2 || known.size > 50) reject("validation");
+    }
+    if (filter) {
+      const find = await read();
+      if (
+        !filter.fields.every((name) => isFilterField(find(name))) ||
+        criteriaRows(filter.criteria).some((row) => !filter.fields.includes(row.field)) ||
+        [...item.rows, item.ratio].some((query) => query && query.module !== module)
+      )
+        reject("validation");
+    }
+    return {
+      ...(item.against ? { against: await part(item.against) } : {}),
+      ...(item.metrics ? { metrics: await Promise.all(item.metrics.map(part)) } : {}),
+      ...(item.ratio ? { ratio: await checkQuery(ctx, item.ratio) } : {}),
+      ...(filter
+        ? { filter: { ...filter, criteria: (await part({ ...item, ...filter })).criteria } }
+        : {}),
+    };
   }
   async function checkComponents(
     ctx: OrgContext,
@@ -174,17 +413,18 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
   ): Promise<DashboardComponent[]> {
     return Promise.all(
       list.map(async (item) => {
-        if (stored.some((old) => old.id === item.id && isDeepStrictEqual(old, item))) return item;
-        return {
-          ...(item.type === "monitor"
+        const old = stored.find(({ id }) => id === item.id);
+        if (old && isDeepStrictEqual(old, item)) return item;
+        if (breaksLimits(item) && !(old && breaksLimits(old))) reject("validation");
+        const groups = [item.grouping, item.breakdown, item.split].flatMap((group) => group ?? []);
+        const checked =
+          item.type === "monitor"
             ? item
-            : await checkQuery(
-                ctx,
-                item,
-                [item.grouping, item.breakdown].flatMap((group) => group ?? []),
-                item.second,
-              )),
+            : await checkQuery(ctx, item, groups, [item.second, item.size]);
+        return {
+          ...checked,
           rows: await Promise.all(item.rows.map((row) => checkQuery(ctx, row))),
+          ...(await checkParts(ctx, item)),
         };
       }),
     );

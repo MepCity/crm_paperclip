@@ -58,6 +58,7 @@
     "./records/restricted": "./src/records/restricted.ts",
     "./records/fixture": "./src/records/fixture/index.ts",
     "./records/view-states": "./src/records/view-states.ts",
+    "./records/field-changes": "./src/records/fixture/field-changes.ts",
     "./records/recent-items": "./src/records/recent-items.ts",
     "./work-queues": "./src/work-queues/index.ts",
     "./work-queues/types": "./src/work-queues/types.ts",

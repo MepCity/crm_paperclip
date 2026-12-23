@@ -1725,10 +1725,19 @@ administrators may also give ready-made reports one. Known gaps:
   Ready-made outreach reports leave these columns empty and say so.
 - Rows show each amount in its own currency; groups, totals and charts are in the
   home currency only.
-- Dashboards offer Anomaly Detector, Cohort and Quadrant. The evidence only names
-  these, so their rules are our own reading: two standard deviations around the
-  six periods before, two groupings against each other, and two measures split at
-  their averages. Comparator, Zone and Stage stay disabled until they are measured.
+- Dashboards offer Anomaly Detector, Cohort, Quadrant, Zone, Comparator and Stage with
+  the styles, fields and defaults seen in the reference forms, shortened numbers (not for
+  the anomaly detector) and component filters. A dashboard holds 20 components and a set
+  of conditions 10; stored components beyond that stay. Still guessed: an unusual period
+  is outside two standard deviations and 10 % of up to six earlier periods; the zone of a
+  group is the worse one of its two values; comparator changes refer to the column before
+  for periods and to the first column otherwise. Quarters and years
+  follow the fiscal year of the organization, as in reports. Fiscal weeks, of the
+  comparator and the anomaly detector, count from the first day of a custom fiscal
+  year and are calendar weeks in a standard one: how the reference counts them there
+  is not known.
+  Stages come from the record timeline: a record without a recorded creation counts in
+  its first known stage from the day it was created, and the component names how many.
 - Matrix reports are not offered. Sharing is organization-wide:
   "Shared Reports" lists the reports other people created.
 
