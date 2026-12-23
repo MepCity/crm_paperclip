@@ -13,6 +13,7 @@ import { foldCase } from "../text";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
 import { fitsBusinessCard } from "./field-types";
+import { withFieldPlaced } from "./layout-placement";
 import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
 import { refusal, refusalText } from "./refusals";
 import { invalid } from "./resolver";
@@ -264,6 +265,9 @@ export class CustomizationService {
     switch (command.type) {
       case "field.create": {
         const id = randomUUID();
+        const shown = current.layouts[0];
+        if (command.placed && !command.layout && shown)
+          setLayout(withFieldPlaced(shown, command.field.apiName));
         guard = () => this.assertTargets(command.field);
         patch.addFields = [
           {

@@ -12,16 +12,20 @@ import {
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { downloadCsv, issuesCsv, issuesFileName } from "../import/issues";
+import { RefusedRowsButton } from "../import/refused-rows-button";
+import type { RefusedRows } from "../import/types";
 import { type ImportJob, reasonMessage } from "./types";
 
 export function ImportDetails({
   job,
   isOpen,
   onOpenChange,
+  loadRefused,
 }: {
   job: ImportJob;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
+  loadRefused?: ((job: ImportJob) => Promise<RefusedRows>) | undefined;
 }) {
   const t = useUiTranslations();
   const { counts } = job;
@@ -66,12 +70,12 @@ export function ImportDetails({
                   <TableRow key={`${r.row}-${r.outcome}-${r.code ?? ""}-${r.field ?? ""}`}>
                     <TableCell>{r.row}</TableCell>
                     <TableCell>{r.field ?? "—"}</TableCell>
-                    <TableCell>{reasonMessage(r.code, t)}</TableCell>
+                    <TableCell>{r.message ?? reasonMessage(r.code, t)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               {rows.length > 0 ? (
                 <Button
                   variant="secondary"
@@ -81,6 +85,7 @@ export function ImportDetails({
                   {t("records.transfer.downloadIssues")}
                 </Button>
               ) : null}
+              <RefusedRowsButton job={job} load={loadRefused} size="record" />
               <Button variant="secondary" size="record" onPress={close}>
                 {t("records.transfer.close")}
               </Button>

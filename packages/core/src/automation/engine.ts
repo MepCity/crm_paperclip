@@ -7,6 +7,7 @@ import { isAppError } from "../errors";
 import type { JobQueue } from "../jobs";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
 import { matches } from "../records/fixture/query";
+import { isRestricted } from "../records/restrictions";
 import type {
   RecordSet,
   RecordWriteEvent,
@@ -1020,7 +1021,10 @@ const FUNCTION_FAILED = sql`EXISTS (SELECT 1 FROM function_runs f
 
 function failureOf(error: unknown): Pick<RunAction, "state" | "reason" | "detail"> {
   if (isAppError(error) && error.code.startsWith("record_locked"))
-    return { state: "failed", reason: "approval_lock" };
+    return {
+      state: "failed",
+      reason: isRestricted(error) ? "processing_stopped" : "approval_lock",
+    };
   const fieldErrors = (error as { fieldErrors?: Record<string, string[]> }).fieldErrors;
   const detail = fieldErrors
     ? Object.entries(fieldErrors)

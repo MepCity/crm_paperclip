@@ -981,18 +981,20 @@ observable in the reference and follow public documentation (interim rules T4 �
 | --- | --- | --- |
 | List entry points | CSV-02, CSV-04, CSV-05 (Create chevron "Import <Module>", Actions "Export <Module>" on Leads, Contacts, Accounts, Deals; Tasks, Meetings and Calls keep `laterModule` M6) | `csv-import-export.spec.ts`, `list-config.test.ts` |
 | Import wizard | CSV-06 – CSV-19 (route `tab/<module>/import`; mapping step replaces the earlier placeholder; default match field is the first non-`id` unique field) | `csv-import-export.spec.ts`, `import-wizard.test.tsx`, `mapping-step.test.tsx` |
+| Files and columns | XLSX with a choice of sheet, VCF, format of date and number columns, new fields with a type, automation on or off, skipped and failed rows as XLSX (ADR 0005, amendment of 2026-12-24) | `file-kinds.test.ts`, `xlsx-read.test.ts`, `vcf-read.test.ts`, `column-format.test.ts`, `import-wizard.test.tsx` |
 | Import summary and history | CSV-27 – CSV-30 (Settings › Data Administration › Import History, Undo removes added records only) | `csv-import-export.spec.ts`, `history.test.tsx` |
 | Export | CSV-21 – CSV-26 (view scope, all/choose/exclude fields, selected records up to 500, completion toast with Download and View export history) | `csv-import-export.spec.ts`, `export-dialog.test.tsx`, `toast.test.tsx` |
 | Export history | CSV-31, CSV-32 (Settings › Data Administration › Export History) | `history.test.tsx`, `transfer-screens.test.tsx`, `postgres-store.int.test.ts` |
 
 Open differences for the module gate: in-process, synchronous transfer without recovery
-(decision 1); CSV only, UTF-8 or ISO-8859-1, no XLS/XLSX/VCF, ZIP or password protection
+(decision 1); CSV, XLSX and, for Leads and Contacts, VCF; no XLS, ZIP or password protection
 (decision 3); history, export files and Undo are stored for 7 days and survive a restart, a job that
 was cut off is shown as failed (decision 6, ADR 0020);
 export reads at run and download time, best effort under concurrent writes, text cells starting
 with `=`, `+`, `-`, `@`, tab or CR get a leading `'` (decision 7); no separate export profile
-permission (decision 8); Notify Email (M10), Layout selection and Create New Fields (M11) are
-disabled (decision 9), and there is no criteria builder: scope is a custom view.
+permission (decision 8); Notify Email is disabled because the system has no sender of its own, a
+layout is not asked for while every module has one, and follow-up tasks of an assignment rule
+do not exist (decision 9); there is no criteria builder: scope is a custom view.
 Interim rules: Retry in Export History reopens the export dialog with the same module, view or
 selection and fields; an export starts from that page as well, after choosing a module; Undo is offered for every job that
 is not already undone and the server re-checks the delete permission; selection export is
@@ -1948,15 +1950,17 @@ help; rows marked "guess" were neither seen nor documented.
 | ID | Behaviour | State | Evidence |
 |---|---|---|---|
 | P2-CO-01 | Compliance per organization and module, personal and sensitive fields, limits in exports, API and functions | Done. Data backups stay complete | `compliance/compliance.int.test.ts` |
-| P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Restrictions on calls and API for missing consent are left out | `compliance/compliance.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
+| P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Without consent editing, mail, calls, the API and exports can be stopped | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
 | P2-CO-03 | Requests of a person: see, correct, hand over, delete, stop processing; lock; section on the record | Done. ADR 0042 lists what stays after an erasure | `compliance/compliance.int.test.ts`, `modules/compliance/compliance.test.tsx` |
+| P2-CO-04 | Health data: main switch, four restrictions, marks in the layout editor | Done. The restriction for other applications of the product has no effect: there is none | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts` |
 
 ## Phase 2 — Motivator
 
 | ID | Behaviour | State | Evidence |
 |---|---|---|---|
 | P2-MO-01 | KPIs from records, targets for company, role, team and person, badges | Done; sums equal a report on the same records. Limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/reports.int.test.ts` |
-| P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done. The view for a television screen is left out | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
+| P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
+| P2-MO-03 | TV channels: KPIs, leaderboards, targets and games in turn on a full screen, refreshed by itself | Done; needs a signed-in user. Forms and limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/channel.test.tsx` |
 
 ## Phase 2 — Home pages, teamspaces, segmentation
 

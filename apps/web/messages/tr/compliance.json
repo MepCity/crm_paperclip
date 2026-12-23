@@ -19,6 +19,11 @@
       "text": "Kişilerin görme, düzeltme, teslim, durdurma ve silme taleplerini alın ve karşılayın."
     }
   },
+  "areas": {
+    "label": "Uyumluluk alanları",
+    "personal": "Kişisel Veriler",
+    "health": "Sağlık Verileri"
+  },
   "tabs": {
     "overview": "Genel Bakış",
     "fields": "Kişisel Alanlar",
@@ -98,11 +103,35 @@
     "withoutHelp": "Dayanağı onay olan ama geçerli onayı bulunmayan kayıtlara uygulanır.",
     "process": "Kayıt kullanılmaya devam eder",
     "restrict": "Kayıt sınırlı kullanılır",
-    "stop": "Kayıt işlemeye kapatılır",
+    "stop": "Kaydı işlemeye kapat (aşağıdakilerin tümü)",
     "restricted": {
-      "edit": "Düzenleme ve silme kapalı",
-      "email": "E-posta gönderme kapalı"
+      "edit": "Düzenleme ve silme yapılamasın",
+      "email": "E-posta gönderilemesin",
+      "call": "Arama kaydedilemesin veya planlanamasın",
+      "api": "API, işlevler ve başka uygulamalar okuyamasın, değiştiremesin",
+      "export": "Dosyaya aktarılamasın"
     }
+  },
+  "health": {
+    "title": "Sağlık Verileri",
+    "intro": "Kişisel sağlık verisi, bir kişinin sağlığına, tedavisine veya sağlık hizmeti ödemelerine ilişkin bilgidir. Sağlık verisi olarak işaretlediğiniz alanların uygulamanın dışına çıkmasını burada sınırlarsınız.",
+    "notAdvice": "Bu ayarlar tek başına yasalara uyum sağlamaz. Hangi önlemlerin gerektiğine hukuk danışmanınızla karar verin.",
+    "enable": "Sağlık verisi ayarlarını etkinleştir",
+    "process": "Kişisel sağlık verilerinin işlenmesi",
+    "processHelp": "Sağlık verisi olarak işaretlenmiş alanlara uygulama dışından erişimi sınırlayabilirsiniz. Sınırlar yöneticiler için de geçerlidir; alanlar ekranda görünmeye devam eder.",
+    "ownApps": "Bu ürünün diğer uygulamalarına aktarımı kısıtla",
+    "ownAppsHelp": "Henüz başka bir uygulama bağlı olmadığı için bu ayarın şu anda etkisi yoktur; seçiminiz saklanır.",
+    "thirdParty": "Üçüncü taraf uygulamalara aktarımı kısıtla",
+    "thirdPartyHelp": "Webhook’lar, işlevler, sorgular, widget’lar, istemci betikleri ve alan değeri taşıyan özel adresler.",
+    "api": "API ile erişimi kısıtla",
+    "apiHelp": "Alanlar API ile okunamaz, yazılamaz ve aranamaz.",
+    "export": "Dışa aktarmayı kısıtla",
+    "exportHelp": "Kayıt, rapor ve gösterge paneli dosyaları. Veri yedeği eksiksiz kalır; onu yalnızca yöneticiler indirebilir.",
+    "fields": "İşaretli alanlar",
+    "fieldsHelp": "Alanları modülün düzen düzenleyicisinde, alanın özelliklerinden işaretleyin.",
+    "fieldsOff": "Ayarlar kapalıyken işaretler saklanır ama bir şeyi sınırlamaz.",
+    "none": "Henüz işaretlenmiş alan yok.",
+    "openModules": "Modüller ve Alanlar"
   },
   "bases": {
     "not_applicable": "Belirlenmedi",
@@ -223,15 +252,20 @@
     "resume": "Kilidi Kaldır",
     "erase": "Kişiyi Sil",
     "stopTitle": "Kayıt işlemeye kapatılsın mı?",
-    "stopText": "Kayıt okunabilir kalır ama kimse, kurallar ve işlevler de dahil, onu değiştiremez veya silemez; kişiye e-posta gönderilemez.",
+    "stopText": "Kayıt okunabilir kalır, ancak kurallar ve işlevler dahil hiç kimse onu değiştiremez veya silemez. Kişiye e-posta gönderilemez, kişiyle arama kaydedilemez; kayıt API’den, başka uygulamalardan ve dışa aktarılan dosyalardan çıkarılır.",
     "resumeTitle": "Kilit kaldırılsın mı?",
-    "resumeText": "Kayıt yeniden değiştirilebilir ve kişiye e-posta gönderilebilir.",
+    "resumeText": "Kayıt yeniden değiştirilebilir, aranabilir, dışa aktarılabilir ve kişiye e-posta gönderilebilir.",
     "stoppedTitle": "Bu kayıt işlemeye kapalı",
-    "stoppedText": "Kayıt değiştirilemez, silinemez ve kişiye e-posta gönderilemez.",
+    "stoppedText": "Kayıt değiştirilemez, silinemez, dışa aktarılamaz, API ile okunamaz; kişiye e-posta gönderilemez ve kişiyle arama kaydedilemez.",
     "restrictedTitle": "Geçerli bir onay yok",
-    "restrictedBoth": "Onay alınana kadar kayıt değiştirilemez, silinemez ve kişiye e-posta gönderilemez.",
-    "restrictedEdit": "Onay alınana kadar kayıt değiştirilemez ve silinemez.",
-    "restrictedEmail": "Onay alınana kadar kişiye e-posta gönderilemez."
+    "restrictedText": "Onay verilene kadar şunlar yapılamaz: {actions}.",
+    "forbids": {
+      "edit": "değiştirme ve silme",
+      "email": "e-posta gönderme",
+      "call": "arama kaydetme veya planlama",
+      "api": "API, işlevler ve başka uygulamalarla kullanma",
+      "export": "dosyaya aktarma"
+    }
   },
   "events": {
     "basis": "Dayanak değişti: {from} → {to}",

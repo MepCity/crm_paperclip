@@ -203,6 +203,7 @@
   "reason": {
     "no_mail_account": "bağlı e-posta hesabı yok",
     "delivery_off": "webhook gönderimi kapalı",
+    "processing_stopped": "kaydın işlenmesi uyumluluk ayarlarıyla durduruldu",
     "blocked_address": "adres iç ağa ait",
     "approval_lock": "kayıt onay nedeniyle kilitli",
     "record_gone": "kayıt artık yok",

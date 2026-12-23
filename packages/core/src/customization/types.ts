@@ -13,6 +13,7 @@ export type FieldProperties = Pick<
   | "unique"
   | "defaultValue"
   | "tooltip"
+  | "health"
   | "decimalPlaces"
   | "autoNumber"
   | "radio"

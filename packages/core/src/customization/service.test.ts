@@ -6,6 +6,7 @@ import { fixtureMetadataBaselines } from "../records/fixture/metadata-projection
 import type { OrgContext } from "../tenancy/types";
 import { type CustomizationCommand, customizationCommandSchema } from "./commands";
 import { InMemorySchemaCoordinator, schemaRevision } from "./coordinator";
+import { fieldSections } from "./layout-placement";
 import { InMemoryCustomizationAdapter } from "./memory";
 import { layoutSchema } from "./schema";
 import { CustomizationService } from "./service";
@@ -169,6 +170,16 @@ describe("admin customization commands", () => {
         allCommands,
       ),
     ).rejects.toMatchObject({ fieldErrors: { customization: ["Leads has this name."] } });
+  });
+
+  it("shows a new field in the first section for a caller without the layout", async () => {
+    const t = setup();
+    await t.execute({ type: "field.create", field: scalarField, placed: true });
+    const id = required(t.read().fields.find((f) => f.apiName === scalarField.apiName)).id;
+    const layout = required(t.read().layouts[0]);
+    const section = required(fieldSections(layout)[0]);
+    expect(section.fields).toContain(id);
+    expect(section.columns.flat().filter((value) => value === id)).toHaveLength(1);
   });
 
   it("rejects invalid field/layout/default references and unreachable required fields", async () => {

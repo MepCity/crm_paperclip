@@ -188,6 +188,8 @@ export interface FieldDefinition {
   defaultValue?: FieldValue;
   /** Help text beside the field on forms. */
   tooltip?: string;
+  /** Holds personal health data, which the compliance settings can keep inside (ADR 0042). */
+  health?: boolean;
   /** Format of an auto number the organization added. */
   autoNumber?: AutoNumberFormat;
   /** A pick list drawn as radio buttons. */

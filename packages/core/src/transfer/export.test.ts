@@ -14,6 +14,8 @@ const limits: TransferLimits = {
   exportRows: 5000,
   exportBytes: 1_000_000,
   selectedIds: 500,
+  unpackedBytes: 1_000_000,
+  characters: 1_000_000,
 };
 const request: ExportRequest = { module: "Accounts", fields: "all" };
 const bytes = (body: string) => new TextEncoder().encode(body).byteLength;

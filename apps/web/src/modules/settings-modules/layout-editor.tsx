@@ -46,6 +46,7 @@ export function LayoutEditor({
   initialLayout,
   fields,
   retired = [],
+  health,
   initialRevision,
   onCancel,
   onSaved,
@@ -55,6 +56,7 @@ export function LayoutEditor({
   initialLayout: LayoutDefinition;
   fields: CustomizationField[];
   retired?: CustomizationField[];
+  health?: boolean;
   initialRevision: string;
   onCancel: () => void;
   onSaved?: (layout: LayoutDefinition, nextRevision: string) => void;
@@ -105,7 +107,7 @@ export function LayoutEditor({
   const editor = useFieldDialog(
     orgSlug,
     module,
-    { revision, layout, fields, retired },
+    { revision, layout, fields, retired, health },
     {
       onSaved: () => {
         reload.current = true;

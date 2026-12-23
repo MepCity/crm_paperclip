@@ -1,7 +1,14 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { ApprovalService } from "../approvals";
-import { addTestFields } from "../customization/test-fields";
+import {
+  complianceSettings,
+  saveComplianceSettings,
+  saveHealthSettings,
+  setStopped,
+} from "../compliance";
+import { NO_HEALTH } from "../compliance/model";
+import { addTestFields, fieldBase } from "../customization/test-fields";
 import { EmailTemplateStore } from "../mail/templates";
 import { getNotificationService } from "../notifications";
 import type { RecordInput } from "../records/contract";
@@ -469,6 +476,47 @@ describe("workflow rules", () => {
       method: "POST",
       url: "https://example.com/h",
       payload: { module: "Leads", id, Company: "Mep" },
+    });
+  });
+
+  it("hands no health data and no locked record to a webhook", async () => {
+    const { ctx, rules, records, lead, webhook } = await setup();
+    await lead();
+    await addTestFields(ctx, "Leads", [
+      { ...fieldBase, apiName: "Pulse", label: "Pulse", dataType: "integer", health: true },
+    ]);
+    const saved = await rules.saveWorkflow(
+      ctx,
+      rule({
+        trigger: { kind: "record", on: "edit", repeat: true },
+        branches: only({
+          ...{ kind: "webhook", method: "POST", url: "https://example.com/h" },
+          fields: ["Company", "Pulse"],
+        }),
+      }),
+    );
+    await rules.setWebhooksEnabled(ctx, true);
+    const { id } = await lead({ Pulse: 61 });
+    await records().update("Leads", id, { City: "Bursa" });
+    expect(webhook.mock.lastCall?.[0].payload).toEqual({
+      ...{ module: "Leads", id, Company: "Mep", Pulse: 61 },
+    });
+    const { revision: _, ...off } = NO_HEALTH;
+    await saveHealthSettings(ctx, { ...off, enabled: true, thirdParty: true }, 0);
+    await records().update("Leads", id, { City: "İzmir" });
+    expect(webhook.mock.lastCall?.[0].payload).toEqual({ module: "Leads", id, Company: "Mep" });
+
+    const { revision, ...compliance } = await complianceSettings(ctx);
+    await saveComplianceSettings(
+      ctx,
+      { ...compliance, enabled: true, modules: ["Leads"] },
+      revision,
+    );
+    await setStopped(ctx, "Leads", id, true);
+    await records().update("Leads", id, { City: "Van" });
+    expect(webhook).toHaveBeenCalledTimes(2);
+    expect((await rules.runs(ctx, saved.id))[0]).toMatchObject({
+      actions: [{ state: "not_sent", reason: "processing_stopped" }],
     });
   });
 

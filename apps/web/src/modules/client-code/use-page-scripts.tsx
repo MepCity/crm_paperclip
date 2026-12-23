@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { callAsPerson, fetchPageScripts, fetchResource, reportFailure } from "./api";
 import { type ScriptChange, ScriptFrame, type ScriptOutcome, type ScriptSight } from "./frame";
+import { type KeptBack, told } from "./outside";
 
 const TONES = ["info", "success", "warning", "danger"] as const;
 type Tone = (typeof TONES)[number];
@@ -25,6 +26,7 @@ interface Notice {
 }
 const MAX_NOTICES = 5;
 const NONE: readonly PageScript[] = [];
+const NOTHING: KeptBack = { fields: [], records: [] };
 
 export interface PageScripts {
   /** Null until it is known which scripts there are; empty when they could not be read. */
@@ -83,7 +85,9 @@ export function usePageScripts({
     keptFor.current = place;
     kept.current = null;
   }
-  if (!kept.current && (query.data || query.isError)) kept.current = query.data ?? NONE;
+  if (!kept.current && (query.data || query.isError)) kept.current = query.data?.scripts ?? NONE;
+  const keptBack = useRef<KeptBack>(NOTHING);
+  keptBack.current = query.data?.kept_back ?? NOTHING;
   const scripts = orgSlug === undefined ? NONE : kept.current;
 
   const [notices, setNotices] = useState<readonly Notice[]>([]);
@@ -196,10 +200,12 @@ export function usePageScripts({
         frame.close();
         return { ok: true, stop: null };
       }
-      const sight = options.see();
+      const known = told(options.see(), options.detail, keptBack.current);
+      if (!known) return { ok: true, stop: null };
+      const { sight } = known;
       return frame.fire(
         sight,
-        { name: script.event, ...options.detail },
+        { name: script.event, ...known.detail },
         {
           changes(changes) {
             if (gone.current) return;

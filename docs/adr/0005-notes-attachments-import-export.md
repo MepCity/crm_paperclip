@@ -262,8 +262,8 @@ These are accepted local resource limits, not inferred subscription limits.
 
 Only comma-separated CSV is supported, using UTF-8 (optional BOM) or ISO-8859-1.
 Quoted commas/newlines and doubled quotes are supported. More than ten consecutive
-empty rows terminate parsing. XLS/XLSX/VCF, ZIP and password protection are outside
-the first delivery and must be reported as differences at the board gate.
+empty rows terminate parsing. XLSX and VCF came later (last amendment below); XLS, ZIP and
+password protection are not read.
 
 Map metadata-defined writable fields by explicit API names. Reject duplicate
 field mappings, system fields and missing mandatory create mappings/defaults.
@@ -286,7 +286,8 @@ pending uploads per organization (oldest evicted). Consumed uploads are removed.
 History and export files are kept for seven days, newest first (amended below:
 they survive a restart). Persist
 only safe row numbers, field names/codes and aggregate counters in job results;
-public result rows contain only skipped/error outcomes, never raw cell values.
+public result rows contain only skipped/error outcomes, never raw cell values. The rows that
+were not taken are kept apart from them (last amendment below).
 Undo deletes only IDs created by that import through `RecordService`, rechecks
 delete permission, skips already absent records and never reverses updates.
 A completed undo cannot run twice. UI confirmation belongs to the HTTP/UI slice.
@@ -310,7 +311,8 @@ offset pagination are explicitly accepted as best effort; no snapshot promise
 is made. A stable snapshot/cursor remains future persistent-adapter work.
 
 Notify Email (CSV-09, Module 10), Layout selection (CSV-11, Module 11) and Create
-New Fields (CSV-20, Module 11) remain disabled with `laterModule`. Export criteria
+New Fields (CSV-20, Module 11) were disabled with `laterModule` at first; new fields are offered
+now, a layout is not asked for while every module has one, and the mail still has no sender. Export criteria
 construction is deferred; scope is selected through saved views. The CSV wizard
 and histories were not observed in the reference session: these rules are
 provisional product behavior approved by the CTO, not a claim of observed parity.
@@ -347,6 +349,32 @@ when the UI display label differs. Exact stored-value matching still wins over d
 Closed Lost and Closed Lost to Competition stay distinct. Owner fallback warnings use a separate
 message and generic Warnings headings. Export field/module labels, dated filenames and import
 page titles follow the interface language. No customer values are included in fixtures.
+
+**Amendment (file kinds and column formats, 2026-12-24).**
+
+- **XLSX** is read by a small reader of our own (`xlsx-read.ts`), because a library that builds the
+  whole workbook cannot be stopped at a limit and holds up other requests. It unpacks the parts it
+  needs piece by piece and gives way every 10 ms. Limits: 25 MB as uploaded, 250 MB unpacked (counted
+  while unpacking, not as the archive claims), 50 million characters, 500 columns, 5,000 rows.
+  Document type declarations are refused. Macros, links to other files, charts and hidden sheets are
+  not looked at; formulas count with their stored value. Old `.xls` files and files with a password are
+  refused with the advice to save as `.xlsx`. With several visible sheets the wizard asks for one.
+- A cell that is a number or a date in the file is taken as such, whatever notation the person uses; a
+  text in it is read like a CSV cell. Row numbers in results are those of the sheet.
+- **VCF** (versions 2.1 to 4.0) fills Leads and Contacts. Without a last name the shown name or
+  the company gives one, because a record needs it. Pictures are left out.
+- Each mapped date or number column can have a **format**. One is suggested only where the values would be
+  read wrongly in the notation of the person; 12/03/2026 alone stays in that notation.
+- New fields made in the wizard have a type, guessed from the values, and stand in the first section of
+  the layout. Undo leaves them.
+- New records can be added without looking for existing ones (`matchField: null`), and without starting
+  workflows, approvals, journeys and cadences (`triggerAutomation: false`). Processing locks, reminders,
+  signals and the history still work. The second choice is our guess: the reference does not document one.
+- The **rows that were not taken** are kept with their values in `transfer_imports.refused` (up to
+  5 million characters) and can be downloaded as XLSX, with the reason in a last column, by whoever sees
+  the import. They go after seven days with it, at once when a person is erased (all imports of the
+  organization, ADR 0042) or records of the module are deleted for good. A row refused because its person was
+  erased is not kept.
 
 ### Resolved and deferred questions
 

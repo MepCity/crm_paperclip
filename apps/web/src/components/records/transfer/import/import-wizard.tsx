@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
+import type { UnmappedColumn } from "./create-fields-dialog";
 import { ImportSummary } from "./import-summary";
 import { ImportMappingStep } from "./mapping-step";
 import { RecordHandlingStep } from "./record-handling-step";
@@ -38,11 +39,15 @@ export function ImportWizard({
   const [charset, setCharset] = useState<Charset>("UTF-8");
   // "auto" until a preview reports what it found; the user may then pick another separator.
   const [delimiter, setDelimiter] = useState<CsvDelimiter | "auto">("auto");
+  const [sheet, setSheet] = useState<string>();
+  const [sheetAsked, setSheetAsked] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [mode, setMode] = useState<ImportMode>("add");
   const [assignmentRuleId, setAssignmentRuleId] = useState<string>();
   const [matchField, setMatchField] = useState("");
+  const [skipField, setSkipField] = useState<string | null>(null);
+  const [automation, setAutomation] = useState(true);
   const [ignoreEmpty, setIgnoreEmpty] = useState(true);
   const [mapping, setMapping] = useState<FieldMapping[]>([]);
   const [defaults, setDefaults] = useState<{ field: string; value: string }[]>([]);
@@ -56,33 +61,53 @@ export function ImportWizard({
   >([]);
   const createFields = client.createFields;
   const onCreateFields = createFields
-    ? async (columns: { column: number; header: string }[]) => {
-        const made = await createFields(columns.map((column) => column.header.trim()));
+    ? async (columns: UnmappedColumn[]) => {
+        const made = (
+          await createFields(columns.map(({ header, type }) => ({ label: header.trim(), type })))
+        ).map((field, index) => ({
+          ...field,
+          column: columns[index]?.column ?? -1,
+          type: columns[index]?.type ?? "text",
+        }));
         setCreatedFields((current) => [
           ...current,
-          ...made.map((field) => ({ ...field, required: false, type: "text" })),
+          ...made.map(({ apiName, label, type }) => ({ apiName, label, type, required: false })),
         ]);
-        return made.map((field, index) => ({ ...field, column: columns[index]?.column ?? -1 }));
+        return made;
       }
     : undefined;
   const onValidity = useCallback((valid: boolean) => setMappingValid(valid), []);
 
   async function next() {
     if (step === 0 && file) {
+      // The sheet shown is the one that was read last: nothing has to be read again.
+      if (sheetAsked && preview?.sheet === sheet) {
+        setSheetAsked(false);
+        setStep(1);
+        return;
+      }
       setBusy(true);
       setFileError(null);
       try {
+        const separator = delimiter === "auto" ? undefined : delimiter;
         const result =
-          delimiter === "auto"
-            ? await client.preview(file, charset)
-            : await client.preview(file, charset, delimiter);
+          sheet !== undefined
+            ? await client.preview(file, charset, separator, sheet)
+            : separator
+              ? await client.preview(file, charset, separator)
+              : await client.preview(file, charset);
         setPreview(result);
-        setDelimiter(result.delimiter);
+        setDelimiter(result.delimiter ?? "auto");
+        setSheet(result.sheet);
+        setSkipField(result.defaultMatchField);
         setMapping(result.suggestedMapping);
         setMatchField(
           (result.matchFields.find((m) => m.field !== "id") ?? result.matchFields[0])?.field ?? "",
         );
-        setStep(1);
+        // Which of several sheets is meant is for the person to say.
+        const ask = sheet === undefined && (result.sheets?.length ?? 0) > 1;
+        setSheetAsked(ask);
+        if (!ask) setStep(1);
       } catch (error) {
         setFileError(errorMessage(error, t));
       } finally {
@@ -100,10 +125,11 @@ export function ImportWizard({
     try {
       const result = await client.run(preview.uploadId, {
         mode,
-        matchField: mode === "add" ? undefined : matchField,
+        matchField: mode === "add" ? skipField : matchField,
         ignoreEmptyOnUpdate: mode === "add" ? false : ignoreEmpty,
         mapping,
-        defaults,
+        defaults: defaults.filter((entry) => entry.field && entry.value.trim()),
+        ...(automation ? {} : { triggerAutomation: false }),
         ...(assignmentRuleId && mode !== "update" ? { assignmentRuleId } : {}),
       });
       setJob(result);
@@ -125,7 +151,12 @@ export function ImportWizard({
         <h1 className="text-xl font-semibold text-text">
           {t("records.transfer.title", { module: moduleLabel })}
         </h1>
-        <ImportSummary job={job} historyHref={historyHref} onDone={onDone} />
+        <ImportSummary
+          job={job}
+          historyHref={historyHref}
+          onDone={onDone}
+          loadRefused={client.refusedRows}
+        />
       </div>
     );
   }
@@ -162,6 +193,11 @@ export function ImportWizard({
         </ol>
         {step === 0 ? (
           <UploadStep
+            module={module}
+            sampleXlsxUrl={client.sampleXlsxUrl}
+            sheets={preview?.sheets}
+            sheet={sheet}
+            onSheetChange={setSheet}
             file={file}
             charset={charset}
             delimiter={delimiter}
@@ -171,6 +207,8 @@ export function ImportWizard({
             disabled={busy}
             onFileChange={(next) => {
               setFile(next);
+              setPreview(null);
+              setSheet(undefined);
               setDelimiter("auto");
             }}
             onCharsetChange={setCharset}
@@ -183,6 +221,10 @@ export function ImportWizard({
             preview={preview}
             mode={mode}
             matchField={matchField}
+            skipField={skipField}
+            onSkipFieldChange={setSkipField}
+            automation={automation}
+            onAutomationChange={setAutomation}
             ignoreEmptyOnUpdate={ignoreEmpty}
             onModeChange={setMode}
             onMatchFieldChange={setMatchField}
@@ -195,6 +237,8 @@ export function ImportWizard({
           <ImportMappingStep
             headers={preview.headers}
             sampleRows={preview.sampleRows}
+            columns={preview.columns}
+            matchField={mode === "add" ? undefined : matchField}
             fields={mappingFields}
             recordIdLabels={recordIdLabels}
             mapping={mapping}

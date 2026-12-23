@@ -6,6 +6,7 @@ import type {
   ImportJob,
   ImportPreview,
   ImportSettings,
+  RefusedRows,
   TransferModule,
 } from "@crm/core";
 import { decodeError, UnexpectedApiError } from "@/lib/api/wire/errors";
@@ -19,11 +20,19 @@ export type CsvFile = { fileName: string; blob: Blob };
 export interface TransferClient {
   previewImport(
     module: TransferModule,
-    file: { file: File | Blob; name?: string; charset: Charset; delimiter?: CsvDelimiter },
+    file: {
+      file: File | Blob;
+      name?: string;
+      charset: Charset;
+      delimiter?: CsvDelimiter;
+      sheet?: string;
+    },
   ): Promise<ImportPreview>;
   runImport(module: TransferModule, uploadId: string, settings: ImportSettings): Promise<ImportJob>;
   listImports(): Promise<ImportJob[]>;
   getImport(id: string): Promise<ImportJob>;
+  /** The skipped and failed rows with their values. */
+  refusedRows(id: string): Promise<RefusedRows>;
   undoImport(id: string): Promise<ImportJob>;
   runExport(request: ExportRequest): Promise<ExportJob>;
   listExports(): Promise<ExportJob[]>;
@@ -32,6 +41,7 @@ export interface TransferClient {
   downloadExport(id: string): Promise<CsvFile>;
   sampleCsvUrl(module: TransferModule): string;
   sampleCsv(module: TransferModule): Promise<CsvFile>;
+  sampleXlsxUrl(module: TransferModule): string;
 }
 
 export type HttpTransferClientOptions = {
@@ -83,10 +93,11 @@ export function createHttpTransferClient(
     return { fileName: fileNameOf(response, fallback), blob };
   }
   return {
-    async previewImport(module, { file, name, charset, delimiter }) {
+    async previewImport(module, { file, name, charset, delimiter, sheet }) {
       const form = new FormData();
       form.set("charset", charset);
       if (delimiter) form.set("delimiter", csvDelimiterName(delimiter));
+      if (sheet !== undefined) form.set("sheet", sheet);
       form.set("file", file, name ?? (file instanceof File ? file.name : "import.csv"));
       return (await call(path("previewImport", { module }), {
         method: "POST",
@@ -105,6 +116,9 @@ export function createHttpTransferClient(
     async getImport(id) {
       return (await call(path("getImport", { importId: id }))) as ImportJob;
     },
+    async refusedRows(id) {
+      return (await call(path("refusedRows", { importId: id }))) as RefusedRows;
+    },
     async undoImport(id) {
       return (await call(path("undoImport", { importId: id }), { method: "POST" })) as ImportJob;
     },
@@ -118,6 +132,7 @@ export function createHttpTransferClient(
     exportDownloadUrl: (id) => withOrg(path("downloadExport", { exportId: id })),
     downloadExport: (id) => csv(path("downloadExport", { exportId: id }), "export.csv"),
     sampleCsvUrl: (module) => withOrg(path("sampleCsv", { module })),
+    sampleXlsxUrl: (module) => `${withOrg(path("sampleCsv", { module }))}&format=xlsx`,
     sampleCsv: (module) => csv(path("sampleCsv", { module }), "sample.csv"),
   };
 }
