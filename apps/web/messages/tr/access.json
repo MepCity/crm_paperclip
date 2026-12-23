@@ -421,7 +421,8 @@
       "journeys": "Yolculuklar",
       "recycle_bin": "Geri Dönüşüm Kutusu",
       "price_rules": "Fiyat Kuralları",
-      "product_rules": "Ürün Yapılandırıcısı"
+      "product_rules": "Ürün Yapılandırıcısı",
+      "guided_flows": "Yönlendirmeli Satış"
     }
   },
   "loginHistory": {

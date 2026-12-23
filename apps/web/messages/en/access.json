@@ -421,7 +421,8 @@
       "journeys": "Journeys",
       "recycle_bin": "Recycle Bin",
       "price_rules": "Price Rules",
-      "product_rules": "Product Configurator"
+      "product_rules": "Product Configurator",
+      "guided_flows": "Guided Selling"
     }
   },
   "loginHistory": {

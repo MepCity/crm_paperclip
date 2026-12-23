@@ -14,6 +14,7 @@ import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { loadUsers } from "@/modules/automation-rules/load";
+import { GuidedForm } from "./guided-form";
 import { cpqPath } from "./kinds";
 import { PriceRuleForm } from "./price-rule-form";
 import { NEW_PRODUCT_RULE } from "./product-draft";
@@ -58,6 +59,7 @@ function startOf(kind: CpqKind, query: Record<string, string | string[] | undefi
     condition: null,
     products: [],
   };
+  if (kind === "guided") return { kind, draft: { ...common, questions: [] } } as const;
   if (kind === "product") return { kind, draft: { ...NEW_PRODUCT_RULE, ...common } } as const;
   const type = one(query.type);
   const field = one(query.field);
@@ -67,7 +69,7 @@ function startOf(kind: CpqKind, query: Record<string, string | string[] | undefi
 
 /** Every product a rule names, for their names. */
 const productsOf = (rule: CpqRule | undefined): string[] => {
-  if (!rule) return [];
+  if (!rule || rule.kind === "guided") return [];
   const own = rule.products.flatMap(({ productId }) => productId ?? []);
   return rule.kind === "price"
     ? own
@@ -102,9 +104,10 @@ export async function CpqRulePage({
   const module = rule?.module ?? start?.draft.module;
   if (!module) redirect(cpqPath(orgSlug, kind));
   const records = getRecordService(ctx);
-  const [document, products, names, users] = await Promise.all([
+  const [document, products, vendors, names, users] = await Promise.all([
     records.getModule(module),
     records.getModule("Products"),
+    records.getModule("Vendors"),
     service.productNames(productsOf(rule)).catch(orNotFound),
     loadUsers(ctx),
   ]);
@@ -116,6 +119,11 @@ export async function CpqRulePage({
     users,
     readOnly: !creating && !rights.edit,
   };
+  const guided = {
+    orgSlug,
+    fields: { Products: products.fields, Vendors: vendors.fields },
+    readOnly: shared.readOnly,
+  };
   // A saved change hands out a new revision; what the form holds stays.
   return (
     <>
@@ -123,10 +131,14 @@ export async function CpqRulePage({
       <ApiProvider orgSlug={orgSlug}>
         {rule?.kind === "price" ? (
           <PriceRuleForm key={ruleId} {...shared} rule={rule} />
+        ) : rule?.kind === "guided" ? (
+          <GuidedForm key={ruleId} {...guided} rule={rule} />
         ) : rule ? (
           <ProductRuleForm key={ruleId} {...shared} rule={rule} />
         ) : start?.kind === "price" ? (
           <PriceRuleForm key={ruleId} {...shared} start={start.draft} />
+        ) : start?.kind === "guided" ? (
+          <GuidedForm key={ruleId} {...guided} start={start.draft} />
         ) : start ? (
           <ProductRuleForm key={ruleId} {...shared} start={start.draft} />
         ) : null}

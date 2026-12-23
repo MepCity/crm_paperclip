@@ -402,6 +402,12 @@
     "cpqCompanions": "Choose at most 50 products.",
     "cpqExcluded": "{product} and {other} cannot be in one document ({rule}).",
     "cpqTooFew": "{product}: at least {limit} units ({rule}).",
-    "cpqTooMany": "{product}: at most {limit} units ({rule})."
+    "cpqTooMany": "{product}: at most {limit} units ({rule}).",
+    "cpqQuestions": "Add between 1 and 10 questions.",
+    "cpqQuestionTitle": "Enter a title of at most 100 characters.",
+    "cpqQuestionText": "Enter a question of at most 250 characters.",
+    "cpqInputs": "Choose at least one field for every question and at most 18 for all of them.",
+    "cpqInputField": "Choose a field that can be asked about.",
+    "cpqInputTwice": "Ask about every field only once in a question."
   }
 }

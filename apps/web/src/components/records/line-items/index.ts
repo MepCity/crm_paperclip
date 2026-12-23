@@ -1,4 +1,5 @@
 export { lineItemDetailSection } from "./detail-section";
+export { GuidedDialog } from "./guided-dialog";
 export { LineItemEditor, type LineItemEditorProps } from "./line-item-editor";
 export * from "./line-item-model";
 export { LineItemTable, type LineItemTableProps } from "./line-item-table";

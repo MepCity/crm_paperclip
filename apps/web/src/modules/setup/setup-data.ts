@@ -292,7 +292,10 @@ export const setupCategories: readonly SetupCategory[] = [
         id: "price-rules",
         href: (slug) => `/crm/${slug}/settings/price-rules`,
       },
-      { id: "guided-selling", disabled: true },
+      {
+        id: "guided-selling",
+        href: (slug) => `/crm/${slug}/settings/guided-selling`,
+      },
     ],
   },
 ];

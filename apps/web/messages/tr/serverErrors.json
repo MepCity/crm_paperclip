@@ -402,6 +402,12 @@
     "cpqCompanions": "En fazla 50 ürün seçin.",
     "cpqExcluded": "{product} ile {other} aynı belgede olamaz ({rule}).",
     "cpqTooFew": "{product}: en az {limit} birim olmalı ({rule}).",
-    "cpqTooMany": "{product}: en çok {limit} birim olabilir ({rule})."
+    "cpqTooMany": "{product}: en çok {limit} birim olabilir ({rule}).",
+    "cpqQuestions": "1 ile 10 arasında soru ekleyin.",
+    "cpqQuestionTitle": "En fazla 100 karakterlik bir başlık girin.",
+    "cpqQuestionText": "En fazla 250 karakterlik bir soru girin.",
+    "cpqInputs": "Her soru için en az bir, hepsi için en fazla 18 alan seçin.",
+    "cpqInputField": "Sorulabilecek bir alan seçin.",
+    "cpqInputTwice": "Bir soruda her alanı yalnızca bir kez sorun."
   }
 }

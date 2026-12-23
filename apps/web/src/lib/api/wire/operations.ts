@@ -17,6 +17,7 @@ import type {
   ViewUserStateChange,
 } from "@crm/core/records";
 import { checkedBookingPreferences, SERVICES } from "@crm/core/records/booking";
+import { guidedAnswersSchema } from "@crm/core/records/cpq";
 import { retireService } from "@crm/core/records/retire-service";
 import { SUMMARY_AGGREGATES, SUMMARY_INTERVALS } from "@crm/core/records/summary-groups";
 import type { ChosenOwner } from "@crm/core/records/thresholds";
@@ -389,6 +390,29 @@ export const operations = {
           input: decodeInput(body.data, await records.getModule(module)),
         }),
       );
+    },
+  },
+  guidedFlows: {
+    method: "GET",
+    path: "/crm/v2.2/{module}/actions/guided_flows",
+    async run({ records }, input) {
+      return ok({ guided_flows: (await records.guidedFlows?.(moduleOf(input))) ?? [] });
+    },
+  },
+  guidedProducts: {
+    method: "POST",
+    path: "/crm/v2.2/{module}/actions/guided_products",
+    async run({ records }, input) {
+      const module = moduleOf(input);
+      // A module that is not there comes before what is wrong with the question.
+      await records.getModule(module);
+      const body = object(await bodyOf(input), "data");
+      const answers = guidedAnswersSchema.safeParse(body.answers);
+      if (typeof body.flow !== "string") return invalid("flow");
+      if (!answers.success) return invalid("answers");
+      if (!records.guidedProducts)
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+      return ok(await records.guidedProducts(module, body.flow, answers.data));
     },
   },
   bookingSettings: {

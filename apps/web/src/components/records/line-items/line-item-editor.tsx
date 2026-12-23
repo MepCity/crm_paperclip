@@ -24,6 +24,7 @@ import {
   ruleLocks,
 } from "./line-item-model";
 import "./line-items.css";
+import { AddGuided } from "./add-guided";
 import { formatMoney } from "./money";
 import { DiscountPopup, TaxPopup } from "./popups";
 import { PriceBookPicker } from "./price-book-picker";
@@ -127,6 +128,8 @@ export function LineItemEditor({
       : undefined;
   const headerDiscountError = errors.Discount ?? errors.Discount_Percentage;
   const rowError = (index: number, field: string) => errors[`[${index}].${field}`];
+  /** A new document starts with an empty row; chosen products take its place. */
+  const filled = rows.filter((row) => row.product || row.description.trim());
   const rowLabel = (key: MessageKey, index: number) =>
     t("recordUi.lineItems.rowField", { field: t(key), n: index + 1 });
 
@@ -426,6 +429,25 @@ export function LineItemEditor({
         <Icons.plus aria-hidden className="line-items__add-icon" />
         {t("recordUi.lineItems.addRow")}
       </button>
+      {module && (
+        <AddGuided
+          module={module}
+          room={MAX_LINE_ITEMS - filled.length}
+          disabled={disabled}
+          onAdd={(products) =>
+            onRowsChange([
+              ...filled,
+              ...products.map(({ id, name, unitPrice, description, taxes: names }) => ({
+                ...emptyRow(),
+                product: { module: "Products", id, name },
+                description: description ?? "",
+                listPrice: numberText(unitPrice ?? 0, format),
+                taxes: [...names],
+              })),
+            ])
+          }
+        />
+      )}
       {taxesState === "failed" && (
         <p className="line-items__error" role="alert">
           {t("recordUi.lineItems.taxesFailed")}{" "}

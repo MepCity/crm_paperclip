@@ -65,6 +65,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   currencies: "manageCurrencies",
   taxes: "manageCurrencies",
   "modules-and-fields": "moduleCustomization",
+  "guided-selling": "moduleCustomization",
   wizards: "moduleCustomization",
   pipelines: "moduleCustomization",
   "workflow-rules": "manageAutomation",
