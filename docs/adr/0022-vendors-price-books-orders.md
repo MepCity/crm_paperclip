@@ -28,7 +28,8 @@ marked *assumption* below was not seen.
      the conversion again.
    - A quote that became an order offers no conversion any more, as observed. An invoice has no
      link to a quote, so quote to invoice stays repeatable until an order exists.
-   - The user needs to read the source and create the target. Amounts, discounts, tax rates and
+   - The user needs to read the source and create the target. The convert tool of a profile is about
+     leads only. Amounts, discounts, tax rates and
      prices are taken over as they were agreed.
 4. **Price books.** A book is Flat or Differential and has ranges of whole quantities that follow
    each other without gap or overlap. Flat prices the whole quantity with one range; Differential
@@ -68,6 +69,7 @@ marked *assumption* below was not seen.
 ## Open
 
 - Stock when an order is edited, deleted, delivered or cancelled, and for purchase orders.
+- Restoring a deleted order after its quote was converted again leaves two orders of one quote.
 - The vendor list action that makes purchase orders for products below the reorder level.
 - A purchase order opens with a billing address in the reference, probably the company's. The
   company settings hold no address yet, so the form starts empty.
