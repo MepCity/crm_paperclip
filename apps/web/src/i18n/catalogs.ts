@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import accessEn from "../../messages/en/access.json" with { type: "json" };
 import appEn from "../../messages/en/app.json" with { type: "json" };
 import approvalsEn from "../../messages/en/approvals.json" with { type: "json" };
+import audienceEn from "../../messages/en/audience.json" with { type: "json" };
 import automationEn from "../../messages/en/automation.json" with { type: "json" };
 import blueprintsEn from "../../messages/en/blueprints.json" with { type: "json" };
 import canvasEn from "../../messages/en/canvas.json" with { type: "json" };
@@ -14,6 +15,7 @@ import dashboardsEn from "../../messages/en/dashboards.json" with { type: "json"
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
 import functionsEn from "../../messages/en/functions.json" with { type: "json" };
+import homePagesEn from "../../messages/en/homePages.json" with { type: "json" };
 import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
@@ -34,6 +36,7 @@ import workEn from "../../messages/en/work.json" with { type: "json" };
 import accessTr from "../../messages/tr/access.json" with { type: "json" };
 import appTr from "../../messages/tr/app.json" with { type: "json" };
 import approvalsTr from "../../messages/tr/approvals.json" with { type: "json" };
+import audienceTr from "../../messages/tr/audience.json" with { type: "json" };
 import automationTr from "../../messages/tr/automation.json" with { type: "json" };
 import blueprintsTr from "../../messages/tr/blueprints.json" with { type: "json" };
 import canvasTr from "../../messages/tr/canvas.json" with { type: "json" };
@@ -46,6 +49,7 @@ import dashboardsTr from "../../messages/tr/dashboards.json" with { type: "json"
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
 import functionsTr from "../../messages/tr/functions.json" with { type: "json" };
+import homePagesTr from "../../messages/tr/homePages.json" with { type: "json" };
 import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
@@ -97,6 +101,8 @@ export const english = {
   scoring: scoringEn,
   thresholds: thresholdsEn,
   kiosks: kiosksEn,
+  audience: audienceEn,
+  homePages: homePagesEn,
   webTabs: webTabsEn,
 };
 export const turkish = {
@@ -131,6 +137,8 @@ export const turkish = {
   scoring: scoringTr,
   thresholds: thresholdsTr,
   kiosks: kiosksTr,
+  audience: audienceTr,
+  homePages: homePagesTr,
   webTabs: webTabsTr,
 };
 export type Messages = typeof english;

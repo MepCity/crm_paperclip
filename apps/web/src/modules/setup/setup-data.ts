@@ -139,7 +139,10 @@ export const setupCategories: readonly SetupCategory[] = [
         href: (slug) => `/crm/${slug}/settings/canvas`,
         badge: "sparkles",
       },
-      { id: "customize-home-page", disabled: true },
+      {
+        id: "customize-home-page",
+        href: (slug) => `/crm/${slug}/settings/home-customization`,
+      },
       {
         id: "translations",
         href: (slug) => `/crm/${slug}/settings/translation-settings`,
