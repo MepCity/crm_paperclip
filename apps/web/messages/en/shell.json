@@ -170,6 +170,8 @@
   "service": "Service",
   "appointments": "Appointments",
   "appointment": "Appointment",
+  "emailTo": "Email {name}",
+  "callTo": "Call {name}",
   "data-backup": "Data Backup",
   "storage": "Storage",
   "remove-sample-data": "Remove Sample Data",

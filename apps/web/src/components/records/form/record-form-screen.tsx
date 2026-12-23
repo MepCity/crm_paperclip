@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { RecordChoice } from "@/components/ui/record-choice";
+import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
@@ -1302,7 +1303,11 @@ function LoadedRecordForm({
           }
           options={isState && emptyCountry ? [] : undefined}
           textPrefix={rules.textPrefixes?.[field.apiName]}
-          suggestions={rules.textSuggestions?.[field.apiName]}
+          suggestions={rules.textSuggestions?.[field.apiName]?.map((text) =>
+            Object.hasOwn(english.work.subjects, text)
+              ? t(`work.subjects.${text}` as MessageKey)
+              : text,
+          )}
           numberLimits={rules.numberLimits?.[field.apiName]}
           lookupPicker={rules.lookupPickers?.[field.apiName]}
           lookupOwnerNames={ownerNames}

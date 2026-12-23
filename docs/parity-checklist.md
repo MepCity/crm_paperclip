@@ -1925,7 +1925,7 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-TR-02 | Import in one write; a bad, huge or foreign file changes nothing and names the line | Done. Text or zip, at most 20 MB, 255 characters a name | `packages/core/src/translations/file.test.ts` |
 | P2-TR-03 | Import history of 60 days, with undo | Done. Undo keeps what a later import changed (guess) | `service.int.test.ts` |
 | P2-TR-04 | Translated names of modules, layouts, sections, fields, picklist values and related lists | Done through one adapter, made modules included; stored values, rules and the API keep the original | `server/translations/names.test.ts`, `i18n/picklist-names.test.ts` |
-| P2-TR-05 | Names that exist only in code: views, record page headings, line item columns, timeline sentences, tooltips; also public web forms, portals and e-mail merge | Left out | none |
+| P2-TR-05 | Names that exist only in code: views, record page headings, line item columns, timeline sentences, tooltips; also list values in public web forms, portals and e-mail merge | Done in both languages; web forms and portals follow the visitor, a merged message the person who writes it. They cannot be changed on the Translations page, and a portal does not use the translations made there | `i18n/record-labels.test.ts`, `detail/timeline/record-timeline-history.test.tsx`, `external-portal/portal-i18n.test.tsx` |
 
 ## Phase 2 — Data administration
 

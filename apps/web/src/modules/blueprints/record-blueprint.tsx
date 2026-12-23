@@ -13,6 +13,7 @@ import {
   type OfferedTransition,
   sendTransition,
 } from "./run-api";
+import { useStateName } from "./state-name";
 import { TransitionForm, transitionHead } from "./transition-form";
 
 /**
@@ -161,6 +162,7 @@ export function BlueprintStrip({
   onMoved: () => void;
 }) {
   const t = useUiTranslations();
+  const stateName = useStateName();
   const { start, busy, dialog } = useTransitions({ orgSlug, onMoved });
   return (
     <section
@@ -170,7 +172,7 @@ export function BlueprintStrip({
     >
       <p className="text-text">
         <span className="mr-2 text-sm text-text-muted">{t("blueprints.run.current")}</span>
-        <strong>{status.state.label || t("blueprints.noField")}</strong>
+        <strong>{stateName({ module, field: status.field }, status.state)}</strong>
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {status.transitions.map((transition) => (

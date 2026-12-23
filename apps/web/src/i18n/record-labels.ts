@@ -12,6 +12,8 @@ const LABEL_GROUPS: readonly (readonly [string, Record<string, unknown>])[] = [
   ["work.labels", english.work.labels],
   ["work.calls", english.work.calls],
   ["crm.list", english.crm.list],
+  ["crm.timeline", english.crm.timeline],
+  ["crm.related", english.crm.related],
   ["modules.emails", english.modules.emails],
 ];
 
@@ -85,13 +87,21 @@ const MADE_VIEW_NAMES = {
   "all-locked": "allLockedRecords",
 } as const;
 
+/** Views every organization starts with that people may change; the name shows whether they did. */
+const STARTER_VIEWS: Readonly<Record<string, string | undefined>> = {
+  "junk-leads": english.metadata.views.junkLeads,
+  "not-qualified-leads": english.metadata.views.notQualifiedLeads,
+  "open-leads": english.metadata.views.openLeads,
+};
+
 export function builtInViewLabel(
   view: Pick<ListView, "name" | "systemDefined" | "isDefault"> & { id?: string },
   plural: string,
   translatedPlural: string,
   t: (key: MessageKey, values?: MessageValues) => string,
 ): string {
-  if (!view.systemDefined) return view.name;
+  const starter = STARTER_VIEWS[view.id ?? ""];
+  if (!view.systemDefined && starter !== view.name) return view.name;
   const views = MADE_VIEW.exec(view.id ?? "")?.[1];
   if (views)
     return t(`records.chrome.${MADE_VIEW_NAMES[views as keyof typeof MADE_VIEW_NAMES]}`, {

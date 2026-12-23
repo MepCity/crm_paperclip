@@ -22,6 +22,9 @@ const dialogState = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
 }));
+vi.mock("@/lib/api/client/value-text", () => ({
+  useValueText: () => (_field: string, value: unknown) => (typeof value === "string" ? value : ""),
+}));
 vi.mock("@/lib/api/client/hooks", () => ({
   useModule: () => ({
     data: {

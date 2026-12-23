@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Select, SelectItem } from "@/components/ui/select";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { createAccessClient } from "@/modules/settings-access/api";
 import { errorText } from "@/modules/settings-access/shared";
@@ -66,7 +67,7 @@ export function MemberAccessPickers({
             void change({ profileId: String(key) });
           }}
         >
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+          {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
         </Select>
       </div>
       <div className="flex flex-col gap-1">
@@ -86,7 +87,7 @@ export function MemberAccessPickers({
             void change({ roleId: String(key) });
           }}
         >
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+          {(item) => <SelectItem id={item.id}>{accessName(item.name, t)}</SelectItem>}
         </Select>
       </div>
     </>

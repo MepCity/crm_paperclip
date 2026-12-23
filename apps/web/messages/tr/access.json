@@ -453,5 +453,11 @@
     "from": "Başlangıç",
     "to": "Bitiş",
     "browserOn": "{system} üzerinde {browser}"
+  },
+  "builtInNames": {
+    "Administrator": "Yönetici",
+    "Standard": "Standart",
+    "CEO": "CEO",
+    "Manager": "Müdür"
   }
 }

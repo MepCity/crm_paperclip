@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
+import { accessNames } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -295,7 +296,7 @@ export function ComparatorFields({
   const today = zonedDay(new Date(), format.timeZone);
   const thisYear =
     yearly === "year" ? fiscalSpanOf(fiscalYear, "year", today).year : Number(today.slice(0, 4));
-  const lists = { users: people, roles };
+  const lists = { users: people, roles: accessNames(roles, t) };
   const chosen = picklist ? find(comparison.field) : undefined;
   return (
     <>

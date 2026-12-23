@@ -17,6 +17,7 @@ import { SelectRecordDialog } from "../form/select-record-dialog";
 import "../form/form.css";
 import "./add-to-campaigns-dialog.css";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useValueText } from "@/lib/api/client/value-text";
 
 export interface AddToCampaignsDialogProps {
   module: "Leads" | "Contacts";
@@ -36,6 +37,7 @@ export function AddToCampaignsDialog({
   onCancel,
 }: AddToCampaignsDialogProps) {
   const t = useUiTranslations();
+  const valueText = useValueText("Campaign_Members");
   const clientService = useOptionalClientRecordService();
   const service = recordService ?? clientService;
   const [status, setStatus] = useState<string | null>(null);
@@ -118,8 +120,11 @@ export function AddToCampaignsDialog({
             onChange={setStatus}
             disabled={pending}
             options={[
-              { value: null, label: "-None-" },
-              ...campaignMemberStatuses.map((value) => ({ value, label: value })),
+              { value: null, label: t("records.form.multiselectNone") },
+              ...campaignMemberStatuses.map((value) => ({
+                value,
+                label: valueText("Member_Status", value),
+              })),
             ]}
           />
           {error ? <FormErrorBanner>{error}</FormErrorBanner> : null}

@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import { accessName } from "@/i18n/access-names";
+import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { MoveButtons, moved, StageMark, useChange, usePipelineText } from "./parts";
 import { DeletePipelineDialog, PipelineDialog } from "./pipeline-dialogs";
 import type { PipelineActions, PipelineRow, PipelineSettings } from "./port";
@@ -25,13 +28,26 @@ export function PipelinesScreen({
   actions: PipelineActions;
 }) {
   const text = usePipelineText();
+  const t = useUiTranslations();
   const router = useRouter();
   const { busy, error, run } = useChange();
   const [open, setOpen] = useState<Open | null>(null);
   /** Stages opened from a pipeline that is being written, whose window stays below. */
   const [stagesOnTop, setStagesOnTop] = useState(false);
+  const display = useMetadataDisplayAdapter();
+  /** The stages by the names people read; the window that renames them keeps the stored ones. */
+  const named: PipelineSettings = {
+    ...settings,
+    stages: settings.stages.map((stage) => ({
+      ...stage,
+      label: display.getPicklistOptionLabel("Deals", "Stage", {
+        storedValue: stage.value,
+        displayValue: stage.label,
+      }),
+    })),
+  };
   const { pipelines } = settings;
-  const stageOf = (value: string) => settings.stages.find((stage) => stage.value === value);
+  const stageOf = (value: string) => named.stages.find((stage) => stage.value === value);
   const refreshed =
     <Args extends unknown[], Result>(action: (...args: Args) => Promise<Result>) =>
     async (...args: Args) => {
@@ -84,7 +100,7 @@ export function PipelinesScreen({
               {pipelines.map((pipeline, index) => (
                 <tr key={pipeline.id} className="border-b border-border last:border-0">
                   <th scope="row" className="px-4 py-3 font-normal text-text">
-                    {pipeline.name}
+                    {accessName(pipeline.name, t)}
                     {pipeline.isDefault ? (
                       <span className="ml-2 rounded bg-bg px-2 py-0.5 text-xs text-text-muted">
                         {text("default")}
@@ -104,7 +120,7 @@ export function PipelinesScreen({
                   <td className="px-4 py-3 text-text">{pipeline.deals}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <MoveButtons
-                      name={pipeline.name}
+                      name={accessName(pipeline.name, t)}
                       index={index}
                       count={pipelines.length}
                       disabled={busy}
@@ -120,7 +136,7 @@ export function PipelinesScreen({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={text("editNamed", { name: pipeline.name })}
+                      aria-label={text("editNamed", { name: accessName(pipeline.name, t) })}
                       onPress={() => setOpen({ dialog: "pipeline", pipeline })}
                     >
                       {text("edit")}
@@ -129,7 +145,7 @@ export function PipelinesScreen({
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={text("deleteNamed", { name: pipeline.name })}
+                        aria-label={text("deleteNamed", { name: accessName(pipeline.name, t) })}
                         isDisabled={pipeline.isDefault}
                         onPress={() => setOpen({ dialog: "delete", pipeline })}
                       >
@@ -145,7 +161,7 @@ export function PipelinesScreen({
       )}
       {open?.dialog === "pipeline" ? (
         <PipelineDialog
-          settings={settings}
+          settings={named}
           {...(open.pipeline ? { pipeline: open.pipeline } : {})}
           save={refreshed(actions.savePipeline)}
           onCreateStage={() => setStagesOnTop(true)}
@@ -154,7 +170,7 @@ export function PipelinesScreen({
       ) : null}
       {open?.dialog === "delete" ? (
         <DeletePipelineDialog
-          settings={settings}
+          settings={named}
           pipeline={open.pipeline}
           remove={refreshed(actions.remove)}
           onClose={() => setOpen(null)}

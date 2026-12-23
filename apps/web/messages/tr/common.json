@@ -111,5 +111,9 @@
   "choices": "{label} seçenekleri",
   "fieldValue": "{field} değeri",
   "none": "Hiçbiri",
-  "laterModuleReason": "Bu CRM'de henüz kullanılamıyor."
+  "laterModuleReason": "Bu CRM'de henüz kullanılamıyor.",
+  "optionsOf": "{label} seçenekleri",
+  "calendarOf": "{label} takvimi",
+  "searchIn": "{label} içinde ara",
+  "signedInUser": "Oturum Açan Kullanıcı"
 }

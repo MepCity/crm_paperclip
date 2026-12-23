@@ -3,6 +3,7 @@
 import type { FormatOptions } from "@crm/core/format";
 import {
   CURRENCY_FIELD,
+  type HistoryChange,
   type HistorySource,
   type RecordHistoryEvent,
   type RecordHistoryQuery,
@@ -12,8 +13,11 @@ import { isMadeModule } from "@crm/core/records/made-modules";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { NoteContent } from "@/components/records/notes/note-content";
+import { actorName } from "@/i18n/access-names";
 import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { type MetadataDisplayAdapter, useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { NO_VALUE } from "@/i18n/name-translations";
 import { createHttpRecordService } from "@/lib/api/client/http-record-service";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
@@ -75,10 +79,35 @@ const rowsText = (field: string, rows: readonly SubformRowChange[], t: Translate
       .join(", "),
   });
 
+/** A change with the names of its field and of its list values in the language. */
+function namedChange(
+  change: HistoryChange,
+  module: string,
+  display: MetadataDisplayAdapter,
+): HistoryChange {
+  const { apiName, label, dataType } = change;
+  const named = { ...change, label: display.getFieldLabel(module, { apiName, label }) };
+  const text = (stored: unknown, shown: string | null) =>
+    typeof stored === "string" && shown
+      ? display.getPicklistOptionLabel(module, apiName, {
+          storedValue: stored,
+          displayValue: shown,
+        })
+      : shown;
+  return dataType === "picklist"
+    ? {
+        ...named,
+        oldDisplay: text(change.old, change.oldDisplay),
+        newDisplay: text(change.new, change.newDisplay),
+      }
+    : named;
+}
+
 export function historyEventToTimeline(
   event: RecordHistoryEvent,
   format: FormatOptions,
   t: Translate = englishTranslate,
+  display?: MetadataDisplayAdapter,
 ): TimelineEvent {
   const module = event.subject.module;
   const label =
@@ -93,7 +122,9 @@ export function historyEventToTimeline(
   const sideFormat = (side: "old" | "new") =>
     currency ? recordFormat(format, { [CURRENCY_FIELD]: String(currency[side] ?? "") }) : format;
   // The list of moves has its own table; its latest entry repeats the start, reason and note.
-  const shown = event.changes.filter(({ apiName }) => apiName !== "Reschedule_History");
+  const shown = event.changes
+    .filter(({ apiName }) => apiName !== "Reschedule_History")
+    .map((change) => (display ? namedChange(change, module, display) : change));
   const changeLines = shown.map((change) => ({
     key: change.apiName,
     text: change.rows
@@ -110,12 +141,20 @@ export function historyEventToTimeline(
       `recordUi.history.${detail("processKind") === "review" ? "review" : "approval"}.${detail("action")}` as MessageKey,
       { process: detail("process"), target: detail("target") },
     );
+  const stateName = (side: "from" | "to") => {
+    const displayValue = detail(`${side}Label`);
+    const storedValue = detail(side) || NO_VALUE;
+    return (
+      display?.getPicklistOptionLabel(module, detail("field"), { storedValue, displayValue }) ??
+      displayValue
+    );
+  };
   const blueprintTitle = () =>
     t(`recordUi.history.blueprint.${detail("action")}` as MessageKey, {
       blueprint: detail("blueprint"),
       transition: detail("transition"),
-      from: detail("fromLabel"),
-      to: detail("toLabel"),
+      from: stateName("from"),
+      to: stateName("to"),
     });
   const named = (plain: MessageKey, withName: MessageKey) =>
     name ? t(withName, { label, name }) : t(plain, { label });
@@ -149,7 +188,7 @@ export function historyEventToTimeline(
     at: event.occurredAt,
     kind: event.kind,
     title: titles[event.kind],
-    actorName: event.actor.name,
+    actorName: actorName(event.actor, t),
     actorId: event.actor.id,
     moduleId: Object.keys(MODULE_NAMES).find((key) => MODULE_NAMES[key] === event.subject.module),
     body:
@@ -173,6 +212,7 @@ export function RecordTimelineHistory({
   ...props
 }: Omit<TimelineHistoryProps, "events"> & { module: string; recordId: string }) {
   const t = useUiTranslations();
+  const display = useMetadataDisplayAdapter();
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   const http = useMemo(() => createHttpRecordService({ orgSlug }), [orgSlug]);
@@ -213,7 +253,9 @@ export function RecordTimelineHistory({
     <TimelineHistory
       {...props}
       events={
-        emptySource ? [] : server.map((event) => historyEventToTimeline(event, props.format, t))
+        emptySource
+          ? []
+          : server.map((event) => historyEventToTimeline(event, props.format, t, display))
       }
       serverFiltered
       onApply={apply}

@@ -76,7 +76,9 @@
       "searchPlaceholder": "Search",
       "stageMenu": "Choose lead status",
       "terminalMenu": "Choose rejected lead status",
-      "updateFailed": "Unable to update lead status."
+      "updateFailed": "Unable to update lead status.",
+      "junk": "Junk",
+      "notQualified": "Not Qualified"
     }
   },
   "list": {

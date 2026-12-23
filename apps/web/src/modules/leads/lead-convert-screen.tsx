@@ -517,15 +517,15 @@ export function LeadConvertScreen({ orgSlug, recordId }: { orgSlug: string; reco
             title={t("records.dialogs.selectUser")}
             searchLabel={t("records.list.searchUsers")}
             searchPlaceholder={t("records.list.searchUsers")}
-            selectedUserLabel="Selected User:"
-            selectColumnLabel="Select"
-            columnUserName="User Name"
-            columnAvatarLabel="Avatar"
-            columnRole="Role"
-            columnEmail="Email"
-            columnProfile="Profile"
+            selectedUserLabel={t("work.selectUser.selected")}
+            selectColumnLabel={t("work.selectUser.select")}
+            columnUserName={t("work.selectUser.userName")}
+            columnAvatarLabel={t("work.selectUser.avatar")}
+            columnRole={t("work.selectUser.role")}
+            columnEmail={t("work.selectUser.email")}
+            columnProfile={t("work.selectUser.profile")}
             cancelLabel={t("common.actions.cancel")}
-            doneLabel="Done"
+            doneLabel={t("work.selectUser.done")}
             users={(users.data ?? []).map((user) => ({
               id: user.userId,
               name: user.name,

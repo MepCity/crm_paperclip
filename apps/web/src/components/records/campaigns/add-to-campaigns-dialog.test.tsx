@@ -6,6 +6,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { AddToCampaignsDialog } from "./add-to-campaigns-dialog";
 
+vi.mock("@/lib/api/client/value-text", () => ({
+  useValueText: () => (_field: string, value: unknown) => (typeof value === "string" ? value : ""),
+}));
+
 afterEach(cleanup);
 
 async function setup(module: "Leads" | "Contacts" = "Leads", single = false) {

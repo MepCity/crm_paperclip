@@ -1,8 +1,13 @@
+"use client";
+
+import { useUiTranslations } from "@/i18n/client-provider";
+
 /**
  * Synthetic SVG artwork representing the promotional visitor panel diagram.
- * Excluded from AST UI message extraction as it is purely decorative vector illustration.
+ * The words in it are texts of the interface like any other.
  */
 export function VisitorArtwork({ slide: _slide }: { slide: number }) {
+  const t = useUiTranslations();
   return (
     <svg
       width="520"
@@ -38,19 +43,19 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
       <circle cx="26" cy="13" r="3.5" fill="#f59e0b" />
       <circle cx="36" cy="13" r="3.5" fill="#10b981" />
       <text x="50" y="17" fill="#94a3b8" fontSize="10" fontFamily="sans-serif">
-        Visitor Tracking
+        {t("modules.visits.artwork.windowTitle")}
       </text>
 
       {/* Background CRM table */}
       <g>
         <text x="20" y="48" fill="#64748b" fontSize="9" fontWeight="bold" fontFamily="sans-serif">
-          Lead Name
+          {t("modules.visits.artwork.leadName")}
         </text>
         <text x="110" y="48" fill="#64748b" fontSize="9" fontWeight="bold" fontFamily="sans-serif">
-          Company
+          {t("modules.visits.artwork.company")}
         </text>
         <text x="195" y="48" fill="#64748b" fontSize="9" fontWeight="bold" fontFamily="sans-serif">
-          Status
+          {t("modules.visits.artwork.status")}
         </text>
         <line x1="15" y1="54" x2="265" y2="54" stroke="#e2e8f0" strokeWidth="1" />
 
@@ -71,7 +76,7 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
           fontWeight="bold"
           fontFamily="sans-serif"
         >
-          Contacted
+          {t("modules.visits.artwork.contacted")}
         </text>
 
         {/* Row 2 */}
@@ -83,7 +88,7 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
         </text>
         <rect x="195" y="89" width="30" height="12" rx="2" fill="#f1f5f9" />
         <text x="200" y="98" fill="#475569" fontSize="7.5" fontFamily="sans-serif">
-          New
+          {t("modules.visits.artwork.new")}
         </text>
 
         {/* Row 3 */}
@@ -95,7 +100,7 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
         </text>
         <rect x="195" y="113" width="42" height="12" rx="2" fill="#f1f5f9" />
         <text x="200" y="122" fill="#475569" fontSize="7.5" fontFamily="sans-serif">
-          Qualified
+          {t("modules.visits.artwork.qualified")}
         </text>
 
         {/* Row 4 */}
@@ -114,7 +119,7 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
           fontWeight="bold"
           fontFamily="sans-serif"
         >
-          Contacted
+          {t("modules.visits.artwork.contacted")}
         </text>
       </g>
 
@@ -132,18 +137,18 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
         />
         {/* Card header */}
         <text x="52" y="162" fill="#0f172a" fontSize="9" fontWeight="bold" fontFamily="sans-serif">
-          Visit Detail
+          {t("modules.visits.artwork.visitDetail")}
         </text>
         <line x1="40" y1="168" x2="240" y2="168" stroke="#f1f5f9" strokeWidth="1" />
         {/* Detail rows */}
         <text x="52" y="180" fill="#64748b" fontSize="7.5" fontFamily="sans-serif">
-          IP Address:
+          {t("modules.visits.artwork.ipAddress")}
         </text>
         <text x="115" y="180" fill="#0f172a" fontSize="7.5" fontFamily="sans-serif">
           192.0.2.1
         </text>
         <text x="52" y="193" fill="#64748b" fontSize="7.5" fontFamily="sans-serif">
-          Current Page:
+          {t("modules.visits.artwork.currentPage")}
         </text>
         <text
           x="115"
@@ -156,13 +161,13 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
           /pricing
         </text>
         <text x="52" y="206" fill="#64748b" fontSize="7.5" fontFamily="sans-serif">
-          Time Spent:
+          {t("modules.visits.artwork.timeSpent")}
         </text>
         <text x="115" y="206" fill="#0f172a" fontSize="7.5" fontFamily="sans-serif">
           3m 42s
         </text>
         <text x="52" y="219" fill="#64748b" fontSize="7.5" fontFamily="sans-serif">
-          Referrer:
+          {t("modules.visits.artwork.referrer")}
         </text>
         <text
           x="115"
@@ -175,7 +180,7 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
           google.com
         </text>
         <text x="52" y="232" fill="#64748b" fontSize="7.5" fontFamily="sans-serif">
-          Lead Score:
+          {t("modules.visits.artwork.leadScore")}
         </text>
         <rect x="115" y="225" width="28" height="10" rx="2" fill="#dcfce7" />
         <text x="121" y="233" fill="#15803d" fontSize="7" fontWeight="bold" fontFamily="sans-serif">
@@ -197,7 +202,7 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
           strokeWidth="1"
         />
         <text x="297" y="56" fill="#0f172a" fontSize="9" fontWeight="bold" fontFamily="sans-serif">
-          Visitor Activity
+          {t("modules.visits.artwork.activity")}
         </text>
         <line x1="285" y1="62" x2="500" y2="62" stroke="#f1f5f9" strokeWidth="1" />
         {/* Bars */}
@@ -232,20 +237,20 @@ export function VisitorArtwork({ slide: _slide }: { slide: number }) {
           fontWeight="bold"
           fontFamily="sans-serif"
         >
-          Live Chat with Patricia
+          {t("modules.visits.artwork.liveChat")}
         </text>
         {/* Chat bubbles */}
         <rect x="295" y="180" width="130" height="16" rx="4" fill="#f1f5f9" />
         <text x="301" y="191" fill="#334155" fontSize="7.5" fontFamily="sans-serif">
-          Hi! Can I help you with pricing?
+          {t("modules.visits.artwork.question")}
         </text>
         <rect x="350" y="202" width="140" height="16" rx="4" fill="#0284c7" />
         <text x="356" y="213" fill="#ffffff" fontSize="7.5" fontFamily="sans-serif">
-          Yes, I need an Enterprise quote.
+          {t("modules.visits.artwork.answer")}
         </text>
         <line x1="285" y1="226" x2="500" y2="226" stroke="#f1f5f9" strokeWidth="1" />
         <text x="295" y="238" fill="#94a3b8" fontSize="7.5" fontFamily="sans-serif">
-          Type a message...
+          {t("modules.visits.artwork.typeMessage")}
         </text>
       </g>
     </svg>

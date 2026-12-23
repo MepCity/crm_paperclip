@@ -115,9 +115,14 @@ export function moduleSingularLabel(module: string): string {
   return module.replace(/_/g, " ").replace(/ies$/, "y").replace(/s$/, "");
 }
 
-export function picklistChoices(options: readonly PicklistOption[], value: string | null) {
+export function picklistChoices(
+  options: readonly PicklistOption[],
+  value: string | null,
+  /** What "no value" is called. */
+  none: string,
+) {
   const choices: { value: string | null; label: string; color?: string }[] = [
-    { value: null, label: "-None-" },
+    { value: null, label: none },
     ...options
       .filter((option) => option.storedValue !== "-None-")
       .map((option) => ({
@@ -214,6 +219,7 @@ export function FieldInput({
   laterModule,
 }: FieldInputProps) {
   const t = useUiTranslations();
+  const noValue = t("records.form.multiselectNone");
   const adapter = useMetadataDisplayAdapter();
   const controlId = id ?? field.apiName;
   const common = {
@@ -440,7 +446,7 @@ export function FieldInput({
               appearance={field.radio.style === "group" ? "buttons" : "radio"}
               // An empty text stands for no choice: a radio group has no null option.
               value={text}
-              options={picklistChoices(options ?? field.picklist ?? [], text || null).map(
+              options={picklistChoices(options ?? field.picklist ?? [], text || null, noValue).map(
                 (choice) => ({ ...choice, value: choice.value ?? "" }),
               )}
               isRequired={field.required}
@@ -459,7 +465,7 @@ export function FieldInput({
           label={field.label}
           value={text || null}
           onChange={onChange}
-          options={picklistChoices(options ?? field.picklist ?? [], text || null)}
+          options={picklistChoices(options ?? field.picklist ?? [], text || null, noValue)}
           searchable={searchable}
           searchLabel={searchLabel}
           disabled={common.isDisabled}

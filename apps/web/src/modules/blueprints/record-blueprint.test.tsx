@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { startKiosk } from "@/modules/kiosks/run-api";
 import { taskField } from "@/modules/tasks/test-metadata";
 import { render } from "@/test/render";
@@ -199,6 +200,7 @@ it("filters the waiting records and tells when one has moved on", async () => {
     owner: "u1",
     blueprintId: "b1",
     blueprint: "Task process",
+    field: "Status",
     state: { value: state, label: state },
     since: "2026-12-01T09:00:00.000Z",
     transitions: [{ id: "t1", name: "Start", color: "blue" as const }],
@@ -228,6 +230,28 @@ it("filters the waiting records and tells when one has moved on", async () => {
   vi.mocked(api.sendTransition).mockResolvedValue(null);
   await user.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(moved).toHaveBeenCalledOnce());
+});
+
+it("names the state in the language and leaves typed names alone", () => {
+  const show = (state: BlueprintStatus["state"]) => {
+    cleanup();
+    wrap(
+      <LanguageProvider language="tr">
+        <BlueprintStrip
+          orgSlug="org"
+          module="Tasks"
+          recordId="r1"
+          status={status({ state })}
+          onMoved={moved}
+        />
+      </LanguageProvider>,
+    );
+    return screen.getByTestId("blueprint-strip").textContent;
+  };
+  expect(show({ value: "", label: "-None-" })).toContain("-Yok-");
+  expect(show({ value: "Not Started", label: "Not Started" })).toContain("Başlamadı");
+  expect(show({ value: "Not Started", label: "Waiting" })).toContain("Waiting");
+  expect(show({ value: "", label: "-None-" })).toContain("Task process");
 });
 
 it("asks for a kiosk and goes on once it was finished", async () => {

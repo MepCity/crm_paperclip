@@ -210,7 +210,7 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
                           variant="icon"
                           size="compact"
                           className="size-8 rounded-full! bg-primary! text-primary-text!"
-                          aria-label={`Email ${name}`}
+                          aria-label={t("shell.emailTo", { name })}
                           laterModule="M10"
                         >
                           <Icons.envelope className="size-5" aria-hidden />
@@ -219,7 +219,7 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
                           variant="icon"
                           size="compact"
                           className="size-8 rounded-full! border border-primary text-primary!"
-                          aria-label={`Call ${name}`}
+                          aria-label={t("shell.callTo", { name })}
                           laterModule="M5"
                         >
                           <Icons.phone className="size-5" aria-hidden />

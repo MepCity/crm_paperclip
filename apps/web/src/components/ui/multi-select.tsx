@@ -94,12 +94,22 @@ export function MultiSelect({
               )}
             </Select>
             <div className="filter-user-search">
-              <TextField label={`Search ${label}`} hideLabel value={query} onChange={setQuery} />
+              <TextField
+                label={t("common.searchIn", { label })}
+                hideLabel
+                value={query}
+                onChange={setQuery}
+              />
             </div>
           </div>
         ) : (
           <div className="filter-choice-search">
-            <TextField label={`Search ${label}`} hideLabel value={query} onChange={setQuery} />
+            <TextField
+              label={t("common.searchIn", { label })}
+              hideLabel
+              value={query}
+              onChange={setQuery}
+            />
           </div>
         )}
         {statusMessage && (
@@ -143,7 +153,7 @@ export function MultiSelect({
                     {option.label}
                     {variant === "users" && (
                       <span className="block text-xs text-text-muted">
-                        {option.currentUser ? "Logged in User" : option.detail}
+                        {option.currentUser ? t("common.signedInUser") : option.detail}
                       </span>
                     )}
                   </span>

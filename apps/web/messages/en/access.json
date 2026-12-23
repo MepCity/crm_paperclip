@@ -453,5 +453,11 @@
     "from": "From",
     "to": "To",
     "browserOn": "{browser} on {system}"
+  },
+  "builtInNames": {
+    "Administrator": "Administrator",
+    "Standard": "Standard",
+    "CEO": "CEO",
+    "Manager": "Manager"
   }
 }

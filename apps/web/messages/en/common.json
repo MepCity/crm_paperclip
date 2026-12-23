@@ -111,5 +111,9 @@
   "choices": "{label} choices",
   "fieldValue": "{field} value",
   "none": "None",
-  "laterModuleReason": "Not available in this CRM yet."
+  "laterModuleReason": "Not available in this CRM yet.",
+  "optionsOf": "{label} options",
+  "calendarOf": "{label} calendar",
+  "searchIn": "Search {label}",
+  "signedInUser": "Logged in User"
 }

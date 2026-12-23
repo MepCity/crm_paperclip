@@ -3,6 +3,7 @@
 import type { Kiosk, KioskPlace } from "@crm/core/kiosks/model";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { controlClass, Labeled } from "@/modules/automation-rules/controls";
 import { placeKiosk, removeKioskPlace } from "./actions";
@@ -78,7 +79,7 @@ export function PlacesPanel({
                     )
                   }
                 />
-                {name}
+                {accessName(name, t)}
               </label>
             ))}
           </fieldset>

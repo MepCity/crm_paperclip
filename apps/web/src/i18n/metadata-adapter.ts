@@ -1,6 +1,7 @@
 import type { FieldDefinition, ModuleMetadata, PicklistOption } from "@crm/core/records";
 import type { NameTranslations } from "@crm/core/translations/model";
 import { useMemo } from "react";
+import { accessName } from "./access-names";
 import { english, type MessageKey, type MessageValues } from "./catalogs";
 import {
   useModuleNames,
@@ -183,7 +184,10 @@ export function createMetadataDisplayAdapter(
   }
 
   function getLayoutLabel(moduleApiName: string, layoutName: string): string {
-    return translatedTitle(translations, "layouts", moduleApiName, layoutName) ?? layoutName;
+    return (
+      translatedTitle(translations, "layouts", moduleApiName, layoutName) ??
+      accessName(layoutName, t)
+    );
   }
 
   function getLayoutSectionLabel(moduleApiName: string, sectionTitle: string): string {
