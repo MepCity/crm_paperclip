@@ -166,3 +166,7 @@ Verified on the team machine: embedded PostgreSQL 18.4 initialises a cluster in 
 | File storage for attachments | Phase 2 |
 | Email delivery provider (may cost money; needs board approval) | Phase 6 |
 | Deployment topology for the internal instance | Before first use outside localhost |
+
+> Note, 2026-12-23: several of these are decided by now: record storage, row-level security and the
+> runtime role in ADR 0012 and ADR 0020, roles, profiles and sharing in ADR 0017, the job queue and
+> worker in ADR 0010.

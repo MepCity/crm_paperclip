@@ -501,5 +501,9 @@
     "Standard": "Standart",
     "CEO": "CEO",
     "Manager": "Müdür"
+  },
+  "systemActors": {
+    "recurrence": "Yinelenen etkinlik",
+    "threshold": "Atama eşiği"
   }
 }

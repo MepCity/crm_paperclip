@@ -17,6 +17,7 @@ import {
 } from "../scoring";
 import type { FixtureModuleStore } from "./hooks";
 import { matches } from "./query";
+import { changedKeys, indexedRows, VersionedMap } from "./versioned-map";
 
 /** Server-only field: the points of each rule for this record, by rule id. */
 export const SCORES_KEY = "$scores";
@@ -130,10 +131,18 @@ export function signalCounts(
     known[signal] = (known[signal] ?? 0) + 1;
     counts.set(id, known);
   };
-  for (const module of SIGNAL_MODULES)
-    for (const record of modules.get(module)?.records.values() ?? [])
-      for (const id of peopleOf(module, record, people))
+  for (const module of SIGNAL_MODULES) {
+    const records = modules.get(module)?.records;
+    const about = (record: RecordData) => peopleOf(module, record, people);
+    // Within an import the few people of one row are looked up instead of every signal.
+    const rows =
+      only && records instanceof VersionedMap
+        ? new Set([...only].flatMap((id) => indexedRows(records, `people ${people}`, about, id)))
+        : (records?.values() ?? []);
+    for (const record of rows)
+      for (const id of about(record))
         for (const signal of signalsOf(module, record)) count(id, signal);
+  }
   const persons = modules.get(people)?.records;
   for (const id of only ?? persons?.keys() ?? []) {
     const record = persons?.get(id);
@@ -249,13 +258,18 @@ export function settleScores(input: {
       const old = before.get(name)?.records;
       const next = after.get(name)?.records;
       if (old === next) return;
-      for (const [id, record] of next ?? []) {
+      const changed = changedKeys(old, next);
+      for (const id of changed ?? next?.keys() ?? []) {
+        const record = next?.get(id);
         const previous = old?.get(id);
-        if (previous === record || (previous && sameValue(previous, record))) continue;
+        if (!record || previous === record || (previous && sameValue(previous, record))) continue;
         found(record);
         if (previous) found(previous);
       }
-      for (const [id, record] of old ?? []) if (!next?.has(id)) found(record);
+      for (const id of changed ?? old?.keys() ?? []) {
+        const record = next?.has(id) ? undefined : old?.get(id);
+        if (record) found(record);
+      }
     };
     compare(module, (record) => touched.add(record.id));
     if (signals)

@@ -254,5 +254,7 @@
     "approvers": "To be decided by: {names}",
     "noApprovers": "No approver has been found yet; an administrator has to decide.",
     "locked": "Only the approvers and administrators can change it until the decision."
-  }
+  },
+  "noApproverStep": "No approver could be found for step {step}.",
+  "approverFailed": "The approvers could not be determined."
 }

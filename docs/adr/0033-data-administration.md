@@ -106,5 +106,7 @@ Their history and the export files (ADR 0005 §3, ADR 0020) are copies next to t
 
 - "Last used" of a workflow rule is its last run; of a view or report the last time anybody opened it.
   Both begin with the day the application started to store them.
-- A backup cannot be restored by the application. The CSVs can be imported module by module.
+- A backup cannot be restored by the application, and the page says so. The CSVs can be imported
+  module by module. Recovery after a failure is the operator's job, with the commands of
+  [Backup and restore](../ops/backup-and-restore.md): those hold the whole installation.
 - An archive of another format, or a second place for it, needs a new `BackupPart` kind and nothing else.

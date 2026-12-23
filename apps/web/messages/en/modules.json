@@ -270,6 +270,7 @@
     "openDay": "Open day {day}",
     "moreEventsOnDay": "{count} more events on {day}",
     "createEventOnDay": "Create event {day}",
+    "weekEvents": "Events of the week",
     "allDayOn": "All day {day}",
     "overdueEvents": "Overdue Events",
     "options": "Options",

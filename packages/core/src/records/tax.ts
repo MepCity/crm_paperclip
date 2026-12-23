@@ -26,9 +26,13 @@ export const MAX_TAXES = 50;
 const MAX_NAME = 100;
 const MAX_DECIMALS = 3;
 
-/** Display form used in pickers and popups: `Name - P %`. */
+/**
+ * Display form used in pickers, popups and files: `Name - P %`. As in the reference a whole rate
+ * keeps one decimal (`Vat - 0.0 %`), so a file from there names the same option.
+ */
 export function taxLabel(tax: TaxDefinition): string {
-  return `${tax.name} - ${tax.percentage} %`;
+  const { name, percentage } = tax;
+  return `${name} - ${Number.isInteger(percentage) ? percentage.toFixed(1) : percentage} %`;
 }
 
 export function findTax(

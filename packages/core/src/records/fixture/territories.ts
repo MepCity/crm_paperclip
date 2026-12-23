@@ -21,6 +21,7 @@ import type { FixtureModuleStore } from "./hooks";
 import { matches } from "./query";
 import type { FixtureModuleBundle } from "./registry";
 import { rowsByParent } from "./rollups";
+import { changedKeys } from "./versioned-map";
 
 /** Server-only field: which territories were given by hand, and which rules gave the others. */
 export const TERRITORY_KEY = "$territories";
@@ -345,9 +346,12 @@ export function territoryEngine(
       if (old !== current) {
         const own = ruled(module);
         const read = [...FOLLOWED, TERRITORY_KEY, ...(own ? readBy(own) : [])];
-        for (const [id, record] of current) {
+        const changed = changedKeys(old, current);
+        for (const id of changed ?? current.keys()) {
+          const record = current.get(id);
           const was = old?.get(id);
           if (
+            record &&
             was !== record &&
             (!was ||
               read.some(
@@ -356,8 +360,9 @@ export function territoryEngine(
           )
             targets.add(id);
         }
-        for (const [id, record] of old ?? [])
-          if (!current.has(id) && idsIn(record.fields[TERRITORY_FIELD]).length) moved(module, id);
+        for (const id of changed ?? old?.keys() ?? [])
+          if (!current.has(id) && idsIn(old?.get(id)?.fields[TERRITORY_FIELD]).length)
+            moved(module, id);
       }
       for (const id of targets) {
         const record = state.modules.get(module)?.records.get(id);

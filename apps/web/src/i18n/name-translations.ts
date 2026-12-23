@@ -61,7 +61,9 @@ const NO_VALUE_TEXT = turkish.records.form.multiselectNone;
 /** Taxes read "Name - rate %"; the rate is the organization's, the first two names are not. */
 const TAX_FIELD = /^(Header_)?Tax$/;
 const TAX_RATE = / - ([\d.]+) %$/;
-const withRate = (text: string, rate: string) => text.replace("0", rate);
+/** The shipped wordings are written for a rate of 0; Turkish does without the empty decimal. */
+const withRate = (text: string, rate: string) =>
+  text.includes("0.0") ? text.replace("0.0", rate) : text.replace("0", rate.replace(/\.0$/, ""));
 
 const COUNTRY_FIELD = /^((Billing|Shipping|Mailing|Other)_)?Country$/;
 /** The wording the product has for the options of a field; the address fields share the countries. */

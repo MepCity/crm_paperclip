@@ -11,6 +11,7 @@ import {
 } from "../thresholds";
 import type { FixtureModuleStore } from "./hooks";
 import { matches } from "./query";
+import { changedKeys } from "./versioned-map";
 
 /** Server-only field: a record that waits with the default assignee because of a threshold. */
 export const OVERFLOW_KEY = "$overflow";
@@ -234,9 +235,10 @@ export function settleAssignments(input: {
     if (!next || old === next) continue;
     let fields: Fields | undefined;
     const settled: RecordData[] = [];
-    for (const [id, record] of next) {
+    for (const id of changedKeys(old, next) ?? next.keys()) {
+      const record = next.get(id);
       const previous = old?.get(id);
-      if (previous === record) continue;
+      if (!record || previous === record) continue;
       const overflow = overflowOf(record);
       if (overflow && overflow.holderId !== record.fields.Owner) {
         const { [OVERFLOW_KEY]: _done, ...rest } = record.fields;

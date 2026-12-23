@@ -237,7 +237,7 @@ describe("taxes of an organisation", () => {
       await service.getModule("Products"),
     ])
       expect(metadata.fields.find((field) => field.apiName === "Tax")?.picklist?.at(-1)).toEqual({
-        displayValue: "Extra - 25 %",
+        displayValue: "Extra - 25.0 %",
         storedValue: "Extra",
       });
     const { id, Product_Name } = await quote(service);
@@ -317,7 +317,7 @@ describe("taxes of an organisation", () => {
     const metadata = await service.getModule("Quotes");
     expect(
       metadata.fields.find((field) => field.apiName === "Header_Tax")?.picklist,
-    ).toContainEqual({ displayValue: "Vat - 0 %", storedValue: "Vat" });
+    ).toContainEqual({ displayValue: "Vat - 0.0 %", storedValue: "Vat" });
   });
 });
 

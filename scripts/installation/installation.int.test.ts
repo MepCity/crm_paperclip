@@ -1,0 +1,376 @@
+import { randomBytes } from "node:crypto";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { dropDatabase, withDatabase } from "@crm/db/testing";
+import pg from "pg";
+import { afterAll, beforeAll, expect, inject, it, vi } from "vitest";
+import {
+  LocalDiskBlobStore,
+  openContentBlob,
+  storeContentBlob,
+} from "../../packages/core/src/attachments";
+import { createConnection } from "../../packages/core/src/connections";
+import { loadSecretBoxFromEnv } from "../../packages/core/src/secrets/secret-box";
+import { createTestOrganization } from "../../packages/core/src/testing";
+import { backupInstallation } from "./backup";
+import "../../packages/db/src/vitest-global-setup";
+import { MANIFEST, type Roots } from "./format";
+import { restoreInstallation } from "./restore";
+
+const ODD = "İğne \"tırnak\" \\ ters\nsatır\r\t\u2028 {virgül,NULL} 'x' 😀";
+const env = {
+  APP_SECRET: "integration-test-secret-with-more-than-32-characters",
+  SECRET_BOX_KEYS: `old:${randomBytes(32).toString("base64")},new:${randomBytes(32).toString("base64")}`,
+  SECRET_BOX_ACTIVE_KEY_ID: "new",
+};
+type Org = Awaited<ReturnType<typeof createTestOrganization>>;
+
+const admin = inject("crmAdminUrl");
+const sourceUrl = () => process.env.DATABASE_URL ?? "";
+const databases: string[] = [];
+let folder: string;
+let source: Roots;
+let first: Org;
+let second: Org;
+let blobId: string;
+let backup: Awaited<ReturnType<typeof backupInstallation>>;
+
+const stream = (text: string) => new Blob([text]).stream();
+const EXPORTED = "00000000-0000-4000-8000-000000000001";
+const EXPORT_LOST = "00000000-0000-4000-8000-000000000002";
+
+/** A database name that does not exist yet and three folders beside it. */
+function emptyTarget() {
+  const name = `crm_restored_${randomBytes(4).toString("hex")}`;
+  databases.push(name);
+  return {
+    name,
+    url: withDatabase(admin, name),
+    roots: {
+      attachments: path.join(folder, name, "attachments"),
+      backups: path.join(folder, name, "backups"),
+      exports: path.join(folder, name, "exports"),
+    },
+  };
+}
+async function query(url: string, text: string, values: unknown[] = []) {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  return client.query(text, values).finally(() => client.end());
+}
+const databasesLike = async (pattern: string) =>
+  (await query(admin, "SELECT datname FROM pg_database WHERE datname LIKE $1", [pattern])).rows.map(
+    (row) => row.datname as string,
+  );
+const restore = (from: string, target: ReturnType<typeof emptyTarget>, more = {}) =>
+  restoreInstallation({ from, databaseUrl: target.url, roots: target.roots, env, ...more });
+
+beforeAll(async () => {
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+  folder = await mkdtemp(path.join(tmpdir(), "crm-installation-"));
+  source = {
+    attachments: path.join(folder, "source/attachments"),
+    backups: path.join(folder, "source/backups"),
+    exports: path.join(folder, "source/exports"),
+  };
+  first = await createTestOrganization();
+  second = await createTestOrganization();
+  await createConnection(first.ctx, {
+    name: "Kargo",
+    apiName: "Kargo",
+    description: ODD,
+    kind: "bearer",
+    hosts: ["api.example.test"],
+    secret: "sealed-value",
+  });
+  const blobs = new LocalDiskBlobStore(source.attachments);
+  blobId = await storeContentBlob(
+    first.ctx,
+    blobs,
+    { body: stream("document text"), fileName: "a.txt", maxBytes: 1000 },
+    async (tx, blob) => {
+      // The reference keeps the clean-up of the application away from it.
+      const { sql } = await import("@crm/db");
+      await tx.execute(sql`INSERT INTO record_files (organization_id, blob_id, name, created_by)
+        VALUES (${first.ctx.orgId}, ${blob.id}, 'a.txt', ${first.ctx.userId})`);
+      return blob.id;
+    },
+  );
+  const db = new pg.Client({ connectionString: sourceUrl() });
+  await db.connect();
+  try {
+    const org = first.ctx.orgId;
+    await db.query(
+      "INSERT INTO record_store_heads (organization_id, revision) VALUES ($1, 3), ($2, 1)",
+      [org, second.ctx.orgId],
+    );
+    const entry = `INSERT INTO record_store_entries
+      (organization_id, kind, module, entry_key, data, created_revision, created_ordinal)
+      VALUES ($1, 'record', $2, $3, $4, 1, $5)`;
+    await db.query(entry, [org, "Leads", "1", { id: "1", fields: { Last_Name: ODD } }, 0]);
+    await db.query(entry, [second.ctx.orgId, "Leads", "1", { id: "1", fields: {} }, 0]);
+    // A file whose bytes were lost before the backup.
+    const lost = { $type: "file", $state: "ready", $storage_key: "gone", $checksum: "00" };
+    await db.query(entry, [org, "Attachments", "2", { id: "2", fields: lost }, 1]);
+    const { rows } = await db.query(
+      "INSERT INTO chat_conversations (organization_id, kind, name, created_by) VALUES ($1, 'group', 'Ekip', $2) RETURNING id",
+      [org, first.ctx.userId],
+    );
+    await db.query(
+      "INSERT INTO chat_messages (organization_id, conversation_id, author_user_id, body, seq) VALUES ($1, $2, $3, $4, 1)",
+      [org, rows[0].id, first.ctx.userId, `merhaba ${ODD}`],
+    );
+    for (const { ctx } of [first, second]) {
+      await db.query(
+        "INSERT INTO compliance_settings (organization_id, enabled, updated_by) VALUES ($1, true, 'x')",
+        [ctx.orgId],
+      );
+      await db.query(
+        `INSERT INTO compliance_records (organization_id, module, record_id, basis, updated_by)
+          VALUES ($1, 'Leads', '1', 'consent', 'x')`,
+        [ctx.orgId],
+      );
+      await db.query(
+        "INSERT INTO compliance_erasures (organization_id, subject, records, erased_by) VALUES ($1, 'address:x', 1, 'x')",
+        [ctx.orgId],
+      );
+    }
+    const kpi = await db.query(
+      `INSERT INTO motivator_kpis (organization_id, name, module, time_field, recipient, points, updated_by)
+        VALUES ($1, 'Won', 'Deals', 'Closing_Date', 'Owner', '{"kind":"fixed","value":5}', 'x') RETURNING id`,
+      [org],
+    );
+    await db.query(
+      `INSERT INTO motivator_targets (organization_id, name, kpi_id, unit, badge, entries, next_from, updated_by)
+        VALUES ($1, 'May', $2, 'month', 'star', '[]', '2026-05-01', 'x')`,
+      [org, kpi.rows[0].id],
+    );
+  } finally {
+    await db.end();
+  }
+  await mkdir(path.join(source.backups, first.ctx.orgId, "done"), { recursive: true });
+  await writeFile(path.join(source.backups, first.ctx.orgId, "done/1.zip"), "archive");
+  await query(
+    sourceUrl(),
+    `INSERT INTO transfer_exports (organization_id, id, module, file_name, scope, request, columns,
+        created_by, created_at, finished_at, status, file)
+      SELECT $1, id, 'Leads', 'Leads.csv', '{"kind":"selected"}', '{}', '[]', $2, now(), now(),
+        'completed', 'stored' FROM unnest($3::uuid[]) AS id`,
+    [first.ctx.orgId, first.ctx.userId, [EXPORTED, EXPORT_LOST]],
+  );
+  await mkdir(path.join(source.exports, first.ctx.orgId), { recursive: true });
+  await writeFile(path.join(source.exports, first.ctx.orgId, `${EXPORTED}.csv.gz`), "export");
+  await writeFile(path.join(source.exports, first.ctx.orgId, ".next.part"), "half");
+  // Both are unfinished work of the running application.
+  await mkdir(path.join(source.backups, first.ctx.orgId, "next.lease"), { recursive: true });
+  await writeFile(path.join(source.backups, first.ctx.orgId, "next.lease/1.zip"), "half");
+  await mkdir(path.join(source.attachments, ".staging", first.ctx.orgId), { recursive: true });
+  await writeFile(path.join(source.attachments, ".staging", first.ctx.orgId, "x"), "half");
+
+  backup = await backupInstallation({
+    to: path.join(folder, "backups-of-the-test"),
+    databaseUrl: sourceUrl(),
+    roots: source,
+    env,
+    duringSnapshot: async () => {
+      // The application goes on: none of this belongs to the frozen moment.
+      await query(sourceUrl(), "UPDATE organizations SET name = 'later' WHERE id = $1", [
+        second.ctx.orgId,
+      ]);
+      await query(sourceUrl(), "INSERT INTO users (name, email) VALUES ('later', 'later@x.test')");
+      await query(sourceUrl(), "DELETE FROM record_files");
+      await query(sourceUrl(), "DELETE FROM content_blobs");
+      await blobs.delete({ orgId: org(), attachmentId: blobId });
+    },
+  });
+}, 120_000);
+const org = () => first.ctx.orgId;
+
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  for (const name of [...databases, ...(await databasesLike("crm_before_restore_%"))])
+    await dropDatabase(admin, name);
+  if (folder) await rm(folder, { recursive: true, force: true });
+});
+
+it("writes a private backup without any secret and names the files that were lost", async () => {
+  expect((await stat(backup.folder)).mode & 0o777).toBe(0o700);
+  for (const entry of await readdir(backup.folder, { withFileTypes: true, recursive: true })) {
+    const { mode } = await stat(path.join(entry.parentPath, entry.name));
+    expect(mode & 0o777).toBe(entry.isDirectory() ? 0o700 : 0o600);
+  }
+  const manifest = await readFile(path.join(backup.folder, MANIFEST), "utf8");
+  for (const value of [
+    env.APP_SECRET,
+    ...env.SECRET_BOX_KEYS.split(/[:,]/).filter((v) => v.length > 9),
+  ])
+    expect(manifest).not.toContain(value);
+  expect(manifest).not.toContain(folder);
+  expect(backup.manifest.fileProblems).toEqual([
+    { root: "attachments", path: `${org()}/gone`, problem: "missing" },
+    { root: "exports", path: `${org()}/${EXPORT_LOST}.csv.gz`, problem: "missing" },
+  ]);
+  expect(backup.manifest.files.exports?.map((file) => file.path)).toEqual([
+    `${org()}/${EXPORTED}.csv.gz`,
+  ]);
+  expect(backup.manifest.files.attachments?.map((file) => file.path)).toEqual([
+    `${org()}/${blobId}`,
+  ]);
+  expect(backup.manifest.files.backups?.map((file) => file.path)).toEqual([`${org()}/done/1.zip`]);
+});
+
+it("restores the frozen moment into an empty installation", async () => {
+  const target = emptyTarget();
+  const { setAside } = await restore(backup.folder, target);
+  expect(setAside).toEqual([]);
+
+  const name = (
+    await query(target.url, "SELECT name FROM organizations WHERE id = $1", [second.ctx.orgId])
+  ).rows[0].name;
+  expect(name).not.toBe("later");
+  expect((await query(target.url, "SELECT 1 FROM users WHERE name = 'later'")).rowCount).toBe(0);
+  const lead = await query(
+    target.url,
+    "SELECT data FROM record_store_entries WHERE organization_id = $1 AND module = 'Leads'",
+    [org()],
+  );
+  expect(lead.rows[0].data.fields.Last_Name).toBe(ODD);
+  // Computed columns are computed again, and the next number is a new one.
+  expect(
+    (
+      await query(
+        target.url,
+        "SELECT 1 FROM chat_messages WHERE search @@ to_tsquery('simple', 'merhaba')",
+      )
+    ).rowCount,
+  ).toBe(1);
+  const next = await query(
+    target.url,
+    "SELECT nextval('chat_change_seq') > (SELECT max(changed_seq) FROM chat_messages) AS free",
+  );
+  expect(next.rows[0].free).toBe(true);
+
+  // Row level security works in the restored database, not only on paper.
+  const app = new pg.Client({ connectionString: target.url });
+  await app.connect();
+  try {
+    await app.query("SET ROLE crm_app");
+    const rows = async () =>
+      (await app.query("SELECT DISTINCT organization_id AS id FROM record_store_entries")).rows;
+    expect(await rows()).toEqual([]);
+    await app.query("SELECT set_config('app.org_id', $1, false)", [second.ctx.orgId]);
+    expect(await rows()).toEqual([{ id: second.ctx.orgId }]);
+    await expect(app.query("SELECT * FROM accounts")).rejects.toThrow("permission denied");
+    // A function that runs with the rights of its owner erases in one organization only.
+    await app.query("SELECT compliance_forget('{Leads}', '{1}', '')");
+  } finally {
+    await app.end();
+  }
+
+  expect(
+    (await query(target.url, "SELECT organization_id AS id FROM compliance_records")).rows,
+  ).toEqual([{ id: org() }]);
+  await query(target.url, "DELETE FROM motivator_kpis");
+  expect((await query(target.url, "SELECT 1 FROM motivator_targets")).rowCount).toBe(0);
+
+  // The bytes and the sealed secret open through the application's own code.
+  const body = await openContentBlob(
+    first.ctx,
+    new LocalDiskBlobStore(target.roots.attachments),
+    blobId,
+  );
+  expect(await new Response(body).text()).toBe("document text");
+  const { id, secret } = (await query(target.url, "SELECT id, secret FROM connections")).rows[0];
+  expect(
+    loadSecretBoxFromEnv(env).open(secret, { organizationId: org(), purpose: `connection:${id}` }),
+  ).toBe("sealed-value");
+
+  // A backup of a restored installation has the same content.
+  const untouched = emptyTarget();
+  await restore(backup.folder, untouched);
+  const again = await backupInstallation({
+    to: path.join(folder, "again"),
+    databaseUrl: untouched.url,
+    roots: untouched.roots,
+    env,
+  });
+  const content = (tables: typeof backup.manifest.tables) =>
+    tables.map((t) => [t.name, t.rows, t.digest]);
+  expect(content(again.manifest.tables)).toEqual(content(backup.manifest.tables));
+  expect(again.manifest.files).toEqual(backup.manifest.files);
+}, 120_000);
+
+it("refuses a target with data, and sets it aside when told", async () => {
+  const target = emptyTarget();
+  await restore(backup.folder, target);
+  await query(target.url, "UPDATE organizations SET name = 'mine'");
+  await expect(restore(backup.folder, target)).rejects.toThrow("The target is not empty");
+  expect((await query(target.url, "SELECT DISTINCT name FROM organizations")).rows).toEqual([
+    { name: "mine" },
+  ]);
+
+  const client = new pg.Client({ connectionString: target.url });
+  await client.connect();
+  await expect(restore(backup.folder, target, { replace: true })).rejects.toThrow("in use");
+  await client.end();
+
+  const { setAside } = await restore(backup.folder, target, { replace: true });
+  const former = setAside.find((name) => name.startsWith("database "))?.slice("database ".length);
+  expect(
+    (await query(withDatabase(admin, former ?? ""), "SELECT DISTINCT name FROM organizations"))
+      .rows,
+  ).toEqual([{ name: "mine" }]);
+  expect(
+    (await query(target.url, "SELECT 1 FROM organizations WHERE name = 'mine'")).rowCount,
+  ).toBe(0);
+  const aside = setAside.find((name) => name.includes("attachments")) ?? "";
+  expect(await readFile(path.join(aside, org(), blobId), "utf8")).toBe("document text");
+  expect(await readFile(path.join(target.roots.attachments, org(), blobId), "utf8")).toBe(
+    "document text",
+  );
+}, 120_000);
+
+it("refuses a damaged or unfinished backup and other keys, and leaves nothing behind", async () => {
+  const table = backup.manifest.tables.find(({ name }) => name === "record_store_entries");
+  const rows = table?.file.path ?? "";
+  const file = `files/attachments/${org()}/${blobId}`;
+  const damage: [string, (copy: string) => Promise<unknown>][] = [
+    [
+      `${rows} has the wrong checksum`,
+      async (copy) => {
+        const bytes = await readFile(path.join(copy, rows));
+        bytes[bytes.length >> 1] = (bytes[bytes.length >> 1] ?? 0) ^ 1;
+        await writeFile(path.join(copy, rows), bytes);
+      },
+    ],
+    [`${file} has the wrong size`, (copy) => writeFile(path.join(copy, file), "document")],
+    [`${file} is missing`, (copy) => rm(path.join(copy, file))],
+    [
+      "was changed after the backup was made",
+      async (copy) => {
+        const text = await readFile(path.join(copy, MANIFEST), "utf8");
+        await writeFile(path.join(copy, MANIFEST), text.replace('"rows": 1', '"rows": 2'));
+      },
+    ],
+    ["holds no finished backup", (copy) => rm(path.join(copy, "manifest.sha256"))],
+  ];
+  const target = emptyTarget();
+  for (const [message, spoil] of damage) {
+    const copy = path.join(folder, "damaged");
+    await cp(backup.folder, copy, { recursive: true });
+    await spoil(copy);
+    await expect(restore(copy, target), message).rejects.toThrow(message);
+    await rm(copy, { recursive: true });
+  }
+  const other = { ...env, SECRET_BOX_KEYS: `new:${randomBytes(32).toString("base64")}` };
+  await expect(restore(backup.folder, target, { env: other })).rejects.toThrow(
+    "SECRET_BOX_KEYS (old), SECRET_BOX_KEYS (new)",
+  );
+  expect(await databasesLike(target.name)).toEqual([]);
+  expect(await databasesLike("crm_restoring_%")).toEqual([]);
+  await expect(stat(target.roots.attachments)).rejects.toThrow("ENOENT");
+
+  const { lostKeys } = await restore(backup.folder, target, { env: other, withoutKeys: true });
+  expect(lostKeys).toHaveLength(2);
+}, 120_000);

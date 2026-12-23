@@ -359,6 +359,9 @@ page titles follow the interface language. No customer values are included in fi
   separate export profiles await the permissions module.
 - Retention: seven days, including undo eligibility, in durable storage (amended below).
 
+> Note, 2026-12-23: the permissions module exists (ADR 0017); exporting is a right of a profile,
+> given per module.
+
 ## Consequences and acceptance work after approval
 
 The recommendation keeps record behavior behind the existing port while separating

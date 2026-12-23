@@ -27,9 +27,10 @@ export function createDiskExportFiles(root?: string): ExportFiles & {
   sweep(now?: Date): Promise<void>;
 } {
   const base = () => path.resolve(root ?? defaultExportsRoot());
+  /** The dot keeps unfinished files out of a backup of the installation. */
   const place = (orgId: string, id: string, ending: string) => {
     if (!NAME.test(orgId) || !NAME.test(id)) throw new Error("Invalid name of an export file.");
-    return path.join(base(), orgId, id + ending);
+    return path.join(base(), orgId, (ending === PART ? "." : "") + id + ending);
   };
   return {
     async create(orgId, id) {
@@ -65,8 +66,8 @@ export function createDiskExportFiles(root?: string): ExportFiles & {
     },
     async list(orgId) {
       const names = (await readdir(path.join(base(), orgId)).catch(absent)) ?? [];
-      return [...new Set(names.map((name) => name.split(".")[0] ?? ""))].filter((id) =>
-        NAME.test(id),
+      return [...new Set(names.map((name) => name.replace(/^\./, "").split(".")[0] ?? ""))].filter(
+        (id) => NAME.test(id),
       );
     },
     async sweep(now = new Date()) {

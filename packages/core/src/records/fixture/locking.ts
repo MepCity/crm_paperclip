@@ -39,6 +39,7 @@ import { changedField, criteriaFields } from "../validation-rules";
 import type { FixtureHistoryOperation } from "./history-write";
 import type { FixtureModuleStore } from "./hooks";
 import { type CriteriaRuntime, matches } from "./query";
+import { changedKeys } from "./versioned-map";
 
 type Modules = ReadonlyMap<string, FixtureModuleStore>;
 type Locks = ReadonlyMap<string, RecordLock>;
@@ -365,9 +366,10 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
         const config = state.locking.get(module);
         if (prior === current || (!config && mechanism !== "lock")) continue;
         const match = matcher(module, config);
-        for (const [id, record] of current.records) {
+        for (const id of changedKeys(prior?.records, current.records) ?? current.records.keys()) {
+          const record = current.records.get(id);
           const old = prior?.records.get(id);
-          if (old === record) continue;
+          if (!record || old === record) continue;
           if (old && sameValue(old, record)) {
             // Only copied for a hook; the later passes compare by identity again.
             current.records.set(id, old);

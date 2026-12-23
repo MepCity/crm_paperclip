@@ -170,7 +170,9 @@
       "loadListsFailed": "Formun seçenekleri yüklenemedi. Sayfayı yenileyin.",
       "loadRecordFailed": "Kayıt yüklenemedi",
       "updateRecordFailed": "Kayıt güncellenemedi",
-      "createCaseFailed": "Servis dosyası oluşturulamadı"
+      "createCaseFailed": "Servis dosyası oluşturulamadı",
+      "unavailable": "Portal şu anda kullanılamıyor.",
+      "unexpected": "Bir şeyler ters gitti."
     }
   },
   "portalSettings": {
