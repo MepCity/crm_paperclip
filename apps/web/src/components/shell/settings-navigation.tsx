@@ -110,6 +110,8 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
     return () => clearTimeout(timer);
   }, [orgSlug, pathname, setVisits]);
 
+  const currentPath = pageAt(orgSlug, pathname ?? "", "")?.path;
+
   const query = foldCase(search.trim());
   const found = (page: Page) =>
     [page.name, page.parent].some((key) =>
@@ -128,7 +130,7 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
         <span
           key={item.id}
           title={reason ?? undefined}
-          className={`${itemClasses} cursor-default text-text-muted/70`}
+          className={`${itemClasses} cursor-default text-text-muted`}
         >
           {name}
           <span className="sr-only"> ({reason})</span>
@@ -158,6 +160,7 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
       <Link
         key={page.path}
         href={`${root(orgSlug)}${page.path}`}
+        aria-current={page.path === currentPath ? "page" : undefined}
         className={`${itemClasses} flex-col items-start text-text-muted data-hovered:bg-surface-hover`}
       >
         <span>{t(page.name)}</span>

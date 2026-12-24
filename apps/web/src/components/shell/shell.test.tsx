@@ -415,6 +415,7 @@ test("Settings navigation searches, collapses groups and lists the pages opened 
 
   const frequent = (await screen.findByRole("button", { name: "Frequently Used" })).parentElement;
   expect(frequent?.querySelector("a")?.textContent).toBe("Users");
+  expect(frequent?.querySelector("a")?.getAttribute("aria-current")).toBe("page");
 
   await user.click(screen.getByRole("button", { name: "General" }));
   expect(screen.queryByRole("link", { name: "Company Settings" })).toBeNull();
