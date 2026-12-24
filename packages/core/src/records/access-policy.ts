@@ -3,6 +3,7 @@ import { can, fieldAccess, levelAllows, maxLevel, recordLevel } from "../access/
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
 import { errorText, ForbiddenError, NotFoundError, RecordLockedError } from "../errors";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
+import { listedAccess } from "./deal-team";
 import { PROCESSING_STOPPED } from "./restrictions";
 import { sameValue } from "./same-value";
 import { isTerritoryModule, TERRITORY_FIELD } from "./territories";
@@ -63,6 +64,10 @@ export interface RecordAccessChecker {
   tool(name: ModuleTool, module: string): boolean;
   /** Whether the viewer may put records in this territory and take them out by hand. */
   managesTerritory(id: string): boolean;
+  /** Whether the profile lets the viewer change the teams of deals. */
+  readonly managesDealTeams: boolean;
+  /** The fields the profile hides, without those that would only tell the value of one. */
+  hiddenByProfile(module: string): ReadonlySet<string>;
   /** Hidden fields are refused; read-only fields only when the value changes (403 `field_forbidden`). */
   assertWrite(
     module: string,
@@ -143,6 +148,11 @@ export function createRecordAccessChecker(
     module: string,
     fields: Readonly<Record<string, FieldValue>>,
   ) => readonly string[] = recordTerritories,
+  /** The access that a place in the team of a deal gives the viewer (ADR 0049). */
+  teamAccess: (
+    module: string,
+    fields: Readonly<Record<string, FieldValue>>,
+  ) => AccessLevel | null = (module, fields) => listedAccess(module, fields, snapshot.userId),
   /** What a record gives beyond its owner, sharing and territories. */
   granted?: RecordAccessGrant,
 ): RecordAccessChecker {
@@ -188,6 +198,7 @@ export function createRecordAccessChecker(
         catalogueNameOf(module),
         ownerOf(fields),
         snapshot.territoryLevels?.size ? territoriesOf(module, fields) : undefined,
+        teamAccess(module, fields) ?? undefined,
       ),
       granted?.(module, fields, level) ?? "none",
     );
@@ -229,6 +240,9 @@ export function createRecordAccessChecker(
     },
     managesTerritory: (id) =>
       snapshot.profileKind === "administrator" || snapshot.managedTerritoryIds?.has(id) === true,
+    managesDealTeams:
+      snapshot.profileKind === "administrator" || snapshot.permissions.tools.manageDealTeam,
+    hiddenByProfile: (module) => collect(module, "hidden"),
     assertWrite(module, input, stored) {
       const hidden = checker.hiddenFields(module);
       const readOnly = checker.readOnlyFields(module);

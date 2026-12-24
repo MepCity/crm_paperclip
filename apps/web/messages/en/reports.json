@@ -163,7 +163,9 @@
     "sample-report-43": "Invoices by account",
     "sample-report-44": "Projects by status",
     "sample-report-45": "Budgeted and logged hours by owner",
-    "sample-report-46": "Project time by person"
+    "sample-report-46": "Project time by person",
+    "sample-report-47": "Deals by team member",
+    "sample-report-48": "Revenue split by team member"
   },
   "descriptions": {
     "outreach": "Review outreach activity.",

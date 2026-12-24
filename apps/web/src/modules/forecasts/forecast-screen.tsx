@@ -135,6 +135,9 @@ export function ForecastScreen({
           <p className="text-sm text-text-muted">
             {[
               t(`forecasts.measure.${measure}`),
+              ...(forecast.split && forecast.split !== "none"
+                ? [t(`forecasts.splits.${forecast.split}`)]
+                : []),
               labels.unit(forecast.unit),
               t(`forecasts.models.${model}`),
               t("forecasts.dates", {

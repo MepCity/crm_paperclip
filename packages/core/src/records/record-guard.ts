@@ -3,6 +3,7 @@ import type { AccessSnapshot } from "../access/types";
 import { ForbiddenError } from "../errors";
 import { recordTerritories } from "./access-policy";
 import type { RecordData, RecordService } from "./contract";
+import { listedAccess } from "./deal-team";
 
 /** Whether the viewer may change a record that the access-bound record service returned. */
 export function recordEditable(
@@ -11,7 +12,7 @@ export function recordEditable(
   record: RecordData,
 ): boolean {
   if (!can(snapshot, module, "edit")) return false;
-  // The service knows more than the shown fields do: a hidden owner, the territories.
+  // The service knows more than the shown fields do: a hidden owner, the territories, the team.
   if (record.$access) return levelAllows(record.$access, "edit");
   const owner = record.fields.Owner;
   const ownerId =
@@ -20,7 +21,14 @@ export function recordEditable(
       : owner && typeof owner === "object" && "id" in owner && typeof owner.id === "string"
         ? owner.id
         : undefined;
-  return canOnRecord(snapshot, module, "edit", ownerId, recordTerritories(module, record.fields));
+  return canOnRecord(
+    snapshot,
+    module,
+    "edit",
+    ownerId,
+    recordTerritories(module, record.fields),
+    listedAccess(module, record.fields, snapshot.userId) ?? undefined,
+  );
 }
 
 /**

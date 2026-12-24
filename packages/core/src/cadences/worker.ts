@@ -17,6 +17,7 @@ import { connectedMailbox, createMailOutbox } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { recordTerritories } from "../records/access-policy";
+import { listedAccess } from "../records/deal-team";
 import { isRestricted } from "../records/restrictions";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -319,6 +320,9 @@ export async function executeCadenceStep(
             "view",
             ownerId,
             record ? recordTerritories(enrollment.recordModule, record.fields) : undefined,
+            (record &&
+              listedAccess(enrollment.recordModule, record.fields, enrollment.enrolledBy)) ??
+              undefined,
           );
           if (!canRead) hasRight = false;
         } else if (currentStep.kind === "task") {

@@ -757,11 +757,14 @@ export function createHttpRecordService({
       });
     },
 
-    async changeOwner(module, ids, ownerId) {
+    async changeOwner(module, ids, ownerId, options) {
       const path = operationPath(operations.changeOwner, { module });
       await request(path, {
         method: operations.changeOwner.method,
-        body: { ids, owner: { id: ownerId } },
+        body: {
+          ...{ ids, owner: { id: ownerId } },
+          ...(options?.removeTeam ? { remove_team: true } : {}),
+        },
       });
     },
 
