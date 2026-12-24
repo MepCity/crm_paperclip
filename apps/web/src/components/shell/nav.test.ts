@@ -164,6 +164,7 @@ describe("shellNav", () => {
       "my-jobs",
       "services",
       "appointments",
+      "projects",
     ]);
   });
 
@@ -186,6 +187,7 @@ describe("shellNav", () => {
       "my-jobs",
       "services",
       "appointments",
+      "projects",
     ]);
   });
 

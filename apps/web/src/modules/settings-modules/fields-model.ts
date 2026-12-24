@@ -60,6 +60,7 @@ export const SETTINGS_MODULES = {
   "Price Books": "Price_Books",
   Services: "Services__s",
   Appointments: "Appointments__s",
+  Projects: "Projects",
   Solutions: "Solutions",
 } as const;
 export type AllowedSettingsModule = (typeof SETTINGS_MODULES)[keyof typeof SETTINGS_MODULES];
@@ -100,6 +101,7 @@ export const SIDEBAR_MODULES = [
   "Price Books",
   "Services",
   "Appointments",
+  "Projects",
   "Cases",
   "Solutions",
 ];

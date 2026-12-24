@@ -1,0 +1,146 @@
+.project-table {
+  width: 100%;
+  font-size: var(--text-md);
+}
+.project-table th,
+.project-table td {
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+.project-table thead th {
+  color: var(--color-text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.project-table tr {
+  border-bottom: 1px solid var(--color-row-separator);
+}
+.project-table tr[data-done] .project-subject {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+.project-table .project-group {
+  background: var(--color-surface-hover);
+}
+.project-group-note {
+  margin-left: 10px;
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+.project-table .project-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.project-actions button {
+  padding: 3px;
+}
+/* The names stay while the calendar is pushed aside on a narrow page. */
+.project-timeline {
+  overflow-x: auto;
+}
+.project-timeline .timeline-row {
+  box-sizing: border-box;
+  height: 38px;
+}
+.project-timeline .timeline-name {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--color-surface);
+}
+.project-timeline .project-lane-group,
+.project-timeline .project-lane-group .timeline-name {
+  background: var(--color-surface-hover);
+  font-weight: 600;
+}
+.project-timeline-body {
+  position: relative;
+  min-width: 900px;
+}
+.project-bar {
+  height: 100%;
+  flex: 1;
+  overflow: hidden;
+  cursor: inherit;
+  padding-inline: 6px;
+  text-align: left;
+  text-overflow: ellipsis;
+  touch-action: none;
+  white-space: nowrap;
+}
+.project-bar:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--color-focus-ring);
+}
+.project-milestone {
+  position: absolute;
+  top: 12px;
+  width: 14px;
+  height: 14px;
+  background: var(--color-accent-yellow);
+  transform: translateX(-50%) rotate(45deg);
+}
+.project-lines {
+  position: absolute;
+  inset: 0 0 0 200px;
+  pointer-events: none;
+}
+.project-today {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px dashed var(--color-primary);
+}
+.project-line {
+  position: absolute;
+  border: 0 solid var(--color-text-muted);
+  border-top-width: 1px;
+  border-right-width: 1px;
+}
+.project-line[data-up] {
+  border-top-width: 0;
+  border-bottom-width: 1px;
+}
+/* The one waited for is done and ends later than this one starts. */
+.project-line[data-back] {
+  border-right-width: 0;
+  border-left-width: 1px;
+  border-style: dashed;
+}
+.project-line::after {
+  position: absolute;
+  right: -4px;
+  bottom: 0;
+  border: 4px solid transparent;
+  border-top-color: var(--color-text-muted);
+  border-bottom-width: 0;
+  content: "";
+}
+.project-line[data-back]::after {
+  right: auto;
+  left: -4px;
+}
+.project-line[data-up]::after {
+  top: 0;
+  bottom: auto;
+  border-top-width: 0;
+  border-bottom: 4px solid var(--color-text-muted);
+}
+.project-hours {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-surface-hover);
+}
+.project-hours > span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+}
+.project-hours[data-over] > span {
+  background: var(--color-danger);
+}
+/* The card stands on white here, unlike the board of a module. */
+[data-project-board] .record-board-card {
+  border: 1px solid var(--color-panel-border);
+}

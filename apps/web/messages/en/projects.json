@@ -1,0 +1,85 @@
+{
+  "empty": {
+    "heading": "Sales and project work in one place",
+    "text": "A won deal is where the work starts. Plan it here, next to the customer it is for.",
+    "start": "Get Started",
+    "connect": {
+      "heading": "Connect",
+      "text": "Create a project from a won deal or an account and keep the customer, the deal and the work together."
+    },
+    "track": {
+      "heading": "Track",
+      "text": "See tasks, milestones and dates on a board, a timeline or a list."
+    },
+    "deliver": {
+      "heading": "Deliver",
+      "text": "Finish on time and compare the hours spent with the hours budgeted."
+    }
+  },
+  "changeFailed": "The change could not be saved.",
+  "plan": {
+    "view": "Show the plan as",
+    "board": "Board",
+    "timeline": "Timeline",
+    "list": "List",
+    "newTask": "New Task",
+    "editTask": "Edit Task",
+    "newMilestone": "New Milestone",
+    "editMilestone": "Edit Milestone",
+    "newTaskIn": "New task in {name}",
+    "editNamed": "Edit {name}",
+    "deleteNamed": "Delete {name}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "markDone": "{name} is completed",
+    "noMilestone": "No milestone",
+    "dependsOn": "Waits For",
+    "dependsOnNone": "No task",
+    "done": "Done",
+    "doneOf": "{done} of {all} completed",
+    "length": "Duration",
+    "days": "{count, plural, one {1 day} other {# days}}",
+    "actions": "Actions",
+    "empty": "The plan is empty. Add a task or a milestone to start.",
+    "noDates": "No dates yet",
+    "keys": "Drag a bar, or select it and use the arrow keys: ← → move it, Shift with ← → changes its end, Esc undoes.",
+    "bar": "{name}, {start} – {end}",
+    "milestoneOn": "Milestone {name}, {day}",
+    "moved": "{name} is now planned for {start} – {end}.",
+    "movedAlong": "{count, plural, one {1 task that waits for it moved along.} other {# tasks that wait for it moved along.}}",
+    "deleteTask": "Delete Task",
+    "deleteTaskText": "“{name}” and its time records go to the recycle bin.",
+    "deleteMilestone": "Delete Milestone",
+    "deleteMilestoneText": "“{name}” is deleted. Its tasks stay in the project without a milestone."
+  },
+  "time": {
+    "new": "New Time Record",
+    "edit": "Edit Time Record",
+    "newFor": "Record time for {name}",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "duration": "Duration",
+    "length": "{hours} h {minutes} min",
+    "yes": "Yes",
+    "no": "No",
+    "ofBudget": "{spent} of {budget} budgeted hours spent",
+    "spent": "{spent} hours spent",
+    "billable": "{hours} billable",
+    "over": "{hours} hours over the budget",
+    "empty": "No time is recorded yet.",
+    "delete": "Delete Time Record",
+    "deleteText": "The time record is deleted and the totals of the project change."
+  },
+  "template": {
+    "from": "New Project from Template",
+    "create": "Create Project",
+    "one": "Template",
+    "none": "No template",
+    "holds": "{milestones, plural, one {1 milestone} other {# milestones}}, {tasks, plural, one {1 task} other {# tasks}}, {days, plural, one {1 day} other {# days}}",
+    "delete": "Delete this template",
+    "deleteText": "Delete “{name}”? Projects made from it stay as they are.",
+    "save": "Save as Template",
+    "saveText": "Keeps the milestones and tasks with their distance from the first day. People, states and time records are left out.",
+    "saved": "The template is saved."
+  }
+}

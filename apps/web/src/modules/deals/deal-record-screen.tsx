@@ -1,6 +1,7 @@
 "use client";
 
 import type { ModuleMetadata, RecordData, RecordInput } from "@crm/core/records";
+import { projectFrom } from "@crm/core/records/project-templates";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -20,6 +21,7 @@ import { useFormat } from "@/lib/format-context";
 import { currencySymbol } from "@/lib/records/record-format";
 import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
+import { CreateProjectDialog } from "../projects/template-dialogs";
 import { DealsContactPersonSummary } from "./deals-contact-person-summary";
 import { dealsDetailTexts } from "./deals-detail-texts";
 import { DealsNextActionSummary } from "./deals-next-action-summary";
@@ -85,6 +87,7 @@ export function DealRecordScreen({
 
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [verifyValues, setVerifyValues] = useState<StageChangeFormValues | null>(null);
+  const [projectOf, setProjectOf] = useState<RecordData | null>(null);
   const [verifyLost, setVerifyLost] = useState(false);
 
   const activityBadges = useParentActivityBadges("Deals", recordId);
@@ -109,6 +112,7 @@ export function DealRecordScreen({
             openSalesOrderCreateWithDeal(orgSlug, record, (path) => router.push(path)),
           onInvoicesNew: () =>
             openInvoiceCreateWithDeal(orgSlug, record, (path) => router.push(path)),
+          onProjectsNew: () => setProjectOf(record),
         },
       }),
     [badges, orgSlug, router, t],
@@ -239,6 +243,12 @@ export function DealRecordScreen({
           }}
           isPending={updateRecord.isPending}
           currencyPrefix={currencySymbol(orgFormat, recordRef.current?.fields)}
+        />
+      ) : null}
+      {projectOf ? (
+        <CreateProjectDialog
+          initial={projectFrom("Deals", projectOf)}
+          onClose={() => setProjectOf(null)}
         />
       ) : null}
       <RecordDetailScreen

@@ -14,6 +14,7 @@ const LIST_MODULES: Readonly<Record<string, string>> = {
   invoices: "Invoices",
   "sales-orders": "Sales_Orders",
   "purchase-orders": "Purchase_Orders",
+  projects: "Projects",
   products: "Products",
   "price-books": "Price_Books",
   price_books: "Price_Books",

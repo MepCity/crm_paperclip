@@ -30,6 +30,7 @@ import loadErrorsEn from "../../messages/en/loadErrors.json" with { type: "json"
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
 import motivatorEn from "../../messages/en/motivator.json" with { type: "json" };
+import projectsEn from "../../messages/en/projects.json" with { type: "json" };
 import publicPagesEn from "../../messages/en/publicPages.json" with { type: "json" };
 import recordsEn from "../../messages/en/records.json" with { type: "json" };
 import recordToolsEn from "../../messages/en/recordTools.json" with { type: "json" };
@@ -82,6 +83,7 @@ import loadErrorsTr from "../../messages/tr/loadErrors.json" with { type: "json"
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
 import motivatorTr from "../../messages/tr/motivator.json" with { type: "json" };
+import projectsTr from "../../messages/tr/projects.json" with { type: "json" };
 import publicPagesTr from "../../messages/tr/publicPages.json" with { type: "json" };
 import recordsTr from "../../messages/tr/records.json" with { type: "json" };
 import recordToolsTr from "../../messages/tr/recordTools.json" with { type: "json" };
@@ -139,6 +141,7 @@ export const english = {
   commerce: commerceEn,
   app: appEn,
   wizards: wizardsEn,
+  projects: projectsEn,
   work: workEn,
   serverErrors: serverErrorsEn,
   recordTools: recordToolsEn,
@@ -193,6 +196,7 @@ export const turkish = {
   commerce: commerceTr,
   app: appTr,
   wizards: wizardsTr,
+  projects: projectsTr,
   work: workTr,
   serverErrors: serverErrorsTr,
   recordTools: recordToolsTr,

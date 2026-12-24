@@ -1,6 +1,7 @@
 "use client";
 
 import type { RecordData } from "@crm/core/records";
+import { projectFrom } from "@crm/core/records/project-templates";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ContactHierarchyModal } from "@/components/records/detail/contact-hierarchy-modal";
@@ -12,6 +13,7 @@ import { useRecordCount, useViews } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
+import { CreateProjectDialog } from "../projects/template-dialogs";
 import { type AccountChildModule, AccountDealsAssignDialog } from "./account-deals-assign-dialog";
 import { accountsDetailTexts } from "./accounts-detail-texts";
 import {
@@ -70,6 +72,7 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
     module: AccountChildModule;
     mode: "assign" | "unlink";
   } | null>(null);
+  const [projectOf, setProjectOf] = useState<RecordData | null>(null);
   const [activeRecord, setActiveRecord] = useState<RecordData | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -122,6 +125,7 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
             openSalesOrderCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
           onInvoicesNew: () =>
             openInvoiceCreateWithAccountName(props.orgSlug, record, (path) => router.push(path)),
+          onProjectsNew: () => setProjectOf(record),
         },
       }),
     [badges, props.orgSlug, router, t],
@@ -142,6 +146,12 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
         buildRelatedLists={buildRelatedLists}
         linkedContactSummaryPath={contactRecordPath}
       />
+      {projectOf ? (
+        <CreateProjectDialog
+          initial={projectFrom("Accounts", projectOf)}
+          onClose={() => setProjectOf(null)}
+        />
+      ) : null}
       {assignDialog ? (
         <AccountDealsAssignDialog
           onClose={() => setAssignDialog(null)}

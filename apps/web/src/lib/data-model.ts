@@ -7,7 +7,15 @@ import { SETTINGS_MODULES } from "@/modules/settings-modules/fields-model";
 import { requireActionPermission } from "./access/action-guard";
 
 /** Entries that belong to records of the modules above and have no settings of their own. */
-const HELPER_MODULES = ["Contact_Roles", "Campaign_Members", "DealHistory", "Notes", "Attachments"];
+const HELPER_MODULES = [
+  "Contact_Roles",
+  "Campaign_Members",
+  "DealHistory",
+  "Notes",
+  "Attachments",
+  "Project_Milestones",
+  "Project_Time_Logs",
+];
 
 /**
  * Every module of the organization with its fields, as the field settings show them: somebody who

@@ -106,4 +106,14 @@ describe("server errors in the user's language", () => {
       Probability: ["Bu değer geçerli değil."],
     });
   });
+
+  it("writes days the way Turkish does", () => {
+    const text = 'This task waits for "Survey" and can start on 2027-01-22 at the earliest.';
+    const error = new ValidationError({
+      Due_Date: [errorText("taskTooEarly", text, { task: "Survey", date: "2027-01-22" })],
+    });
+    expect(encodeError(error, errorLocalizer("tr")).body.details.fields).toEqual({
+      Due_Date: ["Önce “Survey” bitmeli. En erken başlangıç: 22.01.2027."],
+    });
+  });
 });

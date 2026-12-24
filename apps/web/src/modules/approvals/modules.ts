@@ -12,6 +12,7 @@ export const PROCESS_MODULES = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Projects",
   "Products",
   "Tasks",
   "Events",

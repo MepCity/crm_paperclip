@@ -33,6 +33,7 @@ export const IMPORT_MODULES = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Projects",
 ] as const;
 export const TRANSFER_MODULES = IMPORT_MODULES;
 /** Notes have no list page: they are imported from the menu of their parent's list, never exported. */
