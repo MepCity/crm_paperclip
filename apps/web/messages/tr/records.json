@@ -842,7 +842,7 @@
       "month": "Son 30 gün"
     },
     "fileExpired": "İndirme bağlantısının süresi doldu.",
-    "exportNoMatch": "Süzgece uyan dışa aktarma yok.",
+    "exportNoMatch": "Filtreye uyan dışa aktarma yok.",
     "exportColCount": "Kayıt Sayısı",
     "importLines": {
       "Quotes": "Fiyat Teklifi Verilen Öğeleri Aktar",
