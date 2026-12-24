@@ -882,7 +882,7 @@ export type FixtureRecordService = RecordService &
       | "ruleScores"
       | "recordSegment"
       | "recordAbm"
-      | "nameRecords"
+      | "recordNamer"
       | "assignmentPermit"
       | "atomically"
       | "markUnit"
@@ -950,7 +950,7 @@ const FIXTURE_SERVICE_SHAPE = {
   ruleScores: "call",
   recordSegment: "call",
   recordAbm: "call",
-  nameRecords: "call",
+  recordNamer: "call",
   assignmentPermit: "call",
   merge: "call",
   findDuplicateGroups: "call",
@@ -5826,10 +5826,8 @@ export function createFixtureRecordService(
         );
       return segmentSummary(found, open);
     },
-    async nameRecords(records) {
-      return records.map(({ module, record }) =>
-        withPersonNames(state, module, record, ctx.format),
-      );
+    async recordNamer() {
+      return (module, record) => withPersonNames(state, module, record, ctx.format);
     },
     async recordAbm(module, id) {
       const { fields } = await service.get(module, id);

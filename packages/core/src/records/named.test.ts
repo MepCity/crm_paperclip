@@ -33,11 +33,64 @@ describe("names of people as their reader wants them", () => {
     expect((await turned.get("Tasks", task.id)).fields.Who_Id).toMatchObject({
       name: "Lovelace Ada Dr.",
     });
+    const scanned = await turned.scan("Contacts", { ids: new Set([contact.id]) });
+    expect([...scanned].map((record) => record?.fields.Full_Name)).toEqual(["Lovelace Ada Dr."]);
     const changed = await turned.update("Contacts", contact.id, { First_Name: "Augusta Ada" });
     expect(changed.fields.Full_Name).toBe("Lovelace Augusta Ada Dr.");
     expect((await usual.get("Contacts", contact.id)).fields.Full_Name).toBe(
       "Dr. Augusta Ada Lovelace",
     );
+  });
+
+  it("keeps the order across pages, with Turkish letters and for several readers at once", async () => {
+    const orgId = "named-pages";
+    const usual = reader(orgId, null);
+    const people = [
+      ["Zeki", "Çelik"],
+      ["Işık", "Cömert"],
+      ["Ali", "Şahin"],
+      ["İpek", "Ilgaz"],
+      ["Çağla", "Iğdır"],
+      ["Cem", "İnce"],
+    ];
+    for (let index = 0; index < 12; index++)
+      await usual.create("Contacts", {
+        First_Name: people[index % 6]?.[0] ?? "",
+        Last_Name: people[index % 6]?.[1] ?? "",
+        Department: "Paged",
+      });
+    const walk = async (service: typeof usual) => {
+      const view = (await service.listViews("Contacts"))[0];
+      const names: unknown[] = [];
+      for (const page of [1, 2]) {
+        const { records } = await service.list("Contacts", {
+          viewId: view?.id ?? "",
+          page,
+          perPage: 10,
+          filters: { field: "Department", comparator: "equal", value: "Paged" },
+          sort: { field: "Full_Name", order: "asc" },
+        });
+        names.push(...records.map(({ fields }) => fields.Full_Name));
+      }
+      return names.filter((_, index) => index % 2 === 0);
+    };
+    const [first, last, shown] = await Promise.all([
+      walk(usual),
+      walk(reader(orgId, null, "last-first")),
+      walk(reader(orgId, "last-first-salutation")),
+    ]);
+    const byFirst = ["Ali", "Cem", "Çağla", "Işık", "İpek", "Zeki"];
+    expect(first.map((name) => String(name).split(" ")[0])).toEqual(byFirst);
+    expect(last).toEqual([
+      "Işık Cömert",
+      "Zeki Çelik",
+      "Çağla Iğdır",
+      "İpek Ilgaz",
+      "Cem İnce",
+      "Ali Şahin",
+    ]);
+    // Shown the other way round, still sorted by the first name.
+    expect(shown.map((name) => String(name).split(" ")[1])).toEqual(byFirst);
   });
 
   it("sorts full names by the first or the last name without the salutation", async () => {
