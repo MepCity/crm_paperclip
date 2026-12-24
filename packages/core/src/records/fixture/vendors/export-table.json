@@ -664,7 +664,7 @@
       "name": "All Locked Vendors",
       "systemDefined": true,
       "isDefault": false,
-      "columns": ["Vendor_Name", "Phone", "Email", "Website", "Category", "Country"],
+      "columns": ["Vendor_Name", "Phone", "Email", "Website", "Category"],
       "criteria": {
         "field": "Locked__s",
         "comparator": "equal",

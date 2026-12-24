@@ -59,7 +59,7 @@ test.describe("CRM modules Turkish localization", () => {
     await expect(page.getByText(/boş bırakılamaz|zorunludur/i).first()).toBeVisible();
 
     await expect(page.getByRole("button", { name: "Sayfa Tasarımını Düzenle" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Müşteri Adayı Resim" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Müşteri Adayı Resmi" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("leads-form-tr.png") });
 
     // 3. Leads detail view

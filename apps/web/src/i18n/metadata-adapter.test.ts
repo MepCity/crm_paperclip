@@ -88,7 +88,7 @@ describe("MetadataDisplayAdapter", () => {
     expect(firstName?.label).toBe("Adı");
 
     // Layout sections
-    expect(adapted.layout[0]?.label).toBe("Müşteri Adayı Bilgisi");
+    expect(adapted.layout[0]?.label).toBe("Müşteri Adayı Bilgileri");
   });
 
   it("preserves customized and custom field labels verbatim in Turkish", () => {
@@ -127,8 +127,8 @@ describe("MetadataDisplayAdapter", () => {
   it("names related-module filters in Turkish, including Child (Relation) pairs", () => {
     const adapter = createMetadataDisplayAdapter(translator("tr"), "tr");
     expect(adapter.getNamedLabel("Notes")).toBe("Notlar");
-    expect(adapter.getNamedLabel("Closed Time")).toBe("Kapanma Zamanı");
-    expect(adapter.getNamedLabel("List Price")).toBe("Liste Fiyatı");
+    expect(adapter.getNamedLabel("Closed Time")).toBe("Kapalı Zaman");
+    expect(adapter.getNamedLabel("List Price")).toBe("Teklif Fiyatı");
     expect(adapter.getNamedLabel("Calls")).toBe("Aramalar");
     expect(adapter.getNamedLabel("Accounts (Connected Records)")).toBe("Firmalar (Bağlı Kayıtlar)");
     expect(adapter.getNamedLabel("Lead Product Relation (Products)")).toBe(
@@ -174,7 +174,7 @@ describe("MetadataDisplayAdapter", () => {
 
 it("translates capture vocabulary without altering record values or custom field labels", () => {
   const adapter = createMetadataDisplayAdapter(translator("tr"), "tr");
-  expect(adapter.getNamedLabel("Asst Phone")).toBe("Asistanın Telefonu");
+  expect(adapter.getNamedLabel("Asst Phone")).toBe("Asistanının Telefonu");
   expect(adapter.getNamedLabel("Untouched Records")).toBe("Dokunulmamış Kayıtlar");
   expect(adapter.getNamedLabel("Address - City")).toBe("Adres - Şehir");
   expect(
@@ -186,7 +186,7 @@ it("translates capture vocabulary without altering record values or custom field
   expect(
     adapter.getFieldLabel("Contacts", { apiName: "Asst_Phone", label: "Asst Phone", custom: true }),
   ).toBe("Asst Phone");
-  expect(adapter.getLayoutSectionLabel("Contacts", "Contact Image")).toBe("Kişi Resim");
+  expect(adapter.getLayoutSectionLabel("Contacts", "Contact Image")).toBe("Kişi Resmi");
   expect(adapter.getRelatedListTitle("sales-orders", "Sales Orders")).toBe("Satış Siparişleri");
 });
 
@@ -247,4 +247,15 @@ describe("Turkish names of the built-in modules", () => {
     ];
     expect(missing).toEqual([]);
   });
+});
+
+it("words the person of an activity as the reference does", () => {
+  const name = { apiName: "Who_Id", label: "Contact Name" };
+  const adapter = createMetadataDisplayAdapter(translator("tr"), "tr");
+  for (const module of ["Tasks", "Events", "Calls"])
+    expect(adapter.getFieldLabel(module, name)).toBe("İrtibat Adı");
+  expect(adapter.getFieldLabel("Quotes", { ...name, apiName: "Contact_Name" })).toBe("Kişi Adı");
+  expect(adapter.getFieldLabel("Tasks", { ...name, label: "Who we met" })).toBe("Who we met");
+  const en = createMetadataDisplayAdapter(translator("en"), "en");
+  expect(en.getFieldLabel("Tasks", name)).toBe("Contact Name");
 });

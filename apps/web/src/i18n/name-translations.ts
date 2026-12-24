@@ -34,6 +34,15 @@ const ofModule = <T>(tree: Readonly<Record<string, T>> | undefined, module: stri
 const textOf = (entry: Entry | undefined, name: string): string | undefined =>
   entry && (entry[0] === name || entry[1] === name) ? entry[1] : undefined;
 
+/** The person of an activity under its ready name, which other modules word differently. */
+export const isActivityContact = (
+  module: string,
+  field: { apiName: string; label: string },
+): boolean =>
+  ["Tasks", "Meetings", "Events", "Calls"].includes(module) &&
+  field.apiName === "Who_Id" &&
+  field.label === "Contact Name";
+
 export const translatedField = (
   names: NameTranslations | null,
   module: string,

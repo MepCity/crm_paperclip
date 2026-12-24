@@ -112,7 +112,7 @@ test("captures Turkish core modules and their corrected entry controls", async (
     await link.click();
     await expect(page.locator("[data-record-frame]")).toBeVisible();
     if (tab === "Leads")
-      await expect(page.locator('[data-detail-section="Müşteri Adayı Resim"]')).toHaveCount(0);
+      await expect(page.locator('[data-detail-section="Müşteri Adayı Resmi"]')).toHaveCount(0);
     await shot(`${tab}-detail`);
     const detailUrl = page.url();
     if (tab === "Contacts") {

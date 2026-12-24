@@ -335,7 +335,9 @@ not evidence of reference CRM behavior and must not determine screen parity.
   The Contacts Mailing Labels view omits the same five legacy address columns
   because they are absent from the Contacts field export.
 - Vendors All Locked Vendors selects `Old_Country`, which the Vendors field export
-  lacks too; the published view shows `Country` in its place.
+  lacks too; the published view omits it, as the reference's own table does.
+- Calls Completed Calls lists Call Start Time twice in the reference; columns are keyed
+  by field name here, so the published view shows it once.
 - The reference's storage of the -None- placeholder is unverified. Published lists
   include it, but the fixture represents empty picklists with null.
 - Leads has unique=false on every field. Contacts Email uniqueness is enforced in

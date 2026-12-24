@@ -18,7 +18,7 @@ test("Turkish interface names the commerce modules and their fields in Turkish",
     "Teklif Aşaması",
   );
   expect(adapter.getFieldLabel("Quotes", { apiName: "Valid_Till", label: "Valid Until" })).toBe(
-    "Geçerlilik Tarihi",
+    "Son Geçerlilik Tarihi",
   );
 });
 
