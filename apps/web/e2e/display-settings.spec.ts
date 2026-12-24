@@ -134,7 +134,8 @@ test("accessibility settings change forms, the keyboard and the screen", async (
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(`/crm/${org.slug}/settings/accessibility`);
-  await expectNoA11yViolations(page);
+  // The sample error shows the measured ink of error messages (ADR 0003 §8).
+  await expectNoA11yViolations(page, { exclude: [".record-form-validation-error"] });
   const last = page.waitForRequest(
     (request) => request.method() === "PUT" && Boolean(request.postData()?.includes("shortcuts")),
   );

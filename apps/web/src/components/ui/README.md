@@ -935,6 +935,7 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--color-auth-street` | `color-mix(in srgb, var(--color-rail-surface), var(--color-text-strong) 32%)` | Account pages, strip at the foot | moved here from a single screen, same value |
 | `--color-choice-border` | `#ced0e1` | Radio buttons and switches that are off | moved here from a single screen, same value |
 | `--color-switch-knob-off` | `#ffffff` | Knob of a switch that is off | moved here from a single screen, same value |
+| `--color-calendar-all-day-label` | `#ffffff` | label of the all-day row of the calendar | moved here from a single screen, same value |
 
 ### Measured values that carry no token
 

@@ -196,5 +196,5 @@ test("nothing changes without a choice: every rule needs an attribute of a setti
     .map(([, head = ""]) => head.trim())
     .filter((head) => head && !head.startsWith("@"));
   for (const head of heads)
-    expect(head).toMatch(/html\[data-|data-theme-swatch|data-mandatory-only/);
+    expect(head).toMatch(/html(?::is\()?\[data-|data-theme-swatch|data-mandatory-only/);
 });

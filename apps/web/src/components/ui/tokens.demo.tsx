@@ -92,6 +92,7 @@ const COLOUR_GROUPS = [
       "--color-auth-street",
       "--color-choice-border",
       "--color-switch-knob-off",
+      "--color-calendar-all-day-label",
     ],
   },
   {

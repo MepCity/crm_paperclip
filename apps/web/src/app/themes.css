@@ -229,6 +229,7 @@ html[data-mode] [data-written]:has([style*="color"], [color]) {
   );
   --color-choice-border: light-dark(#ced0e1, #7d88a1);
   --color-switch-knob-off: light-dark(#ffffff, #a3adc2);
+  --color-calendar-all-day-label: light-dark(#ffffff, #4fcf9e);
 
   /* Shades of the framework's palette that status labels use. */
   --color-red-50: light-dark(oklch(97.1% 0.013 17.38), oklch(29% 0.03 17.38));
@@ -322,6 +323,8 @@ html[data-theme-color] {
     oklch(0.77 calc(var(--theme-chroma) * 0.45) var(--theme-hue)),
     oklch(0.5 calc(var(--theme-chroma) * 0.35) var(--theme-hue))
   );
+  /* Also readable on a tint of the theme colour. */
+  --color-text-muted: light-dark(#566179, #a3adc2);
   --color-focus-ring: var(--color-primary);
   --color-record-tab-selected: var(--color-primary-subtle);
   --color-record-tab-border: var(--color-primary-divider);

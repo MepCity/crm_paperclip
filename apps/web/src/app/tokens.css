@@ -957,4 +957,5 @@
   --color-auth-street: color-mix(in srgb, var(--color-rail-surface), var(--color-text-strong) 32%);
   --color-choice-border: #ced0e1;
   --color-switch-knob-off: #ffffff;
+  --color-calendar-all-day-label: #ffffff;
 }
