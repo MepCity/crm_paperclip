@@ -5,7 +5,7 @@ import { getUiTranslations } from "@/i18n/request";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { getBlueprintRunner } from "@/lib/blueprints";
 import { titleMetadata } from "@/lib/page-language";
-import { getRecordHistoryService, getRecordService } from "@/lib/records";
+import { getPageRecords, getRecordHistoryService } from "@/lib/records";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import {
   activityQueueIds,
@@ -50,7 +50,7 @@ export default async function WorkqueuePage({
     missing,
   } = openedQueue(views, { view: named(query.view), queue: named(query.queue) }, preferences);
   const rows = queueRows(view);
-  const service = getRecordService(ctx);
+  const service = getPageRecords(ctx);
   const history = getRecordHistoryService(ctx);
   const now = new Date();
   // Only the chosen queue is read. The ready-made queues on screen are counted here, each on its

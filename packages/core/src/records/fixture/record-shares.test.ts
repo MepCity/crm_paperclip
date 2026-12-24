@@ -28,9 +28,10 @@ function organization() {
     const permissions = standardPermissions();
     permissions.tools.share = state.noShare.has(userId)
       ? []
-      : ["Leads", "Accounts", "Contacts", "Deals", "Products", "Cases"];
+      : ["Leads", "Accounts", "Contacts", "Deals", "Products", "Cases", "Campaigns", "Projects"];
     permissions.tools.changeOwner = ["Leads", "Accounts"];
-    permissions.tools.massUpdate = ["Leads"];
+    permissions.tools.massUpdate = ["Leads", "Deals"];
+    permissions.tools.findAndMerge = ["Accounts"];
     if (state.noLeads.has(userId)) permissions.modules.Leads.view = false;
     return buildAccessSnapshot({
       orgId,
@@ -49,16 +50,18 @@ function organization() {
       groupMembers: Object.entries(state.groups).flatMap(([groupId, ids]) =>
         ids.map((memberId) => ({ groupId, kind: "user" as const, memberId })),
       ),
-      defaults: ["Leads", "Accounts", "Contacts", "Deals", "Products", "Cases", "Tasks"].map(
-        (module) => ({ module, level: state.defaults[module] ?? "private" }),
-      ),
+      defaults: [
+        ...["Leads", "Accounts", "Contacts", "Deals", "Products", "Cases", "Tasks"],
+        "Services__s",
+      ].map((module) => ({ module, level: state.defaults[module] ?? "private" })),
       rules: [],
     } satisfies AccessData);
   };
-  const as = (userId: Person) => {
+  const as = (userId: Person, now?: () => Date) => {
     const ctx: OrgContext = { orgId, orgSlug: "s", orgName: "S", userId, role: "member" };
     return createFixtureRecordService(ctx, {
       access: async () => snapshot(userId),
+      ...(now ? { now } : {}),
       listMemberIds: async () =>
         (Object.keys(PEOPLE) as Person[]).filter((id) => !state.left.has(id)),
       listRoleIds: async () => ["ceo", "sales", "desk"],
@@ -357,6 +360,217 @@ describe("related records", () => {
     await org.share(account, [{ id: "mate", related: true }], { module: "Accounts" });
     expect(await reads("mate", contact, "Contacts")).toBe("read");
     expect(await reads("mate", deal.id, "Cases")).toBe("none");
+  });
+});
+
+describe("what outlives a share", () => {
+  const FULL = "read_write_delete" as const;
+  const PLAN = { Stage: "Qualification", Closing_Date: "2027-01-01" };
+  const linked = (module: string, id: string) => ({ module, id, name: "x" }) as never;
+  const system = (now = () => new Date()) =>
+    createFixtureRecordService(
+      { orgId: org.orgId, orgSlug: "s", orgName: "S", userId: "boss", role: "admin" },
+      { system: true, listMemberIds: async () => Object.keys(PEOPLE), now },
+    );
+  const refused = (work: Promise<unknown>) => expect(work).rejects.toThrow(ForbiddenError);
+
+  it.each(["read_write", FULL] as const)("the team of a deal: a share at %s", async (level) => {
+    const settings = await system().dealTeams.configure(
+      {
+        layoutIds: ["Deals:layout:default"],
+        roles: [{ name: "Engineer", active: true, revenue: 10, overlay: 0 }],
+        ...{ preferred: true, splits: { revenue: true, overlay: false } },
+      },
+      0,
+    );
+    const role = settings.roles[0]?.id ?? "";
+    const account = (await org.as("owner").create("Accounts", { Account_Name: "Port" })).id;
+    const { id } = await org
+      .as("owner")
+      .create("Deals", { Deal_Name: "Pier", ...PLAN, Account_Name: linked("Accounts", account) });
+    await org.as("owner").dealTeams.add(id, [{ user: "viewer", role, access: "read" }]);
+    await org.share(id, [{ id: "mate", level }], { module: "Deals" });
+    const { dealTeams } = org.as("mate");
+    await dealTeams.savePreferredTeam([{ user: "other", role, access: "read" }]);
+    for (const user of ["mate", "other"])
+      await refused(dealTeams.add(id, [{ user, role, access: "read_write" }]));
+    await refused(dealTeams.addPreferred(id));
+    await refused(dealTeams.change(id, { user: "viewer", role, access: "read_write" }));
+    await refused(dealTeams.remove(id, "viewer"));
+    expect(await dealTeams.of(id)).toMatchObject({ manages: false, candidates: [] });
+    await org.as("owner").sharing.revoke("Deals", id);
+    for (const who of ["mate", "other"] as const)
+      expect(await reads(who, id, "Deals")).toBe("none");
+
+    // Neither does a member of the team, nor an owner whose profile may not share.
+    await org.as("boss").dealTeams.add(id, [{ user: "mate", role, access: "read_write" }]);
+    await refused(org.as("mate").dealTeams.remove(id, "viewer"));
+    org.state.noShare.add("owner");
+    await refused(org.as("owner").dealTeams.remove(id, "viewer"));
+    // While everybody may change deals, nobody gains anything through a team.
+    org.state.defaults.Deals = "public_read_write";
+    await org.as("other").dealTeams.remove(id, "viewer");
+  });
+
+  const family = async () => {
+    const owner = org.as("owner");
+    const account = (await owner.create("Accounts", { Account_Name: "Steel" })).id;
+    await org.share(
+      account,
+      [
+        { id: "mate", level: FULL, related: true },
+        { id: "other", level: FULL, related: true },
+      ],
+      { module: "Accounts" },
+    );
+    return { owner, account, link: linked("Accounts", account) };
+  };
+  it.each([
+    ["Contacts", "Account_Name", "Accounts", "update"],
+    ["Contacts", "Reporting_To", "Contacts", "update"],
+    ["Deals", "Account_Name", "Accounts", "update"],
+    ["Deals", "Campaign_Source", "Campaigns", "massUpdate"],
+    ["Accounts", "Parent_Account", "Accounts", "update"],
+  ] as const)("a link: %s through %s to %s in %s", async (module, field, parent, way) => {
+    const { owner } = await family();
+    const own = {
+      module: "Accounts",
+      id: (await owner.create("Accounts", { Account_Name: "Own" })).id,
+    };
+    const input = {
+      Accounts: { Account_Name: "Kaya" },
+      Campaigns: { Campaign_Name: "Fair", Type: "Webinar", Status: "Active" },
+      Contacts: { Last_Name: "Kaya" },
+      Deals: { Deal_Name: "Kaya", Account_Name: own as never, ...PLAN },
+    };
+    const link = linked(parent, (await owner.create(parent, input[parent])).id);
+    const everything = { level: FULL, related: true };
+    const both = [
+      { id: "mate", ...everything },
+      { id: "other", ...everything },
+    ];
+    await org.share((link as { id: string }).id, both, { module: parent });
+    const { id } = await owner.create(module, input[module]);
+    await org.share(id, [{ id: "mate", level: "read_write" }], { module });
+    if (way === "update") await org.as("mate").update(module, id, { [field]: link });
+    else await org.as("mate").massUpdate(module, [id], { [field]: link });
+    expect(await reads("mate", id, module)).toBe("read_write");
+    expect(await reads("other", id, module)).toBe("none");
+    const seen = await org.as("mate").get(module, id);
+    expect(JSON.stringify(seen)).not.toContain("$linked");
+    await owner.sharing.revoke(module, id);
+    expect(await reads("mate", id, module)).toBe("none");
+    // The record stays closed through the recycle bin as well.
+    await owner.delete(module, [id]);
+    const { entries } = await system().recycleBin.list({ page: 1, perPage: 10 });
+    await system().recycleBin.restore(entries.map((entry) => entry.id));
+    expect(await reads("mate", id, module)).toBe("none");
+    // A link of somebody who could have shared the record opens it.
+    await owner.update(module, id, {
+      [field]: input[module as "Deals"][field as "Account_Name"] ?? null,
+    });
+    await owner.update(module, id, { [field]: link });
+    expect(await reads("mate", id, module)).toBe(FULL);
+    expect(await reads("other", id, module)).toBe(FULL);
+  });
+
+  it("a link that comes with the merge of what the records point to", async () => {
+    const { owner, account } = await family();
+    const second = (await owner.create("Accounts", { Account_Name: "Wood" })).id;
+    const contact = (
+      await owner.create("Contacts", {
+        Last_Name: "Kaya",
+        Account_Name: linked("Accounts", second),
+      })
+    ).id;
+    await org.share(second, [{ id: "mate", level: FULL }], { module: "Accounts" });
+    expect(await reads("mate", contact, "Contacts")).toBe("none");
+    await org
+      .as("mate")
+      .merge("Accounts", { masterId: account, duplicateIds: [second], values: {} });
+    const { fields } = await owner.get("Contacts", contact);
+    expect(fields.Account_Name).toMatchObject({ id: account });
+    for (const who of ["mate", "other"] as const)
+      expect(await reads(who, contact, "Contacts")).toBe("none");
+  });
+
+  it("no input can forge or clear the mark of a link", async () => {
+    const { owner, link } = await family();
+    const { id } = await owner.create("Contacts", { Last_Name: "Kaya" });
+    await org.share(id, [{ id: "mate", level: "read_write" }], { module: "Contacts" });
+    const forged = { Account_Name: link, $linked: { Account_Name: FULL } } as never;
+    await org
+      .as("mate")
+      .update("Contacts", id, forged)
+      .catch(() => {});
+    await org.as("mate").update("Contacts", id, { Account_Name: link });
+    await org
+      .as("mate")
+      .update("Contacts", id, { $linked: null })
+      .catch(() => {});
+    expect(await reads("mate", id, "Contacts")).toBe("read_write");
+  });
+
+  it("keeps the level of somebody who edits by the rules of the organization", async () => {
+    const { owner, link } = await family();
+    org.state.defaults.Contacts = "public_read_write";
+    const { id } = await owner.create("Contacts", { Last_Name: "Kaya" });
+    await org.as("mate").update("Contacts", id, { Account_Name: link });
+    org.state.defaults.Contacts = "private";
+    expect(await reads("other", id, "Contacts")).toBe("read_write");
+  });
+
+  it("a project: its tasks, its members and a task put into one's own", async () => {
+    const { owner, link } = await family();
+    const project = (await owner.create("Projects", { Project_Name: "Quay", Account_Name: link }))
+      .id;
+    const task = (
+      await owner.create("Tasks", { Subject: "Dig", What_Id: linked("Projects", project) })
+    ).id;
+    const mate = org.as("mate");
+    // One step: the project is open and its tasks are not.
+    expect(await reads("mate", project, "Projects")).toBe(FULL);
+    expect(await reads("mate", task, "Tasks")).toBe("none");
+    await refused(mate.update("Projects", project, { Members: ["mate"] } as never));
+    await owner.update("Projects", project, { Members: ["other"] } as never);
+    expect(await reads("other", task, "Tasks")).toBe("read");
+
+    // The box of the project itself is the one step to them.
+    for (const related of [false, true]) {
+      await org.share(project, [{ id: "viewer", related }], { module: "Projects" });
+      expect(await reads("viewer", project, "Projects")).toBe("read");
+      expect(await reads("viewer", task, "Tasks")).toBe(related ? "read" : "none");
+    }
+
+    const shared = (await owner.create("Tasks", { Subject: "Paint", What_Id: link })).id;
+    expect(await reads("mate", shared, "Tasks")).toBe(FULL);
+    const own = (await mate.create("Projects", { Project_Name: "Mine" })).id;
+    await mate.update("Tasks", shared, { What_Id: linked("Projects", own) });
+    expect(await reads("mate", shared, "Tasks")).toBe("none");
+  });
+
+  it("an appointment that the person makes with the record", async () => {
+    const { id } = await org.as("owner").create("Contacts", { Last_Name: "Kaya" });
+    await org.share(id, [{ id: "mate" }], { module: "Contacts" });
+    org.state.defaults.Services__s = "public_read";
+    // A Wednesday morning in the usual hours.
+    const now = () => new Date("2027-01-13T07:00:00Z");
+    const service = await system(now).create("Services__s", {
+      ...{ Service_Name: "Consulting", Duration: 60, Members: ["mate"], Price: 5 },
+    });
+    let day = 18;
+    const book = (by: ReturnType<typeof system>) =>
+      by.create("Appointments__s", {
+        ...{ Appointment_Name: "Visit", Owner: "mate", Appointment_For: linked("Contacts", id) },
+        Service_Name: linked("Services__s", service.id),
+        Appointment_Start_Time: `2027-01-${++day}T08:00:00Z`,
+      } as never);
+    await book(org.as("mate", now));
+    expect(await reads("mate", id, "Contacts")).toBe("read");
+    await org.as("owner").sharing.revoke("Contacts", id);
+    expect(await reads("mate", id, "Contacts")).toBe("none");
+    await book(system(now));
+    expect(await reads("mate", id, "Contacts")).toBe("read");
   });
 });
 

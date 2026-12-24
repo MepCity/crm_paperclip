@@ -205,6 +205,7 @@
     "delivery_off": "webhook gönderimi kapalı",
     "processing_stopped": "kaydın işlenmesi uyumluluk ayarlarıyla durduruldu",
     "blocked_address": "adres iç ağa ait",
+    "masked_copy": "maskeli değer, daha çok kişinin görebildiği bir alana kopyalanacaktı",
     "approval_lock": "kayıt onay nedeniyle kilitli",
     "record_gone": "kayıt artık yok",
     "already_set": "değer zaten aynıydı",

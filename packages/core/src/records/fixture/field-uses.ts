@@ -177,7 +177,11 @@ const storedDefinitions = (orgId: string) => {
     UNION ALL SELECT 'webform', webforms.name, webforms.module, version.fields
       FROM webforms JOIN webform_versions version
         ON version.organization_id = webforms.organization_id AND version.form_id = webforms.id
-      WHERE ${mine("webforms")} AND version.state <> 'superseded'
+      WHERE ${mine("webforms")} AND (version.state IN ('draft', 'published')
+        OR EXISTS (SELECT 1 FROM webform_ab_variants variant JOIN webform_ab_tests test
+            ON test.organization_id = variant.organization_id AND test.id = variant.test_id
+          WHERE variant.organization_id = version.organization_id
+            AND variant.version_id = version.id AND test.status IN ('running', 'paused')))
     UNION ALL SELECT 'autoResponse', name, module, criteria
       FROM webform_auto_response_rules WHERE ${mine("webform_auto_response_rules")}
     UNION ALL SELECT 'portal', type.name, part.key, jsonb_build_object('fields',

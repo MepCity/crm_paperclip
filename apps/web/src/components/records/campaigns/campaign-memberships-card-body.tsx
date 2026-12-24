@@ -9,6 +9,7 @@ import {
   type RecordData,
   type RecordId,
 } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { useId, useMemo, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { FieldValueView } from "@/components/records/detail/field-value";
@@ -245,7 +246,9 @@ export function CampaignMembershipsCardBody({
             return (
               <tr key={row.id} className="border-b border-panel-border last:border-b-0">
                 <td className="whitespace-nowrap px-2 py-2">
-                  {ref ? (
+                  {isRestrictedId(ref?.id) ? (
+                    name
+                  ) : ref ? (
                     <Link
                       href={campaignPath(ref.id)}
                       variant="body"

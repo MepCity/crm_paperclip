@@ -147,6 +147,25 @@ is Interim because A11 only shows objects, without a supported member leaf inven
 | massUpdate | `POST /{module}/actions/mass_update`; `{data:[{<field>:<value>}],ids:[…]}` | `I("record updated", ids)` | Request A11 D7; response entirely Interim (ID-based sample, key positions and message not documented) |
 | changeOwner | `POST /{module}/actions/change_owner`; `{ids:[…],owner:{id:<userId>}}` | `I("owner is successfully updated", ids)` | A11 D18; use for one ID and one item per ID Interim |
 
+**Several records in one request** (public documentation of the reference): `POST /{module}`,
+`PUT /{module}` with the `id` in each record, and `POST /{module}/upsert` take up to 100 records.
+Each is written like a request of its own, one after the other, with the same checks; the answer
+has one result per record in their order. `200` says that all were written (also where the
+reference may answer `201`, which its documentation does not say for this call), `207` that some
+were. When none was, the status is the one their errors share, otherwise `400` (guess). A refused
+record has the error body of a single request, in the language of the person. A single record sent to
+`POST /{module}` keeps the answer it always had, because the application's own forms use it.
+`clone_from` belongs to one record.
+
+An upsert looks for a record by the field that names records of the module (Email for leads and
+contacts), then by unique fields, or in the order of `duplicate_check_fields`; it answers `action`
+and `duplicate_field`. It finds only what the person may see, converted leads aside, and never by a
+masked field. Several matches are refused, as an import does (guess). It needs the rights to create
+and to edit.
+
+A request counts as one call whatever it holds (ADR 0035). The reference takes one credit for
+each ten records; there are no credits here, so nothing is weighed.
+
 Create/update still return `RecordData` at the port. The HTTP adapter reads
 `details.id` from the success result and performs the existing GET record request.
 Collection `DELETE /{module}?ids=` is removed. `trigger`, `$append_values`,

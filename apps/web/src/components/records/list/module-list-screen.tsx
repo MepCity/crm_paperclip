@@ -6,6 +6,7 @@ import { MERGE_MAX_RECORDS } from "@crm/core/document-merges/model";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
 import { isMergeModule } from "@crm/core/inventory-templates/model";
+import { hasMacros } from "@crm/core/macros/model";
 import { hasMassMail } from "@crm/core/mass-mail/model";
 import type {
   ActivityFilterValue,
@@ -73,6 +74,7 @@ import {
   useCustomButtons,
 } from "@/modules/custom-actions/placed-buttons";
 import { MergeDialog } from "@/modules/document-merges/merge-dialog";
+import { MacroDialog } from "@/modules/macros/macro-dialog";
 import { CreateMassMailDialog } from "@/modules/mass-mail/create-dialog";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
@@ -469,6 +471,7 @@ function ModuleListScreenLoaded({
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
   const [massConvertOpen, setMassConvertOpen] = useState(false);
+  const [macrosOpen, setMacrosOpen] = useState(false);
   const [massMailOpen, setMassMailOpen] = useState(false);
   const campaignsModule =
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
@@ -1305,7 +1308,11 @@ function ModuleListScreenLoaded({
   });
   // Only rows that fit the module and the profile are drawn; `false` leaves a row out.
   const selectionActions = [
-    notAvailable("run-macro", t("records.chrome.runMacro")),
+    hasMacros(config.module) && {
+      id: "run-macro",
+      label: t("records.chrome.runMacro"),
+      onAction: () => setMacrosOpen(true),
+    },
     !isActivity &&
       allow.createTask && {
         id: "create-task",
@@ -1562,6 +1569,14 @@ function ModuleListScreenLoaded({
             setCreateTasksOpen(false);
             clearSelection();
           }}
+        />
+      ) : null}
+      {macrosOpen ? (
+        <MacroDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          recordIds={pageSelectedIds}
+          onClose={() => setMacrosOpen(false)}
         />
       ) : null}
       {massMailOpen ? (

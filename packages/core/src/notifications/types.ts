@@ -23,6 +23,8 @@ export const NOTIFICATION_KINDS = [
   "incentive_approval",
   /** Somebody shared a record with the person (ADR 0054). */
   "record_shared",
+  /** An A/B test of a web form has a winner (ADR 0060). */
+  "webform_ab_test",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

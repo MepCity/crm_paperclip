@@ -1,5 +1,7 @@
 import { getAccessSnapshot } from "@crm/core/access";
 import {
+  type AbTestService,
+  createAbTestService,
   createSubmissionReviewService,
   createWebformService,
   type SubmissionReviewService,
@@ -16,6 +18,12 @@ export function getWebforms(): WebformService {
     service = createWebformService();
   }
   return service;
+}
+
+let abTests: AbTestService | undefined;
+export function getAbTests(): AbTestService {
+  abTests ??= createAbTestService();
+  return abTests;
 }
 
 /** Submissions waiting for a member's decision; merges run as that member. */

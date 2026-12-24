@@ -23,6 +23,7 @@ import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mutateTagCatalogueAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { abm } from "@/lib/abm";
+import { getBlueprintSetup } from "@/lib/blueprints";
 import { getCustomizationService } from "@/lib/customization";
 import { dashboardPort, findDashboard } from "@/lib/dashboards/dashboards";
 import { saveReport } from "@/lib/definitions/actions";
@@ -534,6 +535,54 @@ describe("a team module that is closed to somebody who sets up the organization"
     expect(await names("founder")).toContain("Zqletter");
     expect(await names("outsider")).not.toContain("Zqletter");
     expect((await failure(getTemplateStore(as("outsider")).get(id))).code).toBe("not_found");
+  });
+
+  it("keeps the usage of its blueprints to those who set it up, also of deleted ones", async () => {
+    await addTestFields(org.ctx, module, [
+      {
+        ...{ ...fieldBase, label: "Zqstate", apiName: "Zqstate", dataType: "picklist" },
+        picklist: ["Open", "Closed"].map((value) => ({ displayValue: value, storedValue: value })),
+      } as NewField,
+    ]);
+    const setup = getBlueprintSetup();
+    const { id, revision } = await setup.create(as("founder"), {
+      ...{ name: "Zqflow", description: "", module, field: "Zqstate" },
+      ...{ criteria: null, continuous: false },
+    });
+    const from = {
+      ...{ name: "Close", color: "blue", description: "", common: false },
+      x: 0,
+      y: 0,
+    };
+    await setup.publish(as("founder"), id, revision, {
+      head: { name: "Zqflow", description: "" },
+      definition: {
+        ...{ criteria: null, continuous: false },
+        states: ["Open", "Closed"].map((value) => ({ value, x: 0, y: 0 })),
+        transitions: [
+          {
+            ...{ ...from, id: "close", fromAll: false, from: ["Open"], to: "Closed" },
+            ...{ before: { owners: [{ kind: "record_owner" }], criteria: null } },
+            ...{ during: [], after: [] },
+          },
+        ],
+      },
+    });
+    await getRecordService(as("founder")).create(module, { Name: "Zqrow", Zqstate: "Open" });
+    const refused = async () => {
+      expect(JSON.stringify(await setup.usage(as("outsider")))).not.toContain("Zqflow");
+      expect(JSON.stringify(await setup.usageModules(as("outsider")))).not.toContain(module);
+      const error = await failure(setup.usageRecords(as("outsider"), id));
+      expect(error.code).toBe("not_found");
+    };
+    const { active } = await setup.usageRecords(as("founder"), id);
+    expect(active.rows).toMatchObject([{ name: "Zqrow", state: "Open" }]);
+    await refused();
+    await setup.remove(as("founder"), id);
+    expect((await setup.usage(as("founder"))).find((item) => item.id === id)).toMatchObject({
+      ...{ name: "Zqflow", deleted: true, entered: 1 },
+    });
+    await refused();
   });
 
   it("keeps its masks to those who set it up", async () => {

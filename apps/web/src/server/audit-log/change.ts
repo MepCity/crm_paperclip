@@ -54,6 +54,11 @@ const BY_NAME: Readonly<Record<string, AuditAction>> = {
   activate: "activated",
   deactivate: "deactivated",
   publish: "published",
+  // An A/B test of a web form.
+  start: "activated",
+  resume: "activated",
+  pause: "deactivated",
+  stop: "deactivated",
   reorder: "reordered",
   clone: "cloned",
 };

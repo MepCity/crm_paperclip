@@ -169,6 +169,7 @@
       "gone": "It no longer exists.",
       "limit": "Choose between 1 and {count}.",
       "current_user": "\"Current user\" cannot be used here.",
+      "masked": "More people can read this field than the masked one. Mask it for the same profiles or choose another.",
       "invalid": "Check this."
     }
   },

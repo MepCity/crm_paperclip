@@ -42,6 +42,8 @@ export interface FixtureHookContext {
   amountDecimals?: () => number;
   /** Price rules of the organization, and what their conditions are read with. */
   cpq?: () => CpqContext;
+  /** Whether the writer may not see what products cost, so that no line may tell it. */
+  unitPriceHidden?: () => boolean;
   /** Set by a preview, which wants to hear what the product rules did. */
   configured?: (result: Configured) => void;
   /** Products a price book is limited to; none means every product. */

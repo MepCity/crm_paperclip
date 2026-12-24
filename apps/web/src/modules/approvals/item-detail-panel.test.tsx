@@ -202,6 +202,54 @@ describe("ItemDetailPanel", () => {
     });
   });
 
+  it("lets a reviewer say which fields are wrong and why, and shows it later", async () => {
+    vi.mocked(api.fetchApprovalDetail).mockResolvedValue({
+      ...mockDetail,
+      request: { ...mockDetail.request, kind: "review", status: "waiting_review" },
+      rejectReasons: [
+        { id: "invalid_entry", name: null },
+        { id: "y", name: "No stamp" },
+      ],
+      actions: [
+        {
+          ...{ id: "a", step: 1, actedAt: "2026-11-05T08:00:00Z", action: "rejected" },
+          ...{ actor: { id: "usr-1", name: "Ali Yılmaz" }, target: null, comment: "Again" },
+          ...{
+            rejectedFields: ["Deal_Name", "Gone_Field"],
+            reasons: [
+              { id: "data_insufficient", name: null },
+              { id: "x", name: "Old name" },
+            ],
+          },
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(
+      <ItemDetailPanel
+        orgSlug="test-org"
+        approvalId="req-100"
+        onClose={onClose}
+        onDecided={onDecided}
+      />,
+    );
+    expect(await screen.findByText("Wrong: Deal Name, Gone Field")).toBeTruthy();
+    expect(screen.getByText("Reason: Data insufficient, Old name")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Reject" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Amount" }));
+    await user.click(screen.getByRole("checkbox", { name: "Invalid entry" }));
+    await user.click(screen.getByRole("checkbox", { name: "No stamp" }));
+    // Only the open ones are offered.
+    expect(screen.queryByRole("checkbox", { name: "Data insufficient" })).toBeNull();
+    await user.type(screen.getByRole("textbox"), "Too low");
+    await user.click(screen.getByRole("button", { name: "Reject" }));
+    await waitFor(() =>
+      expect(api.decideApprovalAction).toHaveBeenCalledWith("test-org", "req-100", "reject", {
+        ...{ comment: "Too low", rejectedFields: ["Amount"], reasons: ["invalid_entry", "y"] },
+      }),
+    );
+  });
+
   it("handles recall action", async () => {
     const user = userEvent.setup();
     render(
