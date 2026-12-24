@@ -76,6 +76,8 @@ const PAGES = [
   "settings/export-history",
   "settings/review-processes",
   "settings/review-processes/new",
+  "settings/review-processes/analysis",
+  "settings/functions/analysis",
   "settings/approval-processes/new",
   "settings/templates",
   "tab/Leads/submissions",
