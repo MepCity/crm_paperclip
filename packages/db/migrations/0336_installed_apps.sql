@@ -13,3 +13,6 @@ CREATE POLICY tenant_isolation ON installed_apps TO crm_app
   USING (organization_id = (SELECT public.current_org_id()))
   WITH CHECK (organization_id = (SELECT public.current_org_id()));
 GRANT SELECT, INSERT, DELETE ON installed_apps TO crm_app;
+
+-- Somebody who does not want the entry of Projects in the menu while that app is not installed.
+ALTER TABLE teamspace_users ADD COLUMN projects_hidden boolean NOT NULL DEFAULT false;

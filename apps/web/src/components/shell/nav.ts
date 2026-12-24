@@ -1,5 +1,5 @@
 import type { ClientPermissions } from "@crm/core/access";
-import { APPS, type AppId } from "@crm/core/apps/model";
+import { MENU_APPS, type MenuAppId } from "@crm/core/apps/model";
 import type { MadeModuleSummary } from "@crm/core/records/made-modules";
 import { type Icon, Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
@@ -191,7 +191,7 @@ export interface NavConfig {
 }
 
 /** The workspace the rail shows: the CRM, or one of the apps installed beside it (ADR 0059). */
-export type Workspace = "crm" | AppId;
+export type Workspace = "crm" | MenuAppId;
 
 /**
  * Full reference order of the ungrouped rows (cases.md KL-41–KL-51, solutions.md SL-41–SL-51).
@@ -396,7 +396,7 @@ const appLink = (
 });
 
 /** The rows of each app's own workspace. An app that is not installed opens none. */
-export const appNav: Readonly<Record<AppId, NavConfig>> = {
+export const appNav: Readonly<Record<MenuAppId, NavConfig>> = {
   abm: {
     links: [{ ...appLink("abm", Icons.recordTag, "--color-accent-red"), feature: "abm" }],
     sections: [],
@@ -417,8 +417,9 @@ export const appNav: Readonly<Record<AppId, NavConfig>> = {
 
 /** The workspace a page belongs to; every page that no app claims is the CRM's. */
 export const workspaceAt = (orgSlug: string, pathname: string): Workspace =>
-  APPS.find((app) => appNav[app].links.some((link) => isNavLinkActive(link, orgSlug, pathname))) ??
-  "crm";
+  MENU_APPS.find((app) =>
+    appNav[app].links.some((link) => isNavLinkActive(link, orgSlug, pathname)),
+  ) ?? "crm";
 
 export const settingsNav: readonly NavLink[] = [
   {

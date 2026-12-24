@@ -1,6 +1,6 @@
 "use client";
 
-import type { AppId } from "@crm/core/apps/model";
+import type { AppId, MenuAppId } from "@crm/core/apps/model";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -21,12 +21,13 @@ import type { ActionState } from "@/lib/action";
 import { installAppAction, listInstalledApps, removeAppAction } from "./app-actions";
 import type { Workspace } from "./nav";
 
-const LOOKS: Readonly<Record<Workspace | "voc", { icon: Icon; color: string }>> = {
+const LOOKS: Readonly<Record<Workspace | "voc" | "projects", { icon: Icon; color: string }>> = {
   crm: { icon: Icons.building, color: "bg-primary text-primary-text" },
   abm: { icon: Icons.target, color: "bg-accent-pink text-primary-text" },
   voc: { icon: Icons.messageSquare, color: "bg-accent-pink text-primary-text" },
   incentives: { icon: Icons.wallet, color: "bg-success text-primary-text" },
   prm: { icon: Icons.handshake, color: "bg-accent-purple text-primary-text" },
+  projects: { icon: Icons.projects, color: "bg-success text-primary-text" },
 };
 
 function AppMark({ app, large = false }: { app: keyof typeof LOOKS; large?: boolean }) {
@@ -43,7 +44,7 @@ function AppMark({ app, large = false }: { app: keyof typeof LOOKS; large?: bool
 
 /** An app whose workspace this person can open, and its first page. */
 export interface OpenApp {
-  id: AppId;
+  id: MenuAppId;
   href: string;
 }
 
@@ -58,12 +59,12 @@ export function AppMenu({
   orgSlug: string;
   current: Workspace;
   apps: readonly OpenApp[];
-  installed: readonly AppId[];
+  installed: readonly MenuAppId[];
   isAdministrator: boolean;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
-  const [installing, setInstalling] = useState<AppId | null>(null);
+  const [installing, setInstalling] = useState<MenuAppId | null>(null);
   const [managing, setManaging] = useState(false);
   const name = (app: Workspace) =>
     app === "crm" ? t("shell.appCrm") : t(`shell.appMenu.names.${app}`);
@@ -102,7 +103,7 @@ export function AppMenu({
             else {
               const open = apps.find(({ id }) => id === key);
               if (open) router.push(open.href);
-              else setInstalling(key as AppId);
+              else setInstalling(key as MenuAppId);
             }
           }}
         >
@@ -186,7 +187,7 @@ function InstallDialog({
   orgSlug,
   onClose,
 }: {
-  app: AppId;
+  app: MenuAppId;
   orgSlug: string;
   onClose: () => void;
 }) {

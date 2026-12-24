@@ -6,11 +6,13 @@ import { adminPermitted, configures } from "../access-gate";
 import { ForbiddenError, NotFoundError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
 import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS } from "../records/partners";
+import { PROJECT_CHILD_MODULES, PROJECT_TASK_FIELDS, PROJECTS } from "../records/projects";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
 import { appInstalled, closedFields, installApp, installedApps, removeApp } from ".";
 
 const MODULES = [PARTNER_COMPANIES, PARTNER_CONTACTS, DEAL_REGISTRATIONS];
+const PROJECT_MODULES = [PROJECTS, ...PROJECT_CHILD_MODULES];
 const ALL = { viewId: "all-partner-companies", page: 1, perPage: 10 };
 const records = (ctx: OrgContext) =>
   createFixtureRecordService(ctx, { access: () => getAccessSnapshot(ctx) });
@@ -21,15 +23,15 @@ it("closes what an app brings, also to administrators, until it is installed", a
     (await records(ctx).list(PARTNER_COMPANIES, ALL)).records.map(({ fields }) => fields.Email);
   expect(await installedApps(ctx)).toEqual([]);
   const before = await getAccessSnapshot(ctx);
-  expect(before.closedApps).toEqual(new Set(["abm", "incentives", "prm"]));
+  expect(before.closedApps).toEqual(new Set(["abm", "incentives", "prm", "projects"]));
   expect(visibleOwnerIds(before, PARTNER_COMPANIES)).toEqual({ all: false, owners: [] });
   expect(fieldAccess(before, "Deals", "Partner_Company")).toBe("hidden");
   expect(await closedFields(ctx, "Deals")).toEqual(new Set(["Partner_Company", "Partner_Contact"]));
   expect(await closedFields(ctx, "Contacts")).toEqual(new Set());
   expect(configures(before, PARTNER_COMPANIES)).toBe(false);
   expect(configures(before, "Leads")).toBe(true);
-  expect(await closedModules(ctx)).toEqual(new Set(MODULES));
-  expect(await closedSetups(ctx)).toEqual(new Set(MODULES));
+  expect(await closedModules(ctx)).toEqual(new Set([...MODULES, ...PROJECT_MODULES]));
+  expect(await closedSetups(ctx)).toEqual(new Set([...MODULES, ...PROJECT_MODULES]));
   for (const right of ["managePartners", "manageIncentives", "manageAbm"] as const)
     expect(await adminPermitted(ctx, right, getAccessSnapshot)).toBe(false);
   expect(await adminPermitted(ctx, "managePortals", getAccessSnapshot)).toBe(true);
@@ -46,12 +48,12 @@ it("closes what an app brings, also to administrators, until it is installed", a
     { id: "prm", installedBy: ctx.userId, installedAt: expect.any(String) },
   ]);
   const after = await getAccessSnapshot(ctx);
-  expect(after.closedApps).toEqual(new Set(["abm", "incentives"]));
+  expect(after.closedApps).toEqual(new Set(["abm", "incentives", "projects"]));
   expect(fieldAccess(after, "Deals", "Partner_Company")).toBe("read_write");
   expect(await closedFields(ctx, "Deals")).toEqual(new Set());
   expect(await adminPermitted(ctx, "managePartners", getAccessSnapshot)).toBe(true);
   expect(await adminPermitted(ctx, "manageIncentives", getAccessSnapshot)).toBe(false);
-  expect(await closedModules(ctx)).toEqual(new Set());
+  expect(await closedModules(ctx)).toEqual(new Set(PROJECT_MODULES));
   // The sample records were there all the time.
   expect(await names()).toContain("partner-3@example.test");
 });
@@ -86,4 +88,18 @@ it("lets only administrators install, and only known apps", async () => {
   // One organization's apps are nothing to another.
   const other = await createTestOrganization();
   expect(await installedApps(other.ctx)).toEqual([]);
+});
+
+it("closes projects with their rows and the plan of their tasks", async () => {
+  const { ctx } = await createTestOrganization();
+  expect(await closedFields(ctx, "Tasks")).toEqual(new Set(PROJECT_TASK_FIELDS));
+  await expect(records(ctx).getModule(PROJECTS)).rejects.toThrow(NotFoundError);
+  await installTestApps(ctx, "projects");
+  expect(await closedFields(ctx, "Tasks")).toEqual(new Set());
+  const { id } = await records(ctx).create(PROJECTS, { Project_Name: "Factory" });
+  await removeApp(ctx, "projects");
+  await installTestApps(ctx);
+  await expect(records(ctx).get(PROJECTS, id)).rejects.toThrow();
+  await installTestApps(ctx, "projects");
+  expect((await records(ctx).get(PROJECTS, id)).fields.Project_Name).toBe("Factory");
 });

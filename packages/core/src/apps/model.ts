@@ -1,8 +1,12 @@
 import type { ProfilePermissions } from "../access/catalogue";
 import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS } from "../records/partners";
+import { PROJECT_CHILD_MODULES, PROJECTS } from "../records/projects";
 
-/** Apps beside the CRM that an administrator installs, in the order of the app menu (ADR 0059). */
-export const APPS = ["abm", "incentives", "prm"] as const;
+/** Apps with a workspace of their own, in the order of the app menu (ADR 0059). */
+export const MENU_APPS = ["abm", "incentives", "prm"] as const;
+export type MenuAppId = (typeof MENU_APPS)[number];
+/** All that an administrator installs. Projects are installed from their page and stay in the CRM. */
+export const APPS = [...MENU_APPS, "projects"] as const;
 export type AppId = (typeof APPS)[number];
 export const isApp = (value: string): value is AppId => (APPS as readonly string[]).includes(value);
 
@@ -37,6 +41,11 @@ export const APP_PARTS: Readonly<Record<AppId, AppParts>> = {
     modules: [PARTNER_COMPANIES, PARTNER_CONTACTS, DEAL_REGISTRATIONS],
     features: [],
     admin: ["managePartners"],
+  },
+  projects: {
+    modules: [PROJECTS, ...PROJECT_CHILD_MODULES],
+    features: [],
+    admin: [],
   },
 };
 

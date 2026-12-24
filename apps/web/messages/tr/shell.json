@@ -205,7 +205,8 @@
       "abm": "ABM",
       "voc": "VoC",
       "incentives": "Incentives",
-      "prm": "PRM"
+      "prm": "PRM",
+      "projects": "Projects"
     },
     "needsAssistant": "VoC, bu CRM'de bulunmayan yapay zekâ hizmetine ihtiyaç duyar.",
     "install": "{name} uygulamasını yükle",

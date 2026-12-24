@@ -205,7 +205,8 @@
       "abm": "ABM",
       "voc": "VoC",
       "incentives": "Incentives",
-      "prm": "PRM"
+      "prm": "PRM",
+      "projects": "Projects"
     },
     "needsAssistant": "VoC needs an AI service that this CRM does not have.",
     "install": "Install {name}",

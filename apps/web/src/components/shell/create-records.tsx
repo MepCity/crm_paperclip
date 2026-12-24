@@ -12,7 +12,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { type ClientPermissions, usePermissions } from "@/lib/access";
 import { isShutModule, moduleAllows } from "@/lib/access/module-allows";
-import { moduleCreatePath } from "@/lib/crm-paths";
+import { moduleCreatePath, moduleTabPath } from "@/lib/crm-paths";
 import { useMadeModules } from "@/lib/made-modules-context";
 import { appNav, type CreateRecordEntry, createRecordsNav, workspaceAt } from "./nav";
 import "./create-records.css";
@@ -56,7 +56,9 @@ export function CreateRecordsMenu({
   const inPartnerApp = workspaceAt(orgSlug, usePathname() ?? "") === "prm";
   const translated = [...entries, ...made]
     .filter(
-      ({ id }) => !isShutModule(permissions, id) && (inPartnerApp || !PARTNER_MODULES.has(id)),
+      ({ id }) =>
+        (COLLABORATION.includes(id) || !isShutModule(permissions, id)) &&
+        (inPartnerApp || !PARTNER_MODULES.has(id)),
     )
     .map((entry) => ({
       ...entry,
@@ -147,7 +149,12 @@ export function CreateRecordsMenu({
               <section aria-labelledby="create-records-collaboration">
                 <h3 id="create-records-collaboration">{t("shell.collaborationItems")}</h3>
                 {collaboration.map(({ id, path }) =>
-                  row(id, t("metadata.modules.Projects.plural"), path(orgSlug)),
+                  row(
+                    id,
+                    t("metadata.modules.Projects.plural"),
+                    // The page that introduces them, while they are not installed.
+                    isShutModule(permissions, id) ? moduleTabPath(orgSlug, id) : path(orgSlug),
+                  ),
                 )}
               </section>
             )}

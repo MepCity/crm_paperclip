@@ -1,6 +1,6 @@
 "use client";
 
-import { APPS, type AppId } from "@crm/core/apps/model";
+import { MENU_APPS, type MenuAppId } from "@crm/core/apps/model";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { KeyboardShortcuts } from "@/components/display/keyboard-shortcuts";
@@ -74,13 +74,13 @@ export function AppShell({
   const pathname = usePathname();
   const isAdministrator = permissions?.profile.kind === "administrator";
   const installed = permissions
-    ? APPS.filter((app) => !(permissions.closedApps ?? []).includes(app))
+    ? MENU_APPS.filter((app) => !(permissions.closedApps ?? []).includes(app))
     : [];
   const shownInApp: Readonly<Record<string, boolean>> = {
     incentives,
     "partner-commissions": partnerCommissions,
   };
-  const linksOf = (app: AppId) =>
+  const linksOf = (app: MenuAppId) =>
     appNav[app].links.filter(
       (link) => (shownInApp[link.id] ?? true) && isNavLinkAllowed(link, permissions),
     );
