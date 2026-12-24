@@ -71,7 +71,7 @@ export function HolidaysScreen({
     <div className="rounded-lg border border-border bg-surface shadow-xs">
       <CompanyTabs orgSlug={orgSlug} active="Holidays" />
       <div className="flex flex-col gap-4 p-6">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold text-text">{t("settings.holidays.title")}</h2>
             <p className="mt-2 text-sm text-text-muted">{t("settings.holidays.help")}</p>

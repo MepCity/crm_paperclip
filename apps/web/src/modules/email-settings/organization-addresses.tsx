@@ -154,41 +154,43 @@ export function OrganizationAddresses({
         </div>
       )}
       {rows.length > 0 && (
-        <table className="mt-6 w-full text-left text-md">
-          <thead>
-            <tr className="border-b border-border">
-              <th className="p-3">{t("modules.emailSettings.displayName")}</th>
-              <th className="p-3">{t("modules.emailSettings.emailAddress")}</th>
-              <th className="p-3">{t("modules.emailSettings.verification")}</th>
-              <th className="p-3">{t("modules.emailSettings.usableBy")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((row) => (
-              <tr key={row.id} className="border-b border-border">
-                <td className="p-3">{row.displayName}</td>
-                <td className="p-3">{row.address}</td>
-                <td className="p-3">
-                  {row.status === "verified" ? (
-                    <span>{t("modules.definitionWrites.verified")}</span>
-                  ) : (
-                    <span className="text-accent-orange">
-                      {t("modules.definitionWrites.unverified")}
-                    </span>
-                  )}
-                </td>
-                <td className="p-3">{usableBy(row)}</td>
+        <div className="mt-6 overflow-x-auto">
+          <table className="w-full text-left text-md">
+            <thead>
+              <tr className="border-b border-border">
+                <th className="p-3">{t("modules.emailSettings.displayName")}</th>
+                <th className="p-3">{t("modules.emailSettings.emailAddress")}</th>
+                <th className="p-3">{t("modules.emailSettings.verification")}</th>
+                <th className="p-3">{t("modules.emailSettings.usableBy")}</th>
               </tr>
-            ))}
-            {shown.length === 0 && (
-              <tr>
-                <td colSpan={4} className="p-6 text-center text-text-muted">
-                  {t("modules.emailSettings.noAddress")}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {shown.map((row) => (
+                <tr key={row.id} className="border-b border-border">
+                  <td className="p-3">{row.displayName}</td>
+                  <td className="p-3">{row.address}</td>
+                  <td className="p-3">
+                    {row.status === "verified" ? (
+                      <span>{t("modules.definitionWrites.verified")}</span>
+                    ) : (
+                      <span className="text-accent-orange">
+                        {t("modules.definitionWrites.unverified")}
+                      </span>
+                    )}
+                  </td>
+                  <td className="p-3">{usableBy(row)}</td>
+                </tr>
+              ))}
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="p-6 text-center text-text-muted">
+                    {t("modules.emailSettings.noAddress")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
       <TopAlignedModal
         isOpen={open}

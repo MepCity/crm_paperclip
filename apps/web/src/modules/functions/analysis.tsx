@@ -278,7 +278,7 @@ function CallTable({
   );
   if (hideTitle) return table;
   return (
-    <section aria-label={title} className="space-y-2">
+    <section aria-label={title} className="min-w-0 space-y-2">
       <h3 className="text-lg font-semibold text-text">{title}</h3>
       {table}
     </section>

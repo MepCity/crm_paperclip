@@ -139,50 +139,52 @@ export function BusinessHoursScreen({
           <h2 className="text-xl font-semibold text-text">{t("settings.shifts.title")}</h2>
           <p className="text-sm text-text-muted">{t("settings.shifts.help")}</p>
           {shifts.length ? (
-            <table className="w-full max-w-5xl text-left text-md">
-              <thead className="border-b border-border text-sm text-text-muted">
-                <tr>
-                  {(["name", "days", "hours", "people"] as const).map((column) => (
-                    <th key={column} className="py-2 pr-4 font-normal">
-                      {t(`settings.shifts.${column}`)}
-                    </th>
-                  ))}
-                  <th className="py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {shifts.map((item) => (
-                  <tr key={item.id} className="border-b border-border align-top">
-                    <td className="py-3 pr-4">{item.name}</td>
-                    <td className="py-3 pr-4">{daysText(item.workDays)}</td>
-                    <td className="py-3 pr-4 whitespace-nowrap">{timesText(item)}</td>
-                    <td className="py-3 pr-4">
-                      {people
-                        .flatMap(({ id, name }) => (item.userIds.includes(id) ? [name] : []))
-                        .join(", ") || "—"}
-                    </td>
-                    <td className="py-3 text-right whitespace-nowrap">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={t("settings.shifts.edit", { name: item.name })}
-                        onPress={() => leaveOpenForms(() => setShift(item))}
-                      >
-                        {t("common.actions.edit")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={t("settings.shifts.remove", { name: item.name })}
-                        onPress={() => setDeleting(item)}
-                      >
-                        {t("common.actions.delete")}
-                      </Button>
-                    </td>
+            <div className="w-full max-w-5xl overflow-x-auto">
+              <table className="w-full text-left text-md">
+                <thead className="border-b border-border text-sm text-text-muted">
+                  <tr>
+                    {(["name", "days", "hours", "people"] as const).map((column) => (
+                      <th key={column} className="py-2 pr-4 font-normal">
+                        {t(`settings.shifts.${column}`)}
+                      </th>
+                    ))}
+                    <th className="py-2" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {shifts.map((item) => (
+                    <tr key={item.id} className="border-b border-border align-top">
+                      <td className="py-3 pr-4">{item.name}</td>
+                      <td className="py-3 pr-4">{daysText(item.workDays)}</td>
+                      <td className="py-3 pr-4 whitespace-nowrap">{timesText(item)}</td>
+                      <td className="py-3 pr-4">
+                        {people
+                          .flatMap(({ id, name }) => (item.userIds.includes(id) ? [name] : []))
+                          .join(", ") || "—"}
+                      </td>
+                      <td className="py-3 text-right whitespace-nowrap">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t("settings.shifts.edit", { name: item.name })}
+                          onPress={() => leaveOpenForms(() => setShift(item))}
+                        >
+                          {t("common.actions.edit")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t("settings.shifts.remove", { name: item.name })}
+                          onPress={() => setDeleting(item)}
+                        >
+                          {t("common.actions.delete")}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <p className="text-md">{t("settings.shifts.none")}</p>
           )}
