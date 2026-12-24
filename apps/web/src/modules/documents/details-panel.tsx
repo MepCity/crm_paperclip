@@ -181,7 +181,7 @@ export function DetailsPanel({
                 <span className="flex gap-3">
                   <button
                     type="button"
-                    className="text-accent-blue"
+                    className="text-primary"
                     onClick={() => onDownloadVersion(details, version)}
                   >
                     {t("modules.documents.download")}
@@ -189,7 +189,7 @@ export function DetailsPanel({
                   {details.level === "admin" && !version.current ? (
                     <button
                       type="button"
-                      className="text-accent-blue disabled:opacity-50"
+                      className="text-primary disabled:opacity-50"
                       disabled={restoring !== null}
                       onClick={() => void restore(version)}
                     >

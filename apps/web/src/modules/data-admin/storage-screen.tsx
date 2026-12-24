@@ -173,7 +173,7 @@ export function StorageScreen({
                 {t("dataAdmin.storage.recordCount", { count: count(data.bin.count) })},{" "}
                 {bytes(data.bin.bytes)}
               </span>
-              <Link href={`/crm/${orgSlug}/settings/recycle-bin`}>
+              <Link href={`/crm/${orgSlug}/settings/recycle-bin`} className="text-primary-hover!">
                 {t("dataAdmin.storage.show")}
               </Link>
               <Button

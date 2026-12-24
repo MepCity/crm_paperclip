@@ -167,6 +167,34 @@ describe("contrast", () => {
           `${text} on ${ground}`,
         ).toBeGreaterThanOrEqual(4.5);
   });
+  test("our own text colours reach 4.5:1 by day where they stand", () => {
+    // A label on a tenth of its own colour, above the page or a panel.
+    const tint = (name: string, ground: string) => {
+      const [one, two] = [colour(name, 0), colour(ground, 0)];
+      const mixed = [1, 3, 5].map((at) =>
+        Math.round(
+          Number.parseInt(one.slice(at, at + 2), 16) * 0.1 +
+            Number.parseInt(two.slice(at, at + 2), 16) * 0.9,
+        )
+          .toString(16)
+          .padStart(2, "0"),
+      );
+      return `#${mixed.join("")}`;
+    };
+    for (const ground of ["--color-surface", "--color-bg"]) {
+      for (const [text, base] of [
+        ["--color-success-hover", "--color-success"],
+        ["--color-warning", "--color-warning"],
+        ["--color-danger", "--color-danger"],
+        ["--color-primary-hover", "--color-primary"],
+      ] as const)
+        expect(contrast(colour(text, 0), tint(base, ground)), text).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colour("--color-primary-hover", 0), colour(ground, 0))).toBeGreaterThan(4.5);
+    }
+    expect(
+      contrast(colour("--color-approval-quiet", 0), colour("--color-surface", 0)),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
   test("frames of fields and the focus ring reach 3:1 at night", () => {
     for (const name of ["--color-control-border", "--color-focus-ring"])
       expect(contrast(colour(name, 1), colour("--color-surface", 1)), name).toBeGreaterThanOrEqual(
