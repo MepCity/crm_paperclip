@@ -1045,6 +1045,20 @@ describe("cadences backend integration", () => {
 
     const sweepResult2 = await sweepAudienceCustomViews(ctx, makeCadenceDeps(records));
     expect(sweepResult2.enrolledCount).toBe(0);
+
+    // 3. A view whose conditions are refused here (no source of e-mails) holds up no other cadence
+    const refused = await records.createView?.("Leads", {
+      ...{ name: "Mailed", columns: ["Last_Name"], criteria: null, sort: null },
+      relatedModules: [{ module: "Emails", presence: "with", criteria: [] }],
+      sharing: { access: "only_me", userIds: [], roleIds: [] },
+    });
+    await service.updateCadenceDraft(ctx, invalidCadence.id, {
+      audience: { kind: "custom_view", viewId: refused?.id ?? "", enrollNewMatches: true },
+    });
+    await service.publish(ctx, invalidCadence.id);
+    await records.create("Leads", { Last_Name: "Later", Company: "SweepCo" });
+    const sweepResult3 = await sweepAudienceCustomViews(ctx, makeCadenceDeps(records));
+    expect(sweepResult3.enrolledCount).toBe(1);
   });
 
   it("enforces cadence actor module boundary and action isolation", async () => {
