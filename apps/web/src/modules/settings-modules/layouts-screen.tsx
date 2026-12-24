@@ -1,5 +1,6 @@
 "use client";
 import { MoreHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
@@ -50,6 +51,14 @@ export function LayoutsScreen({
                 "Design your own layouts to fit your business processes, then assign them to your user accounts based on permission profiles.",
               )}
             </p>
+            {module === "Deals" && (
+              <Link
+                href={`/crm/${orgSlug}/settings/pipelines?mapping=1`}
+                className="ml-auto text-sm text-primary hover:underline"
+              >
+                {t("settings.pipelines.mapping")}
+              </Link>
+            )}
             {editor ? (
               <button
                 type="button"

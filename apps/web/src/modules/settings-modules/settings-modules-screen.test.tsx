@@ -28,6 +28,11 @@ const modules = LISTED_MODULES.map((label): ModuleSummary => {
 });
 const list = <SettingsModulesScreen orgSlug="acme" modules={modules} />;
 
+async function rename(menu: string, item: string) {
+  await userEvent.click(screen.getByRole("button", { name: menu }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+}
+
 describe("SettingsModulesScreen", () => {
   it("renders rows in order with disabled writes", () => {
     render(list);
@@ -36,12 +41,12 @@ describe("SettingsModulesScreen", () => {
     expect(rows[1]?.textContent).toContain("Workqueue");
     expect(rows[2]?.textContent).toContain("Leads");
     expect(screen.getAllByTestId("status-info-icon")).toHaveLength(2);
-    expect(screen.getByRole("tab", { name: "Modules" }).getAttribute("aria-selected")).toBe("true");
-    const webTabs = screen.getByRole("tab", { name: "Web Tabs" });
+    expect(screen.getByRole("link", { name: "Modules" }).getAttribute("aria-current")).toBe("page");
+    const webTabs = screen.getByRole("link", { name: "Web Tabs" });
     expect(webTabs.getAttribute("href")).toBe("/crm/acme/settings/web-tabs");
-    const globalSets = screen.getByRole("tab", { name: "Global Sets" });
+    const globalSets = screen.getByRole("link", { name: "Global Sets" });
     expect(globalSets.getAttribute("href")).toBe("/crm/acme/settings/global-sets");
-    const deals = screen.getByRole("tab", { name: "Deal Management" });
+    const deals = screen.getByRole("link", { name: "Deal Management" });
     expect(deals.getAttribute("href")).toBe("/crm/acme/settings/team-selling");
     expect(screen.queryByRole("button", { name: "Create module using assistant" })).toBeNull();
     expect(screen.getByRole("switch", { name: "Leads status" })).toHaveProperty("disabled", true);
@@ -85,7 +90,7 @@ describe("SettingsModulesScreen", () => {
     const fetched = vi.fn(async () => Response.json({ revision: "v1:4" }));
     vi.stubGlobal("fetch", fetched);
     render(list);
-    await userEvent.click(screen.getByRole("button", { name: "Rename Meetings" }));
+    await rename("Actions for Meetings", "Rename");
     const dialog = within(screen.getByRole("dialog"));
     const plural = dialog.getByLabelText("Plural name");
     await userEvent.clear(plural);
@@ -94,7 +99,7 @@ describe("SettingsModulesScreen", () => {
     expect(dialog.getByRole("alert").textContent).toBe("Another module already has this name.");
     expect(fetched).not.toHaveBeenCalled();
     await userEvent.clear(plural);
-    await userEvent.type(plural, " Visits ");
+    await userEvent.type(plural, " Appointments held ");
     await userEvent.click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     const [url, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
@@ -103,7 +108,7 @@ describe("SettingsModulesScreen", () => {
       expectedRevision: "v1:3",
       command: {
         type: "module.patch",
-        properties: { singularLabel: "Meeting", pluralLabel: "Visits" },
+        properties: { singularLabel: "Meeting", pluralLabel: "Appointments held" },
       },
     });
   });
@@ -118,10 +123,10 @@ describe("SettingsModulesScreen", () => {
     );
     expect(screen.getByRole("link", { name: "Adaylar" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Kişiler" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Kişiler adını değiştir" }));
+    await rename("Kişiler için işlemler", "Yeniden adlandır");
     expect(screen.queryByRole("button", { name: "Özgün adı kullan" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "İptal" }));
-    await userEvent.click(screen.getByRole("button", { name: "Adaylar adını değiştir" }));
+    await rename("Adaylar için işlemler", "Yeniden adlandır");
     expect(screen.getByRole("button", { name: "Özgün adı kullan" })).toBeTruthy();
   });
 

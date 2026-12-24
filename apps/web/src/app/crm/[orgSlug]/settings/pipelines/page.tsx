@@ -17,8 +17,10 @@ export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function PipelinesSettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ mapping?: string }>;
 }) {
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
@@ -29,6 +31,7 @@ export default async function PipelinesSettingsPage({
       <PipelinesScreen
         settings={await new PipelineService(ctx, getAccessSnapshot).read()}
         categories={categories}
+        mapping={(await searchParams).mapping === "1"}
         actions={{
           saveStages: saveStagesAction.bind(null, orgSlug),
           savePipeline: savePipelineAction.bind(null, orgSlug),

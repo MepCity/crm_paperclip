@@ -205,6 +205,14 @@ export function ModuleFrame({
               </button>
             );
           })}
+          {module === "Products" ? (
+            <Link
+              href={`/crm/${orgSlug}/settings/taxes`}
+              className="ml-auto py-4 text-sm text-primary hover:underline"
+            >
+              {t("settings.modulePages.taxes")}
+            </Link>
+          ) : null}
           {help ? (
             <button
               type="button"
