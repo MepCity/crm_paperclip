@@ -19,6 +19,9 @@ const { router, actions } = vi.hoisted(() => ({
     reorderBlueprints: vi.fn(),
     findBlueprintRecords: vi.fn(),
     moveBlueprintRecords: vi.fn(),
+    loadBlueprintUsage: vi.fn(),
+    loadBlueprintModules: vi.fn(),
+    loadBlueprintRecordUsage: vi.fn(),
   },
 }));
 vi.mock("next/navigation", () => ({
@@ -185,41 +188,87 @@ it("puts chosen existing records into a blueprint", async () => {
   expect((await screen.findByRole("status")).textContent).toBe("One record entered the blueprint.");
 });
 
+const DAY = 86_400;
+const usageOf = (values: Partial<BlueprintUsage> = {}): BlueprintUsage => ({
+  id: "a",
+  name: "Flow a",
+  module: "Leads",
+  field: "Lead_Status",
+  enabled: true,
+  deleted: false,
+  entered: 8,
+  active: 2,
+  completed: 4,
+  left: 1,
+  gone: 1,
+  time: { count: 4, average: 3 * DAY + 7200, shortest: DAY, longest: 5 * DAY },
+  states: [
+    {
+      value: "New",
+      label: "New",
+      active: 2,
+      time: { count: 5, average: 90, shortest: 0, longest: 3600 },
+    },
+  ],
+  transitions: [{ id: "t", name: "Call", count: 5, records: 3 }],
+  ...values,
+});
+const rows = (name: string) =>
+  within(screen.getAllByRole("region", { name }).at(-1) as HTMLElement)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => [...row.querySelectorAll("td, th")].map((cell) => cell.textContent));
+const openReport = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
 it("reports how records move through a blueprint", async () => {
-  const day = 86_400;
-  show(
-    [blueprint("a")],
-    [
-      {
-        id: "a",
-        name: "Flow a",
-        module: "Leads",
-        field: "Lead_Status",
-        enabled: true,
-        entered: 7,
-        active: 2,
-        completed: 4,
-        left: 1,
-        time: { count: 4, average: 3 * day + 7200, shortest: day, longest: 5 * day },
-        states: [
+  show([blueprint("a")], [usageOf(), usageOf({ id: "b", name: "Old", deleted: true, time: null })]);
+  await userEvent.click(screen.getByRole("tab", { name: "Usage" }));
+  expect(rows("Overall")).toEqual([
+    ["Flow a", "Leads", "8", "2", "4", "1", "1", "3 days 2 hr"],
+    ["Old (deleted)", "Leads", "8", "2", "4", "1", "1", "—"],
+  ]);
+  expect(rows("Time per state")).toEqual([["New", "2", "5", "1 min 30 sec", "0 sec", "1 hr"]]);
+  expect(rows("Transition occurrences")).toEqual([["Call", "5", "3"]]);
+
+  actions.loadBlueprintUsage.mockResolvedValue({
+    ok: true,
+    value: [usageOf({ transitions: [{ id: "t", name: "Call", count: 1, records: 1 }] })],
+  });
+  await openReport("Transition Occurrences");
+  await userEvent.selectOptions(screen.getByLabelText("Period"), "last7");
+  await waitFor(() => expect(rows("Transition occurrences")).toEqual([["Call", "1", "1"]]));
+  expect(actions.loadBlueprintUsage).toHaveBeenCalledWith("acme", "last7");
+});
+
+it("lists the records of a blueprint and says which are not named", async () => {
+  const none = { rows: [], more: 0, hidden: 0, deleted: 0 };
+  const at = "2026-12-01T09:00:00.000Z";
+  actions.loadBlueprintRecordUsage.mockResolvedValue({
+    ok: true,
+    value: {
+      active: {
+        rows: [
           {
-            value: "New",
-            label: "New",
-            active: 2,
-            time: { count: 5, average: 90, shortest: 0, longest: 3600 },
+            ...{ recordId: "1", name: "Ada", state: "New", stateLabel: "New" },
+            ...{ enteredAt: at, since: at, steps: 2 },
           },
         ],
-        transitions: [{ id: "t", name: "Call", count: 5 }],
+        ...{ more: 0, hidden: 3, deleted: 1 },
       },
-    ],
-  );
+      ...{ completed: none, states: none },
+    },
+  });
+  show([blueprint("a")], [usageOf()]);
   await userEvent.click(screen.getByRole("tab", { name: "Usage" }));
-  const rows = (name: string) =>
-    within(screen.getByRole("region", { name }))
-      .getAllByRole("row")
-      .slice(1)
-      .map((row) => [...row.querySelectorAll("td, th")].map((cell) => cell.textContent));
-  expect(rows("Overall")).toEqual([["Flow a", "Leads", "7", "2", "4", "1", "3 days 2 hr"]]);
-  expect(rows("Time per state")).toEqual([["New", "2", "5", "1 min 30 sec", "0 sec", "1 hr"]]);
-  expect(rows("Transition occurrences")).toEqual([["Call", "5"]]);
+  await openReport("Active Records in a Blueprint");
+  const link = await screen.findByRole("link", { name: "Ada" });
+  expect(link.getAttribute("href")).toBe("/crm/acme/tab/Leads/1");
+  expect(screen.getByText("3 records you may not open are not listed.")).toBeTruthy();
+  expect(screen.getByText("1 record was deleted since and is not listed.")).toBeTruthy();
+  // How it is now has no period.
+  expect(screen.queryByLabelText("Period")).toBeNull();
+
+  actions.loadBlueprintModules.mockResolvedValue({ ok: false, message: "No access" });
+  await openReport("Number of Records in a Blueprint");
+  expect(await screen.findByText("No access")).toBeTruthy();
 });

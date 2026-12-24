@@ -51,6 +51,7 @@ export const approvalTableContracts: readonly TableContract[] = [
   { name: "approval_requests", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "approval_request_approvers", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "approval_actions", privileges: ["SELECT", "INSERT"] },
+  { name: "review_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "notifications", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
 
@@ -61,6 +62,9 @@ export const webformTableContracts: readonly TableContract[] = [
   { name: "webform_submissions", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "webform_daily_stats", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "webform_auto_response_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "webform_ab_tests", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "webform_ab_variants", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "webform_ab_visitors", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "public_rate_limits", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
@@ -223,6 +227,7 @@ export const functionTableContracts: readonly TableContract[] = [
   { name: "functions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "function_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "function_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "deleted_function_runs", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "function_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 

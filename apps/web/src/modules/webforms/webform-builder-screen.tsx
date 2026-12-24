@@ -38,6 +38,7 @@ import type {
   WebformSettings,
 } from "./types";
 import { WebformEmbedDialog } from "./webform-embed-dialog";
+import { WebformStyleFields } from "./webform-style-fields";
 
 interface WebformBuilderScreenProps {
   orgSlug: string;
@@ -1017,6 +1018,16 @@ export function WebformBuilderScreen({
                 {t("modules.webforms.builder.settingsTitle")}
               </Heading>
               <div className="flex flex-col gap-6 py-2">
+                <div className="flex flex-col gap-2">
+                  <h4 className="text-sm font-semibold text-foreground">
+                    {t("modules.webforms.style.title")}
+                  </h4>
+                  <WebformStyleFields
+                    value={settings.style ?? {}}
+                    onChange={(style) => setSettings({ ...settings, style })}
+                    isDisabled={isReadOnly}
+                  />
+                </div>
                 {/* Module Layout */}
                 <div className="flex flex-col gap-2">
                   <h4 className="text-sm font-semibold text-foreground">

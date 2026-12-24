@@ -33,6 +33,7 @@ const KIND_KEYS = {
   deal_registration: "feeds.bellRegistration",
   incentive_approval: "feeds.bellIncentiveApproval",
   record_shared: "feeds.bellRecordShared",
+  webform_ab_test: "feeds.bellWebformAbTest",
 } as const;
 
 /** Decisions name their outcome; the subject carries `approved` or `rejected`. */
@@ -74,6 +75,8 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   if (item.kind === "document_merge" && typeof item.subject.mergeModule === "string")
     return moduleListDefaultPath(orgSlug, item.subject.mergeModule);
   if (item.kind === "incentive_approval") return `/crm/${orgSlug}/incentives?tab=approvals`;
+  if (item.kind === "webform_ab_test" && typeof item.subject.testId === "string")
+    return `/crm/${orgSlug}/settings/webforms/ab-tests/${item.subject.testId}`;
   if (item.subject.postId) return `/crm/${orgSlug}/tab/Feeds`;
   return null;
 }

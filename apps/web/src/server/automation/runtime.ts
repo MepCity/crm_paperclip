@@ -33,6 +33,7 @@ import { scoringRules } from "@/lib/scoring-rules";
 import { segmentations } from "@/lib/segmentations";
 import { getSignals } from "@/lib/signals";
 import { territories } from "@/lib/territories";
+import { getAbTests } from "@/lib/webforms";
 import { backups } from "@/server/data-admin/backups";
 import { documentMerges } from "@/server/document-merges/service";
 import { forecasts } from "@/server/forecasts/service";
@@ -182,6 +183,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     "mass e-mails": () => massMails.recover(orgId),
     macros: () => macros.recover(orgId),
     incentives: () => incentives().follow(orgId),
+    "web form tests": () => getAbTests().recover(orgId),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);

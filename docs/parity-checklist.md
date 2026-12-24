@@ -2055,3 +2055,14 @@ in [ADR 0054](adr/0054-record-sharing.md).
 | P2-SH-01 | "Share" in the menu of a record: users, roles, groups or everybody, level, related lists, change, revoke | Done | `share-dialog.test.tsx`, `e2e/record-sharing.spec.ts` |
 | P2-SH-02 | Access on every way to a record, for each level and recipient | Done | `lib/record-share-access.int.test.ts`, `fixture/record-shares.test.ts` |
 | P2-SH-03 | Marks, two ready views, timeline, audit log, notice in the bell | Done | `e2e/record-sharing.spec.ts`, `lib/record-share-access.int.test.ts` |
+
+## Phase 2 — What processes and functions did
+
+Seen in the reference as pages; how the figures are formed follows the public help.
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-US-01 | Usage of blueprints: eight reports, periods, records by name for those who may open them, filters tab | Done. Erased persons are not counted; "active" is every record inside now | `blueprints/usage.int.test.ts`, `blueprint-list.test.tsx` |
+| P2-US-02 | Analysis of review processes: status, fields, reasons, waiting time | Done. A record counts once per process with its latest review; up to 10 open reasons the administrator keeps, earlier decisions keep the names; fields and reasons are known from migration 0325 on | `approvals/usage.int.test.ts`, `item-detail-panel.test.tsx` |
+| P2-US-03 | Analysis of functions: period, results, time chart, category, source | Done. Credits and the gallery are left out | `function-usage.int.test.ts` |
+| P2-US-04 | The three pages in the browser | Done | `e2e/process-usage.spec.ts` |

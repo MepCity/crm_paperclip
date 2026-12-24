@@ -30,14 +30,15 @@ const NOBODY = list(`
   calendar_preferences calendar_processed_messages calendar_unavailability
   chat_conversations chat_members chat_presence chat_stars chat_thread_reads
   configuration_transfers custom_view_user_state dashboard_user_state data_backup_log
-  data_backup_schedules document_shares email_template_favorites forecast_targets home_page_users
+  data_backup_schedules deleted_function_runs document_shares email_template_favorites forecast_targets home_page_users
   incentive_commissions incentive_entries incentive_history incentive_payments
   inventory_template_favorites invitations login_history macro_runs mail_credentials mail_mailboxes
   mail_sync_states mail_threads mass_mail_days mass_mails member_access memberships
   motivator_results partner_memberships password_reset_links public_rate_limits
   record_store_commits record_store_heads report_schedule_runs report_user_state
   sandbox_baseline sandbox_deployments sandbox_users sandboxes signal_preferences
-  split_view_defaults teamspace_users webform_daily_stats work_queue_preferences
+  split_view_defaults teamspace_users webform_ab_visitors webform_daily_stats
+  work_queue_preferences
 `);
 /** What stays although it can name the person; ADR 0042 says why. */
 const STAYS = list(`
