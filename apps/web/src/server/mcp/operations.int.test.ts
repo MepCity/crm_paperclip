@@ -7,7 +7,9 @@ import { MCP_SCOPES } from "@crm/core/mcp";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
+import { getApprovals } from "@/lib/approvals";
 import { getAutomation, getAutomationRules } from "@/lib/automation";
+import { getBlueprintSetup } from "@/lib/blueprints";
 import { getRecordHistoryService, getRecordService, getTagService } from "@/lib/records";
 import { toolsOf } from "./servers";
 import { askServer, connectClient } from "./test-client";
@@ -36,6 +38,7 @@ async function call(name: string, input: object = {}, token = admin): Promise<An
   return message.result.isError ? { refused: text } : JSON.parse(text);
 }
 /** The rows of a call of which every row was refused. */
+const CASE = { Case_Origin: "Phone" };
 const rowsOf = ({ refused }: { refused: string }): Answer[] =>
   JSON.parse(refused.slice(refused.indexOf("{"))).results;
 const key = () => ({ request_key: randomUUID() });
@@ -124,6 +127,8 @@ describe("the tools of the server", () => {
     expect(tools.find(({ name }) => name === "deleteRecords").annotations).toMatchObject({
       ...{ destructiveHint: true, idempotentHint: true },
     });
+    // A model reads all of it before every conversation.
+    expect(JSON.stringify(tools).length).toBeLessThan(26_000);
   });
 
   it("are all asked for when a client signs in", async () => {
@@ -216,6 +221,37 @@ describe("creating and updating", () => {
       ...{ Cost: "a number such as 1250.5", Choice: "one of: a | b", Checked: "true or false" },
       Moment: expect.stringContaining("+03:00"),
     });
+  });
+
+  it("says which fields take no value at all", async () => {
+    const names = ["Created_Time", "Created_By", "Full_Name", "Tag", "Owner", "City"];
+    const { fields } = await call("getFields", { module: "Leads", fields: names });
+    const closed = fields.flatMap(({ field, read_only }: Answer) => (read_only ? [field] : []));
+    expect(closed.sort()).toEqual(["Created_By", "Created_Time", "Full_Name", "Tag"]);
+    const answer = await create("Leads", [
+      { Last_Name: "Sistem", Company: "X", Full_Name: "Başka", Day: "24.12.2026" },
+    ]);
+    expect(Object.keys(rowsOf(answer)[0].fields).sort()).toEqual(["Day", "Full_Name"]);
+    expect(answer.refused).toContain('"expected_values":{"Day":"a day as YYYY-MM-DD"}');
+  });
+
+  it("tells of the good rows however long the wrong ones are", async () => {
+    const [{ id }] = (await create("Leads", [{ Last_Name: "Kısa", Company: "X" }])).results;
+    const wrong = Object.fromEntries(
+      Array.from({ length: 700 }, (_, index) => [`Field_${index}_${"x".repeat(60)}`, 1]),
+    );
+    const { done, refused, results } = await call("updateRecords", {
+      module: "Leads",
+      records: [
+        { id, City: "Rize" },
+        { id: "9".repeat(100_000), City: "Rize" },
+        { id, ...wrong },
+      ],
+    });
+    expect([done, refused]).toEqual([1, 2]);
+    expect(results.map(({ status }: Answer) => status)).toEqual(["updated", "refused", "refused"]);
+    expect(results[1].id).toHaveLength(60);
+    expect((await get("Leads", id)).City).toBe("Rize");
   });
 
   it("does not write back a text that an answer cut off", async () => {
@@ -378,6 +414,42 @@ describe("the rights of the person", () => {
     expect(probe).toHaveProperty("refused");
   });
 
+  it("do not tell the name of a hidden field that a new record needs", async () => {
+    const { ctx: org } = await createTestOrganization();
+    const base = { ...fieldBase, massUpdate: false, required: true };
+    await addTestFields(org, "Accounts", [
+      { ...base, apiName: "Secret_Grade", label: "Secret", dataType: "text", maxLength: 20 },
+    ]);
+    const standard = (await listProfiles(org)).find((row) => row.kind === "standard");
+    const profile = await cloneProfile(org, { sourceProfileId: standard?.id as string, name: "H" });
+    const { features } = profile.permissions;
+    const mcp = { getData: true, executeActions: true };
+    await updateProfile(org, {
+      profileId: profile.id,
+      permissions: { ...profile.permissions, features: { ...features, mcp } },
+    });
+    await putFieldPermissions(org, {
+      ...{ profileId: profile.id, module: "Accounts" },
+      fields: [{ field: "Secret_Grade", access: "hidden" }],
+    });
+    const person = (await addAccessTestMember(org, { profile: profile.id })).ctx;
+    const token = await connectClient(person, SERVER, BOTH);
+    const lead = await getRecordService(person).create("Leads", { Last_Name: "A", Company: "B" });
+    for (const [name, input] of [
+      ["createRecords", { module: "Accounts", records: [{ Account_Name: "B" }], ...key() }],
+      ["convertLead", { id: lead.id }],
+    ] as const) {
+      const answer = await askServer(
+        { orgSlug: org.orgSlug, server: SERVER, token },
+        ...(["tools/call", { name, arguments: input }] as const),
+      );
+      const { isError, content } = answer.message.result;
+      expect(isError, name).toBe(true);
+      expect(content[0].text).toContain("may not see stands in the way");
+      expect(content[0].text).not.toContain("Secret");
+    }
+  });
+
   it("hold for a locked record, for everybody", async () => {
     const [locked, free] = [await lead(), await lead()];
     const { locking } = getRecordService(ctx);
@@ -400,6 +472,58 @@ describe("the rights of the person", () => {
     expect(rowsOf({ refused })[0].message).toContain("another one was refused");
     expect((await get("Leads", free)).City).toBe("Muğla");
   });
+
+  it("hold while a record waits for an approval", async () => {
+    const { processes } = getApprovals();
+    const { id: process } = await processes.create(ctx, "approval", {
+      ...{ name: "Every campaign", module: "Campaigns", trigger: "create" },
+      steps: [{ name: "One", rule: "any", approvers: { kind: "users", refs: [ctx.userId] } }],
+    });
+    await processes.update(ctx, "approval", process, { active: true });
+    const Campaign_Name = "Onay bekler";
+    const input = [{ Campaign_Name, Type: "Webinar" }];
+    const [{ id }] = (await create("Campaigns", input, narrow.token)).results;
+    const module = "Campaigns";
+    for (const answer of [
+      await call("updateRecords", { module, records: [{ id, Type: "Others" }] }, narrow.token),
+      await call("deleteRecords", { module, ids: [id] }, narrow.token),
+    ])
+      expect(rowsOf(answer)[0].message).toContain("while an approval is pending");
+    expect((await get("Campaigns", id)).Type).toBe("Webinar");
+  });
+
+  it("leave the field of a blueprint to its transitions", async () => {
+    const setup = getBlueprintSetup();
+    const head = { name: "Cases process", description: "" };
+    const { id: blueprint, revision } = await setup.create(ctx, {
+      ...{ ...head, module: "Cases", field: "Status", criteria: null, continuous: false },
+    });
+    await setup.publish(ctx, blueprint, revision, {
+      head,
+      definition: {
+        ...{ criteria: null, continuous: false },
+        states: ["New", "Closed"].map((value) => ({ value, x: 0, y: 0 })),
+        transitions: [
+          {
+            ...{ id: "close", name: "close", color: "blue", description: "", common: false },
+            ...{ fromAll: false, from: ["New"], to: "Closed", x: 0, y: 0, during: [], after: [] },
+            before: { owners: [{ kind: "record_owner" }], criteria: null },
+          },
+        ],
+      },
+    });
+    const [made] = (await create("Cases", [{ Subject: "Süreç", Status: "New", ...CASE }])).results;
+    const { results } = await call("updateRecords", {
+      module: "Cases",
+      records: [
+        { id: made.id, Status: "Closed" },
+        { id: made.id, Subject: "Süreçte" },
+      ],
+    });
+    expect(results.map(({ status }: Answer) => status)).toEqual(["refused", "updated"]);
+    expect(results[0].fields.Status[0]).toContain("blueprint");
+    expect(await get("Cases", made.id)).toMatchObject({ Status: "New", Subject: "Süreçte" });
+  });
 });
 
 describe("converting, deleting and what hangs on a record", () => {
@@ -411,7 +535,8 @@ describe("converting, deleting and what hangs on a record", () => {
     ).results[0];
     const options = await call("getLeadConversionOptions", { id });
     expect(options).toMatchObject({ converted: false, accounts: [{ id: account }], contacts: [] });
-    expect(options.deal.required).toContain("Closing_Date");
+    // Not the name, the account and the stage, which the conversion gives.
+    expect(options.deal.required).toEqual(["Closing_Date"]);
     const wrong = await call("convertLead", { id, deal: { Amount: 10 } });
     expect(wrong.refused).toContain("Closing_Date");
     const made = await call("convertLead", {

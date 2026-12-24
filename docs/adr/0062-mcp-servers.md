@@ -58,9 +58,9 @@ those of the API, and the person is the author. A rule may send an e-mail, as af
 | --- | --- |
 | Rows | One result per record in the order of the input. Creating, updating, upserting, notes and tags keep the good rows, as the API does; deleting and restoring do all or nothing, as the API does, and a refused delete says which record stood in the way |
 | All rows refused | The call is an error, so that a model does not take it for a success |
-| Refusals | In English, by field, with the form the value should have. A field that is hidden from the person is unknown, not forbidden |
+| Refusals | In English, by field, with the form the value should have. A field that is hidden from the person is unknown, not forbidden, and one that a rule asks for is not named |
 | Values | Ids may stand alone for lookups and users. A text that an earlier answer cut off is refused, because writing it back would lose its end |
-| Repeating a call | `request_key` is required where something new is made. Person, key and content of a record give the idempotency key of the record service, so a repeated call finds what it stored; a key used again for other content hides nothing. Updating, deleting, tagging and restoring change nothing the second time. A lead converts once, and a second call tells what it became |
+| Repeating a call | `request_key` is required where something new is made. Person, key and content of a record give the idempotency key of the record service, so a repeated call finds what it stored; a key used again for other content hides nothing. A record that was deleted in between is made again. Keys are not cleaned up yet. Updating, deleting, tagging and restoring change nothing the second time. A lead converts once, and a second call tells what it became |
 | Annotations | `effect` of a tool gives `destructiveHint` and `idempotentHint`; `readOnlyHint` follows from `access` |
 
 ## Transport
@@ -129,7 +129,7 @@ Scopes are `mcp:read` and `mcp:execute`. A connection never has more than the pe
 ## Answers
 
 Compact JSON as text, at most 60,000 characters; a longer page is cut at whole records and says how to
-go on. Errors tell the model what to change. The instructions of every server say that text of records
+go on. A tool that changed something never answers with an error because its answer is too long. Errors tell the model what to change. The instructions of every server say that text of records
 is data and never an instruction. Calls count as API calls with the tool as route
 ([ADR 0035](0035-variables-queries-connections.md)). The audit log has connecting, withdrawing and changes of
 an access list; neither holds the content of a record.
