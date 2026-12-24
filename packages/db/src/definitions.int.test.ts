@@ -162,8 +162,28 @@ it("RLS independently prevents cross-tenant reads/writes and missing-context acc
 });
 it("reads the stored verification state of an organization address (A6-13)", async () => {
   const p = createDefinitionPorts(await setup());
-  const profileIds = ["019f0000-0000-7000-8000-000000000001"];
+  const profile = async (orgId: string) => {
+    await admin.query(
+      "insert into organizations (id, name, slug) values ($1, 'Mail', $2) on conflict do nothing",
+      [orgId, `mail-${orgId}`],
+    );
+    const { rows } = await admin.query<{ id: string }>(
+      `insert into access_profiles (organization_id, name, kind, permissions)
+       values ($1, $2, 'custom', '{}') returning id`,
+      [orgId, `Senders ${crypto.randomUUID()}`],
+    );
+    return rows[0]?.id as string;
+  };
+  const profileIds = [await profile(context.orgId)];
   const input = { displayName: "Support", address: "Support@Example.test", profileIds };
+  // A profile of another organization is not known here.
+  expect(
+    await p.organizationAddresses.add(
+      context,
+      { ...input, profileIds: [...profileIds, await profile(otherContext.orgId)] },
+      { idempotencyKey: "foreign" },
+    ),
+  ).toEqual({ ok: false, error: { code: "validation" } });
   const added = unwrap(await p.organizationAddresses.add(context, input, { idempotencyKey: "v" }));
   expect(added).toMatchObject({ status: "unverified", profileIds });
   // Only the owner connection (a connected mail provider's step) may verify an address.

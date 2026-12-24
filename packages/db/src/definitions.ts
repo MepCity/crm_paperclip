@@ -159,6 +159,13 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
             values = [r.name, r.description, r.module];
           } else {
             const r = input as Pick<OrganizationAddress, "displayName" | "address" | "profileIds">;
+            if (r.profileIds) {
+              const known = await tx.query(
+                "select 1 from access_profiles where organization_id=$1 and id=any($2::uuid[])",
+                [ctx.orgId, r.profileIds],
+              );
+              if (known.rowCount !== new Set(r.profileIds).size) reject("validation");
+            }
             columns = "display_name,address_normalized,profile_ids,created_by";
             values = [
               r.displayName,
