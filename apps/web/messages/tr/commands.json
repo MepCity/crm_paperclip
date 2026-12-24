@@ -1,7 +1,7 @@
 {
   "title": "Komutlar",
   "intro": "Bir sayfa, kayıt, ayar ya da komut bulmak için yazın.",
-  "placeholder": "Yazmaya başlayın Komut",
+  "placeholder": "Komut yazmaya başlayın",
   "field": "Komut",
   "results": "Sonuçlar",
   "groups": {

@@ -68,7 +68,7 @@ export function StickyEditor({
   return (
     <div className="relative min-h-0 flex-1 overflow-auto">
       {isEmpty ? (
-        <span aria-hidden className="pointer-events-none absolute top-2 left-3 text-text-muted">
+        <span aria-hidden className="pointer-events-none absolute top-2 left-3 text-text/80">
           {placeholder}
         </span>
       ) : null}

@@ -8,6 +8,7 @@ import {
   type StickyNoteColor,
 } from "@crm/core/sticky-notes/model";
 import {
+  ALargeSmall,
   AlarmClock,
   Bold,
   GripHorizontal,
@@ -47,9 +48,10 @@ export const NOTE_FILL: Readonly<Record<StickyNoteColor, string>> = {
   gray: "#eceef2",
   white: "#ffffff",
 };
-const TOOL = "size-7 shrink-0";
+// The muted text of the pages is too weak on a colour.
+const TOOL = "size-7 shrink-0 text-text!";
 const HANDLE =
-  "flex touch-none items-center justify-center rounded-sm text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
+  "flex touch-none items-center justify-center rounded-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
 
 export function StickyNoteCard({
   note,
@@ -289,10 +291,10 @@ export function StickyNoteCard({
             <Button
               variant="icon"
               size="compact"
-              className={`${TOOL} text-sm font-semibold`}
+              className={TOOL}
               aria-label={t("stickyNotes.size")}
             >
-              <span aria-hidden>A±</span>
+              <ALargeSmall className="size-4" aria-hidden />
             </Button>
             <Menu
               aria-label={t("stickyNotes.size")}

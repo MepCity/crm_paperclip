@@ -45,8 +45,11 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
   }, []);
 
   const titleOf = (note: Pick<ShownNote, "text">) => {
-    const line = note.text.split("\n").find((one) => one.trim()) ?? "";
-    return line.trim().slice(0, TITLE_LENGTH) || t("stickyNotes.untitled");
+    // Without the sign of a list, which may stand alone in front of nothing.
+    const lines = note.text
+      .split("\n")
+      .map((line) => line.replace(/^\s*(-|\d+\.)(\s|$)/, "").trim());
+    return lines.find(Boolean)?.slice(0, TITLE_LENGTH) || t("stickyNotes.untitled");
   };
   const focusOn = useCallback(
     (id: string) => setFocus((before) => ({ id, count: (before?.count ?? 0) + 1 })),
@@ -95,7 +98,8 @@ export function StickyNotesTool({ orgSlug }: { orgSlug: string }) {
   async function remove(note: ShownNote) {
     try {
       await state.remove(note.id);
-      button.current?.focus();
+      // The question gives the focus back to the deleted note when it is gone from the page.
+      setTimeout(() => button.current?.focus(), 50);
     } catch {
       toast({ variant: "danger", title: t("stickyNotes.deleteFailed") });
     }

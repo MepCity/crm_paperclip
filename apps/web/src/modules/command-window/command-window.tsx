@@ -378,7 +378,6 @@ function KeysView({
   onBack: () => void;
 }) {
   const t = useUiTranslations();
-  const [busy, setBusy] = useState(false);
   return (
     <div className="space-y-4 overflow-auto p-6">
       <div className="flex items-center gap-2">
@@ -393,16 +392,14 @@ function KeysView({
       <Switch
         label={t("commands.keysOn")}
         isSelected={state.shortcuts}
-        isDisabled={busy}
+        // Never disabled: the focus would leave the window.
         onChange={async (shortcuts) => {
-          setBusy(true);
           try {
             await changeCommandWindow(orgSlug, { shortcuts });
             onState({ ...state, shortcuts });
           } catch {
             toast({ variant: "danger", title: t("commands.keysFailed") });
           }
-          setBusy(false);
         }}
       />
       <ul className="divide-y divide-border border-y border-border">
@@ -444,8 +441,7 @@ function KeysRow({
 }) {
   const t = useUiTranslations();
   const id = useId();
-  const stored = command.keys ?? "";
-  const [keys, setKeys] = useState(stored);
+  const [keys, setKeys] = useState(command.keys ?? "");
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -506,7 +502,6 @@ function KeysRow({
           size="sm"
           variant="secondary"
           isPending={busy}
-          isDisabled={keys === stored}
           aria-label={t("commands.keysSaveOf", { name: command.name })}
         >
           {t("commands.keysSave")}

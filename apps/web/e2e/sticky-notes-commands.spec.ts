@@ -1,0 +1,113 @@
+import { expectNoA11yViolations } from "./support/a11y";
+import { signUpNewUser } from "./support/auth";
+import { createOrganization } from "./support/org";
+import { expect, test } from "./support/test";
+
+test("a sticky note keeps its place and text for its owner, everywhere", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  await page.goto(`/crm/${org.slug}/tab/Leads`);
+  await page.getByRole("button", { name: "Sticky Notes" }).click();
+  await page.getByRole("button", { name: "Create New Sticky Note" }).click();
+  const text = page.getByRole("textbox", { name: "Text of the note" });
+  await expect(text).toBeFocused();
+  await page.keyboard.type("Call Şükrü");
+  const note = page.getByRole("group", { name: "Sticky note: Call Şükrü" });
+  await note.getByRole("button", { name: "Note color" }).click();
+  await page.getByRole("button", { name: "Green" }).click();
+  await expect(note).toHaveAttribute("data-color", "green");
+
+  // By mouse and by keyboard.
+  const handle = note.getByRole("button", { name: "Move note" });
+  const from = await handle.boundingBox();
+  if (!from) throw new Error("The note has no place.");
+  await page.mouse.move(from.x + 20, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 280, from.y + 110, { steps: 5 });
+  await page.mouse.up();
+  await handle.press("ArrowDown");
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "PATCH" && /sticky_notes/.test(response.url()),
+  );
+  await note.getByRole("button", { name: "Resize note" }).press("Shift+ArrowRight");
+  expect((await saved).ok()).toBe(true);
+  const box = await note.boundingBox();
+  // 300 to the left; the handle begins a little inside the note.
+  expect(Math.abs((box?.x ?? 0) - (from.x - 300))).toBeLessThan(10);
+  await expectNoA11yViolations(page, { include: ["[data-testid=sticky-notes]"] });
+
+  // Another page and another browser of the same person show the same note.
+  const other = await browser.newContext({
+    storageState: await page.context().storageState(),
+    ...(baseURL ? { baseURL } : {}),
+  });
+  const second = await other.newPage();
+  await second.goto(`/crm/${org.slug}/settings`);
+  const same = second.getByRole("group", { name: "Sticky note: Call Şükrü" });
+  await expect(same).toHaveAttribute("data-color", "green");
+  expect(await same.boundingBox()).toEqual(box);
+  await same.getByRole("button", { name: "Minimise note" }).click();
+  await expect(same).toHaveCount(0);
+  await second.waitForLoadState("networkidle");
+  await other.close();
+  await page.reload();
+  await page.getByRole("button", { name: "Sticky Notes" }).click();
+  await expect(page.getByText("Minimised")).toBeVisible();
+  await expect(note).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete note: Call Şükrü" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("button", { name: "Sticky Notes" })).toBeFocused();
+});
+
+test("the command window is used with the keyboard alone and runs an administrator's command", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const dialog = page.getByRole("dialog");
+  await page.goto(`/crm/${org.slug}/settings/client-script`);
+  await page.getByRole("button", { name: "New Script" }).click();
+  await dialog.getByLabel("Name *").fill("Where am I");
+  await dialog.getByLabel("Page *").selectOption({ label: "Command" });
+  await expect(dialog.getByLabel("Module *")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("Code of the script").fill('page.message("You see " + page.module);');
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(/Version 2/).first()).toBeVisible();
+
+  // The keys work once the page has read them.
+  const read = page.waitForResponse(/command_window$/);
+  await page.goto(`/crm/${org.slug}/tab/Leads`);
+  await read;
+  const field = page.getByRole("combobox", { name: "Command" });
+  await expect(async () => {
+    await page.keyboard.press("c");
+    await page.keyboard.press("c");
+    await expect(field).toBeFocused({ timeout: 500 });
+  }).toPass();
+  await field.fill("");
+  await expectNoA11yViolations(page, { include: ["[data-testid=command-window]"] });
+  await page.keyboard.type("where");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("You see Leads")).toBeVisible();
+
+  // Turkish words find the same pages.
+  await page.getByRole("button", { name: "Commands" }).press("Enter");
+  await field.fill("iş akışı kuralları");
+  await expect(page.getByRole("option").first()).toHaveText(/Workflow Rules/);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/settings\/workflow-rules/);
+  await page.getByRole("button", { name: "Commands" }).press("Enter");
+  await expect(page.getByRole("group", { name: "Recent" }).getByRole("option")).toHaveText([
+    /Workflow Rules/,
+    /Where am I/,
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Commands" })).toBeFocused();
+});
