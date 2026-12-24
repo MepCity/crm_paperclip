@@ -41,7 +41,7 @@ test("Visits and Social entry controls stay local inside the shell", async ({
   await previousSlide.click();
   const dot6 = page.getByRole("button", { name: "Slide 6", exact: true }); // V07
   await expect(dot6).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("heading", { name: "Help Your Team Follow Up" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Close Deals Seamlessly" })).toBeVisible();
 
   // V08: Next slide wraps forwards from Slide 6 to Slide 1 (V02)
   await nextSlide.click();
@@ -52,7 +52,7 @@ test("Visits and Social entry controls stay local inside the shell", async ({
   await nextSlide.click();
   const dot2 = page.getByRole("button", { name: "Slide 2", exact: true }); // V03
   await expect(dot2).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("heading", { name: "Understand Your Visitors" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Give Your Sales Team Customer Context" })).toBeVisible();
 
   // V01: Previous slide moves backwards from Slide 2 to Slide 1 (V02)
   await previousSlide.click();
@@ -61,11 +61,11 @@ test("Visits and Social entry controls stay local inside the shell", async ({
   // V02–V07: Direct indicator selection and slide text verification
   const expectedSlides = [
     { title: "Generate More Qualified Leads", text: "Identify important prospects" },
-    { title: "Understand Your Visitors", text: "Explore how visitors discover" },
-    { title: "Start Meaningful Conversations", text: "Reach visitors while" },
-    { title: "Recognize Returning Interest", text: "Keep website engagement" },
-    { title: "Connect Visits and Conversations", text: "Bring visitor insights together" },
-    { title: "Help Your Team Follow Up", text: "Use visitor interest to focus" },
+    { title: "Give Your Sales Team Customer Context", text: "See in detail what visitors do" },
+    { title: "Capture Leads 24/7", text: "Never miss a lead" },
+    { title: "Shorten Your Sales Cycle with Voice Calls", text: "Call prospects right from" },
+    { title: "Extend Your Sales Team with Self-Service Articles", text: "Answer common questions" },
+    { title: "Close Deals Seamlessly", text: "See every lead's behaviour" },
   ];
 
   for (const [index, expected] of expectedSlides.entries()) {

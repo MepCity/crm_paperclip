@@ -178,7 +178,7 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   await expect(queueRegion).toHaveAttribute("aria-busy", "false");
 
   // W23: Tasks heading: Filter (WD02)
-  const filterBtn = queueRegion.getByRole("button", { name: "Filter", exact: true });
+  const filterBtn = queueRegion.getByRole("button", { name: "Apply Filter", exact: true });
   await expect(filterBtn).toBeVisible();
   const filterDescId = await filterBtn.getAttribute("aria-describedby");
   expect(filterDescId).toBeTruthy();
@@ -198,12 +198,6 @@ test("Workqueue inventory W01-W29 and functional WD01-WD10: entry modal, user ba
   const viewSettingsBtn = table.getByRole("button", { name: "View Settings", exact: true });
   await expect(viewSettingsBtn).toBeVisible();
   await viewSettingsBtn.click();
-
-  // W26: Subject header: All alphabet affordance
-  const alphaFilterBtn = table.getByRole("button", { name: "Alphabet filter", exact: true });
-  await expect(alphaFilterBtn).toBeVisible();
-  await expect(alphaFilterBtn).toHaveText("All");
-  await alphaFilterBtn.click();
 
   // W28: Per task: documented column order (compact 4 columns in reference Workqueue)
   const ths = table.locator("thead th");

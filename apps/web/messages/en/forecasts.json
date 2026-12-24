@@ -1,13 +1,12 @@
 {
   "title": "Forecast Your Sales",
-  "intro": "Set targets for the company, its roles and people, and follow how far the deals have come.",
   "cards": {
     "target": "Set the Sales Target",
-    "targetText": "Give every period a target and split it among roles and people.",
-    "track": "Track the Progress",
-    "trackText": "See what was won against the target, and what is still open.",
+    "targetText": "Give the users of your organization targets that motivate them to sell more.",
+    "track": "Track the Success",
+    "trackText": "See at any time what a user has achieved against the target of the forecast period.",
     "analyze": "Forecast and Analyze",
-    "analyzeText": "Compare periods and open the deals behind every number."
+    "analyzeText": "Look into the results and set better targets for the periods to come."
   },
   "configureNow": "Configure Now",
   "askAdministrator": "An administrator has to configure forecasts first.",
