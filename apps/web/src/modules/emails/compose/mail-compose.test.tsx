@@ -417,6 +417,49 @@ test("asks before sending without a subject or text, and sends only when told to
   );
 });
 
+const LEAVE = '<div>Hello</div><p><a href="${Unsubscribe.Default}">Leave</a></p>';
+test("offers to remove an unsubscribe link that several recipients would share", async () => {
+  const { port, onSent } = setup();
+  fill("To", "one@example.com; two@example.com");
+  fill("Subject", "A subject");
+  fill("Message", LEAVE);
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const question = await screen.findByRole("alertdialog");
+  expect(port.send).not.toHaveBeenCalled();
+  fireEvent.click(within(question).getByRole("button", { name: "Remove the link and send" }));
+  await waitFor(() => expect(onSent).toHaveBeenCalledOnce());
+  const sent = vi.mocked(port.send).mock.calls[0]?.[0];
+  expect(sent?.bodyHtml).toContain("Hello");
+  expect(sent?.bodyHtml).not.toContain("Unsubscribe");
+  expect(sent?.body).not.toContain("Leave");
+  expect(sent).not.toHaveProperty("separately");
+});
+
+test("sends one message to each recipient, and still asks about a missing subject", async () => {
+  const { port, onSent } = setup();
+  fill("To", "one@example.com; two@example.com");
+  fill("Message", LEAVE);
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const question = await screen.findByRole("alertdialog");
+  fireEvent.click(within(question).getByRole("button", { name: "Send separately" }));
+  const next = await screen.findByText("Send this message without a subject?");
+  expect(next).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Send anyway" }));
+  await waitFor(() => expect(onSent).toHaveBeenCalledOnce());
+  expect(port.send).toHaveBeenCalledWith(
+    expect.objectContaining({ separately: true, bodyHtml: expect.stringContaining("Unsubscribe") }),
+  );
+});
+
+test("asks nothing about an unsubscribe link of a message to one person", async () => {
+  const { onSent } = setup();
+  fill("To", "one@example.com; ONE@example.com");
+  fill("Subject", "A subject");
+  fill("Message", LEAVE);
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(onSent).toHaveBeenCalledOnce());
+});
+
 test("asks before sending a subject without text", async () => {
   const { port } = setup();
   fill("To", "person@example.com");

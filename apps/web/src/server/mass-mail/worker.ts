@@ -74,7 +74,7 @@ async function send(orgId: string, mail: MassMail, checkpoint: () => Promise<voi
       } else {
         try {
           const write = await prepare(recordId, verdict.address, `mass-${mail.id}-${position}`);
-          result = await settle({ write });
+          result = await settle({ address: verdict.address, write });
         } catch (error) {
           if (!isRefusedMessage(error)) throw error;
           result = await settle({ skip: "refused" });

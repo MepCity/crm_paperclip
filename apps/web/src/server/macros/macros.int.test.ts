@@ -398,9 +398,8 @@ describe("running a macro", () => {
     await locking.lock("Leads", locked, "Signed");
     const ids = [locked, await lead(ctx, "Iki", { Email: "iki@example.test" })];
     await withOrg(ctx, (tx) =>
-      tx.execute(sql`INSERT INTO mass_mail_days (organization_id, day, used)
-        SELECT ${ctx.orgId}, day::date, ${MASS_MAIL_DAILY_LIMIT}
-        FROM generate_series(now() - interval '2 days', now() + interval '2 days', '1 day') AS day`),
+      tx.execute(sql`INSERT INTO mass_mail_days (organization_id, ends_at, used)
+        VALUES (${ctx.orgId}, now() + interval '2 hours', ${MASS_MAIL_DAILY_LIMIT})`),
     );
     const runId = await run(ctx, id, ids);
     expect(await outcomes(ctx, runId)).toEqual([

@@ -14,6 +14,18 @@ export const unsubscribeToken = (linkId: string | null) =>
 export const hasUnsubscribeLink = (html: string) =>
   /href="\$\{Unsubscribe\.[A-Za-z0-9_]+\}"/.test(html);
 
+const UNSUBSCRIBE_LINK = /<a\b[^>]*href="\$\{Unsubscribe\.[A-Za-z0-9_]+\}"[^>]*>([\s\S]*?)<\/a>/g;
+const UNSUBSCRIBE_FIELD = /\$\{Unsubscribe\.[A-Za-z0-9_]+\}/g;
+/** Whether a text or its design names an unsubscribe link in any way. */
+export const usesUnsubscribe = (text: string) => text.search(UNSUBSCRIBE_FIELD) >= 0;
+/** The message without its unsubscribe links and the words they stood on. */
+export const withoutUnsubscribe = (text: string) =>
+  text.replace(UNSUBSCRIBE_LINK, "").replace(UNSUBSCRIBE_FIELD, "");
+
+/** An unsubscribe link belongs to one person: a message several people get can carry none. */
+export const severalRecipients = (recipients: readonly { address: string }[]) =>
+  new Set(recipients.map(({ address }) => address.trim().toLowerCase())).size > 1;
+
 /** `undefined` leaves the field as written; an empty string removes it. */
 export type MergeValues = (module: string, field: string) => string | undefined;
 

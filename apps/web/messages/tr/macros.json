@@ -116,6 +116,7 @@
     "restricted": "Uyumluluk ayarları izin vermiyor",
     "locked": "Kayıt kilitli",
     "test_only": "Şimdilik yalnızca deneme adresine e-posta gönderilebilir",
+    "same_address": "Bu çalıştırmada başka bir kayıtla aynı adres",
     "limit": "Bugünkü toplu e-posta sınırı doldu",
     "no_edit": "Bu kaydı değiştirme yetkiniz yok",
     "no_field": "Bu alanı değiştirme yetkiniz yok",

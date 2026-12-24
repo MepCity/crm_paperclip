@@ -10,6 +10,8 @@ import { RESTRICTED_NAME, RESTRICTED_PREFIX } from "../restricted";
 export interface FixtureHistoryPermissions {
   canReadRecord?: (module: string, recordId: string) => boolean;
   canReadField?: (module: string, apiName: string) => boolean;
+  /** What a linked record the reader cannot open is called. */
+  restrictedName?: () => string;
 }
 interface Cursor {
   scope: string;
@@ -69,7 +71,11 @@ export function fixtureHistoryReader(
       linkedRefs(value).map((ref, row) =>
         canRead(ref.module, ref.id)
           ? ref
-          : { module: ref.module, id: `${RESTRICTED_PREFIX}${row}`, name: RESTRICTED_NAME },
+          : {
+              module: ref.module,
+              id: `${RESTRICTED_PREFIX}${row}`,
+              name: permissions.restrictedName?.() ?? RESTRICTED_NAME,
+            },
       );
     const text = (refs: readonly ModuleRecordReference[]) =>
       refs.length ? refs.map((ref) => ref.name ?? ref.id).join(", ") : null;

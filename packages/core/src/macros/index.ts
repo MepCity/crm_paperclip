@@ -10,9 +10,9 @@ import {
   ValidationError,
 } from "../errors";
 import { type JobDefinition, type JobQueue, jobKey } from "../jobs";
-import { countMassMail, massMailDay } from "../mass-mail";
+import { countMassMail } from "../mass-mail";
 import { isRestricted } from "../records/restrictions";
-import { systemOrgContext, withOrg } from "../tenancy";
+import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   MACRO_RECORDS,
@@ -438,7 +438,7 @@ export function createMacroStore(deps: { jobQueue: JobQueue; now?: () => Date })
       { position, index }: { position: number; index: number },
       write: () => Promise<string>,
     ): Promise<MacroResult | null> {
-      const day = await massMailDay(orgId, now());
+      const timeZone = await getOrganizationTimeZone(orgId);
       return withOrg(systemOrgContext(orgId), async (tx) => {
         if ((await lockRun(tx, orgId, runId))?.status !== "running") return null;
         const [row] = rowsOf(
@@ -448,7 +448,8 @@ export function createMacroStore(deps: { jobQueue: JobQueue; now?: () => Date })
         if (!row) return null;
         const known = (row.results as Record<string, MacroResult>)[index];
         if (known) return known;
-        if (!(await countMassMail(tx, orgId, day))) return { state: "refused", reason: "limit" };
+        if (!(await countMassMail(tx, orgId, now(), timeZone)))
+          return { state: "refused", reason: "limit" };
         const result: MacroResult = { state: "done" };
         const outboxId = await write();
         await note(tx, orgId, { runId, position }, { [index]: result }, { outboxId });

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { isoOrNull, rowsOf } from "../approvals/shared";
 import {
   ConflictError,
@@ -7,7 +7,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
-import { zonedDateTime } from "../format";
+import { addDays, startOfZonedDay, zonedDay } from "../format";
 import { type JobDefinition, type JobQueue, jobKey } from "../jobs";
 import { assertNotSandbox, getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -40,21 +40,56 @@ export const massMailJobDefinitions: readonly JobDefinition[] = [
   },
 ];
 
-const YEAR_MS = 366 * 86_400_000;
+/** A day of the limit is never much shorter than one; the clock change in spring takes an hour. */
+const SHORTEST_DAY_MS = 23 * 3_600_000;
+/**
+ * When a day that starts to count now ends: at midnight in the zone of the organization. After a
+ * change of the zone that can come soon after the end of the last day; then it is the next one.
+ */
+function endOfDay(now: Date, lastEnd: Date, timeZone: string): Date {
+  const midnight = (days: number) =>
+    startOfZonedDay(addDays(zonedDay(now, timeZone), days), timeZone);
+  const next = midnight(1);
+  return new Date(next - lastEnd.getTime() < SHORTEST_DAY_MS ? midnight(2) : next);
+}
 
-/** The day, in the organization's zone, whose limit a message counts against. */
-export const massMailDay = async (orgId: string, at: Date): Promise<string> =>
-  zonedDateTime(at, await getOrganizationTimeZone(orgId)).date;
+const YEAR_MS = 366 * 86_400_000;
 
 /**
  * Takes one message from the limit of the day, in the transaction that writes it. False when none
- * is left. The first of several senders locks the row of the day; the others wait here.
+ * is left. The row of the organization is locked by the first of several senders; the others wait.
  */
-export async function countMassMail(tx: Transaction, orgId: string, day: string): Promise<boolean> {
-  const { rows } = await tx.execute(sql`INSERT INTO mass_mail_days AS d (organization_id, day, used)
-    VALUES (${orgId}, ${day}, 1)
-    ON CONFLICT (organization_id, day) DO UPDATE SET used = d.used + 1
-      WHERE d.used < ${MASS_MAIL_DAILY_LIMIT} RETURNING used`);
+export async function countMassMail(
+  tx: Transaction,
+  orgId: string,
+  at: Date,
+  timeZone: string,
+): Promise<boolean> {
+  await tx.execute(sql`INSERT INTO mass_mail_days (organization_id, used, ends_at)
+    VALUES (${orgId}, 0, to_timestamp(0)) ON CONFLICT (organization_id) DO NOTHING`);
+  const [day] = rowsOf(
+    await tx.execute(sql`SELECT used, ends_at FROM mass_mail_days
+      WHERE organization_id = ${orgId} FOR UPDATE`),
+  );
+  const ends = new Date(day?.ends_at as string);
+  const isOver = ends <= at;
+  if (!isOver && Number(day?.used) >= MASS_MAIL_DAILY_LIMIT) return false;
+  await tx.execute(sql`UPDATE mass_mail_days SET used = ${isOver ? 1 : Number(day?.used) + 1},
+      ends_at = ${(isOver ? endOfDay(at, ends, timeZone) : ends).toISOString()}
+    WHERE organization_id = ${orgId}`);
+  return true;
+}
+/** Whether one of these messages of the outbox goes to the address. */
+export async function wroteTo(
+  tx: Transaction,
+  orgId: string,
+  address: string,
+  outboxIds: SQL,
+): Promise<boolean> {
+  const { rows } = await tx.execute(sql`SELECT 1 FROM mail_outbox o
+    JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
+    WHERE o.organization_id = ${orgId} AND o.id IN (${outboxIds})
+      AND lower(m.to_list->0->>'address') = ${address.toLowerCase()} LIMIT 1`);
   return rows.length > 0;
 }
 
@@ -202,11 +237,10 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
 
     /** The messages that may still be written today. */
     async left(ctx: Pick<OrgContext, "orgId">): Promise<number> {
-      const day = await massMailDay(ctx.orgId, now());
       const [row] = await withOrg(systemOrgContext(ctx.orgId), async (tx) =>
         rowsOf(
           await tx.execute(sql`SELECT used FROM mass_mail_days
-            WHERE organization_id = ${ctx.orgId} AND day = ${day}`),
+            WHERE organization_id = ${ctx.orgId} AND ends_at > ${now().toISOString()}`),
         ),
       );
       return Math.max(0, MASS_MAIL_DAILY_LIMIT - Number(row?.used ?? 0));
@@ -335,7 +369,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
     },
 
     /**
-     * Settles one recipient. `write` puts the message into the outbox and answers its id; it runs
+     * Settles one recipient; an address this mass e-mail wrote to already is left out. `write` puts the message into the outbox and answers its id; it runs
      * in the same transaction as the mark and the day's count, so a crash leaves either all of
      * them or none, and a second worker finds the recipient settled. `over`: this mass e-mail has
      * nothing more to do for the caller.
@@ -344,9 +378,9 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
       mail: MassMail,
       orgId: string,
       position: number,
-      what: { skip: MassMailSkip } | { write: () => Promise<string> },
+      what: { skip: MassMailSkip } | { address: string; write: () => Promise<string> },
     ): Promise<"done" | "over" | "limit"> {
-      const day = await massMailDay(orgId, now());
+      const timeZone = await getOrganizationTimeZone(orgId);
       return withOrg(systemOrgContext(orgId), async (tx) => {
         const [row] = rowsOf(
           await tx.execute(sql`SELECT status, generation FROM mass_mails
@@ -368,7 +402,18 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
           await mark("skipped", what.skip, null);
           return "done";
         }
-        if (!(await countMassMail(tx, orgId, day))) {
+        const same = await wroteTo(
+          tx,
+          orgId,
+          what.address,
+          sql`SELECT outbox_id FROM mass_mail_recipients WHERE organization_id = ${orgId}
+            AND mass_mail_id::text = ${mail.id} AND state = 'written'`,
+        );
+        if (same) {
+          await mark("skipped", "same_address", null);
+          return "done";
+        }
+        if (!(await countMassMail(tx, orgId, now(), timeZone))) {
           await tx.execute(sql`UPDATE mass_mail_recipients SET state = 'skipped', reason = 'limit'
             WHERE organization_id = ${orgId} AND mass_mail_id::text = ${mail.id}
               AND state = 'waiting'`);

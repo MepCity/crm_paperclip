@@ -1,4 +1,4 @@
-import type { OrgContext } from "@crm/core";
+import { acceptInvitation, createInvitation, type OrgContext, removeMember } from "@crm/core";
 import {
   cloneProfile,
   createGroup,
@@ -22,7 +22,7 @@ import { listRecentItems, rememberRecentItem } from "@/server/recent-items";
 import { runReportInput } from "./definitions/reports";
 import { getFunctions } from "./functions";
 import { runHomeComponents } from "./home-components";
-import { getRecordService } from "./records";
+import { getRecordService, leaveRecords } from "./records";
 import { territories } from "./territories";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
@@ -221,6 +221,31 @@ describe("a record that only a territory opens", () => {
 
     await service.activate(false);
     expect(await everywhere(boss)).toEqual(all(false));
+  });
+
+  it("gives nothing to somebody who left and was invited again", async () => {
+    const { ctx, admin: owner } = await createTestOrganization();
+    const service = territories(ctx);
+    await service.start("scratch");
+    await service.switchRules({ leadRules: true, dealRules: false });
+    const { user, ctx: who } = await addAccessTestMember(ctx);
+    const saved = await service.save(
+      input({ managerId: who.userId, memberIds: [who.userId, owner.user.id] }),
+    );
+    const { id } = await getRecordService(ctx).create("Leads", {
+      ...{ Last_Name: "Back", Company: "Port", City: "Izmir" },
+    });
+    const open = () => allowed(getRecordService(who).get("Leads", id));
+    expect(await open()).toBe(true);
+    await removeMember(ctx, { userId: who.userId });
+    await leaveRecords(ctx, who.userId);
+    const roleId = (await listRoles(ctx)).find(({ parentRoleId }) => parentRoleId !== null)?.id;
+    const { token } = await createInvitation(ctx, { email: user.email, role: "member", roleId });
+    await acceptInvitation(user, { token });
+    expect(await open()).toBe(false);
+    expect((await service.overview()).territories).toMatchObject([
+      { managerId: null, memberIds: [owner.user.id], revision: saved.revision + 1 },
+    ]);
   });
 
   it("lets only managers of users set territories up, and only in their organization", async () => {

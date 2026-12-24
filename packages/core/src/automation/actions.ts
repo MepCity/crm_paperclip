@@ -354,7 +354,7 @@ export async function runAction(step: Step): Promise<StepResult> {
     case "update_records": {
       const { records, index, timeZone, now } = step;
       const { orgId, fiscalYear } = ctx;
-      const own = { orgId, run, index, record, records, timeZone, now, fiscalYear };
+      const own = { ctx, orgId, run, index, record, records, timeZone, now, fiscalYear };
       return action.kind === "create_record"
         ? createConnected(own, action)
         : updateConnected(own, action);

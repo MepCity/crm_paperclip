@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import type { AccessData, AccessSnapshot } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
 import { NotFoundError, ValidationError } from "../errors";
 import { createFixtureRecordService } from "./fixture";
 import { RESTRICTED_ID, RESTRICTED_NAME, RESTRICTED_PREFIX } from "./restricted";
+import { installRestrictedName } from "./restricted-name";
 
 /** A link to a record the reader cannot see looks like "No access" (ADR 0017 §4.5). */
 let ORG = "org-restricted";
@@ -79,6 +80,19 @@ describe("links to records the reader cannot see", () => {
     // The reader who can see the lead notices nothing.
     expect(link(await system().get("Tasks", taskId))).toMatchObject({ id: lead.id });
     expect(link(await system().get("Tasks", taskId)).name).toContain("Hidden");
+  });
+
+  it("are named in the language of each reader", async () => {
+    installRestrictedName(async ({ userId }) => (userId === "bob" ? "Erişim yok" : "No access"));
+    onTestFinished(() => installRestrictedName(undefined));
+    const { alice, bob, bobLead, taskId } = await linkedTask();
+    expect(link(await bob.get("Tasks", taskId)).name).toBe("Erişim yok");
+    const { records } = await bob.list("Tasks", list);
+    expect(link(records.find(({ id }) => id === taskId) as never).name).toBe("Erişim yok");
+    const { id } = await bob.create("Tasks", {
+      ...{ Subject: "Back", Owner: "alice", Who_Id: { module: "Leads", id: bobLead.id } },
+    });
+    expect(link(await alice.get("Tasks", id)).name).toBe("No access");
   });
 
   it("cannot be found, filtered or searched by the hidden name or id", async () => {

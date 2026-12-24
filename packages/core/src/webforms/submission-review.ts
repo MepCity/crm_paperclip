@@ -5,6 +5,7 @@ import { keptRecords } from "../access/context";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { zonedDay } from "../format";
 import type { JobQueue } from "../jobs/types";
+import { coveringMasks, withMasks } from "../masking/access";
 import { createRecordAccessChecker, type RecordAccessChecker } from "../records/access-policy";
 import type { FieldValue, RecordInput, RecordService } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
@@ -260,7 +261,9 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
       filters,
     });
     const title = fixtureModules[module]?.displayNameField ?? "id";
-    return records.map(
+    const masks = coveringMasks(await deps.access(ctx), module, true);
+    const shown = records.map((record) => ({ ...record, fields: withMasks(record.fields, masks) }));
+    return shown.map(
       (record): SubmissionMatch => ({
         id: record.id,
         name: text(record.fields[title]) || record.id,

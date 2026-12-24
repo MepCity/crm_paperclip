@@ -6,8 +6,11 @@ import {
   recordStoreFromEnvironment,
   recoverPendingWrites,
 } from "@crm/core/records/persistence";
+import { installRestrictedName } from "@crm/core/records/restricted-name";
 import { installRecordRestrictions } from "@crm/core/records/restrictions";
 import { installSharerAccess } from "@crm/core/records/sharer-access";
+import { translator } from "@/i18n/catalogs";
+import { personLanguage } from "@/server/personal-settings/language";
 import { memberSnapshot } from "./record-sharing";
 import { recordWriteObserver } from "./records";
 
@@ -29,6 +32,9 @@ export function installApplicationRecordPersistence(): () => void {
   );
   installRecordRestrictions(processingRestrictions);
   installSharerAccess(memberSnapshot);
+  installRestrictedName(async ({ userId }) =>
+    translator(await personLanguage(userId))("recordUi.form.noAccess"),
+  );
   // Not awaited: requests are served meanwhile and open their organization themselves.
   return () => void recoverPendingWrites({ repository, organizations: listOrganizationIds });
 }

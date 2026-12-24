@@ -116,6 +116,7 @@
     "restricted": "Stopped by the compliance settings",
     "locked": "The record is locked",
     "test_only": "Only the test address may get mail for now",
+    "same_address": "Same address as another record of this run",
     "limit": "Today's limit for mass e-mail is used up",
     "no_edit": "You may not change this record",
     "no_field": "You may not change this field",
