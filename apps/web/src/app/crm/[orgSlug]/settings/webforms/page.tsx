@@ -9,8 +9,10 @@ export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function WebformsSettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   const { orgSlug } = await params;
   await requireSettingsOrg(orgSlug, "manageWebforms");
@@ -19,7 +21,10 @@ export default async function WebformsSettingsPage({
     <>
       <PageTitle title={t("shell.settings")} />
       <ApiProvider orgSlug={orgSlug}>
-        <WebformsListScreen orgSlug={orgSlug} />
+        <WebformsListScreen
+          orgSlug={orgSlug}
+          initialTab={(await searchParams).tab === "ab-tests" ? "ab-tests" : undefined}
+        />
       </ApiProvider>
     </>
   );

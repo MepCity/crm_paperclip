@@ -180,3 +180,42 @@ test("accessibility settings change forms, the keyboard and the screen", async (
   await page.keyboard.press("t");
   await expect(page).toHaveURL(/\/tab\/Tasks\/list/);
 });
+
+test("notes and commands are readable at night, and their keys live beside the shortcuts", async ({
+  page,
+}) => {
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const headers = { Origin: new URL(page.url()).origin };
+  await page.request.put("/api/personal-settings/display", {
+    headers,
+    data: { mode: "night", textSize: "largest", shortcuts: true },
+  });
+  await page.goto(`/crm/${org.slug}/tab/Leads/list`);
+
+  // Keys of the pages first, keys of the command window after them.
+  await page.locator("body").press("z");
+  await page.keyboard.press("t");
+  await expect(page).toHaveURL(/\/tab\/Tasks\/list/);
+  await page.locator("body").press("c");
+  await page.keyboard.press("c");
+  const commands = page.getByRole("dialog", { name: "Commands" });
+  await expect(commands).toBeVisible();
+  await expectNoA11yViolations(page, { include: ["[data-testid=command-window]"] });
+  await page.keyboard.press("Escape");
+  await expect(commands).toBeHidden();
+
+  await page.getByRole("button", { name: "Sticky Notes" }).click();
+  await page.getByRole("button", { name: "Create New Sticky Note" }).click();
+  await expect(page.getByRole("textbox", { name: "Text of the note" })).toBeFocused();
+  // While a note is written, letters are only letters.
+  await page.keyboard.type("cc zt");
+  await expect(commands).toBeHidden();
+  const note = page.getByRole("group", { name: "Sticky note: cc zt" });
+  for (const color of ["Yellow", "Pink", "White"]) {
+    await note.getByRole("button", { name: "Note color" }).click();
+    await page.getByRole("button", { name: color, exact: true }).click();
+    await expect(note).toHaveAttribute("data-color", color.toLowerCase());
+    await expectNoA11yViolations(page, { include: ["[data-testid=sticky-notes]"] });
+  }
+});

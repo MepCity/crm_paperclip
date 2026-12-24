@@ -17,6 +17,7 @@ import { useFormat } from "@/lib/format-context";
 import { createDocumentMergePort, saveFrom } from "@/modules/document-merges/port";
 import { SignalChoices } from "@/modules/signals/signal-choices";
 import { SignalContent, SignalLinks, signalName } from "@/modules/signals/signal-content";
+import { askStickyNotes } from "@/modules/sticky-notes/events";
 
 const BASE = "/crm/v2.2/notifications";
 const POLL_MS = 30_000;
@@ -33,7 +34,9 @@ const KIND_KEYS = {
   review_assigned: "feeds.bellReviewAssigned",
   deal_registration: "feeds.bellRegistration",
   incentive_approval: "feeds.bellIncentiveApproval",
+  sticky_note: "feeds.bellStickyNote",
   record_shared: "feeds.bellRecordShared",
+  webform_ab_test: "feeds.bellWebformAbTest",
 } as const;
 
 /** Decisions name their outcome; the subject carries `approved` or `rejected`. */
@@ -75,6 +78,8 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   if (item.kind === "document_merge" && typeof item.subject.mergeModule === "string")
     return moduleListDefaultPath(orgSlug, item.subject.mergeModule);
   if (item.kind === "incentive_approval") return `/crm/${orgSlug}/incentives?tab=approvals`;
+  if (item.kind === "webform_ab_test" && typeof item.subject.testId === "string")
+    return `/crm/${orgSlug}/settings/webforms/ab-tests/${item.subject.testId}`;
   if (item.subject.postId) return `/crm/${orgSlug}/tab/Feeds`;
   return null;
 }
@@ -173,6 +178,11 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
       } catch {
         toast({ variant: "danger", title: t("serverErrors.messages.mergeGone") });
       }
+      return;
+    }
+    if (item.kind === "sticky_note") {
+      setShown(false);
+      askStickyNotes({ action: "open", id: String(item.subject.noteId) });
       return;
     }
     // The panel would cover the page it leads to.
@@ -290,7 +300,7 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                         {t("feeds.bellEmailNotSent")}
                       </span>
                     ) : null}
-                    {href ? null : (
+                    {href || item.kind === "sticky_note" ? null : (
                       <span className="block text-sm font-normal text-text-muted">
                         {t("feeds.bellUnavailable")}
                       </span>

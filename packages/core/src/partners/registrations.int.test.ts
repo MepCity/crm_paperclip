@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { maskingSettings, saveMaskingSettings } from "../masking";
+import { NO_MASKING } from "../masking/model";
 import { NotificationService } from "../notifications";
 import type { PortalMail } from "../portals/mail";
 import type { RecordInput } from "../records/contract";
@@ -176,6 +178,31 @@ describe("registered deals", () => {
     );
     expect(both.map((one) => one.status).sort()).toEqual(["fulfilled", "rejected"]);
     expect(await deals()).toBe(before + 1);
+  });
+
+  it("copies a masked field only to one that is masked for the same people", async () => {
+    const { admin, registrations } = await setup();
+    const { revision, ...none } = NO_MASKING;
+    const rule = { style: "full" as const, count: null, profiles: [] };
+    const save = async (fields: Record<string, Record<string, typeof rule>>) =>
+      saveMaskingSettings(
+        admin,
+        { ...none, enabled: true, fields },
+        (await maskingSettings(admin)).revision,
+      );
+    expect(revision).toBe(0);
+    const Deal_Registrations = { Amount: rule };
+    await expect(save({ Deal_Registrations })).rejects.toMatchObject({
+      fieldErrorTexts: { "Deal_Registrations.Amount": [{ key: "maskingCopyRegistration" }] },
+    });
+    await save({ Deal_Registrations, Deals: { Amount: rule } });
+    const mapping = {
+      ...DEFAULT_REGISTRATION_SETTINGS.mapping,
+      Accounts: { Account_Name: "Customer_Company", Annual_Revenue: "Amount" },
+    };
+    await expect(
+      registrations.saveSettings(admin, { ...DEFAULT_REGISTRATION_SETTINGS, mapping }),
+    ).rejects.toMatchObject({ fieldErrors: { "mapping.Accounts.Annual_Revenue": ["masked"] } });
   });
 
   it("follows the first of an approval and a rejection at once, and does nothing for the other", async () => {

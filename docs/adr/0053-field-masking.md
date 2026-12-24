@@ -64,6 +64,7 @@ profiles.
 | Backup of all data | refused | complete |
 | Import | cannot match by the field | works |
 | Mass e-mail | records count as having no address (guess) | works |
+| Macro (ADR 0055), as its runner | does not write the field or show the value it would write; no address | works |
 | Sandbox | as in production, by the profile there | same |
 
 Exits: "by permission" (default), "always masked", "not at all"; "without a mask" for all three is a
@@ -80,8 +81,10 @@ and replaced. Mass update of a field one cannot see is refused.
 
 The settings page lists these, so that none is a surprise:
 
-- Rules, functions, circuits and approved deal registrations copy the real value into other fields;
-  mask those as well.
+- Functions, also those a circuit calls, copy the real value into other fields; mask those as well.
+  A workflow that would copy a value into a field more people can read stops with a reason in its run
+  instead, because anybody who may change the record can start it. The mapping of deal registrations
+  is checked like the conversion mapping, on both settings pages.
 - Portal accounts keep and show the address they sign in with.
 - Reviewers of a deal registration see that a record with the same address or number exists.
 - Sent and received mail, notes and files keep their contents. Mail to a masked address is sent by the
@@ -89,12 +92,14 @@ The settings page lists these, so that none is a surprise:
 - Import files, earlier exports and earlier backups.
 - A unique field refuses a value that exists. Opting an address out marks every record that has it.
 - Workflows, approvals and blueprints may decide by a masked value; the result is visible.
-- Unit prices are copied to the lines of documents.
+- Unit prices are copied to the lines of documents. The price book of a new line is refused to people
+  who only see the mask of the unit price, because the result would tell it.
 - Group names and figures of a dashboard show the value to people who may see it, without a note in
   the log. So do programs, exports and pages opened over plain HTTP, where a browser cannot be told
   from a program.
 - Figures worked out from a value (expected revenue, shares of a deal team, forecasts) are shown as
   they are to people who may see the value; for everybody else they are absent.
+- An input of a kiosk that starts with the value of a field carries it to people who may see it.
 - Applying a change to later occurrences of an activity leaves out fields one cannot see.
 
 ### Sandboxes and copied configurations

@@ -10,6 +10,8 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import { copyTells } from "../masking/model";
+import { governingMasking } from "../masking/store";
 import { NotificationService } from "../notifications";
 import { createFixtureContactReader } from "../portals/contacts";
 import { portalGroupOf } from "../portals/group";
@@ -29,14 +31,13 @@ import {
 } from "../records/partners";
 import type { RecordWriteObserver } from "../records/write-observer";
 import { listMemberIds, listMembers, withOrg } from "../tenancy";
-import type { OrgContext, Transaction } from "../tenancy/types";
+import type { OrgContext } from "../tenancy/types";
 import { requirePartnerManager } from "./programs";
 import {
   CONFLICT_FIELDS,
   CONFLICT_MODULES,
   type Conflict,
   conflictsOf,
-  DEFAULT_REGISTRATION_SETTINGS,
   fits,
   MAPPING_REQUIRED,
   MAPPING_TARGETS,
@@ -44,9 +45,9 @@ import {
   mapped,
   mappingFields,
   mappingSources,
-  type RegistrationSettings,
   registrationSettingsSchema,
 } from "./registration-model";
+import { registrationSettingsIn } from "./registration-store";
 
 export type RegistrationDecision =
   | {
@@ -73,16 +74,6 @@ const notifications = new NotificationService();
 const plain = (ctx: OrgContext) =>
   createFixtureRecordService(ctx, { system: true, schema: fixtureSchemaCoordinator() });
 
-async function settingsIn(tx: Transaction, orgId: string): Promise<RegistrationSettings> {
-  const [row] = rowsOf(
-    await tx.execute(
-      sql`SELECT registration FROM partner_settings WHERE organization_id = ${orgId}`,
-    ),
-  );
-  const parsed = registrationSettingsSchema.safeParse(row?.registration);
-  return parsed.success ? parsed.data : DEFAULT_REGISTRATION_SETTINGS;
-}
-
 /** Tells the reviewers of a new registration, once however often the write is delivered. */
 export function registrationObserver(
   ctx: OrgContext,
@@ -93,7 +84,7 @@ export function registrationObserver(
     async assertEditable() {},
     async afterWrite({ module, kind, record }) {
       if (module !== DEAL_REGISTRATIONS || kind !== "create") return;
-      const settings = await withOrg(ctx, (tx) => settingsIn(tx, ctx.orgId));
+      const settings = await withOrg(ctx, (tx) => registrationSettingsIn(tx, ctx.orgId));
       const members = await listMemberIds(ctx.orgId);
       // Without a chosen reviewer who is still here, those who may always decide hear of it.
       let recipients = settings.reviewers.filter((id) => members.includes(id));
@@ -134,7 +125,8 @@ export interface PartnerRegistrationsDeps {
 }
 
 export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
-  const settingsOf = (ctx: OrgContext) => withOrg(ctx, (tx) => settingsIn(tx, ctx.orgId));
+  const settingsOf = (ctx: OrgContext) =>
+    withOrg(ctx, (tx) => registrationSettingsIn(tx, ctx.orgId));
   const mayDecide = async (ctx: OrgContext) =>
     (await adminPermitted(ctx, "managePartners", getAccessSnapshot)) ||
     (await settingsOf(ctx)).reviewers.includes(ctx.userId);
@@ -256,12 +248,16 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
       const input = parseInput(registrationSettingsSchema, raw);
       const fields = await fieldsOf(ctx);
       const sources = new Map(mappingSources(fields.registration).map((f) => [f.apiName, f]));
+      const masked = (await governingMasking(ctx))?.fields;
       for (const target of MAPPING_TARGETS) {
         const targets = new Map(mappingFields(target, fields[target]).map((f) => [f.apiName, f]));
         for (const [to, from] of Object.entries(input.mapping[target])) {
           const [a, b] = [sources.get(from), targets.get(to)];
           if (!a || !b || !fits(a, b))
             throw new ValidationError({ [`mapping.${target}.${to}`]: ["invalid"] });
+          // A reviewer who only sees the mask could read the value in the account or the deal.
+          if (copyTells(masked, [DEAL_REGISTRATIONS, from], [target, to]))
+            throw new ValidationError({ [`mapping.${target}.${to}`]: ["masked"] });
         }
         for (const name of MAPPING_REQUIRED[target])
           if (!input.mapping[target][name])

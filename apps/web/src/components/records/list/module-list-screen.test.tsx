@@ -2063,19 +2063,26 @@ it.each([
     config: leadsListPageConfig,
     works: [
       ...["Create Task", "Change Owner", "Cadences", "Add to Campaigns", "Mass Convert"],
-      "Mail Merge",
+      ...["Mail Merge", "Run Macro"],
     ],
     absent: [],
   },
   {
     config: accountsListPageConfig,
     works: ["Create Task", "Change Owner", "Cadences", "Mail Merge"],
-    absent: ["Mass Convert", "Add to Campaigns"],
+    absent: ["Mass Convert", "Add to Campaigns", "Run Macro"],
   },
   {
     config: meetingsListPageConfig,
     works: ["Change Owner", "Delete"],
-    absent: ["Mass Convert", "Add to Campaigns", "Create Task", "Cadences", "Mail Merge"],
+    absent: [
+      "Mass Convert",
+      "Add to Campaigns",
+      "Create Task",
+      "Cadences",
+      "Mail Merge",
+      "Run Macro",
+    ],
   },
 ])("offers only fitting actions for selected $config.module", async ({ config, works, absent }) => {
   const user = userEvent.setup();
@@ -2094,9 +2101,6 @@ it.each([
   for (const name of works)
     expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBeNull();
   for (const name of absent) expect(screen.queryByRole("menuitem", { name })).toBeNull();
-  expect(screen.getByRole("menuitem", { name: "Run Macro" }).getAttribute("aria-disabled")).toBe(
-    "true",
-  );
 });
 
 it("keeps the chosen columns of a view after a reload", async () => {

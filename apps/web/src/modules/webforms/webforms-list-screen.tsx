@@ -16,6 +16,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
+import { AbTestsPanel } from "./ab-tests-panel";
 import {
   activateWebform,
   createAutoResponseRule,
@@ -48,17 +49,19 @@ function getModuleLabel(mod: WebformModule, t: ReturnType<typeof useUiTranslatio
   }
 }
 
+type Tab = "webforms" | "ab-tests" | "auto-response-rules" | "submissions";
+
 interface WebformsListScreenProps {
   orgSlug: string;
+  initialTab?: Tab;
 }
 
-export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
+export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: WebformsListScreenProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"webforms" | "auto-response-rules" | "submissions">(
-    "webforms",
-  );
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
+  const [testedForm, setTestedForm] = useState<string>();
   const waiting = useSubmissions({});
 
   // Webforms state
@@ -329,6 +332,22 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
         <button
           type="button"
           role="tab"
+          aria-selected={activeTab === "ab-tests"}
+          onClick={() => {
+            setTestedForm(undefined);
+            setActiveTab("ab-tests");
+          }}
+          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+            activeTab === "ab-tests"
+              ? "border-primary text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {t("modules.webforms.tabs.abTests")}
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeTab === "auto-response-rules"}
           onClick={() => setActiveTab("auto-response-rules")}
           className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
@@ -359,6 +378,10 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
         <div className="p-6">
           <SubmissionsPanel />
         </div>
+      )}
+
+      {activeTab === "ab-tests" && (
+        <AbTestsPanel orgSlug={orgSlug} forms={forms} newFor={testedForm} />
       )}
 
       {/* Webforms Tab Content */}
@@ -543,6 +566,18 @@ export function WebformsListScreen({ orgSlug }: WebformsListScreenProps) {
                           >
                             {t("modules.webforms.list.analytics")}
                           </Button>
+                          {form.publishedVersionId ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setTestedForm(form.id);
+                                setActiveTab("ab-tests");
+                              }}
+                            >
+                              {t("modules.webforms.tabs.abTests")}
+                            </Button>
+                          ) : null}
                           <Button
                             variant="secondary"
                             size="sm"

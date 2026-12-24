@@ -19,6 +19,7 @@ import {
   renderWebformHtml,
 } from "@/lib/webform-public-html";
 import { publicFormFields } from "@/server/public-form-fields";
+import { abVisit } from "@/server/webforms/ab-visit";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,11 @@ export const GET = exemptRoute(
         },
       });
     }
+
+    // Visitors of an embedded form may see a variant of it (ADR 0060).
+    const visit = await abVisit(request, resolved);
+    if (visit instanceof Response) return visit;
+    const version = visit?.version ?? resolved.version;
 
     const ip = getClientIp(request);
     const clientHash = computeClientHash(ip);
@@ -80,7 +86,7 @@ export const GET = exemptRoute(
 
     // CSP frame-ancestors
     let frameAncestors = "*";
-    if (resolved.version.settings.restrictLocations) {
+    if (version.settings.restrictLocations) {
       const allowlist = resolved.locations.map((l) => l.origin);
       if (allowlist.length === 0) {
         frameAncestors = "'none'";
@@ -92,7 +98,7 @@ export const GET = exemptRoute(
     // Challenge
     let challengeSvg: string | null = null;
     let challengeHash: string | undefined;
-    if (resolved.version.settings.challenge) {
+    if (version.settings.challenge) {
       const ch = generateChallenge();
       challengeSvg = ch.svg;
       challengeHash = ch.challengeHash;
@@ -102,9 +108,10 @@ export const GET = exemptRoute(
     const token = createRenderToken({
       orgId: resolved.form.organizationId,
       formId: resolved.form.id,
-      versionId: resolved.version.id,
+      versionId: version.id,
       issuedAt: Date.now(),
       challengeHash,
+      ...(visit ? { ab: visit.ab } : {}),
     });
 
     const numberFormat = await loadOrganizationFormat(undefined);
@@ -113,11 +120,13 @@ export const GET = exemptRoute(
       publicKey,
       formName: resolved.form.name,
       token,
-      ...(await publicFormFields(resolved.form, resolved.version.fields, language)),
-      buttonLabel: resolved.version.settings.buttonLabel,
-      captureAttribution: resolved.version.settings.captureAttribution,
+      ...(await publicFormFields(resolved.form, version.fields, language)),
+      buttonLabel: version.settings.buttonLabel,
+      captureAttribution: version.settings.captureAttribution,
       challengeSvg,
       numberFormat,
+      style: version.settings.style,
+      counted: Boolean(visit),
     });
 
     const headers = new Headers();

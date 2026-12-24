@@ -51,6 +51,7 @@ export const approvalTableContracts: readonly TableContract[] = [
   { name: "approval_requests", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "approval_request_approvers", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "approval_actions", privileges: ["SELECT", "INSERT"] },
+  { name: "review_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "notifications", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
 
@@ -61,6 +62,9 @@ export const webformTableContracts: readonly TableContract[] = [
   { name: "webform_submissions", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "webform_daily_stats", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "webform_auto_response_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "webform_ab_tests", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "webform_ab_variants", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "webform_ab_visitors", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "public_rate_limits", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
@@ -159,6 +163,14 @@ export const massMailTableContracts: readonly TableContract[] = [
   "mass_mail_days",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
+/** Macros and what became of each run (ADR 0055). */
+export const macroTableContracts: readonly TableContract[] = [
+  "macros",
+  "macro_shares",
+  "macro_runs",
+  "macro_run_records",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Workflow and assignment rules with their execution log (ADR 0013). */
 export const automationTableContracts: readonly TableContract[] = [
   { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -192,6 +204,17 @@ export const recentItemTableContracts: readonly TableContract[] = [
   { name: "recent_items", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Personal notes over the pages (migration 0321). */
+export const stickyNoteTableContracts: readonly TableContract[] = [
+  { name: "sticky_notes", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+/** What each person keeps for the command window (migration 0322). */
+export const commandWindowTableContracts: readonly TableContract[] = [
+  { name: "command_window_state", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "command_shortcuts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Queues people make for the work queue page, and what each person chose there. */
 export const workQueueTableContracts: readonly TableContract[] = [
   { name: "work_queue_views", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -215,6 +238,7 @@ export const functionTableContracts: readonly TableContract[] = [
   { name: "functions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "function_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "function_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "deleted_function_runs", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "function_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
@@ -471,6 +495,8 @@ export async function assertRuntimeCatalog(
     ...automationTableContracts,
     ...customViewTableContracts,
     ...recentItemTableContracts,
+    ...stickyNoteTableContracts,
+    ...commandWindowTableContracts,
     ...canvasTableContracts,
     ...workQueueTableContracts,
     ...splitViewTableContracts,
@@ -505,6 +531,7 @@ export async function assertRuntimeCatalog(
     ...inventoryTemplateTableContracts,
     ...mailboxTableContracts,
     ...massMailTableContracts,
+    ...macroTableContracts,
     ...calendarTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];

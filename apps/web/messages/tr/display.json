@@ -145,6 +145,7 @@
     "press": "Bir ile üç arası tuşa basın…",
     "pressHint": "Bitince kısa bir süre bekleyin. Esc vazgeçer.",
     "taken": "Bu tuşları {name} kullanıyor ya da onunki bu tuşlarla başlıyor.",
+    "takenByCommands": "Komut penceresi bu tuşları ya da bir kısmını zaten kullanıyor.",
     "reserved": "Bu tuşları tarayıcı kendisi kullanıyor. Başka tuşlar seçin.",
     "addTab": "Sekme ekle",
     "most": "En çok {count} sekme için kısayol olabilir.",

@@ -957,5 +957,13 @@
   --color-auth-street: color-mix(in srgb, var(--color-rail-surface), var(--color-text-strong) 32%);
   --color-choice-border: #ced0e1;
   --color-switch-knob-off: #ffffff;
-  --color-calendar-all-day-label: #ffffff;
+  --color-calendar-all-day-label: #047857;
+  --color-sticky-yellow: #fff4b8;
+  --color-sticky-orange: #ffe0c2;
+  --color-sticky-pink: #ffdbe7;
+  --color-sticky-purple: #eadfff;
+  --color-sticky-blue: #d9eafe;
+  --color-sticky-green: #d9f5dc;
+  --color-sticky-gray: #eceef2;
+  --color-sticky-white: #ffffff;
 }

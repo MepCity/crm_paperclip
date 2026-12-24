@@ -145,6 +145,7 @@
     "press": "Press one to three keys…",
     "pressHint": "Wait a moment when you are done. Esc cancels.",
     "taken": "{name} already uses these keys, or begins with them.",
+    "takenByCommands": "The command window already uses these keys, or some of them.",
     "reserved": "The browser uses these keys itself. Choose others.",
     "addTab": "Add a tab",
     "most": "You can have shortcuts for up to {count} tabs.",

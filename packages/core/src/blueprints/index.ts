@@ -15,10 +15,19 @@ export {
 } from "./runner";
 export { isSample } from "./samples";
 export {
+  type BlueprintModuleUsage,
+  type BlueprintRecordUsage,
   type BlueprintRow,
   BlueprintSetup,
   type BlueprintSetupOptions,
   type ExistingRecords,
+  type NamedRecords,
   type RecordChoice,
 } from "./setup";
-export type { BlueprintUsage, Duration } from "./usage";
+export type {
+  ActiveRecord,
+  BlueprintUsage,
+  CompletedRecord,
+  Duration,
+  StateTime,
+} from "./usage";

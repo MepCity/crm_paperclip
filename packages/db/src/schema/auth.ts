@@ -38,7 +38,7 @@ export const users = pgTable(
     numberFormat: text("number_format"),
     countryLocale: text("country_locale"),
     profile: jsonb("profile").$type<Record<string, string>>().notNull().default({}),
-    /** What a person chose for how pages look and behave (ADR 0055). */
+    /** What a person chose for how pages look and behave (ADR 0061). */
     displaySettings: jsonb("display_settings")
       .$type<Record<string, unknown>>()
       .notNull()

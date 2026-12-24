@@ -13,6 +13,10 @@ export const SHELL_BACKGROUND_PATH_PATTERNS: readonly RegExp[] = [
   /^\/crm\/v[\d.]+\/notifications\/unseen_count$/,
   // The reminders window reads the due reminders on every page (DAVRANISLAR §2).
   /^\/crm\/v[\d.]+\/notifications$/,
+  // The person's sticky notes lie over every page (ADR 0058).
+  /^\/crm\/v[\d.]+\/sticky_notes$/,
+  // The keys of the command window work on every page.
+  /^\/crm\/v[\d.]+\/command_window$/,
 ];
 
 export function isShellBackgroundRequest(

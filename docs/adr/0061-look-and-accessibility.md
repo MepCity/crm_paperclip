@@ -1,4 +1,4 @@
-# ADR 0055 — Look and accessibility of one person
+# ADR 0061 — Look and accessibility of one person
 
 - Status: Accepted
 - Date: 2026-12-24
@@ -42,6 +42,7 @@ Addresses for people outside (sign-in, invitation, portal, web forms, booking) k
 | Subject | Rule |
 | --- | --- |
 | Shortcuts | Off by default. One to three keys after each other, ignored while somebody types. They press the control that carries `data-shortcut`, so a right that hides the button also takes the key away |
+| Keys of the command window | They win ([ADR 0058](0058-sticky-notes-and-command-window.md)): both places refuse keys that clash, and an action whose keys already did is silent while the window has its keys on |
 | Keys of the browser | Refused, as are keys that another action uses or begins with |
 | Visit every control | A browser gives a control that is off no keyboard; an invisible stand-in with its name takes its place |
 | Flash | Two slow flashes, below the three a second of WCAG 2.3.1 |

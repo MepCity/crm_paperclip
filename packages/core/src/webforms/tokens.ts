@@ -7,6 +7,16 @@ export interface RenderTokenPayload {
   versionId: string;
   issuedAt: number;
   challengeHash?: string;
+  /** The page takes part in an A/B test: which one, what it shows, and the mark of the visitor. */
+  ab?: { test: string; variant: string; mark: string };
+}
+
+function abOf(value: unknown): RenderTokenPayload["ab"] {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { test, variant, mark } = value as Record<string, unknown>;
+  return typeof test === "string" && typeof variant === "string" && typeof mark === "string"
+    ? { test, variant, mark }
+    : undefined;
 }
 
 /**
@@ -89,6 +99,7 @@ export function createRenderToken(
     versionId: payload.versionId,
     issuedAt: payload.issuedAt,
     ...(payload.challengeHash ? { challengeHash: payload.challengeHash } : {}),
+    ...(payload.ab ? { ab: payload.ab } : {}),
   });
   const data = Buffer.from(jsonStr, "utf8").toString("base64url");
   const sig = createHmac("sha256", secret).update(data).digest("base64url");
@@ -127,6 +138,7 @@ export function verifyRenderToken(
     ) {
       return { ok: false, reason: "malformed" };
     }
+    const ab = abOf(parsed.ab);
     return {
       ok: true,
       payload: {
@@ -137,6 +149,7 @@ export function verifyRenderToken(
         ...(typeof parsed.challengeHash === "string"
           ? { challengeHash: parsed.challengeHash }
           : {}),
+        ...(ab ? { ab } : {}),
       },
     };
   } catch {

@@ -57,7 +57,7 @@ describe("interface language and catalogs", () => {
     // in Turkish in both interface languages.
     const shared = new Set([
       ...["Avatar", "Webhook", "URL", "KPI", "PDF", "CPQ", "HTML", "iFrame", "Webform", "Normal"],
-      ...["Logo", "Modern", "RFM", "3. RFM"],
+      ...["Logo", "Modern", "RFM", "3. RFM", "Form", "Arial", "Georgia", "Courier"],
       ...["Alarm", "Twitter", "Google", "Google Ads", "Google Chat", "Microsoft", "Facebook"],
       ...[
         "LinkedIn",

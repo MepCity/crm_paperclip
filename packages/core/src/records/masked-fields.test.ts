@@ -10,6 +10,7 @@ import { maskedAccess } from "../masking/access";
 import { coveredRecords } from "../masking/cover";
 import { type MaskingSettings, NO_MASKING, type StoredMaskRule } from "../masking/model";
 import { createFixtureRecordService } from "./fixture";
+import { projectFrom, saveProjectAsTemplate } from "./project-templates";
 
 /** Values that occur nowhere else, so that finding one in an answer means it got out. */
 const PHONE = "+905417008919";
@@ -45,6 +46,8 @@ const masking: MaskingSettings = {
     },
     Accounts: { Annual_Revenue: rule("currency"), Phone: rule("phone") },
     Contacts: { Phone: rule("phone"), Email: rule("email") },
+    Products: { Unit_Price: rule("currency") },
+    Projects: { Budgeted_Hours: rule("double") },
   },
 };
 
@@ -74,7 +77,10 @@ function snapshotFor(
     roles: [{ id: "r", name: "CEO", parentRoleId: null, shareWithPeers: false }],
     members: [{ userId, roleId: "r", profileId: profile }],
     groupMembers: [],
-    defaults: ["Leads", "Accounts", "Contacts"].map((module) => ({
+    defaults: [
+      ...["Leads", "Accounts", "Contacts", "Products", "Price_Books", "Quotes"],
+      ...["Projects", "Project_Templates", "Project_Milestones", "Tasks"],
+    ].map((module) => ({
       module,
       level: "public_read_write_delete" as const,
     })),
@@ -256,7 +262,54 @@ describe("finding out a masked value", () => {
   });
 });
 
+describe("the price of a product behind a mask", () => {
+  const lineOf = async (service: ReturnType<typeof as>, more: Record<string, unknown>) => {
+    const product = await system.create("Products", {
+      Product_Name: `Gizli fiyat ${++counter}`,
+      Unit_Price: REVENUE,
+    });
+    const line = { Product_Name: { module: "Products", id: product.id }, Quantity: 1 };
+    const input = { Subject: "T", Quoted_Items: [{ ...line, List_Price: 5, ...more }] };
+    return JSON.stringify(await service.previewLines?.("Quotes", { input: input as never }));
+  };
+
+  it("does not come with a line that claims the price of a rule", async () => {
+    const claim = { Price_Rule: { id: "x", name: "x", field: "List_Price" } };
+    expect(open(await lineOf(as("viewer"), claim))).toEqual([]);
+    expect(open(await lineOf(as("trusted", { profile: "trusted" }), claim))).not.toEqual([]);
+  });
+
+  it("does not come with a price book", async () => {
+    const book = await system.create("Price_Books", {
+      ...{ Price_Book_Name: "Liste", Active: true, Pricing_Model: "Flat" },
+      Pricing_Details: [{ From_Range: 1, To_Range: 9, Discount: 0 }] as never,
+    });
+    const line = { Price_Book_Name: { module: "Price_Books", id: book.id } };
+    await expect(lineOf(as("viewer"), line)).rejects.toBeInstanceOf(ValidationError);
+    expect(open(await lineOf(as("trusted", { profile: "trusted" }), line))).not.toEqual([]);
+  });
+});
+
 describe("saving a record with a masked field", () => {
+  it("leaves masked hours out of a template, for programs too", async () => {
+    const project = await system.create("Projects", {
+      ...{ Project_Name: "P", Start_Date: "2027-01-05", Budgeted_Hours: 77 },
+    });
+    const outside = maskedAccess(snapshotFor("viewer"), ["api"]);
+    const program = createFixtureRecordService(ctxFor("viewer"), { access: async () => outside });
+    for (const service of [pageOf("viewer"), pageOf("trusted", { profile: "trusted" }), program]) {
+      const made = await saveProjectAsTemplate(service, project.id, { name: `Plan ${++counter}` });
+      const { fields } = await system.get("Project_Templates", made.id);
+      expect(fields.Budgeted_Hours ?? null).toBeNull();
+    }
+  });
+
+  it("starts a project without the mask of the amount", () => {
+    const deal = { id: "1", fields: { Deal_Name: "D", Amount: "********" } };
+    expect(projectFrom("Deals", deal).Budget).toBeNull();
+    expect(projectFrom("Deals", { id: "1", fields: { Amount: 5 } }).Budget).toBe(5);
+  });
+
   it("keeps the value when the mask comes back, for everybody", async () => {
     for (const service of [as("viewer"), as("trusted", { profile: "trusted" })]) {
       const { fields } = await pageOf("viewer").get("Leads", id);
@@ -285,6 +338,27 @@ describe("saving a record with a masked field", () => {
     await expect(
       as("trusted", { profile: "trusted" }).massUpdate("Leads", [id], { Phone: "********" }),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("merges real values and never a mask", async () => {
+    const other = await system.create("Leads", {
+      ...{ Last_Name: "Maskelioğlu", Company: "Maskeli AŞ", Phone: "+905550001122" },
+    });
+    const viewer = as("viewer");
+    const request = { masterId: id, duplicateIds: [other.id] };
+    await expect(
+      viewer.merge("Leads", { ...request, values: { Phone: "********" } }),
+    ).resolves.toBeDefined();
+    expect(await stored()).toMatchObject({ Phone: PHONE, Annual_Revenue: REVENUE });
+  });
+
+  it("does not store the mask of a value that somebody else has cleared meanwhile", async () => {
+    const { Phone } = (await pageOf("viewer").get("Leads", id)).fields;
+    await system.update("Leads", id, { Phone: null });
+    await as("viewer")
+      .update("Leads", id, { Phone, City: "Van" } as never)
+      .catch(() => {});
+    expect((await stored()).Phone ?? null).toBeNull();
   });
 
   it("copies the real value into a clone", async () => {

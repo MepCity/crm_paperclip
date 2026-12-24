@@ -8,6 +8,7 @@ import { Keys, useShortcutGroups } from "@/components/display/shortcuts-dialog";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { clashesWithCommands, useCommandKeys } from "@/lib/display/command-keys";
 import {
   conflictOf,
   isReserved,
@@ -77,6 +78,7 @@ export function ShortcutsEditor() {
   const groups = useShortcutGroups();
   const name = useActionName();
   const tabs = useTabNames();
+  const commandKeys = useCommandKeys();
   const [editing, setEditing] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ action: string; text: string } | null>(null);
   const own = settings.shortcutKeys;
@@ -95,7 +97,9 @@ export function ShortcutsEditor() {
       ? t("display.shortcut.reserved")
       : other
         ? t("display.shortcut.taken", { name: name(other) ?? other.replace(/^tab:/, "") })
-        : null;
+        : clashesWithCommands(next, commandKeys)
+          ? t("display.shortcut.takenByCommands")
+          : null;
     setProblem(text ? { action, text } : null);
     if (!text) store(action, next);
   };

@@ -45,6 +45,7 @@ const SOURCES: Partial<Record<string, HistorySource>> = {
   import: "import",
   workflow: "automation",
   blueprint: "blueprint",
+  macro: "macro",
 };
 /** Subject modules named by their singular in history titles; others keep the API name. */
 const RECORD_LABEL_MODULES = new Set([

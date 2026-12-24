@@ -47,6 +47,7 @@
   "bellUnavailable": "Bu öğe artık kullanılamıyor",
   "bellReminder": "Hatırlatma: {title}",
   "bellReminderNoTitle": "Hatırlatma",
+  "bellStickyNote": "Hatırlatma: bir yapışkan not",
   "bellEmailNotSent": "E-posta gönderilmedi: bağlı bir posta hesabı yok",
   "bellJourney": "Yolculuk: {title}",
   "bellJourneyNoTitle": "Bir journey size bildirim gönderdi",
@@ -65,5 +66,6 @@
   "bellRecordShared": "{actor} sizinle bir kayıt paylaştı{module, select, none {} other { ({module})}}",
   "bellRegistration": "Bir fırsat kaydı incelemenizi bekliyor",
   "bellMergeReady": "{title} belgeniz indirilmeye hazır.",
-  "bellMergeFailed": "Posta birleştirme tamamlanamadı."
+  "bellMergeFailed": "Posta birleştirme tamamlanamadı.",
+  "bellWebformAbTest": "“{title}” A/B testinin kazananı belli oldu"
 }

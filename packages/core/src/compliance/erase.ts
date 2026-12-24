@@ -11,6 +11,7 @@ import { activitiesOf, eraseFromState, type RecordRef } from "../records/fixture
 import { bundleOf } from "../records/fixture/made/store";
 import { type Person, peopleIn, personIn, recordStoreOf } from "../records/fixture/people";
 import type { FixtureStore } from "../records/fixture/store";
+import { forgetInStickyNotes } from "../sticky-notes/forget";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { forgetInTransfers } from "../transfer/postgres-store";
@@ -186,6 +187,10 @@ async function forget(tx: Transaction, orgId: string, refs: readonly RecordRef[]
     FROM mass_mails m, jsonb_array_elements(${list}::jsonb) AS x
     WHERE r.organization_id = ${orgId} AND m.organization_id = r.organization_id
       AND m.id = r.mass_mail_id AND m.module = x->>'module' AND r.record_id = x->>'id'`);
+  await tx.execute(sql`UPDATE macro_run_records r SET record_id = NULL
+    FROM macro_runs m, jsonb_array_elements(${list}::jsonb) AS x
+    WHERE r.organization_id = ${orgId} AND m.organization_id = r.organization_id
+      AND m.id = r.run_id AND m.module = x->>'module' AND r.record_id = x->>'id'`);
   // A signal goes with its notifications, and a run of a circuit with the data of its steps.
   await tx.execute(sql`DELETE FROM signals s WHERE s.organization_id = ${orgId}
     AND ((${email} <> '' AND strpos(lower(concat_ws(' ', s.subject, s.message)), ${email}) > 0)
@@ -317,6 +322,7 @@ async function eraseEverywhere(
       mailFiles.push(...(await forgetInMail(tx, ctx.orgId, people, email)));
     }
     await forgetInTransfers(tx, ctx.orgId, people, words);
+    await forgetInStickyNotes(tx, ctx.orgId, words);
     await forgetMerges(tx, ctx.orgId);
     const subjects = [...new Set(people.map((person) => subjectOf(ctx.orgId, person)))];
     if (subjects.length) {
@@ -364,6 +370,7 @@ async function eraseEverywhere(
       mailFiles.push(...(await forgetInMail(tx, ctx.orgId, result.gone, email)));
     }
     await forgetInTransfers(tx, ctx.orgId, result.gone, words);
+    await forgetInStickyNotes(tx, ctx.orgId, words);
     await forgetMerges(tx, ctx.orgId);
     const names = JSON.stringify([...people, ...named].map((person) => person.name.trim()));
     await tx.execute(

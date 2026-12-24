@@ -8,7 +8,7 @@ export type WebformModule = (typeof WEBFORM_MODULES)[number];
 export const WEBFORM_STATUSES = ["draft", "active", "inactive"] as const;
 export type WebformStatus = (typeof WEBFORM_STATUSES)[number];
 
-export const WEBFORM_VERSION_STATES = ["draft", "published", "superseded"] as const;
+export const WEBFORM_VERSION_STATES = ["draft", "published", "superseded", "variant"] as const;
 export type WebformVersionState = (typeof WEBFORM_VERSION_STATES)[number];
 
 export interface WebformField {
@@ -18,6 +18,14 @@ export interface WebformField {
   hidden: boolean;
   defaultValue?: unknown;
   helpText?: string;
+}
+
+export const WEBFORM_FONTS = ["system", "sans", "serif", "mono"] as const;
+/** How the public page looks; what is not set stays as it always was. Colours are `#rrggbb`. */
+export interface WebformStyle {
+  font?: (typeof WEBFORM_FONTS)[number];
+  background?: string;
+  button?: string;
 }
 
 export interface WebformSettings {
@@ -32,6 +40,7 @@ export interface WebformSettings {
   captureAttribution: boolean;
   approval: "none" | "all";
   doubleOptIn: boolean;
+  style?: WebformStyle;
 }
 
 export interface WebformLocation {

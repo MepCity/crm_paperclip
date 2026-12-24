@@ -45,14 +45,18 @@ team membership. The profile still limits all of it.
   and write by role, sharing or territory as well may do it. Automation acts for nobody and may too.
 - Somebody removed from the organization keeps their shares and loses the access for good: invited
   again they are shown with "No Access" until a colleague chooses one (guess). `deal_team_left` holds
-  the moment, so deals in the recycle bin are covered as well.
+  the moment, so deals in the recycle bin are covered as well. The same commit takes the person out of
+  every territory (ADR 0040) and every project, deleted ones included (ADR 0044).
 
 - Membership is part of the deal and is read with it, so no snapshot of rights holds it: adding or
   removing somebody counts from that commit on, in lists, search, reports, queries, API and exports.
   `apps/web/src/lib/deal-team-access.int.test.ts` asks every way for every kind of person.
 - Changing a team needs the profile permission `manageDealTeam` ("Manage Deal Team", on for every
-  profile that does not say otherwise; guess for custom ones), editing deals, read and write on this
-  deal, and a deal that is not locked or in approval. It is an edit of the deal: rules run,
+  profile that does not say otherwise; guess for custom ones), editing deals, the right to share this
+  deal (full access of one's own and the Share permission, ADR 0054), and a deal that is not locked or
+  in approval. A place in the team or a shared deal is not enough: whoever got the deal from somebody
+  else would let people in who stay when that ends. While everybody may change deals, read and write
+  are enough. It is an edit of the deal: rules run,
   `Modified_Time` moves and the history says who joined, changed or left.
 - Whoever may not see the amount sees members without amounts and cannot enter one. Whoever may not
   see the list or the owner does not see the team or the owner's row. Without the right to see the

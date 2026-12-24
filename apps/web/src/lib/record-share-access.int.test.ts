@@ -1,8 +1,10 @@
 import { type OrgContext, removeMember } from "@crm/core";
 import {
+  cloneProfile,
   createGroup,
   createRole,
   getProfile,
+  listMemberRoles,
   listProfiles,
   listRoleNames,
   putModuleDefaults,
@@ -26,7 +28,7 @@ import { listRecentItems, rememberRecentItem } from "@/server/recent-items";
 import { runReportInput } from "./definitions/reports";
 import { getFunctions } from "./functions";
 import { runHomeComponents } from "./home-components";
-import { memberSnapshot, shareRecord } from "./record-sharing";
+import { memberSnapshot, shareRecord, sharingInformation } from "./record-sharing";
 import { getRecordHistoryService, getRecordService } from "./records";
 import { getRecycleBinService } from "./recycle-bin";
 
@@ -461,6 +463,28 @@ describe("a private record that is shared", () => {
     expect(own).toMatchObject({ page: false, "field over the API": false });
     expect(await over(writing, owns)).toEqual(own);
     await updateProfile(admin.ctx, { profileId: summary?.id ?? "", permissions });
+  });
+
+  it("offers only the people a list of users offers, and whoever has the record already", async () => {
+    const { owner, reads } = people;
+    const { userId } = owner.ctx;
+    const standard = (await listProfiles(admin.ctx)).find(({ kind }) => kind === "standard");
+    const source = { sourceProfileId: standard?.id ?? "", name: "Own people" };
+    const own = await cloneProfile(admin.ctx, source);
+    const permissions = structuredClone(own.permissions);
+    permissions.tools.onlyListSubordinates = true;
+    await updateProfile(admin.ctx, { profileId: own.id, permissions });
+    const roleId = (await listMemberRoles(admin.ctx)).find((one) => one.userId === userId)?.roleId;
+    const move = (profileId = "") =>
+      setMemberAccess(admin.ctx, { userId, roleId: roleId ?? "", profileId });
+    const offered = async () =>
+      (await sharingInformation(owner.ctx, "Deals", deal)).people?.user.map(({ id }) => id).sort();
+    await share([{ id: reads.ctx.userId }]);
+    expect((await offered())?.length).toBeGreaterThan(5);
+    await move(own.id);
+    expect(await offered()).toEqual([owner.ctx.userId, reads.ctx.userId].sort());
+    await move(standard?.id);
+    await share(usual().slice(0, -1));
   });
 
   it.each(LEVELS)("opens for everybody at the level %s", async (level) => {

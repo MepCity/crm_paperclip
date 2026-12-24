@@ -1,4 +1,4 @@
-/** Keyboard shortcuts (ADR 0055): one to three keys pressed after each other, `z /` or `ctrl+s`. */
+/** Keyboard shortcuts (ADR 0061): one to three keys pressed after each other, `z /` or `ctrl+s`. */
 
 export const SHORTCUT_GROUPS = {
   general: ["search", "showShortcuts", "createRecord", "landmarks"],

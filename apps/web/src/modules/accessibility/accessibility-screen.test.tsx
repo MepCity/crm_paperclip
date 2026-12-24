@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisplayProvider } from "@/components/display/display-provider";
+import { setCommandKeys } from "@/lib/display/command-keys";
 import { type DisplayPatch, STANDARD, withPatch } from "@/lib/display/model";
 import { render } from "@/test/render";
 import { AccessibilityScreen } from "./accessibility-screen";
@@ -118,6 +119,29 @@ describe("own shortcuts", () => {
       "Home already uses these keys",
     );
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("refuse keys of the command window while it has them", async () => {
+    setCommandKeys(["cc", "gh"]);
+    try {
+      show({ shortcuts: true });
+      const change = () =>
+        userEvent.click(screen.getByRole("button", { name: "Change the keys of Search records" }));
+      await change();
+      await userEvent.keyboard("cc");
+      expect((await screen.findByRole("alert", {}, { timeout: 3000 })).textContent).toContain(
+        "command window",
+      );
+      expect(save).not.toHaveBeenCalled();
+      setCommandKeys([]);
+      await change();
+      await userEvent.keyboard("cc");
+      await waitFor(() => expect(save).toHaveBeenCalledWith({ shortcutKeys: { search: "c c" } }), {
+        timeout: 3000,
+      });
+    } finally {
+      setCommandKeys([]);
+    }
   });
 
   it("can be taken away, but not from Home", async () => {

@@ -47,6 +47,7 @@
   "bellUnavailable": "This item is no longer available",
   "bellReminder": "Reminder: {title}",
   "bellReminderNoTitle": "Reminder",
+  "bellStickyNote": "Reminder: a sticky note",
   "bellEmailNotSent": "The email was not sent: no mail account is connected",
   "bellJourney": "Journey: {title}",
   "bellJourneyNoTitle": "A journey sent you a notification",
@@ -65,5 +66,6 @@
   "bellRecordShared": "{actor} shared a record with you{module, select, none {} other { ({module})}}",
   "bellRegistration": "A deal registration is waiting for your review",
   "bellMergeReady": "Your document {title} is ready to download.",
-  "bellMergeFailed": "The mail merge could not be finished."
+  "bellMergeFailed": "The mail merge could not be finished.",
+  "bellWebformAbTest": "The A/B test “{title}” has a winner"
 }

@@ -31,7 +31,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     off: t("display.switchOff"),
     required: t("display.requiredWord"),
   };
-  // The person's choices stand on the page before it is painted (ADR 0055).
+  // The person's choices stand on the page before it is painted (ADR 0061).
   const personal = isPersonalPage((await headers()).get(REQUESTED_PATH_HEADER) ?? "");
   return (
     <html

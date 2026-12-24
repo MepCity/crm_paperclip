@@ -93,6 +93,8 @@ export async function removeModuleSettings(ctx: OrgContext, module: string): Pro
     // Drafts and defaults go with their wizard.
     await tx.execute(sql`DELETE FROM wizards WHERE ${own}`);
     await tx.execute(sql`DELETE FROM recent_items WHERE ${own}`);
+    await tx.execute(sql`DELETE FROM macro_runs WHERE ${own}`);
+    await tx.execute(sql`DELETE FROM macros WHERE ${own}`);
     // With everybody who was in a team module.
     await tx.execute(sql`DELETE FROM team_modules WHERE ${own}`);
   });

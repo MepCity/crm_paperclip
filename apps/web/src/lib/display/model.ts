@@ -1,5 +1,5 @@
 /**
- * How a person wants the pages to look and behave (ADR 0055). Only what differs from the standard
+ * How a person wants the pages to look and behave (ADR 0061). Only what differs from the standard
  * is stored; a value this version does not know counts as the standard.
  */
 

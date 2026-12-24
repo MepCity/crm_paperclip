@@ -1,4 +1,6 @@
 import { isAppError } from "../../errors";
+import { copyTells } from "../../masking/model";
+import { governingMasking } from "../../masking/store";
 import type { FieldDefinition, FieldValue, RecordData } from "../../records/contract";
 import { matches } from "../../records/fixture/query";
 import type { OrgContext } from "../../tenancy/types";
@@ -16,6 +18,7 @@ import {
 } from "./model";
 
 export interface ConnectedStep {
+  ctx: OrgContext;
   orgId: string;
   run: StoredRun;
   index: number;
@@ -51,6 +54,25 @@ function valuesOf(
   );
 }
 
+/**
+ * Stops a copy of a masked value into a field that others can read: whoever may change the record
+ * could start it to see the value.
+ */
+async function maskedCopy(
+  { ctx, run }: ConnectedStep,
+  { module, values }: Pick<CreateRecordAction | UpdateRecordsAction, "module" | "values">,
+): Promise<StepResult | null> {
+  const copies = values.flatMap(({ field, from }) =>
+    from.kind === "field" ? [[from.field, field] as const] : [],
+  );
+  if (!copies.length) return null;
+  const masked = (await governingMasking(ctx))?.fields;
+  const told = copies.filter(([from, to]) => copyTells(masked, [run.module, from], [module, to]));
+  if (!told.length) return null;
+  const detail = told.map(([from, to]) => `${from} → ${module}.${to}`).join(", ");
+  return { state: "failed", reason: "masked_copy", detail: detail.slice(0, 500) };
+}
+
 export async function createConnected(
   step: ConnectedStep,
   action: CreateRecordAction,
@@ -58,6 +80,8 @@ export async function createConnected(
   const { orgId, run, index, record, records } = step;
   const place = readStep(run.path.at(-1));
   if (!place) return { state: "failed", reason: "rule_off" };
+  const refusal = await maskedCopy(step, action);
+  if (refusal) return refusal;
   const [target, source] = await Promise.all([
     records.getModule(action.module),
     records.getModule(run.module),
@@ -94,6 +118,8 @@ export async function updateConnected(
   const runtime = { userId: run.actorUserId, now, timeZone, fiscalYear };
   const place = readStep(run.path.at(-1));
   if (!place) return { state: "failed", reason: "rule_off" };
+  const refusal = await maskedCopy(step, action);
+  if (refusal) return refusal;
   const [target, source] = await Promise.all([
     records.getModule(action.module),
     records.getModule(run.module),

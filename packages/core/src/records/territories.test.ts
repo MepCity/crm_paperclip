@@ -299,6 +299,22 @@ describe("assignment by hand", () => {
     await expect(as(OUTSIDER).territories.of("Accounts", made.id)).rejects.toThrow(/not found/i);
     await expect(as(LEAD).territories.settle("Accounts", [made.id])).rejects.toThrow();
   });
+
+  it("does not turn a shared record into one of a territory", async () => {
+    const { north } = await setUp();
+    const shared = await account("Shared", "Education");
+    await as(OWNER).sharing.save("Accounts", shared.id, {
+      ...{ type: "private", revision: null },
+      members: [{ kind: "user", id: LEAD, level: "read_write_delete", related: false }],
+    });
+    const { territories } = as(LEAD);
+    expect((await territories.of("Accounts", shared.id))?.choices).toEqual([]);
+    await expect(
+      territories.assign("Accounts", [shared.id], { add: [north.id] }),
+    ).rejects.toMatchObject({ code: "permission_denied" });
+    await as(OWNER).sharing.revoke("Accounts", shared.id);
+    await expect(as(LEAD).get("Accounts", shared.id)).rejects.toThrow(/not found/i);
+  });
 });
 
 describe("access through a territory, one test per way in", () => {

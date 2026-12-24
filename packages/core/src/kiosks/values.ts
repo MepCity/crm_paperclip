@@ -3,7 +3,7 @@ import type { RuleCriteria } from "../automation/pattern";
 import { mergeFields } from "../automation/records";
 import { ConflictError, errorText, isAppError } from "../errors";
 import { zonedDay } from "../format";
-import { isClosed } from "../masking/model";
+import { coverValue, isClosed } from "../masking/model";
 import type {
   Criteria,
   FieldDefinition,
@@ -227,7 +227,10 @@ export class KioskValues {
   async text(
     template: string,
     encode: (text: string) => string = (text) => text,
-    /** The text is stored or compared, so it may hold no mask. */
+    /**
+     * The text is stored in a field or compared, so it may hold no mask. Any other one carries the
+     * mask also for people who may see the value.
+     */
     stored = false,
   ): Promise<string> {
     const tokens = [...new Set(tokensIn(template))];
@@ -240,7 +243,15 @@ export class KioskValues {
       const { field, value } = await (stored ? this.known(token) : this.refer(token));
       shown.set(
         token,
-        encode(mergeFields(`\${${token}}`, { [token]: value }, this.timeZone, [field], people)),
+        encode(
+          mergeFields(
+            `\${${token}}`,
+            { [token]: stored ? value : coverValue(field, value) },
+            this.timeZone,
+            [field],
+            people,
+          ),
+        ),
       );
     }
     return template.replace(/\$\{([\w.]+)\}/g, (_whole, token: string) => shown.get(token) ?? "");
@@ -268,7 +279,7 @@ export class KioskValues {
     if (to.dataType === "datetime" && field.dataType === "date" && typeof value === "string")
       return `${value}T00:00:00Z`;
     if (["text", "textarea", "email", "phone", "website", "picklist"].includes(to.dataType))
-      return this.text(`\${${source.ref}}`);
+      return this.text(`\${${source.ref}}`, undefined, true);
     if (to.dataType === "integer" && typeof value === "number") return Math.round(value);
     if (to.dataType === "bigint") return String(value);
     if (field.dataType === "bigint") return Number(value);

@@ -76,6 +76,7 @@
     "not_visible": "Not there any more or not visible to the sender",
     "locked": "Record is locked",
     "test_only": "Refused: only the test address may be written to",
+    "same_address": "Same address as another record",
     "limit": "Daily limit reached",
     "refused": "Refused when the message was written",
     "not_connected": "No mail service is connected",

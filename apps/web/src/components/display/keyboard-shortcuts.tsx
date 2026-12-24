@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { moduleListDefaultPath, orgBasePath } from "@/lib/crm-paths";
+import { clashesWithCommands, useCommandKeys } from "@/lib/display/command-keys";
 import { createMatcher, isTypingIn, keysInUse, pressOf } from "@/lib/display/shortcuts";
 import { useDisplay } from "./display-provider";
 import { LandmarkMenu } from "./landmarks";
@@ -42,6 +43,7 @@ function useShortcuts(orgSlug: string, show: (open: "shortcuts" | "landmarks") =
   const { settings } = useDisplay();
   const router = useRouter();
   const { shortcuts, landmarks, shortcutKeys } = settings;
+  const commandKeys = useCommandKeys();
   const latest = useRef({ router, show });
   latest.current = { router, show };
 
@@ -50,6 +52,9 @@ function useShortcuts(orgSlug: string, show: (open: "shortcuts" | "landmarks") =
     const all = keysInUse(shortcutKeys);
     const keys = shortcuts ? all : { landmarks: all.landmarks ?? "" };
     if (!landmarks) keys.landmarks = "";
+    // The command window keeps its own keys; an action on the same ones waits for others.
+    for (const [action, wanted] of Object.entries(keys))
+      if (clashesWithCommands(wanted, commandKeys)) keys[action] = "";
     const matcher = createMatcher(() => keys);
     const run = (action: string): boolean => {
       const { router, show } = latest.current;
@@ -89,9 +94,11 @@ function useShortcuts(orgSlug: string, show: (open: "shortcuts" | "landmarks") =
         return;
       }
       const { action, waiting } = matcher.press(pressed, event.timeStamp);
-      if ((action && run(action)) || waiting) event.preventDefault();
+      // A letter that may begin a sequence can also begin one of the command window.
+      if ((action && run(action)) || (waiting && !/^(shift\+)?[\p{L}\p{N}]$/u.test(pressed)))
+        event.preventDefault();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [orgSlug, shortcuts, landmarks, shortcutKeys]);
+  }, [orgSlug, shortcuts, landmarks, shortcutKeys, commandKeys]);
 }

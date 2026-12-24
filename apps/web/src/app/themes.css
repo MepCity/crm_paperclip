@@ -1,6 +1,6 @@
 /* What a person chooses for themselves: night, the colour and ground of the menu, and the
    accessibility settings. The attributes stand on <html> only when something other than the
-   standard is chosen, so without a choice none of these rules apply (ADR 0055).
+   standard is chosen, so without a choice none of these rules apply (ADR 0061).
 
    Every token holds its value by day and by night; `color-scheme` picks one. An element with
    `data-paper` keeps the day: a sheet, an e-mail or a page somebody designed looks the way its
@@ -229,7 +229,15 @@ html[data-mode] [data-written]:has([style*="color"], [color]) {
   );
   --color-choice-border: light-dark(#ced0e1, #7d88a1);
   --color-switch-knob-off: light-dark(#ffffff, #a3adc2);
-  --color-calendar-all-day-label: light-dark(#ffffff, #4fcf9e);
+  --color-calendar-all-day-label: light-dark(#047857, #4fcf9e);
+  --color-sticky-yellow: light-dark(#fff4b8, #4d4312);
+  --color-sticky-orange: light-dark(#ffe0c2, #54371a);
+  --color-sticky-pink: light-dark(#ffdbe7, #532b3c);
+  --color-sticky-purple: light-dark(#eadfff, #3d3260);
+  --color-sticky-blue: light-dark(#d9eafe, #1f3d5e);
+  --color-sticky-green: light-dark(#d9f5dc, #224629);
+  --color-sticky-gray: light-dark(#eceef2, #363c48);
+  --color-sticky-white: light-dark(#ffffff, #262c39);
 
   /* Shades of the framework's palette that status labels use. */
   --color-red-50: light-dark(oklch(97.1% 0.013 17.38), oklch(29% 0.03 17.38));

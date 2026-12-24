@@ -1144,6 +1144,7 @@
     "remove": "Remove",
     "removeOf": "Remove the mask of {field}",
     "copies": "Converting copies the value to {fields}.",
+    "copiesRegistration": "Approving a registration copies the value to {fields}.",
     "styles": {
       "full": "Whole value",
       "first": "First characters",
@@ -1174,7 +1175,7 @@
     "templatesHint": "Every message and document made from a template then carries the mask, whoever makes it.",
     "openEnds": {
       "title": "Where a value can still be read",
-      "automation": "Rules, functions, circuits and approved deal registrations that copy a masked value into another field store the real value there. Mask that field too.",
+      "automation": "Functions that copy a masked value into another field store the real value there, and unit prices are copied to the lines of documents. A workflow stops instead when more people can read the other field.",
       "mail": "Messages that were sent or received show their real addresses and contents, and notes and files show what was written in them. Portal accounts show the address they sign in with.",
       "files": "An import file and earlier exports and backups keep what they hold. A full backup is only given to people who see every field.",
       "unique": "A field without duplicates tells whoever enters a value that it exists already. Opting an address out of e-mail marks every record that has it.",

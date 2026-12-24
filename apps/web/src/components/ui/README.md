@@ -935,7 +935,15 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--color-auth-street` | `color-mix(in srgb, var(--color-rail-surface), var(--color-text-strong) 32%)` | Account pages, strip at the foot | moved here from a single screen, same value |
 | `--color-choice-border` | `#ced0e1` | Radio buttons and switches that are off | moved here from a single screen, same value |
 | `--color-switch-knob-off` | `#ffffff` | Knob of a switch that is off | moved here from a single screen, same value |
-| `--color-calendar-all-day-label` | `#ffffff` | label of the all-day row of the calendar | moved here from a single screen, same value |
+| `--color-calendar-all-day-label` | `#047857` | label of the all-day row of the calendar | the success colour; it was white on white before |
+| `--color-sticky-yellow` | `#fff4b8` | ground of a yellow sticky note | moved here from a single screen, same value |
+| `--color-sticky-orange` | `#ffe0c2` | ground of a orange sticky note | moved here from a single screen, same value |
+| `--color-sticky-pink` | `#ffdbe7` | ground of a pink sticky note | moved here from a single screen, same value |
+| `--color-sticky-purple` | `#eadfff` | ground of a purple sticky note | moved here from a single screen, same value |
+| `--color-sticky-blue` | `#d9eafe` | ground of a blue sticky note | moved here from a single screen, same value |
+| `--color-sticky-green` | `#d9f5dc` | ground of a green sticky note | moved here from a single screen, same value |
+| `--color-sticky-gray` | `#eceef2` | ground of a gray sticky note | moved here from a single screen, same value |
+| `--color-sticky-white` | `#ffffff` | ground of a white sticky note | moved here from a single screen, same value |
 
 ### Measured values that carry no token
 

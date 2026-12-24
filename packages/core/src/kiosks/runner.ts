@@ -15,6 +15,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
+import { coverValue } from "../masking/model";
 import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../records/contract";
 import type { FixtureRecordService } from "../records/fixture";
 import { validateInput, validateValueRules } from "../records/fixture/validation";
@@ -1169,11 +1170,10 @@ export class KioskRunner {
           return { kind: "details", id: item.id, module: "", fields: [], empty: true };
         const record = await values.record(target.module, id);
         const fields: { field: FieldDefinition; value: FieldValue }[] = [];
-        for (const name of item.fields)
-          fields.push({
-            field: await values.definitionOf(target.module, name),
-            value: record.fields[name] ?? null,
-          });
+        for (const name of item.fields) {
+          const field = await values.definitionOf(target.module, name);
+          fields.push({ field, value: coverValue(field, record.fields[name] ?? null) });
+        }
         return { kind: "details", id: item.id, module: target.module, fields, empty: false };
       }
       case "records": {
@@ -1188,7 +1188,7 @@ export class KioskRunner {
           columns,
           rows: rows.map((row) => ({
             id: row.id,
-            values: item.columns.map((name) => row.fields[name] ?? null),
+            values: columns.map((field) => coverValue(field, row.fields[field.apiName] ?? null)),
           })),
           chosen: [],
           more,
