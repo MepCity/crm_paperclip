@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type AccessData, buildAccessSnapshot, standardPermissions } from "../../../access";
 import type { RecordInput } from "../../contract";
+import type { RecordSet, RecordWriteEvent } from "../../write-observer";
 import { CurrencyService } from "../currency-service";
 import { createFixtureRecordService, type FixtureRecordServiceOptions } from "../index";
 import { PipelineService } from "../pipeline-service";
@@ -177,6 +178,42 @@ describe("merging deals", () => {
     expect(await fields(master)).toMatchObject({
       ...{ Amount: 300, Currency: "USD", Exchange_Rate: 40, Expected_Revenue: 150 },
     });
+  });
+
+  it("tells the observers once, keeps each product once, and comes back from the bin", async () => {
+    const [master, one, two] = [await deal(), await deal(), await deal()];
+    const product = (await system().create("Products", { Product_Name: "Crane" })).id;
+    for (const id of [master, one, two])
+      await system().links.add("Deals", id, "Products", [product]);
+    const afterWrite = vi.fn(async (_event: RecordWriteEvent) => {});
+    const afterDelete = vi.fn(async (_set: RecordSet) => {});
+    const writeObserver = { assertEditable: async () => {}, afterWrite, afterDelete };
+    await system({ writeObserver }).merge("Deals", {
+      ...{ masterId: master, duplicateIds: [one, two], values: {} },
+    });
+    expect(
+      afterWrite.mock.calls.map(([{ kind, record, merged }]) => [kind, record.id, merged]),
+    ).toEqual([["edit", master, [one, two]]]);
+    expect(afterDelete.mock.calls.map(([{ module, ids }]) => [module, ids])).toEqual([
+      ["Deals", [one, two]],
+    ]);
+    const linked = await system().links.list("Deals", master, "Products", { page: 1, perPage: 10 });
+    expect(linked.records.map(({ id }) => id)).toEqual([product]);
+    const entries = (await system().recycleBin.list({ page: 1, perPage: 50 })).entries;
+    const entry = entries.find(({ recordId }) => recordId === one);
+    await system().recycleBin.restore([entry?.id as string]);
+    expect((await fields(one)).Deal_Name).toBe("Harbour");
+  });
+
+  it("lets only one of two people merge the same deals", async () => {
+    const [first, second] = [await deal(), await deal()];
+    const answers = await Promise.allSettled([
+      system().merge("Deals", { masterId: first, duplicateIds: [second], values: {} }),
+      system().merge("Deals", { masterId: second, duplicateIds: [first], values: {} }),
+    ]);
+    expect(answers.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+    const left = await Promise.allSettled([fields(first), fields(second)]);
+    expect(left.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
   });
 
   it("leaves closed deals alone, as master, as duplicate and in the search", async () => {
