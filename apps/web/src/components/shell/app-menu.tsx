@@ -29,12 +29,12 @@ const LOOKS: Readonly<Record<Workspace | "voc", { icon: Icon; color: string }>> 
   prm: { icon: Icons.handshake, color: "bg-accent-purple text-primary-text" },
 };
 
-function AppMark({ app }: { app: keyof typeof LOOKS }) {
+function AppMark({ app, large = false }: { app: keyof typeof LOOKS; large?: boolean }) {
   const { icon: Glyph, color } = LOOKS[app];
   return (
     <span
       aria-hidden
-      className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md ${color}`}
+      className={`inline-flex ${large ? "size-(--size-rail-product-mark)" : "size-6"} shrink-0 items-center justify-center rounded-md ${color}`}
     >
       <Glyph className="size-4" />
     </span>
@@ -84,7 +84,7 @@ export function AppMenu({
           })}
           className="h-(--size-rail-product-selector-height) min-w-0 gap-(--size-rail-product-gap)"
         >
-          <AppMark app={current} />
+          <AppMark app={current} large />
           <span className="truncate">{current === "crm" ? APP_NAME : name(current)}</span>
           <Icons.productCaretDown
             className="h-[calc(var(--size-rail-product-caret)/2)] w-(--size-rail-product-caret) shrink-0 text-rail-text"

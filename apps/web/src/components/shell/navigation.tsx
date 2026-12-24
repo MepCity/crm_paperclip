@@ -141,6 +141,7 @@ export function Navigation({
               placeholder={t("shell.searchMenu")}
               variant="filter-search"
               size="fill"
+              filterSearchWrapperClassName="record-filter-search-wrap record-filter-search-wrap--fill [&_input]:border-rail-border! [&_input]:bg-transparent! [&_input]:text-rail-item-active-text! [&_input]:placeholder:text-rail-text! [&_svg]:text-rail-text!"
               value={query}
               onChange={setQuery}
             />

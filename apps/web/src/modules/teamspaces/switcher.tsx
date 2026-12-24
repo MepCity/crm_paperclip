@@ -17,7 +17,7 @@ export function TeamspaceIcon({ icon, name }: { icon: string; name: string }) {
   return (
     <span
       aria-hidden
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-text"
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-success text-xs font-semibold text-success-text"
     >
       {icon || initials(name)}
     </span>
@@ -50,7 +50,6 @@ export function TeamspaceSwitcher({ orgSlug }: { orgSlug: string }) {
       router.refresh();
     });
 
-  const Caret = isOpen ? Icons.chevronUp : Icons.chevronDown;
   return (
     <PopoverTrigger isOpen={isOpen} onOpenChange={setOpen}>
       <Button
@@ -61,7 +60,10 @@ export function TeamspaceSwitcher({ orgSlug }: { orgSlug: string }) {
       >
         <TeamspaceIcon icon={open.icon} name={name} />
         <span className="truncate">{name}</span>
-        <Caret aria-hidden className="size-3 shrink-0" />
+        <Icons.productCaretDown
+          aria-hidden
+          className="h-[calc(var(--size-rail-product-caret)/2)] w-(--size-rail-product-caret) shrink-0 text-rail-text"
+        />
       </Button>
       <Popover
         title={t("teamspaces.choose")}
