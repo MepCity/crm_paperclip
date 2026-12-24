@@ -131,6 +131,7 @@ const TEXTS: readonly (readonly [string, readonly string[]])[] = [
   ["--color-success", ["--color-surface"]],
   ["--color-form-error", ["--color-surface"]],
   ["--color-rail-text", ["--color-rail-surface", "--color-rail-surface-raised"]],
+  ["--color-rail-danger", ["--color-rail-surface"]],
   ["--color-rail-item-active-text", ["--color-rail-item-active"]],
 ];
 
@@ -206,6 +207,9 @@ describe("contrast", () => {
     expect(
       contrast(colour("--color-rail-text", 0, lite), colour("--color-rail-surface", 0, lite)),
     ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(colour("--color-rail-danger", 0, lite), colour("--color-rail-surface", 0, lite)),
+    ).toBeGreaterThanOrEqual(4.5);
   });
   test.each(choicesOf("errorColor").slice(1))(
     "%s errors are readable by day and by night",
@@ -224,5 +228,7 @@ test("nothing changes without a choice: every rule needs an attribute of a setti
     .map(([, head = ""]) => head.trim())
     .filter((head) => head && !head.startsWith("@"));
   for (const head of heads)
-    expect(head).toMatch(/html(?::is\()?\[data-|data-theme-swatch|data-mandatory-only/);
+    expect(head).toMatch(
+      /html(?::is\()?\[data-|data-theme-swatch|data-error-color-swatch|data-mandatory-only/,
+    );
 });

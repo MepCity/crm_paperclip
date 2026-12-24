@@ -27,7 +27,30 @@ const CHOICES = {
   spacing: ["normal", "condensed", "expanded", "widen"],
   motion: ["default", "minimum", "system"],
   mandatoryMark: ["line", "asterisk", "label"],
-  errorColor: ["standard", "red", "orange", "purple", "blue", "black"],
+  errorColor: [
+    "standard",
+    "red",
+    "orange",
+    "purple",
+    "blue",
+    "black",
+    "darkRed",
+    "brown",
+    "gold",
+    "olive",
+    "green",
+    "darkGreen",
+    "teal",
+    "cyan",
+    "navy",
+    "indigo",
+    "violet",
+    "magenta",
+    "pink",
+    "rose",
+    "gray",
+    "slate",
+  ],
   focusSize: ["medium", "small", "large", "custom"],
 } as const;
 
@@ -44,6 +67,12 @@ const SWITCHES = [
   "underlineLinks",
   "standardOrder",
 ] as const;
+
+/**
+ * Stronger letters and lines. No page offers it now; who chose it before keeps it until the
+ * settings are returned to the standard. `true` puts the choice back on the accessibility page.
+ */
+export const OFFERS_CONTRAST: boolean = false;
 
 /** Whole numbers with their least and greatest value and the standard. */
 const NUMBERS = {

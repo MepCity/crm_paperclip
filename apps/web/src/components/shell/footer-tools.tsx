@@ -9,16 +9,23 @@ import {
   ModalOverlay,
   OverlayTriggerStateContext,
 } from "react-aria-components";
-import { DisplayChoice } from "@/components/display/display-choice";
 import { useDisplay } from "@/components/display/display-provider";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
 
-/** The switches the panel offers beside text size and contrast; the page has the rest. */
-const PANEL_SWITCHES = ["formModes", "flash", "landmarks", "shortcuts", "readingFocus"] as const;
+/** The switches the panel offers; the page has the rest. */
+const PANEL_SWITCHES = [
+  "formModes",
+  "flash",
+  "landmarks",
+  "shortcuts",
+  "voice",
+  "readingFocus",
+] as const;
 
 const overlayClass = "fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4";
 const modalClass =
@@ -70,19 +77,42 @@ export function AccessibilityButton({ orgSlug }: { orgSlug: string }) {
       <Button variant="icon" size="compact" aria-label={t("shell.accessibility")}>
         <Icons.accessibility aria-hidden className="size-4" />
       </Button>
-      <DialogFrame title={t("display.page.title")} testId="accessibility-dialog">
-        <p className="mt-1 text-sm text-text-muted">{t("display.panel.hint")}</p>
+      <DialogFrame title={t("display.panel.title")} testId="accessibility-dialog">
         <div className="mt-4 flex flex-col gap-4">
-          <DisplayChoice setting="textSize" />
-          <DisplayChoice setting="contrast" />
-          {PANEL_SWITCHES.map((key) => (
-            <Switch
-              key={key}
-              label={t(`display.page.${key}`)}
-              isSelected={settings[key]}
-              onChange={(on) => change({ [key]: on })}
-            />
-          ))}
+          {PANEL_SWITCHES.map((key) =>
+            // The voice assistant needs an outside service, which there is none of yet.
+            key === "voice" ? (
+              <div key={key} className="flex items-center gap-3">
+                <Switch label={t("display.page.voice")} isDisabled isSelected={false} />
+                <span className="text-sm text-text-muted">{t("display.page.notYet")}</span>
+              </div>
+            ) : key === "formModes" ? (
+              <div key={key} className="flex items-center gap-1">
+                <Switch
+                  label={t("display.panel.formModes")}
+                  isSelected={settings[key]}
+                  onChange={(on) => change({ [key]: on })}
+                />
+                <TooltipTrigger>
+                  <Button
+                    variant="icon"
+                    size="compact"
+                    aria-label={t("display.page.formModesText")}
+                  >
+                    <Icons.info aria-hidden className="size-4" />
+                  </Button>
+                  <Tooltip className="max-w-xs">{t("display.page.formModesText")}</Tooltip>
+                </TooltipTrigger>
+              </div>
+            ) : (
+              <Switch
+                key={key}
+                label={t(`display.page.${key}`)}
+                isSelected={settings[key]}
+                onChange={(on) => change({ [key]: on })}
+              />
+            ),
+          )}
           <PanelLink href={`/crm/${orgSlug}/settings/accessibility`}>
             {t("display.panel.more")}
           </PanelLink>
