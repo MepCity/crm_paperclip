@@ -57,7 +57,25 @@ async function assertMerge(
 
 /** Whether a record is simply not there for this person, or may not leave the application. */
 const isOutOfReach = (error: unknown) =>
-  isAppError(error) && (error.code === "not_found" || error.code === "forbidden");
+  isAppError(error) && ["not_found", "forbidden", "record_locked"].includes(error.code);
+
+/** One record in the template; null when it is left out. */
+const filled = (
+  ctx: OrgContext,
+  module: string,
+  definition: Parameters<typeof fill>[2],
+  recordId: string,
+) =>
+  // Masked fields stay empty and records under a restriction are left out (ADR 0042).
+  throughChannel("export", async () => {
+    try {
+      const record = await getRecordService(ctx).get(module, recordId);
+      return await fill(ctx, module, definition, record);
+    } catch (error) {
+      if (isOutOfReach(error)) return null;
+      throw error;
+    }
+  });
 
 const source: MergeDeps["source"] = async (ctx, { module, templateId, records, attach }) => {
   await assertMerge(ctx, { module, records, attach });
@@ -69,16 +87,7 @@ const source: MergeDeps["source"] = async (ctx, { module, templateId, records, a
     name: template.name,
     language,
     document: async (recordId) => {
-      // Masked fields stay empty and records under a restriction are left out (ADR 0042).
-      const document = await throughChannel("export", async () => {
-        try {
-          const record = await getRecordService(ctx).get(module, recordId);
-          return await fill(ctx, module, template.definition, record);
-        } catch (error) {
-          if (isOutOfReach(error)) return null;
-          throw error;
-        }
-      });
+      const document = await filled(ctx, module, template.definition, recordId);
       return (
         document && {
           name: document.title,
@@ -125,9 +134,9 @@ export async function previewMerge(ctx: OrgContext, input: unknown) {
   const { module, templateId, recordId } = parseInput(previewSchema, input);
   await assertMerge(ctx, { module, records: 1, attach: false });
   const { definition } = await getInventoryTemplateStore(ctx).forMerging(module, templateId);
-  return throughChannel("export", async () =>
-    fill(ctx, module, definition, await getRecordService(ctx).get(module, recordId)),
-  );
+  const document = await filled(ctx, module, definition, recordId);
+  if (!document) throw new NotFoundError();
+  return document;
 }
 
 export async function mergeFile(ctx: OrgContext, id: string): Promise<Response> {

@@ -345,8 +345,13 @@ export function createDocumentMergeService(deps: MergeDeps) {
       return {
         kind: MERGE_JOB_KIND,
         version: 1,
-        isCurrent: async ({ organizationId, job }) =>
-          Boolean(await begin(organizationId, idOf(job))),
+        isCurrent: ({ organizationId: orgId, job }) =>
+          withOrg(systemOrgContext(orgId), async (tx) => {
+            const { rowCount } = await tx.execute(sql`SELECT 1 FROM document_merges
+              WHERE organization_id = ${orgId} AND id = ${idOf(job)}
+                AND status IN ('queued', 'running')`);
+            return Boolean(rowCount);
+          }),
         async run({ organizationId: orgId, job, signal, checkpoint }) {
           const id = idOf(job);
           const row = await begin(orgId, id);
