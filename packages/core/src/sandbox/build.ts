@@ -14,7 +14,7 @@ import {
 } from "../configuration/kinds";
 import { type Json, type JsonObject, marked } from "../configuration/marks";
 import { drizzleQuery, identifier, type Query, readRaw } from "../configuration/read";
-import { ensureReadyTemplates } from "../inventory-templates/service";
+import { ensureReadyTemplates } from "../inventory-templates/ready-made";
 import type { FieldDefinition, RecordData } from "../records/contract";
 import { bundleOf, moduleNamesOf } from "../records/fixture/made/store";
 import { createSeedState } from "../records/fixture/seed-state";

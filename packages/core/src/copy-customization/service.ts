@@ -12,7 +12,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
-import { ensureReadyTemplates } from "../inventory-templates/service";
+import { ensureReadyTemplates } from "../inventory-templates/ready-made";
 import { madeModulesOf } from "../records/fixture/made/store";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import { loadedStore, openRecordStore } from "../records/fixture/open-store";

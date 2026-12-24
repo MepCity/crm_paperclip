@@ -28,6 +28,7 @@ import {
 } from "./model";
 import { isPrintableImage } from "./pdf";
 import { READY_NAMES, standardDefinition } from "./ready";
+import { ensureReadyTemplates } from "./ready-made";
 
 export const TEMPLATE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 /** All images of one template together: the file has to fit into an e-mail. */
@@ -152,22 +153,6 @@ const folderTaken = () =>
  * missing one. Changing one needs the profile's `manageTemplates` and, for a template of somebody
  * else, that it is shared for editing; administrators may change every template they see.
  */
-/** Adds the ready templates once per organization. */
-export async function ensureReadyTemplates(tx: Transaction, orgId: string): Promise<void> {
-  const known = await tx.execute(
-    sql`select 1 from inventory_template_ready where organization_id = ${orgId}`,
-  );
-  if (known.rows.length) return;
-  const first = await tx.execute(sql`insert into inventory_template_ready (organization_id)
-    values (${orgId}) on conflict do nothing returning organization_id`);
-  if (!first.rows.length) return;
-  for (const module of INVENTORY_TEMPLATE_MODULES)
-    await tx.execute(sql`insert into inventory_templates
-      (organization_id, module, name, definition, ready, visibility)
-      values (${orgId}, ${module}, ${READY_NAMES[module]},
-        ${JSON.stringify(standardDefinition(module))}::jsonb, true, 'public')`);
-}
-
 export class InventoryTemplateStore {
   constructor(
     private readonly ctx: OrgContext,
