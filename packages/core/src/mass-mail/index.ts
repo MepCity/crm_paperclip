@@ -42,6 +42,22 @@ export const massMailJobDefinitions: readonly JobDefinition[] = [
 
 const YEAR_MS = 366 * 86_400_000;
 
+/** The day, in the organization's zone, whose limit a message counts against. */
+export const massMailDay = async (orgId: string, at: Date): Promise<string> =>
+  zonedDateTime(at, await getOrganizationTimeZone(orgId)).date;
+
+/**
+ * Takes one message from the limit of the day, in the transaction that writes it. False when none
+ * is left. The first of several senders locks the row of the day; the others wait here.
+ */
+export async function countMassMail(tx: Transaction, orgId: string, day: string): Promise<boolean> {
+  const { rows } = await tx.execute(sql`INSERT INTO mass_mail_days AS d (organization_id, day, used)
+    VALUES (${orgId}, ${day}, 1)
+    ON CONFLICT (organization_id, day) DO UPDATE SET used = d.used + 1
+      WHERE d.used < ${MASS_MAIL_DAILY_LIMIT} RETURNING used`);
+  return rows.length > 0;
+}
+
 /** What became of the message of a written recipient, read from the outbox. */
 const outcome = sql`CASE WHEN r.state <> 'written' THEN r.state
   WHEN o.status = 'sent' THEN 'sent'
@@ -186,7 +202,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
 
     /** The messages that may still be written today. */
     async left(ctx: Pick<OrgContext, "orgId">): Promise<number> {
-      const day = zonedDateTime(now(), await getOrganizationTimeZone(ctx.orgId)).date;
+      const day = await massMailDay(ctx.orgId, now());
       const [row] = await withOrg(systemOrgContext(ctx.orgId), async (tx) =>
         rowsOf(
           await tx.execute(sql`SELECT used FROM mass_mail_days
@@ -327,7 +343,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
       position: number,
       what: { skip: MassMailSkip } | { write: () => Promise<string> },
     ): Promise<"done" | "over" | "limit"> {
-      const day = zonedDateTime(now(), await getOrganizationTimeZone(orgId)).date;
+      const day = await massMailDay(orgId, now());
       return withOrg(systemOrgContext(orgId), async (tx) => {
         const [row] = rowsOf(
           await tx.execute(sql`SELECT status, generation FROM mass_mails
@@ -349,14 +365,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
           await mark("skipped", what.skip, null);
           return "done";
         }
-        // The row of the day is locked by the first of several senders; the others wait here.
-        const [counted] = rowsOf(
-          await tx.execute(sql`INSERT INTO mass_mail_days AS d (organization_id, day, used)
-            VALUES (${orgId}, ${day}, 1)
-            ON CONFLICT (organization_id, day) DO UPDATE SET used = d.used + 1
-              WHERE d.used < ${MASS_MAIL_DAILY_LIMIT} RETURNING used`),
-        );
-        if (!counted) {
+        if (!(await countMassMail(tx, orgId, day))) {
           await tx.execute(sql`UPDATE mass_mail_recipients SET state = 'skipped', reason = 'limit'
             WHERE organization_id = ${orgId} AND mass_mail_id::text = ${mail.id}
               AND state = 'waiting'`);

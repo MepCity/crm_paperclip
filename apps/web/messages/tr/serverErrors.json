@@ -879,6 +879,15 @@
     "transferModules": "Başka bir kurulumu almadan önce oluşturduğunuz modülleri silin.",
     "mergeGone": "Bu belge artık yok. Yeniden oluşturun.",
     "mergesPending": "Diğer belgeleriniz hâlâ hazırlanıyor. Biri bitene kadar bekleyin.",
-    "mergeNeedsExport": "Birden çok kayıt için belge oluşturmak, modülün dışa aktarma iznini gerektirir."
+    "mergeNeedsExport": "Birden çok kayıt için belge oluşturmak, modülün dışa aktarma iznini gerektirir.",
+    "macroShareGone": "Bu kişi, rol ya da grup artık yok.",
+    "macroNobody": "Önce bir kayıt seçin.",
+    "macroTooMany": "Bir makro aynı anda en çok {max} kayıtta çalışır.",
+    "macroRunOver": "Bu çalıştırma zaten bitti.",
+    "macroOwner": "Bu makroyu yalnızca oluşturan kişi değiştirebilir.",
+    "macroTemplate": "Bu modülün bir e-posta şablonunu seçin.",
+    "macroField": "Değiştirebildiğiniz bir alan seçin.",
+    "macroValue": "{field} alanına uygun bir değer girin.",
+    "macroTask": "Görevin sahibini, durumunu ve önceliğini kontrol edin."
   }
 }

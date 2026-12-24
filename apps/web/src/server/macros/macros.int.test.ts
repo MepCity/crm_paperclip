@@ -1,0 +1,680 @@
+import { type OrgContext, removeMember, requireOrgContext, withOrg } from "@crm/core";
+import {
+  cloneProfile,
+  listProfiles,
+  putFieldPermissions,
+  putModuleDefaults,
+  updateProfile,
+} from "@crm/core/access";
+import { addTestFields, fieldBase, retireTestField } from "@crm/core/customization/test-fields";
+import type { JobHandler } from "@crm/core/jobs";
+import { MACRO_RECORDS, type MacroAction } from "@crm/core/macros";
+import { mergeToken } from "@crm/core/mail/merge";
+import type { MailSendRequest } from "@crm/core/mail/outbox";
+import { MASS_MAIL_DAILY_LIMIT } from "@crm/core/mass-mail";
+import type { RecordData, RecordInput } from "@crm/core/records";
+import { createSandbox } from "@crm/core/sandbox";
+import { addAccessTestMember, createTestOrganization, runDueJobs } from "@crm/core/testing";
+import { sql } from "@crm/db";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getRecordHistoryService, getRecordService } from "@/lib/records";
+import { jobCatalog, jobQueue } from "@/server/automation/queue";
+import { optOut } from "@/server/mail/opt-out";
+import { mailState } from "@/server/mail/state";
+import { getTemplateStore } from "@/server/mail/templates";
+import { massMails } from "@/server/mass-mail/service";
+import {
+  createMacro,
+  getMacro,
+  getMacroRun,
+  listMacroRunRecords,
+  listMacroRuns,
+  listMacros,
+  macroChoices,
+  macros,
+  removeMacro,
+  startMacro,
+  stopMacroRun,
+  updateMacro,
+} from "./service";
+import { macroRunHandler } from "./worker";
+
+/** What would have left the application. Nothing does. */
+const { left } = vi.hoisted(() => ({ left: [] as MailSendRequest[] }));
+vi.mock("@/server/mail/provider", () => ({
+  mailProvider: {
+    recipientGuard: () => {},
+    sender: {
+      send: async (request: MailSendRequest) => {
+        left.push(request);
+        return { status: "accepted", providerMessageId: `p-${request.idempotencyKey}` };
+      },
+    },
+  },
+}));
+beforeEach(() => {
+  left.length = 0;
+});
+
+const { createMailSendHandler } = await import("@crm/core/mail/outbox");
+const { mailProvider } = await import("@/server/mail/provider");
+const mailHandler = () =>
+  createMailSendHandler({
+    ...mailState,
+    ...mailProvider,
+    recordAddressLookup: { findByAddress: async () => [] },
+    canReadRecord: () => false,
+  });
+const work = (ctx: OrgContext, handlers: JobHandler[] = [macroRunHandler(), mailHandler()]) =>
+  runDueJobs({ queue: jobQueue, catalog: jobCatalog, handlers, organizationId: ctx.orgId });
+
+const connect = (ctx: OrgContext) =>
+  mailState.repository.createMailbox({
+    organizationId: ctx.orgId,
+    id: `box-${ctx.userId}`,
+    ownerUserId: ctx.userId,
+    provider: "google",
+    status: "connected",
+    credentialRef: null,
+    lastSyncAt: null,
+    lastError: null,
+  });
+const template = async (ctx: OrgContext, text = "") =>
+  (
+    await getTemplateStore(ctx).create({
+      module: "Leads",
+      name: "Haber",
+      subject: `Merhaba ${mergeToken("Leads", "Last_Name")}${text}`,
+      bodyHtml: "<p>Haberler</p>",
+      status: "active",
+      folderId: null,
+    })
+  ).id;
+const lead = async (ctx: OrgContext, name: string, more: RecordInput = {}) =>
+  (await getRecordService(ctx).create("Leads", { Last_Name: name, Company: "Example", ...more }))
+    .id;
+const set = (field: string, value: MacroValue): MacroAction => ({
+  kind: "field_update",
+  field,
+  value,
+});
+type MacroValue = Extract<MacroAction, { kind: "field_update" }>["value"];
+const task = (subject: string, more: object = {}): MacroAction => ({
+  kind: "create_task",
+  subject,
+  dueInDays: 1,
+  priority: null,
+  status: null,
+  ownerId: null,
+  description: "",
+  ...more,
+});
+const make = async (ctx: OrgContext, actions: MacroAction[], more: object = {}) =>
+  (await createMacro(ctx, "Leads", { name: "Takip", actions, ...more })).id;
+const everybody = { visibility: "public" as const };
+async function tasksOf(ctx: OrgContext) {
+  const tasks: RecordData["fields"][] = [];
+  for (const record of await getRecordService(ctx).scan("Tasks"))
+    if (record) tasks.push(record.fields);
+  return tasks;
+}
+const title = async (ctx: OrgContext, id: string) =>
+  (await getRecordService(ctx).get("Leads", id)).fields.Designation ?? null;
+/** Of each record the outcome of each action, by its reason where it has one. */
+const outcomes = async (ctx: OrgContext, run: string) =>
+  (await listMacroRunRecords(ctx, run, 0)).data.map(({ results }) =>
+    results.map((result) => result?.reason ?? result?.state ?? "waiting"),
+  );
+async function run(ctx: OrgContext, id: string, ids: string[]) {
+  const { id: runId } = await startMacro(ctx, id, { ids });
+  expect((await work(ctx)).failures).toEqual([]);
+  return runId;
+}
+
+type Permissions = Awaited<ReturnType<typeof cloneProfile>>["permissions"];
+/** A member with a profile of their own; `now` reads their rights again, as a request does. */
+async function person(ctx: OrgContext, change: (permissions: Permissions) => Permissions) {
+  const standard = (await listProfiles(ctx)).find((profile) => profile.kind === "standard");
+  const profile = await cloneProfile(ctx, {
+    sourceProfileId: standard?.id ?? "",
+    name: `P ${crypto.randomUUID().slice(0, 8)}`,
+  });
+  const allow = (next: (permissions: Permissions) => Permissions) =>
+    updateProfile(ctx, { profileId: profile.id, permissions: next(profile.permissions) });
+  await allow(change);
+  const member = await addAccessTestMember(ctx, { profile: profile.id });
+  return {
+    ...member,
+    profileId: profile.id,
+    allow,
+    now: () => requireOrgContext(member.headers, ctx.orgSlug),
+  };
+}
+const without = (permissions: Permissions): Permissions => ({
+  ...permissions,
+  modules: {
+    ...permissions.modules,
+    Tasks: { ...permissions.modules.Tasks, create: false },
+  },
+  tools: { ...permissions.tools, massUpdate: [] },
+  email: { ...permissions.email, mass: [] },
+});
+const openLeads = (ctx: OrgContext, level: "public_read" | "public_read_write") =>
+  putModuleDefaults(ctx, { defaults: [{ module: "Leads", level }] });
+
+async function setup() {
+  const { ctx } = await createTestOrganization();
+  await connect(ctx);
+  return { ctx, templateId: await template(ctx) };
+}
+
+describe("running a macro", () => {
+  it("does every action on every record and says what was not done and why", async () => {
+    const { ctx, templateId } = await setup();
+    const id = await make(ctx, [
+      task(`Ara: ${"$"}{Last_Name} (${"$"}{Designation})`, { priority: "High" }),
+      set("Designation", "Ankara"),
+      { kind: "email", templateId },
+    ]);
+    const ids = [
+      await lead(ctx, "Bir", { Email: "bir@example.test" }),
+      await lead(ctx, "Adressiz", { Designation: "Ankara" }),
+      await lead(ctx, "Cikan", { Email: "cikan@example.test" }),
+      "no-such-record",
+    ];
+    await optOut(ctx, "cikan@example.test", null);
+    const runId = await run(ctx, id, ids);
+    // E-mail, field updates and tasks, whatever the order they were given in.
+    expect(await outcomes(ctx, runId)).toEqual([
+      ["done", "done", "done"],
+      ["no_address", "already_set", "done"],
+      ["opted_out", "done", "done"],
+      ["not_visible", "not_visible", "not_visible"],
+    ]);
+    expect(await getMacroRun(ctx, runId)).toMatchObject({
+      status: "done",
+      macroName: "Takip",
+      counts: { total: 4, waiting: 0, done: 1, withProblems: 3 },
+    });
+    expect(left.map(({ message }) => [message.to[0]?.address, message.subject])).toEqual([
+      ["bir@example.test", "Merhaba Bir"],
+    ]);
+    // The task has the values the update left, and hangs on the record.
+    const tasks = await tasksOf(ctx);
+    expect(tasks.map(({ Subject }) => Subject).sort()).toEqual([
+      "Ara: Adressiz (Ankara)",
+      "Ara: Bir (Ankara)",
+      "Ara: Cikan (Ankara)",
+    ]);
+    expect(tasks[0]).toMatchObject({ Priority: "High", Owner: ctx.userId });
+    expect(tasks.map(({ Who_Id }) => (Who_Id as { id: string }).id).sort()).toEqual(
+      ids.slice(0, 3).sort(),
+    );
+    // It counts as mass e-mail.
+    expect(await massMails.left(ctx)).toBe(MASS_MAIL_DAILY_LIMIT - 1);
+    // The timeline names the macro as the way the change was made.
+    const history = await getRecordHistoryService(ctx).list("Leads", ids[0] ?? "", {
+      perPage: 50,
+      sources: ["macro"],
+    });
+    expect(history.events.map(({ kind }) => kind)).toContain("fields_updated");
+  });
+
+  it("goes on after a crash without doing anything twice", async () => {
+    const { ctx, templateId } = await setup();
+    const id = await make(ctx, [
+      { kind: "email", templateId },
+      set("Designation", "Ankara"),
+      task("Bir"),
+      task("Iki"),
+    ]);
+    const ids: string[] = [];
+    for (let at = 0; at < 4; at++)
+      ids.push(await lead(ctx, `L${at}`, { Email: `l${at}@example.test` }));
+    const { id: runId } = await startMacro(ctx, id, { ids });
+    // Killed after the work on the second record, before its results were noted.
+    const { settle } = macros;
+    let settled = 0;
+    const killed = vi.spyOn(macros, "settle").mockImplementation(async (...input) => {
+      if (++settled === 2) throw new Error("killed");
+      return settle(...input);
+    });
+    expect((await work(ctx)).failures).toHaveLength(1);
+    killed.mockRestore();
+    expect((await getMacroRun(ctx, runId)).counts).toMatchObject({ waiting: 3 });
+    // Somebody corrects the second record before the run is taken up again.
+    await getRecordService(ctx).update("Leads", ids[1] ?? "", { Designation: "Bursa" });
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE macro_runs SET created_at = now() - interval '1 hour'
+        WHERE id::text = ${runId}`),
+    );
+    await macros.recover(ctx.orgId);
+    await work(ctx);
+    expect(await outcomes(ctx, runId)).toEqual(ids.map(() => ["done", "done", "done", "done"]));
+    expect(left.map(({ message }) => message.to[0]?.address).sort()).toEqual(
+      ids.map((_, at) => `l${at}@example.test`),
+    );
+    expect(await tasksOf(ctx)).toHaveLength(8);
+    expect(await title(ctx, ids[1] ?? "")).toBe("Bursa");
+    // Once more after the end: the run is over.
+    await macros.recover(ctx.orgId);
+    await work(ctx);
+    expect(await tasksOf(ctx)).toHaveLength(8);
+  });
+
+  it("does the work once when two workers have it at the same time", async () => {
+    const { ctx, templateId } = await setup();
+    const id = await make(ctx, [
+      { kind: "email", templateId },
+      set("Designation", "Ankara"),
+      task("Bir"),
+    ]);
+    const ids = [
+      await lead(ctx, "Bir", { Email: "bir@example.test" }),
+      await lead(ctx, "Iki", { Email: "iki@example.test" }),
+    ];
+    const { id: runId } = await startMacro(ctx, id, { ids });
+    const jobs = (
+      await jobQueue.claim({
+        workerId: "both",
+        limit: 100,
+        leaseMs: 60_000,
+        maxRunningPerOrganization: 10,
+      })
+    ).filter((job) => job.kind === "macro_run" && job.organizationId === ctx.orgId);
+    expect(jobs).toHaveLength(1);
+    await Promise.all(
+      [...jobs, ...jobs].map((job) =>
+        macroRunHandler().run({
+          organizationId: ctx.orgId,
+          job,
+          fence: { organizationId: ctx.orgId, id: job.id, lockedBy: "", leaseToken: "" },
+          signal: new AbortController().signal,
+          checkpoint: async () => {},
+        }),
+      ),
+    );
+    await work(ctx);
+    expect(left).toHaveLength(2);
+    expect(await tasksOf(ctx)).toHaveLength(2);
+    expect((await getMacroRun(ctx, runId)).status).toBe("done");
+  });
+
+  it("stops when asked, and keeps the actions it started with", async () => {
+    const { ctx } = await setup();
+    const id = await make(ctx, [set("Designation", "Ankara")]);
+    const ids = [await lead(ctx, "Bir"), await lead(ctx, "Iki")];
+    const { id: stopped } = await startMacro(ctx, id, { ids });
+    expect(await stopMacroRun(ctx, stopped)).toMatchObject({
+      status: "stopped",
+      stopReason: "person",
+    });
+    await expect(stopMacroRun(ctx, stopped)).rejects.toMatchObject({ code: "conflict" });
+    await work(ctx);
+    expect(await title(ctx, ids[0] ?? "")).toBeNull();
+
+    const { id: kept } = await startMacro(ctx, id, { ids });
+    await removeMacro(ctx, id);
+    await work(ctx);
+    expect(await title(ctx, ids[1] ?? "")).toBe("Ankara");
+    expect(await getMacroRun(ctx, kept)).toMatchObject({ status: "done", hasMacro: false });
+  });
+
+  it("does the other actions when one names something that is gone", async () => {
+    const { ctx, templateId } = await setup();
+    const left = await addAccessTestMember(ctx);
+    await addTestFields(ctx, "Leads", [
+      { ...fieldBase, apiName: "Gone", label: "Gone", dataType: "text" },
+      { ...fieldBase, apiName: "Code", label: "Code", dataType: "text", unique: true },
+    ]);
+    const id = await make(ctx, [
+      { kind: "email", templateId },
+      set("Gone", "x"),
+      set("Code", "one"),
+      set("Designation", "Ankara"),
+      task("Bir", { ownerId: left.ctx.userId }),
+      task("Iki"),
+    ]);
+    await getTemplateStore(ctx).delete(templateId);
+    await retireTestField(ctx, "Leads", "Gone");
+    await removeMember(ctx, { userId: left.ctx.userId });
+    const ids = [
+      await lead(ctx, "Bir", { Email: "bir@example.test" }),
+      await lead(ctx, "Iki", { Email: "iki@example.test" }),
+    ];
+    const runId = await run(ctx, id, ids);
+    // The second record may not take the value of the first; its title is set all the same.
+    expect(await outcomes(ctx, runId)).toEqual([
+      ["template_gone", "field_gone", "done", "done", "owner_gone", "done"],
+      ["template_gone", "field_gone", "refused", "done", "owner_gone", "done"],
+    ]);
+    expect(await title(ctx, ids[1] ?? "")).toBe("Ankara");
+  });
+
+  it("does not write to a locked record, and not more mails than the day allows", async () => {
+    const { ctx, templateId } = await setup();
+    const id = await make(ctx, [{ kind: "email", templateId }, set("Designation", "Ankara")]);
+    const locked = await lead(ctx, "Kilitli", { Email: "kilitli@example.test" });
+    const { locking } = getRecordService(ctx);
+    await locking.configure("Leads", {
+      manual: true,
+      automatic: false,
+      rules: [],
+      exemptProfiles: [],
+      restrictedActions: ["edit"],
+      editableFields: [],
+    });
+    await locking.lock("Leads", locked, "Signed");
+    const ids = [locked, await lead(ctx, "Iki", { Email: "iki@example.test" })];
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`INSERT INTO mass_mail_days (organization_id, day, used)
+        SELECT ${ctx.orgId}, day::date, ${MASS_MAIL_DAILY_LIMIT}
+        FROM generate_series(now() - interval '2 days', now() + interval '2 days', '1 day') AS day`),
+    );
+    const runId = await run(ctx, id, ids);
+    expect(await outcomes(ctx, runId)).toEqual([
+      ["limit", "locked"],
+      ["limit", "done"],
+    ]);
+    expect(left).toHaveLength(0);
+  });
+
+  it("takes at most 500 records, and sends nothing without a mail account", async () => {
+    const { ctx } = await createTestOrganization();
+    const id = await make(ctx, [{ kind: "email", templateId: await template(ctx) }, task("Bir")]);
+    await expect(
+      startMacro(ctx, id, { ids: Array.from({ length: MACRO_RECORDS + 1 }, (_, at) => `${at}`) }),
+    ).rejects.toMatchObject({ code: "validation" });
+    expect((await getMacro(ctx, id)).steps.map(({ problem }) => problem)).toEqual([
+      "no_mailbox",
+      null,
+    ]);
+    const runId = await run(ctx, id, [await lead(ctx, "Bir", { Email: "bir@example.test" })]);
+    expect(await outcomes(ctx, runId)).toEqual([["no_mailbox", "done"]]);
+  });
+
+  it("writes in a sandbox but sends nothing there, and brings no macros along", async () => {
+    const { ctx, admin } = await createTestOrganization();
+    await make(ctx, [task("Bir")]);
+    const { slug } = await createSandbox(ctx, {
+      name: "Trial",
+      description: "",
+      address: "trial",
+      kind: "configuration",
+      pages: null,
+      modules: [],
+      recordLimit: 100,
+      userIds: [ctx.userId],
+    });
+    const inside = await requireOrgContext(admin.headers, slug);
+    expect((await listMacros(inside, "Leads")).data).toEqual([]);
+    await connect(inside);
+    const id = await make(inside, [
+      { kind: "email", templateId: await template(inside) },
+      set("Designation", "Ankara"),
+    ]);
+    const record = await lead(inside, "Bir", { Email: "bir@example.test" });
+    const runId = await run(inside, id, [record]);
+    expect(await outcomes(inside, runId)).toEqual([["sandbox", "done"]]);
+    expect(left).toHaveLength(0);
+  });
+});
+
+describe("who may make, see and delete a macro", () => {
+  it("needs mass update, tasks and mass e-mail together to make one", async () => {
+    const { ctx, templateId } = await setup();
+    await getTemplateStore(ctx).setSharing(templateId, { visibility: "public", shares: [] });
+    const cases: [string, (permissions: Permissions) => Permissions, boolean][] = [
+      ["all", (p) => p, true],
+      ["no mass update", (p) => ({ ...p, tools: { ...p.tools, massUpdate: [] } }), false],
+      ["no mass e-mail", (p) => ({ ...p, email: { ...p.email, mass: [] } }), false],
+      [
+        "no tasks",
+        (p) => ({
+          ...p,
+          modules: { ...p.modules, Tasks: { ...p.modules.Tasks, create: false } },
+        }),
+        false,
+      ],
+    ];
+    for (const [name, change, may] of cases) {
+      const member = await person(ctx, change);
+      const context = await member.now();
+      expect((await listMacros(context, "Leads")).canCreate, name).toBe(may);
+      const created = createMacro(context, "Leads", { name: "Mine", actions: [task("Bir")] });
+      if (may) await expect(created, name).resolves.toBeDefined();
+      else await expect(created, name).rejects.toMatchObject({ code: "permission_denied" });
+    }
+  });
+
+  it("refuses what the maker could not do, and more actions than allowed", async () => {
+    const { ctx, templateId } = await setup();
+    const member = await person(ctx, (p) => p);
+    await putFieldPermissions(ctx, {
+      profileId: member.profileId,
+      module: "Leads",
+      fields: [
+        { field: "Designation", access: "hidden" },
+        { field: "Phone", access: "read_only" },
+      ],
+    });
+    const context = await member.now();
+    const refused: MacroAction[][] = [
+      [],
+      [set("Designation", "Ankara")],
+      [set("Phone", "1")],
+      [set("Created_Time", "2026-01-01T00:00:00Z")],
+      [set("Lead_Status", "no such choice")],
+      [set("Last_Name", null)],
+      // The template is private to somebody else.
+      [{ kind: "email", templateId }],
+      [task("Bir", { ownerId: crypto.randomUUID() })],
+      [task("Bir", { priority: "no such choice" })],
+      [task("1"), task("2"), task("3"), task("4")],
+      [set("Fax", "1"), set("Fax", "2")],
+    ];
+    for (const actions of refused)
+      await expect(
+        createMacro(context, "Leads", { name: "No", actions }),
+        JSON.stringify(actions),
+      ).rejects.toMatchObject({ code: "validation" });
+    expect((await macroChoices(context, "Leads")).fields.map(({ apiName }) => apiName)).not.toEqual(
+      expect.arrayContaining(["Designation"]),
+    );
+    await expect(
+      createMacro(ctx, "Accounts", { name: "No", actions: [task("1")] }),
+    ).rejects.toMatchObject({ code: "not_found" });
+    // Deals have no address: their macros go without e-mail.
+    expect((await macroChoices(ctx, "Deals")).hasEmail).toBe(false);
+    await expect(
+      createMacro(ctx, "Deals", { name: "No", actions: [{ kind: "email", templateId }] }),
+    ).rejects.toMatchObject({ code: "validation" });
+  });
+
+  it("shows a macro to the people it is shared with, who may run but not change it", async () => {
+    const { ctx } = await setup();
+    const [reader, other] = [await addAccessTestMember(ctx), await addAccessTestMember(ctx)];
+    const id = await make(ctx, [task("Bir")], {
+      visibility: "shared",
+      shares: [{ type: "user", id: reader.ctx.userId }],
+    });
+    const names = async (context: OrgContext) =>
+      (await listMacros(context, "Leads")).data.map(({ name }) => name);
+    expect(await names(reader.ctx)).toEqual(["Takip"]);
+    expect(await names(other.ctx)).toEqual([]);
+    for (const attempt of [
+      () => getMacro(other.ctx, id),
+      () => startMacro(other.ctx, id, { ids: ["1"] }),
+      () => updateMacro(other.ctx, id, { name: "X", actions: [task("Bir")] }),
+      () => removeMacro(other.ctx, id),
+    ])
+      await expect(attempt()).rejects.toMatchObject({ code: "not_found" });
+    expect(await getMacro(reader.ctx, id)).toMatchObject({
+      isMine: false,
+      canDelete: false,
+      input: null,
+    });
+    for (const attempt of [
+      () => updateMacro(reader.ctx, id, { name: "X", actions: [task("Bir")] }),
+      () => removeMacro(reader.ctx, id),
+    ])
+      await expect(attempt()).rejects.toMatchObject({ code: "permission_denied" });
+
+    // A role reaches its members; taking the share away ends it.
+    const { roles } = await macroChoices(ctx, "Leads");
+    const manager = roles.find(({ name }) => name === "Manager")?.id ?? "";
+    await updateMacro(ctx, id, {
+      name: "Rol",
+      actions: [task("Bir")],
+      visibility: "shared",
+      shares: [{ type: "role", id: manager }],
+    });
+    expect(await names(other.ctx)).toEqual(["Rol"]);
+    expect((await getMacro(ctx, id)).input?.shares).toMatchObject([
+      { type: "role", name: "Manager" },
+    ]);
+    await updateMacro(ctx, id, { name: "Rol", actions: [task("Bir")] });
+    expect(await names(other.ctx)).toEqual([]);
+
+    // An administrator finds a private macro only once its maker has left, and may delete it.
+    const maker = await person(ctx, (p) => p);
+    const private_ = await make(await maker.now(), [task("Bir")], { name: "Kimsesiz" });
+    expect(await names(ctx)).toEqual(["Rol"]);
+    await removeMember(ctx, { userId: maker.ctx.userId });
+    expect(await names(ctx)).toEqual(["Kimsesiz", "Rol"]);
+    await removeMacro(ctx, private_);
+    const stranger = await createTestOrganization();
+    await expect(getMacro(stranger.ctx, id)).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("keeps a run and its results to the person who started it", async () => {
+    const { ctx } = await setup();
+    const member = await addAccessTestMember(ctx);
+    const id = await make(ctx, [task("Bir")], everybody);
+    const runId = await run(ctx, id, [await lead(ctx, "Bir")]);
+    expect((await listMacroRuns(ctx, "Leads")).data).toHaveLength(1);
+    expect((await listMacroRuns(member.ctx, "Leads")).data).toEqual([]);
+    for (const attempt of [
+      () => getMacroRun(member.ctx, runId),
+      () => listMacroRunRecords(member.ctx, runId, 0),
+      () => stopMacroRun(member.ctx, runId),
+    ])
+      await expect(attempt()).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("what a macro of somebody else lends", () => {
+  /** The runner may neither send mass e-mail, nor update many records, nor create tasks. */
+  async function lent() {
+    const { ctx, templateId } = await setup();
+    const maker = await person(ctx, (p) => p);
+    await getTemplateStore(ctx).setSharing(templateId, { visibility: "public", shares: [] });
+    const own = await template(await maker.now(), " (ozel)");
+    const id = await make(
+      await maker.now(),
+      [{ kind: "email", templateId: own }, set("Designation", "Ankara"), task("Bir")],
+      everybody,
+    );
+    const runner = await person(ctx, without);
+    await connect(runner.ctx);
+    return { ctx, maker, runner, id };
+  }
+
+  it("the tools and the text of the template, while its maker has them", async () => {
+    const { ctx, maker, runner, id } = await lent();
+    const mine = await lead(await runner.now(), "Benim", { Email: "benim@example.test" });
+    const first = await run(await runner.now(), id, [mine]);
+    expect(await outcomes(runner.ctx, first)).toEqual([["done", "done", "done"]]);
+    expect(left.map(({ message }) => [message.subject, message.from[0]?.address])).toEqual([
+      ["Merhaba Benim (ozel)", runner.user.email],
+    ]);
+    // The maker loses the tools: nobody has them any more.
+    await maker.allow(without);
+    const second = await run(await runner.now(), id, [mine]);
+    expect(await outcomes(runner.ctx, second)).toEqual([
+      ["not_allowed", "not_allowed", "not_allowed"],
+    ]);
+    // The maker leaves; whoever has the tools may still use the macro, without the private text.
+    await maker.allow((p) => p);
+    await removeMember(ctx, { userId: maker.ctx.userId });
+    const third = await run(await runner.now(), id, [mine]);
+    expect(await outcomes(runner.ctx, third)).toEqual([
+      ["not_allowed", "not_allowed", "not_allowed"],
+    ]);
+    const record = await lead(ctx, "Yonetici", { Email: "y@example.test" });
+    const fourth = await run(ctx, id, [record]);
+    expect(await outcomes(ctx, fourth)).toEqual([["template_gone", "done", "done"]]);
+  });
+
+  it("never records, fields or edit rights", async () => {
+    const { ctx, runner, id } = await lent();
+    const theirs = await lead(ctx, "Baskasinin", {
+      Email: "baska@example.test",
+      Designation: "Izmir",
+    });
+    const go = async () => outcomes(runner.ctx, await run(await runner.now(), id, [theirs]));
+    // Not visible to the runner, though it is to the maker's administrator.
+    expect(await go()).toEqual([["not_visible", "not_visible", "not_visible"]]);
+    expect((await listMacroRunRecords(runner.ctx, await last(runner.ctx), 0)).data).toMatchObject([
+      { record: null },
+    ]);
+    await openLeads(ctx, "public_read");
+    expect((await go())[0]?.slice(0, 2)).toEqual(["done", "no_edit"]);
+    expect(await title(ctx, theirs)).toBe("Izmir");
+    await openLeads(ctx, "public_read_write");
+    const { profileId } = runner;
+    for (const access of ["read_only", "hidden"] as const) {
+      await putFieldPermissions(ctx, {
+        profileId,
+        module: "Leads",
+        fields: [{ field: "Designation", access }],
+      });
+      expect((await go())[0]?.[1], access).toBe("no_field");
+    }
+    expect(await title(ctx, theirs)).toBe("Izmir");
+    // A field the runner does not see is not named to them, nor the value it would get.
+    expect((await getMacro(await runner.now(), id)).steps[1]).toMatchObject({
+      field: null,
+      value: null,
+      problem: "no_field",
+    });
+    await putFieldPermissions(ctx, { profileId, module: "Leads", fields: [] });
+    expect((await go())[0]?.[1]).toBe("done");
+    expect(await title(ctx, theirs)).toBe("Ankara");
+  });
+
+  it("no module the runner may not open, also when that changes during the run", async () => {
+    const { runner, id } = await lent();
+    const mine = await lead(await runner.now(), "Benim");
+    const { id: runId } = await startMacro(await runner.now(), id, { ids: [mine] });
+    await runner.allow((p) => ({
+      ...p,
+      modules: {
+        ...p.modules,
+        Leads: { view: false, create: false, edit: false, delete: false },
+      },
+    }));
+    await work(runner.ctx);
+    const now = await runner.now();
+    expect(await getMacroRun(now, runId)).toMatchObject({
+      status: "stopped",
+      stopReason: "module_closed",
+    });
+    await expect(listMacros(now, "Leads")).rejects.toMatchObject({ code: "not_found" });
+    await expect(startMacro(now, id, { ids: [mine] })).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("nothing to a runner who left before it started", async () => {
+    const { ctx, runner, id } = await lent();
+    const mine = await lead(await runner.now(), "Benim");
+    const { id: runId } = await startMacro(await runner.now(), id, { ids: [mine] });
+    await removeMember(ctx, { userId: runner.ctx.userId });
+    await work(ctx);
+    expect(await macros.getRun(ctx.orgId, runId)).toMatchObject({
+      status: "stopped",
+      stopReason: "not_a_member",
+    });
+    expect(await tasksOf(ctx)).toEqual([]);
+  });
+});
+const last = async (ctx: OrgContext) => (await listMacroRuns(ctx, "Leads")).data[0]?.id ?? "";

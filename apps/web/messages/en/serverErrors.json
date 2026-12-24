@@ -879,6 +879,15 @@
     "transferModules": "Delete the modules you made before you take over another setup.",
     "mergeGone": "This document is not available any more. Create it again.",
     "mergesPending": "Your other documents are still being prepared. Wait until one of them is done.",
-    "mergeNeedsExport": "Creating documents for several records needs the export permission of the module."
+    "mergeNeedsExport": "Creating documents for several records needs the export permission of the module.",
+    "macroShareGone": "This person, role or group no longer exists.",
+    "macroNobody": "Choose a record first.",
+    "macroTooMany": "A macro runs on at most {max} records at once.",
+    "macroRunOver": "This run is already over.",
+    "macroOwner": "Only the person who created this macro can change it.",
+    "macroTemplate": "Choose an e-mail template of this module.",
+    "macroField": "Choose a field you may change.",
+    "macroValue": "Enter a value that {field} can hold.",
+    "macroTask": "Check the owner, the status and the priority."
   }
 }

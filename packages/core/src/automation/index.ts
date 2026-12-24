@@ -1,4 +1,4 @@
-export type { FunctionStarter } from "./actions";
+export { type FunctionStarter, performRecordAction } from "./actions";
 export { type AssignmentPick, pickOwner } from "./assignment";
 export { sameGroup } from "./connected/follow";
 export { ConnectedWorkflows, type ListedConnected } from "./connected/service";
@@ -31,4 +31,5 @@ export {
   createAutomationHandlers,
 } from "./schedule";
 export type * from "./types";
+export { actionProblem } from "./validate";
 export { isInternalAddress, sendWebhook, type WebhookSender } from "./webhook";
