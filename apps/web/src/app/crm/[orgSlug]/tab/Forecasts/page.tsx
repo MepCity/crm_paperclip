@@ -67,6 +67,7 @@ export default async function ForecastsPage({
         orgSlug={orgSlug}
         settings={found.settings}
         byTerritory={found.byTerritory}
+        byManager={found.byManager}
         splits={found.splits}
         stages={administrator ? await forecasts().stages(ctx) : []}
         fiscal={{

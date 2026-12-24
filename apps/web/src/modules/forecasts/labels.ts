@@ -55,7 +55,11 @@ export function useForecastLabels() {
     category: (id: ForecastCategory, names: ForecastSettingsInput["categories"]) =>
       (id !== "closed" && id !== "omitted" && names[id]) || t(`forecasts.category.${id}`),
     node: (node: Pick<ForecastNode, "kind" | "name">) =>
-      node.kind === "role" || node.kind === "user" ? node.name : t(`forecasts.${node.kind}`),
+      node.kind === "role" || node.kind === "user"
+        ? node.name
+        : node.kind === "team"
+          ? t("forecasts.team", { name: node.name })
+          : t(`forecasts.${node.kind}`),
     amount: (value: number, measure: ForecastMeasure, currency: string) =>
       measure === "revenue"
         ? formatCurrency(value, currency, format)

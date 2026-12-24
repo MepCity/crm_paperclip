@@ -12,6 +12,11 @@ import {
  */
 export interface ForecastPeople {
   territories?: boolean;
+  /**
+   * By managers instead of roles (ADR 0056): the roles are the teams, each with the id and the name
+   * of its manager, who is in it. The role of somebody without a manager and a team is empty.
+   */
+  reporting?: boolean;
   /** Everybody by their own id, where `users` has other ids. */
   names?: readonly { id: string; name: string }[];
   roles: readonly { id: string; name: string; parentId: string | null }[];
@@ -23,6 +28,7 @@ export const FORMER_NODE = "former";
 /** What a viewer sees when their own row and the roles below them have no common row. */
 export const SCOPE_NODE = "scope";
 export const roleNode = (id: string) => `role:${id}`;
+export const teamNode = (managerId: string) => `team:${managerId}`;
 export const userNode = (id: string) => `user:${id}`;
 export const memberOf = (userId: string, territoryId: string) => `${userId}@${territoryId}`;
 /** Deals of a territory whose owner is not in it. */
@@ -47,7 +53,7 @@ export function dealRow(
 
 export interface ForecastNode {
   id: string;
-  kind: "company" | "role" | "user" | "former" | "scope" | "others" | "unassigned";
+  kind: "company" | "role" | "team" | "user" | "former" | "scope" | "others" | "unassigned";
   /** Empty for rows named by the interface. */
   name: string;
   figures: CategoryFigures;
@@ -62,6 +68,10 @@ export interface ForecastNode {
 }
 
 const NO_TARGET: ForecastTarget = { amount: null, proposed: null, status: null };
+
+/** The id of the row of a role, a territory or a team. */
+export const groupNode = (people: ForecastPeople, id: string) =>
+  people.reporting ? teamNode(id) : roleNode(id);
 
 /** Every row of the hierarchy; the top role is the company itself. */
 export function forecastTree({
@@ -109,12 +119,12 @@ export function forecastTree({
     const own = figures[othersNode(roleId)];
     return own ? [row(othersNode(roleId), "others", "", [], own)] : [];
   };
+  const group = (role: ForecastPeople["roles"][number]): ForecastNode =>
+    row(groupNode(people, role.id), people.reporting ? "team" : "role", role.name, below(role.id));
   const below = (roleId: string): ForecastNode[] => [
     ...members(roleId),
     ...others(roleId),
-    ...people.roles
-      .filter((role) => role.parentId === roleId)
-      .map((role) => row(roleNode(role.id), "role", role.name, below(role.id))),
+    ...people.roles.filter((role) => role.parentId === roleId).map(group),
   ];
   const known = new Set(people.users.map((user) => user.id));
   const former = people.territories
@@ -123,9 +133,10 @@ export function forecastTree({
   const unassigned = people.territories && figures[UNASSIGNED_NODE];
   const [root] = roots;
   return row(COMPANY_NODE, "company", "", [
-    ...(roots.length === 1 && root && !people.territories
+    ...(roots.length === 1 && root && !people.territories && !people.reporting
       ? below(root.id)
-      : roots.map((role) => row(roleNode(role.id), "role", role.name, below(role.id)))),
+      : roots.map(group)),
+    ...(people.reporting ? members("") : []),
     ...(former.length
       ? [
           row(
@@ -158,6 +169,8 @@ export interface ForecastViewer {
   company: boolean;
   /** The territories they run; only for forecasts by territory, which their role does not open. */
   territories?: ReadonlySet<string>;
+  /** The viewer and everybody below, where managers decide or decided when the period was over. */
+  people?: ReadonlySet<string>;
 }
 /** Rows that add up what nobody has a target for. */
 const isRest = ({ kind }: ForecastNode) =>
@@ -179,6 +192,24 @@ export function visibleForecast(
     children: node.children.map((child) => open(child, editable)),
   });
   if (viewer.company) return open(tree, true);
+  if (viewer.people) {
+    const { people } = viewer;
+    const usersIn = (node: ForecastNode) =>
+      [...forecastNodes(node)].filter(({ kind }) => kind === "user").map(({ id }) => personOf(id));
+    const show = (node: ForecastNode): ForecastNode => {
+      const own = usersIn(node).includes(viewer.userId);
+      const shown = open(node, true);
+      // One's own target and that of one's team come from above.
+      return own ? { ...shown, editable: false, children: node.children.map(show) } : shown;
+    };
+    const find = (node: ForecastNode): ForecastNode[] => {
+      if (isRest(node)) return [];
+      const users = usersIn(node);
+      const whole = users.length > 0 && users.every((id) => people.has(String(id)));
+      return whole && node.kind !== "company" ? [show(node)] : node.children.flatMap(find);
+    };
+    return scope(find(tree));
+  }
   if (viewer.territories) {
     const { territories } = viewer;
     const find = (node: ForecastNode): ForecastNode[] =>

@@ -23,6 +23,8 @@
   },
   "hierarchy": "Şuna dayalı hiyerarşi",
   "roles": "Roller",
+  "managers": "Yöneticiler",
+  "team": "{name} ve ekibi",
   "territory": "Bölge",
   "noTerritories": "Bölge yönetimi kapalı ya da henüz bölge yok.",
   "split": "Fırsatların sayıldığı kişi",

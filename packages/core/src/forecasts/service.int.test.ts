@@ -6,7 +6,9 @@ import {
   cloneProfile,
   createRole,
   listRoles,
+  previewHierarchy,
   putFieldPermissions,
+  saveHierarchy,
   setMemberAccess,
   updateProfile,
 } from "../access";
@@ -29,6 +31,7 @@ import {
   memberOf,
   othersNode,
   roleNode,
+  teamNode,
   UNASSIGNED_NODE,
   userNode,
 } from "./tree";
@@ -775,4 +778,46 @@ it("ends the revenue forecasts when what they count changes, and takes only spli
   await service.saveSettings(admin, next, effect);
   expect((await service.overview(admin)).forecasts.map((row) => row.id)).toEqual([quantity]);
   expect((await service.overview(admin)).splits).toEqual(["revenue"]);
+});
+
+it("follows the managers instead of the roles once they decide, and back without loss", async () => {
+  const { admin, boss, one, two, rep, add, service, figures } = await setup();
+  add(one.userId, 100);
+  add(two.userId, 10);
+  add(boss.userId, 1);
+  const id = await service.create(admin, {
+    ...MAY,
+    targets: { [COMPANY_NODE]: 1000, [roleNode(rep.id)]: 700 },
+  });
+  const choose = async (kind: "roles" | "reporting") => {
+    const input = { kind, unmanaged: "administrators" } as const;
+    await saveHierarchy(admin, input, (await previewHierarchy(admin, input)).version);
+  };
+  const ids = async (ctx: OrgContext) =>
+    [...forecastNodes(await figures(ctx, id))].map((node) => node.id);
+  const byRole = await ids(admin);
+  expect(byRole).toContain(roleNode(rep.id));
+  // one leads boss, boss leads two: the opposite of the roles.
+  await setMemberAccess(admin, { userId: boss.userId, reportsTo: one.userId });
+  await setMemberAccess(admin, { userId: two.userId, reportsTo: boss.userId });
+  await choose("reporting");
+  const tree = await figures(admin, id);
+  expect(findNode(tree, teamNode(one.userId))).toMatchObject({
+    ...{ kind: "team", name: expect.any(String), editable: true },
+    figures: { closed: { count: 3, value: 111 } },
+  });
+  expect(findNode(tree, teamNode(boss.userId))?.figures.closed?.value).toBe(11);
+  expect(findNode(tree, roleNode(rep.id))).toBeUndefined();
+  // A manager sees the own team, sets what is below it and not the own target.
+  const own = await figures(boss, id);
+  expect(own).toMatchObject({ id: teamNode(boss.userId), editable: false });
+  expect(findNode(own, userNode(boss.userId))?.editable).toBe(false);
+  expect(findNode(own, userNode(two.userId))?.editable).toBe(true);
+  expect(findNode(own, userNode(one.userId))).toBeUndefined();
+  // Somebody without reports sees one row.
+  expect(await ids(two)).toEqual([userNode(two.userId)]);
+  await choose("roles");
+  expect(await ids(admin)).toEqual(byRole);
+  expect(findNode(await figures(admin, id), roleNode(rep.id))?.target.amount).toBe(700);
+  expect(findNode(await figures(boss, id), COMPANY_NODE)).toBeUndefined();
 });

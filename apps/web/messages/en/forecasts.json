@@ -23,6 +23,8 @@
   },
   "hierarchy": "Hierarchy based on",
   "roles": "Roles",
+  "managers": "Managers",
+  "team": "{name} and team",
   "territory": "Territory",
   "noTerritories": "Territory management is off or has no territories yet.",
   "split": "Deals count for",
