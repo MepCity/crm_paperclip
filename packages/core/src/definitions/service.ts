@@ -138,7 +138,9 @@ export async function validateReportDefinition(
   raw: unknown,
 ) {
   const { related = [], ...input } = parse(report, raw);
+  const closed = await customization.closedModules?.(ctx);
   const read = async (module: string) => {
+    if (closed?.has(module)) reject("validation");
     try {
       const { fields } = await customization.readEffective(ctx.orgId, module);
       return new Map(fields.filter((f) => f.lifecycle === "active").map((f) => [f.apiName, f]));

@@ -200,9 +200,13 @@ export interface DefinitionRepository {
   reportChart(ctx: OrgContext, reportId: string): Promise<ReportChart | null>;
   setReportChart(ctx: OrgContext, reportId: string, chart: ReportChart | null): Promise<void>;
 }
+export interface DefinitionMetadata extends Pick<CustomizationPort, "readEffective"> {
+  /** Modules that this person is told nothing about: they answer like one that is not there. */
+  closedModules?(ctx: OrgContext): Promise<ReadonlySet<string>>;
+}
 export interface DefinitionDependencies {
   repository: DefinitionRepository;
-  customization: Pick<CustomizationPort, "readEffective">;
+  customization: DefinitionMetadata;
   /** Resolved by server authorization, never from client payloads. */
   canManageReports(ctx: OrgContext): Promise<boolean>;
   /** Profile source for non-administrator members (`admin.manageAutomation`, ADR 0017 §7.3). */
