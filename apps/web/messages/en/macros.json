@@ -59,7 +59,7 @@
     "needsPeople": "Choose who may use the macro."
   },
   "steps": {
-    "label": "Actions",
+    "label": "What the macro does",
     "email": "Send the e-mail “{template}”",
     "emailGone": "Send an e-mail whose template is not there any more",
     "hiddenField": "Update a field you cannot see",

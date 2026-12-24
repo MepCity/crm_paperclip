@@ -59,7 +59,7 @@
     "needsPeople": "Makroyu kimlerin kullanabileceğini seçin."
   },
   "steps": {
-    "label": "Eylemler",
+    "label": "Makronun yapacakları",
     "email": "“{template}” e-postasını gönder",
     "emailGone": "Şablonu artık bulunmayan bir e-postayı gönder",
     "hiddenField": "Göremediğiniz bir alanı güncelle",

@@ -138,7 +138,7 @@ it("reviews a macro before it runs, and shows what became of each record", async
     run: vi.fn(async () => (asked++ ? run : { ...run, status: "running" as const })),
   });
   await user.click(await screen.findByRole("button", { name: /^Follow up/ }));
-  const steps = await screen.findByRole("list", { name: "Actions" });
+  const steps = await screen.findByRole("list", { name: "What the macro does" });
   expect(steps.textContent).toContain("Send the e-mail “Welcome”");
   expect(steps.textContent).toContain("You have no connected mail account");
   expect(steps.textContent).toContain("Update a field you cannot see");
