@@ -125,6 +125,11 @@ crash, because half of its writes may exist: the run is shown as interrupted.
 A rule's function runs after the rule, on the queue: saving a record does not wait for it. The rule's
 log says it was handed over and turns to failed if the function fails.
 
+A run keeps the category its function had when it was called. The analysis page counts runs by hour or
+day of the reader's clock, category and source. Runs go with their function, but
+`deleted_function_runs` keeps time, category, source and result of each, without anything personal,
+for the same 90 days. Runs of functions deleted before that table existed are not known.
+
 ## Schedules
 
 - Times are wall-clock times of the **organization's** zone, whoever saved them. Changing the zone

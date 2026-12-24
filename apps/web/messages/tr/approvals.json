@@ -157,7 +157,16 @@
     "avatar": "Avatar",
     "role": "Rol",
     "email": "E-posta",
-    "profile": "Profil"
+    "profile": "Profil",
+    "rejectFields": "Yanlış olan alanlar",
+    "rejectReasons": "Ret nedenleri",
+    "rejectedFields": "Yanlış: {fields}",
+    "reasonList": "Neden: {reasons}",
+    "reason": {
+      "invalid_entry": "Geçersiz giriş",
+      "data_insufficient": "Yetersiz veri",
+      "data_mismatch": "Veri eşleşmiyor"
+    }
   },
   "setup": {
     "active": "Aktif",
@@ -256,5 +265,65 @@
     "locked": "Karar verilene kadar yalnız onaylayanlar ve yöneticiler değiştirebilir."
   },
   "noApproverStep": "{step}. adım için onaylayacak kimse bulunamadı.",
-  "approverFailed": "Onaylayacak kişiler belirlenemedi."
+  "approverFailed": "Onaylayacak kişiler belirlenemedi.",
+  "analysis": {
+    "title": "Gözden Geçirme Analizi",
+    "tab": "Analiz",
+    "tabs": "Gözden geçirme süreci sayfaları",
+    "intro": "Gözden geçirme süreçlerinin bugüne kadar kayıtlarla ne yaptığını gösterir.",
+    "allProcesses": "Tüm süreçler",
+    "process": "Gözden geçirme süreci",
+    "deletedName": "{name} (silindi)",
+    "records": "Kayıt",
+    "none": "Henüz gözden geçirilen kayıt yok.",
+    "states": "Gözden Geçirme Durumu Geçmişi",
+    "statesHint": "Her kayıt, her süreçte bir kez ve son gözden geçirmesiyle sayılır.",
+    "state": {
+      "waiting": "Gözden geçirme için bekliyor",
+      "in_progress": "Gözden geçirme sürüyor",
+      "rejected": "Reddedildi, düzeltme bekliyor",
+      "waiting_again": "Yeniden gözden geçirme için bekliyor",
+      "reviewed": "Gözden geçirildi",
+      "closed": "Karar verilmeden sona erdi"
+    },
+    "closedHint": "Geri çekildi ya da kayıt karardan önce silindi veya dönüştürüldü.",
+    "fields": "Alan Durumu Geçmişi",
+    "fieldsHint": "Bir alanın kaç kayıtta en az bir kez onaylandığı veya reddedildiği. Kayıt reddedilirken işaretlenmeyen alanlar sayılmaz.",
+    "field": "Alan",
+    "approved": "Onaylandı",
+    "rejected": "Reddedildi",
+    "noFields": "Henüz alanlarla ilgili bir karar kaydedilmedi.",
+    "older": "Önceki {count} karar dahil değildir: tek tek alanların sonucu ancak bu sayfa eklendikten sonra kaydediliyor.",
+    "reasons": "Kaydın Reddetme Nedeni Geçmişi",
+    "reasonsHint": "Her nedenle kaç kaydın reddedildiği, çoktan aza. Bir kaydın birden çok nedeni olabilir.",
+    "reasonHead": "Neden",
+    "noReason": "Neden seçilmedi, yalnız açıklama yazıldı",
+    "noRejections": "Henüz reddedilen kayıt yok.",
+    "waits": "Gözden Geçirme Sürecine Göre Ortalama Bekleme Süresi",
+    "waitsHint": "Kaydın gönderilmesinden karara kadar geçen süre; ret sonrasındaki turlar da ayrıca sayılır. Kaydın geri dönüşüm kutusunda geçirdiği süre sayılmaz.",
+    "rounds": "Karara bağlanan tur",
+    "average": "Ortalama bekleme",
+    "longest": "En uzun bekleme",
+    "open": "Şu an bekleyen",
+    "longestOpen": "Şu ana kadar en uzun",
+    "closedReason": "{name} (kapalı)",
+    "earlier": "Önceki adı: {names}"
+  },
+  "reasons": {
+    "title": "Ret Nedenleri",
+    "intro": "Bir kayıt geri gönderilirken gözden geçirenin seçebileceği nedenler. Buradaki sıra, o penceredeki sıradır.",
+    "rule": "Aynı anda en çok {max} neden açık olabilir. Kapatılan neden artık sunulmaz, ancak raporlarda ve önceki kararlarda görünmeye devam eder. Önceki kararlar, nedenin o zamanki adını da korur.",
+    "name": "{count}. nedenin adı",
+    "add": "Neden ekle",
+    "up": "{name}: yukarı taşı",
+    "down": "{name}: aşağı taşı",
+    "active": "{name} açık",
+    "open": "Açık",
+    "closed": "Kapalı",
+    "new": "yeni neden",
+    "save": "Kaydet",
+    "saved": "Nedenler kaydedildi.",
+    "full": "{max} neden açık. Yenisini eklemek için birini kapatın.",
+    "twice": "İki neden aynı adı taşıyor."
+  }
 }

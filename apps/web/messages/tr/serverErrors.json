@@ -919,6 +919,13 @@
     "transferModules": "Başka bir kurulumu almadan önce oluşturduğunuz modülleri silin.",
     "mergeGone": "Bu belge artık yok. Yeniden oluşturun.",
     "mergesPending": "Diğer belgeleriniz hâlâ hazırlanıyor. Biri bitene kadar bekleyin.",
-    "mergeNeedsExport": "Birden çok kayıt için belge oluşturmak, modülün dışa aktarma iznini gerektirir."
+    "mergeNeedsExport": "Birden çok kayıt için belge oluşturmak, modülün dışa aktarma iznini gerektirir.",
+    "rejectReasonList": "Nedenlerin adlarını kontrol edip yeniden deneyin.",
+    "rejectReasonsChanged": "Nedenleri başka biri değiştirdi. Sayfayı yeniden yükleyin.",
+    "rejectReasonName": "Her nedene bir ad verin.",
+    "rejectReasonKept": "Bir neden kapatılabilir ama kaldırılamaz.",
+    "rejectReasonTwice": "İki neden aynı adı taşıyor.",
+    "rejectReasonMax": "Aynı anda en çok {max} neden açık olabilir.",
+    "rejectReasonClosed": "Nedenlerden biri bu arada kapatıldı. Kaydı yeniden açın."
   }
 }
