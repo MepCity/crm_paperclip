@@ -781,7 +781,7 @@ function summary(
     problem: test.problem as AbTestSummary["problem"],
     createdAt: test.createdAt.toISOString(),
     variantCount: rows.filter((row) => row.position > 0).length,
-    resultName: result?.name ?? null,
+    result: result ? { position: result.position, name: result.name } : null,
   };
 }
 

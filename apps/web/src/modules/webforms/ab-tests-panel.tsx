@@ -24,7 +24,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
-import { AbStatusBadge, endingText } from "./ab-test-parts";
+import { AbStatusBadge, endingText, versionName } from "./ab-test-parts";
 import { createAbTest, deleteAbTest, fetchAbTests } from "./ab-tests-api";
 import type { Webform } from "./types";
 import { AbTestingIllustration } from "./webforms-illustrations";
@@ -127,7 +127,7 @@ export function AbTestsPanel({
                   <TableCell>
                     {test.endedAt ? formatDate(test.endedAt, format) : endingText(t, test, format)}
                   </TableCell>
-                  <TableCell>{test.resultName ?? "—"}</TableCell>
+                  <TableCell>{test.result ? versionName(t, test.result) : "—"}</TableCell>
                   <TableCell>
                     {test.status === "running" || test.status === "paused" ? null : (
                       <Button

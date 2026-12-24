@@ -3,10 +3,12 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
 import { AbTestScreen } from "./ab-test-screen";
+import { AbTestsPanel } from "./ab-tests-panel";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const api = vi.hoisted(() => ({
   fetchAbTest: vi.fn(),
+  fetchAbTests: vi.fn(),
   saveAbTest: vi.fn(),
   runAbAction: vi.fn(),
   publishAbVariant: vi.fn(),
@@ -75,7 +77,7 @@ const view = (part: Partial<AbTestView> = {}): AbTestView => ({
   problem: null,
   createdAt: "2026-12-01T10:00:00.000Z",
   variantCount: 1,
-  resultName: null,
+  result: null,
   variants: [version(0), version(1)],
   leaderId: null,
   ...part,
@@ -152,6 +154,14 @@ describe("a draft", () => {
     expect(api.saveAbTest).toHaveBeenCalledOnce();
     expect(api.runAbAction).toHaveBeenCalledWith("acme", "t1", "start");
   });
+});
+
+it("names the original in the list as the reader calls it, not as its maker did", async () => {
+  api.fetchAbTests.mockResolvedValue([
+    view({ status: "launched", result: { position: 0, name: "Orijinal" } }),
+  ]);
+  render(<AbTestsPanel orgSlug="acme" forms={[]} />);
+  expect(await screen.findByRole("cell", { name: "Original" })).toBeTruthy();
 });
 
 describe("results", () => {

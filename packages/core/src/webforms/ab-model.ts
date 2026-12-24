@@ -305,8 +305,8 @@ export interface AbTestSummary {
   problem: "start" | "missed" | "launch" | "below_minimum" | null;
   createdAt: string;
   variantCount: number;
-  /** The name of the winner, or of what was published. */
-  resultName: string | null;
+  /** The winner, or what was published. */
+  result: Pick<AbVariantView, "position" | "name"> | null;
 }
 export interface AbTestView extends AbTestSummary {
   formModule: string;

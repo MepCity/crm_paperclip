@@ -367,7 +367,11 @@ describe("the end", () => {
     const later = new Date(Date.now() + AB_GRACE_MS + 1000);
     const before = await published();
     const done = await tests.launch(ctx, view.id, view.variants[1]?.id ?? "", later);
-    expect(done).toMatchObject({ status: "launched", winnerId: null, resultName: "Short" });
+    expect(done).toMatchObject({
+      status: "launched",
+      winnerId: null,
+      result: { position: 1, name: "Short" },
+    });
     expect((await published())?.number).toBeGreaterThan(before?.number ?? 0);
     expect((await published())?.settings).toMatchObject({
       ...before?.settings,
