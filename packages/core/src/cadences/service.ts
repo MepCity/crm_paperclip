@@ -1,5 +1,6 @@
 import { schema } from "@crm/db";
 import { and, count, desc, eq, gte, ilike, inArray, lt, ne, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { AccessSnapshot } from "../access/types";
 import {
   ConflictError,
@@ -1054,6 +1055,37 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
 
         return rows.map(mapEnrollment);
       });
+    },
+
+    /** The records of a module with an enrollment like that; for a filter of its list. */
+    async recordsIn(
+      ctx: OrgContext,
+      recordModule: string,
+      standing: "in_progress" | "completed" | "left",
+      cadenceIds?: readonly string[],
+    ): Promise<ReadonlySet<string>> {
+      const { cadenceEnrollments: enrollments } = schema;
+      const states = {
+        in_progress: ["active", "paused"],
+        completed: ["completed"],
+        left: ["exited", "stopped"],
+      };
+      // An id that is no id names no cadence.
+      const known = cadenceIds?.filter((id) => z.uuid().safeParse(id).success);
+      const rows = await withOrg(ctx, (tx) =>
+        tx
+          .selectDistinct({ recordId: enrollments.recordId })
+          .from(enrollments)
+          .where(
+            and(
+              eq(enrollments.organizationId, ctx.orgId),
+              eq(enrollments.recordModule, recordModule),
+              inArray(enrollments.state, states[standing]),
+              known && inArray(enrollments.cadenceId, known),
+            ),
+          ),
+      );
+      return new Set(rows.map((row) => row.recordId));
     },
 
     async listStepRuns(ctx: OrgContext, enrollmentId: string): Promise<CadenceStepRun[]> {

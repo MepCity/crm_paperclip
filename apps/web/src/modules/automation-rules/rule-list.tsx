@@ -39,17 +39,20 @@ type Rule = StoredWorkflowRule | StoredAssignmentRule;
 function CreateDialog({
   kind,
   base,
+  chosen,
   onClose,
 }: {
   kind: RuleKind;
   base: string;
+  /** The module the list is about. */
+  chosen: string;
   onClose: () => void;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
   const modules = useWithMadeModules(AUTOMATION_MODULES);
-  const [module, setModule] = useState("");
+  const [module, setModule] = useState(modules.some((id) => id === chosen) ? chosen : "");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const title = t(kind === "workflow" ? "automation.createRule" : "automation.createAssignment");
@@ -164,7 +167,8 @@ export function RuleList({
   const modules = useWithMadeModules(AUTOMATION_MODULES);
   const triggerText = useTriggerText();
   // The menu of a module opens the list with that module chosen.
-  const [module, setModule] = useState(useSearchParams().get("module") ?? "");
+  const asked = useSearchParams().get("module") ?? "";
+  const [module, setModule] = useState(modules.some((id) => id === asked) ? asked : "");
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const [order, setOrder] = useState<readonly string[] | null>(null);
@@ -458,7 +462,9 @@ export function RuleList({
       ) : (
         rulesPanel
       )}
-      {creating && <CreateDialog kind={kind} base={base} onClose={() => setCreating(false)} />}
+      {creating && (
+        <CreateDialog kind={kind} base={base} chosen={module} onClose={() => setCreating(false)} />
+      )}
       <ConfirmDialog
         tone="danger"
         title={t("automation.deleteTitle")}

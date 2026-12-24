@@ -384,5 +384,35 @@
     "C": "Crores"
   },
   "flagGood": "{text}, positive",
-  "flagBad": "{text}, negative"
+  "flagBad": "{text}, negative",
+  "wide": {
+    "add": "Add dashboard filter",
+    "edit": "Edit dashboard filter",
+    "delete": "Delete dashboard filter",
+    "deleteTitle": "Delete dashboard filter",
+    "deleteText": "Nobody can narrow this dashboard as a whole any more. The filters people saved for themselves no longer apply.",
+    "title": "Dashboard filter",
+    "hint": "Choose what people can narrow every component of the dashboard by.",
+    "module": "Module",
+    "allModules": "All modules",
+    "fields": "Fields",
+    "chooseFields": "Choose up to {count} fields",
+    "open": "Dashboard filter",
+    "active": "Dashboard filter, applied",
+    "apply": "Apply",
+    "keep": "Save for me",
+    "clear": "Clear",
+    "kept": "Saved for you. The dashboard opens with this filter.",
+    "none": "You may not see the fields of this filter.",
+    "unfiltered": "{name}: the dashboard filter does not apply to this component"
+  },
+  "reorder": {
+    "open": "Reorder components",
+    "title": "Reorder components",
+    "up": "Move {name} up",
+    "down": "Move {name} down",
+    "save": "Save order"
+  },
+  "fullScreen": "Full screen",
+  "leaveFullScreen": "Leave full screen"
 }

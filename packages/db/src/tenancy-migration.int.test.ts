@@ -144,6 +144,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0322_command_window.sql",
       "0325_review_outcomes.sql",
       "0326_function_usage.sql",
+      "0327_dashboard_filters.sql",
       "0328_reject_reasons.sql",
       "0329_people_hierarchy.sql",
       "0330_people_hierarchy_index.sql",

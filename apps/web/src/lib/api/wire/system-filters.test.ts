@@ -16,11 +16,15 @@ describe("system filter wire", () => {
       relatedRecordsAction: { module: "Notes", action: "added", actorIds: [], period },
       touched: { actorIds: ["user"], period },
       untouched: { period },
+      latestEmail: { status: "replied", period },
+      cadences: { standing: "not_in", cadenceIds: ["one"] },
     };
     const wire = encodeSystemFilters(value);
     expect(wire).toMatchObject({
       record_action: { actor_ids: ["user"] },
       related_records_action: { actor_ids: [] },
+      latest_email: { status: "replied" },
+      cadences: { standing: "not_in", cadence_ids: ["one"] },
     });
     expect(decodeSystemFilters(wire)).toEqual(value);
     expect(decodeSystemFilters({})).toEqual({});
@@ -35,6 +39,8 @@ describe("system filter wire", () => {
     { touched: { period, actor_ids: "user" } },
     { touched: { period: { ...period, extra: true } } },
     { locked: { locked: 1 } },
+    { latest_email: { status: "opened", period } },
+    { cadences: { standing: "completed", cadenceIds: ["one"] } },
   ])("rejects unknown keys and wrong types: %j", (value) => {
     expect(() => decodeSystemFilters(value)).toThrow(ValidationError);
   });

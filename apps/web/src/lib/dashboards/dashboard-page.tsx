@@ -6,7 +6,13 @@ import { shareSubjects } from "@/lib/share-subjects";
 import { AnalyticsScreen } from "@/modules/analytics/analytics-screen";
 import { REPORT_MODULES } from "@/modules/reports/report-actions";
 import { dashboardActions } from "./bound-actions";
-import { dashboardAccess, findDashboard, listDashboards, reportSources } from "./dashboards";
+import {
+  dashboardAccess,
+  findDashboard,
+  listDashboards,
+  reportSources,
+  savedWideFilter,
+} from "./dashboards";
 
 /** One dashboard with everything its screen needs; null when it is not there for this person. */
 export async function renderDashboard(ctx: OrgContext, id: string) {
@@ -17,6 +23,7 @@ export async function renderDashboard(ctx: OrgContext, id: string) {
     getUiTranslations(),
   ]);
   if (!view) return null;
+  const savedFilter = await savedWideFilter(ctx, view);
   const editor = access.canManage
     ? {
         people: (await listMembers(ctx)).map(({ userId, name }) => ({ id: userId, name })),
@@ -35,6 +42,7 @@ export async function renderDashboard(ctx: OrgContext, id: string) {
         userId={ctx.userId}
         items={items}
         view={view}
+        savedFilter={savedFilter}
         editor={editor}
         canExport={access.canExport}
         actions={dashboardActions(ctx.orgSlug)}

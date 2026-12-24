@@ -1,6 +1,7 @@
 "use client";
 
 import type { DashboardComponent, DashboardPeriod } from "@crm/core/dashboards/types";
+import type { Criteria } from "@crm/core/records";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -19,6 +20,7 @@ export function ComponentGrid({
   recordsHref,
   onRefresh,
   filtering,
+  wide,
   editing,
 }: {
   components: readonly DashboardComponent[];
@@ -29,6 +31,8 @@ export function ComponentGrid({
   onRefresh(id: string): void;
   /** Undefined while a dashboard is only being built. */
   filtering?: ComponentFiltering;
+  /** What the whole dashboard is narrowed by, and the components it does not reach. */
+  wide?: { criteria: Criteria; unfiltered: readonly string[] } | undefined;
   editing: GridEditing<DashboardComponent> | null;
 }) {
   const t = useUiTranslations();
@@ -40,6 +44,15 @@ export function ComponentGrid({
       editing={editing}
       tools={(component, title) => (
         <>
+          {wide?.unfiltered.includes(component.id) && (
+            <span
+              role="img"
+              aria-label={t("dashboards.wide.unfiltered", { name: title })}
+              title={t("dashboards.wide.unfiltered", { name: title })}
+            >
+              <Icons.warning className="size-3.5 text-warning" aria-hidden />
+            </span>
+          )}
           {filtering && component.filter && (
             <ComponentFilterButton
               // Conditions of an older definition must not stay in the form.
@@ -77,6 +90,7 @@ export function ComponentGrid({
                   component: component.id,
                   period,
                   ...(own ? { filter: own } : {}),
+                  ...(wide ? { wide: wide.criteria } : {}),
                 }))
             }
           />

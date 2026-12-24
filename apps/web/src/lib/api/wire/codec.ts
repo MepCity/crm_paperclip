@@ -983,6 +983,7 @@ export function encodeViewInput(view: CustomViewInput): Record<string, unknown> 
     ...(view.criteria === undefined
       ? {}
       : { criteria: view.criteria ? encodeCriteria(view.criteria) : null }),
+    ...(view.relatedModules ? { related_modules: encodeRelatedModules(view.relatedModules) } : {}),
     sort_by: view.sort?.field ?? null,
     sort_order: view.sort?.order ?? null,
     access_type: view.sharing.access,
@@ -994,7 +995,8 @@ export function encodeViewInput(view: CustomViewInput): Record<string, unknown> 
 }
 export function decodeViewInput(value: unknown): CustomViewInput {
   const view = onlyKeys(object(value, "custom_views"), [
-    ...["name", "fields", "criteria", "sort_by", "sort_order", "access_type", "shared_to"],
+    ...["name", "fields", "criteria", "related_modules"],
+    ...["sort_by", "sort_order", "access_type", "shared_to"],
   ]);
   if (typeof view.name !== "string") invalid("name", "Enter a name.");
   if (!Array.isArray(view.fields)) invalid("columns", "Choose at least one column.");
@@ -1031,6 +1033,9 @@ export function decodeViewInput(value: unknown): CustomViewInput {
     ...(view.criteria === undefined
       ? {}
       : { criteria: view.criteria === null ? null : decodeCriteria(view.criteria) }),
+    ...(view.related_modules === undefined
+      ? {}
+      : { relatedModules: decodeRelatedModules(view.related_modules) }),
     sort,
     sharing: { access: access as ViewAccess, userIds: ids("users"), roleIds: ids("roles") },
   };
@@ -1040,6 +1045,7 @@ export function encodeView(view: ListView): WireView {
     ...encodeViewSummary(view),
     fields: view.columns.map((api_name) => ({ api_name })),
     criteria: view.criteria ? encodeCriteria(view.criteria) : null,
+    ...(view.relatedModules ? { related_modules: encodeRelatedModules(view.relatedModules) } : {}),
     sort_by: view.sort?.field ?? null,
     sort_order: view.sort?.order ?? null,
   };
@@ -1049,6 +1055,7 @@ export function decodeView(view: WireView): ListView {
     ...decodeViewSummary(view),
     columns: view.fields.map((field) => field.api_name),
     criteria: view.criteria ? decodeCriteria(view.criteria) : null,
+    ...(view.related_modules ? { relatedModules: decodeRelatedModules(view.related_modules) } : {}),
     sort:
       view.sort_by === null || view.sort_order === null
         ? null
@@ -1196,6 +1203,19 @@ const systemFilterNames = {
   related_records_action: "relatedRecordsAction",
   touched: "touched",
   untouched: "untouched",
+  latest_email: "latestEmail",
+  cadences: "cadences",
+} as const;
+/** Parts of a system filter; a name that is not in here is refused. */
+const systemFilterParts = {
+  locked: "locked",
+  action: "action",
+  module: "module",
+  actor_ids: "actorIds",
+  period: "period",
+  status: "status",
+  standing: "standing",
+  cadence_ids: "cadenceIds",
 } as const;
 export function decodeSystemFilters(
   value: unknown,
@@ -1208,9 +1228,8 @@ export function decodeSystemFilters(
     const entry = object(item, `systemFilters.${name}`);
     const result: Record<string, unknown> = {};
     for (const [field, content] of Object.entries(entry)) {
-      if (!["locked", "action", "module", "actor_ids", "period"].includes(field))
-        invalid(`systemFilters.${name}`);
-      result[field === "actor_ids" ? "actorIds" : field] = content;
+      if (!Object.hasOwn(systemFilterParts, field)) invalid(`systemFilters.${name}`);
+      result[systemFilterParts[field as keyof typeof systemFilterParts]] = content;
     }
     decoded[name] = result;
   }
@@ -1230,10 +1249,11 @@ export function encodeSystemFilters(
             [
               wire,
               Object.fromEntries(
-                Object.entries(entry).map(([key, content]) => [
-                  key === "actorIds" ? "actor_ids" : key,
-                  content,
-                ]),
+                Object.entries(systemFilterParts).flatMap(([part, name]) =>
+                  Object.hasOwn(entry, name)
+                    ? [[part, (entry as Record<string, unknown>)[name]]]
+                    : [],
+                ),
               ),
             ],
           ];

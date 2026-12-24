@@ -684,24 +684,22 @@ export async function sweepAudienceCustomViews(
     const audience = cad.audience as { kind: string; viewId?: string; enrollNewMatches?: boolean };
     if (audience?.kind !== "custom_view" || !audience.viewId) continue;
 
-    // Verify custom view within org and module (CTO note 3)
-    try {
-      await deps.recordService.getView(cad.module, audience.viewId);
-    } catch {
-      // View not found in org for this module -> skip
-      continue;
-    }
-
     // Query matching records from custom view
     const matchingRecords: RecordData[] = [];
-    for (let page = 1; ; page++) {
-      const listed = await deps.recordService.list(cad.module, {
-        viewId: audience.viewId,
-        page,
-        perPage: 100,
-      });
-      matchingRecords.push(...listed.records);
-      if (!listed.moreRecords) break;
+    try {
+      for (let page = 1; ; page++) {
+        const listed = await deps.recordService.list(cad.module, {
+          viewId: audience.viewId,
+          page,
+          perPage: 100,
+        });
+        matchingRecords.push(...listed.records);
+        if (!listed.moreRecords) break;
+      }
+    } catch (error) {
+      // A view that is gone, or whose conditions no longer fit, holds up no other cadence.
+      if (isAppError(error)) continue;
+      throw error;
     }
 
     const steps = (cad.steps as CadenceStep[]) ?? [];

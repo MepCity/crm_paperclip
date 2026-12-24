@@ -4,7 +4,13 @@ import { type FieldErrorInput, ForbiddenError, NotFoundError, ValidationError } 
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
 import { projectViewForViewer } from "../access-projection";
-import type { Criteria, FieldDefinition, ListView, SortSpec } from "../contract";
+import type {
+  Criteria,
+  FieldDefinition,
+  ListView,
+  RelatedModuleFilter,
+  SortSpec,
+} from "../contract";
 import { criteriaRows } from "../criteria-pattern";
 import {
   type CustomViewInput,
@@ -14,6 +20,12 @@ import {
   type ViewDetails,
   type ViewSharing,
 } from "../custom-views";
+import { emailFilterFields } from "../outside-filters";
+import {
+  relatedFilterRelations,
+  relatedFilterRowsOf,
+  validateRelatedModules,
+} from "../related-module-filters";
 import { validateCriteria, withLineItemFilterFields } from "./query";
 import type { FixtureStore } from "./store";
 
@@ -24,6 +36,8 @@ export interface CustomView extends ViewDetails {
   name: string;
   columns: readonly string[];
   criteria: Criteria | null;
+  /** Absent in views without any, and in those saved before there were such conditions. */
+  relatedModules?: readonly RelatedModuleFilter[];
   sort: SortSpec | null;
 }
 
@@ -37,13 +51,35 @@ export interface ViewViewer {
   /** Fields the viewer may not read, and among them those that no column can show either. */
   hidden: ReadonlySet<string>;
   absent: ReadonlySet<string>;
+  /** The same for the fields of a related module. */
+  hiddenOf(module: string): ReadonlySet<string>;
+  /** Whether the profile shows the viewer a related module at all. */
+  opens(module: string): boolean;
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
 const MAX_NAME = 100;
 
-export const viewUsesField = (view: Pick<CustomView, "criteria">, apiName: string) =>
-  criteriaRows(view.criteria).some((row) => row.field === apiName);
+type ViewConditions = Pick<CustomView, "module" | "criteria" | "relatedModules">;
+/** The fields a view filters by: those of its module and those of related records. */
+const usedFields = (view: ViewConditions): [module: string, field: string][] => [
+  ...criteriaRows(view.criteria).map(({ field }): [string, string] => [view.module, field]),
+  ...(view.relatedModules ?? []).flatMap(({ module, criteria }) =>
+    criteria.map(({ field }): [string, string] => [relatedFilterRelations[module].module, field]),
+  ),
+];
+export const viewUsesField = (view: ViewConditions, module: string, apiName: string) =>
+  usedFields(view).some(([owner, field]) => owner === module && field === apiName);
+const isShut = (name: RelatedModuleFilter["module"], viewer: ViewViewer) => {
+  const { module, outside } = relatedFilterRelations[name];
+  return !outside && !viewer.opens(module);
+};
+/** Whether the view would tell its viewer about a field or a module that is hidden from them. */
+const usesHidden = (view: ViewConditions, viewer: ViewViewer) =>
+  view.relatedModules?.some(({ module }) => isShut(module, viewer)) ||
+  usedFields(view).some(([module, field]) =>
+    (module === view.module ? viewer.hidden : viewer.hiddenOf(module)).has(field),
+  );
 
 function categoryOf(view: CustomView, viewer: ViewViewer): ViewCategory | undefined {
   const { sharing } = view;
@@ -121,11 +157,15 @@ export function createFixtureCustomViews(
       criteria: view.criteria,
       sort: view.sort && known.has(view.sort.field) ? view.sort : null,
     } satisfies ListView;
-    const masked = [...viewer.hidden].some((name) => viewUsesField(view, name));
+    const masked = usesHidden(view, viewer);
     return {
       ...projectViewForViewer(shown, viewer.hidden, viewer.absent),
       // The view keeps filtering, but its criteria would name the field and its value.
-      ...(masked ? { criteria: null, criteriaHidden: true as const } : {}),
+      ...(masked
+        ? { criteria: null, criteriaHidden: true as const }
+        : view.relatedModules
+          ? { relatedModules: view.relatedModules }
+          : {}),
       category,
       editable: viewer.manages && (viewer.administrator || view.createdBy === viewer.userId),
       details: {
@@ -149,6 +189,30 @@ export function createFixtureCustomViews(
     if (!viewer.manages || (!viewer.administrator && view.createdBy !== viewer.userId))
       throw new ForbiddenError(undefined, "permission_denied");
     return view;
+  };
+
+  /** Only relations the module offers, on fields the author can see. */
+  const relatedOf = (
+    module: string,
+    rows: readonly RelatedModuleFilter[],
+    viewer: ViewViewer,
+  ): readonly RelatedModuleFilter[] => {
+    validateRelatedModules(rows);
+    const offered = relatedFilterRowsOf(module).map(({ relation }) => relation);
+    for (const { module: name, criteria } of rows) {
+      const relation = relatedFilterRelations[name];
+      if (!offered.includes(name))
+        throw new ValidationError({ relatedModules: ["Choose a valid related module."] });
+      if (isShut(name, viewer)) throw new ForbiddenError(undefined, "field_forbidden");
+      const fields = relation.outside ? emailFilterFields : moduleOf(relation.module).fields;
+      const byName = new Map(fields.map((field) => [field.apiName, field]));
+      for (const criterion of criteria) {
+        if (viewer.hiddenOf(relation.module).has(criterion.field))
+          throw new ForbiddenError(undefined, "field_forbidden");
+        validateCriteria(criterion, byName);
+      }
+    }
+    return rows;
   };
 
   const checked = (
@@ -181,10 +245,14 @@ export function createFixtureCustomViews(
     // Columns the editor cannot see stay in the view for everybody else.
     const unseen = (current?.columns ?? []).filter((column) => viewer.absent.has(column));
 
+    if (
+      current &&
+      (input.criteria !== undefined || input.relatedModules !== undefined) &&
+      usesHidden(current, viewer)
+    )
+      throw new ForbiddenError(undefined, "field_forbidden");
     let criteria = current?.criteria ?? null;
     if (input.criteria !== undefined) {
-      if ([...viewer.hidden].some((field) => current && viewUsesField(current, field)))
-        throw new ForbiddenError(undefined, "field_forbidden");
       criteria = input.criteria;
       const rows = criteriaRows(criteria);
       if (rows.length > MAX_VIEW_CRITERIA)
@@ -203,6 +271,10 @@ export function createFixtureCustomViews(
         );
       else criteria = null;
     }
+    const relatedModules =
+      input.relatedModules === undefined
+        ? current?.relatedModules
+        : relatedOf(module, input.relatedModules, viewer);
     const keepsSort = input.sort === null && current?.sort && viewer.hidden.has(current.sort.field);
     const sort = keepsSort ? (current?.sort ?? null) : input.sort;
     if (input.sort) {
@@ -215,7 +287,14 @@ export function createFixtureCustomViews(
     }
     const sharing = sharingOf(input.sharing, refuse);
     if (Object.keys(errors).length) throw new ValidationError(errors);
-    return copy({ name, columns: [...columns, ...unseen], criteria, sort, sharing });
+    return copy({
+      name,
+      columns: [...columns, ...unseen],
+      criteria,
+      relatedModules: relatedModules?.length ? relatedModules : undefined,
+      sort,
+      sharing,
+    });
   };
 
   return {
@@ -234,6 +313,9 @@ export function createFixtureCustomViews(
     /** What the view filters by, including criteria its viewer may not read. */
     criteria: (module: string, id: string, viewer: ViewViewer) =>
       find(module, id, viewer).view.criteria,
+    /** Likewise for the related records. */
+    relatedModules: (module: string, id: string, viewer: ViewViewer) =>
+      find(module, id, viewer).view.relatedModules,
     create(module: string, input: CustomViewInput, viewer: ViewViewer) {
       if (!viewer.manages) throw new ForbiddenError(undefined, "permission_denied");
       return store.transact(() => {

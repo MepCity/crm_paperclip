@@ -62,7 +62,7 @@ function useTranslatedModule<Module extends ModuleMetadata>() {
   );
 }
 
-export function useModule(module: ModuleApiName) {
+export function useModule(module: ModuleApiName, options?: { enabled?: boolean }) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   const select = useTranslatedModule<ModuleMetadata>();
@@ -70,6 +70,7 @@ export function useModule(module: ModuleApiName) {
     queryKey: apiKeys.module(orgSlug, module),
     queryFn: () => service.getModule(module),
     select,
+    enabled: options?.enabled ?? true,
   });
 }
 

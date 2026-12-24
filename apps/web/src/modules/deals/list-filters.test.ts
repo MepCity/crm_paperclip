@@ -5,13 +5,13 @@ import { dealField } from "./test-metadata";
 test("preserves Deals system filter inventory (DL-17, DL-19, DL-20 - DL-25) in reference order", () => {
   expect(dealsFilterGroups[0]?.items.map((row) => [row.label, row.laterModule])).toEqual([
     ["Activities", undefined],
-    ["Latest Email Status", "M10"],
+    ["Latest Email Status", undefined],
     ["Locked", undefined],
     ["Record Action", undefined],
     ["Related Records Action", undefined],
     ["Touched Records", undefined],
     ["Untouched Records", undefined],
-    ["Cadences", "P3"],
+    ["Cadences", undefined],
   ]);
   expect(dealsFilterGroups[0]?.items[0]).toEqual({
     id: "Activities",

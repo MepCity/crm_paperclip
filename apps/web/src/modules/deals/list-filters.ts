@@ -1,7 +1,6 @@
 import type { FieldDefinition } from "@crm/core/records";
 import type { FilterEditorDefinition } from "@/components/records/list/filter-editor";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
-import type { ModuleKey } from "@/components/ui/later-module";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
 import { englishCrm } from "../leads/crm-i18n";
 import { relatedModuleGroup } from "../related-module-group";
@@ -11,15 +10,15 @@ import type { ModuleScreenDefinition } from "../types";
 type Input = Parameters<ModuleScreenDefinition["buildFilterGroups"]>[0];
 
 /** System Defined Filters rows DL-17, DL-19, DL-20 - DL-25 in reference CRM order. */
-const systemRows: readonly [string, ModuleKey?][] = [
-  ["Activities"],
-  ["Latest Email Status", "M10"],
-  ["Locked"],
-  ["Record Action"],
-  ["Related Records Action"],
-  ["Touched Records"],
-  ["Untouched Records"],
-  ["Cadences", "P3"],
+const systemRows = [
+  "Activities",
+  "Latest Email Status",
+  "Locked",
+  "Record Action",
+  "Related Records Action",
+  "Touched Records",
+  "Untouched Records",
+  "Cadences",
 ];
 
 /** Visible field filter rows in reference CRM capture (DL-27, DL-65 - DL-69). */
@@ -75,7 +74,7 @@ export function buildDealsFilterGroups(input: Input): readonly FilterGroup[] {
     {
       id: "system",
       label: englishCrm("records.filter.systemDefined"),
-      items: systemRows.map(([label, laterModule], index) => {
+      items: systemRows.map((label, index) => {
         if (label === "Activities") {
           return {
             id: "Activities",
@@ -86,9 +85,7 @@ export function buildDealsFilterGroups(input: Input): readonly FilterGroup[] {
         return {
           id: `system-${index}`,
           label,
-          ...(laterModule
-            ? { laterModule }
-            : (systemFilterProps(label, "Deals") ?? { disabled: true })),
+          ...(systemFilterProps(label, "Deals") ?? { disabled: true }),
         };
       }),
     },

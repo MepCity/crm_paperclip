@@ -9,7 +9,9 @@ import {
   previewComponents,
   runDashboard,
   saveDashboard,
+  saveWideFilter,
   setDefaultDashboard,
+  wideFilterFields,
 } from "./actions";
 
 /** Server actions bound to one organization, ready to hand to a client screen. */
@@ -23,5 +25,7 @@ export const dashboardActions = (orgSlug: string): DashboardActions => ({
   remove: deleteDashboard.bind(null, orgSlug),
   clone: cloneDashboard.bind(null, orgSlug),
   favorite: favoriteDashboard.bind(null, orgSlug),
+  wideFilterFields: wideFilterFields.bind(null, orgSlug),
+  saveWideFilter: saveWideFilter.bind(null, orgSlug),
   setDefault: setDefaultDashboard.bind(null, orgSlug),
 });

@@ -6,6 +6,7 @@ import { contactsFilterGroups } from "./contacts/list-filters";
 import { dealsFilterGroups } from "./deals/list-filters";
 import { leadsFilterGroups } from "./leads/list-filters";
 import { meetingsFilterGroups } from "./meetings/list-filters";
+import { systemFilterProps } from "./system-filter-props";
 import { tasksFilterGroups } from "./tasks/list-filters";
 
 const kinds = {
@@ -14,6 +15,8 @@ const kinds = {
   "Related Records Action": "related_records_action",
   "Touched Records": "touched",
   "Untouched Records": "untouched",
+  "Latest Email Status": "latest_email",
+  Cadences: "cadences",
 };
 const modules = [
   ["Leads", leadsFilterGroups, ["Notes", "Attachments", "Tasks", "Events", "Calls"]],
@@ -41,3 +44,9 @@ test.each(modules)(
     expect(actions?.includes("converted")).toBe(name === "Leads");
   },
 );
+
+test("offers no e-mail or cadence filter where records cannot have them", () => {
+  expect(systemFilterProps("Latest Email Status", "Cases")).toBeUndefined();
+  expect(systemFilterProps("Cadences", "Vendors")).toBeUndefined();
+  expect(systemFilterProps("Cadences", "Accounts")?.systemOptions?.module).toBe("Accounts");
+});

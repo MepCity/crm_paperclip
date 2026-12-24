@@ -38,6 +38,7 @@ import { withApprovalEvents } from "@/server/approval-timeline";
 import { activityAutomation } from "@/server/automation/records";
 import { incentives } from "@/server/incentives";
 import { optOutWriteObserver } from "@/server/mail/opt-out";
+import { outsideRecordFilters } from "@/server/record-filters";
 import { channelAccess } from "./access/channel";
 import { getApprovals } from "./approvals";
 import { getAutomation } from "./automation";
@@ -131,6 +132,7 @@ export function getRecordService(
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
     listGroupIds: async () => (await audienceChoices(ctx)).group.map((group) => group.id),
+    outside: outsideRecordFilters(ctx),
     writeObserver: recordWriteObserver(ctx, automation ? undefined : QUIET, rules),
   });
 }

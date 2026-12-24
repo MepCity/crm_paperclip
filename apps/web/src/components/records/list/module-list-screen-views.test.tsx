@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { resetPreferenceStoreForTests } from "@/lib/preferences";
@@ -93,6 +94,32 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(await screen.findByRole("dialog", { name: "New Custom View" })).toBeTruthy();
   });
 
+  it("names the fields to sort by and to update together in the reader's language", async () => {
+    const user = userEvent.setup();
+    const service = createClientRecordService(createFixtureRecordService({ ...ctx, orgId }), {
+      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
+    });
+    render(
+      <LanguageProvider language="tr">
+        <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />
+      </LanguageProvider>,
+      { wrapper: wrapper(service) },
+    );
+    await user.click(await screen.findByRole("button", { name: "Sırala" }));
+    await user.click(await screen.findByRole("button", { name: /Hiçbiri/ }));
+    expect(await screen.findByRole("option", { name: "Şirket" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Müşteri Adayı Adı" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Company" })).toBeNull();
+    await user.click(screen.getByRole("option", { name: "Şirket" }));
+    await user.click(await screen.findByRole("button", { name: "İptal" }));
+    const table = await screen.findByRole("table", { name: "Kayıtlar" });
+    await user.click(within(table).getAllByRole("checkbox")[1] as HTMLElement);
+    await user.click(await screen.findByRole("button", { name: "Toplu Güncelleştir" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Toplu Güncelleştir" }));
+    await user.click(dialog.getByText("Bir alan seçin"));
+    expect(await screen.findByRole("option", { name: "Şirket" })).toBeTruthy();
+  });
+
   it("opens New Custom View dialog from ViewTabStrip custom views menu", async () => {
     const user = userEvent.setup();
     const records = createFixtureRecordService(ctx);
@@ -125,6 +152,44 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
       .map((row) => row.textContent ?? "");
     expect(names.length).toBeGreaterThan(5);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
+  });
+
+  it("saves conditions on related records and shows them again", async () => {
+    const user = userEvent.setup();
+    const own = { ...ctx, orgId };
+    const records = createFixtureRecordService(own);
+    const service = createClientRecordService(records, {
+      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
+    });
+    const { unmount } = render(
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />,
+      { wrapper: wrapper(service) },
+    );
+    await screen.findByRole("table", { name: "Records" });
+    await user.click(screen.getByRole("button", { name: "Custom views" }));
+    await user.click(await screen.findByRole("menuitem", { name: "New Custom View" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "New Custom View" }));
+    await user.type(dialog.getByLabelText("Enter Custom View Name"), "Without notes");
+    await user.click(dialog.getByRole("button", { name: "+ Add related module" }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    // A block without a module is not finished.
+    expect(dialog.getByRole("alert")).toBeTruthy();
+    await user.selectOptions(dialog.getByLabelText("Related module 1"), "Notes");
+    await user.selectOptions(dialog.getByLabelText("Presence 1"), "has none");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalled());
+    const saved = (await records.listViews("Leads")).find(({ name }) => name === "Without notes");
+    expect(saved?.relatedModules).toEqual([{ module: "Notes", presence: "without", criteria: [] }]);
+    unmount();
+    render(
+      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId={saved?.id} />,
+      { wrapper: wrapper(service) },
+    );
+    await screen.findByRole("table", { name: "Records" });
+    await openTab(user, "Edit");
+    const again = within(await screen.findByRole("dialog", { name: /Without notes/ }));
+    expect((again.getByLabelText("Related module 1") as HTMLSelectElement).value).toBe("Notes");
+    expect((again.getByLabelText("Presence 1") as HTMLSelectElement).value).toBe("without");
   });
 
   it("member can view and select shared custom views created on the server", async () => {

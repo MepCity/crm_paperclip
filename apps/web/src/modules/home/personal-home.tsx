@@ -1,6 +1,7 @@
 "use client";
 
 import type { PersonalHome as Home, HomeComponent } from "@crm/core/home-pages/model";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
@@ -11,11 +12,12 @@ import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { FULL_SCREEN_CLASS, useFullScreen } from "@/lib/use-full-screen";
 import { HomeWidgets } from "@/modules/client-code/offered-widgets";
 import { HomeKiosks } from "@/modules/kiosks/offered-kiosks";
 import { chooseHomePage, saveOwnHomePage } from "./actions";
 import { HomeBuilder } from "./home-builder";
-import { HomeCanvas } from "./home-canvas";
+import { HomeCanvas, HomeReorder } from "./home-canvas";
 import { HomeOnboarding } from "./home-onboarding";
 import { homePageName } from "./home-text";
 
@@ -81,6 +83,81 @@ function OwnEditor({ orgSlug, home, onClose }: { orgSlug: string; home: Home; on
   );
 }
 
+/** What can be done with the page that is shown; only one's own can be changed here. */
+function HomeMenu({
+  orgSlug,
+  home,
+  onCustomize,
+  onFullScreen,
+}: {
+  orgSlug: string;
+  home: Home;
+  onCustomize(): void;
+  /** Null while the page fills the screen already. */
+  onFullScreen: (() => void) | null;
+}) {
+  const t = useUiTranslations();
+  const router = useRouter();
+  const client = useQueryClient();
+  const [reordering, setReordering] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { id, components } = home.current;
+  const own = id === "own";
+
+  async function save(next: readonly HomeComponent[]) {
+    setBusy(true);
+    setProblem(null);
+    const result = await saveOwnHomePage(orgSlug, home.revision, next).catch(
+      (): ActionState => ({ status: "error", message: t("common.error") }),
+    );
+    setBusy(false);
+    setReordering(false);
+    if (result.status === "error") setProblem(result.message);
+    else router.refresh();
+  }
+
+  return (
+    <>
+      {problem && (
+        <p role="alert" className="text-sm text-danger">
+          {problem}
+        </p>
+      )}
+      <Button
+        variant="icon"
+        aria-label={t("homePages.refreshAll")}
+        onPress={() => void client.invalidateQueries({ queryKey: ["home", orgSlug] })}
+      >
+        <Icons.refresh className="size-4" aria-hidden />
+      </Button>
+      <MenuTrigger>
+        <Button variant="icon" aria-label={t("homePages.more")}>
+          <Icons.ellipsis className="size-4" aria-hidden />
+        </Button>
+        <Menu>
+          {own && <MenuItem onAction={onCustomize}>{t("homePages.addComponent")}</MenuItem>}
+          {own && components.length > 1 && (
+            <MenuItem onAction={() => setReordering(true)}>{t("dashboards.reorder.open")}</MenuItem>
+          )}
+          {onFullScreen && (
+            <MenuItem onAction={onFullScreen}>{t("dashboards.fullScreen")}</MenuItem>
+          )}
+        </Menu>
+      </MenuTrigger>
+      {reordering && (
+        <HomeReorder
+          orgSlug={orgSlug}
+          components={components}
+          busy={busy}
+          onSave={(next) => void save(next)}
+          onCancel={() => setReordering(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /** The page of the signed-in person, and the choice of another one once there is a choice. */
 export function PersonalHome({
   orgSlug,
@@ -97,6 +174,7 @@ export function PersonalHome({
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const { current } = home;
+  const screen = useFullScreen();
   const names = new Map(home.pages.map((page) => [page.id, homePageName(page, t)]));
   const name = names.get(current.id) ?? "";
 
@@ -111,45 +189,63 @@ export function PersonalHome({
     });
 
   return (
-    <div className="min-h-full bg-surface" data-testid="home-canvas">
-      {home.offersChoice && (
-        <header className="flex flex-wrap items-center gap-3 border-b border-border px-8 py-3">
-          <p className="grow text-lg font-semibold">{t("homePages.welcome", { name: userName })}</p>
-          {current.id === "own" && !editing && (
-            <Button variant="secondary" onPress={() => setEditing(true)}>
-              {t("homePages.customize")}
-            </Button>
-          )}
-          <MenuTrigger>
-            <Button
-              variant="secondary"
-              isDisabled={pending || editing}
-              aria-label={t("homePages.switcher", { name })}
-            >
-              {name}
-              <Icons.chevronDown aria-hidden className="size-3" />
-            </Button>
-            <Menu
-              aria-label={t("homePages.choose")}
-              selectionMode="single"
-              selectedKeys={[current.id]}
-              onAction={(key) => choose(String(key))}
-            >
-              {home.pages.map(({ id }) => (
-                <MenuItem key={id} id={id}>
-                  {names.get(id)}
-                </MenuItem>
-              ))}
-            </Menu>
-          </MenuTrigger>
-        </header>
-      )}
-      {problem && (
-        <p role="alert" className="px-8 pt-3 text-sm text-danger">
-          {problem}
-        </p>
-      )}
-      <ApiProvider key={orgSlug} orgSlug={orgSlug}>
+    <ApiProvider key={orgSlug} orgSlug={orgSlug}>
+      <div
+        className={`min-h-full bg-surface ${screen.on ? FULL_SCREEN_CLASS : ""}`}
+        data-testid="home-canvas"
+      >
+        {home.offersChoice && (
+          <header className="flex flex-wrap items-center gap-3 border-b border-border px-8 py-3">
+            <p className="grow text-lg font-semibold">
+              {t("homePages.welcome", { name: userName })}
+            </p>
+            {current.id === "own" && !editing && (
+              <Button variant="secondary" onPress={() => setEditing(true)}>
+                {t("homePages.customize")}
+              </Button>
+            )}
+            <MenuTrigger>
+              <Button
+                variant="secondary"
+                isDisabled={pending || editing}
+                aria-label={t("homePages.switcher", { name })}
+              >
+                {name}
+                <Icons.chevronDown aria-hidden className="size-3" />
+              </Button>
+              <Menu
+                aria-label={t("homePages.choose")}
+                selectionMode="single"
+                selectedKeys={[current.id]}
+                onAction={(key) => choose(String(key))}
+              >
+                {home.pages.map(({ id }) => (
+                  <MenuItem key={id} id={id}>
+                    {names.get(id)}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </MenuTrigger>
+            {screen.on && (
+              <Button variant="secondary" onPress={screen.leave}>
+                {t("dashboards.leaveFullScreen")}
+              </Button>
+            )}
+            {current.id !== "start" && !editing && (
+              <HomeMenu
+                orgSlug={orgSlug}
+                home={home}
+                onCustomize={() => setEditing(true)}
+                onFullScreen={screen.on ? null : screen.enter}
+              />
+            )}
+          </header>
+        )}
+        {problem && (
+          <p role="alert" className="px-8 pt-3 text-sm text-danger">
+            {problem}
+          </p>
+        )}
         {current.id === "start" ? (
           <HomeOnboarding orgSlug={orgSlug} userName={userName} onSkip={() => choose("own")} />
         ) : editing ? (
@@ -161,9 +257,9 @@ export function PersonalHome({
         ) : (
           <p className="py-24 text-center text-text-muted">{t("homePages.emptyOwn")}</p>
         )}
-      </ApiProvider>
-      {!editing && <HomeKiosks orgSlug={orgSlug} />}
-      {!editing && <HomeWidgets orgSlug={orgSlug} />}
-    </div>
+        {!editing && <HomeKiosks orgSlug={orgSlug} />}
+        {!editing && <HomeWidgets orgSlug={orgSlug} />}
+      </div>
+    </ApiProvider>
   );
 }

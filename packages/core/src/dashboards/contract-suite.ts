@@ -137,6 +137,57 @@ export function dashboardContract(
       expect(unwrap(await port.states(owner)).some((state) => state.isDefault)).toBe(false);
     });
 
+    it("keeps what a dashboard can be narrowed by, and for each person what it is narrowed by", async () => {
+      const port = await create();
+      const filter = { module: "Leads", fields: ["Lead_Source", "Owner"] };
+      const row = unwrap(
+        await port.create(
+          owner,
+          { ...dashboardInput, access: "everyone", filter },
+          { idempotencyKey: "filter" },
+        ),
+      );
+      expect(row.filter).toEqual(filter);
+      const web = { field: "Lead_Source", comparator: "equal", value: "Partner" } as const;
+      unwrap(await port.setFilter(viewer, row.id, web));
+      expect(unwrap(await port.states(viewer))).toEqual([
+        { dashboardId: row.id, favorite: false, isDefault: false, filter: web },
+      ]);
+      expect(unwrap(await port.states(owner))).toEqual([]);
+      // Only what the author offers can be asked, and nothing of a dashboard one may not open.
+      const company = { field: "Company", comparator: "equal", value: "x" };
+      expect(await port.setFilter(viewer, row.id, company)).toEqual(failure("validation"));
+      expect(await port.setFilter(viewer, row.id, { group: [] })).toEqual(failure("validation"));
+      expect(await port.setFilter(otherContext, row.id, web)).toEqual(failure("not_found"));
+      unwrap(await port.setFavorite(viewer, row.id, true));
+      unwrap(await port.setFilter(viewer, row.id, null));
+      expect(unwrap(await port.states(viewer))).toEqual([
+        { dashboardId: row.id, favorite: true, isDefault: false },
+      ]);
+
+      const { filter: _, ...plain } = { ...dashboardInput, access: "everyone" as const, filter };
+      const change = (value: DashboardInput["filter"]) =>
+        port.update(
+          owner,
+          { ...plain, ...(value ? { filter: value } : {}), id: row.id },
+          { expectedRevision: 1 },
+        );
+      for (const wrong of [
+        { module: "Leads", fields: [] },
+        { module: "Leads", fields: ["Company"] },
+        { module: "Leads", fields: ["Missing"] },
+        { module: "Unknown", fields: ["Owner"] },
+        { module: null, fields: ["Lead_Source"] },
+      ])
+        expect((await change(wrong)).ok).toBe(false);
+      expect(unwrap(await change(undefined)).filter).toBeUndefined();
+      expect(await port.setFilter(viewer, row.id, web)).toEqual(failure("validation"));
+      const shared = { module: null, fields: ["Created_Time", "Owner"] };
+      const mine = { field: "Owner", comparator: "equal", value: "viewer" } as const;
+      expect(unwrap(await port.validateFilter(viewer, shared, mine))).toEqual(mine);
+      expect(await port.validateFilter(viewer, shared, web)).toEqual(failure("validation"));
+    });
+
     it("refuses components that cannot be computed", async () => {
       const port = await create();
       const refused: Partial<DashboardComponent>[] = [

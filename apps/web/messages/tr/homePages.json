@@ -102,5 +102,8 @@
   "reset": "Varsayılana dön",
   "resetTitle": "Varsayılan sayfaya dönülsün mü?",
   "resetText": "Kendi ana sayfanız başlangıçtaki bileşenlerine döner.",
-  "welcome": "Hoş geldiniz, {name}"
+  "welcome": "Hoş geldiniz, {name}",
+  "more": "Diğer seçenekler",
+  "addComponent": "Bileşen ekle",
+  "refreshAll": "Tüm bileşenleri yenile"
 }

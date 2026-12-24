@@ -542,15 +542,17 @@ function ModuleListScreenLoaded({
     () => (savedColumns ? savedColumns.split(",") : (view?.columns ?? [])),
     [savedColumns, view?.columns],
   );
-  const sortFields = useMemo(
-    () =>
-      resolveSortFieldLabels(config, moduleQuery.data?.fields ?? []).map((field) =>
-        isMadeModule(config.module) && field.apiName === config.linkField
-          ? { ...field, label: linkFieldLabel }
-          : field,
-      ),
-    [config, moduleQuery.data?.fields, linkFieldLabel],
-  );
+  const sortFields = useMemo(() => {
+    const fields = moduleQuery.data?.fields ?? [];
+    const shown = new Map(fields.map((field) => [field.apiName, field]));
+    return resolveSortFieldLabels(config, fields).map(({ apiName, label }) => ({
+      apiName,
+      label:
+        apiName === config.linkField
+          ? linkFieldLabel
+          : adapter.getFieldLabel(config.module, shown.get(apiName) ?? { apiName, label }),
+    }));
+  }, [adapter, config, moduleQuery.data?.fields, linkFieldLabel]);
   const eligibleSortFields = useMemo(
     () => new Set(sortFields.map((field) => field.apiName)),
     [sortFields],
@@ -715,13 +717,19 @@ function ModuleListScreenLoaded({
     return effectiveColumns(columnApiNames, adaptedFields);
   }, [columnApiNames, adaptedFields]);
 
+  const seesCadences = permissions?.features.cadences.view !== false;
   const filterGroups = useMemo(
     () =>
       effectiveFilterGroups(config.filterGroups, adaptedFields, config.linkField, linkFieldLabel, {
         users: users.data?.map((user) => ({ id: user.userId, label: user.name })),
         currencyCode: homeCurrencyCode(orgFormat),
-      }),
+      }).map((group) =>
+        seesCadences
+          ? group
+          : { ...group, items: group.items.filter((item) => item.systemEditor !== "cadences") },
+      ),
     [
+      seesCadences,
       config.filterGroups,
       config.linkField,
       orgFormat,
@@ -732,8 +740,13 @@ function ModuleListScreenLoaded({
   );
 
   const massUpdateFields = useMemo(
-    () => (moduleQuery.data ? massUpdateFieldsInLayoutOrder(moduleQuery.data) : []),
-    [moduleQuery.data],
+    () =>
+      moduleQuery.data
+        ? massUpdateFieldsInLayoutOrder(moduleQuery.data).map((field) =>
+            adapter.adaptField(config.module, field),
+          )
+        : [],
+    [adapter, config.module, moduleQuery.data],
   );
 
   const hasTerritories = territoryField !== undefined;
@@ -1062,7 +1075,7 @@ function ModuleListScreenLoaded({
       const settings = `/crm/${encodeURIComponent(orgSlug)}/settings`;
       router.push(
         action === "assignment-rules"
-          ? `${settings}/assignment-rules`
+          ? `${settings}/assignment-rules?module=${encodeURIComponent(config.module)}`
           : `${settings}/client-script?create=1&module=${encodeURIComponent(config.module)}&page=list`,
       );
       return;

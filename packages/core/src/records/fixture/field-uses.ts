@@ -13,6 +13,7 @@ import { type KioskDefinition, kioskModules, recordSources } from "../../kiosks/
 import { withOrg } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
 import { lookupTargetModules } from "../contract";
+import { relatedFilterRelations } from "../related-module-filters";
 import { viewUsesField } from "./custom-views";
 import { fixtureCustomizationPort } from "./metadata-projection";
 import { loadedStore, openRecordStore } from "./open-store";
@@ -154,7 +155,7 @@ const storedDefinitions = (orgId: string) => {
       FROM split_views WHERE ${mine("split_views")}
     UNION ALL SELECT 'workQueue', name, NULL, queues
       FROM work_queue_views WHERE ${mine("work_queue_views")}
-    UNION ALL SELECT 'dashboard', name, NULL, components
+    UNION ALL SELECT 'dashboard', name, NULL, jsonb_build_array(components, filter)
       FROM dashboards WHERE ${mine("dashboards")} AND deleted_at IS NULL
     UNION ALL SELECT 'forecast', name, 'Deals', criteria
       FROM forecasts WHERE ${mine("forecasts")} AND archived_at IS NULL AND frozen_at IS NULL
@@ -321,8 +322,14 @@ export async function fieldUses(
   };
   for (const view of store?.views.values() ?? [])
     if (
-      view.module === module &&
-      (options.values ? mentions(view.criteria, module) : viewUsesField(view, field.apiName))
+      options.values
+        ? (view.module === module && mentions(view.criteria, module)) ||
+          view.relatedModules?.some(
+            (row) =>
+              relatedFilterRelations[row.module].module === module &&
+              row.criteria.some((criterion) => mentions(criterion, module)),
+          )
+        : viewUsesField(view, module, field.apiName)
     )
       uses.push({ kind: "view", name: view.name, owners: [module] });
   for (const { name, categorizeBy, aggregateBy } of store?.kanban.get(module)?.views ?? [])

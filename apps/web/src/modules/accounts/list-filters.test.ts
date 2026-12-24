@@ -10,7 +10,7 @@ test("preserves Accounts system filter inventory (AL-20 - AL-25) and initial fie
     ["Related Records Action", undefined],
     ["Touched Records", undefined],
     ["Untouched Records", undefined],
-    ["Cadences", "P3"],
+    ["Cadences", undefined],
   ]);
   expect(accountsFilterGroups[0]?.items[0]).toEqual({
     id: "Activities",

@@ -9,6 +9,7 @@ import {
   invoicesRecordServiceContractModule,
   quotesRecordServiceContractModule,
 } from "../contract-suite-module";
+import { EMAIL_FILTER_MODULES } from "../outside-filters";
 import { relatedFilterRelations, relatedFilterRows } from "../related-module-filters";
 import { createFixtureRecordService } from "./index";
 import { fixtureModules } from "./registry";
@@ -59,7 +60,11 @@ describe("the related-module definition", () => {
       expect(new Set(rows.map((row) => row.label)).size).toBe(rows.length);
       for (const { relation } of rows) {
         if (!relation || relation === "Invited_Meetings") continue;
-        const { module, links } = relatedFilterRelations[relation];
+        const { module, links, outside } = relatedFilterRelations[relation];
+        if (outside) {
+          expect(EMAIL_FILTER_MODULES).toContain(parent);
+          continue;
+        }
         const fields = fixtureModules[module]?.metadata.fields ?? [];
         const targets = links.flatMap((link) => {
           const lookup = fields.find((field) => field.apiName === link)?.lookup;

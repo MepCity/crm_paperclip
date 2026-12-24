@@ -11,7 +11,7 @@ describe("related-module wire codec", () => {
     expect(decodeRelatedModules(encodeRelatedModules([row]))).toEqual([row]);
   });
   it("rejects bad shapes and limits", () => {
-    expect(() => decodeRelatedModules([{ ...row, module: "Emails" }])).toThrow();
+    expect(() => decodeRelatedModules([{ ...row, module: "Mail" }])).toThrow();
     expect(() => decodeRelatedModules(Array(4).fill(encodeRelatedModules([row])[0]))).toThrow();
     const wire = encodeRelatedModules([row])[0] as ReturnType<typeof encodeRelatedModules>[number];
     expect(() =>

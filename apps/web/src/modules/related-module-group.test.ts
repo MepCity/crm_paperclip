@@ -71,6 +71,7 @@ test("Accounts can be filtered by the records that name an account", () => {
     "Cases",
     "Contacts",
     "Deals",
+    "Emails",
     "Invoices",
     "Leads (Converted Leads)",
     "Projects",

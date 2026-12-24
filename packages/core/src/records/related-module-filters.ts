@@ -13,6 +13,8 @@ export interface RelatedFilterRelation {
   links: readonly string[];
   /** The child joins two records, so both must be readable for it to count. */
   joins?: true;
+  /** Kept outside the record store and answered by `OutsideRecordFilters`; no record module. */
+  outside?: true;
 }
 
 const PARTNER_LINKS = ["Partner_Company", "Partner_Contact"] as const;
@@ -24,6 +26,7 @@ export const relatedFilterRelations: Readonly<Record<RelatedFilterModule, Relate
     Calls: { module: "Calls", links: ACTIVITY_LINKS },
     Meetings: { module: "Events", links: ACTIVITY_LINKS },
     Tasks: { module: "Tasks", links: ACTIVITY_LINKS },
+    Emails: { module: "Emails", links: [], outside: true },
     Appointments: { module: "Appointments__s", links: ["Appointment_For", "Service_Name"] },
     Notes: { module: "Notes", links: ["Parent_Id"] },
     Invited_Meetings: { module: "Events", links: ["Participants"] },
@@ -67,12 +70,15 @@ export interface RelatedFilterRow {
 const row = (label: string, relation?: RelatedFilterModule): RelatedFilterRow =>
   relation ? { label, relation } : { label };
 const CALLS = row("Calls", "Calls");
-const EMAILS = row("Emails");
+const EMAILS = row("Emails", "Emails");
+/** For records that no e-mail can be linked to; see `EMAIL_FILTER_MODULES`. */
+const NO_EMAILS = row("Emails");
 const MEETINGS = row("Meetings", "Meetings");
 const APPOINTMENTS = row("Appointments", "Appointments");
 const NOTES = row("Notes", "Notes");
 const TASKS = row("Tasks", "Tasks");
-const RECORD_ROWS = [CALLS, EMAILS, MEETINGS, NOTES, TASKS];
+const RECORD_ROWS = [CALLS, NO_EMAILS, MEETINGS, NOTES, TASKS];
+const MAILED_ROWS = [CALLS, EMAILS, MEETINGS, NOTES, TASKS];
 const connected = (label: string) => row(`${label} (Connected Records)`);
 
 /**
@@ -141,7 +147,7 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
     TASKS,
   ],
   Events: [row("Invitees (Invited Event)"), NOTES],
-  Invoices: RECORD_ROWS,
+  Invoices: MAILED_ROWS,
   Leads: [
     connected("Accounts"),
     APPOINTMENTS,
@@ -188,8 +194,8 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
   Products: RECORD_ROWS,
   Purchase_Orders: RECORD_ROWS,
   Projects: [CALLS, MEETINGS, NOTES, TASKS],
-  Quotes: RECORD_ROWS,
-  Sales_Orders: [CALLS, EMAILS, row("Invoices", "Invoices"), MEETINGS, NOTES, TASKS],
+  Quotes: MAILED_ROWS,
+  Sales_Orders: [CALLS, NO_EMAILS, row("Invoices", "Invoices"), MEETINGS, NOTES, TASKS],
   Services__s: [APPOINTMENTS, NOTES],
   Solutions: [NOTES],
   Tasks: [NOTES],
@@ -197,7 +203,7 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
     APPOINTMENTS,
     CALLS,
     row("Contacts", "Contacts"),
-    EMAILS,
+    NO_EMAILS,
     MEETINGS,
     NOTES,
     row("Products", "Products"),
