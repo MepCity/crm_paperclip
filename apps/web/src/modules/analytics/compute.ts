@@ -868,7 +868,7 @@ const NAME_FIELDS = [
   "Note_Title",
 ];
 /** Account_Name and Product_Name are also references of other modules: the own name comes first. */
-function nameField(module: string, visible: ReadonlySet<string>): string | undefined {
+export function nameField(module: string, visible: ReadonlySet<string>): string | undefined {
   const own = {
     Deals: "Deal_Name",
     Cases: "Subject",

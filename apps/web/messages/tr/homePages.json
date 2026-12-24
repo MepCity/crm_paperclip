@@ -141,5 +141,22 @@
     "unsort": "Sıralamayı kaldır",
     "previous": "Önceki sayfa: {name}",
     "next": "Sonraki sayfa: {name}"
-  }
+  },
+  "taskViews": {
+    "my-open-tasks": "Açık Görevlerim",
+    "my-tasks": "Görevlerim",
+    "my-today-overdue-tasks": "Bugünkü + Süresi Geçmiş Görevlerim",
+    "my-today-s-tasks": "Bugünkü Görevlerim",
+    "my-closed-tasks": "Kapalı Görevlerim",
+    "my-next-7-days-overdue-tasks": "Sonraki 7 Gün + Süresi Geçmiş Görevlerim",
+    "my-overdue-tasks": "Süresi Geçmiş Görevlerim",
+    "my-tomorrow-s-tasks": "Yarınki Görevlerim"
+  },
+  "chooseView": "Görünümü seç: {name}",
+  "due": {
+    "today": "BUGÜN",
+    "late": "{count} gün gecikti"
+  },
+  "listNotKept": "Seçim kaydedilemedi.",
+  "logo": "{name} logosu"
 }

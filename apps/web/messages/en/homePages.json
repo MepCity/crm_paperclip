@@ -141,5 +141,22 @@
     "unsort": "Clear sorting",
     "previous": "Previous page: {name}",
     "next": "Next page: {name}"
-  }
+  },
+  "taskViews": {
+    "my-open-tasks": "My Open Tasks",
+    "my-tasks": "My Tasks",
+    "my-today-overdue-tasks": "My Today + Overdue Tasks",
+    "my-today-s-tasks": "My Today's Tasks",
+    "my-closed-tasks": "My Closed Tasks",
+    "my-next-7-days-overdue-tasks": "My Next 7 Days + Overdue Tasks",
+    "my-overdue-tasks": "My Overdue Tasks",
+    "my-tomorrow-s-tasks": "My Tomorrow's Tasks"
+  },
+  "chooseView": "Choose the view: {name}",
+  "due": {
+    "today": "TODAY",
+    "late": "{count, plural, one {# day late} other {# days late}}"
+  },
+  "listNotKept": "The choice could not be saved.",
+  "logo": "Logo of {name}"
 }

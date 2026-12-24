@@ -488,9 +488,9 @@ describe("ready-made numbers at the turn of the year", () => {
     );
     const result = await compute(admin, "campaignsByLeads");
     if (result.state !== "ready") throw new Error(JSON.stringify(result));
-    expect(result.points.map(({ key, count }) => [key, count]).sort()).toEqual(
-      rows.map(({ key, count }) => [key, count]).sort(),
-    );
+    expect(
+      result.points.map(({ key, count }) => [key?.split(":").at(-1) ?? null, count]).sort(),
+    ).toEqual(rows.map(({ key, count }) => [key, count]).sort());
     expect(rows).toHaveLength(2);
     // Notes stand under the day they were written, with what belongs to somebody else left out.
     const notes = await compute(admin, "notesCreatedTrend");

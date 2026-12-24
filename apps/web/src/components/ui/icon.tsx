@@ -25,6 +25,7 @@ import {
   Contact,
   File,
   FileCheck,
+  Flag,
   Folder,
   FolderKanban,
   FolderPlus,
@@ -641,6 +642,7 @@ export const Icons = {
   reports: ReportsIcon,
   folderPlus: thin(FolderPlus),
   gridPlus: thin(Grid2X2Plus),
+  flag: thin(Flag),
 };
 
 /** Original silhouette, kept inline rather than adding an image asset. */

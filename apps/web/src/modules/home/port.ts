@@ -5,7 +5,7 @@ import type { RecordAccess } from "@/lib/access";
 import type { ComponentResult } from "@/modules/analytics/port";
 import type { ReportResult } from "@/modules/reports/port";
 
-/** Records on one page of a list. */
+/** Records on one page of a list until the person chooses another size, and of a report. */
 export const HOME_ROWS = 10;
 /** Overdue ones, and as many of the period, of each kind of open activity. */
 export const HOME_ACTIVITY_ROWS = 100;
@@ -93,6 +93,11 @@ export type HomeResult =
       systemDefined: boolean;
       table: ReportResult;
       page: number;
+      perPage: number;
+      /** The column that opens the record; the first one when the name is not shown. */
+      nameField: string | null;
+      /** The completed tasks among the rows, also while no column says so. */
+      done: readonly string[];
       /** The fields the list can be sorted by. */
       sortable: readonly { apiName: string; label: string }[];
       access: HomeAccess;

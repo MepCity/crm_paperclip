@@ -1,5 +1,9 @@
 import { parseInput } from "@crm/core/errors";
-import { homeActivitiesSchema, homeComponentsSchema } from "@crm/core/home-pages/model";
+import {
+  homeActivitiesSchema,
+  homeComponentsSchema,
+  homeListsSchema,
+} from "@crm/core/home-pages/model";
 import { z } from "zod";
 import { apiRoute } from "@/lib/api/server";
 import { runHomeComponents } from "@/lib/home-components";
@@ -25,7 +29,8 @@ export const POST = apiRoute(
       columns: body?.columns,
     });
     const list = parseInput(listSchema, body?.list);
-    return { results: await runHomeComponents(ctx, components, { activities, list }) };
+    const lists = parseInput(homeListsSchema.default({}), body?.lists);
+    return { results: await runHomeComponents(ctx, components, { activities, list, lists }) };
   },
   { permission: { memberOnly: "Each component is read with the rights of the person who asks." } },
 );

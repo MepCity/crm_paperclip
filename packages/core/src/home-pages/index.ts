@@ -18,6 +18,7 @@ import {
   type HomePageInput,
   homeActivitiesSchema,
   homeComponentsSchema,
+  homeListSchema,
   homePageInputSchema,
   MANAGER_COMPONENTS,
   OWN_COMPONENTS,
@@ -38,6 +39,8 @@ const stale = () =>
     errorText("homePageChanged", "Somebody else changed this page. Open it again."),
   );
 
+/** Two pages may use the same id for a component. */
+const listKey = (pageId: string, componentId: string) => `${pageId}:${componentId}`;
 /** Of rich text only the allowed markup is kept. */
 const cleaned = (components: readonly HomeComponent[]): HomeComponent[] =>
   components.map((item) =>
@@ -286,6 +289,7 @@ export function createHomePages(deps: HomePageDependencies) {
       const place = ({ id }: HomeComponent) => (order.includes(id) ? order.indexOf(id) : 99);
       const classic = [...CLASSIC_COMPONENTS].sort((a, b) => place(a) - place(b));
       const activities = homeActivitiesSchema.safeParse(row?.activities ?? {});
+      const lists = (row?.lists ?? {}) as Record<string, unknown>;
       const pages = [
         ...given.map(({ id, name, components }) => ({ id, name, components })),
         { id: "classic", name: null, components: classic },
@@ -301,6 +305,12 @@ export function createHomePages(deps: HomePageDependencies) {
         current: { id: current.id, components: current.components },
         revision: Number(row?.revision ?? 0),
         activities: activities.success ? activities.data : HOME_ACTIVITIES,
+        lists: Object.fromEntries(
+          current.components.flatMap(({ id }) => {
+            const list = homeListSchema.safeParse(lists[listKey(current.id, id)]);
+            return list.success ? [[id, list.data] as const] : [];
+          }),
+        ),
       };
     },
     /** Remembers the page for the next visit. */
@@ -343,6 +353,43 @@ export function createHomePages(deps: HomePageDependencies) {
         tx.execute(sql`INSERT INTO home_page_users (organization_id, user_id, activities)
           VALUES (${ctx.orgId}, ${ctx.userId}, ${chosen}::jsonb)
           ON CONFLICT (organization_id, user_id) DO UPDATE SET activities = excluded.activities`),
+      );
+    },
+    /** How the person set up one list of a page they have. */
+    async rememberList(
+      ctx: OrgContext,
+      pageId: string,
+      componentId: string,
+      raw: unknown,
+    ): Promise<void> {
+      const list = parse(homeListSchema, raw);
+      const { given, manager, row } = await personal(ctx);
+      const pages: readonly { id: string; components: readonly HomeComponent[] }[] = [
+        ...given,
+        ...(manager ? [manager] : []),
+        { id: "classic", components: CLASSIC_COMPONENTS },
+        {
+          id: "own",
+          components: (row?.components as HomeComponent[] | null | undefined) ?? OWN_COMPONENTS,
+        },
+      ];
+      // Lists of components that are gone go with this write, so the row stays small.
+      const known = pages.flatMap((page) =>
+        page.components
+          .filter(({ kind }) => kind === "view")
+          .map((component) => listKey(page.id, component.id)),
+      );
+      const key = listKey(pageId, componentId);
+      if (!known.includes(key)) throw missing();
+      const entry = JSON.stringify({ [key]: list });
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`INSERT INTO home_page_users (organization_id, user_id, lists)
+          VALUES (${ctx.orgId}, ${ctx.userId}, ${entry}::jsonb)
+          ON CONFLICT (organization_id, user_id) DO UPDATE SET lists = (
+            SELECT coalesce(jsonb_object_agg(key, value), '{}'::jsonb)
+            FROM jsonb_each(coalesce(home_page_users.lists, '{}'::jsonb))
+            WHERE key IN (SELECT jsonb_array_elements_text(${JSON.stringify(known)}::jsonb))
+          ) || excluded.lists`),
       );
     },
     /** The components of the person's own page; null brings back the ones it began with. */

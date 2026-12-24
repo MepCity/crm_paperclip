@@ -1,24 +1,15 @@
 "use client";
 
-import { formatNumber } from "@crm/core/format";
 import {
   type HomeActivities,
   type HomeComponent,
   MANAGER_HOME_DASHBOARD,
 } from "@crm/core/home-pages/model";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
-import { SortPopover } from "@/components/records/list/sort-popover";
 import { NoteContent } from "@/components/records/notes/note-content";
 import { Button } from "@/components/ui/button";
-import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { apiFetch } from "@/lib/api/client/fetch";
 import { moduleRecordPath } from "@/lib/crm-paths";
-import { useFormat } from "@/lib/format-context";
 import { ComponentView } from "@/modules/analytics/component-view";
 import { dashboardPath, recordsPath } from "@/modules/analytics/paths";
 import { EMAIL_BODY_CLASS } from "@/modules/emails/rich-text-editor";
@@ -26,233 +17,12 @@ import { startKiosk } from "@/modules/kiosks/run-api";
 import { useKiosk } from "@/modules/kiosks/run-dialog";
 import { ChartDrawing } from "@/modules/reports/report-chart";
 import { reportPath } from "@/modules/reports/report-paths";
-import { ReportTable, useReportPresenter } from "@/modules/reports/report-table";
+import { ReportTable } from "@/modules/reports/report-table";
 import { Activities } from "./activities";
-import { HOME_ROWS, type HomeListState, type HomeResult, type HomeResults } from "./port";
-import { RowActions } from "./row-actions";
+import { ListCard, type ListSetup } from "./list-card";
+import type { HomeResult } from "./port";
 
 const LINK = "text-sm text-primary hover:underline";
-
-type ListResult = Extract<HomeResult, { state: "records" }>;
-
-/** One page of a list; the first cell opens the record. */
-function ListRows({
-  orgSlug,
-  list,
-  label,
-  look,
-  actions,
-  onLook,
-}: {
-  orgSlug: string;
-  list: ListResult;
-  label: string;
-  look: HomeListState;
-  /** False while the page is being built. */
-  actions: boolean;
-  onLook(look: HomeListState): void;
-}) {
-  const t = useUiTranslations();
-  const format = useFormat();
-  const display = useMetadataDisplayAdapter();
-  const [problem, setProblem] = useState<string | null>(null);
-  const { table: result, page } = list;
-  const presenter = useReportPresenter(result);
-  const { columns, rows, rowCount } = result;
-  const { module } = result;
-  const { sort } = look;
-  const first = (page - 1) * HOME_ROWS;
-  const last = first + rows.length;
-  const status = columns.findIndex(({ field }) => field?.apiName === "Status");
-  return (
-    <>
-      <div className="flex items-center gap-1 pb-1">
-        <SortPopover
-          fields={list.sortable.map((field) => ({
-            apiName: field.apiName,
-            label: display.getFieldLabel(module, field),
-          }))}
-          sort={sort}
-          onApply={(next) => onLook({ page: 1, sort: next })}
-        />
-        {sort && (
-          <Button
-            variant="icon"
-            size="compact"
-            aria-label={t("homePages.rows.unsort")}
-            onPress={() => onLook({ page: 1, sort: null })}
-          >
-            <Icons.close aria-hidden className="size-3.5" />
-          </Button>
-        )}
-      </div>
-      {problem && (
-        <p role="alert" className="pb-2 text-sm text-danger">
-          {problem}
-        </p>
-      )}
-      <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full border-collapse text-left text-sm" aria-label={label}>
-          <thead className="sticky top-0 bg-surface">
-            <tr className="border-b border-border">
-              {actions && (
-                <th scope="col">
-                  <span className="sr-only">{t("homePages.rows.actions")}</span>
-                </th>
-              )}
-              {columns.map((column) => {
-                const sorted = sort !== null && column.field?.apiName === sort.field;
-                return (
-                  <th
-                    key={column.field?.apiName ?? column.label}
-                    scope="col"
-                    aria-sort={
-                      sorted ? (sort.order === "asc" ? "ascending" : "descending") : undefined
-                    }
-                    className="whitespace-nowrap px-2 py-1.5 font-semibold text-text-muted"
-                  >
-                    {presenter.columnLabel(column)}
-                    {sorted && <span aria-hidden> *</span>}
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const texts = row.values.map((value, index) =>
-                presenter.cell(columns[index]?.field ?? null, value, row.currencies?.[index]),
-              );
-              return (
-                <tr key={row.id} className="group border-b border-border last:border-b-0">
-                  {actions && (
-                    <td className="w-px whitespace-nowrap">
-                      <RowActions
-                        orgSlug={orgSlug}
-                        module={module}
-                        id={row.id}
-                        name={texts[0] || EMPTY_FIELD_DISPLAY}
-                        access={list.access[row.id]}
-                        // Of a call the list does not know whether it is still planned.
-                        completed={module !== "Tasks" || row.values[status] === "Completed"}
-                        pencil
-                        onProblem={setProblem}
-                      />
-                    </td>
-                  )}
-                  {texts.map((text, index) => (
-                    <td
-                      key={columns[index]?.field?.apiName ?? columns[index]?.label}
-                      className="max-w-60 truncate px-2 py-1.5"
-                    >
-                      {index === 0 ? (
-                        <Link href={moduleRecordPath(orgSlug, module, row.id)}>
-                          {text || EMPTY_FIELD_DISPLAY}
-                        </Link>
-                      ) : (
-                        text || EMPTY_FIELD_DISPLAY
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!rows.length && (
-          <p className="py-6 text-center text-sm text-text-muted">
-            {t("records.list.emptyModule", { plural: display.getModulePlural(module) })}
-          </p>
-        )}
-      </div>
-      <div className="flex items-center justify-between gap-3 pt-2 text-sm text-text-muted">
-        <span>
-          {t("records.list.totalRecords")}{" "}
-          <strong className="font-semibold text-text">{formatNumber(rowCount, format)}</strong>
-        </span>
-        {rows.length > 0 && (
-          <span className="flex items-center gap-1">
-            <Button
-              variant="icon"
-              size="compact"
-              aria-label={t("homePages.rows.previous", { name: label })}
-              isDisabled={page <= 1}
-              onPress={() => onLook({ page: page - 1, sort })}
-            >
-              <Icons.chevronLeft aria-hidden className="size-4" />
-            </Button>
-            <span>
-              {formatNumber(first + 1, format)}
-              {t("records.list.to")}
-              {formatNumber(last, format)}
-            </span>
-            <Button
-              variant="icon"
-              size="compact"
-              aria-label={t("homePages.rows.next", { name: label })}
-              isDisabled={last >= rowCount}
-              onPress={() => onLook({ page: page + 1, sort })}
-            >
-              <Icons.chevronRight aria-hidden className="size-4" />
-            </Button>
-          </span>
-        )}
-      </div>
-    </>
-  );
-}
-
-/** A list with the order and the page somebody looks at, until the home page is left. */
-function ListCard({
-  orgSlug,
-  component,
-  result,
-  title,
-  actions,
-}: {
-  orgSlug: string;
-  component: HomeComponent;
-  /** The first page, read with the other components. */
-  result: ListResult;
-  title: string;
-  actions: boolean;
-}) {
-  const t = useUiTranslations();
-  const display = useMetadataDisplayAdapter();
-  const [look, setLook] = useState<HomeListState>({ page: 1, sort: null });
-  const changed = look.page > 1 || look.sort !== null;
-  const { data, isError } = useQuery({
-    queryKey: ["home", orgSlug, "list", component, look],
-    queryFn: async () =>
-      (
-        (await apiFetch(orgSlug, "/crm/v2.2/home_components", {
-          method: "POST",
-          read: true,
-          body: { components: [component], list: look },
-        })) as { results: HomeResults }
-      ).results[component.id],
-    enabled: changed,
-    placeholderData: keepPreviousData,
-  });
-  const shown = changed && data?.state === "records" ? data : result;
-  return (
-    <>
-      <ListRows
-        orgSlug={orgSlug}
-        list={shown}
-        label={`${display.getModulePlural(result.table.module)}: ${title}`}
-        look={look}
-        actions={actions}
-        onLook={setLook}
-      />
-      {changed && (isError || data?.state === "unavailable") && (
-        <p role="alert" className="pt-1 text-sm text-danger">
-          {t("homePages.unavailable.failed")}
-        </p>
-      )}
-    </>
-  );
-}
 
 function KioskCard({
   orgSlug,
@@ -299,6 +69,7 @@ export function HomeComponentBody({
   activities,
   onActivities,
   onRefresh,
+  list = null,
   editing,
 }: {
   orgSlug: string;
@@ -311,6 +82,8 @@ export function HomeComponentBody({
   activities: HomeActivities;
   onActivities(activities: HomeActivities): void;
   onRefresh(): void;
+  /** How the person set up this list. */
+  list?: ListSetup | null;
   /** The page is being built: records are only shown. */
   editing: boolean;
 }) {
@@ -381,13 +154,14 @@ export function HomeComponentBody({
     case "records":
       return (
         <ListCard
-          // Another view or module starts from its first page again.
-          key={`${result.table.module} ${result.viewId}`}
+          // Another view, module or page size starts from its first page again.
+          key={`${result.table.module} ${result.viewId} ${list?.value.perPage}`}
           orgSlug={orgSlug}
           component={component}
           result={result}
           title={title}
           actions={!editing}
+          setup={editing ? null : list}
         />
       );
     case "report":

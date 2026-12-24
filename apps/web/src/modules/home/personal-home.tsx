@@ -299,6 +299,7 @@ export function PersonalHome({
               orgSlug={orgSlug}
               components={current.components}
               activities={home.activities}
+              page={{ id: current.id, lists: home.lists }}
             />
           </section>
         ) : (

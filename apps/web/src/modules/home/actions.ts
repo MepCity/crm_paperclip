@@ -1,6 +1,6 @@
 "use server";
 
-import type { HomeActivities, HomeComponent } from "@crm/core/home-pages/model";
+import type { HomeActivities, HomeComponent, HomeList } from "@crm/core/home-pages/model";
 import { declareActionExempt } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
@@ -44,6 +44,23 @@ export async function orderClassicHome(
   const ctx = await requireOrgContext(orgSlug);
   try {
     await getHomePages().orderClassic(ctx, ids);
+    return { status: "success" };
+  } catch (error) {
+    return actionErrorState(error);
+  }
+}
+
+/** Remembers the columns, page size, widths or view the person gave one list of a page. */
+export async function rememberHomeList(
+  orgSlug: string,
+  pageId: string,
+  componentId: string,
+  list: HomeList,
+): Promise<ActionState> {
+  declareActionExempt("memberOnly", "keeps the person's own choice of a list");
+  const ctx = await requireOrgContext(orgSlug);
+  try {
+    await getHomePages().rememberList(ctx, pageId, componentId, list);
     return { status: "success" };
   } catch (error) {
     return actionErrorState(error);
