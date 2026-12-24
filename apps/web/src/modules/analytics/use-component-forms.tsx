@@ -10,11 +10,12 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { ComponentDialog, copyComponent, newComponent, SourceDialog } from "./component-dialog";
 import { componentTitle, styleLabel, type Translate } from "./labels";
 import type { DashboardActions, ReportSourceOption, ShareSubjects } from "./port";
-import { GALLERY } from "./ready-made";
+import { GALLERY, ORG_OVERVIEW_ID, type ReadyDashboardId } from "./ready-made";
 
 /** Kinds of components on offer. */
 export function ComponentPalette({
@@ -74,7 +75,7 @@ const keepingTitle = (
 type Step =
   | { step: "palette" }
   | { step: "source" }
-  | { step: "gallery" }
+  | { step: "gallery"; section: ReadyDashboardId }
   | { step: "style"; type: DashboardComponentType }
   | { step: "form"; component: DashboardComponent; isNew: boolean; fromReport?: boolean };
 
@@ -110,11 +111,16 @@ export function useComponentForms({
     );
   const chart = (fromReport: boolean) =>
     setState({ step: "form", component: newComponent("column"), isNew: true, fromReport });
+  const openGallery = () => setState({ step: "gallery", section: ORG_OVERVIEW_ID });
+  const offered = (section: ReadyDashboardId) =>
+    (GALLERY.find(({ id }) => id === section)?.components ?? []).filter(({ module, rows }) =>
+      [module, ...rows.map((row) => row.module)].every((name) => modules.includes(name)),
+    );
   const full = components.length >= MAX_DASHBOARD_COMPONENTS;
   return {
     full,
     choose,
-    openGallery: () => setState({ step: "gallery" }),
+    openGallery,
     openPalette: () => setState({ step: "palette" }),
     onEdit: (component: DashboardComponent) =>
       setState({
@@ -149,7 +155,7 @@ export function useComponentForms({
                   <Icons.close className="size-5" aria-hidden />
                 </Button>
               </header>
-              <ComponentPalette onChoose={choose} onGallery={() => setState({ step: "gallery" })} />
+              <ComponentPalette onChoose={choose} onGallery={openGallery} />
             </div>
           </TopAlignedModal>
         )}
@@ -195,7 +201,7 @@ export function useComponentForms({
             isOpen
             aria-labelledby={titleId}
             onOpenChange={(open) => !open && close()}
-            panelStyle={{ width: "min(720px, 95vw)", maxHeight: "95dvh", overflow: "auto" }}
+            panelStyle={{ width: "min(960px, 95vw)", maxHeight: "95dvh", overflow: "auto" }}
           >
             <div className="space-y-5 p-8">
               <header className="flex items-center justify-between">
@@ -206,30 +212,40 @@ export function useComponentForms({
                   <Icons.close className="size-5" aria-hidden />
                 </Button>
               </header>
-              <h3 className="font-semibold">{t("modules.analytics.orgOverview")}</h3>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {GALLERY.filter(({ module, rows }) =>
-                  [module, ...rows.map((row) => row.module)].every((name) =>
-                    modules.includes(name),
-                  ),
-                ).map((component) => (
-                  <Button
-                    key={component.id}
-                    variant="secondary"
-                    className="w-full justify-start py-2 text-left"
-                    onPress={() => {
-                      close();
-                      onChange([...components, copyComponent(component, component.title)]);
-                    }}
-                  >
-                    <span className="flex min-w-0 flex-col whitespace-normal">
-                      {componentTitle(component.title, t)}
-                      <span className="text-xs font-normal text-text-muted">
-                        {t(`dashboards.types.${component.type}`)}
+              <div className="grid gap-5 sm:grid-cols-[13rem_1fr]">
+                <nav aria-label={t("dashboards.gallery.kinds")} className="flex flex-col gap-1">
+                  {GALLERY.map(({ id }) => (
+                    <Button
+                      key={id}
+                      variant={id === state.section ? "primary" : "ghost"}
+                      className="w-full justify-start"
+                      aria-pressed={id === state.section}
+                      onPress={() => setState({ step: "gallery", section: id })}
+                    >
+                      {t(`dashboards.readyNames.${id}` as MessageKey)}
+                    </Button>
+                  ))}
+                </nav>
+                <div className="grid grid-cols-1 content-start gap-2 md:grid-cols-2">
+                  {offered(state.section).map((component) => (
+                    <Button
+                      key={component.id}
+                      variant="secondary"
+                      className="w-full justify-start py-2 text-left"
+                      onPress={() => {
+                        close();
+                        onChange([...components, copyComponent(component, component.title)]);
+                      }}
+                    >
+                      <span className="flex min-w-0 flex-col whitespace-normal">
+                        {componentTitle(component.title, t)}
+                        <span className="text-xs font-normal text-text-muted">
+                          {t(`dashboards.types.${component.type}`)}
+                        </span>
                       </span>
-                    </span>
-                  </Button>
-                ))}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </div>
           </TopAlignedModal>

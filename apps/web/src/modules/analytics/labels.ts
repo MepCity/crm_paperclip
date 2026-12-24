@@ -25,15 +25,15 @@ import type {
   MeasureInfo,
   ReadyResult,
 } from "./port";
-import { ORG_OVERVIEW, ORG_OVERVIEW_ID, READY_TITLES } from "./ready-made";
+import { READY_DASHBOARDS, READY_TITLES } from "./ready-made";
 
 type Group = Pick<DashboardPoint, "key" | "value">;
 export type Translate = (key: MessageKey, values?: MessageValues) => string;
 
 /** Ready-made names speak the interface language until somebody writes another one. */
 export const dashboardTitle = (item: { id: string; name: string }, t: Translate) =>
-  item.id === ORG_OVERVIEW_ID && item.name === ORG_OVERVIEW.name
-    ? t("modules.analytics.orgOverview")
+  READY_DASHBOARDS.some(({ id, input }) => id === item.id && input.name === item.name)
+    ? t(`dashboards.readyNames.${item.id}` as MessageKey)
     : item.name;
 export const componentTitle = (title: string, t: Translate) =>
   READY_TITLES.has(title) ? t(`dashboards.readyMade.${title}` as MessageKey) : title;

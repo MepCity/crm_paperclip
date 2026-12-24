@@ -250,8 +250,8 @@ export interface DashboardUserState {
 
 export interface DashboardPort {
   /**
-   * The dashboards this person may open. The ready-made one comes first and keeps its fixed id;
-   * until somebody changes it, its revision is 0. Nobody owns it, and everybody sees it.
+   * The dashboards this person may open. The ready-made ones come first and keep their fixed ids;
+   * until somebody changes one, its revision is 0. Nobody owns them, and everybody sees them.
    */
   list(ctx: OrgContext): Promise<DefinitionResult<readonly Dashboard[]>>;
   get(ctx: OrgContext, id: string): Promise<DefinitionResult<Dashboard>>;

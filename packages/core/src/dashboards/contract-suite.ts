@@ -125,7 +125,10 @@ export function dashboardContract(
         ...(await setup()),
         canManage: async (ctx) => ctx.userId === "owner",
         roleOf: async () => null,
-        readyMade: { id, input },
+        readyMade: [
+          { id, input },
+          { id: "second", input },
+        ],
       });
       expect(unwrap(await port.get(viewer, id))).toMatchObject({ ...input, id, revision: 0 });
       const own = await port.create(owner, input, { idempotencyKey: "own" });
@@ -142,7 +145,12 @@ export function dashboardContract(
       expect(changed).toMatchObject({ id, access: "everyone", components: [], createdBy: "" });
       expect(await change(owner, 0)).toEqual(failure("conflict"));
       expect(unwrap(await port.get(viewer, id))).toEqual(changed);
-      expect(unwrap(await port.list(viewer)).map((row) => row.id)).toEqual([id, unwrap(own).id]);
+      expect(unwrap(await port.list(viewer)).map((row) => row.id)).toEqual([
+        id,
+        "second",
+        unwrap(own).id,
+      ]);
+      expect(unwrap(await port.get(viewer, "second")).revision).toBe(0);
       // Another organization still has it as it came.
       expect(unwrap(await port.get(otherContext, id)).revision).toBe(0);
 
@@ -150,7 +158,10 @@ export function dashboardContract(
       unwrap(await port.remove(owner, id));
       expect(await port.get(viewer, id)).toEqual(failure("not_found"));
       expect(await port.remove(owner, id)).toEqual(failure("not_found"));
-      expect(unwrap(await port.list(viewer))).toHaveLength(1);
+      expect(unwrap(await port.list(viewer)).map((row) => row.id)).toEqual([
+        "second",
+        unwrap(own).id,
+      ]);
       unwrap(await port.remove({ ...otherContext, role: "admin" }, id));
       expect(await port.get(otherContext, id)).toEqual(failure("not_found"));
     });

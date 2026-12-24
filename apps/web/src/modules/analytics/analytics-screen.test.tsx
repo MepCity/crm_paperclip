@@ -11,6 +11,7 @@ import { findDashboard, listComponentRecords, listDashboards } from "@/lib/dashb
 import { FormatProvider } from "@/lib/format-context";
 import { createReportBackend, type ReportBackend } from "@/modules/reports/test-backend";
 import { readRecordsRequest } from "./paths";
+import { READY_DASHBOARDS } from "./ready-made";
 
 // Only storage and sign-in are replaced; actions, permissions and the report engine are real.
 const holder = vi.hoisted(() => ({
@@ -160,6 +161,60 @@ describe("dashboards", () => {
     expect(screen.queryByRole("button", { name: "Bileşen Ekle" })).toBeNull();
   });
 
+  it.each(READY_DASHBOARDS.map(({ id }) => id))(
+    "computes and stores every component of %s",
+    async (id) => {
+      const view = await currentView(id);
+      const { runDashboard, saveDashboard } = await import("@/lib/dashboards/actions");
+      const run = await runDashboard("org", id, undefined);
+      if (!run.ok) throw new Error(run.error.code);
+      expect(run.value.results).toHaveLength(view.components.length);
+      expect(run.value.results.filter((result) => result.state === "unavailable")).toEqual([]);
+      // Every component passes the checks of one made by hand.
+      const { toInput } = await import("./stored");
+      const input = toInput(view);
+      const components = view.components.map((item) => ({ ...item, id: `${item.id}-copy` }));
+      const saved = await saveDashboard(
+        "org",
+        { ...input, components },
+        { id, expectedRevision: 0 },
+      );
+      expect(saved.ok).toBe(true);
+    },
+  );
+
+  it("lists the ready-made dashboards in one order, in the language of whoever looks", async () => {
+    await open("sales-trend", "tr");
+    const chooser = screen.getByRole("combobox", { name: "Genel bakış seçici" });
+    expect(
+      within(chooser)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "Kuruluşa Genel Bakış",
+      "Müşteri Adayı Analitikleri",
+      "Satış Fırsatı İçgörüleri",
+      "Pazarlama Ölçümleri",
+      "Aktivite İstatistikleri",
+      "Satış Eğilimi",
+      "Satış İzleme Eğilimi",
+    ]);
+    expect(screen.getByRole("region", { name: "Kişiler Oluşturuldu" })).toBeTruthy();
+  });
+
+  it("offers ready components by section", async () => {
+    const user = (await open("org-overview", "tr")) as User;
+    await user.click(screen.getByRole("button", { name: "Bileşen Ekle" }));
+    await user.click(await screen.findByRole("button", { name: "Galeriden seç" }));
+    const gallery = within(await screen.findByRole("dialog", { name: "Analytics Galerisi" }));
+    expect(gallery.queryByRole("button", { name: /AÇIK GÖREVLER/ })).toBeNull();
+    await user.click(gallery.getByRole("button", { name: "Aktivite İstatistikleri" }));
+    await user.click(gallery.getByRole("button", { name: /AÇIK GÖREVLER/ }));
+    await waitFor(async () =>
+      expect((await currentView("org-overview")).components.at(-1)?.title).toBe("openTasks"),
+    );
+  });
+
   it("changes the ready-made dashboard for everybody", async () => {
     const user = (await open("org-overview", "tr")) as User;
     await user.click(screen.getByRole("button", { name: "Bileşen Ekle" }));
@@ -256,7 +311,9 @@ describe("dashboards", () => {
     await choose(user, "More actions", "Delete");
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(async () => expect(await open("org-overview")).toBeNull());
-    expect((await listDashboards(backend().context())).map(({ id }) => id)).toEqual([row.id]);
+    const left = (await listDashboards(backend().context())).map(({ id }) => id);
+    expect(left).toContain(row.id);
+    expect(left).not.toContain("org-overview");
   });
 
   it("builds a chart by clicking and still has it after reopening", async () => {

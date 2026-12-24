@@ -638,7 +638,6 @@
   },
   "analytics": {
     "analytics": "Analytics",
-    "orgOverview": "Org Overview",
     "refreshAll": "Refresh all components",
     "addComponent": "Add Component",
     "createDashboard": "Create Dashboard",

@@ -49,6 +49,10 @@ import {
   stylesOf,
 } from "./types";
 
+interface ReadyMadeDashboard {
+  id: string;
+  input: DashboardInput;
+}
 export interface DashboardDependencies {
   repository: DashboardRepository;
   customization: Parameters<typeof validateReportDefinition>[0];
@@ -56,8 +60,8 @@ export interface DashboardDependencies {
   canManage(ctx: OrgContext): Promise<boolean>;
   /** The role of the acting person in this organization. */
   roleOf(ctx: OrgContext): Promise<string | null>;
-  /** The dashboard every organization starts with; whoever manages dashboards may change it. */
-  readyMade?: { id: string; input: DashboardInput };
+  /** The dashboards every organization starts with; whoever manages dashboards may change them. */
+  readyMade?: readonly ReadyMadeDashboard[];
 }
 
 const MAX_COMPARED = 20;
@@ -330,11 +334,10 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
   const writer = async (ctx: OrgContext) => {
     if (ctx.role !== "admin" && !(await deps.canManage(ctx))) reject("forbidden");
   };
-  const { readyMade } = deps;
-  /** The ready-made dashboard as this organization has it; null once it is deleted. */
-  const ready = async (ctx: OrgContext) => {
-    if (!readyMade) return null;
-    const { id, input } = readyMade;
+  const { readyMade = [] } = deps;
+  const readyOf = (id: string) => readyMade.find((item) => item.id === id);
+  /** A ready-made dashboard as this organization has it; null once it is deleted. */
+  const ready = async (ctx: OrgContext, { id, input }: ReadyMadeDashboard) => {
     const known = await repo.getByIdempotencyKey(ctx, readyKey(id));
     const nobody = { id, createdBy: "" };
     if (!known) {
@@ -345,13 +348,14 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
     return row && { storedId: row.id, row: { ...row, ...nobody } };
   };
   /** Its row, made now if nobody has changed it before. */
-  const storedReady = async (ctx: OrgContext, { id, input }: NonNullable<typeof readyMade>) => {
-    const found = (await ready(ctx)) ?? reject("not_found");
+  const storedReady = async (ctx: OrgContext, item: ReadyMadeDashboard) => {
+    const found = (await ready(ctx, item)) ?? reject("not_found");
     if (found.storedId !== null) return { ...found.row, id: found.storedId };
-    return { ...(await repo.create(ctx, input, readyKey(id))), revision: 0 };
+    return { ...(await repo.create(ctx, item.input, readyKey(item.id))), revision: 0 };
   };
   const readable = async (ctx: OrgContext, id: string): Promise<Dashboard> => {
-    if (id === readyMade?.id) return (await ready(ctx))?.row ?? reject("not_found");
+    const first = readyOf(id);
+    if (first) return (await ready(ctx, first))?.row ?? reject("not_found");
     const row = isId(id) ? await repo.get(ctx, id) : null;
     // Somebody else's private dashboard does not exist for this person.
     return row && canReadDashboard(ctx, await deps.roleOf(ctx), row) ? row : reject("not_found");
@@ -509,11 +513,13 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
         const [rows, roleId, first] = await Promise.all([
           repo.list(ctx),
           deps.roleOf(ctx),
-          ready(ctx),
+          Promise.all(readyMade.map((item) => ready(ctx, item))),
         ]);
+        const present = first.flatMap((found) => found ?? []);
+        const taken = new Set(present.map(({ storedId }) => storedId));
         return [
-          ...(first ? [first.row] : []),
-          ...rows.filter((row) => row.id !== first?.storedId && canReadDashboard(ctx, roleId, row)),
+          ...present.map(({ row }) => row),
+          ...rows.filter((row) => !taken.has(row.id) && canReadDashboard(ctx, roleId, row)),
         ];
       }),
     get: (ctx, id) => safe(() => readable(ctx, id)),
@@ -531,8 +537,9 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
         await writer(ctx);
         const { id, ...raw } = input;
         const revision = parse(z.number().int().nonnegative(), options?.expectedRevision);
-        if (readyMade && id === readyMade.id) {
-          const row = await storedReady(ctx, readyMade);
+        const first = readyOf(id);
+        if (first) {
+          const row = await storedReady(ctx, first);
           if (row.revision !== revision) return reject("conflict");
           const audience = { access: "everyone", sharedUsers: [], sharedRoles: [] } as const;
           const changed = await repo.update(
@@ -549,8 +556,8 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
     remove: (ctx, id) =>
       safe(async () => {
         await writer(ctx);
-        if (readyMade && id === readyMade.id)
-          await repo.remove(ctx, (await storedReady(ctx, readyMade)).id);
+        const first = readyOf(id);
+        if (first) await repo.remove(ctx, (await storedReady(ctx, first)).id);
         else {
           await own(ctx, id);
           await repo.remove(ctx, id);

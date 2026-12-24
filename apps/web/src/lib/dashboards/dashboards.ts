@@ -38,7 +38,7 @@ import type {
   ReportSourceOption,
   WideFilterOffer,
 } from "@/modules/analytics/port";
-import { ORG_OVERVIEW, ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
+import { isReadyDashboard, READY_DASHBOARDS } from "@/modules/analytics/ready-made";
 import { allOf, derivedDefinition, queriesOf, withCriteria } from "@/modules/analytics/sources";
 import type { ReportResult } from "@/modules/reports/port";
 
@@ -60,7 +60,7 @@ export function dashboardPort() {
     customization: definitionMetadata(),
     canManage: async (ctx) => (await dashboardAccess(ctx)).canManage,
     roleOf: async (ctx) => (await dashboardAccess(ctx)).roleId,
-    readyMade: { id: ORG_OVERVIEW_ID, input: ORG_OVERVIEW },
+    readyMade: READY_DASHBOARDS,
   });
 }
 
@@ -82,7 +82,7 @@ export async function listDashboards(ctx: OrgContext): Promise<DashboardListItem
     return { favorite: state?.favorite ?? false, isDefault: state?.isDefault ?? false };
   };
   return rows.map((row: Dashboard): DashboardListItem => {
-    const ready = row.id === ORG_OVERVIEW_ID;
+    const ready = isReadyDashboard(row.id);
     return {
       id: row.id,
       name: row.name,
