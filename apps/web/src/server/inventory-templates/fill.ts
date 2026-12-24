@@ -1,4 +1,9 @@
-import { getOrganizationCompanyDetails, listMembers, type OrgContext } from "@crm/core";
+import {
+  getOrganizationCompanyDetails,
+  listMembers,
+  type OrgContext,
+  storedNames,
+} from "@crm/core";
 import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import { type FormatOptions, formatCurrency, formatDate, formatNumber } from "@crm/core/format";
@@ -152,7 +157,7 @@ async function linkedRecords(
     const value = record.fields[name];
     if (!field) continue;
     if (field.dataType === "ownerlookup") {
-      const person = (await listMembers(ctx)).find(({ userId }) => userId === value);
+      const person = (await listMembers(storedNames(ctx))).find(({ userId }) => userId === value);
       found.set(name, {
         metadata: null,
         module: SENDER_SOURCE,

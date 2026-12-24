@@ -12,7 +12,7 @@ import {
 import { CURRENCY_FIELD, EXCHANGE_RATE_FIELD, isSystemFieldId } from "../currencies";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import { isRestrictedId } from "../restricted";
-import { firstRecords, sortRecords } from "./query";
+import { firstRecords, type NameKey, sortRecords } from "./query";
 import type { FixtureReferenceModule } from "./references";
 import { indexedRows } from "./versioned-map";
 
@@ -228,6 +228,7 @@ export class FoundRecords {
     { page, perPage }: Pick<ListQuery, "page" | "perPage">,
     fields: Fields,
     plain: boolean,
+    nameKey?: NameKey,
   ): RecordData[] {
     const key = `${sort.field} ${sort.order}`;
     const [start, end] = [(page - 1) * perPage, page * perPage];
@@ -236,10 +237,10 @@ export class FoundRecords {
     const known = this.orders.get(key);
     let records: readonly RecordData[];
     if (known === undefined) {
-      records = firstRecords(rows, sort, fields, end).slice(start);
+      records = firstRecords(rows, sort, fields, end, nameKey).slice(start);
       this.orders.set(key, "once");
     } else {
-      const ordered = known === "once" ? sortRecords(rows, sort, fields) : known;
+      const ordered = known === "once" ? sortRecords(rows, sort, fields, nameKey) : known;
       this.orders.set(key, ordered);
       records = ordered.slice(start, end);
     }

@@ -4,8 +4,8 @@ import { addAccessTestMember, createTestOrganization } from "../testing";
 import { parseDomain, TRUSTED_DOMAIN_LIMITS } from "./domain-model";
 import {
   deleteTrustedDomain,
-  isTrustedAddress,
   listTrustedDomains,
+  requestTrusted,
   saveTrustedDomain,
 } from "./trusted-domains";
 
@@ -31,21 +31,29 @@ describe("trusted domains", () => {
     const { ctx } = await createTestOrganization();
     const other = await createTestOrganization();
     await saveTrustedDomain(ctx, null, { name: "Kargo", domain: "https://API.example.com/" });
-    expect(await isTrustedAddress(ctx, "https://api.example.com/v1?x=1")).toBe(true);
-    expect(await isTrustedAddress(ctx, "https://api.example.com:443/")).toBe(true);
-    for (const address of [
-      "http://api.example.com/",
-      "https://api.example.com:8443/",
+    // Past the list, the address behind the name is checked: here it belongs to our own network.
+    const network = { resolve: async () => [{ address: "127.0.0.1", family: 4 }] };
+    const ask = (url: string, reader = ctx) => requestTrusted(reader, { url }, { network });
+    for (const url of ["https://api.example.com/v1?x=1", "https://api.example.com:443/"])
+      await expect(ask(url), url).rejects.toMatchObject({ messageKey: "connectionAddress" });
+    for (const url of [
       "https://example.com/",
       "https://x.api.example.com/",
       "https://api.example.com.evil.example/",
       "https://api.example.com@evil.example/",
-      "https://user@api.example.com/",
-      "//api.example.com/",
-      "nothing",
     ])
-      expect(await isTrustedAddress(ctx, address), address).toBe(false);
-    expect(await isTrustedAddress(other.ctx, "https://api.example.com/")).toBe(false);
+      await expect(ask(url), url).rejects.toMatchObject({ messageKey: "trustedDomainRefused" });
+    for (const url of [
+      "http://api.example.com/",
+      "https://api.example.com:8443/",
+      "https://user@api.example.com/",
+    ])
+      await expect(ask(url), url).rejects.toMatchObject({ messageKey: "connectionHttps" });
+    for (const url of ["//api.example.com/", "nothing"])
+      await expect(ask(url), url).rejects.toMatchObject({ messageKey: "connectionUrl" });
+    await expect(ask("https://api.example.com/", other.ctx)).rejects.toMatchObject({
+      messageKey: "trustedDomainRefused",
+    });
     expect(await listTrustedDomains(other.ctx)).toEqual([]);
   });
 
@@ -68,7 +76,9 @@ describe("trusted domains", () => {
     const [first] = await listTrustedDomains(ctx);
     const id = String(first?.id);
     await saveTrustedDomain(ctx, id, { ...input, domain: "b.example.com" });
-    expect(await isTrustedAddress(ctx, "https://a.example.com/")).toBe(false);
+    await expect(requestTrusted(ctx, { url: "https://a.example.com/" })).rejects.toMatchObject({
+      messageKey: "trustedDomainRefused",
+    });
     const other = await createTestOrganization();
     await expect(deleteTrustedDomain(other.ctx, id)).rejects.toMatchObject({ code: "not_found" });
     await deleteTrustedDomain(ctx, id);

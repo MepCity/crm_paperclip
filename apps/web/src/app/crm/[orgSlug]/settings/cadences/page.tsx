@@ -13,7 +13,7 @@ export default async function CadencesPage({ params }: { params: Promise<{ orgSl
 
   return (
     <>
-      <PageTitle title={t("shell.cadences")} />
+      <PageTitle title={t("setup.items.cadences")} />
       <CadencesListScreen orgSlug={orgSlug} />
     </>
   );

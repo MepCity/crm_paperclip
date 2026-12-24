@@ -11,8 +11,8 @@ test("a person consents on a public page, is locked and then erased", async ({ p
   const org = await createOrganization(page);
   const settings = `/crm/${org.slug}/settings/compliance`;
   await page.goto(settings);
-  await page.getByRole("button", { name: "Enable Compliance" }).click();
-  await page.getByRole("tab", { name: "Personal Fields" }).click();
+  await page.getByRole("button", { name: "Enable GDPR Compliance" }).click();
+  await page.getByRole("tab", { name: "Preferences" }).click();
   await page.getByRole("combobox", { name: /^Kind of Phone/ }).selectOption("sensitive");
   await page.getByRole("button", { name: "Save" }).first().click();
   await expect(page.getByText("The settings were saved.")).toBeVisible();

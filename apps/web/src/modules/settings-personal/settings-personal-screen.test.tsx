@@ -46,7 +46,7 @@ const localeRow = (key: string) =>
   document.querySelector(`[data-locale-row=${key}]`)?.textContent ?? "";
 
 describe("SettingsPersonalScreen", () => {
-  it("shows the formats in use and names what is not available", () => {
+  it("shows the formats in use", () => {
     show();
     expect(localeRow("dateFormat")).toBe("DD.MM.YYYY");
     expect(localeRow("timeFormat")).toBe("12 Hours");
@@ -54,7 +54,7 @@ describe("SettingsPersonalScreen", () => {
     expect(localeRow("timeZone")).toBe("(GMT +3:00) Europe/Istanbul");
     expect(document.querySelectorAll("[data-locale-row]")).toHaveLength(7);
     expect(screen.getByRole("link", { name: "Accessibility" })).toBeTruthy();
-    expect(screen.getByText(/These two choices are not available yet/)).toBeTruthy();
+    expect(localeRow("distanceUnit")).toBe("Miles (mi)");
   });
 
   it("offers the organization's value first and saves the user's own formats", async () => {
@@ -66,6 +66,10 @@ describe("SettingsPersonalScreen", () => {
     await userEvent.selectOptions(date, "yyyy-MM-dd");
     await userEvent.selectOptions(screen.getByLabelText("Time Format"), "24 Hours");
     await userEvent.selectOptions(screen.getByLabelText("Number Format"), "123,456.789");
+    await userEvent.selectOptions(
+      screen.getByLabelText("Preferred Unit for Distance"),
+      "Kilometers (km)",
+    );
     await userEvent.selectOptions(screen.getByLabelText("Time Zone"), "America/New_York");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
@@ -75,6 +79,7 @@ describe("SettingsPersonalScreen", () => {
         dateFormat: "yyyy-MM-dd",
         timeFormat: 24,
         numberFormat: "comma-dot",
+        distanceUnit: "km",
       }),
     );
   });
@@ -124,6 +129,30 @@ describe("SettingsPersonalScreen", () => {
     cleanup();
     show({ roleHref: "/roles", organizationHref: "/company" });
     expect(screen.getByRole("link", { name: "Example" }).getAttribute("href")).toBe("/company");
+  });
+
+  it("saves the order and the sorting of names at once", async () => {
+    const saveNames = vi.fn(async () => ({ status: "success" as const }));
+    show({ actions: { ...personalSettingsProps().actions, saveNames } }, "tr");
+    const order = screen.getByLabelText<HTMLSelectElement>("Ad Biçimi");
+    expect([...order.options].map((option) => option.textContent)).toEqual([
+      "Hitap, Adı, Soyadı",
+      "Hitap, Soyadı, Adı",
+      "Adı, Hitap, Soyadı",
+      "Adı, Soyadı, Hitap",
+      "Soyadı, Hitap, Adı",
+      "Soyadı, Adı, Hitap",
+    ]);
+    await userEvent.selectOptions(order, "Soyadı, Adı, Hitap");
+    expect(saveNames).toHaveBeenLastCalledWith({
+      nameOrder: "last-first-salutation",
+      nameSort: null,
+    });
+    await userEvent.selectOptions(screen.getByLabelText("Sıralama düzeni tercihi"), "Soyadı, Adı");
+    expect(saveNames).toHaveBeenLastCalledWith({
+      nameOrder: "last-first-salutation",
+      nameSort: "last-first",
+    });
   });
 
   it("speaks Turkish", async () => {

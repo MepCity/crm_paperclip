@@ -19,7 +19,7 @@ export default async function SupportAccessPage({
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
-      <SupportAccessScreen orgSlug={orgSlug} />
+      <SupportAccessScreen />
     </>
   );
 }

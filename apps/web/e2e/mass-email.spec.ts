@@ -13,8 +13,8 @@ test("an unsubscribe link is made, and a mass e-mail counts its recipients befor
 
   await page.goto(`/crm/${slug}/settings/unsubscribe-link`);
   const links = page.getByRole("table");
-  await expect(links.getByRole("row", { name: /Default.*System/ })).toBeVisible();
-  await page.getByRole("button", { name: "Create Link" }).click();
+  await expect(links.getByRole("row", { name: /Default.*Standard page.*-/ })).toBeVisible();
+  await page.getByRole("button", { name: "Create Unsubscribe Link" }).click();
   const link = page.getByRole("dialog", { name: "Create Unsubscribe Link" });
   await link.getByRole("textbox", { name: "Link Name" }).fill("Newsletter");
   await link.getByText("Go to another address").click();

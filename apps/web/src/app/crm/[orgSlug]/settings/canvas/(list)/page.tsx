@@ -18,9 +18,9 @@ export default async function CanvasPage({
   searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; rules?: string }>;
 }) {
-  const [{ orgSlug }, { tab }] = await Promise.all([params, searchParams]);
+  const [{ orgSlug }, { tab, rules: rulesOpen }] = await Promise.all([params, searchParams]);
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
   const [designs, rules, layouts, profiles, people, t] = await Promise.all([
     ofOpenModules(ctx, getCanvas().list(ctx)),
@@ -64,6 +64,7 @@ export default async function CanvasPage({
         profiles={profiles.map(({ id, name }) => ({ id, name }))}
         people={people}
         tab={homeTab(tab)}
+        showRules={rulesOpen === "1" || tab === "rules"}
       />
     </>
   );

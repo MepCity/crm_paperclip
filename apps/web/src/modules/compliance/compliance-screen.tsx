@@ -24,7 +24,7 @@ import { PreferencesTab } from "./preferences-tab";
 import { Problem } from "./problem";
 import type { Overview } from "./types";
 
-const TABS = ["overview", "fields", "form", "preferences"] as const;
+const TABS = ["overview", "preferences", "form"] as const;
 type TabId = (typeof TABS)[number];
 const CARDS = ["collection", "processing", "request"] as const;
 
@@ -99,6 +99,7 @@ function PersonalArea({ orgSlug, initial, modules, overview, users }: PersonalPr
   if (!stored.enabled)
     return (
       <>
+        <h3 className="text-lg font-semibold">{t("compliance.start")}</h3>
         <p className="max-w-3xl text-md text-text">{t("compliance.intro")}</p>
         <ul className="grid gap-4 lg:grid-cols-3">
           {CARDS.map((card) => (
@@ -138,14 +139,13 @@ function PersonalArea({ orgSlug, initial, modules, overview, users }: PersonalPr
         <TabPanel id="overview" className="space-y-6">
           <OverviewTab key={overviewKey} orgSlug={orgSlug} initial={overview} users={users} />
         </TabPanel>
-        <TabPanel id="fields" className="space-y-6">
+        <TabPanel id="preferences" className="space-y-6">
+          <h3 className="text-lg font-semibold">{t("compliance.tabs.fields")}</h3>
           <FieldsTab modules={modules} draft={draft} onChange={change} />
+          <PreferencesTab draft={draft} onChange={change} onTurnOff={() => setClosing(true)} />
         </TabPanel>
         <TabPanel id="form" className="space-y-6">
           <FormTab draft={draft} onChange={change} />
-        </TabPanel>
-        <TabPanel id="preferences" className="space-y-6">
-          <PreferencesTab draft={draft} onChange={change} onTurnOff={() => setClosing(true)} />
         </TabPanel>
       </Tabs>
       {tab !== "overview" && (

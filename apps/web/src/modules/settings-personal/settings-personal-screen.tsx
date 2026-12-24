@@ -2,7 +2,7 @@
 
 import type { MailSignature } from "@crm/core";
 import { type FormatOptions, formatDate, formatDateTime, formatNumber } from "@crm/core/format";
-import { ChevronDown, ChevronUp, Pencil, User } from "lucide-react";
+import { ChevronDown, ChevronUp, Mail, Pencil, Phone, User } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { leaveOpenForms } from "@/components/records/form/use-unsaved-changes";
@@ -11,7 +11,9 @@ import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
 import { SignaturesEditor } from "@/modules/email-settings/signatures-editor";
+import { teamspaceName } from "@/modules/teamspaces/switcher";
 import { LANGUAGE_NAMES, LocaleEditor } from "./locale-editor";
+import { NamePreferences } from "./name-preferences";
 import { PersonalTabs } from "./personal-tabs";
 import type { PersonalSettings, PersonalSettingsActions, PersonalSettingsUser } from "./port";
 import { ProfileEditor } from "./profile-editor";
@@ -57,22 +59,28 @@ function Rows({ rows }: { rows: Row[] }) {
 export function SettingsPersonalScreen({
   user,
   settings,
+  teamspaces,
   signatures,
   organizationFormat,
   actions,
   roleHref,
   organizationHref,
+  groupsHref,
   preferredTeam,
 }: {
   user: PersonalSettingsUser;
   settings: PersonalSettings;
-  signatures: readonly MailSignature[];
+  /** The teamspaces the person sees. */
+  teamspaces: readonly { id: string; name: string }[];
+  /** Given only to those who may not open the e-mail settings, where signatures are kept. */
+  signatures?: readonly MailSignature[] | undefined;
   /** The organization's own formats, shown as the default of each choice. */
   organizationFormat: FormatOptions;
   actions: PersonalSettingsActions;
   /** Given when the viewer may open the page behind the name. */
   roleHref?: string;
   organizationHref?: string;
+  groupsHref?: string;
   /** The preferred deal team, while the organization uses them and the person may. */
   preferredTeam?: ReactNode;
 }) {
@@ -125,7 +133,7 @@ export function SettingsPersonalScreen({
     {
       key: "distanceUnit",
       label: t("settings.distanceUnit"),
-      value: t("settings.personal.distanceUnavailable"),
+      value: t(`settings.personal.distance.${settings.format.distanceUnit === "km" ? "km" : "mi"}`),
     },
     {
       key: "numberFormat",
@@ -133,6 +141,8 @@ export function SettingsPersonalScreen({
       value: formatNumber(123456.789, format),
     },
   ];
+  const stamp = (name: string, time: string | null) =>
+    [name, formatDateTime(time, format)].filter(Boolean).join(" - ");
   const place = (label: string | undefined, href: string | undefined) =>
     href && label ? (
       <Link href={href} className="hover:text-primary hover:underline">
@@ -157,7 +167,7 @@ export function SettingsPersonalScreen({
             <span className="text-base font-semibold">{user.name}</span>
             {user.profile && (
               <span className="rounded-full border border-orange-300 bg-orange-50 px-2 py-0.5 text-xs text-orange-700">
-                {copy(user.profile)}
+                {user.owner ? t("settings.personal.superAdministrator") : copy(user.profile)}
               </span>
             )}
             <button
@@ -175,10 +185,21 @@ export function SettingsPersonalScreen({
           </div>
           <div className="text-sm text-muted-foreground">
             {place(user.role, roleHref)}
-            {user.role && user.organization ? " · " : null}
+            {user.role && user.organization ? " / " : null}
             {place(user.organization, organizationHref)}
           </div>
-          <div className="text-sm text-muted-foreground">{user.email}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-6 text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-2">
+              <Mail className="size-4" aria-hidden="true" />
+              {user.email}
+            </span>
+            {profile.phone && (
+              <span className="inline-flex items-center gap-2">
+                <Phone className="size-4" aria-hidden="true" />
+                {profile.phone}
+              </span>
+            )}
+          </div>
         </div>
       </div>
       <div className="px-6 pb-2">
@@ -217,20 +238,38 @@ export function SettingsPersonalScreen({
           <Section title={copy("Audit Information")}>
             <Rows
               rows={[
-                { label: t("settings.labels.invitedBy"), value: audit.invitedBy ?? "" },
+                {
+                  label: t("settings.personal.audit.addedBy"),
+                  value: stamp(audit.invitedBy ?? user.name, audit.addedAt),
+                },
+                {
+                  label: t("settings.personal.audit.modifiedBy"),
+                  value: stamp(user.name, audit.updatedAt),
+                },
+                {
+                  label: t("settings.labels.invitedBy"),
+                  value: audit.invitedBy ? stamp(audit.invitedBy, audit.addedAt) : "-",
+                },
                 {
                   label: t("settings.labels.confirmedTime"),
                   value: formatDateTime(audit.joinedAt, format),
                 },
                 {
-                  label: t("settings.labels.lastModified"),
-                  value: formatDateTime(audit.updatedAt, format),
+                  label: t("settings.personal.audit.statusUpdatedBy"),
+                  value: stamp(user.name, audit.joinedAt),
                 },
               ]}
             />
           </Section>
           <Section title={copy("Teamspace Information")}>
-            <p className="text-sm">{copy("Default Teamspace")}</p>
+            <Rows
+              rows={[
+                {
+                  label: t("settings.personal.teamspaceOf"),
+                  value: teamspaces.map((space) => teamspaceName(space, t)).join(", "),
+                },
+              ]}
+            />
           </Section>
           <Section title={t("security.account.title")}>
             <Link href="/account/security" className="text-sm text-primary hover:underline">
@@ -267,38 +306,35 @@ export function SettingsPersonalScreen({
               </dl>
             )}
           </Section>
-          <Section title={t("settings.signatures.title")}>
-            <SignaturesEditor signatures={signatures} actions={actions.signatures} />
-          </Section>
+          {signatures && (
+            <Section title={t("settings.signatures.title")}>
+              <SignaturesEditor signatures={signatures} actions={actions.signatures} />
+            </Section>
+          )}
           {preferredTeam && (
             <Section title={t("dealTeams.personal.title")}>{preferredTeam}</Section>
           )}
-          <Section title={copy("Groups")}>
-            <p className="text-sm text-muted-foreground">
-              {settings.groups.length ? settings.groups.join(", ") : copy("No groups")}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("settings.personal.groupsHelp")}
-            </p>
+          <Section
+            title={copy("Groups")}
+            action={
+              groupsHref && (
+                <Link href={groupsHref} aria-label={t("settings.personal.editGroups")}>
+                  <Pencil className="h-4 w-4" />
+                </Link>
+              )
+            }
+          >
+            <Rows
+              rows={[
+                {
+                  label: t("settings.personal.memberOf"),
+                  value: settings.groups.join(", ") || "-",
+                },
+              ]}
+            />
           </Section>
           <Section title={copy("Display Name Format & Preferences")}>
-            <p className="mb-3 text-sm text-muted-foreground">
-              {t("settings.personal.nameFormatUnavailable")}
-            </p>
-            <div className="grid grid-cols-[200px_1fr] gap-x-6 gap-y-2 text-sm">
-              <label htmlFor="name-format" className="text-right text-muted-foreground">
-                {copy("Name Format")}
-              </label>
-              <select id="name-format" disabled defaultValue="first">
-                <option value="first">{copy("Salutation First Name Last Name")}</option>
-              </select>
-              <label htmlFor="sort-order" className="text-right text-muted-foreground">
-                {copy("Sort order")}
-              </label>
-              <select id="sort-order" disabled defaultValue="first">
-                <option value="first">{copy("First Name")}</option>
-              </select>
-            </div>
+            <NamePreferences names={settings.names} onSave={actions.saveNames} />
           </Section>
         </>
       )}

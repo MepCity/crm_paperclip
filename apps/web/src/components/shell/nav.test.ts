@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Icons } from "@/components/ui/icon";
+import { english } from "@/i18n/catalogs";
 import { getModuleScreens } from "@/modules/registry";
+import { setupCategories } from "@/modules/setup/setup-data";
 import {
   appNav,
   createRecordsNav,
@@ -263,204 +265,75 @@ describe("the workspaces of the installed apps", () => {
 });
 
 describe("settingsNav", () => {
-  it("defines settings links in group order", () => {
-    expect(settingsNav.map((link) => link.id)).toEqual([
+  const link = (id: string) => {
+    const found = settingsNav.find((entry) => entry.id === id);
+    if (!found) throw new Error(`No settings entry ${id}`);
+    return found;
+  };
+
+  it("holds every built page of the settings home, in its order and under its names", () => {
+    const built = setupCategories.flatMap(({ id: group, items }) =>
+      items.filter(({ href, disabled }) => href && !disabled).map(({ id }) => ({ group, id })),
+    );
+    expect(settingsNav.map(({ id, group }) => ({ group, id }))).toEqual(built);
+    for (const { id, label } of settingsNav)
+      expect(label).toBe(english.setup.items[id as keyof typeof english.setup.items]);
+  });
+
+  it("has the groups and the general entries of the reference", () => {
+    expect(setupCategories.map(({ id }) => id)).toEqual([
       "general",
-      "users",
+      "security-control",
+      "channels",
+      "customization",
+      "automation",
+      "process-management",
+      "experience-center",
+      "data-administration",
+      "marketplace",
+      "developer-hub",
+      "smart-ai",
+      "cpq",
+      "prm",
+    ]);
+    expect(setupCategories[0]?.items.map(({ id }) => id)).toEqual([
       "personal-settings",
+      "users",
       "company-details",
-      "currencies",
-      "taxes",
       "calendar-booking",
-      "motivator-settings",
-      "compliance-settings",
-      "email",
-      "webforms",
-      "portals",
-      "partner-programs",
-      "import-history",
-      "export-history",
-      "data-backup",
-      "remove-sample-data",
-      "storage",
-      "admin-tools",
-      "sandbox",
-      "copy-customization",
-      "modules-and-fields",
-      "translations",
-      "pipelines",
-      "workflow-rules",
-      "schedules",
-      "assignment-rules",
-      "scoring-rules",
-      "cadences",
-      "approval-processes",
-      "review-processes",
-      "signals",
-      "commandcenter",
-      "google-extensions",
-      "functions",
-      "variables",
-      "data-model",
-      "ui-builder",
-      "queries",
-      "connections",
-      "api",
+      "motivator",
+      "agents",
     ]);
-    const [general, members] = settingsNav;
-    const calendarBooking = settingsNav.find((link) => link.id === "calendar-booking");
-
-    expect(general).toEqual({
-      id: "general",
-      label: "General",
-      icon: Icons.settings,
-      href: expect.any(Function),
-      match: "exact",
-      group: "General",
-    });
-    expect(members).toEqual({
-      id: "users",
-      label: "Users",
-      icon: Icons.users,
-      href: expect.any(Function),
-      alsoActive: expect.any(Function),
-      match: "prefix",
-      group: "General",
-    });
-    expect(calendarBooking).toEqual({
-      id: "calendar-booking",
-      label: "Calendar Booking",
-      icon: Icons.calendar,
-      href: expect.any(Function),
-      match: "exact",
-      group: "General",
-    });
-
-    expect(general?.href("acme")).toBe("/crm/acme/settings");
-    expect(members?.href("acme")).toBe("/crm/acme/settings/users");
-    expect(calendarBooking?.href("acme")).toBe("/crm/acme/settings/calendar-booking");
   });
 
-  it("groups calendar booking under General and matches only its own settings page", () => {
-    const generalLinks = settingsNav.filter((link) => link.group === "General");
-    expect(generalLinks.map((link) => link.label)).toEqual([
-      "General",
-      "Users",
-      "Personal Settings",
-      "Company Details",
-      "Currencies",
-      "Taxes",
-      "Calendar Booking",
-      "Motivator",
-    ]);
-
-    const bookingLink = settingsNav.find((link) => link.id === "calendar-booking");
-    expect(bookingLink).toBeDefined();
-    if (!bookingLink) return;
-
-    const path = "/crm/acme/settings/calendar-booking";
-    expect(bookingLink.href("acme")).toBe(path);
-    expect(bookingLink.match).toBe("exact");
-    expect(isNavLinkActive(bookingLink, "acme", path)).toBe(true);
-    expect(isNavLinkActive(bookingLink, "acme", "/crm/acme/settings")).toBe(false);
-    expect(isNavLinkActive(bookingLink, "acme", `${path}/subpage`)).toBe(false);
-  });
-
-  it("resolves company, currency and personal settings without matching sibling routes", () => {
-    for (const id of ["company-details", "currencies", "personal-settings"]) {
-      const link = settingsNav.find((entry) => entry.id === id);
-      expect(link).toBeDefined();
-      if (!link) continue;
-      const path = `/crm/example/settings/${id}`;
-      expect(link.href("example")).toBe(path);
-      expect(isNavLinkActive(link, "example", path)).toBe(true);
-      expect(isNavLinkActive(link, "example", "/crm/example/settings")).toBe(false);
+  it("marks an entry on its own page, its tabs and the pages below, not on others", () => {
+    for (const [id, pages] of [
+      ["personal-settings", ["personal-settings", "accessibility"]],
+      ["users", ["users", "groups", "activate-users"]],
+      ["company-details", ["company-details", "currencies", "holidays", "fiscal-year/edit"]],
+      ["roles-sharing", ["roles", "data-sharing"]],
+      ["email", ["email-configuration/email-sharing", "bcc-dropbox"]],
+      ["modules-and-fields", ["modules", "web-tabs", "global-sets", "field-masking"]],
+      ["templates", ["templates"]],
+      ["webforms", ["webforms", "webforms/new"]],
+      ["sandbox", ["sandbox", "sandbox/1"]],
+    ] as const) {
+      for (const page of pages) {
+        const path = `/crm/acme/settings/${page}`;
+        expect(settingsNav.filter((entry) => isNavLinkActive(entry, "acme", path))).toEqual([
+          link(id),
+        ]);
+      }
+      expect(isNavLinkActive(link(id), "acme", "/crm/acme/settings")).toBe(false);
     }
+    expect(isNavLinkActive(link("calendar-booking"), "acme", "/crm/acme/settings/calendar")).toBe(
+      false,
+    );
   });
 
-  it("exposes Email under Channels and keeps it active on configuration subtabs", () => {
-    const email = settingsNav.find((link) => link.id === "email");
-    expect(email?.group).toBe("Channels");
-    expect(email?.href("demo")).toBe("/crm/demo/settings/email-configuration");
-    if (!email) return;
-    expect(
-      isNavLinkActive(email, "demo", "/crm/demo/settings/email-configuration/email-sharing"),
-    ).toBe(true);
-    expect(isNavLinkActive(email, "demo", "/crm/demo/settings/users")).toBe(false);
-  });
-
-  it("exposes Webforms under Channels and matches its settings page", () => {
-    const webforms = settingsNav.find((link) => link.id === "webforms");
-    expect(webforms?.group).toBe("Channels");
-    expect(webforms?.href("demo")).toBe("/crm/demo/settings/webforms");
-    if (!webforms) return;
-    expect(isNavLinkActive(webforms, "demo", "/crm/demo/settings/webforms")).toBe(true);
-    expect(isNavLinkActive(webforms, "demo", "/crm/demo/settings/webforms/new")).toBe(true);
-    expect(isNavLinkActive(webforms, "demo", "/crm/demo/settings/users")).toBe(false);
-  });
-
-  it("exposes Portals under Channels and matches its settings page", () => {
-    const portals = settingsNav.find((link) => link.id === "portals");
-    expect(portals?.group).toBe("Channels");
-    expect(portals?.href("demo")).toBe("/crm/demo/settings/portals");
-    if (!portals) return;
-    expect(isNavLinkActive(portals, "demo", "/crm/demo/settings/portals")).toBe(true);
-    expect(isNavLinkActive(portals, "demo", "/crm/demo/settings/portals/users")).toBe(true);
-    expect(isNavLinkActive(portals, "demo", "/crm/demo/settings/users")).toBe(false);
-  });
-
-  it("exposes Google under Marketplace and matches its settings page", () => {
-    const google = settingsNav.find((link) => link.id === "google-extensions");
-    expect(google?.group).toBe("Marketplace");
-    expect(google?.href("demo")).toBe("/crm/demo/settings/extensions/google");
-    if (!google) return;
-    expect(isNavLinkActive(google, "demo", "/crm/demo/settings/extensions/google")).toBe(true);
-    expect(isNavLinkActive(google, "demo", "/crm/demo/settings/users")).toBe(false);
-  });
-
-  it("groups transfer history links and matches only their own settings page", () => {
-    const historyLinks = settingsNav.filter((link) => link.group === "Data Administration");
-    expect(historyLinks.map((link) => link.label)).toEqual([
-      "Import History",
-      "Export History",
-      "Data Backup",
-      "Remove Sample Data",
-      "Storage",
-      "Admin Tools",
-      "Sandbox",
-      "Copy Customization",
-    ]);
-
-    const pages = [
-      "import-history",
-      "export-history",
-      "data-backup",
-      "remove-sample-data",
-      "storage",
-      "admintools",
-      "sandbox",
-      "copy-customization-new",
-    ];
-    for (const [index, link] of historyLinks.entries()) {
-      const page = pages[index];
-      const path = `/crm/acme/settings/${page}`;
-      // The change set of a sandbox is a page below the list.
-      const hasPagesBelow = page === "sandbox";
-      expect(link.href("acme")).toBe(path);
-      expect(link.match).toBe(hasPagesBelow ? "prefix" : "exact");
-      expect(isNavLinkActive(link, "acme", path)).toBe(true);
-      expect(isNavLinkActive(link, "acme", "/crm/acme/settings")).toBe(false);
-      expect(isNavLinkActive(link, "acme", `${path}/other`)).toBe(hasPagesBelow);
-    }
-  });
-
-  it("edge case: generates correct paths for empty and non-standard organization slugs without accent tokens", () => {
-    const [general, members] = settingsNav;
-    expect(general?.href("")).toBe("/crm//settings");
-    expect(members?.href("acme-team_42")).toBe("/crm/acme-team_42/settings/users");
-    expect(general?.iconAccentToken).toBeUndefined();
-    expect(members?.iconAccentToken).toBeUndefined();
-    expect(general?.activePrefix).toBeUndefined();
+  it("builds addresses for any organization", () => {
+    expect(link("users").href("acme-team_42")).toBe("/crm/acme-team_42/settings/users");
+    expect(link("google-extensions").href("demo")).toBe("/crm/demo/settings/extensions/google");
   });
 });
 

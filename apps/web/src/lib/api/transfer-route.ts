@@ -1,4 +1,10 @@
-import { createTransferService, listMembers, type TransferService, userNameMap } from "@crm/core";
+import {
+  createTransferService,
+  listMembers,
+  storedNames,
+  type TransferService,
+  userNameMap,
+} from "@crm/core";
 import { can, configures, getAccessSnapshot, isClosedTeamModule } from "@crm/core/access";
 import { thresholdCalendar } from "@crm/core/automation";
 import { erasedAddresses } from "@crm/core/compliance";
@@ -23,7 +29,7 @@ export function getTransferService(): TransferService {
   globalForTransfer.__crmTransferService ??= createTransferService({
     store: createPostgresTransferStore(),
     files: exportFiles,
-    userNames: userNameMap,
+    userNames: (ctx) => userNameMap(storedNames(ctx)),
     records: (ctx, way) =>
       getRecordService(ctx, {
         background: true,
@@ -38,7 +44,7 @@ export function getTransferService(): TransferService {
     assignmentRules: (ctx, module) => getAutomationRules().activeAssignments(ctx, module),
     // Profile gate of ADR 0017 §7 (import/export module lists + module actions).
     authorize: async (ctx, module, action) => {
-      const members = await listMembers(ctx);
+      const members = await listMembers(storedNames(ctx));
       if (!members.some((member) => member.userId === ctx.userId)) throw new ForbiddenError();
       const snapshot = await getAccessSnapshot(ctx);
       if (snapshot.profileKind === "administrator") return;
@@ -84,7 +90,10 @@ export function getTransferService(): TransferService {
     timeZone: (ctx) => ctx.timeZone ?? DEFAULT_TIME_ZONE,
     numberFormat: (ctx) => loadUserFormat(ctx),
     listActors: async (ctx) =>
-      (await listMembers(ctx)).map((member) => ({ id: member.userId, name: member.name })),
+      (await listMembers(storedNames(ctx))).map((member) => ({
+        id: member.userId,
+        name: member.name,
+      })),
   });
   return globalForTransfer.__crmTransferService;
 }

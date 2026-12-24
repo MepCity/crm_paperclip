@@ -125,7 +125,7 @@ export function TeamspaceList({
                 </div>
                 <dl className="flex gap-8 text-sm">
                   <div>
-                    <dt className="text-text-muted">{t("teamspaces.access")}</dt>
+                    <dt className="sr-only">{t("teamspaces.access")}</dt>
                     <dd>
                       {space.everyone ? (
                         t("teamspaces.everyone")

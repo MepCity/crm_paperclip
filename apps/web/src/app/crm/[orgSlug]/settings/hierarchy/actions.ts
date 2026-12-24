@@ -5,7 +5,6 @@ import {
   type HierarchySettings,
   previewHierarchy,
   saveHierarchy,
-  setMemberAccess,
 } from "@crm/core/access";
 import { revalidatePath } from "next/cache";
 import { getUiTranslations } from "@/i18n/request";
@@ -47,24 +46,5 @@ export async function saveHierarchyAction(
     return actionErrorState(error);
   }
   revalidatePath(`/crm/${orgSlug}`, "layout");
-  return { status: "success" };
-}
-
-export async function saveManagerAction(
-  orgSlug: string,
-  userId: string,
-  reportsTo: string | null,
-): Promise<ActionState> {
-  const org = await requireOrgContext(orgSlug);
-  try {
-    await requireActionPermission(org, { admin: "userManagement" });
-    const { name, email } = await setMemberAccess(org, { userId, reportsTo });
-    await noteSettings(org, {
-      ...{ area: "users", action: "updated", targetId: userId, targetName: name || email },
-    });
-  } catch (error) {
-    return actionErrorState(error);
-  }
-  revalidatePath(`/crm/${orgSlug}/settings`, "layout");
   return { status: "success" };
 }

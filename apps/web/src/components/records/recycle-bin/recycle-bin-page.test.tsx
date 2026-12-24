@@ -86,9 +86,8 @@ test("paging delegates page/perPage and clears page selection", async () => {
   await user.click(screen.getByRole("button", { name: "Next" }));
   await screen.findByText("Example 30");
   expect(actions.list).toHaveBeenLastCalledWith(initialBinSearch, 2, 30);
-  expect(screen.getByText("Displaying 31 to 31 of 31")).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Restore" }));
-  expect(screen.getByText("Select at least one record.")).toBeTruthy();
+  expect(screen.getByText("31 - 31")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
   expect(actions.mutate).not.toHaveBeenCalled();
 });
 
@@ -231,7 +230,7 @@ test("deleting the last row of a later page reloads a valid page", async () => {
   await user.click(screen.getByRole("button", { name: "Delete" }));
   await user.click(screen.getByRole("button", { name: "Delete permanently" }));
   await waitFor(() => expect(actions.list).toHaveBeenLastCalledWith(initialBinSearch, 1, 30));
-  expect(screen.getByText("Displaying 0 to 0 of 0")).toBeTruthy();
+  expect(screen.getByText("0 - 0")).toBeTruthy();
 });
 
 test("search validation errors remain visible with the submitted date and time", async () => {

@@ -27,6 +27,7 @@ import {
   createFixtureTagService,
 } from "@crm/core/records/fixture";
 import type { RecordLockingService } from "@crm/core/records/locking";
+import { namedRecords } from "@crm/core/records/named";
 import type { RecordSharingService } from "@crm/core/records/record-shares";
 import {
   combineWriteObservers,
@@ -140,9 +141,12 @@ export function getRecordService(
   });
 }
 
-/** The records a page shows: with the masks that its reader can lift there (ADR 0053). */
+/**
+ * The records a page shows: with the names as its reader wants them, and with the masks that they
+ * can lift there (ADR 0053).
+ */
 export const getPageRecords = (ctx: OrgContext): ReturnType<typeof getRecordService> =>
-  coveredRecords(getRecordService(ctx), () => channelAccess(ctx));
+  coveredRecords(namedRecords(getRecordService(ctx)), () => channelAccess(ctx));
 
 /**
  * Ends what teams of deals, territories, projects and shared records gave to somebody who was

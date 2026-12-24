@@ -4,6 +4,7 @@ import { CLIENT_CODE_LIMITS, ClientScripts, StaticResources, Widgets } from "@cr
 import { CommandWindow } from "@crm/core/command-window";
 import { errorText, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import { recordGate } from "@crm/core/functions";
+import { requestTrusted } from "@crm/core/security";
 import { z } from "zod";
 import { describeError } from "./functions";
 import { getRecordService } from "./records";
@@ -77,6 +78,8 @@ export async function answerCall(ctx: OrgContext, raw: unknown): Promise<unknown
   const gate = recordGate({
     person: async () => ctx,
     records: getRecordService,
+    // A widget has its own list of addresses; a script goes out through here, to trusted ones.
+    ...(source.kind === "script" ? { tools: { invokeUrl: requestTrusted } } : {}),
     describeError,
   });
   return JSON.parse(await throughChannel("external", () => gate.call(JSON.stringify(request))));

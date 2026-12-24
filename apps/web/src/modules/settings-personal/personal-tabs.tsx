@@ -26,7 +26,7 @@ export function PersonalTabs({ current }: { current: (typeof PAGES)[number] }) {
               : "py-3 text-sm text-text-muted hover:text-primary"
           }
         >
-          {t(`shell.${page}`)}
+          {t(`setup.pages.${page}`)}
         </Link>
       ))}
     </nav>

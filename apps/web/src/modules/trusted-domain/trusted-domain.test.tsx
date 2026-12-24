@@ -35,7 +35,6 @@ test("saves a new domain, and keeps the dialog open while something is wrong", a
     .mockResolvedValueOnce({ status: "success" });
   render(<TrustedDomainScreen orgSlug="acme" domains={[]} />);
   expect(screen.getByText("No trusted domains yet.")).toBeTruthy();
-  expect(screen.getByText(/has no effect yet/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "New Trusted Domain" }));
   const dialog = screen.getByRole("dialog", { name: "New Trusted Domain" });
   const save = within(dialog).getByRole("button", { name: "Save" });
@@ -71,11 +70,8 @@ test("deletes after asking, in Turkish", async () => {
   expect(actions.deleteTrustedDomainAction).toHaveBeenCalledWith("acme", "d1");
 });
 
-test("support access says that it is off and offers nothing to press", () => {
-  render(<SupportAccessScreen orgSlug="acme" />);
-  expect(screen.getByText("Off. Nobody from outside has access.")).toBeTruthy();
+test("support access offers nothing to press", () => {
+  render(<SupportAccessScreen />);
+  expect(screen.getByLabelText("Select duration").closest("fieldset")?.disabled).toBe(true);
   expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
-  expect(screen.getByRole("link", { name: "Audit log" }).getAttribute("href")).toBe(
-    "/crm/acme/settings/audit-log",
-  );
 });

@@ -2,7 +2,7 @@
   "title": "Uyumluluk Ayarları",
   "intro": "KVKK ve GDPR gibi kişisel verilerin korunması kurallarına uymanıza yardımcı olan araçlar. Etkinleştirdiğinizde kişi kayıtlarında bir Veri Gizliliği bölümü görünür.",
   "notAdvice": "Bu araçlar tek başına uyumluluk sağlamaz. Hangi verileri hangi sebeple işleyebileceğinize hukuk danışmanınızla karar verin.",
-  "enable": "Uyumluluğu Etkinleştir",
+  "enable": "GDPR Uyumluluğunu Etkinleştir",
   "saved": "Ayarlar kaydedildi.",
   "undo": "Değişiklikleri Geri Al",
   "cards": {
@@ -21,13 +21,13 @@
   },
   "areas": {
     "label": "Uyumluluk alanları",
-    "personal": "Kişisel Veriler",
-    "health": "Sağlık Verileri"
+    "personal": "GDPR Uyumluluğu",
+    "health": "HIPAA Uyumluluğu"
   },
   "tabs": {
     "overview": "Genel Bakış",
     "fields": "Kişisel Alanlar",
-    "form": "Onay Formu",
+    "form": "İzin Formu",
     "preferences": "Tercihler"
   },
   "off": {
@@ -330,5 +330,6 @@
     "yes": "Evet",
     "no": "Hayır",
     "firstOf": "{total} kaydın ilk {shown} tanesi gösteriliyor."
-  }
+  },
+  "start": "GDPR Uyumluluğu ayarlarını etkinleştir"
 }

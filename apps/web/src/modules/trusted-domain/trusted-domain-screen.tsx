@@ -64,7 +64,6 @@ export function TrustedDomainScreen({
         </Button>
       </div>
       <p className="text-md text-text-muted">{t("security.domains.intro")}</p>
-      <Alert variant="info">{t("security.domains.today")}</Alert>
       <Table>
         <TableHeader>
           <TableRow>

@@ -6,7 +6,7 @@
   "disable": "Turn Off Motivator",
   "offTitle": "Turn off Motivator?",
   "offText": "It leaves the menu and targets are not counted. Measures, targets, games and earned badges are kept.",
-  "openPage": "Open the Motivator Page",
+  "openPage": "Access Motivator",
   "manage": "Motivator Settings",
   "hidden": "Hidden",
   "hiddenHelp": "You may not see the records or fields behind this number.",
@@ -245,5 +245,28 @@
     "play": "Continue",
     "full": "Full Screen",
     "leave": "Leave"
+  },
+  "enabled": "Motivator Enabled",
+  "cards": {
+    "kpi": {
+      "title": "KPI",
+      "text": "Key performance indicators that collect points from records."
+    },
+    "target": {
+      "title": "Target",
+      "text": "Targets for people, roles, teams and the company."
+    },
+    "game": {
+      "title": "Game",
+      "text": "Players or teams compete over a period of time."
+    },
+    "channel": {
+      "title": "TV Channel",
+      "text": "Results shown one after another on a screen in the office."
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "text": "Scores, targets and badges together on one page."
+    }
   }
 }

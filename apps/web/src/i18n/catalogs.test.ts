@@ -66,6 +66,7 @@ describe("interface language and catalogs", () => {
         "Motivator",
         "Kiosk Studio",
         "Canvas",
+        "Web",
         "Teamspace",
         "Plan",
       ],

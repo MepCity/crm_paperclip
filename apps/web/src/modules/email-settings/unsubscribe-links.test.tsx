@@ -58,8 +58,8 @@ function show(language: "en" | "tr" = "en", refuse?: () => Error | undefined) {
 it("lists the ready link, which can be used but not changed", async () => {
   const { user } = show("tr");
   const row = await screen.findByRole("row", { name: /Varsayılan/ });
-  within(row).getByText("Standart sayfa");
-  within(row).getByText("İleti göster");
+  within(row).getByText("Standart Sayfa");
+  within(row).getByText("İletiyi görüntüle");
   expect(within(row).getAllByRole("button")).toHaveLength(1);
   await user.click(within(row).getByRole("button", { name: "Varsayılan kodu" }));
   screen.getByText(`<a href="${unsubscribeToken(null)}">Abonelikten çık</a>`);
@@ -68,7 +68,7 @@ it("lists the ready link, which can be used but not changed", async () => {
 it("asks for a name and for the addresses that are needed", async () => {
   const { calls, user } = show();
   await screen.findByRole("row", { name: /Default/ });
-  await user.click(screen.getByRole("button", { name: "Create Link" }));
+  await user.click(screen.getByRole("button", { name: "Create Unsubscribe Link" }));
   await user.click(screen.getByRole("radio", { name: "Your own page" }));
   await user.click(screen.getByRole("radio", { name: "Go to another address" }));
   await user.click(screen.getByRole("button", { name: "Save and Get Code" }));
@@ -80,7 +80,7 @@ it("asks for a name and for the addresses that are needed", async () => {
 it("creates a link with a page of one's own and then gives the code for that page", async () => {
   const { calls, user } = show();
   await screen.findByRole("row", { name: /Default/ });
-  await user.click(screen.getByRole("button", { name: "Create Link" }));
+  await user.click(screen.getByRole("button", { name: "Create Unsubscribe Link" }));
   await user.type(screen.getByRole("textbox", { name: /Link Name/ }), "Newsletter");
   await user.click(screen.getByRole("radio", { name: "Your own page" }));
   await user.type(
@@ -108,7 +108,7 @@ it("shows what the server refuses at its field, and a conflict below the form", 
   let error: Error = new ValidationError({ name: ["There is already a link with this name."] });
   const { user } = show("en", () => error);
   await screen.findByRole("row", { name: /Default/ });
-  await user.click(screen.getByRole("button", { name: "Create Link" }));
+  await user.click(screen.getByRole("button", { name: "Create Unsubscribe Link" }));
   await user.type(screen.getByRole("textbox", { name: /Link Name/ }), "Newsletter");
   await user.click(screen.getByRole("button", { name: "Save" }));
   await screen.findByText("There is already a link with this name.");
@@ -120,7 +120,7 @@ it("shows what the server refuses at its field, and a conflict below the form", 
 it("previews unsaved text", async () => {
   const { calls, user } = show();
   await screen.findByRole("row", { name: /Default/ });
-  await user.click(screen.getByRole("button", { name: "Create Link" }));
+  await user.click(screen.getByRole("button", { name: "Create Unsubscribe Link" }));
   await user.type(screen.getByRole("textbox", { name: "Text of the page" }), "Bye");
   await user.click(screen.getByRole("button", { name: "Preview" }));
   expect((await screen.findByTitle("After unsubscribing")).getAttribute("sandbox")).toBe("");

@@ -90,6 +90,7 @@ it("finds and deletes unused items, and keeps what is in use", async () => {
   const found = await findUnused(ctx, "templates", never);
   expect(new Map(found.map(({ name, blocked }) => [name, blocked]))).toEqual(
     new Map([
+      ["Big Deal Alert", "in_use"],
       ["Free", null],
       ["Used", "in_use"],
     ]),
@@ -97,11 +98,13 @@ it("finds and deletes unused items, and keeps what is in use", async () => {
   const result = await deleteUnused(ctx, "templates", never, [free?.id, used?.id, "unknown"]);
   expect(result.deleted.map(({ name }) => name)).toEqual(["Free"]);
   expect(result.kept.map(({ name }) => name)).toEqual(["Used", null]);
-  expect((await templates.list()).map(({ name }) => name)).toEqual(["Used"]);
+  expect((await templates.list()).map(({ name }) => name)).toEqual(["Used", "Big Deal Alert"]);
 
   // What was used after the list was shown no longer meets the criteria.
   await templates.markUsed(used?.id ?? "");
-  expect(await findUnused(ctx, "templates", never)).toEqual([]);
+  expect((await findUnused(ctx, "templates", never)).map(({ name }) => name)).toEqual([
+    "Big Deal Alert",
+  ]);
 
   const rules = await findUnused(ctx, "workflows", [
     { field: "status", operator: "is", value: "inactive" },

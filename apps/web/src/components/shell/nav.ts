@@ -7,7 +7,7 @@ import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleListDefaultPath, moduleTabPath } from "@/lib/crm-paths";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { getModuleScreens } from "@/modules/registry";
-import { accessSettingsNav } from "@/modules/settings-access/nav";
+import { setupCategories } from "@/modules/setup/setup-data";
 import type { ModuleScreenDefinition } from "@/modules/types";
 
 /** Pinned-link icon accent tokens from the design system (`tokens.css`). */
@@ -50,23 +50,18 @@ export interface NavLink {
   alsoActive?: (orgSlug: string) => readonly string[];
   /** Pinned-link icon accent; label colour rules are unchanged. */
   iconAccentToken?: NavLinkIconAccentToken;
-  /** Settings navigation heading shown above the first link of each group. */
+  /** Category of the settings list; set on links to settings pages only. */
   group?: string;
   /** Module API name; the link is hidden when the profile cannot view the module. */
   module?: string;
   /** Feature area with a `view` flag; hidden when the profile cannot view it. */
-  feature?: "reports" | "analytics" | "documents" | "cadences" | "journeys" | "forecasts" | "abm";
-  /** Settings link shown only to viewers with `admin.userManagement`. */
-  requiresUserManagement?: boolean;
+  feature?: "reports" | "analytics" | "documents" | "forecasts" | "abm";
 }
 
 /** Settings links hidden without this administrator permission (ADR 0017 §8). */
 const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]>> = {
-  members: "userManagement",
   "company-details": "userManagement",
   "calendar-booking": "emailSettings",
-  currencies: "manageCurrencies",
-  taxes: "manageCurrencies",
   "modules-and-fields": "moduleCustomization",
   "data-model": "moduleCustomization",
   "guided-selling": "moduleCustomization",
@@ -92,7 +87,6 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "login-history": "userManagement",
   "audit-log": "userManagement",
   "compliance-settings": "manageCompliance",
-  "motivator-settings": "manageMotivator",
   motivator: "manageMotivator",
   "partner-programs": "managePartners",
   "partner-commissions": "managePartners",
@@ -117,7 +111,6 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "ui-builder",
   "queries",
   "connections",
-  "api",
   "apis-sdks",
   "client-script",
   "widgets",
@@ -154,15 +147,11 @@ export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions |
       ({ profile }) => profile === "requester",
     );
   if (!permissions) return true;
-  if (ADMINISTRATOR_PAGES.includes(link.id)) return permissions.profile.kind === "administrator";
+  if (link.group) return isSettingsPageAllowed(link.id, permissions);
   if (link.module && !moduleAllows(permissions, link.module, "view")) return false;
-  if (link.group && link.id === "translations") return isSettingsPageAllowed(link.id, permissions);
-  const adminKey = settingsAdminKey[link.id];
-  if (adminKey && link.group && !permissions.admin[adminKey]) return false;
   if (
     link.feature &&
     !permissions.features[link.feature]?.view &&
-    (link.feature !== "journeys" || !permissions.admin.manageJourneys) &&
     (link.feature !== "abm" || !permissions.admin.manageAbm)
   ) {
     return false;
@@ -421,369 +410,28 @@ export const workspaceAt = (orgSlug: string, pathname: string): Workspace =>
     appNav[app].links.some((link) => isNavLinkActive(link, orgSlug, pathname)),
   ) ?? "crm";
 
-export const settingsNav: readonly NavLink[] = [
-  {
-    id: "general",
-    label: english.shell.general,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings`,
-    match: "exact",
-    group: "General",
-  },
-  {
-    id: "users",
-    label: english.shell.users,
-    icon: Icons.users,
-    href: (slug) => `/crm/${slug}/settings/users`,
-    alsoActive: (slug) => [`/crm/${slug}/settings/groups`, `/crm/${slug}/settings/activate-users`],
-    match: "prefix",
-    group: "General",
-  },
-  {
-    id: "personal-settings",
-    label: english.shell["personal-settings"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/personal-settings`,
-    alsoActive: (slug) => [`/crm/${slug}/settings/accessibility`],
-    match: "exact",
-    group: "General",
-  },
-  {
-    id: "company-details",
-    label: english.shell["company-details"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/company-details`,
-    alsoActive: (slug) => [
-      `/crm/${slug}/settings/fiscal-year`,
-      `/crm/${slug}/settings/business-hours`,
-      `/crm/${slug}/settings/holidays`,
-      `/crm/${slug}/settings/hierarchy`,
-    ],
-    match: "exact",
-    group: "General",
-  },
-  {
-    id: "currencies",
-    label: english.shell.currencies,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/currencies`,
-    match: "exact",
-    group: "General",
-  },
-  {
-    id: "taxes",
-    label: english.shell.taxes,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/taxes`,
-    match: "exact",
-    group: "General",
-  },
-  {
-    id: "calendar-booking",
-    label: english.shell["calendar-booking"],
-    icon: Icons.calendar,
-    href: (slug) => `/crm/${slug}/settings/calendar-booking`,
-    match: "exact",
-    group: "General",
-  },
-  {
-    id: "motivator-settings",
-    label: english.shell.motivator,
-    icon: Icons.target,
-    href: (slug) => `/crm/${slug}/settings/motivator`,
-    match: "exact",
-    group: "General",
-  },
-  {
-    id: "compliance-settings",
-    label: english.shell.compliance,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/compliance`,
-    match: "exact",
-    group: english.shell.usersAndControl,
-  },
-  {
-    id: "email",
-    label: english.shell.email,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/email-configuration`,
-    activePrefix: (slug) => `/crm/${slug}/settings/email-configuration`,
-    match: "prefix",
-    group: "Channels",
-  },
-  {
-    id: "webforms",
-    label: english.shell.webforms,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/webforms`,
-    activePrefix: (slug) => `/crm/${slug}/settings/webforms`,
-    match: "prefix",
-    group: "Channels",
-  },
-  {
-    id: "portals",
-    label: english.shell.portals,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/portals`,
-    activePrefix: (slug) => `/crm/${slug}/settings/portals`,
-    match: "prefix",
-    group: "Channels",
-  },
-  {
-    id: "partner-programs",
-    label: english.shell["partner-programs"],
-    icon: Icons.network,
-    href: (slug) => `/crm/${slug}/settings/partner-programs`,
-    activePrefix: (slug) => `/crm/${slug}/settings/partner-programs`,
-    match: "prefix",
-    group: "PRM",
-  },
-  {
-    id: "import-history",
-    label: english.shell["import-history"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/import-history`,
-    match: "exact",
-    group: "Data Administration",
-  },
-  {
-    id: "export-history",
-    label: english.shell["export-history"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/export-history`,
-    match: "exact",
-    group: "Data Administration",
-  },
-  {
-    id: "data-backup",
-    label: english.shell["data-backup"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/data-backup`,
-    match: "exact",
-    group: "Data Administration",
-  },
-  {
-    id: "remove-sample-data",
-    label: english.shell["remove-sample-data"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/remove-sample-data`,
-    match: "exact",
-    group: "Data Administration",
-  },
-  {
-    id: "storage",
-    label: english.shell.storage,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/storage`,
-    match: "exact",
-    group: "Data Administration",
-  },
-  {
-    id: "admin-tools",
-    label: english.shell["admin-tools"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/admintools`,
-    match: "exact",
-    group: "Data Administration",
-  },
-  {
-    id: "sandbox",
-    label: english.shell.sandbox,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/sandbox`,
-    match: "prefix",
-    group: "Data Administration",
-  },
-  {
-    id: "copy-customization",
-    label: english.shell["copy-customization"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/copy-customization-new`,
-    match: "exact",
-    group: "Data Administration",
-  },
-  {
-    id: "modules-and-fields",
-    label: english.shell["modules-and-fields"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/modules`,
-    alsoActive: (slug) => [`/crm/${slug}/settings/web-tabs`],
-    match: "exact",
-    group: "Customization",
-  },
-  {
-    id: "translations",
-    label: english.shell.translations,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/translation-settings`,
-    match: "exact",
-    group: "Customization",
-  },
-  {
-    id: "pipelines",
-    label: english.shell.pipelines,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/pipelines`,
-    match: "exact",
-    group: "Customization",
-  },
-  {
-    id: "workflow-rules",
-    label: english.shell["workflow-rules"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/workflow-rules`,
-    activePrefix: (slug) => `/crm/${slug}/settings/workflow-rules`,
-    match: "prefix",
-    group: "Automation",
-  },
-  {
-    id: "schedules",
-    label: english.shell.schedules,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/schedules`,
-    match: "prefix",
-    group: "Automation",
-  },
-  {
-    id: "assignment-rules",
-    label: english.shell["assignment-rules"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/assignment-rules`,
-    // Its second tab lives at `assignment-thresholds`.
-    activePrefix: (slug) => `/crm/${slug}/settings/assignment-`,
-    match: "prefix",
-    group: "Automation",
-  },
-  {
-    id: "scoring-rules",
-    label: english.shell["scoring-rules"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/scoring-rules`,
-    activePrefix: (slug) => `/crm/${slug}/settings/scoring-rules`,
-    match: "prefix",
-    group: "Automation",
-  },
-  {
-    id: "cadences",
-    label: english.shell.cadences,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/cadences`,
-    activePrefix: (slug) => `/crm/${slug}/settings/cadences`,
-    match: "prefix",
-    group: "Automation",
-    feature: "cadences",
-  },
-  {
-    id: "approval-processes",
-    label: english.shell["approval-processes"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/approval-processes`,
-    activePrefix: (slug) => `/crm/${slug}/settings/approval-processes`,
-    match: "prefix",
-    group: "Process Management",
-  },
-  {
-    id: "review-processes",
-    label: english.shell["review-processes"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/review-processes`,
-    activePrefix: (slug) => `/crm/${slug}/settings/review-processes`,
-    match: "prefix",
-    group: "Process Management",
-  },
-  {
-    id: "signals",
-    label: english.shell.signals,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/sales-signals`,
-    match: "prefix",
-    group: "Process Management",
-  },
-  {
-    id: "commandcenter",
-    label: english.shell.commandcenter,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/commandcenter/journey-builder`,
-    activePrefix: (slug) => `/crm/${slug}/settings/commandcenter`,
-    match: "prefix",
-    group: "Process Management",
-    feature: "journeys",
-  },
-  {
-    id: "google-extensions",
-    label: english.modules.setup.items["google-extensions"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/extensions/google`,
-    activePrefix: (slug) => `/crm/${slug}/settings/extensions/google`,
-    match: "prefix",
-    group: "Marketplace",
-  },
-  {
-    id: "functions",
-    label: english.shell.functions,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/functions`,
-    match: "prefix",
-    group: "Developer Hub",
-  },
-  {
-    id: "variables",
-    label: english.shell.variables,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/crmvariables`,
-    match: "prefix",
-    group: "Developer Hub",
-  },
-  {
-    id: "data-model",
-    label: english.shell["data-model"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/data-model`,
-    match: "prefix",
-    group: "Developer Hub",
-  },
-  {
-    id: "ui-builder",
-    label: english.shell["ui-builder"],
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/ui-builder`,
-    match: "prefix",
-    group: "Developer Hub",
-  },
-  {
-    id: "queries",
-    label: english.shell.queries,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/queries`,
-    match: "prefix",
-    group: "Developer Hub",
-  },
-  {
-    id: "connections",
-    label: english.shell.connections,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/connections`,
-    match: "prefix",
-    group: "Developer Hub",
-  },
-  {
-    id: "api",
-    label: english.shell.api,
-    icon: Icons.settings,
-    href: (slug) => `/crm/${slug}/settings/api`,
-    match: "prefix",
-    group: "Developer Hub",
-  },
-];
+const settingsRoot = (slug: string) => `/crm/${slug}/settings`;
 
-export { accessSettingsNav } from "@/modules/settings-access/nav";
-
-/** The settings navigation for a viewer: access links only with `admin.userManagement`. */
-export function settingsNavFor(canManageAccess: boolean): readonly NavLink[] {
-  if (!canManageAccess) return settingsNav;
-  const at = settingsNav.findIndex((link) => link.group !== "General");
-  return [...settingsNav.slice(0, at), ...accessSettingsNav, ...settingsNav.slice(at)];
-}
+/** The settings of the shared list that have a page, as links of the side menu. */
+export const settingsNav: readonly NavLink[] = setupCategories.flatMap(({ id: group, items }) =>
+  items.flatMap(({ id, href, disabled, also = [] }): NavLink[] =>
+    href && !disabled
+      ? [
+          {
+            id,
+            label: english.setup.items[id as keyof typeof english.setup.items],
+            icon: Icons.settings,
+            href,
+            match: "prefix",
+            group,
+            ...(also.length > 0
+              ? { alsoActive: (slug) => also.map((path) => `${settingsRoot(slug)}/${path}`) }
+              : {}),
+          },
+        ]
+      : [],
+  ),
+);
 
 /**
  * One row of the top-bar `Create Records` menu. Rows carry no icon: the spec measures the same
@@ -835,7 +483,7 @@ export const createRecordsNav: readonly CreateRecordEntry[] = getModuleScreens()
   });
 
 export function isNavLinkActive(link: NavLink, orgSlug: string, pathname: string): boolean {
-  const href = link.href(orgSlug);
+  const href = link.href(orgSlug).split("?")[0] ?? "";
   const prefixRoot = link.activePrefix?.(orgSlug) ?? href;
   const under = (root: string) => pathname === root || pathname.startsWith(`${root}/`);
   return (

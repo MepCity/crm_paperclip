@@ -20,21 +20,15 @@ const EFFECT = {
   unmanaged: [{ userId: "c", name: "Cem" }],
   named: 1,
 };
-const PEOPLE = [
-  { userId: "a", name: "Ayşe", role: "Manager", reportsTo: null },
-  { userId: "b", name: "Burak", role: "Rep", reportsTo: "a" },
-];
 function show(over: Partial<ComponentProps<typeof HierarchyScreen>> = {}) {
   const calls = {
     onPreview: vi.fn(async () => ({ ...success, effect: EFFECT })),
     onSave: vi.fn(async () => success),
-    onManager: vi.fn(async () => success),
   };
   render(
     <HierarchyScreen
       orgSlug="demo"
       preference={ROLES as never}
-      people={PEOPLE}
       administrator
       {...calls}
       {...over}
@@ -77,45 +71,8 @@ it("changes nothing when the switch is cancelled, and says why it was refused", 
   expect(refresh).not.toHaveBeenCalled();
 });
 
-it("sets a manager, offers nobody themselves and shows a refusal", async () => {
-  const user = userEvent.setup();
-  const onManager = vi
-    .fn()
-    .mockResolvedValueOnce({
-      ...{ status: "error", message: "Check the fields." },
-      fieldErrors: { reportsTo: ["That would be a circle."] },
-    })
-    .mockResolvedValue(success);
-  show({ onManager });
-  await user.click(screen.getByRole("button", { name: "Change the manager of Ayşe, now: Nobody" }));
-  const select = screen.getByRole("combobox", { name: "The person Ayşe reports to" });
-  expect(
-    within(select)
-      .getAllByRole("option")
-      .map((one) => one.textContent),
-  ).toEqual(["Nobody", "Burak (Rep)"]);
-  await user.selectOptions(select, "b");
-  expect(onManager).toHaveBeenCalledWith("a", "b");
-  expect((await screen.findByRole("alert")).textContent).toContain("That would be a circle.");
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await user.click(screen.getByRole("button", { name: "Change the manager of Burak, now: Ayşe" }));
-  await user.selectOptions(screen.getByRole("combobox", { name: /Burak/ }), "");
-  expect(onManager).toHaveBeenLastCalledWith("b", null);
-});
-
-it("finds people without a manager", async () => {
-  const user = userEvent.setup();
-  show();
-  await user.click(screen.getByRole("checkbox", { name: "Only people without a manager" }));
-  expect(screen.queryByRole("rowheader", { name: "Burak" })).toBeNull();
-  expect(screen.getByRole("rowheader", { name: "Ayşe" })).toBeTruthy();
-  await user.type(screen.getByRole("searchbox"), "zz");
-  expect(screen.getByText("Nobody matches.")).toBeTruthy();
-});
-
-it("lets others only read the preference, and hides lines that do not count", () => {
+it("lets others only read the preference", () => {
   show({ administrator: false });
   expect(screen.getByRole("radio", { name: "Role Hierarchy" })).toHaveProperty("disabled", true);
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-  expect(screen.queryByText("Who reports to whom")).toBeNull();
 });

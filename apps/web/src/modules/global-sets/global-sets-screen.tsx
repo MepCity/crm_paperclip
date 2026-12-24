@@ -22,6 +22,7 @@ import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { ModuleTabs } from "@/modules/settings-modules/module-tabs";
 import { useChange } from "../settings-pipelines/parts";
 import { deleteGlobalSet } from "./actions";
 import { SetDialog } from "./set-dialog";
@@ -86,19 +87,7 @@ export function GlobalSetsScreen({
       aria-label={text("title")}
       className="space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <nav className="flex gap-8 border-b border-border text-md" aria-label={text("title")}>
-        <Link href={`/crm/${orgSlug}/settings/modules`}>{t("settings.labels.modules")}</Link>
-        <Link href={`/crm/${orgSlug}/settings/web-tabs`}>{t("settings.labels.webTabs")}</Link>
-        <span
-          aria-current="page"
-          className="border-b-2 border-primary pb-3 font-semibold text-text"
-        >
-          {text("title")}
-        </span>
-        <Link href={`/crm/${orgSlug}/settings/field-masking`}>
-          {t("settings.fieldMasking.title")}
-        </Link>
-      </nav>
+      <ModuleTabs orgSlug={orgSlug} current="global-sets" />
       <p className="text-md text-text-muted">{text("intro")}</p>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <input
@@ -152,7 +141,7 @@ export function GlobalSetsScreen({
                         </span>
                       </Fragment>
                     ))
-                  : text("notUsed")}
+                  : "-"}
               </TableCell>
               <TableCell>{change(set.createdBy, set.createdTime)}</TableCell>
               <TableCell>{change(set.modifiedBy, set.modifiedTime)}</TableCell>

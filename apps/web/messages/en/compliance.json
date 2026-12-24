@@ -2,7 +2,7 @@
   "title": "Compliance Settings",
   "intro": "Tools that help you follow rules on the protection of personal data, such as the GDPR and the Turkish KVKK. Once enabled, records of people show a Data Privacy section.",
   "notAdvice": "These tools alone do not make you compliant. Decide with your legal adviser which data you may process and why.",
-  "enable": "Enable Compliance",
+  "enable": "Enable GDPR Compliance",
   "saved": "The settings were saved.",
   "undo": "Discard Changes",
   "cards": {
@@ -21,8 +21,8 @@
   },
   "areas": {
     "label": "Areas of compliance",
-    "personal": "Personal Data",
-    "health": "Health Data"
+    "personal": "GDPR Compliance",
+    "health": "HIPAA Compliance"
   },
   "tabs": {
     "overview": "Overview",
@@ -330,5 +330,6 @@
     "yes": "Yes",
     "no": "No",
     "firstOf": "Showing the first {shown} of {total} records."
-  }
+  },
+  "start": "Enable GDPR Compliance settings"
 }

@@ -1,7 +1,16 @@
 import { sql } from "drizzle-orm";
 import { isAdmin, iso, isUuid, pgCode, rowsOf } from "../approvals/shared";
 import { recordSettingChanges } from "../audit-log/record-settings";
-import { ConflictError, errorText, ForbiddenError, NotFoundError, parseInput } from "../errors";
+import { type OutsideAnswer, outsideRequestSchema } from "../connections/model";
+import { requestOutside } from "../connections/request";
+import {
+  ConflictError,
+  errorText,
+  ForbiddenError,
+  NotFoundError,
+  parseInput,
+  ValidationError,
+} from "../errors";
 import { assertNotSandbox, type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import {
@@ -11,6 +20,8 @@ import {
   type TrustedDomainInput,
   trustedDomainInputSchema,
 } from "./domain-model";
+
+const trustedRequestSchema = outsideRequestSchema.omit({ connection: true });
 
 const missing = () => new NotFoundError(errorText("trustedDomainNotFound", "Domain not found."));
 
@@ -112,27 +123,44 @@ export async function deleteTrustedDomain(ctx: OrgContext, id: string): Promise<
   });
 }
 
+const refused = (host: string) =>
+  new ForbiddenError(
+    errorText("trustedDomainRefused", `"${host}" is not a trusted domain.`, {
+      host: host.slice(0, 100),
+    }),
+  );
+
 /**
- * Whether code of this organization may send a request to the address: https on its usual port, to
- * exactly a listed host. Each name is trusted by itself, because a subdomain can belong to somebody
- * else. Whoever sends the request must also check every redirect and the address behind the name.
+ * One request of a client script. Only https on its usual port, to exactly a listed host: a
+ * subdomain can belong to somebody else and needs an entry of its own. Redirects and the address
+ * behind the name are checked too, and nothing of the person or of this CRM goes along.
  */
-export async function isTrustedAddress(ctx: OrgContext, address: string): Promise<boolean> {
-  let url: URL;
-  try {
-    url = new URL(address);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== "https:" || url.port || url.username || url.password) return false;
-  const domain = parseDomain(url.hostname);
-  if (!domain) return false;
-  return withOrg(ctx, async (tx) =>
-    Boolean(
-      rowsOf(
-        await tx.execute(sql`SELECT 1 FROM trusted_domains
-          WHERE organization_id = ${ctx.orgId} AND domain = ${domain}`),
-      ).length,
-    ),
+export async function requestTrusted(
+  ctx: OrgContext,
+  raw: unknown,
+  options?: Parameters<typeof requestOutside>[2],
+): Promise<OutsideAnswer> {
+  const parsed = trustedRequestSchema.safeParse(raw);
+  if (!parsed.success)
+    throw new ValidationError(
+      {},
+      errorText("connectionRequest", "The request cannot be read at {place}.", {
+        place: parsed.error.issues[0]?.path.join(".") ?? "",
+      }),
+    );
+  await assertNotSandbox(ctx.orgId);
+  const hosts = await withOrg(ctx, async (tx) =>
+    rowsOf(
+      await tx.execute(
+        sql`SELECT domain FROM trusted_domains WHERE organization_id = ${ctx.orgId}`,
+      ),
+    ).map((row) => String(row.domain)),
+  );
+  const host = URL.parse(parsed.data.url)?.hostname;
+  if (host && !hosts.includes(host)) throw refused(host);
+  return requestOutside(
+    { kind: "none", hosts, placement: null, keyName: "", userName: "", secret: "" },
+    { ...parsed.data, connection: "-" },
+    options,
   );
 }

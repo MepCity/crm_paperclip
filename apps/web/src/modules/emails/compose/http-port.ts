@@ -1,3 +1,4 @@
+import { DEFAULT_MAIL_FONT, MAIL_FONTS, type MailFont } from "@crm/core/mail/mail-font";
 import { type ApiFetchFn, apiFetch } from "@/lib/api/client/fetch";
 import type { ComposeMailbox, ComposeSignature, MailComposePort } from "./port";
 
@@ -83,6 +84,12 @@ export async function fetchSignatures(
   )
     throw new Error("Malformed signatures response");
   return data;
+}
+
+/** The writer's font for new messages; the usual one when the answer has none. */
+export async function fetchMailFont(fetchFn: ApiFetchFn = browserFetch): Promise<MailFont> {
+  const font = ((await fetchFn("/crm/v2.2/mail/signatures")) as { font?: MailFont } | null)?.font;
+  return font && MAIL_FONTS.includes(font.family) ? font : DEFAULT_MAIL_FONT;
 }
 
 export function createHttpComposePort(

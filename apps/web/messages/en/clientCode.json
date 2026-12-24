@@ -64,7 +64,8 @@
     "crm": "Records, with the rights of the person who looks",
     "log": "Writes to the console of the browser",
     "records": "The open view and its rows",
-    "place": "The page that is open; module and recordId are null elsewhere"
+    "place": "The page that is open; module and recordId are null elsewhere",
+    "request": "Sends a request to an address in the trusted domains; gives status, headers and body"
   },
   "scripts": {
     "title": "Client Script",
@@ -92,7 +93,7 @@
     "codeLabel": "Code of the script",
     "inactive": "This script is off. It runs for nobody.",
     "readable": "Everybody the script runs for can read its code. Do not write passwords or keys into it. A script helps while a form is filled in; rules that must always hold belong into validation rules.",
-    "helpText": "The script sees only these names and the JavaScript language: no page, no network, no timers. await works everywhere.",
+    "helpText": "The script sees only these names and the JavaScript language: no page and no timer, and the network only through crm.request. await works everywhere.",
     "limits": "One event may take {seconds} seconds, make {changes} changes and send {calls} record requests. Saving goes on when a script fails.",
     "deleteTitle": "Delete this script?",
     "deleteText": "\"{name}\" is deleted with its versions. This cannot be undone.",
