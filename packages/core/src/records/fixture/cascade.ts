@@ -3,7 +3,7 @@ import { cascadeRelations } from "../delete-cascade";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureModuleStore } from "./hooks";
 import { linkedTo } from "./list-query";
-import { sortRecords } from "./query";
+import { sortById } from "./query";
 import { hasOpenRows } from "./versioned-map";
 
 export interface CascadeRow {
@@ -56,7 +56,7 @@ export function cascadeTrees(
         if (parents.has(parent))
           for (const row of linkedTo(rows, field, id))
             if (attachmentParent(row.fields[field])?.module === parent) found.add(row);
-      return found.size > 1 ? sortRecords([...found], { field: "id", order: "asc" }) : [...found];
+      return found.size > 1 ? sortById(found) : [...found];
     }
     let index = indexes.get(child);
     if (!index) {
