@@ -1,10 +1,22 @@
 import { Children, type ReactNode } from "react";
 
-export function Table({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Table({
+  children,
+  className = "",
+  scrollLabel,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Names the scroll container and lets the keyboard reach it, for a table with no control in it. */
+  scrollLabel?: string;
+}) {
   // Paint containment keeps the scroll container authoritative for its subtree: without it
   // Chromium adds a table's clipped spill to the document, so the page scrolls sideways.
   return (
-    <div className={`w-full overflow-auto contain-paint ${className}`}>
+    <div
+      className={`w-full overflow-auto contain-paint ${className}`}
+      {...(scrollLabel ? { role: "group", tabIndex: 0, "aria-label": scrollLabel } : {})}
+    >
       <table className="w-full text-left text-sm">{children}</table>
     </div>
   );
