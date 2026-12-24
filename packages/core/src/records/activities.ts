@@ -29,6 +29,7 @@ export const activityParentModules = new Set([
   "Purchase_Orders",
   "Invoices",
   "Vendors",
+  "Projects",
 ]);
 
 /** Whether tasks, meetings and calls can belong to a record of the module. */

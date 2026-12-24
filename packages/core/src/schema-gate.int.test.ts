@@ -16,11 +16,11 @@ import { createTestOrganization } from "./testing";
 
 // A database of its own that lacks one migration; the others of this run stay as they are.
 const name = `crm_gate_${randomBytes(6).toString("hex")}`;
-const LEFT_OUT = "0230_transfer_history.sql";
 const adminUrl = inject("crmAdminUrl" as never) as string;
 let url: string;
 let older: string;
 let all: string[];
+let leftOut: string;
 let app: Database;
 
 beforeAll(async () => {
@@ -30,9 +30,11 @@ beforeAll(async () => {
   await admin.end();
   url = withDatabase(adminUrl, name);
   all = (await readdir(defaultMigrationsDir)).filter((file) => file.endsWith(".sql")).sort();
+  // The newest one: no other can depend on it.
+  leftOut = all.at(-1) ?? "";
   older = await mkdtemp(path.join(tmpdir(), "crm-older-"));
   for (const file of all)
-    if (file !== LEFT_OUT)
+    if (file !== leftOut)
       await copyFile(path.join(defaultMigrationsDir, file), path.join(older, file));
   await runMigrations(url, older);
   // Everything of this file works on that database; the role of the application reads the level.
@@ -76,12 +78,12 @@ it("keeps waiting work until the migrations are applied, then does it", async ()
   });
   await gate.whenReady(() => worker.start());
   expect(await gate.state()).toBe("database_update_required");
-  expect(await missingMigrations(all, app)).toEqual([LEFT_OUT]);
+  expect(await missingMigrations(all, app)).toEqual([leftOut]);
   expect((await queue.get(job, job.id))?.status).toBe("queued");
 
   // Two installations run the command at the same moment.
   const [one, two] = await Promise.all([runMigrations(url), runMigrations(url)]);
-  expect([...one.applied, ...two.applied]).toEqual([LEFT_OUT]);
+  expect([...one.applied, ...two.applied]).toEqual([leftOut]);
 
   await expect.poll(async () => (await queue.get(job, job.id))?.status).toBe("succeeded");
   expect(await gate.state()).toBe("ready");

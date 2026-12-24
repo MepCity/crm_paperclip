@@ -15,6 +15,7 @@ const LABEL_GROUPS: readonly (readonly [string, Record<string, unknown>])[] = [
   ["crm.timeline", english.crm.timeline],
   ["crm.related", english.crm.related],
   ["modules.emails", english.modules.emails],
+  ["projects.template", english.projects.template],
 ];
 
 /** The labels of a made module's screens, which carry its API name where a name belongs. */

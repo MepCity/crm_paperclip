@@ -34,6 +34,7 @@ import {
   SERVICES,
 } from "@crm/core/records/booking";
 import type { GuidedProduct } from "@crm/core/records/cpq";
+import { PROJECTS } from "@crm/core/records/projects";
 import type { RetireServiceInput } from "@crm/core/records/retire-service";
 import {
   decodeActivitySummaries,
@@ -105,6 +106,12 @@ export type ClientRecordService = RecordService & {
     change: ViewUserStateChange,
   ): Promise<void>;
   listViewShareSubjects?(): Promise<ShareSubjects>;
+  /** A project with the milestones and tasks of a template (ADR 0044). */
+  projectFromTemplate?(templateId: RecordId, input: RecordInput): Promise<{ id: RecordId }>;
+  saveProjectAsTemplate?(
+    projectId: RecordId,
+    input: { name: string; description?: string | null },
+  ): Promise<{ id: RecordId }>;
   /** Takes a service out of use, with the appointments that were to follow if asked. */
   retireService?(serviceId: RecordId, input: RetireServiceInput): Promise<{ cancelled: number }>;
   /** Optional for in-memory screen fixtures; HTTP clients always supply this reader. */
@@ -455,6 +462,26 @@ export function createHttpRecordService({
         method: operations.pendingAppointments.method,
       });
       return (result as { ids: RecordId[] }).ids;
+    },
+    async projectFromTemplate(templateId, input) {
+      const path = operationPath(operations.projectFromTemplate, { module: PROJECTS });
+      return (await request(path, {
+        method: operations.projectFromTemplate.method,
+        body: {
+          template_id: templateId,
+          data: [encodeInput(input, await loadModuleMetadata(PROJECTS))],
+        },
+      })) as { id: RecordId };
+    },
+    async saveProjectAsTemplate(projectId, input) {
+      const path = operationPath(operations.saveProjectAsTemplate, {
+        module: PROJECTS,
+        recordId: projectId,
+      });
+      return (await request(path, {
+        method: operations.saveProjectAsTemplate.method,
+        body: input,
+      })) as { id: RecordId };
     },
     async retireService(serviceId, input) {
       const path = operationPath(operations.retireService, {

@@ -18,6 +18,11 @@ import type {
 } from "@crm/core/records";
 import { checkedBookingPreferences, SERVICES } from "@crm/core/records/booking";
 import { guidedAnswersSchema } from "@crm/core/records/cpq";
+import {
+  createProjectFromTemplate,
+  saveProjectAsTemplate,
+} from "@crm/core/records/project-templates";
+import { PROJECTS } from "@crm/core/records/projects";
 import { retireService } from "@crm/core/records/retire-service";
 import { SUMMARY_AGGREGATES, SUMMARY_INTERVALS } from "@crm/core/records/summary-groups";
 import type { ChosenOwner } from "@crm/core/records/thresholds";
@@ -470,6 +475,35 @@ export const operations = {
       return ok({
         ids: await records.pendingAppointments(recordIdOf(input), input.query.from ?? ""),
       });
+    },
+  },
+  projectFromTemplate: {
+    method: "POST",
+    path: "/crm/v2.2/{module}/actions/from_template",
+    async run({ records }, input) {
+      if (moduleOf(input) !== PROJECTS)
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+      const metadata = await records.getModule(PROJECTS);
+      const { data, template_id } = await bodyWith(input, "data", ["data", "template_id"]);
+      if (!Array.isArray(data) || data.length !== 1) invalid("data", "Send exactly one record.");
+      if (typeof template_id !== "string") return invalid("template_id");
+      const fields = decodeInput((data as unknown[])[0], metadata);
+      const { id } = await createProjectFromTemplate(records, template_id, fields);
+      return ok({ id });
+    },
+  },
+  saveProjectAsTemplate: {
+    method: "POST",
+    path: "/crm/v2.2/{module}/{recordId}/actions/save_as_template",
+    async run({ records }, input) {
+      if (moduleOf(input) !== PROJECTS)
+        throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+      const { name, description } = await bodyWith(input, "name", ["name", "description"]);
+      const { id } = await saveProjectAsTemplate(records, recordIdOf(input), {
+        name: typeof name === "string" ? name : "",
+        description: typeof description === "string" ? description : null,
+      });
+      return ok({ id });
     },
   },
   retireService: {

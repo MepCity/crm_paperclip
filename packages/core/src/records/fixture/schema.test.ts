@@ -201,7 +201,16 @@ describe("schema coordinated fixture records", () => {
       listActors: async () => [],
       authorize: async () => {},
     } as unknown as TransferDependencies;
-    const ids = await importRows(t.ctx, t.records, deps, upload, settings, metadata, "id", job);
+    const { createdIds: ids } = await importRows(
+      t.ctx,
+      t.records,
+      deps,
+      upload,
+      settings,
+      metadata,
+      "id",
+      job,
+    );
     // An optional value over the length limit is cleared with a warning; the row is kept.
     expect(ids).toHaveLength(2);
     expect(job.counts).toMatchObject({ created: 2, errors: 0, warnings: 1 });
@@ -217,7 +226,7 @@ describe("schema coordinated fixture records", () => {
     };
     expect(
       await importRows(t.ctx, t.records, deps, upload, settings, metadata, "id", staleJob),
-    ).toEqual([]);
+    ).toMatchObject({ createdIds: [] });
     expect(staleJob.rows).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: "schema_stale" })]),
     );

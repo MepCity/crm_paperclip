@@ -8,7 +8,7 @@ describe("reading the data model", () => {
     const { ctx } = await createTestOrganization();
     const other = await createTestOrganization();
     const { apiName } = await getMadeModules(ctx).create({
-      ...{ singular: "Project", plural: "Projects", profileIds: [] },
+      ...{ singular: "Site", plural: "Sites", profileIds: [] },
     });
     const names = (await readDataModel(ctx)).map((module) => module.apiName);
     expect(names).toEqual(expect.arrayContaining(["Leads", "Events", "DealHistory", apiName]));

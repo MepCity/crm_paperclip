@@ -10,6 +10,7 @@
     "quote": "Quote Reports",
     "invoice": "Invoice Reports",
     "salesMetrics": "Sales Metrics Reports",
+    "project": "Project Reports",
     "other": "No folder"
   },
   "noMatches": "No report fits this choice.",
@@ -160,8 +161,11 @@
     "sample-report-41": "Quotes by account",
     "sample-report-42": "Invoices by status",
     "sample-report-43": "Invoices by account",
-    "sample-report-44": "Deals by team member",
-    "sample-report-45": "Revenue split by team member"
+    "sample-report-44": "Projects by status",
+    "sample-report-45": "Budgeted and logged hours by owner",
+    "sample-report-46": "Project time by person",
+    "sample-report-47": "Deals by team member",
+    "sample-report-48": "Revenue split by team member"
   },
   "descriptions": {
     "outreach": "Review outreach activity.",
@@ -173,7 +177,8 @@
     "product": "Review products and their support.",
     "quote": "Review quoted amounts.",
     "invoice": "Review invoiced amounts.",
-    "salesMetrics": "Review how many days sales and conversions take."
+    "salesMetrics": "Review how many days sales and conversions take.",
+    "project": "Review projects, their budgets and the time spent on them."
   },
   "metrics": {
     "Bounced": "Bounced",

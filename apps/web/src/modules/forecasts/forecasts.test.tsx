@@ -142,6 +142,7 @@ it("saves a new category for a stage", async () => {
       hierarchy: "roles",
       revenueField: "Expected_Revenue",
       quantity: false,
+      split: "none",
       categories: { custom_1: "Likely" },
       stages: { Qualification: "custom_1" },
     },

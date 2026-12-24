@@ -26,6 +26,7 @@ type Target = {
   quote: string;
   product: string;
   service: string;
+  project: string;
   enrollment: string;
   instance: string;
   cadence: string;
@@ -134,6 +135,12 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
     POST: {
       params: service,
       body: () => ({ from: "2030-01-01T00:00:00Z", pending: "keep" }),
+    },
+  },
+  "v2.2/[module]/[recordId]/actions/save_as_template": {
+    POST: {
+      params: (t) => ({ module: "Projects", recordId: t.project }),
+      body: () => ({ name: "Probe" }),
     },
   },
   "v2.2/[module]/[recordId]/booking_times": {
@@ -245,6 +252,7 @@ describe("record routes apply record-level access", () => {
     quote: "",
     product: "",
     service: "",
+    project: "",
     enrollment: "",
     instance: "",
     cadence: "",
@@ -261,6 +269,7 @@ describe("record routes apply record-level access", () => {
     quote: "999999999999999999",
     product: "999999999999999999",
     service: "999999999999999999",
+    project: "999999999999999999",
     enrollment: "",
     instance: "",
     cadence: "",
@@ -313,6 +322,7 @@ describe("record routes apply record-level access", () => {
       })
     ).id;
     hidden.quote = quote.id;
+    hidden.project = (await records.create("Projects", { Project_Name: "Hidden" })).id;
     const lead = await records.create("Leads", {
       Last_Name: "Hidden",
       Company: "Probe",

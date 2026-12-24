@@ -13,7 +13,8 @@ export type SystemFolder =
   | "product"
   | "quote"
   | "invoice"
-  | "salesMetrics";
+  | "salesMetrics"
+  | "project";
 
 export interface ReadyMadeReport {
   id: string;
@@ -159,6 +160,7 @@ const cases = (name: string, input: Partial<ReportInput>) =>
   );
 const MEMBERS = "Campaign_Members<Campaign";
 const REVENUE = "Deals<Campaign_Source";
+const TIME = "Project_Time_Logs<Project";
 const PRODUCT_CASES = "Cases<Product_Name";
 
 /** Ids follow the position, and favourites keep them: new reports go to the end. */
@@ -316,6 +318,36 @@ const REPORTS: readonly Omit<ReadyMadeReport, "id">[] = [
   quotes("Quotes by account", "Account_Name"),
   invoices("Invoices by status", "Status"),
   invoices("Invoices by account", "Account_Name"),
+  plain(
+    "project",
+    "Projects",
+    "Projects by status",
+    ["Project_Name", "Owner", "End_Date", "Progress", "Budget"],
+    {
+      ...by("Status"),
+      aggregates: [sum("Budget")],
+    },
+  ),
+  plain(
+    "project",
+    "Projects",
+    "Budgeted and logged hours by owner",
+    ["Project_Name", "Status", "Budgeted_Hours", "Logged_Hours", "Billable_Hours"],
+    { ...by("Owner"), aggregates: [sum("Budgeted_Hours"), sum("Logged_Hours")] },
+  ),
+  plain(
+    "project",
+    "Projects",
+    "Project time by person",
+    ["Project_Name", `${TIME}.Task`, `${TIME}.Log_Date`, `${TIME}.Billable`, `${TIME}.Minutes`],
+    {
+      ...by(`${TIME}.Member`),
+      aggregates: [sum(`${TIME}.Minutes`)],
+      related: [
+        { type: "child", module: "Project_Time_Logs", link: "Project", include: "matching" },
+      ],
+    },
+  ),
   // The identifiers count: new ones go to the end.
   {
     // Somebody in both splits has a row for each; the owner is no member.

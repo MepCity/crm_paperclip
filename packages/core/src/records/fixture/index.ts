@@ -33,6 +33,7 @@ import {
   type ChildLevelResolver,
   createRecordAccessChecker,
   type RecordAccessChecker,
+  type RecordAccessGrant,
   type RecordAccessSource,
 } from "../access-policy";
 import { projectMetadataForViewer, projectViewForViewer } from "../access-projection";
@@ -121,6 +122,15 @@ import {
   type PortalSelectResult,
 } from "../portal-select";
 import type { ProductPriceBooks } from "../price-books";
+import {
+  linkedId,
+  MILESTONES,
+  PROJECT_CHILD_MODULES,
+  PROJECT_TEMPLATES,
+  PROJECTS,
+  projectOfTask,
+  TIME_LOGS,
+} from "../projects";
 import type { RecordLinkService } from "../record-links";
 import type { RecycleBinService } from "../recycle-bin";
 import {
@@ -228,6 +238,7 @@ import {
   withLiveLinks,
 } from "./multi-lookups";
 import { readyStore, storedBookingCalendar, storedServiceAccess } from "./open-store";
+import { settleProjects, settleSchedule } from "./projects/settle";
 import {
   DEFAULT_LIST_SORT,
   listSearchMatcher,
@@ -1107,14 +1118,25 @@ export function createFixtureRecordService(
   };
   const childLevel: ChildLevelResolver = (module, fields, levelOf) => {
     if (
-      !["Notes", "Attachments", "Contact_Roles", "Campaign_Members", "DealHistory"].includes(module)
+      ![
+        "Notes",
+        "Attachments",
+        "Contact_Roles",
+        "Campaign_Members",
+        "DealHistory",
+        ...PROJECT_CHILD_MODULES,
+      ].includes(module)
     )
       return undefined;
+    // Templates belong to everybody who works with projects; the profile says what one may do.
+    if (module === PROJECT_TEMPLATES) return "read_write_delete";
     let parent: { module: string; id: string } | undefined;
     if (module === "Notes") parent = attachmentParent(fields.Parent_Id);
     else if (module === "DealHistory") parent = attachmentParent(fields.Potential_Name);
     else if (module === "Contact_Roles") parent = attachmentParent(fields.Deal);
     else if (module === "Campaign_Members") parent = attachmentParent(fields.Campaign);
+    else if (module === MILESTONES || module === TIME_LOGS)
+      parent = attachmentParent(fields.Project);
     else {
       try {
         parent = attachmentUltimateParent(fields as RecordData["fields"], hookContext);
@@ -1152,6 +1174,42 @@ export function createFixtureRecordService(
         ),
       };
     return shared.ids.has(`${module}:${id}`);
+  };
+  /**
+   * Members of a project may read it. Its tasks are open to whoever the project is open to: they
+   * can be changed with the right to edit the project, and deleted only with their own rights.
+   */
+  const grantedByProject: RecordAccessGrant = (module, fields, levelOf) => {
+    if (module === PROJECTS)
+      return memberIdsOf(fields.Members).includes(ctx.userId) ? "read" : "none";
+    const project = module === "Tasks" ? projectOfTask(fields) : null;
+    const record = project ? liveRows(PROJECTS).get(project) : undefined;
+    if (!record) return "none";
+    const level = levelOf(PROJECTS, record.fields);
+    return level === "read_write_delete" ? "read_write" : level;
+  };
+  const liveRows = (module: string): ReadonlyMap<string, RecordData> =>
+    state.modules.get(module)?.records ?? new Map();
+  /** Milestones are part of the plan of a project, and only its editors log time for others. */
+  const assertProjectRow = async (
+    module: string,
+    input: RecordInput,
+    before?: Readonly<Record<string, FieldValue>>,
+  ) => {
+    if (module !== MILESTONES && module !== TIME_LOGS) return;
+    const acc = await accessFor();
+    if (!acc) return;
+    const values = { ...before, ...input };
+    const task = liveRows("Tasks").get(linkedId(values.Task, "Tasks") ?? "");
+    const id =
+      module === MILESTONES
+        ? linkedId(values.Project, PROJECTS)
+        : task && projectOfTask(task.fields);
+    const project = liveRows(PROJECTS).get(id ?? "");
+    // A missing project is refused by the rules of the module.
+    if (!project) return;
+    const own = module === TIME_LOGS && (values.Member ?? ctx.userId) === ctx.userId;
+    acc.assert(PROJECTS, project.fields, own ? "read" : "edit");
   };
   let checkerPromise: Promise<RecordAccessChecker | undefined> | undefined;
   /** The loaded checker, for the synchronous read projection. */
@@ -1236,6 +1294,7 @@ export function createFixtureRecordService(
             sharedByAppointment,
             territories.territoriesOf,
             teamAccess(state, ctx.userId),
+            grantedByProject,
           );
           return reader;
         })
@@ -1710,8 +1769,9 @@ export function createFixtureRecordService(
     const chosen = bundleFor(module).added.filter(
       (field) => field.dataType === "ownerlookup" && input[field.apiName] != null,
     );
-    if (module === SERVICES && input.Members != null)
-      chosen.push(...bundleFor(module).metadata.fields.filter((f) => f.apiName === "Members"));
+    const people = { [SERVICES]: "Members", [PROJECTS]: "Members", [TIME_LOGS]: "Member" }[module];
+    if (people && input[people] != null)
+      chosen.push(...bundleFor(module).metadata.fields.filter((f) => f.apiName === people));
     const rowsWithUsers = bundleFor(module).added.filter(
       (field) =>
         input[field.apiName] != null &&
@@ -1808,6 +1868,7 @@ export function createFixtureRecordService(
   };
   const hookContext: FixtureHookContext = {
     moduleStore: hookModuleStore,
+    rows: liveRows,
     get registeredModules() {
       return moduleNamesOf(state.made);
     },
@@ -1923,7 +1984,7 @@ export function createFixtureRecordService(
       const before = snapshot();
       const result = atomicNow(operation, checked);
       const events = listener
-        ? observed(result).map((write) => ({
+        ? withMovedTasks(observed(result)).map((write) => ({
             ...writeEvent(write),
             ...(isQuiet(writeOptions) ? { quiet: true as const } : {}),
           }))
@@ -1955,6 +2016,17 @@ export function createFixtureRecordService(
     for (const event of events) await attempt(() => listener.afterWrite(event));
     for (const deletion of moves.deleted) await attempt(() => listener.afterDelete?.(deletion));
     return result;
+  };
+  const withMovedTasks = (writes: readonly ObservedWrite[]): readonly ObservedWrite[] => {
+    const known = new Set(
+      writes.flatMap(({ module, record }) => (module === "Tasks" ? [record.id] : [])),
+    );
+    return [
+      ...writes,
+      ...movedTasks
+        .filter(({ record }) => !known.has(record.id))
+        .map((moved) => ({ module: "Tasks", kind: "edit" as const, ...moved })),
+    ];
   };
   const writeEvent = ({ module, kind, record, previous }: ObservedWrite): RecordWriteEvent => ({
     eventId: randomUUID(),
@@ -2603,6 +2675,8 @@ export function createFixtureRecordService(
     state.blueprintRecords = records;
     return events;
   };
+  /** What the last commit moved besides the records that were written. */
+  let movedTasks: readonly { record: RecordData; previous: RecordData }[] = [];
   const atomicWrite = <T>(operation: EngineOperation, write: () => T): T => {
     const previous = state.modules;
     const previousDeletions = state.deletions;
@@ -2613,6 +2687,7 @@ export function createFixtureRecordService(
     const previousMembers = state.blueprintRecords;
     const previousTeams = state.dealTeamSettings;
     const previousPreferred = state.preferredTeams;
+    movedTasks = [];
     state.deletions = state.fork(previousDeletions);
     const staged = new Map(previous);
     state.modules = staged;
@@ -2640,6 +2715,17 @@ export function createFixtureRecordService(
           );
         }
       }
+      // Before the history, which tells of the tasks that moved with the ones they wait for.
+      const schedule = {
+        before: previous,
+        after: state.modules,
+        writable: (module: string) => moduleStore(module).records,
+      };
+      if (operation.mechanism !== "rollback")
+        movedTasks = settleSchedule(schedule, {
+          Modified_By: ctx.userId,
+          Modified_Time: clock().toISOString(),
+        });
       // Before the history, which tells the territories a record came to or left.
       territories.settle({
         before: previous,
@@ -2728,6 +2814,7 @@ export function createFixtureRecordService(
         fieldsOf: (module: string) => bundleFor(module).metadata.fields,
         writable: (module: string) => moduleStore(module).records,
       };
+      settleProjects(schedule);
       // Before the locks and the blueprints, whose conditions may ask for a score.
       const known = state.history;
       settleScores({
@@ -4942,6 +5029,7 @@ export function createFixtureRecordService(
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized);
       await validateUsers(module, normalized);
+      await assertProjectRow(module, normalized);
       await loadBooking(module, normalized);
       const members = await membersFor(createOpts);
       const writer = await accessFor();
@@ -5045,6 +5133,7 @@ export function createFixtureRecordService(
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized, recordFor(module, id).fields);
       await validateUsers(module, normalized);
+      await assertProjectRow(module, normalized, recordFor(module, id).fields);
       await loadBooking(module, normalized, [id]);
       const writer = await accessFor();
       writer?.assertWrite(

@@ -99,6 +99,22 @@
     "Appointments__s": {
       "singular": "Randevu",
       "plural": "Randevular"
+    },
+    "Projects": {
+      "singular": "Proje",
+      "plural": "Projeler"
+    },
+    "Project_Milestones": {
+      "singular": "Kilometre Taşı",
+      "plural": "Kilometre Taşları"
+    },
+    "Project_Time_Logs": {
+      "singular": "Zaman Kaydı",
+      "plural": "Zaman Kayıtları"
+    },
+    "Project_Templates": {
+      "singular": "Proje Şablonu",
+      "plural": "Proje Şablonları"
     }
   },
   "fields": {
@@ -485,7 +501,26 @@
     "Team_Access": "Ekip Erişimi",
     "Split_Type": "Bölüşüm Türü",
     "Split_Percentage": "Bölüşüm Yüzdesi",
-    "Split_Amount": "Bölüşüm Tutarı"
+    "Split_Amount": "Bölüşüm Tutarı",
+    "Project_Owner": "Proje Sahibi",
+    "Project_Name": "Proje Adı",
+    "Progress": "İlerleme (%)",
+    "Budget": "Bütçe",
+    "Budgeted_Hours": "Bütçelenen Saat",
+    "Logged_Hours": "Harcanan Saat",
+    "Billable_Hours": "Faturalanabilir Saat",
+    "Milestone_Name": "Kilometre Taşı Adı",
+    "Milestone__s": "Kilometre Taşı",
+    "Project": "Proje",
+    "Sequence__s": "Sıra",
+    "Depends_On__s": "Bağlı Olduğu Görevler",
+    "Task": "Görev",
+    "Person": "Kişi",
+    "Log_Date": "Tarih",
+    "Note": "Not",
+    "Template_Name": "Şablon Adı",
+    "Milestones": "Kilometre Taşları",
+    "Tasks": "Görevler"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",
@@ -535,7 +570,9 @@
     "Address and Notes": "Adres ve Notlar",
     "Changes": "Değişiklikler",
     "Job Sheet": "İş Formu",
-    "Reschedule History": "Erteleme Geçmişi"
+    "Reschedule History": "Erteleme Geçmişi",
+    "Project Information": "Proje Bilgileri",
+    "Budget Information": "Bütçe Bilgileri"
   },
   "relatedLists": {
     "overview": "Genel Bakış",
@@ -585,7 +622,10 @@
     "convertedLeads": "Dönüştürülen Müşteri Adayları",
     "inviteesInvitedEvent": "Davetliler (Davet Edilen Toplantı)",
     "appointments": "Randevular",
-    "services": "Hizmetler"
+    "services": "Hizmetler",
+    "projects": "Projeler",
+    "projectPlan": "Proje Planı",
+    "timeRecords": "Zaman Kayıtları"
   },
   "views": {
     "convertedLeads": "Dönüştürülen Müşteri Adayları",
@@ -665,7 +705,9 @@
     "allLockedAppointments": "Kilitli Tüm Randevular",
     "junkLeads": "Geçersiz Müşteri Adayları",
     "notQualifiedLeads": "Nitelikli Olmayan Müşteri Adayları",
-    "openLeads": "Açık Müşteri Adayları"
+    "openLeads": "Açık Müşteri Adayları",
+    "activeProjects": "Devam Eden Projeler",
+    "completedProjects": "Tamamlanan Projeler"
   },
   "picklistValues": {
     "Tasks": {
@@ -1259,6 +1301,15 @@
         "Available": "Mevcut",
         "Enriched": "Zenginleştirildi",
         "Data not found": "Veri bulunamadı"
+      }
+    },
+    "Projects": {
+      "Status": {
+        "Planned": "Planlandı",
+        "Active": "Devam Ediyor",
+        "On Hold": "Beklemede",
+        "Completed": "Tamamlandı",
+        "Cancelled": "İptal Edildi"
       }
     }
   },

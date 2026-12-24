@@ -67,6 +67,8 @@ describe("organization currencies", () => {
       picklist: [{ storedValue: "TRY" }, { storedValue: "USD" }],
     });
     expect(leads.layout.some((section) => section.fields.includes("Exchange_Rate"))).toBe(true);
+    const projects = await readFixtureModuleProjection(ctx.orgId, "Projects");
+    expect(projects.fields.some((field) => field.apiName === "Currency")).toBe(true);
     for (const module of ["Quotes", "Invoices", "Products", "Tasks", "DealHistory"])
       expect(
         (await readFixtureModuleProjection(ctx.orgId, module)).fields.some(

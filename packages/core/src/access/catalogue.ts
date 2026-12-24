@@ -30,6 +30,7 @@ export const OWNED_MODULES = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Projects",
 ] as const;
 /** Modules whose access follows their parent record (ADR 0017 §4.3 item 5). */
 export const CHILD_MODULES = ["Notes", "Attachments"] as const;
@@ -54,6 +55,9 @@ export const RECORD_STORE_PARENT_MODULES: Readonly<Record<string, ModuleApiName>
   DealHistory: "Deals",
   Contact_Roles: "Deals",
   Campaign_Members: "Campaigns",
+  Project_Milestones: "Projects",
+  Project_Time_Logs: "Projects",
+  Project_Templates: "Projects",
 };
 
 /** The catalogue module whose profile permission covers `module`, or `module` itself. */
@@ -95,6 +99,7 @@ const ADDED_MODULES: readonly string[] = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Projects",
 ];
 
 const reportsFeature = z.object({

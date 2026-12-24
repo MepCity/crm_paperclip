@@ -1,4 +1,5 @@
-import type { Charset, TransferModule } from "./types";
+import type { SourceTable } from "./source-table";
+import type { TransferModule } from "./types";
 
 export const UPLOAD_TTL = 30 * 60 * 1000;
 export const HISTORY_DAYS = 7;
@@ -6,14 +7,11 @@ export const HISTORY_TTL = HISTORY_DAYS * 24 * 60 * 60 * 1000;
 /** Compressed export files kept per organization: about ten exports of the largest size. */
 export const EXPORT_FILES_BYTES = 256 * 1024 * 1024;
 
-export interface Upload {
+export interface Upload extends SourceTable {
   id: string;
   userId: string;
   module: TransferModule;
   fileName: string;
-  charset: Charset;
-  headers: string[];
-  rows: string[][];
   at: number;
 }
 /**
