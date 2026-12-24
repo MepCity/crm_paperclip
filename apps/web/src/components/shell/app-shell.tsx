@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { usePermissions } from "@/lib/access";
 import { PreferenceProvider } from "@/lib/preferences";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
 import { LiveChatBottomBar } from "./chat-bottom-bar";
@@ -52,6 +53,7 @@ export function AppShell({
   const withMotivator = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
   const navConfig = incentives ? withMotivator : navWithoutLink(withMotivator, "incentives");
   const t = useUiTranslations();
+  const permissions = usePermissions();
   const pathname = usePathname();
   const isCalendar = pathname === `/crm/${orgSlug}/calendar`;
   const isSettings =
@@ -110,7 +112,11 @@ export function AppShell({
             className={`${isCalendar ? "hidden" : "flex"} relative h-(--size-topbar-height) shrink-0 items-start gap-2 pl-(--size-rail-header-inset) pr-(--size-rail-inset) pt-(--size-rail-header-top)`}
           >
             <div className="min-w-0 flex-1">
-              <OrganizationSwitcher organizations={organizations} currentSlug={orgSlug} />
+              <OrganizationSwitcher
+                organizations={organizations}
+                currentSlug={orgSlug}
+                hasAbm={permissions?.features.abm?.view || permissions?.admin.manageAbm}
+              />
             </div>
             <Button
               ref={hideControl}

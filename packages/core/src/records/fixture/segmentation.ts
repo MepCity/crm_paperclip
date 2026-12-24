@@ -25,6 +25,14 @@ type Modules = ReadonlyMap<string, FixtureModuleStore>;
 type Fields = ReadonlyMap<string, FieldDefinition>;
 export type Segmentations = ReadonlyMap<string, Segmentation>;
 type Counted = Omit<StoredSegment, "previous">;
+/** What a count needs to know: which records name which, by what they are scored and how. */
+export type ScoredBy = Pick<
+  Segmentation,
+  | ("id" | "epoch" | "timeZone")
+  | ("module" | "source" | "link" | "criteria" | "sourceCriteria")
+  | ("recencyField" | "frequencyField" | "monetaryField")
+  | ("maxScore" | "method" | "bounds")
+>;
 
 export const storedSegment = (record: RecordData | undefined): StoredSegment | undefined =>
   record?.fields[SEGMENT_KEY] as unknown as StoredSegment | undefined;
@@ -33,7 +41,7 @@ const namesIn = (tree: Criteria): readonly string[] =>
   "group" in tree ? tree.group.flatMap(namesIn) : [tree.field];
 
 /** A test of the conditions; those on a field that is gone or calculated by now meet nothing. */
-function tester(criteria: RuleCriteria | null, fields: Fields, now: Date, timeZone: string) {
+export function tester(criteria: RuleCriteria | null, fields: Fields, now: Date, timeZone: string) {
   const tree = criteriaTree(criteria);
   if (!tree) return () => true;
   const usable = namesIn(tree).every((name) => isStored(fields.get(name)));
@@ -50,10 +58,15 @@ const pause = () => new Promise<void>((resolve) => setImmediate(resolve));
  * the maps it changes and leaves these alone. Records without all three values are not in it.
  */
 export async function countSegments(
-  segmentation: Segmentation,
+  segmentation: ScoredBy,
   modules: Modules,
   fieldsOf: (module: string) => Fields,
   now: Date,
+  /** Limits beyond the stored conditions. */
+  only: {
+    targets?: ReadonlySet<string>;
+    rows?: (row: RecordData) => boolean;
+  } = {},
 ): Promise<ReadonlyMap<string, Counted>> {
   const { module, source, link, timeZone, maxScore } = segmentation;
   const { recencyField, frequencyField, monetaryField } = segmentation;
@@ -77,13 +90,13 @@ export async function countSegments(
   let work = 0;
   for (const target of targets.values()) {
     if (++work % PART === 0) await pause();
-    if (!included(target)) continue;
+    if ((only.targets && !only.targets.has(target.id)) || !included(target)) continue;
     let lastDay = "";
     let count = 0;
     let cents = 0;
     for (const row of byTarget.get(target.id) ?? []) {
       work++;
-      if (!counts(row)) continue;
+      if ((only.rows && !only.rows(row)) || !counts(row)) continue;
       count++;
       const date = row.fields[recencyField];
       if (typeof date === "string" && date) {

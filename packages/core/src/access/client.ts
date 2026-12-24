@@ -72,6 +72,7 @@ export function toClientPermissions(
       manageMotivator: admin || p.admin.manageMotivator,
       manageIncentives: admin || p.admin.manageIncentives,
       manageTeamspace: admin || p.admin.manageTeamspace,
+      manageAbm: admin || p.admin.manageAbm,
     },
     onlyListSubordinates: !admin && p.tools.onlyListSubordinates,
   };

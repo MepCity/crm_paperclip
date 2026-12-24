@@ -52,7 +52,7 @@ export interface NavLink {
   /** Module API name; the link is hidden when the profile cannot view the module. */
   module?: string;
   /** Feature area with a `view` flag; hidden when the profile cannot view it. */
-  feature?: "reports" | "analytics" | "documents" | "cadences" | "journeys" | "forecasts";
+  feature?: "reports" | "analytics" | "documents" | "cadences" | "journeys" | "forecasts" | "abm";
   /** Settings link shown only to viewers with `admin.userManagement`. */
   requiresUserManagement?: boolean;
 }
@@ -137,7 +137,8 @@ export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions |
   if (
     link.feature &&
     !permissions.features[link.feature]?.view &&
-    (link.feature !== "journeys" || !permissions.admin.manageJourneys)
+    (link.feature !== "journeys" || !permissions.admin.manageJourneys) &&
+    (link.feature !== "abm" || !permissions.admin.manageAbm)
   ) {
     return false;
   }
@@ -178,6 +179,7 @@ export const flatNavOrder: readonly string[] = [
   "social",
   "feeds",
   "forecasts",
+  "abm",
   "purchase-orders",
   "vendors",
   "salesinbox",
@@ -241,6 +243,14 @@ function flatNavLinks(): NavLink[] {
     label: english.shell.forecasts,
     icon: Icons.barChart,
     href: (slug) => moduleTabPath(slug, "Forecasts"),
+    match: "prefix",
+  });
+  entries.push({
+    id: "abm",
+    feature: "abm",
+    label: english.shell.abm,
+    icon: Icons.recordTag,
+    href: (slug) => `/crm/${slug}/abm`,
     match: "prefix",
   });
   return entries.sort((a, b) => rank(a.id) - rank(b.id));

@@ -70,7 +70,7 @@ export function withRaisedSignals(
 }
 
 /** The leads or contacts a call, a meeting, a task or a campaign membership is about. */
-function peopleOf(module: string, record: RecordData, people: string): readonly string[] {
+export function peopleOf(module: string, record: RecordData, people: string): readonly string[] {
   if (module === "Campaign_Members") {
     const ref = record.fields[people === "Leads" ? "Lead" : "Contact"];
     return isJsonObject(ref) && typeof ref.id === "string" ? [ref.id] : [];
@@ -94,7 +94,7 @@ function peopleOf(module: string, record: RecordData, people: string): readonly 
   ];
 }
 
-function signalsOf(module: string, { fields }: RecordData): readonly ScoringSignal[] {
+export function signalsOf(module: string, { fields }: RecordData): readonly ScoringSignal[] {
   switch (module) {
     case "Calls":
       if (fields.Call_Type === "Inbound") return ["call_received"];

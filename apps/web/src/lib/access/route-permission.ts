@@ -38,7 +38,8 @@ export type FeatureKey =
   | "journeys"
   | "forecasts"
   | "priceRules"
-  | "productRules";
+  | "productRules"
+  | "abm";
 export type AdminKey =
   | "userManagement"
   | "moduleCustomization"
@@ -55,7 +56,8 @@ export type AdminKey =
   | "manageCompliance"
   | "manageMotivator"
   | "manageIncentives"
-  | "manageTeamspace";
+  | "manageTeamspace"
+  | "manageAbm";
 export type ToolKey = "manageViews" | "tags" | "recordTimeline";
 
 /** `"$module"` means: the module named by the request (route param or `module` query). */

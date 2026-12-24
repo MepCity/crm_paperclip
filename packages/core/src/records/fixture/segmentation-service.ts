@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import type { AccessLoader } from "../../access-gate";
 import { criteriaProblem } from "../../automation/validate";
-import type { CustomizationField } from "../../customization/types";
 import {
   ConflictError,
   type ErrorText,
@@ -14,13 +13,10 @@ import {
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../../format";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
-import type { FieldDefinition, RecordData } from "../contract";
-import { SYSTEM_FIELD_PREFIX } from "../currencies";
+import type { FieldDefinition } from "../contract";
 import { sameValue } from "../same-value";
-import { isScorable, isStored } from "../scoring";
+import { isScorable } from "../scoring";
 import {
-  MEASURES,
-  RECOUNT_HOURS,
   SEGMENT_FIELDS,
   SEGMENTATION_LIMITS,
   type Segmentation,
@@ -29,7 +25,19 @@ import {
   type SegmentChoice,
   segmentationSchema,
 } from "../segmentation";
-import { fixtureSchemaCoordinator } from "./metadata-projection";
+import {
+  givenField,
+  isDue,
+  isUnfinished,
+  moduleFields,
+  offerFields,
+  oneAtATime,
+  scoringProblems,
+  segmentChoices,
+  startedRun,
+  storeInParts,
+  withoutUnusedBounds,
+} from "./counting";
 import { openRecordStore, readyStore } from "./open-store";
 import { countSegments, withSegment } from "./segmentation";
 import type { FixtureStore } from "./store";
@@ -60,27 +68,14 @@ const text = (key: keyof typeof TEXTS, values?: Record<string, string | number>)
     values,
   );
 
-const CHUNK = 500;
-const DAY_MS = RECOUNT_HOURS * 3_600_000;
-
 const NAMES: Readonly<Record<string, string>> = {
   Segment__s: "Segment",
   Recency_Score__s: "Recency Score",
   Frequency_Score__s: "Frequency Score",
   Monetary_Score__s: "Monetary Score",
 };
-const segmentField = (apiName: string): CustomizationField => ({
-  id: `${SYSTEM_FIELD_PREFIX}${apiName}`,
-  lifecycle: "active",
-  apiName,
-  label: NAMES[apiName] ?? apiName,
-  dataType: apiName === "Segment__s" ? "text" : "integer",
-  required: false,
-  readOnly: true,
-  unique: false,
-  massUpdate: false,
-  views: { view: true, create: false, edit: false, quickCreate: false },
-});
+const segmentField = (apiName: string) =>
+  givenField(apiName, NAMES[apiName] ?? apiName, apiName === "Segment__s" ? "text" : "integer");
 
 function schemaProblems(issues: readonly z.core.$ZodIssue[]): Problems {
   const problems: Problems = {};
@@ -105,12 +100,6 @@ const shared = globalThis as typeof globalThis & { [runningKey]?: Set<string> };
 shared[runningKey] ??= new Set();
 /** Organizations this process is counting for; its module copies share them. */
 const running = shared[runningKey];
-const pause = () => new Promise<void>((resolve) => setImmediate(resolve));
-
-const isNumber = (field: FieldDefinition) =>
-  ["integer", "bigint", "double", "currency"].includes(field.dataType) && isStored(field);
-const isDate = (field: FieldDefinition) =>
-  (field.dataType === "date" || field.dataType === "datetime") && isStored(field);
 
 /** Segmentations of one organization; for administrators alone. */
 export class SegmentationService {
@@ -142,8 +131,7 @@ export class SegmentationService {
   }
 
   private fields(store: FixtureStore, module: string): readonly FieldDefinition[] {
-    const { metadata } = store.schema ?? fixtureSchemaCoordinator();
-    return metadata.readEffectiveSync(this.context.orgId, module).fields;
+    return moduleFields(store, this.context.orgId, module);
   }
   private fieldMap(store: FixtureStore, module: string): ReadonlyMap<string, FieldDefinition> {
     return new Map(this.fields(store, module).map((field) => [field.apiName, field]));
@@ -163,42 +151,7 @@ export class SegmentationService {
 
   /** The modules that can be segmented, each with the modules that can be counted for it. */
   async choices(): Promise<SegmentChoice[]> {
-    return this.choicesOf(await this.managed());
-  }
-
-  private choicesOf(store: FixtureStore): SegmentChoice[] {
-    const modules = new Map<string, readonly FieldDefinition[]>();
-    for (const name of store.modules.keys()) {
-      try {
-        modules.set(name, this.fields(store, name));
-      } catch (error) {
-        // Rows of a module this version lacks stay in the store.
-        if (!(error instanceof NotFoundError)) throw error;
-      }
-    }
-    const choices = new Map<string, SegmentChoice>();
-    for (const [source, fields] of modules) {
-      const dates = fields.filter(isDate).map(({ apiName }) => apiName);
-      const amounts = fields
-        .filter((field) => field.dataType === "currency" && isStored(field))
-        .map(({ apiName }) => apiName);
-      if (!dates.length || !amounts.length) continue;
-      for (const { apiName, dataType, lookup } of fields) {
-        const target = lookup?.module;
-        const targetFields = target ? modules.get(target) : undefined;
-        if (dataType !== "lookup" || !target || !targetFields || target === source) continue;
-        const choice = choices.get(target) ?? {
-          module: target,
-          sources: [],
-          numbers: targetFields.filter(isNumber).map((field) => field.apiName),
-        };
-        choices.set(target, choice);
-        const known = choice.sources.find(({ module }) => module === source);
-        if (known) known.links.push(apiName);
-        else choice.sources.push({ module: source, links: [apiName], dates, amounts });
-      }
-    }
-    return [...choices.values()];
+    return segmentChoices(await this.managed(), this.context.orgId);
   }
 
   private parse(store: FixtureStore, input: unknown): SegmentationInput {
@@ -206,7 +159,9 @@ export class SegmentationService {
     if (!result.success) throw new ValidationError(schemaProblems(result.error.issues));
     const { data } = result;
     const problems: Problems = {};
-    const choice = this.choicesOf(store).find(({ module }) => module === data.module);
+    const choice = segmentChoices(store, this.context.orgId).find(
+      ({ module }) => module === data.module,
+    );
     const source = choice?.sources.find(({ module }) => module === data.source);
     if (!choice || !source?.links.includes(data.link))
       throw new ValidationError({ module: [text("segmentationModule")] });
@@ -233,31 +188,11 @@ export class SegmentationService {
       )
         problems[key] = [text("segmentationCriteria")];
     }
-    if (data.method === "manual") {
-      const ordered = MEASURES.every((measure) => {
-        const list = data.bounds[measure];
-        return (
-          list.length === data.maxScore - 1 &&
-          (measure !== "recency" || list.every((days) => Number.isInteger(days) && days >= 0)) &&
-          list.every((value, index) => {
-            const above = list[index - 1];
-            return above === undefined || (measure === "recency" ? value > above : value < above);
-          })
-        );
-      });
-      if (!ordered) problems.bounds = [text("segmentationBounds")];
-    }
-    const names = data.labels.map(({ name }) => foldCase(name));
-    if (
-      new Set(names).size !== names.length ||
-      new Set(data.labels.map(({ id }) => id)).size !== names.length ||
-      data.labels.some((label) => MEASURES.some((measure) => label[measure][1] > data.maxScore))
-    )
-      problems.labels = [text("segmentationLabel")];
+    const wrong = scoringProblems(data);
+    if (wrong.bounds) problems.bounds = [text("segmentationBounds")];
+    if (wrong.labels) problems.labels = [text("segmentationLabel")];
     if (Object.keys(problems).length) throw new ValidationError(problems);
-    return data.method === "manual"
-      ? data
-      : { ...data, bounds: { recency: [], frequency: [], monetary: [] } };
+    return withoutUnusedBounds(data);
   }
 
   /** Creates a draft, or replaces `before` while it still has that revision. */
@@ -379,17 +314,13 @@ export class SegmentationService {
    * it is due. For the server itself, which calls it after a start and from time to time.
    */
   async resume(): Promise<void> {
-    const { orgId } = this.context;
-    if (running.has(orgId)) return;
-    running.add(orgId);
-    try {
+    await oneAtATime(running, this.context.orgId, async () => {
       const store = await this.open();
       for (;;) {
         const due = [...store.segmentations.values()].find(({ status }) => status === "published");
         if (!due) return;
-        if (!due.run || due.run.finishedAt) {
-          const last = Date.parse(due.run?.startedAt ?? "");
-          if (this.now().getTime() - last < DAY_MS) return;
+        if (!isUnfinished(due.run)) {
+          if (!isDue(due.run, this.now())) return;
           await store.transact(() => {
             const now = store.segmentations.get(due.id);
             if (now?.status === "published") put(store, { ...now, run: this.started(store, now) });
@@ -397,9 +328,7 @@ export class SegmentationService {
         }
         await this.count(store, due.id);
       }
-    } finally {
-      running.delete(orgId);
-    }
+    });
   }
 
   /** Works everything out first, then stores it in small commits with a pause after each. */
@@ -414,51 +343,21 @@ export class SegmentationService {
       (module) => this.fieldMap(store, module),
       new Date(run.startedAt),
     );
-    const ids = [...(modules.get(segmentation.module)?.records.keys() ?? [])];
-    for (let from = 0; ; from += CHUNK) {
-      const part = ids.slice(from, from + CHUNK);
-      const more = await store.transact(() => {
+    await storeInParts(store, segmentation.module, run, this.now, {
+      running: () => {
         const now = store.segmentations.get(id);
-        // Changed, switched off or deleted meanwhile: `resume` looks what there is to do now.
-        if (now?.status !== "published" || now.run?.id !== run.id) return false;
-        const moduleState = store.modules.get(now.module);
-        const changed = part.flatMap((recordId): RecordData[] => {
-          const record = moduleState?.records.get(recordId);
-          if (!record) return [];
-          const next = withSegment(record, results.get(recordId));
-          return next === record ? [] : [next];
-        });
-        if (moduleState && changed.length) {
-          const records = new Map(moduleState.records);
-          for (const record of changed) records.set(record.id, record);
-          store.modules = new Map(store.modules).set(now.module, { ...moduleState, records });
-        }
-        const done = from + part.length;
-        const finished = done >= ids.length;
-        put(store, {
-          ...now,
-          run: {
-            ...now.run,
-            done,
-            total: ids.length,
-            finishedAt: finished ? this.now().toISOString() : null,
-          },
-        });
-        return !finished;
-      });
-      if (!more) return;
-      await pause();
-    }
+        return now?.status === "published" ? now.run : null;
+      },
+      result: (record) => withSegment(record, results.get(record.id)),
+      progress: (next) => {
+        const now = store.segmentations.get(id);
+        if (now) put(store, { ...now, run: next });
+      },
+    });
   }
 
   private started(store: FixtureStore, { module }: { module: string }): SegmentationRun {
-    return {
-      id: randomUUID(),
-      startedAt: this.now().toISOString(),
-      done: 0,
-      total: store.modules.get(module)?.records.size ?? 0,
-      finishedAt: null,
-    };
+    return startedRun(store, module, this.now());
   }
   private touched(segmentation: Segmentation): Segmentation {
     return {
@@ -475,30 +374,12 @@ export class SegmentationService {
 
   /** The module gets its segment fields when a segmentation of it is first published. */
   private async offer(store: FixtureStore, module: string): Promise<void> {
-    const { orgId } = this.context;
-    const { metadata } = store.schema ?? fixtureSchemaCoordinator();
-    const effective = metadata.readEffectiveSync(orgId, module);
-    const ids = SEGMENT_FIELDS.map((name) => `${SYSTEM_FIELD_PREFIX}${name}`);
-    if (effective.fields.some((field) => field.id === ids[0])) return;
-    const taken = [...effective.fields, ...metadata.retiredFields(orgId, module)].find((field) =>
-      SEGMENT_FIELDS.some((name) => foldCase(name) === foldCase(field.apiName)),
-    );
-    if (taken)
-      throw new ValidationError({
-        module: [text("segmentationFieldTaken", { field: taken.apiName })],
-      });
-    await metadata.applyPatch(
-      orgId,
-      module,
-      effective.revision,
-      { addFields: SEGMENT_FIELDS.map(segmentField) },
-      {
-        actorId: this.context.userId,
-        operation: "segmentation.add",
-        targetIds: ids,
-        timestamp: this.now().toISOString(),
-      },
-    );
+    await offerFields(store, this.context, module, SEGMENT_FIELDS.map(segmentField), {
+      operation: "segmentation.add",
+      now: this.now(),
+      taken: (field) =>
+        new ValidationError({ module: [text("segmentationFieldTaken", { field })] }),
+    });
   }
 }
 

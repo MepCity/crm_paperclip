@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { criteriaSchema } from "../automation/model";
+import { isAbmField } from "./abm";
 import { type FieldDefinition, type FieldValue, isCalculated } from "./contract";
 import { isSegmentField } from "./segmentation";
 import { TERRITORY_FIELD } from "./territories";
@@ -175,12 +176,13 @@ const NOT_STORED: ReadonlySet<string> = new Set([
   TERRITORY_FIELD,
 ]);
 
-/** Whether the record itself holds the value: no formula, rollup, score or segment. */
+/** Whether the record itself holds the value: no formula, rollup, score, segment or label. */
 export const isStored = (field: FieldDefinition | undefined): boolean =>
   field !== undefined &&
   !isCalculated(field) &&
   !isScoreField(field.apiName) &&
-  !isSegmentField(field.apiName);
+  !isSegmentField(field.apiName) &&
+  !isAbmField(field.apiName);
 
 /**
  * Fields a field rule may ask about: values stored in the record itself, so that a score can only
