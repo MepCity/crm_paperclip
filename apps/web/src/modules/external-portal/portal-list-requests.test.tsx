@@ -17,15 +17,12 @@ vi.mock("./portal-client", async (original) => ({
 }));
 
 const session: PortalSessionInfo = {
-  user: { email: "a@example.com", name: "Alex", userTypeId: "ut", recordId: "c1" },
-  portal: { id: "p", name: "Acme Portal", slug: "customer-portal" },
+  user: { email: "a@example.com", name: "Alex", recordId: "c1" },
+  portal: { name: "Acme Portal" },
   userType: {
-    id: "ut",
-    name: "Client",
     modules: {
       Cases: {
         enabled: true,
-        scope: "contact",
         actions: { view: true, edit: false, create: false },
         fields: [{ apiName: "Subject" }],
       },

@@ -94,9 +94,10 @@ export function registrationObserver(
     async afterWrite({ module, kind, record }) {
       if (module !== DEAL_REGISTRATIONS || kind !== "create") return;
       const settings = await withOrg(ctx, (tx) => settingsIn(tx, ctx.orgId));
-      let recipients: readonly string[] = settings.reviewers;
+      const members = await listMemberIds(ctx.orgId);
+      // Without a chosen reviewer who is still here, those who may always decide hear of it.
+      let recipients = settings.reviewers.filter((id) => members.includes(id));
       if (!recipients.length) {
-        const members = await listMemberIds(ctx.orgId);
         const managers = await Promise.all(
           members.map(async (userId) => {
             const one = { ...ctx, userId, accessVersion: undefined } as OrgContext;
@@ -162,6 +163,22 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
     >;
   };
 
+  /** Who gets what a registration becomes: its owner, else that of the partner, else the reviewer. */
+  const ownerFor = async (ctx: OrgContext, registration: RecordData): Promise<string> => {
+    const members = await listMemberIds(ctx.orgId);
+    const stays = (owner: unknown): owner is string =>
+      typeof owner === "string" && members.includes(owner);
+    if (stays(registration.fields.Owner)) return registration.fields.Owner;
+    const id = linkedId(registration.fields[PARTNER_FIELD], PARTNER_COMPANIES);
+    const [company] = id
+      ? await plain(ctx).readAll(PARTNER_COMPANIES, {
+          fields: ["Owner"],
+          filters: { field: "id", comparator: "equal", value: id },
+        })
+      : [];
+    return stays(company?.fields.Owner) ? company.fields.Owner : ctx.userId;
+  };
+
   /** Tells the partner that something was decided; what, it reads in the portal. */
   async function tellPartner(ctx: OrgContext, registration: RecordData) {
     const contact = linkedId(registration.fields[PARTNER_CONTACT_FIELD], PARTNER_CONTACTS);
@@ -219,8 +236,10 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
         fieldsOf(ctx),
         listMembers(ctx),
       ]);
+      const here = new Set(members.map(({ userId }) => userId));
       return {
-        settings,
+        // Who left cannot be chosen, and would keep the form from being saved.
+        settings: { ...settings, reviewers: settings.reviewers.filter((id) => here.has(id)) },
         sources: mappingSources(fields.registration),
         targets: {
           Accounts: mappingFields("Accounts", fields.Accounts),
@@ -355,10 +374,14 @@ export function createPartnerRegistrations(deps: PartnerRegistrationsDeps) {
         if (decision.accountId) await deps.reader(ctx).get("Accounts", decision.accountId);
         else if (registration.fields.Customer_Type === "Existing Customer")
           throw new ValidationError({ account: ["required"] });
-        const [{ mapping }, fields] = await Promise.all([settingsOf(ctx), fieldsOf(ctx)]);
+        const [{ mapping }, fields, owner] = await Promise.all([
+          settingsOf(ctx),
+          fieldsOf(ctx),
+          ownerFor(ctx, registration),
+        ]);
         const make = (target: MappingTarget): RecordInput => ({
           ...mapped(registration.fields, mapping[target], fields[target]),
-          Owner: registration.fields.Owner ?? ctx.userId,
+          Owner: owner,
         });
         await writer.decideRegistration(id, {
           seen: decision.seen,

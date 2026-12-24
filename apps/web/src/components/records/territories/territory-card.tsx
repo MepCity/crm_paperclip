@@ -5,8 +5,8 @@ import { formatDate } from "@crm/core/format";
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import {
   type RecordTerritories,
-  TERRITORY_FIELD,
   type TerritoryChange,
+  territoryFieldOf,
 } from "@crm/core/records/territories";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -34,12 +34,13 @@ export function TerritoryCard({ module, record }: { module: ModuleApiName; recor
   const [chosen, setChosen] = useState("");
   const [error, setError] = useState<string | null>(null);
   const assign = useAssignTerritories(module);
-  const shown = Object.hasOwn(record.fields, TERRITORY_FIELD);
+  const field = territoryFieldOf(record.fields);
+  const shown = Object.hasOwn(record.fields, field);
   const { data } = useQuery({
     // A new assignment is asked for again.
     queryKey: [
       ...apiKeys.record(orgSlug, module, record.id),
-      ...["territories", JSON.stringify(record.fields[TERRITORY_FIELD] ?? null)],
+      ...["territories", JSON.stringify(record.fields[field] ?? null)],
     ],
     queryFn: async () =>
       (

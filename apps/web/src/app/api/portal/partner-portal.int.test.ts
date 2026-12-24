@@ -29,6 +29,9 @@ import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-pro
 import { createTestOrganization } from "@crm/core/testing";
 import { eq, schema } from "@crm/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getApprovals } from "@/lib/approvals";
+import { recordWriteObserver } from "@/lib/records";
+import { incentives } from "@/server/incentives";
 
 /**
  * The one promise of the partner portal (ADR 0047): a partner never sees a record of anyone else,
@@ -212,7 +215,12 @@ async function setup() {
     cookie: string,
     route: string,
     params: Record<string, string>,
-    { method = "GET", query = "", body }: { method?: string; query?: string; body?: unknown } = {},
+    {
+      method = "GET",
+      query = "",
+      body,
+      language = "en",
+    }: { method?: string; query?: string; body?: unknown; language?: string } = {},
   ) => {
     const file = join(__dirname, "[slug]", route, "route.ts");
     const handler = ((await import(file)) as Record<string, Handler>)[method] as Handler;
@@ -222,6 +230,7 @@ async function setup() {
         headers: {
           cookie,
           origin: new URL(APP_URL).origin,
+          "accept-language": language,
           ...(method === "GET" ? {} : { "content-type": "application/json" }),
         },
         ...(method === "GET" ? {} : { body: JSON.stringify(body ?? {}) }),
@@ -242,6 +251,7 @@ async function setup() {
     portal,
     admin,
     slug,
+    mailer,
     words,
     rows: { north, south, idle, nobody },
     cookies,
@@ -536,6 +546,197 @@ describe("a partner that tries harder", () => {
       expect.not.stringMatching(/^5/),
       null,
     ]);
+  });
+
+  it("cannot change what is locked, whoever set the portal up", async () => {
+    const { ctx, cookies, rows, system, call } = all;
+    const of = {
+      Partner_Company: { module: "Partner_Companies", id: rows.north.Partner_Companies },
+      Partner_Contact: { module: "Partner_Contacts", id: rows.north.Partner_Contacts },
+    };
+    const account = { Account_Name: { module: "Accounts", id: rows.north.Accounts } };
+    // The approver made the portal too, and the writes of partners carry that name.
+    const process = await getApprovals().processes.create(ctx, "approval", {
+      name: "Big deals",
+      module: "Deals",
+      trigger: "create",
+      steps: [{ name: "Step", rule: "any", approvers: { kind: "users", refs: [ctx.userId] } }],
+    });
+    await getApprovals().processes.update(ctx, "approval", process.id, { active: true });
+    const deals = createFixtureRecordService(ctx, {
+      system: true,
+      writeObserver: recordWriteObserver(ctx),
+    });
+    const waiting = await deals.create("Deals", {
+      Deal_Name: "Waiting",
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+      ...account,
+      ...of,
+    });
+    await getApprovals().processes.update(ctx, "approval", process.id, { active: false });
+    const change = (module: string, id: string, language: string) =>
+      call(
+        cookies.north,
+        "records/[module]/[id]",
+        { module, id },
+        { method: "PATCH", body: { Description: "taken" }, language },
+      );
+    const refused = async (module: string, id: string, words: Record<string, string>) => {
+      for (const [language, text] of Object.entries(words)) {
+        const asked = await change(module, id, language);
+        expect([asked.status, asked.json.errors]).toEqual([422, { record: [text] }]);
+      }
+      expect((await system.get(module, id)).fields.Description).toBeNull();
+    };
+    await refused("Deals", waiting.id, {
+      en: "This record is locked while an approval is pending.",
+      tr: "Onay beklenirken bu kayıt kilitlidir.",
+    });
+
+    const member = createFixtureRecordService(ctx, {});
+    await member.locking.configure("Leads", {
+      manual: true,
+      automatic: false,
+      rules: [],
+      exemptProfiles: [],
+      restrictedActions: ["edit"],
+      editableFields: ["Phone"],
+    });
+    const lead = (await system.create("Leads", { Last_Name: "Held", Company: "H", ...of })).id;
+    await member.locking.lock("Leads", lead, "a secret reason");
+    await refused("Leads", lead, {
+      en: "This record is locked. Only the fields its lock leaves open can be changed.",
+      tr: "Bu kayıt kilitli. Yalnızca kilidin açık bıraktığı alanlar değiştirilebilir.",
+    });
+    expect((await all.one(cookies.north, "Leads", lead)).text).not.toContain("secret reason");
+    // What the lock leaves open to everybody stays open.
+    expect((await all.update(cookies.north, "Leads", lead, { Phone: "1" })).status).toBe(200);
+    await member.locking.remove("Leads");
+  });
+
+  it("learns from its session only what the pages show", async () => {
+    const { cookies, call, slug, rows, ctx } = all;
+    const { status, json, text } = await call(cookies.north, "me", {});
+    expect(status).toBe(200);
+    expect(Object.keys(json).sort()).toEqual(["portal", "user", "userType", "valueNames"]);
+    expect(Object.keys(json.user).sort()).toEqual(["email", "name", "recordId", "recordModule"]);
+    expect(json.user.recordId).toBe(rows.north.Partner_Contacts);
+    expect(json.portal).toEqual({ name: "Partners" });
+    expect(Object.keys(json.userType)).toEqual(["modules"]);
+    for (const config of Object.values(json.userType.modules) as object[]) {
+      expect(Object.keys(config).sort()).toEqual(["actions", "enabled", "fields"]);
+      expect(config).toMatchObject({ enabled: true });
+    }
+    for (const word of ["caseOwner", "Silver", "Gold", "Resellers", slug, ctx.orgId, ctx.userId])
+      expect(text).not.toContain(word);
+  });
+
+  it("meets none of the later areas", async () => {
+    const { ctx, cookies, rows, system, portal, program, silver } = all;
+    const { list, one, create, form, related } = all;
+    await system.links.connect("Accounts", rows.north.Accounts, [
+      { module: "Accounts", id: rows.south.Accounts },
+    ]);
+    silent((await one(cookies.north, "Accounts", rows.north.Accounts)).text);
+    for (const name of [
+      ...["Incentives", "Commissions", "Payouts", "Connected_Records", "Connections"],
+      ...["ABM", "Abm_Segments", "Projects", "Project_Tasks", "Campaigns", "Inventory_Templates"],
+    ])
+      for (const asked of [
+        await list(cookies.north, name),
+        await one(cookies.north, name, rows.north.Accounts),
+        await create(cookies.north, name, { Name: "x" }),
+        await form(cookies.north, name),
+        await related(cookies.north, "Accounts", rows.north.Accounts, name),
+      ])
+        expect(asked.status, name).toBe(404);
+    // The labels of account based marketing are neither offered to a group nor open to questions.
+    for (const apiName of ["ABM_RFM__s", "ABM_Segments__s", "ABM_Engagement_Score__s"]) {
+      const { Accounts, ...others } = widest(FIRST);
+      await expect(
+        portal.saveGroup(ctx, program, silver, {
+          ...others,
+          Accounts: { ...Accounts, fields: [{ apiName, mode: "read" }] },
+        }),
+      ).rejects.toMatchObject({ code: "validation" });
+      const filters = encodeURIComponent(
+        JSON.stringify({ field: apiName, comparator: "is_not_empty" }),
+      );
+      for (const query of [`?filters=${filters}`, `?sort_by=${apiName}`])
+        expect((await list(cookies.north, "Accounts", query)).status, query).toBe(422);
+    }
+    // Commissions are for members; the login of a partner is none.
+    expect((await incentives().choices(ctx)).users.map((one) => one.id)).toEqual([ctx.userId]);
+  });
+
+  it("comes in once with an invitation, and only in time", async () => {
+    const { ctx, system, rows, admin, mailer, slug } = all;
+    const auth = createPortalAuthService({ mailer, appUrl: APP_URL });
+    const invited = async (name: string) => {
+      const contact = await system.create("Partner_Contacts", {
+        Partner_Company: { module: "Partner_Companies", id: rows.north.Partner_Companies },
+        Last_Name: name,
+        Email: `${name}@example.test`,
+      });
+      const identity = await admin.invite(ctx, { contactId: contact.id });
+      return identity.id;
+    };
+    const token = () => [...mailer.outbox.values()].at(-1)?.text.match(/#t=([\w-]{43})/)?.[1] ?? "";
+    const accept = (link: string, now = new Date()) =>
+      auth.acceptInvitation(slug, { token: link, password: PASSWORD }, { ip: "10.9.9.9", now });
+    const day = 24 * 60 * 60_000;
+
+    const late = await invited("late");
+    const old = token();
+    expect(await accept(old, new Date(Date.now() + 7 * day + 1000))).toMatchObject({ ok: false });
+    await admin.reinvite(ctx, late);
+    const renewed = token();
+    expect(renewed).not.toBe(old);
+    expect((await accept(old)).ok, "an older link").toBe(false);
+    const twice = await Promise.all([accept(renewed), accept(renewed)]);
+    expect(twice.map((one) => one.ok).sort(), "two at once").toEqual([false, true]);
+    expect((await accept(renewed)).ok, "a used link").toBe(false);
+
+    await invited("shut");
+    const link = token();
+    const company = rows.north.Partner_Companies;
+    await all.programs.setPartnerStatus(ctx, all.program, company, "inactive");
+    expect((await accept(link)).ok, "an inactive partner").toBe(false);
+    await all.programs.setPartnerStatus(ctx, all.program, company, "active");
+    expect((await accept(link)).ok, "the refusal has not used it up").toBe(true);
+  });
+
+  it("stays in when its company is merged into another", async () => {
+    const other = await setup();
+    const { ctx, rows, cookies, list, programs, program } = other;
+    const records = createFixtureRecordService(ctx, {
+      system: true,
+      writeObserver: recordWriteObserver(ctx),
+    });
+    const master = await records.create("Partner_Companies", {
+      Partner_Company_Name: "Whole",
+      Partner_Status: "Qualified",
+      Email: "whole@example.test",
+    });
+    const merge = (duplicate: string) =>
+      records.merge("Partner_Companies", {
+        masterId: master.id,
+        duplicateIds: [duplicate],
+        values: {},
+      });
+    await merge(rows.north.Partner_Companies);
+    await expect
+      .poll(async () => (await list(cookies.north, "Deals")).status, { timeout: 5000 })
+      .toBe(200);
+    expect(ids((await list(cookies.north, "Deals")).json)).toEqual([rows.north.Deals]);
+    // The second one comes to the place that is there, not with its own.
+    await merge(rows.south.Partner_Companies);
+    expect(ids((await list(cookies.south, "Deals")).json)).toEqual(
+      [rows.north.Deals, rows.south.Deals].sort(),
+    );
+    const { partners } = await programs.view(ctx, program);
+    expect(partners.filter((one) => one.companyId === master.id)).toHaveLength(1);
   });
 
   it("answers strange questions without failing", async () => {

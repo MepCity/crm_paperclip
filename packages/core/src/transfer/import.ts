@@ -955,7 +955,7 @@ export async function importRows(
               : error.reason === "rule"
                 ? "validation_rule"
                 : "invalid_value"
-            : error.code === "forbidden"
+            : ["forbidden", "permission_denied", "field_forbidden"].includes(error.code)
               ? "permission_denied"
               : isRestricted(error)
                 ? "processing_stopped"

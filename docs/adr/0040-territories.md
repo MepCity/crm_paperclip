@@ -20,7 +20,8 @@ What the reference neither showed nor documents is marked "guess".
   and when, and the state of the rules that its automatic ones were worked out with. It is read as
   the read-only field `Territories` of accounts, leads, contacts and deals, which exists only while
   the feature is on. Lists, filters, views, reports, exports and field permissions treat it like any
-  field with several values.
+  field with several values. In a module where the organization made a field `Territories` before that
+  name was reserved, its field stays and this one is called `Territories__s`.
 
 ## Which territory
 

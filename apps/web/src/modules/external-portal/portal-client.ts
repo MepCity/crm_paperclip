@@ -27,7 +27,9 @@ async function handleResponse<T>(res: Response): Promise<T> {
     const errorBody = json as { message?: string; errors?: Record<string, readonly string[]> };
     // Field errors name the field, so the user knows what to correct.
     const named = Object.entries(errorBody.errors ?? {}).map(
-      ([field, messages]) => `${field.replaceAll("_", " ")}: ${messages.join(" ")}`,
+      ([field, messages]) =>
+        // What is about the whole record names no field.
+        `${field === "record" ? "" : `${field.replaceAll("_", " ")}: `}${messages.join(" ")}`,
     );
     throw new PortalApiError(
       res.status,
