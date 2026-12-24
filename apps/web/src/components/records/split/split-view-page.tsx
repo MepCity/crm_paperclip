@@ -6,6 +6,7 @@ import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useToolPermission } from "@/lib/access";
 import { useModule, useView } from "@/lib/api/client/hooks";
+import { usePreference } from "@/lib/preferences";
 import { useViewPage, type ViewPageProps } from "../views/use-view-page";
 import { SplitViewEditor } from "./split-view-editor";
 import { SPLIT_PARAM, useSplitViews } from "./use-split-views";
@@ -22,6 +23,7 @@ export function SplitViewPage({
   const metadata = useModule(module);
   const { views, loaded, error, remember, save } = useSplitViews(module);
   const { query, last, listHref } = useViewPage(props);
+  const [, setPresentation] = usePreference(`list.presentation.${module}`, "");
   // A new split view starts from the columns of the list it was asked for in.
   const start = useView(module, splitId ? "" : (last?.id ?? ""));
   if (metadata.isError) throw metadata.error;
@@ -44,6 +46,7 @@ export function SplitViewPage({
         const saved = await save(input, view);
         await settle();
         remember(saved.id);
+        setPresentation("split");
         const params = new URLSearchParams({ presentation: "split", [SPLIT_PARAM]: saved.id });
         router.push(`${listHref}?${params}`);
       }}

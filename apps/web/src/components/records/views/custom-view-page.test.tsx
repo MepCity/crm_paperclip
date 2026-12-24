@@ -379,3 +379,12 @@ it("gives no way to change views without the right to", async () => {
   const page = await region("Manage Custom View");
   expect(page.queryByRole("button", { name: "Create Custom View" })).toBeNull();
 });
+
+it("starts a new view from the default one when none has been opened by name yet", async () => {
+  const { records } = show(<CustomViewPage {...base} mode="create" />);
+  const page = await region("New Custom View");
+  const standard = (await records.listViews("Leads")).find(({ isDefault }) => isDefault);
+  const chosen = within(page.getByRole("list", { name: "Selected columns" }));
+  expect(standard?.columns.length).toBeGreaterThan(1);
+  expect(chosen.getAllByRole("listitem")).toHaveLength(standard?.columns.length ?? 0);
+});

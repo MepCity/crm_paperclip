@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { PreferenceProvider } from "@/lib/preferences";
 import { render } from "@/test/render";
 import { SplitToolbar } from "./split-toolbar";
 import { SplitView } from "./split-view";
@@ -134,13 +135,15 @@ async function mount(
     <LanguageProvider language={language}>
       <ApiProvider orgSlug={ctx.orgSlug} service={service}>
         {page ? (
-          <SplitViewPage
-            {...page}
-            orgSlug={ctx.orgSlug}
-            module="Vendors"
-            plural="Vendors"
-            linkField="Vendor_Name"
-          />
+          <PreferenceProvider orgSlug={ctx.orgSlug} userId={ctx.userId}>
+            <SplitViewPage
+              {...page}
+              orgSlug={ctx.orgSlug}
+              module="Vendors"
+              plural="Vendors"
+              linkField="Vendor_Name"
+            />
+          </PreferenceProvider>
         ) : (
           <Page />
         )}
@@ -228,6 +231,9 @@ test("criteria divisions are finished one by one and saved with their conditions
       expect.stringMatching(/\/list\?presentation=split&split=split-new$/),
     ),
   );
+  // The module opens split from now on, without anything in the address.
+  const kept = Object.keys(localStorage).find((key) => key.endsWith("list.presentation.Vendors"));
+  expect(localStorage.getItem(kept ?? "")).toBe('"split"');
 });
 
 test("a changed split view keeps what the page does not show, and only its editor opens it", async () => {

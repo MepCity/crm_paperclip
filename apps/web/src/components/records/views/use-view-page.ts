@@ -31,7 +31,11 @@ export function useViewPage({ orgSlug, module, plural }: ViewPageProps) {
         .sort((a, b) => a.name.localeCompare(b.name, adapter.language)),
     [query.data, plural, shownPlural, t, adapter.language],
   );
-  const last = lastUsedViews(views)[0];
+  // The address without a view shows the default one and does not count as using it.
+  const last =
+    lastUsedViews(views)[0] ??
+    views.find((view) => view.userDefault) ??
+    views.find((view) => view.isDefault);
   return {
     query,
     views,

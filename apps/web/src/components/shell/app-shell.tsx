@@ -256,7 +256,7 @@ export function AppShell({
                 <h1 className="truncate text-xl font-semibold text-text">
                   {title ?? t("shell.loading")}
                 </h1>
-                <div ref={setTitleSlot} className="flex min-w-0 items-center gap-1" />
+                <div ref={setTitleSlot} className="flex min-w-0 items-center gap-1 empty:hidden" />
               </div>
               <div className="flex shrink-0 items-center gap-(--size-topbar-control-gap)">
                 <GlobalSearch key={`${orgSlug}:${user.id}`} orgSlug={orgSlug} userId={user.id} />

@@ -74,7 +74,7 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
   await expect(page).toHaveURL(/sort_by=Account_Name/);
 });
 
-test("Accounts view menu: show custom views as Dropdown stays inert (AL-02.10)", async ({
+test("Accounts view menu: custom views stand beside the title as a dropdown (AL-02.10)", async ({
   page,
 }) => {
   await signUpNewUser(page);
@@ -84,14 +84,13 @@ test("Accounts view menu: show custom views as Dropdown stays inert (AL-02.10)",
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
   const url = page.url();
   await list.getByRole("button", { name: "Custom views" }).click();
-  // Shown as not available, like every entry that is not built yet.
-  const dropdown = page.getByRole("menuitem", { name: "Show custom views as Dropdown" });
-  await expect(dropdown).toHaveAttribute("aria-disabled", "true");
-  await dropdown.click({ force: true });
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Show custom views as Dropdown" }).click();
+  const dropdown = page.getByRole("button", { name: "Custom views: All Accounts" });
+  await expect(dropdown).toBeVisible();
+  await expect(list.locator("[data-view-pill]")).toHaveCount(0);
   await expect(page).toHaveURL(url);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await dropdown.click();
+  await page.getByRole("menuitem", { name: "Show custom views as Tabs" }).click();
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
   await expect(
     list.getByRole("button", { name: "All Locked Accounts", exact: true }),
