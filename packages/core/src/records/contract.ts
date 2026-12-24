@@ -750,6 +750,8 @@ export interface RecordService {
   /** The segment of the record, for a reader who may see its fields. */
   recordSegment?(module: ModuleApiName, id: RecordId): Promise<RecordSegment | null>;
   /** Labels and segments of account-based marketing; null for a record outside of it. */
+  /** The same records with the names of people in the order the reader chose. */
+  nameRecords?(records: readonly { module: string; record: RecordData }[]): Promise<RecordData[]>;
   recordAbm?(module: ModuleApiName, id: RecordId): Promise<RecordAbm | null>;
   /** The territories of records while the organization uses them (ADR 0040). */
   readonly territories?: RecordTerritoryService;

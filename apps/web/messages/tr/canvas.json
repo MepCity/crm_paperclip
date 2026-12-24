@@ -1,14 +1,28 @@
 {
   "title": "Canvas",
-  "intro": "Kayıt sayfasının ve listelerin görünümünü kod yazmadan tasarlayın. Herkesin yetkisi aynı kalır: tasarım yalnızca neyin nerede görüneceğini belirler.",
   "tabs": {
-    "detail": "Kayıt sayfası",
-    "list": "Listeler",
-    "rules": "Kurallar",
-    "home": "Ana sayfa",
-    "form": "Formlar",
-    "print": "Yazdırma",
+    "home": "Görünüm",
+    "list": "Liste Görünümü",
+    "detail": "Ayrıntı Görünümü",
+    "form": "Form Görünümü",
+    "print": "Yazıcı Görünümü",
     "templates": "Şablonlar"
+  },
+  "headings": {
+    "home": "Kodlama yapmadan kendi ana sayfanızı tasarlayın",
+    "list": "Kodlama yapmadan kendi modül listesi sayfanızı tasarlayın",
+    "detail": "Kendi kayıt ayrıntı sayfanızı kodlamadan tasarlayın",
+    "form": "Kodlama olmadan form görünüm sayfalarını tasarlayın",
+    "print": "Kodlama olmadan kendi Yazdırma Görünümünüzü tasarlayın",
+    "templates": "Kod yazmadan Form Şablonları tasarlayın"
+  },
+  "new": {
+    "home": "Ana Sayfa Oluştur",
+    "list": "Yeni Liste Sayfası Oluştur",
+    "detail": "Kayıt Ayrıntı Sayfası Oluştur",
+    "form": "Form Sayfası Oluştur",
+    "print": "Yazdırma Görünümü Oluştur",
+    "templates": "Form Şablonu Oluştur"
   },
   "later": {
     "home": "Ana sayfa tasarımı henüz yok. Ana sayfa kendi ayarlarından düzenlenebilir.",
@@ -22,30 +36,29 @@
   },
   "styles": {
     "custom": "Özel liste",
-    "tile": "Döşeme",
-    "table": "Tablo"
+    "tile": "Kutucuk Görünümü",
+    "table": "Tablo Görünümü"
   },
   "readyNames": {
     "custom": "Özel liste (hazır)",
-    "tile": "Döşeme (hazır)",
-    "table": "Tablo (hazır)"
+    "tile": "Kutucuk Görünümü (hazır)",
+    "table": "Tablo Görünümü (hazır)"
   },
   "list": {
-    "name": "Ad",
-    "module": "Modül",
+    "name": "Canvas Adı",
+    "module": "Modül Adı",
     "layout": "Düzen",
     "standardLayout": "Standart",
     "profiles": "Profiller",
     "nobody": "Atanmadı",
-    "modified": "Son değişiklik",
+    "modified": "Düzenleyen",
     "readyMade": "Hazır tasarım",
-    "enabled": "Açık",
+    "enabled": "Durum",
     "enable": "{name} açık",
     "actions": "İşlemler",
     "actionsOf": "{name} için işlemler",
-    "create": "Yeni tasarım",
     "search": "Tasarımlarda ara",
-    "allModules": "Tüm modüller",
+    "allModules": "Tüm Modüller",
     "rename": "Yeniden adlandır",
     "copy": "Kopyala",
     "copyName": "{name} kopyası",
@@ -53,8 +66,9 @@
     "orphaned": "Modülü veya düzeni artık yok.",
     "counts": "{parts} parça, {rules} kural",
     "device": "Cihaz",
-    "web": "Tarayıcı",
-    "mobile": "Mobil"
+    "web": "Web",
+    "mobile": "Mobil",
+    "createdBy": "Oluşturan"
   },
   "empty": {
     "detail": {
@@ -69,7 +83,7 @@
   "create": {
     "detail": "Yeni kayıt sayfası tasarımı",
     "list": "Yeni liste tasarımı",
-    "type": "Tür",
+    "type": "Tip",
     "next": "İleri",
     "explain": {
       "custom": "Her kayıt, serbestçe düzenlediğiniz bir satırdır.",
@@ -121,7 +135,7 @@
     "row": "Satır",
     "stack": "Yığın",
     "grid": "Izgara",
-    "table": "Tablo",
+    "table": "Tablo Görünümü",
     "tabs": "Sekmeler",
     "tab": "Sekme",
     "column": "Sütun",
@@ -251,7 +265,7 @@
     "name": "Katmanlardaki adı",
     "hidden": "Başta gizli",
     "layout": "Yerleşim",
-    "tileWidth": "Döşeme genişliği",
+    "tileWidth": "Kutucuk genişliği",
     "maxWidth": "En fazla genişlik",
     "fullWidth": "Tam",
     "hover": "İşaretçi üzerindeyken"
@@ -425,7 +439,9 @@
     "status": "Durum",
     "on": "Etkin",
     "off": "Etkin değil",
-    "none": "Henüz hiçbir tasarımda kural yok."
+    "none": "Henüz hiçbir tasarımda kural yok.",
+    "manage": "Canvas Kurallarını Yönet",
+    "back": "← Canvas'a dön"
   },
   "assign": {
     "title": "Profillere ata",
@@ -469,7 +485,7 @@
     "inUse": "Bu tasarımı şu anda gören profiller var; yeniden standart sayfayı görürler. Tasarım ve sürümleri silinir. Bu işlem geri alınamaz."
   },
   "import": {
-    "title": "İçe aktar",
+    "title": "Canvas içeri aktar",
     "file": "Tasarım dosyası",
     "notOne": "Bu bir tasarım dosyası değil.",
     "otherKind": "Bu dosyada diğer türden bir tasarım var. Diğer sekmede içe aktarın.",

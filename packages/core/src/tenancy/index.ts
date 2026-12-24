@@ -28,7 +28,7 @@ import { isValidTimeZone } from "../format";
 import { leaveMail, type MailLeft, waitingMailCounts } from "../mail/leave";
 import { assertEntry } from "../security/entry";
 import { insertOrganization } from "./create-organization";
-import { personalFormatOf } from "./personal-settings";
+import { personalFormatOf, userNameFor } from "./personal-settings";
 import { assertNotSandbox, sandboxDoor } from "./sandbox";
 import type {
   Invitation,
@@ -57,19 +57,24 @@ export {
 } from "./fiscal-year";
 export {
   getPersonalSettings,
+  type NameFormatInput,
   type PersonalFormatInput,
   type PersonalSettings,
   PROFILE_FIELDS,
   type ProfileField,
+  personalFormatOf,
   savePersonalFormat,
+  savePersonalNames,
   savePersonalProfile,
 } from "./personal-settings";
 export { assertNotSandbox, isSandbox, productionOf } from "./sandbox";
 export {
   deleteMailSignature,
+  getMailFont,
   listMailSignatures,
   type MailSignature,
   type MailSignatureInput,
+  saveMailFont,
   saveMailSignature,
 } from "./signatures";
 export type {
@@ -233,6 +238,9 @@ async function findContext(
       dateFormat: schema.users.dateFormat,
       timeFormat: schema.users.timeFormat,
       numberFormat: schema.users.numberFormat,
+      nameOrder: schema.users.nameOrder,
+      nameSort: schema.users.nameSort,
+      distanceUnit: schema.users.distanceUnit,
     })
     .from(schema.organizations)
     .innerJoin(schema.memberships, eq(schema.memberships.organizationId, schema.organizations.id))
@@ -548,6 +556,12 @@ async function lockOrganization(tx: Transaction, ctx: OrgContext): Promise<void>
   if (!row) throw missingOrg();
 }
 
+/** The context for names in what leaves this application, which no reader's choice may change. */
+export function storedNames(ctx: OrgContext): OrgContext {
+  const { format: _, ...rest } = ctx;
+  return rest;
+}
+
 export async function listMembers(ctx: OrgContext): Promise<Member[]> {
   return withOrg(ctx, async (tx) => {
     await requireCurrentMember(tx, ctx);
@@ -555,6 +569,7 @@ export async function listMembers(ctx: OrgContext): Promise<Member[]> {
       .select({
         userId: schema.users.id,
         name: schema.users.name,
+        profile: schema.users.profile,
         email: schema.users.email,
         role: schema.memberships.role,
         joinedAt: schema.memberships.createdAt,
@@ -563,7 +578,12 @@ export async function listMembers(ctx: OrgContext): Promise<Member[]> {
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(eq(schema.memberships.organizationId, ctx.orgId))
       .orderBy(schema.users.name, schema.users.id);
-    return rows.map((row) => ({ ...row, role: row.role as OrgRole }));
+    const nameOf = userNameFor(ctx.format);
+    return rows.map(({ profile, ...row }) => ({
+      ...row,
+      name: nameOf({ name: row.name, profile }),
+      role: row.role as OrgRole,
+    }));
   });
 }
 
@@ -602,10 +622,11 @@ export async function listFormerMembers(
 ): Promise<{ userId: string; name: string; email: string }[]> {
   return withOrg(ctx, async (tx) => {
     await requireCurrentMember(tx, ctx);
-    return tx
+    const rows = await tx
       .selectDistinct({
         userId: schema.users.id,
         name: schema.users.name,
+        profile: schema.users.profile,
         email: schema.users.email,
       })
       .from(schema.invitations)
@@ -624,6 +645,11 @@ export async function listFormerMembers(
           isNull(schema.memberships.userId),
         ),
       );
+    const nameOf = userNameFor(ctx.format);
+    return rows.map(({ profile, ...row }) => ({
+      ...row,
+      name: nameOf({ name: row.name, profile }),
+    }));
   });
 }
 

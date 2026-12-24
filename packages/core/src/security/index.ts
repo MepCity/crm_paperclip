@@ -23,7 +23,7 @@ export {
 export { listSecondFactors } from "./second-factor";
 export {
   deleteTrustedDomain,
-  isTrustedAddress,
   listTrustedDomains,
+  requestTrusted,
   saveTrustedDomain,
 } from "./trusted-domains";

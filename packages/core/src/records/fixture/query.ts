@@ -852,6 +852,8 @@ export function sortRecords(
   records: RecordData[],
   sort: SortSpec,
   fields: ReadonlyMap<string, FieldDefinition> = fieldByName,
+  /** Another text to go by for the name of a person; undefined keeps the value itself. */
+  nameKey?: (field: string, record: RecordData) => string | undefined,
 ): RecordData[] {
   if (sort.order !== "asc" && sort.order !== "desc")
     throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
@@ -887,9 +889,13 @@ export function sortRecords(
       return Date.parse(value);
     return value;
   };
+  const names = new Map<string, string | undefined>();
+  if (nameKey) for (const record of copy) names.set(record.id, nameKey(sort.field, record));
+  const keyOf = (record: RecordData) =>
+    names.get(record.id) || normalize(plainText(field, record.fields[sort.field]));
   copy.sort((a, b) => {
-    const left = normalize(plainText(field, a.fields[sort.field]));
-    const right = normalize(plainText(field, b.fields[sort.field]));
+    const left = keyOf(a);
+    const right = keyOf(b);
     if (left === null) return right === null ? 0 : 1;
     if (right === null) return -1;
     const comparison =

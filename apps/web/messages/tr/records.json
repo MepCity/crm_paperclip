@@ -468,7 +468,7 @@
     "name": "Adı",
     "type": "Tip",
     "deletedBy": "Silen",
-    "deletedTime": "Silinme Tarihi",
+    "deletedTime": "Silinmiş Saat",
     "noDeletedRecords": "Silinmiş kayıt yok.",
     "recycleBinPagination": "Geri Dönüşüm Kutusu sayfalama",
     "previous": "Önceki",
@@ -522,9 +522,8 @@
     "importTab": "İçeri aktar",
     "importsEmpty": "Yeni İçe aktarım yok",
     "chooseImportModule": "İçe aktarılacak modülü seçin",
-    "binRange": "{from}-{to} arası kayıtlar / {total}",
+    "binRange": "{from} - {to}",
     "binRelated": "+{count} ilişkili kayıt",
-    "binPage": "Sayfa {page}",
     "tagsDescription": "Etiketler, kayıtlarınızı özelliklerine göre sınıflandırmanıza yardımcı olan anahtar sözcüklerdir. Verilerinizi sıralamanızı ve ihtiyaç duyduğunuzda kolayca bulmanızı sağlar.",
     "retentionDescription": "Silinmiş kayıtlar kalıcı olarak kaldırılmadan önce 60 gün burada tutulur.",
     "deletePermissions": "Buradaki kayıtları yalnızca yönetici profiline sahip kullanıcılar kalıcı olarak silebilir.",
@@ -537,7 +536,9 @@
     "editMemberStatus": "Üye Durumunu Düzenle",
     "memberStatus": "Üye Durumu",
     "removeCampaign": "Kampanyayı Kaldır",
-    "removeCampaignMessage": "Bu kampanya üyeliğini kaldırmak istediğinizden emin misiniz?"
+    "removeCampaignMessage": "Bu kampanya üyeliğini kaldırmak istediğinizden emin misiniz?",
+    "binTotal": "Toplam Kayıtlar {total}",
+    "binPage": "Sayfa {page}"
   },
   "transfer": {
     "recordId": "Kayıt Id",

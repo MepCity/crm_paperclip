@@ -1,14 +1,28 @@
 {
   "title": "Canvas",
-  "intro": "Design how a record page and a list look, without code. Everybody keeps exactly the rights they have: a design only decides where something is shown.",
   "tabs": {
-    "detail": "Record page",
-    "list": "Lists",
-    "rules": "Rules",
-    "home": "Home",
-    "form": "Forms",
-    "print": "Print",
+    "home": "Home View",
+    "list": "List View",
+    "detail": "Detail View",
+    "form": "Form View",
+    "print": "Print View",
     "templates": "Templates"
+  },
+  "headings": {
+    "home": "Design your own home page without coding",
+    "list": "Design your own module list page without coding",
+    "detail": "Design your own record detail page without coding",
+    "form": "Design form view pages without coding",
+    "print": "Design your own Print View without coding",
+    "templates": "Design Form Templates without writing code"
+  },
+  "new": {
+    "home": "Create Home Page",
+    "list": "Create List Page",
+    "detail": "Create Record Detail Page",
+    "form": "Create Form Page",
+    "print": "Create Print View",
+    "templates": "Create Form Template"
   },
   "later": {
     "home": "Designing the home page is not available yet. The home page can be arranged with its own settings.",
@@ -31,21 +45,20 @@
     "table": "Table (ready-made)"
   },
   "list": {
-    "name": "Name",
-    "module": "Module",
+    "name": "Canvas Name",
+    "module": "Module Name",
     "layout": "Layout",
     "standardLayout": "Standard",
     "profiles": "Profiles",
     "nobody": "Not assigned",
-    "modified": "Last changed",
+    "modified": "Modified By",
     "readyMade": "Ready-made",
-    "enabled": "On",
+    "enabled": "Status",
     "enable": "{name} is on",
     "actions": "Actions",
     "actionsOf": "Actions for {name}",
-    "create": "New design",
     "search": "Search designs",
-    "allModules": "All modules",
+    "allModules": "All Modules",
     "rename": "Rename",
     "copy": "Copy",
     "copyName": "{name} copy",
@@ -53,8 +66,9 @@
     "orphaned": "Its module or layout no longer exists.",
     "counts": "{parts, plural, one {# part} other {# parts}}, {rules, plural, one {# rule} other {# rules}}",
     "device": "Device",
-    "web": "Browser",
-    "mobile": "Mobile"
+    "web": "Web",
+    "mobile": "Mobile",
+    "createdBy": "Created By"
   },
   "empty": {
     "detail": {
@@ -425,7 +439,9 @@
     "status": "Status",
     "on": "Active",
     "off": "Not active",
-    "none": "No design has a rule yet."
+    "none": "No design has a rule yet.",
+    "manage": "Manage Canvas Rules",
+    "back": "← Back to Canvas"
   },
   "assign": {
     "title": "Assign to profiles",
@@ -469,7 +485,7 @@
     "inUse": "Profiles see this design now; they get the standard page again. The design and its versions are deleted. This cannot be undone."
   },
   "import": {
-    "title": "Import",
+    "title": "Import Canvas",
     "file": "Design file",
     "notOne": "This is not a design file.",
     "otherKind": "This file holds the other kind of design. Import it on the other tab.",

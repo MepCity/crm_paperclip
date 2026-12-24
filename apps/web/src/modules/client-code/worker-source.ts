@@ -154,6 +154,7 @@ export const WORKER_SOURCE = String.raw`(() => {
         search: (module, query) => call("search", module, query ?? {}),
         create: (module, values) => call("create", module, values),
         update: (module, id, values) => call("update", module, id, values),
+        request: (options) => call("invokeUrl", options),
       });
       own.console = freeze({ log, info: log, warn: log, error: log, debug: log });
       const end = (outcome) => {

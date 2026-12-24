@@ -1,4 +1,4 @@
-import { listMembers, type OrgContext, userNameMap } from "@crm/core";
+import { listMembers, type OrgContext, storedNames, userNameMap } from "@crm/core";
 import { outgoingFields } from "@crm/core/compliance";
 import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
@@ -151,7 +151,7 @@ export async function recordTexts(
   const service = getRecordService(ctx);
   const [metadata, names, { fields }] = await Promise.all([
     service.getModule(module),
-    userNameMap(ctx),
+    userNameMap(storedNames(ctx)),
     templateRecord(ctx, module, record),
   ]);
   const format = recordFormat(base, record.fields);
@@ -192,7 +192,7 @@ export async function recordTexts(
 
 /** The person who writes or prints. */
 export async function senderTexts(ctx: OrgContext): Promise<Readonly<Record<string, string>>> {
-  const me = (await listMembers(ctx)).find((member) => member.userId === ctx.userId);
+  const me = (await listMembers(storedNames(ctx))).find((member) => member.userId === ctx.userId);
   return { Name: me?.name ?? "", Email: me?.email ?? "" };
 }
 

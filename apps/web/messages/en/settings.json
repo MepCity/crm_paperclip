@@ -106,7 +106,7 @@
     "noGroups": "No groups",
     "displayNameFormatPreferences": "Display Name Format & Preferences",
     "nameFormat": "Name Format",
-    "sortOrder": "Sort order",
+    "sortOrder": "Sort order preference",
     "firstName": "First Name",
     "lastName": "Last Name",
     "email": "Email",
@@ -212,7 +212,13 @@
     "partnerCompanies": "Partner Companies",
     "partnerContacts": "Partner Contacts",
     "dealRegistrations": "Deal Registrations",
-    "fieldMasking": "Field Masking"
+    "fieldMasking": "Field Masking",
+    "analytics": "Analytics",
+    "feeds": "Feeds",
+    "forecasts": "Forecasts",
+    "visits": "Visits",
+    "social": "Social",
+    "myJobs": "My Jobs"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",
@@ -750,9 +756,21 @@
     "noCountry": "Not chosen",
     "countryHelp": "Choosing a country fills in the date, time and number formats usual there; you can still change each one.",
     "profileSaveError": "Your details could not be saved. Please try again.",
-    "distanceUnavailable": "Not available: no screen shows distances yet",
-    "groupsHelp": "An administrator decides who belongs to a group.",
-    "nameFormatUnavailable": "These two choices are not available yet: every person sees names in the same order."
+    "superAdministrator": "Super Admin",
+    "distance": {
+      "mi": "Miles (mi)",
+      "km": "Kilometers (km)"
+    },
+    "audit": {
+      "addedBy": "Added By",
+      "modifiedBy": "Modified By",
+      "statusUpdatedBy": "Status Updated By"
+    },
+    "teamspaceOf": "Associated with:",
+    "editGroups": "Edit groups",
+    "memberOf": "Member",
+    "salutation": "Salutation",
+    "namesHelp": "Applies to the full name in list view columns, lookup fields and user names"
   },
   "notAvailable": "This page is not available in this CRM yet.",
   "currencies": {
@@ -788,7 +806,8 @@
     "taken": "Another module already has this name.",
     "restore": "Use the original name",
     "rename": "Rename",
-    "fixed": "This module is always on."
+    "fixed": "This module is always on.",
+    "actions": "Actions for {module}"
   },
   "signatures": {
     "title": "Email signatures",
@@ -871,14 +890,6 @@
     "superiors": "Everybody in a role above theirs",
     "changedBy": "Last changed by {name}, {time}",
     "administratorsOnly": "Only people with the Administrator profile can change this preference.",
-    "lines": "Who reports to whom",
-    "linesDecide": "A change counts as soon as it is saved.",
-    "linesPrepare": "Roles decide at the moment. You can prepare the reporting lines here before you switch; until then they change nobody's access.",
-    "onlyUnmanaged": "Only people without a manager",
-    "person": "Person",
-    "changeManager": "Change the manager of {name}, now: {manager}",
-    "nobodyFound": "Nobody matches.",
-    "showMore": "Show {count} more",
     "confirm": {
       "reporting": "Switch to the reporting hierarchy?",
       "reportingText": "From then on people's managers decide about records, forecasts, reports and approvals. The change takes effect for everybody at once.",
@@ -900,7 +911,6 @@
     "historyTab": "Language Import History",
     "tabs": "Translations",
     "intro": "Add the languages you want to translate and export their language files. Once the values are translated, import the files.",
-    "scope": "You can translate the names of modules, layouts, sections, fields, picklist values and related lists into the languages this interface has: English and Turkish. A name without a translation stays as it is. Rules, formulas and the API keep the original names and values, and so do the values in exported records.",
     "enable": "Show translated names",
     "disableTitle": "Turn translations off?",
     "disableMessage": "Everybody will see the original names again. Your languages and translations are kept.",
@@ -955,7 +965,8 @@
     "languages": {
       "en": "English",
       "tr": "Turkish"
-    }
+    },
+    "title": "Translations"
   },
   "createModule": {
     "title": "Create Module",
@@ -1034,7 +1045,6 @@
     "modifiedBy": "Modified By",
     "actions": "Actions",
     "by": "{name}, {time}",
-    "notUsed": "Not used",
     "names": {
       "Source__s": "Source",
       "Industry__s": "Industry",
@@ -1222,5 +1232,8 @@
     "saved": "Saved.",
     "maskCopies": "Mask there too",
     "maskCopiesOf": "Mask the copies of {field} too"
+  },
+  "modulePages": {
+    "taxes": "Taxes"
   }
 }

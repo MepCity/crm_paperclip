@@ -5,7 +5,7 @@
   "new": "Teamspace Oluştur",
   "edit": "Teamspace'i Düzenle",
   "defaultName": "CRM Teamspace",
-  "defaultDescription": "Herkesin başlangıçta gördüğü menü.",
+  "defaultDescription": "Varsayılan Teamspace. Yönetme yetkisi olanlar düzenleyebilir, ancak silinemez.",
   "default": "Varsayılan",
   "access": "Erişilebilir",
   "admin": "Yönetici",

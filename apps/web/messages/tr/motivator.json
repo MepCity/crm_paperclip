@@ -6,7 +6,7 @@
   "disable": "Motivator’ı Kapat",
   "offTitle": "Motivator kapatılsın mı?",
   "offText": "Menüden kalkar ve hedefler sayılmaz. Ölçütler, hedefler, oyunlar ve kazanılan rozetler saklanır.",
-  "openPage": "Motivator Sayfasını Aç",
+  "openPage": "Motivator’a Eriş",
   "manage": "Motivator Ayarları",
   "hidden": "Gizli",
   "hiddenHelp": "Bu sayının arkasındaki kayıtları veya alanları görme yetkiniz yok.",
@@ -245,5 +245,28 @@
     "play": "Sürdür",
     "full": "Tam Ekran",
     "leave": "Çık"
+  },
+  "enabled": "Motivator Etkin",
+  "cards": {
+    "kpi": {
+      "title": "KPI",
+      "text": "Kayıtlardan puan toplayan temel performans göstergeleri."
+    },
+    "target": {
+      "title": "Hedef",
+      "text": "Kişilere, rollere, ekiplere ve şirkete verilen hedefler."
+    },
+    "game": {
+      "title": "Oyun",
+      "text": "Oyuncuların ya da ekiplerin belirli bir sürede yarışması."
+    },
+    "channel": {
+      "title": "TV Kanalı",
+      "text": "Sonuçların ofisteki bir ekranda art arda gösterilmesi."
+    },
+    "dashboard": {
+      "title": "Pano",
+      "text": "Skorların, hedeflerin ve rozetlerin tek sayfada toplanması."
+    }
   }
 }

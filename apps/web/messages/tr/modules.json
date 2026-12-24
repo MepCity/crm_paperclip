@@ -1044,7 +1044,7 @@
     "fontInfo": "Yazı tipi ailesi bilgisi",
     "fontSize": "Varsayılan Yazı Tipi Boyutu",
     "preview": "Önizleme",
-    "previewText": "E-posta metni",
+    "previewText": "Yeni e-postalarınız bu yazı tipi ve boyutla başlar.",
     "from": "Varsayılan Gönderen Adresi",
     "replyTo": "Varsayılan Yanıt Adresi",
     "signature": "E-posta İmzası",
@@ -1088,7 +1088,6 @@
     "all": "Tümü",
     "active": "Etkin",
     "inactive": "Etkin Değil",
-    "fontUnavailable": "Kullanılamıyor: iletiler yazı tipi olmadan, düz metin olarak gönderilir.",
     "noMailAccount": "Bağlı posta hesabı yok. Bağlamak için bu CRM'de henüz kurulmamış bir posta sağlayıcısı gerekir.",
     "fromHelp": "İletiler bu hesaptan gider, yanıtlar da ona gelir.",
     "sharingUnavailable": "Paylaşım, kişiler kendi posta hesaplarını bağladığında anlam kazanır; bu CRM'de henüz bu yok.",
@@ -1101,7 +1100,7 @@
     "types": "Şablon Türleri",
     "email": "E-posta",
     "inventory": "Envanter",
-    "merge": "Posta Birleştirme",
+    "merge": "E-posta Birleştirme",
     "allModules": "Tüm Modüller",
     "search": "Şablon Ara",
     "help": "Yardım",
@@ -1363,10 +1362,10 @@
     "verified": "Doğrulandı"
   },
   "webforms": {
-    "title": "Web Formları",
+    "title": "Webformları",
     "description": "Kayıtları doğrudan Adaylar, Kişiler ve Talepler modüllerine kaydetmek için gömülebilir çevrimiçi formlar oluşturun.",
     "tabs": {
-      "webforms": "Web Formları",
+      "webforms": "Webformları",
       "rules": "Otomatik Yanıt Kuralları",
       "abTests": "A/B Testi"
     },
@@ -1438,7 +1437,7 @@
       "ruleActive": "Aktif"
     },
     "builder": {
-      "back": "← Web Formları",
+      "back": "← Webformları",
       "namePlaceholder": "Web Formu Adı",
       "preview": "Önizleme",
       "formSettings": "Form Ayarları",
@@ -1583,9 +1582,9 @@
       "viewForm": "Webformu Görüntüle"
     },
     "help": {
-      "title": "Web Formları Yardım",
-      "back": "← Web Formlarına Dön",
-      "mainHeading": "Web Formları Yardım ve Kullanım Kılavuzu",
+      "title": "Webformları Yardım",
+      "back": "← Webformlarına Dön",
+      "mainHeading": "Webformları Yardım ve Kullanım Kılavuzu",
       "mainDesc": "Web sitelerinizden ve açılış sayfalarınızdan doğrudan CRM sisteminize veri toplama, formları web sitenize ekleme ve güvenlik önlemleri hakkında bilgiler.",
       "quickTopics": "Hızlı Konu Başlıkları",
       "navWhatIsWebform": "1. Web Formu Nedir?",
@@ -2206,22 +2205,23 @@
   },
   "googleExtensions": {
     "title": "Google",
-    "description": "Google uzantılarını ve yerel reklam modellerini yapılandırın.",
-    "help": "Yardım",
     "tabs": {
       "contacts": "Kişiler",
       "calendar": "Takvim",
       "ads": "Google Ads",
       "chat": "Google Chat"
     },
-    "disabledTab": {
-      "bannerTitle": "Bu sistemde harici bağlantı devre dışı",
-      "bannerDescription": "Bu ortamda üçüncü taraf senkronizasyonu kullanılamaz. Kampanyaları ve ilişkilendirmeyi Google Ads sekmesinden yerel olarak yönetin.",
-      "authButton": "Doğrula"
+    "adsTitle": "Google Adwords Entegrasyonu",
+    "about": {
+      "contacts": "Google hesabınızdaki kişileri CRM kişilerinizle eşitler.",
+      "calendar": "CRM toplantılarınızı Google takviminizle eşitler.",
+      "ads": "Google Ads hesabınızı bağlar; hangi reklamın aday ve satış getirdiğini gösterir.",
+      "chat": "CRM bildirimlerini Google Chat alanlarınıza gönderir."
     },
+    "notYet": "Google hesabına bağlantı henüz yok.",
+    "start": "Başlarken",
+    "authenticate": "Doğrula",
     "ads": {
-      "bannerTitle": "Bu sistemde harici bağlantı devre dışı",
-      "bannerDescription": "Bu ortamda harici reklam hesapları bağlanamaz. Kampanyalar, reklam grupları, anahtar kelimeler ve metin reklamları yerel olarak yönetilir ve web formu gönderimleriyle eşleştirilir.",
       "attributionCardTitle": "İlişkilendirme nasıl çalışır",
       "attributionCardDescription": "Web formu gönderimleri, gelen ziyaretçilerden izleme parametrelerini otomatik olarak yakalar: utm_campaign, utm_term, utm_source, utm_medium, utm_content ve gclid. Bir ziyaretçi web formunu gönderdiğinde, sistem utm_campaign değerini yerel kampanyalarla ve utm_term değerini anahtar kelimelerle eşleştirerek ilişkilendirmeyi aday veya ilgili kişi kaydının yanına kaydeder.",
       "newCampaign": "Yeni Kampanya",

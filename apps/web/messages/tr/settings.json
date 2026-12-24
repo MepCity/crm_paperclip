@@ -100,13 +100,13 @@
     "userInformation": "Kullanıcı Bilgisi",
     "addressInformation": "Adres Bilgileri",
     "auditInformation": "Denetim Bilgisi",
-    "teamspaceInformation": "Teamspace Bilgisi",
+    "teamspaceInformation": "Teamspace Bilgileri",
     "groups": "Gruplar",
     "addGroup": "Grup ekle",
     "noGroups": "Grup yok",
-    "displayNameFormatPreferences": "Görünen Ad Biçimi ve Tercihler",
+    "displayNameFormatPreferences": "Görüntü Adı Biçimi ve Tercihler",
     "nameFormat": "Ad Biçimi",
-    "sortOrder": "Sıralama düzeni",
+    "sortOrder": "Sıralama düzeni tercihi",
     "firstName": "Adı",
     "lastName": "Soyadı",
     "email": "E-posta",
@@ -120,7 +120,7 @@
     "dateOfBirth": "Doğum Tarihi",
     "street": "Adres",
     "city": "Şehir",
-    "state": "Eyalet",
+    "state": "İlçe",
     "zipCode": "Posta Kodu",
     "country": "Ülke",
     "addedBy": "Ekleyen",
@@ -212,7 +212,13 @@
     "partnerCompanies": "İş Ortağı Firmaları",
     "partnerContacts": "İş Ortağı Kişileri",
     "dealRegistrations": "Fırsat Kayıtları",
-    "fieldMasking": "Alan Maskeleme"
+    "fieldMasking": "Alan Maskeleme",
+    "analytics": "Analitikler",
+    "feeds": "Akışlar",
+    "forecasts": "Öngörüler",
+    "visits": "Ziyaretler",
+    "social": "Sosyal",
+    "myJobs": "İşlerim"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
   "teamspaces": "{count} Teamspace’ler",
@@ -750,9 +756,21 @@
     "noCountry": "Seçilmedi",
     "countryHelp": "Ülke seçince o ülkede alışılmış tarih, saat ve sayı biçimleri doldurulur; her birini ayrıca değiştirebilirsiniz.",
     "profileSaveError": "Bilgileriniz kaydedilemedi. Lütfen tekrar deneyin.",
-    "distanceUnavailable": "Kullanılamıyor: henüz hiçbir ekran mesafe göstermiyor",
-    "groupsHelp": "Grup üyelerini yönetici belirler.",
-    "nameFormatUnavailable": "Bu iki seçenek henüz kullanılamıyor: adlar herkese aynı sırayla gösterilir."
+    "superAdministrator": "Süper Yönetici",
+    "distance": {
+      "mi": "Mil (mi)",
+      "km": "Kilometre (km)"
+    },
+    "audit": {
+      "addedBy": "Ekleyen",
+      "modifiedBy": "Düzenleyen",
+      "statusUpdatedBy": "Durumu Güncelleyen"
+    },
+    "teamspaceOf": "Şununla İlişkilendirilmiş:",
+    "editGroups": "Grupları düzenle",
+    "memberOf": "Üye",
+    "salutation": "Hitap",
+    "namesHelp": "Liste görünümü sütunundaki tam ad, arama alanları ve kullanıcı adı için geçerlidir"
   },
   "notAvailable": "Bu sayfa bu CRM'de henüz kullanılamıyor.",
   "currencies": {
@@ -788,7 +806,8 @@
     "taken": "Bu ad başka bir modülde kullanılıyor.",
     "restore": "Özgün adı kullan",
     "rename": "Yeniden adlandır",
-    "fixed": "Bu modül her zaman açıktır."
+    "fixed": "Bu modül her zaman açıktır.",
+    "actions": "{module} için işlemler"
   },
   "signatures": {
     "title": "E-posta imzaları",
@@ -871,14 +890,6 @@
     "superiors": "Rol olarak üstlerinde olan herkes",
     "changedBy": "Son değişiklik: {name}, {time}",
     "administratorsOnly": "Bu tercihi yalnızca Yönetici profilindeki kişiler değiştirebilir.",
-    "lines": "Kim kime bağlı",
-    "linesDecide": "Bir değişiklik kaydedildiği anda geçerli olur.",
-    "linesPrepare": "Şu anda roller belirliyor. Bağlılıkları geçişten önce burada hazırlayabilirsiniz; geçişe kadar kimsenin erişimini değiştirmez.",
-    "onlyUnmanaged": "Yalnızca yöneticisi olmayanlar",
-    "person": "Kişi",
-    "changeManager": "{name} kişisinin yöneticisini değiştir, şu an: {manager}",
-    "nobodyFound": "Eşleşen kişi yok.",
-    "showMore": "{count} kişi daha göster",
     "confirm": {
       "reporting": "Raporlama hiyerarşisine geçilsin mi?",
       "reportingText": "Bundan sonra kayıtları, öngörüleri, raporları ve onayları kişilerin yöneticileri belirler. Değişiklik herkes için hemen geçerli olur.",
@@ -900,7 +911,6 @@
     "historyTab": "Dil İçe Aktarma Geçmişi",
     "tabs": "Çeviriler",
     "intro": "Çevirmek istediğiniz dilleri ekleyin ve dil dosyalarını dışa aktarın. Değerleri çevirdikten sonra dosyaları içe aktarın.",
-    "scope": "Modül, düzen, bölüm, alan, seçim listesi değeri ve ilgili liste adlarını bu arayüzün dillerine çevirebilirsiniz: İngilizce ve Türkçe. Çevirisi olmayan ad olduğu gibi kalır. Kurallar, formüller ve API özgün ad ve değerleri kullanmayı sürdürür; dışa aktarılan kayıtlardaki değerler de özgün kalır.",
     "enable": "Çevrilen adları göster",
     "disableTitle": "Çeviriler kapatılsın mı?",
     "disableMessage": "Herkes yeniden özgün adları görür. Dilleriniz ve çevirileriniz saklanır.",
@@ -955,7 +965,8 @@
     "languages": {
       "en": "İngilizce",
       "tr": "Türkçe"
-    }
+    },
+    "title": "Çeviriler"
   },
   "createModule": {
     "title": "Modül Oluştur",
@@ -1029,12 +1040,11 @@
     "empty": "Henüz genel ayar yok.",
     "noMatch": "Aramanızla eşleşen genel ayar yok.",
     "name": "Genel Ayar Adı",
-    "usedIn": "Kullanan Modüller",
+    "usedIn": "İçinde Kullanılan",
     "createdBy": "Oluşturan",
     "modifiedBy": "Değiştiren",
     "actions": "İşlemler",
     "by": "{name}, {time}",
-    "notUsed": "Kullanılmıyor",
     "names": {
       "Source__s": "Kaynak",
       "Industry__s": "Sektör",
@@ -1222,5 +1232,8 @@
     "saved": "Kaydedildi.",
     "maskCopies": "Orada da maskele",
     "maskCopiesOf": "{field} kopyalarını da maskele"
+  },
+  "modulePages": {
+    "taxes": "Vergiler"
   }
 }

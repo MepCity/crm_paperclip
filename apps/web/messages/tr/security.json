@@ -156,8 +156,7 @@
   },
   "domains": {
     "title": "Güvenilir Alan",
-    "intro": "Yöneticilerin yazdığı kodun, örneğin istemci komut dosyalarının ve sorguların, bu CRM dışında istek gönderebileceği adresler. Başka bir adrese gönderilen istek hata verir.",
-    "today": "Liste saklanır, henüz bir etkisi yoktur. Komut dosyaları bu CRM dışındaki hiçbir adrese ulaşamaz; pencere öğesi ise kendisine girilen adreslere ulaşır. Web sekmeleri, web kancaları ve e-posta da sınırlanmaz.",
+    "intro": "İstemci komut dosyalarından ve sorgulardan istek gönderilebilecek etki alanlarını belirler. Listede olmayan bir alana gönderilen istek hata verir.",
     "new": "Yeni Güvenilir Alan",
     "edit": "Güvenilir Alanı Düzenle",
     "empty": "Henüz güvenilir alan yok.",
@@ -175,16 +174,7 @@
   },
   "support": {
     "title": "Destek Erişimi",
-    "state": "Durum",
-    "off": "Kapalı. Dışarıdan hiç kimsenin erişimi yok.",
-    "why": "Üreticisi olan ürünlerde bu ayar, üreticinin destek ekibini sınırlı bir süre için içeri alır. Bu CRM'i siz işletiyorsunuz: böyle bir ekip yok, bu yüzden içeri alınacak kimse de yok; gizli bir hesap da bulunmuyor.",
-    "until": "Erişim bitiş tarihi",
-    "helper": "Birinin size yardım etmesi için",
-    "invite": "Kişiyi, yalnızca ihtiyaç duyduğu haklara sahip bir profille kullanıcı olarak davet edin.",
-    "watch": "Oturum açmaları oturum açma tarihçesinde, değişiklikleri denetim günlüğünde kendi adıyla görünür.",
-    "end": "İş bitince kişiyi kaldırın. Açık oturumları bu kuruluşa erişimi hemen kaybeder; hiçbir erişim kendiliğinden bitmez.",
-    "users": "Kullanıcılar",
-    "profiles": "Profiller",
-    "audit": "Denetim günlüğü"
+    "intro": "Destek ekibine bu CRM hesabına süreli erişim verir. Bu CRM'i siz işlettiğiniz için dışarıda böyle bir ekip yoktur; bu ayar kullanılamaz.",
+    "until": "Süreyi seç"
   }
 }

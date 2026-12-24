@@ -1,4 +1,4 @@
-import { assertNotSandbox, listMembers, type OrgContext } from "@crm/core";
+import { assertNotSandbox, listMembers, type OrgContext, storedNames } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { addressesWithoutMail } from "@crm/core/compliance";
 import {
@@ -65,7 +65,7 @@ export async function senderOf(
     isOwnConnected(ctx, box),
   );
   const box = mailboxId === undefined ? boxes[0] : boxes.find(({ id }) => id === mailboxId);
-  const me = (await listMembers(ctx)).find((member) => member.userId === ctx.userId);
+  const me = (await listMembers(storedNames(ctx))).find((member) => member.userId === ctx.userId);
   if (!box || !me?.email.includes("@")) return null;
   return { mailboxId: box.id, from: { address: me.email, ...(me.name ? { name: me.name } : {}) } };
 }

@@ -77,7 +77,7 @@ it("fills a template from the record with escaped values and marks it used", asy
   expect(filled.body.data.bodyHtml).toMatch(/@/);
   expect(filled.body.data.bodyHtml).not.toContain("$");
   const list = await call(member.headers, "GET", TEMPLATES);
-  expect(list.body.data).toEqual([]);
+  expect(list.body.data).toMatchObject([{ name: "Big Deal Alert" }]);
   const mine = await call(org.admin.headers, "GET", TEMPLATES);
   expect(mine.body.data[0].lastUsedAt).toEqual(expect.any(String));
 
@@ -105,7 +105,7 @@ it("lets only people who manage templates change them", async () => {
   await call(org.admin.headers, "PUT", `${TEMPLATES}/[templateId]/sharing`, params, {
     visibility: "public",
   });
-  expect((await call(member.headers, "GET", TEMPLATES)).body.data).toHaveLength(1);
+  expect((await call(member.headers, "GET", TEMPLATES)).body.data).toHaveLength(2);
   const attempts = [
     call(member.headers, "POST", TEMPLATES, {}, body),
     call(member.headers, "PATCH", `${TEMPLATES}/[templateId]`, params, { name: "x" }),

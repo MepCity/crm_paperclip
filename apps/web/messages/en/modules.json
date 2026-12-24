@@ -1044,7 +1044,7 @@
     "fontInfo": "Font family information",
     "fontSize": "Default Font Size",
     "preview": "Preview",
-    "previewText": "Sample email text",
+    "previewText": "Your new emails start in this font and size.",
     "from": "Default From Address",
     "replyTo": "Default Reply-To Address",
     "signature": "Email Signature",
@@ -1088,7 +1088,6 @@
     "all": "All",
     "active": "Active",
     "inactive": "Inactive",
-    "fontUnavailable": "Not available: messages are sent as plain text, without a font.",
     "noMailAccount": "No mail account is connected. Connecting one needs a mail provider that this CRM is not set up with yet.",
     "fromHelp": "Messages leave from this account; answers come back to it.",
     "sharingUnavailable": "Sharing starts to matter once people connect their own mail accounts, which is not available in this CRM yet.",
@@ -2206,22 +2205,23 @@
   },
   "googleExtensions": {
     "title": "Google",
-    "description": "Configure Google extensions and local advertising models.",
-    "help": "Help",
     "tabs": {
       "contacts": "Contacts",
       "calendar": "Calendar",
       "ads": "Google Ads",
       "chat": "Google Chat"
     },
-    "disabledTab": {
-      "bannerTitle": "External connection disabled in this system",
-      "bannerDescription": "Third-party synchronisation is unavailable in this environment. Manage campaigns and attribution locally under the Google Ads tab.",
-      "authButton": "Authenticate"
+    "adsTitle": "Google Ads Integration",
+    "about": {
+      "contacts": "Synchronizes the contacts of your Google account with your CRM contacts.",
+      "calendar": "Synchronizes your CRM meetings with your Google calendar.",
+      "ads": "Connects your Google Ads account and shows which ads bring leads and sales.",
+      "chat": "Sends CRM notifications to your Google Chat spaces."
     },
+    "notYet": "A connection to a Google account does not exist yet.",
+    "start": "Get Started",
+    "authenticate": "Authenticate",
     "ads": {
-      "bannerTitle": "External connection disabled in this system",
-      "bannerDescription": "External advertising accounts cannot be connected in this environment. Campaigns, ad groups, keywords, and text ads are managed locally and matched to webform submissions.",
       "attributionCardTitle": "How attribution works",
       "attributionCardDescription": "Webform submissions automatically capture tracking parameters from incoming visitors: utm_campaign, utm_term, utm_source, utm_medium, utm_content, and gclid. When a visitor submits a webform, the system matches utm_campaign to local campaigns and utm_term to keywords, recording the attribution alongside the lead or contact record.",
       "newCampaign": "New Campaign",

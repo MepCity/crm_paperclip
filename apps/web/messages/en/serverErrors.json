@@ -966,6 +966,7 @@
     "rejectReasonKept": "A reason can be closed, but not removed.",
     "rejectReasonTwice": "Two reasons have the same name.",
     "rejectReasonMax": "At most {max} reasons can be open at the same time.",
-    "rejectReasonClosed": "One of the reasons was closed in the meantime. Open the record again."
+    "rejectReasonClosed": "One of the reasons was closed in the meantime. Open the record again.",
+    "trustedDomainRefused": "\"{host}\" is not a trusted domain. An administrator can add it in Settings > Trusted Domain."
   }
 }

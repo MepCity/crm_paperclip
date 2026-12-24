@@ -5,9 +5,14 @@ import { getDb } from "../database";
 import { errorText, NotFoundError, parseInput, ValidationError } from "../errors";
 import {
   DATE_PATTERNS,
+  DISTANCE_UNITS,
+  formatPersonName,
   isCountryCode,
   isRecordDay,
   isValidTimeZone,
+  NAME_ORDER_IDS,
+  NAME_SORTS,
+  type NameOrder,
   NUMBER_FORMAT_IDS,
   type NumberFormatId,
   type PersonalFormat,
@@ -41,12 +46,23 @@ export type PersonalFormatInput = {
   dateFormat: string | null;
   timeFormat: number | null;
   numberFormat: string | null;
+  distanceUnit: string | null;
 };
 
+export type NameFormatInput = { nameOrder: string | null; nameSort: string | null };
+
 export type PersonalSettings = {
+  /** Null follows the default language of the server. */
+  language: string | null;
   profile: Record<ProfileField, string>;
   format: PersonalFormatInput;
-  audit: { invitedBy: string | null; joinedAt: string | null; updatedAt: string };
+  names: NameFormatInput;
+  audit: {
+    invitedBy: string | null;
+    addedAt: string | null;
+    joinedAt: string | null;
+    updatedAt: string;
+  };
   groups: string[];
 };
 
@@ -55,11 +71,17 @@ export function personalFormatOf(row: {
   dateFormat: string | null;
   timeFormat: number | null;
   numberFormat: string | null;
+  nameOrder: string | null;
+  nameSort: string | null;
+  distanceUnit: string | null;
 }): PersonalFormat {
   return {
     datePattern: DATE_PATTERNS.find((pattern) => pattern === row.dateFormat) ?? null,
     clock: row.timeFormat === 12 || row.timeFormat === 24 ? row.timeFormat : null,
     numberFormat: NUMBER_FORMAT_IDS.find((id) => id === row.numberFormat) ?? null,
+    nameOrder: NAME_ORDER_IDS.find((id) => id === row.nameOrder) ?? null,
+    nameSort: NAME_SORTS.find((id) => id === row.nameSort) ?? null,
+    distanceUnit: DISTANCE_UNITS.find((unit) => unit === row.distanceUnit) ?? null,
   };
 }
 
@@ -70,21 +92,48 @@ function splitName(name: string): { firstName: string; lastName: string } {
   return { firstName: words.join(" "), lastName };
 }
 
-/** The signed-in user's own settings; `ctx` decides which organization's groups are listed. */
-export async function getPersonalSettings(ctx: OrgContext): Promise<PersonalSettings> {
-  const [user] = await getDb().select().from(schema.users).where(eq(schema.users.id, ctx.userId));
+type NamedUser = { name: string; profile: Readonly<Record<string, string>> };
+
+/** The two names of a user: what they entered, while the display name still says the same. */
+function namesOf(user: NamedUser): { firstName: string; lastName: string } {
+  const { firstName = "", lastName = "" } = user.profile;
+  return [firstName, lastName].filter(Boolean).join(" ") === user.name
+    ? { firstName, lastName }
+    : splitName(user.name);
+}
+
+/** A user's name as the reader in `format` wants names; without one, as it is stored. */
+export function userNameFor(format: PersonalFormat | undefined): (user: NamedUser) => string {
+  const order = format?.nameOrder;
+  if (!order) return (user) => user.name;
+  return (user) => {
+    const { firstName, lastName } = namesOf(user);
+    return formatPersonName({ first: firstName, last: lastName }, order);
+  };
+}
+
+/**
+ * What one member keeps about themselves, the signed-in user by default; the caller decides who may
+ * see somebody else's. `ctx` decides which organization's groups are listed.
+ */
+export async function getPersonalSettings(
+  ctx: OrgContext,
+  userId: string = ctx.userId,
+): Promise<PersonalSettings> {
+  const [user] = await getDb().select().from(schema.users).where(eq(schema.users.id, userId));
   if (!user) throw new NotFoundError();
   const stored = user.profile;
-  const names =
-    [stored.firstName, stored.lastName].filter(Boolean).join(" ") === user.name
-      ? { firstName: stored.firstName ?? "", lastName: stored.lastName ?? "" }
-      : splitName(user.name);
+  const names = namesOf(user);
   const profile = Object.fromEntries(
     PROFILE_FIELDS.map((field) => [field, stored[field] ?? ""]),
   ) as Record<ProfileField, string>;
   const { invitation, membership, groups } = await withOrg(ctx, async (tx) => {
     const [invitation] = await tx
-      .select({ invitedBy: schema.users.name, acceptedAt: schema.invitations.acceptedAt })
+      .select({
+        invitedBy: schema.users.name,
+        createdAt: schema.invitations.createdAt,
+        acceptedAt: schema.invitations.acceptedAt,
+      })
       .from(schema.invitations)
       .innerJoin(schema.users, eq(schema.users.id, schema.invitations.invitedBy))
       .where(
@@ -102,7 +151,7 @@ export async function getPersonalSettings(ctx: OrgContext): Promise<PersonalSett
       .where(
         and(
           eq(schema.memberships.organizationId, ctx.orgId),
-          eq(schema.memberships.userId, ctx.userId),
+          eq(schema.memberships.userId, userId),
         ),
       );
     const groups = await tx
@@ -119,7 +168,7 @@ export async function getPersonalSettings(ctx: OrgContext): Promise<PersonalSett
         schema.memberAccess,
         and(
           eq(schema.memberAccess.organizationId, schema.accessGroups.organizationId),
-          eq(schema.memberAccess.userId, ctx.userId),
+          eq(schema.memberAccess.userId, userId),
         ),
       )
       .where(
@@ -128,7 +177,7 @@ export async function getPersonalSettings(ctx: OrgContext): Promise<PersonalSett
           or(
             and(
               eq(schema.accessGroupMembers.memberKind, "user"),
-              eq(schema.accessGroupMembers.memberId, ctx.userId),
+              eq(schema.accessGroupMembers.memberId, userId),
             ),
             and(
               eq(schema.accessGroupMembers.memberKind, "role"),
@@ -140,7 +189,9 @@ export async function getPersonalSettings(ctx: OrgContext): Promise<PersonalSett
       .orderBy(schema.accessGroups.name);
     return { invitation, membership, groups };
   });
+  if (!membership && userId !== ctx.userId) throw new NotFoundError();
   return {
+    language: user.uiLanguage,
     profile: { ...profile, ...names },
     format: {
       countryLocale: user.countryLocale,
@@ -148,9 +199,12 @@ export async function getPersonalSettings(ctx: OrgContext): Promise<PersonalSett
       dateFormat: user.dateFormat,
       timeFormat: user.timeFormat,
       numberFormat: user.numberFormat,
+      distanceUnit: user.distanceUnit,
     },
+    names: { nameOrder: user.nameOrder, nameSort: user.nameSort },
     audit: {
       invitedBy: invitation?.invitedBy ?? null,
+      addedAt: (invitation?.createdAt ?? membership?.createdAt)?.toISOString() ?? null,
       joinedAt: (invitation?.acceptedAt ?? membership?.createdAt)?.toISOString() ?? null,
       updatedAt: user.updatedAt.toISOString(),
     },
@@ -164,7 +218,24 @@ const formatInput = z.strictObject({
   dateFormat: z.enum(DATE_PATTERNS).nullable(),
   timeFormat: z.union([z.literal(12), z.literal(24)]).nullable(),
   numberFormat: z.enum(NUMBER_FORMAT_IDS as [NumberFormatId, ...NumberFormatId[]]).nullable(),
+  distanceUnit: z.enum(DISTANCE_UNITS).nullable(),
 });
+
+const nameInput = z.strictObject({
+  nameOrder: z.enum(NAME_ORDER_IDS as [NameOrder, ...NameOrder[]]).nullable(),
+  nameSort: z.enum(NAME_SORTS).nullable(),
+});
+
+/** How this user wants names shown and sorted; null is the usual order. */
+export async function savePersonalNames(userId: string, input: NameFormatInput): Promise<void> {
+  const values = parseInput(nameInput, input);
+  const rows = await getDb()
+    .update(schema.users)
+    .set({ ...values, updatedAt: new Date() })
+    .where(eq(schema.users.id, userId))
+    .returning({ id: schema.users.id });
+  if (!rows.length) throw new NotFoundError();
+}
 
 /** Null in any place returns that format to the organization's. */
 export async function savePersonalFormat(

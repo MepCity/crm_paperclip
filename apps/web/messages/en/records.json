@@ -522,9 +522,8 @@
     "importTab": "Import",
     "importsEmpty": "No recent imports",
     "chooseImportModule": "Choose a module to import",
-    "binRange": "Displaying {from} to {to} of {total}",
+    "binRange": "{from} - {to}",
     "binRelated": "+{count, plural, one {# related record} other {# related records}}",
-    "binPage": "Page {page}",
     "tagsDescription": "Tags are keywords that help you categorize your records based on their characteristics. Tags help you sort your data and find it easily when you need it.",
     "retentionDescription": "Deleted records remain here for 60 days before they are permanently removed.",
     "deletePermissions": "Only users with an administrator profile can permanently delete records here.",
@@ -537,7 +536,9 @@
     "editMemberStatus": "Edit Member Status",
     "memberStatus": "Member Status",
     "removeCampaign": "Remove Campaign",
-    "removeCampaignMessage": "Are you sure you want to remove this campaign membership?"
+    "removeCampaignMessage": "Are you sure you want to remove this campaign membership?",
+    "binTotal": "Total Records {total}",
+    "binPage": "Page {page}"
   },
   "transfer": {
     "recordId": "Record Id",

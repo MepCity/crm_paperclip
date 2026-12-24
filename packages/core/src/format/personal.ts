@@ -24,11 +24,52 @@ export const NUMBER_FORMATS = {
 export type NumberFormatId = keyof typeof NUMBER_FORMATS;
 export const NUMBER_FORMAT_IDS = Object.keys(NUMBER_FORMATS) as NumberFormatId[];
 
-/** Null in every place where the person follows the organization. */
+type NamePart = "salutation" | "first" | "last";
+
+/** The order of the parts of a person's name; the first one applies while nothing is chosen. */
+export const NAME_ORDERS = {
+  "salutation-first-last": ["salutation", "first", "last"],
+  "salutation-last-first": ["salutation", "last", "first"],
+  "first-salutation-last": ["first", "salutation", "last"],
+  "first-last-salutation": ["first", "last", "salutation"],
+  "last-salutation-first": ["last", "salutation", "first"],
+  "last-first-salutation": ["last", "first", "salutation"],
+} as const satisfies Record<string, readonly NamePart[]>;
+export type NameOrder = keyof typeof NAME_ORDERS;
+export const NAME_ORDER_IDS = Object.keys(NAME_ORDERS) as NameOrder[];
+
+/** What lists sorted by the full name go by, whatever order the name is shown in. */
+export const NAME_SORTS = ["first-last", "last-first"] as const;
+export type NameSort = (typeof NAME_SORTS)[number];
+
+export const DISTANCE_UNITS = ["mi", "km"] as const;
+export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
+
+export type NameParts = Partial<Record<NamePart, unknown>>;
+
+const joined = (parts: NameParts, order: readonly NamePart[]): string =>
+  order
+    .map((part) => parts[part])
+    .filter((value) => typeof value === "string" && value.length > 0)
+    .join(" ");
+
+export function formatPersonName(parts: NameParts, order?: NameOrder | null): string {
+  return joined(parts, NAME_ORDERS[order ?? "salutation-first-last"]);
+}
+
+/** The text a name is sorted by; the salutation never counts. */
+export function personNameSortKey(parts: NameParts, sort?: NameSort | null): string {
+  return joined(parts, sort === "last-first" ? ["last", "first"] : ["first", "last"]);
+}
+
+/** Null in every place where the person follows the organization or the usual choice. */
 export type PersonalFormat = {
   datePattern: DatePattern | null;
   clock: 12 | 24 | null;
   numberFormat: NumberFormatId | null;
+  nameOrder?: NameOrder | null;
+  nameSort?: NameSort | null;
+  distanceUnit?: DistanceUnit | null;
 };
 
 /** The organization's options with the choices of one person on top. */

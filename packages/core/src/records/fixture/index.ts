@@ -277,6 +277,7 @@ import {
 } from "./multi-lookups";
 import { readyStore, storedBookingCalendar, storedServiceAccess } from "./open-store";
 import { inheritedPartner } from "./partners/rules";
+import { personSortKey, withPersonNames } from "./person-names";
 import { settleProjects, settleSchedule } from "./projects/settle";
 import {
   DEFAULT_LIST_SORT,
@@ -862,6 +863,7 @@ export type FixtureRecordService = RecordService &
       | "ruleScores"
       | "recordSegment"
       | "recordAbm"
+      | "nameRecords"
       | "assignmentPermit"
       | "atomically"
       | "markUnit"
@@ -929,6 +931,7 @@ const FIXTURE_SERVICE_SHAPE = {
   ruleScores: "call",
   recordSegment: "call",
   recordAbm: "call",
+  nameRecords: "call",
   assignmentPermit: "call",
   merge: "call",
   findDuplicateGroups: "call",
@@ -2917,14 +2920,18 @@ export function createFixtureRecordService(
   };
   /** The rows of one scan in one order; the pages of a list share it like the scan itself. */
   const orders = new WeakMap<readonly RecordData[], Map<string, readonly RecordData[]>>();
+  /** What a full name is sorted by for this reader; undefined where the text itself counts. */
+  const nameKey = (module: string) =>
+    ctx.format ? personSortKey(state, module, ctx.format.nameSort) : undefined;
   const inOrder = (
+    module: string,
     rows: RecordData[],
     sort: SortSpec,
     fields: ReadonlyMap<string, FieldDefinition>,
   ): readonly RecordData[] => {
     const key = `${sort.field} ${sort.order}`;
     const known = orders.get(rows) ?? new Map<string, readonly RecordData[]>();
-    const ordered = known.get(key) ?? sortRecords(rows, sort, fields);
+    const ordered = known.get(key) ?? sortRecords(rows, sort, fields, nameKey(module));
     orders.set(rows, known.set(key, ordered));
     return ordered;
   };
@@ -5433,6 +5440,7 @@ export function createFixtureRecordService(
           await matching(module, { viewId: "", filters: query.filters }, false, now, found),
           query.sort ?? DEFAULT_LIST_SORT,
           fieldMap,
+          nameKey(module),
         );
         if (!rows.length) continue;
         const start = (page - 1) * perPage;
@@ -5575,7 +5583,7 @@ export function createFixtureRecordService(
       const applied = query.sort ?? view.sort ?? DEFAULT_LIST_SORT;
       const now = clock();
       (await accessFor())?.assertCriteria(module, undefined, applied);
-      const rows = inOrder(await matching(module, query, true, now), applied, fieldMap);
+      const rows = inOrder(module, await matching(module, query, true, now), applied, fieldMap);
       const start = (query.page - 1) * query.perPage;
       const activities = query.includeActivitySummary
         ? linkedActivities(module, now, viewAcc)
@@ -5642,7 +5650,7 @@ export function createFixtureRecordService(
         if (wait) await wait;
       }
       const fields = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
-      const ordered = sortRecords(rows, sort, fields);
+      const ordered = sortRecords(rows, sort, fields, nameKey(module));
       return {
         total: ordered.length,
         async *[Symbol.asyncIterator]() {
@@ -5804,6 +5812,11 @@ export function createFixtureRecordService(
             options?.canReadRecord?.(source, row.id) !== false,
         );
       return segmentSummary(found, open);
+    },
+    async nameRecords(records) {
+      return records.map(({ module, record }) =>
+        withPersonNames(state, module, record, ctx.format),
+      );
     },
     async recordAbm(module, id) {
       const { fields } = await service.get(module, id);

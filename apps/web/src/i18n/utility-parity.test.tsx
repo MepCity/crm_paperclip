@@ -44,7 +44,7 @@ test("settings use Turkish vocabulary while custom module labels remain verbatim
     />,
   );
   expect(await screen.findAllByRole("cell", { name: "Tüm Profiller" })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "Genel Ayarlar" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Genel Ayarlar" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Yeni Modül Oluştur" })).toBeTruthy();
   expect(screen.getAllByText("My module")).toHaveLength(2);
   expect(screen.queryByText(/assistant/i)).toBeNull();

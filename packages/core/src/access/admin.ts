@@ -13,6 +13,7 @@ import {
 import { sharedMadeModules } from "../records/fixture/made/service";
 import { MAX_MADE_MODULES } from "../records/made-modules";
 import { type OrgContext, withOrg } from "../tenancy";
+import { userNameFor } from "../tenancy/personal-settings";
 import type { Transaction } from "../tenancy/types";
 import { compareText } from "../text";
 import {
@@ -1414,6 +1415,7 @@ export async function listMemberAccess(ctx: OrgContext): Promise<MemberAccessRow
       .select({
         userId: schema.memberAccess.userId,
         name: schema.users.name,
+        profile: schema.users.profile,
         email: schema.users.email,
         profileId: schema.memberAccess.profileId,
         roleId: schema.memberAccess.roleId,
@@ -1423,7 +1425,12 @@ export async function listMemberAccess(ctx: OrgContext): Promise<MemberAccessRow
       .innerJoin(schema.users, eq(schema.users.id, schema.memberAccess.userId))
       .where(eq(schema.memberAccess.organizationId, ctx.orgId))
       .orderBy(asc(schema.users.name), asc(schema.users.id));
-    return rows.map((r) => ({ ...r, isOwner: r.userId === org?.owner }));
+    const nameOf = userNameFor(ctx.format);
+    return rows.map(({ profile, ...r }) => ({
+      ...r,
+      name: nameOf({ name: r.name, profile }),
+      isOwner: r.userId === org?.owner,
+    }));
   });
 }
 
