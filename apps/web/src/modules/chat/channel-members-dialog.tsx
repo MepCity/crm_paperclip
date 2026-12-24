@@ -126,7 +126,7 @@ export function ChannelMembersDialog({
                 {!renaming && (
                   <button
                     type="button"
-                    className="text-accent-blue hover:underline font-semibold"
+                    className="text-primary hover:underline font-semibold"
                     onClick={() => setRenaming(true)}
                     data-testid="chat-channel-rename-btn"
                   >
@@ -174,7 +174,7 @@ export function ChannelMembersDialog({
               {isOwner && !adding && availableToAdd.length > 0 && (
                 <button
                   type="button"
-                  className="text-accent-blue hover:underline font-semibold"
+                  className="text-primary hover:underline font-semibold"
                   onClick={() => setAdding(true)}
                   data-testid="chat-channel-add-member-btn"
                 >

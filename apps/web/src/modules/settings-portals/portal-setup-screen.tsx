@@ -299,7 +299,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
                 href={`/portal/${portal.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary hover:underline inline-flex items-center gap-1 ml-1"
+                className="text-primary-hover! hover:underline inline-flex items-center gap-1 ml-1"
                 data-testid="open-portal-link"
               >
                 <span>{t("modules.portals.openPortal")}</span>
@@ -340,7 +340,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
             onClick={() => setActiveTab("user-types")}
             className={`pb-3 text-sm font-semibold border-b-2 transition-colors ${
               activeTab === "user-types"
-                ? "border-primary text-primary"
+                ? "border-primary text-primary-hover"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
             data-testid="tab-user-types"
@@ -352,7 +352,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
             onClick={() => setActiveTab("users")}
             className={`pb-3 text-sm font-semibold border-b-2 transition-colors ${
               activeTab === "users"
-                ? "border-primary text-primary"
+                ? "border-primary text-primary-hover"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
             data-testid="tab-users"
@@ -364,7 +364,7 @@ export function PortalSetupScreen({ orgSlug }: PortalSetupScreenProps) {
             onClick={() => setActiveTab("auth-events")}
             className={`pb-3 text-sm font-semibold border-b-2 transition-colors ${
               activeTab === "auth-events"
-                ? "border-primary text-primary"
+                ? "border-primary text-primary-hover"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
             data-testid="tab-auth-events"

@@ -12,7 +12,11 @@ describe("isDatabaseFailure", () => {
       expect(isDatabaseFailure(query(failure(code)), URL_), code).toBe(true);
     expect(isDatabaseFailure(query(failure("ECONNREFUSED")), URL_)).toBe(true);
     expect(isDatabaseFailure(failure("ECONNREFUSED", { port: 5432 }), URL_)).toBe(true);
-    expect(isDatabaseFailure(new Error("Connection terminated unexpectedly"), URL_)).toBe(true);
+    for (const message of [
+      "Connection terminated unexpectedly",
+      "Client has encountered a connection error and is not queryable",
+    ])
+      expect(isDatabaseFailure(query(new Error(message)), URL_), message).toBe(true);
   });
 
   it("leaves failures of the work itself alone", () => {

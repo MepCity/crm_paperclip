@@ -37,6 +37,9 @@ interface GoogleExtensionsScreenProps {
 
 type TabKey = "contacts" | "calendar" | "ads" | "chat";
 
+/** On the page surface the primary colour of a chosen tab is one step darker, to stay readable. */
+const ON_PAGE = "data-selected:text-primary-hover!";
+
 export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps) {
   const t = useUiTranslations();
   const [selectedTab, setSelectedTab] = useState<TabKey>("ads");
@@ -345,7 +348,7 @@ export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps)
             {t("modules.googleExtensions.description")}
           </p>
         </div>
-        <div className="flex items-center gap-2 text-sm text-primary cursor-pointer hover:underline">
+        <div className="flex items-center gap-2 text-sm text-primary-hover cursor-pointer hover:underline">
           <Icons.help className="size-4" />
           <span>{t("modules.googleExtensions.help")}</span>
         </div>
@@ -361,10 +364,18 @@ export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps)
           aria-label={t("modules.googleExtensions.title")}
           className="border-b border-border"
         >
-          <Tab id="contacts">{t("modules.googleExtensions.tabs.contacts")}</Tab>
-          <Tab id="calendar">{t("modules.googleExtensions.tabs.calendar")}</Tab>
-          <Tab id="ads">{t("modules.googleExtensions.tabs.ads")}</Tab>
-          <Tab id="chat">{t("modules.googleExtensions.tabs.chat")}</Tab>
+          <Tab id="contacts" className={ON_PAGE}>
+            {t("modules.googleExtensions.tabs.contacts")}
+          </Tab>
+          <Tab id="calendar" className={ON_PAGE}>
+            {t("modules.googleExtensions.tabs.calendar")}
+          </Tab>
+          <Tab id="ads" className={ON_PAGE}>
+            {t("modules.googleExtensions.tabs.ads")}
+          </Tab>
+          <Tab id="chat" className={ON_PAGE}>
+            {t("modules.googleExtensions.tabs.chat")}
+          </Tab>
         </TabList>
 
         {/* Contacts Tab */}

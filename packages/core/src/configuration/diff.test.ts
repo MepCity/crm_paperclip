@@ -94,6 +94,14 @@ describe("comparison of a sandbox with production", () => {
     expect(run([made], [], [made])[0]?.obstacles).toEqual([{ reason: "removedModule", items: [] }]);
   });
 
+  it("does not take digits inside the mark of a secret for a record of the sandbox", () => {
+    const id = (1_000_000_000_000n * 100_001n + SANDBOX_ID_OFFSET + 5n).toString();
+    const mark = `hidden-value-abc${id}${"d".repeat(11)}`;
+    const obstacles = (text: string) => run([], [query("a", text)], [])[0]?.obstacles;
+    expect(obstacles(`https://hooks.example.com/${mark}`)).toEqual([]);
+    expect(obstacles(`${mark}?id=${id}`)).toEqual([{ reason: "record", items: [] }]);
+  });
+
   it("refuses a document template whose images only production has", () => {
     const [before, after] = [item("inventory_template", "t", {}), { name: "New" }];
     const change = item("inventory_template", "t", after);

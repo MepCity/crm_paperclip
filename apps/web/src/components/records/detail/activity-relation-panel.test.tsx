@@ -59,6 +59,14 @@ describe("ActivityRelationPanel", () => {
     expect(screen.getByRole("link", { name: "Big Deal" }).getAttribute("href")).toBe("/deals/d1");
   });
 
+  it("names an existing panel on the chosen tab", () => {
+    const { container } = render(<ActivityRelationPanel {...props()} />);
+    const tab = container.querySelector('[role="tab"][aria-selected="true"]');
+    const panel = container.querySelector(`[id="${tab?.getAttribute("aria-controls")}"]`);
+    expect(panel?.getAttribute("role")).toBe("tabpanel");
+    expect(panel?.querySelectorAll("section").length).toBeGreaterThan(0);
+  });
+
   it("later-module controls do nothing", () => {
     render(<ActivityRelationPanel {...props()} />);
     for (const el of [

@@ -178,9 +178,10 @@ test("creates a task and edits it from the record route", async ({ page }) => {
   // The server's own worker creates the next occurrences of a repeating task.
   await expect(async () => {
     await page.goto(`/crm/${org.slug}/tab/Tasks/list`);
-    await expect(page.getByRole("link", { name: "Call back", exact: true }).nth(1)).toBeVisible({
-      timeout: 5_000,
-    });
+    const tasks = page.getByRole("link", { name: "Call back", exact: true });
+    // The task itself is always in the list: only once it is drawn does the list say who is missing.
+    await expect(tasks.first()).toBeVisible();
+    expect(await tasks.count()).toBeGreaterThan(1);
   }).toPass({ timeout: 60_000 });
 
   await page.goto(moduleRecordEditPath(org.slug, TASKS_TAB, id));
