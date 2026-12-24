@@ -1,6 +1,6 @@
 {
   "empty": {
-    "heading": "Sales and project work in one place",
+    "heading": "Unified Sales and Project Management",
     "text": "A won deal is where the work starts. Plan it here, next to the customer it is for.",
     "start": "Get Started",
     "connect": {
@@ -83,5 +83,9 @@
     "save": "Save as Template",
     "saveText": "Keeps the milestones and tasks with their distance from the first day. People, states and time records are left out.",
     "saved": "The template is saved."
+  },
+  "intro": {
+    "hide": "Don't show this tab again.",
+    "administrator": "An administrator can start using projects."
   }
 }

@@ -6,6 +6,7 @@ import { PIPELINE_FIELD } from "@crm/core/records/pipelines";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { requireOwnModule } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getBlueprintSetup } from "@/lib/blueprints";
 import { titleMetadata } from "@/lib/page-language";
@@ -28,6 +29,7 @@ export default async function BlueprintPage({
       if (isAppError(error) && error.code === "not_found") notFound();
       throw error;
     });
+  await requireOwnModule(ctx, blueprint.module);
   const [choices, kiosks, { fieldDependencies }, t] = await Promise.all([
     loadChoices(ctx, blueprint.module as AutomationModule),
     enabledKiosks(ctx),

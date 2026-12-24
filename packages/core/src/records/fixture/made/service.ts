@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getAccessSnapshot } from "../../../access/context";
 import { isClosedTeamModule } from "../../../access/evaluate";
-import { closedSetups } from "../../../access/team-setup";
+import { closedTeamSetups } from "../../../access/team-setup";
 import { type AccessLoader, adminPermitted, configures } from "../../../access-gate";
 import { newFieldSchema } from "../../../customization/commands";
 import { refusal, refusalText } from "../../../customization/refusals";
@@ -412,7 +412,7 @@ export class MadeModuleService {
   private async pointers(): Promise<
     (module: string) => Pick<ModuleDeletion, "pointers" | "teamPointers">
   > {
-    const closed = await closedSetups(this.ctx, this.options.access);
+    const closed = await closedTeamSetups(this.ctx, this.options.access);
     return (module) => {
       const found = fixtureCustomizationPort().pointersTo(this.ctx.orgId, module);
       const pointers = found.filter((pointer) => !closed.has(pointer.module));

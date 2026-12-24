@@ -19,7 +19,7 @@ async function openReports(page: Page) {
 test("report list: columns, search, categories, folders and favourites", async ({ page }) => {
   const org = await openReports(page);
   const table = page.getByRole("table");
-  await expect(table.getByRole("row")).toHaveCount(67);
+  await expect(table.getByRole("row")).toHaveCount(64);
   for (const name of ["Report Name", "Description", "Folder", "Last Accessed Date", "Created By"])
     await expect(table.getByRole("columnheader", { name })).toBeVisible();
   // Ready-made reports have no creator, and nobody opened one yet.
@@ -53,7 +53,6 @@ test("report list: columns, search, categories, folders and favourites", async (
     "Sales Metrics Reports",
     "Email Reports",
     "Meeting Reports",
-    "Project Reports",
   ]);
   await dialog.getByRole("textbox", { name: "Search Folder" }).fill("meeting");
   await dialog.getByRole("option", { name: "Meeting Reports", exact: true }).click();
@@ -94,7 +93,7 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
   const form = page.getByRole("dialog", { name: /^Create.* Report$/ });
   await expect(form.getByRole("button", { name: "Continue" })).toBeDisabled();
   await form.getByRole("button", { name: /Select Primary Module/ }).click();
-  await expect(page.getByRole("option")).toHaveCount(24);
+  await expect(page.getByRole("option")).toHaveCount(20);
   await page.getByRole("option", { name: "Deals", exact: true }).click();
   await form.getByRole("button", { name: "Continue" }).click();
 

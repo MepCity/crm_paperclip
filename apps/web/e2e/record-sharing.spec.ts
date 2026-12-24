@@ -48,7 +48,7 @@ test("a lead is shared, found by the other person, and taken back", async ({ pag
 
     // The bell leads to the record, which can only be read.
     await other.reload();
-    await other.getByRole("button", { name: /^Notifications/ }).click();
+    await other.getByRole("button", { name: /^Signals/ }).click();
     await other.getByText("Ada Admin shared a record with you (Lead)").click();
     await expect(other).toHaveURL(new RegExp(`${lead}$`));
     const theirs = other.locator("[data-record-header]");

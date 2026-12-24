@@ -11,6 +11,9 @@ In the reference the Projects tab connects a separate product. We have none to c
 holds a light module of our own. Of the reference only the empty page is known: a headline, three
 cards and a start button. Everything below is our own design unless it says otherwise.
 
+Since [ADR 0059](0059-apps-and-menus.md) the module is closed until an administrator starts it from
+that page.
+
 ## Records, not a second world
 
 - `Projects` is an ordinary module of the record store: list, board, filters, import, export, mass

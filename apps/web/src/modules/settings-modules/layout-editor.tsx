@@ -46,6 +46,7 @@ export function LayoutEditor({
   module,
   initialLayout,
   fields,
+  closed = [],
   retired = [],
   sets = [],
   health,
@@ -57,6 +58,8 @@ export function LayoutEditor({
   module: string;
   initialLayout: LayoutDefinition;
   fields: CustomizationField[];
+  /** Ids of fields whose app is not installed: they keep their place, unseen. */
+  closed?: readonly string[];
   retired?: CustomizationField[];
   /** The global sets a pick list can take its values from. */
   sets?: readonly SetChoice[];
@@ -105,8 +108,8 @@ export function LayoutEditor({
   }, [layout]);
 
   const unplacedFields = useMemo(() => {
-    return fields.filter((f) => !placedFieldIds.has(f.id));
-  }, [fields, placedFieldIds]);
+    return fields.filter((f) => !placedFieldIds.has(f.id) && !closed.includes(f.id));
+  }, [fields, closed, placedFieldIds]);
 
   const editor = useFieldDialog(
     orgSlug,
@@ -140,10 +143,16 @@ export function LayoutEditor({
 
   const labelOf = (field: CustomizationField) =>
     copy(display.getFieldLabel(module, { ...field, custom: !field.id.startsWith("field:") }));
+  const isClosed = ({ columns }: LayoutDefinition["sections"][number]) => {
+    const placed = columns.flat();
+    return placed.length > 0 && placed.every((id) => closed.includes(id));
+  };
   /** Where a field can go; the section it already is in is always listed. */
   const sectionChoices = (sectionId: string) => {
     const open = new Set(fieldSections(layout).map((section) => section.id));
-    return layout.sections.filter((section) => open.has(section.id) || section.id === sectionId);
+    return layout.sections.filter(
+      (section) => !isClosed(section) && (open.has(section.id) || section.id === sectionId),
+    );
   };
 
   function handleAddSection() {
@@ -309,6 +318,7 @@ export function LayoutEditor({
           {/* Sections List */}
           <div className="flex flex-col gap-5">
             {layout.sections.map((section, sIdx) => {
+              if (isClosed(section)) return null;
               const sectionLabel = display.getLayoutSectionLabel(module, section.label);
               return (
                 <div
@@ -414,6 +424,7 @@ export function LayoutEditor({
                           </div>
                         ) : (
                           column.map((fieldId, fIdx) => {
+                            if (closed.includes(fieldId)) return null;
                             const field = fieldsById.get(fieldId);
                             const fieldLabel = field ? labelOf(field) : fieldId;
                             const isRequired = Boolean(field?.required);

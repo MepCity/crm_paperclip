@@ -13,17 +13,17 @@ export async function loadLockingPage(
   segment: string,
 ): Promise<{ module: string; data: LockingPageData }> {
   const module = await requireSettingsModule(ctx, segment);
-  const [setup, { page }, profiles] = await Promise.all([
+  const [setup, profiles] = await Promise.all([
     getRecordService(ctx)
       .locking.setup(module)
       .catch((error: unknown) => {
         if (error instanceof NotFoundError) return null;
         throw error;
       }),
-    loadRulesPage(ctx, module),
     listProfiles(ctx),
   ]);
   if (!setup) notFound();
+  const { page } = await loadRulesPage(ctx, module, setup);
   return {
     module,
     data: {

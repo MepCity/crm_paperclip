@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { ofOpenModules } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getAutomationRules } from "@/lib/automation";
 import { titleMetadata } from "@/lib/page-language";
@@ -13,7 +14,7 @@ export default async function WizardsPage({ params }: { params: Promise<{ orgSlu
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
   const [wizards, profiles, defaults, runs, users, t] = await Promise.all([
-    getWizards().list(ctx),
+    ofOpenModules(ctx, getWizards().list(ctx)),
     getWizards().profiles(ctx),
     getWizards().defaults(ctx),
     getAutomationRules().wizardRuns(ctx),

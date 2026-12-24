@@ -12,7 +12,7 @@ import { CurrencyService } from "../records/fixture/currency-service";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { withOrg } from "../tenancy";
-import { addAccessTestMember, createTestOrganization } from "../testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
 import type { PartnerScope, PlanInput } from "./model";
 import { Incentives } from "./service";
 
@@ -60,6 +60,7 @@ const program = (name: string): ProgramInput => ({
 /** Two partners, North in Gold and South in Bronze, since forty days. */
 async function setup() {
   const { ctx: admin } = await createTestOrganization();
+  await installTestApps(admin, "prm", "incentives");
   const boss = (await addAccessTestMember(admin)).ctx;
   const seller = (await addAccessTestMember(admin)).ctx;
   const clock = { now: new Date() };

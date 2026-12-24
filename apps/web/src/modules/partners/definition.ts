@@ -31,7 +31,7 @@ const broughtIn = (link: string, order: number) => [
 export const partnerCompaniesScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: PARTNER_COMPANIES,
-    navigation: { id: "partner-companies", icon: Icons.network },
+    navigation: { id: "partner-companies", icon: Icons.network, group: "prm" },
     title: { field: "Partner_Company_Name", label: fields.Partner_Company_Name },
     searchColumns: ["Partner_Company_Name", "Email", "Phone", "Owner"],
     sortFieldLabels: [
@@ -63,7 +63,7 @@ export const partnerCompaniesScreenDefinition = (): ModuleScreenDefinition =>
 export const partnerContactsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: PARTNER_CONTACTS,
-    navigation: { id: "partner-contacts", icon: Icons.idCard },
+    navigation: { id: "partner-contacts", icon: Icons.idCard, group: "prm" },
     title: { field: "Full_Name", label: fields.Full_Name },
     searchColumns: ["Full_Name", PARTNER_FIELD, "Email", "Phone", "Owner"],
     sortFieldLabels: [
@@ -91,7 +91,7 @@ export const partnerContactsScreenDefinition = (): ModuleScreenDefinition =>
 export const dealRegistrationsScreenDefinition = (): ModuleScreenDefinition =>
   inventoryScreenDefinition({
     apiName: DEAL_REGISTRATIONS,
-    navigation: { id: "deal-registrations", icon: Icons.fileCheck },
+    navigation: { id: "deal-registrations", icon: Icons.fileCheck, group: "prm" },
     title: { field: "Registration_Name", label: fields.Registration_Name },
     searchColumns: ["Registration_Name", PARTNER_FIELD, "Customer_Company", "Status", "Owner"],
     sortFieldLabels: [

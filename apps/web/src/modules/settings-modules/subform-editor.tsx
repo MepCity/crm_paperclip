@@ -9,6 +9,7 @@ import {
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useSettingsLabel } from "@/i18n/settings-labels";
+import { useOpenModules } from "@/lib/made-modules-context";
 import {
   type ColumnDraft,
   columnField,
@@ -62,6 +63,7 @@ export function SubformEditor({
   text: (key: string, values?: Record<string, string | number>) => string;
 }) {
   const copy = useSettingsLabel();
+  const own = useOpenModules(Object.values(SETTINGS_MODULES));
   const [open, setOpen] = useState(() => (existing ? "" : (draft.columns[0]?.key ?? "")));
   const set = (change: Partial<SubformDraft>) => onChange({ ...draft, ...change });
   const fixed = draft.type === "fixed";
@@ -199,10 +201,9 @@ export function SubformEditor({
                     fields={names.filter((_, other) => other !== index).map(columnField)}
                     onChange={(change) => write(column.key, change)}
                     text={text}
-                    modules={Object.entries(SETTINGS_MODULES).map(([label, value]) => ({
-                      value,
-                      label: copy(label),
-                    }))}
+                    modules={Object.entries(SETTINGS_MODULES)
+                      .filter(([, value]) => own.includes(value))
+                      .map(([label, value]) => ({ value, label: copy(label) }))}
                   />
                 ) : null}
               </li>

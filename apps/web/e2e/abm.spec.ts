@@ -1,4 +1,5 @@
 import { expectNoA11yViolations } from "./support/a11y";
+import { installApp, openApp } from "./support/apps";
 import { AUTH_NAVIGATION_TIMEOUT_MS, signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
@@ -29,11 +30,12 @@ test("account-based marketing: setup, segment, results, the account, and a membe
     });
 
   await page.goto(base);
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Account-Based Marketing" })
-    .click();
+  await installApp(page, "ABM");
+  await openApp(page, "ABM");
   await expect(page).toHaveURL(/\/abm$/);
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).getByRole("link"),
+  ).toHaveText(["Account-Based Marketing"]);
   await expectNoA11yViolations(page, { include: ["main"] });
   await main.getByRole("button", { name: "Set Up" }).click();
   await main.getByRole("checkbox", { name: "Use Firmographics" }).check();
@@ -84,8 +86,7 @@ test("account-based marketing: setup, segment, results, the account, and a membe
 
   // The menu at the top left goes back to the CRM.
   await page.goto(`${base}/abm`);
-  await page.getByRole("button", { name: /^Organization switcher/ }).click();
-  await page.getByRole("menuitemradio", { name: "CRM", exact: true }).click();
+  await openApp(page, "CRM");
   await expect(page).toHaveURL(new RegExp(`${base}$`));
 
   await page.goto(`${base}/settings/users`);

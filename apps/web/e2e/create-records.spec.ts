@@ -62,8 +62,12 @@ test("typing in the search box filters the module rows", async ({ page }) => {
   await search.fill("lea");
   await expect(dialog.getByRole("link", { name: "Lead" })).toBeVisible();
   await search.fill("zzz");
-  // Only what makes something new to set up stays; it is no record.
-  await expect(dialog.getByRole("link")).toHaveText(["New Organization Module", "New Team Module"]);
+  // Only the right column stays; its entries are no records.
+  await expect(dialog.getByRole("link")).toHaveText([
+    "New Organization Module",
+    "New Team Module",
+    "Projects",
+  ]);
   await search.fill("");
   await expect(dialog.getByRole("link", { name: "Lead" })).toBeVisible();
   await expectNoA11yViolations(page);

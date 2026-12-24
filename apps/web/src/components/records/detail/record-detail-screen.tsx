@@ -394,10 +394,10 @@ export function RecordDetailScreen({
       if (closed.includes(item.id)) return [];
       if (item.onlyWhenUsed && !used.includes(item.id)) return [];
       if (item.linkedModule && !moduleAllows(permissions, item.linkedModule, "view")) return [];
-      const projects = item.id === "projects" ? permissions?.modules.Projects : undefined;
-      if (projects?.view === false) return [];
+      const isProjects = item.id === "projects";
+      if (isProjects && !moduleAllows(permissions, "Projects", "view")) return [];
       let upperControls = item.upperControls;
-      if (projects?.create === false)
+      if (isProjects && !moduleAllows(permissions, "Projects", "create"))
         upperControls = upperControls?.filter((control) => control.id !== "new-project");
       let railAction = item.railAction;
       if (item.id === "cadences") {
@@ -658,9 +658,9 @@ export function RecordDetailScreen({
     ...((moduleFlags?.share ?? true) ? [] : ["share"]),
     ...(canEnrollCadence ? [] : ["enroll-cadence"]),
     ...(canSendEmail ? [] : ["send-email"]),
-    ...(permissions?.modules.Projects?.create === false
-      ? ["create-project", "save-as-template"]
-      : []),
+    ...(moduleAllows(permissions, "Projects", "create")
+      ? []
+      : ["create-project", "save-as-template"]),
   ]);
 
   const thisPage = { name: title, href: paths.record(orgSlug, definition.tab, recordId) };

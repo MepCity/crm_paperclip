@@ -79,9 +79,11 @@ test("two people join through an invitation and manage membership", async ({ pag
     await expect(bea).toHaveURL(inviteUrl, { timeout: AUTH_NAVIGATION_TIMEOUT_MS });
     await bea.getByRole("button", { name: `Join ${organization.name}` }).click();
     await expect(bea).toHaveURL(`/crm/${organization.slug}`);
-    await expect(bea.getByRole("button", { name: /Organization switcher:/ })).toContainText(
-      organization.name,
-    );
+    await bea.getByRole("button", { name: "User menu" }).click();
+    await expect(
+      bea.getByRole("menuitem", { name: `Organization: ${organization.name}` }),
+    ).toBeVisible();
+    await bea.keyboard.press("Escape");
 
     await page.reload();
     await expect(page.getByText("No pending invitations.")).toBeVisible();

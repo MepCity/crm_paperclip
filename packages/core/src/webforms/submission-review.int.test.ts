@@ -13,7 +13,7 @@ import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { setOrganizationTimeZone } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { addAccessTestMember, createTestOrganization } from "../testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
 import { createRenderToken, submitWebform } from "./index";
 import { createWebformService } from "./service";
 import { createSubmissionReviewService } from "./submission-review";
@@ -158,6 +158,8 @@ describe("submissions waiting for a decision", () => {
     const rule = { style: "full" as const, count: null, profiles };
     const fields = { Leads: { Phone: rule }, Contacts: { Phone: rule }, Accounts: { Phone: rule } };
     await saveMaskingSettings(ctx, { ...none, enabled: true, fields }, revision);
+    // The next request reads the version of the rights that the change left behind.
+    await installTestApps(ctx);
     const { submissions } = await review.list(ctx, { module: "Leads" });
     const { matches } = await review.get(ctx, submissions[0]?.id ?? "");
     expect(matches).toMatchObject([{ fields: { Company: "Isı AŞ", Phone: "********" } }]);

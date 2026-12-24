@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./support/a11y";
+import { installApp, openApp } from "./support/apps";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
@@ -63,6 +64,7 @@ test("Home, settings, user identity and sign out work inside the shell", async (
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page).toHaveTitle(/^Sign in/);
   await expectNoA11yViolations(page);
   await page.goto(`/crm/${slug}/settings`);
   await expect(page).toHaveURL(/\/sign-in\?next=/);
@@ -82,48 +84,87 @@ test("Solutions and Cases open as ungrouped rows with exactly one current row", 
   }
 });
 
-test("the organization menu switches between two memberships and offers creation", async ({
-  page,
-}) => {
+test("the user menu changes between two organizations", async ({ page }) => {
   const firstSlug = new URL(page.url()).pathname.split("/")[2] ?? "";
-  const firstName = await page.getByRole("button", { name: /Organization switcher:/ }).innerText();
   const second = await createOrganization(page);
   // pending-announcement workaround
   await page.reload();
-  const switcher = page.getByRole("button", { name: /Organization switcher:/ });
-  await expect(switcher).toContainText(second.name);
-  await switcher.click();
-  await expect(page.getByRole("menuitemradio", { name: second.name, exact: true })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(page.getByRole("menuitemradio", { name: firstName, exact: true })).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  await page.getByRole("button", { name: "User menu" }).click();
+  await page.getByRole("menuitem", { name: `Organization: ${second.name}` }).click();
+  const row = (slug: string) =>
+    page.getByRole("menuitemradio", { name: new RegExp(`Organization ID: ${slug}$`) });
+  await expect(row(second.slug)).toHaveAttribute("aria-checked", "true");
+  await expect(row(firstSlug)).toHaveAttribute("aria-checked", "false");
   await expectNoA11yViolations(page);
-  await page.getByRole("menuitemradio", { name: firstName, exact: true }).click();
+  await row(firstSlug).click();
   await expect(page).toHaveURL(`/crm/${firstSlug}`);
-  await expect(switcher).toContainText(firstName);
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expectNoA11yViolations(page);
-  await switcher.click();
-  await page.keyboard.press("End");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL("/orgs/new");
+});
+
+test("an app opens a workspace of its own once an administrator installs it", async ({
+  page,
+  pageErrors,
+}) => {
+  const base = new URL(page.url()).pathname;
+  const menu = page.getByRole("navigation", { name: "Main navigation" });
+  const partners = `${base}/tab/PartnerCompanies/list`;
+  expect((await page.goto(partners))?.status()).toBe(404);
+  ignoreFailedResponses(pageErrors, [404]);
+  await expect(menu.getByRole("link", { name: "Leads" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: /Partner/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "App menu: MepCity CRM" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "ABM",
+    "VoC",
+    "Incentives",
+    "PRM",
+    "Manage Apps",
+  ]);
   await expectNoA11yViolations(page);
+  await page.keyboard.press("Escape");
+  await installApp(page, "PRM");
+  await openApp(page, "PRM");
+  await expect(page).toHaveURL(partners);
+  await expect(menu.getByRole("link")).toHaveText([
+    "Partner Companies",
+    "Partner Contacts",
+    "Deal Registrations",
+    "Partner Commissions",
+  ]);
+  await expectNoA11yViolations(page);
+  await openApp(page, "CRM");
+  await expect(page).toHaveURL(base);
+  await page.getByRole("button", { name: /^App menu:/ }).click();
+  await page.getByRole("menuitem", { name: "Manage Apps" }).click();
+  const apps = page.getByRole("dialog", { name: "Manage Apps" });
+  await expect(apps.getByRole("row", { name: /^PRM Test User/ })).toBeVisible();
+  await expectNoA11yViolations(page);
+  await apps.getByRole("button", { name: "Remove PRM" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Remove PRM" })
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(apps.getByText("No App Available")).toBeVisible();
+  expect((await page.goto(partners))?.status()).toBe(404);
+  ignoreFailedResponses(pageErrors, [404]);
 });
 
 test("hiding and restoring the rail keeps an accessible focused control", async ({ page }) => {
   const rail = page.getByRole("complementary", { name: "Navigation rail", includeHidden: true });
   await page.getByRole("button", { name: "Hide Menu" }).click();
-  await expect(rail).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show Menu" })).toBeFocused();
+  // The icons stay; the teamspace opens beside them.
+  await expect(rail).toHaveCSS("width", "64px");
+  await rail.getByRole("button", { name: "CRM Teamspace" }).click();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Leads" })).toBeVisible();
+  await page.keyboard.press("Escape");
   const show = page.getByRole("button", { name: "Show Menu" });
-  await expect(show).toBeFocused();
   await expect(show).toHaveAttribute("aria-expanded", "false");
   await expectNoA11yViolations(page);
+  await show.focus();
   await page.keyboard.press("Enter");
-  await expect(rail).toBeVisible();
+  await expect(rail).toHaveCSS("width", "320px");
   await expect(page.getByRole("button", { name: "Hide Menu" })).toBeFocused();
   await expectNoA11yViolations(page);
 });
@@ -167,13 +208,12 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await page.reload();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: /Organization switcher:/ })).toBeFocused();
+  await expect(page.getByRole("button", { name: /^App menu:/ })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menu", { name: /Organization switcher/ })).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: "CRM", exact: true })).toBeFocused();
   await expectNoA11yViolations(page);
-  await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: /Organization switcher:/ })).toBeFocused();
+  await expect(page.getByRole("button", { name: /^App menu:/ })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Hide Menu" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -185,9 +225,9 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Analytics", exact: true })).toBeFocused();
   await next();
-  await expect(page.getByRole("link", { name: "Incentives", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Teamspace: CRM Teamspace" })).toBeFocused();
   await next();
-  await expect(page.getByRole("link", { name: "Partner Commissions", exact: true })).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Search in the menu" })).toBeFocused();
   await next();
   await expect(page.getByRole("button", { name: "Sales", exact: true })).toBeFocused();
   await next();
@@ -231,13 +271,7 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await next();
   await expect(page.getByRole("link", { name: "Social", exact: true })).toBeFocused();
   await next();
-  await expect(page.getByRole("link", { name: "Feeds", exact: true })).toBeFocused();
-  await next();
   await expect(page.getByRole("link", { name: "Forecasts", exact: true })).toBeFocused();
-  await next();
-  await expect(
-    page.getByRole("link", { name: "Account-Based Marketing", exact: true }),
-  ).toBeFocused();
   await next();
   await expect(page.getByRole("link", { name: "Purchase Orders", exact: true })).toBeFocused();
   await next();
@@ -250,12 +284,6 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await expect(page.getByRole("link", { name: "Services", exact: true })).toBeFocused();
   await next();
   await expect(page.getByRole("link", { name: "Appointments", exact: true })).toBeFocused();
-  await next();
-  await expect(page.getByRole("link", { name: "Partner Companies", exact: true })).toBeFocused();
-  await next();
-  await expect(page.getByRole("link", { name: "Partner Contacts", exact: true })).toBeFocused();
-  await next();
-  await expect(page.getByRole("link", { name: "Deal Registrations", exact: true })).toBeFocused();
   await next();
   await expect(page.getByRole("link", { name: "Projects", exact: true })).toBeFocused();
   await next();
@@ -286,7 +314,7 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   }
   await expect(userMenu).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitemradio", { name: "Day" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: /^Organization: / })).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeFocused();
   await expectNoA11yViolations(page);
@@ -318,7 +346,7 @@ test("an unknown page keeps the shell and a non-member sees a generic 404", asyn
     await signUpNewUser(other);
     await other.goto(`/crm/${slug}/settings`);
     await expect(other.getByRole("heading", { name: "404 - Not Found" })).toBeVisible();
-    await expect(other.getByRole("button", { name: /Organization switcher:/ })).toHaveCount(0);
+    await expect(other.getByRole("button", { name: /^App menu:/ })).toHaveCount(0);
     await expectNoA11yViolations(other);
   } finally {
     await context.close();
@@ -368,10 +396,10 @@ test("Home icon accent and product selector caret match app-shell pinned-link an
   await expect(unselectedHome).toHaveCSS("color", "rgb(194, 203, 222)");
   await expect(unselectedHome.locator("svg")).toHaveCSS("color", "rgb(90, 120, 255)");
 
-  // The organization selector belongs to the full Home rail, not the compact calendar rail.
+  // The app menu belongs to the full Home rail, not the compact calendar rail.
   await unselectedHome.click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
-  const selector = page.getByRole("button", { name: /Organization switcher:/ });
+  const selector = page.getByRole("button", { name: /^App menu:/ });
   const caret = selector.locator("svg").last();
   const caretBox = await caret.boundingBox();
   if (!caretBox) throw new Error("Expected product selector caret.");
@@ -408,7 +436,7 @@ test("the measured Home layout matches every rendered Module 1 shell region", as
   const main = page.getByRole("main");
   const home = page.getByRole("link", { name: "Home", exact: true });
   const title = bar.getByRole("heading", { name: "Home" });
-  const selector = page.getByRole("button", { name: /Organization switcher:/ });
+  const selector = page.getByRole("button", { name: /^App menu:/ });
   const hide = page.getByRole("button", { name: "Hide Menu" });
   const settings = page.getByRole("link", { name: "Settings", exact: true });
   const avatar = page.getByRole("button", { name: "User menu" });
@@ -435,10 +463,10 @@ test("the measured Home layout matches every rendered Module 1 shell region", as
   await expectBox(home.locator("span").last(), { x: 48 });
   await expectType(page, home, "--text-md", "--font-weight-semibold");
 
-  // Rail/product selector and Hide Menu. Organization name has content-driven width.
+  // Rail/product selector and Hide Menu. Its name has content-driven width.
   await expectBox(selector, { x: 15, y: 11, height: 30 });
-  await expectBox(selector.locator("svg").first(), { x: 15, width: 30, height: 30 });
-  await expectBox(selector.locator("span"), { x: 53 });
+  await expectBox(selector.locator("span").first(), { x: 15, width: 30, height: 30 });
+  await expectBox(selector.locator("span").last(), { x: 53 });
   await expect(selector).toHaveCSS("color", "rgb(194, 203, 222)");
   await expectType(page, selector, "--text-base", "--font-weight-semibold");
   await expectBox(hide.locator("svg"), { x: 286, y: 17, width: 18, height: 18 });
@@ -470,7 +498,7 @@ test("the measured Home layout matches every rendered Module 1 shell region", as
         main: "main",
         home: 'nav[aria-label="Main navigation"] a',
         title: "header h1",
-        selector: 'button[aria-label^="Organization switcher:"]',
+        selector: 'button[aria-label^="App menu:"]',
         hide: 'button[aria-label="Hide Menu"]',
         settings: 'a[aria-label="Settings"]',
         avatar: 'button[aria-label="User menu"]',

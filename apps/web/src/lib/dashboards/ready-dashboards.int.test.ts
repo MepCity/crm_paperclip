@@ -12,7 +12,7 @@ import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { runStoredReport } from "@/lib/definitions/reports";
+import { listReportItems, runStoredReport } from "@/lib/definitions/reports";
 import { getRecordService } from "@/lib/records";
 import type { ComponentResult } from "@/modules/analytics/port";
 import { READY_DASHBOARDS } from "@/modules/analytics/ready-made";
@@ -332,8 +332,11 @@ describe("ready-made numbers at the turn of the year", () => {
       const { results } = await runComponents(empty, input.components, null);
       for (const result of results) expect(result.state).not.toBe("unavailable");
     }
-    for (const { id, needs } of READY_MADE_REPORTS)
-      if (!needs) expect(await runStoredReport(empty, id)).toMatchObject({ rowCount: 0 });
+    // Those of an app wait until it is installed.
+    const listed = (await listReportItems(empty)).filter(({ systemFolder }) => systemFolder);
+    expect(listed.length).toBeGreaterThan(60);
+    for (const { id } of listed)
+      expect(await runStoredReport(empty, id), id).toMatchObject({ rowCount: 0 });
   });
 
   const REPORTS: readonly [string, string, string][] = [

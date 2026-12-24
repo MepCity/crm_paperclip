@@ -6,6 +6,8 @@ import { closedSetups } from "../access/team-setup";
 import type { AccessSnapshot } from "../access/types";
 import { adminPermitted } from "../access-gate";
 import { iso, isUuid, pgCode, rowsOf } from "../approvals/shared";
+import type { AppId } from "../apps/model";
+import { installedAppsIn } from "../apps/store";
 import { expandPeople } from "../automation/people";
 import {
   ConflictError,
@@ -291,6 +293,7 @@ const STANDARD_MODULES = [
 ];
 
 const KIND_OF: Readonly<Record<Audience, string>> = { users: USER, partners: PARTNER };
+const APP_OF: Readonly<Record<Audience, AppId>> = { users: "incentives", partners: "prm" };
 const audienceFor = ({ who }: Pick<CommissionFilter, "who">): Audience =>
   who === "partners" ? "partners" : "users";
 const added = (a: Sums, b: Sums): Sums => {
@@ -402,7 +405,13 @@ export class Incentives {
   /** Brings all plans of an organization up to date. Safe to repeat and to run twice at a time. */
   async follow(orgId: string): Promise<void> {
     const ctx = systemOrgContext(orgId);
-    const plans = (await withOrg(ctx, (tx) => plansIn(tx, orgId))).filter((plan) => !plan.draft);
+    const plans = await withOrg(ctx, async (tx) => {
+      // What an app left behind rests until it is installed again (ADR 0059).
+      const installed = await installedAppsIn(tx, orgId);
+      return (await plansIn(tx, orgId)).filter(
+        (plan) => !plan.draft && installed.has(APP_OF[audienceOf(plan)]),
+      );
+    });
     const failures: unknown[] = [];
     for (const plan of plans)
       await followPlan(ctx, plan.id, this.now()).catch((error: unknown) => failures.push(error));
@@ -411,6 +420,10 @@ export class Incentives {
 
   // ---- Who sees what
 
+  /** Whether the app that this kind of incentive belongs to is installed (ADR 0059). */
+  private async installed(ctx: OrgContext, audience: Audience): Promise<boolean> {
+    return !(await getAccessSnapshot(ctx)).closedApps?.has(APP_OF[audience]);
+  }
   /** Commissions of partners belong to who manages partners, and incentives of people do not. */
   private manages(ctx: OrgContext, audience: Audience): Promise<boolean> {
     return adminPermitted(
@@ -426,7 +439,7 @@ export class Incentives {
   private async visible(ctx: OrgContext, audience: Audience): Promise<string[] | null> {
     if (await this.manages(ctx, audience)) return null;
     // A partner is nobody's subordinate; an approver opens what waits for them one by one.
-    if (audience === "partners") return [];
+    if (audience === "partners" || !(await this.installed(ctx, audience))) return [];
     const access = await getAccessSnapshot(ctx);
     return [ctx.userId, ...access.subordinateUserIds];
   }
@@ -434,6 +447,7 @@ export class Incentives {
   /** Whether the area has anything for the viewer; decides the entry of the menu. */
   async opens(ctx: OrgContext, audience: Audience = "users"): Promise<boolean> {
     if (await this.manages(ctx, audience)) return true;
+    if (!(await this.installed(ctx, audience))) return false;
     return withOrg(ctx, async (tx) => {
       const plans = (await plansIn(tx, ctx.orgId)).filter(
         (plan) => !plan.draft && audienceOf(plan) === audience,
@@ -736,7 +750,7 @@ export class Incentives {
       const [commission] = await commissionsIn(tx, ctx.orgId, { id });
       if (!commission) throw new NotFoundError();
       const [plan] = await plansIn(tx, ctx.orgId, commission.planId);
-      if (!plan) throw new NotFoundError();
+      if (!plan || !(await this.installed(ctx, audienceOf(plan)))) throw new NotFoundError();
       const decisions = await decisionsIn(tx, ctx.orgId, [id]);
       const { seats, status } = viewOf(
         plan,
@@ -825,6 +839,7 @@ export class Incentives {
 
   /** Incentives that wait for a decision of the signed-in person, the oldest first. */
   private async waitingFor(ctx: OrgContext, audience: Audience): Promise<{ id: string }[]> {
+    if (!(await this.installed(ctx, audience))) return [];
     return withOrg(ctx, async (tx) => {
       const rows = rowsOf(
         await tx.execute(sql`SELECT id, plan_id, recipient_kind, recipient_id, round
@@ -904,7 +919,8 @@ export class Incentives {
       await lockPlan(tx, String(row.plan_id));
       const [plan] = await plansIn(tx, ctx.orgId, String(row.plan_id));
       const [commission] = await commissionsIn(tx, ctx.orgId, { id });
-      if (!plan || !commission) throw new NotFoundError();
+      if (!plan || !commission || !(await this.installed(ctx, audienceOf(plan))))
+        throw new NotFoundError();
       const { today } = await clockOf(tx, ctx.orgId, this.now());
       return work(tx, plan, commission, new Ledger(plan, today, ctx.userId));
     });
