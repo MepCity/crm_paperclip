@@ -202,6 +202,56 @@ describe("what is stored", () => {
     expect((await service.getImport(ctx, job.id)).refusedKept).toBeUndefined();
   });
 
+  it("keeps the lines of exports without what names an erased person", async () => {
+    const { ctx } = await createTestOrganization();
+    const store = createPostgresTransferStore();
+    const now = new Date();
+    const add = async (fileName: string, viewName: string | null) => {
+      const id = randomUUID();
+      const scope = viewName
+        ? { id: "v1", name: viewName, systemDefined: false, plural: "Leads" }
+        : null;
+      await store.addExport(
+        ctx,
+        {
+          id,
+          module: "Leads",
+          scope: scope ? { kind: "view", ...scope } : { kind: "selected", count: 2 },
+          request: { ...(scope ? { viewId: "v1" } : { ids: ["1", "2"] }), fields: "all" },
+          createdBy: { id: ctx.userId, name: "" },
+          createdAt: now.toISOString(),
+          status: "running",
+          rowCount: 0,
+          fileName,
+          file: "none",
+        },
+        [],
+        now,
+      );
+      await store.completeExport(ctx, id, { rowCount: 2, bytes: 10 }, 1000);
+      return id;
+    };
+    const [view, file, other] = [
+      await add("Leads.csv", "Calls with ada lovelace"),
+      await add("ada@example.com.csv", null),
+      await add("Leads.csv", "Open leads"),
+    ];
+    await withOrg(ctx, (tx) =>
+      forgetInTransfers(tx, ctx.orgId, [{ id: "1" }], ["ada@example.com", "Ada Lovelace"]),
+    );
+    const { rows } = await admin.query(
+      `select id, file_name, scope->>'name' as view, scope->>'kind' as kind, request, row_count, file
+       from transfer_exports where organization_id = $1`,
+      [ctx.orgId],
+    );
+    const line = (id: string) => rows.find((row) => row.id === id);
+    const kept = { row_count: 2, file: "erased" };
+    expect(line(view)).toMatchObject({ ...kept, file_name: "Leads.csv", view: "—", kind: "view" });
+    expect(line(file)).toMatchObject({ ...kept, file_name: "—", view: null, kind: "selected" });
+    expect(line(file)?.request).toEqual({ ids: ["2"], fields: "all" });
+    expect(line(other)).toMatchObject({ ...kept, file_name: "Leads.csv", view: "Open leads" });
+  });
+
   it("is closed to a session of another organization, by row level security", async () => {
     const { ctx } = await createTestOrganization();
     const store = createPostgresTransferStore();

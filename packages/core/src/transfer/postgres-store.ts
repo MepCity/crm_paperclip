@@ -276,7 +276,7 @@ export function createPostgresTransferStore(): TransferStore {
 /**
  * Takes an erased person out of the history (ADR 0042). A file of any module can name them, so every
  * export file of the organization goes; its bytes are removed by the next `clean`. So do the rows
- * that imports did not take.
+ * that imports did not take. The lines stay, without a file or view name that names the person.
  */
 export async function forgetInTransfers(
   tx: Transaction,
@@ -288,6 +288,9 @@ export async function forgetInTransfers(
   const without = (value: SQL) => sql`(SELECT coalesce(jsonb_agg(x), '[]'::jsonb)
     FROM jsonb_array_elements_text(${value}) AS x
     WHERE x NOT IN (SELECT jsonb_array_elements_text(${ids}::jsonb)))`;
+  const nameless = (name: SQL) => sql`CASE WHEN EXISTS (SELECT 1
+    FROM jsonb_array_elements_text(${JSON.stringify(words)}::jsonb) AS w(word)
+    WHERE word <> '' AND strpos(lower(${name}), lower(word)) > 0) THEN '—' ELSE ${name} END`;
   await tx.execute(sql`
     UPDATE transfer_exports SET
       request = CASE WHEN request ? 'ids'
@@ -295,13 +298,13 @@ export async function forgetInTransfers(
       status = CASE status WHEN 'running' THEN 'failed' ELSE status END,
       code = CASE status WHEN 'running' THEN 'erased' ELSE code END,
       busy_until = NULL,
+      file_name = ${nameless(sql`file_name`)},
+      scope = CASE WHEN scope ? 'name'
+        THEN jsonb_set(scope, '{name}', to_jsonb(${nameless(sql`scope->>'name'`)})) ELSE scope END,
       file = CASE file WHEN 'none' THEN file ELSE 'erased' END
     WHERE organization_id = ${orgId}`);
   await tx.execute(sql`
     UPDATE transfer_imports SET refused = NULL, created_ids = ${without(sql`created_ids`)},
-      file_name = CASE WHEN EXISTS (SELECT 1
-        FROM jsonb_array_elements_text(${JSON.stringify(words)}::jsonb) AS w(word)
-        WHERE word <> '' AND strpos(lower(file_name), lower(word)) > 0)
-        THEN '—' ELSE file_name END
+      file_name = ${nameless(sql`file_name`)}
     WHERE organization_id = ${orgId}`);
 }
