@@ -2085,6 +2085,7 @@ export function createFixtureRecordService(
       fields: (module) => bundleFor(module).metadata.fields,
     }),
     amountDecimals: () => currenciesOf(state.currencies).home.decimalPlaces,
+    unitPriceHidden: () => reader?.hiddenFields("Products").has("Unit_Price") === true,
     booking: () => ({
       records: (module) => moduleStore(module).records,
       now: clock(),

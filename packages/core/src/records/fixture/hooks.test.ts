@@ -45,6 +45,7 @@ const hookContext = {
   taxes: expect.any(Function),
   cpq: expect.any(Function),
   amountDecimals: expect.any(Function),
+  unitPriceHidden: expect.any(Function),
   fieldOptions: expect.any(Function),
   timeZone: "Europe/Istanbul",
   now: expect.any(Function),
