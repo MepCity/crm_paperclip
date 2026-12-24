@@ -6,7 +6,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import {
   Table,
   TableBody,
@@ -68,24 +67,6 @@ export function PathFinderOverview({
         >
           {t("modules.pathFinder.edit")}
         </Button>
-        <MenuTrigger>
-          <Button
-            variant="ghost"
-            size="compact"
-            aria-label={t("modules.pathFinder.more", { name: finder.name })}
-          >
-            <Icons.ellipsis aria-hidden className="size-4" />
-          </Button>
-          <Menu aria-label={t("modules.pathFinder.more", { name: finder.name })}>
-            <MenuItem
-              id="delete"
-              laterModule="P3"
-              unavailableReason={t("modules.pathFinder.configureLater")}
-            >
-              {t("common.actions.delete")}
-            </MenuItem>
-          </Menu>
-        </MenuTrigger>
       </div>
       <PageLinks
         label={finder.name}

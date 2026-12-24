@@ -2449,7 +2449,6 @@
   "pathFinder": {
     "intro": "PathFinder, kanallar genelinde çeşitli temas noktalarını dinler ve müşterinin yolculuğunu tanımlar.",
     "configure": "PathFinder'ı yapılandır",
-    "more": "{name} için diğer işlemler",
     "configureLater": "PathFinder henüz yapılandırılamıyor ve çalıştırılamıyor.",
     "name": "PathFinder Adı",
     "records": "Geçerli Kayıt Sayısı",

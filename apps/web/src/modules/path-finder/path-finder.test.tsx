@@ -34,6 +34,8 @@ it("lists the ready draft with links to both pages", () => {
 it("shows what each stage listens to and narrows to one stage", async () => {
   render(<PathFinderOverview orgSlug="acme" finder={finder} fields={{}} />);
   expect(screen.getByRole("link", { name: "Back" })).toBeTruthy();
+  // There is no way to delete one yet, so nothing offers it.
+  expect(screen.queryByRole("button", { name: /more actions/i })).toBeNull();
   const row = screen.getByRole("row", { name: /^Lead Contacted / });
   expect(row.textContent).toContain("Record created");
   expect(row.textContent).toContain("( 1 OR 2 )");
