@@ -2,33 +2,15 @@ import type { RecordHistoryEvent } from "../history";
 
 import type { RecordHistoryStore } from "../history-store";
 import { sameValue } from "../same-value";
-import { indexedRows } from "./versioned-map";
+import { indexedRows, prepareIndex } from "./versioned-map";
 
-type Streams = { size: number; events: Map<string, RecordHistoryEvent[]> };
-/**
- * Events by stream, newest first. A commit publishes a new map of events, so the index of a
- * published map stays right; the size covers the events appended to a map before that.
- */
-const indexes = new WeakMap<ReadonlyMap<string, RecordHistoryEvent>, Streams>();
-const streamKey = (module: string, recordId: string) => `${module}:${recordId}`;
-
-function streamsOf(events: ReadonlyMap<string, RecordHistoryEvent>): Streams["events"] {
-  const known = indexes.get(events);
-  if (known?.size === events.size) return known.events;
-  const streams: Streams["events"] = new Map();
-  for (const event of events.values()) {
-    const key = streamKey(event.stream.module, event.stream.recordId);
-    const stream = streams.get(key);
-    if (stream) stream.push(event);
-    else streams.set(key, [event]);
-  }
-  for (const stream of streams.values())
-    stream.sort(
-      (a, b) => b.sequence - a.sequence || b.ordinal - a.ordinal || b.id.localeCompare(a.id),
-    );
-  indexes.set(events, { size: events.size, events: streams });
-  return streams;
-}
+const streamOf = ({ stream }: RecordHistoryEvent) => [`${stream.module}:${stream.recordId}`];
+const operationOf = ({ operationId }: RecordHistoryEvent) => [operationId];
+/** Makes the index that the next write asks, which takes a look at every event, before that. */
+export const prepareHistory = (
+  events: ReadonlyMap<string, RecordHistoryEvent>,
+  pause: () => Promise<void> | undefined,
+) => prepareIndex(events, "operation", operationOf, pause);
 
 const noteIdOf = (event: RecordHistoryEvent) =>
   event.kind === "note_added" ? [event.subject.recordId] : [];
@@ -49,7 +31,7 @@ export function fixtureHistoryStore(events: Map<string, RecordHistoryEvent>): Re
       const staged = new Map<string, RecordHistoryEvent>();
       const operations = new Set(batch.map((event) => event.operationId));
       const known = [...operations].flatMap((id) =>
-        indexedRows(events, "operation", (event) => [event.operationId], id),
+        indexedRows(events, "operation", operationOf, id),
       );
       const keys = new Map<string, RecordHistoryEvent>(
         known.map((event) => [`${event.operationId}:${event.ordinal}`, event]),
@@ -69,9 +51,12 @@ export function fixtureHistoryStore(events: Map<string, RecordHistoryEvent>): Re
       for (const [id, event] of staged) events.set(id, event);
     },
     readPage(stream, highWater) {
-      return (streamsOf(events).get(streamKey(stream.module, stream.recordId)) ?? []).filter(
-        (event) => event.sequence <= highWater,
-      );
+      // Newest first. A commit publishes another map of events: its index goes on from there.
+      return indexedRows(events, "stream", streamOf, `${stream.module}:${stream.recordId}`)
+        .filter((event) => event.sequence <= highWater)
+        .sort(
+          (a, b) => b.sequence - a.sequence || b.ordinal - a.ordinal || b.id.localeCompare(a.id),
+        );
     },
   };
 }

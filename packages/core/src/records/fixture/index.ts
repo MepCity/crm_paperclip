@@ -254,7 +254,7 @@ import {
 } from "./discovery";
 import { filesOf, settledFiles } from "./files";
 import { type FixtureHistoryPermissions, fixtureHistoryReader } from "./history-read";
-import { fixtureHistoryStore, noteHistory } from "./history-store";
+import { fixtureHistoryStore, noteHistory, prepareHistory } from "./history-store";
 import { type FixtureHistoryOperation, historyBatch } from "./history-write";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
@@ -279,7 +279,14 @@ import {
 import { fixtureRecordLocking, LOCK_MECHANISMS, type LockedWrite } from "./locking";
 import { lookupRelationHistory } from "./lookup-relation-history";
 import { hasModule, moduleBundleOf, moduleNamesOf, withMadeParents } from "./made/store";
-import { keepOptOut, mergedGuests, mergedRows, mergeTags } from "./merge-transfer";
+import {
+  keepOptOut,
+  mergedGuests,
+  mergedRows,
+  mergeTags,
+  prepareNaming,
+  rowsNaming,
+} from "./merge-transfer";
 import {
   activeRules,
   fixtureSchemaCoordinator,
@@ -349,7 +356,7 @@ import {
   settleAssignments,
   thresholdOf,
 } from "./thresholds";
-import { assertUniqueFieldValues, assertUniqueOverrides } from "./unique";
+import { assertUniqueOverrides, prepareUnique } from "./unique";
 import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
 import { changedKeys, indexedRows, openRows, settleRows, VersionedMap } from "./versioned-map";
 
@@ -650,7 +657,7 @@ interface ListReader {
   /** Both together: the record as the reader sees it, when it fits. */
   read(stored: RecordData): RecordData | undefined;
 }
-/** Shorter than other turns: one request needs many of them, and two such reads take each. */
+/** Shorter than other turns: one request needs many of them, and long work takes each. */
 const HEAVY_TURN_MS = 5;
 /** So many records are read at once, without waiting for a turn. */
 const FEW_RECORDS = 500;
@@ -4043,6 +4050,12 @@ export function createFixtureRecordService(
       throw new ValidationError({
         duplicateIds: ["Choose one or two distinct duplicates, excluding the master."],
       });
+    // The first merge after a start looks through all records and the whole history. It does so
+    // here, where others can go on, and not in the write.
+    const pause = turnTaker(HEAVY_TURN_MS);
+    await prepareHistory(state.history, pause);
+    await prepareUnique(bundle.metadata.fields, moduleStore(module).records, pause);
+    for (const { records } of [...state.modules.values()]) await prepareNaming(records, pause);
     // Values taken over from a merged record are copied here, so the client never has to send
     // (or know) a link it cannot see.
     const group = [input.masterId, ...ids];
@@ -4151,37 +4164,32 @@ export function createFixtureRecordService(
           fields[apiName] = storedLinks(group.flatMap((row) => linkedRefs(row.fields[apiName])));
         const updated = { id: master.id, fields };
         assertRules(module, updated, master);
-        const projected = new Map<string, Map<string, RecordData>>();
-        const staged = copy(
-          new Map(
-            [...state.modules].map(([name, store]) => [
-              name,
-              { ...store, records: new Map(store.records) },
-            ]),
-          ),
-        );
+        // Only the rows that name one of the group are written: a copy of every record of the
+        // organization would hold the process for seconds, and every later step would compare it.
+        for (const id of ids) moduleStore(module).records.delete(id);
         bundle.transferMergedRecords?.(ids, master.id, {
           registeredModules: hookContext.registeredModules,
-          moduleStore: (name) => {
-            const store = staged.get(name);
-            if (!store) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
-            return store;
-          },
+          moduleStore,
         });
-        for (const [name, moduleState] of staged) {
-          const next = new Map<string, RecordData>();
-          for (const record of moduleState.records.values()) {
-            if (name === module && removed.has(record.id)) continue;
+        for (const [name, store] of [...state.modules]) {
+          if (!registered(name)) continue;
+          const named = [...rowsNaming(store.records, removed)];
+          const rows =
+            name === module ? [...named.filter(({ id }) => id !== master.id), updated] : named;
+          const written = new Map<string, Record<string, FieldValue>>();
+          // The history tells of them in the order in which they were made.
+          for (const record of sortRecords(rows, { field: "id", order: "asc" })) {
             if (
               bundle.mergeRelatedRecords?.some(
                 (relation) =>
                   name === relation.module &&
                   pointsAtGroupMember(record.fields[relation.field], module, removed),
               )
-            )
+            ) {
+              moduleStore(name).records.delete(record.id);
               continue;
-            const source = name === module && record.id === master.id ? updated : record;
-            const nextFields = { ...source.fields };
+            }
+            const nextFields = { ...record.fields };
             for (const field of bundleFor(name).metadata.fields) {
               const value = nextFields[field.apiName];
               if (isMultiLookup(field))
@@ -4222,18 +4230,16 @@ export function createFixtureRecordService(
                         name: String(fields[bundle.displayNameField]),
                       };
             }
-            next.set(source.id, { id: source.id, fields: nextFields });
+            written.set(record.id, nextFields);
           }
-          assertUniqueFieldValues(bundleFor(name).metadata.fields, next.values());
-          projected.set(name, next);
+          if (!written.size) continue;
+          const target = moduleStore(name).records;
+          assertUniqueOverrides(bundleFor(name).metadata.fields, target, written);
+          for (const [id, next] of written) target.set(id, { id, fields: next });
         }
-        for (const [name, records] of projected) moduleStore(name).records = records;
         state.links = mergeLinks(state.links, module, ids, master.id);
         mergeTags(moduleStore(module), ids, master.id);
         // Merged-away duplicates go to the recycle bin like a delete (MEP-1518).
-        for (const duplicate of group.slice(1)) {
-          moduleStore(module).records.set(duplicate.id, duplicate);
-        }
         retainDeletions(
           recycleDependencies,
           group.slice(1).map((record) => [{ module, record }]),
@@ -5456,7 +5462,10 @@ export function createFixtureRecordService(
         throw new ConflictError("Deduplication is already running for this module.");
       state.deduplicating.add(module);
       try {
-        const groups = await storedDuplicateGroups(module, [...fields]);
+        // Looks at every record, so it keeps one state and lets others go on meanwhile.
+        const groups = await state.reading(state.longReader(state.reader()), () =>
+          storedDuplicateGroups(module, [...fields]),
+        );
         // A field the caller may not write keeps the master's value (hidden ones are not in
         // the groups at all).
         const readOnly = dedupAccess?.readOnlyFields(module);

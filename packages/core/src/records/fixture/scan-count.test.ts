@@ -164,3 +164,28 @@ it("asks again when time passes or the caller's own read rule may have changed",
   readable = false;
   expect(await ruled.count("Leads", linked)).toBe(0);
 });
+
+it("merges without rewriting the records that name none of the merged ones", async () => {
+  const service = serviceFor();
+  const [master, duplicate, other] = (await service.list("Leads", query(1))).records;
+  if (!master || !duplicate || !other) throw new Error("No leads.");
+  const { id: task } = await service.create("Tasks", {
+    Subject: "Moves",
+    Who_Id: { module: "Leads", id: duplicate.id },
+  });
+  await service.create("Tasks", { Subject: "Stays", Who_Id: { module: "Leads", id: other.id } });
+  const rows = () =>
+    new Map(
+      ["Leads", "Tasks"].flatMap((module) => [
+        ...(loadedStore(ORG)?.modules.get(module)?.records ?? []),
+      ]),
+    );
+  const before = rows();
+  await service.merge("Leads", { masterId: master.id, duplicateIds: [duplicate.id], values: {} });
+  const after = rows();
+  expect([...before].filter(([id, row]) => after.get(id) !== row).map(([id]) => id)).toEqual(
+    expect.arrayContaining([duplicate.id, task]),
+  );
+  expect([...before].filter(([id, row]) => after.get(id) !== row).length).toBeLessThanOrEqual(3);
+  expect((await service.get("Tasks", task)).fields.Who_Id).toMatchObject({ id: master.id });
+});

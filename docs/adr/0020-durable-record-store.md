@@ -176,7 +176,10 @@ tags, history, the recycle bin and attachment metadata.
   of 100 requests failed and the others took 12.8 s in the middle; after, none of 600 failed and
   they took 1.7 s. One person alone: 0.6 s before, 0.05 s after. A list by the name of the account
   still puts all records in order, 0.15 s each, and 50 people wait 9 s for it.
-- Undoing 5,000 created contacts takes about 4 s (in memory), because each is a delete of its own.
+- A merge looks up who names the merged records and writes only those, not every record of the
+  organization. Over HTTP with a production build and 100,000 contacts (24 December 2026, one
+  laptop, load 4 to 10): 7.3 s before, during which nobody else was answered; 0.09 s after, others
+  wait 40 ms at most. The first merge after a start makes the indexes: 0.6 s, others wait 0.14 s.
 - The right to import is checked again after each time an import gave way, not for every row.
 - Mass update, delete and change of owner are single writes and do not give way: about 30 ms for
   500 of 10,000 contacts.
