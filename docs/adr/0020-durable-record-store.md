@@ -177,7 +177,13 @@ tags, history, the recycle bin and attachment metadata.
   they took 1.7 s. One person alone: 0.6 s before, 0.05 s after. A list by the name of the account
   still puts all records in order, but asks the name and visibility of each account once: with
   20,000 accounts 0.06 s of work each instead of 0.15 s; 50 people wait 3 s in the middle and 5 s at
-  most, before 5 s and 9 s.
+  most, before 5 s and 9 s. The order of the names is not kept between requests. It is not the same
+  for everybody: a linked record that a person may not see stands under the name for hidden ones,
+  and each person chooses by which part of a name people are sorted. An order made for one person
+  would show another where a hidden name belongs, and one that is made for everybody and corrected
+  for each reader still asks for the visibility of each account. There is little to gain either:
+  of the 0.1 s that one person waits, comparing names takes about 2 ms (25 December 2026); reading
+  what this person may see takes the rest, and that must be done each time.
 - Charts, reports and totals read a few fields of all records. Only those fields are worked out,
   unless one of them needs the whole record (roll-ups, scores). The 13 components of the home page
   with 30,000 deals and 20,000 leads took 2.1 s before and 0.4 s after.
