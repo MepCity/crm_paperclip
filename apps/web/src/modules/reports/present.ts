@@ -10,6 +10,7 @@ import {
   formatNumberInput,
   wallClockAsUtc,
 } from "@crm/core/format";
+import { isMaskText } from "@crm/core/masking/model";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { serializeCsv } from "@crm/core/transfer/csv";
 import { serializeXlsx, XLSX_MIME, type XlsxCell, type XlsxRow } from "@crm/core/transfer/xlsx";
@@ -158,6 +159,7 @@ export function createReportPresenter(
     node: Pick<ReportGroupNode, "key" | "value">,
   ): string {
     if (node.key === null) return t("reports.emptyGroup");
+    if (grouping.field.masked && isMaskText(node.value)) return String(node.value);
     if (!grouping.unit) return cell(grouping.field, node.value) || node.key;
     if (grouping.unit === "year" || grouping.unit === "quarter") {
       const fiscal = format.fiscalYear ?? CALENDAR_FISCAL_YEAR;

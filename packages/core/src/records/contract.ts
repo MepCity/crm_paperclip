@@ -1,4 +1,5 @@
 import type { ErrorText } from "../errors";
+import type { FieldMask } from "../masking/model";
 import type { OrgContext } from "../tenancy/types";
 import type { RecordAbm } from "./abm";
 import type { AutoNumberFormat } from "./auto-number-format";
@@ -213,7 +214,7 @@ export interface FieldDefinition {
    * The value is behind a mask (ADR 0053). `type` is the kind of the value; `open` tells that the
    * viewer may see it. Set only in what a viewer gets.
    */
-  masked?: { type: FieldDataType; open: boolean };
+  masked?: { type: FieldDataType; open: boolean } & Partial<Pick<FieldMask, "style" | "count">>;
   /** Added by the organization: its label is shown as typed, in every language. */
   custom?: boolean;
 }

@@ -497,6 +497,8 @@
     "hideColumn": "Değerleri gizle",
     "closedHint": "Değer maskeli. Temizleyip yenisini girmediğiniz sürece olduğu gibi kalır.",
     "openHint": "Değer maskeli. Düzenlemek için gösterin ya da temizleyip yenisini girin.",
-    "failed": "Değerler gösterilemedi. Tekrar deneyin."
+    "failed": "Değerler gösterilemedi. Tekrar deneyin.",
+    "showReport": "Maskeli verileri göster",
+    "hideReport": "Maskeli verileri gizle"
   }
 }

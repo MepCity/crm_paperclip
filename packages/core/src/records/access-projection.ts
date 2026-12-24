@@ -22,7 +22,8 @@ export interface FieldRestrictions {
  * the application a value of the field's own kind stands for it.
  */
 function maskedField<T extends FieldDefinition>(field: T, mask: FieldMask): T {
-  const masked = { type: mask.type, open: mask.open };
+  const { type, open, style, count } = mask;
+  const masked = { type, open, style, count };
   if (mask.open) return { ...field, masked };
   // Such a default would be the value of every new record.
   const { defaultValue: _, ...rest } = field;

@@ -497,6 +497,8 @@
     "hideColumn": "Hide values",
     "closedHint": "The value is masked. It stays as it is unless you clear it and enter a new one.",
     "openHint": "The value is masked. Show it to edit it, or clear it and enter a new one.",
-    "failed": "The values could not be shown. Try again."
+    "failed": "The values could not be shown. Try again.",
+    "showReport": "Show masked data",
+    "hideReport": "Hide masked data"
   }
 }
