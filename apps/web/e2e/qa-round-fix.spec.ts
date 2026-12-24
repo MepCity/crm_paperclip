@@ -138,11 +138,11 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await expect(page.getByRole("table")).not.toContainText("Waiting for input");
   await shot("18-workqueue");
   for (const [path, name, heading] of [
-    ["email-configuration/email-sharing", "20-email-sharing", "E-posta Paylaşımı İzinleri"],
+    ["email-configuration/email-sharing", "20-email-sharing", "E-posta Paylaşım İzinleri"],
     [
       "email-configuration/organization-emails",
       "21-organization-emails",
-      "Organizasyon E-posta Adresleri",
+      "Organizasyon E-posta Adresi",
     ],
     [
       "email-configuration/custom-email-fields-preference",

@@ -825,6 +825,7 @@
     "unset": "Çalışma saatleri henüz ayarlanmadı. Kaydedene kadar aşağıdaki değerler yalnızca öneridir."
   },
   "holidays": {
+    "title": "Tatil ayrıntıları",
     "help": "Tatiller her takvimde çalışılmayan gün olarak görünür; iş akışı kurallarındaki iş günleri bunları atlar.",
     "date": "Tarih",
     "name": "Tatil",
@@ -879,7 +880,7 @@
     "deletesConfirm": "Kaydet ve Sil"
   },
   "hierarchy": {
-    "choose": "Organizasyonunuzda kimin kayıtlarını kimin göreceğini belirleyen hiyerarşi",
+    "choose": "Organizasyonunuz için tercih ettiğiniz hiyerarşiyi seçin.",
     "roles": "Rol Hiyerarşisi",
     "reporting": "Raporlama Hiyerarşisi",
     "rolesHelp": "Herkes, rolünün altındaki rollerde bulunan kişilerin kayıtlarını görür.",

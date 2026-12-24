@@ -163,16 +163,19 @@ export function PageLinks({
 export function PageHead({
   title,
   intro,
+  hideTitle = false,
   children,
 }: {
   title: string;
+  /** Only for screen readers, where the tab above says the same. */
+  hideTitle?: boolean;
   intro?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0 max-w-4xl space-y-1">
-        <h2 className="text-xl font-semibold text-text">{title}</h2>
+        <h2 className={hideTitle ? "sr-only" : "text-xl font-semibold text-text"}>{title}</h2>
         {intro && <p className="text-md text-text-muted">{intro}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}

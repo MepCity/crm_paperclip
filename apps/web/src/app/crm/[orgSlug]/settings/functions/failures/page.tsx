@@ -4,7 +4,7 @@ import { getFunctions } from "@/lib/functions";
 import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { loadUsers } from "@/modules/automation-rules/load";
-import { Failures } from "@/modules/functions/failures";
+import { FunctionFailures } from "@/modules/functions/failures";
 
 export const generateMetadata = titleMetadata("shell.settings");
 
@@ -22,7 +22,7 @@ export default async function FunctionFailuresPage({
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
-      <Failures orgSlug={orgSlug} page="functions" runs={runs} users={users} />
+      <FunctionFailures orgSlug={orgSlug} runs={runs} users={users} />
     </>
   );
 }

@@ -455,6 +455,6 @@
     "cancelled": "Cancelled",
     "expired": "Expired",
     "numbers": "{written} items written, {deleted} deleted",
-    "empty": "Nothing has been sent or received yet."
+    "empty": "No customization copy history found"
   }
 }

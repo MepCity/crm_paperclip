@@ -74,7 +74,7 @@ export function FunctionGallery({
   return (
     <section aria-label={t("functions.gallery.title")} className={panelClass}>
       <PageTabs orgSlug={orgSlug} page="functions" current="gallery" />
-      <PageHead title={t("functions.gallery.title")} intro={t("functions.gallery.intro")}>
+      <PageHead hideTitle title={t("functions.gallery.title")} intro={t("functions.gallery.intro")}>
         <input
           type="search"
           aria-label={t("functions.search")}

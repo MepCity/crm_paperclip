@@ -17,6 +17,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { ConditionEditor } from "@/modules/automation-rules/condition-editor";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
 import { type ConditionDraft, conditionCriteria } from "@/modules/automation-rules/draft";
+import { PageHead, Pills } from "@/modules/automation-rules/list-parts";
 import type { EditorChoices } from "@/modules/automation-rules/types";
 import { findBlueprintRecords, loadModuleChoices, moveBlueprintRecords } from "./actions";
 import { Problem } from "./controls";
@@ -41,7 +42,7 @@ export function RecordFilters({
   const [choices, setChoices] = useState<EditorChoices | null>(null);
   const [criteria, setCriteria] = useState(ALL);
   const [search, setSearch] = useState("");
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [mode, setMode] = useState<Mode>("include");
   const [found, setFound] = useState<{ records: RecordChoice[]; total: number } | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -62,7 +63,6 @@ export function RecordFilters({
   }
   const reset = () => {
     setFound(null);
-    setMode(null);
     setDone(null);
     setChosen(new Set());
   };
@@ -74,17 +74,14 @@ export function RecordFilters({
     reset();
     if (next) setChoices(await call(() => loadModuleChoices(orgSlug, next)));
   }
-  async function look(next: Mode) {
+  async function look() {
     reset();
     const answer = await call(() =>
-      findBlueprintRecords(orgSlug, blueprintId, next, conditionCriteria(criteria), search),
+      findBlueprintRecords(orgSlug, blueprintId, mode, conditionCriteria(criteria), search),
     );
-    if (!answer) return;
-    setMode(next);
-    setFound(answer);
+    if (answer) setFound(answer);
   }
   async function apply() {
-    if (!mode) return;
     const count = await call(() => moveBlueprintRecords(orgSlug, blueprintId, mode, [...chosen]));
     if (count === null) return;
     reset();
@@ -95,7 +92,24 @@ export function RecordFilters({
 
   return (
     <div className="space-y-5">
-      <p className="text-md text-text-muted">{t("blueprints.filtersIntro")}</p>
+      <Pills<Mode>
+        label={t("blueprints.filters")}
+        current={mode}
+        pills={(["include", "exclude"] as const).map((id) => ({
+          id,
+          label: t(`blueprints.${id}`),
+        }))}
+        onChange={(next) => {
+          setMode(next);
+          setResult(null);
+          reset();
+        }}
+      />
+      <PageHead title={t(`blueprints.${mode}Title`)} />
+      <p className="w-fit rounded-md border border-border bg-accent-yellow/10 p-3 text-sm">
+        {t(`blueprints.${mode}Note`)}
+      </p>
+      <p className="text-md text-text">{t(`blueprints.${mode}Intro`)}</p>
       <Problem
         result={result}
         where={(path) => (path === "criteria" ? t("blueprints.criteria") : "")}
@@ -164,19 +178,16 @@ export function RecordFilters({
       <div className="flex flex-wrap gap-3">
         <Button
           variant="secondary"
-          isDisabled={busy || !blueprint?.enabled}
-          onPress={() => look("include")}
+          isDisabled={busy || !blueprint || (mode === "include" && !blueprint.enabled)}
+          onPress={look}
         >
-          {t("blueprints.include")}
-        </Button>
-        <Button variant="secondary" isDisabled={busy || !blueprint} onPress={() => look("exclude")}>
-          {t("blueprints.exclude")}
+          {t("blueprints.findRecords")}
         </Button>
       </div>
-      {blueprint && !blueprint.enabled && (
+      {mode === "include" && blueprint && !blueprint.enabled && (
         <p className="text-sm text-text-muted">{t("blueprints.includeOff")}</p>
       )}
-      {found && mode && (
+      {found && (
         <div className="space-y-3">
           <p className="text-md text-text">
             {t(mode === "include" ? "blueprints.canEnter" : "blueprints.isInside", {

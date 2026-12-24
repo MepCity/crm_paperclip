@@ -50,6 +50,8 @@ function circleBorder(isSelected: boolean, isInvalid: boolean): CircleBorder {
 export interface RadioOption {
   value: string;
   label: string;
+  /** A sentence under the label; only with the `radio` look. */
+  description?: string;
   isDisabled?: boolean;
   /** CSS colour of the dot before the option. */
   color?: string;
@@ -109,6 +111,11 @@ export function RadioGroup({
                     </>
                   )}
                 </RadioButton>
+                {option.description && appearance === "radio" && (
+                  <Text slot="description" className="block ps-6 text-sm text-text-muted">
+                    {option.description}
+                  </Text>
+                )}
               </RadioField>
             ))}
           </div>

@@ -135,7 +135,7 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
         {/* Journeys Table */}
         <div className="border border-border rounded-lg overflow-visible bg-card shadow-sm">
           <table className="w-full text-left text-sm">
-            <thead className="bg-muted/50 border-b border-border text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+            <thead className="bg-muted/50 border-b border-border text-sm text-muted-foreground font-semibold">
               <tr>
                 <th className="px-4 py-3 min-w-[220px]">{t("modules.journeys.list.columnName")}</th>
                 <th className="px-4 py-3 text-right">

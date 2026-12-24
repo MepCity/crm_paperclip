@@ -164,7 +164,7 @@ test("Turkish definition write screens preserve translated labels and pending st
   await page.getByRole("button", { name: "Sonraki", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Yeni Atama Kuralı/ })).toBeVisible();
   await page.goto(`/crm/${org.slug}/settings/email-configuration/organization-emails`);
-  await page.getByRole("button", { name: "E-posta Adresi Ekle", exact: true }).click();
+  await page.getByRole("button", { name: "Yeni E-posta Adresi", exact: true }).click();
   await page.getByRole("textbox", { name: "Görünen Ad", exact: true }).fill("Support");
   await page
     .getByRole("textbox", { name: "E-posta Adresi", exact: true })

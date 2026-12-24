@@ -180,7 +180,7 @@ it("puts chosen existing records into a blueprint", async () => {
   actions.moveBlueprintRecords.mockResolvedValue({ ok: true, value: 1 });
   show([blueprint("a")]);
   await user.click(screen.getByRole("tab", { name: "Filters" }));
-  const include = screen.getByRole("button", { name: "Include Records" });
+  const include = screen.getByRole("button", { name: "Find records" });
   expect(include.hasAttribute("disabled")).toBe(true);
   await user.selectOptions(screen.getByLabelText("Module"), "Leads");
   await user.selectOptions(screen.getByLabelText("Blueprint"), "a");
@@ -190,6 +190,10 @@ it("puts chosen existing records into a blueprint", async () => {
   await user.click(screen.getByRole("button", { name: "Include 1" }));
   expect(actions.moveBlueprintRecords).toHaveBeenCalledWith("acme", "a", "include", ["2"]);
   expect((await screen.findByRole("status")).textContent).toBe("One record entered the blueprint.");
+  await user.click(screen.getByRole("button", { name: "Exclude" }));
+  expect(screen.getByRole("heading", { name: "Exclude from Blueprint" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Find records" }));
+  expect(actions.findBlueprintRecords).toHaveBeenLastCalledWith("acme", "a", "exclude", null, "");
 });
 
 const DAY = 86_400;

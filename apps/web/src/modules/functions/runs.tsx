@@ -2,7 +2,7 @@
 
 import { formatDateTime } from "@crm/core/format";
 import type { FunctionRun, FunctionRunSummary } from "@crm/core/functions/model";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import {
@@ -22,7 +22,7 @@ import type { Result } from "./result";
 import { DialogFrame, NO_ANSWER, Refusal, RunStatus } from "./shared";
 
 /** Why a run failed: the sentence for its reason, and what the code said itself. */
-function Failed({ run }: { run: FunctionRunSummary }) {
+export function Failed({ run }: { run: FunctionRunSummary }) {
   const t = useUiTranslations();
   if (!run.reason) return null;
   return (
@@ -70,13 +70,15 @@ export function RunOutput({ run }: { run: FunctionRun }) {
   );
 }
 
-function RunDetails({
+export function RunDetails({
   orgSlug,
   id,
+  users,
   onClose,
 }: {
   orgSlug: string;
   id: string;
+  users: readonly Named[];
   onClose: () => void;
 }) {
   const t = useUiTranslations();
@@ -98,6 +100,25 @@ function RunDetails({
       <Refusal result={result} />
       {result?.ok && (
         <>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            {(
+              [
+                ["function", result.value.functionName],
+                ["source", t(`functions.sources.${result.value.source}`)],
+                [
+                  "runFor",
+                  users.find((user) => user.id === result.value.userId)?.name ??
+                    t("functions.unknown"),
+                ],
+                ["version", result.value.version ?? t("functions.unsaved")],
+              ] as const
+            ).map(([key, value]) => (
+              <Fragment key={key}>
+                <dt className="text-text-muted">{t(`functions.${key}`)}</dt>
+                <dd className="text-text">{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
           <div>
             <h4 className="mb-1 text-sm font-semibold text-text">{t("functions.startValues")}</h4>
             <pre className={preClass}>{JSON.stringify(result.value.arguments, null, 2)}</pre>
@@ -115,32 +136,27 @@ function RunDetails({
   );
 }
 
-/** Runs, the newest first. `show` adds the columns that the page does not say already. */
+/** Runs of one function or schedule, the newest first. */
 export function RunTable({
   orgSlug,
   runs,
   users,
   empty,
-  show = {},
 }: {
   orgSlug: string;
   runs: readonly FunctionRunSummary[];
   users: readonly Named[];
   empty: string;
-  show?: { function?: true; schedule?: true };
 }) {
   const t = useUiTranslations();
   const format = useFormat();
   const [open, setOpen] = useState<string | null>(null);
-  const settings = `/crm/${orgSlug}/settings`;
   return (
     <>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>{t("functions.time")}</TableHead>
-            {show.schedule && <TableHead>{t("functions.schedule.schedule")}</TableHead>}
-            {show.function && <TableHead>{t("functions.function")}</TableHead>}
             <TableHead>{t("functions.source")}</TableHead>
             <TableHead>{t("functions.runFor")}</TableHead>
             <TableHead>{t("functions.version")}</TableHead>
@@ -150,28 +166,12 @@ export function RunTable({
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody columnCount={6 + Object.keys(show).length} emptyMessage={empty}>
+        <TableBody columnCount={6} emptyMessage={empty}>
           {runs.map((run) => {
             const time = formatDateTime(run.createdAt, format);
             return (
               <TableRow key={run.id}>
                 <TableCell>{time}</TableCell>
-                {show.schedule && (
-                  <TableCell>
-                    {run.scheduleId && run.scheduleName ? (
-                      <Link href={`${settings}/schedules/${run.scheduleId}`}>
-                        {run.scheduleName}
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                  </TableCell>
-                )}
-                {show.function && (
-                  <TableCell>
-                    <Link href={`${settings}/functions/${run.functionId}`}>{run.functionName}</Link>
-                  </TableCell>
-                )}
                 <TableCell>
                   {t(`functions.sources.${run.source}`)}
                   {run.record && (
@@ -206,7 +206,9 @@ export function RunTable({
           })}
         </TableBody>
       </Table>
-      {open && <RunDetails orgSlug={orgSlug} id={open} onClose={() => setOpen(null)} />}
+      {open && (
+        <RunDetails orgSlug={orgSlug} id={open} users={users} onClose={() => setOpen(null)} />
+      )}
     </>
   );
 }

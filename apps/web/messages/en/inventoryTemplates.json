@@ -260,6 +260,7 @@
       "too_large": "The file is too large. Choose fewer records or smaller images.",
       "not_allowed": "You no longer have the permission this needs, or the template is gone.",
       "failed": "The document could not be made. Try again."
-    }
+    },
+    "lastUsed": "Last Used"
   }
 }
