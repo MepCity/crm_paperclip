@@ -32,7 +32,10 @@ function organization(...names: string[]) {
     await metadata.applyPatch(orgId, module, revision, { addFields: names.map(field) });
   };
   const create = async (more: Record<string, unknown>) => {
-    const account = await records.create("Accounts", { Account_Name: "Port", Industry: "Education" });
+    const account = await records.create("Accounts", {
+      Account_Name: "Port",
+      Industry: "Education",
+    });
     return records.create("Deals", {
       ...{ Deal_Name: "Harbour", Stage: "Qualification", Closing_Date: "2027-01-01" },
       ...{ Account_Name: { module: "Accounts", id: account.id }, Amount: 100 },
