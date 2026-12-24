@@ -8,6 +8,7 @@ import { fence, HandlerRegistry, InMemoryJobQueue, Worker } from "../jobs";
 import type { MailRepository } from "../mail";
 import type { RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
+import { setOrganizationTimeZone } from "../tenancy";
 import { createTestOrganization } from "../testing";
 import { createCadenceService } from "./service";
 import type { CadenceExitRule, CadenceStep } from "./types";
@@ -1059,6 +1060,49 @@ describe("cadences backend integration", () => {
     await records.create("Leads", { Last_Name: "Later", Company: "SweepCo" });
     const sweepResult3 = await sweepAudienceCustomViews(ctx, makeCadenceDeps(records));
     expect(sweepResult3.enrolledCount).toBe(1);
+  });
+
+  it("reads an exit condition on a day in the zone of the organization", async () => {
+    const { ctx } = await createTestOrganization();
+    await setOrganizationTimeZone(ctx, { timeZone: "America/Los_Angeles" });
+    const service = createCadenceService();
+    const records = createFixtureRecordService(ctx);
+    // Already the 11th in UTC and in Istanbul, still the evening of the 10th there.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-11T03:30:00Z") });
+    const lead = await records
+      .create("Leads", { Last_Name: "Evening", Company: "Acme" })
+      .finally(() => vi.useRealTimers());
+    const run = async (name: string, value: string) => {
+      const cadence = await service.createCadence(ctx, { name, module: "Leads" });
+      await service.updateCadenceDraft(ctx, cadence.id, {
+        steps: [
+          {
+            ...{ id: "step", kind: "task", delay: { amount: 0, unit: "minutes" } },
+            ...{ subject: name, priority: "Normal", dueOffsetDays: 0 },
+          } as CadenceStep,
+        ],
+        exitRules: [
+          {
+            ...{ id: "day", kind: "field_condition" },
+            condition: {
+              kind: "criteria",
+              criteria: { field: "Created_Time", comparator: "equal", value },
+            },
+          } as CadenceExitRule,
+        ],
+      });
+      await service.publish(ctx, cadence.id);
+      const enrollment = await service.enrollRecord(ctx, {
+        ...{ cadenceId: cadence.id, recordModule: "Leads", recordId: lead.id },
+      });
+      const { status } = await executeCadenceStep(ctx, {
+        ...{ enrollmentId: enrollment.id, stepId: "step", generation: enrollment.generation },
+        deps: makeCadenceDeps(records),
+      });
+      return status;
+    };
+    expect(await run("Next day", "2026-11-11")).not.toBe("exited");
+    expect(await run("Same day", "2026-11-10")).toBe("exited");
   });
 
   it("enforces cadence actor module boundary and action isolation", async () => {
