@@ -23,6 +23,7 @@ import type { Criteria, FieldDefinition, RecordData } from "../records/contract"
 import { criteriaRows } from "../records/criteria-pattern";
 import { currencyDecimals, homeAmount } from "../records/currencies";
 import { creditsOf, DEAL_TEAM_FIELD, type SplitKind, splitsIn } from "../records/deal-team";
+import { percentOf } from "../records/decimal";
 import { matches, validateCriteria } from "../records/fixture/query";
 import { TERRITORY_FIELD, territoryTree } from "../records/territories";
 import { requireCurrentAdmin, withOrg } from "../tenancy";
@@ -79,6 +80,10 @@ import {
 const DEALS = "Deals";
 /** Fields of a deal that a forecast needs besides those of its conditions. */
 const DEAL_FIELDS = ["Deal_Name", "Owner", "Stage", "Closing_Date", "Currency", "Exchange_Rate"];
+const EXPECTED = "Expected_Revenue";
+const PROBABILITY = "Probability";
+/** Digits of expected revenue, as deals round it. */
+const EXPECTED_PLACES = 2;
 
 /** Where the deals come from: all of them, whoever asks. */
 export interface ForecastSource {
@@ -88,6 +93,8 @@ export interface ForecastSource {
     ctx: OrgContext,
     range: { from: string; to: string; fields: readonly string[] },
   ): Promise<readonly RecordData[]>;
+  /** Those of the deals that the caller may open. */
+  readable(ctx: OrgContext, ids: readonly string[]): Promise<ReadonlySet<string>>;
   /** Code of the home currency. */
   currency(ctx: OrgContext): Promise<string>;
   /** Writes forecast categories to the stages, the only place that keeps them. */
@@ -145,7 +152,8 @@ export interface ForecastOverview {
   fiscalYear: FiscalYearSettings;
 }
 export interface ForecastDealPage {
-  deals: (ForecastDeal & { ownerName: string | null })[];
+  /** `closed`: the reader may not open the deal, so only its share and category are told. */
+  deals: (ForecastDeal & { ownerName: string | null; closed?: true })[];
   count: number;
   value: number;
   /** Columns a profile hides are left empty and named here. */
@@ -465,6 +473,9 @@ export function createForecastService({
       ...DEAL_FIELDS,
       ...(rows.some((row) => row.hierarchy === "territories") ? [TERRITORY_FIELD] : []),
       ...(rows.some((row) => row.split !== "none") ? [DEAL_TEAM_FIELD] : []),
+      ...(rows.some((row) => row.split === "overlay" && row.revenueField === EXPECTED)
+        ? [PROBABILITY]
+        : []),
       ...rows.flatMap((row) => [
         ...(row.revenueField ? [row.revenueField] : []),
         ...criteriaRows(row.criteria).map((item) => item.field),
@@ -512,7 +523,14 @@ export function createForecastService({
         }
         const credits = creditsOf(deal, row.split, value, {
           places,
-          fixed: (amount) => homeAmount(deal.fields, amount),
+          // Expected revenue counts a fixed amount as far as the deal is likely to be won.
+          fixed: (amount) =>
+            homeAmount(
+              deal.fields,
+              row.revenueField === EXPECTED
+                ? percentOf(amount, Number(deal.fields[PROBABILITY] ?? 0), EXPECTED_PLACES)
+                : amount,
+            ),
         });
         // Without rows nobody shares the deal: all of it is the owner's.
         const everything = [{ user: counted.owner, value }];
@@ -725,18 +743,34 @@ export function createForecastService({
     );
     const hidden = DEAL_FIELDS.filter((field) => !sees(field));
     const start = Math.max(0, query.page - 1) * query.pageSize;
+    const onPage = chosen.slice(start, start + query.pageSize);
+    // A share brings in deals of others, which not everybody above its holder may open.
+    const open =
+      row.split === "none"
+        ? null
+        : await source.readable(
+            ctx,
+            onPage.map((deal) => deal.id),
+          );
     return {
       hidden,
       count: chosen.length,
       value: addUp(chosen.map((deal) => deal.value ?? 0)),
-      deals: chosen.slice(start, start + query.pageSize).map((deal) => ({
-        ...deal,
-        name: hidden.includes("Deal_Name") ? "" : deal.name,
-        stage: hidden.includes("Stage") ? "" : deal.stage,
-        stageValue: hidden.includes("Stage") ? "" : deal.stageValue,
-        closingDate: hidden.includes("Closing_Date") ? "" : deal.closingDate,
-        ownerName: names.get(deal.owner) ?? null,
-      })),
+      deals: onPage.map((deal) =>
+        open && !open.has(deal.id)
+          ? {
+              ...{ id: "", name: "", owner: "", stage: "", stageValue: "", closingDate: "" },
+              ...{ category: deal.category, value: deal.value, ownerName: null, closed: true },
+            }
+          : {
+              ...deal,
+              name: hidden.includes("Deal_Name") ? "" : deal.name,
+              stage: hidden.includes("Stage") ? "" : deal.stage,
+              stageValue: hidden.includes("Stage") ? "" : deal.stageValue,
+              closingDate: hidden.includes("Closing_Date") ? "" : deal.closingDate,
+              ownerName: names.get(deal.owner) ?? null,
+            },
+      ),
     };
   }
 

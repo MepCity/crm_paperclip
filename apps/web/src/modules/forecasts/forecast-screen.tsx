@@ -485,17 +485,25 @@ function Deals({
               </tr>
             </thead>
             <tbody>
-              {result.deals.map((deal) => (
-                <tr key={deal.id} className="border-b border-border last:border-0">
-                  {shows("Deal_Name") && (
+              {result.deals.map((deal, index) => (
+                <tr
+                  key={deal.closed ? `closed:${index}` : deal.id}
+                  className="border-b border-border last:border-0"
+                >
+                  {deal.closed && columns.length > 0 && (
+                    <td className="px-3 py-2 text-text-muted" colSpan={columns.length}>
+                      {t("forecasts.closedDeal")}
+                    </td>
+                  )}
+                  {!deal.closed && shows("Deal_Name") && (
                     <td className="px-3 py-2">
                       <Link href={moduleRecordPath(orgSlug, "Deals", deal.id)}>{deal.name}</Link>
                     </td>
                   )}
-                  {shows("Owner") && (
+                  {!deal.closed && shows("Owner") && (
                     <td className="px-3 py-2">{deal.ownerName ?? t("forecasts.former")}</td>
                   )}
-                  {shows("Stage") && (
+                  {!deal.closed && shows("Stage") && (
                     <td className="px-3 py-2">
                       {adapter.getPicklistOptionLabel("Deals", "Stage", {
                         storedValue: deal.stageValue,
@@ -503,7 +511,7 @@ function Deals({
                       })}
                     </td>
                   )}
-                  {shows("Closing_Date") && (
+                  {!deal.closed && shows("Closing_Date") && (
                     <td className="px-3 py-2">{formatDate(deal.closingDate, format)}</td>
                   )}
                   <td className="px-3 py-2">
