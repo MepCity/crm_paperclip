@@ -33,62 +33,67 @@ const readingAll = (criteria: Criteria): Criteria => ({
 });
 
 describe("a list that reads only what it needs", () => {
-  it.each([1, 2])("answers every viewer as if it had read every record (%i)", async (seed) => {
-    const org = await listOrganization(orgId, createFixtureRecordService, { size: 60, seed });
-    let found = 0;
-    const compare = async (rounds: number) => {
-      for (const viewer of VIEWERS)
-        for (const module of MODULES)
-          for (let round = 0; round < rounds; round++) {
-            // The view filters by itself, and by what the viewer may not know of.
-            const criteria = org.criteria(module);
-            const [view, whole] = [criteria, readingAll(criteria)].map((one) =>
-              org.admin.createView(module, {
-                ...{ name: `V${counter++}`, columns: [org.nameOf(module)], sort: null },
-                ...{ criteria: one, sharing: { access: "everyone", userIds: [], roleIds: [] } },
-              }),
-            );
-            const { filters = org.criteria(module), ...query } = org.question(module);
-            const answers = [
-              { viewId: (await view)?.id ?? "", filters },
-              { viewId: (await whole)?.id ?? "", filters: readingAll(filters) },
-            ].map(async (part) => {
-              const list = (service: typeof org.admin, page: number) =>
-                service.list(module, { ...query, ...part, page, perPage: PAGE });
-              const service = org.as(viewer);
-              const pages = [];
-              for (const page of [1, 2, 3]) pages.push(await list(service, page));
-              // A page that nobody read the others for is the same page.
-              expect(await list(org.as(viewer), 2)).toEqual(pages[1]);
-              const rows: RecordData[] = [];
-              const opened = await org.as(viewer).openView(module, { ...query, ...part });
-              for await (const row of opened) rows.push(row);
-              const count = await org.as(viewer).count(module, { ...query, ...part });
-              expect(rows).toHaveLength(count);
-              const groups = await org
-                .as(viewer)
-                .summarize(module, { ...query, ...part, groupBy: "Owner" });
-              return { pages, rows, count, groups };
-            });
-            const [short, long] = await Promise.all(
-              answers.map((answer) =>
-                answer.catch((error: { code?: string }) => ({ refused: error.code, count: 0 })),
-              ),
-            );
-            expect(short, `${viewer} ${module} ${JSON.stringify(filters)}`).toEqual(long);
-            if (short?.count) found++;
-          }
-    };
-    await compare(1);
-    const live = org.store.modules.get("Contacts")?.records;
-    const contacts = (org.ids.Contacts as string[]).filter((id) => live?.has(id));
-    for (const [index, id] of contacts.slice(0, 12).entries()) {
-      if (index % 4) await org.admin.update("Contacts", id, { Last_Name: `Işık ${index % 3}` });
-      else await org.admin.delete("Contacts", [id]);
-    }
-    await compare(1);
-    expect(found).toBeGreaterThan(20);
-  });
+  it.each([1, 2])(
+    "answers every viewer as if it had read every record (%i)",
+    async (seed) => {
+      const org = await listOrganization(orgId, createFixtureRecordService, { size: 60, seed });
+      let found = 0;
+      const compare = async (rounds: number) => {
+        for (const viewer of VIEWERS)
+          for (const module of MODULES)
+            for (let round = 0; round < rounds; round++) {
+              // The view filters by itself, and by what the viewer may not know of.
+              const criteria = org.criteria(module);
+              const [view, whole] = [criteria, readingAll(criteria)].map((one) =>
+                org.admin.createView(module, {
+                  ...{ name: `V${counter++}`, columns: [org.nameOf(module)], sort: null },
+                  ...{ criteria: one, sharing: { access: "everyone", userIds: [], roleIds: [] } },
+                }),
+              );
+              const { filters = org.criteria(module), ...query } = org.question(module);
+              const answers = [
+                { viewId: (await view)?.id ?? "", filters },
+                { viewId: (await whole)?.id ?? "", filters: readingAll(filters) },
+              ].map(async (part) => {
+                const list = (service: typeof org.admin, page: number) =>
+                  service.list(module, { ...query, ...part, page, perPage: PAGE });
+                const service = org.as(viewer);
+                const pages = [];
+                for (const page of [1, 2, 3]) pages.push(await list(service, page));
+                // A page that nobody read the others for is the same page.
+                expect(await list(org.as(viewer), 2)).toEqual(pages[1]);
+                const rows: RecordData[] = [];
+                const opened = await org.as(viewer).openView(module, { ...query, ...part });
+                for await (const row of opened) rows.push(row);
+                const count = await org.as(viewer).count(module, { ...query, ...part });
+                expect(rows).toHaveLength(count);
+                const groups = await org
+                  .as(viewer)
+                  .summarize(module, { ...query, ...part, groupBy: "Owner" });
+                return { pages, rows, count, groups };
+              });
+              const [short, long] = await Promise.all(
+                answers.map((answer) =>
+                  answer.catch((error: { code?: string }) => ({ refused: error.code, count: 0 })),
+                ),
+              );
+              expect(short, `${viewer} ${module} ${JSON.stringify(filters)}`).toEqual(long);
+              if (short?.count) found++;
+            }
+      };
+      await compare(1);
+      const live = org.store.modules.get("Contacts")?.records;
+      const contacts = (org.ids.Contacts as string[]).filter((id) => live?.has(id));
+      for (const [index, id] of contacts.slice(0, 12).entries()) {
+        if (index % 4) await org.admin.update("Contacts", id, { Last_Name: `Işık ${index % 3}` });
+        else await org.admin.delete("Contacts", [id]);
+      }
+      await compare(1);
+      expect(found).toBeGreaterThan(20);
+      // Thousands of answers: a slow computer needs more than the usual time.
+    },
+    30_000,
+  );
 });
 
 describe("the rows of a list", () => {

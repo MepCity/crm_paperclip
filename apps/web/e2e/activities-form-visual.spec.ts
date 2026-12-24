@@ -193,15 +193,15 @@ test("Activities lists and record detail do not render copied extra elements", a
   await expect(page.locator("[data-record-rail-control]")).toHaveCount(0);
   await expectNoFormChrome(page);
 
-  // Task detail: no Related List rail, no rail control, no Client Script / Create Form Views (MEP-591 blocker)
+  // Task detail: the related lists column of the reference, no Client Script / Create Form Views (MEP-591 blocker)
   await page.getByRole("link", { name: "Create Task", exact: true }).click();
   await page.getByRole("combobox", { name: "Subject", exact: true }).fill("Blocker check");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Tasks/\\d+$`), {
     timeout: 60_000,
   });
-  await expect(page.locator("[data-record-rail]")).toHaveCount(0);
-  await expect(page.locator("[data-record-rail-control]")).toHaveCount(0);
+  await expect(page.locator("[data-record-rail]")).toBeVisible();
+  await expect(page.locator("[data-record-rail-control]")).toBeVisible();
   await expectNoFormChrome(page);
 });
 
