@@ -21,6 +21,8 @@ import {
 import { createPostgresCredentialStore } from "./postgres-credentials";
 import { createPostgresMailRepository } from "./postgres-repository";
 import { describeMailRepositoryContract } from "./repository-contract-suite";
+import { mailTouches } from "./touches";
+import type { MailMessage } from "./types";
 
 let app: Database;
 let admin: pg.Client;
@@ -153,6 +155,56 @@ function start(send: MailSender["send"], change = {}) {
 }
 const accepted = () =>
   vi.fn<MailSender["send"]>(async () => ({ status: "accepted", providerMessageId: randomUUID() }));
+
+it("counts messages with records once, whatever mailboxes they lie in", async () => {
+  const { ctx, box, repository } = await mailbox();
+  const other = await mailbox();
+  const add = async (owner: typeof other, id: string, more: Partial<MailMessage> = {}) => {
+    await owner.repository.upsertMessage({
+      ...{ organizationId: owner.ctx.orgId, id, mailboxId: owner.box.id, threadId: null },
+      ...{ providerMessageKey: id, messageIdHeader: `<${id}@example.test>`, inReplyTo: null },
+      ...{ references: [], subject: "Subject", from: [{ address: "a@example.test" }] },
+      ...{ to: [{ address: "b@example.test" }], cc: [], bcc: [] },
+      ...{ sentAt: "2026-06-10T00:00:00.000Z", receivedAt: "2026-06-10T00:00:00.000Z" },
+      ...{ folder: "inbox", summary: "", bodyRef: id },
+      ...more,
+    });
+  };
+  const link = (
+    owner: typeof other,
+    messageId: string,
+    module: "contacts" | "accounts",
+    ambiguous = false,
+  ) =>
+    owner.repository.putLink({
+      ...{ organizationId: owner.ctx.orgId, messageId, module, recordId: "7" },
+      ...{ source: "auto", ambiguous },
+    });
+  const mine = { ctx, box, repository };
+  const same = { messageIdHeader: "<same@example.test>" };
+  await add(mine, "received", same);
+  await add(mine, "sent", { ...same, folder: "sent" });
+  await add(mine, "old", {
+    ...{ sentAt: "2026-01-01T00:00:00.000Z", receivedAt: "2026-01-01T00:00:00.000Z" },
+  });
+  await add(mine, "draft", { folder: "draft" });
+  await add(mine, "unclear");
+  await add(other, "elsewhere");
+  await link(mine, "received", "contacts");
+  await link(mine, "sent", "accounts");
+  for (const id of ["old", "draft"]) await link(mine, id, "contacts");
+  await link(mine, "unclear", "contacts", true);
+  await link(other, "elsewhere", "contacts");
+  expect(await mailTouches(ctx.orgId, new Date("2026-06-01T00:00:00Z"))).toEqual([
+    {
+      sent: true,
+      refs: [
+        { module: "Accounts", id: "7" },
+        { module: "Contacts", id: "7" },
+      ],
+    },
+  ]);
+});
 
 describe("sending from PostgreSQL", () => {
   it("sends once with two processes at work, and moves the record to the sent copy", async () => {

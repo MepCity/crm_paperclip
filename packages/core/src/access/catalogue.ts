@@ -184,6 +184,8 @@ export const profilePermissionsSchema = z.object({
     // Rules around the product lines of documents: only administrators until a profile says otherwise.
     priceRules: crudFeature.default(NO_ACTIONS),
     productRules: crudFeature.default(NO_ACTIONS),
+    // Account-based marketing: `view` opens the page, the others are about its segments.
+    abm: crudFeature.default(NO_ACTIONS),
   }),
   importModules: moduleList,
   exportModules: moduleList,
@@ -221,6 +223,7 @@ export const profilePermissionsSchema = z.object({
     manageCompliance: z.boolean().default(false),
     manageMotivator: z.boolean().default(false),
     manageTeamspace: z.boolean().default(false),
+    manageAbm: z.boolean().default(false),
     viewAllRecords: moduleList,
     modifyAllRecords: moduleList,
   }),
@@ -238,8 +241,8 @@ export const profilePermissionsWriteSchema = profilePermissionsSchema.strict();
 export function parseStoredPermissions(value: unknown, kind?: string): ProfilePermissions {
   const permissions = profilePermissionsSchema.parse(value);
   if (kind !== "administrator") return permissions;
-  const { priceRules, productRules } = administratorPermissions().features;
-  return { ...permissions, features: { ...permissions.features, priceRules, productRules } };
+  const { priceRules, productRules, abm } = administratorPermissions().features;
+  return { ...permissions, features: { ...permissions.features, priceRules, productRules, abm } };
 }
 
 const all = (): ModuleApiName[] => [...OWNED_MODULES];
@@ -282,6 +285,7 @@ export function administratorPermissions(opts?: {
           manageCompliance: true,
           manageMotivator: true,
           manageTeamspace: true,
+          manageAbm: true,
           viewAllRecords: all(),
           modifyAllRecords: all(),
         };
@@ -325,6 +329,7 @@ export function administratorPermissions(opts?: {
             forecasts: { view: true },
             priceRules: { ...full },
             productRules: { ...full },
+            abm: { ...full },
           },
     importModules: all(),
     exportModules: all(),
@@ -406,6 +411,7 @@ export function standardPermissions(opts?: {
           manageCompliance: false,
           manageMotivator: false,
           manageTeamspace: false,
+          manageAbm: false,
           viewAllRecords: [],
           modifyAllRecords: [],
         };
@@ -423,6 +429,7 @@ export function standardPermissions(opts?: {
       journeys: { view: false },
       priceRules: { ...NO_ACTIONS },
       productRules: { ...NO_ACTIONS },
+      abm: { ...NO_ACTIONS },
     },
     tools: {
       ...base.tools,

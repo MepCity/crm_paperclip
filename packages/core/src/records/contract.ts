@@ -1,5 +1,6 @@
 import type { ErrorText } from "../errors";
 import type { OrgContext } from "../tenancy/types";
+import type { RecordAbm } from "./abm";
 import type { AutoNumberFormat } from "./auto-number-format";
 import type {
   BookingPreferences,
@@ -713,6 +714,8 @@ export interface RecordService {
   ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;
   /** The segment of the record, for a reader who may see its fields. */
   recordSegment?(module: ModuleApiName, id: RecordId): Promise<RecordSegment | null>;
+  /** Labels and segments of account-based marketing; null for a record outside of it. */
+  recordAbm?(module: ModuleApiName, id: RecordId): Promise<RecordAbm | null>;
   /** The territories of records while the organization uses them (ADR 0040). */
   readonly territories?: RecordTerritoryService;
   /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */

@@ -25,6 +25,7 @@ export const AUDIT_AREAS = [
   "territories",
   "teamspaces",
   "segmentation",
+  "abm",
   "web_tabs",
   "kiosks",
   "translations",

@@ -981,6 +981,14 @@ records of one module by the records of another that name them. The outcome is t
 in parts, daily and after a change; `resume` finishes one that a restart cut off. How empty, negative,
 foreign and equal values count: [ADR 0036](../../../../docs/adr/0036-home-pages-teamspaces-segmentation.md).
 
+## Account-based marketing
+
+`AbmService` (`@crm/core/records/abm-service`) labels accounts by three techniques and groups them to
+segments. It counts with the engine of the segmentation (`fixture/counting.ts`) and keeps its outcome in
+the hidden key `$abm`, read as the `system:ABM_…__s` fields. Pages are worked out for one reader from a
+`RecordScanner`, so totals hold only what that reader may open:
+[ADR 0050](../../../../docs/adr/0050-account-based-marketing.md).
+
 ## Territories
 
 `TerritoryService` (`@crm/core/records/territory-service`, for people who manage users) keeps the

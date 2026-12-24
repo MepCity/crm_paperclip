@@ -29,6 +29,7 @@ import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../..
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
 import { turnTaker } from "../../turns";
+import { ABM_FIELDS } from "../abm";
 import {
   type ChildLevelResolver,
   createRecordAccessChecker,
@@ -175,6 +176,7 @@ import type {
   RecordWriteEvent,
   RecordWriteObserver,
 } from "../write-observer";
+import { ABM_KEY, abmSummary, projectedAbm } from "./abm";
 import { assertMemberFree, memberAppointments } from "./appointments/rules";
 import {
   attachmentParent,
@@ -544,6 +546,7 @@ const SERVER_KEYS: ReadonlySet<string> = new Set([
   SIGNALS_KEY,
   OVERFLOW_KEY,
   SEGMENT_KEY,
+  ABM_KEY,
   TERRITORY_KEY,
 ]);
 
@@ -650,6 +653,9 @@ const hasScores = (bundle: EffectiveBundle) =>
 const SEGMENT_ID = `${SYSTEM_FIELD_PREFIX}Segment__s`;
 const hasSegment = (bundle: EffectiveBundle) =>
   bundle.added.some((field) => "id" in field && field.id === SEGMENT_ID);
+const ABM_ID = `${SYSTEM_FIELD_PREFIX}${ABM_FIELDS[0]}`;
+const hasAbm = (bundle: EffectiveBundle) =>
+  bundle.added.some((field) => "id" in field && field.id === ABM_ID);
 
 const TAX_FIELDS: ReadonlySet<string> = new Set(["Tax", "Header_Tax"]);
 const taxedBundles = new WeakMap<readonly TaxDefinition[], Map<ModuleMetadata, EffectiveBundle>>();
@@ -742,6 +748,7 @@ export type FixtureRecordService = RecordService &
       | "pendingAppointments"
       | "ruleScores"
       | "recordSegment"
+      | "recordAbm"
       | "assignmentPermit"
       | "atomically"
       | "markUnit"
@@ -805,6 +812,7 @@ const FIXTURE_SERVICE_SHAPE = {
   pendingAppointments: "call",
   ruleScores: "call",
   recordSegment: "call",
+  recordAbm: "call",
   assignmentPermit: "call",
   merge: "call",
   findDuplicateGroups: "call",
@@ -1447,11 +1455,13 @@ export function createFixtureRecordService(
       Object.hasOwn(record.fields, SIGNALS_KEY) ||
       Object.hasOwn(record.fields, OVERFLOW_KEY) ||
       Object.hasOwn(record.fields, SEGMENT_KEY) ||
+      Object.hasOwn(record.fields, ABM_KEY) ||
       Object.hasOwn(record.fields, TERRITORY_KEY);
     const scores = hasScores(bundle);
     const segment = hasSegment(bundle);
+    const abm = hasAbm(bundle);
     const placed = isTerritoryModule(module) && Object.hasOwn(record.fields, TERRITORY_FIELD);
-    if (!marked && !scores && !segment && !placed && !territorial) return record;
+    if (!marked && !scores && !segment && !abm && !placed && !territorial) return record;
     const points = record.fields[SCORES_KEY];
     const fields: Record<string, FieldValue> = {};
     for (const name in record.fields)
@@ -1459,7 +1469,7 @@ export function createFixtureRecordService(
     // Without the feature the field is not there, whatever is stored.
     if (territorial) fields[TERRITORY_FIELD] = ids?.length ? [...ids] : null;
     else if (placed) delete fields[TERRITORY_FIELD];
-    if (!scores && !segment) {
+    if (!scores && !segment && !abm) {
       const copy = { ...record, fields };
       if (territorial && state.modules.get(module)?.records.get(record.id) === record)
         territoryCopies.set(record, { ids, bundle, copy });
@@ -1473,6 +1483,7 @@ export function createFixtureRecordService(
         ...fields,
         ...(scores ? projectedScores(module, source ?? record, state.scoringRules) : {}),
         ...(segment ? projectedSegment(module, record, state.segmentations) : {}),
+        ...(abm ? projectedAbm(module, record, state.abm, state.abmSegments) : {}),
       },
     };
   };
@@ -1878,6 +1889,8 @@ export function createFixtureRecordService(
     booking: state.booking,
     scoringRules: state.scoringRules,
     segmentations: state.segmentations,
+    abm: state.abm,
+    abmSegments: state.abmSegments,
     territories: state.territories,
     territorySettings: state.territorySettings,
     territoryRun: state.territoryRun,
@@ -2349,6 +2362,8 @@ export function createFixtureRecordService(
     state.booking,
     state.scoringRules,
     state.segmentations,
+    state.abm,
+    state.abmSegments,
     // Changed rules can end an assignment before the run over the stored records has reached it.
     state.territories,
     state.territorySettings,
@@ -4794,6 +4809,12 @@ export function createFixtureRecordService(
             options?.canReadRecord?.(source, row.id) !== false,
         );
       return segmentSummary(found, open);
+    },
+    async recordAbm(module, id) {
+      const { fields } = await service.get(module, id);
+      const found = abmSummary(module, recordFor(module, id), state.abm, state.abmSegments);
+      // Who may not see the labels in a list does not see them here.
+      return found && ABM_FIELDS.every((name) => Object.hasOwn(fields, name)) ? found : null;
     },
     async assignmentPermit(module, ownerId, calendar, id) {
       assertWebformCanRead();
