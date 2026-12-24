@@ -1,17 +1,34 @@
 -- The command window (ADR 0058): client scripts that people start by name, and what each person
 -- keeps for the window.
-ALTER TABLE client_scripts
-  DROP CONSTRAINT client_scripts_module_check,
-  DROP CONSTRAINT client_scripts_page_check,
-  DROP CONSTRAINT client_scripts_event_check;
+ALTER TABLE client_scripts DROP CONSTRAINT client_scripts_module_check;
 ALTER TABLE client_scripts
   -- A command belongs to no module: it runs on whatever page is open.
   ADD CONSTRAINT client_scripts_module_check
-    CHECK (length(module) <= 100 AND (page = 'command') = (module = '')),
-  ADD CONSTRAINT client_scripts_page_check
-    CHECK (page IN ('create', 'edit', 'clone', 'detail', 'list', 'command')),
-  ADD CONSTRAINT client_scripts_event_check
-    CHECK (event IN ('load', 'change', 'save', 'field', 'before_update', 'before_view_change', 'run'));
+    CHECK (length(module) <= 100 AND (page = 'command') = (module = ''));
+
+-- Pages and events that another migration added stay allowed.
+DO $$
+DECLARE
+  name text;
+  value text;
+  rule text;
+BEGIN
+  FOR name, value IN VALUES
+    ('client_scripts_page_check', 'command'),
+    ('client_scripts_event_check', 'run')
+  LOOP
+    SELECT pg_get_constraintdef(oid) INTO STRICT rule FROM pg_constraint
+      WHERE conrelid = 'client_scripts'::regclass AND conname = name;
+    EXECUTE format('ALTER TABLE client_scripts DROP CONSTRAINT %I', name);
+    EXECUTE format('ALTER TABLE client_scripts ADD CONSTRAINT %I ', name)
+      || replace(rule, 'ARRAY[', format('ARRAY[%L::text, ', value));
+    IF pg_get_constraintdef((SELECT oid FROM pg_constraint
+      WHERE conrelid = 'client_scripts'::regclass AND conname = name))
+      NOT LIKE '%''' || value || '''%' THEN
+      RAISE EXCEPTION 'The rule % could not be extended.', name;
+    END IF;
+  END LOOP;
+END $$;
 
 CREATE TABLE command_window_state (
   organization_id uuid NOT NULL REFERENCES organizations (id) ON DELETE CASCADE,
