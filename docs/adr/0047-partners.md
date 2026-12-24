@@ -97,8 +97,12 @@ and with the same sign-in, tokens and sessions as customers.
 Partner Contacts and Deal Registrations can be added to the modules of the compliance settings.
 Erasing a person also removes their portal login (`compliance_forget`).
 
+## Commissions
+
+Partners earn by the plans of incentives: [ADR 0057](0057-partner-commissions.md).
+
 ## Not done
 
-Commissions, automatic changes of tiers, badges of a program, a mapping to other modules than
+Automatic changes of tiers, badges of a program, a mapping to other modules than
 Accounts and Deals, modules and fields of the organization's own in the portal, creating leads in
 the portal, files and notes in the portal.
