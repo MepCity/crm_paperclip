@@ -223,8 +223,8 @@
   },
   "leadFieldTypes": {
     "Description": "Çoklu Satır (Büyük)",
-    "Connected_To": "multi_module_lookup",
-    "Connected_To__s": "multi_module_lookup",
+    "Connected_To": "Çoklu Modül Araması",
+    "Connected_To__s": "Çoklu Modül Araması",
     "Phone": "Telefonu",
     "Mobile": "Telefonu",
     "Created_By": "Tek Satır",

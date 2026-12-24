@@ -10,6 +10,7 @@ import type {
 } from "@crm/core/records";
 import { LOCK_FIELD } from "@crm/core/records/locking";
 import { type ReactNode, useState } from "react";
+import { SharedMark } from "@/components/records/sharing/shared-mark";
 import { AlphabetFilter } from "@/components/ui/alphabet-filter";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -36,6 +37,8 @@ export interface RecordTableProps {
   laterInventory?: boolean;
   badgeColumn?: boolean;
   activitySummaries?: ListResult["activitySummaries"];
+  /** Which of the records are shared one by one, and how. */
+  shared?: ListResult["shared"];
   /** Page of the activity a row's flag stands for. */
   activityHref?: (activity: ActivitySummary) => string;
   /** Widths the person gave to columns, by API name. */
@@ -132,6 +135,7 @@ export function RecordTable({
   laterInventory = false,
   badgeColumn = true,
   activitySummaries,
+  shared,
   activityHref,
   columnWidths,
   onColumnResize,
@@ -466,6 +470,12 @@ export function RecordTable({
                           <Icons.lock
                             role="img"
                             aria-label={t("recordUi.lock.icon")}
+                            className="ms-1 mt-0.5 h-3.5 w-3.5 shrink-0 text-text-muted"
+                          />
+                        ) : null}
+                        {field.apiName === openField && shared?.[record.id] ? (
+                          <SharedMark
+                            type={shared[record.id] ?? "private"}
                             className="ms-1 mt-0.5 h-3.5 w-3.5 shrink-0 text-text-muted"
                           />
                         ) : null}

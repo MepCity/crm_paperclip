@@ -155,7 +155,7 @@ assigned to M2 moved to "Module 2 — Contacts".
 
 | Capability | Decision | Spec section |
 | --- | --- | --- |
-| Record Share and the sharing rules behind it | M11 | `leads.md` › Module 1 capability and dependency table |
+| Sharing one record: built, see [ADR 0054](adr/0054-record-sharing.md); sharing rules: [ADR 0017](adr/0017-profiles-roles-sharing.md) | done | `leads.md` › Module 1 capability and dependency table |
 | Print Preview and Print View | M6 | `leads.md` › Actions |
 | Notifications in the top bar | M12 | `app-shell.md` › Actions |
 | User menu in the top bar | M1 for sign-out through our own account screens; the reference menu's options are unobserved | `app-shell.md` › Actions |
@@ -2040,3 +2040,14 @@ Not observed; it follows the public help. Guesses and what is left out are liste
 | P2-AB-06 | Labels on the account, in filters, sorting, reports and workflow conditions | Done | `modules/abm/reports.test.ts`, `e2e/abm.spec.ts` |
 | P2-AB-07 | Menu at the top left switches between CRM and this page | Done | `organization-switcher.test.tsx` |
 | P2-AB-08 | Enriched firmographics, suggested segments, journeys, voice of the customer | Planned | needs outside data or AI |
+
+## Phase 2 — Sharing one record
+
+Not tried against the reference beyond its dialog; the rest follows the public help. Guesses are listed
+in [ADR 0054](adr/0054-record-sharing.md).
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-SH-01 | "Share" in the menu of a record: users, roles, groups or everybody, level, related lists, change, revoke | Done | `share-dialog.test.tsx`, `e2e/record-sharing.spec.ts` |
+| P2-SH-02 | Access on every way to a record, for each level and recipient | Done | `lib/record-share-access.int.test.ts`, `fixture/record-shares.test.ts` |
+| P2-SH-03 | Marks, two ready views, timeline, audit log, notice in the bell | Done | `e2e/record-sharing.spec.ts`, `lib/record-share-access.int.test.ts` |

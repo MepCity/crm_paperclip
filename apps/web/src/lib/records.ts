@@ -2,6 +2,7 @@ import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot, listProfiles, listRoleNames, type WayOut } from "@crm/core/access";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import { uploadedRecordFiles } from "@crm/core/attachments";
+import { audienceChoices } from "@crm/core/audience";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
 import { coveredAccess, coveredRecords } from "@crm/core/masking";
@@ -26,6 +27,7 @@ import {
   createFixtureTagService,
 } from "@crm/core/records/fixture";
 import type { RecordLockingService } from "@crm/core/records/locking";
+import type { RecordSharingService } from "@crm/core/records/record-shares";
 import {
   combineWriteObservers,
   type RecordWriteObserver,
@@ -42,6 +44,7 @@ import { getAutomation } from "./automation";
 import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
+import { withShareNames } from "./share-names";
 import { getSignals } from "./signals";
 
 /** Stored with the writes of an import that starts no automation, for a delivery after a crash. */
@@ -113,7 +116,10 @@ export function getRecordService(
   ModuleMetadataReader &
   RecordReader &
   RecordScanner &
-  RecordViewReader & { readonly locking: RecordLockingService } {
+  RecordViewReader & {
+    readonly locking: RecordLockingService;
+    readonly sharing: RecordSharingService;
+  } {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
     ...(layoutRules === undefined ? {} : { layoutRules }),
@@ -124,6 +130,7 @@ export function getRecordService(
     uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
+    listGroupIds: async () => (await audienceChoices(ctx)).group.map((group) => group.id),
     writeObserver: recordWriteObserver(ctx, automation ? undefined : QUIET, rules),
   });
 }
@@ -200,7 +207,8 @@ export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
       const page = await history.list(module, recordId, query);
       members ??= userNameMap(ctx);
       const names = await members;
-      return { ...page, events: page.events.map((event) => withUserNames(event, names)) };
+      const events = page.events.map((event) => withUserNames(event, names));
+      return { ...page, events: await withShareNames(ctx, events) };
     },
   };
 }

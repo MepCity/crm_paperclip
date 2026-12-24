@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { type Row, rowsOf } from "../approvals/shared";
 import { ConflictError, errorText, NotFoundError, parseInput, ValidationError } from "../errors";
-import { systemOrgContext, userNameMap, withOrg } from "../tenancy";
+import { isSandbox, systemOrgContext, userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { checkRateLimit } from "../webforms/rate-limit";
 import { readUnsubscribeToken } from "./unsubscribe";
@@ -224,7 +224,8 @@ export async function openUnsubscribePage(
   clientHash: string,
 ): Promise<UnsubscribePage | null> {
   const target = readUnsubscribeToken(token);
-  if (!target) return null;
+  // What is tried out in a sandbox takes nobody out of anything (ADR 0043).
+  if (!target || (await isSandbox(target.orgId))) return null;
   const ctx = systemOrgContext(target.orgId);
   return withOrg(ctx, async (tx) => {
     const [row] = rowsOf(

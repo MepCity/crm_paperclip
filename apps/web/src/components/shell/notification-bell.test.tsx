@@ -49,6 +49,15 @@ vi.mock("@/lib/api/client/fetch", () => ({
                 outcome: "rejected",
               },
             },
+            ...["Leads", "CustomModule1"].map((recordModule) => ({
+              id: `shared-${recordModule}`,
+              kind: "record_shared",
+              actor: { id: "u1", name: "Rep" },
+              seenAt: "x",
+              readAt: null,
+              createdAt: "2026-12-23T06:00:00.000Z",
+              subject: { recordModule, recordId: "9" },
+            })),
             {
               id: "n5",
               kind: "signal",
@@ -108,6 +117,10 @@ test("approval and review notifications are sentences, never their internal kind
   expect(screen.getByRole("button", { name: /Boss rejected your record/ })).toBeTruthy();
   expect(screen.getByRole("button", { name: /Boss approved your record in review/ })).toBeTruthy();
   expect(screen.queryByText(/approval_|review_/)).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /Rep shared a record with you \(Lead\)/ }),
+  ).toBeTruthy();
+  expect(screen.getByText("Rep shared a record with you")).toBeTruthy();
 });
 
 test("a signal names the record, and the tab asks for signals only", async () => {

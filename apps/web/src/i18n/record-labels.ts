@@ -2,6 +2,7 @@
 
 import type { ListView } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
+import { shareViewOf } from "@crm/core/records/record-shares";
 import { useMemo } from "react";
 import { english, type MessageKey, type MessageValues } from "./catalogs";
 import { useUiTranslations } from "./client-provider";
@@ -103,6 +104,12 @@ export function builtInViewLabel(
 ): string {
   const starter = STARTER_VIEWS[view.id ?? ""];
   if (!view.systemDefined && starter !== view.name) return view.name;
+  const shared = shareViewOf(view.id ?? "");
+  if (shared)
+    return t(
+      shared === "shared-by-me" ? "records.chrome.sharedByMe" : "records.chrome.sharedToMe",
+      { module: translatedPlural },
+    );
   const views = MADE_VIEW.exec(view.id ?? "")?.[1];
   if (views)
     return t(`records.chrome.${MADE_VIEW_NAMES[views as keyof typeof MADE_VIEW_NAMES]}`, {

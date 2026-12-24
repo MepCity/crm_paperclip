@@ -96,6 +96,32 @@ const moduleAliases: Record<string, Record<string, string[]>> = {
   },
 };
 
+const person = {
+  First_Name: ["Ad", "Adı", "Given Name", "Forename"],
+  Last_Name: ["Soyad", "Soyadı", "Soy İsim", "Surname", "Family Name"],
+  Mobile: ["Cep", "Cep Telefonu", "GSM", "Mobile Phone", "Cell", "Cell Phone"],
+};
+const company = ["Firma", "Şirket", "Firma Adı", "Company", "Company Name"];
+const website = ["Web Sitesi", "Website", "Web Site"];
+/** "İlçe" is what the reference CRM writes for "State"; a column "İl" comes first. */
+const address = {
+  City: ["Şehir", "City", "Town"],
+  State: ["İl", "Eyalet", "State", "Province", "İlçe"],
+  Country: ["Ülke", "Country"],
+  Zip_Code: ["Posta Kodu", "Zip Code", "Postal Code", "Zip", "Postcode"],
+};
+
+/**
+ * Column names people write by hand. Contacts and accounts have two addresses each, so a plain
+ * "City" could mean either and is left to the person.
+ */
+const synonyms: Record<string, Record<string, string[]>> = {
+  Leads: { ...person, ...address, Company: company, Website: website },
+  Contacts: { ...person, Account_Name: company },
+  Accounts: { Account_Name: company, Website: website },
+  Vendors: { ...address, Website: website },
+};
+
 /**
  * With `translations`, headers carry the organization's own words. A file is understood with
  * either wording, and its values stay the original ones, so it can always be imported again.
@@ -128,6 +154,8 @@ export function createTransferLocale(
     language,
     fieldLabel: (module, field) => ownLabel(module, field) ?? builtInLabel(language, field),
     moduleLabel: (module) => t(`metadata.modules.${module}.plural` as MessageKey),
+    fieldSynonyms: (module, field) =>
+      ("custom" in field && field.custom ? undefined : synonyms[module]?.[field.apiName]) ?? [],
     fieldAliases: (module, field) => {
       const turkishLabel = builtInLabel("tr", field);
       const translated = ownLabel(module, field);

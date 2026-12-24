@@ -647,6 +647,7 @@ export const operations = {
         ...(result.activitySummaries === undefined
           ? {}
           : { activity_summaries: encodeActivitySummaries(result.activitySummaries) }),
+        ...(result.shared ? { shared_records: result.shared } : {}),
       });
     },
   },

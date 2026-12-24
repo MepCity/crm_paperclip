@@ -224,6 +224,7 @@ export type WireBulkResponse = {
   data: readonly WireRecord[];
   info: WireInfo;
   activity_summaries?: WireActivitySummaries;
+  shared_records?: NonNullable<import("@crm/core/records").ListResult["shared"]>;
 };
 export type WireCountResponse = { count: number };
 export type WireRecordResponse = { data: readonly WireRecord[] };

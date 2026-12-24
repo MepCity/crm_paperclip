@@ -249,6 +249,7 @@ export function eraseFromState(
   // A lock keeps the reason somebody typed, also for a record in the recycle bin.
   const erasedKeys = new Set(all.map(({ module, id }) => lockKey(module, id)));
   store.locks = without(store.locks, (_lock, key) => erasedKeys.has(key));
+  store.recordShares = without(store.recordShares, (_share, key) => erasedKeys.has(key));
   // Rules that had not heard of a write yet never will: it tells of somebody who is gone.
   store.events = new Map(
     [...store.events].map(([key, entry]) => {

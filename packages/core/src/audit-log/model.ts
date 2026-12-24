@@ -100,6 +100,8 @@ export const AUDIT_ACTIONS = [
   "attachment_deleted",
   "locked",
   "unlocked",
+  "shared",
+  "share_revoked",
   "password_link_created",
   "password_reset",
   "run_started",

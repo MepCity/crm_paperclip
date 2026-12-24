@@ -1,6 +1,8 @@
 "use client";
 
+import type { RecordShare } from "@crm/core/records/record-shares";
 import { Fragment } from "react";
+import { SharedMark } from "@/components/records/sharing/shared-mark";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import type { ModuleKey } from "@/components/ui/later-module";
@@ -67,6 +69,8 @@ export interface RecordHeaderProps {
   titleSuffix?: string;
   /** Marks a locked record, and names the mark. */
   lockedLabel?: string;
+  /** How the record is shared with others; nothing for one that is not. */
+  shared?: RecordShare["type"] | null;
 }
 
 export function RecordHeader({
@@ -91,6 +95,7 @@ export function RecordHeader({
   titleHref,
   titleSuffix,
   lockedLabel,
+  shared,
 }: RecordHeaderProps) {
   const recordLabel = useRecordLabel();
   const language = useUiLanguage();
@@ -138,6 +143,9 @@ export function RecordHeader({
           aria-label={lockedLabel}
           className="ml-2 size-4 shrink-0 text-warning"
         />
+      ) : null}
+      {shared ? (
+        <SharedMark type={shared} className="ml-2 size-4 shrink-0 text-text-muted" />
       ) : null}
       <div className={`min-w-0 flex-1 ${showPortrait ? "ml-(--size-record-title-gap)" : ""} mr-3`}>
         <h1

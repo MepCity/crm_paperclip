@@ -241,6 +241,8 @@
     "allRecords": "Tüm {module}",
     "myRecords": "Bana Ait {module}",
     "allLockedRecords": "Tüm Kilitli {module}",
+    "sharedByMe": "{module} Benim Paylaştıklarım",
+    "sharedToMe": "{module} Benimle Paylaşılanlar",
     "allModules": "Tüm Modüller",
     "specificSearch": "Belirli arama için # tuşuna basın",
     "quickCreate": "Hızlı Oluştur",

@@ -544,6 +544,8 @@ export interface GroupSummary {
 
 export interface ListResult {
   activitySummaries?: Readonly<Record<RecordId, ActivitySummary>>;
+  /** Those of the records that are shared one by one, and how; absent without any. */
+  shared?: Readonly<Record<RecordId, "private" | "public">>;
   records: readonly RecordData[];
   page: number;
   perPage: number;

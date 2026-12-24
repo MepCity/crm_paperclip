@@ -755,6 +755,17 @@ describe("wire codec", () => {
   });
 });
 
+it("carries what the reader may do with one record, and nothing unknown", () => {
+  const metadata = { apiName: "Leads", fields: [{ apiName: "id", dataType: "text" }] } as never;
+  const row = { id: "1", fields: { id: "1" }, $access: "read" as const };
+  expect(encodeRecord(row, metadata)).toEqual({ id: "1", $access: "read" });
+  expect(decodeRecord({ id: "1", $access: "read" }, metadata)).toEqual(row);
+  expect(decodeRecord({ id: "1", $access: "all" }, metadata)).toEqual({
+    id: "1",
+    fields: { id: "1" },
+  });
+});
+
 describe("currency codec", () => {
   const currency = { isoCode: "TRY", symbol: "TL", name: "Turkish Lira - TRY", prefixSymbol: true };
   const wire = { iso_code: "TRY", symbol: "TL", name: "Turkish Lira - TRY", prefix_symbol: true };
@@ -1065,4 +1076,21 @@ describe("activity field codec", () => {
       expect(decodeCriteria(json(encodeCriteria(criteria)))).toEqual(criteria);
     },
   );
+});
+
+describe("lookup cells of subform rows", () => {
+  it("fills in the one target module of a cell sent by id alone", () => {
+    const rows = {
+      apiName: "Parts",
+      dataType: "subform",
+      acceptsJsonArray: true,
+      subform: {
+        columns: [{ apiName: "Part", dataType: "lookup", lookup: { module: "Products" } }],
+      },
+    } as unknown as FieldDefinition;
+    const metadata = { apiName: "Deals", fields: [rows] } as unknown as ModuleMetadata;
+    expect(decodeInput({ Parts: [{ Part: { id: "1" } }, { Part: null }] }, metadata).Parts).toEqual(
+      [{ Part: { id: "1", module: "Products" } }, { Part: null }],
+    );
+  });
 });
