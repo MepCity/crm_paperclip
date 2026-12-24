@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { removeApp } from "../../apps";
 import { RecordLockedForApprovalError } from "../../errors";
 import { maskingSettings, saveMaskingSettings } from "../../masking";
 import { NO_MASKING } from "../../masking/model";
@@ -7,7 +8,7 @@ import type { RecordInput } from "../../records/contract";
 import { createFixtureRecordService } from "../../records/fixture";
 import { listMembers, withOrg } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
-import { addAccessTestMember, createTestOrganization } from "../../testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "../../testing";
 import { AutomationEngine } from "../engine";
 import { ActionLibrary } from "../library";
 import type { RuleRecordsFactory } from "../records";
@@ -146,6 +147,29 @@ describe("connected workflows", () => {
       ["Deals", "done"],
     ]);
     expect(await connected.list(ctx)).toMatchObject([{ groups: 2, active: true }]);
+  });
+
+  it("makes nothing in a module whose app was removed", async () => {
+    const { ctx, connected, publish, deal } = await setup();
+    await installTestApps(ctx, "projects");
+    const project = {
+      kind: "create_record" as const,
+      module: "Projects",
+      values: [
+        { field: "Project_Name", from: { kind: "field" as const, field: "Deal_Name" } },
+        { field: "Deal_Name", from: { kind: "record" as const } },
+      ],
+    };
+    const saved = await publish(
+      flow(["Deals", [trigger({ on: "create", actions: [project] })]], ["Projects", []]),
+    );
+    await deal();
+    expect(await membersOf(ctx, "Projects")).toHaveLength(1);
+    await removeApp(ctx, "projects");
+    await deal({ Deal_Name: "Pump" });
+    expect(await membersOf(ctx, "Projects")).toHaveLength(1);
+    const [run] = await connected.runs(ctx, saved.id);
+    expect(run?.actions).toMatchObject([{ state: "skipped", reason: "app_removed" }]);
   });
 
   it("waits for all connected records, and takes in one that somebody adds by hand", async () => {
