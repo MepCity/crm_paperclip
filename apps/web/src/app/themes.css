@@ -1,0 +1,586 @@
+/* What a person chooses for themselves: night, the colour and ground of the menu, and the
+   accessibility settings. The attributes stand on <html> only when something other than the
+   standard is chosen, so without a choice none of these rules apply (ADR 0055).
+
+   Every token holds its value by day and by night; `color-scheme` picks one. An element with
+   `data-paper` keeps the day: a sheet, an e-mail or a page somebody designed looks the way its
+   reader will see it. */
+html:is([data-menu], [data-theme-color], [data-contrast], [data-error-color]) {
+  color-scheme: light;
+}
+html[data-mode="night"] {
+  color-scheme: dark;
+}
+html[data-mode="auto"] {
+  color-scheme: light dark;
+}
+html[data-mode] :is([data-paper], .print-sheet, .print-page, .canvas-sheet) {
+  color-scheme: light;
+  color: var(--color-text);
+}
+/* Written text whose author chose colours: they were chosen on white. */
+html[data-mode] [data-written]:has([style*="color"], [color]) {
+  color-scheme: light;
+  color: var(--color-text);
+}
+html[data-mode] :is([data-paper], [data-written]:has([style*="color"], [color])) {
+  background-color: var(--color-surface);
+}
+@media print {
+  html[data-mode] {
+    color-scheme: light;
+  }
+}
+
+html[data-mode],
+html[data-mode] :is([data-paper], .print-sheet, .print-page, .canvas-sheet),
+html[data-mode] [data-written]:has([style*="color"], [color]) {
+  --color-bg: light-dark(#eef1f9, #12161f);
+  --color-surface: light-dark(#ffffff, #1b202c);
+  --color-text: light-dark(#313949, #e3e7ef);
+  --color-text-muted: light-dark(#616e88, #a3adc2);
+  --color-text-placeholder: light-dark(#8c91ab, #8f99ae);
+  --color-border: light-dark(#ced0e1, #3a4356);
+  --color-primary: light-dark(#5464f2, #9ba8ff);
+  --color-list-row-hover-activities: light-dark(#f5f7fc, #252b3a);
+  --color-primary-text: light-dark(#ffffff, #10131f);
+  --color-primary-hover: light-dark(#1d4ed8, #b3bdff);
+  --color-primary-pressed: light-dark(#1e40af, #c7ceff);
+  --color-primary-subtle: light-dark(#f0f1ff, #272d4a);
+  --color-danger: light-dark(#b91c1c, #ff8f8f);
+  --color-danger-text: light-dark(#ffffff, #2a0b0b);
+  --color-danger-hover: light-dark(#991b1b, #ffabab);
+  --color-danger-pressed: light-dark(#7f1d1d, #ffc2c2);
+  --color-success: light-dark(#047857, #4fcf9e);
+  --color-success-text: light-dark(#ffffff, #04231a);
+  --color-success-hover: light-dark(#065f46, #74dbb4);
+  --color-success-pressed: light-dark(#064e3b, #98e6c9);
+  --color-warning: light-dark(#92400e, #f0b45c);
+  --color-warning-text: light-dark(#ffffff, #2a1a02);
+  --color-warning-hover: light-dark(#78350f, #f5c680);
+  --color-warning-pressed: light-dark(#652b0d, #f9d8a6);
+  --color-surface-hover: light-dark(#f0f4fc, #252b3a);
+  --color-surface-pressed: light-dark(#e5e7eb, #2f3749);
+  --color-focus-ring: light-dark(#5464f2, #9ba8ff);
+  --color-overlay: light-dark(#313949, #05070c);
+  --color-rail-surface: light-dark(#223458, #161b28);
+  --color-rail-surface-raised: light-dark(#374d7f, #252d40);
+  --color-rail-border: light-dark(#505d81, #3a4560);
+  --color-rail-text: light-dark(#c2cbde, #c2cbde);
+  --color-rail-icon: light-dark(#7d8aa7, #8b97b1);
+  --color-rail-placeholder: light-dark(#7a859b, #8f99ae);
+  --color-rail-scrollbar: light-dark(#aaaaaa, #566178);
+  --color-rail-item-active: light-dark(#31446f, #2b344a);
+  --color-rail-item-active-text: light-dark(#ffffff, #ffffff);
+  --color-topbar-surface: light-dark(#ffffff, #1b202c);
+  --color-topbar-border: light-dark(#dcdbee, #313849);
+  --color-menu-surface: light-dark(#ffffff, #222836);
+  --color-menu-icon: light-dark(#adb0b6, #97a1b6);
+  --color-utility-border: light-dark(#c5c4d3, #3a4356);
+  --color-utility-help: light-dark(#7875e6, #a9a7f5);
+  --color-monogram: light-dark(#00b96f, #00b96f);
+  --color-avatar: light-dark(#dbdfe8, #3a4560);
+  --color-accent-blue: light-dark(#5a78ff, #8fa5ff);
+  --color-accent-orange: light-dark(#ff7621, #ff965a);
+  --color-accent-pink: light-dark(#ee3275, #ff7dab);
+  --color-accent-purple: light-dark(#a247ea, #c58bf5);
+  --color-accent-amber: light-dark(#f18e0a, #f5a93f);
+  --color-accent-yellow: light-dark(#e7b910, #e7c640);
+  --color-panel-border: light-dark(#dcdbee, #313849);
+  --color-row-separator: light-dark(#edf0f4, #2a3140);
+  --color-control-border: light-dark(#c5c4d3, #6f7a92);
+  --color-button-border: light-dark(#d5d8e9, #566178);
+  --color-button-gradient-start: light-dark(#fefefe, #2a3142);
+  --color-button-gradient-end: light-dark(#f2f1f8, #242a39);
+  --color-selection-button-gradient-start: light-dark(#fdfdfe, #2a3142);
+  --color-selection-button-gradient-end: light-dark(#f3f2f8, #242a39);
+  --color-primary-gradient-start: light-dark(#5767f6, #a3afff);
+  --color-primary-gradient-end: light-dark(#154ec5, #8f9dfb);
+  --color-primary-divider: light-dark(#c3c8f4, #5a66b8);
+  --color-primary-disabled: light-dark(#adb3ee, #5f6896);
+  --color-popover-sort-border: light-dark(#ced0e1, #3a4356);
+  --color-surface-selected: light-dark(#f0f4fc, #272e40);
+  --color-surface-active: light-dark(#edf0f9, #2a3142);
+  --color-list-filter-toggle-icon: light-dark(#616e88, #a3adc2);
+  --color-text-strong: light-dark(#202123, #f3f5fa);
+  --color-text-disabled: light-dark(#b5b8be, #77819a);
+  --color-text-empty: light-dark(#8b9ab9, #97a1b6);
+  --color-detail-timeline-filter-surface: light-dark(#f9faff, #202634);
+  --color-detail-timeline-muted-border: light-dark(#d6d6e3, #3a4356);
+  --color-detail-timeline-badge-text: light-dark(#434d5f, #c5ccda);
+  --color-detail-timeline-caret-placeholder: light-dark(#a0a8b8, #8f99ae);
+  --color-detail-timeline-caret-value: light-dark(#838892, #a3adc2);
+  --color-form-portrait: light-dark(#b2b2b2, #77819a);
+  --color-form-field-group-border: light-dark(#797883, #6f7a92);
+  --color-detail-divider: light-dark(#d6d6e3, #313849);
+  --color-form-required: light-dark(#ff5d5a, #ff7a77);
+  --color-form-caret: light-dark(#838892, #a3adc2);
+  --color-form-input-end: light-dark(#f0f4ff, #2a3142);
+  --color-form-portrait-ring: light-dark(#b4b4b4, #6f7a92);
+  --color-confirm-dialog-body: light-dark(#434d5e, #c5ccda);
+  --color-unsaved-dialog-stay-border: light-dark(#d6d8e8, #566178);
+  --color-unsaved-dialog-stay-start: light-dark(#ffffff, #2a3142);
+  --color-unsaved-dialog-stay-end: light-dark(#f1f0f7, #242a39);
+  --color-unsaved-dialog-stay-text: light-dark(#313949, #e3e7ef);
+  --color-unsaved-dialog-leave-start: light-dark(#ff4657, #ff9a9a);
+  --color-unsaved-dialog-leave-end: light-dark(#e33041, #ff8585);
+  --color-unsaved-dialog-leave-text: light-dark(#ffffff, #2a0b0b);
+  --color-mass-update-value-disabled-fill: light-dark(#f5f6f8, #252b3a);
+  --color-mass-update-value-border: light-dark(#d9dce2, #566178);
+  --color-select-user-table-border: light-dark(#d9e0eb, #3a4356);
+  --color-select-user-row-divider: light-dark(#eef1f7, #2a3140);
+  --color-form-clear-address: light-dark(#a0a8b8, #97a1b6);
+  --color-record-primary-end: light-dark(#134dc4, #8f9dfb);
+  --color-record-secondary-start: light-dark(#fdfdfe, #2a3142);
+  --color-record-secondary-end: light-dark(#f1f0f7, #242a39);
+  --color-record-arrow-disabled: light-dark(#adb0b6, #5b657b);
+  --color-record-tab-selected: light-dark(#ebedff, #2c3357);
+  --color-record-tab-border: light-dark(#a3acff, #6b78d6);
+  --color-record-rail-toggle-shown: light-dark(#dfe4ef, #343d50);
+  --color-record-rail-toggle-hidden-border: light-dark(#e2e7ee, #3a4356);
+  --color-status-current: light-dark(#eeeffc, #2a3050);
+  --color-status-terminal-border: light-dark(#ffadac, #8f4a4d);
+  --color-status-terminal-fill: light-dark(#ffecec, #3d2328);
+  --color-status-terminal-icon: light-dark(#ff5d5a, #ff8f8f);
+  --color-status-check: light-dark(#333333, #dfe3ec);
+  --color-activity-form-rule: light-dark(#dcdbee, #3a4356);
+  --color-activity-form-required: light-dark(#f27b77, #ff8f8c);
+  --color-activity-form-value: light-dark(#434d5f, #c5ccda);
+  --color-activity-form-placeholder: light-dark(#8b9ab9, #8f99ae);
+  --color-activity-form-lookup: light-dark(#aaaaaa, #97a1b6);
+  --color-activity-form-switch: light-dark(#c8cdd6, #566178);
+  --color-activity-form-switch-subdued: light-dark(#dee1e6, #3a4356);
+  --color-call-form-border: light-dark(#c5c4d3, #6f7a92);
+  --color-call-form-focus: light-dark(#5464f2, #9ba8ff);
+  --color-call-form-required: light-dark(#ff5d5a, #ff7a77);
+  --color-chart-1: light-dark(#1f6be8, #6ea4ff);
+  --color-chart-2: light-dark(#10b981, #34d399);
+  --color-chart-3: light-dark(#f59e0b, #fbbf24);
+  --color-chart-4: light-dark(#8b5cf6, #a78bfa);
+  --color-chart-5: light-dark(#ec4899, #f472b6);
+  --color-chart-6: light-dark(#06b6d4, #22d3ee);
+  --color-chart-7: light-dark(#64748b, #94a3b8);
+  --color-chart-good: light-dark(#059669, #34d399);
+  --color-chart-bad: light-dark(#dc2626, #ff8f8f);
+  --color-chart-delayed: light-dark(#d97706, #fbbf24);
+  --color-chart-low: light-dark(#9a3412, #fdba74);
+  --color-chart-zone: light-dark(#93c5fd, #2f5f9e);
+  --color-chart-rest: light-dark(#94a3b8, #7c8aa3);
+  --color-flow-dot: light-dark(#c5ccd9, #343d50);
+  --color-flow-line: light-dark(#566072, #a3adc2);
+  --color-flow-line-picked: light-dark(#2c66dd, #8fb4ff);
+  --color-map-system: light-dark(#3b5bdb, #5673e6);
+  --color-map-made: light-dark(#087f5b, #0f8a65);
+  --color-map-subform: light-dark(#c2410c, #c8501d);
+  --color-map-linking: light-dark(#7048e8, #7f5cec);
+  --color-map-history: light-dark(#5c677d, #66728a);
+  --color-map-line: light-dark(#8592ab, #8592ab);
+  --color-map-frame: light-dark(#1f3f94, #9db8ff);
+  --color-ribbon-future: light-dark(#ddf8ec, #17382b);
+  --color-ribbon-future-text: light-dark(#0b7a49, #7fe0b2);
+  --color-ribbon-overdue: light-dark(#fde4e4, #472026);
+  --color-ribbon-overdue-text: light-dark(#b91c1c, #ffabab);
+  --color-ribbon-today: light-dark(#fdeccf, #433014);
+  --color-ribbon-today-text: light-dark(#92400e, #f7c67c);
+  --color-approval-quiet: light-dark(#7c8b9e, #a3adc2);
+  --color-form-error: light-dark(#ff5d5a, #ff8f8f);
+  --color-chat-border: light-dark(#e6e6e6, #3a4356);
+  --color-chat-border-hover: light-dark(#d9d9d9, #566178);
+  --color-chat-search-border-hover: light-dark(#d0d0d0, #566178);
+  --color-chat-hover: light-dark(#f5f7fa, #252b3a);
+  --color-chat-accent: light-dark(#0a79cc, #6db8f2);
+  --color-chat-accent-hover: light-dark(#086ab3, #8cc8f7);
+  --color-chat-accent-text: light-dark(#ffffff, #0b1a28);
+  --color-chat-accent-surface: light-dark(#daebf7, #1f3a52);
+  --color-chat-tab: light-dark(#f2f5f8, #252b3a);
+  --color-chat-tab-hover: light-dark(#e5ebf1, #2f3749);
+  --color-chat-card: light-dark(#ffffff, #1b202c);
+  --color-chat-card-header: light-dark(#f1f4f7, #252b3a);
+  --color-chat-ink-strong: light-dark(#222222, #f0f2f7);
+  --color-chat-ink: light-dark(#333333, #dfe3ec);
+  --color-chat-ink-soft: light-dark(#555555, #b6bfd0);
+  --color-chat-ink-faint: light-dark(#aaaaaa, #97a1b6);
+  --color-chat-ink-muted: light-dark(#999999, #97a1b6);
+  --color-chat-icon: light-dark(#6b7a8c, #a3adc2);
+  --color-chat-icon-muted: light-dark(#bbbbbb, #6f7a92);
+  --color-chat-notice: light-dark(#fdf5e8, #3b2d15);
+  --color-chat-notice-text: light-dark(#b7791f, #f0b45c);
+  --color-chat-badge: light-dark(#e53e3e, #ff8f8f);
+  --color-surface-muted: light-dark(#f8f9fa, #222836);
+  --color-switch-quiet: light-dark(#c8cdd6, #566178);
+  --color-field-soft: light-dark(#f0f4ff, #252b3a);
+  --color-required-line: light-dark(#ff3b30, #ff8f8f);
+  --color-on-accent: light-dark(#313949, #10131f);
+  --color-map-label: light-dark(#ffffff, #1b202c);
+  --color-help-tab: light-dark(#ffa860, #8a4a10);
+  --color-picture-pink: light-dark(#ffa9bc, #ffa9bc);
+  --color-illustration-line: light-dark(#cbd5e1, #4a5468);
+  --color-illustration-fill: light-dark(#e2e8f0, #343d50);
+  --color-illustration-paper: light-dark(#f8fafc, #252b3a);
+  --color-illustration-ink: light-dark(#334155, #a3adc2);
+  --color-illustration-quiet: light-dark(#94a3b8, #7c8aa3);
+  --shadow-sm: 0 1px 2px 0 light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.4));
+  --shadow-md: 0 4px 6px -1px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.5));
+  --shadow-lg: 0 10px 15px -3px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.6));
+  --color-auth-title: light-dark(#223458, #f0f2f7);
+  --color-auth-street: light-dark(
+    color-mix(in srgb, var(--color-rail-surface), var(--color-text-strong) 32%),
+    #0c0f16
+  );
+  --color-choice-border: light-dark(#ced0e1, #7d88a1);
+  --color-switch-knob-off: light-dark(#ffffff, #a3adc2);
+
+  /* Shades of the framework's palette that status labels use. */
+  --color-red-50: light-dark(oklch(97.1% 0.013 17.38), oklch(29% 0.03 17.38));
+  --color-red-200: light-dark(oklch(88.5% 0.062 18.334), oklch(42% 0.07 18.334));
+  --color-red-400: light-dark(oklch(70.4% 0.191 22.216), oklch(78% 0.12 22.216));
+  --color-red-500: light-dark(oklch(63.7% 0.237 25.331), oklch(76% 0.12 25.331));
+  --color-red-600: light-dark(oklch(57.7% 0.245 27.325), oklch(80% 0.12 27.325));
+  --color-red-700: light-dark(oklch(50.5% 0.213 27.518), oklch(85% 0.12 27.518));
+  --color-rose-50: light-dark(oklch(96.9% 0.015 12.422), oklch(29% 0.03 12.422));
+  --color-rose-100: light-dark(oklch(94.1% 0.03 12.58), oklch(31% 0.045 12.58));
+  --color-rose-300: light-dark(oklch(81% 0.117 11.638), oklch(48% 0.08 11.638));
+  --color-rose-800: light-dark(oklch(45.5% 0.188 13.697), oklch(88% 0.12 13.697));
+  --color-amber-100: light-dark(oklch(96.2% 0.059 95.617), oklch(31% 0.045 95.617));
+  --color-amber-300: light-dark(oklch(87.9% 0.169 91.605), oklch(48% 0.08 91.605));
+  --color-amber-500: light-dark(oklch(76.9% 0.188 70.08), oklch(76% 0.12 70.08));
+  --color-amber-600: light-dark(oklch(66.6% 0.179 58.318), oklch(80% 0.12 58.318));
+  --color-amber-700: light-dark(oklch(55.5% 0.163 48.998), oklch(85% 0.12 48.998));
+  --color-amber-800: light-dark(oklch(47.3% 0.137 46.201), oklch(88% 0.12 46.201));
+  --color-emerald-100: light-dark(oklch(95% 0.052 163.051), oklch(31% 0.045 163.051));
+  --color-emerald-300: light-dark(oklch(84.5% 0.143 164.978), oklch(48% 0.08 164.978));
+  --color-emerald-600: light-dark(oklch(59.6% 0.145 163.225), oklch(80% 0.12 163.225));
+  --color-emerald-700: light-dark(oklch(50.8% 0.118 165.612), oklch(85% 0.118 165.612));
+  --color-emerald-800: light-dark(oklch(43.2% 0.095 166.913), oklch(88% 0.095 166.913));
+  --color-zinc-100: light-dark(oklch(96.7% 0.001 286.375), oklch(31% 0.003 286.375));
+  --color-zinc-300: light-dark(oklch(87.1% 0.006 286.286), oklch(48% 0.018 286.286));
+  --color-zinc-800: light-dark(oklch(27.4% 0.006 286.033), oklch(88% 0.006 286.033));
+  --color-blue-100: light-dark(oklch(93.2% 0.032 255.585), oklch(31% 0.045 255.585));
+  --color-blue-300: light-dark(oklch(80.9% 0.105 251.813), oklch(48% 0.08 251.813));
+  --color-blue-800: light-dark(oklch(42.4% 0.199 265.638), oklch(88% 0.12 265.638));
+  --color-indigo-100: light-dark(oklch(93% 0.034 272.788), oklch(31% 0.045 272.788));
+  --color-indigo-300: light-dark(oklch(78.5% 0.115 274.713), oklch(48% 0.08 274.713));
+  --color-indigo-800: light-dark(oklch(39.8% 0.195 277.366), oklch(88% 0.12 277.366));
+  --color-purple-100: light-dark(oklch(94.6% 0.033 307.174), oklch(31% 0.045 307.174));
+  --color-purple-800: light-dark(oklch(43.8% 0.218 303.724), oklch(88% 0.12 303.724));
+  --color-orange-50: light-dark(oklch(98% 0.016 73.684), oklch(29% 0.03 73.684));
+  --color-orange-300: light-dark(oklch(83.7% 0.128 66.29), oklch(48% 0.08 66.29));
+  --color-orange-700: light-dark(oklch(55.3% 0.195 38.402), oklch(85% 0.12 38.402));
+  --color-sky-100: light-dark(oklch(95.1% 0.026 236.824), oklch(31% 0.045 236.824));
+  --color-sky-400: light-dark(oklch(74.6% 0.16 232.661), oklch(78% 0.12 232.661));
+  --color-cyan-100: light-dark(oklch(95.6% 0.045 203.388), oklch(31% 0.045 203.388));
+  --color-pink-100: light-dark(oklch(94.8% 0.028 342.258), oklch(31% 0.045 342.258));
+  --color-slate-100: light-dark(oklch(96.8% 0.007 247.896), oklch(31% 0.021 247.896));
+  --color-slate-400: light-dark(oklch(70.4% 0.04 256.788), oklch(78% 0.04 256.788));
+  --color-slate-700: light-dark(oklch(37.2% 0.044 257.287), oklch(85% 0.044 257.287));
+}
+
+/* A light menu by day. By night there is one menu. */
+html[data-menu="lite"] {
+  --color-rail-surface: light-dark(#f4f6fb, #161b28);
+  --color-rail-surface-raised: light-dark(#e6eaf4, #252d40);
+  --color-rail-border: light-dark(#ced0e1, #3a4560);
+  --color-rail-text: light-dark(#313949, #c2cbde);
+  --color-rail-icon: light-dark(#616e88, #8b97b1);
+  --color-rail-placeholder: light-dark(#616e88, #8f99ae);
+  --color-rail-item-active: light-dark(#dfe4f5, #2b344a);
+  --color-rail-item-active-text: light-dark(#202123, #ffffff);
+}
+
+/* Theme colours. Without one the measured blue stays. */
+html[data-theme-color] {
+  --color-primary: light-dark(
+    oklch(0.5 var(--theme-chroma) var(--theme-hue)),
+    oklch(0.78 calc(var(--theme-chroma) * 0.6) var(--theme-hue))
+  );
+  --color-primary-hover: light-dark(
+    oklch(0.44 var(--theme-chroma) var(--theme-hue)),
+    oklch(0.83 calc(var(--theme-chroma) * 0.5) var(--theme-hue))
+  );
+  --color-primary-pressed: light-dark(
+    oklch(0.38 var(--theme-chroma) var(--theme-hue)),
+    oklch(0.88 calc(var(--theme-chroma) * 0.4) var(--theme-hue))
+  );
+  --color-primary-subtle: light-dark(
+    oklch(0.965 calc(var(--theme-chroma) * 0.12) var(--theme-hue)),
+    oklch(0.3 calc(var(--theme-chroma) * 0.35) var(--theme-hue))
+  );
+  --color-primary-gradient-start: light-dark(
+    oklch(0.54 var(--theme-chroma) var(--theme-hue)),
+    oklch(0.8 calc(var(--theme-chroma) * 0.6) var(--theme-hue))
+  );
+  --color-primary-gradient-end: light-dark(
+    oklch(0.46 var(--theme-chroma) var(--theme-hue)),
+    oklch(0.74 calc(var(--theme-chroma) * 0.6) var(--theme-hue))
+  );
+  --color-record-primary-end: var(--color-primary-gradient-end);
+  --color-primary-divider: light-dark(
+    oklch(0.82 calc(var(--theme-chroma) * 0.4) var(--theme-hue)),
+    oklch(0.52 calc(var(--theme-chroma) * 0.6) var(--theme-hue))
+  );
+  --color-primary-disabled: light-dark(
+    oklch(0.77 calc(var(--theme-chroma) * 0.45) var(--theme-hue)),
+    oklch(0.5 calc(var(--theme-chroma) * 0.35) var(--theme-hue))
+  );
+  --color-focus-ring: var(--color-primary);
+  --color-record-tab-selected: var(--color-primary-subtle);
+  --color-record-tab-border: var(--color-primary-divider);
+  --color-status-current: var(--color-primary-subtle);
+}
+html[data-theme-color]:not([data-menu="lite"]) {
+  --color-rail-surface: light-dark(
+    oklch(0.32 calc(var(--theme-chroma) * 0.45) var(--theme-hue)),
+    oklch(0.22 calc(var(--theme-chroma) * 0.2) var(--theme-hue))
+  );
+  --color-rail-surface-raised: light-dark(
+    oklch(0.42 calc(var(--theme-chroma) * 0.5) var(--theme-hue)),
+    oklch(0.3 calc(var(--theme-chroma) * 0.25) var(--theme-hue))
+  );
+  --color-rail-border: light-dark(
+    oklch(0.48 calc(var(--theme-chroma) * 0.4) var(--theme-hue)),
+    oklch(0.39 calc(var(--theme-chroma) * 0.25) var(--theme-hue))
+  );
+  --color-rail-item-active: light-dark(
+    oklch(0.39 calc(var(--theme-chroma) * 0.5) var(--theme-hue)),
+    oklch(0.33 calc(var(--theme-chroma) * 0.3) var(--theme-hue))
+  );
+  --color-rail-icon: light-dark(#a9b3c9, #8b97b1);
+}
+html[data-theme-color="ocean"],
+[data-theme-swatch="ocean"] {
+  --theme-hue: 235;
+  --theme-chroma: 0.12;
+}
+html[data-theme-color="teal"],
+[data-theme-swatch="teal"] {
+  --theme-hue: 195;
+  --theme-chroma: 0.09;
+}
+html[data-theme-color="green"],
+[data-theme-swatch="green"] {
+  --theme-hue: 155;
+  --theme-chroma: 0.12;
+}
+html[data-theme-color="olive"],
+[data-theme-swatch="olive"] {
+  --theme-hue: 115;
+  --theme-chroma: 0.1;
+}
+html[data-theme-color="gold"],
+[data-theme-swatch="gold"] {
+  --theme-hue: 85;
+  --theme-chroma: 0.11;
+}
+html[data-theme-color="orange"],
+[data-theme-swatch="orange"] {
+  --theme-hue: 55;
+  --theme-chroma: 0.13;
+}
+html[data-theme-color="red"],
+[data-theme-swatch="red"] {
+  --theme-hue: 27;
+  --theme-chroma: 0.17;
+}
+html[data-theme-color="rose"],
+[data-theme-swatch="rose"] {
+  --theme-hue: 10;
+  --theme-chroma: 0.17;
+}
+html[data-theme-color="pink"],
+[data-theme-swatch="pink"] {
+  --theme-hue: 350;
+  --theme-chroma: 0.17;
+}
+html[data-theme-color="purple"],
+[data-theme-swatch="purple"] {
+  --theme-hue: 310;
+  --theme-chroma: 0.17;
+}
+html[data-theme-color="violet"],
+[data-theme-swatch="violet"] {
+  --theme-hue: 290;
+  --theme-chroma: 0.18;
+}
+html[data-theme-color="graphite"],
+[data-theme-swatch="graphite"] {
+  --theme-hue: 260;
+  --theme-chroma: 0.02;
+}
+/* The round samples of the profile panel. */
+[data-theme-swatch] {
+  background: oklch(0.54 var(--theme-chroma) var(--theme-hue));
+}
+[data-theme-swatch="blue"] {
+  background: #5464f2;
+}
+
+/* Accessibility settings. Sizes scale from the root. */
+html[data-font="system"] {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+html[data-text-size="small"] {
+  font-size: 93.75%;
+}
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+html[data-text-size="largest"] {
+  font-size: 125%;
+}
+html[data-spacing="condensed"] body {
+  letter-spacing: -0.02em;
+}
+html[data-spacing="expanded"] body {
+  letter-spacing: 0.04em;
+}
+html[data-spacing="widen"] body {
+  letter-spacing: 0.08em;
+  word-spacing: 0.08em;
+}
+/* Buttons of a measured width grow with their words. */
+html:is([data-text-size], [data-spacing]) .record-form-strip__action {
+  width: auto;
+  padding-inline: 0.75rem;
+}
+/* Form controls do not inherit the spacing of the page by themselves. */
+html[data-spacing] :is(button, input, select, textarea) {
+  letter-spacing: inherit;
+  word-spacing: inherit;
+}
+
+html[data-contrast="high"],
+html[data-contrast="high"] [data-paper] {
+  --color-text: light-dark(#000000, #ffffff);
+  --color-text-muted: light-dark(#2b3240, #dfe3ec);
+  --color-text-empty: light-dark(#3d4557, #ccd3e0);
+  --color-border: light-dark(#5a6275, #a3adc2);
+}
+
+/* Waiting signs keep turning: without them a page looks finished. */
+html[data-motion="minimum"] :not(.animate-spin),
+html[data-motion="minimum"] :not(.animate-spin)::before,
+html[data-motion="minimum"] :not(.animate-spin)::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion="system"] :not(.animate-spin),
+  html[data-motion="system"] :not(.animate-spin)::before,
+  html[data-motion="system"] :not(.animate-spin)::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-underline-links] a[href]:not([class*="bg-primary"]) {
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+}
+
+html[data-strike-disabled]
+  :is(button, [role="button"], [role="menuitem"], [role="tab"]):is(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  ) {
+  text-decoration-line: line-through;
+}
+
+/* The words come from the page in the person's language (`--switch-on`, `--switch-off`). */
+html[data-switch-labels] [data-switch-track] {
+  width: auto;
+  min-width: 2rem;
+  height: 1.125rem;
+  gap: 0.25rem;
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+/* Switches whose knob lies over the track leave its place free. */
+html[data-switch-labels] [role="switch"][data-switch-track] {
+  height: 1.25rem;
+  align-items: center;
+  padding-inline: 0 1.25rem;
+}
+html[data-switch-labels] [role="switch"][data-switch-track]:not([data-selected]) {
+  padding-inline: 1.25rem 0;
+}
+html[data-switch-labels] [data-switch-track][data-selected]::before {
+  content: var(--switch-on);
+  padding-inline-start: 0.25rem;
+  color: var(--color-primary-text);
+}
+html[data-switch-labels] [data-switch-track]:not([data-selected])::after {
+  content: var(--switch-off);
+  padding-inline-end: 0.25rem;
+  color: var(--color-text);
+}
+
+/* Record forms: only the fields that must be filled in, and any field that was refused. */
+[data-mandatory-only]
+[data-form-field]:not(
+  :has([data-required], [aria-required="true"], [aria-invalid="true"], [data-invalid])
+),
+[data-mandatory-only]
+  [data-record-form-section]:not(
+    :has([data-required], [aria-required="true"], [aria-invalid="true"], [data-invalid])
+  ) {
+  display: none;
+}
+
+/* How a form marks a field that must be filled in: a line (standard), an asterisk or a word. */
+html[data-mandatory-mark] [data-record-form-shell] {
+  --color-form-required: transparent;
+  --color-activity-form-required: transparent;
+  --color-call-form-required: transparent;
+}
+html[data-mandatory-mark="asterisk"]
+  [data-record-form-row][data-required]
+  > .record-form-row__label::after {
+  content: " *" / "";
+  color: var(--color-danger);
+  font-weight: var(--font-weight-bold);
+}
+html[data-mandatory-mark="label"]
+  [data-record-form-row][data-required]
+  > .record-form-row__label::after {
+  content: " " var(--mandatory-word);
+  color: var(--color-danger);
+}
+
+/* Error messages. Every choice reaches 4.5:1 on the surface by day and by night. */
+html[data-error-color="red"] {
+  --color-form-error: light-dark(#b91c1c, #ff9b9b);
+}
+html[data-error-color="orange"] {
+  --color-form-error: light-dark(#9a3412, #ffb27a);
+}
+html[data-error-color="purple"] {
+  --color-form-error: light-dark(#7e22ce, #d3a6ff);
+}
+html[data-error-color="blue"] {
+  --color-form-error: light-dark(#1d4ed8, #9dbbff);
+}
+html[data-error-color="black"] {
+  --color-form-error: light-dark(#1a1a1a, #f3f5fa);
+}
+html[data-error-icon] :is(.record-form-validation-error, .record-form-error-banner)::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-inline-end: 0.35em;
+  vertical-align: -0.1em;
+  background: currentColor;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM7 4h2v5H7Zm0 6h2v2H7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}

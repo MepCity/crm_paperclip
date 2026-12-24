@@ -24,7 +24,7 @@ const styles = {
     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
   circle: "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border bg-surface",
   circleBorder: {
-    unselected: "border-border",
+    unselected: "border-choice-border",
     selected: "border-primary",
     invalid: "border-danger",
   },
