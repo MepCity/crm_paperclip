@@ -1,4 +1,5 @@
 import type { RecordShare } from "@crm/core/records/record-shares";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -31,6 +32,7 @@ const SHARE: RecordShare = {
     { kind: "user", id: "gone", level: "read", related: false, by: "u2", at: "2026-12-01" },
   ],
 };
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 let answer: SharingAnswer;
 let refuse: Response | null;
 const requests: { method: string; body: unknown }[] = [];
@@ -55,15 +57,17 @@ afterEach(() => {
 
 const show = (language: "en" | "tr" = "en") =>
   render(
-    <LanguageProvider language={language}>
-      <ShareRecordDialog
-        orgSlug="acme"
-        module="Leads"
-        recordId="1"
-        moduleName="Lead"
-        onClose={onClose}
-      />
-    </LanguageProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <LanguageProvider language={language}>
+        <ShareRecordDialog
+          orgSlug="acme"
+          module="Leads"
+          recordId="1"
+          moduleName="Lead"
+          onClose={onClose}
+        />
+      </LanguageProvider>
+    </QueryClientProvider>,
   );
 const add = async (user: ReturnType<typeof userEvent.setup>, ...names: string[]) => {
   await user.click(await screen.findByRole("button", { name: /^Add members/ }));
@@ -143,8 +147,13 @@ it("holds the limits, and stays open with the reason of a refusal", async () => 
   await user.click(screen.getByRole("button", { name: "Remove Extra 3" }));
   expect(save.disabled).toBe(false);
   refuse = Response.json(
-    { code: "DUPLICATE_DATA", message: "Somebody else changed it.", details: {}, status: "error" },
-    { status: 409 },
+    {
+      code: "INVALID_DATA",
+      message: "Check the highlighted fields.",
+      details: { fields: { share: ["Somebody else changed it."] } },
+      status: "error",
+    },
+    { status: 400 },
   );
   await user.click(save);
   expect((await screen.findByRole("alert")).textContent).toContain("Somebody else changed it.");
