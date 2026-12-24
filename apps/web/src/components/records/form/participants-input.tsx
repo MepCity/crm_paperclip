@@ -10,7 +10,7 @@ import {
   participantEntries,
   participantValue,
 } from "@/lib/records/meeting-participants";
-import { SelectRecordDialog } from "./select-record-dialog";
+import { SelectRecordDialog } from "./record-picker";
 
 export interface ParticipantsInputProps {
   id: string;

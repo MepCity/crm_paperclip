@@ -4,9 +4,10 @@ import { formatDate } from "@crm/core/format";
 import type { ModuleApiName, RecordData, RecordId } from "@crm/core/records";
 import { CONNECTED_MODULES, type ConnectedRecord } from "@crm/core/records/record-links";
 import { searchKey } from "@crm/core/text";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { FormErrorBanner } from "@/components/records/form/form-error-banner";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
@@ -20,11 +21,6 @@ import { moduleAllows } from "@/lib/access/module-allows";
 import { useUserNames } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { LINKS_PAGE_SIZE, useChangeConnections, useConnections } from "./use-record-links";
-
-// Loaded on use: the picker reads the module registry, whose definitions hold this card.
-const SelectRecordDialog = lazy(async () => ({
-  default: (await import("@/components/records/form/select-record-dialog")).SelectRecordDialog,
-}));
 
 /** The records of any module that belong together with the open one. */
 export function ConnectedRecordsCard({
@@ -224,37 +220,35 @@ export function ConnectedRecordsCard({
         </div>
       )}
       {picking ? (
-        <Suspense>
-          <SelectRecordDialog
-            module={picking}
-            excludedIds={[
-              ...(picking === module ? [record.id] : []),
-              ...rows.flatMap((row) => (row.module === picking ? [row.id] : [])),
-            ]}
-            selection="multiple"
-            title={t("recordTools.connected.pick", { module: adapter.getModulePlural(picking) })}
-            doneLabel={t("records.links.addConfirm")}
-            ownerNames={ownerNames}
-            isSubmitting={change.isPending}
-            onDone={async (references) => {
-              setError(null);
-              try {
-                await change.mutateAsync({
-                  method: "POST",
-                  body: { records: references.map(({ id }) => ({ module: picking, id })) },
-                });
-                setPicking(null);
-                setPage(1);
-              } catch (failure) {
-                failed(failure);
-              }
-            }}
-            onCancel={() => {
-              if (!change.isPending) setPicking(null);
-            }}
-            beforeSearch={error ? <FormErrorBanner>{error}</FormErrorBanner> : undefined}
-          />
-        </Suspense>
+        <SelectRecordDialog
+          module={picking}
+          excludedIds={[
+            ...(picking === module ? [record.id] : []),
+            ...rows.flatMap((row) => (row.module === picking ? [row.id] : [])),
+          ]}
+          selection="multiple"
+          title={t("recordTools.connected.pick", { module: adapter.getModulePlural(picking) })}
+          doneLabel={t("records.links.addConfirm")}
+          ownerNames={ownerNames}
+          isSubmitting={change.isPending}
+          onDone={async (references) => {
+            setError(null);
+            try {
+              await change.mutateAsync({
+                method: "POST",
+                body: { records: references.map(({ id }) => ({ module: picking, id })) },
+              });
+              setPicking(null);
+              setPage(1);
+            } catch (failure) {
+              failed(failure);
+            }
+          }}
+          onCancel={() => {
+            if (!change.isPending) setPicking(null);
+          }}
+          beforeSearch={error ? <FormErrorBanner>{error}</FormErrorBanner> : undefined}
+        />
       ) : null}
       {removing ? (
         <ConfirmDialog

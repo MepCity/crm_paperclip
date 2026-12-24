@@ -13,7 +13,7 @@ import {
   useOptionalClientRecordService,
 } from "@/lib/api/client/provider";
 import { FormErrorBanner } from "../form/form-error-banner";
-import { SelectRecordDialog } from "../form/select-record-dialog";
+import { SelectRecordDialog } from "../form/record-picker";
 import "../form/form.css";
 import "./add-to-campaigns-dialog.css";
 import { useUiTranslations } from "@/i18n/client-provider";

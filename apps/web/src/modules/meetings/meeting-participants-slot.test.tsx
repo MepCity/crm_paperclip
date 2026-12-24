@@ -27,13 +27,13 @@ afterEach(cleanup);
 const record = { id: "m1", fields: { Participants: [] } } as never;
 
 describe("MeetingParticipantsSlot", () => {
-  it("shows an alert when saving the participants fails", () => {
+  it("shows an alert when saving the participants fails", async () => {
     state.pending = false;
     state.fail = true;
     render(<MeetingParticipantsSlot record={record} />);
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "pick" }));
+    fireEvent.click(await screen.findByRole("button", { name: "pick" }));
     expect(screen.getByRole("alert")).toBeTruthy();
   });
 

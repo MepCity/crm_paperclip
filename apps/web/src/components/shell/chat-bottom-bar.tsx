@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { CreateInvitationAction } from "@/components/members/invite-member-dialog";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { type ChatDestination, ChatPanel } from "@/modules/chat/chat-panel";
+import type { ChatDestination } from "@/modules/chat/chat-panel";
 import { type ChatDataSource, EmptyChatDataSource } from "@/modules/chat/data";
 import { useChatSource } from "@/modules/chat/use-chat-source";
+
+const loadPanel = () => import("@/modules/chat/chat-panel");
+// Loaded on use: the bar stands on every page. Pointing at it is early enough to wait for nothing.
+const ChatPanel = lazy(async () => ({ default: (await loadPanel()).ChatPanel }));
 
 /**
  * Bottom bar chat section with three entries plus the floating panel.
@@ -124,6 +128,8 @@ export function ChatBottomBar({
             size="compact"
             aria-pressed={isActive}
             aria-label={entry.label}
+            onHoverStart={() => void loadPanel()}
+            onFocus={() => void loadPanel()}
             onPress={() => handleEntry(entry.id)}
             className={`relative gap-1.5 ${isActive ? "text-text font-semibold bg-surface-hover" : ""}`}
             data-testid={`chat-footer-${entry.id}`}
@@ -146,14 +152,16 @@ export function ChatBottomBar({
 
       {/* Chat panel overlay */}
       {open && (
-        <ChatPanel
-          destination={destination}
-          user={user}
-          dataSource={dataSource}
-          inviteAction={inviteAction}
-          onClose={() => setOpen(false)}
-          onDestinationChange={setDestination}
-        />
+        <Suspense fallback={null}>
+          <ChatPanel
+            destination={destination}
+            user={user}
+            dataSource={dataSource}
+            inviteAction={inviteAction}
+            onClose={() => setOpen(false)}
+            onDestinationChange={setDestination}
+          />
+        </Suspense>
       )}
     </>
   );

@@ -112,6 +112,7 @@ import {
   useCustomButtons,
 } from "@/modules/custom-actions/placed-buttons";
 import { RecordLinks } from "@/modules/custom-actions/record-links";
+import { resolveModuleLaterKey } from "@/modules/directory";
 import { MergeDialog } from "@/modules/document-merges/merge-dialog";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import { useFeedsAccess } from "@/modules/feeds/feeds-access";
@@ -121,7 +122,7 @@ import { linkedFieldList } from "@/modules/linked-records-list";
 import { MacroDialog } from "@/modules/macros/macro-dialog";
 import { RegistrationReview } from "@/modules/partner-programs/registration-review";
 import { arrangeLists } from "@/modules/record-page-table";
-import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
+import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { RecordInteractions } from "@/modules/signals/record-interactions";
 import type {
   HeaderConfirmRequest,

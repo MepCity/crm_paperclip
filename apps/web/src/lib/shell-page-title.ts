@@ -1,5 +1,5 @@
 import { english } from "@/i18n/catalogs";
-import { getModuleScreens } from "@/modules/registry";
+import { getModuleEntries } from "@/modules/directory";
 
 /**
  * English toolbar titles that `PageTitle` translates; browser tab titles come from
@@ -11,7 +11,7 @@ export const shellPageTitle = {
   myJobs: english.shell["my-jobs"],
   recycleBin: english.shell["recycle-bin"],
   ...Object.fromEntries(
-    getModuleScreens().map((definition) => [definition.navigation.id, definition.pageTitle]),
+    getModuleEntries().map((definition) => [definition.navigation.id, definition.pageTitle]),
   ),
   loading: english.shell.loading,
   pageNotFound: english.shell.pageNotFound,

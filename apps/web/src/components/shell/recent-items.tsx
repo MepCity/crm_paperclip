@@ -9,7 +9,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { moduleRecordPath } from "@/lib/crm-paths";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
+import { moduleEntry } from "@/modules/directory";
 
 export const RECENT_ITEMS_PATH = "/crm/v2.2/recent_items";
 
@@ -54,7 +54,7 @@ export function RecentItemsButton({ orgSlug }: { orgSlug: string }) {
         ) : (
           <ul className="flex max-h-96 flex-col overflow-auto">
             {items.map((item) => {
-              const screen = resolveModuleScreenByApiName(item.module);
+              const screen = moduleEntry(item.module);
               return (
                 <li key={`${item.module}:${item.id}`}>
                   <button

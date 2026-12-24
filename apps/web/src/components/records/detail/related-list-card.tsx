@@ -28,8 +28,8 @@ import {
   openActivityCreate,
 } from "@/modules/activity-add-new";
 import { ButtonRow, usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
+import { moduleEntry } from "@/modules/directory";
 import { LIST_LINKS } from "@/modules/record-page-table";
-import { resolveModuleScreenByApiName } from "@/modules/registry";
 import type {
   RelatedListBodyContext,
   RelatedListControlDefinition,
@@ -169,9 +169,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
           module: context.module,
           id: context.record.id,
           name: String(
-            context.record.fields[
-              resolveModuleScreenByApiName(context.module)?.list.linkField ?? ""
-            ] ?? "",
+            context.record.fields[moduleEntry(context.module)?.list.linkField ?? ""] ?? "",
           ),
         }
       : null;

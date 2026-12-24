@@ -1,10 +1,11 @@
 "use client";
 
 import type { ModuleApiName, RecordData, RecordId } from "@crm/core/records";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { FormErrorBanner } from "@/components/records/form/form-error-banner";
+import { SelectRecordDialog } from "@/components/records/form/record-picker";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -16,11 +17,6 @@ import { useModule, useUserNames } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
 import { LINKS_PAGE_SIZE, useChangeRecordLinks, useRecordLinks } from "./use-record-links";
-
-// Loaded on use: the picker reads the module registry, whose definitions hold this card.
-const SelectRecordDialog = lazy(async () => ({
-  default: (await import("@/components/records/form/select-record-dialog")).SelectRecordDialog,
-}));
 
 /** The first column opens the record. */
 const COLUMNS: Readonly<Record<string, readonly string[]>> = {
@@ -238,23 +234,21 @@ export function LinkedRecordsCard({
         </div>
       )}
       {adding ? (
-        <Suspense>
-          <SelectRecordDialog
-            module={related}
-            nameField={columnNames[0]}
-            excludedIds={rows.map((row) => row.id)}
-            selection="multiple"
-            title={addLabel}
-            doneLabel={t("records.links.addConfirm")}
-            ownerNames={ownerNames}
-            isSubmitting={change.isPending}
-            onDone={(references) => void add(references.map(({ id }) => id))}
-            onCancel={() => {
-              if (!change.isPending) setAdding(false);
-            }}
-            beforeSearch={error ? <FormErrorBanner>{error}</FormErrorBanner> : undefined}
-          />
-        </Suspense>
+        <SelectRecordDialog
+          module={related}
+          nameField={columnNames[0]}
+          excludedIds={rows.map((row) => row.id)}
+          selection="multiple"
+          title={addLabel}
+          doneLabel={t("records.links.addConfirm")}
+          ownerNames={ownerNames}
+          isSubmitting={change.isPending}
+          onDone={(references) => void add(references.map(({ id }) => id))}
+          onCancel={() => {
+            if (!change.isPending) setAdding(false);
+          }}
+          beforeSearch={error ? <FormErrorBanner>{error}</FormErrorBanner> : undefined}
+        />
       ) : null}
       {removing ? (
         <ConfirmDialog

@@ -9,8 +9,7 @@ import {
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { usePermissions } from "@/lib/access";
 import { isShutModule, moduleAllows } from "@/lib/access/module-allows";
-import { getModuleScreens, resolveModuleScreenByApiName } from "@/modules/registry";
-import type { ModuleScreenDefinition } from "@/modules/types";
+import { getModuleEntries, type ModuleEntry, moduleEntry } from "@/modules/directory";
 
 const NONE: readonly MadeModuleSummary[] = [];
 const MadeModulesContext = createContext<readonly MadeModuleSummary[]>(NONE);
@@ -85,13 +84,13 @@ export function useWithMadeModules<Module extends string>(
 }
 
 /** The screens of every module the organization has: the built-in ones, then its own. */
-export function useModuleScreens(): readonly ModuleScreenDefinition[] {
+export function useModuleScreens(): readonly ModuleEntry[] {
   const made = useShownMadeModules();
   const permissions = usePermissions();
   return useMemo(
     () => [
-      ...getModuleScreens().filter(({ apiName }) => !isShutModule(permissions, apiName)),
-      ...made.flatMap((apiName) => resolveModuleScreenByApiName(apiName) ?? []),
+      ...getModuleEntries().filter(({ apiName }) => !isShutModule(permissions, apiName)),
+      ...made.flatMap((apiName) => moduleEntry(apiName) ?? []),
     ],
     [made, permissions],
   );

@@ -1,11 +1,13 @@
+import type { RecordData } from "@crm/core/records";
 import { expect, test } from "vitest";
 import { accountsScreenDefinition } from "./accounts/definition";
 import { callsScreenDefinition } from "./calls/definition";
 import { dealsScreenDefinition } from "./deals/definition";
+import { getModuleEntries, moduleEntry, moduleEntryByTab } from "./directory";
 import { leadsScreenDefinition } from "./leads/definition";
 import { meetingsScreenDefinition } from "./meetings/definition";
 import { productsScreenDefinition } from "./products/definition";
-import { getModuleScreens, resolveModuleScreen } from "./registry";
+import { getModuleScreens, resolveModuleScreen, resolveModuleScreenByApiName } from "./registry";
 import { tasksScreenDefinition } from "./tasks/definition";
 
 test("the shipped modules is registered", () => {
@@ -49,4 +51,40 @@ test("the module maps event kinds before the shared timeline draws them", () => 
     "image_upload",
   );
   expect(leadsScreenDefinition.detail.timeline.normalizeEventKind("other")).toBe("other");
+});
+
+test("the directory that every page reads says the same as the screens", () => {
+  const screens = [...getModuleScreens(), resolveModuleScreenByApiName("CustomModule1")];
+  expect(getModuleEntries().map(({ apiName }) => apiName)).toEqual(
+    getModuleScreens().map(({ apiName }) => apiName),
+  );
+  for (const screen of screens) {
+    if (!screen) throw new Error("No screens for a made module.");
+    const entry = moduleEntry(screen.apiName);
+    const { apiName, tab, singularLabel, pluralLabel, pageTitle, list, form, detail } = screen;
+    expect(entry).toMatchObject({ apiName, tab, singularLabel, pluralLabel, pageTitle });
+    expect({ group: undefined, ...entry?.navigation }).toEqual({
+      group: undefined,
+      ...screen.navigation,
+    });
+    expect(entry?.search).toEqual(screen.search);
+    expect(entry?.list.linkField).toBe(list.linkField);
+    expect(entry?.form.recordPickerChrome).toBe(form.recordPickerChrome);
+    expect(moduleEntryByTab(tab)).toBe(entry);
+    const examples: RecordData["fields"][] = [
+      {},
+      {
+        [list.linkField]: "Example",
+        Subject: "Subject",
+        Salutation: "Dr.",
+        Who_Id: { id: "7", module: "Contacts", name: "Somebody" },
+      },
+    ];
+    for (const fields of examples)
+      expect(entry?.detail.header({ id: "1", fields }).title).toBe(
+        detail.header({ id: "1", fields }).title,
+      );
+  }
+  expect(moduleEntry("Unknown")).toBeUndefined();
+  expect(moduleEntryByTab("Unknown")).toBeUndefined();
 });
