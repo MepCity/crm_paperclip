@@ -126,6 +126,7 @@ test("verifies Leads-specific actions entries", () => {
     "mass-convert",
     "tags",
     "drafts",
+    "mass-email",
     "approve",
     "deduplicate",
     "campaigns",
