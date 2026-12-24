@@ -520,14 +520,56 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       candidate.fieldDependencies = candidate.fieldDependencies.map((dependency) =>
         withReplacedChildren(dependency, replaced[dependency.child]),
       );
+    return this.checked(orgId, module, candidate, audit, before, previous.fields, patch);
+  }
+
+  /**
+   * Puts a whole definition in place of the module's own, for work that carries definitions from
+   * one organization to another (ADR 0043). Only inside a commit of the storage; every check of an
+   * ordinary publication applies.
+   */
+  replaceDefinition(
+    orgId: string,
+    module: string,
+    definition: Omit<CustomizationSnapshot, "revision" | "baselineVersion">,
+    audit: Omit<CustomizationAuditEntry, "revision">,
+    /** The definition so far, where a set it uses has been replaced already. */
+    before: EffectiveModuleDefinition = this.readEffectiveSync(orgId, module),
+  ): EffectiveModuleDefinition {
+    const { revision, baselineVersion, fields } = this.snapshot(orgId, module);
+    const candidate = { ...definition, baselineVersion, revision: revision + 1 };
+    // The other side may have had a field of such a name before the built-in one came.
+    const own = [...fields, ...candidate.fields];
+    return this.checked(orgId, module, candidate, audit, before, own)();
+  }
+
+  /** What the organization has stored for a module; empty before its first change. */
+  definition(orgId: string, module: string): CustomizationSnapshot {
+    return this.snapshot(orgId, module);
+  }
+
+  private checked(
+    orgId: string,
+    module: string,
+    candidate: CustomizationSnapshot,
+    audit: Omit<CustomizationAuditEntry, "revision"> | undefined,
+    before: EffectiveModuleDefinition,
+    /** The fields a later built-in field of the same name gives way to. */
+    own: readonly CustomizationField[],
+    patch: Pick<CustomizationPatch, "renumber" | "replaceValues"> = {},
+  ): () => EffectiveModuleDefinition {
     const effective = this.withFeatures(
       orgId,
-      resolveEffectiveModule(baseline, candidate, this.globalSets(orgId)),
+      resolveEffectiveModule(
+        yieldedBaseline(this.baseline(module), own),
+        candidate,
+        this.globalSets(orgId),
+      ),
     );
     for (const id of patch.renumber?.fieldIds ?? [])
       if (!effective.fields.some((field) => field.id === id && field.autoNumber))
         invalid("Only auto number fields can be numbered again.");
-    this.publicationGuard?.(orgId, module, before, effective, replaced);
+    this.publicationGuard?.(orgId, module, before, effective, patch.replaceValues ?? {});
     const entries = this.auditEntries(orgId, module);
     const entry =
       audit === undefined

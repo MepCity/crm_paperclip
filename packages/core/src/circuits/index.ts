@@ -1,4 +1,5 @@
 export {
+  CIRCUIT_JOB_KIND,
   CircuitEngine,
   type CircuitEngineOptions,
   circuitJobDefinitions,

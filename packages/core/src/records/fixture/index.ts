@@ -1944,6 +1944,7 @@ export function createFixtureRecordService(
       return moduleNamesOf(state.made);
     },
     timeZone,
+    now: clock,
     taxes: taxList,
     cpq: () => ({
       rules: state.cpqRules,

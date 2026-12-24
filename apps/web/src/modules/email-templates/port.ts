@@ -111,6 +111,8 @@ export interface EmailTemplatesPort extends TemplateListPort<EmailTemplateItem> 
   update(id: string, input: Partial<EmailTemplateInput>): Promise<EmailTemplateContent>;
   clone(id: string, name: string): Promise<EmailTemplateContent>;
   listMergeFields(module: string): Promise<readonly MergeField[]>;
+  /** Links through which a recipient leaves the mailings; the ready one has no name. */
+  listUnsubscribeLinks(): Promise<readonly { id: string; name: string }[]>;
   preview(input: {
     module: string;
     subject: string;
@@ -134,7 +136,7 @@ export interface RenderedTemplate {
   hasFiles: boolean;
 }
 
-/** Same list as the server's `EMAIL_TEMPLATE_MODULES`. */
+/** Same list as the server's `EMAIL_TEMPLATE_MODULES`; the made modules come on top. */
 export const TEMPLATE_MODULES = [
   "Leads",
   "Contacts",
@@ -143,6 +145,7 @@ export const TEMPLATE_MODULES = [
   "Tasks",
   "Events",
   "Calls",
+  "Cases",
 ] as const;
 
 /** Same limits as the server's. */

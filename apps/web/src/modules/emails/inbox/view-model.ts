@@ -6,7 +6,14 @@ export const emailFolders = [
 ] as const;
 
 export type EmailFolder = (typeof emailFolders)[number]["id"];
-export const emailSendStates = ["scheduled", "sending", "failed", "stopped", "unknown"] as const;
+export const emailSendStates = [
+  "scheduled",
+  "sending",
+  "failed",
+  "stopped",
+  "opted_out",
+  "unknown",
+] as const;
 export type EmailSendState = (typeof emailSendStates)[number];
 export type EmailAddress = { name: string; address: string };
 export type EmailMessage = {

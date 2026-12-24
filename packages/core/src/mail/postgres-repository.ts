@@ -149,6 +149,8 @@ const stateIs = (state: OutboxState) =>
     : sql`status = ${state}`;
 
 /** What `draft:<draft>:<file>` in a message that is being sent stands for (the compose window). */
+/** A file of an e-mail template; only the application itself writes such a reference. */
+const TEMPLATE_FILE = /^template:([0-9a-f-]{36}):([0-9a-f-]{36})$/;
 const DRAFT_FILE = /^draft:([0-9a-f-]{36}):([0-9a-f-]{36})$/;
 
 const waitingOf = (rows: readonly Row[]): WaitingMail[] =>
@@ -455,7 +457,7 @@ export function createPostgresMailRepository(): MailRepository {
         if (rows.length !== new Set(messageIds).size) throw new NotFoundError();
       });
     },
-    async putBody(organizationId, mailboxId, ref, { body, bodyHtml }) {
+    async putBody(organizationId, mailboxId, ref, { body, bodyHtml, templateId }) {
       await db(organizationId, async (tx) => {
         const box = await tx.execute(sql`SELECT owner_user_id FROM mail_mailboxes
           WHERE organization_id = ${organizationId} AND id = ${mailboxId}`);
@@ -466,6 +468,15 @@ export function createPostgresMailRepository(): MailRepository {
           ON CONFLICT DO NOTHING`);
         const images = emailImageIds(bodyHtml ?? "");
         if (!images.length) return;
+        if (templateId) {
+          await tx.execute(sql`
+            INSERT INTO mail_body_images (organization_id, mailbox_id, ref, blob_id, name)
+            SELECT DISTINCT ON (f.blob_id) f.organization_id, ${mailboxId}, ${ref}, f.blob_id, f.name
+            FROM email_template_files f WHERE f.organization_id = ${organizationId} AND f.inline
+              AND f.template_id = ${templateId} AND f.blob_id::text IN ${texts(images)}
+            ON CONFLICT DO NOTHING`);
+          return;
+        }
         // The draft goes once the message is accepted, so its images get a second reference.
         await tx.execute(sql`
           INSERT INTO mail_body_images (organization_id, mailbox_id, ref, blob_id, name)
@@ -503,6 +514,7 @@ export function createPostgresMailRepository(): MailRepository {
       const row = parseInput(mailAttachmentMetaSchema, input);
       return db(row.organizationId, async (tx) => {
         const draft = DRAFT_FILE.exec(row.blobRef ?? "");
+        const template = TEMPLATE_FILE.exec(row.blobRef ?? "");
         // The file of the sender's own draft, or the one another copy of the message holds already.
         const found = draft
           ? await tx.execute(sql`
@@ -521,7 +533,17 @@ export function createPostgresMailRepository(): MailRepository {
               ) AS blob_id
               FROM mail_messages m
               WHERE m.organization_id = ${row.organizationId} AND m.id = ${row.messageId}`)
-          : null;
+          : template
+            ? await tx.execute(sql`
+                SELECT coalesce(
+                  (SELECT a.blob_id FROM mail_attachments a
+                    WHERE a.organization_id = ${row.organizationId} AND a.blob_ref = ${row.blobRef}
+                      AND a.blob_id IS NOT NULL LIMIT 1),
+                  (SELECT f.blob_id FROM email_template_files f
+                    WHERE f.organization_id = ${row.organizationId} AND NOT f.inline
+                      AND f.template_id::text = ${template[1]} AND f.id::text = ${template[2]})
+                ) AS blob_id`)
+            : null;
         const blobId = found?.rows[0]?.blob_id ?? null;
         // A message must not leave without a file its writer sees in it.
         if (found?.rows.length && !blobId)

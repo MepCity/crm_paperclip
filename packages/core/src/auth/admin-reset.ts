@@ -85,8 +85,14 @@ export async function assertMayReset(
   const [elsewhere] = await tx
     .select({ id: schema.memberships.organizationId })
     .from(schema.memberships)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
     .where(
-      and(eq(schema.memberships.userId, userId), ne(schema.memberships.organizationId, ctx.orgId)),
+      and(
+        eq(schema.memberships.userId, userId),
+        ne(schema.memberships.organizationId, ctx.orgId),
+        // Every organization has the same people in its sandboxes.
+        isNull(schema.organizations.sandboxOf),
+      ),
     )
     .limit(1);
   if (elsewhere) throw new ForbiddenError(refusals.elsewhere);

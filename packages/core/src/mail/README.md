@@ -82,6 +82,12 @@ nobody can prove ends as `failed` with `delivery_unknown` and is never sent agai
 itself. `onFailed` settles jobs whose process died: `sending` is held, `queued` gets a
 new job. A sender finds the bytes of an attachment through `mail_attachments.blob_id`.
 
+## Unsubscribing (`unsubscribe.ts`, `unsubscribe-links.ts`, `opt-out.ts`)
+
+ADR 0051. A body names a link as `${Unsubscribe.Default}` or `${Unsubscribe.L<id>}`; the sender
+replaces it by the sealed address of the recipient and adds the `List-Unsubscribe` headers. The
+outbox refuses an address that opted out, at compose and before sending.
+
 ## Inbound worker (`sync.ts`)
 
 `createMailSyncHandler` runs one batch for each configured Inbox/Sent folder.

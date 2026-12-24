@@ -19,7 +19,7 @@ import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../re
 import type { FixtureRecordService } from "../records/fixture";
 import { validateInput, validateValueRules } from "../records/fixture/validation";
 import type { TagService } from "../records/tags";
-import { type OrgContext, withOrg } from "../tenancy";
+import { assertNotSandbox, type OrgContext, withOrg } from "../tenancy";
 import { webAddress } from "../web-tabs/model";
 import {
   formFields,
@@ -1045,6 +1045,7 @@ export class KioskRunner {
           "Nothing was sent: an administrator has to allow webhooks in the workflow rules first.",
         ),
       );
+    await assertNotSandbox(ctx.orgId);
     const sent = await throughChannel("external", async () => {
       // Read anew: what the person sees may not all go to another program.
       const outgoing = this.values(ctx, run, element.name);

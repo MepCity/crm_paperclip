@@ -14,7 +14,7 @@ import {
 import { PARTNER_CONTACTS } from "../records/partners";
 import type { PortalContactModule } from "../records/portal-select";
 import type { RecordWriteObserver } from "../records/write-observer";
-import { systemOrgContext, withOrg } from "../tenancy";
+import { assertNotSandbox, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { issueToken, recordPortalEvent, revokeIdentitySessions } from "./auth/service";
 import { hashPortalSlug } from "./auth/tokens";
@@ -325,6 +325,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
 
     async createPortal(ctx: OrgContext, input: unknown): Promise<Portal> {
       await requirePortalOwner(ctx);
+      await assertNotSandbox(ctx.orgId);
       const data = parseInput(createPortalSchema, input);
       const now = clock();
       try {
