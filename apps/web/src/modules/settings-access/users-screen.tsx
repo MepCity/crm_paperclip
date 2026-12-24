@@ -445,8 +445,8 @@ function UserDetail({
             ) : null}
           </div>
           {roleName ? <p className="text-md text-text-muted">{roleName}</p> : null}
-          <p className="flex items-center gap-2 text-md text-text">
-            <Icons.envelope aria-hidden="true" className="wrap-anywhere h-4 w-4 text-primary" />
+          <p className="flex items-center gap-2 text-md wrap-anywhere text-text">
+            <Icons.envelope aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
             {user.email}
           </p>
         </div>

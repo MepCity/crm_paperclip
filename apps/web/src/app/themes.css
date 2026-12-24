@@ -478,6 +478,10 @@ html:is([data-text-size], [data-spacing])
   width: auto;
   padding-inline: 0.75rem;
 }
+/* The heading of the list filters takes a second line when its letters grow. */
+html:is([data-text-size], [data-spacing]) {
+  --size-list-filter-title-line: 1.3em;
+}
 /* On a phone the larger buttons of the bottom bar need the space between them. */
 @media (width < 40rem) {
   html:is([data-text-size="large"], [data-text-size="largest"]) [data-shell-utilities] {
