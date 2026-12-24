@@ -69,8 +69,8 @@ const SWITCHES = [
 ] as const;
 
 /**
- * Stronger letters and lines. No page offers it now; who chose it before keeps it until the
- * settings are returned to the standard. `true` puts the choice back on the accessibility page.
+ * Stronger letters and lines. Offered on the accessibility page only to a person who has it
+ * on, so that they can leave it; `true` offers it to everybody.
  */
 export const OFFERS_CONTRAST: boolean = false;
 

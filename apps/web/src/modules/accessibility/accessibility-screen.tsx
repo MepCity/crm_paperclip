@@ -44,7 +44,7 @@ const SECTIONS = {
     "zoom",
     "font",
     "textSize",
-    ...(OFFERS_CONTRAST ? (["contrast"] as const) : []),
+    "contrast",
     "spacing",
     "magnify",
     "motion",
@@ -81,7 +81,14 @@ const TRIALS: Partial<Record<PageSetting, DisplayPatch>> = {
 /** Everything a person can change about how the pages read, move and answer to the keyboard. */
 export function AccessibilityScreen() {
   const t = useUiTranslations();
-  const { change } = useDisplay();
+  const { settings, change } = useDisplay();
+  // Who chose it while it was offered can leave it, and the card stays until the page is left.
+  const [hasContrast, setHasContrast] = useState(OFFERS_CONTRAST);
+  if (!hasContrast && settings.contrast !== STANDARD.contrast) setHasContrast(true);
+  const settingsOf = (id: SectionId) =>
+    (SECTIONS[id] as readonly PageSetting[]).filter(
+      (setting) => setting !== "contrast" || hasContrast,
+    );
   const [query, setQuery] = useState("");
   const [asking, setAsking] = useState(false);
   const needle = foldCase(query.trim());
@@ -91,7 +98,7 @@ export function AccessibilityScreen() {
     );
   const found = IDS.map((id) => ({
     id,
-    settings: (SECTIONS[id] as readonly PageSetting[]).filter(matches),
+    settings: settingsOf(id).filter(matches),
   })).filter(({ settings }) => settings.length);
 
   return (
@@ -146,7 +153,7 @@ export function AccessibilityScreen() {
           </TabList>
           {IDS.map((id) => (
             <TabPanel key={id} id={id}>
-              <Cards settings={SECTIONS[id]} />
+              <Cards settings={settingsOf(id)} />
             </TabPanel>
           ))}
         </Tabs>

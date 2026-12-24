@@ -101,9 +101,17 @@ describe("accessibility settings", () => {
     expect(screen.getAllByRole("option")).toHaveLength(22);
   });
 
-  it("keep a high contrast chosen before until the reset", () => {
+  it("let a person who has the high contrast on leave it, and offer it to nobody else", async () => {
     show({ contrast: "high" });
     expect(document.documentElement.dataset.contrast).toBe("high");
+    await userEvent.click(
+      within(row("contrast") as HTMLElement).getAllByRole("radio")[0] as Element,
+    );
+    expect(document.documentElement.dataset.contrast).not.toBe("high");
+    // The card stays, so that a slip can be taken back.
+    expect(row("contrast")).not.toBeNull();
+    cleanup();
+    show();
     expect(row("contrast")).toBeNull();
   });
 
