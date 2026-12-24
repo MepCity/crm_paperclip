@@ -187,7 +187,9 @@ test("Reschedule Call opens Edit with the start time focused", async ({ page }) 
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(moduleRecordPath(org.slug, CALLS_TAB, SCHEDULED_CALL_ID));
-  await page.getByRole("link", { name: "Reschedule Call" }).click();
+  // The time of this call has passed: Reschedule Call is in the arrow until it has a new time.
+  await page.getByRole("button", { name: "Reschedule options" }).click();
+  await page.getByRole("menuitem", { name: "Reschedule Call" }).click();
   await expect(page.getByRole("heading", { name: "Edit Call" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Call Start Time date" })).toBeFocused();
   await page.getByRole("textbox", { name: "Call Start Time date" }).fill("30.11.2030");
@@ -198,12 +200,11 @@ test("Reschedule Call opens Edit with the start time focused", async ({ page }) 
   await expect(page.getByRole("link", { name: "Reschedule Call" })).toBeVisible();
 });
 
-test("Mark as Completed asks for a duration and hides Reschedule Call", async ({ page }) => {
+test("Mark as Completed asks for a duration and hides the button", async ({ page }) => {
   await signUpNewUser(page);
   const org = await createOrganization(page);
   await page.goto(moduleRecordPath(org.slug, CALLS_TAB, SCHEDULED_CALL_ID));
-  await page.getByRole("button", { name: "Reschedule options" }).click();
-  await page.getByRole("menuitem", { name: "Mark as Completed" }).click();
+  await page.getByRole("link", { name: "Mark as Completed" }).click();
   await expect(page.getByRole("heading", { name: "Edit Call" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Outgoing Call Status", exact: true }),
@@ -215,7 +216,7 @@ test("Mark as Completed asks for a duration and hides Reschedule Call", async ({
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/tab/Calls/${SCHEDULED_CALL_ID}$`), {
     timeout: 60_000,
   });
-  await expect(page.getByRole("link", { name: "Reschedule Call" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reschedule options" })).toHaveCount(0);
 });
 
 test("Cancel Call confirms, keeps the record and sets Cancelled", async ({ page }) => {
@@ -227,7 +228,7 @@ test("Cancel Call confirms, keeps the record and sets Cancelled", async ({ page 
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel Call" }).click();
-  await expect(page.getByRole("link", { name: "Reschedule Call" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reschedule options" })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/Calls/${SCHEDULED_CALL_ID}$`));
   await expect(page.getByText("Cancelled").first()).toBeVisible();
 });

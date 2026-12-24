@@ -95,7 +95,7 @@ test.describe("Meetings record detail", () => {
     }
     expect(
       await page
-        .locator(".detail-card")
+        .locator(".detail-card:visible")
         .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
     ).toEqual([
       "Business card",
