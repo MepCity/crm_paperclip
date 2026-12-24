@@ -202,6 +202,12 @@ export function MassToolsPage({
     name: user.name,
     email: user.email,
   }));
+  // An action that was refused may have met a record that has changed or gone since.
+  const close = () => {
+    setActing(null);
+    void list.refetch();
+    void count.refetch();
+  };
   const done = () => {
     setActing(null);
     setTicked([]);
@@ -423,7 +429,7 @@ export function MassToolsPage({
       {acting && transfers && ownerField ? (
         <ChangeOwnerDialog
           isOpen
-          onOpenChange={() => setActing(null)}
+          onOpenChange={close}
           module={module}
           recordIds={acting}
           ownerField={ownerField}
@@ -439,7 +445,7 @@ export function MassToolsPage({
       {acting && type === "mass_update" ? (
         <MassUpdateDialog
           isOpen
-          onOpenChange={() => setActing(null)}
+          onOpenChange={close}
           module={module}
           recordIds={acting}
           fields={massUpdateFieldsInLayoutOrder(metadata.data).map((field) =>
@@ -454,7 +460,7 @@ export function MassToolsPage({
         />
       ) : null}
       {acting && type === "mass_convert" ? (
-        <MassConvertDialog leadIds={acting} onClose={() => setActing(null)} onDone={done} />
+        <MassConvertDialog leadIds={acting} onClose={close} onDone={done} />
       ) : null}
       {acting && type === "mass_delete" ? (
         <DeleteRecordsDialog
@@ -464,7 +470,7 @@ export function MassToolsPage({
           linkField={linkField}
           singular={adapter.getModuleSingular(module, singular)}
           plural={adapter.getModulePlural(module, plural)}
-          onClose={() => setActing(null)}
+          onClose={close}
           onDone={done}
         />
       ) : null}

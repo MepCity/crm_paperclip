@@ -127,6 +127,24 @@ it("deletes the ticked records only after the question of the list", async () =>
   expect(await records.get("Leads", ids[0] ?? "")).toBeTruthy();
 });
 
+it("deletes nothing when one of them is gone, and shows what is left", async () => {
+  const user = setup();
+  const { records, ids } = await show("mass_delete");
+  await byCompany(user, "Mass tools");
+  await user.click(search());
+  await user.click(await screen.findByRole("checkbox", { name: /Mass 11/ }));
+  await user.click(screen.getByRole("checkbox", { name: /Mass 10/ }));
+  await user.click(screen.getByRole("button", { name: "Mass Delete" }));
+  const question = within(await screen.findByRole("alertdialog"));
+  await records.delete("Leads", [ids[10] ?? ""]);
+  await user.click(question.getByRole("button", { name: "Delete" }));
+  expect(await question.findByText("Record not found.")).toBeTruthy();
+  expect(await records.get("Leads", ids[9] ?? "")).toBeTruthy();
+  await user.click(question.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("checkbox", { name: /Mass 11/ })).toBeNull());
+  expect(screen.getByText("1 Record Selected.")).toBeTruthy();
+});
+
 it("moves records from one person to another", async () => {
   const user = setup();
   const { records, ids, list } = await show("mass_transfer");

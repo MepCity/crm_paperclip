@@ -155,6 +155,10 @@
 .view-editor-card input {
   max-width: 100%;
 }
+/* A fieldset is never narrower than its content by itself. */
+.view-editor-card fieldset {
+  min-width: 0;
+}
 
 @media (max-width: 40rem) {
   .custom-view-columns-container {
