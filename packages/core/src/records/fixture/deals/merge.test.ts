@@ -85,10 +85,12 @@ describe("merging deals", () => {
     expect(await rows("Notes", "Parent_Id", master)).toHaveLength(1);
     expect(await rows("Attachments", "Parent_Id", master)).toHaveLength(1);
     expect((await system().get("Tasks", task.id)).fields.What_Id).toMatchObject({ id: master });
-    const [moved] = await rows("Quotes", "Deal_Name", master);
-    expect(moved?.id).toBe(quote.id);
-    expect(moved?.fields.Quoted_Items).toEqual(lines);
-    await expect(system().get("Deals", other)).rejects.toMatchObject({ name: "NotFoundError" });
+    const moved = await system().get("Quotes", quote.id);
+    expect(moved.fields.Deal_Name).toMatchObject({ id: master });
+    expect(moved.fields.Quoted_Items).toEqual(lines);
+    await expect(system().get("Deals", other)).rejects.toMatchObject({
+      name: "RecordDeletedError",
+    });
   });
 
   it("keeps the stage history of the master only", async () => {

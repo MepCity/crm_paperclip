@@ -557,9 +557,9 @@ describe("Attachments record contract", () => {
       const [view] = await service.listViews(module);
       const rows = (await service.list(module, { ...listQuery, viewId: requireValue(view).id }))
         .records;
-      // Closed deals cannot be merged.
+      // Neither closed deals nor locked records can be merged.
       const [master, duplicate] = rows.filter(
-        (row) => !String(row.fields.Stage ?? "").startsWith("Closed"),
+        (row) => !row.fields.Locked__s && !String(row.fields.Stage ?? "").startsWith("Closed"),
       );
       const note = await service.create("Notes", {
         Parent_Id: { module, id: requireValue(duplicate).id },

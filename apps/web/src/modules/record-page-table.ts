@@ -9,7 +9,7 @@ import type { ModuleScreenDefinition, RelatedListDefinition } from "./types";
  * What the record page of each module offers, as measured on the reference CRM: the rows of the
  * "..." menu between its separators, the buttons of the header and the related lists in order.
  * Every page is built from this one table, so a difference between modules is one somebody chose;
- * `record-page-table.test.ts` holds every registered module to its row.
+ * `record-page-table.test.tsx` holds every registered module to its row.
  */
 export interface RecordPage {
   menu: readonly (readonly MenuRow[])[];
@@ -25,36 +25,36 @@ type Handlers = Parameters<ModuleScreenDefinition["detail"]["moreOptions"]>[0];
 
 /** Without a handler a row waits for the record screen, which gives it its action. */
 const ROWS = {
-  edit: { label: "common.actions.edit", handler: "onEdit" },
-  clone: { label: "records.chrome.cloneRecord", handler: "onClone" },
-  share: { label: "records.chrome.shareRecord", later: "M11" },
-  delete: { label: "records.chrome.deleteRecord", handler: "onDelete" },
-  "print-preview": { label: "records.actions.printPreview", handler: "onPrintPreview" },
-  "export-pdf": { label: "records.actions.exportToPdf", handler: "onExportPdf" },
-  "send-email": { label: "records.actions.sendEmail" },
-  "export-meeting": { label: "work.labels.exportMeeting" },
+  edit: { labelKey: "common.actions.edit", handler: "onEdit" },
+  clone: { labelKey: "records.chrome.cloneRecord", handler: "onClone" },
+  share: { labelKey: "records.chrome.shareRecord", later: "M11" },
+  delete: { labelKey: "records.chrome.deleteRecord", handler: "onDelete" },
+  "print-preview": { labelKey: "records.actions.printPreview", handler: "onPrintPreview" },
+  "export-pdf": { labelKey: "records.actions.exportToPdf", handler: "onExportPdf" },
+  "send-email": { labelKey: "records.actions.sendEmail" },
+  "export-meeting": { labelKey: "work.labels.exportMeeting" },
   "find-merge-duplicates": {
-    label: "records.actions.findMergeDuplicates",
+    labelKey: "records.actions.findMergeDuplicates",
     handler: "onFindMergeDuplicates",
   },
-  "mail-merge": { label: "records.chrome.mailMerge", later: "M9" },
-  "run-macro": { label: "records.chrome.runMacro", later: "M12" },
-  "customize-business-card": { label: "records.chrome.customizeBusinessCard", later: "M11" },
+  "mail-merge": { labelKey: "records.chrome.mailMerge", later: "M9" },
+  "run-macro": { labelKey: "records.chrome.runMacro", later: "M12" },
+  "customize-business-card": { labelKey: "records.chrome.customizeBusinessCard", later: "M11" },
   /** Carries the name of the module in its id and its label. */
-  organize: { label: "records.chrome.organizeDetails", later: "M11" },
-  "add-related-list": { label: "records.chrome.addRelatedList", later: "M11" },
-  "review-history": { label: "records.chrome.reviewHistory", later: "P3" },
+  organize: { labelKey: "records.chrome.organizeDetails", later: "M11" },
+  "add-related-list": { labelKey: "records.chrome.addRelatedList", later: "M11" },
+  "review-history": { labelKey: "records.chrome.reviewHistory", later: "P3" },
   "enroll-cadence": {
-    label: "records.chrome.enrollCadence",
+    labelKey: "records.chrome.enrollCadence",
     handler: "onEnrollCadence",
     later: "P3",
   },
-  "add-kiosk": { label: "records.chrome.addKiosk", later: "M11" },
-  "create-button": { label: "records.chrome.createButton", later: "M11" },
-  "create-client-script": { label: "records.chrome.clientScript", later: "M11" },
+  "add-kiosk": { labelKey: "records.chrome.addKiosk", later: "M11" },
+  "create-button": { labelKey: "records.chrome.createButton", later: "M11" },
+  "create-client-script": { labelKey: "records.chrome.clientScript", later: "M11" },
 } as const satisfies Record<
   string,
-  { label: MessageKey; handler?: keyof Handlers; later?: ModuleKey }
+  { labelKey: MessageKey; handler?: keyof Handlers; later?: ModuleKey }
 >;
 export type MenuRow = keyof typeof ROWS;
 
@@ -387,13 +387,13 @@ export function recordMoreMenu(
   return recordPageOf(module).menu.map((rows, index) => ({
     id: GROUPS[index] ?? String(index),
     items: rows.flatMap((id): RecordMenuGroup["items"][number][] => {
-      const row: { label: MessageKey; handler?: keyof Handlers; later?: ModuleKey } = ROWS[id];
+      const row: { labelKey: MessageKey; handler?: keyof Handlers; later?: ModuleKey } = ROWS[id];
       const run = row.handler && handlers[row.handler];
       if (id === "find-merge-duplicates" && !run) return [];
       return [
         {
           id: id === "organize" ? `organize-${noun.toLowerCase()}-details` : id,
-          label: t(row.label, id === "organize" ? { module: name } : undefined),
+          label: t(row.labelKey, id === "organize" ? { module: name } : undefined),
           ...(run ? { onAction: run } : row.later ? { laterModule: row.later } : {}),
         },
       ];

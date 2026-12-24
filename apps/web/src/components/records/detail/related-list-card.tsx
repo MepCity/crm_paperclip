@@ -14,6 +14,7 @@ import {
 import { Link } from "@/components/ui/link";
 import { SplitButton } from "@/components/ui/split-button";
 import type { MessageKey } from "@/i18n/catalogs";
+import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
@@ -179,8 +180,8 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
     ? (ownControls.length
         ? ownControls
         : [
-            { id: `assign-${id}`, label: "Assign", type: "button" as const },
-            { id: `new-${id}`, label: "New", type: "button" as const },
+            { id: `assign-${id}`, label: english.records.chrome.assign, type: "button" as const },
+            { id: `new-${id}`, label: english.records.chrome.new, type: "button" as const },
           ]
       ).flatMap((control): RelatedListControlDefinition[] => {
         if (control.id.startsWith("assign-")) {

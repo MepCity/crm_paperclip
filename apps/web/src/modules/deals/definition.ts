@@ -13,7 +13,7 @@ import { DEALS_LIST_CURRENCY_CODE, dealsListPageConfig } from "./list-config";
 import { buildDealsFilterGroups } from "./list-filters";
 
 export const dealsMergeDefinition = {
-  criterionFields: ["Deal_Name", "Account_Name", "Contact_Name", "Amount"],
+  criterionFields: ["Deal_Name", "Account_Name", "Contact_Name"],
   matchingColumns: [
     "Deal_Name",
     "Account_Name",

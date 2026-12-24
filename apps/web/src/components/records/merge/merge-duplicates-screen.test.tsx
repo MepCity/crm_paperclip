@@ -254,7 +254,7 @@ describe("MergeDuplicatesScreen", () => {
     showDeal(master);
     const criteria = await screen.findByLabelText("Search criteria");
     // The name alone finds them: every criterion but the first one goes.
-    for (const _ of [1, 2, 3])
+    for (const _ of [1, 2])
       await user.click(
         within(criteria).getAllByRole("button", { name: "Remove criterion" })[1] as HTMLElement,
       );
