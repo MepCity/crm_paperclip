@@ -91,6 +91,7 @@ function changedCollections(
     deletions,
     kanban,
     customization,
+    globalSets,
     made,
     views,
     currencies,
@@ -132,6 +133,7 @@ function changedCollections(
   add("deletion", "", before?.deletions ?? NONE, deletions);
   add("kanban", "", before?.kanban ?? NONE, kanban);
   add("customization", "", before?.customization ?? NONE, customization);
+  add("global_set", "", before?.globalSets ?? NONE, globalSets);
   add("made_module", "", before?.made ?? NONE, made);
   add("view", "", before?.views ?? NONE, views);
   add("currency", "", before?.currencies ?? NONE, currencies);
@@ -260,6 +262,7 @@ const STATE_MAPS: Readonly<Record<string, StateMap | undefined>> = {
   deletion: "deletions",
   kanban: "kanban",
   customization: "customization",
+  global_set: "globalSets",
   made_module: "made",
   view: "views",
   currency: "currencies",
@@ -296,6 +299,7 @@ const emptyState = (): RecordState => ({
   deletions: new Map(),
   kanban: new Map(),
   customization: new Map(),
+  globalSets: new Map(),
   made: new Map(),
   views: new Map(),
   currencies: new Map(),

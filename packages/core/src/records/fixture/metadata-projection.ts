@@ -7,7 +7,7 @@ import {
   type CustomizationStorage,
   InMemoryCustomizationAdapter,
 } from "../../customization/memory";
-import { viewWithApiNames } from "../../customization/resolver";
+import { immutable, viewWithApiNames } from "../../customization/resolver";
 import type {
   CustomizationField,
   CustomizationPort,
@@ -33,8 +33,9 @@ import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
 import { activeTeams, dealTeamFields } from "./deal-team";
 import { withStageChanges } from "./deals/stage-changes";
+import { globalSetsOf, withReplacedValues } from "./global-sets";
 import type { FixtureModuleStore } from "./hooks";
-import { bundleOf, hasModule, madeModulesOf, withMadeParents } from "./made/store";
+import { bundleOf, hasModule, madeModulesOf, moduleNamesOf, withMadeParents } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
 import { settleScores, submissionsOf } from "./scoring";
@@ -103,6 +104,7 @@ function moduleBaseline(module: string): ModuleBaseline {
         "readOnly",
         "maxLength",
         "picklist",
+        "globalSet",
         "views",
         "unique",
         "defaultValue",
@@ -241,17 +243,33 @@ const recordStateStorage: CustomizationStorage = {
       teams && dealTeamFields(teams),
     );
   },
+  globalSets: (orgId) => globalSetsOf(loadedStore(orgId)?.globalSets),
+  moduleNames: (orgId) => moduleNamesOf(loadedStore(orgId)?.made),
+  replaceGlobalSet(orgId, id, next) {
+    const store = loadedStore(orgId);
+    if (!store) throw new Error("Organization records are not open.");
+    const sets = new Map(store.globalSets);
+    if (next?.revision) sets.set(id, immutable(next));
+    else sets.delete(id);
+    store.globalSets = sets;
+  },
   replace(orgId, next) {
     const store = loadedStore(orgId);
     if (!store) throw new Error("Organization records are not open.");
     store.customization = next;
   },
-  published(orgId, module, before, after, renumber) {
+  published(orgId, module, before, after, { renumber, replaceValues = {} }) {
     const store = loadedStore(orgId);
     const current = store?.modules.get(module);
     if (!store || !current) return;
     const next = withAutoNumberChanges(
-      current,
+      withReplacedValues(
+        current,
+        after.fields.flatMap(({ id, apiName }) => {
+          const values = replaceValues[id];
+          return values ? [{ apiName, values }] : [];
+        }),
+      ),
       before.fields,
       after.fields,
       renumber?.fieldIds ?? [],

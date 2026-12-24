@@ -64,6 +64,9 @@ export type WireField = {
     forecast_category?: { name: string };
     deal_category?: string;
   }[];
+  /** The shared list of values the field takes its own from. */
+  global_picklist?: { api_name: string; id: string };
+  pick_list_values_sorted_lexically?: true;
   lookup?: {
     module: { api_name: string };
     modules?: readonly { api_name: string }[];

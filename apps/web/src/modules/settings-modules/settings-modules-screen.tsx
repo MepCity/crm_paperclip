@@ -37,6 +37,7 @@ const tabs = ["Modules", "Web Tabs", "Global Sets", "Deal Management"];
 /** Tabs with a page of their own. */
 const TAB_PAGES: Readonly<Record<string, string>> = {
   "Web Tabs": "web-tabs",
+  "Global Sets": "global-sets",
   "Deal Management": "team-selling",
 };
 const heads = [

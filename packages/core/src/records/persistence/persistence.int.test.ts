@@ -24,6 +24,7 @@ import {
   type FixtureRecordServiceOptions,
   openRecordStore,
 } from "../fixture";
+import { GlobalSetService } from "../fixture/global-set-service";
 import { fixtureCustomizationPort } from "../fixture/metadata-projection";
 import { forgetRecordStoresForTests, readyStore } from "../fixture/open-store";
 import { ScoringService } from "../fixture/scoring-service";
@@ -123,6 +124,7 @@ function snapshot(ctx: OrgContext) {
     deletions: list(store.deletions),
     kanban: list(store.kanban),
     customization: list(store.customization),
+    globalSets: list(store.globalSets),
     views: list(store.views),
     links: list(store.links),
     locking: list(store.locking),
@@ -818,6 +820,41 @@ describe("several writes as one", () => {
     const numbers = [...rows].map((row) => row.fields.Contract_No);
     expect(last).toBe(`D-${numbers.length}`);
     expect(new Set(numbers).size).toBe(numbers.length);
+  });
+
+  it("keeps global sets and what they replaced across a restart, or nothing of it", async () => {
+    const ctx = context();
+    const sets = () => new GlobalSetService(ctx);
+    const values = ["North", "South"].map((label) => ({ label }));
+    await service(ctx).getModuleProjection("Leads");
+    const id = await sets().create({ name: "Region", values });
+    for (const [module, apiName] of [
+      ["Leads", "Region"],
+      ["Contacts", "Region"],
+    ] as const)
+      await addTestFields(ctx, module, [
+        { ...fieldBase, apiName, label: apiName, dataType: "picklist", globalSet: id },
+      ]);
+    const { id: record } = await service(ctx).create("Leads", lead("Held", { Region: "North" }));
+    const before = snapshot(ctx);
+    const south = { value: "South", label: "South" };
+    const input = { name: "Region", values: [south], replace: { North: "South" } };
+    await expect(
+      sets().save(id, 1, { ...input, values: [south, { label: "REFUSE_ME" }] }),
+    ).rejects.toThrow();
+    expect(snapshot(ctx)).toEqual(before);
+    expect(await reopened(ctx)).toEqual(before);
+    await sets().save(id, 1, input);
+    const after = snapshot(ctx);
+    expect(await reopened(ctx)).toEqual(after);
+    expect((await service(ctx).get("Leads", record)).fields.Region).toBe("South");
+    for (const module of ["Leads", "Contacts"])
+      expect(
+        (await service(ctx).getModuleProjection(module)).fields.find(
+          ({ apiName }) => apiName === "Region",
+        ),
+      ).toMatchObject({ globalSet: id, picklist: [{ storedValue: "South" }] });
+    expect(await sets().read(id)).toMatchObject({ revision: 2, usedIn: [{}, {}] });
   });
 
   it("works formulas and rollups out again after a restart and stores neither", async () => {
