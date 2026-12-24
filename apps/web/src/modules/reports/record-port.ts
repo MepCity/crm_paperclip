@@ -116,7 +116,9 @@ export async function executeReport(
     .map((field) => ({ label: field.label, field }));
   const grouping = input.grouping.flatMap((group) => {
     const field = see(group.field);
-    return field ? [{ field, unit: group.unit ?? null, direction: group.direction }] : [];
+    return field
+      ? [{ field, unit: group.unit ?? null, direction: group.direction, by: group.by }]
+      : [];
   });
   const aggregates = input.aggregates.flatMap((item) => {
     const field = see(item.field);

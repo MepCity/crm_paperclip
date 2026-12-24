@@ -184,6 +184,47 @@ describe("custom reports", () => {
     }
   });
 
+  it("orders groups by their first summary, with equal ones by name and empty ones last", async () => {
+    const { deal, run } = setup();
+    await deal("a", { Amount: 5, Type: "New Business", Owner: "rep-one" });
+    await deal("b", { Amount: 6, Type: "New Business", Owner: "rep-two" });
+    await deal("c", { Amount: 40, Type: "Existing Business", Owner: "rep-one" });
+    await deal("d", { Amount: 900, Type: null, Owner: "rep-one" });
+    const grouped = (
+      direction: "asc" | "desc",
+      aggregates: ReportInput["aggregates"] = [{ field: "Amount", function: "sum" }],
+    ) =>
+      run({
+        grouping: [
+          { field: "Type", direction, by: "summary" },
+          { field: "Owner", direction: "desc", by: "summary" },
+        ],
+        aggregates,
+      });
+    const highest = await grouped("desc");
+    expect(highest.groups.map(({ key, start, count }) => [key, start, count])).toEqual([
+      ["Existing Business", 0, 1],
+      ["New Business", 1, 2],
+      [null, 3, 1],
+    ]);
+    expect(highest.groups[1]?.groups.map(({ key }) => key)).toEqual(["rep-two", "rep-one"]);
+    // A group still covers its own rows.
+    expect(firstColumn(highest)).toEqual(["c", "b", "a", "d"].map((name) => `${TAG} ${name}`));
+    expect((await grouped("asc")).groups.map(({ key }) => key)).toEqual([
+      "New Business",
+      "Existing Business",
+      null,
+    ]);
+    // Without a summary the number of records decides; equal owners follow their names.
+    const counted = await grouped("desc", []);
+    expect(counted.groups.map(({ key }) => key)).toEqual([
+      "New Business",
+      "Existing Business",
+      null,
+    ]);
+    expect(counted.groups[0]?.groups.map(({ key }) => key)).toEqual(["rep-two", "rep-one"]);
+  });
+
   it("reports nothing, not zero, when no record has a number", async () => {
     const { deal, run } = setup();
     await deal("a", { Amount: null });
