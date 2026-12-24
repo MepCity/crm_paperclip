@@ -129,7 +129,9 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
       }
       if (users.length) obstacles.push({ reason: "inUse", items: [...new Set(users)] });
     }
-    if (copy?.refused === "files") obstacles.push({ reason: "files", items: [] });
+    // A save in the sandbox takes the images out of a document, as they were not copied.
+    const images = item.kind === "inventory_template" && real?.refused === "files";
+    if (copy?.refused === "files" || images) obstacles.push({ reason: "files", items: [] });
     if (copy && namesSandboxRecord(copy)) obstacles.push({ reason: "record", items: [] });
     return {
       id,

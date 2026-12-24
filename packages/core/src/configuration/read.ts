@@ -43,6 +43,9 @@ export async function readRaw(query: Query, orgId: string): Promise<RawConfigura
     `SELECT DISTINCT 'table', 'email_template_files', template_id::text,
        jsonb_build_object('template_id', template_id), 0::bigint, 0
      FROM email_template_files WHERE organization_id = $1 AND template_id IS NOT NULL`,
+    `SELECT DISTINCT 'table', 'inventory_template_files', template_id::text,
+       jsonb_build_object('template_id', template_id), 0::bigint, 0
+     FROM inventory_template_files WHERE organization_id = $1 AND template_id IS NOT NULL`,
     `SELECT 'entry', kind, entry_key, data, created_revision, created_ordinal
      FROM record_store_entries WHERE organization_id = $1 AND kind = ANY ($2::text[])`,
   ].join("\nUNION ALL\n");

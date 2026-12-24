@@ -14,6 +14,7 @@ import {
 } from "../configuration/kinds";
 import { type Json, type JsonObject, marked } from "../configuration/marks";
 import { drizzleQuery, identifier, type Query, readRaw } from "../configuration/read";
+import { ensureReadyTemplates } from "../inventory-templates/service";
 import type { FieldDefinition, RecordData } from "../records/contract";
 import { bundleOf, moduleNamesOf } from "../records/fixture/made/store";
 import { createSeedState } from "../records/fixture/seed-state";
@@ -209,6 +210,7 @@ export async function makeCopy(tx: Transaction, plan: CopyPlan): Promise<MadeCop
   await enter(tx, parentId);
   // Its first use makes it. Made on both sides later, it would be two different groups.
   await ensureDefaultGroup(tx, parentId);
+  await ensureReadyTemplates(tx, parentId);
   const raw = await readRaw(query, parentId);
   const salt = randomBytes(24).toString("base64url");
   const items = copied(itemsOf(raw), plan);

@@ -12,6 +12,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
+import { ensureReadyTemplates } from "../inventory-templates/service";
 import { madeModulesOf } from "../records/fixture/made/store";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import { loadedStore, openRecordStore } from "../records/fixture/open-store";
@@ -264,7 +265,10 @@ export async function receiverOfKey(ctx: OrgContext, key: string): Promise<{ nam
 export async function sendConfiguration(ctx: OrgContext, key: string): Promise<{ name: string }> {
   await assertAdministrator(ctx);
   const salt = randomBytes(24).toString("base64url");
-  const items = await inOrg(ctx, (query) => readItems(query, ctx.orgId));
+  const items = await withOrg(ctx, async (tx) => {
+    await ensureReadyTemplates(tx, ctx.orgId);
+    return readItems(drizzleQuery(tx), ctx.orgId);
+  });
   const all = [...items.values()];
   const records = await inOrg(ctx, (query) =>
     query(
@@ -333,6 +337,8 @@ export async function receiveConfiguration(
         "Delete the modules you made before you take over another setup.",
       ),
     );
+  // Made later, they would stand beside those that arrive.
+  await withOrg(ctx, (tx) => ensureReadyTemplates(tx, ctx.orgId));
   const result = await applyConfiguration<TransferResult>(ctx, {
     ...options,
     decide(current) {

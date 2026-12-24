@@ -58,6 +58,7 @@ const DATA_TABLES = `
   dashboard_user_state data_backup_log data_backup_schedules data_backups document_nodes
   document_shares document_versions email_template_favorites feed_comments feed_follows
   feed_likes feed_mentions feed_posts forecast_targets forecasts function_runs home_page_users
+  inventory_template_favorites
   invitations jobs journey_due_actions journey_instances journey_transition_runs kiosk_runs
   login_history mail_attachments mail_bodies mail_body_images mail_credentials mail_links
   mail_mailboxes mail_messages mail_outbox mail_sync_states mail_threads mail_draft_attachments mail_drafts member_access memberships motivator_results
@@ -137,6 +138,12 @@ const special = (userId: string): Record<string, Row> => ({
   },
   email_template_folders: { created_by: userId },
   email_template_shares: { user_id: userId },
+  inventory_templates: {
+    visibility: "shared",
+    folder_id: idOf("inventory_template_folders"),
+    created_by: userId,
+  },
+  inventory_template_shares: { user_id: userId },
   approval_processes: { trigger: "create", kind: "approval", steps: [{ made: "step" }] },
   custom_buttons: {
     action: "function",

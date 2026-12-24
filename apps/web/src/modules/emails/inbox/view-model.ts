@@ -24,6 +24,11 @@ export type EmailConversation = {
   subject: string;
   snippet: string;
   unread: boolean;
+  starred?: boolean;
+  /** On the reader's own mail: others who can open a linked record may read it. */
+  shared?: boolean;
+  /** Only on what another member shared; `former` once that person has left the organization. */
+  owner?: { name: string; former: boolean };
   /** Its last message has not been sent: it waits, or it could not be sent. */
   state?: EmailSendState;
   messages: readonly EmailMessage[];

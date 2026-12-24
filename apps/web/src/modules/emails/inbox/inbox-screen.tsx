@@ -3,7 +3,6 @@
 import { formatDateTime } from "@crm/core/format";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Disclosure } from "@/components/ui/disclosure";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
@@ -12,72 +11,17 @@ import { useFormat } from "@/lib/format-context";
 import { DraftList, useDrafts } from "../compose/draft-list";
 import { RecordCompose } from "../compose/record-compose";
 import {
-  type EmailAddress,
+  type ConversationChange,
+  ConversationMarks,
+  ConversationView,
+  type MailActions,
+} from "../conversation-view";
+import {
   type EmailFolder,
-  type EmailMessage,
-  type EmailSendState,
   emailFolders,
   type InboxViewModel,
   resolveInboxSelection,
 } from "./view-model";
-
-function addressLabel(person: EmailAddress) {
-  return `${person.name} <${person.address}>`;
-}
-
-function MessageContent({ message }: { message: EmailMessage }) {
-  const t = useUiTranslations();
-  const orgFormat = useFormat();
-  return (
-    <div className="space-y-4 px-4 pb-4 text-sm">
-      <dl className="space-y-1 break-words text-text-muted">
-        <div>
-          <dt className="inline font-semibold">{t("modules.emails.from")} </dt>
-          <dd className="inline">{addressLabel(message.from)}</dd>
-        </div>
-        <div>
-          <dt className="inline font-semibold">{t("modules.emails.to")} </dt>
-          <dd className="inline">{message.to.map(addressLabel).join(", ")}</dd>
-        </div>
-        {message.cc.length > 0 && (
-          <div>
-            <dt className="inline font-semibold">{t("modules.emails.cc")} </dt>
-            <dd className="inline">{message.cc.map(addressLabel).join(", ")}</dd>
-          </div>
-        )}
-        <div>
-          <dt className="inline font-semibold">{t("modules.emails.date")} </dt>
-          <dd className="inline">
-            <time dateTime={message.date}>{formatDateTime(message.date, orgFormat)}</time>
-          </dd>
-        </div>
-      </dl>
-      <p className="whitespace-pre-wrap break-words leading-relaxed">{message.body}</p>
-      {message.attachments.length > 0 && (
-        <section
-          aria-label={t("modules.emails.attachments")}
-          className="border-t border-border pt-3"
-        >
-          <h3 className="mb-2 font-semibold">
-            {t("modules.emails.attachmentsCount", { count: message.attachments.length })}
-          </h3>
-          <ul className="space-y-2">
-            {message.attachments.map((attachment) => (
-              <li
-                key={attachment.id}
-                className="flex items-center gap-2 break-all rounded-md border border-border p-2"
-              >
-                <Icons.file aria-hidden className="size-4 shrink-0" />
-                <span>{attachment.name}</span>
-                <span className="text-text-muted">{attachment.sizeLabel}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
-  );
-}
 
 export function InboxScreen({
   model,
@@ -87,6 +31,9 @@ export function InboxScreen({
   loadState,
   more,
   onLoadMore,
+  onChange,
+  onSent,
+  actions,
 }: {
   model: InboxViewModel;
   loadState?: "loading" | "error" | "denied";
@@ -96,13 +43,17 @@ export function InboxScreen({
   /** What became of the last request for older messages. */
   more?: "loading" | "error";
   onLoadMore?: () => void;
+  onChange?: (id: string, change: ConversationChange) => void;
+  /** A message was sent or planned from here. */
+  onSent?: () => void;
+  actions?: MailActions;
 }) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
   const [deniedDismissed, setDeniedDismissed] = useState(false);
   /** The open compose window: a new message or a stored draft. */
   const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState("");
   const drafts = useDrafts();
 
   const { folder, conversations, selected } = resolveInboxSelection(
@@ -151,21 +102,6 @@ export function InboxScreen({
     }
   };
 
-  const sendState = (state: EmailSendState) => {
-    switch (state) {
-      case "scheduled":
-        return t("modules.emails.stateScheduled");
-      case "sending":
-        return t("modules.emails.stateSending");
-      case "failed":
-        return t("modules.emails.stateFailed");
-      case "stopped":
-        return t("modules.emails.stateStopped");
-      case "unknown":
-        return t("modules.emails.stateUnknown");
-    }
-  };
-
   const currentFolderDef = emailFolders.find((item) => item.id === folder);
   const folderLabel = currentFolderDef ? folderName(currentFolderDef.id) : folder;
 
@@ -175,19 +111,26 @@ export function InboxScreen({
         <Button
           variant="primary"
           onPress={() => {
-            setSent(false);
+            setSent("");
             setCompose({});
           }}
         >
           {t("modules.emails.compose")}
         </Button>
-        {sent && <p role="status">{t("modules.emails.sendSuccess")}</p>}
+        {sent && <p role="status">{sent}</p>}
       </div>
       {compose && (
         <RecordCompose
           draftId={compose.draftId}
           onClose={() => setCompose(null)}
-          onSent={() => setSent(true)}
+          onSent={({ scheduledAt }) => {
+            setSent(
+              scheduledAt
+                ? t("modules.emails.scheduledFor", { time: formatDateTime(scheduledAt, orgFormat) })
+                : t("modules.emails.sendSuccess"),
+            );
+            onSent?.();
+          }}
         />
       )}
       <div className="flex min-h-96 min-w-0 flex-col lg:flex-row">
@@ -233,7 +176,7 @@ export function InboxScreen({
               state={drafts}
               emptyText={t("modules.emails.emptyFolder", { folder: folderLabel })}
               onOpen={(draftId) => {
-                setSent(false);
+                setSent("");
                 setCompose({ draftId });
               }}
             />
@@ -273,18 +216,7 @@ export function InboxScreen({
                           <span className="truncate">
                             {latest.from.name || latest.from.address}
                           </span>
-                          {conversation.unread && (
-                            <span className="text-xs text-primary">
-                              {t("modules.emails.unread")}
-                            </span>
-                          )}
-                          {conversation.state && (
-                            <span
-                              className={`shrink-0 text-xs ${["failed", "stopped", "unknown"].includes(conversation.state) ? "text-danger" : "text-text-muted"}`}
-                            >
-                              {sendState(conversation.state)}
-                            </span>
-                          )}
+                          <ConversationMarks conversation={conversation} />
                         </span>
                         <span className="block truncate">{conversation.subject}</span>
                         <span className="block truncate font-normal text-sm text-text-muted">
@@ -329,30 +261,12 @@ export function InboxScreen({
         </section>
         <section aria-label={t("modules.emails.readingPane")} className="min-w-0 flex-1 p-4">
           {!loadState && selected ? (
-            <article key={selected.id}>
-              <h2 className="mb-4 break-words text-xl font-semibold">{selected.subject}</h2>
-              {(selected.state === "unknown" || selected.state === "stopped") && (
-                <p role="note" className="mb-4 text-sm text-danger">
-                  {t(
-                    selected.state === "stopped"
-                      ? "modules.emails.stateStoppedHelp"
-                      : "modules.emails.stateUnknownHelp",
-                  )}
-                </p>
-              )}
-              <div className="space-y-3">
-                {selected.messages.map((message, index) => (
-                  <div key={message.id} className="rounded-md border border-border">
-                    <Disclosure
-                      label={`${message.from.name} · ${formatDateTime(message.date, orgFormat)}`}
-                      defaultExpanded={index === selected.messages.length - 1}
-                    >
-                      <MessageContent message={message} />
-                    </Disclosure>
-                  </div>
-                ))}
-              </div>
-            </article>
+            <ConversationView
+              key={selected.id}
+              conversation={selected}
+              onChange={onChange}
+              actions={actions}
+            />
           ) : (
             <EmptyState
               title={t("modules.emails.selectMessage")}

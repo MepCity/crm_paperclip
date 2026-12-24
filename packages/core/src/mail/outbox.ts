@@ -1,7 +1,8 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { resolveAllowedType } from "../attachments/file-policy";
-import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { isDatabaseFailure } from "../database-failure";
+import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import {
   type EnqueueJob,
   type Job,
@@ -24,6 +25,7 @@ import {
   type MailboxAccount,
   type MailMessage,
   type MailParticipant,
+  type MailRecordRef,
   type MailRepository,
   mailParticipantSchema,
   type OutboxItem,
@@ -70,13 +72,27 @@ export interface MailSendRequest {
   message: Pick<MailMessage, "subject" | "from" | "to" | "cc" | "bcc" | "summary" | "bodyRef">;
   attachments: readonly OutboundAttachment[];
 }
+/** Provider certainly did not send. `reason` must be a safe public code; `cause` is never stored. */
+export type MailRejected = {
+  status: "rejected";
+  reason: string;
+  retryable: boolean;
+  cause?: unknown;
+};
 export type MailSendResult =
   | { status: "accepted"; providerMessageId: string }
-  /** Provider certainly did not send. `reason` must be a safe public code. */
-  | { status: "rejected"; reason: string; retryable: boolean }
+  | MailRejected
   | { status: "unknown" };
 /** Trusted provider port; createGmailMailSender provides the Gmail adapter. */
 export interface MailSender {
+  /**
+   * Reads and signs in to all that sending needs, without giving the message to the provider. The
+   * message still waits meanwhile, so whatever fails here leaves no doubt.
+   */
+  prepare?(
+    request: MailSendRequest,
+    signal?: AbortSignal,
+  ): Promise<MailRejected | { status: "ready"; send(): Promise<MailSendResult> }>;
   send(request: MailSendRequest, signal?: AbortSignal): Promise<MailSendResult>;
 }
 
@@ -140,7 +156,25 @@ function withoutNul<T>(value: T): T {
   ) as T;
 }
 
+/** A further job for a message that has one already; only one of them can send it. */
+const sendAgain = (outboxId: string, runAt?: number, key: string = randomUUID()): EnqueueJob => ({
+  kind: MAIL_SEND_JOB_KIND,
+  payloadVersion: MAIL_SEND_JOB_VERSION,
+  payload: { outboxId },
+  idempotencyKey: key,
+  ...(runAt === undefined ? {} : { runAt }),
+});
+/** One new job for each that ended without sending, however often this is repeated. */
+const afterJob = (outboxId: string, job: Job) =>
+  createHash("sha256").update(`${outboxId}:${job.id}`).digest("hex");
+
 const safeCode = /^[a-z_]{1,64}$/;
+const codeOf = ({ reason }: MailRejected) => (safeCode.test(reason) ? reason : "rejected");
+const failureOf = ({ retryable, cause }: MailRejected) =>
+  new JobExecutionError(
+    retryable ? { code: "transient", retryable } : { code: "permanent", retryable },
+    cause,
+  );
 
 function invalid(field: string, message: string, reason: "invalid" | "limit" = "invalid") {
   return new ValidationError({ [field]: [message] }, message, reason);
@@ -171,9 +205,32 @@ export function createMailOutbox(context: OrgContext, options: OutboxOptions) {
     return box;
   }
 
+  const now = () => (options.now ?? (() => new Date()))();
+  const late = () =>
+    new ConflictError(
+      errorText("mailLeft", "This message is being sent or has been sent; it cannot be changed."),
+    );
+  /** Works on a waiting message of the member, alone; not-yours and not-found look identical. */
+  async function own<T>(
+    messageId: string,
+    work: (item: OutboxItem, message: MailMessage) => Promise<T>,
+  ): Promise<T> {
+    const message = await repo.findMessage(ctx.orgId, messageId);
+    const box = message && (await repo.findMailbox(ctx.orgId, message.mailboxId));
+    if (message?.organizationId !== ctx.orgId || box?.ownerUserId !== ctx.userId)
+      throw new NotFoundError();
+    // The id of the item is not known yet, so the message is the key here.
+    return repo.transaction(ctx.orgId, messageId, async () => {
+      const [waiting] = await repo.waitingOf(ctx.orgId, [messageId]);
+      if (!waiting) throw late();
+      return work(waiting.item, message);
+    });
+  }
+
   async function store(
     body: z.output<typeof composeMailSchema>,
     content: MailBody | undefined,
+    record: MailRecordRef | undefined,
   ): Promise<OutboxItem> {
     const outboxId = body.idempotencyKey;
     const existing = await repo.findOutboxItem(ctx.orgId, outboxId);
@@ -263,6 +320,14 @@ export function createMailOutbox(context: OrgContext, options: OutboxOptions) {
       scheduledAt: body.scheduledAt,
     };
     if (!existing) await repo.putOutboxItem(item);
+    if (!existing && record)
+      await repo.putLink({
+        ...record,
+        organizationId: ctx.orgId,
+        messageId: draftId,
+        source: "manual",
+        ambiguous: false,
+      });
     if (!existing && content && body.bodyRef)
       await repo.putBody(ctx.orgId, body.mailboxId, body.bodyRef, withoutNul(content));
     const enqueue: EnqueueJob = {
@@ -288,9 +353,14 @@ export function createMailOutbox(context: OrgContext, options: OutboxOptions) {
   return {
     /**
      * Validate, write the message, its text and the outbox intent, and enqueue `mail.send`: all of it
-     * or, in durable storage, none. Replay-safe by key. `content` is what `bodyRef` stands for.
+     * or, in durable storage, none. Replay-safe by key. `content` is what `bodyRef` stands for,
+     * `record` one the writer may read and the message belongs to.
      */
-    async compose(input: ComposeMail, content?: MailBody): Promise<OutboxItem> {
+    async compose(
+      input: ComposeMail,
+      content?: MailBody,
+      record?: MailRecordRef,
+    ): Promise<OutboxItem> {
       const parsed = composeMailSchema.safeParse(withoutNul(input));
       if (!parsed.success) {
         throw new ValidationError(
@@ -323,7 +393,50 @@ export function createMailOutbox(context: OrgContext, options: OutboxOptions) {
       options.recipientGuard?.(recipients);
       await assertMayReceive(ctx, body);
       await ownConnectedMailbox(body.mailboxId);
-      return repo.transaction(ctx.orgId, body.idempotencyKey, () => store(body, content));
+      return repo.transaction(ctx.orgId, body.idempotencyKey, () => store(body, content, record));
+    },
+
+    /** Another time for a message that waits. The job for the old time finds it is not due yet. */
+    async reschedule(messageId: string, scheduledAt: string): Promise<OutboxItem> {
+      const at = Date.parse(scheduledAt);
+      if (!(at > now().getTime()))
+        throw new ValidationError({
+          scheduledAt: [errorText("mailTimePassed", "Choose a time in the future.")],
+        });
+      return own(messageId, async (item) => {
+        const moved = await repo.moveOutboxItem(
+          ctx.orgId,
+          item.id,
+          ["queued"],
+          { status: "queued", scheduledAt: new Date(at).toISOString() },
+          item.scheduledAt,
+        );
+        if (!moved) throw late();
+        await options.queue.enqueue({ organizationId: ctx.orgId }, sendAgain(item.id, at));
+        return moved;
+      });
+    },
+
+    /**
+     * Takes back a message that has certainly not been sent. `keep` stores it elsewhere, in the
+     * same transaction: a message is never lost by this.
+     */
+    withdraw<T>(messageId: string, keep: (message: MailMessage) => Promise<T>): Promise<T> {
+      return own(messageId, async (item, message) => {
+        if (item.lastError === DELIVERY_UNKNOWN) throw late();
+        const moved = await repo.moveOutboxItem(
+          ctx.orgId,
+          item.id,
+          ["queued", "failed", "cancelled"],
+          { status: "cancelled", lastError: "withdrawn" },
+          item.scheduledAt,
+        );
+        if (!moved) throw late();
+        const kept = await keep(message);
+        for (const link of await repo.links(ctx.orgId, [messageId]))
+          await repo.removeLink(ctx.orgId, messageId, link.module, link.recordId);
+        return kept;
+      });
     },
 
     /** Notify Email (CSV-09): one system mail through the importing user's own mailbox. */
@@ -401,6 +514,8 @@ export function createMailSendHandler(options: OutboxOptions) {
         receivedAt: null,
         folder: "sent",
       });
+      // Q8: a sent copy is private, unless its writer had shared the message while it waited.
+      if (draft.sharedByOwner) await repo.setShared(c.organizationId, copy.id, true);
       for (const a of await repo.attachments(c.organizationId, [draft.id]))
         await repo.putAttachment({ ...a, id: `${a.id}-sent`, messageId: copy.id });
       for (const link of await repo.links(c.organizationId, [draft.id])) {
@@ -443,6 +558,15 @@ export function createMailSendHandler(options: OutboxOptions) {
         await move(c, item.id, ["queued"], "cancelled", MAILBOX_DISCONNECTED);
         return;
       }
+      const due = item.scheduledAt === null ? 0 : Date.parse(item.scheduledAt);
+      if (due > now().getTime()) {
+        // It was given another time, or the clock of this process is behind.
+        await options.queue.enqueue(
+          { organizationId: c.organizationId },
+          sendAgain(item.id, due, afterJob(item.id, c.job)),
+        );
+        return;
+      }
       const recipients = [...draft.to, ...draft.cc, ...draft.bcc];
       try {
         options.recipientGuard?.(recipients);
@@ -462,49 +586,61 @@ export function createMailSendHandler(options: OutboxOptions) {
         ({ id, name, size, contentType, blobRef }) =>
           blobRef === null ? [] : [{ id, name, size, contentType, blobRef }],
       );
+      const request: MailSendRequest = {
+        organizationId: c.organizationId,
+        mailboxId: box.id,
+        idempotencyKey: item.id,
+        message: {
+          subject: draft.subject,
+          from: draft.from,
+          to: draft.to,
+          cc: draft.cc,
+          bcc: draft.bcc,
+          summary: draft.summary,
+          bodyRef: draft.bodyRef,
+        },
+        attachments,
+      };
+      const prepared = await options.sender.prepare?.(request, c.signal).catch(
+        (cause: unknown): MailRejected => ({
+          status: "rejected",
+          reason: "not_sent",
+          retryable: true,
+          cause,
+        }),
+      );
+      if (prepared?.status === "rejected") {
+        // Still waiting: a job that is out of attempts says so in `onFailed`.
+        if (!prepared.retryable) await move(c, item.id, ["queued"], "failed", codeOf(prepared));
+        throw failureOf(prepared);
+      }
       await c.checkpoint();
       // Persist `sending` BEFORE the effect so a crash leaves evidence of a possible send. Of two
-      // workers with the same item only one gets it.
-      const sending = await repo.moveOutboxItem(c.organizationId, item.id, ["queued"], {
-        status: "sending",
-        attempts: item.attempts + 1,
-        lastError: null,
-      });
+      // workers with the same item only one gets it, and none once it was given another time.
+      const sending = await repo.moveOutboxItem(
+        c.organizationId,
+        item.id,
+        ["queued"],
+        { status: "sending", attempts: item.attempts + 1, lastError: null },
+        item.scheduledAt,
+      );
       if (!sending) return;
       let result: Awaited<ReturnType<MailSender["send"]>>;
       try {
-        result = await options.sender.send(
-          {
-            organizationId: c.organizationId,
-            mailboxId: box.id,
-            idempotencyKey: item.id,
-            message: {
-              subject: draft.subject,
-              from: draft.from,
-              to: draft.to,
-              cc: draft.cc,
-              bcc: draft.bcc,
-              summary: draft.summary,
-              bodyRef: draft.bodyRef,
-            },
-            attachments,
-          },
-          c.signal,
-        );
+        result = await (prepared ? prepared.send() : options.sender.send(request, c.signal));
       } catch {
         result = { status: "unknown" };
       }
       if (result.status === "rejected") {
-        const reason = safeCode.test(result.reason) ? result.reason : "rejected";
-        const again = result.retryable && c.job.attempts < c.job.maxAttempts;
+        const reason = codeOf(result);
+        // A database failure uses up no attempt, so its job always comes back.
+        const again =
+          result.retryable &&
+          (isDatabaseFailure(result.cause) || c.job.attempts < c.job.maxAttempts);
         // An item that was held meanwhile has no job left that would try again.
         (await move(c, item.id, ["sending"], again ? "queued" : "failed", reason)) ??
           (await move(c, item.id, ["unknown"], "failed", reason));
-        throw new JobExecutionError(
-          result.retryable
-            ? { code: "transient", retryable: true }
-            : { code: "permanent", retryable: false },
-        );
+        throw failureOf(result);
       }
       if (result.status !== "accepted" || !result.providerMessageId) {
         await hold(c, item.id);
@@ -512,7 +648,6 @@ export function createMailSendHandler(options: OutboxOptions) {
       }
       const sent = await settleSent(c, item, draft, result.providerMessageId);
       if (!sent) return;
-      // Q8: the Sent copy stays private (upsertMessage forces sharedByOwner=false).
       await createMailService(
         {
           orgId: c.organizationId,
@@ -539,13 +674,7 @@ export function createMailSendHandler(options: OutboxOptions) {
       if (item?.status !== "queued") return;
       await options.queue.enqueue(
         { organizationId: job.organizationId },
-        {
-          kind: MAIL_SEND_JOB_KIND,
-          payloadVersion: MAIL_SEND_JOB_VERSION,
-          payload: { outboxId: id },
-          // One new job for each that died, however often this is repeated.
-          idempotencyKey: createHash("sha256").update(`${id}:${job.id}`).digest("hex"),
-        },
+        sendAgain(id, undefined, afterJob(id, job)),
       );
     },
   };

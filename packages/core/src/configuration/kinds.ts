@@ -208,6 +208,26 @@ export const TABLE_KINDS: readonly TableKind[] = [
   },
   {
     ...byId,
+    ...right("templates", "manageTemplates"),
+    kind: "inventory_template_folder",
+    table: "inventory_template_folders",
+  },
+  {
+    ...byId,
+    ...right("templates", "manageTemplates"),
+    kind: "inventory_template",
+    table: "inventory_templates",
+    children: [
+      { table: "inventory_template_shares", parent: "template_id", primaryKey: ["id"] },
+      {
+        table: "inventory_template_defaults",
+        parent: "template_id",
+        primaryKey: ["module", "layout_id"],
+      },
+    ],
+  },
+  {
+    ...byId,
     ...right("workflow-rules", "manageAutomation"),
     kind: "workflow_rule",
     table: "workflow_rules",
@@ -400,6 +420,7 @@ export const ITEM_PAGES: readonly ItemPage[] = [
 /** Copied so that the sandbox works like production; changes there stay there. */
 export const ENVIRONMENT_TABLES: readonly string[] = [
   "canvas_ready",
+  "inventory_template_ready",
   "translation_settings",
   "translation_languages",
   "client_code_settings",
@@ -453,6 +474,7 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "email_template_files",
   "forecast_settings",
   "function_schedules",
+  "inventory_template_files",
   "journeys",
   "journey_versions",
   "motivator_channels",

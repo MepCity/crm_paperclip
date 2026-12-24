@@ -117,6 +117,7 @@
     "useFieldFiles": "Other files in fields",
     "useDocuments": "Documents",
     "useEmailTemplates": "E-mail templates",
+    "useInventoryTemplates": "Inventory templates",
     "useUnused": "Unused files, deleted within a day"
   },
   "samples": {
@@ -374,6 +375,8 @@
       "automation_action": "Action",
       "template_folder": "Template folder",
       "email_template": "E-mail template",
+      "inventory_template_folder": "Document template folder",
+      "inventory_template": "Document template",
       "workflow_rule": "Workflow rule",
       "assignment_rule": "Assignment rule",
       "connected_workflow": "Connected workflow",

@@ -97,7 +97,7 @@ Literal secrets that somebody wrote into the code of a function cannot be recogn
 
 | | |
 | --- | --- |
-| Deployed | modules, fields, global sets, layouts, rules of fields, pipelines, list views, profiles, roles, groups, sharing, approval and review processes, workflow and assignment rules, actions, connected workflows, circuits, blueprints, functions, client scripts, static resources, widgets, buttons, links, web tabs, templates without files, reports, dashboards, home pages, teamspaces, kiosks, wizards, canvas, components, queries, variables, locking, thresholds, taxes, booking, price and product rules |
+| Deployed | modules, fields, global sets, layouts, rules of fields, pipelines, list views, profiles, roles, groups, sharing, approval and review processes, workflow and assignment rules, actions, connected workflows, circuits, blueprints, functions, client scripts, static resources, widgets, buttons, links, web tabs, templates of e-mails and documents without files, reports, dashboards, home pages, teamspaces, kiosks, wizards, canvas, components, queries, variables, locking, thresholds, taxes, booking, price and product rules |
 | Copied, not deployed | currencies, time zone, fiscal year, hours, company details, scoring rules, segmentations, territories, board settings, translations |
 | Not copied | connections, schedules of functions and reports, web forms, portals, cadences, journeys, signals, forecasts, motivator with its channels, mailboxes, compliance, security policies, trusted domains, sender addresses, personal settings, documents and files |
 
@@ -108,6 +108,10 @@ Global sets (values shared by the pick lists of several modules) are items too. 
 before the fields that name it and deleted after them. Every module with a field on a changed set is
 checked against its records again, so a value that records still hold keeps a deployment from
 starting. A sandbox always gets the sets, whichever pages it was made with.
+
+The ready document templates are made in production before the first copy, so that both sides know them
+by the same id. Images and the logo of documents are files and are not copied. A template that has
+images in production cannot be deployed: a save in the sandbox has already taken them out.
 
 ## Rights
 

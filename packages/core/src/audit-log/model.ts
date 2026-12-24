@@ -33,6 +33,7 @@ export const AUDIT_AREAS = [
   "global_sets",
   "tags",
   "email_templates",
+  "inventory_templates",
   "webforms",
   "auto_response_rules",
   "portals",

@@ -132,7 +132,11 @@ const without = (row: JsonObject, column: string): JsonObject => {
 
 function tableItems({ tables }: RawConfiguration): Item[] {
   const items: Item[] = [];
-  const files = new Set((tables.get("email_template_files") ?? []).map((row) => row.template_id));
+  const files = new Set(
+    ["email_template_files", "inventory_template_files"].flatMap((table) =>
+      (tables.get(table) ?? []).map((row) => row.template_id),
+    ),
+  );
   for (const kind of TABLE_KINDS) {
     const children = (kind.children ?? []).map((child) => {
       const rows = new Map<string, JsonObject[]>();
@@ -172,7 +176,7 @@ function tableItems({ tables }: RawConfiguration): Item[] {
             : {}),
         },
         ...(row.visibility === "private" || row.access === "private" ? { personal: true } : {}),
-        ...(kind.kind === "email_template" && files.has(key) ? { refused: "files" as const } : {}),
+        ...(files.has(key) ? { refused: "files" as const } : {}),
       });
     }
   }

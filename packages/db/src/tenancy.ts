@@ -123,6 +123,17 @@ export const mailContentTableContracts: readonly TableContract[] = [
   { name: "mail_draft_attachments", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
 
+/** Templates of printed documents (ADR 0048). */
+export const inventoryTemplateTableContracts: readonly TableContract[] = [
+  "inventory_template_folders",
+  "inventory_templates",
+  "inventory_template_shares",
+  "inventory_template_favorites",
+  "inventory_template_files",
+  "inventory_template_defaults",
+  "inventory_template_ready",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Connected mailboxes, their messages and what waits to be sent (ADR 0009 Addendum B). */
 export const mailboxTableContracts: readonly TableContract[] = [
   "mail_mailboxes",
@@ -453,6 +464,7 @@ export async function assertRuntimeCatalog(
     ...activityAutomationTableContracts,
     ...documentTableContracts,
     ...mailContentTableContracts,
+    ...inventoryTemplateTableContracts,
     ...mailboxTableContracts,
     ...calendarTableContracts,
   ];

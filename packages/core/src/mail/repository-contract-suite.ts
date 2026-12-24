@@ -110,6 +110,8 @@ export function describeMailRepositoryContract(name: string, open: () => Promise
         lastError: "auth_revoked",
       });
       expect(await repository.findMailbox(orgId, "missing")).toBeUndefined();
+      const owners = await repository.owners(orgId, ["peer-box", "missing"]);
+      expect([...owners]).toMatchObject([["peer-box", { userId: peer, former: false }]]);
       const state = {
         organizationId: orgId,
         mailboxId: "box",
@@ -258,21 +260,27 @@ export function describeMailRepositoryContract(name: string, open: () => Promise
       await repository.putBody(orgId, "box", "body-one", { body: "Text", bodyHtml: "<b>Text</b>" });
       // The reference names the content: the first one stays.
       await repository.putBody(orgId, "box", "body-one", { body: "Other" });
-      await repository.setUnread(orgId, "two", true);
+      await repository.setMarks(orgId, ["two"], { unread: true });
+      await repository.setMarks(orgId, ["one", "two"], { starred: true });
       expect(await repository.contents(orgId, ["one", "two", "missing"])).toEqual(
         new Map([
-          ["one", { body: "Text", bodyHtml: "<b>Text</b>", unread: false }],
-          ["two", { body: "", unread: true }],
+          ["one", { body: "Text", bodyHtml: "<b>Text</b>", unread: false, starred: true }],
+          ["two", { body: "", unread: true, starred: true }],
         ]),
       );
-      await repository.setUnread(orgId, "two", false);
-      expect((await repository.contents(orgId, ["two"])).get("two")?.unread).toBe(false);
+      // One of them is missing, so nothing is changed.
+      await expect(
+        repository.setMarks(orgId, ["two", "missing"], { unread: false }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect((await repository.contents(orgId, ["two"])).get("two")?.unread).toBe(true);
+      await repository.setMarks(orgId, ["two"], { unread: false });
+      expect((await repository.contents(orgId, ["two"])).get("two")).toMatchObject({
+        unread: false,
+        starred: true,
+      });
       await expect(
         repository.putBody(orgId, "missing", "x", { body: "Text" }),
       ).rejects.toBeInstanceOf(NotFoundError);
-      await expect(repository.setUnread(orgId, "missing", true)).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
       const file = (id: string, messageId = "one") => ({
         organizationId: orgId,
         id,
@@ -340,8 +348,21 @@ export function describeMailRepositoryContract(name: string, open: () => Promise
 
     it("lets one of many take a waiting message, and only from the state it expects", async () => {
       const { repository, orgId, queue } = await setup();
-      const item = await queue("send", { scheduledAt: day(3) });
-      expect(await repository.findOutboxItem(orgId, "send")).toEqual(item);
+      const queued = await queue("send", { scheduledAt: day(2) });
+      expect(await repository.findOutboxItem(orgId, "send")).toEqual(queued);
+      // Given another time, it is not to be taken for the old one.
+      const plan = (scheduledAt: string, planned: string | null) =>
+        repository.moveOutboxItem(
+          orgId,
+          "send",
+          ["queued"],
+          { status: "queued", scheduledAt },
+          planned,
+        );
+      expect(await plan(day(3), null)).toBeUndefined();
+      const item = { ...queued, scheduledAt: time(3) };
+      expect(await plan(time(3), day(2))).toEqual(item);
+      expect(await plan(day(4), day(2))).toBeUndefined();
       const claim = () =>
         repository.moveOutboxItem(orgId, "send", ["queued"], { status: "sending", attempts: 1 });
       const claims = await Promise.all([claim(), claim(), claim()]);
@@ -397,13 +418,19 @@ export function describeMailRepositoryContract(name: string, open: () => Promise
       expect(waiting.map(({ item }) => item.id)).toEqual(["later"]);
       // On its record a waiting message stands where it will be sent; the sent copy replaces it.
       for (const id of ["later", "sent", "withdrawn"]) await link(`${id}-draft`, lead);
-      const { conversations } = await repository.conversations(orgId, {
-        viewerId: owner,
-        scope: lead,
-        readable: [],
-        limit: 50,
-      });
-      expect(ids(conversations)).toEqual([["later-draft"]]);
+      const onRecord = async (waiting: boolean) =>
+        ids(
+          (
+            await repository.conversations(orgId, {
+              viewerId: owner,
+              scope: { ...lead, waiting },
+              readable: [],
+              limit: 50,
+            })
+          ).conversations,
+        );
+      expect(await onRecord(true)).toEqual([["later-draft"]]);
+      expect(await onRecord(false)).toEqual([]);
     });
 
     it("gives nothing of one organization to another", async () => {

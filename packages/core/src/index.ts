@@ -51,6 +51,7 @@ export {
   type BusinessHours,
   type CompanyDetailsInput,
   changeMemberRole,
+  countWaitingMail,
   createInvitation,
   createOrganization,
   deleteHoliday,

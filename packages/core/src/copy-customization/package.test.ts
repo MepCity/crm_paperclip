@@ -32,6 +32,19 @@ describe("a configuration on its way to another organization", () => {
     expect(put[0]?.value).toEqual({ row: { id: id(10), users: [OWNER], owner: OWNER } });
   });
 
+  it("keeps one share of a template for everybody it was shared with", () => {
+    const share = (key: string, user: string, can_edit: boolean) => ({
+      ...{ id: key, template_id: id(10), user_id: user, can_edit },
+    });
+    const shares = [share(id(11), ANN, false), share(id(12), BEN, true)];
+    const template = item("inventory_template", id(10), {});
+    const value = { ...template.value, children: { inventory_template_shares: shares } };
+    const { items: sent } = packed([{ ...template, value: value as Item["value"] }]);
+    expect(sent[0]?.value.children).toEqual({
+      inventory_template_shares: [share(id(11), SOMEBODY, false)],
+    });
+  });
+
   it("leaves behind what names a record, and what names that", () => {
     const record = "123456000000000001";
     const { items: sent, leftOut } = packed(

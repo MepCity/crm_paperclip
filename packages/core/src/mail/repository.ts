@@ -9,10 +9,13 @@ import {
   type MailboxSyncState,
   type MailContent,
   type MailConversation,
+  type MailMarks,
   type MailMessage,
+  type MailOwner,
   type MailRecordRef,
   type MailRepository,
   type MailSnapshot,
+  MEMBER_REMOVED,
   mailAttachmentMetaSchema,
   mailboxAccountSchema,
   mailboxSyncStateSchema,
@@ -31,6 +34,8 @@ export interface InMemoryMailRepository extends MailRepository {
 }
 
 const EPOCH = "1970-01-01T00:00:00Z";
+const NO_MARKS: MailMarks = { unread: false, starred: false };
+const instant = (value: string | null) => (value === null ? null : Date.parse(value));
 const timeOf = (row: MailMessage) => Date.parse(row.sentAt ?? row.receivedAt ?? EPOCH);
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** Messages of one thread belong together, others stand alone; never across mailboxes. */
@@ -38,7 +43,8 @@ const conversationOf = (row: MailMessage) =>
   row.threadId === null ? `m:${row.id}` : `t:${row.threadId}`;
 const waits = (item: OutboxItem) =>
   ["queued", "sending", "failed"].includes(item.status) ||
-  (item.status === "cancelled" && item.lastError === MAILBOX_DISCONNECTED);
+  (item.status === "cancelled" &&
+    [MAILBOX_DISCONNECTED, MEMBER_REMOVED].includes(item.lastError ?? ""));
 const isIn = (item: OutboxItem, state: OutboxState) =>
   state === "unknown"
     ? item.status === "failed" && item.lastError === DELIVERY_UNKNOWN
@@ -81,7 +87,7 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
   };
   const syncStates = new Map<string, MailboxSyncState>();
   const bodies = new Map<string, MailBody>();
-  const unread = new Set<string>();
+  const marks = new Map<string, MailMarks>();
   const outboxTimes = new Map<string, string>();
   const turns = new Map<string, Promise<unknown>>();
   const key = (...parts: string[]) => JSON.stringify(parts);
@@ -132,6 +138,17 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
         .filter((box) => box.organizationId === organizationId && box.ownerUserId === ownerUserId)
         .sort((a, b) => order(a.id, b.id));
     },
+    async owners(organizationId, mailboxIds) {
+      const { mailboxes } = await this.read(organizationId);
+      return new Map(
+        mailboxes
+          .filter((box) => mailboxIds.includes(box.id))
+          .map((box): [string, MailOwner] => [
+            box.id,
+            { userId: box.ownerUserId, name: null, former: false },
+          ]),
+      );
+    },
     async findMessage(organizationId, messageId) {
       return (await this.read(organizationId)).messages.find(
         (row) => row.organizationId === organizationId && row.id === messageId,
@@ -168,6 +185,7 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
         const item = outbox.get(row.id);
         // The sent copy has taken its place, or it was taken back.
         if (row.folder === "draft" && item && !waits(item)) continue;
+        if (!("folder" in scope) && (row.folder === "draft") !== (scope.waiting ?? false)) continue;
         const group = key(row.mailboxId, conversationOf(row));
         const found = groups.get(group) ?? { mailboxId: row.mailboxId, messages: [] };
         found.messages.push(row);
@@ -218,10 +236,12 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
               ))),
       );
     },
-    async setUnread(organizationId, messageId, value) {
-      message(organizationId, messageId);
-      if (value) unread.add(key(organizationId, messageId));
-      else unread.delete(key(organizationId, messageId));
+    async setMarks(organizationId, messageIds, change) {
+      for (const id of messageIds) message(organizationId, id);
+      for (const id of messageIds) {
+        const place = key(organizationId, id);
+        marks.set(place, { ...(marks.get(place) ?? NO_MARKS), ...change });
+      }
     },
     async putBody(organizationId, mailboxId, ref, body) {
       mailbox(organizationId, mailboxId);
@@ -236,7 +256,7 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
         const body = row.bodyRef && bodies.get(key(organizationId, row.mailboxId, row.bodyRef));
         found.set(row.id, {
           ...(body ? structuredClone(body) : { body: "" }),
-          unread: unread.has(key(organizationId, row.id)),
+          ...(marks.get(key(organizationId, row.id)) ?? NO_MARKS),
         });
       }
       return found;
@@ -266,9 +286,10 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
         (row) => row.organizationId === organizationId && row.id === id,
       );
     },
-    async moveOutboxItem(organizationId, id, from, change) {
+    async moveOutboxItem(organizationId, id, from, change, planned) {
       const row = data.outbox.find((r) => r.organizationId === organizationId && r.id === id);
       if (!row || !from.some((state) => isIn(row, state))) return undefined;
+      if (planned !== undefined && instant(planned) !== instant(row.scheduledAt)) return undefined;
       Object.assign(row, parseInput(outboxItemSchema, { ...row, ...change }));
       return structuredClone(row);
     },

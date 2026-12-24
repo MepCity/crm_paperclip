@@ -17,8 +17,9 @@ import { mailRecordModuleSchema } from "@crm/core/mail/types";
 import type { ModuleApiName } from "@crm/core/records";
 import { z } from "zod";
 import { getRecordService } from "@/lib/records";
+import { getDraftStore } from "./drafts";
 import { mailProvider } from "./provider";
-import { isOwnConnected, mailReadSource } from "./service";
+import { isMailRecordName, isOwnConnected, mailReadSource, recordModules } from "./service";
 import { mailStates } from "./state";
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -37,6 +38,17 @@ const sharingRequest = z.object({ shared: z.boolean() }).strict();
 const linkRequest = z
   .object({ module: mailRecordModuleSchema, recordId: z.string().min(1).max(256) })
   .strict();
+
+const marksRequest = z
+  .strictObject({
+    ids: z.array(z.string().min(1).max(256)).min(1).max(500),
+    unread: z.boolean().optional(),
+    starred: z.boolean().optional(),
+  })
+  .refine(({ unread, starred }) => unread !== undefined || starred !== undefined);
+const scheduleRequest = z.strictObject({
+  scheduledAt: composeMailSchema.shape.scheduledAt.unwrap().unwrap(),
+});
 
 /** The record a message is written on, sent along with it. */
 const aboutRequest = z.looseObject({
@@ -80,6 +92,15 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
   // Nothing leaves a sandbox, whatever mailbox somebody has in it.
   if (ctx.sandboxOf) await assertNotSandbox(ctx.orgId);
   const source = await mailWriteSource.create(ctx);
+  const target = record &&
+    isMailRecordName(record.module) && {
+      module: recordModules[record.module],
+      recordId: record.id,
+    };
+  const about =
+    target && (await source.canReadRecord(ctx, target.module, target.recordId))
+      ? target
+      : undefined;
   // Without an account there is no mailbox to name, and the message must not look sent.
   const mailboxes = await source.repository.mailboxesOf(ctx.orgId, ctx.userId);
   const named = "mailboxId" in input;
@@ -121,8 +142,33 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
   const item = await createMailOutbox(ctx, { ...source, ...mailProvider }).compose(
     { ...compose, bodyRef },
     { body, ...(bodyHtml ? { bodyHtml } : {}) },
+    about,
   );
   return { data: { id: item.messageId, status: item.status, scheduledAt: item.scheduledAt } };
+}
+
+/** Read, unread and starred, for a whole conversation at once. */
+export async function markMail(ctx: OrgContext, input: unknown) {
+  const { ids, ...marks } = parseInput(marksRequest, input);
+  await createMailService(ctx, await mailReadSource.create(ctx)).setMarks(ids, marks);
+  return { data: { ids, ...marks } };
+}
+
+/** Another time for a message that waits to be sent. */
+export async function rescheduleMail(ctx: OrgContext, messageId: string, input: unknown) {
+  const { scheduledAt } = parseInput(scheduleRequest, input);
+  const outbox = createMailOutbox(ctx, { ...(await mailWriteSource.create(ctx)), ...mailProvider });
+  const item = await outbox.reschedule(messageId, scheduledAt);
+  return { data: { id: messageId, scheduledAt: item.scheduledAt } };
+}
+
+/** Takes a message back before it is sent; it becomes a draft again. */
+export async function withdrawMail(ctx: OrgContext, messageId: string) {
+  const outbox = createMailOutbox(ctx, { ...(await mailWriteSource.create(ctx)), ...mailProvider });
+  const draftId = await outbox.withdraw(messageId, (message) =>
+    getDraftStore(ctx).restore(message),
+  );
+  return { data: { draftId } };
 }
 
 export async function mutateMail(

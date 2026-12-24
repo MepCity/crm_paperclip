@@ -12,16 +12,19 @@ import {
   removeMember,
   revokeInvitation,
 } from "@crm/core";
+import { releaseContentBlobs } from "@crm/core/attachments";
 import { isAppError } from "@crm/core/errors";
 import { removeSecondFactor } from "@crm/core/security";
 import { revalidatePath } from "next/cache";
 import type { InvitationActionState } from "@/components/members/invitation-state";
 import type { ResetLinkState } from "@/components/members/reset-password-button";
+import { getUiTranslations } from "@/i18n/request";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
 import { requireOrgContext } from "@/lib/session";
 import { noteSettings } from "@/server/audit-log/record";
+import { blobs } from "@/server/documents/service";
 
 function readField(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -76,18 +79,26 @@ export async function removeMemberAction(
   _formData: FormData,
 ): Promise<ActionState> {
   const org = await requireOrgContext(orgSlug);
+  let cancelled = 0;
   try {
     await requireActionPermission(org, { admin: "userManagement" });
     const removed = await member(org, userId);
-    await removeMember(org, { userId });
+    const mail = await removeMember(org, { userId });
+    cancelled = mail.cancelled;
     await noteSettings(org, { area: "users", action: "deleted", ...removed });
+    // The member is gone; files that could not be deleted are no reason to say otherwise.
+    await releaseContentBlobs(org, blobs, mail.files).catch((error: unknown) =>
+      console.error("Deleting the files of a removed member's mail failed", error),
+    );
   } catch (error) {
     // Never fail silently: an unexpected refusal (a database constraint) is still reported.
     if (!isAppError(error)) console.error("Removing a member failed", error);
     return await actionErrorState(error);
   }
   revalidateMembers(orgSlug);
-  return { status: "success" };
+  if (!cancelled) return { status: "success" };
+  const t = await getUiTranslations();
+  return { status: "success", message: t("access.members.mailCancelled", { count: cancelled }) };
 }
 
 export async function createInvitationAction(

@@ -25,12 +25,19 @@ export const uuidsIn = (items: Iterable<Item>) => found(items, UUID).map((id) =>
 export const recordIdsIn = (items: Iterable<Item>) => found(items, RECORD_ID);
 
 const canonicalText = (value: Json) => JSON.stringify(value);
+/** Shares of a template have one row per person, with an id and a right of its own. */
+function withoutOwnId(value: Json): Json {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+  if (!("template_id" in value)) return value;
+  const { id: _id, can_edit: _right, ...row } = value;
+  return row;
+}
 /** Two people of a list became the same one. */
 function merged(value: Json): Json {
   if (Array.isArray(value)) {
     const seen = new Set<string>();
     return value.map(merged).filter((item) => {
-      const text = canonicalText(item);
+      const text = canonicalText(withoutOwnId(item));
       if (!text.includes(SOMEBODY)) return true;
       if (seen.has(text)) return false;
       seen.add(text);
@@ -119,9 +126,12 @@ function identity(item: Item): string | null {
 
 /** Folders of several people now belong to one, who cannot have two of the same name. */
 function withOwnNames(items: readonly Item[]): Item[] {
-  const taken = new Set<string>();
+  const all = new Map(
+    ["template_folder", "inventory_template_folder"].map((kind) => [kind, new Set<string>()]),
+  );
   return items.map((item) => {
-    if (item.kind !== "template_folder") return item;
+    const taken = all.get(item.kind);
+    if (!taken) return item;
     const row = rowOf(item);
     const wanted = String(row.name);
     let name = wanted;

@@ -86,6 +86,40 @@ describe("comparison of a sandbox with production", () => {
     expect(run([made], [], [made])[0]?.obstacles).toEqual([{ reason: "removedModule", items: [] }]);
   });
 
+  it("refuses a document template whose images only production has", () => {
+    const [before, after] = [item("inventory_template", "t", {}), { name: "New" }];
+    const change = item("inventory_template", "t", after);
+    expect(run([before], [change], [{ ...before, refused: "files" }])[0]?.obstacles).toEqual([
+      { reason: "files", items: [] },
+    ]);
+  });
+
+  it("deletes a global set although its field goes on with the values by itself", () => {
+    const set = (offers: string[][]): Item => ({
+      ...{ kind: "global_set", key: "Region", module: null, name: "Region", offers },
+      value: { entry: { id: "Region" } },
+    });
+    const old = set([["Leads", "Area", "North"]]);
+    const field = (value: Item["value"], offers?: string[][]): Item => ({
+      ...{ kind: "field", key: "Leads:area", module: "Leads", name: "Area", value },
+      ...(offers ? { offers } : {}),
+    });
+    const on = field({ field: { apiName: "Area", globalSet: "Region" }, patch: null }, [
+      ["Leads", "Area", "North"],
+    ]);
+    const off = field({
+      field: { apiName: "Area", picklist: [{ storedValue: "North" }] },
+      patch: null,
+    });
+    const asks = item("report", "Asks", { module: "Leads", field: "Area", value: "North" });
+    const changes = run([old, on, asks], [off, asks], [old, on, asks]);
+    expect(changes.map(({ kind, obstacles }) => [kind, obstacles])).toEqual([
+      ["global_set", []],
+      ["field", []],
+    ]);
+    expect(changes[0]?.needs).toEqual(["field/Leads:area"]);
+  });
+
   it("leaves out pages the sandbox was made without, and what is somebody's own", () => {
     const [a, own] = [query("a", "1"), item("report", "Mine", {}, { personal: true })];
     expect(run([], [own], [a], ["profiles"])).toEqual([]);
