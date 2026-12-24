@@ -27,6 +27,8 @@ export type ReportChoice = { category: CategoryId } | { folder: string };
 export const folderKey = (item: Pick<ReportListItem, "folder" | "systemFolder">) =>
   item.systemFolder ? `system:${item.systemFolder}` : item.folder ? `own:${item.folder}` : null;
 
+/** A report left out of the list stays with the person who marked it. */
+const listed = (item: ReportListItem) => !item.deleted && (!item.offList || item.favorite);
 /** Reports of one choice; "recently viewed" starts with the last one. */
 export function reportsOf(
   items: readonly ReportListItem[],
@@ -34,9 +36,9 @@ export function reportsOf(
   userId: string,
 ): readonly ReportListItem[] {
   if ("folder" in choice)
-    return items.filter((item) => !item.deleted && folderKey(item) === choice.folder);
+    return items.filter((item) => listed(item) && folderKey(item) === choice.folder);
   if (choice.category === "deleted") return items.filter((item) => item.deleted);
-  const present = items.filter((item) => !item.deleted);
+  const present = items.filter(listed);
   switch (choice.category) {
     case "mine":
       return present.filter((item) => item.createdBy?.id === userId);
@@ -60,10 +62,13 @@ export function ReportsCategorySelector({
   folders,
   value,
   onChange,
+  onManage,
 }: {
   folders: readonly { key: string; label: string }[];
   value: ReportChoice;
   onChange: (choice: ReportChoice) => void;
+  /** Opens the panel that shows, hides and orders the folders. */
+  onManage: () => void;
 }) {
   const t = useUiTranslations();
   const [isOpen, setIsOpen] = useState(false);
@@ -147,6 +152,17 @@ export function ReportsCategorySelector({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            setIsOpen(false);
+            onManage();
+          }}
+          className="flex w-full cursor-pointer items-center gap-2 border-t border-border px-3 py-2.5 text-left text-sm text-text outline-none hover:bg-surface-hover focus-visible:bg-surface-hover"
+        >
+          <Icons.settings className="size-4 shrink-0" aria-hidden />
+          {t("reports.manageFolders")}
+        </button>
       </Popover>
     </PopoverTrigger>
   );

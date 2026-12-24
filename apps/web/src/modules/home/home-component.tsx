@@ -288,7 +288,9 @@ export function HomeComponentBody({
             ) : (
               <ReportTable
                 result={result.table}
-                rowHref={(id) => moduleRecordPath(orgSlug, result.table.module, id)}
+                {...(result.table.fixed
+                  ? {}
+                  : { rowHref: (id) => moduleRecordPath(orgSlug, result.table.module, id) })}
               />
             )}
           </div>
