@@ -37,6 +37,11 @@ export const users = pgTable(
     timeFormat: smallint("time_format"),
     numberFormat: text("number_format"),
     countryLocale: text("country_locale"),
+    nameOrder: text("name_order"),
+    nameSort: text("name_sort"),
+    distanceUnit: text("distance_unit"),
+    mailFont: text("mail_font"),
+    mailFontSize: smallint("mail_font_size"),
     profile: jsonb("profile").$type<Record<string, string>>().notNull().default({}),
     /** What a person chose for how pages look and behave (ADR 0061). */
     displaySettings: jsonb("display_settings")

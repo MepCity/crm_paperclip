@@ -21,6 +21,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { moduleTabPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
+import { ModuleTabs } from "@/modules/settings-modules/module-tabs";
 import { deleteWebTab } from "./actions";
 
 export interface Named {
@@ -68,19 +69,7 @@ export function WebTabList({
       aria-label={t("webTabs.title")}
       className="space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <nav className="flex gap-8 border-b border-border text-md" aria-label={t("webTabs.title")}>
-        <Link href={`/crm/${orgSlug}/settings/modules`}>{t("settings.labels.modules")}</Link>
-        <span
-          aria-current="page"
-          className="border-b-2 border-primary pb-3 font-semibold text-text"
-        >
-          {t("webTabs.title")}
-        </span>
-        <Link href={`/crm/${orgSlug}/settings/global-sets`}>{t("settings.globalSets.title")}</Link>
-        <Link href={`/crm/${orgSlug}/settings/field-masking`}>
-          {t("settings.fieldMasking.title")}
-        </Link>
-      </nav>
+      <ModuleTabs orgSlug={orgSlug} current="web-tabs" />
       <div className="flex flex-wrap items-center gap-4">
         <p className="grow text-md text-text-muted">
           {t("webTabs.intro", { max: WEB_TAB_LIMITS.tabs })}

@@ -1,4 +1,4 @@
-import { type OrgContext, userNameMap } from "@crm/core";
+import { type OrgContext, storedNames, userNameMap } from "@crm/core";
 import {
   type ButtonSource,
   createCustomButtonService,
@@ -79,7 +79,7 @@ export const actionSource: ButtonSource = {
     const service = getRecordService(ctx, { channel: "external" });
     const [metadata, names, format] = await Promise.all([
       service.getModule(module),
-      userNameMap(ctx),
+      userNameMap(storedNames(ctx)),
       loadOrganizationFormat(ctx.timeZone),
     ]);
     const people = Object.fromEntries(names);

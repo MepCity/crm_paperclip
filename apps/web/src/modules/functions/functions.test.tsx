@@ -7,6 +7,7 @@ import { FormatProvider } from "@/lib/format-context";
 import { DEFAULT_FORMAT } from "@/lib/locale";
 import { render } from "@/test/render";
 import { FunctionEditor } from "./function-editor";
+import { FunctionGallery } from "./function-gallery";
 import { FunctionList } from "./function-list";
 
 const { router, actions } = vi.hoisted(() => ({
@@ -100,8 +101,8 @@ const editor = (language: "en" | "tr" = "en") =>
 it("makes a function with an API name taken from its name", async () => {
   const user = userEvent.setup();
   actions.saveFunctionDetails.mockResolvedValue({ ok: true, value: stored });
-  show(<FunctionList orgSlug="acme" functions={[]} users={users} />);
-  await user.click(screen.getByRole("button", { name: "New Function" }));
+  show(<FunctionList orgSlug="acme" functions={[]} users={users} userId="ada" />);
+  await user.click(screen.getByRole("button", { name: "Create Function" }));
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByRole("option", { name: /Python/ }).hasAttribute("disabled")).toBe(true);
   await user.type(dialog.getByLabelText("Name"), "Işık Hatırlat");
@@ -127,13 +128,71 @@ it("finds functions, and says why one cannot be deleted", async () => {
       orgSlug="acme"
       functions={[item, { ...item, id: "b", name: "İzin", apiName: "Izin" }]}
       users={users}
+      userId="ada"
     />,
   );
   await user.type(screen.getByLabelText("Search functions"), "izin");
   expect(screen.queryByRole("link", { name: "Remind" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Delete İzin" }));
+  await user.click(screen.getByRole("button", { name: "More actions for İzin" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
   expect((await screen.findByRole("alert")).textContent).toContain("In use.");
+});
+
+it("sorts, filters and views the list", async () => {
+  const user = userEvent.setup();
+  const item: FunctionSummary = { ...stored, lastRun: null, used: true };
+  show(
+    <FunctionList
+      orgSlug="acme"
+      functions={[item, { ...item, id: "b", name: "Alarm", used: false, category: "button" }]}
+      users={users}
+      userId="ada"
+    />,
+  );
+  const names = () =>
+    screen.getAllByRole("link", { name: /Remind|Alarm/ }).map(({ textContent }) => textContent);
+  expect(screen.getByText("Total Functions 2")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Sort" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "name");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Direction" }), "up");
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  expect(names()).toEqual(["Alarm", "Remind"]);
+  await user.click(screen.getByRole("button", { name: "Filter" }));
+  await user.selectOptions(screen.getByLabelText("Category"), "button");
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  expect(names()).toEqual(["Alarm"]);
+  await user.click(screen.getByRole("button", { name: "View All Functions" }));
+  await user.click(screen.getByRole("option", { name: "Associated Functions" }));
+  expect(screen.getByText("No function matches.")).toBeTruthy();
+});
+
+it("copies a ready function under a free API name", async () => {
+  const user = userEvent.setup();
+  actions.saveFunctionDetails.mockResolvedValue({ ok: true, value: stored });
+  actions.saveFunctionCode.mockResolvedValue({ ok: true, value: stored });
+  show(<FunctionGallery orgSlug="acme" taken={["days_between"]} />, "tr");
+  await user.click(screen.getByRole("button", { name: /^İki tarih.*kullan/ }));
+  expect(actions.saveFunctionDetails).toHaveBeenCalledWith(
+    "acme",
+    expect.objectContaining({ apiName: "Days_Between_2", category: "standalone" }),
+  );
+  expect(actions.saveFunctionCode).toHaveBeenCalledWith(
+    "acme",
+    "fn",
+    expect.objectContaining({ code: expect.stringContaining("Math.round") }),
+    5,
+  );
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/crm/acme/settings/functions/fn"));
+});
+
+it("reads the names again when a copy was made without its code", async () => {
+  actions.saveFunctionDetails.mockResolvedValue({ ok: true, value: stored });
+  actions.saveFunctionCode.mockRejectedValue(new Error("offline"));
+  show(<FunctionGallery orgSlug="acme" taken={[]} />, "tr");
+  await userEvent.click(screen.getByRole("button", { name: /^İki tarih.*kullan/ }));
+  await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+  expect(router.push).not.toHaveBeenCalled();
 });
 
 it("runs what the editor holds with test values, without saving it", async () => {

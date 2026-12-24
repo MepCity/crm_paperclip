@@ -4,10 +4,10 @@ import { formatDateTime, formatRelativeTime } from "@crm/core/format";
 import type { FunctionRunStatus } from "@crm/core/functions/model";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Link } from "@/components/ui/link";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
+import { PageLinks } from "@/modules/automation-rules/list-parts";
 import type { Failure, Result } from "./result";
 
 /** The list of functions or schedules, and what failed. */
@@ -18,41 +18,33 @@ export function PageTabs({
 }: {
   orgSlug: string;
   page: "functions" | "schedules";
-  current: "list" | "failures" | "analysis";
+  current: "list" | "gallery" | "analysis" | "failures" | "credits";
 }) {
   const t = useUiTranslations();
   const schedules = page === "schedules";
+  const base = `/crm/${orgSlug}/settings/${page}`;
   return (
-    <nav
-      aria-label={t(schedules ? "functions.schedule.tabs" : "functions.tabs")}
-      className="flex gap-6 border-b border-border text-md"
-    >
-      {(schedules
+    <PageLinks
+      label={t(schedules ? "functions.schedule.tabs" : "functions.tabs")}
+      current={current}
+      look={schedules ? "pills" : "tabs"}
+      pages={(schedules
         ? (["list", "failures"] as const)
-        : (["list", "analysis", "failures"] as const)
-      ).map((tab) => (
-        <Link
-          key={tab}
-          href={`/crm/${orgSlug}/settings/${page}${tab === "list" ? "" : `/${tab}`}`}
-          aria-current={tab === current ? "page" : undefined}
-          className={
-            tab === current
-              ? "border-b-2 border-primary pb-2 font-semibold text-text"
-              : "pb-2 text-text-muted"
-          }
-        >
-          {t(
-            tab !== "list"
-              ? tab === "failures"
-                ? "functions.failures"
-                : "functions.analysis.title"
+        : (["list", "gallery", "analysis", "failures", "credits"] as const)
+      ).map((tab) => ({
+        id: tab,
+        href: tab === "list" ? base : `${base}/${tab}`,
+        label: t(
+          tab === "failures"
+            ? "functions.failures"
+            : tab !== "list"
+              ? `functions.${tab}.title`
               : schedules
                 ? "functions.schedule.title"
                 : "functions.title",
-          )}
-        </Link>
-      ))}
-    </nav>
+        ),
+      }))}
+    />
   );
 }
 

@@ -10,7 +10,8 @@ import { render } from "@/test/render";
 import { ActionLibraryPage } from "./action-library";
 import type { ActionTab } from "./tabs";
 
-const { router, actions } = vi.hoisted(() => ({
+const { router, actions, rules } = vi.hoisted(() => ({
+  rules: { setWebhookDelivery: vi.fn() },
   router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
   actions: {
     loadActionChoices: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({ orgSlug: "acme" }),
 }));
 vi.mock("./actions", () => actions);
+vi.mock("@/modules/automation-rules/actions", () => rules);
 
 const mark: ListedAction = {
   id: "0192f0aa-1111-7222-8333-444455556666",
@@ -47,7 +49,7 @@ const inline: InlineAction = {
   place: { branch: 0, scheduled: null, index: 1 },
   action: { kind: "add_tags", tags: ["Hot"] },
 };
-const show = (tab: ActionTab, language: "en" | "tr" = "en") =>
+const show = (tab: ActionTab, language: "en" | "tr" = "en", webhooks?: { enabled: boolean }) =>
   render(
     <LanguageProvider language={language}>
       <FormatProvider format={DEFAULT_FORMAT}>
@@ -57,6 +59,7 @@ const show = (tab: ActionTab, language: "en" | "tr" = "en") =>
           actions={[mark, free]}
           inline={[inline]}
           failures={[]}
+          {...(webhooks ? { webhooks } : {})}
           names={{
             users: [],
             templates: [],
@@ -93,15 +96,21 @@ it("lists where an action is used and keeps a used one from being deleted", asyn
   const user = userEvent.setup();
   show("field-updates");
   const row = within(screen.getByRole("row", { name: /Mark city/ }));
-  expect(row.getByText("City → Bursa")).toBeTruthy();
-  expect(row.getByRole("link", { name: "Welcome" }).getAttribute("href")).toBe(
+  expect(row.getByText("Bursa")).toBeTruthy();
+  await user.click(row.getByRole("button", { name: "Edit Mark city" }));
+  expect(screen.getByRole("link", { name: "Welcome" }).getAttribute("href")).toBe(
     "/crm/acme/settings/workflow-rules/r1",
   );
-  expect(row.getByRole("button", { name: "Delete Mark city" })).toHaveProperty("disabled", true);
-  await user.click(row.getByRole("button", { name: /Copy Mark city into its rules/ }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(row.getByRole("button", { name: "More actions for Mark city" }));
+  expect(screen.getByRole("menuitem", { name: "Delete" }).getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+  await user.click(screen.getByRole("menuitem", { name: "Copy into rules and delete" }));
   await user.click(screen.getByRole("button", { name: "Copy into rules and delete" }));
   expect(actions.releaseAction).toHaveBeenCalledWith("acme", mark.id);
-  await user.click(screen.getByRole("button", { name: "Delete Unused" }));
+  await user.click(screen.getByRole("button", { name: "More actions for Unused" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
   expect(actions.deleteAction).toHaveBeenCalledWith("acme", "free");
 });
@@ -109,7 +118,7 @@ it("lists where an action is used and keeps a used one from being deleted", asyn
 it("makes a webhook with fixed values and shows what the server refused", async () => {
   const user = userEvent.setup();
   show("webhooks");
-  await user.click(screen.getByRole("button", { name: "New Webhook" }));
+  await user.click(screen.getByRole("button", { name: "Configure Webhook" }));
   const dialog = within(screen.getByRole("dialog"));
   await user.type(dialog.getByLabelText("Name"), "Tell");
   await user.selectOptions(dialog.getByLabelText("Module"), "Leads");
@@ -157,4 +166,36 @@ it("takes an action out of a rule, in Turkish", async () => {
     { rule: "r1", revision: 7, place: inline.place },
     { name: "Sıcak", description: "" },
   );
+});
+
+it("keeps the delivery switch with the webhooks, for administrators only", async () => {
+  const user = userEvent.setup();
+  rules.setWebhookDelivery.mockResolvedValue({ ok: true });
+  show("webhooks");
+  expect(screen.queryByRole("switch", { name: "Send webhooks" })).toBeNull();
+  cleanup();
+  show("webhooks", "en", { enabled: false });
+  await user.click(screen.getByRole("switch", { name: "Send webhooks" }));
+  expect(rules.setWebhookDelivery).toHaveBeenCalledWith("acme", true);
+  await user.click(screen.getByRole("button", { name: "Failures" }));
+  expect(screen.getByText("No action has failed.")).toBeTruthy();
+});
+
+it("shows only the four kinds of the reference CRM as tabs", () => {
+  show("alerts", "tr");
+  expect(
+    within(screen.getByRole("navigation", { name: "İşlemler" }))
+      .getAllByRole("link")
+      .map(({ textContent }) => textContent),
+  ).toEqual(["E-posta Bildirimleri", "Görevler", "Alan Güncelleştirmeleri", "Web kancaları"]);
+});
+
+it("searches in the tasks only, and on the pages that are opened by address", () => {
+  const searches = (tab: ActionTab) => {
+    cleanup();
+    show(tab);
+    return screen.queryAllByRole("searchbox").length;
+  };
+  expect((["alerts", "field-updates", "webhooks"] as const).map(searches)).toEqual([0, 0, 0]);
+  expect((["tasks", "functions"] as const).map(searches)).toEqual([1, 1]);
 });

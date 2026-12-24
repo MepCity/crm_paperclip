@@ -7,6 +7,7 @@ import {
   type ConnectionKind,
 } from "@crm/core/connections/model";
 import { formatDateTime } from "@crm/core/format";
+import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import { apiNameOf } from "@/modules/functions/details-dialog";
 import type { Result } from "@/modules/functions/result";
@@ -48,6 +50,36 @@ type Open =
   | { kind: "delete"; connection: Connection }
   | null;
 
+/** Places of the reference; one without connections of ours is not available. */
+function SideGroup({
+  label,
+  items,
+}: {
+  label: string;
+  items: readonly { id: string; label: string; current?: boolean }[];
+}) {
+  const t = useUiTranslations();
+  return (
+    <section aria-label={label} className="space-y-1">
+      <h3 className="text-xs font-semibold text-text-muted uppercase">{label}</h3>
+      <ul className="text-md">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            aria-current={item.current ? "page" : undefined}
+            title={item.current ? undefined : t("common.laterModuleReason")}
+            className={`rounded-md px-3 py-1.5 ${
+              item.current ? "bg-surface-hover font-semibold text-text" : "text-text-muted"
+            }`}
+          >
+            {item.label}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function ConnectionsScreen({
   orgSlug,
   connections,
@@ -63,125 +95,157 @@ export function ConnectionsScreen({
   const t = useUiTranslations();
   const router = useRouter();
   const format = useFormat();
+  const [query, setQuery] = useState("");
+  const wanted = searchKey(query.trim());
+  const shown = connections.filter(
+    (item) =>
+      !wanted ||
+      [item.name, item.apiName, item.description].some((text) => searchKey(text).includes(wanted)),
+  );
   const [open, setOpen] = useState<Open>(null);
   const [result, setResult] = useState<Result<null> | null>(null);
   return (
     <section aria-label={t("developer.connections.title")} className={panelClass}>
-      <h2 className="text-xl font-semibold text-text">{t("developer.connections.title")}</h2>
-      <p className="max-w-3xl text-md text-text-muted">{t("developer.connections.intro")}</p>
+      <PageHead title={t("developer.connections.title")} intro={t("developer.connections.intro")} />
       {!ready && (
         <p role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">
           {t("developer.connections.notReady")}
         </p>
       )}
       <Refusal result={result} />
-      <div className="flex justify-end">
-        <Button onPress={() => setOpen({ kind: "edit" })}>
-          {t("developer.connections.create")}
-        </Button>
-      </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("developer.common.name")}</TableHead>
-            <TableHead>{t("developer.connections.linkName")}</TableHead>
-            <TableHead>{t("developer.connections.signIn")}</TableHead>
-            <TableHead>{t("developer.connections.hosts")}</TableHead>
-            <TableHead>{t("developer.connections.lastUse")}</TableHead>
-            <TableHead>{t("developer.common.modified")}</TableHead>
-            <TableHead>
-              <span className="sr-only">{t("developer.common.actions")}</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody columnCount={7} emptyMessage={t("developer.connections.empty")}>
-          {connections.map((item) => (
-            <TableRow key={item.id}>
-              <TableCell>
-                {item.name} {!item.active && <Badge>{t("developer.connections.inactive")}</Badge>}
-                {item.description && (
-                  <span className="block max-w-md truncate text-sm text-text-muted">
-                    {item.description}
-                  </span>
-                )}
-              </TableCell>
-              <TableCell>
-                <span className="font-mono">{item.apiName}</span>
-              </TableCell>
-              <TableCell>{t(`developer.connections.kinds.${item.kind}`)}</TableCell>
-              <TableCell>
-                {item.hosts.map((host) => (
-                  <span key={host} className="block font-mono text-sm">
-                    {host}
-                  </span>
-                ))}
-              </TableCell>
-              <TableCell>
-                {item.lastUsedAt ? (
-                  <>
-                    <Moment at={item.lastUsedAt} />
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="w-52 space-y-4">
+          <SideGroup
+            label={t("developer.connections.title")}
+            items={[
+              {
+                id: "mine",
+                label: t("developer.connections.places.mine", { count: connections.length }),
+                current: true,
+              },
+              { id: "shared", label: t("developer.connections.places.shared") },
+              { id: "system", label: t("developer.connections.places.system") },
+            ]}
+          />
+          <SideGroup
+            label={t("developer.connections.services")}
+            items={[
+              { id: "default", label: t("developer.connections.places.default") },
+              { id: "custom", label: t("developer.connections.places.custom") },
+            ]}
+          />
+        </div>
+        <div className="min-w-0 flex-1 basis-96 space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="search"
+              aria-label={t("developer.common.search")}
+              placeholder={t("developer.common.search")}
+              className={`${controlClass} max-w-xs`}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <div className="grow" />
+            <Button onPress={() => setOpen({ kind: "edit" })}>
+              {t("developer.connections.create")}
+            </Button>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("developer.common.name")}</TableHead>
+                <TableHead>{t("developer.connections.linkName")}</TableHead>
+                <TableHead>{t("developer.connections.signIn")}</TableHead>
+                <TableHead>{t("developer.connections.hosts")}</TableHead>
+                <TableHead>{t("developer.connections.lastUse")}</TableHead>
+                <TableHead>{t("developer.common.modified")}</TableHead>
+                <TableHead>
+                  <span className="sr-only">{t("developer.common.actions")}</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody
+              columnCount={7}
+              emptyMessage={t(
+                connections.length
+                  ? "developer.connections.noMatch"
+                  : "developer.connections.empty",
+              )}
+            >
+              {shown.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    {item.name}{" "}
+                    {!item.active && <Badge>{t("developer.connections.inactive")}</Badge>}
+                    {item.description && (
+                      <span className="block max-w-md truncate text-sm text-text-muted">
+                        {item.description}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-mono">{item.apiName}</span>
+                  </TableCell>
+                  <TableCell>{t(`developer.connections.kinds.${item.kind}`)}</TableCell>
+                  <TableCell>
+                    {item.hosts.map((host) => (
+                      <span key={host} className="block font-mono text-sm">
+                        {host}
+                      </span>
+                    ))}
+                  </TableCell>
+                  <TableCell>
+                    {item.lastUsedAt ? (
+                      <>
+                        <Moment at={item.lastUsedAt} />
+                        <span className="block text-sm text-text-muted">
+                          {item.lastStatus === null
+                            ? t("developer.connections.noAnswer")
+                            : t("developer.connections.status", {
+                                status: String(item.lastStatus),
+                              })}
+                        </span>
+                      </>
+                    ) : (
+                      t("developer.connections.never")
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {users.find(({ id }) => id === item.updatedBy)?.name ??
+                      t("developer.common.unknown")}
                     <span className="block text-sm text-text-muted">
-                      {item.lastStatus === null
-                        ? t("developer.connections.noAnswer")
-                        : t("developer.connections.status", { status: String(item.lastStatus) })}
+                      {formatDateTime(item.updatedAt, format)}
                     </span>
-                  </>
-                ) : (
-                  t("developer.connections.never")
-                )}
-              </TableCell>
-              <TableCell>
-                {users.find(({ id }) => id === item.updatedBy)?.name ??
-                  t("developer.common.unknown")}
-                <span className="block text-sm text-text-muted">
-                  {formatDateTime(item.updatedAt, format)}
-                </span>
-              </TableCell>
-              <TableCell>
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    isDisabled={!item.active}
-                    aria-label={t("developer.connections.testOf", { name: item.name })}
-                    onPress={() => setOpen({ kind: "test", connection: item })}
-                  >
-                    {t("developer.connections.test")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("developer.common.editOf", { name: item.name })}
-                    onPress={() => setOpen({ kind: "edit", connection: item })}
-                  >
-                    {t("developer.common.edit")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("developer.common.deleteOf", { name: item.name })}
-                    onPress={() => setOpen({ kind: "delete", connection: item })}
-                  >
-                    {t("developer.common.delete")}
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <section aria-label={t("developer.connections.rules")} className="space-y-2 pt-4 text-sm">
-        <h3 className="text-lg font-semibold text-text">{t("developer.connections.rules")}</h3>
-        <p className="max-w-3xl text-text-muted">
-          {t("developer.connections.rulesText", {
-            seconds: CONNECTION_LIMITS.milliseconds / 1000,
-            size: CONNECTION_LIMITS.answerBytes / 1024,
-            requests: CONNECTION_LIMITS.requestsPerRun,
-            redirects: CONNECTION_LIMITS.redirects,
-          })}
-        </p>
-        <p className="font-mono text-text">{EXAMPLE}</p>
-      </section>
+                  </TableCell>
+                  <TableCell>
+                    <RowMenu
+                      name={item.name}
+                      actions={[
+                        {
+                          id: "test",
+                          label: t("developer.connections.test"),
+                          isDisabled: !item.active,
+                          onAction: () => setOpen({ kind: "test", connection: item }),
+                        },
+                        {
+                          id: "edit",
+                          label: t("developer.common.edit"),
+                          onAction: () => setOpen({ kind: "edit", connection: item }),
+                        },
+                        {
+                          id: "delete",
+                          label: t("developer.common.delete"),
+                          onAction: () => setOpen({ kind: "delete", connection: item }),
+                        },
+                      ]}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
       {open?.kind === "edit" && (
         <ConnectionDialog
           orgSlug={orgSlug}
@@ -428,6 +492,18 @@ function ConnectionDialog({
           />
           {t("developer.connections.active")}
         </label>
+        <section aria-label={t("developer.connections.rules")} className="space-y-2 text-sm">
+          <h3 className="text-md font-semibold text-text">{t("developer.connections.rules")}</h3>
+          <p className="max-w-3xl text-text-muted">
+            {t("developer.connections.rulesText", {
+              seconds: CONNECTION_LIMITS.milliseconds / 1000,
+              size: CONNECTION_LIMITS.answerBytes / 1024,
+              requests: CONNECTION_LIMITS.requestsPerRun,
+              redirects: CONNECTION_LIMITS.redirects,
+            })}
+          </p>
+          <p className="font-mono text-text">{EXAMPLE}</p>
+        </section>
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onPress={onClose}>
             {t("developer.common.cancel")}

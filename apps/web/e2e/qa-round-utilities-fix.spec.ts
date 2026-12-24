@@ -81,7 +81,7 @@ test("captures corrected Turkish utility, support and customization screens", as
     ["company-details", "Şirket Detayları", "company"],
     ["currencies", "Para Birimleri", "currencies"],
     ["personal-settings", "Kişisel Ayarlar", "personal"],
-    ["import-history", "İçe Aktarma Geçmişi", "import-history"],
+    ["import-history?tab=history", "İçe Aktarma Geçmişi", "import-history"],
   ] as const) {
     await page.goto(`${root}/settings/${path}`);
     await expect(
@@ -115,7 +115,7 @@ test("captures corrected Turkish utility, support and customization screens", as
   ).toBeVisible();
   await expect(page.locator("header").first()).not.toContainText("Loading");
   await expect(
-    page.getByRole("columnheader", { name: "Silinme Tarihi", exact: true }),
+    page.getByRole("columnheader", { name: "Silinmiş Saat", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Geridönüşüm Kutusunu Boşalt", exact: true }),

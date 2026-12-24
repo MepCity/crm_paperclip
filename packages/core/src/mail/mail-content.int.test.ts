@@ -17,9 +17,19 @@ const template = {
   subject: "Merhaba",
   bodyHtml: "<p>Selam</p>",
 };
+/** Without the template every organization starts with. */
+const ownOf = async (store: EmailTemplateStore) =>
+  (await store.list()).filter(({ name }) => name !== "Big Deal Alert");
 const missing = "00000000-0000-7000-8000-000000000000";
 
 describe("email templates", () => {
+  it("gives a new organization one ready template for deals", async () => {
+    const { ctx } = await createTestOrganization();
+    expect(await new EmailTemplateStore(ctx).list()).toMatchObject([
+      { name: "Big Deal Alert", module: "Deals", status: "active", visibility: "public" },
+    ]);
+  });
+
   it("stores, edits, clones and deletes a template", async () => {
     const { ctx } = await createTestOrganization();
     const store = new EmailTemplateStore(ctx);
@@ -45,7 +55,7 @@ describe("email templates", () => {
     const copy = await later.clone(created.id, "Kopya");
     expect(copy).toMatchObject({ name: "Kopya", subject: "Yeni konu", visibility: "private" });
     await later.delete(created.id);
-    expect((await later.list()).map((row) => row.id)).toEqual([copy.id]);
+    expect((await ownOf(later)).map((row) => row.id)).toEqual([copy.id]);
     await expect(later.get(created.id)).rejects.toThrow(NotFoundError);
     await expect(store.create({ ...template, name: "  " })).rejects.toThrow(ValidationError);
     await expect(store.create({ ...template, module: "Secrets" })).rejects.toThrow(ValidationError);
@@ -89,7 +99,7 @@ describe("email templates", () => {
     const member = await addTestMember(ctx, "member");
     const store = new EmailTemplateStore(ctx);
     const { id } = await store.create(template);
-    const sees = async (who: OrgContext) => (await new EmailTemplateStore(who).list()).length === 1;
+    const sees = async (who: OrgContext) => (await ownOf(new EmailTemplateStore(who))).length === 1;
 
     expect(await sees(member.ctx)).toBe(false);
     const hidden = await new EmailTemplateStore(member.ctx).get(id).catch((e: unknown) => e);
@@ -296,7 +306,7 @@ describe("template files", () => {
     await expect(store.create({ ...template, attachmentIds: two })).rejects.toThrow(
       ValidationError,
     );
-    expect(await store.list()).toEqual([]);
+    expect(await ownOf(store)).toEqual([]);
   });
 
   it("opens a file only for people who see its template", async () => {

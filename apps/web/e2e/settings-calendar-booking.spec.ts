@@ -71,7 +71,7 @@ test("business hours and holidays reach the calendar of a restricted member", as
     await user.goto(settings);
     const home = user.locator("#main-content");
     await expect(home.getByRole("link", { name: "Personal Settings" })).toBeVisible();
-    await expect(home.getByRole("link", { name: "Company Details" })).toHaveCount(0);
+    await expect(home.getByRole("link", { name: "Company Settings" })).toHaveCount(0);
     await expect(
       home.getByTitle("Your profile does not allow opening this page.").first(),
     ).toBeVisible();

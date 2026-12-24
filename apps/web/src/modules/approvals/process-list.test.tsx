@@ -30,8 +30,8 @@ describe("process list", () => {
   it("offers a first process when there is none", async () => {
     serve([]);
     render(<ApprovalProcessListScreen orgSlug="test-org" />);
-    await screen.findByText("You have no approval processes");
-    expect(screen.getByRole("link", { name: "+ New Approval Process" }).getAttribute("href")).toBe(
+    await screen.findByText("No approval process has been set up yet.");
+    expect(screen.getByRole("link", { name: "Create Approval Process" }).getAttribute("href")).toBe(
       "/crm/test-org/settings/approval-processes/new",
     );
   });
@@ -47,6 +47,18 @@ describe("process list", () => {
       "textContent",
       expect.stringMatching(/Onay/),
     );
+  });
+
+  it("finds an approval process by its name", async () => {
+    const user = userEvent.setup();
+    serve([testProcess(), testProcess({ id: "b", name: "İndirim onayı" })]);
+    render(<ApprovalProcessListScreen orgSlug="test-org" />);
+    await screen.findByRole("link", { name: "Big deals" });
+    await user.type(screen.getByRole("searchbox", { name: "Search" }), "indirim");
+    expect(screen.queryByRole("link", { name: "Big deals" })).toBeNull();
+    expect(screen.getByRole("link", { name: "İndirim onayı" })).toBeTruthy();
+    await user.type(screen.getByRole("searchbox", { name: "Search" }), " yok");
+    expect(screen.queryAllByRole("link", { name: "İndirim onayı" })).toHaveLength(0);
   });
 
   it("saves the new order and shows the order the server stored", async () => {
@@ -85,7 +97,8 @@ describe("process list", () => {
     await screen.findByText("Inactive");
     expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ active: false });
 
-    await user.click(screen.getByRole("button", { name: "Delete: Big deals" }));
+    await user.click(screen.getByRole("button", { name: "More actions for Big deals" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     expect((await screen.findByRole("alert")).textContent).toBe("2 requests are open.");
     expect(screen.getByRole("link", { name: "Big deals" })).toBeTruthy();
@@ -100,9 +113,12 @@ describe("process list", () => {
       "DELETE /crm/v2.1/settings/review_processes/process-1": () => null,
     });
     render(<ReviewProcessListScreen orgSlug="test-org" />);
-    await user.click(await screen.findByRole("button", { name: "Delete: Big deals" }));
+    await user.click(await screen.findByRole("button", { name: "More actions for Big deals" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     await screen.findByRole("heading", { name: "Review Information Manually" });
+    // Without a process there is nothing to analyse yet.
+    expect(screen.queryByRole("link", { name: "Analysis" })).toBeNull();
     expect(calls.at(-1)?.method).toBe("DELETE");
   });
 });

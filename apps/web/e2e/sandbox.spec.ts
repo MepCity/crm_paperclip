@@ -144,7 +144,7 @@ test("one organization takes the setup of another", async ({ page }) => {
     .getByRole("button", { name: "Delete My Setup and Copy" })
     .click();
   await expect(page.getByText(`The setup of “${source.name}” was taken over`)).toBeVisible();
-  await page.getByRole("tab", { name: "History" }).click();
+  await page.getByRole("tab", { name: "Copy Customization History" }).click();
   await expect(page.getByRole("row", { name: /Received.*Completed/ })).toBeVisible();
   await page.goto(`/crm/${target.slug}/settings/modules/Leads/fields`);
   await expect(page.getByRole("row", { name: /From Source/ })).toBeVisible();

@@ -58,6 +58,7 @@ export function CanvasHome({
   profiles,
   people,
   tab: firstTab,
+  showRules = false,
 }: {
   orgSlug: string;
   designs: readonly CanvasSummary[];
@@ -66,56 +67,67 @@ export function CanvasHome({
   profiles: readonly ProfileName[];
   people: People;
   tab: HomeTab;
+  /** The rules of all designs, opened from the link on the tabs. */
+  showRules?: boolean;
 }) {
   const t = useUiTranslations();
+  const base = `/crm/${orgSlug}/settings/canvas`;
   return (
     <section
       aria-label={t("canvas.title")}
       className="min-h-screen space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <h2 className="text-xl font-semibold text-text">{t("canvas.title")}</h2>
-      <p className="max-w-3xl text-md text-text-muted">{t("canvas.intro")}</p>
-      <Tabs defaultSelectedKey={firstTab}>
-        <TabList aria-label={t("canvas.title")}>
-          {HOME_TABS.map((id) => (
-            <Tab key={id} id={id}>
-              {t(`canvas.tabs.${id}`)}
-            </Tab>
-          ))}
-        </TabList>
-        {(["detail", "list"] as const).map((kind) => (
-          <TabPanel key={kind} id={kind}>
-            <Designs
-              orgSlug={orgSlug}
-              kind={kind}
-              designs={designs.filter((item) => item.kind === kind)}
-              layouts={layouts}
-              profiles={profiles}
-              people={people}
-            />
-          </TabPanel>
-        ))}
-        <TabPanel id="rules">
+      {showRules ? (
+        <>
+          <Link href={`${base}?tab=list`}>{t("canvas.rules.back")}</Link>
+          <h2 className="text-xl font-semibold text-text">{t("canvas.rules.manage")}</h2>
           <Rules orgSlug={orgSlug} rules={rules} designs={designs} />
-        </TabPanel>
-        {(["home", "form", "print", "templates"] as const).map((id) => (
-          <TabPanel key={id} id={id}>
-            <Later title={t(`canvas.tabs.${id}`)} text={t(`canvas.later.${id}`)} />
-          </TabPanel>
-        ))}
-      </Tabs>
+        </>
+      ) : (
+        <Tabs defaultSelectedKey={firstTab}>
+          <TabList aria-label={t("canvas.title")}>
+            {HOME_TABS.map((id) => (
+              <Tab key={id} id={id}>
+                {t(`canvas.tabs.${id}`)}
+              </Tab>
+            ))}
+          </TabList>
+          {HOME_TABS.map((id) => (
+            <TabPanel key={id} id={id}>
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 className="text-xl font-semibold text-text">{t(`canvas.headings.${id}`)}</h2>
+                  {id === "list" || id === "form" || id === "print" ? (
+                    <Link href={`${base}?rules=1`}>{t("canvas.rules.manage")}</Link>
+                  ) : null}
+                </div>
+                {id === "list" || id === "detail" ? (
+                  <Designs
+                    orgSlug={orgSlug}
+                    kind={id}
+                    designs={designs.filter((item) => item.kind === id)}
+                    layouts={layouts}
+                    profiles={profiles}
+                    people={people}
+                  />
+                ) : (
+                  <Later text={t(`canvas.later.${id}`)} button={t(`canvas.new.${id}`)} />
+                )}
+              </div>
+            </TabPanel>
+          ))}
+        </Tabs>
+      )}
     </section>
   );
 }
 
 /** A designer that does not exist yet, said plainly. */
-function Later({ title, text }: { title: string; text: string }) {
-  const t = useUiTranslations();
+function Later({ text, button }: { text: string; button: string }) {
   return (
     <div className="max-w-xl space-y-3 rounded-lg border border-dashed border-border p-6">
-      <h3 className="text-lg font-semibold text-text">{title}</h3>
       <p className="text-md text-text-muted">{text}</p>
-      <Button isDisabled>{t("canvas.list.create")}</Button>
+      <Button isDisabled>{button}</Button>
     </div>
   );
 }
@@ -260,7 +272,7 @@ function Designs({
         <Button variant="secondary" onPress={() => file.current?.click()}>
           {t("canvas.import.title")}
         </Button>
-        <Button onPress={() => setCreating(true)}>{t("canvas.list.create")}</Button>
+        <Button onPress={() => setCreating(true)}>{t(`canvas.new.${kind}`)}</Button>
       </div>
       {problem ? (
         <p role="alert" className="text-md text-danger">
@@ -277,6 +289,7 @@ function Designs({
                 {t(kind === "detail" ? "canvas.list.layout" : "canvas.create.type")}
               </TableHead>
               {kind === "detail" ? <TableHead>{t("canvas.list.profiles")}</TableHead> : null}
+              <TableHead>{t("canvas.list.createdBy")}</TableHead>
               <TableHead>{t("canvas.list.modified")}</TableHead>
               <TableHead>{t("canvas.list.enabled")}</TableHead>
               <TableHead>
@@ -284,7 +297,7 @@ function Designs({
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody columnCount={7} emptyMessage={t("canvas.editor.nothingFound")}>
+          <TableBody columnCount={8} emptyMessage={t("canvas.editor.nothingFound")}>
             {shown.map((item) => {
               const name = designName(t, item);
               const by = item.updatedBy ? people[item.updatedBy] : undefined;
@@ -312,10 +325,24 @@ function Designs({
                     </TableCell>
                   ) : null}
                   <TableCell>
+                    {item.createdBy ? (
+                      <>
+                        {people[item.createdBy]}
+                        <span className="block text-text-muted">
+                          {formatDateTime(item.createdAt, format)}
+                        </span>
+                      </>
+                    ) : (
+                      t("canvas.list.readyMade")
+                    )}
+                  </TableCell>
+                  <TableCell>
                     {item.updatedBy ? (
                       <>
-                        {formatDateTime(item.updatedAt, format)}
-                        <span className="block text-text-muted">{by}</span>
+                        {by}
+                        <span className="block text-text-muted">
+                          {formatDateTime(item.updatedAt, format)}
+                        </span>
                       </>
                     ) : (
                       t("canvas.list.readyMade")
@@ -390,7 +417,7 @@ function Designs({
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-12 text-center">
           <h3 className="text-lg font-semibold text-text">{t(`canvas.empty.${kind}.title`)}</h3>
           <p className="max-w-lg text-md text-text-muted">{t(`canvas.empty.${kind}.text`)}</p>
-          <Button onPress={() => setCreating(true)}>{t("canvas.list.create")}</Button>
+          <Button onPress={() => setCreating(true)}>{t(`canvas.new.${kind}`)}</Button>
         </div>
       )}
       {creating ? (

@@ -121,13 +121,13 @@
     "useUnused": "Kullanılmayan dosyalar (bir gün içinde silinir)"
   },
   "samples": {
-    "title": "Örnek Verileri Kaldır",
+    "title": "Örnek verileri kaldır",
     "question": "CRM ile birlikte gelen örnek kayıtlar kalıcı olarak silinecek. Bunları kaldırmak istediğinizden emin misiniz?",
     "what": "Yalnızca CRM ile birlikte gelen, kimsenin değiştirmediği ve kullanmadığı kayıtlar kaldırılır. {kept, plural, =0 {} other {# örnek kayıt değiştirildiği, silindiği veya başka kayıtlarda kullanıldığı için olduğu gibi kalır.}}",
     "module": "Modül",
     "count": "Kayıt Sayısı",
     "total": "Toplam",
-    "yes": "Evet, devam edin",
+    "yes": "Evet, Devam edin.",
     "cancel": "İptal",
     "confirmTitle": "{count} örnek kayıt silinsin mi?",
     "confirmText": "Kayıtlar geri dönüşüm kutusuna gitmez. Bu işlem geri alınamaz.",
@@ -157,7 +157,7 @@
       "reports": "Raporlar",
       "roles": "Roller",
       "profiles": "Profiller",
-      "webforms": "Web Formları"
+      "webforms": "Webformları"
     },
     "fields": {
       "name": "Ad",
@@ -405,9 +405,8 @@
   },
   "copy": {
     "title": "Kopya Özelleştirmesi",
-    "intro": "Bu kurulumdaki bir kuruluşun kurulumunu bir diğerine kopyalar. Kayıtlar, kullanıcılar ve dosyalar hiçbir zaman aktarılmaz.",
-    "tabCopy": "Kopyala",
-    "tabHistory": "Geçmiş",
+    "tabCopy": "Kopya Özelleştirmesi",
+    "tabHistory": "Özelleştirmeyi Kopyalama Geçmişi",
     "sendQuestion": "Özelleştirme Kurulumunuzu başka bir kuruluşla paylaşmak istiyor musunuz?",
     "send": "Özelleştirmeyi Gönder",
     "receiveQuestion": "Başka bir kuruluşun özelleştirme kurulumunu almak istiyor musunuz?",

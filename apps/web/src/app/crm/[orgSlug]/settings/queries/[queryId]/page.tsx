@@ -15,9 +15,13 @@ export const generateMetadata = titleMetadata("shell.settings");
 
 export default async function QueryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string; queryId: string }>;
+  searchParams: Promise<{ name?: string | string[]; apiName?: string | string[] }>;
 }) {
+  const asked = await searchParams;
+  const text = (value?: string | string[]) => (typeof value === "string" ? value : "");
   const { orgSlug, queryId } = await params;
   const ctx = await requireFunctionOrg(orgSlug);
   const [stored, users, made, closed] = await Promise.all([
@@ -38,6 +42,7 @@ export default async function QueryPage({
         key={queryId}
         orgSlug={orgSlug}
         stored={stored}
+        names={{ name: text(asked.name), apiName: text(asked.apiName) }}
         users={users}
         modules={[...REPORT_MODULES, ...made].filter((module) => !closed.has(module))}
       />

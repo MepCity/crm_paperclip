@@ -405,9 +405,8 @@
   },
   "copy": {
     "title": "Copy Customization",
-    "intro": "Copies the setup of one organization of this installation to another. Records, users and files never go along.",
-    "tabCopy": "Copy",
-    "tabHistory": "History",
+    "tabCopy": "Copy Customization",
+    "tabHistory": "Copy Customization History",
     "sendQuestion": "Do you want to share your setup with another organization?",
     "send": "Send Customization",
     "receiveQuestion": "Do you want to take over the setup of another organization?",

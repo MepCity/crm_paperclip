@@ -1,6 +1,8 @@
 import { schema } from "@crm/db";
 import { seedOrganizationAccess } from "../access/seed";
 import type { SessionUser } from "../auth";
+import { insertReadyEmailTemplate } from "../mail/ready-template";
+import { insertReadyAutomation } from "./ready-automation";
 import type { Transaction } from "./types";
 
 /** Shared onboarding write, also used by the temporary local admin seed. */
@@ -24,5 +26,7 @@ export async function insertOrganization(
     profileId: seeded.administratorProfileId,
     roleId: seeded.rootRoleId,
   });
+  await insertReadyEmailTemplate(tx, org.id, user.id);
+  await insertReadyAutomation(tx, org.id, user.id);
   return org;
 }

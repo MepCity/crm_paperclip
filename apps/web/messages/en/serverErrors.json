@@ -968,6 +968,7 @@
     "rejectReasonTwice": "Two reasons have the same name.",
     "rejectReasonMax": "At most {max} reasons can be open at the same time.",
     "rejectReasonClosed": "One of the reasons was closed in the meantime. Open the record again.",
+    "trustedDomainRefused": "\"{host}\" is not a trusted domain. An administrator can add it in Settings > Trusted Domain.",
     "mergeClosedDeal": "Only open deals can be merged.",
     "mergeFixedField": "This value always comes from the master record."
   }

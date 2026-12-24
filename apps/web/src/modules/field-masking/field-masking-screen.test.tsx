@@ -49,8 +49,9 @@ describe("the settings of field masks", () => {
       settings: { ...NO_MASKING, ...input, revision: revision + 1 },
     }));
     const user = show();
-    expect(screen.getByText("No field of this module is masked.")).toBeTruthy();
+    expect(screen.queryByLabelText("Add a field")).toBeNull();
     await user.click(screen.getByRole("checkbox", { name: "Mask the fields below" }));
+    expect(screen.getByText("No field of this module is masked.")).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("Add a field"), "Phone");
     const table = within(screen.getByRole("table"));
     expect(table.getByText(/Contacts: Phone/)).toBeTruthy();
@@ -85,6 +86,7 @@ describe("the settings of field masks", () => {
       fields: { "Leads.Annual_Revenue": [{ text: "A layout rule uses it." }] },
     });
     const user = show();
+    await user.click(screen.getByRole("checkbox", { name: "Mask the fields below" }));
     await user.selectOptions(screen.getByLabelText("Add a field"), "Annual_Revenue");
     // A number has only one mask.
     expect(
@@ -95,8 +97,9 @@ describe("the settings of field masks", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Leads, Annual Revenue: A layout rule uses it.");
-    await user.click(screen.getByRole("button", { name: "Undo changes" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Mask the fields below" }));
     expect((screen.getByLabelText("API") as HTMLSelectElement).value).toBe("permission");
   });
 
@@ -148,8 +151,9 @@ describe("the settings of field masks", () => {
     expect(alert.textContent).not.toMatch(/Accounts|Annual_Revenue|raw/);
   });
 
-  it("speaks Turkish", () => {
-    show(NO_MASKING, "tr");
+  it("speaks Turkish", async () => {
+    const user = show(NO_MASKING, "tr");
+    await user.click(screen.getByRole("checkbox", { name: "Aşağıdaki alanları maskele" }));
     expect(screen.getByText("Bu modülde maskeli alan yok.")).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Aşağıdaki alanları maskele" })).toBeTruthy();
     expect(screen.queryByText(/settings\.fieldMasking/)).toBeNull();

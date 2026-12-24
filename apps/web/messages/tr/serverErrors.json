@@ -968,6 +968,7 @@
     "rejectReasonTwice": "İki neden aynı adı taşıyor.",
     "rejectReasonMax": "Aynı anda en çok {max} neden açık olabilir.",
     "rejectReasonClosed": "Nedenlerden biri bu arada kapatıldı. Kaydı yeniden açın.",
+    "trustedDomainRefused": "\"{host}\" güvenilir alanlar arasında değil. Bir yönetici onu Ayarlar > Güvenilir Alan sayfasında ekleyebilir.",
     "mergeClosedDeal": "Yalnız açık satış fırsatları birleştirilebilir.",
     "mergeFixedField": "Bu değer her zaman ana kayıttan alınır."
   }

@@ -61,12 +61,10 @@
     "membership": "Üyelik",
     "hideDetails": "Detayları sakla",
     "showDetails": "Detayları göster",
-    "hours": "{clock} saat",
     "sections": {
       "userInformation": "Kullanıcı Bilgisi",
       "addressInformation": "Adres Bilgileri",
       "auditInformation": "Denetim Bilgisi",
-      "localization": "Lokalizasyon Bilgisi",
       "groups": "Gruplar"
     },
     "fields": {
@@ -83,15 +81,6 @@
       "state": "İlçe",
       "zipCode": "Posta Kodu",
       "country": "Ülke",
-      "createdBy": "Ekleyen",
-      "modifiedBy": "Düzenleyen",
-      "invitedBy": "Davet Eden",
-      "confirmedTime": "Onay Zamanı",
-      "language": "Dil",
-      "countryLocale": "Ülke Yerel Ayarı",
-      "dateFormat": "Tarih Biçimi",
-      "timeFormat": "Saat Biçimi",
-      "timeZone": "Zaman Dilimi",
       "memberIn": "Üye"
     },
     "reportsTo": "Bağlı Olduğu Kişi",
@@ -258,7 +247,7 @@
       "emailSettings": "E-posta ve Sohbet Ayarları",
       "manageTemplates": "Şablonları Yönet",
       "manageAutomation": "Otomasyonu Yönet",
-      "manageWebforms": "Web Formlarını Yönet",
+      "manageWebforms": "Webformlarını Yönet",
       "manageJourneys": "Journey’leri Yönet",
       "managePortals": "Portalları Yönet",
       "dataManagement": "Veri Yönetimi",
@@ -373,8 +362,8 @@
     }
   },
   "auditLog": {
-    "title": "Denetim Günlüğü",
-    "help": "Kuruluşunuzda hangi ayarı veya kaydı kimin, ne zaman değiştirdiği. Girişler değiştirilemez ve silinemez.",
+    "title": "Denetim Kaydı",
+    "help": "Kuruluşunuzdaki kullanıcıların CRM’de yaptığı işlemlerin zaman sırasına göre kaydı.",
     "settingsOnly": "Kayıt değişiklikleri yalnızca yöneticilere listelenir.",
     "time": "Zaman",
     "user": "Kullanıcı",
@@ -467,7 +456,7 @@
       "email_templates": "E-posta Şablonları",
       "inventory_templates": "Envanter Şablonları",
       "unsubscribe_links": "Abonelikten Çıkma Bağlantıları",
-      "webforms": "Web Formları",
+      "webforms": "Webformları",
       "auto_response_rules": "Otomatik Yanıt Kuralları",
       "portals": "Portallar",
       "ads": "Reklamlar",
@@ -505,13 +494,20 @@
       "motivator": "Motivator",
       "partner_programs": "İş Ortağı Programları",
       "incentives": "Primler",
-      "ui_components": "Arayüz Oluşturucu",
+      "ui_components": "SlyteUI",
       "signals": "Sinyaller",
       "field_masking": "Alan Maskeleme",
       "sandbox": "Korumalı Alan",
       "sandbox_deployment": "Korumalı Alan Dağıtımı",
       "copy_customization": "Kopya Özelleştirmesi"
-    }
+    },
+    "export": "Denetim Kaydını Aktar",
+    "exportHelp": "Seçili süzgeçlere uyan en yeni {count} girişi CSV dosyası olarak indirir.",
+    "latest": "EN SON ETKİNLİK",
+    "filter": "Süz",
+    "today": "Bugün",
+    "sentence": "{entity} {action}: ",
+    "exportInfo": "Aktarma hakkında bilgi"
   },
   "loginHistory": {
     "title": "Oturum Açma Tarihçesi",

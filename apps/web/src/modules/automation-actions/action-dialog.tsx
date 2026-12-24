@@ -20,6 +20,7 @@ import type { EditorChoices } from "@/modules/automation-rules/types";
 import type { Result } from "@/modules/functions/result";
 import { DialogFrame, NO_ANSWER } from "@/modules/functions/shared";
 import { extractAction, loadActionChoices, saveAction } from "./actions";
+import { UsesList } from "./uses-list";
 
 /** What the server refused, in its own words or by the place in the form. */
 export function ActionProblem({ result }: { result: Result<unknown> | null }) {
@@ -171,7 +172,10 @@ export function ActionDialog({
         }}
       >
         {uses > 0 && (
-          <p className="text-sm text-text">{t("automation.library.usedHint", { count: uses })}</p>
+          <div className="space-y-1 text-sm text-text">
+            <p>{t("automation.library.usedHint", { count: uses })}</p>
+            <UsesList orgSlug={orgSlug} uses={existing?.uses ?? []} />
+          </div>
         )}
         <Head {...head} onChange={setHead} />
         {uses > 0 ? (

@@ -5,7 +5,7 @@ import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { SampleDataScreen } from "@/modules/data-admin/sample-data-screen";
 
-export const generateMetadata = titleMetadata("shell.remove-sample-data");
+export const generateMetadata = titleMetadata("setup.items.remove-sample-data");
 
 export default async function RemoveSampleDataPage({
   params,

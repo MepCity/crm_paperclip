@@ -70,16 +70,9 @@ test("Setup grid full-page layout, search, and navigation to 5+ pages with back 
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
   // Destination 2: Company Details
-  await nav.getByRole("link", { name: "Company Details" }).click();
+  await nav.getByRole("link", { name: "Company Settings" }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/settings/company-details$`));
   await expect(page.getByRole("heading", { name: org.name })).toBeVisible();
-  await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();
-  await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
-
-  // Destination 3: Currencies
-  await nav.getByRole("link", { name: "Currencies" }).click();
-  await expect(page).toHaveURL(`/crm/${org.slug}/settings/currencies`);
-  await expect(page.getByRole("heading", { name: "Currencies" })).toBeVisible();
   await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
@@ -104,7 +97,7 @@ test("Setup grid full-page layout, search, and navigation to 5+ pages with back 
   await expect(page).toHaveURL(`/crm/${org.slug}/settings`);
 
   // Destination 7: Assignment Rules
-  await nav.getByRole("link", { name: "Assignment Rules" }).click();
+  await nav.getByRole("link", { name: "Assignment", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/settings/assignment-rules$`));
   await expect(page.getByRole("heading", { name: "Assignment Rules" })).toBeVisible();
   await page.getByRole("banner").getByRole("link", { name: "Back to Setup" }).click();

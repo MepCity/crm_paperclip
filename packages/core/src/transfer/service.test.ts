@@ -1575,8 +1575,15 @@ describe("history beyond the process", () => {
       code: "not_found",
     });
     s.pass(7 * 86_400_000);
+    expect((await s.again.listExports(s.ctx)).map(({ file }) => file)).toEqual([
+      "missing",
+      "expired",
+    ]);
     await s.again.clean(s.ctx);
     expect(await s.files.list(s.ctx.orgId)).toEqual([]);
+    expect(await s.again.listExports(s.ctx)).toHaveLength(2);
+    s.pass(173 * 86_400_000);
+    await s.again.clean(s.ctx);
     expect(await s.again.listExports(s.ctx)).toEqual([]);
   });
 

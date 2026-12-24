@@ -1,4 +1,4 @@
-import { listMembers } from "@crm/core";
+import { listMembers, storedNames } from "@crm/core";
 import { sendWebhook } from "@crm/core/automation";
 import { blueprintKioskUses } from "@crm/core/blueprints";
 import { KioskRunner, KioskSetup } from "@crm/core/kiosks";
@@ -28,7 +28,12 @@ export const getKioskRunner = (): KioskRunner =>
     records: (ctx) => getRecordService(ctx),
     tags: getTagService,
     people: async (ctx) =>
-      new Map((await listMembers(ctx)).map(({ userId, name, email }) => [userId, { name, email }])),
+      new Map(
+        (await listMembers(storedNames(ctx))).map(({ userId, name, email }) => [
+          userId,
+          { name, email },
+        ]),
+      ),
     webhook: sendWebhook,
     askedByBlueprint: (ctx, record, kioskId) =>
       getBlueprintRunner().asksForKiosk(ctx, record, kioskId),

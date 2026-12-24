@@ -47,6 +47,7 @@ Guard legend: **S** = session + `X-CRM-ORG` + membership (what `apiRoute` gives 
 All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]` param is a path segment, so one handler serves every module.
 | Entry point (under `apps/web/src/app/crm/`) | Op | Guard | Service call |
 |---|---|---|---|
+| `v2.2/org/logo/route.ts` GET / POST / DELETE | logo of the company; stored as PNG, JPEG, GIF or WebP by its first bytes | S; changes need `userManagement` | `getOrganizationLogo`, `setOrganizationLogo`, `removeOrganizationLogo` |
 | `v2.2/[module]/route.ts` POST / PUT | create / update, up to 100 records with one result each | S | `records.create/update` |
 | `v2.2/[module]/upsert/route.ts` POST | create or update up to 100 records | S, create and edit | `records.list` (match among what the person sees), `records.create/update` |
 | `v2.2/[module]/[recordId]/route.ts` GET / PUT / DELETE | detail / update / delete | S | `records.get/update/delete` |

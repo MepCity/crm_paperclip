@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Link } from "@/components/ui/link";
 import { Switch } from "@/components/ui/switch";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { PageLinks } from "@/modules/automation-rules/list-parts";
 import type { Result } from "@/modules/functions/result";
 import { NO_ANSWER, Refusal } from "@/modules/functions/shared";
 import { setClientCodeEnabled } from "./actions";
@@ -21,26 +21,25 @@ export function CodeTabs({
 }) {
   const t = useUiTranslations();
   return (
-    <nav aria-label={t("clientCode.tabs")} className="flex gap-6 border-b border-border text-md">
-      {(["scripts", "resources"] as const).map((tab) => (
-        <Link
-          key={tab}
-          href={`/crm/${orgSlug}/settings/${CODE_PAGES[tab]}`}
-          aria-current={tab === current ? "page" : undefined}
-          className={
-            tab === current
-              ? "border-b-2 border-primary pb-2 font-semibold text-text"
-              : "pb-2 text-text-muted"
-          }
-        >
-          {t(`clientCode.${tab}.title`)}
-        </Link>
-      ))}
-    </nav>
+    <PageLinks
+      label={t("clientCode.tabs")}
+      current={current}
+      pages={(["scripts", "resources"] as const).map((id) => ({
+        id,
+        label: t(`clientCode.${id}.title`),
+        href: `/crm/${orgSlug}/settings/${CODE_PAGES[id]}`,
+      }))}
+    />
   );
 }
 
-/** Turns every script and widget of the organization off at once. */
+/** Tells administrators why nothing runs; the switch stands below the list. */
+export function CodeOff({ enabled }: { enabled: boolean }) {
+  const t = useUiTranslations();
+  return enabled ? null : <Alert variant="warning">{t("clientCode.masterOff")}</Alert>;
+}
+
+/** Turns every script and widget of the organization off at once: the way out when one does harm. */
 export function MasterSwitch({ orgSlug, enabled }: { orgSlug: string; enabled: boolean }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -48,7 +47,7 @@ export function MasterSwitch({ orgSlug, enabled }: { orgSlug: string; enabled: b
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result<null> | null>(null);
   return (
-    <div className="space-y-3 rounded-md border border-border p-4">
+    <div className="space-y-3 border-t border-border pt-4">
       <Switch
         label={t("clientCode.master")}
         description={t("clientCode.masterHint")}
@@ -66,7 +65,6 @@ export function MasterSwitch({ orgSlug, enabled }: { orgSlug: string; enabled: b
         }}
       />
       <Refusal result={result} />
-      {!on && <Alert variant="warning">{t("clientCode.masterOff")}</Alert>}
     </div>
   );
 }

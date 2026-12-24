@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../database";
 import { errorText, NotFoundError, parseInput, ValidationError } from "../errors";
+import { DEFAULT_MAIL_FONT, MAIL_FONT_SIZES, MAIL_FONTS, type MailFont } from "../mail/mail-font";
 import { sanitizeNoteHtml } from "../records/note-html";
 import { foldCase } from "../text";
 
@@ -76,4 +77,25 @@ export async function saveMailSignature(userId: string, value: MailSignatureInpu
 
 export async function deleteMailSignature(userId: string, id: string): Promise<void> {
   await change(userId, (list) => list.filter((signature) => signature.id !== id));
+}
+
+export async function getMailFont(userId: string): Promise<MailFont> {
+  const [user] = await getDb()
+    .select({ family: schema.users.mailFont, size: schema.users.mailFontSize })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId));
+  return {
+    family: MAIL_FONTS.find((family) => family === user?.family) ?? DEFAULT_MAIL_FONT.family,
+    size: MAIL_FONT_SIZES.find((size) => size === user?.size) ?? DEFAULT_MAIL_FONT.size,
+  };
+}
+
+const fontInput = z.strictObject({ family: z.enum(MAIL_FONTS), size: z.literal(MAIL_FONT_SIZES) });
+
+export async function saveMailFont(userId: string, value: MailFont): Promise<void> {
+  const { family, size } = parseInput(fontInput, value);
+  await getDb()
+    .update(schema.users)
+    .set({ mailFont: family, mailFontSize: size })
+    .where(eq(schema.users.id, userId));
 }

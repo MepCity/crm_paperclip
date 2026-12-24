@@ -226,7 +226,7 @@
     "loadFailed": "Belge yüklenemedi."
   },
   "merge": {
-    "publicFolder": "Genel Posta Birleştirme Şablonları",
+    "publicFolder": "Genel E-posta Birleştirme Şablonları",
     "create": "Posta Birleştirme Şablonu Oluştur",
     "title": "Posta Birleştirme",
     "template": "Şablon",

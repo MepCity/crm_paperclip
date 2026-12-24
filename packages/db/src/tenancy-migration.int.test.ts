@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { expect, inject, it } from "vitest";
 import { runMigrations } from "./migrate";
@@ -153,6 +154,8 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0332_webform_ab_notice.sql",
       "0333_partner_commissions.sql",
       "0336_installed_apps.sql",
+      "0338_personal_names.sql",
+      "0339_settings_parity.sql",
       "0340_saved_list_filters.sql",
       "0341_mail_of_more_records.sql",
       "0342_ready_dashboard.sql",
@@ -185,6 +188,48 @@ it("applies tenancy after auth and skips both on a second run", async () => {
           data_type: "uuid",
         });
       }
+    } finally {
+      await client.end();
+    }
+  } finally {
+    await dropDatabase(adminUrl, name);
+  }
+});
+
+it("gives older organizations their ready e-mail template once, and no sandbox one", async () => {
+  const adminUrl = inject("crmAdminUrl");
+  const name = `crm_ready_${randomBytes(5).toString("hex")}`;
+  const admin = new pg.Client({ connectionString: adminUrl });
+  await admin.connect();
+  try {
+    await admin.query(`create database ${admin.escapeIdentifier(name)}`);
+  } finally {
+    await admin.end();
+  }
+  const url = withDatabase(adminUrl, name);
+  try {
+    await runMigrations(url);
+    const client = new pg.Client({ connectionString: url });
+    await client.connect();
+    try {
+      await client.query(
+        `insert into users (id, email, name) values ('00000000-0000-4000-8000-000000000001', 'a@example.test', 'A')`,
+      );
+      await client.query(`insert into organizations (id, name, slug, sandbox_of) values
+        ('00000000-0000-4000-8000-00000000000a', 'Real', 'real', null),
+        ('00000000-0000-4000-8000-00000000000b', 'Copy', 'copy', '00000000-0000-4000-8000-00000000000a')`);
+      await client.query(`insert into memberships (organization_id, user_id, role)
+        select id, '00000000-0000-4000-8000-000000000001', 'admin' from organizations`);
+      const file = await readFile(
+        new URL("../migrations/0338_personal_names.sql", import.meta.url),
+        "utf8",
+      );
+      const insert = file.slice(file.indexOf("INSERT INTO"));
+      for (let run = 0; run < 2; run++) await client.query(insert);
+      const { rows } = await client.query(
+        `select o.slug, t.name from email_templates t join organizations o on o.id = t.organization_id`,
+      );
+      expect(rows).toEqual([{ slug: "real", name: "Big Deal Alert" }]);
     } finally {
       await client.end();
     }

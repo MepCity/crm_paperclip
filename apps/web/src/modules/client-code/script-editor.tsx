@@ -41,6 +41,7 @@ const COMMON_HELP = [
   ["confirm", 'await page.confirm("…?")'],
   ["event", "event.name, event.field, event.value, event.oldValue"],
   ["crm", 'await crm.get("Leads", id), crm.search, crm.create, crm.update'],
+  ["request", 'await crm.request({ url: "https://api.example.com/x", type: "GET" })'],
   ["log", "log(value)"],
 ] as const;
 const DETAIL_HELP = [["hide", 'page.field("City").hide()']] as const;

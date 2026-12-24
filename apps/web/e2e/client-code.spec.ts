@@ -53,7 +53,7 @@ test("scripts, their files and widgets run apart from the page, for everybody", 
 
   // A file, and a script that uses it.
   await page.goto(`${settings}/static-resource`);
-  await page.getByRole("button", { name: "New Resource" }).click();
+  await page.getByRole("button", { name: "+ New Resource" }).click();
   await dialog.getByLabel("Name *").fill("Rules");
   await dialog.getByLabel("File *").setInputFiles(file("rules.js", "let broken = ;"));
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -66,7 +66,7 @@ test("scripts, their files and widgets run apart from the page, for everybody", 
   await expectNoA11yViolations(page, { include: ['section[aria-label="Static Resources"]'] });
 
   await page.goto(`${settings}/client-script`);
-  await page.getByRole("button", { name: "New Script" }).click();
+  await page.getByRole("button", { name: "Create New Script" }).click();
   await dialog.getByLabel("Name *").fill("City check");
   await dialog.getByLabel("Module *").selectOption({ label: "Leads" });
   await dialog.getByLabel("Event *").selectOption("save");
@@ -86,7 +86,7 @@ if (!allowed(page.values.City)) {
 
   // A widget: a bad archive first.
   await page.goto(`${settings}/widgets`);
-  await page.getByRole("button", { name: "New Widget" }).click();
+  await page.getByRole("button", { name: "Create New Widget" }).click();
   await dialog.getByLabel("Name *").fill("Reach");
   await dialog.getByLabel("Type *").selectOption({ label: "Button" });
   await dialog.getByLabel("Module *").selectOption({ label: "Leads" });

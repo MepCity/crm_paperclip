@@ -8,7 +8,7 @@ import { shellPageTitle } from "@/lib/shell-page-title";
 import { AdminToolsScreen } from "@/modules/data-admin/admin-tools-screen";
 import { openTools } from "@/server/data-admin/admin-tools";
 
-export const generateMetadata = titleMetadata("shell.admin-tools");
+export const generateMetadata = titleMetadata("setup.items.admin-tools");
 
 export default async function AdminToolsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;

@@ -75,7 +75,7 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await page.goto(`${root}/settings/workflow-rules`);
   await expect(page.getByRole("table")).toBeVisible();
   await shot("07-workflow-list");
-  await page.getByRole("button", { name: "Yeni Kural Oluştur", exact: true }).click();
+  await page.getByRole("button", { name: "Kural Oluştur", exact: true }).click();
   await shot("08-workflow-create");
   await page
     .getByRole("dialog")

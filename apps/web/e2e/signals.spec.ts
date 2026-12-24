@@ -19,10 +19,10 @@ test("a signal raised over the API reaches the bell and the record of its contac
   };
 
   await page.goto(`/crm/${slug}/settings/sales-signals`, { timeout: AUTH_NAVIGATION_TIMEOUT_MS });
-  const settings = page.getByRole("region", { name: "Signal settings" });
+  const settings = page.getByRole("region", { name: "Signals Settings" });
   await expect(settings.getByText("Not available").first()).toBeVisible();
-  await expectNoA11yViolations(page, { include: ['section[aria-label="Signal settings"]'] });
-  await page.getByRole("button", { name: "Create new signal" }).click();
+  await expectNoA11yViolations(page, { include: ['section[aria-label="Signals Settings"]'] });
+  await page.getByRole("button", { name: "Create New Signal" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Label").fill("Order placed");
   await dialog.getByLabel("Service").fill("Shop");
@@ -71,7 +71,8 @@ test("a signal raised over the API reaches the bell and the record of its contac
   await expectNoA11yViolations(page, { include: ["[data-timeline-surface]"] });
 
   await page.goto(`/crm/${slug}/settings/sales-signals`);
-  await page.getByRole("button", { name: "Delete Order placed" }).click();
+  await page.getByRole("button", { name: "More actions for Order placed" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(settings.getByText("shop.order_placed")).toBeHidden();
   await expect(page.getByTestId("notification-badge")).toBeHidden();

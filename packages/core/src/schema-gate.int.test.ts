@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { closeDb, createDb, type Database, schema } from "@crm/db";
@@ -14,13 +14,14 @@ import { createSchemaGate, missingMigrations } from "./schema-gate";
 import { systemOrgContext, withOrg } from "./tenancy";
 import { createTestOrganization } from "./testing";
 
-// A database of its own that lacks one migration; the others of this run stay as they are.
+// A database of its own that lacks the newest migration; the others of this run stay as they are.
 const name = `crm_gate_${randomBytes(6).toString("hex")}`;
 const adminUrl = inject("crmAdminUrl" as never) as string;
 let url: string;
-let older: string;
+let newer: string;
+// One more than there is: the code of today needs all real ones, so none of them can be left out.
+const leftOut = "9999_gate.sql";
 let all: string[];
-let leftOut: string;
 let app: Database;
 
 beforeAll(async () => {
@@ -29,14 +30,11 @@ beforeAll(async () => {
   await admin.query(`create database ${name}`);
   await admin.end();
   url = withDatabase(adminUrl, name);
-  all = (await readdir(defaultMigrationsDir)).filter((file) => file.endsWith(".sql")).sort();
-  // The newest one: no other can depend on it.
-  leftOut = all.at(-1) ?? "";
-  older = await mkdtemp(path.join(tmpdir(), "crm-older-"));
-  for (const file of all)
-    if (file !== leftOut)
-      await copyFile(path.join(defaultMigrationsDir, file), path.join(older, file));
-  await runMigrations(url, older);
+  await runMigrations(url);
+  newer = await mkdtemp(path.join(tmpdir(), "crm-newer-"));
+  await cp(defaultMigrationsDir, newer, { recursive: true });
+  await writeFile(path.join(newer, leftOut), "CREATE TABLE gate_probe (id int);\n");
+  all = (await readdir(newer)).filter((file) => file.endsWith(".sql")).sort();
   // Everything of this file works on that database; the role of the application reads the level.
   process.env.DATABASE_URL = url;
   const runtime = new URL(url);
@@ -47,7 +45,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (app) await closeDb(app);
-  await rm(older, { recursive: true, force: true });
+  await rm(newer, { recursive: true, force: true });
   await dropDatabase(adminUrl, name);
 });
 
@@ -82,7 +80,7 @@ it("keeps waiting work until the migrations are applied, then does it", async ()
   expect((await queue.get(job, job.id))?.status).toBe("queued");
 
   // Two installations run the command at the same moment.
-  const [one, two] = await Promise.all([runMigrations(url), runMigrations(url)]);
+  const [one, two] = await Promise.all([runMigrations(url, newer), runMigrations(url, newer)]);
   expect([...one.applied, ...two.applied]).toEqual([leftOut]);
 
   await expect.poll(async () => (await queue.get(job, job.id))?.status).toBe("succeeded");

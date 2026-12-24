@@ -8,7 +8,7 @@ import { loadLoginHistoryAction } from "@/modules/settings-security/actions";
 import { LoginHistoryScreen } from "@/modules/settings-security/login-history-screen";
 import { userOptions } from "@/modules/settings-security/options";
 
-export const generateMetadata = titleMetadata("shell.login-history");
+export const generateMetadata = titleMetadata("setup.items.login-history");
 
 export default async function LoginHistoryPage({
   params,

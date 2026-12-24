@@ -145,8 +145,18 @@ export const TEMPLATE_MODULES = [
   "Tasks",
   "Events",
   "Calls",
-  "Cases",
+  "Products",
+  "Quotes",
+  "Sales_Orders",
+  "Purchase_Orders",
+  "Invoices",
+  "Campaigns",
   "Vendors",
+  "Price_Books",
+  "Cases",
+  "Solutions",
+  "Services__s",
+  "Appointments__s",
 ] as const;
 
 /** Same limits as the server's. */

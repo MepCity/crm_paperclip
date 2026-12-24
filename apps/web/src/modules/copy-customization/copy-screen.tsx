@@ -71,6 +71,7 @@ function Problem({ text }: { text: string | null }) {
 
 function SendCard({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
+  const pageName = usePageName();
   const { busy, error, setError, step } = useStep();
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState("");
@@ -151,7 +152,9 @@ function SendCard({ orgSlug }: { orgSlug: string }) {
           isOpen
           onOpenChange={(next) => !next && !busy && setReceiver(null)}
           title={t("dataAdmin.copy.proceedTitle", { name: receiver })}
-          message={t("dataAdmin.copy.proceedText")}
+          message={`${t("dataAdmin.copy.proceedText")} ${t("dataAdmin.copy.notCopied", {
+            pages: [...LEFT_OUT_PAGES, ...ENVIRONMENT_PAGES].map(pageName).join(", "),
+          })}`}
           confirmLabel={t("dataAdmin.copy.proceed")}
           cancelLabel={t("dataAdmin.copy.cancel")}
           onConfirm={send}
@@ -380,11 +383,8 @@ function History({ history }: { history: readonly FinishedTransfer[] }) {
 
 export function CopyScreen({ orgSlug, overview }: { orgSlug: string; overview: TransferOverview }) {
   const t = useUiTranslations();
-  const pageName = usePageName();
   return (
     <section className="rounded-lg border border-border bg-surface p-6 shadow-xs">
-      <h2 className="text-xl font-semibold text-text">{t("dataAdmin.copy.title")}</h2>
-      <p className="mt-1 mb-4 max-w-4xl text-sm text-text-muted">{t("dataAdmin.copy.intro")}</p>
       <Tabs>
         <TabList aria-label={t("dataAdmin.copy.title")}>
           <Tab id="copy">{t("dataAdmin.copy.tabCopy")}</Tab>
@@ -395,11 +395,6 @@ export function CopyScreen({ orgSlug, overview }: { orgSlug: string; overview: T
             <SendCard orgSlug={orgSlug} />
             <ReceiveCard orgSlug={orgSlug} overview={overview} />
           </div>
-          <p className="mt-5 max-w-4xl text-sm text-text-muted">
-            {t("dataAdmin.copy.notCopied", {
-              pages: [...LEFT_OUT_PAGES, ...ENVIRONMENT_PAGES].map(pageName).join(", "),
-            })}
-          </p>
         </TabPanel>
         <TabPanel id="history">
           <History history={overview.history} />

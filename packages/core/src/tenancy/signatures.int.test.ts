@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
 import { expect, it } from "vitest";
 import { getDb } from "../database";
-import { deleteMailSignature, listMailSignatures, saveMailSignature } from "./signatures";
+import {
+  deleteMailSignature,
+  getMailFont,
+  listMailSignatures,
+  saveMailFont,
+  saveMailSignature,
+} from "./signatures";
 
 async function user() {
   const [row] = await getDb()
@@ -55,4 +61,12 @@ it("keeps both of two signatures saved at the same moment", async () => {
   const list = await listMailSignatures(ada);
   expect(list).toHaveLength(2);
   expect(list.filter((signature) => signature.isDefault)).toHaveLength(1);
+});
+
+it("keeps the font of new e-mails, and takes only offered ones", async () => {
+  const id = await user();
+  expect(await getMailFont(id)).toEqual({ family: "Verdana", size: 10 });
+  await saveMailFont(id, { family: "Georgia", size: 14 });
+  expect(await getMailFont(id)).toEqual({ family: "Georgia", size: 14 });
+  await expect(saveMailFont(id, { family: "x" as never, size: 14 })).rejects.toThrow();
 });

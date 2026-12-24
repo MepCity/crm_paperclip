@@ -23,7 +23,7 @@ test("administrator manages profiles, roles, groups and sharing", async ({
 
   // Navigation entries exist for an administrator.
   await page.goto(`${base}/users`);
-  for (const name of ["Profiles", "Roles and Sharing", "Field Permissions"]) {
+  for (const name of ["Profiles", "Roles and Sharing"]) {
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   }
   // Groups and Data Sharing Settings are tabs, not menu entries; the old route redirects.
@@ -217,7 +217,7 @@ test("administrator manages profiles, roles, groups and sharing", async ({
 
   // Delete the in-use profile: replacement is required, then the member moves.
   await page.goto(`${base}/profiles`);
-  await page.getByRole("link", { name: "Support" }).click();
+  await page.getByRole("link", { name: "Support", exact: true }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   dialog = page.getByRole("dialog", { name: "Delete profile" });
   await dialog.getByRole("button", { name: "Delete profile" }).click();
@@ -225,7 +225,7 @@ test("administrator manages profiles, roles, groups and sharing", async ({
   await pick(page, dialog, /Replacement profile/, "Standard");
   await dialog.getByRole("button", { name: "Delete profile" }).click();
   await expect(page).toHaveURL(`${base}/profiles`);
-  await expect(page.getByRole("link", { name: "Support" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Support", exact: true })).toHaveCount(0);
   // The refused duplicate name and the missing replacement profile are expected 400s.
   ignoreFailedResponses(pageErrors, [400]);
 });

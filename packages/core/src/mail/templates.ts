@@ -32,8 +32,18 @@ export const EMAIL_TEMPLATE_MODULES = [
   "Tasks",
   "Events",
   "Calls",
-  "Cases",
+  "Products",
+  "Quotes",
+  "Sales_Orders",
+  "Purchase_Orders",
+  "Invoices",
+  "Campaigns",
   "Vendors",
+  "Price_Books",
+  "Cases",
+  "Solutions",
+  "Services__s",
+  "Appointments__s",
 ] as const;
 /** Also the modules an organization made itself; the record service says whether one exists. */
 export const isEmailTemplateModule = (module: string): boolean =>

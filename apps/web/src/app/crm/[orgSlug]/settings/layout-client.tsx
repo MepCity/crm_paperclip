@@ -7,11 +7,9 @@ import { SettingsReturnLink } from "@/components/shell/settings-return-link";
 
 export function SettingsLayoutClient({
   orgSlug,
-  canManageAccess,
   children,
 }: {
   orgSlug: string;
-  canManageAccess: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -36,7 +34,7 @@ export function SettingsLayoutClient({
 
   return (
     <div className="flex min-h-full flex-col gap-6 bg-bg p-6 md:flex-row">
-      <SettingsNavigation orgSlug={orgSlug} canManageAccess={canManageAccess} />
+      <SettingsNavigation orgSlug={orgSlug} />
       <div className="min-w-0 flex-1">
         {back}
         {children}
