@@ -2,7 +2,7 @@ import { schema } from "@crm/db";
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
-import { withOrg } from "../tenancy";
+import { assertNotSandbox, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { waitingSubmission } from "./submission-review";
 import { derivePublicKey } from "./tokens";
@@ -479,6 +479,7 @@ export function createWebformService() {
     },
 
     async publish(ctx: OrgContext, formId: string): Promise<WebformDetail> {
+      await assertNotSandbox(ctx.orgId);
       return withOrg(ctx, async (tx) => {
         const [formRow] = await tx
           .select()
@@ -594,6 +595,7 @@ export function createWebformService() {
     },
 
     async activate(ctx: OrgContext, formId: string): Promise<Webform> {
+      await assertNotSandbox(ctx.orgId);
       return withOrg(ctx, async (tx) => {
         const [formRow] = await tx
           .select()

@@ -132,6 +132,8 @@ export const inventoryTemplateTableContracts: readonly TableContract[] = [
   "inventory_template_files",
   "inventory_template_defaults",
   "inventory_template_ready",
+  // Runs of a mail merge (ADR 0052).
+  "document_merges",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Connected mailboxes, their messages and what waits to be sent (ADR 0009 Addendum B). */
@@ -146,6 +148,15 @@ export const mailboxTableContracts: readonly TableContract[] = [
   "mail_attachments",
   "mail_links",
   "mail_outbox",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
+/** Unsubscribe links, addresses that want no mail, and mail to many records (ADR 0051). */
+export const massMailTableContracts: readonly TableContract[] = [
+  "unsubscribe_links",
+  "mail_opt_outs",
+  "mass_mails",
+  "mass_mail_recipients",
+  "mass_mail_days",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** Workflow and assignment rules with their execution log (ADR 0013). */
@@ -359,6 +370,15 @@ export const complianceTableContracts: readonly TableContract[] = [
   "compliance_health",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
+/** Copies of the configuration to try changes in, and what was deployed from them (ADR 0043). */
+export const sandboxTableContracts: readonly TableContract[] = [
+  "sandboxes",
+  "sandbox_users",
+  "sandbox_baseline",
+  "sandbox_deployments",
+  "configuration_transfers",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 export const motivatorTableContracts: readonly TableContract[] = [
   "motivator_settings",
   "motivator_kpis",
@@ -466,6 +486,7 @@ export async function assertRuntimeCatalog(
     ...transferTableContracts,
     ...complianceTableContracts,
     ...motivatorTableContracts,
+    ...sandboxTableContracts,
     ...partnerTableContracts,
     ...incentiveTableContracts,
     ...securityTableContracts,
@@ -475,6 +496,7 @@ export async function assertRuntimeCatalog(
     ...mailContentTableContracts,
     ...inventoryTemplateTableContracts,
     ...mailboxTableContracts,
+    ...massMailTableContracts,
     ...calendarTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];

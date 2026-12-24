@@ -13,6 +13,7 @@ export const accessName = (name: string, t: (key: MessageKey) => string): string
 const SYSTEM_ACTORS: Readonly<Record<string, MessageKey>> = {
   "Recurring activity": "access.systemActors.recurrence",
   "Assignment threshold": "access.systemActors.threshold",
+  "Unsubscribe link": "access.systemActors.unsubscribe",
 };
 
 /** Who did something: a change no member made is the system's. */

@@ -2,8 +2,11 @@
 
 import type { WorkCalendar } from "@crm/core";
 import { MAX_BUTTON_RECORDS } from "@crm/core/custom-actions/limits";
+import { MERGE_MAX_RECORDS } from "@crm/core/document-merges/model";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
+import { isMergeModule } from "@crm/core/inventory-templates/model";
+import { hasMassMail } from "@crm/core/mass-mail/model";
 import type {
   ActivityFilterValue,
   ActivityKind,
@@ -69,6 +72,8 @@ import {
   PlacedButtonsProvider,
   useCustomButtons,
 } from "@/modules/custom-actions/placed-buttons";
+import { MergeDialog } from "@/modules/document-merges/merge-dialog";
+import { CreateMassMailDialog } from "@/modules/mass-mail/create-dialog";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -118,6 +123,7 @@ import {
   moduleDeduplicatePath,
   moduleDraftsPath,
   moduleImportPath,
+  moduleMassEmailPath,
   moduleRecordPath,
   moduleSubmissionsPath,
   moduleTagsPath,
@@ -458,10 +464,12 @@ function ModuleListScreenLoaded({
   const [campaignsOpen, setCampaignsOpen] = useState(false);
   // The records chosen when the dialog was opened: the selection may be reset while it loads.
   const [basisIds, setBasisIds] = useState<string[] | null>(null);
+  const [mergeIds, setMergeIds] = useState<string[] | null>(null);
   const privacyModule = usePrivacyModule(orgSlug, config.module);
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
   const [massConvertOpen, setMassConvertOpen] = useState(false);
+  const [massMailOpen, setMassMailOpen] = useState(false);
   const campaignsModule =
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
   const deleteRecords = useDeleteRecords(config.module);
@@ -1038,6 +1046,10 @@ function ModuleListScreenLoaded({
       changePresentation("sheet");
       return;
     }
+    if (action === "mass-email") {
+      router.push(moduleMassEmailPath(orgSlug, config.module));
+      return;
+    }
     if (action === "client-script" || action === "assignment-rules") {
       // The settings page leads back to this list as the person left it.
       rememberSettingsReturn(orgSlug, {
@@ -1146,6 +1158,10 @@ function ModuleListScreenLoaded({
     tags: permissions ? permissions.tools.tags : true,
     manageViews: permissions ? permissions.tools.manageViews : true,
     enrollCadence: flags?.enrollCadence ?? true,
+    massEmail:
+      hasMassMail(config.module) &&
+      (flags?.massEmail ?? true) &&
+      moduleQuery.data?.fields.some(({ dataType }) => dataType === "email") !== false,
     convert: flags ? flags.convert : true,
     createTask: permissions?.modules.Tasks?.create ?? true,
   };
@@ -1159,6 +1175,7 @@ function ModuleListScreenLoaded({
     (id !== "mass-delete" || (allow.massDelete && allow.delete)) &&
     (id !== "mass-transfer" || allow.changeOwner) &&
     (id !== "mass-convert" || allow.convert) &&
+    (id !== "mass-email" || !hasMassMail(config.module) || allow.massEmail) &&
     (id !== "drafts" || allow.create);
   /** The rows that lead to a settings page are open to whoever may use that page. */
   const setupTarget = (id: string) => {
@@ -1307,7 +1324,18 @@ function ModuleListScreenLoaded({
     },
     isPerson && notAvailable("print-mailing-labels", t("recordUi.list.printMailingLabels")),
     notAvailable("print-using-canvas", t("records.chrome.printCanvas")),
-    !isActivity && notAvailable("mail-merge", t("records.chrome.mailMerge")),
+    isMergeModule(config.module) &&
+      allow.print && {
+        id: "mail-merge",
+        label: t("records.chrome.mailMerge"),
+        unavailableReason:
+          pageSelectedIds.length > MERGE_MAX_RECORDS
+            ? t("inventoryTemplates.merge.tooMany", { max: MERGE_MAX_RECORDS })
+            : pageSelectedIds.length > 1 && !allow.export
+              ? t("inventoryTemplates.merge.needsExport")
+              : undefined,
+        onAction: () => setMergeIds([...pageSelectedIds]),
+      },
     isLeads &&
       allow.convert && {
         id: "mass-convert",
@@ -1370,6 +1398,8 @@ function ModuleListScreenLoaded({
           onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
           selectedCount={pageSelectedIds.length}
           onClear={clearSelection}
+          onSendEmail={allow.massEmail ? () => setMassMailOpen(true) : undefined}
+          hideSendEmail={hasMassMail(config.module) && !allow.massEmail}
           onMassUpdate={massUpdateFields.length > 0 && allow.massUpdate ? () => setMassUpdateOpen(true) : undefined}
           actions={selectionActions}
         />
@@ -1521,6 +1551,20 @@ function ModuleListScreenLoaded({
           }}
         />
       ) : null}
+      {massMailOpen ? (
+        <CreateMassMailDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          plural={config.pluralLabel}
+          ids={pageSelectedIds}
+          onClose={() => setMassMailOpen(false)}
+          onCreated={(message) => {
+            setMassMailOpen(false);
+            clearSelection();
+            toast({ variant: "success", title: message });
+          }}
+        />
+      ) : null}
       {massConvertOpen ? (
         <MassConvertDialog
           leadIds={pageSelectedIds}
@@ -1529,6 +1573,14 @@ function ModuleListScreenLoaded({
             setMassConvertOpen(false);
             clearSelection();
           }}
+        />
+      ) : null}
+      {mergeIds ? (
+        <MergeDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          recordIds={mergeIds}
+          onClose={() => setMergeIds(null)}
         />
       ) : null}
       {basisIds ? (

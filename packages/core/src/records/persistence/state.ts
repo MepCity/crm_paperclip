@@ -295,6 +295,13 @@ const STATE_MAPS: Readonly<Record<string, StateMap | undefined>> = {
   unit_mark: "unitMarks",
   event: "events",
 };
+/** Every kind of entry the store has; `configuration/kinds.test.ts` compares them with its own. */
+export const ENTRY_KINDS: readonly string[] = [
+  ...Object.keys(STATE_MAPS),
+  ...Object.keys(MODULE_MAPS),
+  "counters",
+  "sequence",
+];
 const emptyState = (): RecordState => ({
   // Modules added to the application after the organization was stored start empty.
   modules: new Map(

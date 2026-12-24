@@ -3,11 +3,13 @@ import { automationJobDefinitions } from "@crm/core/automation";
 import { cadenceJobDefinitions } from "@crm/core/cadences";
 import { circuitJobDefinitions } from "@crm/core/circuits";
 import { backupJobDefinitions } from "@crm/core/data-admin";
+import { mergeJobDefinitions } from "@crm/core/document-merges";
 import { functionJobDefinitions } from "@crm/core/functions";
 import { incentiveJobDefinitions } from "@crm/core/incentives";
 import { JobCatalog, PostgresJobQueue } from "@crm/core/jobs";
 import { journeyJobDefinitions } from "@crm/core/journeys";
 import { mailSendJobDefinition } from "@crm/core/mail/outbox";
+import { massMailJobDefinitions } from "@crm/core/mass-mail";
 import { reportScheduleJobDefinitions } from "@crm/core/report-schedules";
 import { signalJobDefinitions } from "@crm/core/signals";
 
@@ -19,11 +21,13 @@ export const jobCatalog = new JobCatalog([
   ...automationJobDefinitions,
   ...reportScheduleJobDefinitions,
   ...backupJobDefinitions,
+  ...mergeJobDefinitions,
   ...functionJobDefinitions,
   ...circuitJobDefinitions,
   ...signalJobDefinitions,
   ...incentiveJobDefinitions,
   mailSendJobDefinition,
+  ...massMailJobDefinitions,
 ]);
 
 /** The one durable queue; requests write to it and the worker reads from it. */

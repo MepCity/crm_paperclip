@@ -8,6 +8,7 @@ import {
 } from "../attachments/content-blobs";
 import { FilePolicyError, resolveAllowedType } from "../attachments/file-policy";
 import { ConflictError, errorText, NotFoundError, parseInput, ValidationError } from "../errors";
+import { isMadeModule } from "../records/made-modules";
 import { userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { sanitizeEmailHtml } from "./email-html";
@@ -30,7 +31,12 @@ export const EMAIL_TEMPLATE_MODULES = [
   "Tasks",
   "Events",
   "Calls",
+  "Cases",
 ] as const;
+/** Also the modules an organization made itself; the record service says whether one exists. */
+export const isEmailTemplateModule = (module: string): boolean =>
+  (EMAIL_TEMPLATE_MODULES as readonly string[]).includes(module) || isMadeModule(module);
+export const emailTemplateModuleSchema = z.string().refine(isEmailTemplateModule);
 export const EMAIL_BODY_MAX_BYTES = 1024 * 1024;
 
 export type TemplateVisibility = "private" | "shared" | "public";
@@ -87,7 +93,7 @@ const oneLine = (max: number) =>
 const nameSchema = (max: number) => oneLine(max).pipe(z.string().min(1, "Enter a name."));
 
 const templateSchema = z.object({
-  module: z.enum(EMAIL_TEMPLATE_MODULES),
+  module: emailTemplateModuleSchema,
   name: nameSchema(200),
   subject: oneLine(998).default(""),
   bodyHtml: emailBodySchema.default(""),

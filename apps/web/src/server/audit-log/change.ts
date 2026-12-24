@@ -20,6 +20,7 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
   tags: "tags",
   email_templates: "email_templates",
   inventory_templates: "inventory_templates",
+  unsubscribe_links: "unsubscribe_links",
   webforms: "webforms",
   webform_auto_response_rules: "auto_response_rules",
   portals: "portals",

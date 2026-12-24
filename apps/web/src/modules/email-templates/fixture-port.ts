@@ -123,6 +123,7 @@ export function createFixtureTemplatesPort(
       { module, name: "Last_Name", label: "Last Name" },
       { module, name: "Company", label: "Company" },
     ],
+    listUnsubscribeLinks: async () => [{ id: "default", name: "" }],
     preview: async ({ subject, bodyHtml }) => ({
       subject: subject.replace(/\$\{[^}]+\}/g, "Value"),
       bodyHtml: bodyHtml.replace(/\$\{[^}]+\}/g, "Value"),

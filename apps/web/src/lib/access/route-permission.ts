@@ -22,6 +22,7 @@ import { canonicalMadeModule } from "@crm/core/records/made-modules";
 export type ModuleListKey =
   | "importModules"
   | "exportModules"
+  | "massEmail"
   | "massUpdate"
   | "massDelete"
   | "changeOwner"
@@ -58,7 +59,8 @@ export type AdminKey =
   | "manageTeamspace"
   | "managePartners"
   | "manageIncentives"
-  | "manageAbm";
+  | "manageAbm"
+  | "manageSandbox";
 export type ToolKey = "manageViews" | "tags" | "recordTimeline" | "manageDealTeam";
 
 /** `"$module"` means: the module named by the request (route param or `module` query). */
@@ -124,13 +126,15 @@ function listAllows(snapshot: AccessSnapshot, key: ModuleListKey, module: string
       ? p.importModules
       : key === "exportModules"
         ? p.exportModules
-        : key === "findAndMerge" ||
-            key === "convert" ||
-            key === "massUpdate" ||
-            key === "massDelete" ||
-            key === "changeOwner"
-          ? p.tools[key]
-          : [];
+        : key === "massEmail"
+          ? p.email.mass
+          : key === "findAndMerge" ||
+              key === "convert" ||
+              key === "massUpdate" ||
+              key === "massDelete" ||
+              key === "changeOwner"
+            ? p.tools[key]
+            : [];
   return list.includes(module);
 }
 

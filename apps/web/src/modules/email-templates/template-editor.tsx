@@ -32,6 +32,7 @@ import { MergeFieldPicker } from "./merge-field-picker";
 import type { EmailTemplateContent, EmailTemplatesPort, MergeField, TemplateFile } from "./port";
 import { losesSource } from "./source";
 import { TemplatePreviewDialog } from "./template-preview";
+import { UnsubscribeLinkButton } from "./unsubscribe-link-button";
 
 const PICKER_KEY = "#";
 const NAME_REQUIRED: MessageKey = "modules.templates.nameRequired";
@@ -326,6 +327,11 @@ export function TemplateEditor({
           >
             {t("modules.templates.insertField")}
           </Button>
+          <UnsubscribeLinkButton
+            port={port}
+            isDisabled={plain || source !== null || (blocks !== null && !isInText)}
+            onInsert={(html) => editor.current?.insertHtml(html)}
+          />
           {blocks ? null : (
             <div className="absolute left-full top-0 ml-4 flex items-center whitespace-nowrap">
               <Button

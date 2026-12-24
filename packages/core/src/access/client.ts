@@ -34,6 +34,7 @@ export function toClientPermissions(
       print: tool(p.tools.printView),
       enrollCadence: tool(p.tools.enrollInCadence),
       sendEmail: tool(p.email.send),
+      massEmail: tool(p.email.mass),
       lock: tool(p.tools.lock),
       share: tool(p.tools.share),
     };
@@ -74,6 +75,7 @@ export function toClientPermissions(
       manageMotivator: admin || p.admin.manageMotivator,
       manageIncentives: admin || p.admin.manageIncentives,
       manageTeamspace: admin || p.admin.manageTeamspace,
+      manageSandbox: admin || p.admin.manageSandbox,
       managePartners: admin || p.admin.managePartners,
       manageAbm: admin || p.admin.manageAbm,
     },

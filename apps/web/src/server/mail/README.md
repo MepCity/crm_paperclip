@@ -50,6 +50,15 @@ provider will be connected; until then its sender refuses, nothing leaves the
 application, and the message is shown as not sent. An attachment `draft:<draft>:<file>`
 must be a file of the sender's own draft and is kept when the draft is discarded.
 
+An address that opted out is refused at compose (400) and again before sending
+(`lastError` = `opted_out`), see ADR 0051. `template:<template>:<file>` attachments are
+accepted from the server only (mass e-mail), never from a request.
+
+## Mass e-mail
+
+`../mass-mail/` holds the service and the worker of ADR 0051. A mass e-mail writes ordinary
+outbox messages with the key `mass-<id>-<position>`; the worker job is `mass_mail`.
+
 ## Conversation reads
 
 `GET /crm/v2.2/mail/conversations` accepts exactly one scope:
@@ -66,7 +75,7 @@ or unreadable target record returns 404, including when no mailbox is connected.
 Both scopes return `{ connected, data }`, and with more than one page `next` (the
 `after` of the following request) and, on the first page, `total`. A page has up to 50
 conversations or about 4 MB of text. `scheduled` lists what waits, was refused or has an
-unknown outcome, soonest first, with `state` = `scheduled|sending|failed|unknown`. Record reads select only messages
+unknown outcome, soonest first, with `state` = `scheduled|sending|failed|stopped|opted_out|unknown`. Record reads select only messages
 linked to that tenant/module/record and readable through the core mail service;
 private messages remain owner-only, including for admins. An unlinked message
 in a linked thread is excluded. Conversations sort newest first; messages within

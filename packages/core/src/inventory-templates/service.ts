@@ -20,14 +20,18 @@ import { userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   type DocumentModule,
-  INVENTORY_TEMPLATE_MODULES,
   imagesOf,
+  isDocumentModule,
+  isMergeModule,
   keepImages,
+  TEMPLATE_USES,
   type TemplateDefinition,
+  type TemplateUse,
   templateDefinitionSchema,
 } from "./model";
 import { isPrintableImage } from "./pdf";
 import { READY_NAMES, standardDefinition } from "./ready";
+import { ensureReadyTemplates } from "./ready-made";
 
 export const TEMPLATE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 /** All images of one template together: the file has to fit into an e-mail. */
@@ -37,7 +41,8 @@ const ABANDONED_AFTER_HOURS = 24;
 export type TemplateVisibility = "private" | "shared" | "public";
 export interface InventoryTemplate {
   id: string;
-  module: DocumentModule;
+  use: TemplateUse;
+  module: string;
   name: string;
   kind: TemplateDefinition["kind"];
   revision: number;
@@ -80,12 +85,21 @@ const nameSchema = (max: number) =>
     // biome-ignore lint/suspicious/noControlCharactersInRegex: a name is one line.
     .transform((value) => value.replace(/[\u0000-\u001f\u007f]+/g, " ").trim())
     .pipe(z.string().min(1, "Enter a name.").max(max));
-const createSchema = z.object({
-  module: z.enum(INVENTORY_TEMPLATE_MODULES as [DocumentModule, ...DocumentModule[]]),
-  name: nameSchema(200),
-  definition: templateDefinitionSchema,
-  folderId: z.uuid().nullable().default(null),
-});
+const createSchema = z
+  .object({
+    use: z.enum(TEMPLATE_USES).default("document"),
+    module: z.string().max(100),
+    name: nameSchema(200),
+    definition: templateDefinitionSchema,
+    folderId: z.uuid().nullable().default(null),
+  })
+  .refine(
+    ({ use, module }) => (use === "merge" ? isMergeModule(module) : isDocumentModule(module)),
+    {
+      path: ["module"],
+      message: "Choose a module.",
+    },
+  );
 const updateSchema = z.object({
   name: nameSchema(200).optional(),
   definition: templateDefinitionSchema.optional(),
@@ -117,7 +131,8 @@ const list = (ids: readonly string[]) =>
 
 interface Row {
   id: string;
-  module: DocumentModule;
+  use: TemplateUse;
+  module: string;
   name: string;
   kind: TemplateDefinition["kind"];
   revision: number;
@@ -147,7 +162,7 @@ const folderTaken = () =>
   new ConflictError(errorText("folderExists", "You already have a folder with this name."));
 
 /**
- * Templates of printed documents (ADR 0048). Everyone sees their own, public ones and those shared
+ * Templates of printed documents (ADR 0048) and of mail merge (ADR 0052). Everyone sees their own, public ones and those shared
  * with them, their role or their group; any other template gives the same not-found answer as a
  * missing one. Changing one needs the profile's `manageTemplates` and, for a template of somebody
  * else, that it is shared for editing; administrators may change every template they see.
@@ -194,7 +209,7 @@ export class InventoryTemplateStore {
   private async rows(tx: Transaction, reader: Reader, where: SQL): Promise<Row[]> {
     const { orgId, userId } = this.ctx;
     const result = await tx.execute(sql`
-      select t.id, t.module, t.name, t.definition->>'kind' as kind, t.revision, t.ready,
+      select t.id, t.use, t.module, t.name, t.definition->>'kind' as kind, t.revision, t.ready,
         t.visibility, t.public_edit, t.folder_id, t.created_by, t.modified_by, t.modified_at,
         t.last_used_at,
         exists (select 1 from inventory_template_favorites f where f.organization_id = ${orgId}
@@ -230,6 +245,7 @@ export class InventoryTemplateStore {
   private present(row: Row, reader: Reader, names: ReadonlyMap<string, string>): InventoryTemplate {
     return {
       id: row.id,
+      use: row.use,
       module: row.module,
       name: row.name,
       kind: row.kind,
@@ -247,28 +263,15 @@ export class InventoryTemplateStore {
     };
   }
 
-  /** Adds the ready templates once per organization. */
-  private async addReady(tx: Transaction): Promise<void> {
-    const { orgId } = this.ctx;
-    const known = await tx.execute(
-      sql`select 1 from inventory_template_ready where organization_id = ${orgId}`,
-    );
-    if (known.rows.length) return;
-    const first = await tx.execute(sql`insert into inventory_template_ready (organization_id)
-      values (${orgId}) on conflict do nothing returning organization_id`);
-    if (!first.rows.length) return;
-    for (const module of INVENTORY_TEMPLATE_MODULES)
-      await tx.execute(sql`insert into inventory_templates
-        (organization_id, module, name, definition, ready, visibility)
-        values (${orgId}, ${module}, ${READY_NAMES[module]},
-          ${JSON.stringify(standardDefinition(module))}::jsonb, true, 'public')`);
-  }
-
-  async list(module?: string): Promise<InventoryTemplate[]> {
+  async list(module?: string, use: TemplateUse = "document"): Promise<InventoryTemplate[]> {
     const reader = await this.reader();
     const rows = await withOrg(this.ctx, async (tx) => {
-      await this.addReady(tx);
-      return this.rows(tx, reader, module ? sql`t.module = ${module}` : sql`true`);
+      if (use === "document") await ensureReadyTemplates(tx, this.ctx.orgId);
+      return this.rows(
+        tx,
+        reader,
+        module ? sql`t.use = ${use} and t.module = ${module}` : sql`t.use = ${use}`,
+      );
     });
     const names = await userNameMap(this.ctx);
     const templates = rows.map((row) => this.present(row, reader, names));
@@ -306,11 +309,11 @@ export class InventoryTemplateStore {
   ): Promise<{ id: string | null; name: string; definition: TemplateDefinition }> {
     const reader = await this.reader();
     return withOrg(this.ctx, async (tx) => {
-      await this.addReady(tx);
+      await ensureReadyTemplates(tx, this.ctx.orgId);
       let row: Row | undefined;
       if (templateId) {
         row = await this.find(tx, reader, templateId);
-        if (row.module !== module) throw new NotFoundError();
+        if (row.use !== "document" || row.module !== module) throw new NotFoundError();
       } else {
         const wanted = await tx.execute(sql`select template_id from inventory_template_defaults
           where organization_id = ${this.ctx.orgId} and module = ${module}
@@ -325,16 +328,23 @@ export class InventoryTemplateStore {
     });
   }
 
+  /** A template to fill with records of its module; one of another module is not found. */
+  async forMerging(module: string, templateId: string): Promise<InventoryTemplateContent> {
+    const template = await this.get(templateId);
+    if (template.use !== "merge" || template.module !== module) throw new NotFoundError();
+    return template;
+  }
+
   async create(input: unknown): Promise<InventoryTemplateContent> {
     const reader = await this.manager();
     const value = parseInput(createSchema, input);
     const { orgId, userId } = this.ctx;
     const id = await withOrg(this.ctx, async (tx) => {
-      await this.assertFolder(tx, reader, value.folderId);
+      await this.assertFolder(tx, reader, value.folderId, value.use);
       const result = await tx.execute(sql`
-        insert into inventory_templates (organization_id, module, name, definition, visibility,
+        insert into inventory_templates (organization_id, use, module, name, definition, visibility,
           folder_id, created_by, modified_by)
-        values (${orgId}, ${value.module}, ${value.name}, ${JSON.stringify(value.definition)}::jsonb,
+        values (${orgId}, ${value.use}, ${value.module}, ${value.name}, ${JSON.stringify(value.definition)}::jsonb,
           'private', ${value.folderId}, ${userId}, ${userId}) returning id`);
       const { id } = result.rows[0] as { id: string };
       const linked = await this.linkImages(tx, reader, id, value.definition);
@@ -360,7 +370,7 @@ export class InventoryTemplateStore {
           errorText("templateChanged", "Somebody else has changed this template."),
         );
       const folder = value.folderId === undefined ? row.folder_id : value.folderId;
-      if (folder !== row.folder_id) await this.assertFolder(tx, reader, folder);
+      if (folder !== row.folder_id) await this.assertFolder(tx, reader, folder, row.use);
       const linked = value.definition
         ? await this.linkImages(tx, reader, id, value.definition)
         : null;
@@ -379,9 +389,11 @@ export class InventoryTemplateStore {
 
   /** A private copy; sharing, favourites and the place as a default are not copied. */
   async clone(id: string, name: unknown): Promise<InventoryTemplateContent> {
-    const { module, definition, folderId } = await this.get(id);
-    const mine = (await this.listFolders()).some((entry) => entry.isMine && entry.id === folderId);
-    return this.create({ module, name, definition, folderId: mine ? folderId : null });
+    const { use, module, definition, folderId } = await this.get(id);
+    const mine = (await this.listFolders(use)).some(
+      (entry) => entry.isMine && entry.id === folderId,
+    );
+    return this.create({ use, module, name, definition, folderId: mine ? folderId : null });
   }
 
   async delete(id: string): Promise<void> {
@@ -435,6 +447,7 @@ export class InventoryTemplateStore {
       }
       await tx.execute(sql`select 1 from inventory_templates
         where organization_id = ${orgId} and id = ${id} for update`);
+      if (row.use !== "document") throw new NotFoundError();
       if (row.visibility !== "public")
         throw new ValidationError({
           visibility: [errorText("templateNotPublic", "Share the template with everyone first.")],
@@ -723,11 +736,16 @@ export class InventoryTemplateStore {
 
   // ----- folders -----------------------------------------------------------
 
-  private async folders(tx: Transaction, reader: Reader): Promise<InventoryTemplateFolder[]> {
+  private async folders(
+    tx: Transaction,
+    reader: Reader,
+    use?: TemplateUse,
+  ): Promise<InventoryTemplateFolder[]> {
     const { orgId, userId } = this.ctx;
     const result = await tx.execute(sql`
       select f.id, f.name, f.created_by = ${userId} as mine from inventory_template_folders f
-      where f.organization_id = ${orgId} and (f.created_by = ${userId} or exists (
+      where f.organization_id = ${orgId} ${use ? sql`and f.use = ${use}` : sql``}
+        and (f.created_by = ${userId} or exists (
         select 1 from inventory_templates t where t.organization_id = ${orgId}
           and t.folder_id = f.id and ${this.visible(reader)}))
       order by lower(f.name), f.id`);
@@ -737,8 +755,13 @@ export class InventoryTemplateStore {
       isMine: row.mine,
     }));
   }
-  private async assertFolder(tx: Transaction, reader: Reader, id: string | null): Promise<void> {
-    if (id !== null && !(await this.folders(tx, reader)).some((folder) => folder.id === id))
+  private async assertFolder(
+    tx: Transaction,
+    reader: Reader,
+    id: string | null,
+    use: TemplateUse,
+  ): Promise<void> {
+    if (id !== null && !(await this.folders(tx, reader, use)).some((folder) => folder.id === id))
       throw new ValidationError({ folderId: ["This folder no longer exists."] });
   }
   private async ownFolder(tx: Transaction, reader: Reader, id: string): Promise<void> {
@@ -747,18 +770,21 @@ export class InventoryTemplateStore {
   }
 
   /** The reader's own folders, and others' folders that hold a template the reader can see. */
-  async listFolders(): Promise<InventoryTemplateFolder[]> {
+  async listFolders(use: TemplateUse = "document"): Promise<InventoryTemplateFolder[]> {
     const reader = await this.reader();
-    return withOrg(this.ctx, (tx) => this.folders(tx, reader));
+    return withOrg(this.ctx, (tx) => this.folders(tx, reader, use));
   }
 
-  async createFolder(input: unknown): Promise<InventoryTemplateFolder> {
+  async createFolder(
+    input: unknown,
+    use: TemplateUse = "document",
+  ): Promise<InventoryTemplateFolder> {
     await this.manager();
     const { name } = parseInput(z.object({ name: nameSchema(100) }), { name: input });
     return withOrg(this.ctx, async (tx) => {
       const result = await tx.execute(sql`
-        insert into inventory_template_folders (organization_id, name, created_by)
-        values (${this.ctx.orgId}, ${name}, ${this.ctx.userId})
+        insert into inventory_template_folders (organization_id, use, name, created_by)
+        values (${this.ctx.orgId}, ${use}, ${name}, ${this.ctx.userId})
         on conflict do nothing returning id`);
       const id = (result.rows[0] as { id: string } | undefined)?.id;
       if (!id) throw folderTaken();
@@ -774,7 +800,8 @@ export class InventoryTemplateStore {
       const renamed = await tx.execute(sql`update inventory_template_folders set name = ${name}
         where organization_id = ${this.ctx.orgId} and id = ${id} and not exists (
           select 1 from inventory_template_folders o where o.organization_id = ${this.ctx.orgId}
-            and o.created_by = ${this.ctx.userId} and lower(o.name) = lower(${name})
+            and o.created_by = ${this.ctx.userId}
+            and o.use = inventory_template_folders.use and lower(o.name) = lower(${name})
             and o.id <> ${id}) returning id`);
       if (!renamed.rows.length) throw folderTaken();
       return { id, name, isMine: true };

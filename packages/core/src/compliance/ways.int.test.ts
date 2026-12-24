@@ -7,6 +7,12 @@ import { throughChannel, type WayOut } from "../access/channel";
 import { getAccessSnapshot } from "../access/context";
 import { outboxReminderMail } from "../activity-automation";
 import type { BlobStore } from "../attachments/blob-store";
+import {
+  createTransferKey,
+  receiveConfiguration,
+  sendConfiguration,
+  transferOverview,
+} from "../copy-customization";
 import type { CustomizationCommand } from "../customization/commands";
 import { CustomizationService } from "../customization/service";
 import { fieldBase } from "../customization/test-fields";
@@ -22,7 +28,8 @@ import {
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { installRecordRestrictions, recordRestrictions } from "../records/restrictions";
-import { withOrg } from "../tenancy";
+import { createSandbox } from "../sandbox";
+import { requireOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
 import {
@@ -31,7 +38,9 @@ import {
   complianceSettings,
   erasePerson,
   healthSettings,
+  limitedAccess,
   makeLink,
+  markedHealthFields,
   outgoingFields,
   processingRestrictions,
   recordConsent,
@@ -507,5 +516,77 @@ describe("health data", () => {
     expect(await throughChannel("api", () => seen(ctx, id))).toEqual(["Phone"]);
     await expect(mark(ctx, "Last_Name")).rejects.toMatchObject({ code: "validation" });
     await expect(mark(ctx, "Owner")).rejects.toMatchObject({ code: "validation" });
+  });
+});
+
+describe("in a sandbox and a copy", () => {
+  const partial = async () => {
+    const org = await createTestOrganization();
+    const { ctx } = org;
+    const [ann, bob] = [await lead(ctx, "Ann"), await lead(ctx, "Bob")];
+    await edit(ctx, {
+      type: "field.create",
+      field: { ...fieldBase, apiName: "Pulse", label: "Pulse", dataType: "integer", health: true },
+    });
+    await mark(ctx, "Phone");
+    const { slug } = await createSandbox(ctx, {
+      name: "Trial",
+      description: "",
+      address: "trial",
+      kind: "partial",
+      pages: null,
+      modules: ["Leads"],
+      recordLimit: 100,
+      userIds: [ctx.userId],
+    });
+    return { ctx, inside: await requireOrgContext(org.admin.headers, slug), ann, bob };
+  };
+  const withheld = async (ctx: OrgContext) =>
+    (
+      await limitedAccess(ctx, await getAccessSnapshot(ctx), "export", "external", "api")
+    ).withheld?.get("Leads") ?? new Set();
+
+  it("keeps production's restrictions for the copied records, as they are now", async () => {
+    const { ctx, inside, ann, bob } = await partial();
+    expect((await markedHealthFields(inside)).flatMap(({ fields }) => fields)).toHaveLength(2);
+    expect(await withheld(inside)).toEqual(new Set());
+
+    // Switched on after the copy was made.
+    await settings(ctx, {
+      fields: { Leads: { Email: "sensitive" } },
+      limits: { export: "all", api: "none", functions: "none" },
+    });
+    await health(ctx, { enabled: true, export: true });
+    expect(await withheld(inside)).toEqual(new Set(["Pulse", "Phone", "Email"]));
+    // Neither the mark nor the settings can be taken away inside.
+    await mark(inside, "Phone", false);
+    expect(await withheld(inside)).toEqual(new Set(["Pulse", "Phone", "Email"]));
+    await expect(health(inside, { enabled: false })).rejects.toMatchObject({
+      messageKey: "sandboxOnly",
+    });
+    await expect(settings(inside, { enabled: false })).rejects.toMatchObject({
+      messageKey: "sandboxOnly",
+    });
+
+    await setStopped(ctx, "Leads", ann.id, true);
+    await expect(records(inside).update("Leads", ann.id, { Company: "New" })).rejects.toMatchObject(
+      { messageKey: "processingStopped" },
+    );
+    await records(inside).update("Leads", bob.id, { Company: "New" });
+  });
+
+  it("takes the marks along to another organization, and no settings", async () => {
+    const { ctx } = await partial();
+    await health(ctx, { enabled: true, export: true });
+    const { ctx: target } = await createTestOrganization();
+    await sendConfiguration(ctx, (await createTransferKey(target)).key);
+    const { incoming } = await transferOverview(target);
+    await receiveConfiguration(target, incoming?.source?.sentAt ?? "");
+    expect(
+      (await markedHealthFields(target)).flatMap(({ fields }) => fields.map((f) => f.apiName)),
+    ).toEqual(expect.arrayContaining(["Phone", "Pulse"]));
+    expect(await healthSettings(target)).toEqual(NO_HEALTH);
+    await health(target, { enabled: true, export: true });
+    expect(await withheld(target)).toEqual(new Set(["Pulse", "Phone"]));
   });
 });

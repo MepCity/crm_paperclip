@@ -129,6 +129,7 @@ export type ClientModulePermissions = {
   print: boolean;
   enrollCadence: boolean;
   sendEmail: boolean;
+  massEmail: boolean;
   /** Lock single records by hand. */
   lock: boolean;
   /** Share single records with others. */
@@ -156,6 +157,7 @@ export type ClientPermissions = {
     manageMotivator: boolean;
     manageIncentives: boolean;
     manageTeamspace: boolean;
+    manageSandbox: boolean;
     managePartners: boolean;
     manageAbm: boolean;
   };

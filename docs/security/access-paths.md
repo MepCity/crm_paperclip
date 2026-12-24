@@ -120,9 +120,16 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `v2.2/settings/email_templates/files/[fileId]` GET, `v2.2/mail/images/[imageId]` GET | attachments and images of a template or draft | S + the same visibility, one's own unsaved upload, or author of the draft; always answered as a download |
 | `v2.2/mail/drafts/[draftId]/template_files` POST | copy a template's files into a draft | S + author of the draft + visibility of the template |
 | `v2.2/settings/email_templates/**` other | manage templates, folders, sharing, preview, upload files | `manageTemplates` + the same visibility |
+| `v2.2/settings/unsubscribe_links` GET | choose a link for a message | S (names and addresses of pages, no customer data) |
+| `v2.2/settings/unsubscribe_links/**` other | manage and preview unsubscribe links | `emailSettings` |
+| `v2.2/mass_emails?module=` GET, POST; `mass_emails/audience` POST | list, create, count beforehand | profile's Mass Email list + view of the module; records through the record service, unseen ones counted like missing ones; own mailbox |
+| `v2.2/mass_emails/[massMailId]/**` GET, PATCH, DELETE | results; stop, start, time; delete | 404 without the Mass Email right of its module; change: creator; delete: creator or administrator; names of recipients through the record service |
+| `/unsubscribe/[token]` GET, POST | public opt-out | token sealed by the server, rate limited; GET changes nothing, no answer names a person or record |
 | `v2.2/settings/inventory_templates/print`, `print/pdf` | a record in a template (ADR 0048) | S + "Print View" of the module + record read through the record service, hidden fields left out + visibility in `InventoryTemplateStore` |
 | `v2.2/settings/inventory_templates/images/[imageId]` GET | image of a template, or the logo | S + visibility of its template, one's own unsaved upload; the logo is for every member |
 | `v2.2/settings/inventory_templates/**` other | manage templates, folders, sharing, defaults, preview, upload images | `manageTemplates` + visibility; a template of somebody else also needs to be shared for editing |
+| `v2.2/document_merges` POST, `preview` POST | mail merge of one or several records (ADR 0052) | S + "Print View" of the module, the export permission for more than one record, the attachment permission to attach + records read through the record service in the export channel + visibility of the template |
+| `v2.2/document_merges/[mergeId]` GET, `file` GET | progress and file of a merge | S + the person who started it, for 24 hours |
 
 ### 2.10 Server actions (RSC, `"use server"`) — 14 exported actions + 2 inline
 | Symbol | Op | Guard |

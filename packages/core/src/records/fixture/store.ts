@@ -1,4 +1,5 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
+import type { OrgTransaction } from "@crm/db/tenancy";
 import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
 import type { GlobalSet } from "../../customization/global-sets";
@@ -111,12 +112,17 @@ interface Notice {
   entry: PendingWrites;
 }
 
+/** Writes to other tables of the organization that belong to one commit. */
+export type CommitWork = (tx: OrgTransaction) => Promise<void>;
+
 export interface RecordUnit {
   state: RecordState;
   open: boolean;
   /** Runs many writes, so their copies of the collections are versions of one map. */
   long?: boolean;
   notice?: Notice;
+  /** Runs inside the transaction that stores the unit; a failure stores nothing of either. */
+  also?: CommitWork;
   /** Set for a reader: it keeps `state` until this process commits, or (`always`) to its end. */
   reads?: number | "always";
 }
@@ -157,7 +163,12 @@ function memoryUnits(): AsyncLocalStorage<RecordUnit> | undefined {
 export interface StorePersistence {
   units: AsyncLocalStorage<RecordUnit>;
   /** Stores a change made on `revision`; resolves with the new one, once it is durable. */
-  commit(before: RecordState, after: RecordState, revision: number): Promise<number>;
+  commit(
+    before: RecordState,
+    after: RecordState,
+    revision: number,
+    also?: CommitWork,
+  ): Promise<number>;
   /** Runs `work` while no other process can commit; only from the store's own write queue. */
   exclusively<T>(work: () => Promise<T>): Promise<T>;
   /** Whether memory can no longer be trusted to match the database after this failure. */
@@ -371,11 +382,11 @@ export class FixtureStore {
     if (this.ahead && this.ahead.revision <= this.revision) this.ahead = undefined;
   }
 
-  private async store(before: RecordState, after: RecordState): Promise<void> {
+  private async store(before: RecordState, after: RecordState, also?: CommitWork): Promise<void> {
     if (!this.persistence) return;
     this.storing = true;
     try {
-      this.fence = await this.persistence.commit(before, after, this.fence);
+      this.fence = await this.persistence.commit(before, after, this.fence, also);
     } finally {
       this.storing = false;
     }
@@ -572,6 +583,17 @@ export class FixtureStore {
   }
   set events(value) {
     this.current.events = value;
+  }
+
+  /**
+   * Adds writes to other tables to the running unit: they are stored with it or not at all. Only
+   * for the unit's own work, once per unit.
+   */
+  alsoInCommit(work: CommitWork): void {
+    const unit = this.unit();
+    if (!unit || !this.persistence || unit.also)
+      throw new Error("Only one unit of a stored organization takes other writes along.");
+    unit.also = work;
   }
 
   /** Whether a unit of many writes is running for the caller. */
@@ -809,7 +831,7 @@ export class FixtureStore {
       this.own.add(notice.entry.id);
     }
     try {
-      await this.store(before, state);
+      await this.store(before, state, unit.also);
     } catch (error) {
       if (error instanceof RecordsChangedError) this.behind = true;
       else if (persistence.outdated(error)) await this.reload();

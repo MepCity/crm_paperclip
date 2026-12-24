@@ -19,6 +19,7 @@ import {
   type EmailSettingsData,
 } from "./port";
 import { type SignatureActions, SignaturesEditor } from "./signatures-editor";
+import { UnsubscribeLinks } from "./unsubscribe-links";
 
 const configurationTabLabels = {
   "email-compose-settings": "modules.emailSettings.composeTab",
@@ -38,7 +39,7 @@ const areas = [
     disabled: true,
   },
   { id: "email-intelligence", messageKey: "modules.emailSettings.intelligence", disabled: true },
-  { id: "unsubscribe-link", messageKey: "modules.emailSettings.unsubscribe", disabled: true },
+  { id: "unsubscribe-link", messageKey: "modules.emailSettings.unsubscribe" },
 ] as const;
 
 export function EmailSettingsScreen({
@@ -148,6 +149,9 @@ export function EmailSettingsScreen({
           <p className="mt-4 text-md text-text-muted">
             {t("modules.emailSettings.parserUnavailable")}
           </p>
+        </TabPanel>
+        <TabPanel id="unsubscribe-link" className="p-6">
+          <UnsubscribeLinks orgSlug={orgSlug} />
         </TabPanel>
         <TabPanel id="bcc-dropbox" className="p-6">
           <div className="mb-6 max-w-5xl rounded border border-accent-orange bg-accent-orange/5 p-4">

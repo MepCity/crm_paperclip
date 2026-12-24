@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-24
-- Scope: Settings › Templates › Inventory; print preview, PDF and e-mail attachment of quotes, sales orders, purchase orders and invoices. Mail merge is not part of it.
+- Scope: Settings › Templates › Inventory; print preview, PDF and e-mail attachment of quotes, sales orders, purchase orders and invoices. Mail merge uses the same templates (ADR 0052).
 
 ## Context
 

@@ -37,8 +37,14 @@ export function installRecordRestrictions(restrictions: RecordRestrictions | und
 /** Undefined in plain memory, where no settings exist. */
 export const recordRestrictions = (): RecordRestrictions | undefined => runtime[key];
 
-const KEYS = new Set(["processingStopped", "callStopped", "mailStopped"]);
+/** Refusal of a message to somebody who asked for no more mail (ADR 0051). */
+export const MAIL_OPTED_OUT = "mailOptedOut";
+const KEYS = new Set(["processingStopped", "callStopped", "mailStopped", MAIL_OPTED_OUT]);
 
 /** Whether an error is a refusal of the restrictions; another try would end the same way. */
 export const isRestricted = (error: unknown): boolean =>
   isAppError(error) && KEYS.has(error.messageKey ?? "");
+
+/** Whether it was refused because the person unsubscribed, and not by the compliance settings. */
+export const isOptedOut = (error: unknown): boolean =>
+  isAppError(error) && error.messageKey === MAIL_OPTED_OUT;

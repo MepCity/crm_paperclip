@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { clearToasts, ToastProvider } from "@/components/ui/toast";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
-import { InventoryTemplatesScreen } from "./inventory-templates-screen";
+import { InventoryTemplatesScreen, MergeTemplatesScreen } from "./inventory-templates-screen";
 import { createTestPort } from "./testing-port";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -88,4 +88,38 @@ it("makes a public template the default and shares one for editing", async () =>
       shares: [{ type: "group", id: "g", canEdit: true }],
     }),
   );
+});
+
+it("keeps letters of every module in a list of their own", async () => {
+  const port = createTestPort();
+  port.list.mockResolvedValue({
+    folders: [],
+    templates: [
+      { ...(await port.get("ready-Quotes")), id: "l", module: "Contacts", name: "Letter" },
+    ].map((letter) => ({ ...letter, isReady: false, isDefault: false, isMine: true })),
+  });
+  const letters = () =>
+    render(
+      <ToastProvider>
+        <MergeTemplatesScreen orgSlug="acme" port={port} />
+      </ToastProvider>,
+    );
+  letters();
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(rows()[0]).toContain("Contacts");
+  expect(screen.getByRole("tab", { name: "Mail Merge" }).getAttribute("aria-selected")).toBe(
+    "true",
+  );
+  const user = userEvent.setup();
+  await user.click(
+    within(screen.getAllByRole("row")[1] as HTMLElement)
+      .getAllByRole("button")
+      .at(-1) as HTMLElement,
+  );
+  await screen.findByRole("menuitem", { name: "Share" });
+  expect(screen.queryByRole("menuitem", { name: "Use as default" })).toBeNull();
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "New Template" }));
+  await user.click(await screen.findByRole("button", { name: "Next" }));
+  expect(screen.getByRole("list", { name: "Designs" }).children).toHaveLength(4);
 });

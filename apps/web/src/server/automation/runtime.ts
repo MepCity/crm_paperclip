@@ -1,20 +1,23 @@
 import { randomUUID } from "node:crypto";
-import { listOrganizationIds, organizationSystemContext } from "@crm/core";
+import { isSandbox, listOrganizationIds, organizationSystemContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import {
+  ACTIVITY_SERIES_JOB_KIND,
   createReminderHandler,
   createSeriesHandler,
   reconcileActivities,
 } from "@crm/core/activity-automation";
-import { createAutomationHandlers } from "@crm/core/automation";
+import { AUTOMATION_RUN_JOB_KIND, createAutomationHandlers } from "@crm/core/automation";
 import {
   type CadenceWorkerDeps,
   createCadenceStepHandler,
   sweepAudienceCustomViews,
   sweepDueEnrollments,
 } from "@crm/core/cadences";
-import { createCircuitHandlers } from "@crm/core/circuits";
-import { createFunctionHandlers } from "@crm/core/functions";
+import { CIRCUIT_JOB_KIND, createCircuitHandlers } from "@crm/core/circuits";
+import { forgetExpiredTransfers } from "@crm/core/copy-customization";
+import { MERGE_JOB_KIND } from "@crm/core/document-merges";
+import { createFunctionHandlers, FUNCTION_RUN_JOB_KIND } from "@crm/core/functions";
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { createMailSendHandler } from "@crm/core/mail/outbox";
@@ -30,10 +33,13 @@ import { segmentations } from "@/lib/segmentations";
 import { getSignals } from "@/lib/signals";
 import { territories } from "@/lib/territories";
 import { backups } from "@/server/data-admin/backups";
+import { documentMerges } from "@/server/document-merges/service";
 import { forecasts } from "@/server/forecasts/service";
 import { incentives } from "@/server/incentives";
 import { mailProvider } from "@/server/mail/provider";
 import { mailState } from "@/server/mail/state";
+import { massMails } from "@/server/mass-mail/service";
+import { massMailHandler } from "@/server/mass-mail/worker";
 import { motivator } from "@/server/motivator";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
 import { jobCatalog, jobQueue } from "./queue";
@@ -71,8 +77,29 @@ const cadenceDeps: CadenceWorkerDeps = {
     getAccessSnapshot({ ...ctx, userId, accessVersion: undefined }),
 };
 
+/** Work that follows from what somebody did; all other work runs by the clock. */
+const SANDBOX_JOBS: ReadonlySet<string> = new Set([
+  ACTIVITY_SERIES_JOB_KIND,
+  AUTOMATION_RUN_JOB_KIND,
+  FUNCTION_RUN_JOB_KIND,
+  CIRCUIT_JOB_KIND,
+  MERGE_JOB_KIND,
+]);
+/** In a sandbox (ADR 0043) nothing starts by itself: its jobs of that kind end without a run. */
+export const quietInSandbox = (handler: JobHandler): JobHandler =>
+  SANDBOX_JOBS.has(handler.kind)
+    ? handler
+    : {
+        kind: handler.kind,
+        version: handler.version,
+        run: (context) => handler.run(context),
+        ...(handler.onFailed ? { onFailed: handler.onFailed.bind(handler) } : {}),
+        isCurrent: async (context) =>
+          !(await isSandbox(context.job.organizationId)) && handler.isCurrent(context),
+      };
+
 /** What the worker does for each kind of job. */
-export const jobHandlers = (): JobHandler[] => [
+const handlers = (): JobHandler[] => [
   createCadenceStepHandler(cadenceDeps),
   createJourneyActionHandler(journeyDeps),
   createReminderHandler(activityAutomation),
@@ -80,9 +107,11 @@ export const jobHandlers = (): JobHandler[] => [
   ...createAutomationHandlers(getAutomation()),
   createReportScheduleHandler({ jobQueue, isReportOpen }),
   backups.handler(),
+  documentMerges.handler(),
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
   ...createCircuitHandlers(getCircuits().engine),
   getSignals().handler(),
+  massMailHandler(),
   incentives().handler(),
   createMailSendHandler({
     ...mailState,
@@ -92,6 +121,7 @@ export const jobHandlers = (): JobHandler[] => [
     canReadRecord: () => false,
   }),
 ];
+export const jobHandlers = (): JobHandler[] => handlers().map(quietInSandbox);
 
 /**
  * Puts due work back on the queue that a crash or an older version left without a job, enrolls new
@@ -99,6 +129,15 @@ export const jobHandlers = (): JobHandler[] => [
  */
 async function reconcile(orgId: string, deep: boolean): Promise<void> {
   const ctx = await organizationSystemContext(orgId);
+  if (await isSandbox(orgId)) {
+    await getAutomation().recover(orgId);
+    await getFunctions().recover(orgId);
+    await getCircuits().engine.recover(orgId);
+    // Files of merges name people, also of a person who was erased.
+    await documentMerges.clean(orgId);
+    if (deep) await pruneJobs(orgId);
+    return;
+  }
   await sweepDueEnrollments(ctx, { deps: cadenceDeps });
   await sweepDueJourneyActions(ctx, { deps: journeyDeps });
   await sweepAudienceCustomViews(ctx, {
@@ -130,9 +169,11 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     redistribution: () => redistributeRecords(ctx),
     "data backup": () => backups.runDue(orgId),
     "backup cleanup": () => backups.clean(orgId),
+    "merge cleanup": () => documentMerges.clean(orgId),
     "transfer cleanup": () => getTransferService().clean(ctx),
     // What a restart left without a job.
     signals: () => getSignals().deliver(orgId),
+    "mass e-mails": () => massMails.recover(orgId),
     incentives: () => incentives().follow(orgId),
   });
   if (deep) {
@@ -181,6 +222,9 @@ export function startAutomation(): Runtime {
       await exportFiles
         .sweep()
         .catch((error: unknown) => console.error("automation: export files not swept", error));
+    await forgetExpiredTransfers().catch((error: unknown) =>
+      console.error("automation: expired copies stayed", error),
+    );
     try {
       for (const orgId of await listOrganizationIds()) {
         if (stopped) return;
