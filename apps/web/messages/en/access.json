@@ -262,7 +262,8 @@
       "createTeamModule": "Create Team Module",
       "managePartners": "Manage Partners",
       "manageAbm": "Manage Account-Based Marketing",
-      "manageIncentives": "Manage Incentives"
+      "manageIncentives": "Manage Incentives",
+      "manageSandbox": "Manage Sandbox"
     },
     "features": {
       "reports": "Reports",
@@ -451,6 +452,7 @@
       "tags": "Tags",
       "email_templates": "Email Templates",
       "inventory_templates": "Inventory Templates",
+      "unsubscribe_links": "Unsubscribe Links",
       "webforms": "Webforms",
       "auto_response_rules": "Auto-response Rules",
       "portals": "Portals",
@@ -490,7 +492,10 @@
       "partner_programs": "Partner Programs",
       "incentives": "Incentives",
       "ui_components": "UI Builder",
-      "signals": "Signals"
+      "signals": "Signals",
+      "sandbox": "Sandbox",
+      "sandbox_deployment": "Sandbox Deployment",
+      "copy_customization": "Copy Customization"
     }
   },
   "loginHistory": {
@@ -519,6 +524,7 @@
   },
   "systemActors": {
     "recurrence": "Recurring activity",
-    "threshold": "Assignment threshold"
+    "threshold": "Assignment threshold",
+    "unsubscribe": "Unsubscribe link"
   }
 }

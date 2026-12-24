@@ -4,7 +4,7 @@ import { isAdmin, isUuid, pgCode, requireProcessAdmin, rowsOf } from "../approva
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { EmailTemplateStore } from "../mail/templates";
 import type { FieldDefinition } from "../records/contract";
-import { withOrg } from "../tenancy";
+import { assertNotSandbox, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   checkFunctions,
@@ -450,6 +450,7 @@ export class AutomationRules {
 
   /** Sending data to other systems is the administrator's decision, not every rule manager's. */
   async setWebhooksEnabled(ctx: OrgContext, enabled: boolean): Promise<void> {
+    if (enabled) await assertNotSandbox(ctx.orgId);
     await withOrg(ctx, async (tx) => {
       if (!(await isAdmin(tx, ctx))) throw new ForbiddenError();
       await tx.execute(sql`INSERT INTO automation_settings (organization_id, webhooks_enabled, updated_by)

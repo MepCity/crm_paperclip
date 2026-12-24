@@ -12,12 +12,14 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { ComplianceScreen } from "@/modules/compliance/compliance-screen";
+import { InsideSandbox } from "@/modules/sandbox/inside-sandbox";
 
 export const generateMetadata = titleMetadata("shell.compliance");
 
 export default async function CompliancePage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageCompliance");
+  if (ctx.sandboxOf) return <InsideSandbox />;
   const [settings, modules, overview, names, health, healthFields, closed] = await Promise.all([
     complianceSettings(ctx),
     markableModules(ctx),

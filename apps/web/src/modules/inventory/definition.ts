@@ -139,6 +139,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
             : []),
           { id: "tags", label: actions.manageTags },
           { id: "drafts", label: chrome.drafts },
+          ...(isMadeModule(apiName) ? [{ id: "mass-email", label: chrome.massEmail }] : []),
           {
             id: "export",
             label: isMadeModule(apiName)

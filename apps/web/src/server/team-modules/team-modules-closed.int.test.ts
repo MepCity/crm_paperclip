@@ -29,6 +29,7 @@ import { getRecordLinks, getRecordService, getTagService } from "@/lib/records";
 import { getTeamspaces } from "@/lib/teamspaces";
 import { createKiosk, publishKiosk } from "@/modules/kiosks/actions";
 import { loadPlaceFields } from "@/modules/ui-builder/actions";
+import { getTemplateStore } from "@/server/mail/templates";
 import { createQueueView, loadQueueLayout } from "@/server/work-queues";
 
 const session = vi.hoisted(() => ({ ctx: undefined as unknown }));
@@ -502,5 +503,18 @@ describe("a team module that is closed to somebody who sets up the organization"
         (await getAccessSnapshot(as("outsider"))).teamModules?.get(apiName)?.profile,
       ).toBeNull();
     }
+  });
+
+  it("keeps the e-mail templates of the module among its people", async () => {
+    const { id } = await getTemplateStore(as("founder")).create({
+      ...{ name: "Zqletter", module, subject: "S", bodyHtml: "<p>x</p>", status: "active" },
+      ...{ folderId: null, attachmentIds: [] },
+    });
+    await getTemplateStore(as("founder")).setSharing(id, { visibility: "public", shares: [] });
+    const names = async (who: keyof typeof people) =>
+      (await getTemplateStore(as(who)).list()).map(({ name }) => name);
+    expect(await names("founder")).toContain("Zqletter");
+    expect(await names("outsider")).not.toContain("Zqletter");
+    expect((await failure(getTemplateStore(as("outsider")).get(id))).code).toBe("not_found");
   });
 });

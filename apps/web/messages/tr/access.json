@@ -262,7 +262,8 @@
       "createTeamModule": "Ekip Modülü Oluşturma",
       "managePartners": "İş Ortaklarını Yönet",
       "manageAbm": "Hesap Bazlı Pazarlama Yönetimi",
-      "manageIncentives": "Primleri Yönet"
+      "manageIncentives": "Primleri Yönet",
+      "manageSandbox": "Korumalı Alanı Yönet"
     },
     "features": {
       "reports": "Raporlar",
@@ -451,6 +452,7 @@
       "tags": "Etiketler",
       "email_templates": "E-posta Şablonları",
       "inventory_templates": "Envanter Şablonları",
+      "unsubscribe_links": "Abonelikten Çıkma Bağlantıları",
       "webforms": "Web Formları",
       "auto_response_rules": "Otomatik Yanıt Kuralları",
       "portals": "Portallar",
@@ -490,7 +492,10 @@
       "partner_programs": "İş Ortağı Programları",
       "incentives": "Primler",
       "ui_components": "Arayüz Oluşturucu",
-      "signals": "Sinyaller"
+      "signals": "Sinyaller",
+      "sandbox": "Kum Havuzu",
+      "sandbox_deployment": "Kum Havuzu Dağıtımı",
+      "copy_customization": "Kopya Özelleştirmesi"
     }
   },
   "loginHistory": {
@@ -519,6 +524,7 @@
   },
   "systemActors": {
     "recurrence": "Yinelenen etkinlik",
-    "threshold": "Atama eşiği"
+    "threshold": "Atama eşiği",
+    "unsubscribe": "Abonelikten çıkma bağlantısı"
   }
 }

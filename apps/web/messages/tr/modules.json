@@ -270,7 +270,9 @@
     "ownerShared": "Paylaşan: {name}",
     "ownerFormer": "Artık üye olmayan {name} kullanıcısının posta kutusundan",
     "ownerUnknown": "bilinmeyen bir kişi",
-    "actionFailed": "İşlem yapılamadı. Lütfen tekrar deneyin."
+    "actionFailed": "İşlem yapılamadı. Lütfen tekrar deneyin.",
+    "stateOptedOut": "Gönderilmedi: abonelikten çıkmış",
+    "stateOptedOutHelp": "Bu kişi e-posta almak istemediğini bildirdi. İleti gönderilmedi."
   },
   "calendar": {
     "calendar": "Takvim",
@@ -1975,7 +1977,8 @@
       "processing_stopped": "Uyumluluk ayarları bu kişiye ulaşılmasına izin vermiyor",
       "missing_mailbox_address": "Gönderen adresi yok",
       "actor_lost_access": "Kaydeden kullanıcı erişimini yitirdi",
-      "other": "Diğer"
+      "other": "Diğer",
+      "opted_out": "Kişi e-posta almak istemediğini bildirdi"
     },
     "jobs": {
       "title": "Zamanlanmış işler",

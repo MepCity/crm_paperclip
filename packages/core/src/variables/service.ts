@@ -65,7 +65,7 @@ const checkedValue = (type: VariableType, raw: unknown, place = "value"): string
 };
 
 /** The groups of the organization; the first use makes the default one. */
-async function ensureDefaultGroup(tx: Transaction, orgId: string): Promise<void> {
+export async function ensureDefaultGroup(tx: Transaction, orgId: string): Promise<void> {
   await tx.execute(sql`INSERT INTO variable_groups (organization_id, name, api_name, is_default)
     SELECT ${orgId}, 'General', 'General', true WHERE NOT EXISTS (
       SELECT 1 FROM variable_groups WHERE organization_id = ${orgId} AND is_default)

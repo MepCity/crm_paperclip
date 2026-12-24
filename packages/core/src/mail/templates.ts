@@ -1,5 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
+import { closedModules } from "../access";
 import type { BlobStore } from "../attachments/blob-store";
 import {
   openContentBlob,
@@ -8,6 +9,7 @@ import {
 } from "../attachments/content-blobs";
 import { FilePolicyError, resolveAllowedType } from "../attachments/file-policy";
 import { ConflictError, errorText, NotFoundError, parseInput, ValidationError } from "../errors";
+import { isMadeModule } from "../records/made-modules";
 import { userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { sanitizeEmailHtml } from "./email-html";
@@ -30,7 +32,12 @@ export const EMAIL_TEMPLATE_MODULES = [
   "Tasks",
   "Events",
   "Calls",
+  "Cases",
 ] as const;
+/** Also the modules an organization made itself; the record service says whether one exists. */
+export const isEmailTemplateModule = (module: string): boolean =>
+  (EMAIL_TEMPLATE_MODULES as readonly string[]).includes(module) || isMadeModule(module);
+export const emailTemplateModuleSchema = z.string().refine(isEmailTemplateModule);
 export const EMAIL_BODY_MAX_BYTES = 1024 * 1024;
 
 export type TemplateVisibility = "private" | "shared" | "public";
@@ -87,7 +94,7 @@ const oneLine = (max: number) =>
 const nameSchema = (max: number) => oneLine(max).pipe(z.string().min(1, "Enter a name."));
 
 const templateSchema = z.object({
-  module: z.enum(EMAIL_TEMPLATE_MODULES),
+  module: emailTemplateModuleSchema,
   name: nameSchema(200),
   subject: oneLine(998).default(""),
   bodyHtml: emailBodySchema.default(""),
@@ -149,6 +156,8 @@ export class EmailTemplateStore {
 
   private async rows(tx: Transaction, where: SQL): Promise<Row[]> {
     const { orgId, userId } = this.ctx;
+    // Templates of a team module are not there for others (ADR 0046).
+    const closed = JSON.stringify([...(await closedModules(this.ctx))]);
     const result = await tx.execute(sql`
       select t.*, exists (select 1 from email_template_favorites f
         where f.organization_id = ${orgId} and f.template_id = t.id and f.user_id = ${userId}
@@ -169,6 +178,7 @@ export class EmailTemplateStore {
       ) as associated
       from email_templates t
       where t.organization_id = ${orgId} and ${this.visible()} and ${where}
+        and t.module not in (select jsonb_array_elements_text(${closed}::jsonb))
       order by t.modified_at desc, t.id`);
     return result.rows as unknown as Row[];
   }

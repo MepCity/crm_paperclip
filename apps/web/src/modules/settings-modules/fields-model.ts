@@ -1,4 +1,5 @@
 import type { FieldDataType, FieldDefinition, ModuleMetadata } from "@crm/core/records";
+import { isReservedFieldName } from "@crm/core/records/reserved-names";
 import { foldCase } from "@crm/core/text";
 import { english } from "@/i18n/catalogs";
 
@@ -36,7 +37,8 @@ export function apiNameFromLabel(label: string, taken: Iterable<string> = []): s
   const name = /^[A-Za-z]/.test(joined) ? joined : joined ? `Custom_${joined}` : "Custom_Field";
   const used = new Set([...taken].map((value) => value.toLowerCase()));
   let free = name;
-  for (let n = 1; used.has(free.toLowerCase()); n++) free = `${name}${n}`;
+  for (let n = 1; used.has(free.toLowerCase()) || isReservedFieldName(free); n++)
+    free = `${name}${n}`;
   return free;
 }
 

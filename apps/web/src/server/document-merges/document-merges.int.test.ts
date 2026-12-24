@@ -547,7 +547,8 @@ describe("the runs of the service", () => {
     const create = () => call("POST", TEMPLATES, { json: template, as: mate.headers });
     expect((await create()).status).toBe(404);
     await setTeamMembers(org.ctx, module, [mate.ctx.userId], "manager");
-    const { id } = await getRecordService(mate.ctx).create(module, { Name: "Secret" });
+    const { accessVersion: _old, ...now } = mate.ctx;
+    const { id } = await getRecordService(now).create(module, { Name: "Secret" });
     const made = await create();
     expect(made.status, JSON.stringify(made.body)).toBe(200);
     const own = made.body.data.id;
@@ -561,7 +562,6 @@ describe("the runs of the service", () => {
       }),
     );
     const reached = async () => {
-      const { accessVersion: _old, ...now } = mate.ctx;
       const told = await getNotificationService().list(now, { kind: "document_merge" });
       const listed = await call("GET", TEMPLATES, { query: "?use=merge", as: mate.headers });
       const get = { params: { templateId: own }, as: mate.headers };

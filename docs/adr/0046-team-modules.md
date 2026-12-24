@@ -97,6 +97,8 @@ connected records.
   there, whatever fields it names.
 - The audit log names a kiosk, a connected workflow or an incentive plan to nobody outside a team
   module it ever worked with, also not in entries from before.
+- E-mail templates of a team module are there for its people only.
+- A sandbox and a copied setup have no team modules (ADR 0043).
 - The templates of mail merge for a team module, the files made with them and the notice about a
   file go with the place in the module, although a file is kept for a while.
 - A teamspace that goes while a module is made in it leaves the module in the ready-made one, with

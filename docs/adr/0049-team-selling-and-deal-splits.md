@@ -16,7 +16,8 @@ public help. What neither shows nor documents is marked "guess".
   (`preferred_deal_team`) are entries of the record store. A deal keeps its members in the hidden
   value `$team`: person, role, access, revenue share, overlay share, and who added them when.
 - A deal is read with the read-only list `Deal_Team__s`, one row per person and split, the owner
-  first. No field that somebody makes can have that name; "Deal Team" as a label gives `Deal_Team`.
+  first. No new field can have that name: `records/reserved-names.ts` lists what the server uses.
+  An organization that had such a field before keeps it, and team selling does not start beside it.
   It exists only while the feature is on. Reports join it like any list in a record; exports, views
   and field permissions treat it like one. Nobody can write it: input for it is ignored or refused.
 - Amounts are never stored. They follow from the amount, the currency and the shares each time a
@@ -39,6 +40,13 @@ team membership. The profile still limits all of it.
 | Member, read and write | read and write, never delete (guess) | as the deal | their own rights (guess) |
 | Former member, outsider | nothing | nothing | their own rights |
 
+- The help says nothing about the owner, so membership alone never changes whose the deal is (guess):
+  no other owner, no merge and no use as the target of a conversion, on any path. Whoever has read
+  and write by role, sharing or territory as well may do it. Automation acts for nobody and may too.
+- Somebody removed from the organization keeps their shares and loses the access for good: invited
+  again they are shown with "No Access" until a colleague chooses one (guess). `deal_team_left` holds
+  the moment, so deals in the recycle bin are covered as well.
+
 - Membership is part of the deal and is read with it, so no snapshot of rights holds it: adding or
   removing somebody counts from that commit on, in lists, search, reports, queries, API and exports.
   `apps/web/src/lib/deal-team-access.int.test.ts` asks every way for every kind of person.
@@ -47,7 +55,8 @@ team membership. The profile still limits all of it.
   deal, and a deal that is not locked or in approval. It is an edit of the deal: rules run,
   `Modified_Time` moves and the history says who joined, changed or left.
 - Whoever may not see the amount sees members without amounts and cannot enter one. Whoever may not
-  see the list or the owner does not see the team or the owner's row.
+  see the list or the owner does not see the team or the owner's row. Without the right to see the
+  owner, the list of people to add names them all, and adding the owner is refused without a reason.
 
 ## Splits
 
@@ -74,6 +83,9 @@ member who becomes the owner leaves the team and their share is the owner's.
 - Forecasts count for the owner, the revenue split or the overlay split; one choice for all of them.
   Everybody counts with their share. A deal counts once in every total, however many people of that
   row share it; `Figure.ids` holds the deals for that and never leaves the server.
+- Somebody can see a share of a deal they may not open, for example of a person below them. The share
+  counts and its row shows the category and the value alone, also after the period (guess).
+- With expected revenue, a fixed overlay amount counts by the probability of the deal (guess).
 - Forecasts by quantity count deals, which are their owner's. Another choice ends the running revenue
   forecasts after a question, like every other change of the basis.
 - A split that forecasts use cannot be switched off before another basis is chosen (guess).
@@ -81,6 +93,8 @@ member who becomes the owner leaves the team and their share is the owner's.
   feature and the split are on.
 
 ## Not there
+
+Web forms make no deals, and portals offer no field of the feature.
 
 Conditions and actions of workflows on single members, a notice to somebody who joins a team, and
 teams of other modules.

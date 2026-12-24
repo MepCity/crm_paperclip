@@ -337,7 +337,11 @@ export class MadeModuleService {
           ),
         );
       assertModuleNamesFree(ctx.orgId, names, this.options.builtInNames);
-      const number = Math.max(0, ...[...store.made.keys()].map(madeModuleNumber)) + 1;
+      // Never one that was given out. A sandbox goes on behind its gap; production fills up from
+      // below, so that a module deployed from there does not bring both to the same next number.
+      const given = new Set([...store.made.keys()].map(madeModuleNumber));
+      let number = ctx.sandboxOf ? Math.max(0, ...given) + 1 : 1;
+      while (given.has(number)) number++;
       const name = madeModuleName(number);
       const bundle = bundleOf(name);
       if (!bundle) throw new NotFoundError(errorText("moduleNotFound", "Module not found."));

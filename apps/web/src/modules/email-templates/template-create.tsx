@@ -7,6 +7,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import type { Block } from "./blocks";
 import { GALLERY, type GalleryCategory, type GalleryLayout, layoutBlocks } from "./gallery-layouts";
 import { LayoutThumbnail } from "./layout-thumbnail";
@@ -30,6 +31,7 @@ export function TemplateCreate({
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const titleId = useId();
+  const modules = useWithMadeModules<string>(TEMPLATE_MODULES);
   const [step, setStep] = useState<"module" | "gallery" | "editor">("module");
   const [module, setModule] = useState<string>("Leads");
   const [category, setCategory] = useState<"all" | GalleryCategory>("all");
@@ -68,7 +70,7 @@ export function TemplateCreate({
               <Select
                 label={t("modules.observedFlows.selectModule")}
                 hideLabel
-                items={TEMPLATE_MODULES.map((id) => ({ id }))}
+                items={modules.map((id) => ({ id }))}
                 value={module}
                 onChange={(key) => setModule(String(key))}
               >

@@ -29,6 +29,10 @@ export * from "./pattern";
 export type { RuleRecords, RuleRecordsFactory } from "./records";
 export { type RedistributionDeps, redistribute } from "./redistribution";
 export { AutomationRules, type RuleKind, type RuleUsage } from "./rules";
-export { automationJobDefinitions, createAutomationHandlers } from "./schedule";
+export {
+  AUTOMATION_RUN_JOB_KIND,
+  automationJobDefinitions,
+  createAutomationHandlers,
+} from "./schedule";
 export type * from "./types";
 export { isInternalAddress, sendWebhook, type WebhookSender } from "./webhook";

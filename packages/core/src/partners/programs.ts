@@ -19,6 +19,7 @@ import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection
 import { recordStoreOf } from "../records/fixture/people";
 import { validateCriteria } from "../records/fixture/query";
 import { linkedId, PARTNER_COMPANIES, PARTNER_FIELD } from "../records/partners";
+import type { RecordWriteObserver } from "../records/write-observer";
 import { userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { searchKey } from "../text";
@@ -153,6 +154,63 @@ const numberOf = (value: unknown): number | null => {
   return typeof value === "string" && /^-?\d{1,15}$/.test(value) ? Number(value) : null;
 };
 
+const addEvent = (
+  tx: Transaction,
+  ctx: OrgContext,
+  at: Date,
+  programId: string,
+  companyId: string,
+  kind: MembershipEventKind,
+  { from = "", to = "", text = "" }: { from?: string; to?: string; text?: string } = {},
+) =>
+  tx.execute(sql`INSERT INTO partner_membership_events
+      (organization_id, program_id, company_id, kind, from_tier, to_tier, note, actor_id, at)
+    VALUES (${ctx.orgId}, ${programId}, ${companyId}, ${kind}, ${from}, ${to}, ${text},
+      ${ctx.userId}, ${at.toISOString()})`);
+const tierName = (program: Program, id: string) =>
+  program.tiers.find((tier) => tier.id === id)?.name ?? "";
+
+/**
+ * A company that takes over another by a merge takes over its place in a program too, unless it
+ * has one: the people of both now work for it and keep the portal. Told twice, it moves once.
+ */
+export function partnerMergeObserver(ctx: OrgContext): RecordWriteObserver {
+  return {
+    async assertEditable() {},
+    async afterWrite({ module, record, merged }) {
+      if (module !== PARTNER_COMPANIES || !merged?.length) return;
+      await withOrg(ctx, async (tx) => {
+        const rows = rowsOf(
+          await tx.execute(sql`SELECT *, tier_since::text AS since FROM partner_memberships
+            WHERE organization_id = ${ctx.orgId} AND company_id = ANY(ARRAY(
+              SELECT jsonb_array_elements_text(${json([record.id, ...merged])})))
+            ORDER BY status, tier_since, company_id FOR UPDATE`),
+        ).map(membershipOf);
+        // An active place comes before an inactive one, then the one held for longer.
+        const [place] = rows;
+        if (!place || rows.some((one) => one.companyId === record.id)) return;
+        const moved = rowsOf(
+          await tx.execute(sql`UPDATE partner_memberships SET company_id = ${record.id}
+            WHERE organization_id = ${ctx.orgId} AND company_id = ${place.companyId}
+              AND NOT EXISTS (SELECT 1 FROM partner_memberships
+                WHERE organization_id = ${ctx.orgId} AND company_id = ${record.id})
+            RETURNING company_id`),
+        );
+        const [row] = rowsOf(
+          await tx.execute(sql`SELECT * FROM partner_programs
+            WHERE organization_id = ${ctx.orgId} AND id = ${place.programId}`),
+        );
+        if (!moved.length || !row) return;
+        const program = programOf(row);
+        const tier = tierName(program, place.tierId);
+        const at = new Date();
+        await addEvent(tx, ctx, at, program.id, place.companyId, "removed", { from: tier });
+        await addEvent(tx, ctx, at, program.id, record.id, "added", { to: tier });
+      });
+    },
+  };
+}
+
 export function createPartnerPrograms({ now = () => new Date() }: { now?: () => Date } = {}) {
   /**
    * Modules whose records can belong to a partner company. Everybody who manages partners sees the
@@ -237,14 +295,8 @@ export function createPartnerPrograms({ now = () => new Date() }: { now?: () => 
     program: Program,
     companyId: string,
     kind: MembershipEventKind,
-    { from = "", to = "", text = "" }: { from?: string; to?: string; text?: string } = {},
-  ) =>
-    tx.execute(sql`INSERT INTO partner_membership_events
-        (organization_id, program_id, company_id, kind, from_tier, to_tier, note, actor_id, at)
-      VALUES (${ctx.orgId}, ${program.id}, ${companyId}, ${kind}, ${from}, ${to}, ${text},
-        ${ctx.userId}, ${now().toISOString()})`);
-  const tierName = (program: Program, id: string) =>
-    program.tiers.find((tier) => tier.id === id)?.name ?? "";
+    texts?: { from?: string; to?: string; text?: string },
+  ) => addEvent(tx, ctx, now(), program.id, companyId, kind, texts);
 
   async function change<T>(ctx: OrgContext, work: (tx: Transaction) => Promise<T>): Promise<T> {
     await requirePartnerManager(ctx);

@@ -1,5 +1,5 @@
 import { schema } from "@crm/db";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../database";
 import { isAddressAllowed } from "../security/addresses";
 import { rulesFor } from "../security/effective";
@@ -33,9 +33,12 @@ export async function recordLogin(login: {
       eq(schema.accessVersions.organizationId, schema.organizations.id),
     )
     .where(
-      "id" in login.user
-        ? eq(schema.users.id, login.user.id)
-        : eq(schema.users.email, login.user.email),
+      and(
+        "id" in login.user
+          ? eq(schema.users.id, login.user.id)
+          : eq(schema.users.email, login.user.email),
+        isNull(schema.organizations.sandboxOf),
+      ),
     );
   for (const { orgId, userId, secured, version } of memberships) {
     const addresses =

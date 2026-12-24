@@ -5,7 +5,7 @@ import { isAdmin, iso, isUuid, pgCode, rowsOf } from "../approvals/shared";
 import type { AuditAction } from "../audit-log/model";
 import { recordSettingChanges } from "../audit-log/record-settings";
 import { ConflictError, errorText, ForbiddenError, NotFoundError, parseInput } from "../errors";
-import { type OrgContext, withOrg } from "../tenancy";
+import { assertNotSandbox, type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import { isAddressAllowed } from "./addresses";
 import { rulesInTransaction } from "./effective";
@@ -103,6 +103,7 @@ async function change<T>(
     tx: Transaction,
   ) => Promise<{ result: T; action: AuditAction; id?: string; name?: string }>,
 ): Promise<T> {
+  await assertNotSandbox(ctx.orgId);
   try {
     return await withOrg(ctx, async (tx) => {
       const [org] = await tx

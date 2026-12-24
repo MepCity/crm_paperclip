@@ -40,6 +40,7 @@ import {
   DEAL_TEAM_KEY,
   type DealTeamState,
   dealCurrency,
+  hasLeft,
   linesOf,
   ownerOf,
   storedTeam,
@@ -55,12 +56,14 @@ const TEXTS = {
   dealTeamRoleTaken: "Another role already has this name.",
   dealTeamRoleNeeded: "Keep at least one active role.",
   dealTeamRoleKept: "A saved role cannot be deleted. Deactivate it instead.",
+  dealTeamFieldTaken: "The module already has a field named {field}.",
   dealTeamLayout: "Choose a layout.",
   dealTeamDefaults: "The percentages of the active roles may add up to at most {max}.",
   dealTeamPercent: "Enter a percentage from 0 to {max} with at most two decimals.",
   dealTeamAmount: "Enter an amount of zero or more.",
   dealTeamPerson: "Choose a member of this organization.",
   dealTeamOwner: "The owner of the deal is always part of it.",
+  dealTeamNobody: "This person cannot be added.",
   dealTeamTwice: "This person is already in the team.",
   dealTeamRole: "Choose an active role.",
   dealTeamMissing: "This person is no longer in the team.",
@@ -163,6 +166,8 @@ export function fixtureDealTeams(deps: {
   now: () => Date;
   memberIds: () => Promise<readonly string[]>;
   layoutIds: () => readonly string[];
+  /** Whether the organization has, or had, a field called like the one of the team. */
+  nameTaken: () => boolean;
   record: (id: string) => RecordData;
   /** Refuses callers that are no people, such as web forms. */
   assertPerson: () => void;
@@ -193,11 +198,17 @@ export function fixtureDealTeams(deps: {
       !acc.readOnlyFields(DEAL_TEAM_MODULE).has(DEAL_TEAM_FIELD));
   const amountHidden = (acc: RecordAccessChecker | undefined) =>
     acc?.hiddenByProfile(DEAL_TEAM_MODULE).has("Amount") === true;
+  const ownerHidden = (acc: RecordAccessChecker | undefined) =>
+    acc?.hiddenByProfile(DEAL_TEAM_MODULE).has("Owner") === true;
   const customizes = async () => {
     deps.assertPerson();
     const acc = await deps.access();
     if (acc ? !acc.admin("moduleCustomization") : !deps.administrator && !deps.system)
       throw denied();
+  };
+  const assertFree = () => {
+    if (deps.nameTaken())
+      throw new ConflictError(text("dealTeamFieldTaken", { field: DEAL_TEAM_FIELD }));
   };
   const activeRole = (settings: DealTeamSettings, id: string): TeamRole | undefined =>
     settings.roles.find((role) => role.id === id && role.active);
@@ -258,10 +269,11 @@ export function fixtureDealTeams(deps: {
     settings: DealTeamSettings,
     record: RecordData,
     people: ReadonlySet<string>,
-    hidden: boolean,
+    hidden: { amount: boolean; owner: boolean },
   ): readonly TeamMember[] => {
     if (!people.has(input.user)) throw refuse("user", "dealTeamPerson");
-    if (ownerOf(record.fields) === input.user) throw refuse("user", "dealTeamOwner");
+    if (ownerOf(record.fields) === input.user)
+      throw refuse("user", hidden.owner ? "dealTeamNobody" : "dealTeamOwner");
     if (members.some(({ user }) => user === input.user)) throw refuse("user", "dealTeamTwice");
     if (!activeRole(settings, input.role)) throw refuse("role", "dealTeamRole");
     const member = withShares(
@@ -272,7 +284,7 @@ export function fixtureDealTeams(deps: {
       input,
       settings,
       record,
-      hidden,
+      hidden.amount,
     );
     const { splits } = settings;
     // Only somebody who chose none of them on purpose gets here without a split.
@@ -302,7 +314,8 @@ export function fixtureDealTeams(deps: {
         deps.writable(record);
       const hidden = amountHidden(acc);
       const members = storedTeam(record.fields);
-      const owner = ownerOf(record.fields);
+      // A list without the owner would tell who that is.
+      const owner = ownerHidden(acc) ? null : ownerOf(record.fields);
       const inside = new Set([owner, ...members.map(({ user }) => user)]);
       const people = await deps.memberIds();
       return {
@@ -327,7 +340,8 @@ export function fixtureDealTeams(deps: {
     async add(id, input) {
       const wanted = parsed(teamMemberSchema.array().min(1).max(DEAL_TEAM_LIMITS.members), input);
       const people = new Set(await deps.memberIds());
-      const hidden = amountHidden(await deps.access());
+      const acc = await deps.access();
+      const hidden = { amount: amountHidden(acc), owner: ownerHidden(acc) };
       await write(id, (record, settings) =>
         wanted.reduce(
           (members, item) => added(members, item, settings, record, people, hidden),
@@ -348,7 +362,8 @@ export function fixtureDealTeams(deps: {
         );
         count = own.length;
         return own.reduce(
-          (team, item) => added(team, item, settings, record, people, true),
+          (team, item) =>
+            added(team, item, settings, record, people, { amount: true, owner: true }),
           members,
         );
       });
@@ -357,6 +372,7 @@ export function fixtureDealTeams(deps: {
     async change(id, input) {
       const wanted = parsed(teamMemberSchema, input);
       const hidden = amountHidden(await deps.access());
+      const people = new Set(await deps.memberIds());
       await write(id, (record, settings) => {
         const members = storedTeam(record.fields);
         const current = members.find(({ user }) => user === wanted.user);
@@ -364,7 +380,13 @@ export function fixtureDealTeams(deps: {
         if (wanted.role !== current.role && !activeRole(settings, wanted.role))
           throw refuse("role", "dealTeamRole");
         const next = withShares(
-          { ...current, role: wanted.role, access: wanted.access },
+          {
+            ...{ ...current, role: wanted.role, access: wanted.access },
+            // Whoever is back in the organization gets the access that is chosen now.
+            ...(hasLeft(state, current) && people.has(current.user)
+              ? { by: deps.userId, at: deps.now().toISOString() }
+              : {}),
+          },
           wanted,
           settings,
           record,
@@ -410,6 +432,7 @@ export function fixtureDealTeams(deps: {
       return deps.commit("deal_team_setup", () => {
         const before = state.dealTeamSettings.get(TEAM_SETTINGS);
         if ((before?.revision ?? 0) !== revision) throw new ConflictError(text("dealTeamStale"));
+        assertFree();
         const settings: DealTeamSettings = {
           ...checked(wanted, before, deps.layoutIds()),
           active: true,
@@ -436,6 +459,7 @@ export function fixtureDealTeams(deps: {
       return deps.commit("deal_team_setup", () => {
         const before = state.dealTeamSettings.get(TEAM_SETTINGS);
         if (!before) throw new ConflictError(text("dealTeamNotSetUp"));
+        if (active === true) assertFree();
         const settings = {
           ...before,
           ...{ active: active === true, revision: before.revision + 1, updatedBy: deps.userId },
@@ -443,6 +467,16 @@ export function fixtureDealTeams(deps: {
         };
         state.dealTeamSettings = new Map([[TEAM_SETTINGS, settings]]);
         return settings;
+      });
+    },
+    async leave(user) {
+      if (!deps.system) throw denied();
+      if (!state.dealTeamSettings.size) return;
+      await deps.commit("deal_team_left", () => {
+        state.dealTeamsLeft = new Map(state.dealTeamsLeft).set(user, deps.now().toISOString());
+        const teams = new Map(state.preferredTeams);
+        teams.delete(user);
+        state.preferredTeams = teams;
       });
     },
     async setup() {

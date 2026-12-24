@@ -1,10 +1,15 @@
 import { sql } from "drizzle-orm";
 import { isoOrNull, rowsOf } from "../approvals/shared";
 import { errorText, RecordLockedError, ValidationError } from "../errors";
+import { optedOutAddresses } from "../mail/opt-out";
 import type { RecordData } from "../records/contract";
 import { peopleIn, personIn, recordStoreOf } from "../records/fixture/people";
 import { isJsonObject } from "../records/json";
-import { PROCESSING_STOPPED, type RecordRestrictions } from "../records/restrictions";
+import {
+  MAIL_OPTED_OUT,
+  PROCESSING_STOPPED,
+  type RecordRestrictions,
+} from "../records/restrictions";
 import { sameValue } from "../records/same-value";
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -17,7 +22,7 @@ import {
   type Standing,
   type StoredConsent,
 } from "./model";
-import { complianceSettings, holdsPeople, peopleModules } from "./settings";
+import { complianceSettings, governing, holdsPeople, peopleModules } from "./settings";
 import { subjectOf } from "./subject";
 
 export const listOf = (values: readonly string[]) =>
@@ -98,10 +103,12 @@ export async function heldRecords(
   if (!settings.enabled || !modules.length || only?.ids.length === 0) return held;
   const { without, restricted } = settings.consent;
   const needsConsent = without === "stop" || (without === "restrict" && restricted[action]);
-  const bases = await withOrg(ctx, async (tx) => {
+  // Copied records keep their id, so what production knows of a person holds for the copy.
+  const home = await governing(ctx);
+  const bases = await withOrg(home, async (tx) => {
     const found: [string, Awaited<ReturnType<typeof readBases>>][] = [];
     for (const module of modules)
-      found.push([module, await readBases(tx, ctx.orgId, module, only?.ids)]);
+      found.push([module, await readBases(tx, home.orgId, module, only?.ids)]);
     return found;
   });
   const asked = new Map<string, string[]>();
@@ -118,11 +125,11 @@ export async function heldRecords(
   const people = (await peopleModules(ctx, [...asked.keys()])).flatMap((entry) =>
     (asked.get(entry.module) ?? []).flatMap((id) => {
       const person = personIn(store, entry, id);
-      return person ? [{ module: entry.module, id, subject: subjectOf(ctx.orgId, person) }] : [];
+      return person ? [{ module: entry.module, id, subject: subjectOf(home.orgId, person) }] : [];
     }),
   );
-  const consents = await withOrg(ctx, (tx) =>
-    readConsents(tx, ctx.orgId, [...new Set(people.map(({ subject }) => subject))]),
+  const consents = await withOrg(home, (tx) =>
+    readConsents(tx, home.orgId, [...new Set(people.map(({ subject }) => subject))]),
   );
   const now = new Date();
   for (const { module, id, subject } of people) {
@@ -189,9 +196,13 @@ export const processingRestrictions: RecordRestrictions = {
   },
   async assertMail({ orgId }, recipients) {
     const all = Object.values(recipients).flat();
-    const closed = new Set(await addressesWithoutMail(systemOrgContext(orgId), all));
+    const ctx = systemOrgContext(orgId);
+    const stopped = new Set(await addressesWithoutMail(ctx, all));
+    const closed = stopped.size ? stopped : new Set(await optedOutAddresses(ctx, all));
     if (!closed.size) return;
-    const text = errorText("mailStopped", "The compliance settings allow no mail to this person.");
+    const text = stopped.size
+      ? errorText("mailStopped", "The compliance settings allow no mail to this person.")
+      : errorText(MAIL_OPTED_OUT, "This person has unsubscribed from e-mails.");
     throw new ValidationError(
       Object.fromEntries(
         Object.entries(recipients).flatMap(([field, addresses]) =>
@@ -219,16 +230,17 @@ export async function addressesWithoutMail(
     (person) => wanted.has(person.email),
   ).filter((person) => !person.deleted);
   if (!people.length) return [];
-  const { bases, consents } = await withOrg(ctx, async (tx) => ({
+  const home = await governing(ctx);
+  const { bases, consents } = await withOrg(home, async (tx) => ({
     bases: new Map(
       await Promise.all(
         [...new Set(people.map((person) => person.module))].map(
-          async (module) => [module, await readBases(tx, ctx.orgId, module)] as const,
+          async (module) => [module, await readBases(tx, home.orgId, module)] as const,
         ),
       ),
     ),
-    consents: await readConsents(tx, ctx.orgId, [
-      ...new Set(people.map((person) => subjectOf(ctx.orgId, person))),
+    consents: await readConsents(tx, home.orgId, [
+      ...new Set(people.map((person) => subjectOf(home.orgId, person))),
     ]),
   }));
   const now = new Date();
@@ -241,7 +253,7 @@ export async function addressesWithoutMail(
               settings,
               standingOf(
                 bases.get(person.module)?.get(person.id),
-                consents.get(subjectOf(ctx.orgId, person)),
+                consents.get(subjectOf(home.orgId, person)),
               ),
               now,
             ).email,

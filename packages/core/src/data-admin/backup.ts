@@ -15,6 +15,7 @@ import {
 } from "../jobs";
 import { getNotificationService } from "../notifications";
 import {
+  assertNotSandbox,
   getOrganizationTimeZone,
   type OrgContext,
   organizationOwner,
@@ -244,6 +245,7 @@ export function createBackupService(deps: BackupDeps) {
     },
 
     async start(ctx: OrgContext): Promise<string> {
+      await assertNotSandbox(ctx.orgId);
       return asAdministrator(ctx, async (tx) => {
         const id = await add(tx, ctx.orgId, "now", ctx.userId);
         if (!id)
@@ -259,6 +261,7 @@ export function createBackupService(deps: BackupDeps) {
     },
 
     async schedule(ctx: OrgContext, raw: BackupScheduleInput): Promise<void> {
+      await assertNotSandbox(ctx.orgId);
       const input = validateBackupSchedule(raw);
       const next = nextBackupAfter(input, now(), await getOrganizationTimeZone(ctx.orgId));
       await asAdministrator(ctx, async (tx) => {

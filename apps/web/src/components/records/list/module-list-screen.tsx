@@ -6,6 +6,7 @@ import { MERGE_MAX_RECORDS } from "@crm/core/document-merges/model";
 import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
 import { isMergeModule } from "@crm/core/inventory-templates/model";
+import { hasMassMail } from "@crm/core/mass-mail/model";
 import type {
   ActivityFilterValue,
   ActivityKind,
@@ -26,7 +27,7 @@ import { DEAL_TEAM_FIELD } from "@crm/core/records/deal-team";
 import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { isNoteParent } from "@crm/core/records/note-parents";
-import { TERRITORY_FIELD } from "@crm/core/records/territories";
+import { territoryFieldIn } from "@crm/core/records/territories";
 import { isTransferModule } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -72,6 +73,7 @@ import {
   useCustomButtons,
 } from "@/modules/custom-actions/placed-buttons";
 import { MergeDialog } from "@/modules/document-merges/merge-dialog";
+import { CreateMassMailDialog } from "@/modules/mass-mail/create-dialog";
 import { AddToCampaignsDialog } from "../campaigns/add-to-campaigns-dialog";
 import { ChartView } from "../presentations/chart-view";
 import {
@@ -121,6 +123,7 @@ import {
   moduleDeduplicatePath,
   moduleDraftsPath,
   moduleImportPath,
+  moduleMassEmailPath,
   moduleRecordPath,
   moduleSubmissionsPath,
   moduleTagsPath,
@@ -466,12 +469,15 @@ function ModuleListScreenLoaded({
   const [enrollCadenceOpen, setEnrollCadenceOpen] = useState(false);
   const [createTasksOpen, setCreateTasksOpen] = useState(false);
   const [massConvertOpen, setMassConvertOpen] = useState(false);
+  const [massMailOpen, setMassMailOpen] = useState(false);
   const campaignsModule =
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
   const deleteRecords = useDeleteRecords(config.module);
 
   const viewsQuery = useViews(config.module);
   const moduleQuery = useModule(config.module);
+  // The field exists only while territory management is on and for who may see it.
+  const territoryField = territoryFieldIn(moduleQuery.data?.fields ?? []);
   // The organization named the first field of a module it made.
   const linkFieldLabel = adapter.getFieldLabel(config.module, {
     apiName: config.linkField,
@@ -574,11 +580,11 @@ function ModuleListScreenLoaded({
       combineCriteriaAnd([
         appliedCriteria,
         firstLetterCriteria(config.linkField, applied.letter),
-        applied.territories
-          ? { field: TERRITORY_FIELD, comparator: "equal", value: applied.territories }
+        applied.territories && territoryField
+          ? { field: territoryField, comparator: "equal", value: applied.territories }
           : undefined,
       ]),
-    [appliedCriteria, config.linkField, applied.letter, applied.territories],
+    [appliedCriteria, config.linkField, applied.letter, applied.territories, territoryField],
   );
   // Read for the mark of locked rows; it is no column.
   const lockable = isLockable(moduleQuery.data?.fields ?? []);
@@ -727,9 +733,7 @@ function ModuleListScreenLoaded({
     [moduleQuery.data],
   );
 
-  // The field exists only while territory management is on and for who may see it.
-  const hasTerritories =
-    moduleQuery.data?.fields.some(({ apiName }) => apiName === TERRITORY_FIELD) ?? false;
+  const hasTerritories = territoryField !== undefined;
 
   const hasDealTeams =
     moduleQuery.data?.fields.some(({ apiName }) => apiName === DEAL_TEAM_FIELD) ?? false;
@@ -1042,6 +1046,10 @@ function ModuleListScreenLoaded({
       changePresentation("sheet");
       return;
     }
+    if (action === "mass-email") {
+      router.push(moduleMassEmailPath(orgSlug, config.module));
+      return;
+    }
     if (action === "client-script" || action === "assignment-rules") {
       // The settings page leads back to this list as the person left it.
       rememberSettingsReturn(orgSlug, {
@@ -1150,6 +1158,10 @@ function ModuleListScreenLoaded({
     tags: permissions ? permissions.tools.tags : true,
     manageViews: permissions ? permissions.tools.manageViews : true,
     enrollCadence: flags?.enrollCadence ?? true,
+    massEmail:
+      hasMassMail(config.module) &&
+      (flags?.massEmail ?? true) &&
+      moduleQuery.data?.fields.some(({ dataType }) => dataType === "email") !== false,
     convert: flags ? flags.convert : true,
     createTask: permissions?.modules.Tasks?.create ?? true,
   };
@@ -1163,6 +1175,7 @@ function ModuleListScreenLoaded({
     (id !== "mass-delete" || (allow.massDelete && allow.delete)) &&
     (id !== "mass-transfer" || allow.changeOwner) &&
     (id !== "mass-convert" || allow.convert) &&
+    (id !== "mass-email" || !hasMassMail(config.module) || allow.massEmail) &&
     (id !== "drafts" || allow.create);
   /** The rows that lead to a settings page are open to whoever may use that page. */
   const setupTarget = (id: string) => {
@@ -1385,6 +1398,8 @@ function ModuleListScreenLoaded({
           onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
           selectedCount={pageSelectedIds.length}
           onClear={clearSelection}
+          onSendEmail={allow.massEmail ? () => setMassMailOpen(true) : undefined}
+          hideSendEmail={hasMassMail(config.module) && !allow.massEmail}
           onMassUpdate={massUpdateFields.length > 0 && allow.massUpdate ? () => setMassUpdateOpen(true) : undefined}
           actions={selectionActions}
         />
@@ -1533,6 +1548,20 @@ function ModuleListScreenLoaded({
           onDone={() => {
             setCreateTasksOpen(false);
             clearSelection();
+          }}
+        />
+      ) : null}
+      {massMailOpen ? (
+        <CreateMassMailDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          plural={config.pluralLabel}
+          ids={pageSelectedIds}
+          onClose={() => setMassMailOpen(false)}
+          onCreated={(message) => {
+            setMassMailOpen(false);
+            clearSelection();
+            toast({ variant: "success", title: message });
           }}
         />
       ) : null}

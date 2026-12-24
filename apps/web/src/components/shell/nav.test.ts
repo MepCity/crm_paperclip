@@ -267,6 +267,8 @@ describe("settingsNav", () => {
       "remove-sample-data",
       "storage",
       "admin-tools",
+      "sandbox",
+      "copy-customization",
       "modules-and-fields",
       "translations",
       "pipelines",
@@ -408,6 +410,8 @@ describe("settingsNav", () => {
       "Remove Sample Data",
       "Storage",
       "Admin Tools",
+      "Sandbox",
+      "Copy Customization",
     ]);
 
     const pages = [
@@ -417,15 +421,19 @@ describe("settingsNav", () => {
       "remove-sample-data",
       "storage",
       "admintools",
+      "sandbox",
+      "copy-customization-new",
     ];
     for (const [index, link] of historyLinks.entries()) {
       const page = pages[index];
       const path = `/crm/acme/settings/${page}`;
+      // The change set of a sandbox is a page below the list.
+      const hasPagesBelow = page === "sandbox";
       expect(link.href("acme")).toBe(path);
-      expect(link.match).toBe("exact");
+      expect(link.match).toBe(hasPagesBelow ? "prefix" : "exact");
       expect(isNavLinkActive(link, "acme", path)).toBe(true);
       expect(isNavLinkActive(link, "acme", "/crm/acme/settings")).toBe(false);
-      expect(isNavLinkActive(link, "acme", `${path}/other`)).toBe(false);
+      expect(isNavLinkActive(link, "acme", `${path}/other`)).toBe(hasPagesBelow);
     }
   });
 

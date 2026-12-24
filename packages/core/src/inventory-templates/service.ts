@@ -21,7 +21,6 @@ import { userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   type DocumentModule,
-  INVENTORY_TEMPLATE_MODULES,
   imagesOf,
   isDocumentModule,
   isMergeModule,
@@ -33,6 +32,7 @@ import {
 } from "./model";
 import { isPrintableImage } from "./pdf";
 import { READY_NAMES, standardDefinition } from "./ready";
+import { ensureReadyTemplates } from "./ready-made";
 
 export const TEMPLATE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 /** All images of one template together: the file has to fit into an e-mail. */
@@ -272,27 +272,10 @@ export class InventoryTemplateStore {
     };
   }
 
-  /** Adds the ready templates once per organization. */
-  private async addReady(tx: Transaction): Promise<void> {
-    const { orgId } = this.ctx;
-    const known = await tx.execute(
-      sql`select 1 from inventory_template_ready where organization_id = ${orgId}`,
-    );
-    if (known.rows.length) return;
-    const first = await tx.execute(sql`insert into inventory_template_ready (organization_id)
-      values (${orgId}) on conflict do nothing returning organization_id`);
-    if (!first.rows.length) return;
-    for (const module of INVENTORY_TEMPLATE_MODULES)
-      await tx.execute(sql`insert into inventory_templates
-        (organization_id, module, name, definition, ready, visibility)
-        values (${orgId}, ${module}, ${READY_NAMES[module]},
-          ${JSON.stringify(standardDefinition(module))}::jsonb, true, 'public')`);
-  }
-
   async list(module?: string, use: TemplateUse = "document"): Promise<InventoryTemplate[]> {
     const reader = await this.reader();
     const rows = await withOrg(this.ctx, async (tx) => {
-      if (use === "document") await this.addReady(tx);
+      if (use === "document") await ensureReadyTemplates(tx, this.ctx.orgId);
       return this.rows(
         tx,
         reader,
@@ -335,7 +318,7 @@ export class InventoryTemplateStore {
   ): Promise<{ id: string | null; name: string; definition: TemplateDefinition }> {
     const reader = await this.reader();
     return withOrg(this.ctx, async (tx) => {
-      await this.addReady(tx);
+      await ensureReadyTemplates(tx, this.ctx.orgId);
       let row: Row | undefined;
       if (templateId) {
         row = await this.find(tx, reader, templateId);

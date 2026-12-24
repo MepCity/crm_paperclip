@@ -1,6 +1,7 @@
 import { composeMime, type MimeAttachment } from "../../mime";
 import type { MailRejected, MailSender, MailSendRequest } from "../../outbox";
 import type { MailParticipant } from "../../types";
+import { withUnsubscribeLinks } from "../../unsubscribe";
 import type { createGmailConnector } from "./gmail-connector";
 import { ConnectorError, type ConnectorMailbox } from "./port";
 
@@ -70,6 +71,8 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
       }
       let raw: string;
       try {
+        const linked = withUnsubscribeLinks(request.organizationId, recipients, content);
+        content = linked.content;
         raw = composeMime({
           from: { address: mailbox.address, name: request.message.from[0]?.name },
           to: request.message.to,
@@ -79,6 +82,7 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
           text: content.text ?? (content.html === undefined ? request.message.summary : undefined),
           html: content.html,
           attachments: content.attachments,
+          unsubscribeUrl: linked.url,
         });
         raw = submissionMime(raw, request.message.bcc, mailbox.address);
       } catch {

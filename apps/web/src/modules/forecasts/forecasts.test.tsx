@@ -365,9 +365,13 @@ it("lists the deals behind a number without the fields that are hidden", () => {
               category: "closed",
               value: 300,
             },
+            {
+              ...{ id: "", name: "", owner: "", ownerName: null, stage: "", stageValue: "" },
+              ...{ closingDate: "", category: "closed", value: 40, closed: true },
+            },
           ],
-          count: 1,
-          value: 300,
+          count: 2,
+          value: 340,
           hidden: ["Stage"],
         },
       },
@@ -377,6 +381,9 @@ it("lists the deals behind a number without the fields that are hidden", () => {
   expect(within(deals).getByRole("link", { name: "Big one" }).getAttribute("href")).toBe(
     "/crm/demo/tab/Deals/9",
   );
+  const hidden = within(deals).getByRole("row", { name: /A deal you cannot open/ });
+  expect(within(hidden).queryByRole("link")).toBeNull();
+  expect(hidden.textContent).toContain("40");
   expect(within(deals).queryByRole("columnheader", { name: "Stage" })).toBeNull();
   expect(within(deals).queryByText("Closed Won")).toBeNull();
 });
