@@ -16,7 +16,10 @@ import {
   useComponentPresenter,
 } from "./chart-parts";
 import { ComparatorView } from "./comparator-view";
+import { ConversionView } from "./conversion-view";
+import { HeatMap, StackedBars } from "./heat-map-view";
 import {
+  changeOf,
   changePercent,
   componentTitle,
   dayRange,
@@ -410,6 +413,91 @@ function TargetMeter({
   );
 }
 
+/** The goal as a line across one bar. */
+function TargetBar({
+  amount,
+  target,
+  text,
+  axis,
+  href,
+  label,
+}: {
+  amount: number;
+  target: number;
+  text(value: number): string;
+  /** What the axis measures. */
+  axis: string;
+  href: string | null;
+  label: string;
+}) {
+  const t = useUiTranslations();
+  const ticks = axisTicks([0, amount, target]);
+  const low = ticks[0] as number;
+  const span = (ticks.at(-1) as number) - low || 1;
+  const at = (value: number) => ((value - low) / span) * 100;
+  return (
+    <div className="flex h-full flex-col justify-center gap-1 text-xs">
+      <p
+        className="relative ml-28 h-4"
+        // Near the right edge the text would leave the card.
+        style={{ textAlign: at(target) > 60 ? "right" : "left" }}
+      >
+        {t("dashboards.goal", { value: text(target) })}
+      </p>
+      <div className="flex items-center">
+        <span className="w-28 shrink-0 pr-2 text-right text-text-muted">
+          {t("dashboards.wholeOrganization")}
+        </span>
+        <span className="relative h-14 min-w-0 flex-1 bg-border/50">
+          <Element
+            href={href}
+            label={label}
+            className="absolute inset-y-2 flex items-center whitespace-nowrap px-2 font-semibold text-text"
+            style={{
+              // The line of a low target would run through a number at the start of the bar.
+              justifyContent: at(target) < 40 && at(amount) > 60 ? "flex-end" : "flex-start",
+              left: `${at(Math.min(0, amount))}%`,
+              width: `max(${(Math.abs(amount) / span) * 100}%, 2px)`,
+              backgroundColor: `color-mix(in srgb, ${colorAt(1)} 65%, transparent)`,
+            }}
+          >
+            {/* Readable on every color of the bar, by day and by night. */}
+            <span className="rounded-sm bg-surface px-1 text-text">{text(amount)}</span>
+          </Element>
+          <span
+            aria-hidden
+            className="absolute inset-y-0 w-0.5 bg-text"
+            style={{ left: `calc(${at(target)}% - 1px)` }}
+          />
+        </span>
+      </div>
+      <div className="relative ml-28 h-4 text-text-muted" aria-hidden>
+        {ticks.map((tick, index) => (
+          <span
+            key={tick}
+            className="absolute whitespace-nowrap"
+            style={{
+              left: `${at(tick)}%`,
+              transform: `translateX(-${index === 0 ? 0 : index === ticks.length - 1 ? 100 : 50}%)`,
+            }}
+          >
+            {text(tick)}
+          </span>
+        ))}
+      </div>
+      <p className="ml-28 text-center text-text-muted">{axis}</p>
+      <p className="ml-28 flex items-center justify-center gap-1">
+        <span
+          aria-hidden
+          className="inline-block size-2.5 rounded-full"
+          style={{ backgroundColor: colorAt(1) }}
+        />
+        {t("dashboards.achieved")}
+      </p>
+    </div>
+  );
+}
+
 function MonitorTable({
   result,
   link,
@@ -672,6 +760,17 @@ function Drawing({
       </div>
     );
   }
+  if (component.type === "target" && component.style === "bar" && component.target)
+    return (
+      <TargetBar
+        amount={result.amount ?? 0}
+        target={component.target}
+        text={brief}
+        axis={presenter.measure(result.measure)}
+        href={link?.({}) ?? null}
+        label={t("dashboards.element", { name: title, value: amount(result.amount) })}
+      />
+    );
   if (component.type === "target")
     return (
       <TargetMeter
@@ -743,19 +842,32 @@ function Drawing({
             </tr>
           </thead>
           <tbody>
-            {items.map((item, index) => (
-              <tr key={item.key} className="border-b border-border/40">
-                <td className="py-1.5">
-                  {component.order === "value_desc" && `${index + 1}. `}
-                  {item.label}
-                </td>
-                <td className="py-1.5 pl-2 text-right font-semibold">
-                  <Element href={item.href} label={item.text}>
-                    {brief(item.amount)}
-                  </Element>
-                </td>
-              </tr>
-            ))}
+            {items.map((item, index) => {
+              const before = result.before?.[index];
+              const change = before ? changeOf(item.amount, before) : null;
+              return (
+                <tr key={item.key} className="border-b border-border/40">
+                  <td className="py-1.5">
+                    {component.order === "value_desc" && `${index + 1}. `}
+                    {item.label}
+                  </td>
+                  <td className="py-1.5 pl-2 text-right font-semibold">
+                    <Element href={item.href} label={item.text}>
+                      {brief(item.amount)}
+                    </Element>
+                    {change !== null && (
+                      <span
+                        className={`ml-2 text-xs ${change < 0 ? "text-danger" : "text-success"}`}
+                        title={before == null ? undefined : amount(before)}
+                      >
+                        {change < 0 ? "▼" : "▲"}{" "}
+                        {t("dashboards.percent", { value: formatNumber(Math.abs(change), format) })}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
           <tfoot>
             {result.rest && result.rest.amount !== null && (
@@ -948,6 +1060,9 @@ export function ComponentView({
     result.state === "stage" && result.summary.incomplete
       ? t("dashboards.stages.incomplete", { count: result.summary.incomplete })
       : null,
+    result.state === "ready" && result.before && result.previous
+      ? t(`dashboards.comparedWith.${PREVIOUS[String(component.period)] ?? "period"}`)
+      : null,
     result.state === "ready" && result.second && unplaced
       ? t("dashboards.noPlace", { count: unplaced })
       : null,
@@ -959,8 +1074,14 @@ export function ComponentView({
           <EmptyComponent />
         ) : result.state === "monitor" ? (
           <MonitorTable result={result} link={link} />
+        ) : result.state === "cohort" && component.type === "heatmap" ? (
+          <HeatMap component={component} result={result} link={link} />
+        ) : result.state === "cohort" && component.type !== "cohort" ? (
+          <StackedBars component={component} result={result} link={link} />
         ) : result.state === "cohort" ? (
           <CohortTable component={component} result={result} link={link} />
+        ) : result.state === "conversion" ? (
+          <ConversionView component={component} result={result} link={link} />
         ) : result.state === "comparator" ? (
           <ComparatorView component={component} result={result} link={link} />
         ) : result.state === "stage" ? (

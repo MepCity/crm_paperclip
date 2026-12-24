@@ -16,6 +16,7 @@ import { parseInput } from "../functions/service";
 import { clean } from "../functions/values";
 import { type JobDefinition, JobExecutionError, type JobHandler, type JobQueue } from "../jobs";
 import { getNotificationService } from "../notifications";
+import { pictureType } from "../picture-type";
 import { afterOrgTransaction, listMemberIds, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import type { RecordKey, SignalDraft } from "./events";
@@ -26,7 +27,6 @@ import {
   customKey,
   definitionInputSchema,
   enabledAtFirst,
-  type ICON_TYPES,
   isOurs,
   namespaceOf,
   raisedSignalSchema,
@@ -120,16 +120,6 @@ function checkedIcon(icon: string): string {
   const type = pictureType(bytes);
   if (!type) throw refuse("picture");
   return `data:${type};base64,${bytes.toString("base64")}`;
-}
-function pictureType(bytes: Buffer): (typeof ICON_TYPES)[number] | null {
-  const starts = (hex: string) => bytes.subarray(0, hex.length / 2).toString("hex") === hex;
-  if (starts("89504e470d0a1a0a")) return "image/png";
-  if (starts("ffd8ff")) return "image/jpeg";
-  if (["GIF87a", "GIF89a"].includes(bytes.subarray(0, 6).toString("latin1"))) return "image/gif";
-  return bytes.subarray(0, 4).toString("latin1") === "RIFF" &&
-    bytes.subarray(8, 12).toString("latin1") === "WEBP"
-    ? "image/webp"
-    : null;
 }
 
 const notFound = () => new NotFoundError(errorText("signalNotFound", "Signal not found."));

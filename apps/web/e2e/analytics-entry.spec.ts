@@ -18,9 +18,7 @@ test("the ready-made dashboard counts records and refreshes", async ({ page }, t
   await expect(page).toHaveURL(`/crm/${org.slug}/tab/Dashboards`);
   await expect(page.getByRole("heading", { name: "Analytics", exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Dashboard list" })).toHaveValue("all");
-  await expect(page.getByRole("combobox", { name: "Overview selector" })).toContainText(
-    "Org Overview",
-  );
+  await expect(page.getByRole("button", { name: "Overview selector: Org Overview" })).toBeVisible();
   await expect(page.getByLabel("Scope: All Users")).toContainText("All Users");
   await expect(page.getByRole("button", { name: "Favorite Org Overview" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Create Dashboard" })).toBeEnabled();
@@ -37,8 +35,8 @@ test("the ready-made dashboard counts records and refreshes", async ({ page }, t
     "PROLIFIC SALES REPS",
   ])
     await expect(card(page, title)).toBeVisible();
-  for (const title of ["LEAD GENERATION TARGET - THIS YEAR", "REVENUE TARGET - THIS YEAR"])
-    await expect(card(page, title)).toContainText("Target : ");
+  await expect(card(page, "LEAD GENERATION TARGET - THIS YEAR")).toContainText("Target : ");
+  await expect(card(page, "REVENUE TARGET - THIS YEAR")).toContainText("Whole Organization");
   await expect(page.getByRole("button", { name: "Refresh Component" })).toHaveCount(9);
 
   const leads = cardLink(page, "LEADS THIS MONTH");
@@ -99,9 +97,9 @@ test("a dashboard built by clicking is still there after a reload", async ({ pag
   await expect(page).toHaveURL(/\/tab\/Dashboards\/[0-9a-f-]{36}$/);
 
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Overview selector" })).toContainText(
-    "Team overview",
-  );
+  await expect(
+    page.getByRole("button", { name: "Overview selector: Team overview" }),
+  ).toBeVisible();
   const sources = card(page, "Sources");
   await expect(sources.getByRole("link", { name: "Trade Show: 1" })).toBeVisible();
   await sources.getByRole("link", { name: "Partner: 2" }).click();

@@ -9,6 +9,7 @@ import {
   HOME_ACTIVITY_KINDS,
   type HomeActivities,
   type HomeComponent,
+  type HomeLists,
   type HomePeriod,
 } from "@crm/core/home-pages/model";
 import {
@@ -17,6 +18,7 @@ import {
   type FieldDefinition,
   type RecordData,
 } from "@crm/core/records";
+import { nameField } from "@/modules/analytics/compute";
 import { PIPELINE } from "@/modules/analytics/ready-made";
 import {
   HOME_ACTIVITY_FIELDS,
@@ -51,6 +53,8 @@ export interface HomeLook {
   activities?: Pick<HomeActivities, "period" | "columns">;
   /** Of every list among the components; the first page in the order of its view when absent. */
   list?: HomeListState | null;
+  /** The columns and page sizes the person chose, by component. */
+  lists?: HomeLists;
 }
 
 type Part<K extends HomeComponent["kind"]> = Extract<HomeComponent, { kind: K }>;
@@ -62,7 +66,7 @@ type Part<K extends HomeComponent["kind"]> = Extract<HomeComponent, { kind: K }>
 export async function runHomeComponents(
   ctx: OrgContext,
   components: readonly HomeComponent[],
-  { activities: chosen = HOME_ACTIVITIES, list = null }: HomeLook = {},
+  { activities: chosen = HOME_ACTIVITIES, list = null, lists = {} }: HomeLook = {},
 ): Promise<HomeResults> {
   const snapshot = await getAccessSnapshot(ctx);
   const service = getPageRecords(ctx);
@@ -114,21 +118,22 @@ export async function runHomeComponents(
       records.flatMap(({ id, $access }) => ($access ? [[id, $access] as const] : [])),
     );
 
-  async function view({ module, viewId }: Part<"view">): Promise<HomeResult> {
+  async function view({ id, module, viewId }: Part<"view">): Promise<HomeResult> {
     if (!maySee(module)) return FORBIDDEN;
     const [{ fields }, views] = await Promise.all([
       service.getModule(module),
       service.listViews(module),
     ]);
     // Another person's private view is not in the list, so it reads as missing.
+    const { perPage = HOME_ROWS, columns: wantedColumns } = lists[id] ?? {};
     const today = viewId === APPOINTMENTS_TODAY;
-    const found = views.find(({ id }) => id === (today ? "my-appointments" : viewId));
+    const found = views.find((item) => item.id === (today ? "my-appointments" : viewId));
     if (!found) return MISSING;
     const sortable = fields.filter(isQueueSortable);
     const sort = sortable.some(({ apiName }) => apiName === list?.sort?.field) ? list?.sort : null;
     const query = {
       viewId: found.id,
-      perPage: HOME_ROWS,
+      perPage,
       ...(today ? { filters: TODAYS_APPOINTMENTS } : {}),
       ...(sort ? { sort } : {}),
     };
@@ -141,9 +146,13 @@ export async function runHomeComponents(
       service.list(module, { ...query, page: wanted }),
     ]);
     // Records may have left the list since its last page was opened.
-    const page = Math.min(wanted, Math.max(1, Math.ceil(count / HOME_ROWS)));
+    const page = Math.min(wanted, Math.max(1, Math.ceil(count / perPage)));
     const { records } = page === wanted ? first : await service.list(module, { ...query, page });
-    const columns = found.columns.flatMap((name) => fields.find((f) => f.apiName === name) ?? []);
+    // Without the chosen fields the person may no longer see; the view's own when none is left.
+    const known = (names: readonly string[]) =>
+      names.flatMap((name) => fields.find((field) => field.apiName === name) ?? []);
+    const chosenColumns = known(wantedColumns ?? []);
+    const columns = chosenColumns.length ? chosenColumns : known(found.columns);
     return {
       state: "records",
       viewId: found.id,
@@ -151,6 +160,11 @@ export async function runHomeComponents(
       systemDefined: found.systemDefined,
       table: await table(module, columns, records, count),
       page,
+      perPage,
+      nameField: nameField(module, new Set(columns.map(({ apiName }) => apiName))) ?? null,
+      done: records
+        .filter(({ fields: values }) => module === "Tasks" && values.Status === "Completed")
+        .map((record) => record.id),
       sortable: sortable.map(({ apiName, label }) => ({ apiName, label })),
       access: accessOf(records),
     };

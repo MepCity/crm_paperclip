@@ -315,5 +315,36 @@ describe("components of a home page", () => {
       // A page that is gone falls back to the last one, and an unknown field sorts nothing.
       expect(await read(9, "Nonsense")).toMatchObject({ page: 2 });
     });
+
+    it("shows the columns and as many records as the person chose", async () => {
+      const read = async (ctx: OrgContext, columns: string[]) => {
+        const { t } = await runHomeComponents(ctx, [tasks], {
+          lists: { t: { columns, perPage: 20 } },
+        });
+        if (t?.state !== "records") throw new Error(JSON.stringify(t));
+        return { ...t, names: t.table.columns.map(({ field }) => field?.apiName) };
+      };
+      const all = await read(busy, ["Due_Date", "Subject", "Gone"]);
+      expect(all).toMatchObject({ perPage: 20, nameField: "Subject", done: [] });
+      expect(all.names).toEqual(["Due_Date", "Subject"]);
+      expect(all.table.rows).toHaveLength(12);
+      // A choice from before the field was hidden shows nothing of it.
+      expect((await read(blind, ["Subject", "Due_Date"])).names).toEqual(["Subject"]);
+      const left = await read(blind, ["Due_Date"]);
+      expect(left.names).toContain("Subject");
+      expect(left.names).not.toContain("Due_Date");
+    });
+
+    it("names the completed tasks without a column that says so", async () => {
+      const closed: HomeComponent = { ...tasks, viewId: "my-closed-tasks" };
+      const { id } = await getRecordService(busy).create("Tasks", {
+        Subject: "Ready",
+        Status: "Completed",
+      });
+      const { t } = await runHomeComponents(busy, [closed], {
+        lists: { t: { columns: ["Subject"] } },
+      });
+      expect(t).toMatchObject({ done: [id], table: { rowCount: 1 } });
+    });
   });
 });

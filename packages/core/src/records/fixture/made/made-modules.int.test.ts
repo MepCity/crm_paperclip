@@ -268,6 +268,11 @@ describe("made modules in the database", () => {
             { id: "a", module: name },
             { id: "b", module: other.apiName },
           ])}::jsonb, 'board', 'x', 'x')`);
+      for (const module of [name, other.apiName])
+        await tx.execute(sql`INSERT INTO deleted_dashboard_components (organization_id,
+          dashboard_id, component, deleted_by) SELECT organization_id, id,
+          ${JSON.stringify({ id: "c", module })}::jsonb, 'x' FROM dashboards
+          WHERE organization_id = ${ctx.orgId}`);
       await tx.execute(sql`INSERT INTO work_queue_views (organization_id, created_by, name, access,
         queues) VALUES (${ctx.orgId}, 'x', 'Day', 'only_me',
           ${JSON.stringify([
@@ -310,6 +315,8 @@ describe("made modules in the database", () => {
         (SELECT json_agg(module) FROM report_definitions
           WHERE organization_id = ${ctx.orgId} AND deleted_at IS NULL) AS reports,
         (SELECT components FROM dashboards WHERE organization_id = ${ctx.orgId}) AS parts,
+        (SELECT json_agg(component->>'module') FROM deleted_dashboard_components
+          WHERE organization_id = ${ctx.orgId}) AS trash,
         (SELECT queues FROM work_queue_views WHERE organization_id = ${ctx.orgId}) AS queues`);
       return rows[0];
     });
@@ -323,6 +330,7 @@ describe("made modules in the database", () => {
       macro_runs: [other.apiName],
       reports: [other.apiName],
       parts: [{ id: "b" }],
+      trash: [other.apiName],
       queues: [{ id: "b" }],
     });
     const member = await addAccessTestMember(ctx);

@@ -1,3 +1,4 @@
+import { getOrganizationLogoVersion } from "@crm/core/tenancy/logo";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { getHomePages } from "@/lib/home-pages";
@@ -10,7 +11,11 @@ export const generateMetadata = titleMetadata("shell.home");
 export default async function HomePage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
   const user = await requireUser(`/crm/${orgSlug}`);
-  const home = await getHomePages().personal(await requireOrgContext(orgSlug));
+  const ctx = await requireOrgContext(orgSlug);
+  const [home, logo] = await Promise.all([
+    getHomePages().personal(ctx),
+    getOrganizationLogoVersion(ctx),
+  ]);
   const t = await getUiTranslations();
   return (
     <>
@@ -20,6 +25,7 @@ export default async function HomePage({ params }: { params: Promise<{ orgSlug: 
         orgSlug={orgSlug}
         userName={user.name}
         home={home}
+        logo={logo === null ? null : { version: logo, company: ctx.orgName }}
       />
     </>
   );

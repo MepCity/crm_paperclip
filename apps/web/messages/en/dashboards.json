@@ -37,7 +37,12 @@
     "last_7_days": "Last 7 days",
     "last_30_days": "Last 30 days",
     "last_90_days": "Last 90 days",
-    "last_365_days": "Last 365 days"
+    "last_365_days": "Last 365 days",
+    "last_2_months": "Last 2 months",
+    "last_4_months": "Last 4 months",
+    "last_5_months": "Last 5 months",
+    "last_6_months": "Last 6 months",
+    "last_12_months": "Last 12 months"
   },
   "edit": "Edit dashboard",
   "clone": "Clone",
@@ -46,16 +51,17 @@
   "clearDefault": "No longer my default dashboard",
   "delete": "Delete",
   "deleteTitle": "Delete dashboard",
-  "deleteText": "Delete \"{name}\"? This cannot be undone. The records stay.",
+  "deleteText": "Delete \"{name}\"? It can be restored for 30 days under Recently Deleted. The records stay.",
   "deleteComponentTitle": "Delete component",
-  "deleteComponentText": "Delete \"{name}\" from this dashboard?",
+  "deleteComponentText": "Delete \"{name}\" from this dashboard? It can be restored for 30 days.",
   "isDefault": "Default",
   "errors": {
     "conflict": "The name is already used, or somebody changed this dashboard meanwhile. Reload the page or choose another name.",
     "forbidden": "You are not allowed to do this.",
     "not_found": "This dashboard no longer exists or is not shared with you.",
     "validation": "Check the settings of the component.",
-    "unavailable": "This did not work. Try again."
+    "unavailable": "This did not work. Try again.",
+    "picture": "The picture could not be made in this browser."
   },
   "folder": "Folder",
   "sharing": "Who can see this dashboard",
@@ -83,15 +89,21 @@
     "addToHome": "Add to Home",
     "move": "Move to another dashboard",
     "download": "Download",
+    "image": "Image",
+    "pdf": "PDF",
     "xlsx": "Excel",
-    "csv": "CSV"
+    "csv": "CSV",
+    "link": "Embed URL",
+    "favorite": "Add to Favorites",
+    "unfavorite": "Remove from Favorites"
   },
   "unavailable": {
     "line": "Not visible to you",
     "forbidden": "You have no access to the records of this component.",
     "restricted": "This component uses a field you may not see.",
     "reportMissing": "The report behind this component was deleted or changed its module.",
-    "failed": "This component could not be loaded."
+    "failed": "This component could not be loaded.",
+    "notYet": "Not available yet: this needs a connected mailbox."
   },
   "element": "{name}: {value}",
   "share": "{value} ({percent} %)",
@@ -118,7 +130,9 @@
     "quadrant": "Quadrant",
     "zone": "Zone",
     "comparator": "Comparator",
-    "stage": "Stage"
+    "stage": "Stage",
+    "heatmap": "Heat map",
+    "conversion": "Funnel"
   },
   "form": {
     "addTitle": "Add {type}",
@@ -260,7 +274,9 @@
     "stageHint": "Every stay in a stage counts, so a record that comes back counts again.",
     "sameMeasures": "Both axes show the same number.",
     "zoneHint": "A group lies in the zone that both of its values reach; the darkest zone is the best one.",
-    "fiscalWeekly": "Weekly (fiscal)"
+    "fiscalWeekly": "Weekly (fiscal)",
+    "stack": "Split the bars by a second grouping",
+    "parts": "Parts"
   },
   "records": {
     "title": "Records",
@@ -360,7 +376,33 @@
     "myUntouchedDeals": "My Untouched Deals",
     "myCallsToday": "My Calls Today",
     "myLeads": "My Leads",
-    "myPipelineByStage": "My Pipeline Deals By Stage"
+    "myPipelineByStage": "My Pipeline Deals By Stage",
+    "convertedToContacts": "CONVERTED TO CONTACTS",
+    "customers": "CUSTOMERS",
+    "salesFunnel": "SALES FUNNEL",
+    "campaignsByLeads": "CAMPAIGNS BY LEADS",
+    "notesCreatedTrend": "Notes Created",
+    "emailsSentTrend": "Emails Sent",
+    "emailsBouncedTrend": "Emails Bounced",
+    "emailsOpenedTrend": "Emails Opened",
+    "salesLastSixMonths": "LAST 6 MONTHS SALES",
+    "monthlyLeadsBySource": "MONTHLY LEAD CREATION BY SOURCE",
+    "openAmountByClosing": "OPEN AMOUNT BY CLOSING DATE BY USERS",
+    "monthlyRevenueByUsers": "MONTHLY REVENUE BY USERS",
+    "stageAmountByUsers": "AMOUNT BY STAGE BY USERS",
+    "monthlyAccountsByIndustry": "MONTHLY ACCOUNT CREATION BY INDUSTRY",
+    "monthlyAccountsByOwner": "MONTHLY ACCOUNT CREATION BY OWNER",
+    "untouchedLeads": "UNTOUCHED LEADS",
+    "untouchedLeadsByOwner": "UNTOUCHED LEADS BY OWNERS",
+    "leadStatusByOwner": "LEAD STATUS BY OWNERS",
+    "monthlyLeadsByOwner": "MONTHLY LEAD CREATION BY OWNERS",
+    "topDealsWon": "TOP 10 DEALS WON",
+    "openDealsByAmount": "OPEN DEALS BY AMOUNT",
+    "biggestLossesYear": "BIGGEST DEALS LOST THIS YEAR",
+    "untouchedDeals": "UNTOUCHED DEALS",
+    "amountByDealSource": "AMOUNT BY DEAL SOURCE",
+    "callPurposeByUsers": "CALL PURPOSE BY USERS",
+    "checkInsThisYear": "CHECK-INS THIS YEAR"
   },
   "anomalyText": {
     "high": "{text}. Unusually high, expected {low} to {high}",
@@ -400,6 +442,17 @@
       "advanced": "Advanced staircase",
       "table": "Tabular",
       "stacked": "Stacked bars"
+    },
+    "conversion": {
+      "standard": "Standard",
+      "compact": "Compact",
+      "segment": "Segment",
+      "classic": "Classic",
+      "path": "Path"
+    },
+    "target": {
+      "dial": "Dial",
+      "bar": "Bar"
     }
   },
   "filter": {
@@ -505,7 +558,11 @@
   "gallery": {
     "open": "Choose from Gallery",
     "title": "Analytics Gallery",
-    "kinds": "Gallery sections"
+    "kinds": "Gallery sections",
+    "sample": "Sample numbers",
+    "add": "Add {name}",
+    "person": "Person {count}",
+    "item": "Example {count}"
   },
   "addedToHome": "\"{name}\" is now on your home page.",
   "settings": "Rename and share",
@@ -517,5 +574,86 @@
     "activity-stats": "Activity Stats",
     "sales-trend": "Sales Trend",
     "sales-followup-trend": "Sales Followup Trend"
+  },
+  "search": "Search",
+  "isFavorite": "Favorite",
+  "percent": "{value} %",
+  "goal": "Target: {value}",
+  "wholeOrganization": "Whole Organization",
+  "achieved": "Achieved",
+  "negativeParts": "Negative values are not drawn as parts; the totals include them.",
+  "comparedWith": {
+    "day": "* Compared with yesterday",
+    "week": "* Compared with last week",
+    "month": "* Compared with last month",
+    "quarter": "* Compared with last quarter",
+    "year": "* Compared with last year",
+    "period": "* Compared with the previous period"
+  },
+  "conversion": {
+    "rate": "Conversion Rate",
+    "rateOf": "Conversion Rate: {value}",
+    "drop": "Drop: {count} ({percent})",
+    "dropRate": "Overall Drop Rate: {value}",
+    "stage": "Stage {count}",
+    "stageName": "Stage {count} name",
+    "convertedTo": "converted to",
+    "including": "including",
+    "chooseModule": "Select related module",
+    "hint": "Counts only the records that also reached stage {count}.",
+    "addStage": "Add Stage",
+    "removeStage": "Remove stage {count}",
+    "classify": "Classify by"
+  },
+  "link": {
+    "hint": "Members of this organization who may see the dashboard open the component with this address.",
+    "address": "Address",
+    "copy": "Copy",
+    "copied": "The address was copied.",
+    "failed": "The address could not be copied. Select it and copy it yourself."
+  },
+  "manage": {
+    "title": "Manage Dashboards",
+    "back": "Back to Manage Dashboards",
+    "layout": "Layout",
+    "list": "List View",
+    "grid": "Grid View",
+    "actions": "Actions: {name}",
+    "rename": "Rename",
+    "renameTitle": "Rename dashboard",
+    "lastChange": "Last Modified",
+    "columns": {
+      "name": "Dashboard Name",
+      "description": "Description",
+      "createdBy": "Created By",
+      "createdAt": "Created Time",
+      "updatedBy": "Modified By",
+      "updatedAt": "Modified Time",
+      "viewedAt": "Last Accessed"
+    }
+  },
+  "trash": {
+    "title": "Recently Deleted",
+    "hint": "Items that stay in the trash for more than {count} days are deleted automatically.",
+    "dashboards": "Dashboards",
+    "components": "Components",
+    "noDashboards": "No dashboards found",
+    "noComponents": "No components found",
+    "restore": "Restore",
+    "purge": "Delete Permanently",
+    "purgeText": "Delete \"{name}\" for good? This cannot be undone.",
+    "nameTaken": "Another dashboard has this name now. Rename that one first.",
+    "noRoom": "The dashboard has no room for this component, or a field it uses is gone.",
+    "columns": {
+      "dashboard": "Dashboard",
+      "description": "Description",
+      "count": "Number of Components",
+      "sharedWith": "Shared With",
+      "component": "Component",
+      "type": "Component Type",
+      "relatedDashboard": "Related Dashboard",
+      "deletedBy": "Deleted By",
+      "daysLeft": "Days Left"
+    }
   }
 }

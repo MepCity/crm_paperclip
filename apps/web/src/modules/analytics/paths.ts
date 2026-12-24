@@ -11,6 +11,12 @@ export function dashboardPath(orgSlug: string, id?: string): string {
   return id ? `${root}/${encodeURIComponent(id)}` : root;
 }
 
+export const manageDashboardsPath = (orgSlug: string) => `${dashboardPath(orgSlug)}/manage`;
+export const deletedDashboardsPath = (orgSlug: string) => `${dashboardPath(orgSlug)}/deleted`;
+/** One component of a dashboard alone. */
+export const componentPath = (orgSlug: string, id: string, component: string) =>
+  `${dashboardPath(orgSlug, id)}?${new URLSearchParams({ component })}`;
+
 const periodText = (period: DashboardPeriod | null) =>
   period === null ? "all" : typeof period === "string" ? period : `${period.from}..${period.to}`;
 function readPeriod(text: string): DashboardPeriod | null | undefined {

@@ -74,6 +74,27 @@ export function dashboardRows(
           });
       continue;
     }
+    if (result.state === "conversion") {
+      const presenter = createComponentPresenter(result, t, display, format);
+      for (const [index, name] of result.stages.entries()) {
+        const stage = componentTitle(name, t);
+        for (const row of result.grouping ? result.rows : [])
+          rows.push({
+            cells: [
+              title,
+              period,
+              stage,
+              result.grouping && presenter.group(result.grouping, row),
+              row.counts[index] ?? 0,
+            ],
+          });
+        rows.push({
+          cells: [title, period, stage, t("dashboards.total"), result.totals[index] ?? 0],
+          bold: true,
+        });
+      }
+      continue;
+    }
     if (result.state === "stage") {
       const presenter = createComponentPresenter(result, t, display, format);
       const { summary, field } = result;
@@ -141,9 +162,16 @@ export function dashboardRows(
       : measure(result.module, result.measure);
     if (grouping) {
       const presenter = createComponentPresenter(result, t, display, format);
-      for (const point of result.points)
+      for (const [index, point] of result.points.entries())
         rows.push({
-          cells: [title, period, measured, presenter.group(grouping, point), point.amount],
+          cells: [
+            title,
+            period,
+            measured,
+            presenter.group(grouping, point),
+            point.amount,
+            ...(result.before ? [result.before[index] ?? null] : []),
+          ],
         });
       for (const other of [result.second, result.size])
         for (const [index, point] of other ? result.points.entries() : [])

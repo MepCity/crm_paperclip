@@ -200,13 +200,14 @@ describe("dashboard numbers", () => {
     if (!monitor) throw new Error("Monitor missing");
     const result = await run(monitor);
     if (result.state !== "monitor") throw new Error("Monitor expected");
-    expect(result.months).toEqual(["2025-12-01", "2026-01-01", "2026-02-01"]);
+    // The current month is the last of the three.
+    expect(result.months).toEqual(["2026-01-01", "2026-02-01", "2026-03-01"]);
     expect(result.lines.map((line) => line.amounts)).toEqual([
-      [0, 0, 0],
-      [0, 0, 0],
-      [0, 1, 0],
-      [0, 5, 0],
-      [0, 0, 16],
+      [0, 0, 2],
+      [0, 0, 3],
+      [1, 0, 0],
+      [5, 0, 0],
+      [0, 16, 0],
     ]);
     expect(await names(monitor, { row: 4, group: "2026-02-01" })).toEqual(["b", "c"]);
     expect(await names(monitor, { row: 9 })).toBeUndefined();
@@ -295,7 +296,8 @@ describe("cohort", () => {
       ["Closed Won", 12, 5, 7],
     ]);
     expect(result.totals).toEqual([5.3, 7]);
-    expect(result.amount).toBe((await ready({ ...cohort, type: "column" })).amount);
+    const { breakdown: _, ...column } = { ...cohort, type: "column" } as const;
+    expect(result.amount).toBe((await ready(column)).amount);
     // The records behind a cell, a row and all of it.
     const listed = async (request: object) =>
       (

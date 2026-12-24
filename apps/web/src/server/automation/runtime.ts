@@ -17,6 +17,7 @@ import {
 } from "@crm/core/cadences";
 import { CIRCUIT_JOB_KIND, createCircuitHandlers } from "@crm/core/circuits";
 import { forgetExpiredTransfers } from "@crm/core/copy-customization";
+import { cleanDashboardTrash } from "@crm/core/definitions/runtime";
 import { MERGE_JOB_KIND } from "@crm/core/document-merges";
 import { createFunctionHandlers, FUNCTION_RUN_JOB_KIND } from "@crm/core/functions";
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
@@ -145,7 +146,10 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     await macros.recover(orgId);
     // Files of merges name people, also of a person who was erased.
     await documentMerges.clean(orgId);
-    if (deep) await pruneJobs(orgId);
+    if (deep) {
+      await cleanDashboardTrash(ctx);
+      await pruneJobs(orgId);
+    }
     return;
   }
   await sweepDueEnrollments(ctx, { deps: cadenceDeps });
@@ -187,6 +191,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     macros: () => macros.recover(orgId),
     incentives: () => incentives().follow(orgId),
     "web form tests": () => getAbTests().recover(orgId),
+    ...(deep ? { "deleted dashboards": () => cleanDashboardTrash(ctx) } : {}),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);

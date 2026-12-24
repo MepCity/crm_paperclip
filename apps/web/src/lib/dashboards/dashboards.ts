@@ -5,11 +5,14 @@ import {
   listMemberRoles,
   listRoleNames,
 } from "@crm/core/access";
-import type {
-  Dashboard,
-  DashboardComponent,
-  DashboardPeriod,
-  DashboardUserState,
+import {
+  componentModules,
+  DASHBOARD_TRASH_DAYS,
+  type Dashboard,
+  type DashboardComponent,
+  type DashboardPeriod,
+  type DashboardUserState,
+  type DeletedDashboardComponent,
 } from "@crm/core/dashboards";
 import type { DefinitionResult } from "@crm/core/definitions";
 import { reportModules } from "@crm/core/definitions/report-relations";
@@ -38,6 +41,7 @@ import type {
   DashboardView,
   RecordsRequest,
   ReportSourceOption,
+  TrashList,
   WideFilterOffer,
 } from "@/modules/analytics/port";
 import { isReadyDashboard, managerHome, READY_DASHBOARDS } from "@/modules/analytics/ready-made";
@@ -81,8 +85,14 @@ export async function listDashboards(ctx: OrgContext): Promise<DashboardListItem
   ]);
   const personal = (id: string) => {
     const state = states.find((item: DashboardUserState) => item.dashboardId === id);
-    return { favorite: state?.favorite ?? false, isDefault: state?.isDefault ?? false };
+    return {
+      favorite: state?.favorite ?? false,
+      isDefault: state?.isDefault ?? false,
+      viewedAt: state?.viewedAt ?? null,
+      favoriteComponents: state?.favoriteComponents ?? [],
+    };
   };
+  const person = (id: string) => ({ id, name: names.get(id) ?? id });
   return rows.map((row: Dashboard): DashboardListItem => {
     const ready = isReadyDashboard(row.id);
     return {
@@ -90,13 +100,62 @@ export async function listDashboards(ctx: OrgContext): Promise<DashboardListItem
       name: row.name,
       folder: row.folder,
       access: row.access,
-      createdBy: ready
-        ? null
-        : { id: row.createdBy, name: names.get(row.createdBy) ?? row.createdBy },
+      description: row.description,
+      createdBy: ready ? null : person(row.createdBy),
+      createdAt: ready ? null : row.createdAt,
+      updatedBy: row.updatedBy ? person(row.updatedBy) : null,
+      updatedAt: row.updatedBy ? row.updatedAt : null,
       ...personal(row.id),
       canEdit: access.canManage && (ready || ctx.role === "admin" || row.createdBy === ctx.userId),
     };
   });
+}
+
+const DAY = 86_400_000;
+/** What this person may take back, with the days that are left for it. */
+export async function dashboardTrash(ctx: OrgContext): Promise<DefinitionResult<TrashList>> {
+  const port = await dashboardPort();
+  const [found, live, names, snapshot] = await Promise.all([
+    port.trash(ctx),
+    port.list(ctx).then(unwrap),
+    userNameMap(ctx),
+    getAccessSnapshot(ctx),
+  ]);
+  if (!found.ok) return found;
+  const now = Date.now();
+  const common = (item: { deletedBy: string | null; deletedAt: string }) => ({
+    deletedBy: item.deletedBy && (names.get(item.deletedBy) ?? item.deletedBy),
+    daysLeft: Math.max(
+      0,
+      Math.ceil(DASHBOARD_TRASH_DAYS - (now - Date.parse(item.deletedAt)) / DAY),
+    ),
+  });
+  const known = new Map(live.map((item) => [item.id, item]));
+  // As on the dashboard itself: nothing of a team module closed to them.
+  const isOpen = ({ dashboardId, component }: DeletedDashboardComponent) =>
+    ctx.role === "admin" ||
+    known.get(dashboardId)?.createdBy === ctx.userId ||
+    !componentModules(component).some((name) => isClosedTeamModule(snapshot, name));
+  return {
+    ok: true,
+    value: {
+      dashboards: found.value.dashboards.map((item) => ({
+        ...common(item),
+        id: item.dashboard.id,
+        name: item.dashboard.name,
+        description: item.dashboard.description,
+        components: item.dashboard.components.length,
+        access: item.dashboard.access,
+      })),
+      components: found.value.components.filter(isOpen).map((item) => ({
+        ...common(item),
+        id: item.id,
+        title: item.component.title,
+        type: item.component.type,
+        dashboard: { id: item.dashboardId, name: known.get(item.dashboardId)?.name ?? "" },
+      })),
+    },
+  };
 }
 
 /** Whoever a dashboard is shared with is not told what it asks of a team module closed to them. */
@@ -110,10 +169,8 @@ export async function openComponents(ctx: OrgContext, dashboard: Dashboard): Pro
       ? { filter }
       : {}),
     components: dashboard.components.filter(
-      ({ module, rows, ratio }) =>
-        ![module, ratio?.module, ...rows.map((row) => row.module)].some(
-          (name) => name && isClosedTeamModule(snapshot, name),
-        ),
+      (component) =>
+        !componentModules(component).some((name) => isClosedTeamModule(snapshot, name)),
     ),
   };
 }

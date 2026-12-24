@@ -9,13 +9,17 @@ export { generateMetadata } from "../page";
 
 export default async function DashboardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string; dashboardId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { orgSlug, dashboardId } = await params;
   const ctx = await requireOrgContext(orgSlug);
   // The components of the manager's home page are nowhere but on that page.
   if (dashboardId === MANAGER_HOME_DASHBOARD) redirect(`/crm/${orgSlug}`);
   if (!(await canViewFeature(ctx, "analytics"))) return <AccessDenied />;
-  return (await renderDashboard(ctx, dashboardId)) ?? notFound();
+  const { component } = await searchParams;
+  const only = typeof component === "string" ? component : undefined;
+  return (await renderDashboard(ctx, dashboardId, only)) ?? notFound();
 }

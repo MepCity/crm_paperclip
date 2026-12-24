@@ -1,5 +1,6 @@
 import type {
   Dashboard,
+  DashboardComponent,
   DashboardInput,
   DashboardRepository,
   DashboardUserState,
@@ -11,8 +12,8 @@ import type { OrgTransaction } from "./tenancy";
 const reject = (definitionCode: "conflict" | "not_found" | "unavailable"): never => {
   throw { definitionCode };
 };
+const stamp = (value: unknown) => (value as Date).toISOString();
 function project(row: Record<string, unknown>): Dashboard {
-  const stamp = (value: unknown) => (value as Date).toISOString();
   return {
     id: String(row.id),
     name: String(row.name),
@@ -97,13 +98,27 @@ export function createPostgresDashboardRepository(db: TenantDatabase): Dashboard
         const row = inserted.rows[0] ?? (await byKey(tx, ctx, key));
         return row ? project(row) : reject("unavailable");
       }),
-    update: (ctx, input, revision) =>
+    update: (ctx, input, revision, trash) =>
       run(ctx, async (tx) => {
         const updated = await tx.query(
           "update dashboards set name=$4,description=$5,folder=$6,access=$7,shared_users=$8,shared_roles=$9,period=$10,components=$11,filter=$12,updated_by=$13,updated_at=now(),revision=revision+1 where organization_id=$1 and id=$2 and revision=$3 and deleted_at is null returning *",
           [ctx.orgId, input.id, revision, ...values(input), ctx.userId],
         );
-        if (updated.rows[0]) return project(updated.rows[0]);
+        if (updated.rows[0]) {
+          if (trash && "restored" in trash) {
+            const taken = await tx.query(
+              "delete from deleted_dashboard_components where organization_id=$1 and id=$2",
+              [ctx.orgId, trash.restored],
+            );
+            // Somebody else took it back at the same moment.
+            if (!taken.rowCount) return reject("not_found");
+          } else if (trash?.deleted.length)
+            await tx.query(
+              "insert into deleted_dashboard_components (organization_id,dashboard_id,component,deleted_by) select $1,$2,value,$4 from jsonb_array_elements($3::jsonb)",
+              [ctx.orgId, input.id, JSON.stringify(trash.deleted), ctx.userId],
+            );
+          return project(updated.rows[0]);
+        }
         const exists = await tx.query(
           "select id from dashboards where organization_id=$1 and id=$2 and deleted_at is null",
           [ctx.orgId, input.id],
@@ -113,16 +128,82 @@ export function createPostgresDashboardRepository(db: TenantDatabase): Dashboard
     remove: (ctx, id) =>
       run(ctx, async (tx) => {
         const removed = await tx.query(
-          "update dashboards set deleted_at=now() where organization_id=$1 and id=$2 and deleted_at is null",
-          [ctx.orgId, id],
+          "update dashboards set deleted_at=now(),deleted_by=$3 where organization_id=$1 and id=$2 and deleted_at is null",
+          [ctx.orgId, id, ctx.userId],
         );
         if (!removed.rowCount) reject("not_found");
+      }),
+    clean: (ctx, days) =>
+      run(ctx, async (tx) => {
+        const old = "deleted_at < now() - make_interval(days => $2)";
+        await tx.query(
+          `delete from dashboards where organization_id=$1 and ${old} and idempotency_key not like 'ready:%'`,
+          [ctx.orgId, days],
+        );
+        await tx.query(
+          `delete from deleted_dashboard_components where organization_id=$1 and ${old}`,
+          [ctx.orgId, days],
+        );
+      }),
+    trash: (ctx, days) =>
+      run(ctx, async (tx) => {
+        const kept = "deleted_at >= now() - make_interval(days => $2)";
+        const dashboards = await tx.query(
+          `select * from dashboards where organization_id=$1 and ${kept} order by deleted_at desc, id`,
+          [ctx.orgId, days],
+        );
+        const components = await tx.query(
+          `select * from deleted_dashboard_components where organization_id=$1 and ${kept} order by deleted_at desc, id`,
+          [ctx.orgId, days],
+        );
+        return {
+          dashboards: dashboards.rows.map((row) => ({
+            key: String(row.idempotency_key),
+            dashboard: project(row),
+            deletedBy: row.deleted_by === null ? null : String(row.deleted_by),
+            deletedAt: stamp(row.deleted_at),
+          })),
+          components: components.rows.map((row) => ({
+            id: String(row.id),
+            dashboardId: String(row.dashboard_id),
+            component: row.component as DashboardComponent,
+            deletedBy: String(row.deleted_by),
+            deletedAt: stamp(row.deleted_at),
+          })),
+        };
+      }),
+    restore: (ctx, id) =>
+      run(ctx, async (tx) => {
+        const restored = await tx.query(
+          "update dashboards set deleted_at=null,deleted_by=null where organization_id=$1 and id=$2 and deleted_at is not null",
+          [ctx.orgId, id],
+        );
+        if (!restored.rowCount) reject("not_found");
+      }),
+    purge: (ctx, id, days) =>
+      run(ctx, async (tx) => {
+        await tx.query(
+          "delete from dashboards where organization_id=$1 and id=$2 and deleted_at is not null and idempotency_key not like 'ready:%'",
+          [ctx.orgId, id],
+        );
+        // As if its days were over.
+        await tx.query(
+          "update dashboards set deleted_at=now() - make_interval(days => $3) where organization_id=$1 and id=$2 and deleted_at is not null",
+          [ctx.orgId, id, days + 1],
+        );
+      }),
+    purgeComponent: (ctx, id) =>
+      run(ctx, async (tx) => {
+        await tx.query(
+          "delete from deleted_dashboard_components where organization_id=$1 and id=$2",
+          [ctx.orgId, id],
+        );
       }),
     states: (ctx) =>
       run(ctx, async (tx) =>
         (
           await tx.query(
-            "select dashboard_id,favorite,is_default,filter from dashboard_user_state where organization_id=$1 and user_id=$2",
+            "select dashboard_id,favorite,is_default,filter,viewed_at,favorite_components from dashboard_user_state where organization_id=$1 and user_id=$2",
             [ctx.orgId, ctx.userId],
           )
         ).rows.map((row) => ({
@@ -131,6 +212,10 @@ export function createPostgresDashboardRepository(db: TenantDatabase): Dashboard
           isDefault: row.is_default === true,
           ...(row.filter
             ? { filter: row.filter as NonNullable<DashboardUserState["filter"]> }
+            : {}),
+          ...(row.viewed_at ? { viewedAt: stamp(row.viewed_at) } : {}),
+          ...((row.favorite_components as string[]).length
+            ? { favoriteComponents: row.favorite_components as string[] }
             : {}),
         })),
       ),
@@ -141,7 +226,11 @@ export function createPostgresDashboardRepository(db: TenantDatabase): Dashboard
             ? (["favorite", change.favorite] as const)
             : "isDefault" in change
               ? (["is_default", change.isDefault] as const)
-              : (["filter", change.filter && JSON.stringify(change.filter)] as const);
+              : "viewed" in change
+                ? (["viewed_at", new Date().toISOString()] as const)
+                : "favoriteComponents" in change
+                  ? (["favorite_components", [...change.favoriteComponents]] as const)
+                  : (["filter", change.filter && JSON.stringify(change.filter)] as const);
         if (column === "is_default" && value)
           await tx.query(
             "update dashboard_user_state set is_default=false where organization_id=$1 and user_id=$2 and is_default",

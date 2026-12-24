@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  Building2,
-  Copy,
-  Globe,
-  Mail,
-  MapPin,
-  Pencil,
-  Phone,
-  Printer,
-  Smartphone,
-} from "lucide-react";
+import { Copy, Globe, Mail, MapPin, Pencil, Phone, Printer, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
@@ -24,6 +14,7 @@ import { TimeZoneSelect, timeZoneLabel } from "@/components/ui/time-zone-select"
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import type { ActionState } from "@/lib/action";
+import { CompanyLogo } from "./company-logo";
 import { fixtureCompanyDetailsPort } from "./fixture-port";
 import type { CompanyDetails, CompanyDetailsInput, CompanyDetailsPort } from "./port";
 
@@ -51,6 +42,7 @@ export function CompanyDetailsScreen({
   onSaveTimeZone,
   port = fixtureCompanyDetailsPort,
   details: stored,
+  logo = null,
   onSaveDetails,
 }: {
   orgSlug: string;
@@ -60,6 +52,8 @@ export function CompanyDetailsScreen({
   port?: CompanyDetailsPort;
   /** The organization's stored details (A6-10); without them the port is read. */
   details?: CompanyDetails;
+  /** The version of the company logo; null while there is none. */
+  logo?: string | null;
   /** Saves the name and contact data; without it the identity pencil stays disabled. */
   onSaveDetails?(input: CompanyDetailsInput): Promise<ActionState>;
 }) {
@@ -148,12 +142,7 @@ export function CompanyDetailsScreen({
             aria-label={copy("Organization identity")}
             className={`flex gap-8 ${editing ? "hidden" : ""}`}
           >
-            <div
-              aria-hidden="true"
-              className="flex size-24 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-text-muted"
-            >
-              <Building2 className="size-14" />
-            </div>
+            <CompanyLogo orgSlug={orgSlug} name={details.name} version={logo} />
             <div className="min-w-0">
               <div className="flex items-center gap-3">
                 <h2 className="break-words text-lg font-semibold">{details.name}</h2>

@@ -31,6 +31,7 @@ import { isQuickFilter, withFilter } from "@/modules/reports/filter";
 import type { ReportListItem, ReportResult } from "@/modules/reports/port";
 import {
   currentReportId,
+  deliveredReport,
   isFixed,
   READY_MADE_REPORTS,
   type ReadyMadeReport,
@@ -79,14 +80,24 @@ async function teamSelling(ctx: OrgContext): Promise<(need: Need) => boolean> {
 export async function listReportItems(ctx: OrgContext): Promise<ReportListItem[]> {
   const { reports } = await definitionPorts();
   const access = await reportAccess(ctx);
-  const [saved, deleted, states, names, has] = await Promise.all([
+  const [saved, deleted, changed, states, names, has] = await Promise.all([
     reports.list(ctx).then(unwrap),
     reports.listDeleted(ctx).then(unwrap),
+    reports.changedReady(ctx).then(unwrap),
     reports.states(ctx).then(unwrap),
     userNameMap(ctx),
     access.canViewModule("Deals") ? teamSelling(ctx) : () => false,
   ]);
-  const items = listItems(saved, deleted, states, names, access, access.canViewModule, has);
+  const items = listItems(
+    saved,
+    deleted,
+    states,
+    names,
+    access,
+    access.canViewModule,
+    changed,
+    has,
+  );
   const scheduled = await reportSchedules.scheduledIds(ctx).catch(() => new Set<string>());
   return scheduled.size
     ? items.map((item) => (scheduled.has(item.id) ? { ...item, scheduled: true } : item))
@@ -130,10 +141,10 @@ export async function mayStoreReport(
     ({ module, field }) => !seen.has(`${module} ${field}`),
   );
   if (!hidden.length) return true;
-  const before = storedId ? await (await definitionPorts()).reports.get(ctx, storedId) : null;
-  if (!before?.ok) return false;
+  const before = storedId ? await storedInput(ctx, storedId) : null;
+  if (!before) return false;
   const known = new Set(
-    reportFieldNames(before.value).map(({ module, field }) => `${module} ${field}`),
+    reportFieldNames(before.input).map(({ module, field }) => `${module} ${field}`),
   );
   return hidden.every(({ module, field }) => known.has(`${module} ${field}`));
 }
@@ -157,18 +168,35 @@ export async function runReportInput(
   return executeReport(getRecordService(ctx), input, await runOptions(ctx, limit));
 }
 
+const inputOf = (stored: ReportInput): ReportInput => {
+  const { name, description, module, columns, criteria, grouping, aggregates } = stored;
+  const { sort, folder, related } = stored;
+  return {
+    ...{ name, description, module, columns, criteria, grouping, aggregates, sort, folder },
+    ...(related ? { related } : {}),
+  };
+};
 /** The definition of a ready-made or saved report; null when there is none. */
-async function storedInput(
+export async function storedInput(
   ctx: OrgContext,
   id: string,
-): Promise<{ input: ReportInput; readyMade?: ReadyMadeReport } | null> {
+): Promise<{ input: ReportInput; readyMade?: ReadyMadeReport; revision: number } | null> {
   const wanted = currentReportId(id);
   const readyMade = READY_MADE_REPORTS.find((report) => report.id === wanted);
   if (readyMade?.needs && !(await teamSelling(ctx).catch(() => () => false))(readyMade.needs))
     return null;
-  if (readyMade) return { input: readyMade.input, readyMade };
-  const definition = await (await definitionPorts()).reports.get(ctx, id);
-  if (definition.ok) return { input: definition.value };
+  const { reports } = await definitionPorts();
+  if (readyMade) {
+    const changed = unwrap(await reports.changedReady(ctx)).find(
+      ({ definition }) => definition.readyId === wanted,
+    );
+    if (changed?.deleted) return null;
+    const input = changed ? inputOf(changed.definition) : deliveredReport(readyMade);
+    return { input, readyMade, revision: changed?.definition.revision ?? 0 };
+  }
+  const definition = await reports.get(ctx, id);
+  if (definition.ok)
+    return { input: inputOf(definition.value), revision: definition.value.revision };
   if (definition.error.code === "not_found") return null;
   throw new Error("Reports unavailable");
 }

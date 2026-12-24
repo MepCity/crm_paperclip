@@ -340,5 +340,10 @@
   "run": "Run",
   "showFolder": "Show Enclosing Folder",
   "manageFolders": "Manage Folders",
-  "moveFolder": "Move {name}: up and down arrow keys"
+  "moveFolder": "Move {name}: up and down arrow keys",
+  "selected": "{count, plural, one {# report selected} other {# reports selected}}",
+  "clearSelection": "Clear",
+  "moveTo": "Move to Folder",
+  "select": "Select {name}",
+  "deleteManyText": "Do you want to delete {count} reports? You can restore them from Recently Deleted."
 }

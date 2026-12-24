@@ -44,6 +44,7 @@ const expectedIcons = [
   "globe",
   "grid",
   "gridPlus",
+  "flag",
   "home",
   "signOut",
   "hideMenu",

@@ -81,6 +81,9 @@ export async function removeModuleSettings(ctx: OrgContext, module: string): Pro
       WHERE organization_id = ${ctx.orgId}
         AND EXISTS (SELECT 1 FROM jsonb_array_elements(components) AS part
           WHERE part->>'module' = ${module})`);
+    // Neither can one of its components come back from the trash.
+    await tx.execute(sql`DELETE FROM deleted_dashboard_components
+      WHERE organization_id = ${ctx.orgId} AND component->>'module' = ${module}`);
     await tx.execute(sql`UPDATE report_definitions SET deleted_at = now(), updated_at = now()
       WHERE ${reportsOf(ctx.orgId, module)}`);
     await tx.execute(sql`UPDATE work_queue_views SET revision = revision + 1, updated_at = now(),

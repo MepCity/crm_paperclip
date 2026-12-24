@@ -4,7 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { reportBuilderActions, reportItemActions } from "@/lib/definitions/bound-actions";
-import { listReportItems, reportAccess, runStoredReport } from "@/lib/definitions/reports";
+import {
+  listReportItems,
+  reportAccess,
+  runStoredReport,
+  storedInput,
+} from "@/lib/definitions/reports";
 import { FormatProvider } from "@/lib/format-context";
 import { resetPreferenceStoreForTests } from "@/lib/preferences";
 import { ReportEditScreen } from "./report-edit-screen";
@@ -16,7 +21,11 @@ import { createReportBackend, type ReportBackend } from "./test-backend";
 const holder = vi.hoisted(() => ({ backend: null as unknown }));
 const backend = () => holder.backend as ReportBackend;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("@/lib/session", () => ({ requireOrgContext: async () => backend().context() }));
+vi.mock("@/components/shell/page-title", () => ({ PageTitle: () => null }));
+vi.mock("@/lib/session", () => ({
+  requireOrgContext: async () => backend().context(),
+  getSession: async () => null,
+}));
 vi.mock("@/lib/records", () => ({ getRecordService: () => backend().records() }));
 vi.mock("@/lib/definitions/ports", () => ({
   definitionPorts: async () => backend().ports,
@@ -129,6 +138,11 @@ async function saveReport(input: Record<string, unknown> = {}) {
   );
   if (!result.ok) throw new Error(result.error.code);
   return result.value;
+}
+async function saved(id: string) {
+  const stored = await storedInput(backend().context(), id);
+  if (!stored) throw new Error("Report missing");
+  return stored.input;
 }
 async function deal(name: string, Amount: number | null, Stage: string) {
   const records = backend().records();
@@ -264,6 +278,97 @@ describe("report list", () => {
     await waitFor(() => expect(listed()).toEqual([]));
     await choose(user, "Recently Deleted", "My Reports");
     expect([...listed()].sort()).toEqual(["Pipeline", "Pipeline (copy)", "Pipeline (copy) 2"]);
+  });
+
+  it("moves and deletes the chosen reports, ready-made ones included", async () => {
+    await saveReport({ folder: "Team" });
+    const user = await openList("tr");
+    const pick = (name: string) =>
+      user.click(screen.getByRole("checkbox", { name: `${name} raporunu seç` }));
+    await pick("Pipeline");
+    await pick("Kayıp Satış Fırsatları");
+    expect(screen.getByRole("status").textContent).toBe("2 rapor seçildi");
+    await user.click(screen.getByRole("button", { name: "Klasöre Taşı" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Team" }));
+    const items = async () => listReportItems(backend().context());
+    await waitFor(async () =>
+      expect((await items()).filter(({ folder }) => folder === "Team")).toHaveLength(2),
+    );
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    // A saved report may stand in a ready-made folder, too.
+    await pick("Pipeline");
+    await user.click(screen.getByRole("button", { name: "Klasöre Taşı" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Müşteri Adayı Raporları" }));
+    await waitFor(async () =>
+      expect((await items()).find(({ name }) => name === "Pipeline")).toMatchObject({
+        folder: "",
+        systemFolder: "lead",
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    await pick("Kayıp Satış Fırsatları");
+    await user.click(screen.getByRole("button", { name: "Temizle" }));
+    await pick("Pipeline");
+    await pick("Kayıp Satış Fırsatları");
+    await user.click(screen.getByRole("button", { name: "Sil" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(dialog.getByText(/^2 rapor silinsin mi/)).toBeTruthy();
+    await user.click(dialog.getByRole("button", { name: "Sil" }));
+    await waitFor(() => expect(listed()).toHaveLength(65));
+    await choose(user, "Tüm Raporlar", "Kısa Süre Önce Silinen");
+    expect([...listed()].sort()).toEqual(["Kayıp Satış Fırsatları", "Pipeline"]);
+    // Nobody but an administrator is told about a deleted ready-made report.
+    backend().signInAs("member");
+    expect((await items()).filter(({ deleted }) => deleted)).toEqual([]);
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+  });
+
+  it("edits a ready-made report for everybody and keeps its texts in both languages", async () => {
+    const id = "sample-report-67";
+    const ctx = backend().context();
+    const { default: EditPage } = await import(
+      "@/app/crm/[orgSlug]/tab/Reports/[reportId]/edit/page"
+    );
+    const open = async () => {
+      cleanup();
+      const page = await EditPage({ params: Promise.resolve({ orgSlug: "org", reportId: id }) });
+      render(<LanguageProvider language="tr">{page}</LanguageProvider>);
+      return userEvent.setup();
+    };
+    const before = (await listReportItems(ctx)).find((item) => item.id === id);
+    let user = await open();
+    const title = (await screen.findByRole("textbox", { name: "Rapor Adı" })) as HTMLInputElement;
+    expect(title.value).not.toBe(before?.name);
+    const [column] = (await runStoredReport(ctx, id))?.columns ?? [];
+    await user.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(`/crm/org/tab/Reports/${id}`));
+    const kept = (await listReportItems(ctx)).find((item) => item.id === id);
+    expect(kept).toEqual(before);
+    expect((await runStoredReport(ctx, id))?.columns[0]).toEqual(column);
+
+    user = await open();
+    const name = await screen.findByRole("textbox", { name: "Rapor Adı" });
+    await user.clear(name);
+    await user.type(name, "Ziyaretler");
+    assign.mockReset();
+    await user.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    backend().signInAs("member");
+    await openList();
+    expect(listed()).toContain("Ziyaretler");
+    expect(
+      await builderActions.save({ ...(await saved(id)), name: "No" }, { id, expectedRevision: 2 }),
+    ).toEqual({ ok: false, error: { code: "forbidden" } });
+    // Without stored conditions for all it does, a report keeps its content.
+    backend().signInAs("admin");
+    const fixed = (await listReportItems(ctx)).find((item) => item.canManage && !item.canEdit);
+    if (!fixed) throw new Error("No fixed report");
+    expect(
+      await builderActions.save(
+        { ...(await saved(id)), name: "No" },
+        { id: fixed.id, expectedRevision: 0 },
+      ),
+    ).toEqual({ ok: false, error: { code: "validation" } });
   });
 
   it("offers a member only what the profile and ownership allow", async () => {
@@ -512,7 +617,7 @@ describe("report result", () => {
     const group = screen.getByRole("rowheader", { name: "Qualification (1)" });
     expect(group.closest("tr")?.textContent).toContain("10.50");
 
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(await screen.findByRole("menuitem", { name: "CSV, as shown" }));
     await waitFor(() => expect(files).toHaveLength(1));
     expect(files[0]?.name).toBe("Pipeline.csv");
@@ -525,7 +630,7 @@ describe("report result", () => {
       ",Subtotal,,1,1000",
       "Grand Total,,,2,1010.5",
     ]);
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(await screen.findByRole("menuitem", { name: "Excel, details only" }));
     await waitFor(() => expect(files).toHaveLength(2));
     expect(files[1]?.name).toBe("Pipeline.xlsx");
@@ -545,7 +650,7 @@ describe("report result", () => {
     backend().feature.export = false;
     await openReport(id);
     // They may still copy the report, but neither take it out as a file nor by mail.
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getAllByRole("menuitem").map((entry) => entry.textContent)).toEqual(["Clone"]);
     expect(await itemActions.export(id)).toEqual({ ok: false, error: { code: "forbidden" } });
   });

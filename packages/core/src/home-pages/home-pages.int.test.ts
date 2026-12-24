@@ -222,6 +222,20 @@ describe("home pages", () => {
     await expect(home.orderClassic(member, ids.fill("activities"))).rejects.toBeInstanceOf(
       ConflictError,
     );
+    const list = { columns: ["Subject", "Due_Date"], perPage: 20, view: "my-tasks" } as const;
+    await home.rememberList(member, "classic", "openTasks", { clip: true });
+    // The own page has a list of the same name, which keeps its own choice.
+    await home.rememberList(member, "own", "openTasks", { widths: { Subject: 120 } });
+    await home.rememberList(member, "classic", "openTasks", list);
+    expect((await home.personal(member)).lists).toEqual({ openTasks: list });
+    expect((await home.personal(ctx)).lists).toEqual({});
+    await expect(home.rememberList(member, "classic", "gone", list)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    for (const wrong of [{ perPage: 11 }, { view: "all-tasks" }, { widths: { Subject: 5 } }])
+      await expect(home.rememberList(member, "classic", "openTasks", wrong)).rejects.toBeInstanceOf(
+        ValidationError,
+      );
     await expect(home.rememberActivities(member, { period: "ever" })).rejects.toBeInstanceOf(
       ValidationError,
     );

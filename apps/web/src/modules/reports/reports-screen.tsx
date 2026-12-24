@@ -4,10 +4,11 @@ import { formatDateTime } from "@crm/core/format";
 import { compareText } from "@crm/core/text";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuDivider, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Select, SelectItem } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
@@ -25,7 +26,7 @@ import {
   exportRows,
   SHOWN_EXPORT_ROWS,
 } from "./present";
-import { SYSTEM_FOLDERS } from "./ready-made";
+import { SYSTEM_FOLDERS, systemFolderKey } from "./ready-made";
 import {
   REPORT_MODULES,
   type ReportBuilderActions,
@@ -34,7 +35,7 @@ import {
 } from "./report-actions";
 import { ReportBuilder } from "./report-builder";
 import { ManageFoldersPanel, useReportFolders } from "./report-folders";
-import { reportDescription, reportPath, reportTitle } from "./report-paths";
+import { folderOfName, reportDescription, reportPath, reportTitle } from "./report-paths";
 import {
   folderKey,
   type ReportChoice,
@@ -76,7 +77,8 @@ export function ReportsScreen({
   const [creating, setCreating] = useState(false);
   const [building, setBuilding] = useState(false);
   const [primaryModule, setPrimaryModule] = useState("");
-  const [deleting, setDeleting] = useState<ReportListItem | null>(null);
+  const [deleting, setDeleting] = useState<readonly ReportListItem[]>([]);
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
@@ -103,6 +105,20 @@ export function ReportsScreen({
       .includes(needle),
   );
 
+  // Only what is on the screen counts as chosen.
+  const selected = visible.filter(
+    (item) => item.canManage && !item.deleted && selection.has(item.id),
+  );
+  const destinations = [
+    ...SYSTEM_FOLDERS.map((name) => ({
+      folder: systemFolderKey(name),
+      label: t(`reports.folders.${name}`),
+    })),
+    ...folders
+      .filter(({ key }) => key.startsWith("own:"))
+      .map(({ label }) => ({ folder: label, label })),
+  ];
+
   /** Every change is followed by the stored list, so the screen never shows a guess. */
   async function change(
     work: () => Promise<{ ok: true } | { ok: false; error: { code: string } }>,
@@ -114,6 +130,7 @@ export function ReportsScreen({
       const outcome = await work();
       if (!outcome.ok) setError(t(reportErrorKey(outcome.error.code)));
       const list = await actions.list();
+      if (outcome.ok) setSelection(new Set());
       if (list.ok) setReports(list.value);
       else if (outcome.ok) setError(t("modules.reports.error"));
     } catch {
@@ -122,6 +139,19 @@ export function ReportsScreen({
       setBusy(false);
     }
   }
+
+  /** One after the other; the first refusal ends it, and the list shows how far it came. */
+  const changeAll = (
+    items: readonly ReportListItem[],
+    work: (id: string) => Promise<{ ok: true } | { ok: false; error: { code: string } }>,
+  ) =>
+    void change(async () => {
+      for (const { id } of items) {
+        const outcome = await work(id);
+        if (!outcome.ok) return outcome;
+      }
+      return { ok: true };
+    });
 
   /** The same file as "Excel, as shown" of the report; a long one holds the records only. */
   const exportReport = (report: ReportListItem, name: string) =>
@@ -144,8 +174,12 @@ export function ReportsScreen({
     return (
       <ReportBuilder
         module={primaryModule}
-        folders={folders.filter((f) => f.key.startsWith("own:")).map((f) => f.label)}
-        actions={builderActions}
+        folders={folders.map((folder) => folder.label)}
+        actions={{
+          ...builderActions,
+          save: (input, options) =>
+            builderActions.save({ ...input, folder: folderOfName(input.folder, t) }, options),
+        }}
         onCancel={() => {
           setBuilding(false);
           setPrimaryModule("");
@@ -170,7 +204,7 @@ export function ReportsScreen({
       <MenuItem key="run" onAction={() => window.location.assign(reportPath(orgSlug, report.id))}>
         {t("reports.run")}
       </MenuItem>,
-      report.canManage && (
+      report.canEdit && (
         <MenuItem
           key="edit"
           onAction={() => window.location.assign(`${reportPath(orgSlug, report.id)}/edit`)}
@@ -198,8 +232,9 @@ export function ReportsScreen({
           {t("reports.showFolder")}
         </MenuItem>
       ),
+      report.canManage && <MenuDivider key="separator" />,
       report.canManage && (
-        <MenuItem key="delete" variant="danger" onAction={() => setDeleting(report)}>
+        <MenuItem key="delete" variant="danger" onAction={() => setDeleting([report])}>
           {t("reports.delete")}
         </MenuItem>
       ),
@@ -250,12 +285,39 @@ export function ReportsScreen({
         </div>
       </TopAlignedModal>
       <div className="flex flex-wrap items-center justify-between gap-4 pb-3">
-        <ReportsCategorySelector
-          folders={layout.shown}
-          value={choice}
-          onChange={setChoice}
-          onManage={() => setManaging(true)}
-        />
+        {selected.length ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="status">{t("reports.selected", { count: selected.length })}</p>
+            <Button variant="ghost" onPress={() => setSelection(new Set())}>
+              {t("reports.clearSelection")}
+            </Button>
+            <MenuTrigger>
+              <Button variant="secondary" isDisabled={busy}>
+                {t("reports.moveTo")} <Icons.chevronDown className="size-4" aria-hidden />
+              </Button>
+              <Menu tall width="create" aria-label={t("reports.moveTo")}>
+                {destinations.map(({ folder, label }) => (
+                  <MenuItem
+                    key={folder}
+                    onAction={() => changeAll(selected, (id) => actions.move(id, folder))}
+                  >
+                    {label}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </MenuTrigger>
+            <Button variant="secondary" isDisabled={busy} onPress={() => setDeleting(selected)}>
+              {t("reports.delete")}
+            </Button>
+          </div>
+        ) : (
+          <ReportsCategorySelector
+            folders={layout.shown}
+            value={choice}
+            onChange={setChoice}
+            onManage={() => setManaging(true)}
+          />
+        )}
         {managing && <ManageFoldersPanel folders={layout} onClose={() => setManaging(false)} />}
         <div className="flex items-center gap-4">
           <div className="w-60 rounded-md border border-control-border bg-surface px-2">
@@ -296,7 +358,7 @@ export function ReportsScreen({
         <div className="overflow-x-auto rounded-xl bg-surface">
           <table className="w-full table-fixed border-collapse text-left">
             <colgroup>
-              <col className="w-14" />
+              <col className="w-24" />
               <col className="w-[29%]" />
               <col className="w-1/4" />
               <col className="w-[15%]" />
@@ -324,22 +386,39 @@ export function ReportsScreen({
                   <tr key={report.id} className="group border-b border-border">
                     <td className="py-4 pl-4">
                       {!report.deleted && (
-                        <Button
-                          variant="icon"
-                          size="compact"
-                          isDisabled={busy}
-                          aria-pressed={report.favorite}
-                          aria-label={t(
-                            report.favorite ? "reports.removeFavorite" : "reports.addFavorite",
-                            { name },
-                          )}
-                          onPress={() =>
-                            void change(() => actions.favorite(report.id, !report.favorite))
-                          }
-                          className={report.favorite ? "text-primary" : "text-text-muted"}
-                        >
-                          <span aria-hidden>{report.favorite ? "★" : "☆"}</span>
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            label={t("reports.select", { name })}
+                            hideLabel
+                            isDisabled={busy || !report.canManage}
+                            isSelected={selection.has(report.id)}
+                            onChange={(chosen) =>
+                              setSelection(
+                                new Set(
+                                  chosen
+                                    ? [...selection, report.id]
+                                    : [...selection].filter((id) => id !== report.id),
+                                ),
+                              )
+                            }
+                          />
+                          <Button
+                            variant="icon"
+                            size="compact"
+                            isDisabled={busy}
+                            aria-pressed={report.favorite}
+                            aria-label={t(
+                              report.favorite ? "reports.removeFavorite" : "reports.addFavorite",
+                              { name },
+                            )}
+                            onPress={() =>
+                              void change(() => actions.favorite(report.id, !report.favorite))
+                            }
+                            className={report.favorite ? "text-primary" : "text-text-muted"}
+                          >
+                            <span aria-hidden>{report.favorite ? "★" : "☆"}</span>
+                          </Button>
+                        </div>
                       )}
                     </td>
                     <td className="px-3 py-4">
@@ -392,18 +471,22 @@ export function ReportsScreen({
         </div>
       )}
       <ConfirmDialog
-        isOpen={deleting !== null}
-        onOpenChange={(open) => !open && setDeleting(null)}
+        isOpen={deleting.length > 0}
+        onOpenChange={(open) => !open && setDeleting([])}
         title={t("reports.deleteTitle")}
-        message={t("reports.deleteText", { name: deleting?.name ?? "" })}
+        message={
+          deleting.length === 1 && deleting[0]
+            ? t("reports.deleteText", { name: reportTitle(deleting[0], t) })
+            : t("reports.deleteManyText", { count: deleting.length })
+        }
         confirmLabel={t("reports.delete")}
         cancelLabel={t("common.actions.cancel")}
         tone="danger"
         busy={busy}
         onConfirm={() => {
-          const target = deleting;
-          setDeleting(null);
-          if (target) void change(() => actions.remove(target.id));
+          const targets = deleting;
+          setDeleting([]);
+          changeAll(targets, (id) => actions.remove(id));
         }}
       />
     </section>

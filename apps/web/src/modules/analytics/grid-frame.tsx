@@ -43,6 +43,7 @@ export interface GridEditing<T> {
 export function GridFrame<T extends GridItem>({
   items,
   titleOf,
+  heading,
   tools,
   entries,
   alone = null,
@@ -52,6 +53,8 @@ export function GridFrame<T extends GridItem>({
 }: {
   items: readonly T[];
   titleOf(item: T): string;
+  /** Stands in place of the title; null keeps the title. */
+  heading?(item: T, title: string): ReactNode;
   /** Buttons before the menu of a card. */
   tools?(item: T, title: string): ReactNode;
   /** Further entries of the menu of a card, which people who only look get too. */
@@ -114,6 +117,7 @@ export function GridFrame<T extends GridItem>({
           <section
             key={item.id}
             aria-label={title}
+            data-component={item.id}
             style={
               {
                 "--columns": shown.width,
@@ -147,7 +151,7 @@ export function GridFrame<T extends GridItem>({
                 className="truncate text-xs font-bold tracking-wider text-text-muted"
                 title={title}
               >
-                {title}
+                {heading?.(item, title) ?? title}
               </h2>
               <span className="flex shrink-0 items-center print:hidden">
                 {tools?.(item, title)}

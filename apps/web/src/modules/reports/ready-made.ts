@@ -2,6 +2,7 @@ import type { ReportInput } from "@crm/core/definitions";
 import type { Criteria, CriteriaValue, FieldValue, RecordData } from "@crm/core/records";
 import { DEAL_TEAM_FIELD, OWNER_ROLE, type SplitKind } from "@crm/core/records/deal-team";
 import type { ActivitySummary } from "./activity-summary";
+import type { ReadyTexts } from "./port";
 
 /** In the order of the folder chooser. */
 export const SYSTEM_FOLDERS = [
@@ -619,6 +620,26 @@ export const currentReportId = (id: string): string => {
   return next && id.startsWith("sample-report-") ? `sample-report-${next}` : id;
 };
 
+const FOLDER_KEY = "system:";
+/** A ready-made folder as the folder of a stored report. */
+export const systemFolderKey = (folder: SystemFolder) => `${FOLDER_KEY}${folder}`;
+export const systemFolderOf = (folder: string): SystemFolder | null =>
+  SYSTEM_FOLDERS.find((name) => folder === systemFolderKey(name)) ?? null;
+/** The report as delivered, in the form in which a changed one is stored. */
+export const deliveredReport = (report: ReadyMadeReport): ReportInput => ({
+  ...report.input,
+  folder: systemFolderKey(report.systemFolder),
+});
+/** Which texts nobody changed, so that they follow the language of whoever looks. */
+export function readyTexts(
+  id: string,
+  now: Pick<ReportInput, "name" | "description">,
+): ReadyTexts | undefined {
+  const input = READY_MADE_REPORTS.find((report) => report.id === id)?.input;
+  return (
+    input && { name: input.name === now.name, description: input.description === now.description }
+  );
+}
 /** A report that is not read from the records of one module: no filter, chart or link to a row. */
 export const isFixed = (report: ReadyMadeReport) => Boolean(report.mailOnly || report.activities);
 

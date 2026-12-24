@@ -1,4 +1,5 @@
 import {
+  componentModules,
   type DashboardComparison,
   type DashboardComponent,
   type DashboardMeasure,
@@ -26,6 +27,7 @@ import { executeReport, type ReportSource } from "@/modules/reports/record-port"
 import { HISTORY_PERIODS, periodsBefore } from "./anomaly";
 import { cohortTable, durationTable } from "./cohort";
 import { adds, anomalyPoints, divided, emptyAmount, ratioPoints, toPoints } from "./comparisons";
+import { conversionRows, onlyReached, reachedStages } from "./conversion";
 import type {
   AnomalySeries,
   ComparedColumn,
@@ -635,6 +637,69 @@ async function computeDurations(
   };
 }
 
+/** The records of a conversion that reached each stage. */
+function readConversion(
+  service: ReportSource,
+  component: DashboardComponent,
+  options: ComputeOptions,
+  range: DayRange | null,
+) {
+  const { module, conversion, dateField } = component;
+  if (!conversion) throw new Unavailable("failed");
+  const input = { module, criteria: allOf(component.criteria, within(dateField, range)) };
+  return reachedStages(input, conversion.stages, async (name, criteria, columns) =>
+    usable(
+      await executeReport(
+        service,
+        reportOf({ ...component, module: name, criteria }, null, [], columns),
+        {
+          now: () => options.now,
+          timeZone: options.timeZone,
+          fiscalYear: options.fiscalYear,
+          limit: Number.MAX_SAFE_INTEGER,
+          canViewModule: options.canViewModule,
+          ...(options.userId ? { userId: options.userId } : {}),
+        },
+      ),
+    ),
+  );
+}
+async function computeConversion(
+  service: ReportSource,
+  component: DashboardComponent,
+  options: ComputeOptions,
+  current: DayRange | null,
+  run: Run,
+): Promise<ComponentResult> {
+  const { conversion, module } = component;
+  const reached = await readConversion(service, component, options, current);
+  const { grouping, source } = await grouped(service, component);
+  const by = grouping ? [grouping] : [];
+  const results = await Promise.all(
+    reached.map((ids) => run(component, current, by, [], onlyReached(source, module, ids))),
+  );
+  for (const result of results) usable(result);
+  const first = results[0] as ReportResult;
+  const totals = results.map(({ rowCount }) => rowCount);
+  return {
+    id: component.id,
+    state: "conversion",
+    module,
+    grouping: first.grouping[0] ?? null,
+    stages: [conversion?.first ?? "", ...(conversion?.stages ?? []).map(({ name }) => name)],
+    rows: grouping
+      ? conversionRows(
+          first.groups,
+          results.map(({ groups }) => groups),
+        )
+      : [{ key: null, value: null, counts: totals }],
+    totals,
+    range: current,
+    currency: null,
+    ownerNames: first.ownerNames,
+  };
+}
+
 export async function computeComponent(
   service: ReportSource,
   stored: DashboardComponent,
@@ -644,11 +709,13 @@ export async function computeComponent(
   const unavailable = (
     reason: Extract<ComponentResult, { state: "unavailable" }>["reason"],
   ): ComponentResult => ({ id, state: "unavailable", reason });
+  if (stored.pending) return unavailable("notYet");
   try {
     const component = await withReport(stored, options);
     if (!component) return unavailable("reportMissing");
     const several = component.type === "monitor" || component.type === "comparator";
-    if (!several && !options.canViewModule(component.module)) return unavailable("forbidden");
+    if (!several && !componentModules(component).every(options.canViewModule))
+      return unavailable("forbidden");
     const { current, previous } = rangesOf(component, options);
     const run = runner(service, options);
 
@@ -678,8 +745,11 @@ export async function computeComponent(
     if (component.type === "cohort" && component.elapsed)
       return await computeDurations(service, component, options, current, run);
 
+    if (component.type === "conversion")
+      return await computeConversion(service, component, options, current, run);
+
     const { breakdown, second, size } = component;
-    if (component.type === "cohort" && component.grouping && breakdown) {
+    if (component.grouping && breakdown) {
       const [result, across] = await Promise.all([
         run(component, current, [component.grouping, breakdown]),
         run(component, current, [breakdown]),
@@ -701,6 +771,7 @@ export async function computeComponent(
           limit: component.limit,
           grouping: component.grouping,
           breakdown,
+          calendar: component.type !== "cohort",
           fiscalYear: options.fiscalYear,
         }),
         count: result.rowCount,
@@ -713,7 +784,9 @@ export async function computeComponent(
     const { grouping, source } = await grouped(service, component);
     const [result, before] = await Promise.all([
       run(component, current, grouping ? [grouping] : [], [second, size], source),
-      component.compare && previous ? run(component, previous) : null,
+      component.compare && previous
+        ? run(component, previous, grouping ? [grouping] : [], [], source)
+        : null,
     ]);
     usable(result);
     const { points, rest } = chartPoints(
@@ -750,6 +823,16 @@ export async function computeComponent(
       rest,
       ...(horizontal ? { second: horizontal } : {}),
       ...(sizes ? { size: sizes } : {}),
+      ...(before && grouping
+        ? {
+            before: points.map(({ key }) => {
+              const node = before.groups.find((group) => group.key === key);
+              return node
+                ? amountOf(component.measure, node.count, node.aggregates)
+                : emptyAmount(component.measure);
+            }),
+          }
+        : {}),
       previous:
         before && previous
           ? {
@@ -785,7 +868,7 @@ const NAME_FIELDS = [
   "Note_Title",
 ];
 /** Account_Name and Product_Name are also references of other modules: the own name comes first. */
-function nameField(module: string, visible: ReadonlySet<string>): string | undefined {
+export function nameField(module: string, visible: ReadonlySet<string>): string | undefined {
   const own = {
     Deals: "Deal_Name",
     Cases: "Subject",
@@ -894,6 +977,15 @@ async function placeOf(
     const plan = await comparedBy(service, component, query, options, range);
     return plan.grouping && { ...plan, grouping: [plan.grouping], path: [group] };
   }
+  if (component.type === "conversion") {
+    const reached = (await readConversion(service, component, options, range))[request.row ?? 0];
+    if (!reached) return null;
+    const { grouping, source } = await grouped(service, component);
+    const stage = { ...all, source: onlyReached(source, component.module, reached) };
+    return group === undefined || !grouping
+      ? stage
+      : { ...stage, grouping: [grouping], path: [group] };
+  }
   if (group === undefined || !component.grouping) return all;
   const merged = await grouped(service, component);
   const by = merged.grouping as ReportGroup;
@@ -929,7 +1021,10 @@ export async function componentRecords(
     component.type === "monitor" || component.type === "comparator"
       ? component.rows[request.row ?? 0]
       : component;
-  if (!query || !reportModules(query).every(options.canViewModule)) return null;
+  if (!query || component.pending) return null;
+  const modules =
+    component.type === "conversion" ? componentModules(component) : reportModules(query);
+  if (!modules.every(options.canViewModule)) return null;
   let place: Place | null;
   try {
     place = await placeOf(service, component, query, request, options);

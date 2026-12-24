@@ -9,20 +9,28 @@ import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import type { SystemFolder } from "./ready-made";
 
 /** One line of the report list, for the person who asks. */
+export interface ReadyTexts {
+  name: boolean;
+  description: boolean;
+}
 export interface ReportListItem {
   id: string;
   name: string;
   description: string;
-  /** Free text of a saved report; ready-made reports use `systemFolder`. */
+  /** Free text; a report in one of the ready-made folders has `systemFolder` instead. */
   folder: string;
   systemFolder: SystemFolder | null;
+  /** A ready-made report, and which of its texts are still the delivered ones. */
+  ready?: ReadyTexts;
   module: string;
   createdBy: { id: string; name: string } | null;
   lastViewedAt: string | null;
   favorite: boolean;
   deleted: boolean;
-  /** Edit, delete or restore. */
+  /** Move, delete or restore. */
   canManage: boolean;
+  /** Stored conditions can express everything the report does. */
+  canEdit: boolean;
   canClone: boolean;
   /** Create, change or remove the chart. */
   canChart: boolean;

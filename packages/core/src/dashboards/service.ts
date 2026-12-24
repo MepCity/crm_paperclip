@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { isReportDate, isReportNumber } from "../definitions/report-fields";
+import { isRelatedReportModule, linksTo } from "../definitions/report-relations";
 import {
   parse,
   reject,
@@ -25,6 +27,7 @@ import {
   DASHBOARD_COMPONENT_TYPES,
   DASHBOARD_PERIODS,
   DASHBOARD_STYLES,
+  DASHBOARD_TRASH_DAYS,
   type Dashboard,
   type DashboardComponent,
   type DashboardComponentType,
@@ -40,6 +43,7 @@ import {
   isSingleValue,
   isWideFilterField,
   MAX_COMPONENT_CRITERIA,
+  MAX_CONVERSION_STAGES,
   MAX_DASHBOARD_COMPONENTS,
   MAX_FILTER_FIELDS,
   MAX_WIDE_FILTER_FIELDS,
@@ -133,6 +137,41 @@ const stages = z
   })
   .strict()
   .refine(({ won, lost }) => won.length + lost.length > 0 && !won.some((v) => lost.includes(v)));
+const conversion = z
+  .object({
+    first: text,
+    stages: z
+      .array(
+        z
+          .object({
+            name: text,
+            path: z
+              .array(
+                z.object({ module: text, field: text, direction: z.enum(["to", "from"]) }).strict(),
+              )
+              .min(1)
+              .max(3),
+            criteria: z.json().nullable(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(MAX_CONVERSION_STAGES - 1),
+  })
+  .strict();
+const related = z
+  .array(
+    z
+      .object({
+        type: z.enum(["parent", "child"]),
+        module: text,
+        link: text,
+        include: z.enum(["all", "matching"]),
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(5);
 const ascending = (list: readonly number[]) =>
   list.every((value, index) => index === 0 || value > (list[index - 1] as number));
 const borders = z.array(z.number()).min(1).max(3).refine(ascending);
@@ -195,6 +234,9 @@ const component = query
     split: reportGroupShape.optional(),
     comparison: comparison.optional(),
     stages: stages.optional(),
+    conversion: conversion.optional(),
+    related: related.optional(),
+    pending: z.literal(true).optional(),
     short: z
       .object({
         unit: z.enum(SHORT_UNITS),
@@ -221,7 +263,9 @@ const component = query
   .refine((value) =>
     hasRows(value.type)
       ? value.rows.length > 0 && value.grouping === null && value.reportId === null
-      : value.rows.length === 0 && hasGroups(value.type) === (value.grouping !== null),
+      : value.rows.length === 0 &&
+        // A conversion may count all its records as one line.
+        (value.type === "conversion" || hasGroups(value.type) === (value.grouping !== null)),
   )
   .refine((value) => {
     const { type } = value;
@@ -230,14 +274,23 @@ const component = query
     const plane = type === "quadrant" || type === "zone";
     const parts = type === "zone" ? 3 : 1;
     return (
-      (type === "cohort") === ((value.breakdown === undefined) !== (value.elapsed === undefined)) &&
+      (type === "cohort"
+        ? (value.breakdown === undefined) !== (value.elapsed === undefined)
+        : value.elapsed === undefined) &&
+      (type !== "heatmap" || value.breakdown !== undefined) &&
+      only(value.breakdown, "cohort", "heatmap", "column", "bar") &&
+      (type === "conversion") === (value.conversion !== undefined) &&
+      // The lookups between the stages lead from the records themselves.
+      (type !== "conversion" ||
+        (value.measure.function === "count" && !value.related && !value.reportId)) &&
+      (value.related === undefined || (value.reportId === null && !value.rows.length)) &&
       plane === (value.second !== undefined) &&
       (type === "comparator") === (value.comparison !== undefined) &&
       (type === "stage") === (value.stages !== undefined) &&
       only(value.against, "cohort") &&
       only(value.metrics, "cohort") &&
       only(value.size, "quadrant", "zone") &&
-      only(value.categories, "cohort", "quadrant", "zone") &&
+      only(value.categories, "cohort", "quadrant", "zone", "conversion") &&
       only(value.lessIsBetter, "zone", "anomaly") &&
       only(value.ratio, "anomaly") &&
       only(value.split, "anomaly") &&
@@ -245,7 +298,9 @@ const component = query
       (value.borders === undefined ||
         (plane && value.borders.x.length === parts && value.borders.y.length === parts)) &&
       // The columns of an older cohort are groups, not a duration: nothing to set against them.
-      (value.elapsed !== undefined || (!value.against && !value.metrics && !value.categories)) &&
+      (type !== "cohort" ||
+        value.elapsed !== undefined ||
+        (!value.against && !value.metrics && !value.categories)) &&
       // Averages have no meaningful ratio, and a ratio has no groups.
       (value.ratio === undefined ||
         (value.split === undefined &&
@@ -310,6 +365,7 @@ const conditionsOf = (item: DashboardComponent): (Criteria | null)[] => [
   item.ratio?.criteria ?? null,
   item.against?.criteria ?? null,
   ...(item.metrics ?? []).map((part) => part.criteria),
+  ...(item.conversion?.stages ?? []).map((part) => part.criteria),
 ];
 /** Rules that came later than some stored components; those stay as they are. */
 const breaksLimits = (item: DashboardComponent) =>
@@ -365,7 +421,7 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
     return ctx.role === "admin" || row.createdBy === ctx.userId ? row : reject("forbidden");
   };
   /** The rules of reports: known active fields, fitting comparators and number measures. */
-  async function checkQuery<T extends DashboardQuery>(
+  async function checkQuery<T extends DashboardQuery & Pick<DashboardComponent, "related">>(
     ctx: OrgContext,
     value: T,
     grouping: readonly ReportGroup[] = [],
@@ -390,6 +446,7 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
       grouping,
       aggregates: distinct([value.measure, ...others]),
       sort: null,
+      ...(value.related ? { related: value.related } : {}),
     });
     const criteria =
       checked.criteria && "group" in checked.criteria ? checked.criteria.group[1] : undefined;
@@ -403,6 +460,37 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
     if (field?.dataType !== "picklist" || values.some((value) => !known.has(value)))
       reject("validation");
     return known;
+  }
+  /** Every lookup of a conversion leads where its next module is; the conditions fit the last. */
+  async function checkConversion(
+    ctx: OrgContext,
+    { module: base, conversion: value }: DashboardComponent,
+  ) {
+    if (!value) return {};
+    const lookups = async (module: string, name: string, target: string) => {
+      const { fields } = await deps.customization.readEffective(ctx.orgId, module);
+      const field = fields.find((item) => item.apiName === name && item.lifecycle === "active");
+      return linksTo(field, target);
+    };
+    const stages = await Promise.all(
+      value.stages.map(async (stage) => {
+        let before = base;
+        for (const { module, field, direction } of stage.path) {
+          const [from, to] = direction === "to" ? [before, module] : [module, before];
+          if (!isRelatedReportModule(module) || !(await lookups(from, field, to)))
+            reject("validation");
+          before = module;
+        }
+        const { criteria } = await checkQuery(ctx, {
+          module: before,
+          criteria: stage.criteria,
+          measure: { function: "count" as const },
+          dateField: "Created_Time",
+        });
+        return { ...stage, criteria };
+      }),
+    );
+    return { conversion: { ...value, stages } };
   }
   async function checkParts(ctx: OrgContext, item: DashboardComponent) {
     const { module, dateField, elapsed, categories, comparison, stages, filter } = item;
@@ -447,6 +535,7 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
         reject("validation");
     }
     return {
+      ...(await checkConversion(ctx, item)),
       ...(item.against ? { against: await part(item.against) } : {}),
       ...(item.metrics ? { metrics: await Promise.all(item.metrics.map(part)) } : {}),
       ...(item.ratio ? { ratio: await checkQuery(ctx, item.ratio) } : {}),
@@ -507,6 +596,52 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
     };
   }
 
+  const gone = (before: Dashboard, { components: after }: DashboardInput, moved?: string) =>
+    before.components.filter(
+      (item) => item.id !== moved && !after.some((component) => component.id === item.id),
+    );
+  /** What this person deleted or could have deleted, under the ids the dashboards had. */
+  async function trash(ctx: OrgContext) {
+    await writer(ctx);
+    const [found, live] = await Promise.all([
+      repo.trash(ctx, DASHBOARD_TRASH_DAYS),
+      repo.list(ctx),
+    ]);
+    const mine = (row: Dashboard) => ctx.role === "admin" || row.createdBy === ctx.userId;
+    const readyIds = new Map(
+      (
+        await Promise.all(
+          readyMade.map(async ({ id }) => [
+            (await repo.getByIdempotencyKey(ctx, readyKey(id)))?.id,
+            id,
+          ]),
+        )
+      ).filter((entry): entry is [string, string] => entry[0] !== undefined),
+    );
+    return {
+      dashboards: found.dashboards.flatMap(({ key: stored, dashboard, ...rest }) => {
+        const readyId = readyIds.get(dashboard.id);
+        if (readyId) return [{ ...rest, dashboard: { ...dashboard, id: readyId, createdBy: "" } }];
+        // One of the ready-made ones this version no longer has.
+        return isReadyKey(stored) || !mine(dashboard) ? [] : [{ ...rest, dashboard }];
+      }),
+      components: found.components.flatMap((item) => {
+        const row = live.find(({ id }) => id === item.dashboardId);
+        const readyId = readyIds.get(item.dashboardId);
+        if (!row || (!readyId && !mine(row))) return [];
+        return [{ ...item, dashboardId: readyId ?? item.dashboardId }];
+      }),
+      storedIds: new Map([...readyIds].map(([stored, id]) => [id, stored])),
+    };
+  }
+  const deleted = async (ctx: OrgContext, id: string) => {
+    const { dashboards, storedIds } = await trash(ctx);
+    if (!dashboards.some(({ dashboard }) => dashboard.id === id)) return reject("not_found");
+    return { storedId: storedIds.get(id) ?? id };
+  };
+  const deletedComponent = async (ctx: OrgContext, id: string) =>
+    (await trash(ctx)).components.find((item) => item.id === id) ?? reject("not_found");
+
   const port: DashboardPort = {
     list: (ctx) =>
       safe(async () => {
@@ -547,11 +682,64 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
             { ...(await check(ctx, raw, row)), ...audience, id: row.id },
             // The row just made: whoever changes it first at the same moment wins.
             revision || 1,
+            { deleted: gone(row, input, options.moved) },
           );
           return { ...changed, id, createdBy: "" };
         }
         const stored = await own(ctx, id);
-        return repo.update(ctx, { ...(await check(ctx, raw, stored)), id }, revision);
+        return repo.update(ctx, { ...(await check(ctx, raw, stored)), id }, revision, {
+          deleted: gone(stored, input, options.moved),
+        });
+      }),
+    trash: (ctx) =>
+      safe(async () => {
+        const { dashboards, components } = await trash(ctx);
+        return { dashboards, components };
+      }),
+    restore: (ctx, id) =>
+      safe(async () => {
+        await writer(ctx);
+        await repo.restore(ctx, (await deleted(ctx, id)).storedId);
+        return null;
+      }),
+    purge: (ctx, id) =>
+      safe(async () => {
+        await writer(ctx);
+        await repo.purge(ctx, (await deleted(ctx, id)).storedId, DASHBOARD_TRASH_DAYS);
+        return null;
+      }),
+    restoreComponent: (ctx, id) =>
+      safe(async () => {
+        const { component, dashboardId } = await deletedComponent(ctx, id);
+        const first = readyOf(dashboardId);
+        const row = first ? await storedReady(ctx, first) : await own(ctx, dashboardId);
+        const {
+          revision,
+          createdBy: _c,
+          updatedBy: _u,
+          createdAt: _a,
+          updatedAt: _t,
+          ...old
+        } = row;
+        if (old.components.length >= MAX_DASHBOARD_COMPONENTS) return reject("conflict");
+        const taken = old.components.some((item) => item.id === component.id);
+        await repo.update(
+          ctx,
+          {
+            ...old,
+            // It comes back as it was, even if one of its fields is gone by now.
+            components: [...old.components, taken ? { ...component, id: randomUUID() } : component],
+          },
+          revision || 1,
+          { restored: id },
+        );
+        return null;
+      }),
+    purgeComponent: (ctx, id) =>
+      safe(async () => {
+        await deletedComponent(ctx, id);
+        await repo.purgeComponent(ctx, id);
+        return null;
       }),
     remove: (ctx, id) =>
       safe(async () => {
@@ -602,6 +790,25 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
         await repo.setState(ctx, parse(stateKey, id), {
           favorite: parse(z.boolean(), favorite),
         });
+        return null;
+      }),
+    setFavoriteComponent: (ctx, id, componentId, favorite) =>
+      safe(async () => {
+        const { components } = await readable(ctx, id);
+        if (!components.some((item) => item.id === componentId)) return reject("not_found");
+        const state = (await repo.states(ctx)).find((item) => item.dashboardId === id);
+        // Of components that are gone nothing has to be remembered.
+        const before = (state?.favoriteComponents ?? []).filter(
+          (item) => item !== componentId && components.some((component) => component.id === item),
+        );
+        await repo.setState(ctx, parse(stateKey, id), {
+          favoriteComponents: parse(z.boolean(), favorite) ? [...before, componentId] : before,
+        });
+        return null;
+      }),
+    setViewed: (ctx, id) =>
+      safe(async () => {
+        await repo.setState(ctx, parse(stateKey, id), { viewed: true });
         return null;
       }),
     setDefault: (ctx, id, isDefault) =>

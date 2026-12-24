@@ -161,6 +161,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0342_ready_dashboard.sql",
       "0343_remembered_choices.sql",
       "0345_list_views_with_the_person.sql",
+      "0346_dashboard_trash_home_lists_logo.sql",
       "0347_path_finder_for_all.sql",
     ]);
     expect(await runMigrations(url)).toEqual({ applied: [], skipped: first.applied });

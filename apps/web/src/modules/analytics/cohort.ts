@@ -47,6 +47,8 @@ export function cohortTable(
     limit: number | null;
     grouping: ReportGroup;
     breakdown: ReportGroup;
+    /** Two dates by the same period stay calendar periods, as in a heat map. */
+    calendar?: boolean;
     fiscalYear?: FiscalYearSettings | undefined;
   },
 ): {
@@ -59,7 +61,9 @@ export function cohortTable(
 } {
   const { measure, grouping, breakdown } = spec;
   const elapsed =
-    grouping.unit !== undefined && grouping.unit === breakdown.unit ? grouping.unit : null;
+    !spec.calendar && grouping.unit !== undefined && grouping.unit === breakdown.unit
+      ? grouping.unit
+      : null;
   const { points, rest } = chartPoints(rows, spec, spec.fiscalYear);
   const nodes = new Map(rows.map((node) => [node.key, node.groups]));
   const offsetOf = (row: string, column: string) =>

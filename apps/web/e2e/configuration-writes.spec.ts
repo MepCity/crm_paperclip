@@ -48,7 +48,8 @@ test("tabular report create, run, reopen and revision update persist", async ({
     page.getByRole("heading", { name: "Pipeline review", exact: true }).last(),
   ).toBeVisible();
   await expect(page.getByRole("columnheader").first()).toContainText("Company");
-  await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Operator 1" })).toHaveValue("contains");
   await expect(page.getByRole("textbox", { name: "Value 1" })).toHaveValue("Unique no-match");
   await expect(page.getByRole("combobox", { name: "Group level 1", exact: true })).toHaveValue(

@@ -539,6 +539,7 @@
     "queryParam": "\"{found}\" değeri eksik. (satır {line}, sütun {column})",
     "connectionNotFound": "Bağlantı bulunamadı.",
     "connectionLimit": "En fazla {max} bağlantı saklayabilirsiniz.",
+    "logoNotFound": "Şirket logosu yok.",
     "signalNotFound": "Sinyal bulunamadı.",
     "signalLimit": "En çok {max} özel sinyal oluşturabilirsiniz.",
     "signalNamespace": "Bu ad alanına sahip bir sinyal yok.",

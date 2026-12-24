@@ -33,7 +33,7 @@ afterAll(async () => {
 });
 const setup = async () => {
   await admin.query(
-    "truncate report_definitions,report_user_state,report_charts,assignment_shells,organization_email_addresses,dashboards,dashboard_user_state",
+    "truncate report_definitions,report_user_state,report_charts,assignment_shells,organization_email_addresses,dashboards,dashboard_user_state,deleted_dashboard_components",
   );
   return {
     repository: createPostgresDefinitionRepository(db),
@@ -96,7 +96,13 @@ it("RLS independently prevents cross-tenant reads/writes and missing-context acc
     ),
   );
   const dashboards = createPostgresDashboardRepository(db);
-  await dashboards.create(context, dashboardInput, "rls");
+  const { id: dashboardId } = await dashboards.create(context, dashboardInput, "rls");
+  await db.withOrg(context, (tx) =>
+    tx.query(
+      "insert into deleted_dashboard_components (organization_id,dashboard_id,component,deleted_by) values ($1,$2,'{}','actor')",
+      [context.orgId, dashboardId],
+    ),
+  );
   await dashboards.setState(context, "rls", { favorite: true });
   for (const { name } of definitionTableContracts) {
     expect((await pool.query(`select * from ${name}`)).rows).toEqual([]);
@@ -124,7 +130,9 @@ it("RLS independently prevents cross-tenant reads/writes and missing-context acc
                 ? "(organization_id,name,description,access,components,idempotency_key,created_by,updated_by) values ($1,'bad','','private','[]','bad','actor','actor')"
                 : name === "dashboard_user_state"
                   ? "(organization_id,user_id,dashboard_id) values ($1,'actor','bad')"
-                  : "(organization_id,display_name,address_normalized,idempotency_key,created_by) values ($1,'bad','bad@example.test','bad','actor')";
+                  : name === "deleted_dashboard_components"
+                    ? "(organization_id,dashboard_id,component,deleted_by) values ($1,uuidv7(),'{}','actor')"
+                    : "(organization_id,display_name,address_normalized,idempotency_key,created_by) values ($1,'bad','bad@example.test','bad','actor')";
     await expect(
       db.withOrg(otherContext, (tx) => tx.query(`insert into ${name} ${insert}`, [context.orgId])),
     ).rejects.toMatchObject({ code: "42501" });

@@ -30,6 +30,8 @@ import {
   type ReportDefinition,
   type ReportDefinitionPort,
   type ReportInput,
+  readyReportId,
+  readyReportKey,
 } from "./types";
 
 const text = z.string().trim().min(1).max(255);
@@ -58,6 +60,7 @@ const relationShape = z
     include: z.enum(["all", "matching"]),
   })
   .strict();
+const folderShape = z.string().trim().max(100);
 const report = shell
   .extend({
     columns: z.array(text).min(1).max(100),
@@ -70,7 +73,7 @@ const report = shell
       .max(20)
       .refine((list) => new Set(list.map((a) => `${a.function} ${a.field}`)).size === list.length),
     sort: z.object({ field: text, direction }).strict().nullable(),
-    folder: z.string().trim().max(100),
+    folder: folderShape,
     related: z
       .array(relationShape)
       .refine((list) => new Set(list.map(relationKey)).size === list.length)
@@ -234,7 +237,7 @@ export function createDefinitionPorts(deps: DefinitionDependencies): {
   };
   /** Everybody with the manage permission writes their own reports; administrators write all. */
   const own = async (ctx: OrgContext, row: unknown) => {
-    if (!row) reject("not_found");
+    if (!row || (row as ReportDefinition).readyId) reject("not_found");
     if (ctx.role !== "admin" && (row as ReportDefinition).createdBy !== ctx.userId)
       reject("forbidden");
   };
@@ -249,23 +252,31 @@ export function createDefinitionPorts(deps: DefinitionDependencies): {
   };
   const validateReport = (ctx: OrgContext, raw: unknown) =>
     validateReportDefinition(deps.customization, ctx, raw);
+  /** A chart of a module the report no longer reads has nothing left to draw. */
+  const dropUnfitChart = async (ctx: OrgContext, id: string, report: ReportInput) => {
+    const chart = await repo.reportChart(ctx, id);
+    if (!chart) return;
+    const fits = await safe(() => validateReportChart(deps.customization, ctx, report, chart));
+    if (!fits.ok && fits.error.code === "validation") await repo.setReportChart(ctx, id, null);
+  };
   const reports: ReportDefinitionPort = {
     list: (ctx) =>
       safe(async () => {
-        return (await repo.list(ctx, "report_definitions")) as ReportDefinition[];
+        const rows = (await repo.list(ctx, "report_definitions")) as ReportDefinition[];
+        return rows.filter(({ readyId }) => !readyId);
       }),
     get: (ctx, id) =>
       safe(async () => {
         if (!uuid.safeParse(id).success) reject("not_found");
-        return (
-          ((await repo.get(ctx, "report_definitions", id)) as ReportDefinition) ??
-          reject("not_found")
-        );
+        const row = (await repo.get(ctx, "report_definitions", id)) as ReportDefinition | null;
+        return row && !row.readyId ? row : reject("not_found");
       }),
     create: (ctx, input, options) =>
       safe(async () => {
         await writer(ctx);
         const k = parse(key, options?.idempotencyKey);
+        // Only `changeReady` stores a ready-made report.
+        if (readyReportId(k).readyId !== undefined) reject("validation");
         const previous = await repo.getByIdempotencyKey(ctx, "report_definitions", k);
         if (previous) return previous as ReportDefinition;
         const data = await validateReport(ctx, input);
@@ -283,20 +294,12 @@ export function createDefinitionPorts(deps: DefinitionDependencies): {
           { ...(await validateReport(ctx, raw)), id },
           revision,
         );
-        // A chart of a module the report no longer reads has nothing left to draw.
-        const chart = await repo.reportChart(ctx, id);
-        if (chart) {
-          const fits = await safe(() =>
-            validateReportChart(deps.customization, ctx, updated, chart),
-          );
-          if (!fits.ok && fits.error.code === "validation")
-            await repo.setReportChart(ctx, id, null);
-        }
+        await dropUnfitChart(ctx, id, updated);
         return updated;
       }),
     listDeleted: (ctx) =>
       safe(async () => {
-        const rows = await repo.listDeletedReports(ctx);
+        const rows = (await repo.listDeletedReports(ctx)).filter(({ readyId }) => !readyId);
         return ctx.role === "admin" ? rows : rows.filter((row) => row.createdBy === ctx.userId);
       }),
     remove: (ctx, id) =>
@@ -313,6 +316,60 @@ export function createDefinitionPorts(deps: DefinitionDependencies): {
         const deleted = (await repo.listDeletedReports(ctx)).find((row) => row.id === id);
         await own(ctx, deleted ?? null);
         return repo.setReportDeleted(ctx, id, false);
+      }),
+    move: (ctx, id, folder) =>
+      safe(async () => {
+        await writer(ctx);
+        if (!uuid.safeParse(id).success) reject("not_found");
+        const row = (await repo.get(ctx, "report_definitions", id)) as ReportDefinition;
+        await own(ctx, row);
+        // Not checked again: a field deleted since then must not hold the report in its folder.
+        await repo.updateReport(ctx, { ...row, folder: parse(folderShape, folder) }, row.revision);
+        return null;
+      }),
+    changedReady: (ctx) =>
+      safe(async () => {
+        const [present, deleted] = await Promise.all([
+          repo.list(ctx, "report_definitions") as Promise<ReportDefinition[]>,
+          repo.listDeletedReports(ctx),
+        ]);
+        const changed = (rows: readonly ReportDefinition[], removed: boolean) =>
+          rows.flatMap((row) =>
+            row.readyId ? [{ definition: { ...row, readyId: row.readyId }, deleted: removed }] : [],
+          );
+        return [...changed(present, false), ...changed(deleted, true)];
+      }),
+    changeReady: (ctx, { id, builtIn }, change) =>
+      safe(async () => {
+        await writer(ctx);
+        if (ctx.role !== "admin") reject("forbidden");
+        const k = readyReportKey(parse(reportKey, id));
+        const known = (await repo.getByIdempotencyKey(
+          ctx,
+          "report_definitions",
+          k,
+        )) as ReportDefinition | null;
+        const deleted =
+          known !== null && (await repo.get(ctx, "report_definitions", known.id)) === null;
+        const store = async (input: ReportInput) =>
+          known ?? ((await repo.create(ctx, "report_definitions", input, k)) as ReportDefinition);
+        if ("deleted" in change) {
+          if (change.deleted === deleted) reject("not_found");
+          return repo.setReportDeleted(ctx, (await store(builtIn)).id, change.deleted);
+        }
+        if (deleted) reject("not_found");
+        if ("folder" in change) {
+          const folder = parse(folderShape, change.folder);
+          if (!known) return store({ ...builtIn, folder });
+          return repo.updateReport(ctx, { ...known, folder }, known.revision);
+        }
+        const input = await validateReport(ctx, change.input);
+        if (change.expectedRevision !== (known?.revision ?? 0)) reject("conflict");
+        const saved = known
+          ? await repo.updateReport(ctx, { ...input, id: known.id }, known.revision)
+          : await store(input);
+        await dropUnfitChart(ctx, id, saved);
+        return saved;
       }),
     states: (ctx) => safe(() => repo.reportStates(ctx)),
     setFavorite: (ctx, reportId, favorite) =>

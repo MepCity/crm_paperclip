@@ -47,6 +47,7 @@ Guard legend: **S** = session + `X-CRM-ORG` + membership (what `apiRoute` gives 
 All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]` param is a path segment, so one handler serves every module.
 | Entry point (under `apps/web/src/app/crm/`) | Op | Guard | Service call |
 |---|---|---|---|
+| `v2.2/org/logo/route.ts` GET / POST / DELETE | logo of the company; stored as PNG, JPEG, GIF or WebP by its first bytes | S; changes need `userManagement` | `getOrganizationLogo`, `setOrganizationLogo`, `removeOrganizationLogo` |
 | `v2.2/[module]/route.ts` POST / PUT | create / update, up to 100 records with one result each | S | `records.create/update` |
 | `v2.2/[module]/upsert/route.ts` POST | create or update up to 100 records | S, create and edit | `records.list` (match among what the person sees), `records.create/update` |
 | `v2.2/[module]/[recordId]/route.ts` GET / PUT / DELETE | detail / update / delete | S | `records.get/update/delete` |
@@ -151,7 +152,7 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `apps/web/src/modules/security-policies/actions.ts` | security policies | S + Administrator profile (core) |
 | `.../settings/recycle-bin/actions.ts` `listRecycleBinAction`, `mutateRecycleBinAction` | bin list / restore / purge / empty | S only |
 | `.../tags/actions.ts` `readRecordTagsAction`, `saveRecordTagsAction`, `removeRecordTagsAction`, `readTagCatalogueAction`, `mutateTagCatalogueAction` | tags | S only (comment at :98 notes "no administrator-only grant is inferred") |
-| `apps/web/src/lib/dashboards/actions.ts` `runDashboard`, `exportDashboard`, `previewComponents`, `dashboardFields`, `saveDashboard`, `deleteDashboard`, `cloneDashboard`, `favoriteDashboard`, `setDefaultDashboard` | dashboards | S + `features.analytics` view, export or manage; stored dashboards also by owner and sharing; numbers through the access-wrapped record service of the person who looks |
+| `apps/web/src/lib/dashboards/actions.ts` `runDashboard`, `exportDashboard`, `previewComponents`, `dashboardFields`, `saveDashboard`, `deleteDashboard`, `cloneDashboard`, `favoriteDashboard`, `setDefaultDashboard`, `restoreDashboard`, `restoreComponent`, `purgeDashboard`, `purgeComponent` | dashboards | S + `features.analytics` view, export or manage; stored dashboards also by owner and sharing; deleted ones only for administrators and their owner; numbers through the access-wrapped record service of the person who looks |
 | `.../tab/Reports/[reportId]/page.tsx` (inline action) | report run | S only |
 | `apps/web/src/components/ui/form-demo-action.ts` | demo | none (demo only; confirm unreachable in prod) |
 

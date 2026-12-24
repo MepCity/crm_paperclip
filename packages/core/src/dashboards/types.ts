@@ -1,3 +1,4 @@
+import type { ReportRelation } from "../definitions/report-relations";
 import type {
   CreateOptions,
   DefinitionResult,
@@ -27,6 +28,10 @@ export const DASHBOARD_COMPONENT_TYPES = [
   "anomaly",
   /** Two groupings against each other. */
   "cohort",
+  /** Two groupings against each other, in colours that say how large each number is. */
+  "heatmap",
+  /** How many records of one module led to records of others. */
+  "conversion",
   /** Two measures against each other. */
   "quadrant",
   /** Two measures over four nested areas, from the best to the worst. */
@@ -47,7 +52,12 @@ export const DASHBOARD_PERIODS = [
   "previous_week",
   "this_month",
   "previous_month",
+  "last_2_months",
   "last_3_months",
+  "last_4_months",
+  "last_5_months",
+  "last_6_months",
+  "last_12_months",
   "this_quarter",
   "previous_quarter",
   "this_year",
@@ -83,6 +93,8 @@ export const DASHBOARD_STYLES = {
   zone: ["standard", "advanced"],
   comparator: ["elegant", "sport", "classic"],
   stage: ["basic", "advanced", "table", "stacked"],
+  conversion: ["standard", "compact", "segment", "classic", "path"],
+  target: ["dial", "bar"],
 } as const;
 export type DashboardStyle = (typeof DASHBOARD_STYLES)[keyof typeof DASHBOARD_STYLES][number];
 export const stylesOf = (type: DashboardComponentType): readonly DashboardStyle[] =>
@@ -134,6 +146,28 @@ export interface DashboardStages {
   /** Stages with a limit of their own. */
   eachDays?: Readonly<Record<string, number>>;
 }
+/** One module further on, through a lookup of the module before it (`to`) or back to it (`from`). */
+export interface DashboardConversionLink {
+  module: string;
+  field: string;
+  direction: "to" | "from";
+}
+/**
+ * A later stage counts the records of the component's own module that reached it: those of the
+ * stage before that lead to a record at the end of `path` which meets `criteria`.
+ */
+export interface DashboardConversionStage {
+  name: string;
+  /** From the module of the component to the one whose records decide. */
+  path: readonly DashboardConversionLink[];
+  criteria: Criteria | null;
+}
+export interface DashboardConversion {
+  /** Name of the first stage, which every record of the component belongs to. */
+  first: string;
+  stages: readonly DashboardConversionStage[];
+}
+export const MAX_CONVERSION_STAGES = 5;
 /** What people who look at the dashboard may narrow a component by. */
 export interface DashboardComponentFilter {
   fields: readonly string[];
@@ -174,13 +208,13 @@ export interface DashboardComponent extends DashboardQuery {
   /** The first groups only; null shows all of them. */
   limit: number | null;
   period: DashboardPeriod | null;
-  /** Compare a KPI with the period before. */
+  /** Compare a KPI, or every row of a table, with the period before. */
   compare: boolean;
   /** Goal of a target meter; null while nobody has set one. */
   target: number | null;
   rows: readonly DashboardMonitorRow[];
   style?: DashboardStyle;
-  /** Columns of a cohort made before `elapsed`; `grouping` makes its rows. */
+  /** Columns of a heat map or of a cohort made before `elapsed`, or the parts of stacked bars. */
   breakdown?: ReportGroup;
   elapsed?: DashboardElapsed;
   /** Second number of every cell of a cohort. */
@@ -202,12 +236,32 @@ export interface DashboardComponent extends DashboardQuery {
   split?: ReportGroup;
   comparison?: DashboardComparison;
   stages?: DashboardStages;
+  conversion?: DashboardConversion;
+  /** Modules joined to the one of the component, as in a report. */
+  related?: readonly ReportRelation[];
+  /** Counts something this CRM does not record yet; shown without a number. */
+  pending?: true;
   short?: DashboardShortNumbers;
   filter?: DashboardComponentFilter;
   /** Twelfths of the width, and rows of the grid. */
   width: number;
   height: number;
 }
+/** Every module a component reads. */
+export const componentModules = ({
+  module,
+  rows,
+  ratio,
+  related = [],
+  conversion,
+}: DashboardComponent): string[] => [
+  ...new Set([
+    ...(rows.length ? rows.map((row) => row.module) : [module]),
+    ...(ratio ? [ratio.module] : []),
+    ...related.map((relation) => relation.module),
+    ...(conversion?.stages ?? []).flatMap(({ path }) => path.map((link) => link.module)),
+  ]),
+];
 export const MAX_DASHBOARD_COMPONENTS = 20;
 
 export const DASHBOARD_ACCESS = ["private", "selected", "everyone"] as const;
@@ -235,6 +289,25 @@ export interface Dashboard extends DashboardInput {
   createdAt: string;
   updatedAt: string;
 }
+/** Days in which something deleted can be taken back. */
+export const DASHBOARD_TRASH_DAYS = 30;
+export interface DeletedDashboard {
+  dashboard: Dashboard;
+  /** Null for what was deleted before this was kept. */
+  deletedBy: string | null;
+  deletedAt: string;
+}
+export interface DeletedDashboardComponent {
+  id: string;
+  dashboardId: string;
+  component: DashboardComponent;
+  deletedBy: string;
+  deletedAt: string;
+}
+export interface DashboardTrash {
+  dashboards: readonly DeletedDashboard[];
+  components: readonly DeletedDashboardComponent[];
+}
 /** The key under which a ready-made dashboard is stored once somebody changes it. */
 const READY_KEY = "ready:";
 export const readyKey = (id: string) => `${READY_KEY}${id}`;
@@ -246,6 +319,10 @@ export interface DashboardUserState {
   isDefault: boolean;
   /** Narrows the dashboard whenever this person opens it. */
   filter?: Criteria;
+  /** When this person opened it last. */
+  viewedAt?: string;
+  /** Components of it this person marked. */
+  favoriteComponents?: readonly string[];
 }
 
 export interface DashboardPort {
@@ -263,9 +340,18 @@ export interface DashboardPort {
   update(
     ctx: OrgContext,
     input: DashboardInput & { id: string },
-    options: { expectedRevision: number },
+    /** `moved`: a component that went to another dashboard and is not deleted with this change. */
+    options: { expectedRevision: number; moved?: string },
   ): Promise<DefinitionResult<Dashboard>>;
   remove(ctx: OrgContext, id: string): Promise<DefinitionResult<null>>;
+  /** What was deleted in the last days and this person may take back. */
+  trash(ctx: OrgContext): Promise<DefinitionResult<DashboardTrash>>;
+  restore(ctx: OrgContext, id: string): Promise<DefinitionResult<null>>;
+  /** Puts a deleted component at the end of its dashboard. */
+  restoreComponent(ctx: OrgContext, id: string): Promise<DefinitionResult<null>>;
+  /** Removes something deleted for good. */
+  purge(ctx: OrgContext, id: string): Promise<DefinitionResult<null>>;
+  purgeComponent(ctx: OrgContext, id: string): Promise<DefinitionResult<null>>;
   /** Checks components without storing them, for the preview. */
   validateComponents(
     ctx: OrgContext,
@@ -279,6 +365,14 @@ export interface DashboardPort {
   ): Promise<DefinitionResult<Criteria>>;
   states(ctx: OrgContext): Promise<DefinitionResult<readonly DashboardUserState[]>>;
   setFavorite(ctx: OrgContext, id: string, favorite: boolean): Promise<DefinitionResult<null>>;
+  setFavoriteComponent(
+    ctx: OrgContext,
+    id: string,
+    componentId: string,
+    favorite: boolean,
+  ): Promise<DefinitionResult<null>>;
+  /** Remembers that this person opened the dashboard now. */
+  setViewed(ctx: OrgContext, id: string): Promise<DefinitionResult<null>>;
   /** The dashboard this person sees first; false goes back to the ready-made one. */
   setDefault(ctx: OrgContext, id: string, isDefault: boolean): Promise<DefinitionResult<null>>;
   /** Keeps a filter for this person only; null forgets it. */
@@ -295,12 +389,34 @@ export interface DashboardRepository {
     ctx: OrgContext,
     input: DashboardInput & { id: string },
     revision: number,
+    /** Components this change deletes, or the deleted one it takes back. */
+    trash?: { deleted: readonly DashboardComponent[] } | { restored: string },
   ): Promise<Dashboard>;
   remove(ctx: OrgContext, id: string): Promise<void>;
+  /** Removes for good what was deleted before the last days. */
+  clean(ctx: OrgContext, days: number): Promise<void>;
+  /** Everything deleted in the last days. */
+  trash(
+    ctx: OrgContext,
+    days: number,
+  ): Promise<{
+    /** `key` tells the ready-made ones. */
+    dashboards: readonly (DeletedDashboard & { key: string })[];
+    components: readonly DeletedDashboardComponent[];
+  }>;
+  restore(ctx: OrgContext, id: string): Promise<void>;
+  /** A ready-made one is only not offered any longer: without its row it would come back. */
+  purge(ctx: OrgContext, id: string, days: number): Promise<void>;
+  purgeComponent(ctx: OrgContext, id: string): Promise<void>;
   states(ctx: OrgContext): Promise<readonly DashboardUserState[]>;
   setState(
     ctx: OrgContext,
     dashboardId: string,
-    change: { favorite: boolean } | { isDefault: boolean } | { filter: Criteria | null },
+    change:
+      | { favorite: boolean }
+      | { isDefault: boolean }
+      | { filter: Criteria | null }
+      | { viewed: true }
+      | { favoriteComponents: readonly string[] },
   ): Promise<void>;
 }

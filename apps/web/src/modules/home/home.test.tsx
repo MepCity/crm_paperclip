@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   chooseHomePage: vi.fn(),
   saveOwnHomePage: vi.fn(),
   orderClassicHome: vi.fn(),
+  rememberHomeList: vi.fn(),
   rememberHomeActivities: vi.fn(),
   reorderHomePage: vi.fn(),
   saveHomePage: vi.fn(),
@@ -41,6 +42,7 @@ vi.mock("./actions", () => ({
   chooseHomePage: mocks.chooseHomePage,
   saveOwnHomePage: mocks.saveOwnHomePage,
   orderClassicHome: mocks.orderClassicHome,
+  rememberHomeList: mocks.rememberHomeList,
   rememberHomeActivities: mocks.rememberHomeActivities,
 }));
 vi.mock("@/modules/home-pages/actions", () => ({
@@ -109,6 +111,7 @@ const home = (patch: Partial<Home>): Home => ({
   current: { id: "built", components: [text, links] },
   revision: 2,
   activities: HOME_ACTIVITIES,
+  lists: {},
   ...patch,
 });
 const may = (customizeHome: boolean) =>
@@ -127,6 +130,20 @@ const show = (value: Home, language: "en" | "tr" = "en") =>
   );
 
 describe("the home page of a person", () => {
+  it("shows the logo of the company next to the greeting", () => {
+    render(
+      <PermissionsProvider permissions={may(false)}>
+        <PersonalHome
+          orgSlug="acme"
+          userName="Ada"
+          home={home({})}
+          logo={{ version: "7", company: "Acme" }}
+        />
+      </PermissionsProvider>,
+    );
+    expect(screen.getByAltText("Logo of Acme").getAttribute("src")).toContain("org=acme&v=7");
+  });
+
   it("shows the setup introduction only where it is a page of its own", async () => {
     show(home({ current: { id: "start", components: [] } }));
     expect(screen.getByTestId("home-onboarding")).toBeTruthy();
@@ -187,17 +204,27 @@ describe("the home page of a person", () => {
       ...{ width: 6, height: 3 },
     };
     const table = {
-      ...{ id: "sample-report-61", name: "Stored name", description: "", module: "Calls" },
+      ...{
+        id: "sample-report-61",
+        name: "Email and Activities Analytics Report",
+        description: "",
+        module: "Calls",
+      },
       ...{ relations: [], systemReport: true, fixed: true, columns: [], grouping: [] },
       ...{ aggregates: [], rows: [], rowCount: 0, groups: [], totals: [], ownerNames: {} },
       ...{ currency: null, timeZone: "UTC", notes: [], chart: null },
       updatedAt: "2026-12-01T00:00:00.000Z",
     };
     results = { old: { state: "report", table } };
-    show(home({ current: { id: "built", components: [report] } }));
+    show(home({ current: { id: "built", components: [report] } }), "tr");
     expect(
-      await screen.findByRole("region", { name: "Email and Activities Analytics Report" }),
+      await screen.findByRole("region", { name: "E-posta ve Faaliyetler Analitik Raporu" }),
     ).toBeTruthy();
+    // A name somebody gave it stands in every language.
+    cleanup();
+    results = { old: { state: "report", table: { ...table, name: "Our mails" } } };
+    show(home({ current: { id: "built", components: [report] } }), "tr");
+    expect(await screen.findByRole("region", { name: "Our mails" })).toBeTruthy();
   });
 
   it("lets people arrange their own page", async () => {
@@ -330,7 +357,9 @@ describe("the open activities of a person", () => {
       expect(mocks.apiFetch).toHaveBeenLastCalledWith(
         "acme",
         "/crm/v2.2/home_components",
-        expect.objectContaining({ body: { components: [list], period: "this-week", columns: {} } }),
+        expect.objectContaining({
+          body: { components: [list], period: "this-week", columns: {}, lists: {} },
+        }),
       ),
     );
   });
@@ -353,6 +382,9 @@ describe("a list on the home page", () => {
       name: "My Open Tasks",
       systemDefined: true,
       page: number,
+      perPage: 10,
+      nameField: "Subject",
+      done: [],
       sortable: [{ apiName: "Subject", label: "Subject" }],
       access: { t2: "read" as const },
       table: {
@@ -426,6 +458,138 @@ describe("a list on the home page", () => {
     expect(mocks.push).toHaveBeenCalledWith("/crm/acme/tab/Tasks/t1/edit");
     expect(screen.getByRole("button", { name: "Mark as Completed: Mine" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Shared$/ })).toBeNull();
+  });
+});
+
+describe("the task list of the classic page", () => {
+  const tasks: HomeComponent = {
+    id: "openTasks",
+    kind: "view",
+    title: "",
+    module: "Tasks",
+    viewId: "my-open-tasks",
+    width: 6,
+    height: 3,
+  };
+  const field = (apiName: string, dataType: string) => ({
+    label: apiName,
+    field: { apiName, label: apiName, dataType } as FieldDefinition,
+  });
+  const day = (offset: number) =>
+    new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const listed = (days: string[]): HomeResults => ({
+    openTasks: {
+      state: "records",
+      viewId: "my-open-tasks",
+      name: "My Open Tasks",
+      systemDefined: true,
+      page: 1,
+      perPage: 10,
+      nameField: "Subject",
+      done: [],
+      sortable: [],
+      access: {},
+      table: {
+        id: "",
+        name: "",
+        description: "",
+        module: "Tasks",
+        relations: [],
+        systemReport: true,
+        columns: [field("Due_Date", "date"), field("Subject", "text")],
+        grouping: [],
+        aggregates: [],
+        rows: days.map((value, index) => ({ id: `t${index}`, values: [value, `Task ${index}`] })),
+        rowCount: days.length,
+        groups: [],
+        totals: [],
+        ownerNames: {},
+        currency: null,
+        timeZone: "UTC",
+        notes: [],
+        chart: null,
+        updatedAt: "2026-12-24T00:00:00Z",
+      },
+    },
+  });
+  const classic = (patch: Partial<Home> = {}) =>
+    home({ current: { id: "classic", components: [tasks] }, ...patch });
+  beforeEach(() => mocks.rememberHomeList.mockResolvedValue({ status: "success" }));
+
+  it("says how near a task is, in both languages", async () => {
+    results = listed([day(0), day(-3), "2099-12-22"]);
+    const english = show(classic());
+    expect(await screen.findByText("TODAY")).toBeTruthy();
+    expect(screen.getByText("3 days late")).toBeTruthy();
+    expect(screen.getByText("DEC 22")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Task 0" })).toBeTruthy();
+    english.unmount();
+    show(classic(), "tr");
+    expect(await screen.findByText("BUGÜN")).toBeTruthy();
+    expect(screen.getByText("3 gün gecikti")).toBeTruthy();
+    expect(screen.getByText("ARA 22")).toBeTruthy();
+  });
+
+  it("shows another view and remembers it", async () => {
+    results = listed([day(0)]);
+    show(classic({ lists: { openTasks: { columns: ["Subject"], perPage: 20 } } }), "tr");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Görünümü seç: Açık Görevlerim" }),
+    );
+    expect((await screen.findAllByRole("menuitemradio")).map((item) => item.textContent)).toEqual([
+      "Açık Görevlerim",
+      "Görevlerim",
+      "Bugünkü + Süresi Geçmiş Görevlerim",
+      "Bugünkü Görevlerim",
+      "Kapalı Görevlerim",
+      "Sonraki 7 Gün + Süresi Geçmiş Görevlerim",
+      "Süresi Geçmiş Görevlerim",
+      "Yarınki Görevlerim",
+    ]);
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Yarınki Görevlerim" }));
+    expect(mocks.rememberHomeList).toHaveBeenCalledWith("acme", "classic", "openTasks", {
+      perPage: 20,
+      view: "my-tomorrow-s-tasks",
+    });
+    await waitFor(() =>
+      expect(mocks.apiFetch.mock.calls.at(-1)?.[2].body.components[0].viewId).toBe(
+        "my-tomorrow-s-tasks",
+      ),
+    );
+    expect(screen.getByRole("button", { name: "Görünümü seç: Yarınki Görevlerim" })).toBeTruthy();
+  });
+
+  it("keeps page size, text mode and widths, and says when it could not", async () => {
+    results = listed([day(0)]);
+    show(classic({ lists: { openTasks: { widths: { Subject: 200 } } } }));
+    const settings = async () =>
+      userEvent.click(await screen.findByRole("button", { name: "View Settings" }));
+    await settings();
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Reset Column Size" }));
+    expect(mocks.rememberHomeList).toHaveBeenLastCalledWith("acme", "classic", "openTasks", {
+      widths: {},
+    });
+    mocks.rememberHomeList.mockRejectedValue(new Error("offline"));
+    await settings();
+    await userEvent.click(await screen.findByRole("menuitem", { name: /^Records Per Page/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "50" }));
+    expect(mocks.rememberHomeList).toHaveBeenLastCalledWith("acme", "classic", "openTasks", {
+      widths: {},
+      perPage: 50,
+    });
+    expect(await screen.findByText("The choice could not be saved.")).toBeTruthy();
+    expect(mocks.apiFetch.mock.calls.at(-1)?.[2].body.lists).toEqual({
+      openTasks: { perPage: 50 },
+    });
+  });
+
+  it("has a plain date and title on the person's own page", async () => {
+    results = listed(["2099-12-22"]);
+    show(home({ current: { id: "own", components: [tasks] } }));
+    expect(await screen.findByRole("link", { name: "Task 0" })).toBeTruthy();
+    expect(screen.queryByText("DEC 22")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Choose the view/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "View Settings" })).toBeTruthy();
   });
 });
 

@@ -30,7 +30,7 @@ export interface EditorContext {
   modules: readonly string[];
 }
 export const errorKey = (code: string): MessageKey =>
-  ["conflict", "forbidden", "not_found", "validation"].includes(code)
+  ["conflict", "forbidden", "not_found", "validation", "picture"].includes(code)
     ? (`dashboards.errors.${code}` as MessageKey)
     : "dashboards.errors.unavailable";
 /** What decides the numbers; moving, resizing and renaming do not. */

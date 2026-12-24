@@ -55,12 +55,7 @@ export function ReportResultScreen({
   const { schedule, saveSchedule, removeSchedule } = actions;
   const maySchedule = usePermissions()?.features.reports.schedule ?? true;
   const scheduleActions =
-    maySchedule &&
-    schedule &&
-    saveSchedule &&
-    removeSchedule &&
-    item.canManage &&
-    item.systemFolder === null
+    maySchedule && schedule && saveSchedule && removeSchedule && item.canManage && !item.ready
       ? { schedule, saveSchedule, removeSchedule }
       : null;
   const [busy, setBusy] = useState(false);
@@ -74,6 +69,7 @@ export function ReportResultScreen({
   const presenter = useReportPresenter(result);
   const fields = useReportFields(item.id, initialResult, actions.fields);
   const name = reportTitle(item, t);
+  const menuName = t(item.canManage || item.canClone ? "reports.edit" : "reports.more");
   const edit = `${reportPath(orgSlug, item.id)}/edit`;
 
   useEffect(() => {
@@ -191,20 +187,17 @@ export function ReportResultScreen({
             <Icons.refresh className="size-4" aria-hidden />
           </Button>
           <span className="text-text-muted">{relativeUpdate(result.updatedAt, now, t)}</span>
-          {item.canManage && (
-            <Link
-              href={edit}
-              className="inline-flex items-center rounded-md border border-border bg-surface px-4 py-2 font-semibold text-text shadow-sm"
-            >
-              {t("reports.edit")}
-            </Link>
-          )}
           {(canExport || item.canClone || item.canManage) && (
             <MenuTrigger>
               <Button variant="secondary" isDisabled={busy}>
-                {t("reports.more")} <Icons.chevronDown className="size-4" aria-hidden />
+                {menuName} <Icons.chevronDown className="size-4" aria-hidden />
               </Button>
-              <Menu tall width="create" aria-label={t("reports.more")}>
+              <Menu tall width="create" aria-label={menuName}>
+                {item.canEdit && (
+                  <MenuItem onAction={() => window.location.assign(edit)}>
+                    {t("reports.edit")}
+                  </MenuItem>
+                )}
                 {item.canClone && (
                   <MenuItem
                     onAction={() =>

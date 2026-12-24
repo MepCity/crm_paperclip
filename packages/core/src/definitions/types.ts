@@ -94,6 +94,20 @@ export interface ReportDefinition extends ReportInput {
   updatedBy: string;
   createdAt: string;
   updatedAt: string;
+  /** This row holds what somebody changed about the ready-made report of this id. */
+  readyId?: string;
+}
+/** The key under which a ready-made report is stored once somebody changes it. */
+const READY_KEY = "ready:";
+export const readyReportKey = (id: string) => `${READY_KEY}${id}`;
+export const readyReportId = (key: unknown): { readyId?: string } =>
+  typeof key === "string" && key.startsWith(READY_KEY)
+    ? { readyId: key.slice(READY_KEY.length) }
+    : {};
+/** A ready-made report that somebody changed, moved or deleted. */
+export interface ChangedReadyReport {
+  definition: ReportDefinition & { readyId: string };
+  deleted: boolean;
 }
 /** What one user did with a report, ready-made ones included. */
 export interface ReportUserState {
@@ -114,6 +128,7 @@ export interface CreateOptions {
   idempotencyKey: string;
 }
 export interface ReportDefinitionPort {
+  /** Without the ready-made reports, which `changedReady` answers. */
   list(ctx: OrgContext): Promise<DefinitionResult<readonly ReportDefinition[]>>;
   get(ctx: OrgContext, id: string): Promise<DefinitionResult<ReportDefinition>>;
   create(
@@ -130,6 +145,22 @@ export interface ReportDefinitionPort {
   listDeleted(ctx: OrgContext): Promise<DefinitionResult<readonly ReportDefinition[]>>;
   remove(ctx: OrgContext, id: string): Promise<DefinitionResult<null>>;
   restore(ctx: OrgContext, id: string): Promise<DefinitionResult<ReportDefinition>>;
+  /** Puts a report into a folder and leaves the rest of it alone. */
+  move(ctx: OrgContext, id: string, folder: string): Promise<DefinitionResult<null>>;
+  /** The ready-made reports of this organization that are no longer as delivered. */
+  changedReady(ctx: OrgContext): Promise<DefinitionResult<readonly ChangedReadyReport[]>>;
+  /**
+   * Changes a ready-made report for the whole organization; administrators only. `builtIn` is
+   * the report as delivered and comes from the server, never from the client.
+   */
+  changeReady(
+    ctx: OrgContext,
+    report: { id: string; builtIn: ReportInput },
+    change:
+      | { input: ReportInput; expectedRevision: number }
+      | { folder: string }
+      | { deleted: boolean },
+  ): Promise<DefinitionResult<ReportDefinition>>;
   /** The actor's own favourites and last views. */
   states(ctx: OrgContext): Promise<DefinitionResult<readonly ReportUserState[]>>;
   setFavorite(

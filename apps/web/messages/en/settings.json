@@ -1234,6 +1234,16 @@
     "maskCopies": "Mask there too",
     "maskCopiesOf": "Mask the copies of {field} too"
   },
+  "companyLogo": {
+    "menu": "Company logo",
+    "change": "Change Company Logo",
+    "remove": "Remove Company Logo",
+    "removeText": "The company logo will be removed from the home page of everybody.",
+    "confirm": "Remove",
+    "picture": "Choose a PNG, JPEG, GIF or WebP picture.",
+    "size": "The logo may have at most 1 MB.",
+    "pixels": "The logo may have at most 4096 × 4096 pixels."
+  },
   "modulePages": {
     "taxes": "Taxes"
   }

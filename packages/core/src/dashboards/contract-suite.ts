@@ -166,6 +166,151 @@ export function dashboardContract(
       expect(await port.get(otherContext, id)).toEqual(failure("not_found"));
     });
 
+    it("takes deleted dashboards and components back, for whoever may change them", async () => {
+      const id = "org-overview";
+      const input = { ...dashboardInput, access: "everyone" as const, period: null };
+      const port = createDashboardPort({
+        ...(await setup()),
+        canManage: async (ctx) => ctx.userId !== "nobody",
+        roleOf: async () => null,
+        readyMade: [{ id, input }],
+      });
+      const trash = async (ctx: typeof context) => {
+        const { dashboards, components } = unwrap(await port.trash(ctx));
+        return [
+          dashboards.map((item) => item.dashboard.id),
+          components.map((item) => [item.dashboardId, item.component.title]),
+        ];
+      };
+      const nobody = { ...owner, userId: "nobody" };
+      expect(await port.trash(nobody)).toEqual(failure("forbidden"));
+      const row = unwrap(await port.create(owner, input, { idempotencyKey: "a" }));
+      const second = { ...chart, id: "second", title: "Second" };
+      const changed = async (components: DashboardComponent[], moved?: string) => {
+        const { revision } = unwrap(await port.get(owner, row.id));
+        const options = { expectedRevision: revision, ...(moved ? { moved } : {}) };
+        unwrap(await port.update(owner, { ...input, id: row.id, components }, options));
+      };
+      await changed([chart, second]);
+      await changed([second]);
+      expect(await trash(owner)).toEqual([[], [[row.id, chart.title]]]);
+      // What went to another dashboard is not deleted.
+      await changed([], second.id);
+      expect((await trash(owner))[1]).toHaveLength(1);
+      expect(await trash(viewer)).toEqual([[], []]);
+      const [part] = unwrap(await port.trash(owner)).components;
+      expect(part?.deletedBy).toBe("owner");
+      expect(await port.restoreComponent(viewer, part?.id ?? "")).toEqual(failure("not_found"));
+      unwrap(await port.restoreComponent(owner, part?.id ?? ""));
+      expect(unwrap(await port.get(owner, row.id)).components).toEqual([chart]);
+      expect(await port.restoreComponent(owner, part?.id ?? "")).toEqual(failure("not_found"));
+      await changed([]);
+      const [again] = unwrap(await port.trash(owner)).components;
+      unwrap(await port.purgeComponent(owner, again?.id ?? ""));
+      expect(await trash(owner)).toEqual([[], []]);
+
+      unwrap(await port.remove(owner, row.id));
+      expect((await trash(owner))[0]).toEqual([row.id]);
+      expect((await trash(context))[0]).toEqual([row.id]);
+      expect((await trash(viewer))[0]).toEqual([]);
+      expect(await port.restore(viewer, row.id)).toEqual(failure("not_found"));
+      expect(await port.restore(nobody, row.id)).toEqual(failure("forbidden"));
+      // Its name may be taken by now.
+      const taken = unwrap(await port.create(owner, input, { idempotencyKey: "b" }));
+      expect(await port.restore(owner, row.id)).toEqual(failure("conflict"));
+      unwrap(await port.remove(owner, taken.id));
+      unwrap(await port.restore(owner, row.id));
+      expect(unwrap(await port.get(owner, row.id)).name).toBe(input.name);
+      unwrap(await port.purge(owner, taken.id));
+      expect(await port.purge(owner, taken.id)).toEqual(failure("not_found"));
+      expect(await port.purge(owner, row.id)).toEqual(failure("not_found"));
+
+      // The ready-made one too, but once it is gone for good it does not come back by itself.
+      unwrap(await port.remove(owner, id));
+      expect((await trash(viewer))[0]).toEqual([id]);
+      unwrap(await port.restore(viewer, id));
+      expect((await port.get(viewer, id)).ok).toBe(true);
+      unwrap(await port.remove(owner, id));
+      expect(unwrap(await port.trash(otherContext)).dashboards).toEqual([]);
+    });
+
+    it("remembers when somebody opened a dashboard and which components they marked", async () => {
+      const port = await create();
+      const row = unwrap(await port.create(owner, dashboardInput, { idempotencyKey: "seen" }));
+      unwrap(await port.setViewed(owner, row.id));
+      unwrap(await port.setFavoriteComponent(owner, row.id, chart.id, true));
+      expect(await port.setFavoriteComponent(owner, row.id, "gone", true)).toEqual(
+        failure("not_found"),
+      );
+      const [state] = unwrap(await port.states(owner));
+      expect(state?.favoriteComponents).toEqual([chart.id]);
+      expect(Date.now() - Date.parse(state?.viewedAt ?? "")).toBeLessThan(60_000);
+      unwrap(await port.setFavoriteComponent(owner, row.id, chart.id, false));
+      expect(unwrap(await port.states(owner))[0]?.favoriteComponents ?? []).toEqual([]);
+      expect(unwrap(await port.states(viewer))).toEqual([]);
+    });
+
+    it("accepts a conversion only where its lookups lead", async () => {
+      const port = await create();
+      const base: DashboardComponent = {
+        ...chart,
+        type: "conversion",
+        conversion: {
+          first: "Created",
+          stages: [
+            {
+              name: "Contacts",
+              path: [{ module: "Contacts", field: "Converted_Contact", direction: "to" }],
+              criteria: null,
+            },
+            {
+              name: "Won",
+              path: [
+                { module: "Contacts", field: "Converted_Contact", direction: "to" },
+                { module: "Deals", field: "Contact_Name", direction: "from" },
+              ],
+              criteria: { field: "Stage", comparator: "equal", value: "Closed Won" },
+            },
+          ],
+        },
+      };
+      expect(unwrap(await port.validateComponents(owner, [base]))).toEqual([base]);
+      const bare = { ...base, grouping: null, id: "bare" };
+      expect(unwrap(await port.validateComponents(owner, [bare]))).toEqual([bare]);
+      const with1 = (stage: object) => ({
+        ...base,
+        conversion: {
+          first: "Created",
+          stages: [{ name: "x", path: [], criteria: null, ...stage }],
+        },
+      });
+      const wrong = [
+        with1({}),
+        with1({ path: [{ module: "Contacts", field: "Lead_Source", direction: "to" }] }),
+        with1({ path: [{ module: "Deals", field: "Contact_Name", direction: "from" }] }),
+        with1({
+          path: [{ module: "Contacts", field: "Converted_Contact", direction: "to" }],
+          criteria: { field: "Company", comparator: "equal", value: "x" },
+        }),
+        { ...base, measure: { function: "sum", field: "Annual_Revenue" } },
+        { ...chart, conversion: base.conversion },
+      ];
+      for (const item of wrong)
+        expect(await port.validateComponents(owner, [item])).toEqual(failure("validation"));
+    });
+
+    it("groups by a joined module as reports do", async () => {
+      const port = await create();
+      const joined: DashboardComponent = {
+        ...chart,
+        related: [{ type: "child", module: "Campaign_Members", link: "Lead", include: "all" }],
+        grouping: { field: "Campaign_Members<Lead.Campaign", direction: "asc" },
+      };
+      expect(unwrap(await port.validateComponents(owner, [joined]))).toEqual([joined]);
+      const { related: _, ...alone } = joined;
+      expect(await port.validateComponents(owner, [alone])).toEqual(failure("validation"));
+    });
+
     it("remembers favourites and one default dashboard per person", async () => {
       const port = await create();
       unwrap(await port.setFavorite(owner, "org-overview", true));
@@ -261,7 +406,8 @@ export function dashboardContract(
         { type: "cohort" },
         { type: "cohort", grouping: byMonth, breakdown: byMonth },
         { type: "cohort", breakdown: { ...bySource, field: "Missing" } },
-        { breakdown: byMonth },
+        { type: "pie", breakdown: byMonth },
+        { type: "heatmap" },
         { type: "quadrant" },
         { type: "quadrant", second: { function: "sum", field: "Company" } },
         { second: count },
@@ -274,6 +420,8 @@ export function dashboardContract(
         );
       const kinds: DashboardComponent[] = [
         { ...chart, id: "k1", type: "cohort", grouping: byMonth, breakdown: bySource },
+        { ...chart, id: "k4", type: "heatmap", breakdown: byMonth },
+        { ...chart, id: "k5", breakdown: byMonth },
         { ...chart, id: "k2", type: "quadrant", second: count },
         { ...chart, id: "k3", type: "anomaly", grouping: byMonth, dateField: "Created_Time" },
       ];

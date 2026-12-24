@@ -337,6 +337,73 @@ export function definitionContract(label: string, setup: () => Promise<Definitio
       expect(unwrap(await p.reports.restore(context, old.id)).id).toBe(old.id);
       expect(unwrap(await p.reports.get(context, old.id)).name).toBe("Removable");
     });
+    it("keeps what an administrator changed about a ready-made report", async () => {
+      const p = createDefinitionPorts({ ...(await setup()), canManageReports: async () => true });
+      const { reports } = p;
+      const report = { id: "sample-report-1", builtIn: { ...reportInput, name: "Ready" } };
+      const changed = async () =>
+        unwrap(await reports.changedReady(context)).map(({ definition, deleted }) => [
+          definition.readyId,
+          definition.name,
+          definition.folder,
+          deleted,
+        ]);
+      expect(await changed()).toEqual([]);
+      const member = { ...context, userId: "report-manager", role: "member" as const };
+      for (const change of [{ folder: "Mine" }, { deleted: true }])
+        expect(await reports.changeReady(member, report, change)).toMatchObject({
+          error: { code: "forbidden" },
+        });
+      expect(
+        await reports.create(context, reportInput, { idempotencyKey: "ready:sample-report-1" }),
+      ).toMatchObject({ error: { code: "validation" } });
+
+      const moved = unwrap(await reports.changeReady(context, report, { folder: " Sales " }));
+      expect(await changed()).toEqual([["sample-report-1", "Ready", "Sales", false]]);
+      const input = { ...reportInput, name: "Renamed", folder: "Sales" };
+      expect(
+        await reports.changeReady(context, report, { input, expectedRevision: 0 }),
+      ).toMatchObject({ error: { code: "conflict" } });
+      unwrap(
+        await reports.changeReady(context, report, { input, expectedRevision: moved.revision }),
+      );
+      expect(await changed()).toEqual([["sample-report-1", "Renamed", "Sales", false]]);
+      // It is no saved report: neither the lists nor its own id lead to it.
+      expect(unwrap(await reports.list(context)).map(({ id }) => id)).not.toContain(moved.id);
+      expect(await reports.get(context, moved.id)).toMatchObject({ error: { code: "not_found" } });
+      expect(await reports.remove(context, moved.id)).toMatchObject({
+        error: { code: "not_found" },
+      });
+      expect(unwrap(await reports.changedReady(otherContext))).toEqual([]);
+
+      unwrap(await reports.changeReady(context, report, { deleted: true }));
+      expect(await changed()).toEqual([["sample-report-1", "Renamed", "Sales", true]]);
+      expect(unwrap(await reports.listDeleted(context)).map(({ id }) => id)).not.toContain(
+        moved.id,
+      );
+      expect(await reports.changeReady(context, report, { folder: "x" })).toMatchObject({
+        error: { code: "not_found" },
+      });
+      unwrap(await reports.changeReady(context, report, { deleted: false }));
+      expect(await changed()).toEqual([["sample-report-1", "Renamed", "Sales", false]]);
+    });
+    it("moves a saved report and leaves the rest of it alone", async () => {
+      const p = createDefinitionPorts({ ...(await setup()), canManageReports: async () => true });
+      const input = { ...reportInput, name: "Movable" };
+      const row = unwrap(await p.reports.create(context, input, { idempotencyKey: "m1" }));
+      unwrap(await p.reports.move(context, row.id, "Archive"));
+      expect(unwrap(await p.reports.get(context, row.id))).toMatchObject({
+        ...input,
+        folder: "Archive",
+      });
+      const member = { ...context, userId: "report-manager", role: "member" as const };
+      expect(await p.reports.move(member, row.id, "Mine")).toMatchObject({
+        error: { code: "forbidden" },
+      });
+      expect(await p.reports.move(context, row.id, "x".repeat(101))).toMatchObject({
+        error: { code: "validation" },
+      });
+    });
     it("lets a report manager change only their own reports", async () => {
       const p = createDefinitionPorts({ ...(await setup()), canManageReports: async () => true });
       const member = { ...context, userId: "report-manager", role: "member" as const };

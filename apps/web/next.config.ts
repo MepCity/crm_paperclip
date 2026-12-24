@@ -81,6 +81,16 @@ const config: NextConfig = {
         ],
       },
       {
+        // The same for the pictures people upload.
+        source: "/crm/v2.2/:picture(org/logo|signals/icons/.*)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "sandbox; default-src 'none'; frame-ancestors 'none'",
+          },
+        ],
+      },
+      {
         // The same for script files, which only ever run inside a sandbox (ADR 0034).
         source: "/crm/v2.2/client_code/resources/:id",
         headers: [

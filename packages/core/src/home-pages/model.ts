@@ -113,6 +113,39 @@ export const homeActivitiesSchema = z.object({
 export type HomeActivities = z.infer<typeof homeActivitiesSchema>;
 export const HOME_ACTIVITIES: HomeActivities = homeActivitiesSchema.parse({});
 
+/** Records on one page of a list, as in the record lists. */
+export const HOME_PAGE_SIZES = [10, 20, 30, 40, 50, 100] as const;
+/** The views the task list of the classic page can show, in the order of its chooser. */
+export const HOME_TASK_VIEWS = [
+  "my-open-tasks",
+  "my-tasks",
+  "my-today-overdue-tasks",
+  "my-today-s-tasks",
+  "my-closed-tasks",
+  "my-next-7-days-overdue-tasks",
+  "my-overdue-tasks",
+  "my-tomorrow-s-tasks",
+] as const;
+export type HomeTaskView = (typeof HOME_TASK_VIEWS)[number];
+/** How a person set up one list of a home page; what is absent is as its view has it. */
+export const homeListSchema = z.object({
+  columns: z.array(id).min(1).max(50).optional(),
+  perPage: z.literal(HOME_PAGE_SIZES).optional(),
+  /** Cuts long values off instead of wrapping them. */
+  clip: z.boolean().optional(),
+  widths: z
+    .record(id, z.number().int().min(80).max(800))
+    .refine((widths) => Object.keys(widths).length <= 50)
+    .optional(),
+  /** Of the task list of the classic page only. */
+  view: z.enum(HOME_TASK_VIEWS).optional(),
+});
+export type HomeList = z.infer<typeof homeListSchema>;
+/** By the id of the component. */
+export const homeListsSchema = z.record(id, homeListSchema);
+export type HomeLists = z.infer<typeof homeListsSchema>;
+export const CLASSIC_TASK_LIST = "openTasks";
+
 /** What the page of one person needs. */
 export interface PersonalHome {
   /** In the order of the switcher; pages built by the organization come first. */
@@ -121,6 +154,8 @@ export interface PersonalHome {
   /** Of the person's own page. */
   revision: number;
   activities: HomeActivities;
+  /** How the person set up the lists of this page. */
+  lists: HomeLists;
 }
 
 const list = (id: ReadyList, viewId: string, module: string, width: number): HomeComponent => ({

@@ -186,7 +186,7 @@ export type SignalSetting = {
 };
 
 /** Pictures a browser shows without running anything in them. */
-export const ICON_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
+export { PICTURE_TYPES as ICON_TYPES } from "../picture-type";
 
 export const definitionInputSchema = z.strictObject({
   label: z.string().trim().min(1, "required").max(100),
