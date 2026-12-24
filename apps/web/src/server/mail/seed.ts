@@ -51,7 +51,7 @@ export async function createMailSeed(ctx: OrgContext, options: { includeMessages
     };
     await repository.upsertMessage(row);
     await repository.putBody(ctx.orgId, row.mailboxId, id, { body: "Message content." });
-    await repository.setUnread(ctx.orgId, id, id === "message-demo-1");
+    await repository.setMarks(ctx.orgId, [id], { unread: id === "message-demo-1" });
   }
   await repository.putAttachment({
     organizationId: ctx.orgId,

@@ -6,10 +6,18 @@ export type EmailParentModule = "Leads" | "Contacts" | "Accounts" | "Deals" | "Q
 
 export type EmailTabKey = "mails" | "drafts" | "scheduled";
 
+export interface EmailRecordPage {
+  conversations: EmailConversation[];
+  /** Cursor of the next page, if there is one. */
+  next?: string;
+}
+
 export type EmailRecordCardLoader = (
-  parentModule?: EmailParentModule,
-  recordId?: string,
-) => Promise<EmailConversation[]>;
+  parentModule: EmailParentModule | undefined,
+  recordId: string | undefined,
+  /** `waiting`: what waits to be sent, instead of what was sent and received. */
+  options: { waiting: boolean; after?: string },
+) => Promise<EmailRecordPage>;
 
 export interface EmailTabItem {
   id: EmailTabKey;

@@ -27,7 +27,6 @@ it("backfills profiles, roles, defaults, members and owner on an existing organi
   const name = `crm_access_${randomBytes(6).toString("hex")}`;
   const dir = await mkdtemp(join(tmpdir(), "crm-access-migrations-"));
   try {
-    await admin.query("alter role crm_owner password 'test-owner'");
     await admin.query(`create database ${admin.escapeIdentifier(name)} owner crm_owner`);
     const owner = new URL(withDatabase(adminUrl, name));
     owner.username = "crm_owner";

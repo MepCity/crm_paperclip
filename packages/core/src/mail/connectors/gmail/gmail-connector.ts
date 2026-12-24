@@ -74,6 +74,8 @@ function classify(res: HttpResponse, nowMs: number): ConnectorError | null {
 export function createGmailConnector(options: GmailConnectorOptions): MailConnector & {
   /** Seals and stores the refresh token from the OAuth callback. */
   storeRefreshToken(mailbox: ConnectorMailbox, refreshToken: string): Promise<void>;
+  /** Gets what `sendRaw` needs from elsewhere, before the message is given to the provider. */
+  authorize(mailbox: ConnectorMailbox): Promise<void>;
 } {
   const { config, transport, secretBox, credentials } = options;
   const now = options.now ?? Date.now;
@@ -96,7 +98,9 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
   }
 
   async function refresh(m: ConnectorMailbox): Promise<string> {
-    const sealed = await credentials.get(m.credentialRef);
+    const sealed = await credentials.get(m.credentialRef).catch((error: unknown) => {
+      throw new ConnectorError("retryable", null, error);
+    });
     if (!sealed) throw new ConnectorError("disconnected");
     let refreshToken: string;
     try {
@@ -271,6 +275,10 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
         if ((e as { httpStatus?: number }).httpStatus === 404) return null;
         throw e;
       }
+    },
+
+    async authorize(m) {
+      await token(m);
     },
 
     async sendRaw(m, rawMime, signal) {

@@ -45,6 +45,7 @@ export const FIELD_USE_KINDS = [
   "canvas",
   "component",
   "emailTemplate",
+  "inventoryTemplate",
   "territory",
   "locking",
   "segmentation",
@@ -184,7 +185,12 @@ const storedDefinitions = (orgId: string) => {
           FROM custom_buttons WHERE ${mine("custom_buttons")}
       ) opened
     UNION ALL SELECT 'emailTemplate', name, module, jsonb_build_array(subject, body_html)
-      FROM email_templates WHERE ${mine("email_templates")}`;
+      FROM email_templates WHERE ${mine("email_templates")}
+    UNION ALL SELECT 'inventoryTemplate', name, module, jsonb_build_array(definition,
+        jsonb_build_object('fields', (SELECT jsonb_agg(split_part(used #>> '{}', '.', 2))
+          FROM jsonb_path_query(definition, '$.**.field') used
+          WHERE split_part(used #>> '{}', '.', 1) = module)))
+      FROM inventory_templates WHERE ${mine("inventory_templates")}`;
 };
 
 type StoredReport = Parameters<typeof reportFieldNames>[0] & { id: string; name: string };

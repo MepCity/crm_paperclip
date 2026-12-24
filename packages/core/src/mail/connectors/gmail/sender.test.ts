@@ -136,7 +136,11 @@ describe("Gmail MailSender", () => {
         throw new Error("private lookup details");
       },
     });
-    expect(await sender.send(request)).toEqual({ status: "rejected", reason, retryable: true });
+    // The cause is for the outbox: a database that is away is not the message's fault.
+    const cause = expect.objectContaining({ message: "private lookup details" });
+    const rejected = { status: "rejected", reason, retryable: true, cause };
+    expect(await sender.send(request)).toEqual(rejected);
+    expect(await sender.prepare?.(request)).toEqual(rejected);
     expect(calls).toHaveLength(0);
     expect(contentLoads).toBe(0);
   });

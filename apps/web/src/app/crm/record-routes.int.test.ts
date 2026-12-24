@@ -4,6 +4,7 @@ import { withOrg } from "@crm/core";
 import { cloneProfile, listProfiles, putModuleDefaults, updateProfile } from "@crm/core/access";
 import { createCadenceService } from "@crm/core/cadences";
 import { complianceSettings, saveComplianceSettings } from "@crm/core/compliance";
+import { standardDefinition } from "@crm/core/inventory-templates/ready";
 import { EmailTemplateStore } from "@crm/core/mail";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
@@ -42,6 +43,7 @@ type Target = {
   /** Somebody of the organization who could get the record. */
   owner: string;
 };
+const quoteTemplate = { module: "Quotes", definition: standardDefinition("Quotes") };
 type Probe = {
   params?: (t: Target) => Record<string, string>;
   query?: (t: Target) => Record<string, string>;
@@ -183,6 +185,18 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
   },
   "v2.2/settings/email_templates/preview": {
     POST: { body: (t) => ({ module: "Leads", subject: "", bodyHtml: "", recordId: t.record }) },
+  },
+  "v2.2/settings/inventory_templates/preview": {
+    POST: { body: (t) => ({ ...quoteTemplate, recordId: t.quote }) },
+  },
+  "v2.2/settings/inventory_templates/preview/pdf": {
+    POST: { body: (t) => ({ ...quoteTemplate, recordId: t.quote }) },
+  },
+  "v2.2/settings/inventory_templates/print": {
+    GET: { query: (t) => ({ module: "Quotes", record: t.quote }) },
+  },
+  "v2.2/settings/inventory_templates/print/pdf": {
+    POST: { body: (t) => ({ module: "Quotes", recordId: t.quote }) },
   },
   "v2.1/[module]/[recordId]/series": {
     GET: lead,
