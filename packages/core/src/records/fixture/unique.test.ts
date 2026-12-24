@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { addTestFields, everyField } from "../../customization/test-fields";
 import { ConflictError } from "../../errors";
 import type { FieldDataType, FieldDefinition, RecordData } from "../contract";
-import { assertUniqueFieldValues, projectRecordsWithOverrides } from "./unique";
+import { createFixtureRecordService } from "./index";
+import { assertUniqueFieldValues, assertUniqueOverrides } from "./unique";
+import { trackedCopy } from "./versioned-map";
 
 const makeField = (
   overrides: Partial<FieldDefinition> & { apiName: string; dataType: FieldDataType },
@@ -177,74 +180,75 @@ describe("assertUniqueFieldValues", () => {
   });
 });
 
-describe("projectRecordsWithOverrides", () => {
-  it("merges patch fields into existing records", () => {
-    const records = new Map<string, RecordData>([
-      [
-        "rec-1",
-        {
-          id: "rec-1",
-          fields: { First_Name: "John", Last_Name: "Doe", Status: "Open", City: "Ankara" },
-        },
-      ],
-      [
-        "rec-2",
-        {
-          id: "rec-2",
-          fields: { First_Name: "Jane", Last_Name: "Smith" },
-        },
-      ],
-    ]);
+describe("assertUniqueOverrides", () => {
+  const fields = [
+    { apiName: "Email", label: "Email", dataType: "email", unique: true },
+    { apiName: "Code", label: "Code", dataType: "text", unique: true },
+  ] as unknown as FieldDefinition[];
+  const refusal = (work: () => void) => {
+    try {
+      work();
+      return null;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
 
-    const overrides = new Map<string, Record<string, string>>([
-      ["rec-1", { Status: "Closed", City: "Istanbul" }],
-    ]);
-
-    const projected = projectRecordsWithOverrides(records, overrides);
-
-    expect(projected).toHaveLength(2);
-    const projectedRec1 = projected.find((record) => record.id === "rec-1");
-    const projectedRec2 = projected.find((record) => record.id === "rec-2");
-
-    expect(projectedRec1?.fields).toEqual({
-      First_Name: "John",
-      Last_Name: "Doe",
-      Status: "Closed",
-      City: "Istanbul",
+  it("refuses what a look at every record refuses, write after write", () => {
+    let state = 11;
+    const below = (count: number) => {
+      state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return Math.floor((state / 2_147_483_648) * count);
+    };
+    const values = () => ({
+      ...(below(3)
+        ? { Email: ["a@x.test", "A@X.test", "b@x.test", "c@x.test", null][below(5)] }
+        : {}),
+      ...(below(3) ? { Code: ["k", "K", "7", null, null, null][below(6)] } : {}),
     });
-    expect(projectedRec2?.fields).toEqual({
-      First_Name: "Jane",
-      Last_Name: "Smith",
-    });
+    let records = new Map<string, RecordData>();
+    const seen = { kept: 0, refused: 0 };
+    for (let write = 0; write < 400; write++) {
+      const overrides = new Map(
+        Array.from({ length: 1 + below(2) }, () => [`r${below(8)}`, values()] as const),
+      ) as Map<string, RecordData["fields"]>;
+      const after = trackedCopy(records);
+      for (const [id, change] of overrides)
+        after.set(id, { id, fields: { ...records.get(id)?.fields, ...change } });
+      const expected = refusal(() => assertUniqueFieldValues(fields, after.values()));
+      const before = [...records.values()];
+      expect(refusal(() => assertUniqueOverrides(fields, records, overrides))).toBe(expected);
+      expect([...records.values()]).toEqual(before);
+      if (expected) seen.refused++;
+      else {
+        seen.kept++;
+        records = after;
+        if (!below(6)) records.delete(`r${below(8)}`);
+      }
+    }
+    expect(Math.min(seen.kept, seen.refused)).toBeGreaterThan(30);
   });
+});
 
-  it("appends records with IDs not present in the existing records map", () => {
-    const records = new Map<string, RecordData>([
-      ["rec-1", { id: "rec-1", fields: { Name: "Existing" } }],
-    ]);
-
-    const overrides = new Map<string, Record<string, string>>([["rec-new", { Name: "Brand New" }]]);
-
-    const projected = projectRecordsWithOverrides(records, overrides);
-
-    expect(projected).toHaveLength(2);
-    expect(projected).toContainEqual({ id: "rec-1", fields: { Name: "Existing" } });
-    expect(projected).toContainEqual({ id: "rec-new", fields: { Name: "Brand New" } });
-  });
-
-  it("does not mutate the input records Map or the original record objects", () => {
-    const originalRecord: RecordData = { id: "rec-1", fields: { Name: "Original" } };
-    const records = new Map<string, RecordData>([["rec-1", originalRecord]]);
-    const overrides = new Map<string, Record<string, string>>([
-      ["rec-1", { Name: "Updated" }],
-      ["rec-2", { Name: "Added" }],
-    ]);
-
-    projectRecordsWithOverrides(records, overrides);
-
-    expect(records.size).toBe(1);
-    expect(records.get("rec-1")).toBe(originalRecord);
-    expect(originalRecord.fields).toEqual({ Name: "Original" });
-    expect(overrides.size).toBe(2);
+describe("a unique field of a module whose rules look at its other records", () => {
+  it("knows the value that the write before has stored", async () => {
+    const ctx = { orgId: "unique-hook", orgSlug: "s", orgName: "S", userId: "alice" };
+    const admin = { ...ctx, role: "admin" as const };
+    const service = createFixtureRecordService(admin);
+    await addTestFields(
+      admin,
+      "Campaigns",
+      everyField.filter(({ apiName }) => apiName === "Note"),
+    );
+    const viewId = (await service.listViews("Campaigns"))[0]?.id ?? "";
+    const { records } = await service.list("Campaigns", { viewId, page: 1, perPage: 10 });
+    const [top, one, other] = records.map(({ id }) => id) as [string, string, string];
+    const parent = { module: "Campaigns", id: top };
+    await service.update("Campaigns", one, { Parent_Campaign: parent, Note: "first" });
+    await service.update("Campaigns", one, { Note: "second" });
+    await expect(service.update("Campaigns", other, { Note: "second" })).rejects.toThrow(
+      ConflictError,
+    );
+    await service.update("Campaigns", other, { Note: "first" });
   });
 });
