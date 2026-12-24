@@ -20,7 +20,7 @@ import { runReportInput } from "@/lib/definitions/reports";
 import { getFeedService } from "@/lib/feeds";
 import { getFunctions } from "@/lib/functions";
 import { DEFAULT_FORMAT } from "@/lib/locale";
-import { getRecordHistoryService, getRecordService } from "@/lib/records";
+import { getPageRecords, getRecordHistoryService, getRecordService } from "@/lib/records";
 import { customLinks } from "./custom-actions/service";
 import { backups } from "./data-admin/backups";
 import { answerQuery } from "./developer/queries";
@@ -380,6 +380,12 @@ it("pages read records with their masks on, also for somebody who may lift them"
     )
       found.push(file);
   expect(found).toEqual([]);
+});
+
+it("a page that reads every record of a module gets them with their masks on", async () => {
+  const records = [...(await getPageRecords(trusted.ctx).scan("Leads"))];
+  expect(records.some((record) => record?.id === id)).toBe(true);
+  expect(found(JSON.stringify(records))).toEqual([]);
 });
 
 describe("lifting a mask", () => {

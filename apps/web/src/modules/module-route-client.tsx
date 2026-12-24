@@ -24,6 +24,7 @@ import { WizardDrafts } from "./wizards/wizard-drafts";
 
 export type ModuleRouteKind =
   | "list"
+  | "begin"
   | "detail"
   | "create"
   | "edit"
@@ -42,6 +43,7 @@ const routePermission: Record<
   "view" | "create" | "edit" | "convert" | "merge" | "print"
 > = {
   list: "view",
+  begin: "view",
   detail: "view",
   create: "create",
   clone: "create",
@@ -66,6 +68,7 @@ interface ModuleRouteProps {
   createPrefill?: Readonly<Record<string, FieldValue>>;
   wizards?: WizardUse;
   drafts?: readonly WizardDraftItem[];
+  hasDrafts?: boolean;
   /** Given to the list, whose timeline can leave the days off out. */
   workCalendar?: WorkCalendar;
 }
@@ -96,6 +99,7 @@ function ModuleRoute({
   createPrefill,
   wizards,
   drafts,
+  hasDrafts,
   workCalendar,
 }: ModuleRouteProps) {
   const definition = resolveModuleScreen(moduleTab);
@@ -146,7 +150,7 @@ function ModuleRoute({
         listHref={moduleListDefaultPath(orgSlug, definition.tab)}
       />
     );
-  if (kind === "list")
+  if (kind === "list" || kind === "begin")
     return (
       <ModuleListClient
         definition={definition}
@@ -154,6 +158,8 @@ function ModuleRoute({
         viewId={viewId}
         currentUserId={currentUserId}
         workCalendar={workCalendar}
+        begin={kind === "begin"}
+        hasDrafts={hasDrafts}
       />
     );
   if (kind === "print-list")

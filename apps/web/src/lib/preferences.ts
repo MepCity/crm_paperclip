@@ -12,6 +12,12 @@ import {
 
 export type PreferenceValue = string | number | boolean;
 
+/**
+ * A new value, or what makes it from the stored one. The stored one may be newer than the value
+ * on screen, because another browser tab writes to the same storage.
+ */
+export type PreferenceUpdate<T extends PreferenceValue> = T | ((stored: T) => T);
+
 export type PreferenceScope = {
   orgSlug: string;
   userId: string;
@@ -135,23 +141,23 @@ export function resetPreferenceStoreForTests(): void {
 export function usePreference(
   key: string,
   defaultValue: boolean,
-): readonly [value: boolean, setValue: (next: boolean) => void];
+): readonly [value: boolean, setValue: (next: PreferenceUpdate<boolean>) => void];
 export function usePreference(
   key: string,
   defaultValue: number,
-): readonly [value: number, setValue: (next: number) => void];
+): readonly [value: number, setValue: (next: PreferenceUpdate<number>) => void];
 export function usePreference(
   key: string,
   defaultValue: string,
-): readonly [value: string, setValue: (next: string) => void];
+): readonly [value: string, setValue: (next: PreferenceUpdate<string>) => void];
 export function usePreference<T extends PreferenceValue>(
   key: string,
   defaultValue: T,
-): readonly [value: T, setValue: (next: T) => void];
+): readonly [value: T, setValue: (next: PreferenceUpdate<T>) => void];
 export function usePreference<T extends PreferenceValue>(
   key: string,
   defaultValue: T,
-): readonly [value: T, setValue: (next: T) => void] {
+): readonly [value: T, setValue: (next: PreferenceUpdate<T>) => void] {
   const scope = useContext(PreferenceContext);
   const storageKey = buildStorageKey(scope, key);
   const canPersist = scope !== null;
@@ -168,7 +174,13 @@ export function usePreference<T extends PreferenceValue>(
   );
 
   const setValue = useCallback(
-    (next: T) => {
+    (update: PreferenceUpdate<T>) => {
+      let next = update as T;
+      if (typeof update === "function") {
+        const raw = canPersist ? safeGetItem(storageKey) : null;
+        const stored = raw === null ? null : parseStoredValue(raw, defaultValue);
+        next = update(stored ?? readSnapshot(storageKey, defaultValue, canPersist));
+      }
       storageReadWithoutValue.delete(storageKey);
       memoryValues.set(storageKey, next);
       if (canPersist) {
@@ -176,7 +188,7 @@ export function usePreference<T extends PreferenceValue>(
       }
       notify(storageKey);
     },
-    [storageKey, canPersist],
+    [storageKey, canPersist, defaultValue],
   );
 
   return [value, setValue];

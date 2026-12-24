@@ -40,12 +40,25 @@ export interface CustomViewInput {
   sharing: ViewSharing;
 }
 
+export const MAX_SAVED_FILTERS = 50;
+export const MAX_SAVED_FILTER_NAME = 100;
+/** Bytes of all filters of one view; the table itself takes no more than ten times this. */
+export const MAX_SAVED_FILTERS_SIZE = 100_000;
+
+/** A filter one user keeps on a view; `value` belongs to the screen that wrote it. */
+export interface SavedListFilter {
+  id: string;
+  name: string;
+  value: Readonly<Record<string, unknown>>;
+}
+
 /** What one user chose for a view of a module. */
 export interface ViewUserState {
   viewId: string;
   favorite: boolean;
   isDefault: boolean;
   lastUsedAt: string | null;
+  filters: readonly SavedListFilter[];
 }
 
 export interface ViewUserStateChange {
@@ -53,6 +66,10 @@ export interface ViewUserStateChange {
   /** At most one view per module is a user's default. */
   isDefault?: boolean;
   used?: boolean;
+  /** Adds this filter, or replaces the one with its id. The others stay: a second tab saves too. */
+  saveFilter?: SavedListFilter;
+  /** Id of the filter to remove. */
+  deleteFilter?: string;
 }
 
 export interface ViewUserStateRepository {

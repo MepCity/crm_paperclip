@@ -29,10 +29,19 @@ type Open =
   | { kind: "delete"; id: string }
   | { kind: "dialog"; mode: CustomViewMode; id: string };
 
+export interface ViewTabs {
+  pinned: readonly string[];
+  open: readonly string[];
+  /** Closed ones, the latest first. */
+  closed: readonly string[];
+}
+
+const MAX_CLOSED = 5;
+
 export interface ViewActions {
   onNew?: () => void;
   onManage?: () => void;
-  tabMenu: TabMenuActions;
+  tabMenu: (viewId: string) => TabMenuActions;
 }
 
 /** Everything the view menu of a list does besides choosing a view. */
@@ -43,8 +52,9 @@ export function useViewActions({
   views,
   fields,
   manage,
-  pinned,
-  onPinnedChange,
+  tabs,
+  onTabsChange,
+  editable,
   onOpen,
   onColumns,
   onSaved,
@@ -57,12 +67,15 @@ export function useViewActions({
   fields: readonly FieldDefinition[] | undefined;
   /** The profile lets the user create views and change their own. */
   manage: boolean;
-  /** Ids of the views that keep a tab. */
-  pinned: readonly string[];
-  onPinnedChange: (ids: readonly string[]) => void;
+  /** Ids of the views with a tab: those that keep one, and those opened and not closed. */
+  tabs: ViewTabs;
+  /** Gets the tabs as they are stored, which another browser tab may have changed. */
+  onTabsChange: (change: (tabs: ViewTabs) => ViewTabs) => void;
+  /** False while a board, chart or other picture of the view is shown. */
+  editable: boolean;
   onOpen: (id: string) => void;
   /** Of a ready-made view only the columns can be changed. */
-  onColumns: () => void;
+  onColumns: (id: string) => void;
   onSaved: (viewId: string) => void;
 }): { actions: ViewActions; dialogs: React.ReactNode } {
   const t = useUiTranslations();
@@ -78,7 +91,6 @@ export function useViewActions({
   const targetView = useView(config.module, target);
   // A new view starts from the columns of the view on screen (N8).
   const shownView = useView(config.module, open?.kind === "dialog" && !open.id ? viewId : "");
-  const current = views.find((view) => view.id === viewId);
   const deleting = open?.kind === "delete" ? views.find((view) => view.id === open.id) : undefined;
 
   const refresh = (id: string) => {
@@ -107,13 +119,51 @@ export function useViewActions({
     setOpen({ kind: "delete", id });
   };
   const canSave = manage && service.createView !== undefined;
-  const isPinned = pinned.includes(viewId);
-  // Closing an unpinned tab leads to the first tab that stays, or to the module's own view.
-  const next = isPinned
-    ? undefined
-    : (views.find((view) => pinned.includes(view.id)) ??
-      views.find((view) => view.isDefault && view.id !== viewId));
-  const own = canSave && current !== undefined && !current.systemDefined;
+  const tabMenu = (id: string): TabMenuActions => {
+    const { pinned, open: opened } = tabs;
+    const without = (ids: readonly string[]) => ids.filter((item) => item !== id);
+    const view = views.find((item) => item.id === id);
+    const isPinned = pinned.includes(id);
+    const own = canSave && view !== undefined && !view.systemDefined;
+    // Closing the tab on screen leads to the one before it, else to the module's own view.
+    const shown = [...new Set([...pinned, ...opened, id])].filter((item) =>
+      views.some((known) => known.id === item),
+    );
+    const next =
+      shown[shown.indexOf(id) - 1] ??
+      shown[1] ??
+      views.find((item) => item.isDefault && item.id !== id)?.id;
+    return {
+      pinned: isPinned,
+      hideEdit: !editable,
+      onPin: () =>
+        onTabsChange((now) => ({
+          ...now,
+          pinned: isPinned ? without(now.pinned) : [...without(now.pinned), id],
+          open: isPinned ? [...without(now.open), id] : without(now.open),
+        })),
+      ...(view?.systemDefined ? { onEdit: () => onColumns(id) } : {}),
+      ...(own ? { onClone: () => setOpen({ kind: "dialog", mode: "clone", id }) } : {}),
+      ...(own && view.editable
+        ? {
+            onEdit: () => setOpen({ kind: "dialog", mode: "edit", id }),
+            onDelete: () => askDelete(id),
+          }
+        : {}),
+      ...(!isPinned && (id !== viewId || next)
+        ? {
+            onClose: () => {
+              onTabsChange((now) => ({
+                ...now,
+                open: without(now.open),
+                closed: [id, ...without(now.closed)].slice(0, MAX_CLOSED),
+              }));
+              if (id === viewId && next) onOpen(next);
+            },
+          }
+        : {}),
+    };
+  };
   const actions: ViewActions = {
     ...(canSave
       ? {
@@ -121,20 +171,7 @@ export function useViewActions({
           onManage: () => setOpen({ kind: "manage" }),
         }
       : {}),
-    tabMenu: {
-      pinned: isPinned,
-      onPin: () =>
-        onPinnedChange(isPinned ? pinned.filter((id) => id !== viewId) : [...pinned, viewId]),
-      ...(current?.systemDefined ? { onEdit: onColumns } : {}),
-      ...(own ? { onClone: () => setOpen({ kind: "dialog", mode: "clone", id: viewId }) } : {}),
-      ...(own && current.editable
-        ? {
-            onEdit: () => setOpen({ kind: "dialog", mode: "edit", id: viewId }),
-            onDelete: () => askDelete(viewId),
-          }
-        : {}),
-      ...(next ? { onClose: () => onOpen(next.id) } : {}),
-    },
+    tabMenu,
   };
 
   const ready =

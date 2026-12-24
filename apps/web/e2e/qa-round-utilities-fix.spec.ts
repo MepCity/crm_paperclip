@@ -27,9 +27,9 @@ test("captures corrected Turkish utility, support and customization screens", as
     });
   };
   for (const [tab, title, exportLabel] of [
-    ["Campaigns", "Kampanyalar", "Kampanyaları Dışa Aktar"],
-    ["Cases", "Servis Dosyaları", "Servis Dosyalarını Dışa Aktar"],
-    ["Solutions", "Çözümler", "Çözümleri Dışa Aktar"],
+    ["Campaigns", "Kampanyalar", "Dışa Aktar Kampanyalar"],
+    ["Cases", "Servis Dosyaları", "Dışa Aktar Servis Dosyaları"],
+    ["Solutions", "Çözümler", "Dışa Aktar Çözümler"],
   ] as const) {
     await page.goto(`${root}/tab/${tab}/list`);
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();

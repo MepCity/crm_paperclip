@@ -611,6 +611,8 @@ export function createHttpRecordService({
             ...(change.favorite === undefined ? {} : { favorite: change.favorite }),
             ...(change.isDefault === undefined ? {} : { default: change.isDefault }),
             ...(change.used ? { used: true } : {}),
+            ...(change.saveFilter ? { save_filter: change.saveFilter } : {}),
+            ...(change.deleteFilter ? { delete_filter: change.deleteFilter } : {}),
           },
         }),
       );

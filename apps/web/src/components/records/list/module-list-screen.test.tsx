@@ -1655,7 +1655,7 @@ describe("ModuleListScreen", () => {
     );
   });
 
-  it("truncates cell text when Wrap Text is switched off", async () => {
+  it("truncates cell text when Clip Text is chosen", async () => {
     const user = userEvent.setup();
     screenWithFixture();
     await waitFor(() => expect(screen.getByRole("table", { name: "Records" })).toBeTruthy());
@@ -1664,7 +1664,7 @@ describe("ModuleListScreen", () => {
     expect(wrapped?.className).toContain("whitespace-normal");
 
     await openViewSubmenu(user, "View Mode Wrap Text");
-    await user.click(screen.getByRole("menuitemcheckbox", { name: "Wrap Text" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Clip Text" }));
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
     const truncated = document.querySelector("[data-part=row] [data-part=value]");
@@ -1815,40 +1815,32 @@ it("uses URL presentation state for configured boards and remembers the choice",
   await screen.findByRole("table", { name: "Records" });
 });
 
-it("offers table-only menu rows on the table and not on the board", async () => {
+it("opens the row's own menu, whose tools work on that row alone", async () => {
+  const user = userEvent.setup();
   const service = createClientRecordService(createFixtureRecordService(ctx), {
-    listUsers: async () => [],
+    listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
   });
-  const config = {
-    ...leadsListPageConfig,
-    defaultPresentation: "board" as const,
-    board: () => ({
-      columns: [],
-      createLabel: "Create Record",
-      onCreate: vi.fn(),
-      onMove: vi.fn(),
-    }),
-    inventory: {
-      actions: [
-        { id: "drafts", label: "Drafts" },
-        { id: "print", label: "Print View", tableOnly: true },
-      ],
-    },
-  };
-  const rows = async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "Actions" }));
-    const labels = screen.getAllByRole("menuitem").map((row) => row.textContent);
-    await userEvent.keyboard("{Escape}");
-    return labels;
-  };
-  const { rerender } = render(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />, {
+  render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
     wrapper: wrapper(service),
   });
-  expect(await rows()).toEqual(["Drafts"]);
-  await userEvent.click(screen.getByRole("button", { name: "List presentation" }));
-  rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} />);
   await screen.findByRole("table", { name: "Records" });
-  expect(await rows()).toEqual(["Drafts", "Print View"]);
+  const more = screen.getAllByRole("button", { name: "Record actions" })[0];
+  if (!more) throw new Error("No row menu");
+  await user.click(more);
+  expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
+    "Edit",
+    "Send Email",
+    "Create Task",
+    "Add Tags",
+    "Change Owner",
+    "Delete",
+    "Copy URL",
+    "More…",
+  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+  const dialog = await screen.findByRole("alertdialog");
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(document.querySelector("[data-selection-bar]")).toBeNull();
 });
 
 describe("activity flags of a list", () => {

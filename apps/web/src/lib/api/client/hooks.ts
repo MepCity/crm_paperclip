@@ -18,6 +18,7 @@ import type {
   RecordData,
   RecordId,
   RecordInput,
+  SavedListFilter,
   SearchQuery,
   SummaryQuery,
   ViewUserStateChange,
@@ -115,6 +116,16 @@ export function useView(module: ModuleApiName, viewId: string, options?: { enabl
   });
 }
 
+const filtersAfter = (
+  filters: readonly SavedListFilter[],
+  { saveFilter, deleteFilter }: ViewUserStateChange,
+): readonly SavedListFilter[] => {
+  if (!saveFilter) return filters.filter(({ id }) => id !== deleteFilter);
+  return filters.some(({ id }) => id === saveFilter.id)
+    ? filters.map((item) => (item.id === saveFilter.id ? saveFilter : item))
+    : [...filters, saveFilter];
+};
+
 /** Saves what the user chose for a view and shows it at once; undefined where it cannot be kept. */
 export function useChangeViewState(module: ModuleApiName) {
   const orgSlug = useOrgSlug();
@@ -124,7 +135,7 @@ export function useChangeViewState(module: ModuleApiName) {
   return useMemo(
     () =>
       changeViewState
-        ? (viewId: string, change: ViewUserStateChange) => {
+        ? (viewId: string, change: ViewUserStateChange, onFailed?: () => void) => {
             const key = apiKeys.views(orgSlug, module);
             queryClient.setQueryData<readonly ViewSummary[]>(key, (views) =>
               views?.map((view) => {
@@ -134,13 +145,22 @@ export function useChangeViewState(module: ModuleApiName) {
                   ...view,
                   ...(change.favorite === undefined ? {} : { favorite: change.favorite }),
                   ...(change.isDefault === undefined ? {} : { userDefault: change.isDefault }),
+                  ...(change.saveFilter || change.deleteFilter
+                    ? { savedFilters: filtersAfter(view.savedFilters ?? [], change) }
+                    : {}),
                   ...(change.used ? { lastUsedAt: new Date().toISOString() } : {}),
                 };
               }),
             );
-            // The list goes back to what is stored when the change could not be saved.
-            changeViewState(module, viewId, change).catch(() =>
-              queryClient.invalidateQueries({ queryKey: key }),
+            const reload = () => queryClient.invalidateQueries({ queryKey: key });
+            changeViewState(module, viewId, change).then(
+              // What another browser tab saved in the meantime is shown too.
+              () => (change.saveFilter || change.deleteFilter ? reload() : undefined),
+              // The list goes back to what is stored when the change could not be saved.
+              () => {
+                onFailed?.();
+                return reload();
+              },
             );
           }
         : undefined,

@@ -1,10 +1,7 @@
 {
-  "labels": {
-    "exportQuotes": "Export Quotes",
-    "exportInvoices": "Export Invoices"
-  },
   "products": {
-    "zeroDescription": "Products refer to goods or services sold or procured by an organization."
+    "heading": "Manage your products",
+    "text": "Products refer to goods or services sold or procured by an organization."
   },
   "quotes": {
     "convertTitle": "Convert Quote",
@@ -12,20 +9,20 @@
     "convertAgainMessage": "An invoice was already created from this quote. Do you want to convert it again?",
     "conversionFailed": "Conversion failed",
     "conversionUnsupported": "Quote conversion is not supported.",
-    "emptyHeading": "Manage customer quotes",
-    "emptyDescription": "Quotes are agreements to deliver the requested products at an agreed price within a time frame.",
-    "convertOrderMessage": "Are you sure you want to convert this Quote to a Sales Order?"
+    "convertOrderMessage": "Are you sure you want to convert this Quote to a Sales Order?",
+    "heading": "Manage customer quotes",
+    "text": "Quotes are agreements to deliver the requested products at an agreed price within a time frame."
   },
   "invoices": {
-    "emptyHeading": "Create Invoices",
-    "emptyDescription": "Invoices are bills issued by a seller for goods or services at the time of delivery."
+    "heading": "Create Invoices",
+    "text": "Invoices are bills issued by a seller for goods or services at the time of delivery."
   },
   "vendors": {
-    "heading": "Manage your vendors",
+    "heading": "Connect with Vendors",
     "text": "Vendors are the companies you buy products and services from."
   },
   "priceBooks": {
-    "heading": "Create price books",
+    "heading": "Offer the Best Prices with Price Books",
     "text": "A price book gives a discount on the list price of a product by the quantity sold.",
     "choose": "Choose Price Book",
     "search": "Search price books",
@@ -45,7 +42,7 @@
     "convertMessage": "Are you sure you want to convert this Sales Order to an Invoice?"
   },
   "purchaseOrders": {
-    "heading": "Manage purchase orders",
+    "heading": "Purchase Orders",
     "text": "Purchase orders tell a vendor which products you buy and at which price."
   },
   "booking": {
@@ -64,12 +61,12 @@
     "addTiming": "Add time range",
     "removeTiming": "Remove time range {n}",
     "services": {
-      "heading": "Offer your services",
+      "heading": "How do you build a catalog of your services?",
       "text": "A service is something your team does for customers at an agreed time, such as a consultation or a visit."
     },
     "appointments": {
-      "heading": "Book appointments",
-      "text": "An appointment is a time at which one of your members provides a service to a customer."
+      "heading": "How do you book appointments for services?",
+      "text": "Set up appointments with your customers here, and reschedule or cancel them when plans change."
     },
     "times": {
       "label": "Available times on {date}",
@@ -143,5 +140,17 @@
       "useJobSheet": "Use job sheets",
       "useJobSheetHelp": "Services that need a job sheet can only be completed once it is filled in."
     }
+  },
+  "campaigns": {
+    "heading": "Plan Campaigns",
+    "text": "Campaigns bring your marketing work, its cost and the leads it earns together in one place."
+  },
+  "cases": {
+    "heading": "Record Customer Cases",
+    "text": "Cases keep the questions and problems of your customers until they are solved."
+  },
+  "solutions": {
+    "heading": "Provide Case Solutions",
+    "text": "Solutions keep the answers to frequent problems, so that a new case can be closed sooner."
   }
 }

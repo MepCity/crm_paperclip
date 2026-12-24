@@ -134,7 +134,7 @@ test("Campaigns Actions menu and later-module controls stay inert", async ({ pag
     "Drafts",
     "Create Client Script",
     "Export Campaigns",
-    "Sheet view",
+    "Sheet View",
     "Print View",
   ]);
   await page.getByRole("menuitem", { name: "Manage Tags", exact: true }).click();

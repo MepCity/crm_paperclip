@@ -131,7 +131,7 @@ test("Cases Actions menu and later-module controls stay inert", async ({ page })
     "Approve Cases",
     "Create Client Script",
     "Export Cases",
-    "Sheet view",
+    "Sheet View",
     "Print View",
   ]);
   await page.getByRole("menuitem", { name: "Manage Tags", exact: true }).click({ force: true });

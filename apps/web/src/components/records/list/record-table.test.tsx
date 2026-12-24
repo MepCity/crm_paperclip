@@ -273,6 +273,37 @@ test("opens the menu from the keyboard with Asc then Desc", async () => {
   expect(items.map((item) => item.textContent?.trim())).toEqual(["Asc", "Desc"]);
 });
 
+test("pins, filters and hides a column from its menu", async () => {
+  const user = userEvent.setup();
+  const calls = { onPinColumn: vi.fn(), onHideColumn: vi.fn(), onFilterColumn: vi.fn() };
+  const open = () => user.click(screen.getByRole("button", { name: "Company column options" }));
+  const extra = { ...calls, filterableFields: new Set(["Company"]) };
+  const { rerender } = render(<Harness records={[record("rec-001", "Lead 001")]} extra={extra} />);
+  for (const [name, called] of [
+    ["Pin Column", calls.onPinColumn],
+    ["Filter by", calls.onFilterColumn],
+    ["Hide Column", calls.onHideColumn],
+  ] as const) {
+    await open();
+    await user.click(screen.getByRole("menuitem", { name }));
+    expect(called).toHaveBeenCalledWith("Company");
+  }
+  rerender(
+    <Harness
+      records={[record("rec-001", "Lead 001")]}
+      extra={{ ...extra, pinnedColumns: ["Company"] }}
+    />,
+  );
+  await open();
+  expect(screen.getByRole("menuitem", { name: "Unpin Column" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  // A pinned column stands before the others and stays where the list is scrolled.
+  const headers = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
+  const at = (name: string) => headers.findIndex((text) => text?.includes(name));
+  expect(at("Company")).toBeLessThan(at("Name"));
+  expect(screen.getByRole("columnheader", { name: /Company/ }).className).toContain("sticky");
+});
+
 test("applies the picked order and closes the menu", async () => {
   const user = userEvent.setup();
   const onSortChange = vi.fn();

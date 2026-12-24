@@ -81,12 +81,6 @@
       "notQualified": "Nitelikli Değil"
     }
   },
-  "list": {
-    "approveContacts": "Kişiler: Onayla",
-    "deduplicateAccounts": "Firmalar Tekrarlananları Bul ve Düzelt",
-    "deduplicateContacts": "Kişiler Tekrarlananları Bul ve Düzelt",
-    "deduplicateDeals": "Satış Fırsatları Tekrarlananları Bul ve Düzelt"
-  },
   "moreOptions": {
     "organizeAccountDetails": "Firma Detaylarını Düzenle",
     "organizeContactDetails": "Kişi Detaylarını Düzenle",
