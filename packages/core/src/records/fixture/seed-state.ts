@@ -63,6 +63,7 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     territoryRun: new Map(),
     dealTeamSettings: new Map(),
     preferredTeams: new Map(),
+    dealTeamsLeft: new Map(),
     thresholds: new Map(),
     cpqRules: new Map(),
     tallies: new Map(),

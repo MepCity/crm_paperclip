@@ -40,6 +40,7 @@ import {
   DEAL_TEAM_KEY,
   type DealTeamState,
   dealCurrency,
+  hasLeft,
   linesOf,
   ownerOf,
   storedTeam,
@@ -364,6 +365,7 @@ export function fixtureDealTeams(deps: {
     async change(id, input) {
       const wanted = parsed(teamMemberSchema, input);
       const hidden = amountHidden(await deps.access());
+      const people = new Set(await deps.memberIds());
       await write(id, (record, settings) => {
         const members = storedTeam(record.fields);
         const current = members.find(({ user }) => user === wanted.user);
@@ -371,7 +373,13 @@ export function fixtureDealTeams(deps: {
         if (wanted.role !== current.role && !activeRole(settings, wanted.role))
           throw refuse("role", "dealTeamRole");
         const next = withShares(
-          { ...current, role: wanted.role, access: wanted.access },
+          {
+            ...{ ...current, role: wanted.role, access: wanted.access },
+            // Whoever is back in the organization gets the access that is chosen now.
+            ...(hasLeft(state, current) && people.has(current.user)
+              ? { by: deps.userId, at: deps.now().toISOString() }
+              : {}),
+          },
           wanted,
           settings,
           record,
@@ -450,6 +458,16 @@ export function fixtureDealTeams(deps: {
         };
         state.dealTeamSettings = new Map([[TEAM_SETTINGS, settings]]);
         return settings;
+      });
+    },
+    async leave(user) {
+      if (!deps.system) throw denied();
+      if (!state.dealTeamSettings.size) return;
+      await deps.commit("deal_team_left", () => {
+        state.dealTeamsLeft = new Map(state.dealTeamsLeft).set(user, deps.now().toISOString());
+        const teams = new Map(state.preferredTeams);
+        teams.delete(user);
+        state.preferredTeams = teams;
       });
     },
     async setup() {

@@ -901,7 +901,15 @@ const FIXTURE_SERVICE_SHAPE = {
   territories: ["of", "choices", "assign", "settle"],
   dealTeams: [
     ...["of", "add", "addPreferred", "change", "remove", "withTeam", "manages"],
-    ...["settings", "configure", "activate", "setup", "preferredTeam", "savePreferredTeam"],
+    ...[
+      "settings",
+      "configure",
+      "activate",
+      "setup",
+      "preferredTeam",
+      "savePreferredTeam",
+      "leave",
+    ],
   ],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
@@ -1983,6 +1991,7 @@ export function createFixtureRecordService(
     territoryRun: state.territoryRun,
     dealTeamSettings: state.dealTeamSettings,
     preferredTeams: state.preferredTeams,
+    dealTeamsLeft: state.dealTeamsLeft,
     thresholds: state.thresholds,
     cpqRules: state.cpqRules,
     tallies: state.tallies,
@@ -2743,6 +2752,7 @@ export function createFixtureRecordService(
     const previousMembers = state.blueprintRecords;
     const previousTeams = state.dealTeamSettings;
     const previousPreferred = state.preferredTeams;
+    const previousLeft = state.dealTeamsLeft;
     movedTasks = [];
     state.deletions = state.fork(previousDeletions);
     const staged = new Map(previous);
@@ -2956,6 +2966,7 @@ export function createFixtureRecordService(
       state.blueprintRecords = previousMembers;
       state.dealTeamSettings = previousTeams;
       state.preferredTeams = previousPreferred;
+      state.dealTeamsLeft = previousLeft;
       throw error;
     } finally {
       transactionOriginal = undefined;

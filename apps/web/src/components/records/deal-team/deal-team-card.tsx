@@ -171,7 +171,8 @@ function EditDialog({
       : { by: "percent", value: line.percent };
   };
   const [draft, setDraft] = useState<MemberDraft>({
-    ...{ user, role: lines[0]?.role ?? "", access: lines[0]?.access ?? "read" },
+    ...{ user, role: lines[0]?.role ?? "" },
+    access: lines[0]?.access === "read_write" ? "read_write" : "read",
     ...{ revenue: shareIn("revenue"), overlay: shareIn("overlay") },
   });
   const [before] = useState(draft);
