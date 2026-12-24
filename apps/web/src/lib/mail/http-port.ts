@@ -63,7 +63,17 @@ const browserFetch: ApiFetchFn = (path, options) => {
   return apiFetch(decodeURIComponent(slug), path, options);
 };
 
-export type MailRecordModule = "Leads" | "Contacts" | "Accounts" | "Deals" | "Quotes" | "Invoices";
+export type MailRecordModule =
+  | "Leads"
+  | "Contacts"
+  | "Accounts"
+  | "Deals"
+  | "Quotes"
+  | "Invoices"
+  | "Sales_Orders"
+  | "Purchase_Orders"
+  | "Vendors"
+  | "Cases";
 
 function readResponse(body: unknown, folder?: EmailFolder): MailConversationsResponse {
   if (
