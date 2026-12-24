@@ -125,3 +125,21 @@ export function refusal(
     refusalText(key, values),
   );
 }
+
+/** Something else names the field or its value. What is in a closed team module has no name. */
+export function usedRefusal(
+  field: string,
+  key: "fieldInUse" | "valueInUse",
+  uses: readonly { kind: string; name: string; module?: string }[],
+  values: Record<string, string> = {},
+): ValidationError {
+  const named = uses.filter(({ kind }) => kind !== "teamModule");
+  if (!named.length) return refusal(field, "Used by a team module.", "globalSetTeam");
+  const titles = new Set(named.map(({ name, module }) => name || (module ?? "")));
+  return refusal(
+    field,
+    `Used by ${named.map(({ kind, name, module }) => `${kind} "${name || module}"`).join(", ")}.`,
+    key,
+    { ...values, uses: [...titles].join(", ") },
+  );
+}

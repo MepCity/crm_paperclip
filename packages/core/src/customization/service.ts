@@ -26,7 +26,7 @@ import {
 } from "./global-sets";
 import { withFieldPlaced } from "./layout-placement";
 import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
-import { refusal, refusalText } from "./refusals";
+import { refusal, refusalText, usedRefusal } from "./refusals";
 import { invalid } from "./resolver";
 import { parse } from "./schema";
 import type {
@@ -289,11 +289,7 @@ export class CustomizationService {
     if (!(await this.usesOf(module, fieldId, values)).length) return;
     for (const { storedValue, displayValue } of options) {
       const uses = await this.usesOf(module, fieldId, [storedValue]);
-      if (uses.length)
-        throw refusal("picklist", "Used by definitions.", "valueInUse", {
-          option: displayValue,
-          uses: [...new Set(uses.map(({ name, module: owner }) => name || owner))].join(", "),
-        });
+      if (uses.length) throw usedRefusal("picklist", "valueInUse", uses, { option: displayValue });
     }
   }
 
@@ -459,11 +455,10 @@ export class CustomizationService {
       case "field.retire": {
         const uses = await this.fieldUses(module, command.fieldId);
         if (uses.length)
-          throw refusal(
+          throw usedRefusal(
             current.fields.find(({ id }) => id === command.fieldId)?.apiName ?? "field",
-            `Used by ${uses.map(({ kind, name, module: owner }) => `${kind} "${name || owner}"`).join(", ")}.`,
             "fieldInUse",
-            { uses: uses.map(({ name, module: owner }) => name || owner).join(", ") },
+            uses,
           );
         patch.retireFields = [command.fieldId];
         targetIds.push(command.fieldId);

@@ -367,7 +367,8 @@
       "territory": "Bölgeler",
       "locking": "Kayıt kilitleme kuralları",
       "segmentation": "Segmentasyonlar",
-      "cpqRule": "Fiyat ve ürün kuralları"
+      "cpqRule": "Fiyat ve ürün kuralları",
+      "teamModule": "Yöneticisi olmadığınız bir ekip modülündeki bir tanım; kuruluş yöneticinize başvurun"
     },
     "deleteConfirm": "Alanı Sil",
     "deleted": "Silinen Alanlar",
@@ -955,6 +956,7 @@
     "loading": "Modüle ait olanlar aranıyor…",
     "blocked": "Başka modüller bu modüle bağlıyken silinemez. Önce şu alanları kaldırın:",
     "pointer": "{module}: {field}",
+    "teamPointer": "Yöneticisi olmadığınız bir ekip modülü; kuruluş yöneticinize başvurun",
     "warning": "Bu işlem geri alınamaz, Geri Dönüşüm Kutusu'ndan da geri getirilemez. Silinecekler:",
     "understood": "Bunların tamamının kalıcı olarak silineceğini anladım.",
     "confirm": "Kalıcı Olarak Sil",

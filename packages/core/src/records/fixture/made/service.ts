@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getAccessSnapshot } from "../../../access/context";
 import { isClosedTeamModule } from "../../../access/evaluate";
+import { closedSetups } from "../../../access/team-setup";
 import { type AccessLoader, adminPermitted, configures } from "../../../access-gate";
 import { newFieldSchema } from "../../../customization/commands";
-import { refusal } from "../../../customization/refusals";
+import { refusal, refusalText } from "../../../customization/refusals";
 import { emptySnapshot, immutable, resolveEffectiveModule } from "../../../customization/resolver";
 import { parse } from "../../../customization/schema";
 import type {
@@ -94,6 +95,8 @@ const LATER_FIELDS: ReadonlySet<string> = new Set(["lookup", "multiselectlookup"
 export interface ModuleDeletion extends ModuleContents, ModuleSettingsUse {
   /** Fields of other modules that have to go first; none means the module can be deleted. */
   pointers: readonly { module: string; label: string }[];
+  /** Whether a team module that this person does not set up has such fields too. */
+  teamPointers: boolean;
 }
 
 /** Labels are texts of the organization from then on: shown as they are in every language. */
@@ -401,6 +404,18 @@ export class MadeModuleService {
     });
   }
 
+  /** Fields of other modules that point to this one, without naming a closed team module. */
+  private async pointers(): Promise<
+    (module: string) => Pick<ModuleDeletion, "pointers" | "teamPointers">
+  > {
+    const closed = await closedSetups(this.ctx, this.options.access);
+    return (module) => {
+      const found = fixtureCustomizationPort().pointersTo(this.ctx.orgId, module);
+      const pointers = found.filter((pointer) => !closed.has(pointer.module));
+      return { pointers, teamPointers: pointers.length < found.length };
+    };
+  }
+
   async deletion(module: string): Promise<ModuleDeletion> {
     await this.assertConfigures([module]);
     const store = await storeOf(this.ctx, this.now);
@@ -409,7 +424,7 @@ export class MadeModuleService {
     return {
       ...contentsOf(store, module),
       ...used,
-      pointers: fixtureCustomizationPort().pointersTo(this.ctx.orgId, module),
+      ...(await this.pointers())(module),
     };
   }
 
@@ -417,9 +432,11 @@ export class MadeModuleService {
   async delete(module: string): Promise<string> {
     await this.assertConfigures([module]);
     const store = await storeOf(this.ctx, this.now);
+    const pointersTo = await this.pointers();
     const lastName = await store.transact(() => {
       const entry = existing(store, module);
-      const [pointer] = fixtureCustomizationPort().pointersTo(this.ctx.orgId, module);
+      const { pointers, teamPointers } = pointersTo(module);
+      const [pointer] = pointers;
       if (pointer)
         throw new ConflictError(
           errorText(
@@ -428,6 +445,7 @@ export class MadeModuleService {
             { field: pointer.label },
           ),
         );
+      if (teamPointers) throw new ConflictError(refusalText("globalSetTeam"));
       const { plural } = summaryOf(
         fixtureCustomizationPort().moduleNames(this.ctx.orgId),
         module,

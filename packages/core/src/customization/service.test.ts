@@ -274,6 +274,11 @@ describe("admin customization commands", () => {
     });
     expect(t.read().fields.find(({ id }) => id === field.id)?.lifecycle).toBe("active");
     expect(await service.fieldUses("Leads", field.id)).toEqual(uses);
+
+    uses.splice(0, 2, { kind: "teamModule", name: "" });
+    await expect(
+      service.execute("Leads", { expectedRevision: t.revision(), command: retire }, allCommands),
+    ).rejects.toMatchObject({ messageKey: "globalSetTeam" });
   });
 
   it("retains field values across retirement/restore, keeps names reserved and enforces dependencies", async () => {

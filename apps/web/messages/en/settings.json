@@ -367,7 +367,8 @@
       "territory": "Territories",
       "locking": "Record locking rules",
       "segmentation": "Segmentations",
-      "cpqRule": "Price and product rules"
+      "cpqRule": "Price and product rules",
+      "teamModule": "Something in a team module that you do not administer; ask an administrator of the organization"
     },
     "deleteConfirm": "Delete Field",
     "deleted": "Deleted Fields",
@@ -955,6 +956,7 @@
     "loading": "Looking up what belongs to this module…",
     "blocked": "This module cannot be deleted while other modules point to it. Remove these fields first:",
     "pointer": "{module}: {field}",
+    "teamPointer": "A team module that you do not administer; ask an administrator of the organization",
     "warning": "This cannot be undone, not even from the Recycle Bin. It deletes:",
     "understood": "I understand that all of this is lost for good.",
     "confirm": "Delete Permanently",

@@ -19,7 +19,7 @@ import {
   withoutNone,
 } from "../../customization/global-sets";
 import type { InMemoryCustomizationAdapter, SetField } from "../../customization/memory";
-import { refusal } from "../../customization/refusals";
+import { refusal, usedRefusal } from "../../customization/refusals";
 import type { FieldUse } from "../../customization/service";
 import type { CustomizationPatch } from "../../customization/types";
 import { ForbiddenError, NotFoundError, SchemaStaleError } from "../../errors";
@@ -399,11 +399,7 @@ export class GlobalSetService {
     ) as [SetField[], SetField[]];
     const impacts = gone.length ? await this.impacts(store, own, gone) : [];
     const blocked = impacts.find(({ uses }) => uses.length);
-    if (blocked)
-      throw refusal("values", "Used by definitions.", "valueInUse", {
-        option: blocked.label,
-        uses: [...new Set(blocked.uses.map(({ name, module }) => name || module))].join(", "),
-      });
+    if (blocked) throw usedRefusal("values", "valueInUse", blocked.uses, { option: blocked.label });
     // Records or rules that nobody here can be told about would lose their value unnoticed.
     if (foreign.length && gone.length)
       if ((await this.impacts(store, foreign, gone)).some((one) => one.records || one.uses.length))
