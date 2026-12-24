@@ -51,6 +51,7 @@ All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]
 | `v2.2/[module]/route.ts` POST / PUT | create / update, up to 100 records with one result each | S | `records.create/update` |
 | `v2.2/[module]/upsert/route.ts` POST | create or update up to 100 records | S, create and edit | `records.list` (match among what the person sees), `records.create/update` |
 | `v2.2/[module]/[recordId]/route.ts` GET / PUT / DELETE | detail / update / delete | S | `records.get/update/delete` |
+| `v2.2/[module]/actions/lists/route.ts` POST | up to 50 lists that differ in filters (columns of a board) | S | `records.list`, once for each |
 | `v2.2/[module]/bulk/route.ts` POST | list (query, view, filters, sort) | S | `records.list` |
 | `v2.2/[module]/actions/count` POST | count | S | `records.count` |
 | `v2.2/[module]/actions/grouped_counts` POST | summarize / group counts | S | `records.summarize` |
