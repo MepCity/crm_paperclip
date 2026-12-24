@@ -133,6 +133,12 @@ const DEFINITIONS: Record<string, (ctx: OrgContext, field: string) => SQL[]> = {
         (organization_id, module, name, status, visibility, body_html, created_by, modified_by)
       VALUES (${orgId}, 'Leads', 'It', 'active', 'public', ${`<p>\${Leads.${field}}</p>`}, ${userId}, ${userId})`,
   ],
+  inventoryTemplate: ({ orgId, userId }, field) => [
+    sql`INSERT INTO inventory_templates
+        (organization_id, module, name, definition, visibility, created_by)
+      VALUES (${orgId}, 'Leads', 'It', ${json({ body: [{ type: "field", field: `Leads.${field}` }] })},
+        'public', ${userId})`,
+  ],
   kiosk: ({ orgId, userId }, field) => [
     sql`INSERT INTO kiosks (organization_id, name, name_key, api_name, module, draft, created_by, updated_by)
       VALUES (${orgId}, 'It', 'it', 'It', 'Leads', ${json({

@@ -13,7 +13,7 @@ import { PAGE_WIDTH } from "./blocks";
 import { type EmailTemplatesPort, TEMPLATE_IMAGE_MAX_BYTES } from "./port";
 
 const REFUSED: MessageKey = "modules.templates.imageRefused";
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];
+const IMAGE_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/gif"];
 
 /** The image's own width; null when this browser cannot tell. */
 async function imageWidth(file: File): Promise<number | null> {
@@ -24,16 +24,27 @@ async function imageWidth(file: File): Promise<number | null> {
 
 /** Uploads one image as soon as it is chosen. */
 export function useImageUpload(
-  port: EmailTemplatesPort,
+  port: Pick<EmailTemplatesPort, "uploadImage">,
   onUploaded: (imageId: string, file: File, width: number | null) => void,
+  {
+    types = IMAGE_TYPES,
+    refused = REFUSED,
+    label = "modules.templates.chooseImage",
+    inputLabel = "modules.templates.imageFile",
+  }: {
+    types?: readonly string[];
+    refused?: MessageKey;
+    label?: MessageKey;
+    inputLabel?: MessageKey;
+  } = {},
 ): { button: ReactNode; error: MessageKey | null; pending: boolean } {
   const t = useUiTranslations();
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   async function upload(file: File) {
-    if (!IMAGE_TYPES.includes(file.type) || file.size > TEMPLATE_IMAGE_MAX_BYTES) {
-      setError(REFUSED);
+    if (!types.includes(file.type) || file.size > TEMPLATE_IMAGE_MAX_BYTES) {
+      setError(refused);
       return;
     }
     setPending(true);
@@ -56,8 +67,8 @@ export function useImageUpload(
           ref={input}
           type="file"
           hidden
-          accept={IMAGE_TYPES.join(",")}
-          aria-label={t("modules.templates.imageFile")}
+          accept={types.join(",")}
+          aria-label={t(inputLabel)}
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
@@ -70,7 +81,7 @@ export function useImageUpload(
           isPending={pending}
           onPress={() => input.current?.click()}
         >
-          {t("modules.templates.chooseImage")}
+          {t(label)}
         </Button>
       </>
     ),

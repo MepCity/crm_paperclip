@@ -442,6 +442,7 @@
       "global_sets": "Global Sets",
       "tags": "Tags",
       "email_templates": "Email Templates",
+      "inventory_templates": "Inventory Templates",
       "webforms": "Webforms",
       "auto_response_rules": "Auto-response Rules",
       "portals": "Portals",

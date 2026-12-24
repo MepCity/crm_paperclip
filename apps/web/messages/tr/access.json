@@ -442,6 +442,7 @@
       "global_sets": "Genel Ayarlar",
       "tags": "Etiketler",
       "email_templates": "E-posta Şablonları",
+      "inventory_templates": "Envanter Şablonları",
       "webforms": "Web Formları",
       "auto_response_rules": "Otomatik Yanıt Kuralları",
       "portals": "Portallar",

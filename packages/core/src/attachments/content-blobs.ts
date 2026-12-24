@@ -41,6 +41,9 @@ const unreferenced = sql`not exists (
     select 1 from email_template_files f
     where f.organization_id = b.organization_id and f.blob_id = b.id
   ) and not exists (
+    select 1 from inventory_template_files f
+    where f.organization_id = b.organization_id and f.blob_id = b.id
+  ) and not exists (
     select 1 from record_files f
     where f.organization_id = b.organization_id and f.blob_id = b.id
   )`;

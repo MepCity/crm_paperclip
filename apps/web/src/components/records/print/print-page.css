@@ -18,6 +18,8 @@
 
 .print-page__actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 8px;
 }
 
@@ -87,59 +89,11 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.print-page__doc-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-top: 24px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.print-page__doc-org {
-  font-size: var(--text-xl);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text);
-}
-
-.print-page__doc-meta {
-  text-align: right;
-}
-
-.print-page__doc-num {
-  font-size: var(--text-lg);
-  font-weight: var(--font-weight-semibold);
-}
-
-.print-page__addresses {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px;
-  margin-top: 24px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.print-page__totals {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 20px;
-}
-
-.print-page__totals-table {
-  width: 340px;
-  border-collapse: collapse;
-}
-
-.print-page__totals-table td {
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.print-page__terms {
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
+.print-page__sheet {
+  margin: 24px -32px 0;
+  padding: 24px;
+  overflow-x: auto;
+  background: var(--color-bg);
 }
 
 @media print {
@@ -164,6 +118,13 @@
     padding: 0;
   }
 
+  .print-page__sheet {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .print-page:has(.print-sheet) .print-page__toolbar,
   .print-page__toolbar-actions,
   .print-page__pdf-hint,
   .print-page__actions {

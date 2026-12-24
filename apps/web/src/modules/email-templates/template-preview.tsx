@@ -34,9 +34,7 @@ export function TemplatePreviewDialog({
   onClose: () => void;
 }) {
   const t = useUiTranslations();
-  const service = useOptionalClientRecordService();
   const [recordId, setRecordId] = useState<string | null>(null);
-  const [choosing, setChoosing] = useState(false);
   const [screen, setScreen] = useState<keyof typeof WIDTHS>("desktop");
   const [shown, setShown] = useState<(TemplatePreview & { page: string }) | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
@@ -57,20 +55,6 @@ export function TemplatePreviewDialog({
       live = false;
     };
   }, [port, images, module, subject, bodyHtml, recordId]);
-  if (choosing) {
-    return (
-      <SelectRecordDialog
-        module={module as ModuleApiName}
-        title={t("modules.templates.chooseRecord")}
-        allowCreate={false}
-        onCancel={() => setChoosing(false)}
-        onDone={(record) => {
-          setRecordId(record.id);
-          setChoosing(false);
-        }}
-      />
-    );
-  }
   return (
     <DialogFrame title={t("modules.observedFlows.preview")} wide onClose={onClose}>
       {!shown && !error ? <Spinner /> : null}
@@ -78,27 +62,13 @@ export function TemplatePreviewDialog({
       {shown ? (
         <>
           <div className="flex flex-wrap items-end gap-3">
-            {shown.records.length > 0 ? (
-              <Select
-                label={t("modules.templates.previewWith")}
-                items={shown.records}
-                value={shown.recordId}
-                onChange={(key) => setRecordId(String(key))}
-              >
-                {(item) => (
-                  <SelectItem id={item.id} textValue={item.name}>
-                    {item.name}
-                  </SelectItem>
-                )}
-              </Select>
-            ) : (
-              <p className="text-sm text-text-muted">{t("modules.templates.noPreviewRecord")}</p>
-            )}
-            {service && shown.records.length > 0 ? (
-              <Button variant="secondary" size="record" onPress={() => setChoosing(true)}>
-                {t("modules.templates.chooseRecord")}
-              </Button>
-            ) : null}
+            <PreviewRecord
+              module={module}
+              records={shown.records}
+              recordId={shown.recordId}
+              none={t("modules.templates.noPreviewRecord")}
+              onChange={setRecordId}
+            />
             <div className="ml-auto flex gap-1">
               {(["desktop", "narrow"] as const).map((size) => (
                 <Button
@@ -132,5 +102,59 @@ export function TemplatePreviewDialog({
         </Button>
       </div>
     </DialogFrame>
+  );
+}
+
+/** The record a template is shown with: one of the newest, or any other that is looked up. */
+export function PreviewRecord({
+  module,
+  records,
+  recordId,
+  none,
+  onChange,
+}: {
+  module: string;
+  records: readonly { id: string; name: string }[];
+  recordId: string | null;
+  /** Said when there is no record. */
+  none: string;
+  onChange: (id: string) => void;
+}) {
+  const t = useUiTranslations();
+  const service = useOptionalClientRecordService();
+  const [choosing, setChoosing] = useState(false);
+  if (records.length === 0) return <p className="text-sm text-text-muted">{none}</p>;
+  return (
+    <>
+      <Select
+        label={t("modules.templates.previewWith")}
+        items={records}
+        value={recordId}
+        onChange={(key) => onChange(String(key))}
+      >
+        {(item) => (
+          <SelectItem id={item.id} textValue={item.name}>
+            {item.name}
+          </SelectItem>
+        )}
+      </Select>
+      {service ? (
+        <Button variant="secondary" size="record" onPress={() => setChoosing(true)}>
+          {t("modules.templates.chooseRecord")}
+        </Button>
+      ) : null}
+      {choosing ? (
+        <SelectRecordDialog
+          module={module as ModuleApiName}
+          title={t("modules.templates.chooseRecord")}
+          allowCreate={false}
+          onCancel={() => setChoosing(false)}
+          onDone={(record) => {
+            onChange(record.id);
+            setChoosing(false);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

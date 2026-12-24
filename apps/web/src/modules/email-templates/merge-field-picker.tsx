@@ -14,11 +14,14 @@ import type { EmailTemplatesPort, MergeField } from "./port";
 export function MergeFieldPicker({
   port,
   module,
+  names,
   onSelect,
   onClose,
 }: {
-  port: EmailTemplatesPort;
+  port: Pick<EmailTemplatesPort, "listMergeFields">;
   module: string;
+  /** What fields and their sources are called when they are more than the module's own. */
+  names?: { field: (field: MergeField) => string; source: (source: string) => string };
   onSelect: (field: MergeField) => void;
   onClose: () => void;
 }) {
@@ -37,8 +40,9 @@ export function MergeFieldPicker({
       live = false;
     };
   }, [port, module]);
+  const labelOf = (field: MergeField) => names?.field(field) ?? field.label;
   const needle = foldCase(query.trim());
-  const rows = (fields ?? []).filter((field) => foldCase(field.label).includes(needle));
+  const rows = (fields ?? []).filter((field) => foldCase(labelOf(field)).includes(needle));
   return (
     <DialogFrame title={t("modules.templates.insertField")} onClose={onClose}>
       <TextField
@@ -62,11 +66,11 @@ export function MergeFieldPicker({
               className="flex w-full justify-between gap-4 px-2 py-2 text-left hover:bg-surface-hover"
               onClick={() => onSelect(field)}
             >
-              <span>{field.label}</span>
+              <span>{labelOf(field)}</span>
               <span className="text-sm text-text-muted">
                 {field.module === "Variables"
                   ? t("developer.variables.title")
-                  : display.getModulePlural(field.module)}
+                  : (names?.source(field.module) ?? display.getModulePlural(field.module))}
               </span>
             </button>
           </li>
