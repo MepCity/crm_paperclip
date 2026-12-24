@@ -317,6 +317,20 @@ describe("creating and updating", () => {
     expect(await count()).toBe(2);
   });
 
+  it("take 100 records with long texts, and say what to do when it is too much", async () => {
+    const records = (length: number) =>
+      Array.from({ length: 100 }, (_, row) => ({
+        ...{ Last_Name: `Uzun ${row}`, Company: "B", Description: "x".repeat(length) },
+      }));
+    expect((await create("Leads", records(9_000))).done).toBe(100);
+    const { status, message } = await ask(admin, "tools/call", {
+      name: "createRecords",
+      arguments: { module: "Leads", records: records(11_000), ...key() },
+    });
+    expect(status).toBe(413);
+    expect(message.error.message).toContain("nothing was done. Send fewer records in one call");
+  });
+
   it("does not make a record again that was deleted since", async () => {
     const same = { module: "Tasks", records: [{ Subject: "Silinen" }], ...key() };
     const { id } = (await call("createRecords", same)).results[0];

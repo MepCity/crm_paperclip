@@ -74,9 +74,13 @@ have to follow every change of the protocol. Its older single package would brin
 along. `@modelcontextprotocol/client` serves tests only.
 
 The library checks neither origin nor token. `apps/web/src/server/mcp/endpoint.ts` does, in this order:
-`Origin` (absent or our own), a token being there, size of the body (256 KB), token, membership and
+`Origin` (absent or our own), a token being there, size of the body, token, membership and
 policies, number of calls, right and access list, scope. Only then does a tool run. Lists of requests and subscriptions
 are refused: one would hide many calls behind one, the other would outlive a withdrawal.
+
+A request may have 256 KB, on a server that changes records 1 MB: 100 records with 10,000 characters each.
+The body is read before the token is looked up, so more would let strangers fill the memory; 1 MB is what
+other addresses of the application take. A larger one gets 413, which says to send fewer records.
 
 ### How often a client may ask
 
