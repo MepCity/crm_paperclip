@@ -6,7 +6,7 @@ import {
 import { expect, it } from "vitest";
 import { translator } from "@/i18n/catalogs";
 import { fieldsFor, unknownFields } from "./fields";
-import { DESIGNS, designOf, startOf } from "./gallery";
+import { DESIGNS, designOf, MERGE_DESIGNS, mergeDesignOf, mergeStartOf, startOf } from "./gallery";
 import { startHistory, stepHistory } from "./history";
 import { newBlock, resizeTable } from "./new-block";
 import { fileNameOf } from "./port";
@@ -35,6 +35,23 @@ it.each(INVENTORY_TEMPLATE_MODULES)(
     }
   },
 );
+
+it.each(languages)("starts a letter in %s with templates that can be saved", async (language) => {
+  const { fields } = await createTestPort().listFields("Contacts");
+  const t = translator(language);
+  const starts: TemplateDefinition[] = [
+    ...MERGE_DESIGNS.map((design) => mergeDesignOf(design, t)),
+    mergeStartOf("html", t),
+    mergeStartOf("text", t),
+  ];
+  for (const start of starts) {
+    const checked = templateDefinitionSchema.safeParse(start);
+    expect(checked.error?.issues ?? []).toEqual([]);
+    expect(checked.data).toEqual(start);
+    expect(unknownFields(start, fields, "Contacts")).toEqual([]);
+    expect(JSON.stringify(start)).not.toMatch(/\[(name|company)\]/);
+  }
+});
 
 it("makes every block of the palette in a form that can be saved", () => {
   const t = translator("tr");

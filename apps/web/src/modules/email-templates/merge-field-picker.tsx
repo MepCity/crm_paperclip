@@ -41,13 +41,16 @@ export function MergeFieldPicker({
     };
   }, [port, module]);
   const labelOf = (field: MergeField) => names?.field(field) ?? field.label;
-  const needle = foldCase(query.trim());
+  const words = foldCase(query.trim()).split(/\s+/);
   // "account phone" finds the phone of the linked account.
   const searched = (field: MergeField) =>
     names && field.module.includes("__")
       ? `${names.source(field.module)} ${labelOf(field)}`
       : labelOf(field);
-  const rows = (fields ?? []).filter((field) => foldCase(searched(field)).includes(needle));
+  const rows = (fields ?? []).filter((field) => {
+    const text = foldCase(searched(field));
+    return words.every((word) => text.includes(word));
+  });
   return (
     <DialogFrame title={t("modules.templates.insertField")} onClose={onClose}>
       <TextField

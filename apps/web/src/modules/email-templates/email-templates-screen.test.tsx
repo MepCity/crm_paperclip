@@ -50,8 +50,8 @@ describe("EmailTemplatesScreen", () => {
     expect(screen.getByRole("tab", { name: "Inventory" }).getAttribute("href")).toBe(
       "?type=inventory",
     );
-    expect(screen.getByRole("tab", { name: "Mail Merge" }).getAttribute("title")).toBe(
-      "Not available in this CRM yet.",
+    expect(screen.getByRole("tab", { name: "Mail Merge" }).getAttribute("href")).toBe(
+      "?type=merge",
     );
     for (const name of ["Template Name", "Modified By", "Last Used", "Stats"])
       expect(screen.getByRole("columnheader", { name })).toBeTruthy();

@@ -3,6 +3,7 @@ import type {
   TemplateBlock,
   TemplateDefinition,
 } from "@crm/core/inventory-templates/model";
+import { mergeToken } from "@crm/core/mail/merge";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -11,7 +12,7 @@ import { translator } from "@/i18n/catalogs";
 import { render } from "@/test/render";
 import { InventoryTemplateCreate } from "./create";
 import { InventoryTemplateEditor } from "./editor";
-import { designOf, startOf } from "./gallery";
+import { designOf, mergeDesignOf, startOf } from "./gallery";
 import { newBlock } from "./new-block";
 import { createTestPort } from "./testing-port";
 
@@ -175,4 +176,44 @@ it("takes out of the code what cannot be printed, and says so", async () => {
   await user.click(button("Save"));
   await waitFor(() => expect(saved).toHaveBeenCalledOnce());
   expect(port.create.mock.calls[0]?.[0].definition).toMatchObject({ html: "<p>Hi</p>" });
+});
+
+it("writes a letter with fields of the linked records, without the parts of a quote", async () => {
+  const port = createTestPort();
+  const phone = { module: "Contacts__Account_Name", name: "Phone", label: "Phone" };
+  port.listFields.mockResolvedValue({
+    hasLogo: false,
+    fields: [
+      { module: "Contacts", name: "Phone", label: "Phone" },
+      { ...phone, link: { field: "Account_Name", label: "Account Name", module: "Accounts" } },
+    ],
+  });
+  render(
+    <ToastProvider>
+      <InventoryTemplateEditor
+        titleId="title"
+        port={port}
+        module="Contacts"
+        initial={mergeDesignOf("blank", t)}
+        onSaved={vi.fn()}
+        onClose={vi.fn()}
+      />
+    </ToastProvider>,
+  );
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: "Template name" }), "Letter");
+  await waitFor(() => expect(port.listFields).toHaveBeenCalled());
+  for (const name of ["Add Product table", "Add Totals", "Add Address"])
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  await user.click(button("Add Text"));
+  await user.click(within(layout()).getByRole("textbox"));
+  await user.click(button("Insert merge field"));
+  const picker = within(await screen.findByRole("dialog", { name: "Insert merge field" }));
+  await user.type(picker.getByRole("textbox"), "account phone");
+  await user.click(picker.getByRole("button", { name: /Account Name/ }));
+  await user.click(button("Save"));
+  await waitFor(() => expect(port.create).toHaveBeenCalled());
+  expect(JSON.stringify(savedDefinition(port).body)).toContain(
+    mergeToken("Contacts__Account_Name", "Phone"),
+  );
 });

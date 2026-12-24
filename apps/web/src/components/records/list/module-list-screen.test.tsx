@@ -2070,12 +2070,15 @@ it("offers an effective custom column and filters retired fields without editing
 it.each([
   {
     config: leadsListPageConfig,
-    works: ["Create Task", "Change Owner", "Cadences", "Add to Campaigns", "Mass Convert"],
+    works: [
+      ...["Create Task", "Change Owner", "Cadences", "Add to Campaigns", "Mass Convert"],
+      "Mail Merge",
+    ],
     absent: [],
   },
   {
     config: accountsListPageConfig,
-    works: ["Create Task", "Change Owner", "Cadences"],
+    works: ["Create Task", "Change Owner", "Cadences", "Mail Merge"],
     absent: ["Mass Convert", "Add to Campaigns"],
   },
   {
