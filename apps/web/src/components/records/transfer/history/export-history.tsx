@@ -135,7 +135,7 @@ export function ExportHistory({
             <TableHead>{t("records.transfer.moduleLabel")}</TableHead>
             <TableHead>{t("records.transfer.exportColBy")}</TableHead>
             <TableHead>{t("records.transfer.exportColTime")}</TableHead>
-            <TableHead>{t("records.transfer.exportColRecords")}</TableHead>
+            <TableHead>{t("records.transfer.exportColCount")}</TableHead>
             <TableHead>{t("records.transfer.exportColStatus")}</TableHead>
           </tr>
         </TableHeader>

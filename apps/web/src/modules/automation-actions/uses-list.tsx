@@ -19,7 +19,10 @@ export function UsesList({ orgSlug, uses }: { orgSlug: string; uses: readonly Ac
       {uses.map(({ kind, id, name }) => (
         <li key={`${kind}:${id}`}>
           <span className="text-text-muted">{t(`automation.library.use.${kind}`)}: </span>
-          <Link className="underline" href={`/crm/${orgSlug}/settings/${USE_PATH[kind]}/${id}`}>
+          <Link
+            className="text-primary-hover! underline"
+            href={`/crm/${orgSlug}/settings/${USE_PATH[kind]}/${id}`}
+          >
             {name}
           </Link>
         </li>

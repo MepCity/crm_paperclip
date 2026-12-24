@@ -654,7 +654,7 @@
     "downloadFailed": "The file could not be downloaded. Try again.",
     "exportColBy": "Exported By",
     "exportColTime": "Exported Time",
-    "exportColRecords": "Records Count",
+    "exportColRecords": "Records",
     "exportColStatus": "Status",
     "statusCompleted": "Completed",
     "statusFailed": "Failed",
@@ -844,7 +844,8 @@
       "month": "Last 30 days"
     },
     "fileExpired": "The download link has expired.",
-    "exportNoMatch": "No export matches the filter."
+    "exportNoMatch": "No export matches the filter.",
+    "exportColCount": "Records Count"
   },
   "reminder": {
     "mailHint": "No mail account is connected: the reminder arrives as a pop-up, not by email.",

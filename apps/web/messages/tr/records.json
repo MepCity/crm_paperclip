@@ -654,7 +654,7 @@
     "downloadFailed": "Dosya indirilemedi. Yeniden deneyin.",
     "exportColBy": "Dışarı Aktaran",
     "exportColTime": "Dışa Aktarma Saati",
-    "exportColRecords": "Kayıt Sayısı",
+    "exportColRecords": "Kayıtlar",
     "exportColStatus": "Durum",
     "statusCompleted": "Tamamlandı",
     "statusFailed": "Başarısız",
@@ -844,7 +844,8 @@
       "month": "Son 30 gün"
     },
     "fileExpired": "İndirme bağlantısının süresi doldu.",
-    "exportNoMatch": "Süzgece uyan dışa aktarma yok."
+    "exportNoMatch": "Süzgece uyan dışa aktarma yok.",
+    "exportColCount": "Kayıt Sayısı"
   },
   "reminder": {
     "mailHint": "Bağlı e-posta hesabı yok: hatırlatma e-postayla değil, açılır bildirim olarak gelir.",
