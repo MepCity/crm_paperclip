@@ -249,12 +249,13 @@ export const customViewOperations = {
     path: `${PATH}/{viewId}/lock`,
     async run({ records, viewStates }, input) {
       const { module, viewId } = target(input);
+      const view = await records.getView(module, viewId);
       const { locked, ...rest } = ((await bodyOf(input)) ?? {}) as Record<string, unknown>;
       if (typeof locked !== "boolean" || Object.keys(rest).length) invalid("locked");
       if (!(await viewStates?.mayLockReady()))
         throw new ForbiddenError(undefined, "permission_denied");
       // The lock of a view somebody made is stored with that view.
-      if (!(await records.getView(module, viewId)).systemDefined) invalid("viewId");
+      if (!view.systemDefined) invalid("viewId");
       await viewStates?.lockReady(module, viewId, locked as boolean);
       return { status: 200, body: { custom_views: [{ id: viewId }] } };
     },
