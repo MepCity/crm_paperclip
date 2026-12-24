@@ -31,6 +31,9 @@ const NEW: ScriptInput = {
   resourceIds: [],
 };
 
+/** Started by hand, so it has neither a module nor an event of its own to choose. */
+const COMMAND = { page: "command", module: "", event: "run", field: null } as const;
+
 /** Name, page, module and event of a script; the editor opens next. */
 export function ScriptDetails({
   orgSlug,
@@ -55,12 +58,14 @@ export function ScriptDetails({
       existing ?? {
         ...NEW,
         ...(start && modules.some((id) => id === start.module) ? start : {}),
+        ...(start?.page === "command" ? COMMAND : {}),
       },
   );
   const [fields, setFields] = useState<readonly FieldDefinition[]>([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result<unknown> | null>(null);
   const ofField = draft.event === "field";
+  const isCommand = draft.page === "command";
   const { module } = draft;
   useEffect(() => {
     if (!ofField || !module) return;
@@ -125,18 +130,21 @@ export function ScriptDetails({
                 ...draft,
                 page,
                 ...(PAGE_EVENTS[page].includes(draft.event) ? {} : { event: "load", field: null }),
+                ...(page === "command" ? COMMAND : {}),
               })
             }
           />
-          <Choice
-            label={`${t("clientCode.scripts.module")} *`}
-            value={module}
-            options={[
-              { id: "", label: t("clientCode.scripts.choose") },
-              ...modules.map((id) => ({ id: id as string, label: display.getModulePlural(id) })),
-            ]}
-            onChange={(next) => setDraft({ ...draft, module: next, field: ofField ? "" : null })}
-          />
+          {isCommand ? null : (
+            <Choice
+              label={`${t("clientCode.scripts.module")} *`}
+              value={module}
+              options={[
+                { id: "", label: t("clientCode.scripts.choose") },
+                ...modules.map((id) => ({ id: id as string, label: display.getModulePlural(id) })),
+              ]}
+              onChange={(next) => setDraft({ ...draft, module: next, field: ofField ? "" : null })}
+            />
+          )}
           {events.includes("field") && (
             <Choice<"page" | "field">
               label={`${t("clientCode.scripts.eventType")} *`}
@@ -167,7 +175,7 @@ export function ScriptDetails({
               ]}
               onChange={(field) => setDraft({ ...draft, field })}
             />
-          ) : (
+          ) : isCommand ? null : (
             <Choice<ScriptEvent>
               label={`${t("clientCode.scripts.event")} *`}
               value={draft.event}
@@ -184,7 +192,7 @@ export function ScriptDetails({
           <Button
             type="submit"
             isPending={busy}
-            isDisabled={!draft.name.trim() || !module || (ofField && !draft.field)}
+            isDisabled={!draft.name.trim() || (!module && !isCommand) || (ofField && !draft.field)}
           >
             {t(existing ? "clientCode.scripts.apply" : "clientCode.scripts.next")}
           </Button>

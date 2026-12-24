@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ForecastForm } from "./forecast-form";
 import { ForecastScreen } from "./forecast-screen";
 import { ForecastsScreen } from "./forecasts-screen";
+import { HierarchyTable } from "./hierarchy-table";
 import type { ForecastActions, ForecastLine } from "./port";
 
 const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -416,4 +417,19 @@ it("offers territories only where there are some, and proposes a target in each"
   await userEvent.type(screen.getByRole("textbox", { name: "My target in South" }), "5");
   await userEvent.click(screen.getAllByRole("button", { name: "Submit" })[1] as HTMLElement);
   await waitFor(() => expect(calls.propose).toHaveBeenCalledWith("f1", 5, "user:ada@South"));
+});
+
+it("names teams instead of roles where managers decide", () => {
+  const team = node("team:ada", "Ada", "team", { children: tree.children });
+  const view = render(list({ hierarchy: team }));
+  expect(screen.getByRole("combobox", { name: "Team or user" })).toBeTruthy();
+  view.rerender(list());
+  expect(screen.getByRole("combobox", { name: "Role or user" })).toBeTruthy();
+  view.rerender(
+    <HierarchyTable
+      {...{ root: team, hierarchy: "roles", measure: "revenue", currency: "EUR" }}
+      {...{ categories: {}, editing: false }}
+    />,
+  );
+  expect(screen.getByRole("columnheader", { name: "Team or user" })).toBeTruthy();
 });

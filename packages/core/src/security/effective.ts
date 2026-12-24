@@ -1,7 +1,9 @@
 import { schema } from "@crm/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { descendantRoleIds, resolveGroupUsers } from "../access/groups";
-import type { AccessGroupMemberRow, AccessRoleRow } from "../access/types";
+import { resolveGroupUsers } from "../access/groups";
+import { type HierarchyPeople, peopleTree } from "../access/hierarchy";
+import { loadPeople } from "../access/store";
+import type { AccessGroupMemberRow } from "../access/types";
 import { rowsOf } from "../approvals/shared";
 import { getDb } from "../database";
 import { systemOrgContext, withOrg } from "../tenancy";
@@ -47,36 +49,21 @@ export async function readPolicies(tx: Transaction, orgId: string): Promise<Stor
   }));
 }
 
-type People = {
-  roles: AccessRoleRow[];
-  groupMembers: AccessGroupMemberRow[];
-  usersByRole: Map<string, string[]>;
-};
+type People = HierarchyPeople & { groupMembers: AccessGroupMemberRow[] };
 
 async function readPeople(tx: Transaction, orgId: string): Promise<People> {
-  const roles = await tx
-    .select()
-    .from(schema.accessRoles)
-    .where(eq(schema.accessRoles.organizationId, orgId));
+  const people = await loadPeople(tx, orgId);
   const groupMembers = await tx
     .select()
     .from(schema.accessGroupMembers)
     .where(eq(schema.accessGroupMembers.organizationId, orgId));
-  const members = await tx
-    .select({ userId: schema.memberAccess.userId, roleId: schema.memberAccess.roleId })
-    .from(schema.memberAccess)
-    .where(eq(schema.memberAccess.organizationId, orgId));
-  const usersByRole = new Map<string, string[]>();
-  for (const { userId, roleId } of members)
-    usersByRole.set(roleId, [...(usersByRole.get(roleId) ?? []), userId]);
   return {
-    roles,
+    ...people,
     groupMembers: groupMembers.map(({ groupId, memberKind, memberId }) => ({
       groupId,
       kind: memberKind as AccessGroupMemberRow["kind"],
       memberId,
     })),
-    usersByRole,
   };
 }
 
@@ -89,15 +76,12 @@ function names(assignee: Assignee, person: Subject, people: People): boolean {
     case "role_and_subordinates":
       return (
         assignee.id === person.roleId ||
-        descendantRoleIds(people.roles, assignee.id).has(person.roleId)
+        peopleTree(people).roleAndBelow(assignee.id).has(person.userId)
       );
     case "group":
-      return resolveGroupUsers(
-        assignee.id,
-        people.groupMembers,
-        people.roles,
-        people.usersByRole,
-      ).has(person.userId);
+      return resolveGroupUsers(assignee.id, people.groupMembers, peopleTree(people)).has(
+        person.userId,
+      );
   }
 }
 
@@ -149,9 +133,7 @@ export async function comparableRules(
   const policies = userIds.length ? await readPolicies(tx, orgId) : [];
   if (!policies.length) return new Map();
   const people = await readPeople(tx, orgId);
-  const roleOf = new Map(
-    [...people.usersByRole].flatMap(([roleId, ids]) => ids.map((id) => [id, roleId] as const)),
-  );
+  const roleOf = new Map(people.members.map(({ userId, roleId }) => [userId, roleId]));
   return new Map(
     userIds.flatMap((userId) => {
       const roleId = roleOf.get(userId);
@@ -247,8 +229,10 @@ export async function invitedPasswordRules(email: string): Promise<PasswordRules
       const people = await readPeople(tx, orgId);
       const role = roleId ?? people.roles.find((row) => row.parentRoleId === null)?.id ?? "";
       const person = { userId: "invited", roleId: role };
-      people.usersByRole.set(role, [...(people.usersByRole.get(role) ?? []), person.userId]);
-      const { password } = decide(await readPolicies(tx, orgId), person, people);
+      const { password } = decide(await readPolicies(tx, orgId), person, {
+        ...people,
+        members: [...people.members, person],
+      });
       if (password) rules.push(password);
     });
   return mergePasswordRules(rules);

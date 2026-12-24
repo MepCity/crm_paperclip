@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { setupCategories } from "@/modules/setup/setup-data";
 import {
   accessSettingsNav,
   isNavLinkActive,
   isNavLinkAllowed,
+  isSettingsPageAllowed,
   type NavConfig,
   navWithoutLink,
   settingsNav,
@@ -115,4 +117,28 @@ it("account-based marketing is for who may see its segments or set it up", () =>
     true,
     true,
   ]);
+});
+
+it("offers somebody without rights only the settings whose pages open for everybody", () => {
+  const offered = (kind: string) =>
+    setupCategories
+      .flatMap(({ items }) => items)
+      .filter(({ disabled, href }) => !disabled && href)
+      .filter(({ id }) =>
+        isSettingsPageAllowed(id, {
+          profile: { kind },
+          modules: {},
+          features: {},
+          admin: {},
+        } as never),
+      )
+      .map(({ id }) => id);
+  expect(offered("standard").sort()).toEqual([
+    "export",
+    "import",
+    "personal-settings",
+    "recycle-bin",
+    "users",
+  ]);
+  expect(offered("administrator")).toContain("client-script");
 });

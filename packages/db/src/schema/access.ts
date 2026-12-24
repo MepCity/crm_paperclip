@@ -161,6 +161,8 @@ export const memberAccess = pgTable(
     userId: uuid("user_id").notNull(),
     profileId: uuid("profile_id").notNull(),
     roleId: uuid("role_id").notNull(),
+    /** The manager (ADR 0056); emptied by the database when that person leaves. */
+    reportsTo: uuid("reports_to"),
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.userId] }),

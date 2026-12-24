@@ -12,6 +12,7 @@ export function ScheduleDialog({
   title,
   confirmLabel,
   at,
+  extra,
   onSchedule,
   onClose,
 }: {
@@ -19,6 +20,8 @@ export function ScheduleDialog({
   confirmLabel: string;
   /** The time it has now; the next full hour otherwise. */
   at?: string;
+  /** One more way out, such as taking the time back. A rejection is shown as well. */
+  extra?: { label: string; onPress: () => Promise<void> };
   /** A rejection keeps the dialog open and is shown in it. */
   onSchedule: (at: string) => void | Promise<void>;
   onClose: () => void;
@@ -31,14 +34,14 @@ export function ScheduleDialog({
 
   async function confirm() {
     const chosen = when.chosen();
-    if (!chosen) {
-      setError(t("modules.emails.scheduleFuture"));
-      return;
-    }
+    if (chosen) await run(() => onSchedule(chosen));
+    else setError(t("modules.emails.scheduleFuture"));
+  }
+  async function run(work: () => void | Promise<void>) {
     setError("");
     setPending(true);
     try {
-      await onSchedule(chosen);
+      await work();
     } catch (failure) {
       setError(isAppError(failure) ? failure.message : t("modules.emails.actionFailed"));
       setPending(false);
@@ -63,6 +66,16 @@ export function ScheduleDialog({
           </p>
         ) : null}
         <div className="flex justify-end gap-2">
+          {extra ? (
+            <Button
+              variant="ghost"
+              className="mr-auto"
+              isDisabled={pending}
+              onPress={() => void run(extra.onPress)}
+            >
+              {extra.label}
+            </Button>
+          ) : null}
           <Button variant="secondary" isDisabled={pending} onPress={onClose}>
             {t("common.actions.cancel")}
           </Button>

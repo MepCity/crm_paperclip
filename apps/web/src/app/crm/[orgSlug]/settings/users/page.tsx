@@ -2,6 +2,7 @@ import { countWaitingMail, listMembers } from "@crm/core";
 import {
   getAccessSnapshot,
   getGrantableAccess,
+  getHierarchyPreference,
   listGroups,
   listMemberAccess,
   listProfiles,
@@ -43,6 +44,7 @@ export default async function UsersSettingsPage({
         listMemberAccess(org),
         listGroups(org),
         getGrantableAccess(org),
+        getHierarchyPreference(org),
       ]).catch(() => null)
     : null;
   const orgFormat = await loadUserFormat(org);
@@ -85,10 +87,16 @@ export default async function UsersSettingsPage({
                 orgSlug,
                 ...choices,
                 grantable,
+                reporting: accessData[5].kind === "reporting",
                 byUser: Object.fromEntries(
                   accessData[2].map((m) => [
                     m.userId,
-                    { profileId: m.profileId, roleId: m.roleId, isOwner: m.isOwner },
+                    {
+                      profileId: m.profileId,
+                      roleId: m.roleId,
+                      isOwner: m.isOwner,
+                      reportsTo: m.reportsTo,
+                    },
                   ]),
                 ),
               }

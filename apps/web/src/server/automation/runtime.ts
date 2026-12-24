@@ -46,6 +46,7 @@ import { massMails } from "@/server/mass-mail/service";
 import { massMailHandler } from "@/server/mass-mail/worker";
 import { motivator } from "@/server/motivator";
 import { isReportOpen, reportSchedules } from "@/server/reports/schedules";
+import { stickyNotes } from "@/server/sticky-notes";
 import { jobCatalog, jobQueue } from "./queue";
 import { activityAutomation, automationRecords } from "./records";
 import { runEach } from "./recovery";
@@ -119,6 +120,7 @@ const handlers = (): JobHandler[] => [
   massMailHandler(),
   macroRunHandler(),
   incentives().handler(),
+  stickyNotes.handler(),
   createMailSendHandler({
     ...mailState,
     ...mailProvider,

@@ -1634,6 +1634,7 @@ reference CRM (MEP-1353).
 | # | Surface | Closing QA result | Verification |
 | --- | --- | --- | --- |
 | M11-CD-01 | Tab strip: Company Details, Fiscal Year, Domain Mapping, Business hours, Holidays, Currencies, Hierarchy Preference. No static "Company Details." title | Done. The static title was removed in MEP-1352 | CD-48–54; MEP-1352 item 9 |
+| P2-HP-01 | Hierarchy Preference: role or reporting hierarchy, people without a manager, "Reports To" per user | Done, see [ADR 0056](adr/0056-reporting-hierarchy.md) | `hierarchy-screen.test.tsx`, `reporting-hierarchy-access.int.test.ts`, `e2e/settings-hierarchy.spec.ts` |
 | M11-CD-02 | Identity card: organization name, edit pencil, org id, email, phone, mobile, fax, website and address icons | Done | CD-55 |
 | M11-CD-03 | Access URL heading, edit pencil, URL value and copy control | Done | CD-56–57 |
 | M11-CD-04 | Locale Information with the Time Zone row and edit pencil | Done | CD-58 |

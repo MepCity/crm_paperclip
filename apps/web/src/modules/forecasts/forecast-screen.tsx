@@ -545,7 +545,7 @@ function csv(root: ForecastNode, forecast: Forecast, labels: ForecastLabels): st
   const open = openCategories(forecast.categories);
   return serializeCsv(
     [
-      t(forecast.hierarchy === "territories" ? "forecasts.territoryRow" : "forecasts.row"),
+      labels.rows(forecast.hierarchy, root),
       t("forecasts.target"),
       t("forecasts.achieved"),
       t("forecasts.gap"),
