@@ -186,6 +186,37 @@
       "failed": "The deal could not be registered",
       "submit": "Send for review",
       "submitting": "Sending..."
+    },
+    "commissions": {
+      "title": "Commissions",
+      "subtitle": "What your company has earned with us, and what was paid.",
+      "open": "View commissions →",
+      "empty": "Your company has not earned a commission yet.",
+      "period": "{from} – {to}",
+      "paidOn": "{amount}, paid on {day}",
+      "toBePaid": "{amount}, to be paid",
+      "newer": "Newer",
+      "older": "Older",
+      "page": "Page {page} of {pages}",
+      "sums": {
+        "pending": "Awaiting approval",
+        "approved": "Approved",
+        "open": "To be paid",
+        "paid": "Paid"
+      },
+      "columns": {
+        "day": "Date",
+        "sale": "Sale",
+        "amount": "Commission",
+        "state": "State",
+        "payouts": "Payouts"
+      },
+      "states": {
+        "pending": "Awaiting approval",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "offset": "Closed"
+      }
     }
   },
   "portalSettings": {
