@@ -3124,7 +3124,8 @@ export function createFixtureRecordService(
     },
     writable: (record) => {
       try {
-        assertWritable(DEAL_TEAM_MODULE, record);
+        // Any other team than the stored one: a lock looks at what a write would change.
+        assertWritable(DEAL_TEAM_MODULE, record, "update", { [DEAL_TEAM_KEY]: [{}] });
         return true;
       } catch (error) {
         if (!isAppError(error)) throw error;

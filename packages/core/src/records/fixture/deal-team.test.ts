@@ -489,7 +489,7 @@ describe("who changes a team", () => {
     ["a member who only reads", BOB, undefined, "permission_denied"],
     ["somebody who does not see the deal", EVE, undefined, "recordNotFound"],
     ["the owner without the permission", OWNER, "tool", "permission_denied"],
-    ["the owner of a locked deal", OWNER, "lock", "RecordLockedError"],
+    ["the owner of a locked deal", OWNER, "lock", "recordLockedFields"],
   ])("%s", async (_who, userId, obstacle, expected) => {
     const { engineer } = await setUp();
     const id = await deal();
