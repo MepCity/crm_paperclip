@@ -45,6 +45,19 @@ const leadsTo = (field: string, module: string, id: string): Criteria => ({
   value: { module, id },
 });
 
+/**
+ * The view that shows the related records. The usual one of leads leaves out converted leads, and
+ * only those name the records that they became.
+ */
+async function relatedView(tools: ToolContext, module: string, field: string | null) {
+  if (module === "Leads" && field?.startsWith("Converted_")) {
+    const views = await tools.records.listViews(module);
+    const converted = views.find(({ id }) => id === "converted-leads");
+    if (converted) return converted;
+  }
+  return viewOf(tools, module);
+}
+
 const AT_ONCE = 4;
 
 const recordInput = {
@@ -67,7 +80,7 @@ export const getRelatedRecordsCount = defineTool({
     const countOne = async ({ name, label, module, field }: Relation) => {
       const count = field
         ? await tools.records.count(module.apiName, {
-            viewId: (await viewOf(tools, module.apiName)).id,
+            viewId: (await relatedView(tools, module.apiName, field)).id,
             filters: leadsTo(field, apiName, input.id),
           })
         : (
@@ -119,7 +132,7 @@ export const getRelatedRecords = defineTool({
       });
     const { module, field } = relation;
     if (input.fields) checkFields(module, input.fields);
-    const view = await viewOf(tools, module.apiName);
+    const view = await relatedView(tools, module.apiName, field);
     const fields = input.fields ?? view.columns;
     const paging = { page: input.page, perPage: input.per_page };
     const found =

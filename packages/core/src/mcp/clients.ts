@@ -28,6 +28,12 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /** Schemes a browser handles itself; none of them belongs to an installed application. */
 const BROWSER_SCHEMES =
   /^(https?|javascript|data|file|blob|about|vbscript|view-source|filesystem|ftp|wss?|mailto|tel):$/;
+/**
+ * Schemes that open a part of the operating system or of a browser, share or terminal of another
+ * computer. An address of a stranger must not reach them through our page.
+ */
+const SYSTEM_SCHEMES =
+  /^(ms-[a-z0-9.+-]*|microsoft-edge|search|search-ms|shell|res|jar|mk|hcp|intent|android-app|content|chrome[a-z-]*|edge|brave|opera|moz-extension|safari[a-z-]*|resource|x-apple[a-z0-9.+-]*|x-man-page|help|applescript|itms[a-z-]*|apple[a-z-]*|smb|cifs|afp|nfs|dav|davs|webdavs?|ldaps?|ssh|sftp|ftps|telnet|rlogin|rdp|vnc|sms|facetime[a-z-]*|callto|sip|sips):$/;
 
 export const isLoopback = (url: URL) => url.protocol === "http:" && LOOPBACK.has(url.hostname);
 
@@ -49,7 +55,9 @@ export function isRedirectUri(value: string): boolean {
   }
   if (url.hash || url.username || url.password || value.includes("#")) return false;
   if (url.protocol === "https:") return url.hostname !== "";
-  return isLoopback(url) || (!BROWSER_SCHEMES.test(url.protocol) && value.includes("://"));
+  if (BROWSER_SCHEMES.test(url.protocol) || SYSTEM_SCHEMES.test(url.protocol))
+    return isLoopback(url);
+  return value.includes("://");
 }
 
 /** The exact address. On this computer the port may differ: a client takes the one that is free. */
