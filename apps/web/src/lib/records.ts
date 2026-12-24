@@ -139,8 +139,11 @@ export function getRecordService(
 export const getPageRecords = (ctx: OrgContext): ReturnType<typeof getRecordService> =>
   coveredRecords(getRecordService(ctx), () => channelAccess(ctx));
 
-/** Ends what the teams of deals gave to somebody who was removed from the organization. */
-export async function leaveDealTeams(ctx: OrgContext, userId: string): Promise<void> {
+/**
+ * Ends what teams of deals, territories and projects gave to somebody who was removed from the
+ * organization, so that an invitation does not bring it back.
+ */
+export async function leaveRecords(ctx: OrgContext, userId: string): Promise<void> {
   await createFixtureRecordService(ctx, {
     system: true,
     schema: getCustomizationCoordinator(),

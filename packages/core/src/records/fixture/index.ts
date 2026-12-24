@@ -2930,6 +2930,7 @@ export function createFixtureRecordService(
     const previousTeams = state.dealTeamSettings;
     const previousPreferred = state.preferredTeams;
     const previousLeft = state.dealTeamsLeft;
+    const previousTerritories = state.territories;
     movedTasks = [];
     state.deletions = state.fork(previousDeletions);
     const staged = new Map(previous);
@@ -3152,6 +3153,7 @@ export function createFixtureRecordService(
       state.dealTeamSettings = previousTeams;
       state.preferredTeams = previousPreferred;
       state.dealTeamsLeft = previousLeft;
+      state.territories = previousTerritories;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -3415,6 +3417,7 @@ export function createFixtureRecordService(
       ),
     commit: (mechanism, write) => atomic({ module: DEAL_TEAM_MODULE, mechanism }, write),
     records: () => moduleStore(DEAL_TEAM_MODULE).records,
+    projects: () => moduleStore(PROJECTS),
   });
   const writeBatch = (
     module: string,

@@ -45,7 +45,8 @@ team membership. The profile still limits all of it.
   and write by role, sharing or territory as well may do it. Automation acts for nobody and may too.
 - Somebody removed from the organization keeps their shares and loses the access for good: invited
   again they are shown with "No Access" until a colleague chooses one (guess). `deal_team_left` holds
-  the moment, so deals in the recycle bin are covered as well.
+  the moment, so deals in the recycle bin are covered as well. The same commit takes the person out of
+  every territory (ADR 0040) and every project, deleted ones included (ADR 0044).
 
 - Membership is part of the deal and is read with it, so no snapshot of rights holds it: adding or
   removing somebody counts from that commit on, in lists, search, reports, queries, API and exports.
