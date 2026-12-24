@@ -42,11 +42,12 @@ Guard legend: **S** = session + `X-CRM-ORG` + membership (what `apiRoute` gives 
 | `apps/web/src/app/crm/v2.2/widget_files/[key]/[...path]/route.ts` GET | a file of a widget (ADR 0034) | no cookie: a signed key names a session, an organization, a widget and a version for one hour; session, membership, the widget and the switch of the organization are checked on every request | `Widgets.file` |
 | `apps/web/src/app/widget-sdk/v1.js/route.ts` GET | the script widgets load | none; the same text for everybody | — |
 
-### 2.2 Records (modules: leads, contacts, accounts, deals, tasks, meetings, calls, campaigns, cases, solutions, products, quotes, invoices, notes…) — 26 handlers / 36 method bindings
+### 2.2 Records (modules: leads, contacts, accounts, deals, tasks, meetings, calls, campaigns, cases, solutions, products, quotes, invoices, notes…) — 27 handlers / 38 method bindings
 All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]` param is a path segment, so one handler serves every module.
 | Entry point (under `apps/web/src/app/crm/`) | Op | Guard | Service call |
 |---|---|---|---|
-| `v2.2/[module]/route.ts` POST | create | S | `records.create` |
+| `v2.2/[module]/route.ts` POST / PUT | create / update, up to 100 records with one result each | S | `records.create/update` |
+| `v2.2/[module]/upsert/route.ts` POST | create or update up to 100 records | S, create and edit | `records.list` (match among what the person sees), `records.create/update` |
 | `v2.2/[module]/[recordId]/route.ts` GET / PUT / DELETE | detail / update / delete | S | `records.get/update/delete` |
 | `v2.2/[module]/bulk/route.ts` POST | list (query, view, filters, sort) | S | `records.list` |
 | `v2.2/[module]/actions/count` POST | count | S | `records.count` |

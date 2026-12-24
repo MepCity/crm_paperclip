@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { derivePurposeKey, getAppSecret } from "../webforms/tokens";
-import { escapeHtml, UNSUBSCRIBE } from "./merge";
+import { escapeHtml, severalRecipients, UNSUBSCRIBE, withoutUnsubscribe } from "./merge";
 
 /** Whom an unsubscribe link belongs to. */
 export interface UnsubscribeTarget {
@@ -87,11 +87,31 @@ export interface SentContent {
   html?: string;
 }
 
+const wordsOf = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+function withoutLinks<Content extends SentContent>(content: Content): Content {
+  const { html, text } = content;
+  const left = { ...content };
+  if (html !== undefined) left.html = withoutUnsubscribe(html);
+  if (text !== undefined) {
+    let words = withoutUnsubscribe(text);
+    // The text version still has the words of the link, mostly at its end.
+    const label = wordsOf(LINK.exec(html ?? "")?.[2] ?? "");
+    const at = label ? words.lastIndexOf(label) : -1;
+    if (at >= 0) words = words.slice(0, at) + words.slice(at + label.length);
+    left.text = words.trimEnd();
+  }
+  return left;
+}
+
 /**
  * Puts the address of the recipient into the unsubscribe links of a message that is about to be
- * sent. With several recipients the link belongs to the first one in To. `url` is for the header
- * that lets a mail program offer the same; it is only given for a message to one person, because
- * everybody else would unsubscribe somebody else with one click.
+ * sent. `url` is for the header that lets a mail program offer the same. A message to several
+ * people loses its links here and gets no header: whoever used them would opt somebody else out.
  */
 export function withUnsubscribeLinks<Content extends SentContent>(
   orgId: string,
@@ -102,6 +122,7 @@ export function withUnsubscribeLinks<Content extends SentContent>(
   const { html, text } = content;
   const used = [...`${html ?? ""}\n${text ?? ""}`.matchAll(FIELD)].map(([, field]) => field ?? "");
   if (!first || !used.length) return { content };
+  if (severalRecipients(recipients)) return { content: withoutLinks(content) };
   const urls = new Map<string, string>();
   const urlOf = (field: string) => {
     const linkId = linkIdOf(field);
@@ -119,15 +140,7 @@ export function withUnsubscribeLinks<Content extends SentContent>(
     // The text version of a message has no links, so the address stands at its end.
     const [, field = "", label = ""] = LINK.exec(html ?? "") ?? [];
     filled.text =
-      field && written === text
-        ? `${text}\n\n${label
-            .replace(/<[^>]*>/g, "")
-            .replace(/\s+/g, " ")
-            .trim()}\n${urlOf(field)}`
-        : written;
+      field && written === text ? `${text}\n\n${wordsOf(label)}\n${urlOf(field)}` : written;
   }
-  return {
-    content: filled,
-    ...(recipients.length === 1 ? { url: urlOf(used[0] ?? "") } : {}),
-  };
+  return { content: filled, url: urlOf(used[0] ?? "") };
 }

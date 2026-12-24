@@ -42,6 +42,8 @@ the store writes them whenever a task or time record changes, and nobody can typ
 
 - Members of a project can read it, whatever sharing says. Its tasks are open to whoever the
   project is open to, for editing at most; deleting one needs the right to the task itself.
+- Somebody removed from the organization is no member of any project any more, also of those in the
+  recycle bin: an invitation gives nothing back. The history of the project shows it.
 - Milestones, and time entered for somebody else, need the right to edit the project. Everybody
   else records their own time.
 - An existing organization gets the module by migration 0265. Every profile starts with the rights
