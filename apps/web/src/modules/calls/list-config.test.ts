@@ -8,7 +8,6 @@ test("defines Calls identity labels and routes using the Subject link column", (
   expect(callsListPageConfig.createLabel).toBe("Create Call");
   expect(callsListPageConfig.filterTitle).toBe("Filter Calls by");
   expect(callsListPageConfig.pinnedViews).toEqual(["All Calls"]);
-  expect(callsListPageConfig.viewMenuSearch).toBe(true);
   expect(callsListPageConfig.badgeColumn).toBe(false);
   expect(callsListPageConfig.phoneCall).toBeUndefined();
   expect(callsListPageConfig.paths.create("sample-org", "Calls")).toContain("/tab/Calls/create");
@@ -25,34 +24,4 @@ test("defines Calls identity labels and routes using the Subject link column", (
 
 test("draws four view type tiles without Timeline or Sheet", () => {
   expect(CALLS_PRESENTATIONS).toEqual(["table", "board", "chart", "split"]);
-});
-
-test("keeps the Calls Actions inventory in reference order and assigns later modules", () => {
-  expect(callsListPageConfig.inventory?.actions.map((item) => item.label)).toEqual([
-    "Mass Transfer",
-    "Mass Delete",
-    "Mass Update",
-    "Manage Tags",
-    "Export Calls",
-    "Print View",
-  ]);
-  expect(
-    callsListPageConfig.inventory?.actions.find((item) => item.id === "tags")?.laterModule,
-  ).toBeUndefined();
-  expect(
-    callsListPageConfig.inventory?.actions.find((item) => item.id === "export")?.laterModule,
-  ).toBeUndefined();
-  expect(
-    callsListPageConfig.inventory?.actions.find((item) => item.id === "print")?.submenuIndicator,
-  ).toBe(true);
-  expect(
-    callsListPageConfig.inventory?.actions.find((item) => item.id === "mass-transfer")?.laterModule,
-  ).toBeUndefined();
-  expect(
-    callsListPageConfig.inventory?.actions.find((item) => item.id === "mass-delete")?.laterModule,
-  ).toBeUndefined();
-  expect(
-    callsListPageConfig.inventory?.actions.find((item) => item.id === "mass-update")?.laterModule,
-  ).toBeUndefined();
-  expect(callsListPageConfig.inventory?.createItems).toBeUndefined();
 });

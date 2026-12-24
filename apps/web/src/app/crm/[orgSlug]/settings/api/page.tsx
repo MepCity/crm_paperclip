@@ -31,11 +31,13 @@ export default async function ApiPage({
   );
   const tab = apiTabs.find((id) => id === one(asked.tab)) ?? "usage";
   const span = one(asked.span) === "week" ? "week" : "day";
-  const module = modules.find((name) => name === one(asked.module)) ?? modules[0] ?? "Leads";
+  const module = modules.find((name) => name === one(asked.module)) ?? "";
   const [usage, users, fields] = await Promise.all([
-    tab === "usage" ? readApiUsage(ctx, span === "week" ? USAGE_DAYS * 24 : 24) : null,
+    tab === "usage" || tab === "credits"
+      ? readApiUsage(ctx, tab === "usage" && span === "week" ? USAGE_DAYS * 24 : 24)
+      : null,
     tab === "usage" ? loadUsers(ctx) : [],
-    tab === "names"
+    tab === "names" && module
       ? getRecordService(ctx)
           .getModule(module)
           .then((found) => found.fields)

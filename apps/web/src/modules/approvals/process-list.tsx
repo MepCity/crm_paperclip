@@ -1,5 +1,6 @@
 "use client";
 
+import { searchKey } from "@crm/core/text";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -10,6 +11,8 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { controlClass } from "@/modules/automation-rules/controls";
+import { RowMenu } from "@/modules/automation-rules/list-parts";
 import { deleteProcess, fetchProcesses, reorderProcesses, saveProcess } from "./api";
 import { errorText } from "./error-text";
 import { FilterCaret, FilterMenu, type FilterMenuOption } from "./filter-menu";
@@ -21,6 +24,12 @@ type FilterName = "module" | "trigger" | "status";
 const NO_FILTERS: Record<FilterName, string> = { module: "", trigger: "", status: "" };
 const TRIGGERS = ["create", "edit", "create_or_edit"] as const;
 
+const ALL_TEXT = {
+  module: "approvals.allModules",
+  trigger: "approvals.columns.trigger",
+  status: "approvals.allStatus",
+} as const satisfies Record<FilterName, MessageKey>;
+
 const primaryLink =
   "inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-semibold text-primary-text hover:bg-primary-hover transition-colors";
 
@@ -31,6 +40,7 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
   const [processes, setProcesses] = useState<ApprovalProcess[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const [filters, setFilters] = useState(NO_FILTERS);
   const [openFilter, setOpenFilter] = useState<FilterName | null>(null);
   const [order, setOrder] = useState<ApprovalProcess[] | null>(null);
@@ -99,8 +109,10 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
       return next;
     });
 
+  const wanted = searchKey(query.trim());
   const visible = processes.filter(
     (process) =>
+      (!wanted || searchKey(process.name).includes(wanted)) &&
       (!filters.module || process.module === filters.module) &&
       (!filters.trigger || process.trigger === filters.trigger) &&
       (!filters.status || (filters.status === "active") === process.active),
@@ -130,7 +142,7 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
       >
         {(filters[name] &&
           filterOptions[name].find((option) => option.id === filters[name])?.label) ||
-          t(`approvals.columns.${name}`)}
+          t(ALL_TEXT[name])}
         <FilterCaret open={openFilter === name} />
       </button>
       {openFilter === name && (
@@ -155,14 +167,23 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
           <p className="mt-1 text-sm text-text-muted">{word("subtitle")}</p>
         </div>
         <div className="mt-4 flex items-center gap-3 sm:mt-0">
-          <Button
-            variant="secondary"
-            onPress={() => setOrder([...processes])}
-            isDisabled={processes.length <= 1}
-          >
-            {t("approvals.setup.reorder")}
-          </Button>
-          {!nothing && (
+          {kind === "approval" && (
+            <input
+              type="search"
+              aria-label={t("approvals.setup.search")}
+              placeholder={t("approvals.setup.search")}
+              className={controlClass}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          )}
+          {/* The first process that fits is used, so an order matters once there are two. */}
+          {processes.length > 1 && (
+            <Button variant="secondary" onPress={() => setOrder([...processes])}>
+              {t("approvals.setup.reorder")}
+            </Button>
+          )}
+          {(!nothing || kind === "approval") && (
             <Link href={`${base}/new`} className={primaryLink}>
               {word("add")}
             </Link>
@@ -170,7 +191,7 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
         </div>
       </div>
 
-      {kind === "review" && <ReviewTabs orgSlug={orgSlug} current="list" />}
+      {kind === "review" && !nothing && !loading && <ReviewTabs orgSlug={orgSlug} current="list" />}
       {error && <ErrorBox>{error}</ErrorBox>}
 
       {nothing && !error && kind === "review" ? (
@@ -194,12 +215,20 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
               <tr>
                 <th className="px-4 py-3">{t("approvals.columns.process")}</th>
                 {filterHead("module")}
-                {filterHead("trigger")}
-                {kind === "approval" && (
-                  <th className="px-4 py-3">{t("approvals.columns.schedule")}</th>
+                {kind === "review" ? (
+                  filterHead("trigger")
+                ) : (
+                  <>
+                    <th className="px-4 py-3 text-text">{t("approvals.columns.trigger")}</th>
+                    <th className="px-4 py-3 text-text">{t("approvals.columns.rules")}</th>
+                  </>
                 )}
                 {filterHead("status")}
-                {!nothing && <th className="px-4 py-3 text-right">{t("approvals.actions")}</th>}
+                {!nothing && (
+                  <th className="px-4 py-3">
+                    <span className="sr-only">{t("approvals.actions")}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -212,16 +241,7 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
                         {t("approvals.loading")}
                       </span>
                     ) : (
-                      <>
-                        <p className="mb-5 text-lg text-text">
-                          {word(nothing ? "empty" : "emptyFilter")}
-                        </p>
-                        {nothing && (
-                          <Link href={`${base}/new`} className={primaryLink}>
-                            {word("add")}
-                          </Link>
-                        )}
-                      </>
+                      <p className="text-lg text-text">{word(nothing ? "empty" : "emptyFilter")}</p>
                     )}
                   </td>
                 </tr>
@@ -240,7 +260,8 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
                       {display.getModulePlural(process.module)}
                     </td>
                     <td className="px-4 py-3 text-text-muted">{triggerLabel(process.trigger)}</td>
-                    {kind === "approval" && <td className="px-4 py-3 text-text-muted">-</td>}
+                    {/* A process here is one rule: its conditions and the steps that follow. */}
+                    {kind === "approval" && <td className="px-4 py-3 text-text-muted">1</td>}
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <Switch
@@ -258,23 +279,16 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Link
-                          href={`${base}/${process.id}`}
-                          className="rounded p-1 text-text-muted hover:bg-surface-secondary hover:text-text"
-                          aria-label={`${t("approvals.edit")}: ${process.name}`}
-                        >
-                          <Icons.fieldEdit className="size-4" />
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(process)}
-                          className="cursor-pointer rounded p-1 text-text-muted hover:bg-rose-50 hover:text-danger"
-                          aria-label={`${t("approvals.delete")}: ${process.name}`}
-                        >
-                          <Icons.close className="size-4" />
-                        </button>
-                      </div>
+                      <RowMenu
+                        name={process.name}
+                        actions={[
+                          {
+                            id: "delete",
+                            label: t("approvals.delete"),
+                            onAction: () => setDeleteTarget(process),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

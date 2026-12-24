@@ -75,7 +75,7 @@ test.describe("CSV import and export", () => {
     await expect(page.getByRole("link", { name: "ImportOne" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("link", { name: "ImportTwo" })).toBeVisible();
 
-    await page.goto(`/crm/${org.slug}/settings/import-history`);
+    await page.goto(`/crm/${org.slug}/settings/import-history?tab=history`);
     const row = page.getByRole("row", { name: /import\.csv/ });
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "Undo Import" }).click();
@@ -206,7 +206,9 @@ test.describe("CSV import and export", () => {
     expect(new Set(selectedRows.slice(1).map((row) => row[0])).size).toBe(2);
     await notification.getByRole("link", { name: "View export history" }).click();
     await expect(page).toHaveURL(/\/settings\/export-history/);
-    await expect(page.getByRole("row", { name: /Selected records/ })).toBeVisible();
+    // One line for each export: the selection and the whole view.
+    await expect(page.getByRole("row", { name: /Leads.* 2 Completed/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Leads.*Completed/ })).toHaveCount(2);
   });
 });
 
@@ -290,7 +292,7 @@ for (const { label, csv } of [
     expect(rows[1]).toContain(title);
     expect(rows[1]?.[rows[0]?.indexOf("Related To Id") ?? -1]).toBe(accountId);
     expect(rows[1]?.[rows[0]?.indexOf("Contact Name Id") ?? -1]).toBe(contactId);
-    await page.goto(`/crm/${org.slug}/settings/import-history`);
+    await page.goto(`/crm/${org.slug}/settings/import-history?tab=history`);
     await expect(
       page
         .getByRole("row", { name: /import\.csv/ })

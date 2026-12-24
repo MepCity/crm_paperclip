@@ -19,6 +19,7 @@ import { createMemoryExportFiles } from "./export-file";
 import {
   createUploads,
   EXPORT_FILES_BYTES,
+  EXPORT_LIST_TTL,
   HISTORY_DAYS,
   HISTORY_TTL,
   type Upload,
@@ -154,11 +155,11 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     return copy(member);
   };
   /** Own jobs only, unless the actor holds `admin.dataManagement`; others' jobs read as missing. */
-  const queryOf = async (ctx: OrgContext): Promise<TransferQuery> => {
+  const queryOf = async (ctx: OrgContext, age = HISTORY_TTL): Promise<TransferQuery> => {
     const now = clock();
     return {
       now,
-      since: new Date(now.getTime() - HISTORY_TTL),
+      since: new Date(now.getTime() - age),
       ...((await deps.canManageAll?.(ctx)) === true ? {} : { userId: ctx.userId }),
     };
   };
@@ -346,10 +347,11 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     // Read first: an export that begins from now on has its entry before its file.
     const present = await files.list(ctx.orgId);
     const now = clock();
-    const since = new Date(now.getTime() - HISTORY_TTL);
-    await store.expire(ctx, since);
+    const since = new Date(now.getTime() - EXPORT_LIST_TTL);
+    const importsSince = new Date(now.getTime() - HISTORY_TTL);
+    await store.expire(ctx, importsSince, since);
     // An import that broke off goes on even if nobody looks at the history.
-    for (const { job, silent, partial } of await store.imports(ctx, { now, since }))
+    for (const { job, silent, partial } of await store.imports(ctx, { now, since: importsSince }))
       if (silent && partial) await settleImport(ctx, job.id, "interrupted", true);
     let entries = await store.exports(ctx, { now, since });
     if (await failSilentExports(ctx, entries)) entries = await store.exports(ctx, { now, since });
@@ -743,10 +745,20 @@ export function createTransferService(deps: TransferDependencies): TransferServi
     },
     async listExports(ctx) {
       await actor(ctx);
-      const query = await queryOf(ctx);
+      const query = await queryOf(ctx, EXPORT_LIST_TTL);
       let entries = await store.exports(ctx, query);
       if (await failSilentExports(ctx, entries)) entries = await store.exports(ctx, query);
-      return named(ctx, entries.map(({ job }) => job).filter(await seenBy(ctx)));
+      const seen = entries.map(({ job }) => job).filter(await seenBy(ctx));
+      const old = query.now.getTime() - HISTORY_TTL;
+      return named(
+        ctx,
+        // Between two runs of `clean` a file can be older than its time.
+        seen.map((job) =>
+          job.file === "stored" && Date.parse(job.createdAt) <= old
+            ? { ...job, file: "expired" }
+            : job,
+        ),
+      );
     },
     async downloadExport(ctx, id) {
       await actor(ctx);

@@ -75,7 +75,7 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await page.goto(`${root}/settings/workflow-rules`);
   await expect(page.getByRole("table")).toBeVisible();
   await shot("07-workflow-list");
-  await page.getByRole("button", { name: "Yeni Kural Oluştur", exact: true }).click();
+  await page.getByRole("button", { name: "Kural Oluştur", exact: true }).click();
   await shot("08-workflow-create");
   await page
     .getByRole("dialog")
@@ -109,13 +109,13 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await page.getByRole("button", { name: "Rapor Oluştur", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Yeni Rapor Oluştur" })).toBeVisible();
   await shot("12-report-create");
-  await page.getByRole("button", { name: /Birincil Modülü Seç/ }).click();
+  await page.getByRole("button", { name: /Birincil Modül Seç/ }).click();
   await expect(page.getByRole("option", { name: "Müşteri Adayları", exact: true })).toBeVisible();
   await shot("13-report-module-entry");
   await page.goto(`${root}/tab/Dashboards`);
   await expect(page.getByRole("combobox", { name: /genel bakış/i })).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "BU AY KAZANILAN MÜŞTERİ ADAYLARI", exact: true }),
+    page.getByRole("region", { name: "MÜŞTERİ ADAYLARI BU AY", exact: true }),
   ).toBeVisible();
   await shot("14-analytics");
   await page.getByRole("button", { name: "Pano Oluştur", exact: true }).click();

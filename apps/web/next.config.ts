@@ -30,11 +30,20 @@ const config: NextConfig = {
    * A page opened by the name localhost moves there instead of failing at the sign-in form.
    */
   async redirects() {
+    // The address the deals list has in the reference CRM.
+    const moved = [
+      {
+        source: "/crm/:org/tab/Potentials/:path*",
+        destination: "/crm/:org/tab/Deals/:path*",
+        permanent: false,
+      },
+    ];
     const appUrl = process.env.APP_URL;
-    if (process.env.NODE_ENV !== "development" || !appUrl) return [];
+    if (process.env.NODE_ENV !== "development" || !appUrl) return moved;
     const { hostname, origin } = new URL(appUrl);
-    if (hostname !== "127.0.0.1") return [];
+    if (hostname !== "127.0.0.1") return moved;
     return [
+      ...moved,
       {
         source: "/:path((?!api/|_next/|crm/v).*)",
         has: [{ type: "host", value: "localhost" }],

@@ -21,9 +21,9 @@
     "detail": "Record page"
   },
   "styles": {
-    "custom": "Custom list",
-    "tile": "Tiles",
-    "table": "Table"
+    "custom": "Custom List View",
+    "tile": "Tile View",
+    "table": "Table View"
   },
   "readyNames": {
     "custom": "Custom list (ready-made)",
@@ -482,8 +482,6 @@
   },
   "menu": {
     "title": "Designed lists",
-    "empty": "No list design is switched on for this module.",
-    "manage": "Manage designs",
     "gone": "This list design is no longer available."
   }
 }

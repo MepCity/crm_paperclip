@@ -57,18 +57,13 @@ test("renders multiple pinned tabs and allows switching between them", async () 
   expect(change).toHaveBeenCalledWith("locked");
 });
 
-test("searchable draws the search box only when enabled and filters case-insensitively", async () => {
+test("the search box filters the views case-insensitively", async () => {
   const user = userEvent.setup();
   const views = [
     { id: "a", name: "Open Tasks" },
     { id: "b", name: "Overdue Tasks" },
   ];
-  const { unmount } = render(<ViewTabStrip viewName="Open Tasks" views={views} />);
-  await user.click(screen.getByRole("button", { name: "Custom views" }));
-  expect(screen.queryByRole("textbox", { name: "Search views" })).toBeNull();
-  unmount();
-  cleanup();
-  render(<ViewTabStrip viewName="Open Tasks" views={views} searchable />);
+  render(<ViewTabStrip viewName="Open Tasks" views={views} />);
   await user.click(screen.getByRole("button", { name: "Custom views" }));
   const box = screen.getByRole("textbox", { name: "Search views" });
   await user.type(box, "OVER");
@@ -109,7 +104,9 @@ test("the tab of the open view has its five commands, muted where they are not a
       tabMenu={tabMenu}
     />
   );
-  const { rerender } = render(strip({ pinned: false, onEdit, onPin }));
+  const { rerender } = render(
+    strip((id) => (id ? { pinned: false, onEdit, onPin } : { pinned: false })),
+  );
   const open = () =>
     user.click(screen.getByRole("button", { name: "Options of My Contacts", hidden: true }));
   const items = () =>
@@ -126,7 +123,7 @@ test("the tab of the open view has its five commands, muted where they are not a
   ]);
   await user.click(screen.getByRole("menuitem", { name: "Edit" }));
   expect(onEdit).toHaveBeenCalledTimes(1);
-  rerender(strip({ pinned: true, onPin }));
+  rerender(strip(() => ({ pinned: true, onPin })));
   await open();
   await user.click(screen.getByRole("menuitem", { name: "Unpin" }));
   expect(onPin).toHaveBeenCalledTimes(1);
@@ -213,4 +210,36 @@ test("groups views and tells equal names apart by id", async () => {
     expect.stringContaining("New Custom View"),
     expect.stringContaining("Manage Custom View"),
   ]);
+});
+
+test("opened views keep a tab after the pinned ones, each with its own commands", async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  render(
+    <ViewTabStrip
+      viewName="All Contacts"
+      viewId="all"
+      pinnedViews={["all"]}
+      openViews={["new", "gone", "mine"]}
+      views={[
+        { id: "all", name: "All Contacts" },
+        { id: "mine", name: "My Contacts" },
+        { id: "new", name: "New This Week" },
+      ]}
+      tabMenu={(id) => ({ pinned: id === "all", hideEdit: true, onClose: () => onClose(id) })}
+    />,
+  );
+  const strip = document.querySelector("[data-view-tab-strip]");
+  expect(
+    [...(strip?.querySelectorAll(".group\\/tab") ?? [])].map((tab) => tab.textContent),
+  ).toEqual(["All Contacts", "New This Week", "My Contacts"]);
+  await user.click(screen.getByRole("button", { name: "Options of My Contacts", hidden: true }));
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+    "Pin",
+    "Clone",
+    "Close View",
+    "Delete View",
+  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Close View" }));
+  expect(onClose).toHaveBeenCalledWith("mine");
 });

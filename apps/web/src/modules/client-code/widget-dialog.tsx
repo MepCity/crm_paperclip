@@ -25,11 +25,14 @@ const MISSING = ["settings", "signals", "wizard", "blueprint"] as const;
 export function WidgetDialog({
   orgSlug,
   existing,
+  sdk,
   onClose,
   onSaved,
 }: {
   orgSlug: string;
   existing?: Widget;
+  /** Whole address of the script a widget loads. */
+  sdk: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -197,6 +200,10 @@ export function WidgetDialog({
           </div>
         )}
         {internal && <p className="text-sm text-text-muted">{t("clientCode.widgets.readable")}</p>}
+        <p className="text-sm text-text-muted">
+          {t("clientCode.widgets.sdkHint")}{" "}
+          <code className="break-all text-text">{`<script src="${sdk}"></script>`}</code>
+        </p>
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onPress={onClose}>
             {t("functions.cancel")}

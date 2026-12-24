@@ -12,7 +12,7 @@ test("an administrator writes, tests and schedules a function; a member sees non
   const org = await createOrganization(page);
   const settings = `/crm/${org.slug}/settings`;
   await page.goto(`${settings}/functions`);
-  await page.getByRole("button", { name: "New Function" }).click();
+  await page.getByRole("button", { name: "Create Function" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name", { exact: true }).fill("Nightly report");
   await expect(dialog.getByLabel("API Name")).toHaveValue("Nightly_report");
@@ -75,7 +75,8 @@ test("an administrator writes, tests and schedules a function; a member sees non
 
   // The function cannot go while the schedule needs it.
   await page.goto(`${settings}/functions`);
-  await page.getByRole("button", { name: "Delete Nightly report" }).click();
+  await page.getByRole("button", { name: "More actions for Nightly report" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(
     page.getByText(

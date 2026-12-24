@@ -864,10 +864,13 @@ test.describe("Leads list page", () => {
 
     await companyTrigger.click();
     const menu = page.getByRole("menu");
-    await expect(menu.getByRole("menuitem")).toHaveCount(2);
-    expect((await menu.getByRole("menuitem").allTextContents()).map((text) => text.trim())).toEqual(
-      ["Asc", "Desc"],
-    );
+    await expect(menu.getByRole("menuitem")).toHaveText([
+      "Asc",
+      "Desc",
+      "Pin Column",
+      "Filter by",
+      "Hide Column",
+    ]);
     await menu.getByRole("menuitem", { name: "Desc" }).click();
     await expect(menu).toHaveCount(0);
 

@@ -26,6 +26,8 @@ export interface ReportListItem {
   canClone: boolean;
   /** Create, change or remove the chart. */
   canChart: boolean;
+  /** A ready-made report the list leaves out unless somebody marked it. */
+  offList?: boolean;
   /** Has a schedule (the "Scheduled" folder). */
   scheduled?: boolean;
 }
@@ -118,6 +120,8 @@ export interface ReportResult extends Pick<ReportInput, "name" | "description" |
   id: string;
   relations: readonly ReportRelationInfo[];
   systemReport: boolean;
+  /** Not read from the records of `module`: nothing to filter, and a row is no record. */
+  fixed?: boolean;
   columns: readonly ReportColumn[];
   grouping: readonly ReportGrouping[];
   aggregates: readonly (Omit<ReportAggregate, "field"> & { field: FieldDefinition })[];

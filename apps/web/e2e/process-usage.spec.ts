@@ -119,7 +119,7 @@ test("an administrator reads what blueprints, reviews and functions did", async 
 
   await test.step("functions", async () => {
     await page.goto(`${settings}/functions`);
-    await page.getByRole("button", { name: "New Function" }).click();
+    await page.getByRole("button", { name: "Create Function" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name", { exact: true }).fill("Count");
     await dialog.getByRole("button", { name: "Save" }).click();

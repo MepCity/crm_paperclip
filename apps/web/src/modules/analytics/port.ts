@@ -184,8 +184,8 @@ export interface DashboardListItem {
   isDefault: boolean;
   canEdit: boolean;
 }
-/** The definition as the screen shows it; ready-made ones have no revision. */
-export type DashboardView = DashboardInput & { id: string; revision: number | null };
+/** The definition as the screen shows it; the ready-made one nobody changed has revision 0. */
+export type DashboardView = DashboardInput & { id: string; revision: number };
 /** What the filter of a dashboard offers to the person who looks. */
 export interface WideFilterOffer {
   /** Names the fields; for a filter over every module, one that has them all. */
@@ -242,9 +242,14 @@ export interface DashboardActions {
   export(
     id: string,
     period?: DashboardPeriod | null,
+    componentId?: string,
     filters?: ComponentFilters,
     wide?: Criteria | null,
   ): Promise<DefinitionResult<DashboardRun>>;
+  /** Puts a component on another dashboard and answers with the one it left. */
+  moveComponent(id: string, componentId: string, to: string): Promise<DefinitionResult<Dashboard>>;
+  /** Puts a component on the person's own home page. */
+  addToHome(id: string, componentId: string): Promise<DefinitionResult<null>>;
   /** What the filter of one component offers to the person who looks. */
   filterFields(
     id: string,

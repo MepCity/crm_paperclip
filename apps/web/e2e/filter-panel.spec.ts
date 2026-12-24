@@ -65,7 +65,7 @@ test("filter panel matches the scoped Visual layout measurements", async ({ page
     "rgb(49, 57, 73)",
   );
 
-  const search = panel.getByRole("textbox", { name: "Search filter choices" });
+  const search = panel.getByPlaceholder("Search", { exact: true });
   await expect(search).toHaveAttribute("placeholder", "Search");
   await expect(search).toHaveCSS("height", "34px");
   await expect(search).toHaveCSS("width", "167px");
@@ -146,7 +146,8 @@ test("filter panel matches the scoped Visual layout measurements", async ({ page
     expectWithinOnePx(rowTop - baseline, 12);
   }
 
-  const lastSystemRow = panel.getByRole("listitem").filter({ hasText: "Archived samples" });
+  // The rows are in the order of their names, so the last one is found by its place.
+  const lastSystemRow = panel.getByRole("list").nth(0).getByRole("listitem").last();
   const fieldsBaseline = await groupBaseline("Filter By Fields");
   expectWithinOnePx(
     fieldsBaseline -
@@ -156,7 +157,7 @@ test("filter panel matches the scoped Visual layout measurements", async ({ page
     31,
   );
 
-  const lastFieldsRow = panel.getByRole("listitem").filter({ hasText: "Sample code" });
+  const lastFieldsRow = panel.getByRole("list").nth(1).getByRole("listitem").last();
   const relatedBaseline = await groupBaseline("Filter By Related Modules");
   expectWithinOnePx(
     relatedBaseline -

@@ -315,12 +315,15 @@ export function createPostgresTransferStore(): TransferStore {
           WHERE organization_id = ${org.orgId} AND id = ${id} AND busy_until IS NOT NULL`),
       );
     },
-    async expire(org, since) {
+    async expire(org, since, exportsSince) {
       await db(org, async (tx) => {
-        for (const table of [sql`transfer_imports`, sql`transfer_exports`])
-          await tx.execute(sql`
-            DELETE FROM ${table}
-            WHERE organization_id = ${org.orgId} AND created_at <= ${since.toISOString()}`);
+        await tx.execute(sql`DELETE FROM transfer_imports
+          WHERE organization_id = ${org.orgId} AND created_at <= ${since.toISOString()}`);
+        await tx.execute(sql`DELETE FROM transfer_exports
+          WHERE organization_id = ${org.orgId} AND created_at <= ${exportsSince.toISOString()}`);
+        await tx.execute(sql`UPDATE transfer_exports SET file = 'expired'
+          WHERE organization_id = ${org.orgId} AND created_at <= ${since.toISOString()}
+            AND file = 'stored'`);
       });
     },
   };

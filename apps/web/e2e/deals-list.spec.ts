@@ -115,7 +115,7 @@ test("Deals filters, alphabet, paging and record route", async ({ page }) => {
   // Visible filter inventory (DL-15–DL-27, DL-65–DL-69). Board controls stay out of this screen.
   // Locked also exists as a field row, so system and field groups are scoped separately.
   await expect(list.getByRole("heading", { name: "Filter Deals by" })).toBeVisible();
-  await expect(list.getByRole("textbox", { name: "Search filter choices" })).toBeVisible();
+  await expect(list.getByRole("textbox", { name: "Search", exact: true })).toBeVisible();
   const systemFilters = list.getByRole("group", { name: "System Defined Filters" });
   for (const label of [
     "Activities",
@@ -274,7 +274,7 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
     "Deduplicate Deals",
     "Create Client Script",
     "Export Deals",
-    "Sheet view",
+    "Sheet View",
     "Print View",
   ]);
 
@@ -304,8 +304,8 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
 
   // Print View
   const print = page.getByRole("menuitem", { name: "Print View", exact: true });
-  // Opens the printer view of the table directly, without a submenu.
   await print.click();
+  await page.getByRole("menuitem", { name: "Print Default view", exact: true }).click();
   await expect(page).toHaveURL(/\/tab\/Deals\/print\?/);
   await expect(page.locator("[data-print-kind=list]")).toBeVisible();
   await page.goto(before);

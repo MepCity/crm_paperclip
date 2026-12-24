@@ -44,19 +44,7 @@ export const solutionsListPageConfig: ModuleListScreenConfig = {
   sortFieldLabels: SOLUTIONS_SORT_FIELD_LABELS,
   pinnedViews: ["All Solutions"],
   badgeColumn: false,
-  inventory: {
-    actions: [
-      { id: "mass-transfer", label: english.records.chrome.massTransfer },
-      { id: "mass-delete", label: english.records.actions.massDelete },
-      { id: "mass-update", label: english.records.actions.massUpdate },
-      { id: "tags", label: english.records.actions.manageTags },
-      { id: "drafts", label: english.records.chrome.drafts },
-      { id: "client-script", label: english.records.chrome.clientScript, laterModule: "M11" },
-      { id: "export", label: english.records.transfer.exportItem.Solutions },
-      { id: "sheet", label: english.records.chrome.sheetView },
-      { id: "print", label: english.records.chrome.printView, submenuIndicator: true },
-    ],
-  },
+  emptyState: english.commerce.solutions,
   paths: {
     defaultList: moduleListDefaultPath,
     customList: moduleListCustomPath,

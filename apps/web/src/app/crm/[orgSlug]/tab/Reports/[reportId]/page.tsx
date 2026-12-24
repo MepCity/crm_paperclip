@@ -1,5 +1,5 @@
 import { ForbiddenError } from "@crm/core/errors";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
@@ -8,7 +8,8 @@ import { reportItemActions } from "@/lib/definitions/bound-actions";
 import { listReportItems, reportAccess, runStoredReport } from "@/lib/definitions/reports";
 import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
-import { reportTitle } from "@/modules/reports/report-paths";
+import { currentReportId } from "@/modules/reports/ready-made";
+import { reportPath, reportTitle } from "@/modules/reports/report-paths";
 import { ReportResultScreen } from "@/modules/reports/report-result-screen";
 
 export const generateMetadata = titleMetadata("app.titles.report");
@@ -21,6 +22,8 @@ export default async function ReportPage({
   const { orgSlug, reportId } = await params;
   const ctx = await requireOrgContext(orgSlug);
   if (!(await canViewFeature(ctx, "reports"))) return <AccessDenied />;
+  const current = currentReportId(reportId);
+  if (current !== reportId) redirect(reportPath(orgSlug, current));
   let result: Awaited<ReturnType<typeof runStoredReport>>;
   try {
     result = await runStoredReport(ctx, reportId);

@@ -4,7 +4,6 @@ import { formatDateTime } from "@crm/core/format";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Select, SelectItem } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -18,6 +17,7 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
+import { controlClass } from "@/modules/automation-rules/controls";
 import {
   type ExportHistoryProps,
   type ExportJob,
@@ -33,87 +33,153 @@ const STATUS_KEYS = {
   failed: "records.transfer.statusFailed",
 } as const satisfies Record<ExportJob["status"], MessageKey>;
 
+const PERIODS = ["today", "week", "month"] as const;
+type Period = (typeof PERIODS)[number];
+const DAY = 24 * 60 * 60 * 1000;
+const startOf = (period: Period) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today.getTime() - { today: 0, week: 6, month: 29 }[period] * DAY;
+};
+
 export function ExportHistory({
   jobs,
   loading,
   downloadHref,
   onRetry,
   moduleLabel,
-  scopeLabel,
   canExport = () => true,
 }: ExportHistoryProps) {
   const t = useUiTranslations();
   const orgFormat = useFormat();
-  const [module, setModule] = useState<string>("all");
+  const [filtering, setFiltering] = useState(false);
+  const [user, setUser] = useState("");
+  const [module, setModule] = useState("");
+  const [period, setPeriod] = useState<Period | "">("");
   const modules = useWithMadeModules(TRANSFER_MODULES);
   if (loading) return <Skeleton variant="block" />;
 
-  const items = [
-    { id: "all", name: t("records.transfer.exportAll") },
-    ...modules.map((m) => ({ id: m as string, name: moduleLabel(m) })),
-  ];
-  const shown = module === "all" ? jobs : jobs.filter((j) => j.module === module);
+  const users = [...new Map(jobs.map(({ createdBy }) => [createdBy.id, createdBy.name]))];
+  const from = period && startOf(period);
+  const shown = jobs.filter(
+    (job) =>
+      (!user || job.createdBy.id === user) &&
+      (!module || job.module === module) &&
+      (!from || Date.parse(job.createdAt) >= from),
+  );
+  const toggle = () => {
+    setFiltering(!filtering);
+    setUser("");
+    setModule("");
+    setPeriod("");
+  };
 
   return (
-    <div className="flex flex-col gap-2">
-      <Select
-        label={t("records.transfer.moduleLabel")}
-        items={items}
-        selectedKey={module}
-        onSelectionChange={(k) => setModule(String(k))}
-      >
-        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-      </Select>
+    <section
+      aria-label={t("records.transfer.exportHistoryTitle")}
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-6 shadow-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">{t("records.transfer.exportHistoryTitle")}</h2>
+        <Button variant="secondary" onPress={toggle}>
+          {t(filtering ? "records.transfer.clearFilter" : "records.transfer.applyFilter")}
+        </Button>
+      </div>
+      <p className="text-sm text-text-muted">{t("records.transfer.exportKept")}</p>
+      {filtering && (
+        <div className="flex flex-wrap gap-3">
+          <select
+            aria-label={t("records.transfer.filterUser")}
+            className={controlClass}
+            value={user}
+            onChange={(event) => setUser(event.target.value)}
+          >
+            <option value="">{t("records.transfer.filterUser")}</option>
+            {users.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t("records.transfer.moduleLabel")}
+            className={controlClass}
+            value={module}
+            onChange={(event) => setModule(event.target.value)}
+          >
+            <option value="">{t("records.transfer.allModules")}</option>
+            {modules.map((id) => (
+              <option key={id} value={id}>
+                {moduleLabel(id)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t("records.transfer.exportColTime")}
+            className={controlClass}
+            value={period}
+            onChange={(event) => setPeriod(event.target.value as Period | "")}
+          >
+            <option value="">{t("records.transfer.anyTime")}</option>
+            {PERIODS.map((id) => (
+              <option key={id} value={id}>
+                {t(`records.transfer.periods.${id}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <Table>
         <TableHeader>
           <tr>
             <TableHead>{t("records.transfer.moduleLabel")}</TableHead>
-            <TableHead>{t("records.transfer.exportColScope")}</TableHead>
             <TableHead>{t("records.transfer.exportColBy")}</TableHead>
             <TableHead>{t("records.transfer.exportColTime")}</TableHead>
-            <TableHead>{t("records.transfer.exportColRecords")}</TableHead>
+            <TableHead>{t("records.transfer.exportColCount")}</TableHead>
             <TableHead>{t("records.transfer.exportColStatus")}</TableHead>
-            <TableHead>{t("records.transfer.exportColActions")}</TableHead>
           </tr>
         </TableHeader>
-        <TableBody columnCount={7} emptyMessage={t("records.transfer.exportEmpty")}>
+        <TableBody
+          columnCount={5}
+          emptyMessage={t(
+            jobs.length ? "records.transfer.exportNoMatch" : "records.transfer.exportEmpty",
+          )}
+        >
           {shown.map((j) => (
             <TableRow key={j.id}>
               <TableCell>{moduleLabel(j.module)}</TableCell>
-              <TableCell>{scopeLabel(j)}</TableCell>
               <TableCell>{j.createdBy.name}</TableCell>
               <TableCell>{formatDateTime(j.createdAt, orgFormat)}</TableCell>
               <TableCell>{j.rowCount}</TableCell>
               <TableCell>
-                <Badge variant={STATUS_VARIANT[j.status]}>{t(STATUS_KEYS[j.status])}</Badge>
-                {j.status === "failed" ? (
-                  <span className="ml-2 text-text-muted">{reasonMessage(j.code, t)}</span>
-                ) : null}
-              </TableCell>
-              <TableCell>
-                {j.status === "completed" && j.file !== "stored" && j.file !== "none" ? (
-                  <span className="mr-2 text-text-muted">{t(LOST_FILE_KEYS[j.file])}</span>
-                ) : null}
-                {j.status === "running" || !canExport(j.module) ? null : j.status === "completed" &&
-                  j.file === "stored" ? (
-                  <a href={downloadHref(j)} download={j.fileName} className="text-link underline">
-                    {t("records.transfer.download")}
-                  </a>
-                ) : (
-                  <Button variant="secondary" size="record" onPress={() => onRetry(j)}>
-                    {t(
-                      j.status === "failed"
-                        ? "records.transfer.retry"
-                        : "records.transfer.exportAgain",
-                    )}
-                  </Button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={STATUS_VARIANT[j.status]}>{t(STATUS_KEYS[j.status])}</Badge>
+                  {j.status === "failed" ? (
+                    <span className="text-text-muted">{reasonMessage(j.code, t)}</span>
+                  ) : null}
+                  {j.status === "completed" && j.file !== "stored" && j.file !== "none" ? (
+                    <span className="text-text-muted">{t(LOST_FILE_KEYS[j.file])}</span>
+                  ) : null}
+                  {j.status === "running" || !canExport(j.module) ? null : j.status ===
+                      "completed" && j.file === "stored" ? (
+                    <a href={downloadHref(j)} download={j.fileName} className="text-link underline">
+                      {t("records.transfer.download")}
+                    </a>
+                  ) : (
+                    <Button variant="ghost" size="sm" onPress={() => onRetry(j)}>
+                      {t(
+                        j.status === "failed"
+                          ? "records.transfer.retry"
+                          : "records.transfer.exportAgain",
+                      )}
+                    </Button>
+                  )}
+                </div>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      <p className="text-sm text-text-muted">{t("records.transfer.exportKept")}</p>
-    </div>
+    </section>
   );
 }

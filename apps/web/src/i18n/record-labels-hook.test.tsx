@@ -20,7 +20,7 @@ test("translates organize-details, namespace labels and module names in Turkish"
   expect(moduleSuffixLabel(" - Contacts", label)).toBe(" - Kişiler");
   expect(moduleSuffixLabel("%", label)).toBe("%");
   expect(label("Customize")).not.toBe("Customize");
-  expect(label("Export Quotes")).not.toBe("Export Quotes");
+  expect(label("Import Quotes")).toBe("Teklifleri Aktar");
   expect(label("Invoice")).toBe("Fatura");
   expect(label("Add")).toBe("Ekle");
   expect(label("Some custom text")).toBe("Some custom text");

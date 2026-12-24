@@ -17,7 +17,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { Choice, controlClass } from "@/modules/automation-rules/controls";
+import { controlClass } from "@/modules/automation-rules/controls";
+import { HeaderFilter, PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Result } from "@/modules/functions/result";
 import {
   Moment,
@@ -69,67 +70,58 @@ export function ScheduleList({
   );
   return (
     <section aria-label={t("functions.schedule.title")} className={panelClass}>
-      <PageTabs orgSlug={orgSlug} page="schedules" current="list" />
-      <h2 className="text-xl font-semibold text-text">{t("functions.schedule.title")}</h2>
-      <p className="text-md text-text-muted">{t("functions.schedule.intro")}</p>
-      <Refusal result={result} />
-      <div className="flex flex-wrap items-center gap-3">
-        {schedules.length > 0 && (
-          <>
-            <input
-              type="search"
-              aria-label={t("functions.schedule.search")}
-              placeholder={t("functions.schedule.search")}
-              className={controlClass}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <Choice
-              hideLabel
-              label={t("functions.schedule.filterFrequency")}
-              value={frequency}
-              options={[
-                { id: "" as Frequency, label: t("functions.schedule.allFrequencies") },
-                ...FREQUENCIES.map((id) => ({ id, label: t(`functions.schedule.kinds.${id}`) })),
-              ]}
-              onChange={setFrequency}
-            />
-            <Choice
-              hideLabel
-              label={t("functions.schedule.filterStatus")}
-              value={status}
-              options={[
-                { id: "" as Status, label: t("functions.schedule.allStatus") },
-                ...(["active", "inactive", "finished"] as const).map((id) => ({
-                  id,
-                  label: t(`functions.schedule.${id}`),
-                })),
-              ]}
-              onChange={setStatus}
-            />
-          </>
-        )}
-        <div className="grow" />
+      <PageHead title={t("functions.schedule.title")} intro={t("functions.schedule.intro")}>
+        <input
+          type="search"
+          aria-label={t("functions.schedule.search")}
+          placeholder={t("common.actions.search")}
+          className={controlClass}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
         <Button onPress={() => router.push(`${base}/create`)}>
           {t("functions.schedule.create")}
         </Button>
-      </div>
+      </PageHead>
+      <PageTabs orgSlug={orgSlug} page="schedules" current="list" />
+      <Refusal result={result} />
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>{t("functions.schedule.name")}</TableHead>
-            <TableHead>{t("functions.function")}</TableHead>
             <TableHead>{t("functions.schedule.lastRun")}</TableHead>
             <TableHead>{t("functions.schedule.nextRun")}</TableHead>
-            <TableHead>{t("functions.schedule.frequency")}</TableHead>
-            <TableHead>{t("functions.schedule.status")}</TableHead>
+            <TableHead>
+              <HeaderFilter
+                label={t("functions.schedule.filterFrequency")}
+                all={t("functions.schedule.frequency")}
+                value={frequency}
+                options={FREQUENCIES.map((id) => ({
+                  id,
+                  label: t(`functions.schedule.kinds.${id}`),
+                }))}
+                onChange={setFrequency}
+              />
+            </TableHead>
+            <TableHead>
+              <HeaderFilter
+                label={t("functions.schedule.filterStatus")}
+                all={t("functions.schedule.status")}
+                value={status}
+                options={(["active", "inactive", "finished"] as const).map((id) => ({
+                  id,
+                  label: t(`functions.schedule.${id}`),
+                }))}
+                onChange={setStatus}
+              />
+            </TableHead>
             <TableHead>
               <span className="sr-only">{t("functions.actions")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody
-          columnCount={7}
+          columnCount={6}
           emptyMessage={t(
             schedules.length ? "functions.schedule.noMatch" : "functions.schedule.empty",
           )}
@@ -143,11 +135,6 @@ export function ScheduleList({
                     {item.description}
                   </span>
                 )}
-              </TableCell>
-              <TableCell>
-                <Link href={`/crm/${orgSlug}/settings/functions/${item.functionId}`}>
-                  {item.functionName}
-                </Link>
               </TableCell>
               <TableCell>
                 {item.lastRun ? (
@@ -176,25 +163,17 @@ export function ScheduleList({
                 </span>
               </TableCell>
               <TableCell>
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("functions.editOf", { name: item.name })}
-                    onPress={() => router.push(`${base}/${item.id}`)}
-                  >
-                    {t("functions.edit")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    isDisabled={busy}
-                    aria-label={t("functions.deleteOf", { name: item.name })}
-                    onPress={() => setAsked(item)}
-                  >
-                    {t("functions.delete")}
-                  </Button>
-                </div>
+                <RowMenu
+                  name={item.name}
+                  actions={[
+                    {
+                      id: "delete",
+                      label: t("functions.delete"),
+                      isDisabled: busy,
+                      onAction: () => setAsked(item),
+                    },
+                  ]}
+                />
               </TableCell>
             </TableRow>
           ))}

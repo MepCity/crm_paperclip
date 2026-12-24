@@ -11,11 +11,12 @@ export interface ModuleListEmptyStateProps {
   cards?: readonly { heading: string; text: string; icon: Icon }[];
   /** Name of the button that creates the first record; "Create" when omitted. */
   createLabel?: string;
-  onCreate: () => void;
-  onImport: () => void;
+  /** Left out for a person without the right to it. */
+  onCreate?: () => void;
+  onImport?: () => void;
 }
 
-/** Whole-list empty state of a module with no records: heading, text, Create and Import. */
+/** The page of a module without records: heading, text, Create and Import on one card. */
 export function ModuleListEmptyState({
   heading,
   text,
@@ -26,7 +27,10 @@ export function ModuleListEmptyState({
 }: ModuleListEmptyStateProps) {
   const t = useUiTranslations();
   return (
-    <div className="flex flex-col items-start gap-3 p-8" data-testid="module-list-empty-state">
+    <div
+      className="flex flex-1 flex-col items-center justify-center gap-3 rounded-md border border-panel-border bg-surface p-8 text-center"
+      data-testid="module-list-empty-state"
+    >
       <h2 className="text-lg font-semibold text-text">{heading}</h2>
       <p className="max-w-xl text-md text-text-muted">{text}</p>
       {cards ? (
@@ -41,12 +45,16 @@ export function ModuleListEmptyState({
         </ul>
       ) : null}
       <div className="flex gap-2">
-        <Button variant="primary" onPress={onCreate}>
-          {createLabel ?? t("common.actions.create")}
-        </Button>
-        <Button variant="primary" onPress={onImport}>
-          {t("common.actions.import")}
-        </Button>
+        {onCreate ? (
+          <Button variant="primary" onPress={onCreate}>
+            {createLabel ?? t("common.actions.create")}
+          </Button>
+        ) : null}
+        {onImport ? (
+          <Button variant="secondary" onPress={onImport}>
+            {t("common.actions.import")}
+          </Button>
+        ) : null}
       </div>
     </div>
   );

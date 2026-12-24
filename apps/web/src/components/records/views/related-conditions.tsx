@@ -190,6 +190,7 @@ export function RelatedConditions({
   return (
     <div className="custom-view-section">
       <span className="custom-view-section-title">{t("common.customViews.relatedTitle")}</span>
+      <p className="text-sm text-text-muted">{t("common.customViews.relatedHint")}</p>
       {drafts.map((draft, index) => (
         <Block
           key={draft.id}

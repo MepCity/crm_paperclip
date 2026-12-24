@@ -18,10 +18,12 @@ import {
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
-import { controlClass } from "@/modules/automation-rules/controls";
+import { controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { PageHead, PageLinks, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
+import { apiNameOf } from "@/modules/functions/details-dialog";
 import type { Result } from "@/modules/functions/result";
-import { NO_ANSWER, panelClass, Refusal } from "@/modules/functions/shared";
+import { DialogFrame, NO_ANSWER, panelClass, Refusal } from "@/modules/functions/shared";
 import { loadQueryUses, removeQuery } from "./query-actions";
 import { Uses } from "./uses";
 
@@ -29,8 +31,10 @@ export function QueryList({
   orgSlug,
   queries,
   users,
+  page = "queries",
 }: {
   orgSlug: string;
+  page?: "queries" | "sources";
   queries: readonly StoredQuery[];
   users: readonly Named[];
 }) {
@@ -47,10 +51,32 @@ export function QueryList({
       !wanted ||
       [item.name, item.apiName, item.description].some((text) => searchKey(text).includes(wanted)),
   );
+  const [creating, setCreating] = useState(false);
+  const tabs = (
+    <PageLinks
+      label={t("developer.queries.title")}
+      current={page}
+      pages={[
+        { id: "queries", label: t("developer.queries.title"), href: base },
+        { id: "sources", label: t("developer.queries.sources"), href: `${base}?tab=sources` },
+      ]}
+    />
+  );
+  if (page === "sources")
+    return (
+      <section aria-label={t("developer.queries.sources")} className={panelClass}>
+        {tabs}
+        <PageHead title={t("developer.queries.sources")} intro={t("developer.queries.sourcesText")}>
+          <Button laterModule="P3" unavailableReason={t("developer.queries.sourcesLater")}>
+            {t("developer.queries.createSource")}
+          </Button>
+        </PageHead>
+      </section>
+    );
   return (
     <section aria-label={t("developer.queries.title")} className={panelClass}>
-      <h2 className="text-xl font-semibold text-text">{t("developer.queries.title")}</h2>
-      <p className="max-w-3xl text-md text-text-muted">{t("developer.queries.intro")}</p>
+      {tabs}
+      <PageHead title={t("developer.queries.title")} intro={t("developer.queries.intro")} />
       <Refusal result={result} />
       <div className="flex flex-wrap items-center gap-3">
         {queries.length > 0 && (
@@ -64,7 +90,7 @@ export function QueryList({
           />
         )}
         <div className="grow" />
-        <Button onPress={() => router.push(`${base}/new`)}>{t("developer.queries.create")}</Button>
+        <Button onPress={() => setCreating(true)}>{t("developer.queries.create")}</Button>
       </div>
       <Table>
         <TableHeader>
@@ -102,23 +128,29 @@ export function QueryList({
                 </span>
               </TableCell>
               <TableCell>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("developer.common.deleteOf", { name: item.name })}
-                  onPress={() => setAsked(item)}
-                >
-                  {t("developer.common.delete")}
-                </Button>
+                <RowMenu
+                  name={item.name}
+                  actions={[
+                    {
+                      id: "delete",
+                      label: t("developer.common.delete"),
+                      onAction: () => setAsked(item),
+                    },
+                  ]}
+                />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      <section aria-label={t("developer.queries.sources")} className="space-y-1 pt-4 text-sm">
-        <h3 className="text-lg font-semibold text-text">{t("developer.queries.sources")}</h3>
-        <p className="max-w-3xl text-text-muted">{t("developer.queries.sourcesText")}</p>
-      </section>
+      {creating && (
+        <CreateQuery
+          onClose={() => setCreating(false)}
+          onNext={(name, apiName) =>
+            router.push(`${base}/new?${new URLSearchParams({ name, apiName })}`)
+          }
+        />
+      )}
       {asked && (
         <ConfirmDialog
           isOpen
@@ -139,5 +171,58 @@ export function QueryList({
         />
       )}
     </section>
+  );
+}
+
+/** The names; the editor opens next. */
+function CreateQuery({
+  onClose,
+  onNext,
+}: {
+  onClose: () => void;
+  onNext: (name: string, apiName: string) => void;
+}) {
+  const t = useUiTranslations();
+  const [name, setName] = useState("");
+  /** Null while it follows the name. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const apiName = typed ?? apiNameOf(name);
+  return (
+    <DialogFrame title={t("developer.queries.create")} onClose={onClose}>
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onNext(name.trim(), apiName);
+        }}
+      >
+        <Labeled label={`${t("developer.queries.name")} *`}>
+          <input
+            required
+            maxLength={100}
+            className={controlClass}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Labeled>
+        <Labeled label={`${t("developer.common.apiName")} *`}>
+          <input
+            required
+            maxLength={50}
+            className={`${controlClass} font-mono`}
+            value={apiName}
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        </Labeled>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onPress={onClose}>
+            {t("developer.common.cancel")}
+          </Button>
+          <Button type="submit" isDisabled={!name.trim() || !apiName}>
+            {t("developer.queries.next")}
+          </Button>
+        </div>
+      </form>
+    </DialogFrame>
   );
 }

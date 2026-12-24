@@ -82,7 +82,6 @@ export type HomeResult =
       state: "dashboard";
       /** Null: the pipeline, which belongs to no dashboard. */
       dashboardId: string | null;
-      readyMade: boolean;
       period: DashboardPeriod | null;
       component: DashboardComponent;
       result: ComponentResult;

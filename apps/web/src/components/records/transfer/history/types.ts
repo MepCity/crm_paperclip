@@ -10,7 +10,9 @@ export type {
   TransferModule,
 } from "@crm/core";
 
+export type ImportTab = "import" | "history";
 export interface ImportHistoryProps {
+  tab?: ImportTab;
   importHref?: (module: TransferModule) => string;
   /** Modules the viewer may import into; the others are not listed. */
   canImport?(module: TransferModule): boolean;
@@ -25,8 +27,6 @@ export interface ImportHistoryProps {
 export interface ExportHistoryProps {
   /** Modules the viewer may export; the actions of other lines are not offered. */
   canExport?(m: TransferModule): boolean;
-  /** The scope in the words of the interface language. */
-  scopeLabel(job: ExportJob): string;
   jobs: ExportJob[];
   loading?: boolean;
   downloadHref(job: ExportJob): string;
@@ -36,6 +36,7 @@ export interface ExportHistoryProps {
 
 /** Why a finished export has no file any more. */
 export const LOST_FILE_KEYS = {
+  expired: "records.transfer.fileExpired",
   dropped: "records.transfer.fileDropped",
   missing: "records.transfer.fileMissing",
   erased: "records.transfer.fileErased",

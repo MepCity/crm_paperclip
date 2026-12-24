@@ -69,7 +69,6 @@ test("searches and selects translated views using stable service IDs", async () 
     <LanguageProvider language="tr">
       <ViewTabStrip
         viewName="Tüm Müşteri Adayları"
-        searchable
         views={[
           { id: "all", name: "Tüm Müşteri Adayları", systemDefined: true },
           { id: "custom", name: "Review queue", category: "created_by_me" },

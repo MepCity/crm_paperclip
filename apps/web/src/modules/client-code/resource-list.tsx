@@ -23,6 +23,7 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import { controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import { formatSize } from "@/modules/documents/file-types";
 import type { Result } from "@/modules/functions/result";
@@ -160,8 +161,7 @@ export function ResourceList({
   return (
     <section aria-label={t("clientCode.resources.title")} className={panelClass}>
       <CodeTabs orgSlug={orgSlug} current="resources" />
-      <h2 className="text-xl font-semibold text-text">{t("clientCode.resources.title")}</h2>
-      <p className="text-md text-text-muted">{t("clientCode.resources.intro")}</p>
+      <PageHead title={t("clientCode.resources.title")} intro={t("clientCode.resources.intro")} />
       <Refusal result={result} />
       <div className="flex flex-wrap items-center gap-3">
         {resources.length > 0 && (
@@ -245,24 +245,21 @@ export function ResourceList({
                 </span>
               </TableCell>
               <TableCell>
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("clientCode.resources.editOf", { name: resource.name })}
-                    onPress={() => setEditing(resource)}
-                  >
-                    {t("functions.edit")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("functions.deleteOf", { name: resource.name })}
-                    onPress={() => setAsked(resource)}
-                  >
-                    {t("functions.delete")}
-                  </Button>
-                </div>
+                <RowMenu
+                  name={resource.name}
+                  actions={[
+                    {
+                      id: "edit",
+                      label: t("functions.edit"),
+                      onAction: () => setEditing(resource),
+                    },
+                    {
+                      id: "delete",
+                      label: t("functions.delete"),
+                      onAction: () => setAsked(resource),
+                    },
+                  ]}
+                />
               </TableCell>
             </TableRow>
           ))}

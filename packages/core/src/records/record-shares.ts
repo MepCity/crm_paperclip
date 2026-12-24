@@ -87,6 +87,10 @@ const ACTIVITIES: ReadonlySet<string> = new Set(["Tasks", "Meetings", "Calls", "
 export const isShareableModule = (module: string): boolean =>
   isCatalogueModule(catalogueNameOf(module)) && !ACTIVITIES.has(catalogueNameOf(module));
 
+/** Modules with the two lists below: also the activities that come with a shared record. */
+export const hasShareViews = (module: string): boolean =>
+  isShareableModule(module) || ["Tasks", "Meetings", "Calls"].includes(catalogueNameOf(module));
+
 /** The two ready lists of a module with shared records. */
 export const SHARE_VIEWS = { "shared-by-me": "Shared by Me", "shared-to-me": "Shared to Me" };
 export type ShareView = keyof typeof SHARE_VIEWS;

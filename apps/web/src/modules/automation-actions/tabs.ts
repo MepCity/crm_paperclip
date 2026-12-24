@@ -14,6 +14,19 @@ export const ACTION_TABS = {
 } as const satisfies Record<string, readonly RuleAction["kind"][]>;
 export type ActionTab = keyof typeof ACTION_TABS;
 
+/**
+ * The tabs on the screen. The reference CRM has no others, so the rest of `ACTION_TABS` opens
+ * only by its address, for the actions that organizations keep there.
+ */
+export const SHOWN_TABS = ["alerts", "tasks", "field-updates", "webhooks"] as const;
+
+/** What a tab shows besides its actions. */
+export type ActionView = "list" | "failures" | "usage";
+export const ACTION_VIEWS: Partial<Record<ActionTab, readonly ActionView[]>> = {
+  alerts: ["list", "usage"],
+  webhooks: ["list", "failures", "usage"],
+};
+
 export const isActionTab = (value: string): value is ActionTab => Object.hasOwn(ACTION_TABS, value);
 
 export const tabOf = (kind: RuleAction["kind"]): ActionTab =>

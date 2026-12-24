@@ -1,6 +1,6 @@
 {
-  "title": "UI Builder",
-  "intro": "Put inputs, tables, lists and buttons together into components and open them on records, in the menu or from a button, without writing code.",
+  "title": "SlyteUI",
+  "intro": "SlyteUI components are simple but capable parts of an interface that you build yourself and open on records, in the menu or from a button.",
   "create": "Create Component",
   "name": "Name",
   "apiName": "API Name",
@@ -23,19 +23,9 @@
     "published": "Published",
     "unsaved": "Not saved"
   },
-  "editNamed": "Edit {name}",
-  "deleteNamed": "Delete {name}",
   "deleteTitle": "Delete this component?",
   "deleteText": "\"{name}\" and all its versions are deleted. This cannot be undone.",
   "deleted": "{name} was deleted.",
-  "missing": {
-    "title": "What is not available here",
-    "code": "There is no code editor. Components are built from the parts offered here; HTML, CSS or JavaScript cannot be added or uploaded.",
-    "events": "Components on one page cannot send messages to each other.",
-    "kiosks": "A component cannot be a screen of a kiosk.",
-    "scripts": "Client scripts do not exist in this CRM, so they cannot open components.",
-    "portals": "Portal users do not see components."
-  },
   "try": "Run",
   "trialHint": "The component works with your real data and your own rights. Variables have their sample values; new records are really created.",
   "saveDraft": "Save as Draft",

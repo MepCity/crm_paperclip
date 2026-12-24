@@ -176,8 +176,8 @@ test("Apply orders hidden checked drafts by panel order; Clear removes all selec
   expect(screen.queryByRole("checkbox")).toBeNull();
   await user.click(apply());
   expect(onApply).toHaveBeenCalledWith([
-    { itemId: "text", operatorId: "contains", value: "sample" },
     { itemId: "phone", operatorId: "equal", value: "555" },
+    { itemId: "text", operatorId: "contains", value: "sample" },
   ]);
   await user.click(screen.getByRole("button", { name: "Clear" }));
   expect(onClear).toHaveBeenCalledOnce();
@@ -377,8 +377,8 @@ test("Not Selected emits false and trimming happens before Apply", async () => {
   await user.click(screen.getByRole("option", { name: /^Not Selected$/ }));
   await user.click(apply());
   expect(onApply).toHaveBeenCalledWith([
-    { itemId: "text", operatorId: "contains", value: "sample" },
     { itemId: "boolean", operatorId: "equal", value: false },
+    { itemId: "text", operatorId: "contains", value: "sample" },
   ]);
 });
 

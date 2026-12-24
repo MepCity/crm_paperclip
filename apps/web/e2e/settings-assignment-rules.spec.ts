@@ -41,8 +41,15 @@ test("an assignment rule is built, kept, switched off and offered to imports", a
   await page.goto(`/crm/${org.slug}/settings/assignment-rules`);
   await expect(page.getByRole("link", { name: "Share leads", exact: true })).toBeVisible();
   await expectNoA11yViolations(page, { include: ['section[aria-label="Assignment Rules"]'] });
-  await page.getByText("Share leads is active").locator("..").click();
-  await expect(page.getByRole("switch", { name: "Share leads is active" })).not.toBeChecked();
+  const more = page.getByRole("button", { name: "More actions for Share leads" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Deactivate" }).click();
+  await expect(async () => {
+    await more.click();
+    await expect(page.getByRole("menuitem", { name: "Activate", exact: true })).toBeVisible({
+      timeout: 1_000,
+    });
+  }).toPass();
   await expect(await offered()).toHaveCount(0);
 });
 

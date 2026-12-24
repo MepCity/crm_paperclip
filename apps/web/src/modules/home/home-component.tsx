@@ -356,10 +356,9 @@ export function HomeComponentBody({
       return (
         <>
           <ComponentView
+            home
             component={result.component}
             result={result.result}
-            readyMade={result.readyMade}
-            period={result.period}
             link={
               dashboardId === null
                 ? null
@@ -400,7 +399,9 @@ export function HomeComponentBody({
             ) : (
               <ReportTable
                 result={result.table}
-                rowHref={(id) => moduleRecordPath(orgSlug, result.table.module, id)}
+                {...(result.table.fixed
+                  ? {}
+                  : { rowHref: (id) => moduleRecordPath(orgSlug, result.table.module, id) })}
               />
             )}
           </div>

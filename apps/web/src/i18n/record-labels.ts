@@ -9,10 +9,8 @@ import { useUiTranslations } from "./client-provider";
 
 /** Flat label groups other namespaces publish for record chrome, searched in order. */
 const LABEL_GROUPS: readonly (readonly [string, Record<string, unknown>])[] = [
-  ["commerce.labels", english.commerce.labels],
   ["work.labels", english.work.labels],
   ["work.calls", english.work.calls],
-  ["crm.list", english.crm.list],
   ["crm.timeline", english.crm.timeline],
   ["crm.related", english.crm.related],
   ["modules.emails", english.modules.emails],
@@ -22,12 +20,9 @@ const LABEL_GROUPS: readonly (readonly [string, Record<string, unknown>])[] = [
 /** The labels of a made module's screens, which carry its API name where a name belongs. */
 function madeLabel(label: string, t: (key: MessageKey, values?: MessageValues) => string) {
   const [, before = "", module = "", many, after = ""] =
-    /^((?:Export|Import|Organize) )?(CustomModule\d+)(s)?( Details)?$/.exec(label) ?? [];
+    /^((?:Import|Organize) )?(CustomModule\d+)(s)?( Details)?$/.exec(label) ?? [];
   if (!isMadeModule(module)) return undefined;
-  if (before === "Export " || before === "Import ")
-    return t(
-      `records.transfer.${before === "Export " ? "export" : "import"}Item.${module}` as MessageKey,
-    );
+  if (before === "Import ") return t(`records.transfer.importItem.${module}` as MessageKey);
   const singular = t(`metadata.modules.${module}.singular` as MessageKey);
   if (before && after) return t("records.chrome.organizeDetails", { module: singular });
   return many ? t(`metadata.modules.${module}.plural` as MessageKey) : singular;
@@ -46,8 +41,6 @@ export function useRecordLabel() {
       if (action) return t(`records.actions.${action[0]}` as MessageKey);
       const transfer = english.records.transfer;
       for (const [module, names] of Object.entries(english.metadata.modules)) {
-        if (label === `Export ${names.plural}` && Object.hasOwn(transfer.exportItem, module))
-          return t(`records.transfer.exportItem.${module}` as MessageKey);
         if (label === `Import ${names.plural}` && Object.hasOwn(transfer.importItem, module))
           return t(`records.transfer.importItem.${module}` as MessageKey);
       }

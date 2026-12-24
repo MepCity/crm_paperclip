@@ -56,45 +56,7 @@ export const productsListPageConfig: ModuleListScreenConfig = {
   badgeColumn: false,
   cellCurrencyCode: PRODUCTS_LIST_CURRENCY_CODE,
   rowEditLink: true,
-  zeroState: {
-    description: english.commerce.products.zeroDescription,
-    createLabel: "Create",
-    importLabel: "Import",
-    importLaterModule: "M6",
-  },
-  inventory: {
-    createItems: [
-      {
-        id: "import",
-        label: english.records.transfer.importItem.Products,
-        laterModule: "M6",
-        onAction: () => {},
-      },
-    ],
-    actions: [
-      { id: "mass-transfer", label: english.records.chrome.massTransfer },
-      { id: "mass-delete", label: english.records.actions.massDelete },
-      { id: "mass-update", label: english.records.actions.massUpdate },
-      { id: "tags", label: english.records.actions.manageTags },
-      { id: "drafts", label: english.records.chrome.drafts },
-      { id: "export", label: english.records.transfer.exportItem.Products },
-      { id: "sheet", label: english.records.chrome.sheetView },
-      {
-        id: "print",
-        label: english.records.chrome.printView,
-        submenuIndicator: true,
-        submenu: [
-          { id: "print-default", label: english.records.chrome.printDefault, laterModule: "M6" },
-          {
-            id: "print-canvas",
-            label: english.records.chrome.printCanvas,
-            laterModule: "M6",
-            accent: true,
-          },
-        ],
-      },
-    ],
-  },
+  emptyState: english.commerce.products,
   paths: {
     defaultList: moduleListDefaultPath,
     customList: moduleListCustomPath,

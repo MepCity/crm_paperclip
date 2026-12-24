@@ -128,8 +128,11 @@ export interface TransferStore {
   ): Promise<string[]>;
 
   renew(org: Org, kind: "import" | "export", id: string, until: Date): Promise<void>;
-  /** Deletes what was created before `since`. */
-  expire(org: Org, since: Date): Promise<void>;
+  /**
+   * Deletes the imports that were created before `since` and the exports before `exportsSince`.
+   * The files of exports before `since` are no longer kept.
+   */
+  expire(org: Org, since: Date, exportsSince: Date): Promise<void>;
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -381,11 +384,14 @@ export function createMemoryTransferStore(): TransferStore {
         if (entry.until) entry.until = until.getTime();
       });
     },
-    async expire(org, since) {
+    async expire(org, since, exportsSince) {
       const { imports, exports } = of(org);
-      for (const entries of [imports, exports] as Map<string, { job: { createdAt: string } }>[])
-        for (const [id, { job }] of entries)
-          if (Date.parse(job.createdAt) <= since.getTime()) entries.delete(id);
+      const old = (job: { createdAt: string }, limit: Date) =>
+        Date.parse(job.createdAt) <= limit.getTime();
+      for (const [id, { job }] of imports) if (old(job, since)) imports.delete(id);
+      for (const [id, { job }] of exports)
+        if (old(job, exportsSince)) exports.delete(id);
+        else if (old(job, since) && job.file === "stored") job.file = "expired";
     },
   };
 }

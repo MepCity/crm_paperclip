@@ -21,9 +21,9 @@
     "detail": "Kayıt sayfası"
   },
   "styles": {
-    "custom": "Özel liste",
-    "tile": "Döşeme",
-    "table": "Tablo"
+    "custom": "Özel Liste Görünümü",
+    "tile": "Kutucuk Görünümü",
+    "table": "Tablo Görünümü"
   },
   "readyNames": {
     "custom": "Özel liste (hazır)",
@@ -482,8 +482,6 @@
   },
   "menu": {
     "title": "Tasarlanmış listeler",
-    "empty": "Bu modülde açık bir liste tasarımı yok.",
-    "manage": "Tasarımları yönet",
     "gone": "Bu liste tasarımı artık kullanılamıyor."
   }
 }

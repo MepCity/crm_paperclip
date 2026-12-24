@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useClientRecordService } from "@/lib/api/client/provider";
@@ -227,7 +228,9 @@ export function CustomViewDialog({
 
           <div className="custom-view-section">
             <span className="custom-view-section-title">
-              {t("common.customViews.specifyCriteria")}
+              {t("common.customViews.specifyCriteria", {
+                module: t(`metadata.modules.${module}.plural` as MessageKey),
+              })}
             </span>
             {view?.criteriaHidden ? (
               <p className="text-sm text-text-muted">{t("common.customViews.criteriaHidden")}</p>

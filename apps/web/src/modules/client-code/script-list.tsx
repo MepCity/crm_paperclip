@@ -21,12 +21,13 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { controlClass } from "@/modules/automation-rules/controls";
+import { PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import type { Result } from "@/modules/functions/result";
 import { Moment, NO_ANSWER, panelClass, Refusal } from "@/modules/functions/shared";
 import { deleteScript, saveScript, setScriptActive } from "./actions";
 import { ScriptDetails } from "./script-details";
-import { CodeTabs, MasterSwitch } from "./settings-shared";
+import { CodeOff, CodeTabs, MasterSwitch } from "./settings-shared";
 
 export function ScriptList({
   orgSlug,
@@ -60,9 +61,8 @@ export function ScriptList({
   return (
     <section aria-label={t("clientCode.scripts.title")} className={panelClass}>
       <CodeTabs orgSlug={orgSlug} current="scripts" />
-      <h2 className="text-xl font-semibold text-text">{t("clientCode.scripts.title")}</h2>
-      <p className="text-md text-text-muted">{t("clientCode.scripts.intro")}</p>
-      <MasterSwitch orgSlug={orgSlug} enabled={enabled} />
+      <PageHead title={t("clientCode.scripts.title")} intro={t("clientCode.scripts.intro")} />
+      <CodeOff enabled={enabled} />
       <Refusal result={result} />
       <div className="flex flex-wrap items-center gap-3">
         {scripts.length > 0 && (
@@ -154,19 +154,22 @@ export function ScriptList({
                 />
               </TableCell>
               <TableCell>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("functions.deleteOf", { name: script.name })}
-                  onPress={() => setAsked(script)}
-                >
-                  {t("functions.delete")}
-                </Button>
+                <RowMenu
+                  name={script.name}
+                  actions={[
+                    {
+                      id: "delete",
+                      label: t("functions.delete"),
+                      onAction: () => setAsked(script),
+                    },
+                  ]}
+                />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      <MasterSwitch orgSlug={orgSlug} enabled={enabled} />
       {creating && (
         <ScriptDetails
           orgSlug={orgSlug}

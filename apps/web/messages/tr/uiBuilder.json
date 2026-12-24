@@ -1,8 +1,8 @@
 {
-  "title": "Arayüz Oluşturucu",
-  "intro": "Giriş alanlarını, tabloları, listeleri ve düğmeleri bir araya getirip bileşenler oluşturun; kod yazmadan kayıtlarda, menüde ya da bir düğmeyle açın.",
+  "title": "SlyteUI",
+  "intro": "SlyteUI bileşenleri; kendi hazırladığınız, kayıtlarda, menüde ya da bir düğmeyle açılan basit ama güçlü arayüz parçalarıdır.",
   "create": "Bileşen Oluştur",
-  "name": "Ad",
+  "name": "Adı",
   "apiName": "API Adı",
   "apiNameHint": "Harfle başlar; yalnızca harf, rakam ve alt çizgi içerir. Sonradan değiştirilemez.",
   "description": "Açıklama",
@@ -23,19 +23,9 @@
     "published": "Yayımlandı",
     "unsaved": "Kaydedilmedi"
   },
-  "editNamed": "{name} bileşenini düzenle",
-  "deleteNamed": "{name} bileşenini sil",
   "deleteTitle": "Bu bileşen silinsin mi?",
   "deleteText": "\"{name}\" tüm sürümleriyle birlikte silinir. Bu işlem geri alınamaz.",
   "deleted": "{name} silindi.",
-  "missing": {
-    "title": "Burada bulunmayanlar",
-    "code": "Kod düzenleyici yoktur. Bileşenler buradaki parçalardan oluşturulur; HTML, CSS ya da JavaScript eklenemez ve yüklenemez.",
-    "events": "Aynı sayfadaki bileşenler birbirine ileti gönderemez.",
-    "kiosks": "Bir bileşen kiosk ekranı olarak kullanılamaz.",
-    "scripts": "Bu CRM'de istemci komut dosyası yoktur; bu yüzden bileşenleri onlar açamaz.",
-    "portals": "Portal kullanıcıları bileşenleri görmez."
-  },
   "try": "Çalıştır",
   "trialHint": "Bileşen gerçek verilerle ve sizin yetkilerinizle çalışır. Değişkenler örnek değerlerini alır; oluşturulan kayıtlar gerçektir.",
   "saveDraft": "Taslak Olarak Kaydet",

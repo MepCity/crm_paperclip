@@ -44,6 +44,8 @@ describe("record port type boundary", () => {
       "MAX_MULTI_LOOKUPS",
       "MAX_REFRESHING_FORMULAS",
       "MAX_ROLLUP_CRITERIA",
+      "MAX_SAVED_FILTERS",
+      "MAX_SAVED_FILTER_NAME",
       "MAX_SELECTED_RECORDS",
       "MAX_SUBFORM_COLUMNS",
       "MAX_SUBFORM_ROWS",

@@ -29,7 +29,12 @@ import { loadUserFormat } from "@/lib/format-settings";
 import { getRecordService } from "@/lib/records";
 import { isQuickFilter, withFilter } from "@/modules/reports/filter";
 import type { ReportListItem, ReportResult } from "@/modules/reports/port";
-import { READY_MADE_REPORTS, type ReadyMadeReport } from "@/modules/reports/ready-made";
+import {
+  currentReportId,
+  isFixed,
+  READY_MADE_REPORTS,
+  type ReadyMadeReport,
+} from "@/modules/reports/ready-made";
 import {
   executeReport,
   listItems,
@@ -157,7 +162,8 @@ async function storedInput(
   ctx: OrgContext,
   id: string,
 ): Promise<{ input: ReportInput; readyMade?: ReadyMadeReport } | null> {
-  const readyMade = READY_MADE_REPORTS.find((report) => report.id === id);
+  const wanted = currentReportId(id);
+  const readyMade = READY_MADE_REPORTS.find((report) => report.id === wanted);
   if (readyMade?.needs && !(await teamSelling(ctx).catch(() => () => false))(readyMade.needs))
     return null;
   if (readyMade) return { input: readyMade.input, readyMade };
@@ -254,6 +260,8 @@ export async function storeChart(
 ): Promise<DefinitionResult<null>> {
   const stored = await storedInput(ctx, id);
   if (!stored) return { ok: false, error: { code: "not_found" } };
+  if (chart && stored.readyMade && isFixed(stored.readyMade))
+    return { ok: false, error: { code: "validation" } };
   if (chart) {
     const seen = new Set((await readReportFields(ctx, id))?.map((field) => field.apiName));
     const used = [

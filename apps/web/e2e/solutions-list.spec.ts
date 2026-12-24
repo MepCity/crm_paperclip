@@ -122,7 +122,7 @@ test("Solutions Actions menu and later-module controls stay inert", async ({ pag
     "Drafts",
     "Create Client Script",
     "Export Solutions",
-    "Sheet view",
+    "Sheet View",
     "Print View",
   ]);
   await page.getByRole("menuitem", { name: "Manage Tags", exact: true }).click({ force: true });

@@ -182,7 +182,7 @@ export type ExportScope =
  * `dropped`: newer files needed the room. `missing`: the server no longer finds it. `erased`:
  * records of the module were deleted for good after the file was written.
  */
-export type ExportFileState = "none" | "stored" | "dropped" | "missing" | "erased";
+export type ExportFileState = "none" | "stored" | "expired" | "dropped" | "missing" | "erased";
 export interface ExportJob {
   id: string;
   module: TransferModule;

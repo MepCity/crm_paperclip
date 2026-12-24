@@ -1,5 +1,6 @@
 "use client";
 
+import { AUTOMATION_MODULES } from "@crm/core/automation/model";
 import {
   type CodeVersion,
   WIDGET_KINDS,
@@ -24,11 +25,13 @@ import {
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { Choice, controlClass } from "@/modules/automation-rules/controls";
+import { PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import type { Result } from "@/modules/functions/result";
 import { DialogFrame, NO_ANSWER, panelClass, Refusal } from "@/modules/functions/shared";
-import { MasterSwitch } from "./settings-shared";
+import { CodeOff, MasterSwitch } from "./settings-shared";
 import { deleteWidget, loadWidgetVersions, restoreWidget, setWidgetActive } from "./widget-actions";
 import { WidgetDialog } from "./widget-dialog";
 
@@ -77,61 +80,52 @@ export function WidgetList({
   );
   const person = (id: string) =>
     users.find((user) => user.id === id)?.name ?? t("functions.unknown");
-  const modules = [...new Set(widgets.flatMap((widget) => widget.module ?? []))];
+  const modules = useWithMadeModules(AUTOMATION_MODULES) as readonly string[];
   return (
     <section aria-label={t("clientCode.widgets.title")} className={panelClass}>
-      <h2 className="text-xl font-semibold text-text">{t("clientCode.widgets.title")}</h2>
-      <p className="text-md text-text-muted">{t("clientCode.widgets.intro")}</p>
-      <p className="text-md text-text-muted">
-        {t("clientCode.widgets.sdkHint")}{" "}
-        <code className="break-all text-text">{`<script src="${sdk}"></script>`}</code>
-      </p>
-      <MasterSwitch orgSlug={orgSlug} enabled={enabled} />
+      <PageHead title={t("clientCode.widgets.title")} intro={t("clientCode.widgets.intro")} />
+      <CodeOff enabled={enabled} />
       <Refusal result={result} />
       <div className="flex flex-wrap items-center gap-3">
-        {widgets.length > 0 && (
-          <>
-            <input
-              type="search"
-              aria-label={t("clientCode.widgets.search")}
-              placeholder={t("clientCode.widgets.search")}
-              className={controlClass}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <Choice<WidgetType | "">
-              hideLabel
-              label={t("clientCode.widgets.type")}
-              value={type}
-              options={[
-                { id: "", label: t("clientCode.widgets.allTypes") },
-                ...WIDGET_KINDS.map((id) => ({ id, label: t(`clientCode.widgets.types.${id}`) })),
-              ]}
-              onChange={setType}
-            />
-            <Choice
-              hideLabel
-              label={t("clientCode.widgets.module")}
-              value={module}
-              options={[
-                { id: "", label: t("clientCode.widgets.allModules") },
-                ...modules.map((id) => ({ id, label: display.getModulePlural(id) })),
-              ]}
-              onChange={setModule}
-            />
-            <Choice<"" | "on" | "off">
-              hideLabel
-              label={t("clientCode.widgets.status")}
-              value={state}
-              options={[
-                { id: "", label: t("clientCode.widgets.allStates") },
-                { id: "on", label: t("clientCode.widgets.on") },
-                { id: "off", label: t("clientCode.widgets.off") },
-              ]}
-              onChange={setState}
-            />
-          </>
-        )}
+        <input
+          type="search"
+          aria-label={t("clientCode.widgets.search")}
+          placeholder={t("clientCode.widgets.search")}
+          className={controlClass}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <Choice<WidgetType | "">
+          hideLabel
+          label={t("clientCode.widgets.type")}
+          value={type}
+          options={[
+            { id: "", label: t("clientCode.widgets.allTypes") },
+            ...WIDGET_KINDS.map((id) => ({ id, label: t(`clientCode.widgets.types.${id}`) })),
+          ]}
+          onChange={setType}
+        />
+        <Choice
+          hideLabel
+          label={t("clientCode.widgets.module")}
+          value={module}
+          options={[
+            { id: "", label: t("clientCode.widgets.allModules") },
+            ...modules.map((id) => ({ id, label: display.getModulePlural(id) })),
+          ]}
+          onChange={setModule}
+        />
+        <Choice<"" | "on" | "off">
+          hideLabel
+          label={t("clientCode.widgets.status")}
+          value={state}
+          options={[
+            { id: "", label: t("clientCode.widgets.allStates") },
+            { id: "on", label: t("clientCode.widgets.on") },
+            { id: "off", label: t("clientCode.widgets.off") },
+          ]}
+          onChange={setState}
+        />
         <div className="grow" />
         <Button onPress={() => setEditing("new")}>{t("clientCode.widgets.create")}</Button>
       </div>
@@ -141,8 +135,7 @@ export function WidgetList({
             <TableHead>{t("clientCode.widgets.name")}</TableHead>
             <TableHead>{t("clientCode.widgets.hosting")}</TableHead>
             <TableHead>{t("clientCode.widgets.type")}</TableHead>
-            <TableHead>{t("clientCode.widgets.version")}</TableHead>
-            <TableHead>{t("functions.modifiedBy")}</TableHead>
+            <TableHead>{t("clientCode.widgets.lastEdited")}</TableHead>
             <TableHead>{t("clientCode.widgets.status")}</TableHead>
             <TableHead>
               <span className="sr-only">{t("functions.actions")}</span>
@@ -150,7 +143,7 @@ export function WidgetList({
           </TableRow>
         </TableHeader>
         <TableBody
-          columnCount={7}
+          columnCount={6}
           emptyMessage={t(
             widgets.length ? "clientCode.widgets.noMatch" : "clientCode.widgets.empty",
           )}
@@ -185,21 +178,6 @@ export function WidgetList({
                 )}
               </TableCell>
               <TableCell>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("clientCode.widgets.versionsOf", { name: widget.name })}
-                  onPress={async () =>
-                    setOpened({
-                      widget,
-                      versions: await loadWidgetVersions(orgSlug, widget.id).catch(() => NO_ANSWER),
-                    })
-                  }
-                >
-                  {widget.version}
-                </Button>
-              </TableCell>
-              <TableCell>
                 {person(widget.updatedBy)}
                 <span className="block text-sm text-text-muted">
                   {formatDateTime(widget.updatedAt, format)}
@@ -221,31 +199,41 @@ export function WidgetList({
                 />
               </TableCell>
               <TableCell>
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("clientCode.widgets.editOf", { name: widget.name })}
-                    onPress={() => setEditing(widget)}
-                  >
-                    {t("functions.edit")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("functions.deleteOf", { name: widget.name })}
-                    onPress={() => setAsked(widget)}
-                  >
-                    {t("functions.delete")}
-                  </Button>
-                </div>
+                <RowMenu
+                  name={widget.name}
+                  actions={[
+                    {
+                      id: "edit",
+                      label: t("functions.edit"),
+                      onAction: () => setEditing(widget),
+                    },
+                    {
+                      id: "versions",
+                      label: t("clientCode.widgets.versions"),
+                      onAction: async () =>
+                        setOpened({
+                          widget,
+                          versions: await loadWidgetVersions(orgSlug, widget.id).catch(
+                            () => NO_ANSWER,
+                          ),
+                        }),
+                    },
+                    {
+                      id: "delete",
+                      label: t("functions.delete"),
+                      onAction: () => setAsked(widget),
+                    },
+                  ]}
+                />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      <MasterSwitch orgSlug={orgSlug} enabled={enabled} />
       {editing && (
         <WidgetDialog
+          sdk={sdk}
           orgSlug={orgSlug}
           existing={editing === "new" ? undefined : editing}
           onClose={() => setEditing(null)}

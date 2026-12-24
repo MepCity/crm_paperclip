@@ -5,6 +5,7 @@ import { CONNECTED_LIMITS, connectedStatus } from "@crm/core/automation/connecte
 import { AUTOMATION_MODULES } from "@crm/core/automation/model";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Link } from "@/components/ui/link";
@@ -21,6 +22,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useWithMadeModules } from "@/lib/made-modules-context";
 import { Choice, controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { HeaderFilter, PageHead, RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import type { Result } from "@/modules/functions/result";
 import { DialogFrame, NO_ANSWER, panelClass } from "@/modules/functions/shared";
@@ -110,16 +112,20 @@ export function ConnectedList({
   orgSlug,
   workflows,
   users,
+  relations,
 }: {
   orgSlug: string;
   workflows: readonly ListedConnected[];
   users: readonly Named[];
+  /** Modules whose records can be connected to those of a module. */
+  relations: readonly { module: string; related: readonly string[] }[];
 }) {
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
   const [status, setStatus] = useState("");
   const [creating, setCreating] = useState(false);
+  const [showing, setShowing] = useState(false);
   const [deleting, setDeleting] = useState<ListedConnected | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result<unknown> | null>(null);
@@ -133,48 +139,45 @@ export function ConnectedList({
   const full = workflows.length >= CONNECTED_LIMITS.workflows;
   return (
     <section aria-label={t("connected.title")} className={panelClass}>
-      <h2 className="text-xl font-semibold text-text">{t("connected.title")}</h2>
-      <p className="text-md text-text-muted">{t("connected.intro")}</p>
-      <ConnectedProblem result={result} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Choice
-          hideLabel
-          label={t("connected.filterStatus")}
-          value={status}
-          options={[
-            { id: "", label: t("connected.allStatuses") },
-            ...(["active", "inactive", "draft"] as const).map((id) => ({
-              id: id as string,
-              label: t(`connected.status.${id}`),
-            })),
-          ]}
-          onChange={setStatus}
-        />
-        <div className="grow" />
-        {full && (
-          <span className="text-sm text-text-muted">
-            {t("connected.limit", { count: CONNECTED_LIMITS.workflows })}
-          </span>
-        )}
+      <PageHead title={t("connected.title")} intro={t("connected.intro")}>
+        <Button variant="secondary" onPress={() => setShowing(true)}>
+          {t("connected.showSetup")}
+        </Button>
         <Button isDisabled={full} onPress={() => setCreating(true)}>
           {t("connected.create")}
         </Button>
-      </div>
+      </PageHead>
+      <ConnectedProblem result={result} />
+      {full && (
+        <p className="text-sm text-text-muted">
+          {t("connected.limit", { count: CONNECTED_LIMITS.workflows })}
+        </p>
+      )}
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>{t("connected.name")}</TableHead>
             <TableHead>{t("connected.description")}</TableHead>
             <TableHead>{t("connected.primary")}</TableHead>
-            <TableHead>{t("connected.groups")}</TableHead>
             <TableHead>{t("automation.modifiedBy")}</TableHead>
-            <TableHead>{t("automation.status")}</TableHead>
+            <TableHead>
+              <HeaderFilter
+                label={t("connected.filterStatus")}
+                all={t("automation.status")}
+                value={status}
+                options={(["active", "inactive", "draft"] as const).map((id) => ({
+                  id: id as string,
+                  label: t(`connected.status.${id}`),
+                }))}
+                onChange={setStatus}
+              />
+            </TableHead>
             <TableHead>
               <span className="sr-only">{t("automation.delete")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody columnCount={7} emptyMessage={t("connected.empty")}>
+        <TableBody columnCount={6} emptyMessage={t("connected.empty")}>
           {shown.map((workflow) => {
             const { id, name } = workflow;
             const state = connectedStatus(workflow);
@@ -185,7 +188,6 @@ export function ConnectedList({
                 </TableCell>
                 <TableCell>{workflow.description}</TableCell>
                 <TableCell>{display.getModulePlural(workflow.module)}</TableCell>
-                <TableCell>{workflow.groups}</TableCell>
                 <TableCell>
                   {users.find((user) => user.id === workflow.updatedBy)?.name ??
                     t("automation.unknown")}
@@ -205,21 +207,44 @@ export function ConnectedList({
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    isDisabled={busy}
-                    aria-label={t("connected.deleteOf", { name })}
-                    onPress={() => setDeleting(workflow)}
-                  >
-                    {t("automation.delete")}
-                  </Button>
+                  <RowMenu
+                    name={name}
+                    actions={[
+                      {
+                        id: "delete",
+                        label: t("automation.delete"),
+                        isDisabled: busy,
+                        onAction: () => setDeleting(workflow),
+                      },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
+      {showing && (
+        <DialogFrame title={t("connected.setupTitle")} onClose={() => setShowing(false)}>
+          <p className="text-md text-text-muted">{t("connected.setupText")}</p>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {relations.map(({ module, related }) => (
+              <li key={module} className="space-y-2 rounded-md border border-border p-3">
+                <h3 className="text-md font-semibold text-text">
+                  {`${display.getModuleSingular(module)} (${related.length})`}
+                </h3>
+                <ul className="flex flex-wrap gap-1.5">
+                  {related.map((id) => (
+                    <li key={id}>
+                      <Badge>{display.getModulePlural(id)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </DialogFrame>
+      )}
       {creating && (
         <CreateDialog
           orgSlug={orgSlug}

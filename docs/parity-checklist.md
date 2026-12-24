@@ -987,7 +987,8 @@ observable in the reference and follow public documentation (interim rules T4 â€
 
 Open differences for the module gate: in-process, synchronous transfer without recovery
 (decision 1); CSV, XLSX and, for Leads and Contacts, VCF; no XLS, ZIP or password protection
-(decision 3); history, export files and Undo are stored for 7 days and survive a restart, a job that
+(decision 3); import history, export files and Undo are stored for 7 days, the lines of the export
+history for 180 days (guess); all survive a restart, a job that
 was cut off is shown as failed (decision 6, ADR 0020);
 export reads at run and download time, best effort under concurrent writes, text cells starting
 with `=`, `+`, `-`, `@`, tab or CR get a leading `'` (decision 7); no separate export profile
