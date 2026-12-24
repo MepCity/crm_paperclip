@@ -730,6 +730,7 @@
       "unknown": "The row could not be processed.",
       "interrupted": "The server stopped while this was running. Nothing was saved; try again.",
       "stopped": "An unexpected error ended this. Nothing was saved; try again.",
+      "incomplete": "This ended before the last row. The rows counted here are saved: import the rest of the file, or undo this import.",
       "erased": "Records were permanently deleted while this was running. Try again."
     },
     "exportItem": {

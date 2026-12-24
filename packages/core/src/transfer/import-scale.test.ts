@@ -151,6 +151,8 @@ function endTurnsAtOnce() {
     return now;
   });
 }
+/** Longer than any import, so that it is stored in one part. */
+const ONE_PART = { partMs: 1e12, sharedPartMs: 1e12 };
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 describe("the size of an import", () => {
@@ -212,9 +214,9 @@ describe("the size of an import", () => {
   });
 });
 
-describe("while an import runs", () => {
+describe("while a part of an import runs", () => {
   it("lets other requests in, and shows them none of it until it is complete", async () => {
-    const { ctx, start, visible, records } = await organization();
+    const { ctx, start, visible, records } = await organization("Contacts", { limits: ONE_PART });
     const before = await visible();
     const run = await start(names("New", 40));
     endTurnsAtOnce();
@@ -261,6 +263,7 @@ describe("while an import runs", () => {
   it("keeps no row of a failed one, and every save that waited for it", async () => {
     let rows = 0;
     const { ctx, start, visible, records } = await organization("Contacts", {
+      limits: ONE_PART,
       authorize: async () => {
         if (++rows > 20) throw new Error("connection lost");
       },
@@ -299,5 +302,54 @@ describe("while an import runs", () => {
     expect(counts.errors).toBe(40 - counts.created);
     expect(rows.at(-1)).toMatchObject({ outcome: "error", code: "permission_denied" });
     expect(await visible()).toBe(before + counts.created);
+  });
+});
+
+describe("an import in several parts", () => {
+  it("gives a save its turn between two parts, and takes the rest as it is then", async () => {
+    const { ctx, start, visible } = await organization();
+    const before = await visible();
+    const run = await start(names("New", 40));
+    // Every look at the clock ends a turn and, while somebody waits, a part.
+    endTurnsAtOnce();
+    let done = false;
+    const job = run().finally(() => {
+      done = true;
+    });
+    for (let i = 0; i < 5; i++) await turn();
+    // The address of the last row: the import meets it as a record that is there already.
+    await createFixtureRecordService({ ...ctx, userId: "writer" }).create("Contacts", {
+      Last_Name: "Twin",
+      ...address("Contacts", "New 39"),
+    });
+    expect(done).toBe(false);
+    const { counts, rows, status } = await job;
+    expect(counts).toEqual({ created: 39, updated: 0, skipped: 1, errors: 0 });
+    expect(rows).toEqual([{ row: 41, outcome: "skipped", code: "already_exists", field: "Email" }]);
+    expect(status).toBe("completed_with_errors");
+    expect(await visible()).toBe(before + 40);
+  });
+
+  it("ends with the same records and the same answer as in one part", async () => {
+    const file = [...names("New", 6), "Old 3", ...names("New", 3), "", ...names("Late", 4)];
+    const result = async (limits: typeof ONE_PART) => {
+      const { ctx, start, transfers, records } = await organization("Contacts", { limits });
+      const run = await start(file, "both");
+      endTurnsAtOnce();
+      const { id, createdBy: _by, createdAt: _at, ...job } = await run();
+      vi.restoreAllMocks();
+      const refused = job.refusedKept ? await transfers.refusedRows(ctx, id) : undefined;
+      const { records: found } = await records.list("Contacts", {
+        ...{ viewId: "all-contacts", page: 1, perPage: 30 },
+        sort: { field: "id", order: "desc" },
+      });
+      await transfers.undoImport(ctx, id);
+      const left = await records.count("Contacts", { viewId: "all-contacts" });
+      return { job, refused, left, names: found.map(({ fields }) => fields.Last_Name) };
+    };
+    const whole = await result(ONE_PART);
+    expect(whole.job.counts).toMatchObject({ created: 10, updated: 1 });
+    expect(whole.refused?.rows.length).toBeGreaterThan(2);
+    expect(await result({ partMs: 1, sharedPartMs: 1 })).toEqual(whole);
   });
 });

@@ -276,7 +276,7 @@ export async function allView(
   if (!view) throw new NotFoundError(errorText("viewNotFound", "View not found."));
   return view;
 }
-/** Definitions as one run sees them; its unit keeps every change of them out. */
+/** Definitions as one part of a run sees them; its unit keeps every change of them out. */
 const definitions = new WeakMap<
   RecordService,
   Map<string, { metadata: Promise<ModuleMetadata>; view: Promise<ListView> }>
@@ -622,7 +622,26 @@ async function fuzzyByName(
   }
   return index.get(wanted) ?? [];
 }
-export async function importRows(
+/** How far an import got: everything about the rows before `next`. */
+export interface ImportProgress {
+  next: number;
+  counts: ImportJob["counts"];
+  rows: ImportJob["rows"];
+  createdIds: string[];
+}
+/** The run of one import, in one part or in several. */
+export interface ImportRun {
+  /** Takes rows until none is left (true) or `pause` answers true after one of them. */
+  take(pause: () => boolean): Promise<boolean>;
+  /** The rows taken since the last call stay, whatever happens to the next part. */
+  keep(): void;
+  /** Forgets the rows taken since `keep`: they were not stored, or another process wrote first. */
+  reset(): void;
+  progress(): ImportProgress;
+  /** Says in the job how the run ended. */
+  finish(): { createdIds: string[]; refused?: RefusedRows };
+}
+export async function startImport(
   ctx: OrgContext,
   records: RecordService,
   deps: TransferDependencies,
@@ -632,9 +651,8 @@ export async function importRows(
   matchField: string | null,
   job: ImportJob,
   locale: TransferLocale = englishLocale,
-): Promise<{ createdIds: string[]; refused?: RefusedRows }> {
-  // A service that is used for a second run must not answer with what the first one read.
-  definitions.delete(records);
+  from?: ImportProgress,
+): Promise<ImportRun> {
   const actors = await deps.listActors(ctx);
   const timeZone = (await deps.timeZone?.(ctx)) ?? DEFAULT_ORGANIZATION_TIME_ZONE;
   const calendar = await deps.thresholdCalendar?.(ctx);
@@ -652,9 +670,7 @@ export async function importRows(
       .join("")
       .trim()
       .toLowerCase();
-  const erased = addresses
-    ? await deps.erasedAddresses?.(ctx, [...new Set(upload.rows.map(addressOf))])
-    : undefined;
+  let erased: ReadonlySet<string> | undefined;
   const createdIds: string[] = [];
   const refused: RefusedRows["rows"] = [];
   let room = REFUSED_CHARACTERS;
@@ -666,7 +682,23 @@ export async function importRows(
     room -= cells.reduce((sum, text) => sum + text.length + 4, 0);
     if (room >= 0) refused.push({ row: lineOf(upload, index), cells });
   };
+  /** What a row says about the mapped fields, before anything is read out of it. */
+  const textsOf = (row: readonly string[]) => {
+    const raw: Record<string, string> = Object.create(null);
+    for (const { field, column, replaceEmptyWith } of settings.mapping)
+      if (field !== null) raw[field] = row[column] || replaceEmptyWith || "";
+    for (const item of settings.defaults) if (!raw[item.field]) raw[item.field] = item.value;
+    const key = matchField === null ? "" : (raw[matchField] ?? "");
+    return { raw, key, canonical: matchField === "id" ? key : foldCase(key) };
+  };
   const used = new Set<string>();
+  /** The keys that were added to `used` since `keep`. */
+  let fresh: string[] = [];
+  const use = ({ key, canonical }: { key: string; canonical: string }) => {
+    if (!key || used.has(canonical)) return;
+    used.add(canonical);
+    fresh.push(canonical);
+  };
   const referenceCache = new Map<string, { resolved: FieldValue } | { failure: RowError }>();
   // The related record is read first: it tells apart several contacts of the same name.
   const fieldOrder = [...metadata.fields].sort(
@@ -676,7 +708,7 @@ export async function importRows(
   const turn = turnTaker();
   /** Actions allowed in this turn: whoever loses the right meanwhile is stopped at the next. */
   const allowed = new Set<string>();
-  for (const [index, row] of upload.rows.entries()) {
+  const takeRow = async (index: number, row: readonly string[]) => {
     const wait = turn();
     if (wait) {
       await wait;
@@ -686,23 +718,19 @@ export async function importRows(
       if (erased?.has(addressOf(row))) {
         job.counts.skipped++;
         job.rows.push({ row: lineOf(upload, index), outcome: "skipped", code: "person_erased" });
-        continue;
+        return;
       }
-      const raw: Record<string, string> = Object.create(null);
+      const texts = textsOf(row);
+      const { raw, key, canonical } = texts;
       const cells: Record<string, SourceCell | undefined> = Object.create(null);
-      for (const { field, column, format, replaceEmptyWith } of settings.mapping) {
-        if (field === null) continue;
-        raw[field] = row[column] || replaceEmptyWith || "";
+      for (const { field, column, format } of settings.mapping) {
         // What was typed in the wizard is written as the person writes it.
-        if (row[column])
+        if (field !== null && row[column])
           cells[field] = {
             kind: upload.kinds?.[index]?.[column] ?? TEXT_CELL,
             ...(format ? { format } : {}),
           };
       }
-      for (const item of settings.defaults) if (!raw[item.field]) raw[item.field] = item.value;
-      const key = matchField === null ? "" : (raw[matchField] ?? "");
-      const canonical = matchField === "id" ? key : foldCase(key);
       if (key && used.has(canonical)) {
         job.counts.skipped++;
         job.rows.push({
@@ -712,7 +740,7 @@ export async function importRows(
           ...(matchField ? { field: matchField } : {}),
         });
         refuse(index, row);
-        continue;
+        return;
       }
       if (!key && settings.mode !== "add")
         throw new RowError("required_missing", matchField ?? undefined);
@@ -743,8 +771,8 @@ export async function importRows(
           ...(matchField ? { field: matchField } : {}),
         });
         refuse(index, row);
-        if (key) used.add(canonical);
-        continue;
+        use(texts);
+        return;
       }
       if (!matches.length && settings.mode === "update")
         throw new RowError("not_found", matchField ?? undefined);
@@ -945,7 +973,7 @@ export async function importRows(
         job.counts.created++;
         createdIds.push(result.id);
       }
-      if (key) used.add(canonical);
+      use(texts);
     } catch (error) {
       if (!(error instanceof RowError) && !isAppError(error)) throw error;
       const field =
@@ -984,16 +1012,96 @@ export async function importRows(
       });
       refuse(index, row);
     }
-  }
-  const successes = job.counts.created + job.counts.updated;
-  job.status = !successes
-    ? "failed"
-    : job.counts.errors || job.counts.skipped || job.counts.warnings
-      ? "completed_with_errors"
-      : "completed";
-  job.undoable = createdIds.length > 0;
-  return {
-    createdIds,
-    ...(refused.length ? { refused: { headers: upload.headers, rows: refused } } : {}),
   };
+  let next = 0;
+  if (from) {
+    next = from.next;
+    job.counts = { ...from.counts };
+    job.rows = [...from.rows];
+    createdIds.push(...from.createdIds);
+    // What is not stored follows from the rows and their outcomes.
+    const outcomes = new Map(
+      job.rows.flatMap((row) => (row.outcome === "warning" ? [] : [[row.row, row] as const])),
+    );
+    for (const [index, row] of upload.rows.slice(0, next).entries()) {
+      const outcome = outcomes.get(lineOf(upload, index));
+      if (outcome?.code === "person_erased") continue;
+      if (outcome) refuse(index, row);
+      if (outcome?.outcome !== "error") use(textsOf(row));
+    }
+  }
+  const snapshot = () => ({
+    next,
+    room,
+    counts: { ...job.counts },
+    rows: job.rows.length,
+    created: createdIds.length,
+    refused: refused.length,
+  });
+  let kept = snapshot();
+  let taken = false;
+  fresh = [];
+  return {
+    async take(pause) {
+      taken = true;
+      allowed.clear();
+      definitions.delete(records);
+      // Asked for each part: somebody may be erased between two of them.
+      erased = addresses
+        ? await deps.erasedAddresses?.(ctx, [...new Set(upload.rows.slice(next).map(addressOf))])
+        : undefined;
+      while (next < upload.rows.length) {
+        await takeRow(next, upload.rows[next] ?? []);
+        next++;
+        if (next < upload.rows.length && pause()) return false;
+      }
+      return true;
+    },
+    keep() {
+      kept = snapshot();
+      taken = false;
+      fresh = [];
+    },
+    reset() {
+      if (!taken) return;
+      taken = false;
+      ({ next, room } = kept);
+      job.counts = { ...kept.counts };
+      job.rows.length = kept.rows;
+      createdIds.length = kept.created;
+      refused.length = kept.refused;
+      for (const key of fresh) used.delete(key);
+      fresh = [];
+      // Records that were found may have come from the rows that are gone.
+      referenceCache.clear();
+      nameIndexes.delete(records);
+    },
+    progress: () => ({
+      next,
+      counts: { ...job.counts },
+      rows: [...job.rows],
+      createdIds: [...createdIds],
+    }),
+    finish() {
+      const successes = job.counts.created + job.counts.updated;
+      job.status = !successes
+        ? "failed"
+        : job.counts.errors || job.counts.skipped || job.counts.warnings
+          ? "completed_with_errors"
+          : "completed";
+      job.undoable = createdIds.length > 0;
+      return {
+        createdIds,
+        ...(refused.length ? { refused: { headers: upload.headers, rows: refused } } : {}),
+      };
+    },
+  };
+}
+/** All rows at once. */
+export async function importRows(
+  ...args: Parameters<typeof startImport>
+): Promise<ReturnType<ImportRun["finish"]>> {
+  const run = await startImport(...args);
+  await run.take(() => false);
+  return run.finish();
 }

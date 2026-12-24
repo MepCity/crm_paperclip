@@ -1,14 +1,19 @@
 import { type SQL, sql } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { systemOrgContext, withOrg, withReservedOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import {
   filesOverBudget,
+  type ImportPart,
+  ImportTakenOverError,
+  type ImportWriter,
   type TransferEntry,
   type TransferQuery,
   type TransferStore,
 } from "./store";
 import type { ExportJob, ImportJob, RefusedRows } from "./types";
 
+const dialect = new PgDialect();
 type Row = Record<string, unknown>;
 type Org = { orgId: string };
 const json = (value: unknown) => sql`${JSON.stringify(value)}::jsonb`;
@@ -56,6 +61,7 @@ const importOf = (row: Row, query: TransferQuery): TransferEntry<ImportJob> => {
     silent:
       (status === "running" && !working) ||
       (row.code === "interrupted" && row.result !== null && row.settled !== true),
+    ...(row.partial === true ? { partial: true } : {}),
   };
 };
 const exportOf = (row: Row, query: TransferQuery): TransferEntry<ExportJob> => ({
@@ -73,7 +79,7 @@ const exportOf = (row: Row, query: TransferQuery): TransferEntry<ExportJob> => (
 /** Everything but the refused rows, which can be large and are read on their own. */
 const IMPORT = sql.raw(
   `id, module, file_name, created_by, created_at, busy_until, status, code, result, settled,
-   counts, results, undoable, refused IS NOT NULL AS refused_kept`,
+   counts, results, undoable, refused IS NOT NULL AS refused_kept, progress IS NOT NULL AS partial`,
 );
 const NEWEST = sql`ORDER BY created_at DESC, added_at DESC`;
 
@@ -85,6 +91,18 @@ export function createPostgresTransferStore(): TransferStore {
         UPDATE transfer_imports SET ${set}
         WHERE organization_id = ${org.orgId} AND id = ${id} AND ${when}`),
     );
+  /** A change by the one who runs the import; in its own transaction when it brings one. */
+  const step = async (org: Org, id: string, set: SQL, writer?: ImportWriter) => {
+    const change = sql`
+      UPDATE transfer_imports SET ${set}
+      WHERE organization_id = ${org.orgId} AND id = ${id}
+        ${writer ? sql`AND attempt = ${writer.attempt} AND status = 'running'` : sql``}`;
+    const { sql: text, params } = dialect.sqlToQuery(change);
+    const { rowCount } = writer?.tx
+      ? await writer.tx.query(text, params)
+      : await reserved(org, (tx) => tx.execute(change));
+    if (writer && !rowCount) throw new ImportTakenOverError();
+  };
   return {
     async addImport(org, job, until) {
       await db(org, (tx) =>
@@ -95,21 +113,58 @@ export function createPostgresTransferStore(): TransferStore {
             ${job.createdAt}, ${until.toISOString()})`),
       );
     },
-    async prepareImport(org, job, createdIds, refused) {
-      await reserved(org, (tx) =>
-        tx.execute(sql`
-          UPDATE transfer_imports SET result = ${job.status}, counts = ${json(job.counts)},
-            results = ${json(job.rows)}, created_ids = ${json(createdIds)},
-            undoable = ${job.undoable},
-            refused = ${refused ? JSON.stringify(refused) : null}
-          WHERE organization_id = ${org.orgId} AND id = ${job.id}`),
+    async prepareImport(org, job, createdIds, refused, writer) {
+      await step(
+        org,
+        job.id,
+        sql`result = ${job.status}, counts = ${json(job.counts)}, results = ${json(job.rows)},
+          created_ids = ${json(createdIds)}, undoable = ${job.undoable},
+          refused = ${refused ? JSON.stringify(refused) : null}`,
+        writer,
       );
     },
-    async completeImport(org, id) {
+    async storePart(org, id, part, writer, source) {
+      await step(
+        org,
+        id,
+        sql`previous = CASE WHEN (progress->>'part')::int < ${part.part}
+            THEN progress ELSE previous END,
+          progress = ${json(part)} ${source === undefined ? sql`` : sql`, source = ${source}`}`,
+        writer,
+      );
+    },
+    async claimImport(org, id, now, until) {
+      const { rows } = await db(org, (tx) =>
+        tx.execute(sql`
+          UPDATE transfer_imports SET busy_until = ${until.toISOString()}, attempt = attempt + 1
+          WHERE organization_id = ${org.orgId} AND id = ${id} AND status = 'running'
+            AND progress IS NOT NULL AND busy_until <= ${now.toISOString()}
+          RETURNING attempt, source, progress, previous`),
+      );
+      const [row] = rows as Row[];
+      return row
+        ? {
+            attempt: Number(row.attempt),
+            progress: row.progress as ImportPart,
+            ...(row.source === null ? {} : { source: String(row.source) }),
+            ...(row.previous === null ? {} : { previous: row.previous as ImportPart }),
+          }
+        : null;
+    },
+    async releaseImport(org, id, attempt, now) {
       await update(
         org,
         id,
-        sql`status = result, settled = true, code = NULL, busy_until = NULL`,
+        sql`busy_until = ${now.toISOString()}`,
+        sql`status = 'running' AND attempt = ${attempt}`,
+      );
+    },
+    async completeImport(org, id, code) {
+      await update(
+        org,
+        id,
+        sql`status = result, settled = true, code = ${code ?? null}, busy_until = NULL,
+          source = NULL, progress = NULL, previous = NULL`,
         // A process that was only slow may have been taken for a dead one.
         sql`result IS NOT NULL AND NOT settled`,
       );
@@ -118,7 +173,8 @@ export function createPostgresTransferStore(): TransferStore {
       await update(
         org,
         id,
-        sql`status = 'failed', code = ${code}, busy_until = NULL`,
+        sql`status = 'failed', code = ${code}, busy_until = NULL,
+          source = NULL, progress = NULL, previous = NULL`,
         sql`status = 'running'`,
       );
     },
@@ -150,8 +206,8 @@ export function createPostgresTransferStore(): TransferStore {
     },
     async loseRefusedRows(org, modules) {
       await db(org, (tx) =>
-        tx.execute(sql`UPDATE transfer_imports SET refused = NULL
-          WHERE organization_id = ${org.orgId} AND refused IS NOT NULL AND module IN
+        tx.execute(sql`UPDATE transfer_imports SET refused = NULL, source = NULL
+          WHERE organization_id = ${org.orgId} AND num_nonnulls(refused, source) > 0 AND module IN
             (SELECT jsonb_array_elements_text(${JSON.stringify(modules)}::jsonb))`),
       );
     },
@@ -273,7 +329,8 @@ export function createPostgresTransferStore(): TransferStore {
 /**
  * Takes an erased person out of the history (ADR 0042). A file of any module can name them, so every
  * export file of the organization goes; its bytes are removed by the next `clean`. So do the rows
- * that imports did not take.
+ * that imports did not take, and the file of an import that is under way: it ends with the rows it
+ * has if its process does not live to finish it.
  */
 export async function forgetInTransfers(
   tx: Transaction,
@@ -294,8 +351,11 @@ export async function forgetInTransfers(
       busy_until = NULL,
       file = CASE file WHEN 'none' THEN file ELSE 'erased' END
     WHERE organization_id = ${orgId}`);
+  const part = (column: SQL) => sql`CASE WHEN ${column} IS NULL THEN NULL
+    ELSE jsonb_set(${column}, '{createdIds}', ${without(sql`${column}->'createdIds'`)}) END`;
   await tx.execute(sql`
     UPDATE transfer_imports SET refused = NULL, created_ids = ${without(sql`created_ids`)},
+      source = NULL, progress = ${part(sql`progress`)}, previous = ${part(sql`previous`)},
       file_name = CASE WHEN EXISTS (SELECT 1
         FROM jsonb_array_elements_text(${JSON.stringify(words)}::jsonb) AS w(word)
         WHERE word <> '' AND strpos(lower(file_name), lower(word)) > 0)

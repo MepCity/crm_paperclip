@@ -41,3 +41,26 @@ WITH RECURSIVE merged AS (
 )
 DELETE FROM mail_links l USING target t
 WHERE l.organization_id = t.organization_id AND l.module = t.module AND l.record_id = t.record_id;
+
+-- An import stores its rows in parts, so that other people get their turn in between. While it is
+-- under way, what is left to do and how far it got are kept: whoever finds it interrupted goes on
+-- from there. `previous` counts when the last part was undone. `attempt` counts those who went on;
+-- only the last of them may store anything.
+ALTER TABLE transfer_imports
+  ADD COLUMN IF NOT EXISTS source text,
+  ADD COLUMN IF NOT EXISTS progress jsonb,
+  ADD COLUMN IF NOT EXISTS previous jsonb,
+  ADD COLUMN IF NOT EXISTS attempt integer NOT NULL DEFAULT 0;
+
+-- An import that could not go on ends with the rows it stored.
+DO $$
+DECLARE allowed text;
+BEGIN
+  SELECT pg_get_constraintdef(oid) INTO STRICT allowed FROM pg_constraint
+    WHERE conrelid = 'transfer_imports'::regclass AND conname = 'transfer_imports_code_check';
+  IF allowed NOT LIKE '%incomplete%' THEN
+    ALTER TABLE transfer_imports DROP CONSTRAINT transfer_imports_code_check;
+    EXECUTE 'ALTER TABLE transfer_imports ADD CONSTRAINT transfer_imports_code_check '
+      || replace(allowed, 'ARRAY[', 'ARRAY[''incomplete''::text, ');
+  END IF;
+END $$;
