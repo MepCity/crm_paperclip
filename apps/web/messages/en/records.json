@@ -1128,6 +1128,7 @@
     "info": "Search for the records with conditions, tick the ones you want on a page of results, then carry the action out on them.",
     "results": "Results",
     "selectPage": "Select all records on this page",
-    "loadFailed": "The records could not be loaded."
+    "loadFailed": "The records could not be loaded.",
+    "mapping": "Lead Conversion Mapping"
   }
 }

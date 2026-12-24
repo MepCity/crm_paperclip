@@ -163,6 +163,7 @@ function ModuleRoute({
         singular={definition.list.singularLabel}
         allView={definition.list.pinnedViews?.[0]}
         linkField={definition.list.linkField}
+        linkFieldLabel={definition.list.linkFieldLabel}
       />
     );
   if (kind === "tags") {

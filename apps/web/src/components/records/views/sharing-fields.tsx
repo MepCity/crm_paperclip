@@ -56,6 +56,7 @@ export function SharingFields({
       </span>
       <RadioGroup
         label={t("common.customViews.shareWithLabel")}
+        hideLabel
         orientation="horizontal"
         value={sharing.access}
         onChange={(access) => {

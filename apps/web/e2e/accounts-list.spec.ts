@@ -244,19 +244,15 @@ test("Accounts later-module inventory stays inert and mass flows reuse selection
   await expect(page.getByRole("menu")).toHaveCount(0);
   expect(page.url()).toBe(before);
 
-  // Mass actions without selection do not open dialogs
+  // Mass actions find their records on a page of their own
   for (const action of ["Mass Transfer", "Mass Delete", "Mass Update"]) {
     await list.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: action, exact: true }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    await expect(list.locator("[data-selection-bar]")).toHaveCount(0);
-    await expect(
-      list
-        .locator("tbody")
-        .getByRole("checkbox", { name: /Select / })
-        .first(),
-    ).not.toBeChecked();
+    const tool = page.getByRole("region", { name: action, exact: true });
+    await expect(tool.getByLabel("Field 1")).toBeVisible();
+    await expect(tool.getByRole("table")).toHaveCount(0);
+    await tool.getByRole("button", { name: "Back" }).click();
+    await expect(list.locator("tbody tr").first()).toBeVisible();
   }
 
   // Row selection (AL-34, AL-40)

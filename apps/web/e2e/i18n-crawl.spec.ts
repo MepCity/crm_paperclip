@@ -95,6 +95,11 @@ const PAGES = [
   "tab/Leads/tags",
   "tab/Leads/import",
   "tab/Leads/deduplicate",
+  "tab/Leads/custom-views/create",
+  "tab/Leads/custom-views/manage",
+  "tab/Leads/split-views/create",
+  "tab/Leads/actions/mass-tools?type=mass_transfer",
+  "tab/Leads/actions/mass-tools?type=mass_convert",
   "tab/Accounts/create",
   "tab/Accounts/deduplicate",
   "tab/Tasks/create",
@@ -108,11 +113,6 @@ const PAGES = [
 ];
 
 const main = (page: Page) => page.locator("#main-content");
-const viewMenuItem = async (page: Page, item: RegExp) => {
-  await page.getByRole("button", { name: /^(Custom views|Özel görünümler)$/ }).click();
-  await page.getByRole("menuitem", { name: item }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-};
 const openTimeline = async (page: Page) => {
   const name = /^(Timeline|Zaman Çizelgesi)$/;
   await page.getByRole("tab", { name }).or(page.getByRole("button", { name })).first().click();
@@ -148,14 +148,13 @@ const STEPS: readonly { path: string; name: string; open: (page: Page) => Promis
     },
   },
   {
-    path: "tab/Leads/list",
-    name: "custom view editor",
-    open: (page) => viewMenuItem(page, /^(New Custom View|Yeni Özel Görünüm)$/),
-  },
-  {
-    path: "tab/Leads/list",
-    name: "manage custom views",
-    open: (page) => viewMenuItem(page, /^(Manage Custom View|Özel Görünüm Yönet)$/),
+    path: "tab/Quotes/list",
+    name: "overview of the quotes",
+    open: async (page) => {
+      const name = /(Quotes - Overview|Teklifler - Genel Bakış)/;
+      await page.getByRole("button", { name }).click();
+      await expect(page.getByRole("region", { name })).toBeVisible();
+    },
   },
   {
     path: "tab/Deals/list",

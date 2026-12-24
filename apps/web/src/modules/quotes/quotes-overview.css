@@ -45,3 +45,8 @@
 .quotes-overview-refresh:focus-visible {
   opacity: 1;
 }
+
+/* A card is narrow: the ring leaves room for the names beside it. */
+.quotes-overview-chart svg {
+  height: 8rem;
+}

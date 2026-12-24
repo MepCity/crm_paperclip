@@ -89,6 +89,7 @@ export function MassToolsPage({
   plural,
   allView,
   linkField,
+  linkFieldLabel,
 }: {
   type: MassTool;
   orgSlug: string;
@@ -98,6 +99,8 @@ export function MassToolsPage({
   /** English name of the ready-made view with every record. */
   allView: string | undefined;
   linkField: string;
+  /** English name of that column. */
+  linkFieldLabel: string;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -230,7 +233,7 @@ export function MassToolsPage({
             <Link
               href={`/crm/${encodeURIComponent(orgSlug)}/settings/modules/Leads/conversion-mapping`}
             >
-              {t("records.convert.conversionMapping")}
+              {t("records.massTools.mapping")}
             </Link>
           ) : null}
           <Link href="#" isDisabled aria-label={t("shell.help")}>
@@ -338,7 +341,10 @@ export function MassToolsPage({
                     {columns.map((field) => (
                       <th key={field.apiName} className="whitespace-nowrap px-3 py-2 font-semibold">
                         {field.apiName === linkField
-                          ? adapter.getFieldLabel(module, field)
+                          ? adapter.getFieldLabel(module, {
+                              apiName: linkField,
+                              label: linkFieldLabel,
+                            })
                           : field.label}
                       </th>
                     ))}

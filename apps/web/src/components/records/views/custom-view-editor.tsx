@@ -206,18 +206,19 @@ export function CustomViewEditor({
     <EditorPage
       label={title}
       heading={
-        <TextField
-          label={t("common.customViews.viewNameLabel")}
-          hideLabel
-          value={name}
-          onChange={setName}
-          autoFocus={!readyMade}
-          isRequired
-          maxLength={100}
-          isDisabled={pending || readyMade}
-          placeholder={t("common.customViews.viewNamePlaceholder")}
-          className="w-96 max-w-full"
-        />
+        <div className="w-96 max-w-full">
+          <TextField
+            label={t("common.customViews.viewNameLabel")}
+            hideLabel
+            value={name}
+            onChange={setName}
+            autoFocus={!readyMade}
+            isRequired
+            maxLength={100}
+            isDisabled={pending || readyMade}
+            placeholder={t("common.customViews.viewNamePlaceholder")}
+          />
+        </div>
       }
       onBack={() => leaveOpenForms(onClose)}
       actions={

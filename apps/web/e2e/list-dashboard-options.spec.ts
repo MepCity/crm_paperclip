@@ -45,8 +45,9 @@ test("leads are filtered by e-mails and cadences, and a view keeps a condition o
   await page.goto(moduleListDefaultPath(org.slug, "Leads"));
   await page.getByRole("button", { name: "Custom views" }).click();
   await page.getByRole("menuitem", { name: "New Custom View" }).click();
-  const dialog = page.getByRole("dialog", { name: "New Custom View" });
+  const dialog = page.getByRole("region", { name: "New Custom View" });
   await dialog.getByLabel("Enter Custom View Name").fill("Renewals");
+  await dialog.getByText("Related Modules Criteria", { exact: true }).last().click();
   await dialog.getByRole("button", { name: "+ Add related module" }).click();
   await dialog.getByLabel("Related module 1").selectOption("Notes");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();

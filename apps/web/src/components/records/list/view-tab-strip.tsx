@@ -131,8 +131,10 @@ export function ViewTabStrip({
             shouldCloseOnSelect={false}
             onAction={() => toggle(section.id)}
           >
-            <Icons.chevronDown aria-hidden className="h-4 w-4" />
-            {t(section.heading)}
+            <span className="flex items-center gap-2">
+              <Icons.chevronDown aria-hidden className="h-4 w-4 shrink-0" />
+              {t(section.heading)}
+            </span>
           </MenuItem>,
           ...(closed.has(section.id)
             ? []
@@ -142,8 +144,12 @@ export function ViewTabStrip({
                   id={`${section.id}:${view.id}`}
                   onAction={() => onViewChange?.(view.id)}
                 >
-                  {isCurrent(view) ? <Icons.check aria-hidden className="h-4 w-4" /> : null}
-                  {view.name}
+                  <span className="flex items-center gap-2">
+                    {isCurrent(view) ? (
+                      <Icons.check aria-hidden className="h-4 w-4 shrink-0" />
+                    ) : null}
+                    {view.name}
+                  </span>
                 </MenuItem>
               ))),
         ])}

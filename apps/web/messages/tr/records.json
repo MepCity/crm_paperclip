@@ -1128,6 +1128,7 @@
     "info": "Kayıtları ölçütlerle arayın, sonuç sayfasında istediklerinizi işaretleyin ve işlemi onlara uygulayın.",
     "results": "Sonuçlar",
     "selectPage": "Bu sayfadaki tüm kayıtları seç",
-    "loadFailed": "Kayıtlar yüklenemedi."
+    "loadFailed": "Kayıtlar yüklenemedi.",
+    "mapping": "Dönüştürme Eşleştirme"
   }
 }

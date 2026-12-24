@@ -30,7 +30,8 @@ test("a view is created, shared, used by a colleague, renamed and deleted", asyn
   await expectTabMenu(page, "All Contacts", ["Clone", "Close View", "Delete View"]);
 
   await choose("New Custom View");
-  const create = page.getByRole("dialog", { name: "New Custom View" });
+  const create = page.getByRole("region", { name: "New Custom View" });
+  await expect(page).toHaveURL(/custom-views\/create$/);
   await expect(create.getByRole("radio", { name: "Only me" })).toBeChecked();
   // A new view starts with the columns of the view on screen, not the first metadata fields.
   const selected = create.getByRole("list", { name: "Selected columns" }).locator("li > span");
@@ -45,6 +46,7 @@ test("a view is created, shared, used by a colleague, renamed and deleted", asyn
   await create.getByLabel("Operator 1").selectOption("contains");
   await create.getByLabel("Value 1").fill("a");
   await create.getByText("Everyone", { exact: true }).click();
+  await create.getByText("Lock this View", { exact: true }).click();
   await create.getByRole("button", { name: "Save" }).click();
   await expect(page).toHaveURL(new RegExp(`/tab/${MODULE}/custom-view/`));
   await expect(pill).toHaveText("Team contacts");
@@ -59,19 +61,41 @@ test("a view is created, shared, used by a colleague, renamed and deleted", asyn
     await expect(colleague.locator("[data-view-pill]")).toHaveText("Team contacts");
     // Somebody else's view can be used and copied, not changed.
     await expectTabMenu(colleague, "Team contacts", ["Edit", "Delete View"]);
+    // It is locked: its columns are the same for everybody.
+    await colleague.getByRole("button", { name: "View Settings" }).click();
+    await expect(colleague.getByRole("menuitem").first()).toBeVisible();
+    await expect(colleague.getByRole("menuitem", { name: "Manage Columns" })).toHaveCount(0);
   } finally {
     await context.close();
   }
 
   await command("Team contacts", "Edit");
-  const edit = page.getByRole("dialog");
+  const edit = page.getByRole("region", { name: /^Edit Custom View/ });
   await expect(edit.getByLabel("Value 1")).toHaveValue("a");
   await edit.getByLabel("Enter Custom View Name").fill("VIP contacts");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(pill).toHaveText("VIP contacts");
 
+  // Leaving with a change asks first; the views can stand beside the title of the page.
   await command("VIP contacts", "Edit");
-  await edit.getByRole("button", { name: "Delete View" }).click();
+  await edit.getByLabel("Enter Custom View Name").fill("Lost");
+  await edit.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Yes" }).click();
+  await expect(pill).toHaveText("VIP contacts");
+  await choose("Show custom views as Dropdown");
+  const dropdown = page.getByRole("button", { name: "Custom views: VIP contacts" });
+  await expect(dropdown).toBeVisible();
+  await expect(pill).toHaveCount(0);
+  await page.reload();
+  await dropdown.click();
+  await page.getByRole("menuitem", { name: "Show custom views as Tabs" }).click();
+  await expect(pill).toHaveText("VIP contacts");
+
+  await choose("Manage Custom View");
+  const manage = page.getByRole("region", { name: "Manage Custom View" });
+  await expect(manage.getByRole("link", { name: "VIP contacts" })).toBeVisible();
+  await manage.getByRole("button", { name: "Back" }).click();
+  await command("VIP contacts", "Delete View");
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete View" }).click();
   await expect(page).not.toHaveURL(shared);
   await expect(pill).not.toHaveText("VIP contacts");

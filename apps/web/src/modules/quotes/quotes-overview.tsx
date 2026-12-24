@@ -394,7 +394,9 @@ function GroupCard({
       {summary.isError ? (
         <Failed />
       ) : drawn?.count ? (
-        <ComponentView component={drawn.component} result={drawn.result} />
+        <div className="quotes-overview-chart">
+          <ComponentView component={drawn.component} result={drawn.result} />
+        </div>
       ) : summary.data ? (
         <NoData />
       ) : null}

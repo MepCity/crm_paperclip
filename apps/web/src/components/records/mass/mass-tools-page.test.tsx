@@ -57,6 +57,7 @@ async function show(type: MassTool, permissions: ClientPermissions | null = null
           plural="Leads"
           allView="All Leads"
           linkField="Full_Name"
+          linkFieldLabel="Lead Name"
         />
       </PermissionsProvider>
     </ApiProvider>,
