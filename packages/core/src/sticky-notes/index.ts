@@ -132,7 +132,8 @@ export class StickyNotes {
           );
         const body = sanitizeStickyNote(input.body);
         const text = stickyNoteText(body);
-        if (text.length > STICKY_NOTE_LIMITS.text)
+        // Written out properly, the markup can be longer than it came.
+        if (text.length > STICKY_NOTE_LIMITS.text || body.length > STICKY_NOTE_LIMITS.html)
           throw new ValidationError({
             body: [
               errorText(

@@ -96,6 +96,11 @@ it("refuses the 21st note and more than 2,000 characters", async () => {
   await expect(notes.change(member, id, { body: `${body}b`, revision: 2 })).rejects.toThrow(
     ValidationError,
   );
+  // Short enough as it is sent, too long as it is kept.
+  const markup = "<p style=color:#fff>".repeat(2_900);
+  await expect(notes.change(member, id, { body: markup, revision: 2 })).rejects.toThrow(
+    ValidationError,
+  );
 });
 
 it("gives a reminder once, to the owner, and not one that was moved or taken back", async () => {
