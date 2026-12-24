@@ -20,6 +20,7 @@ import { MERGE_JOB_KIND } from "@crm/core/document-merges";
 import { createFunctionHandlers, FUNCTION_RUN_JOB_KIND } from "@crm/core/functions";
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
+import { MACRO_RUN_JOB_KIND } from "@crm/core/macros";
 import { createMailSendHandler } from "@crm/core/mail/outbox";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { abm } from "@/lib/abm";
@@ -37,6 +38,8 @@ import { backups } from "@/server/data-admin/backups";
 import { documentMerges } from "@/server/document-merges/service";
 import { forecasts } from "@/server/forecasts/service";
 import { incentives } from "@/server/incentives";
+import { macros } from "@/server/macros/service";
+import { macroRunHandler } from "@/server/macros/worker";
 import { mailProvider } from "@/server/mail/provider";
 import { mailState } from "@/server/mail/state";
 import { massMails } from "@/server/mass-mail/service";
@@ -85,6 +88,7 @@ const SANDBOX_JOBS: ReadonlySet<string> = new Set([
   FUNCTION_RUN_JOB_KIND,
   CIRCUIT_JOB_KIND,
   MERGE_JOB_KIND,
+  MACRO_RUN_JOB_KIND,
 ]);
 /** In a sandbox (ADR 0043) nothing starts by itself: its jobs of that kind end without a run. */
 export const quietInSandbox = (handler: JobHandler): JobHandler =>
@@ -113,6 +117,7 @@ const handlers = (): JobHandler[] => [
   ...createCircuitHandlers(getCircuits().engine),
   getSignals().handler(),
   massMailHandler(),
+  macroRunHandler(),
   incentives().handler(),
   createMailSendHandler({
     ...mailState,
@@ -134,6 +139,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     await getAutomation().recover(orgId);
     await getFunctions().recover(orgId);
     await getCircuits().engine.recover(orgId);
+    await macros.recover(orgId);
     // Files of merges name people, also of a person who was erased.
     await documentMerges.clean(orgId);
     if (deep) await pruneJobs(orgId);
@@ -175,6 +181,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     // What a restart left without a job.
     signals: () => getSignals().deliver(orgId),
     "mass e-mails": () => massMails.recover(orgId),
+    macros: () => macros.recover(orgId),
     incentives: () => incentives().follow(orgId),
     "web form tests": () => getAbTests().recover(orgId),
   });

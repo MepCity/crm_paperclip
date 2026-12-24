@@ -64,6 +64,7 @@ profiles.
 | Backup of all data | refused | complete |
 | Import | cannot match by the field | works |
 | Mass e-mail | records count as having no address (guess) | works |
+| Macro (ADR 0055), as its runner | does not write the field or show the value it would write; no address | works |
 | Sandbox | as in production, by the profile there | same |
 
 Exits: "by permission" (default), "always masked", "not at all"; "without a mask" for all three is a

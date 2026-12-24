@@ -12,6 +12,8 @@ export type HistorySource =
   | "portal"
   | "automation"
   | "blueprint"
+  /** A macro the actor ran (ADR 0055). */
+  | "macro"
   /** Code an administrator wrote, with the rights of the person named as the actor. */
   | "function";
 export type HistoryEventKind =

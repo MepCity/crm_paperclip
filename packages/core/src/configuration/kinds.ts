@@ -496,6 +496,9 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "inventory_template_files",
   "journeys",
   "journey_versions",
+  // Personal: what somebody runs by hand, with templates and people of production.
+  "macros",
+  "macro_shares",
   "motivator_channels",
   "motivator_games",
   "motivator_kpis",
