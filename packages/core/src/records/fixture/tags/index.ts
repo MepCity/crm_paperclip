@@ -17,7 +17,7 @@ interface Dependencies {
   ctx: OrgContext;
   now: () => Date;
   moduleStore: (module: string) => FixtureModuleStore;
-  assertModule: (module: string, write?: boolean) => void;
+  assertModule: (module: string, write?: boolean) => Promise<void> | void;
   assertRecord: (module: string, id: string, write?: boolean) => void;
   atomic: <T>(module: string, write: () => T) => T | Promise<T>;
 }
@@ -61,8 +61,13 @@ export function fixtureTagService(deps: Dependencies): TagService {
     store.tags = new Map(store.tags).set(id, tag);
     return structuredClone(tag);
   };
-  const memberships = (module: string, recordId: string, ids: readonly string[], add: boolean) => {
-    assertModule(module, true);
+  const memberships = async (
+    module: string,
+    recordId: string,
+    ids: readonly string[],
+    add: boolean,
+  ) => {
+    await assertModule(module, true);
     assertRecord(module, recordId, true);
     for (const id of ids) getTag(module, id);
     return atomic(module, () => {
@@ -82,11 +87,11 @@ export function fixtureTagService(deps: Dependencies): TagService {
   };
   return {
     async listTags(module) {
-      assertModule(module);
+      await assertModule(module);
       return structuredClone([...(moduleStore(module).tags?.values() ?? [])].sort(compareTags));
     },
     async createTag(module, input) {
-      assertModule(module, true);
+      await assertModule(module, true);
       return atomic(module, () => {
         const name = validateName(module, input.name);
         const color = tagColor(input.color);
@@ -113,17 +118,17 @@ export function fixtureTagService(deps: Dependencies): TagService {
       });
     },
     async renameTag(module, id, name) {
-      assertModule(module, true);
+      await assertModule(module, true);
       getTag(module, id);
       return atomic(module, () => edit(module, id, { name: validateName(module, name, id) }));
     },
     async recolorTag(module, id, color) {
-      assertModule(module, true);
+      await assertModule(module, true);
       getTag(module, id);
       return atomic(module, () => edit(module, id, { color: tagColor(color) }));
     },
     async deleteTag(module, id) {
-      assertModule(module, true);
+      await assertModule(module, true);
       getTag(module, id);
       await atomic(module, () => {
         const store = moduleStore(module);
@@ -147,7 +152,7 @@ export function fixtureTagService(deps: Dependencies): TagService {
       await memberships(module, recordId, ids, false);
     },
     async listRecordTags(module, recordId) {
-      assertModule(module);
+      await assertModule(module);
       assertRecord(module, recordId);
       return structuredClone(recordTags(moduleStore(module), recordId));
     },

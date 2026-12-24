@@ -37,7 +37,11 @@ import {
   type RecordAccessGrant,
   type RecordAccessSource,
 } from "../access-policy";
-import { projectMetadataForViewer, projectViewForViewer } from "../access-projection";
+import {
+  projectMetadataForViewer,
+  projectViewForViewer,
+  withKnownTargets,
+} from "../access-projection";
 import {
   activityDate,
   activityParentIds,
@@ -1138,6 +1142,13 @@ export function createFixtureRecordService(
   const assertKnown = (acc: RecordAccessChecker | undefined, module: string) => {
     if (acc && !acc.knows(module))
       throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+  };
+  const knownTargets = <T extends { fields: readonly FieldDefinition[] }>(
+    acc: RecordAccessChecker,
+    metadata: T,
+  ): T => {
+    const fields = withKnownTargets(metadata.fields, (module) => acc.knows(module));
+    return fields === metadata.fields ? metadata : { ...metadata, fields };
   };
   /**
    * The profile gate of a write inside a team module, held here because its profiles are about
@@ -2893,7 +2904,8 @@ export function createFixtureRecordService(
     ctx,
     now: clock,
     moduleStore,
-    assertModule(module, write) {
+    async assertModule(module, write) {
+      assertKnown(await accessFor(), module);
       const bundle = bundleFor(module);
       if (!bundle.metadata.fields.some((field) => field.apiName === "Tag"))
         throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
@@ -4555,7 +4567,7 @@ export function createFixtureRecordService(
       const views = await service.listViews(module);
       if (!acc) return { ...projection, views };
       return {
-        ...projectMetadataForViewer(projection, {
+        ...projectMetadataForViewer(knownTargets(acc, projection), {
           hidden: acc.hiddenFields(module),
           readOnly: acc.readOnlyFields(module),
         }),
@@ -4574,7 +4586,7 @@ export function createFixtureRecordService(
       }
       return copy(
         acc
-          ? projectMetadataForViewer(metadata, {
+          ? projectMetadataForViewer(knownTargets(acc, metadata), {
               hidden: acc.hiddenFields(module),
               readOnly: acc.readOnlyFields(module),
             })
