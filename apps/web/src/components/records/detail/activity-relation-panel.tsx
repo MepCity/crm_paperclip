@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
+import { MailAddress } from "@/components/records/masked-values";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
@@ -221,14 +222,7 @@ export function ActivityRelationPanel({
             {person.email ? (
               <div className="flex items-center gap-2">
                 <Icons.envelope className="size-3.5 text-text-muted" aria-hidden />
-                <Link
-                  href={`mailto:${person.email}`}
-                  variant="body"
-                  laterModule="M10"
-                  className="text-primary hover:underline"
-                >
-                  {person.email}
-                </Link>
+                <MailAddress address={person.email} className="text-primary hover:underline" />
               </div>
             ) : null}
             {person.phone ? (

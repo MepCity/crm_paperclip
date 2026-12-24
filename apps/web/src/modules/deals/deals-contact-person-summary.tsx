@@ -1,6 +1,7 @@
 "use client";
 
 import type { ModuleRecordReference, RecordData } from "@crm/core/records";
+import { MailAddress } from "@/components/records/masked-values";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -80,14 +81,7 @@ export function DealsContactPersonSummary({
             </p>
           ) : null}
           {email ? (
-            <Link
-              href={`mailto:${email}`}
-              variant="body"
-              laterModule="M10"
-              className="text-md text-primary hover:underline"
-            >
-              {email}
-            </Link>
+            <MailAddress address={email} className="text-md text-primary hover:underline" />
           ) : null}
         </div>
       </div>

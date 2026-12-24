@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
+import { MailAddress } from "@/components/records/masked-values";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
@@ -196,14 +197,7 @@ export function CampaignMembersCardBody({
                 <td className="px-2 py-2 text-text">{memberStatus ?? "—"}</td>
                 <td className="px-2 py-2">
                   {email ? (
-                    <Link
-                      href={`mailto:${email}`}
-                      variant="body"
-                      laterModule="M10"
-                      className="text-primary hover:underline"
-                    >
-                      {email}
-                    </Link>
+                    <MailAddress address={email} className="text-primary hover:underline" />
                   ) : (
                     <span className="text-text-muted">—</span>
                   )}

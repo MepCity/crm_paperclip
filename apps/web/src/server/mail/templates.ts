@@ -1,10 +1,12 @@
 import { listMembers, type OrgContext, userNameMap } from "@crm/core";
+import { outgoingFields } from "@crm/core/compliance";
 import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, parseInput, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
 import { EMAIL_TEMPLATE_MODULES, EmailTemplateStore, emailBodySchema } from "@crm/core/mail";
 import { emailImageIds, sanitizeEmailHtml } from "@crm/core/mail/email-html";
 import { type MergeValues, mergeHtml, mergeLine, usedMergeFields } from "@crm/core/mail/merge";
+import { masksTemplates } from "@crm/core/masking";
 import {
   type FieldDefinition,
   type FieldValue,
@@ -112,6 +114,19 @@ export async function linkedName(
 }
 
 /**
+ * The record as templates write it. While the organization masks templates, a message or document
+ * is the same for everybody, also when somebody who may see the values makes it.
+ */
+export async function templateRecord(
+  ctx: OrgContext,
+  module: string,
+  record: RecordData,
+): Promise<RecordData> {
+  if (!(await masksTemplates(ctx))) return record;
+  return { ...record, fields: (await outgoingFields(ctx, module, record)) ?? {} };
+}
+
+/**
  * The fields of a record that `used` names, as text. The record service already leaves out hidden
  * records and fields, so the reader finds nothing here that the record's page would not show.
  */
@@ -123,7 +138,11 @@ export async function recordTexts(
   base: FormatOptions,
 ): Promise<ReadonlyMap<string, string>> {
   const service = getRecordService(ctx);
-  const [metadata, names] = await Promise.all([service.getModule(module), userNameMap(ctx)]);
+  const [metadata, names, { fields }] = await Promise.all([
+    service.getModule(module),
+    userNameMap(ctx),
+    templateRecord(ctx, module, record),
+  ]);
   const format = recordFormat(base, record.fields);
   const people = Object.fromEntries(names);
   // List values read in the language the dates and numbers of the text have.
@@ -131,7 +150,7 @@ export async function recordTexts(
   const translations = await shownTranslations(ctx, language);
   const texts = new Map<string, string>();
   for (const field of metadata.fields.filter(isMergeField)) {
-    const value = record.fields[field.apiName];
+    const value = fields[field.apiName];
     if (value === undefined || !used.has(`${module}.${field.apiName}`)) continue;
     if (field.dataType === "multiselectlookup") {
       const names = await Promise.all(

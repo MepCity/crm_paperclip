@@ -411,7 +411,8 @@
       "second_factor_enabled": "İki adımlı oturum açma açıldı",
       "second_factor_disabled": "İki adımlı oturum açma kapatıldı",
       "second_factor_removed": "İki adımlı oturum açma bir yönetici tarafından kapatıldı",
-      "downloaded": "İndirildi"
+      "downloaded": "İndirildi",
+      "revealed": "Maskeli değer gösterildi"
     },
     "areas": {
       "users": "Kullanıcılar",
@@ -485,7 +486,8 @@
       "motivator": "Motivator",
       "incentives": "Primler",
       "ui_components": "Arayüz Oluşturucu",
-      "signals": "Sinyaller"
+      "signals": "Sinyaller",
+      "field_masking": "Alan Maskeleme"
     }
   },
   "loginHistory": {

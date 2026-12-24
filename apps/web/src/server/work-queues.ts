@@ -13,7 +13,7 @@ import {
   type WorkQueueView,
 } from "@crm/core/work-queues";
 import { permissionAllows } from "@/lib/access/route-permission";
-import { getRecordService } from "@/lib/records";
+import { getPageRecords } from "@/lib/records";
 import { countMadeQueues } from "@/modules/workqueue/made-queues";
 
 /** Whether the reader's profile opens the list of a module. */
@@ -52,7 +52,7 @@ const store = createWorkQueues({
   },
   async checkQueue(ctx, queue) {
     const { module, viewId, owner } = queue;
-    const service = getRecordService(ctx);
+    const service = getPageRecords(ctx);
     const opened = async <T>(read: Promise<T>) =>
       read.catch((error: unknown) => {
         if (isAppError(error)) return undefined;
@@ -100,7 +100,7 @@ function covers(view: ViewSharing, queue: ViewSharing, owner: string): boolean {
 /** Queues whose list view fewer people see than the queue view; those people get a message. */
 async function narrowerQueues(ctx: OrgContext, view: WorkQueueView): Promise<string[]> {
   if (view.sharing.access === "only_me") return [];
-  const service = getRecordService(ctx);
+  const service = getPageRecords(ctx);
   const names = await Promise.all(
     view.queues.filter(isMadeQueue).map(async ({ module, viewId, name }) => {
       if (!viewId) return [];
@@ -162,5 +162,5 @@ export async function queueViewCounts(ctx: OrgContext, viewId = HOME_QUEUE_VIEW)
   const shown = view.queues
     .filter(isMadeQueue)
     .filter(({ id }) => !hiddenQueues.includes(queueKey(viewId, id)));
-  return countMadeQueues(getRecordService(ctx), await queueModuleGate(ctx), shown);
+  return countMadeQueues(getPageRecords(ctx), await queueModuleGate(ctx), shown);
 }

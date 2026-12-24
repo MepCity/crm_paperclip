@@ -4,6 +4,7 @@ import { activityWriteObserver } from "@crm/core/activity-automation";
 import { uploadedRecordFiles } from "@crm/core/attachments";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
+import { coveredRecords } from "@crm/core/masking";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   HistorySource,
@@ -120,6 +121,10 @@ export function getRecordService(
     writeObserver: recordWriteObserver(ctx, automation ? undefined : QUIET, rules),
   });
 }
+
+/** The records a page shows: with the masks that its reader can lift there (ADR 0053). */
+export const getPageRecords = (ctx: OrgContext): ReturnType<typeof getRecordService> =>
+  coveredRecords(getRecordService(ctx), () => channelAccess(ctx));
 
 /** Many-to-many related lists, with the same access rules as the records they join. */
 export function getRecordLinks(ctx: OrgContext): RecordLinkService {

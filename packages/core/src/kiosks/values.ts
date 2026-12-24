@@ -3,6 +3,7 @@ import type { RuleCriteria } from "../automation/pattern";
 import { mergeFields } from "../automation/records";
 import { ConflictError, errorText, isAppError } from "../errors";
 import { zonedDay } from "../format";
+import { isClosed } from "../masking/model";
 import type {
   Criteria,
   FieldDefinition,
@@ -209,8 +210,26 @@ export class KioskValues {
     return { field, value: (await this.record(module, recordId)).fields[name] ?? null };
   }
 
+  /** A value to decide by or to store, which a mask cannot be. */
+  private async known(ref: string): Promise<Referred> {
+    const found = await this.refer(ref);
+    if (!isClosed(found.field) || found.value === null) return found;
+    throw new ConflictError(
+      errorText(
+        "kioskFieldMasked",
+        `"${this.options.element}" needs the value of "${found.field.label}", which is masked for you.`,
+        { element: this.options.element, field: found.field.label },
+      ),
+    );
+  }
+
   /** The text with its references filled in, as people write the values. */
-  async text(template: string, encode: (text: string) => string = (text) => text): Promise<string> {
+  async text(
+    template: string,
+    encode: (text: string) => string = (text) => text,
+    /** The text is stored or compared, so it may hold no mask. */
+    stored = false,
+  ): Promise<string> {
     const tokens = [...new Set(tokensIn(template))];
     if (!tokens.length) return template;
     const people = new Map(
@@ -218,7 +237,7 @@ export class KioskValues {
     );
     const shown = new Map<string, string>();
     for (const token of tokens) {
-      const { field, value } = await this.refer(token);
+      const { field, value } = await (stored ? this.known(token) : this.refer(token));
       shown.set(
         token,
         encode(mergeFields(`\${${token}}`, { [token]: value }, this.timeZone, [field], people)),
@@ -239,9 +258,9 @@ export class KioskValues {
     }
     if (source.kind === "fixed") {
       const fixed = source.value as FieldValue;
-      return typeof fixed === "string" ? this.text(fixed) : fixed;
+      return typeof fixed === "string" ? this.text(fixed, undefined, true) : fixed;
     }
-    const { field, value } = await this.refer(source.ref);
+    const { field, value } = await this.known(source.ref);
     if (value === null) return null;
     if (to.dataType === field.dataType) return value;
     if (to.dataType === "date" && field.dataType === "datetime" && typeof value === "string")
@@ -267,7 +286,9 @@ export class KioskValues {
       }
       const [only] = tokensIn(row.value);
       const whole = row.value.trim() === `\${${only}}`;
-      const value = whole ? (await this.refer(only as string)).value : await this.text(row.value);
+      const value = whole
+        ? (await this.known(only as string)).value
+        : await this.text(row.value, undefined, true);
       rows.push({
         ...row,
         value:
@@ -283,7 +304,7 @@ export class KioskValues {
     const fields = new Map<string, FieldDefinition>();
     const values: Record<string, FieldValue> = {};
     for (const { field: ref } of criteria.rows) {
-      const found = await this.refer(ref);
+      const found = await this.known(ref);
       fields.set(ref, found.field);
       values[ref] = found.value;
     }

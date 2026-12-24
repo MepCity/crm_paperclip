@@ -1,3 +1,4 @@
+import { enteredField, isMaskText } from "@crm/core/masking/model";
 import type {
   FieldDefinition,
   FieldValue,
@@ -141,9 +142,10 @@ function enteredRows(field: FieldDefinition, value: FieldValue): FieldValue {
 }
 
 export function normalizeFormValue(
-  field: FieldDefinition,
+  shown: FieldDefinition,
   value: FieldValue | undefined,
 ): FieldValue {
+  const field = enteredField(shown);
   if (value === undefined || value === "" || (field.dataType === "picklist" && value === "-None-"))
     return null;
   if (isSubform(field)) return enteredRows(field, value);

@@ -90,7 +90,8 @@ export async function outgoingFields(
   // Work for nobody has nobody's right to lift a mask.
   const masking = await withOrg(ctx, (tx) => activeMasking(tx, ctx.orgId));
   const everything = { ...unlimited(ctx), ...(masking ? { masking } : {}) };
-  const access = await limitedAccess(ctx, everything, ...channels);
+  // Without a way out it is what everybody inside may see.
+  const access = maskedAccess(await limitedAccess(ctx, everything, ...channels), []);
   if (access === everything) return record.fields;
   if (access.held?.get(module)?.has(record.id)) return null;
   const { fields } = await createFixtureRecordService(ctx, {

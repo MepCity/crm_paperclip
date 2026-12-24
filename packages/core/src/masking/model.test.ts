@@ -77,7 +77,7 @@ describe("the settings", () => {
         enabled: true,
         fields: { Leads: { Phone: { style, count, profiles: [] } } },
         exits: { thirdParty: "permission", api: "masked", export: "restrict" },
-        mail: true,
+        templates: true,
       }).success;
     expect(input("last", 4)).toBe(true);
     expect(input("last", null)).toBe(false);

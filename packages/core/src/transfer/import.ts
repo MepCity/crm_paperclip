@@ -12,6 +12,7 @@ import {
   wallClockToInstant,
   zonedDay,
 } from "../format";
+import { enteredField } from "../masking/model";
 import type {
   FieldDefinition,
   FieldValue,
@@ -112,7 +113,9 @@ const parentField = (module: TransferModule) =>
         : undefined;
 
 /** The CSV discriminator narrows the parent field; it is never stored as a record field. */
-export function importMetadata(metadata: ModuleMetadata, module: TransferModule): ModuleMetadata {
+export function importMetadata(shown: ModuleMetadata, module: TransferModule): ModuleMetadata {
+  // Whoever only sees a mask still enters a value of the field's own kind.
+  const metadata = { ...shown, fields: shown.fields.map(enteredField) };
   const name = parentField(module);
   const parent = metadata.fields.find((field) => field.apiName === name && writable(field));
   if (!parent) return metadata;

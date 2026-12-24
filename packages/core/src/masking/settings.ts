@@ -231,11 +231,11 @@ export async function saveMaskingSettings(
     const before = await readMasking(tx, ctx.orgId, sql`FOR UPDATE`);
     if (before.revision !== revision) throw changed();
     const { rows } = await tx.execute(sql`
-      INSERT INTO field_masking (organization_id, enabled, fields, exits, mail, updated_by)
-      VALUES (${ctx.orgId}, ${input.enabled}, ${json(kept)}, ${json(input.exits)}, ${input.mail},
+      INSERT INTO field_masking (organization_id, enabled, fields, exits, templates, updated_by)
+      VALUES (${ctx.orgId}, ${input.enabled}, ${json(kept)}, ${json(input.exits)}, ${input.templates},
         ${ctx.userId})
       ON CONFLICT (organization_id) DO UPDATE SET enabled = excluded.enabled,
-        fields = excluded.fields, exits = excluded.exits, mail = excluded.mail,
+        fields = excluded.fields, exits = excluded.exits, templates = excluded.templates,
         updated_by = excluded.updated_by, updated_at = now(),
         revision = field_masking.revision + 1
       WHERE field_masking.revision = ${revision}

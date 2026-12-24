@@ -9,6 +9,7 @@ import { parentChoices } from "../records/field-dependencies";
 import type { ModuleNamePair } from "../records/made-modules";
 import { STAGE_FIELD_ID } from "../records/pipelines";
 import type { SubformFormat } from "../records/subform";
+import { criteriaFields, ruleFields } from "../records/validation-rules";
 import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
@@ -127,6 +128,10 @@ export class CustomizationService {
       /** Only what uses one of these stored values. */
       values?: readonly string[],
     ) => Promise<readonly FieldUse[]>,
+    /** Fields that are masked for anybody, with the profiles that may see them (ADR 0053). */
+    private readonly masksOf?: (
+      module: string,
+    ) => Promise<ReadonlyMap<string, { profiles: readonly string[] }>>,
   ) {
     this.context = { ...context };
     this.mayCustomize = context.role === "admin";
@@ -309,6 +314,36 @@ export class CustomizationService {
     }
   }
 
+  /** A rule that decides by a masked value would tell it to everybody it is shown to. */
+  private async assertUnmasked(module: string, names: readonly string[]): Promise<void> {
+    const masks = await this.masksOf?.(module);
+    const masked = names.find((name) => masks?.has(name));
+    if (!masked) return;
+    const { fields } = this.metadata.readEffectiveSync(this.context.orgId, module);
+    throw refusal("field", "The field is masked.", "ruleMasked", {
+      field: fields.find(({ apiName }) => apiName === masked)?.label ?? masked,
+    });
+  }
+
+  /** A masked value may only be copied to a field that is masked for the same people. */
+  private async assertMaskedCopies(mapping: ConversionMapping): Promise<void> {
+    const masks = await this.masksOf?.("Leads");
+    if (!masks?.size) return;
+    for (const [module, targets] of Object.entries(mapping)) {
+      const there = await this.masksOf?.(module);
+      for (const [to, from] of Object.entries(targets ?? {})) {
+        const source = from === null ? undefined : masks.get(from);
+        if (!source) continue;
+        const target = there?.get(to);
+        if (target?.profiles.every((id) => source.profiles.includes(id))) continue;
+        const { fields } = this.metadata.readEffectiveSync(this.context.orgId, module);
+        throw refusal(to, "The lead field is masked.", "mappingMasked", {
+          field: fields.find(({ apiName }) => apiName === to)?.label ?? to,
+        });
+      }
+    }
+  }
+
   /** Every module that a field or a column of its rows points to. */
   private assertTargets(
     field: Pick<Partial<CustomizationField>, "lookup" | "subform"> | undefined,
@@ -472,10 +507,12 @@ export class CustomizationService {
       case "conversion.patch":
         if (module !== "Leads") invalid("Only leads are converted.");
         this.assertMapping(command.mapping);
+        await this.assertMaskedCopies(command.mapping);
         patch.conversionMapping = command.mapping;
         targetIds.push(module);
         break;
       case "validationRule.save": {
+        await this.assertUnmasked(module, ruleFields(command.rule));
         const saved = saveRule(current.validationRules, command.ruleId, command.rule, stamp);
         patch.validationRules = saved.rules;
         targetIds.push(saved.id, command.rule.field);
@@ -495,6 +532,10 @@ export class CustomizationService {
         break;
       }
       case "layoutRule.save": {
+        await this.assertUnmasked(module, [
+          command.rule.primaryField,
+          ...command.rule.conditions.flatMap(({ criteria }) => criteriaFields(criteria)),
+        ]);
         const saved = saveRule(current.layoutRules, command.ruleId, command.rule, stamp);
         patch.layoutRules = saved.rules;
         targetIds.push(saved.id, command.rule.primaryField);

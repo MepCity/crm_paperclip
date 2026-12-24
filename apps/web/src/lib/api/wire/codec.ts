@@ -305,6 +305,7 @@ export function encodeField(
     ...(field.maxLength === undefined ? {} : { length: field.maxLength }),
     ...(field.defaultValue === undefined ? {} : { default_value: field.defaultValue }),
     ...(field.tooltip ? { tooltip: field.tooltip } : {}),
+    ...(field.masked ? { masked: { data_type: field.masked.type, open: field.masked.open } } : {}),
     ...(field.autoNumber
       ? {
           auto_number: {
@@ -442,6 +443,7 @@ export function decodeField(field: WireField): FieldDefinition {
     ...(field.length === undefined ? {} : { maxLength: field.length }),
     ...(field.default_value === undefined ? {} : { defaultValue: field.default_value }),
     ...(field.tooltip ? { tooltip: field.tooltip } : {}),
+    ...(field.masked ? { masked: { type: field.masked.data_type, open: field.masked.open } } : {}),
     ...(field.custom_field ? { custom: true } : {}),
     ...(field.auto_number
       ? {

@@ -76,8 +76,8 @@ export const maskingInputSchema = z.strictObject({
     api: z.enum(EXIT_RULES),
     export: z.enum(EXIT_RULES),
   }),
-  /** Merge fields of e-mails carry the mask, whoever sends them. */
-  mail: z.boolean(),
+  /** Merge fields of e-mails and documents carry the mask, whoever makes them. */
+  templates: z.boolean(),
 });
 export type MaskingInput = z.infer<typeof maskingInputSchema>;
 
@@ -91,7 +91,7 @@ export const NO_MASKING: MaskingSettings = {
   enabled: false,
   fields: {},
   exits: { thirdParty: "permission", api: "permission", export: "permission" },
-  mail: true,
+  templates: true,
   revision: 0,
 };
 
@@ -236,3 +236,17 @@ export const tellingFields = (
   field: string,
 ): readonly (readonly [string, string])[] =>
   (TELLS_ON[`${module}.${field}`] ?? []).map((name) => name.split(".") as [string, string]);
+
+/** Whether a value is a mask as screens show it. */
+export const isMaskText = (value: unknown): value is string =>
+  typeof value === "string" && value.includes(stars(MIN_STARS));
+
+/** The kind of value a field takes, also for somebody who only sees a text with a mask. */
+export const enteredField = <Field extends FieldDefinition>(field: Field): Field =>
+  field.masked && field.masked.type !== field.dataType
+    ? { ...field, dataType: field.masked.type }
+    : field;
+
+/** Whether somebody only sees the mask of a field, so that nothing can be decided by it. */
+export const isClosed = (field: Pick<FieldDefinition, "masked"> | undefined): boolean =>
+  field?.masked?.open === false;

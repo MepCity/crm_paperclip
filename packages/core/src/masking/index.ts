@@ -1,5 +1,6 @@
 export { coveringMasks, maskedAccess, masksFor, withMasks } from "./access";
 export { coveredRecords } from "./cover";
+export { REVEAL_LIMIT, revealValues } from "./reveal";
 export {
   isMaskingManager,
   type MaskableField,
@@ -10,4 +11,4 @@ export {
   requireMaskingManager,
   saveMaskingSettings,
 } from "./settings";
-export { activeMasking } from "./store";
+export { activeMasking, masksTemplates } from "./store";

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { Transaction } from "../tenancy/types";
+import { withOrg } from "../tenancy";
+import type { OrgContext, Transaction } from "../tenancy/types";
 import { type MaskingSettings, NO_MASKING } from "./model";
 
 /** The settings as stored; an organization that never opened the page masks nothing. */
@@ -9,7 +10,7 @@ export async function readMasking(
   lock = sql``,
 ): Promise<MaskingSettings> {
   const { rows } = (await tx.execute(
-    sql`SELECT enabled, fields, exits, mail, revision FROM field_masking
+    sql`SELECT enabled, fields, exits, templates, revision FROM field_masking
         WHERE organization_id = ${orgId} ${lock}`,
   )) as unknown as { rows: MaskingSettings[] };
   const row = rows[0];
@@ -18,7 +19,7 @@ export async function readMasking(
         enabled: row.enabled,
         fields: row.fields,
         exits: { ...NO_MASKING.exits, ...row.exits },
-        mail: row.mail,
+        templates: row.templates,
         revision: Number(row.revision),
       }
     : NO_MASKING;
@@ -32,3 +33,7 @@ export async function activeMasking(
   const settings = await readMasking(tx, orgId);
   return settings.enabled && Object.keys(settings.fields).length ? settings : undefined;
 }
+
+/** Whether templates carry the masks for everybody, also for people who may see the values. */
+export const masksTemplates = async (ctx: OrgContext): Promise<boolean> =>
+  (await withOrg(ctx, (tx) => activeMasking(tx, ctx.orgId)))?.templates ?? false;

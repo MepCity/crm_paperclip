@@ -7,7 +7,7 @@ CREATE TABLE field_masking (
   fields jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(fields) = 'object'),
   -- {"thirdParty": "permission", "api": "permission", "export": "permission"}
   exits jsonb NOT NULL CHECK (jsonb_typeof(exits) = 'object'),
-  mail boolean NOT NULL DEFAULT true,
+  templates boolean NOT NULL DEFAULT true,
   revision integer NOT NULL DEFAULT 1,
   updated_by text NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()

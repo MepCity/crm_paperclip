@@ -114,20 +114,23 @@ export async function executeReport(
     .map(see)
     .filter(present)
     .map((field) => ({ label: field.label, field }));
+  // A masked value can stand in a column. Grouping, adding up or sorting would tell more of it.
+  const readable = new Map([...visible].filter(([, field]) => field.masked?.open !== false));
+  const use = (name: string): FieldDefinition | null => (readable.has(name) ? see(name) : see(""));
   const grouping = input.grouping.flatMap((group) => {
-    const field = see(group.field);
+    const field = use(group.field);
     return field ? [{ field, unit: group.unit ?? null, direction: group.direction }] : [];
   });
   const aggregates = input.aggregates.flatMap((item) => {
-    const field = see(item.field);
+    const field = use(item.field);
     return field ? [{ field, function: item.function }] : [];
   });
-  const chart = chartFields(options.chart ?? null, visible);
-  const sortField = input.sort ? see(input.sort.field) : null;
+  const chart = chartFields(options.chart ?? null, readable);
+  const sortField = input.sort ? use(input.sort.field) : null;
   // Filtering by a hidden field would reveal its values, so such a report shows nothing.
   // So would joining by a hidden link.
   const hiddenFilter =
-    criteriaFields(input.criteria).some((name) => !visible.has(name)) ||
+    criteriaFields(input.criteria).some((name) => !readable.has(name)) ||
     parts.some(({ relation, fields }) =>
       relation.type === "subform"
         ? !own.get(relation.link)?.subform

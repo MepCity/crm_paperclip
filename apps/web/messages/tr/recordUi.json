@@ -486,5 +486,17 @@
     "imagesOnly": "JPG, PNG ya da GIF biçiminde bir görsel seçin.",
     "limit": "Bu alan en fazla {max} dosya alır.",
     "wait": "{field} alanındaki dosyaların yüklenmesini bekleyin."
+  },
+  "masking": {
+    "show": "{label} değerini göster",
+    "hide": "{label} değerini gizle",
+    "showShort": "Göster",
+    "clear": "{label} değerini temizle",
+    "clearShort": "Temizle",
+    "showColumn": "Değerleri göster",
+    "hideColumn": "Değerleri gizle",
+    "closedHint": "Değer maskeli. Temizleyip yenisini girmediğiniz sürece olduğu gibi kalır.",
+    "openHint": "Değer maskeli. Düzenlemek için gösterin ya da temizleyip yenisini girin.",
+    "failed": "Değerler gösterilemedi. Tekrar deneyin."
   }
 }
