@@ -84,7 +84,11 @@ test("Accounts view menu: show custom views as Dropdown stays inert (AL-02.10)",
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
   const url = page.url();
   await list.getByRole("button", { name: "Custom views" }).click();
-  await page.getByRole("menuitem", { name: "Show custom views as Dropdown" }).click();
+  // Shown as not available, like every entry that is not built yet.
+  const dropdown = page.getByRole("menuitem", { name: "Show custom views as Dropdown" });
+  await expect(dropdown).toHaveAttribute("aria-disabled", "true");
+  await dropdown.click({ force: true });
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("menuitem")).toHaveCount(0);
   await expect(page).toHaveURL(url);
   await expect(page.getByRole("dialog")).toHaveCount(0);
