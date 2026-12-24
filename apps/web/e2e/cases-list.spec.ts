@@ -32,6 +32,8 @@ test("Cases shell entry, views, columns and sorting", async ({ page }) => {
   await expectViewMenu(page, [
     "All Cases",
     "All Locked Cases",
+    "Cases Shared by Me",
+    "Cases Shared to Me",
     "Closed Cases",
     "Escalated Cases",
     "My Cases",

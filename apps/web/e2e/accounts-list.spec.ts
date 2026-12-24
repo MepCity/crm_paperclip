@@ -52,6 +52,8 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
     "Recently Created Accounts",
     "Recently Modified Accounts",
     "Unread Accounts",
+    "Accounts Shared by Me",
+    "Accounts Shared to Me",
   ]);
 
   // Switch to "My Accounts" (AL-02.4)

@@ -2,8 +2,10 @@ import { listMembers, userNameMap } from "@crm/core";
 import { getAccessSnapshot, listProfiles, listRoleNames, type WayOut } from "@crm/core/access";
 import { activityWriteObserver } from "@crm/core/activity-automation";
 import { uploadedRecordFiles } from "@crm/core/attachments";
+import { audienceChoices } from "@crm/core/audience";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
+import { coveredAccess, coveredRecords } from "@crm/core/masking";
 import { partnerMergeObserver, registrationObserver } from "@crm/core/partners";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
@@ -25,6 +27,7 @@ import {
   createFixtureTagService,
 } from "@crm/core/records/fixture";
 import type { RecordLockingService } from "@crm/core/records/locking";
+import type { RecordSharingService } from "@crm/core/records/record-shares";
 import {
   combineWriteObservers,
   type RecordWriteObserver,
@@ -41,6 +44,7 @@ import { getAutomation } from "./automation";
 import { getCadences } from "./cadences";
 import { getCustomizationCoordinator } from "./customization";
 import { getJourneys } from "./journeys";
+import { withShareNames } from "./share-names";
 import { getSignals } from "./signals";
 
 /** Stored with the writes of an import that starts no automation, for a delivery after a crash. */
@@ -112,7 +116,10 @@ export function getRecordService(
   ModuleMetadataReader &
   RecordReader &
   RecordScanner &
-  RecordViewReader & { readonly locking: RecordLockingService } {
+  RecordViewReader & {
+    readonly locking: RecordLockingService;
+    readonly sharing: RecordSharingService;
+  } {
   return createFixtureRecordService(ctx, {
     ...(source ? { source } : {}),
     ...(layoutRules === undefined ? {} : { layoutRules }),
@@ -123,9 +130,14 @@ export function getRecordService(
     uploadedFiles: (ids) => uploadedRecordFiles(ctx, ids),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
+    listGroupIds: async () => (await audienceChoices(ctx)).group.map((group) => group.id),
     writeObserver: recordWriteObserver(ctx, automation ? undefined : QUIET, rules),
   });
 }
+
+/** The records a page shows: with the masks that its reader can lift there (ADR 0053). */
+export const getPageRecords = (ctx: OrgContext): ReturnType<typeof getRecordService> =>
+  coveredRecords(getRecordService(ctx), () => channelAccess(ctx));
 
 /** Ends what the teams of deals gave to somebody who was removed from the organization. */
 export async function leaveDealTeams(ctx: OrgContext, userId: string): Promise<void> {
@@ -184,7 +196,7 @@ export function withUserNames(
 export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
   const records = createFixtureRecordHistoryService(ctx, {
     schema: getCustomizationCoordinator(),
-    access: () => channelAccess(ctx),
+    access: async () => coveredAccess(await channelAccess(ctx)),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
   });
   const history = withApprovalEvents(ctx, records);
@@ -195,7 +207,8 @@ export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
       const page = await history.list(module, recordId, query);
       members ??= userNameMap(ctx);
       const names = await members;
-      return { ...page, events: page.events.map((event) => withUserNames(event, names)) };
+      const events = page.events.map((event) => withUserNames(event, names));
+      return { ...page, events: await withShareNames(ctx, events) };
     },
   };
 }

@@ -4,6 +4,8 @@ import {
   getAccessSnapshot,
   getProfile,
   listProfiles,
+  removeTeamMember,
+  setTeamMembers,
   toClientPermissions,
   updateProfile,
 } from "@crm/core/access";
@@ -12,7 +14,10 @@ import { addTestFields, fieldBase, type NewField } from "@crm/core/customization
 import type { DashboardComponent } from "@crm/core/dashboards";
 import { listDeletions, noteDeletions } from "@crm/core/data-admin";
 import { Incentives } from "@crm/core/incentives";
+import { maskableModules, maskingSettings, saveMaskingSettings } from "@crm/core/masking";
+import type { MaskingInput } from "@crm/core/masking/model";
 import { createPartnerPrograms } from "@crm/core/partners";
+import { createRecordAccessChecker } from "@crm/core/records/access-policy";
 import { linkIds, type TeamspaceInput } from "@crm/core/teamspaces";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -516,5 +521,52 @@ describe("a team module that is closed to somebody who sets up the organization"
     expect(await names("founder")).toContain("Zqletter");
     expect(await names("outsider")).not.toContain("Zqletter");
     expect((await failure(getTemplateStore(as("outsider")).get(id))).code).toBe("not_found");
+  });
+
+  it("keeps its masks to those who set it up", async () => {
+    const mask = { style: "full" as const, count: null, profiles: [] };
+    const save = async (who: keyof typeof people, fields: MaskingInput["fields"]) => {
+      const { exits, templates, revision } = await maskingSettings(as(who));
+      return saveMaskingSettings(as(who), { enabled: false, exits, templates, fields }, revision);
+    };
+    const listed = async (who: keyof typeof people) =>
+      (await maskableModules(as(who))).map((one) => one.module);
+    expect(await listed("founder")).toContain(module);
+    expect(await listed("outsider")).not.toContain(module);
+    const { settings } = await save("founder", { [module]: { Zqpay: mask } });
+    expect(Object.keys(settings.fields)).toEqual([module]);
+    expect((await maskingSettings(as("outsider"))).fields).toEqual({});
+    // Neither what they name of it nor what they leave out reaches the module.
+    const theirs = await save("outsider", { [module]: {}, Leads: { Phone: mask } });
+    expect(Object.keys(theirs.settings.fields)).toEqual(["Leads"]);
+    const { fields } = await maskingSettings(as("founder"));
+    expect(Object.keys(fields).sort()).toEqual([module, "Leads"].sort());
+    expect(Object.keys(fields[module] ?? {})).toEqual(["Zqpay"]);
+  });
+
+  it("shares none of its records one by one, whoever asks", async () => {
+    const { id } = await getRecordService(as("founder")).create(module, { Name: "Zqalone" });
+    for (const ctx of [as("founder"), org.ctx]) {
+      const { sharing } = getRecordService(ctx);
+      expect(await sharing.info(module, id)).toMatchObject({ refusal: "module", share: null });
+      const everyone = { type: "public" as const, level: "read" as const, revision: null };
+      expect((await failure(sharing.save(module, id, everyone))).code).toBe("permission_denied");
+    }
+  });
+
+  it("gives nobody more than its own profile says, whatever else a record is given to", async () => {
+    const levels = async (ctx: OrgContext) =>
+      createRecordAccessChecker(
+        await getAccessSnapshot(ctx),
+        ...([undefined, undefined, () => true, undefined, undefined] as const),
+        () => "read_write_delete",
+      ).level(module, { id: "1", Owner: people.founder.userId });
+    expect(await levels(as("outsider"))).toBe("none");
+    await setTeamMembers(org.ctx, module, [people.outsider.userId], "participant");
+    expect(await levels(as("outsider"))).toBe("none");
+    await setTeamMembers(org.ctx, module, [people.outsider.userId], "member");
+    expect(await levels(as("outsider"))).toBe("read");
+    await removeTeamMember(org.ctx, module, people.outsider.userId);
+    expect(await levels(as("outsider"))).toBe("none");
   });
 });

@@ -354,3 +354,29 @@ it("names fields, list values and process states in the language of the reader",
     "Call: -Yok- → İletişim Kuruldu (Follow up)",
   );
 });
+
+it("tells with whom a record was shared and from whom it was taken back", () => {
+  const member = { kind: "user", id: "u1", name: "Ada", level: "read", related: true };
+  const payload = {
+    given: [member, { kind: "everyone", id: "", level: "read_write", related: false }],
+    taken: [{ kind: "group", id: "g1", name: null, level: "read", related: false }],
+  };
+  const shown = historyEventToTimeline(
+    event("s", { kind: "record_shared", payload } as never),
+    DEFAULT_FORMAT,
+  );
+  const text = JSON.stringify(shown);
+  for (const part of [
+    "Ada: Read Only, with related lists",
+    "Everybody: Read/Write",
+    "No longer shared with Deleted member",
+  ])
+    expect(text).toContain(part);
+  const taken = event("r", {
+    kind: "record_share_revoked",
+    payload: { given: [], taken: [member] },
+  } as never);
+  expect(JSON.stringify(historyEventToTimeline(taken, DEFAULT_FORMAT, translator("tr")))).toContain(
+    "Artık paylaşılmıyor: Ada",
+  );
+});

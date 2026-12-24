@@ -75,6 +75,7 @@ export const AUDIT_AREAS = [
   "copy_customization",
   "admin_tools",
   "compliance",
+  "field_masking",
   "motivator",
   "partner_programs",
   "incentives",
@@ -99,6 +100,8 @@ export const AUDIT_ACTIONS = [
   "attachment_deleted",
   "locked",
   "unlocked",
+  "shared",
+  "share_revoked",
   "password_link_created",
   "password_reset",
   "run_started",
@@ -108,6 +111,7 @@ export const AUDIT_ACTIONS = [
   "second_factor_disabled",
   "second_factor_removed",
   "downloaded",
+  "revealed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

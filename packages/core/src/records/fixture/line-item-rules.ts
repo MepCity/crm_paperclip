@@ -37,7 +37,8 @@ interface Known {
 /** Validates one reference of a row; `known` also accepts what the document already named. */
 function toReference(ref: unknown, module: string, key: string, known: Known): Reference | null {
   if (ref === null || ref === undefined) return null;
-  if (!isObject(ref) || ref.module !== module || typeof ref.id !== "string")
+  // A row's lookup has one target module, so the caller need not name it.
+  if (!isObject(ref) || (ref.module ?? module) !== module || typeof ref.id !== "string")
     throw new ValidationError({ [key]: ["Invalid record reference."] });
   if (!known.has(ref.id))
     throw new ValidationError({

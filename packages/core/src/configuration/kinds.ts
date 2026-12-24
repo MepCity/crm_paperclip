@@ -195,6 +195,13 @@ export const TABLE_KINDS: readonly TableKind[] = [
   },
   {
     ...byId,
+    // Beside the templates that name it, but changed with the right of its own page.
+    ...right("templates", "emailSettings"),
+    kind: "unsubscribe_link",
+    table: "unsubscribe_links",
+  },
+  {
+    ...byId,
     ...right("templates", "manageTemplates"),
     kind: "template_folder",
     table: "email_template_folders",
@@ -479,6 +486,8 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "compliance_settings",
   "connections",
   "email_template_files",
+  // As with compliance, those of production hold in a sandbox.
+  "field_masking",
   "forecast_settings",
   "function_schedules",
   "incentive_plans",

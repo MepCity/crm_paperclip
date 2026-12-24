@@ -1,3 +1,4 @@
+import { isClosed } from "@crm/core/masking/model";
 import type { FieldDefinition } from "@crm/core/records";
 import type { MultiSelectOption } from "@/components/ui/multi-select";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
@@ -13,7 +14,7 @@ export function effectiveFilterGroups(
   /** Choices of user fields, and the sign of money fields, that no module lists by name. */
   choices: { users?: readonly MultiSelectOption[]; currencyCode?: string } = {},
 ): FilterGroup[] {
-  const visible = fields.filter((field) => field.views.view);
+  const visible = fields.filter((field) => field.views.view && !isClosed(field));
   return groups.map((group) => {
     if (group.id !== "fields") return group;
     const used = new Set<string>();

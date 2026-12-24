@@ -400,6 +400,13 @@
     "locked": "{label} locked",
     "lockedByRule": "{label} locked by the rule “{rule}”",
     "unlocked": "{label} unlocked",
+    "shared": "{label} shared",
+    "shareRevoked": "{label} sharing revoked",
+    "shareGiven": "{name}: {level}",
+    "shareGivenRelated": "{name}: {level}, with related lists",
+    "shareTaken": "No longer shared with {name}",
+    "shareEveryone": "Everybody",
+    "shareGone": "Deleted member",
     "added": "{label} added",
     "addedNamed": "{label} added: {name}",
     "removed": "{label} removed",
@@ -495,5 +502,19 @@
     "imagesOnly": "Choose a JPG, PNG or GIF image.",
     "limit": "This field holds at most {max} files.",
     "wait": "Wait until the files of {field} are uploaded."
+  },
+  "masking": {
+    "show": "Show {label}",
+    "hide": "Hide {label}",
+    "showShort": "Show",
+    "clear": "Clear {label}",
+    "clearShort": "Clear",
+    "showColumn": "Show values",
+    "hideColumn": "Hide values",
+    "closedHint": "The value is masked. It stays as it is unless you clear it and enter a new one.",
+    "openHint": "The value is masked. Show it to edit it, or clear it and enter a new one.",
+    "failed": "The values could not be shown. Try again.",
+    "showReport": "Show masked data",
+    "hideReport": "Hide masked data"
   }
 }

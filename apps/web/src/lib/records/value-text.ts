@@ -7,6 +7,7 @@ import {
   formatNumericDate,
   formatNumericDateTime,
 } from "@crm/core/format";
+import { isMaskText } from "@crm/core/masking/model";
 import {
   commentsText,
   type FieldDefinition,
@@ -38,6 +39,7 @@ export function valueText(
   },
 ): string | null {
   if (value === null || value === "") return null;
+  if (field.masked && isMaskText(value)) return value;
   if (isCommentList(field)) return commentsText(value);
 
   if (field.dataType === "ownerlookup" && typeof value === "string") {

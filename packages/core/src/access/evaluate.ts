@@ -1,5 +1,6 @@
 import { isInAudience } from "../audience/model";
 import { ForbiddenError } from "../errors";
+import { masksFor } from "../masking/access";
 import { actingManager, territoriesAbove } from "../records/territories";
 import { MANAGED_SYSTEM_FIELDS, type ModuleApiName, type ProfilePermissions } from "./catalogue";
 import { descendantRoleIds, resolveGroupUsers } from "./groups";
@@ -66,9 +67,24 @@ export function assertCan(snapshot: AccessSnapshot, module: string, action: Modu
   if (!can(snapshot, module, action)) throw new ForbiddenError(undefined, "permission_denied");
 }
 
-/** 4.2 Field security. Administrator is fixed read_write; managed system fields are never hidden. */
+/**
+ * What the viewer may do with the value of a field. A field they only see the mask of counts as
+ * hidden here, so whoever asks before handing out or using a value is safe without knowing of
+ * masks. `permittedAccess` tells whether the field itself may be shown.
+ */
 export function fieldAccess(
   snapshot: AccessSnapshot,
+  module: string,
+  field: string,
+): FieldAccessMode {
+  return snapshot.masks?.get(module)?.get(field)?.open === false
+    ? "hidden"
+    : permittedAccess(snapshot, module, field);
+}
+
+/** 4.2 Field security. Administrator is fixed read_write; managed system fields are never hidden. */
+export function permittedAccess(
+  snapshot: Pick<AccessSnapshot, "withheld" | "profileKind" | "fieldAccess">,
   module: string,
   field: string,
 ): FieldAccessMode {
@@ -315,7 +331,7 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
 
   const territories = territoryRights(data);
 
-  return withTeamModules(data, {
+  const snapshot = withTeamModules(data, {
     orgId: data.orgId,
     userId: data.userId,
     version: data.version,
@@ -335,7 +351,12 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
     ),
     managesRoles: subordinateRoles.size > 0,
     ...territories,
+    ...(data.sandboxOf ? { sandboxOf: data.sandboxOf } : {}),
   });
+  // Over the rights in team modules, whose own fields can be hidden as well.
+  return data.masking
+    ? { ...snapshot, masking: data.masking, ...masksFor(snapshot, data.masking) }
+    : snapshot;
 }
 
 const RECORD_LEVEL: Record<TeamProfile, AccessLevel> = {

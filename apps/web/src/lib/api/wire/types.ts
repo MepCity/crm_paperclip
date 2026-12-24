@@ -33,6 +33,8 @@ export type WireField = {
   length?: number;
   default_value?: FieldValue;
   tooltip?: string;
+  /** The value is behind a mask; `open` says that the reader may lift it. */
+  masked?: { data_type: FieldDataType; open: boolean };
   auto_number?: { prefix: string; start_number: number; suffix: string };
   formula?: {
     return_type: FieldDataType;
@@ -222,6 +224,7 @@ export type WireBulkResponse = {
   data: readonly WireRecord[];
   info: WireInfo;
   activity_summaries?: WireActivitySummaries;
+  shared_records?: NonNullable<import("@crm/core/records").ListResult["shared"]>;
 };
 export type WireCountResponse = { count: number };
 export type WireRecordResponse = { data: readonly WireRecord[] };

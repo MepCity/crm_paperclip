@@ -11,6 +11,8 @@ import {
 import { callConnection } from "@crm/core/connections";
 import { CustomizationService } from "@crm/core/customization";
 import { addTestFields, fieldBase, retireTestField } from "@crm/core/customization/test-fields";
+import { saveMaskingSettings } from "@crm/core/masking";
+import { NO_MASKING } from "@crm/core/masking/model";
 import { createPortalAdminService, hashPortalSlug, resolvePortalSlug } from "@crm/core/portals";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
@@ -814,4 +816,59 @@ it("leaves team modules in production, with all that names them", async () => {
   );
   expect((await getRecordService(ctx).get(module, record.id)).fields.Name).toBe("Secret");
   expect((await getAccessSnapshot(ctx)).teamModules?.has(module)).toBe(true);
+});
+
+it("keeps the masks of production over the copied values, whatever profile somebody takes", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const phone = "+905417008919";
+  const contact = await getRecordService(ctx).create("Contacts", {
+    Last_Name: "Masked",
+    Phone: phone,
+  });
+  const profiles = await listProfiles(ctx);
+  const standard = profiles.find(({ kind }) => kind === "standard")?.id ?? "";
+  const chief = await addAccessTestMember(ctx, { profile: "administrator" });
+  const userIds = [ctx.userId, chief.ctx.userId];
+  const sandbox = await createSandbox(
+    ctx,
+    input(org, { kind: "partial", modules: ["Contacts"], recordLimit: 100, userIds }),
+  );
+  // The version of the rights is asked anew each time, as between two requests.
+  const inside = { ...(await enter(chief, sandbox.slug)), accessVersion: undefined };
+  const shown = async () => {
+    const access = await getAccessSnapshot(inside);
+    const record = await getRecordService(inside).get("Contacts", contact.id);
+    return { phone: record.fields.Phone, open: access.masks?.get("Contacts")?.get("Phone")?.open };
+  };
+  expect(await shown()).toEqual({ phone, open: undefined });
+
+  // Set after the copy was made, and asked at once although nothing changed inside.
+  const { revision, ...off } = NO_MASKING;
+  const save = (of: typeof ctx, allowed: string[], at: number) =>
+    saveMaskingSettings(
+      of,
+      {
+        ...off,
+        enabled: true,
+        fields: { Contacts: { Phone: { style: "full", count: null, profiles: allowed } } },
+      },
+      at,
+    );
+  const { settings } = await save(ctx, [standard], revision);
+  expect((await shown()).phone).not.toContain("7008919");
+  // Somebody inside can be given the profile that may see the value; it does not help.
+  const own = await listProfiles(inside);
+  expect(own.some(({ id }) => id === standard)).toBe(true);
+  const helper = { ...(await enter(org, sandbox.slug)), accessVersion: undefined };
+  await setMemberAccess(helper, { userId: chief.ctx.userId, profileId: standard });
+  await getRecordService(helper).update("Contacts", contact.id, {
+    Owner: chief.ctx.userId,
+  });
+  expect((await shown()).phone).not.toContain("7008919");
+  await expect(save(inside, [standard], 0)).rejects.toBeTruthy();
+
+  const administrator = profiles.find(({ kind }) => kind === "administrator")?.id ?? "";
+  await save(ctx, [administrator], settings.revision);
+  expect((await shown()).open).toBe(true);
 });

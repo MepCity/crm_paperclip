@@ -2,6 +2,7 @@ import { mkdir, open, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { sql } from "drizzle-orm";
+import { getAccessSnapshot } from "../access";
 import { defaultAttachmentsRoot } from "../attachments/local-disk-blob-store";
 import { ConflictError, errorText, ForbiddenError, isAppError, NotFoundError } from "../errors";
 import { zonedDay } from "../format";
@@ -149,6 +150,20 @@ const note = (
     INSERT INTO data_backup_log (organization_id, occurred_at, event, actor_id, detail)
     VALUES (${orgId}, ${at.toISOString()}, ${event}, ${actorId}, ${detail})`);
 
+/** A backup holds every value as it is, so it is not for somebody who only sees a mask of one. */
+async function assertSeesAll(ctx: OrgContext): Promise<void> {
+  const { masks } = await getAccessSnapshot(ctx);
+  for (const own of masks?.values() ?? [])
+    for (const { open } of own.values())
+      if (!open)
+        throw new ForbiddenError(
+          errorText(
+            "backupMasked",
+            "A backup holds every value unmasked, and some fields are masked for you.",
+          ),
+        );
+}
+
 export function createBackupService(deps: BackupDeps) {
   const now = () => deps.now?.() ?? new Date();
   const root = () => path.resolve(deps.root ?? defaultBackupsRoot());
@@ -245,6 +260,7 @@ export function createBackupService(deps: BackupDeps) {
     },
 
     async start(ctx: OrgContext): Promise<string> {
+      await assertSeesAll(ctx);
       await assertNotSandbox(ctx.orgId);
       return asAdministrator(ctx, async (tx) => {
         const id = await add(tx, ctx.orgId, "now", ctx.userId);
@@ -297,6 +313,7 @@ export function createBackupService(deps: BackupDeps) {
     ): Promise<{ fileName: string; size: number; body: ReadableStream<Uint8Array> }> {
       const missing = () =>
         new NotFoundError(errorText("backupGone", "This backup is not available any more."));
+      await assertSeesAll(ctx);
       const found = await asAdministrator(ctx, async (tx) => {
         if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined;
         const { rows } = await tx.execute(sql`

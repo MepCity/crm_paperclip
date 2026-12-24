@@ -65,3 +65,16 @@ test.each([
     ).toBe(name);
   },
 );
+
+test("names the ready views of shared records in every module", () => {
+  const view = { systemDefined: true, isDefault: false };
+  const name = (id: string, language: "en" | "tr", plural: string) =>
+    builtInViewLabel({ ...view, id, name: "x" }, "Leads", plural, translator(language));
+  expect(name("shared-by-me-leads", "tr", "Müşteri Adayları")).toBe(
+    "Müşteri Adayları Benim Paylaştıklarım",
+  );
+  expect(name("shared-to-me-leads", "tr", "Müşteri Adayları")).toBe(
+    "Müşteri Adayları Benimle Paylaşılanlar",
+  );
+  expect(name("shared-to-me-leads", "en", "Leads")).toBe("Leads Shared to Me");
+});

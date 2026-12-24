@@ -117,5 +117,48 @@
     "by": "Connected By",
     "byHand": "Added by hand",
     "byWorkflow": "Workflow: {name}"
+  },
+  "sharing": {
+    "title": "Share {module}",
+    "manage": "Manage Sharing: {module}",
+    "loadFailed": "The sharing of this record could not be loaded. Please try again.",
+    "type": "Record access type",
+    "private": "Private: the owner and the people you add",
+    "public": "Public: everybody in the organization",
+    "publicHint": "Everybody whose profile opens this module sees the record. Related records are not opened.",
+    "addMember": "Add members",
+    "member": "Member",
+    "access": "Access",
+    "accessOf": "Access of {name}",
+    "related": "With related lists",
+    "relatedOf": "Related lists for {name}",
+    "relatedHint": "With related lists, the member also opens the related records that you can open. Products, campaigns and finished activities stay closed.",
+    "limits": "At most {users} users, {roles} roles and {groups} groups.",
+    "kind": {
+      "user": "User",
+      "role": "Role",
+      "group": "Group"
+    },
+    "sharedBy": "shared by {name} on {time}",
+    "remove": "Remove {name}",
+    "notify": "Notify the new members",
+    "level": {
+      "read_write_delete": "Full Access",
+      "read_write": "Read/Write",
+      "read": "Read Only"
+    },
+    "saved": "Sharing saved",
+    "revoke": "Revoke Sharing",
+    "revokeTitle": "Revoke the sharing of this record?",
+    "revokeMessage": "Nobody opens the record through sharing any more. The rights that people have otherwise stay as they are.",
+    "revoked": "Sharing revoked",
+    "markPrivate": "Shared with some",
+    "markPublic": "Shared with everybody",
+    "refusal": {
+      "module": "Records of this module cannot be shared one by one.",
+      "open": "Everybody can already change the records of this module, so they are not shared one by one.",
+      "permission": "Your profile does not allow you to share records of this module.",
+      "level": "Only those with full access of their own can share a record. A record that is shared with you cannot be passed on."
+    }
   }
 }

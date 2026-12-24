@@ -1,5 +1,7 @@
 import type { AudienceSubject } from "../audience/model";
+import type { FieldMask, MaskingSettings } from "../masking/model";
 import type { ProfilePermissions } from "./catalogue";
+import type { WayOut } from "./channel";
 import type { TeamModuleAccess, TeamProfile, TeamProfiles } from "./team-model";
 
 /** Record access level, totally ordered: none < read < read_write < read_write_delete. */
@@ -93,6 +95,10 @@ export type AccessData = {
   territories?: readonly AccessTerritoryRow[];
   /** Every team module of the organisation, also those the viewer has no part in. */
   teamModules?: readonly AccessTeamModuleRow[];
+  /** Absent while the organisation masks no field. */
+  masking?: MaskingSettings;
+  /** The production organisation of a sandbox, whose masks hold here (ADR 0043). */
+  sandboxOf?: string;
 };
 
 /** Everything the engine needs to decide for one user in one organisation (ADR 0017 §5). */
@@ -107,6 +113,14 @@ export type AccessSnapshot = {
   fieldAccess: ReadonlyMap<string, ReadonlyMap<string, FieldAccessMode>>;
   /** Fields that the way of reading leaves out for everybody, administrators too (ADR 0042). */
   withheld?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Module -> field -> the mask the viewer meets (ADR 0053); who may see the value has it open. */
+  masks?: ReadonlyMap<string, ReadonlyMap<string, FieldMask>>;
+  /** What `masks` is made from; only while the organisation masks a field. */
+  masking?: MaskingSettings;
+  /** The production organisation of a sandbox. */
+  sandboxOf?: string;
+  /** The ways out of the application that `masks` is made for. */
+  ways?: readonly WayOut[];
   /** Record module -> records that nobody reads this way, with their notes and files. */
   held?: ReadonlyMap<string, ReadonlySet<string>>;
   roleId: string;
@@ -147,6 +161,8 @@ export type ClientModulePermissions = {
   massEmail: boolean;
   /** Lock single records by hand. */
   lock: boolean;
+  /** Share single records with others. */
+  share: boolean;
 };
 export type ClientPermissions = {
   profile: { id: string; name: string; kind: ProfileKind };

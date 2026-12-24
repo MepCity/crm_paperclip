@@ -6,6 +6,7 @@ import { getAccessSnapshot } from "../access/context";
 import { ConflictError, errorText, parseInput, ValidationError } from "../errors";
 import type { ButtonResult, ButtonRun } from "../functions";
 import type { KioskStart } from "../kiosks";
+import { looksMasked } from "../masking/model";
 import type { RecordData } from "../records/contract";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -353,8 +354,16 @@ async function recordsOf(
     return Promise.all(target.recordIds.map((id) => source.record(ctx, module, id)));
   const stored = target.recordId ? await source.record(ctx, module, target.recordId) : null;
   // The form shows more than the function may get.
-  const withheld = (await getAccessSnapshot(ctx)).withheld?.get(catalogueNameOf(module));
-  const form = Object.entries(target.form).filter(([name]) => !withheld?.has(name));
+  const { withheld, masks, masking } = await getAccessSnapshot(ctx);
+  const own = catalogueNameOf(module);
+  const form = Object.entries(target.form).filter(([name, value]) => {
+    const rule = masking?.fields[module]?.[name];
+    return (
+      !withheld?.get(own)?.has(name) &&
+      !masks?.get(own)?.has(name) &&
+      !(rule && looksMasked(rule.type, value))
+    );
+  });
   return [{ id: stored?.id ?? null, fields: { ...stored?.fields, ...Object.fromEntries(form) } }];
 }
 

@@ -453,8 +453,6 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     before: EffectiveModuleDefinition = this.readEffectiveSync(orgId, module),
   ): () => EffectiveModuleDefinition {
     const previous = this.snapshot(orgId, module);
-    // By the fields there were: a new one never takes the name of a built-in field.
-    const baseline = yieldedBaseline(this.baseline(module), previous.fields);
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
       invalid("Invalid expected revision.");
     if (previous.revision !== expectedRevision) {

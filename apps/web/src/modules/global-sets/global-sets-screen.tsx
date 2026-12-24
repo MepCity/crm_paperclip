@@ -95,6 +95,9 @@ export function GlobalSetsScreen({
         >
           {text("title")}
         </span>
+        <Link href={`/crm/${orgSlug}/settings/field-masking`}>
+          {t("settings.fieldMasking.title")}
+        </Link>
       </nav>
       <p className="text-md text-text-muted">{text("intro")}</p>
       <div className="flex flex-wrap items-center justify-between gap-4">

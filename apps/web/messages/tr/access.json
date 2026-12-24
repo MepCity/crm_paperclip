@@ -407,6 +407,8 @@
       "attachment_deleted": "Ek silindi",
       "locked": "Kilitlendi",
       "unlocked": "Kilidi açıldı",
+      "shared": "Paylaşıldı",
+      "share_revoked": "Paylaşım geri alındı",
       "password_link_created": "Parola sıfırlama bağlantısı oluşturuldu",
       "password_reset": "Parola bağlantıyla sıfırlandı",
       "run_started": "Çalıştırıldı",
@@ -415,7 +417,8 @@
       "second_factor_enabled": "İki adımlı oturum açma açıldı",
       "second_factor_disabled": "İki adımlı oturum açma kapatıldı",
       "second_factor_removed": "İki adımlı oturum açma bir yönetici tarafından kapatıldı",
-      "downloaded": "İndirildi"
+      "downloaded": "İndirildi",
+      "revealed": "Maskeli değer gösterildi"
     },
     "areas": {
       "users": "Kullanıcılar",
@@ -493,8 +496,9 @@
       "incentives": "Primler",
       "ui_components": "Arayüz Oluşturucu",
       "signals": "Sinyaller",
-      "sandbox": "Kum Havuzu",
-      "sandbox_deployment": "Kum Havuzu Dağıtımı",
+      "field_masking": "Alan Maskeleme",
+      "sandbox": "Korumalı Alan",
+      "sandbox_deployment": "Korumalı Alan Dağıtımı",
       "copy_customization": "Kopya Özelleştirmesi"
     }
   },

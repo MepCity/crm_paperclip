@@ -407,6 +407,8 @@
       "attachment_deleted": "Attachment deleted",
       "locked": "Locked",
       "unlocked": "Unlocked",
+      "shared": "Shared",
+      "share_revoked": "Sharing revoked",
       "password_link_created": "Password reset link created",
       "password_reset": "Password reset with a link",
       "run_started": "Run",
@@ -415,7 +417,8 @@
       "second_factor_enabled": "Two-step sign-in turned on",
       "second_factor_disabled": "Two-step sign-in turned off",
       "second_factor_removed": "Two-step sign-in turned off by an administrator",
-      "downloaded": "Downloaded"
+      "downloaded": "Downloaded",
+      "revealed": "Masked value shown"
     },
     "areas": {
       "users": "Users",
@@ -493,6 +496,7 @@
       "incentives": "Incentives",
       "ui_components": "UI Builder",
       "signals": "Signals",
+      "field_masking": "Field Masking",
       "sandbox": "Sandbox",
       "sandbox_deployment": "Sandbox Deployment",
       "copy_customization": "Copy Customization"

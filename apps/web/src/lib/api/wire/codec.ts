@@ -39,6 +39,7 @@ import {
   validateRelatedModules,
 } from "@crm/core/records/related-module-filters";
 import { validateSystemFilters } from "@crm/core/records/system-filters";
+import type { RecordAccess } from "@/lib/access/permissions";
 import { onlyKeys } from "../only-keys";
 import type {
   WireCriteria,
@@ -116,6 +117,24 @@ function encodeValue(
   }
   return structuredClone(value);
 }
+/** A lookup cell of a subform row may be sent by ID alone, as a lookup field may. */
+function withTargetModules(field: FieldDefinition, rows: readonly unknown[]): unknown[] {
+  const lookups = (field.subform?.columns ?? []).flatMap((column) =>
+    column.dataType === "lookup" && column.lookup
+      ? [[column.apiName, column.lookup.module] as const]
+      : [],
+  );
+  return rows.map((row) => {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) return row;
+    const cells: Record<string, unknown> = { ...row };
+    for (const [name, module] of lookups) {
+      const cell = cells[name];
+      if (typeof cell === "object" && cell !== null && !("module" in cell))
+        cells[name] = { ...cell, module };
+    }
+    return cells;
+  });
+}
 function decodeValue(field: FieldDefinition, value: unknown): FieldValue {
   if (value === null) return null;
   if (field.dataType === "ownerlookup" && !field.acceptsJsonArray) {
@@ -138,7 +157,8 @@ function decodeValue(field: FieldDefinition, value: unknown): FieldValue {
   }
   if (field.acceptsJsonArray) {
     if (!isJsonArray(value)) invalid(field.apiName);
-    return structuredClone(value);
+    const sent = structuredClone(value);
+    return field.dataType === "subform" ? (withTargetModules(field, sent) as FieldValue) : sent;
   }
   if (field.dataType === "ALARM" || field.dataType === "RRULE") {
     if (!isJsonObject(value)) invalid(field.apiName);
@@ -147,12 +167,20 @@ function decodeValue(field: FieldDefinition, value: unknown): FieldValue {
   return readFieldValue(value, field.apiName);
 }
 
+const RECORD_ACCESS: readonly unknown[] = [
+  "read",
+  "read_write",
+  "read_write_delete",
+] satisfies RecordAccess[];
+
 export function encodeRecord(
   record: RecordData,
   metadata: ModuleMetadata,
   members: readonly WireMember[] = [],
 ): WireRecord {
-  const result: WireRecord = { id: record.id };
+  const { $access } = record;
+  // What the reader may do with this one record; absent when nothing but the profile limits it.
+  const result: WireRecord = { id: record.id, ...($access ? { $access } : {}) };
   for (const [name, value] of Object.entries(record.fields)) {
     if (name === "id") continue;
     const field = metadata.fields.find((candidate) => candidate.apiName === name);
@@ -206,7 +234,11 @@ export function decodeInput(row: unknown, metadata: ModuleMetadata): RecordInput
 }
 export function decodeRecord(row: WireRecord, metadata: ModuleMetadata): RecordData {
   if (typeof row.id !== "string") invalid("id");
-  return { id: row.id, fields: decodeInput(row, metadata) };
+  const { $access, ...fields } = row;
+  const record = { id: row.id, fields: decodeInput(fields, metadata) };
+  return RECORD_ACCESS.includes($access)
+    ? Object.assign(record, { $access: $access as RecordAccess })
+    : record;
 }
 
 const encodeSubform = (subform: SubformFormat): WireSubform => ({
@@ -307,6 +339,7 @@ export function encodeField(
     ...(field.maxLength === undefined ? {} : { length: field.maxLength }),
     ...(field.defaultValue === undefined ? {} : { default_value: field.defaultValue }),
     ...(field.tooltip ? { tooltip: field.tooltip } : {}),
+    ...(field.masked ? { masked: { data_type: field.masked.type, open: field.masked.open } } : {}),
     ...(field.autoNumber
       ? {
           auto_number: {
@@ -444,6 +477,7 @@ export function decodeField(field: WireField): FieldDefinition {
     ...(field.length === undefined ? {} : { maxLength: field.length }),
     ...(field.default_value === undefined ? {} : { defaultValue: field.default_value }),
     ...(field.tooltip ? { tooltip: field.tooltip } : {}),
+    ...(field.masked ? { masked: { type: field.masked.data_type, open: field.masked.open } } : {}),
     ...(field.custom_field ? { custom: true } : {}),
     ...(field.auto_number
       ? {

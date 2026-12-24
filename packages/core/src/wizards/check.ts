@@ -103,6 +103,8 @@ export function wizardProblems(
 
   const checkCriteria = (at: string, screen: WizardScreen, criteria: RuleCriteria) => {
     add(at, criteriaProblem(criteria, fields));
+    const masked = criteria.rows.find((row) => fields.get(row.field)?.masked);
+    if (masked) add(at, `masked:${masked.field}`);
     const ahead = later.get(screen);
     if (criteria.rows.some((row) => ahead?.has(row.field))) add(at, "later_field");
   };

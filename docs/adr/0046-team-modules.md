@@ -48,6 +48,9 @@ leave it out, and its addresses answer 403 or 404 without its name.
 - Notes and files are off for all profiles until the administrator switches them on.
 - A field can be read-only or hidden for each profile except the administrator's.
 
+- Sharing a single record (ADR 0054) and a place in a deal team add nothing in a team module, and its
+  records cannot be shared one by one.
+
 ## Setting it up
 
 Its administrators do what "module customization" allows elsewhere: fields, layouts, layout and
@@ -97,6 +100,7 @@ connected records.
   there, whatever fields it names.
 - The audit log names a kiosk, a connected workflow or an incentive plan to nobody outside a team
   module it ever worked with, also not in entries from before.
+- The settings of field masks show and change those of a team module only for its administrators.
 - E-mail templates of a team module are there for its people only.
 - A sandbox and a copied setup have no team modules (ADR 0043).
 - The templates of mail merge for a team module, the files made with them and the notice about a

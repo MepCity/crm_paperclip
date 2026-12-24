@@ -32,7 +32,12 @@ export interface ReportBuilderActions {
 export interface ReportItemActions {
   list(): Promise<DefinitionResult<readonly ReportListItem[]>>;
   /** With a filter, only the records of the report that also meet it. */
-  refresh(id: string, filter?: Criteria | null): Promise<DefinitionResult<ReportResult>>;
+  refresh(
+    id: string,
+    filter?: Criteria | null,
+    /** With the masked values this person may see. */
+    uncovered?: boolean,
+  ): Promise<DefinitionResult<ReportResult>>;
   export(id: string, filter?: Criteria | null): Promise<DefinitionResult<ReportResult>>;
   /** What a condition or chart on the report can use. */
   fields(

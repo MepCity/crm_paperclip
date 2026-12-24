@@ -3,9 +3,11 @@
 import { isAutomationModule } from "@crm/core/automation/model";
 import type { ModuleApiName } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
+import { isShareableModule } from "@crm/core/records/record-shares";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
+import { ShareRecordDialog } from "@/components/records/sharing/share-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
 import { rememberSettingsReturn, type SettingsReturn } from "@/lib/settings-return";
@@ -33,7 +35,7 @@ interface RecordSetup {
   openSettings: (path: string, page: SettingsReturn) => void;
   /** Address of the settings pages about this module; null without the right to customize. */
   customize: { layouts: string | null; newDesign: string | null };
-  dialog: (cardFields: readonly string[]) => ReactNode;
+  dialog: (cardFields: readonly string[], moduleName: string) => ReactNode;
 }
 
 /** The entries of the record menu that set up the page rather than change the record. */
@@ -45,7 +47,7 @@ export function useRecordSetup(
   const t = useUiTranslations();
   const router = useRouter();
   const permissions = usePermissions();
-  const [open, setOpen] = useState<"card" | "review" | null>(null);
+  const [open, setOpen] = useState<"card" | "review" | "share" | null>(null);
   const settings = `/crm/${encodeURIComponent(orgSlug)}/settings`;
   const ofModule = encodeURIComponent(module);
   const hasSettings = isMadeModule(module) || isAllowedSettingsModule(module);
@@ -74,6 +76,11 @@ export function useRecordSetup(
           reason: t("recordTools.page.noLists"),
         },
         "review-history": { may: true, run: () => setOpen("review") },
+        share: {
+          may: isShareableModule(module),
+          run: () => setOpen("share"),
+          reason: t("recordTools.sharing.refusal.module"),
+        },
         "add-kiosk": {
           may: customizes && isAutomationModule(module),
           run: to(`kiosk?create=1&module=${ofModule}`),
@@ -105,12 +112,20 @@ export function useRecordSetup(
       };
       return groups.map((group) => ({ ...group, items: group.items.map(connected) }));
     },
-    dialog: (cardFields) =>
+    dialog: (cardFields, moduleName) =>
       open === "card" ? (
         <BusinessCardDialog
           orgSlug={orgSlug}
           module={module}
           current={cardFields}
+          onClose={() => setOpen(null)}
+        />
+      ) : open === "share" ? (
+        <ShareRecordDialog
+          orgSlug={orgSlug}
+          module={module}
+          recordId={recordId}
+          moduleName={moduleName}
           onClose={() => setOpen(null)}
         />
       ) : open === "review" ? (

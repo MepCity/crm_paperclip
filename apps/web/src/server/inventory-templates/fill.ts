@@ -52,7 +52,7 @@ import {
   OWNER_SOURCE,
   TOTAL_LABELS,
 } from "@/modules/inventory-templates/labels";
-import { recordTexts, senderTexts, variableTexts } from "@/server/mail/templates";
+import { recordTexts, senderTexts, templateRecord, variableTexts } from "@/server/mail/templates";
 import { recordName } from "@/server/record-name";
 import { shownTranslations } from "@/server/translations/names";
 
@@ -99,7 +99,11 @@ async function productCodes(ctx: OrgContext, lines: readonly Line[]) {
     await Promise.all(
       ids.map(async (id): Promise<[string, string]> => {
         try {
-          const { fields } = await service.get("Products", id);
+          const { fields } = await templateRecord(
+            ctx,
+            "Products",
+            await service.get("Products", id),
+          );
           return [id, String(fields.Product_Code ?? "")];
         } catch (error) {
           if (error instanceof NotFoundError || error instanceof ForbiddenError) return [id, ""];
@@ -234,7 +238,7 @@ export async function fillTemplate(
   );
   /** What only a quote, order or invoice has. */
   const parts = isDocumentModule(module) ? DOCUMENT_MODULES[module] : null;
-  const { fields } = record;
+  const { fields } = await templateRecord(ctx, module, record);
   const stored: unknown = parts ? fields[parts.items] : null;
   const lines: readonly Line[] = Array.isArray(stored) ? stored : [];
   const used = fieldsOf(definition);

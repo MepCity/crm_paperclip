@@ -49,6 +49,7 @@ import {
   hasSeries,
   type SeriesInfo,
 } from "@/components/records/series/use-series";
+import { useRecordSharing } from "@/components/records/sharing/api";
 import { RecordTags } from "@/components/records/tags/record-tags";
 import { TerritoryCard } from "@/components/records/territories/territory-card";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
@@ -125,6 +126,7 @@ import type {
 } from "@/modules/types";
 import { RecordComponents } from "@/modules/ui-builder/component-host";
 import { RecordFilesProvider } from "../files/record-files-context";
+import { RecordMasksProvider } from "../masked-values";
 import { AccountsLinkedContactSummary } from "./accounts-linked-contact-summary";
 import { InlineEditProvider } from "./inline-edit-context";
 import { createsActivities, RecordCallProvider } from "./record-call-context";
@@ -268,6 +270,12 @@ export function RecordDetailScreen({
   const [lockOpen, setLockOpen] = useState(false);
   const canvas = useRecordCanvas(orgSlug, moduleApiName);
   const setup = useRecordSetup(orgSlug, moduleApiName, recordId);
+  const { data: sharing } = useRecordSharing(
+    orgSlug,
+    moduleApiName,
+    recordId,
+    Boolean(recordQuery.data),
+  );
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
@@ -613,7 +621,10 @@ export function RecordDetailScreen({
     !lock.forbids("delete");
   const canCreate = moduleFlags?.create ?? true;
   const canChangeOwner =
-    (moduleFlags?.changeOwner ?? true) && mayEdit && !lock.forbids("change_owner");
+    (moduleFlags?.changeOwner ?? true) &&
+    mayEdit &&
+    !sharing?.ownerFixed &&
+    !lock.forbids("change_owner");
   // The profile's convert tool is about leads. A document offers the targets the user may create.
   const canConvert =
     (moduleApiName !== "Leads" || (moduleFlags?.convert ?? true)) &&
@@ -640,7 +651,8 @@ export function RecordDetailScreen({
     ...(canChangeOwner ? [] : ["change-owner"]),
     ...(canConvert ? [] : ["convert"]),
     ...(canMerge ? [] : ["find-merge-duplicates"]),
-    ...(canPrint ? [] : ["print-preview", "export-pdf", "share", "mail-merge"]),
+    ...(canPrint ? [] : ["print-preview", "export-pdf", "mail-merge"]),
+    ...((moduleFlags?.share ?? true) ? [] : ["share"]),
     ...(canEnrollCadence ? [] : ["enroll-cadence"]),
     ...(canSendEmail ? [] : ["send-email"]),
     ...(permissions?.modules.Projects?.create === false
@@ -782,91 +794,97 @@ export function RecordDetailScreen({
             {buttonWindow}
             {lastUpdate && !lastUpdateInTabRow ? <LastUpdateLabel text={lastUpdate} /> : null}
             {designed ? null : statusBar}
-            <InlineEditProvider
-              key={recordId}
-              eligible={(field) =>
-                canEdit &&
-                !field.readOnly &&
-                !lock.holds(field.apiName) &&
-                field.apiName !== blueprint?.field &&
-                rules.inlineEditable(field)
-              }
-              users={(usersQuery.data ?? []).map((user) => ({
-                id: user.userId,
-                name: user.name,
-                email: user.email,
-              }))}
-              ownerNames={ownerNames}
-              recordPath={(targetModule, id) => {
-                const targetDef = resolveModuleScreenByApiName(targetModule);
-                return paths.record(orgSlug, (targetDef?.tab ?? targetModule) as ModuleApiName, id);
-              }}
-              offered={(field) =>
-                offeredField(module.fieldDependencies, field, displayRecord.fields)
-              }
-              save={persistRecord}
-              module={moduleApiName}
-              recordId={recordId}
-            >
-              <PlacedButtonsProvider value={customButtons}>
-                <DesignedCards
-                  canvas={canvas}
-                  record={shownRecord}
-                  fields={(adaptedModule ?? module).fields.filter(
-                    ({ apiName }) => !hidden.has(apiName),
-                  )}
-                  businessFields={businessFields}
-                  sections={detailSections}
-                  relatedLists={relatedLists}
-                  relatedContext={relatedContext}
-                  ownerNames={ownerNames}
-                  format={orgFormat}
-                  blocks={{ status: statusBar, card: businessCard, scores: ruleScores }}
-                >
-                  {detailSlots?.overviewPrefix}
-                  {businessCard}
-                  {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
-                  {detailSlots?.contactSummary ??
-                    (rules.linkedContactSummary && linkedContactSummaryPath ? (
-                      <AccountsLinkedContactSummary
-                        accountRecord={displayRecord}
-                        contactRecordPath={linkedContactSummaryPath}
-                      />
-                    ) : null)}
-                  <DetailsCard
+            <RecordMasksProvider module={moduleApiName} record={record}>
+              <InlineEditProvider
+                key={recordId}
+                eligible={(field) =>
+                  canEdit &&
+                  !field.readOnly &&
+                  !lock.holds(field.apiName) &&
+                  field.apiName !== blueprint?.field &&
+                  rules.inlineEditable(field)
+                }
+                users={(usersQuery.data ?? []).map((user) => ({
+                  id: user.userId,
+                  name: user.name,
+                  email: user.email,
+                }))}
+                ownerNames={ownerNames}
+                recordPath={(targetModule, id) => {
+                  const targetDef = resolveModuleScreenByApiName(targetModule);
+                  return paths.record(
+                    orgSlug,
+                    (targetDef?.tab ?? targetModule) as ModuleApiName,
+                    id,
+                  );
+                }}
+                offered={(field) =>
+                  offeredField(module.fieldDependencies, field, displayRecord.fields)
+                }
+                save={persistRecord}
+                module={moduleApiName}
+                recordId={recordId}
+              >
+                <PlacedButtonsProvider value={customButtons}>
+                  <DesignedCards
+                    canvas={canvas}
+                    record={shownRecord}
+                    fields={(adaptedModule ?? module).fields.filter(
+                      ({ apiName }) => !hidden.has(apiName),
+                    )}
+                    businessFields={businessFields}
                     sections={detailSections}
+                    relatedLists={relatedLists}
+                    relatedContext={relatedContext}
                     ownerNames={ownerNames}
                     format={orgFormat}
-                    railLayout={railVisible ? "shown" : "hidden"}
-                    activity={activityLayout}
-                  />
-                  {ruleScores}
-                  {hasRelatedLists && !activityLayout ? null : linksCard}
-                  {hasRelatedLists ? (
-                    <RelatedCardsContainer
-                      relatedLists={shownRelatedLists}
-                      footer={{
-                        onAddRelatedList: () => setOrganizeOpen(true),
-                        canvas,
-                        onCreatePage: setup.customize.newDesign
-                          ? () => setup.openSettings(setup.customize.newDesign ?? "", thisPage)
-                          : undefined,
-                      }}
-                      context={relatedContext}
+                    blocks={{ status: statusBar, card: businessCard, scores: ruleScores }}
+                  >
+                    {detailSlots?.overviewPrefix}
+                    {businessCard}
+                    {rules.BetweenCards ? <rules.BetweenCards record={displayRecord} /> : null}
+                    {detailSlots?.contactSummary ??
+                      (rules.linkedContactSummary && linkedContactSummaryPath ? (
+                        <AccountsLinkedContactSummary
+                          accountRecord={displayRecord}
+                          contactRecordPath={linkedContactSummaryPath}
+                        />
+                      ) : null)}
+                    <DetailsCard
+                      sections={detailSections}
+                      ownerNames={ownerNames}
+                      format={orgFormat}
+                      railLayout={railVisible ? "shown" : "hidden"}
+                      activity={activityLayout}
                     />
-                  ) : null}
-                </DesignedCards>
-              </PlacedButtonsProvider>
-              {canvas.design && !canvas.standard ? linksCard : null}
-              {orgSlug ? (
-                <RecordComponents
-                  orgSlug={orgSlug}
-                  module={moduleApiName}
-                  recordId={recordId}
-                  version={String(record.fields.Modified_Time ?? "")}
-                />
-              ) : null}
-            </InlineEditProvider>
+                    {ruleScores}
+                    {hasRelatedLists && !activityLayout ? null : linksCard}
+                    {hasRelatedLists ? (
+                      <RelatedCardsContainer
+                        relatedLists={shownRelatedLists}
+                        footer={{
+                          onAddRelatedList: () => setOrganizeOpen(true),
+                          canvas,
+                          onCreatePage: setup.customize.newDesign
+                            ? () => setup.openSettings(setup.customize.newDesign ?? "", thisPage)
+                            : undefined,
+                        }}
+                        context={relatedContext}
+                      />
+                    ) : null}
+                  </DesignedCards>
+                </PlacedButtonsProvider>
+                {canvas.design && !canvas.standard ? linksCard : null}
+                {orgSlug ? (
+                  <RecordComponents
+                    orgSlug={orgSlug}
+                    module={moduleApiName}
+                    recordId={recordId}
+                    version={String(record.fields.Modified_Time ?? "")}
+                  />
+                ) : null}
+              </InlineEditProvider>
+            </RecordMasksProvider>
             <RecordPrivacySection
               orgSlug={orgSlug}
               module={moduleApiName}
@@ -1068,6 +1086,7 @@ export function RecordDetailScreen({
         rules
           .businessCard(adaptedModule ?? module, displayRecord)
           .map((entry) => entry.field.apiName),
+        singularLabel,
       )}
       {lockOpen ? <LockRecordDialog {...lockTarget} onClose={() => setLockOpen(false)} /> : null}
       {headerDialog?.(() => {
@@ -1118,6 +1137,7 @@ export function RecordDetailScreen({
             back={{ label: t("common.actions.back"), href: backHref }}
             titleGlyph={rules.titleGlyph}
             lockedLabel={lock.locked ? t("recordUi.lock.icon") : undefined}
+            shared={sharing?.type}
             titleSuffix={titleSuffix}
             commands={(rules.buildHeaderCommands
               ? rules.buildHeaderCommands(displayRecord, {

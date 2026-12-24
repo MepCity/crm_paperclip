@@ -11,6 +11,8 @@ export interface MappableField {
   type: string;
   /** Other accepted names, such as the labels of the other interface language. */
   aliases?: readonly string[];
+  /** Everyday words for the field, the likeliest first. Only used where no name matches. */
+  synonyms?: readonly string[];
 }
 
 export interface SuggestedMapping {
@@ -104,6 +106,7 @@ export function exportableFields(fields: readonly FieldDefinition[]): FieldDefin
  * An ambiguous or unknown header stays unmapped. A reference field that has both a name
  * column and an "<Field> Id" column is mapped to the name column. Dotted id columns
  * belong to another system and are never suggested, even when they are the sole column.
+ * Synonyms fill only fields that no column names, from columns that name no field.
  */
 export function suggestMapping(
   headers: readonly string[],
@@ -135,6 +138,7 @@ export function suggestMapping(
 
   const result: SuggestedMapping[] = [];
   const byField = new Map<string, { column: number; id: boolean }[]>();
+  const unnamed: { column: number; key: string }[] = [];
   let recordIdTaken = false;
   for (const [column, header] of headers.entries()) {
     if (/\.id\s*$/i.test(header)) {
@@ -158,7 +162,7 @@ export function suggestMapping(
     else if (idColumn.has(key)) {
       field = pick(idColumn, key);
       id = field !== null;
-    }
+    } else unnamed.push({ column, key });
     result.push({ column, field });
     if (field) byField.set(field, [...(byField.get(field) ?? []), { column, id }]);
   }
@@ -170,6 +174,17 @@ export function suggestMapping(
         const entry = result[item.column];
         if (entry) entry.field = null;
       }
+  }
+  const found = unnamed.flatMap(({ column, key }) => {
+    const hits = fields.flatMap((field) => {
+      const rank = (field.synonyms ?? []).findIndex((name) => normalizeKey(name) === key);
+      return rank < 0 ? [] : [{ column, field: field.apiName, rank }];
+    });
+    return hits.length === 1 ? hits : [];
+  });
+  for (const { column, field } of found.sort((a, b) => a.rank - b.rank || a.column - b.column)) {
+    const entry = result[column];
+    if (entry && !result.some((other) => other.field === field)) entry.field = field;
   }
   return result;
 }

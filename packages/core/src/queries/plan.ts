@@ -1,4 +1,5 @@
 import { isRecordDay, toRecordInstant, zonedDay } from "../format";
+import { isClosed } from "../masking/model";
 import { isAllDayValue, storedInstant } from "../records/activities";
 import type {
   FieldDefinition,
@@ -219,6 +220,12 @@ export async function planQuery(
     return { slot, name, field, kind };
   };
 
+  /** A field the query decides by; one that shows only its mask would tell its value that way. */
+  const deciding = async (path: readonly string[], at: number) => {
+    const planned = await resolve(path, at);
+    return isClosed(planned.field) ? fail("queryFieldKind", at, path.join(".")) : planned;
+  };
+
   const given = (value: Value, at: number): readonly QueryValue[] => {
     if (typeof value !== "object") return [value];
     const found = Object.hasOwn(params, value.param) ? params[value.param] : undefined;
@@ -249,7 +256,7 @@ export async function planQuery(
       };
     }
     const { at } = condition;
-    const planned = await resolve(condition.path, at);
+    const planned = await deciding(condition.path, at);
     const refuse = () => fail("queryCompare", at, `${condition.path.join(".")} ${condition.op}`);
     return {
       slot: planned.slot,
@@ -266,8 +273,8 @@ export async function planQuery(
     };
   };
 
-  const column = async (item: Column): Promise<PlannedColumn> => {
-    const planned = await resolve(item.path, item.at);
+  const column = async (item: Column, find = resolve): Promise<PlannedColumn> => {
+    const planned = await (item.aggregate ? deciding : find)(item.path, item.at);
     const numeric = planned.kind === "number";
     const ordered = numeric || planned.kind === "date" || planned.kind === "datetime";
     if (
@@ -281,7 +288,7 @@ export async function planQuery(
       ...(item.aggregate ? { aggregate: item.aggregate } : {}),
     };
   };
-  const columns = await inTurn(query.columns, column);
+  const columns = await inTurn(query.columns, (item) => column(item));
   const keys = new Set<string>();
   for (const [index, { key }] of columns.entries()) {
     if (keys.has(key)) fail("queryUnexpected", query.columns[index]?.at ?? 0, key);
@@ -289,11 +296,11 @@ export async function planQuery(
   }
   const { where } = query;
   const tests = where ? await inTurn("all" in where ? where.all : [where], compile) : [];
-  const groupBy = await inTurn(query.groupBy, ({ path, at }) => resolve(path, at));
+  const groupBy = await inTurn(query.groupBy, ({ path, at }) => deciding(path, at));
   const orderBy = await inTurn(query.orderBy, async (item) => {
     const alias = query.columns.find((entry) => entry.alias && entry.alias === item.path.join("."));
     const base = alias && !item.aggregate ? { ...alias, at: item.at } : item;
-    return { ...(await column(base)), descending: item.order === "desc" };
+    return { ...(await column(base, deciding)), descending: item.order === "desc" };
   });
   const grouped = groupBy.length > 0 || columns.some(({ aggregate }) => aggregate);
   if (grouped) {

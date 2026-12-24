@@ -3,8 +3,8 @@ import {
   type AccessSnapshot,
   can,
   catalogueNameOf,
-  fieldAccess,
   isCatalogueModule,
+  permittedAccess,
 } from "@crm/core/access";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import {
@@ -138,7 +138,10 @@ export function readableTranslations(
     Object.fromEntries(
       Object.entries(only(tree, isOpen)).map(([module, fields]) => [
         module,
-        only(fields, (field) => fieldAccess(snapshot, catalogueNameOf(module), field) !== "hidden"),
+        only(
+          fields,
+          (field) => permittedAccess(snapshot, catalogueNameOf(module), field) !== "hidden",
+        ),
       ]),
     );
   return {
