@@ -111,7 +111,10 @@ function row(record: RecordData, names: ReadonlyMap<string, string>) {
 }
 
 /** Parent existence/visibility; a missing, foreign or unsupported parent is a 404. */
-async function requireParent(deps: AttachmentDeps, params: AttachmentParams): Promise<void> {
+async function requireParent(
+  deps: Pick<AttachmentDeps, "records">,
+  params: AttachmentParams,
+): Promise<void> {
   if (!isAttachmentParent(params.module)) throw new NotFoundError();
   await deps.records.get(params.module, params.recordId);
 }
@@ -272,46 +275,53 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
     if (failure instanceof FilePolicyError) return policyResponse(failure);
     throw failure;
   }
-  let pendingId: string | null = null;
   try {
-    const pending = await deps.records.create("Attachments", {
-      File_Name: upload.name,
-      Size: String(upload.size),
-      Parent_Id: parent,
-      $type: "file",
-    });
-    pendingId = pending.id;
-    const blobKey = { orgId: deps.ctx.orgId, attachmentId: pending.id };
-    const result = await deps.blobs.stage(
-      blobKey,
-      upload.stream() as ReadableStream<Uint8Array>,
-      { maxBytes: budget.maxBytes },
-      { fileName: upload.name, mediaType: upload.type || undefined },
-    );
-    await requireParent(deps, params);
-    await deps.blobs.publish(blobKey);
-    await deps.lifecycle.publish(pending.id, {
-      storageKey: pending.id,
-      checksum: result.sha256,
-      mediaType: result.mediaType,
-    });
+    const { id, size } = await attachFile(deps, params, upload, budget.maxBytes);
     return ok(201, {
       data: [
-        {
-          code: "SUCCESS",
-          details: { id: pending.id, File_Name: upload.name, Size: result.size, $type: "file" },
-        },
+        { code: "SUCCESS", details: { id, File_Name: upload.name, Size: size, $type: "file" } },
       ],
     });
   } catch (failure) {
     if (key) deps.batches.release(key, upload.size);
-    if (pendingId) {
-      const id = pendingId;
-      await deps.blobs.delete({ orgId: deps.ctx.orgId, attachmentId: id }).catch(() => undefined);
-      await deps.records.delete("Attachments", [id]).catch(() => undefined);
-      await deps.lifecycle.acknowledgeCleanup(id);
-    }
     if (failure instanceof FilePolicyError) return policyResponse(failure);
+    throw failure;
+  }
+}
+
+/** Stores one file and lists it on its record; nothing stays behind when it fails. */
+export async function attachFile(
+  deps: Pick<AttachmentDeps, "ctx" | "records" | "lifecycle" | "blobs">,
+  params: AttachmentParams,
+  file: { name: string; size: number; type: string; stream: () => ReadableStream },
+  maxBytes: number,
+): Promise<{ id: string; size: number }> {
+  const { id } = await deps.records.create("Attachments", {
+    File_Name: file.name,
+    Size: String(file.size),
+    Parent_Id: { module: params.module, id: params.recordId },
+    $type: "file",
+  });
+  const blobKey = { orgId: deps.ctx.orgId, attachmentId: id };
+  try {
+    const result = await deps.blobs.stage(
+      blobKey,
+      file.stream() as ReadableStream<Uint8Array>,
+      { maxBytes },
+      { fileName: file.name, mediaType: file.type || undefined },
+    );
+    await requireParent(deps, params);
+    await deps.blobs.publish(blobKey);
+    await deps.lifecycle.publish(id, {
+      storageKey: id,
+      checksum: result.sha256,
+      mediaType: result.mediaType,
+    });
+    return { id, size: result.size };
+  } catch (failure) {
+    await deps.blobs.delete(blobKey).catch(() => undefined);
+    await deps.records.delete("Attachments", [id]).catch(() => undefined);
+    await deps.lifecycle.acknowledgeCleanup(id);
     throw failure;
   }
 }

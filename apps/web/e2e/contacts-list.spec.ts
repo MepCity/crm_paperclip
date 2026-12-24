@@ -60,7 +60,13 @@ test("Contacts shell, views, sorting, filters, alphabet, paging and record route
   await expect(list.locator("tbody tr").first()).toBeVisible();
   await list.getByRole("link", { name: "Next" }).click();
   await expect(page).toHaveURL(/page=2/);
-  await list.locator("tbody tr").first().getByRole("link").first().click();
+  // The flag before the name opens the row's next activity.
+  await list
+    .locator("tbody tr")
+    .first()
+    .getByRole("link", { name: /^(?!Open )/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/tab\/Contacts\/[^/?]+/);
   await expect(page.locator("[data-record-frame]")).toBeVisible();
 });

@@ -30,6 +30,9 @@ export const LEFT_COLUMNS: ReadonlySet<ProductColumn> = new Set([
   "Description",
 ]);
 
+/** Stands for the owner of a record, who is a person and no record. */
+export const OWNER_SOURCE = "Owner";
+
 const FIXED_LABELS: Readonly<Record<string, MessageKey>> = {
   "Organization.Name": "inventoryTemplates.fields.organizationName",
   "Organization.Address": "inventoryTemplates.fields.organizationAddress",
@@ -42,6 +45,8 @@ const FIXED_LABELS: Readonly<Record<string, MessageKey>> = {
   "Document.Today": "inventoryTemplates.fields.documentToday",
   "Users.Name": "inventoryTemplates.fields.userName",
   "Users.Email": "inventoryTemplates.fields.userEmail",
+  "Owner.Name": "inventoryTemplates.fields.ownerName",
+  "Owner.Email": "inventoryTemplates.fields.ownerEmail",
   "Page.Number": "inventoryTemplates.fields.pageNumber",
   "Page.Count": "inventoryTemplates.fields.pageCount",
 };

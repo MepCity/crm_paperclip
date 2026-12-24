@@ -13,6 +13,8 @@ export const defaultExportsRoot = () =>
 const NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const DONE = ".csv.gz";
 const PART = ".part";
+/** Files of a mail merge (ADR 0052) lie beside the exports and are as short-lived. */
+export const MERGE_PREFIX = "merge-";
 const absent = (error: NodeJS.ErrnoException) => {
   if (error.code === "ENOENT") return undefined;
   throw error;
@@ -83,7 +85,7 @@ export function createDiskExportFiles(root?: string): ExportFiles & {
           const info = await stat(file).catch(absent);
           if (
             info?.isFile() &&
-            (name.endsWith(DONE) || name.endsWith(PART)) &&
+            (name.endsWith(DONE) || name.endsWith(PART) || name.startsWith(MERGE_PREFIX)) &&
             now.getTime() - info.mtimeMs > HISTORY_TTL
           )
             await rm(file, { force: true });

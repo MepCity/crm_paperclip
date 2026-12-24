@@ -1,6 +1,7 @@
 import {
   contentWidth,
   DEFAULT_PAGE,
+  isDocumentModule,
   type LeafBlock,
   type PageSetup,
   type TemplateBlock,
@@ -11,7 +12,7 @@ import { escapeHtml } from "@crm/core/mail/merge";
 import type { MessageKey } from "@/i18n/catalogs";
 import { newId } from "@/modules/email-templates/block-list";
 
-const LABEL_PLACE = "before";
+export const LABEL_PLACE = "before";
 
 export type BlockType = TemplateBlock["type"];
 
@@ -40,7 +41,7 @@ export function newBlock(
         ...look,
         space: "small",
         type,
-        field: `${module}.Subject`,
+        field: isDocumentModule(module) ? `${module}.Subject` : "Document.Title",
         label: LABEL_PLACE,
         text: "",
         keepEmpty: false,

@@ -1,4 +1,6 @@
 import type { OrgContext } from "@crm/core";
+import { NotFoundError } from "@crm/core/errors";
+import { isDocumentModule } from "@crm/core/inventory-templates/model";
 import { apiRoute } from "@/lib/api/server";
 import { getInventoryTemplateStore, layoutOf } from "@/server/inventory-templates/service";
 
@@ -8,6 +10,7 @@ export const dynamic = "force-dynamic";
 async function setDefault(ctx: OrgContext, id: string, isDefault: boolean) {
   const store = getInventoryTemplateStore(ctx);
   const { module } = await store.get(id);
+  if (!isDocumentModule(module)) throw new NotFoundError();
   await store.setDefault(id, await layoutOf(ctx, module), isDefault);
   return { data: null };
 }
