@@ -24,6 +24,7 @@ import * as records from "@crm/core/records";
 describe("record port type boundary", () => {
   it("exports types without loading a runtime service", () => {
     expect(Object.keys(records).sort()).toEqual([
+      "ALL_MODULES",
       "ALL_VIEWS",
       "AUTO_NUMBER_TOKENS",
       "CURRENCY_FIELD",

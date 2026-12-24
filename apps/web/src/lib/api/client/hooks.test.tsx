@@ -14,6 +14,7 @@ import {
   useHomeCurrency,
   useKanbanView,
   useKanbanViews,
+  useListSettings,
   useMassUpdate,
   useModule,
   useRecord,
@@ -77,6 +78,57 @@ describe("record hooks", () => {
     await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(summaries).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a list setting while an older answer is on its way, and asks again after", async () => {
+    const service = createService();
+    const stored: { wrapText?: boolean } = {};
+    const list = service.listViewSummaries;
+    let answer = () => {};
+    let slow = false;
+    const summaries = vi.spyOn(service, "listViewSummaries").mockImplementation(async (module) => {
+      const settings = { ...stored };
+      if (slow) await new Promise<void>((resolve) => (answer = resolve));
+      return (await list(module)).map((view) => ({ ...view, settings }));
+    });
+    service.changeViewState = async (_module, _viewId, { settings }) => {
+      slow = false;
+      Object.assign(stored, settings);
+    };
+    const { result } = renderHook(
+      () => ({
+        views: useViews("Leads"),
+        list: useListSettings("Leads", "all-leads"),
+        client: useQueryClient(),
+      }),
+      { wrapper: wrapper(service) },
+    );
+    await waitFor(() => expect(result.current.views.isSuccess).toBe(true));
+    slow = true;
+    act(() => void result.current.client.invalidateQueries());
+    await waitFor(() => expect(summaries).toHaveBeenCalledTimes(2));
+    act(() => result.current.list.change.ofView({ wrapText: false }));
+    await waitFor(() => expect(result.current.list.settings.wrapText).toBe(false));
+    await act(async () => answer());
+    expect(result.current.list.settings.wrapText).toBe(false);
+    await waitFor(() => expect(summaries).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(result.current.views.isFetching).toBe(false));
+    expect(result.current.list.settings.wrapText).toBe(false);
+  });
+
+  it("gives a view that is not listed only what holds for the module", async () => {
+    const service = createService();
+    const list = service.listViewSummaries;
+    vi.spyOn(service, "listViewSummaries").mockImplementation(async (module) =>
+      (await list(module)).map((view) => ({
+        ...view,
+        settings: { perPage: 50, columns: ["Email"], widths: { Email: 200 } },
+      })),
+    );
+    const { result } = renderHook(() => useListSettings("Leads", "gone"), {
+      wrapper: wrapper(service),
+    });
+    await waitFor(() => expect(result.current.settings).toEqual({ perPage: 50 }));
   });
 
   it("loads and refreshes every page of an all-pages list", async () => {

@@ -56,7 +56,10 @@ export function AuditLogScreen({
   areas: readonly AuditArea[];
   /** Names of modules that no longer exist, by API name. */
   deletedModules?: Readonly<Record<string, string>>;
-  load: LoadPage<AuditFilters, AuditEntry>;
+  /** With `forFile` the names of people are the stored ones. */
+  load: (
+    ...args: [...Parameters<LoadPage<AuditFilters, AuditEntry>>, forFile?: boolean]
+  ) => ReturnType<LoadPage<AuditFilters, AuditEntry>>;
 }) {
   const t = useUiTranslations();
   const language = useUiLanguage();
@@ -110,12 +113,13 @@ export function AuditLogScreen({
   async function exportAll() {
     setExporting("busy");
     try {
-      const entries = [...history.entries];
-      for (let next = history.next; next && entries.length < EXPORT_LIMIT; ) {
-        const page = await load(filters, next);
+      const entries: AuditEntry[] = [];
+      let next: string | null = null;
+      do {
+        const page: HistoryPage<AuditEntry> = await load(filters, next, true);
         entries.push(...page.entries);
         next = page.next;
-      }
+      } while (next && entries.length < EXPORT_LIMIT);
       const head = (["time", "user", "action", "entity", "name"] as const).map((column) =>
         t(`access.auditLog.${column}`),
       );

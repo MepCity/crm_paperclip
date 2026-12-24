@@ -74,6 +74,9 @@ export type OperationDeps = {
     list(module: string): Promise<readonly ViewUserState[]>;
     change(module: string, viewId: string, change: ViewUserStateChange): Promise<void>;
     changeModule(module: string, change: ModuleViewsChange): Promise<void>;
+    lockReady(module: string, viewId: string, locked: boolean): Promise<void>;
+    /** Whether a lock of a ready-made view is the reader's to set and does not bind them. */
+    mayLockReady(): Promise<boolean>;
   };
   /** Whom a view can be shared with. */
   shareSubjects?: () => Promise<{

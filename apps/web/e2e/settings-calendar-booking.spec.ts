@@ -42,10 +42,14 @@ test("business hours and holidays reach the calendar of a restricted member", as
   await page.goto(`${settings}/calendar-booking`);
   await page.getByRole("button", { name: "Configure Business Hours" }).click();
   await expect(page).toHaveURL(`${settings}/business-hours`);
+  await page.getByRole("button", { name: "Configure Business Hours" }).click();
   await page.getByLabel("Week starts on").selectOption("3");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Business hours saved.")).toBeVisible();
+  await expect(page.getByText("Saturday, Sunday")).toBeVisible();
   await page.getByRole("tab", { name: "Holidays" }).click();
+  await page.getByRole("button", { name: "Create Holiday List" }).click();
+  await page.getByRole("textbox", { name: "List Name" }).fill("Offices");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Add holiday" }).click();
   await page.getByRole("textbox", { name: "Date" }).fill("24.12.2026");
   await page.getByRole("textbox", { name: "Holiday" }).fill("Winter Day");

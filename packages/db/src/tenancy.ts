@@ -224,10 +224,11 @@ export const workQueueTableContracts: readonly TableContract[] = [
   { name: "work_queue_preferences", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
 
-/** Split views of the module lists and the one each person opens first. */
+/** Split views of the module lists, the one each person opens first, and locked ready-made views. */
 export const splitViewTableContracts: readonly TableContract[] = [
   { name: "split_views", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "split_view_defaults", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "locked_ready_views", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
 
 /** Report schedules and the record of each run (A5-20). */

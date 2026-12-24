@@ -46,8 +46,10 @@ export interface CustomViewEditorProps {
   initialSharing?: ViewSharing;
   users: readonly ValueUser[];
   onSaved: (view: ListView) => void;
-  /** Of a ready-made view only the columns are the person's to choose. */
-  onColumns?: (columns: readonly string[]) => void;
+  /** Of a ready-made view only the columns are the person's to choose, and an administrator's lock. */
+  onReadyMade?: (choice: { columns: readonly string[]; locked: boolean }) => Promise<void> | void;
+  /** Whether the person may lock a ready-made view. */
+  mayLock?: boolean;
   onClose: () => void;
 }
 
@@ -65,7 +67,8 @@ export function CustomViewEditor({
   initialSharing,
   users,
   onSaved,
-  onColumns,
+  onReadyMade,
+  mayLock = false,
   onClose,
 }: CustomViewEditorProps) {
   const t = useUiTranslations();
@@ -102,7 +105,9 @@ export function CustomViewEditor({
       ? view.details.sharing
       : (initialSharing ?? { access: "only_me", userIds: [], roleIds: [] }),
   );
-  const [locked, setLocked] = useState(mode === "edit" ? (view?.details?.locked ?? false) : false);
+  const [locked, setLocked] = useState(
+    mode === "edit" && Boolean(view?.details?.locked || view?.readyLock),
+  );
   const [filters, setFilters] = useState(true);
   const [relates, setRelates] = useState(related.length > 0);
   const readyMade = mode === "edit" && view?.systemDefined === true;
@@ -152,8 +157,13 @@ export function CustomViewEditor({
     setError(refused);
     if (refused) return;
     if (readyMade) {
-      await settle();
-      onColumns?.(columns);
+      setPending(true);
+      try {
+        await onReadyMade?.({ columns, locked });
+      } catch {
+        setError(t("common.customViews.errors.saveFailed"));
+        setPending(false);
+      }
       return;
     }
     const input: CustomViewInput = {
@@ -357,6 +367,17 @@ export function CustomViewEditor({
           </div>
         </div>
       </div>
+      {readyMade && mayLock ? (
+        <div className="view-editor-card">
+          <Switch
+            label={t("common.customViews.lock")}
+            description={t("common.customViews.lockReadyHint")}
+            isSelected={locked}
+            isDisabled={pending}
+            onChange={setLocked}
+          />
+        </div>
+      ) : null}
       {readyMade ? null : (
         <div className="view-editor-card">
           <SharingFields

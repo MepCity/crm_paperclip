@@ -180,20 +180,23 @@ it("puts chosen existing records into a blueprint", async () => {
   actions.moveBlueprintRecords.mockResolvedValue({ ok: true, value: 1 });
   show([blueprint("a")]);
   await user.click(screen.getByRole("tab", { name: "Filters" }));
-  const include = screen.getByRole("button", { name: "Find records" });
-  expect(include.hasAttribute("disabled")).toBe(true);
   await user.selectOptions(screen.getByLabelText("Module"), "Leads");
-  await user.selectOptions(screen.getByLabelText("Blueprint"), "a");
-  await user.click(include);
-  expect(actions.findBlueprintRecords).toHaveBeenCalledWith("acme", "a", "include", null, "");
+  // Its first blueprint is chosen and the records come by themselves.
+  await waitFor(() =>
+    expect(actions.findBlueprintRecords).toHaveBeenCalledWith("acme", "a", "include", null, ""),
+  );
   await user.click(await screen.findByRole("checkbox", { name: "Select Grace" }));
   await user.click(screen.getByRole("button", { name: "Include 1" }));
   expect(actions.moveBlueprintRecords).toHaveBeenCalledWith("acme", "a", "include", ["2"]);
   expect((await screen.findByRole("status")).textContent).toBe("One record entered the blueprint.");
   await user.click(screen.getByRole("button", { name: "Exclude" }));
   expect(screen.getByRole("heading", { name: "Exclude from Blueprint" })).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Find records" }));
-  expect(actions.findBlueprintRecords).toHaveBeenLastCalledWith("acme", "a", "exclude", null, "");
+  await waitFor(() =>
+    expect(actions.findBlueprintRecords).toHaveBeenLastCalledWith("acme", "a", "exclude", null, ""),
+  );
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect((screen.getByLabelText("Module") as HTMLSelectElement).value).toBe("");
+  expect(screen.queryByRole("checkbox", { name: "Select Grace" })).toBeNull();
 });
 
 const DAY = 86_400;

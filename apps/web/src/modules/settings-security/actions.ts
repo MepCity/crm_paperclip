@@ -1,5 +1,6 @@
 "use server";
 
+import { storedNames } from "@crm/core";
 import {
   AUDIT_ACTIONS,
   type AuditEntry,
@@ -25,10 +26,12 @@ export async function loadAuditLogAction(
   orgSlug: string,
   filters: AuditFilters,
   cursor: string | null,
+  /** For a file, which names people as they are stored and not in the order the reader chose. */
+  forFile = false,
 ): Promise<HistoryPage<AuditEntry>> {
   const ctx = await requireOrgContext(orgSlug);
   await requireActionPermission(ctx, ACCESS);
-  return listAudit(ctx, {
+  return listAudit(forFile ? storedNames(ctx) : ctx, {
     entity: text(filters.entity),
     action: AUDIT_ACTIONS.find((action) => action === filters.action) ?? null,
     actorId: text(filters.userId),

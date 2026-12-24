@@ -246,6 +246,7 @@
       "connectionSize": "Bir dış yanıtın boyutu (KB)",
       "variables": "Bir gruptaki değişken"
     },
+    "custom": "Özelleştirilmiş",
     "namesText": "API ve işlevler modüllere ve alanlara bu adlarla ulaşır.",
     "field": "Alan",
     "type": "Veri türü",

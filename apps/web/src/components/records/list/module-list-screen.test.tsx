@@ -1,4 +1,5 @@
 import { NotFoundError, ValidationError } from "@crm/core/errors";
+import type { ListSettings } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
@@ -7,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
-import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
+import { resetPreferenceStoreForTests } from "@/lib/preferences";
 import { NO_LIST_FILTER, readListFilter, writeListFilter } from "@/lib/records/list-filter-state";
 import { recordListContextKey } from "@/lib/records/record-list-context";
 import { accountsListPageConfig } from "@/modules/accounts/list-config";
@@ -49,6 +50,26 @@ function wrapper(service: ReturnType<typeof createClientRecordService>) {
         {children}
       </ApiProvider>
     );
+  };
+}
+
+let keptSettings: { views: Record<string, ListSettings>; module: ListSettings };
+
+/** The service with an account behind it that remembers list settings across the screens of a test. */
+function keepingSettings(service: ReturnType<typeof createClientRecordService>): typeof service {
+  return {
+    ...service,
+    listViewSummaries: async (module) =>
+      (await service.listViewSummaries(module)).map((view) => ({
+        ...view,
+        settings: { ...keptSettings.module, ...keptSettings.views[view.id] },
+      })),
+    changeViewState: async (_module, viewId, { settings }) => {
+      keptSettings.views[viewId] = { ...keptSettings.views[viewId], ...settings } as ListSettings;
+    },
+    changeModuleViews: async (_module, { settings }) => {
+      keptSettings.module = { ...keptSettings.module, ...settings } as ListSettings;
+    },
   };
 }
 
@@ -152,6 +173,7 @@ async function leadsConfigWithFilters(service: ReturnType<typeof createFixtureRe
 let fixtureOrgSequence = 0;
 
 beforeEach(() => {
+  keptSettings = { views: {}, module: {} };
   // Mutating scenarios must not shift the seeded rows seen by later tests.
   ctx.orgId = `list-screen-${++fixtureOrgSequence}`;
 });
@@ -185,7 +207,7 @@ function screenWithFixture() {
     listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
   });
   render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
-    wrapper: wrapper(service),
+    wrapper: wrapper(keepingSettings(service)),
   });
   return {
     listSpy,
@@ -1647,7 +1669,8 @@ describe("ModuleListScreen", () => {
     navigation.params = new URLSearchParams();
     const again = screenWithFixture();
     await waitFor(() => expect(screen.getByRole("table", { name: "Records" })).toBeTruthy());
-    expect(again.perPageSizesRequested()).toContain(20);
+    // The settings come with the views, so the rows are asked for only once.
+    expect(again.perPageSizesRequested()).toEqual([20]);
 
     await openViewSubmenu(user, "Records Per Page 20");
     expect(screen.getByRole("menuitemradio", { name: "20" }).getAttribute("aria-checked")).toBe(
@@ -2101,12 +2124,9 @@ it("keeps the chosen columns of a view after a reload", async () => {
     listUsers: async () => [],
   });
   const open = () =>
-    render(
-      <PreferenceProvider orgSlug={ctx.orgSlug} userId={ctx.userId}>
-        <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />
-      </PreferenceProvider>,
-      { wrapper: wrapper(service) },
-    );
+    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
+      wrapper: wrapper(keepingSettings(service)),
+    });
   open();
   await screen.findByRole("table", { name: "Records" });
   expect(screen.queryByRole("columnheader", { name: /^Fax/ })).toBeNull();
@@ -2118,9 +2138,22 @@ it("keeps the chosen columns of a view after a reload", async () => {
   await screen.findByRole("columnheader", { name: /^Fax/ });
 
   cleanup();
-  resetPreferenceStoreForTests(); // drops the memory copy, as a reload does
   open();
   expect(await screen.findByRole("columnheader", { name: /^Fax/ })).toBeTruthy();
+});
+
+it("opens the filter pane the way the person left it", async () => {
+  const user = userEvent.setup();
+  screenWithFixture();
+  await screen.findByRole("table", { name: "Records" });
+  const toggle = () => document.querySelector<HTMLElement>("[data-list-toolbar] [aria-pressed]");
+  expect(toggle()?.ariaPressed).toBe("true");
+  await user.click(toggle() as HTMLElement);
+  await waitFor(() => expect(toggle()?.ariaPressed).toBe("false"));
+  cleanup();
+  screenWithFixture();
+  await screen.findByRole("table", { name: "Records" });
+  expect(toggle()?.ariaPressed).toBe("false");
 });
 
 it("opens the pages of the mass actions; campaigns ask for ticked records first", async () => {

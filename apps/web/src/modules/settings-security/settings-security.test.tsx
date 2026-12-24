@@ -8,6 +8,8 @@ import { AuditLogScreen } from "./audit-log-screen";
 import { LoginHistoryScreen } from "./login-history-screen";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+const saveBlob = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/save-blob", () => ({ saveBlob }));
 
 afterEach(cleanup);
 
@@ -90,6 +92,25 @@ describe("AuditLogScreen", () => {
     const said = (await screen.findAllByRole("listitem")).map((row) => row.textContent);
     expect(said[0]).toContain("Müşteri Adayı güncellendi: First Lead");
     expect(said[1]).toContain("Müşteri Adayı silindi: First Lead");
+  });
+
+  it("reads every page again for the file, with the names as they are stored", async () => {
+    const load = show(
+      vi.fn(async (_filters, cursor) => ({
+        entries: [entry({ actorName: "Stored Name" })],
+        next: cursor ? null : "2",
+      })),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Export/ }));
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledOnce());
+    expect(load.mock.calls).toEqual([
+      [{}, null, true],
+      [{}, "2", true],
+    ]);
+    const [file] = saveBlob.mock.calls[0] as [Blob];
+    const text = await file.text();
+    expect(text.match(/Stored Name/g)).toHaveLength(2);
+    expect(text).not.toContain("Example User");
   });
 
   it("asks again with the chosen filters and shows the answer", async () => {

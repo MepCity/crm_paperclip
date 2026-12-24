@@ -1,15 +1,11 @@
-import { cleanup, fireEvent, renderHook, screen } from "@testing-library/react";
-import { act } from "react";
+import type { ViewListSettings } from "@crm/core/records";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { resetPreferenceStoreForTests } from "@/lib/preferences";
 import { render } from "@/test/render";
 import { ColumnResizeHandle } from "./column-resize-handle";
-import { parseColumnWidths, useColumnWidths } from "./column-widths";
+import { columnWidthsOf, parseColumnWidths } from "./column-widths";
 
-afterEach(() => {
-  cleanup();
-  resetPreferenceStoreForTests();
-});
+afterEach(cleanup);
 
 function renderHandle() {
   const onDraft = vi.fn();
@@ -44,16 +40,19 @@ it("moves with the arrow keys and resets with a double click", () => {
   expect(onResize).toHaveBeenLastCalledWith(null);
 });
 
-it("keeps widths per view and offers a reset only while there are any", () => {
-  const { result } = renderHook(() => useColumnWidths("Leads", "v1"));
-  expect(result.current.reset).toBeUndefined();
-  act(() => result.current.resize("City", 300));
-  act(() => result.current.resize("Email", 5000));
-  expect(result.current.widths).toEqual({ City: 300, Email: 800 });
-  act(() => result.current.resize("City", null));
-  expect(result.current.widths).toEqual({ Email: 800 });
-  act(() => result.current.reset?.());
-  expect(result.current.widths).toEqual({});
+it("changes one width of a view and offers a reset only while there are any", () => {
+  const change = vi.fn();
+  const of = (widths?: ViewListSettings["widths"]) =>
+    columnWidthsOf(widths ? { widths } : {}, change);
+  expect(of().reset).toBeUndefined();
+  of({ City: 300 }).resize("Email", 5000);
+  expect(change).toHaveBeenLastCalledWith({ widths: { City: 300, Email: 800 } });
+  of({ City: 300, Email: 800 }).resize("City", null);
+  expect(change).toHaveBeenLastCalledWith({ widths: { Email: 800 } });
+  of({ Email: 800 }).resize("Email", null);
+  expect(change).toHaveBeenLastCalledWith({ widths: null });
+  of({ Email: 800 }).reset?.();
+  expect(change).toHaveBeenLastCalledWith({ widths: null });
 });
 
 it("ignores a stored value that is not a list of widths", () => {

@@ -6,9 +6,11 @@ import { formatDate, formatDateTime, formatNumber } from "@crm/core/format";
 import { FUNCTION_LIMITS } from "@crm/core/functions/limits";
 import { QUERY_LIMITS } from "@crm/core/queries/model";
 import { type FieldDefinition, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "@crm/core/records";
+import { isMadeModule } from "@crm/core/records/made-modules";
 import { VARIABLE_LIMITS } from "@crm/core/variables/model";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import {
@@ -94,6 +96,13 @@ export function ApiScreen({
     </section>
   );
 }
+
+/** Parts of the application that are listed with the modules but hold no records of their own. */
+const PLACES = [
+  { name: "Workqueue", text: "shell.workqueue" },
+  { name: "Reports", text: "shell.reports" },
+  { name: "Analytics", text: "modules.analytics.analytics" },
+] as const;
 
 interface Line {
   id: string;
@@ -437,12 +446,27 @@ function Names({
                     <Link href={`${base}?tab=names&module=${encodeURIComponent(name)}`}>
                       {display.getModulePlural(name)}
                     </Link>
+                    {isMadeModule(name) && (
+                      <Badge className="ml-2">{t("developer.api.custom")}</Badge>
+                    )}
                   </TableCell>
                   <TableCell>
                     <span className="font-mono text-sm">{name}</span>
                   </TableCell>
                 </TableRow>
-              ))}
+              ))
+              .concat(
+                PLACES.map(({ name, text }) => ({ name, label: t(text) }))
+                  .filter(({ name, label }) => fits(name, label))
+                  .map(({ name, label }) => (
+                    <TableRow key={name}>
+                      <TableCell>{label}</TableCell>
+                      <TableCell>
+                        <span className="font-mono text-sm">{name}</span>
+                      </TableCell>
+                    </TableRow>
+                  )),
+              )}
           </TableBody>
         </Table>
       )}

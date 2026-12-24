@@ -62,6 +62,28 @@ export type ViewTab = (typeof VIEW_TABS)[number];
 
 /** Stands in the place of a view id for what a person chose for a module as a whole. */
 export const ALL_VIEWS = "*";
+/** Stands in the place of a module for what a person chose for every list. */
+export const ALL_MODULES = "*";
+
+/** How a person set up one view. */
+export interface ViewListSettings {
+  /** Field names in their order, instead of the view's own. */
+  columns?: readonly string[];
+  /** Fields that stay in place while the others scroll. */
+  fixed?: readonly string[];
+  /** Pixels by field name. */
+  widths?: Readonly<Record<string, number>>;
+  wrapText?: boolean;
+}
+/** How a person set up the lists of a module; the page size counts for every module. */
+export interface ModuleListSettings {
+  presentation?: string;
+  filterOpen?: boolean;
+  perPage?: number;
+}
+export type ListSettings = ViewListSettings & ModuleListSettings;
+/** A new value, or null to go back to what holds without a choice. */
+export type SettingsChange<T> = { [K in keyof T]?: T[K] | null };
 
 /** What one user chose for a view of a module. */
 export interface ViewUserState {
@@ -76,6 +98,10 @@ export interface ViewUserState {
   sort: SortSpec | null;
   /** Only of `ALL_VIEWS`. */
   asDropdown: boolean;
+  /** Of `ALL_VIEWS`: the ones of the module. */
+  settings: ListSettings;
+  /** Of `ALL_VIEWS`: the ready-made views that are locked in the organization. */
+  lockedReady: readonly string[];
 }
 
 export interface ViewUserStateChange {
@@ -90,6 +116,8 @@ export interface ViewUserStateChange {
   tab?: ViewTab;
   /** Null takes the person's own order off again. */
   sort?: SortSpec | null;
+  /** The settings that are not named stay. */
+  settings?: SettingsChange<ViewListSettings>;
 }
 
 export const MAX_CARRIED_VIEWS = 500;
@@ -98,15 +126,26 @@ export const MAX_CARRIED_VIEWS = 500;
 export interface ModuleViewsChange {
   /** The views are offered in a dropdown instead of tabs. */
   asDropdown?: boolean;
+  /** The settings that are not named stay. */
+  settings?: SettingsChange<ModuleListSettings>;
   /**
    * Choices an older version kept in the browser, tabs in their order. They only fill what the
    * account does not know yet.
    */
-  carried?: readonly { viewId: string; tab?: ViewTab; sort?: SortSpec }[];
+  carried?: readonly {
+    viewId: string;
+    tab?: ViewTab;
+    sort?: SortSpec;
+    settings?: ViewListSettings;
+  }[];
+  /** The same for the module as a whole. */
+  carriedSettings?: ModuleListSettings;
 }
 
 export interface ViewUserStateRepository {
   list(ctx: OrgContext, module: string): Promise<readonly ViewUserState[]>;
+  /** Locks a ready-made view for the organization, or opens it again. */
+  lockReady(ctx: OrgContext, module: string, viewId: string, locked: boolean): Promise<void>;
   change(
     ctx: OrgContext,
     module: string,

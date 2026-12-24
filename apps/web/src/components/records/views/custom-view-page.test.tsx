@@ -249,7 +249,9 @@ it("copies a view with its conditions and its order", async () => {
 
 it("lets a person choose only the columns of a ready-made view, for themselves", async () => {
   const user = userEvent.setup();
-  const { records } = show(<CustomViewPage {...base} mode="edit" viewId="my-leads" />);
+  const { records, changeViewState } = show(
+    <CustomViewPage {...base} mode="edit" viewId="my-leads" />,
+  );
   const page = await region(/^Edit Custom View/);
   expect(page.getByLabelText(nameLabel)).toHaveProperty("disabled", true);
   expect(page.queryByRole("radio")).toBeNull();
@@ -258,9 +260,49 @@ it("lets a person choose only the columns of a ready-made view, for themselves",
   await user.click(page.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(navigation.push).toHaveBeenCalledWith(listOf("my-leads")));
   const all = (await records.getView("Leads", "my-leads")).columns;
-  expect(
-    JSON.parse(localStorage.getItem("crm:pref:org-1:user-1:list.columns.my-leads") ?? ""),
-  ).toHaveLength([...all].slice(1).join(",").length);
+  const kept = changeViewState.mock.calls[0]?.[2].settings?.columns ?? [];
+  expect(changeViewState).toHaveBeenCalledExactlyOnceWith("Leads", "my-leads", {
+    settings: { columns: kept },
+  });
+  expect(kept).toHaveLength(all.length - 1);
+});
+
+it("lets an administrator lock a ready-made view and shuts its page to the others", async () => {
+  const user = userEvent.setup();
+  const service = createClientRecordService(recordsOf(), {
+    listUsers: async () => [],
+    changeViewState: async () => {},
+    lockReadyView: vi.fn(async () => {}),
+  });
+  const page = (binds?: boolean) =>
+    render(
+      <ApiProvider
+        orgSlug={ctx.orgSlug}
+        service={{
+          ...service,
+          getView: async (...args) => ({
+            ...(await service.getView(...args)),
+            ...(binds === undefined ? {} : { readyLock: { binds } }),
+          }),
+        }}
+      >
+        <CustomViewPage {...base} mode="edit" viewId="my-leads" />
+      </ApiProvider>,
+    );
+  page();
+  const lock = async () => screen.findByRole("switch", { name: /Lock this View/ });
+  expect(await lock()).toHaveProperty("checked", false);
+  await user.click(await lock());
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith(listOf("my-leads")));
+  expect(service.lockReadyView).toHaveBeenCalledExactlyOnceWith("Leads", "my-leads", true);
+  cleanup();
+  page(false);
+  expect(await lock()).toHaveProperty("checked", true);
+  cleanup();
+  page(true);
+  await waitFor(() => expect(screen.getAllByText(/access|permission/i).length).toBeGreaterThan(0));
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });
 
 it("offers the lock only for a shared view and forgets it with another choice", async () => {

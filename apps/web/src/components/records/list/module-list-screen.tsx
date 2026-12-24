@@ -93,7 +93,7 @@ import { SPLIT_PARAM, useHasSplitViews } from "../split/use-split-views";
 import { ExportLauncher } from "../transfer/export-launcher";
 import { browserListChoices } from "./browser-list-choices";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
-import { useColumnWidths } from "./column-widths";
+import { columnWidthsOf } from "./column-widths";
 import { CreateTasksDialog } from "./create-tasks-dialog";
 import { DeleteRecordsDialog } from "./delete-records-dialog";
 import { effectiveColumns, effectiveFilterGroups } from "./effective-fields";
@@ -117,6 +117,7 @@ import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
 import {
   useChangeModuleViews,
   useChangeViewState,
+  useListSettings,
   useModule,
   useRecordCount,
   useRecordList,
@@ -143,7 +144,7 @@ import {
   withSearchParams,
 } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { forgetStoredPreferences, useCurrentUserId, usePreference } from "@/lib/preferences";
+import { forgetStoredPreferences, useCurrentUserId } from "@/lib/preferences";
 import {
   type AppliedListFilter,
   hasPanelFilter,
@@ -397,9 +398,12 @@ function ModuleListScreenLoaded({
   const refreshModuleListData = useRefreshModuleListData(config.module);
   const searchParams = useSearchParams();
   // Leads too: the reference's Records Per Page shows 30 (research/specs/list-views.md, A4-13).
-  const [storedPerPage, setStoredPerPage] = usePreference("list.per-page", LIST_PER_PAGE_DEFAULT);
-  const columnWidths = useColumnWidths(config.module, viewId);
-  const [wrapText, setWrapText] = usePreference(`list.wrap-text.${viewId}`, true);
+  const { settings, change: changeSettings } = useListSettings(config.module, viewId);
+  // Counts at once, before the settings of the account show it.
+  const [pickedPerPage, setPickedPerPage] = useState<number | null>(null);
+  const storedPerPage = pickedPerPage ?? settings.perPage ?? LIST_PER_PAGE_DEFAULT;
+  const columnWidths = columnWidthsOf(settings, changeSettings.ofView);
+  const wrapText = settings.wrapText ?? true;
   // The address reaches the screen after the stored size does. Until then the screen keeps the
   // size it had, or it would load the page being left in the new size.
   const [leftAddress, setLeftAddress] = useState<{ params: string; perPage: number } | null>(null);
@@ -413,7 +417,9 @@ function ModuleListScreenLoaded({
   const changeModuleViews = useChangeModuleViews(config.module);
   const viewSummary = viewsQuery.data?.find((item) => item.id === viewId);
   // Whoever a locked view is shared with sees it as it is.
-  const viewFixed = Boolean(viewSummary?.details?.locked && !viewSummary.editable);
+  const viewFixed = Boolean(
+    (viewSummary?.details?.locked && !viewSummary.editable) || viewSummary?.readyLock?.binds,
+  );
   // The order a person chose stays with the view until they take it off.
   const userSort = viewFixed ? null : viewSummary?.userSort;
   const savedSort = userSort ? `${userSort.field}:${userSort.order}` : "";
@@ -425,20 +431,19 @@ function ModuleListScreenLoaded({
     [searchParams, shownPerPage, savedSort],
   );
   const requestedPresentation = searchParams.get("presentation");
-  const [savedPresentation, savePresentation] = usePreference(
-    `list.presentation.${config.module}`,
-    "",
-  );
   const presentation = chosenPresentation({
     requested: requestedPresentation,
-    saved: savedPresentation,
+    saved: settings.presentation ?? "",
     fallback: config.defaultPresentation ?? "table",
     offered: config.presentations ?? LIST_PRESENTATIONS,
   });
   const listCanvas = useListCanvas(orgSlug, config.module, presentation === "table");
   const hasSplitViews = useHasSplitViews(config.module);
   const openSplit = presentation === "split" ? searchParams.get(SPLIT_PARAM) : null;
-  const [filterOpen, setFilterOpen] = useState(true);
+  const filterOpen = settings.filterOpen ?? true;
+  const setFilterOpen = (open: boolean) => {
+    if (open !== filterOpen) changeSettings.ofModule({ filterOpen: open });
+  };
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   // The address owns the applied filter, so reload, back and "back to list" restore it.
   const filterKey = searchState.filter ?? null;
@@ -524,6 +529,7 @@ function ModuleListScreenLoaded({
     if (carries) {
       const has = old.carried.some((item) => item.viewId === viewId && item.tab && item.tab !== "closed");
       changeModuleViews({
+        carriedSettings: old.carriedSettings,
         carried:
           opened || has
             ? old.carried
@@ -557,8 +563,9 @@ function ModuleListScreenLoaded({
   /** The one record a row menu acts on; null: the ticked ones. */
   const [rowTarget, setRowTarget] = useState<string | null>(null);
   // The person's own column choice for this view, as comma-separated field names.
-  const [pinnedColumnNames, setPinnedColumnNames] = usePreference(`list.fixed.${viewId}`, "");
-  const [savedColumns, setSavedColumns] = usePreference(`list.columns.${viewId}`, "");
+  const savedColumns = settings.columns;
+  const setSavedColumns = (columns: readonly string[]) =>
+    changeSettings.ofView({ columns: columns.length ? columns : null });
   const shownViews = (viewsQuery.data ?? [])
     .map((item) => ({ ...item, name: builtInViewLabel(item, config.pluralLabel, pluralLabel, t) }))
     .sort((a, b) => a.name.localeCompare(b.name, adapter.language));
@@ -573,10 +580,16 @@ function ModuleListScreenLoaded({
     editable: presentation === "table",
     onOpen: openView,
   });
-  const columnApiNames = useMemo(
-    () => (savedColumns && !viewFixed ? savedColumns.split(",") : (view?.columns ?? [])),
-    [savedColumns, view?.columns, viewFixed],
-  );
+  const columnApiNames = useMemo(() => {
+    const ofView = view?.columns ?? [];
+    if (!savedColumns || viewFixed) return ofView;
+    const fields = moduleQuery.data?.fields;
+    if (!fields) return [];
+    // A field that is gone, or closed to the person by now, would make the server refuse the list.
+    const known = new Set(fields.map(({ apiName }) => apiName));
+    const left = savedColumns.filter((name) => known.has(name));
+    return left.length ? left : ofView;
+  }, [savedColumns, view?.columns, viewFixed, moduleQuery.data?.fields]);
   const sortFields = useMemo(() => {
     const fields = moduleQuery.data?.fields ?? [];
     const shown = new Map(fields.map((field) => [field.apiName, field]));
@@ -895,7 +908,8 @@ function ModuleListScreenLoaded({
     const shown = searchParams.toString();
     const leaving = new URLSearchParams(window.location.search).toString() !== shown;
     setLeftAddress(leaving ? { params: shown, perPage: storedPerPage } : null);
-    setStoredPerPage(next);
+    setPickedPerPage(next);
+    changeSettings.ofModule({ perPage: next });
   }
 
   /**
@@ -1052,7 +1066,7 @@ function ModuleListScreenLoaded({
     const params = searchParamsFromListState(searchState);
     params.set("presentation", next);
     setSelectedIds([]);
-    savePresentation(next);
+    if (next !== settings.presentation) changeSettings.ofModule({ presentation: next });
     listCanvas.save(canvasId);
     router.push(withSearchParams(listBasePath, params));
   }
@@ -1243,7 +1257,7 @@ function ModuleListScreenLoaded({
   const nextHref = moreRecords && listBasePath ? withSearchParams(listBasePath, nextParams) : null;
 
   const pinnedColumns = columns.flatMap(({ apiName }) =>
-    pinnedColumnNames.split(",").includes(apiName) ? [apiName] : [],
+    settings.fixed?.includes(apiName) ? [apiName] : [],
   );
   const filterableFields = new Set(
     filterGroups.flatMap((group) =>
@@ -1324,7 +1338,7 @@ function ModuleListScreenLoaded({
       perPage={searchState.perPage}
       onPerPageChange={changePerPage}
       wrapText={wrapText}
-      onWrapTextChange={setWrapText}
+      onWrapTextChange={(wrap) => changeSettings.ofView({ wrapText: wrap })}
     />
   );
   /** What a board or split view needs to read the records of the list by itself. */
@@ -1974,7 +1988,7 @@ function ModuleListScreenLoaded({
               : [],
           )}
           selectedColumns={columns.map((field) => field.apiName)}
-          onSave={(names) => setSavedColumns(names.join(","))}
+          onSave={setSavedColumns}
         />
       ) : null}
       {isWebformUsageSupported(config.module) ? (
@@ -2102,22 +2116,19 @@ function ModuleListScreenLoaded({
             <RecordTable
               laterInventory
               pinnedColumns={pinnedColumns}
-              onPinColumn={(name) =>
-                setPinnedColumnNames(
-                  (pinnedColumns.includes(name)
-                    ? pinnedColumns.filter((other) => other !== name)
-                    : [...pinnedColumns, name]
-                  ).join(","),
-                )
-              }
+              onPinColumn={(name) => {
+                const fixed = pinnedColumns.includes(name)
+                  ? pinnedColumns.filter((other) => other !== name)
+                  : [...pinnedColumns, name];
+                changeSettings.ofView({ fixed: fixed.length ? fixed : null });
+              }}
               onHideColumn={
                 viewFixed
                   ? undefined
                   : (name) =>
                       setSavedColumns(
                         columns
-                          .flatMap((field) => (field.apiName === name ? [] : field.apiName))
-                          .join(","),
+                          .flatMap((field) => (field.apiName === name ? [] : field.apiName)),
                       )
               }
               filterableFields={filterableFields}

@@ -89,11 +89,20 @@ export type {
 export { createInvitationToken, hashInvitationToken, slugInput } from "./validation";
 export {
   type BusinessHours,
+  type CompanyCalendar,
   deleteHoliday,
+  deleteHolidayList,
+  deleteShift,
+  getCompanyCalendar,
   getWorkCalendar,
   type Holiday,
+  type HolidayList,
+  type Shift,
   saveBusinessHours,
   saveHoliday,
+  saveHolidayList,
+  saveShift,
+  shiftOf,
   type WorkCalendar,
 } from "./work-calendar";
 
@@ -572,8 +581,7 @@ async function lockOrganization(tx: Transaction, ctx: OrgContext): Promise<void>
 
 /** The context for names in what leaves this application, which no reader's choice may change. */
 export function storedNames(ctx: OrgContext): OrgContext {
-  const { format: _, ...rest } = ctx;
-  return rest;
+  return ctx.format?.nameOrder ? { ...ctx, format: { ...ctx.format, nameOrder: null } } : ctx;
 }
 
 export async function listMembers(ctx: OrgContext): Promise<Member[]> {

@@ -1,9 +1,24 @@
-import { MAX_CARRIED_VIEWS, type ModuleViewsChange, type ViewTab } from "@crm/core/records";
+import {
+  MAX_CARRIED_VIEWS,
+  type ModuleListSettings,
+  type ModuleViewsChange,
+  type ViewListSettings,
+  type ViewTab,
+} from "@crm/core/records";
+import { isListPresentation } from "@/components/records/presentations/presentation";
 import type { ViewSummary } from "@/lib/api/client/http-record-service";
-import { type PreferenceScope, readStoredPreference } from "@/lib/preferences";
+import {
+  type PreferenceScope,
+  type PreferenceValue,
+  readStoredPreference,
+} from "@/lib/preferences";
+import { LIST_PER_PAGE_OPTIONS } from "@/lib/records/list-search-params";
+import { parseColumnWidths } from "./column-widths";
+
+type Carried = NonNullable<ModuleViewsChange["carried"]>[number];
 
 /**
- * The tabs and orders an older version kept in this browser, for the account to take over, and the
+ * The tabs, orders and list settings an older version kept in this browser, for the account to take over, and the
  * keys they are stored under. Null when the browser holds none.
  */
 export function browserListChoices(
@@ -11,14 +26,20 @@ export function browserListChoices(
   module: string,
   views: readonly Pick<ViewSummary, "id" | "name">[],
   readyPinned: readonly string[] = [],
-): { carried: NonNullable<ModuleViewsChange["carried"]>; keys: readonly string[] } | null {
+): {
+  carried: readonly Carried[];
+  carriedSettings: ModuleListSettings;
+  keys: readonly string[];
+} | null {
   const keys: string[] = [];
-  const read = (key: string) => {
-    const stored = readStoredPreference(scope, key);
+  const readAs = <T extends PreferenceValue>(key: string, kind: T) => {
+    const stored = readStoredPreference(scope, key, kind);
     if (stored !== null) keys.push(key);
     return stored;
   };
+  const read = (key: string) => readAs(key, "");
   const ids = (key: string) => read(key)?.split(",").filter(Boolean);
+  const names = (key: string) => ids(key)?.filter((name) => /^\w{1,140}$/.test(name)) ?? [];
   const pinned = ids(`list.pinned.${module}`);
   const open = ids(`list.open-tabs.${module}`) ?? [];
   const closed = ids(`list.closed-tabs.${module}`) ?? [];
@@ -42,11 +63,20 @@ export function browserListChoices(
   const known = new Set(views.map(({ id }) => id));
   const carried = new Map(
     [...tabs].flatMap(([viewId, tab]) => (known.has(viewId) ? [[viewId, { viewId, tab }]] : [])),
-  ) as Map<
-    string,
-    { viewId: string; tab?: ViewTab; sort?: { field: string; order: "asc" | "desc" } }
-  >;
+  ) as Map<string, Carried>;
   for (const { id } of views) {
+    const columns = names(`list.columns.${id}`);
+    const fixed = names(`list.fixed.${id}`);
+    const widths = parseColumnWidths(read(`list-column-widths:${module}:${id}`) ?? "{}");
+    const wrapText = readAs(`list.wrap-text.${id}`, true);
+    const settings: ViewListSettings = {
+      ...(columns.length ? { columns } : {}),
+      ...(fixed.length ? { fixed } : {}),
+      ...(Object.keys(widths).length ? { widths } : {}),
+      ...(wrapText === null ? {} : { wrapText }),
+    };
+    if (Object.keys(settings).length)
+      carried.set(id, { ...(carried.get(id) ?? { viewId: id }), settings });
     const [field, order] = (read(`list.sort.${id}`) ?? "").split(":");
     // The server refuses the whole choice for one name that is no field.
     if (!field || !/^\w{1,140}$/.test(field)) continue;
@@ -55,5 +85,15 @@ export function browserListChoices(
       sort: { field, order: order === "desc" ? "desc" : "asc" },
     });
   }
-  return keys.length ? { carried: [...carried.values()].slice(0, MAX_CARRIED_VIEWS), keys } : null;
+  const presentation = read(`list.presentation.${module}`);
+  const perPage = readAs("list.per-page", 0);
+  if (!keys.length) return null;
+  return {
+    carried: [...carried.values()].slice(0, MAX_CARRIED_VIEWS),
+    carriedSettings: {
+      ...(isListPresentation(presentation) ? { presentation } : {}),
+      ...(perPage && LIST_PER_PAGE_OPTIONS.some((size) => size === perPage) ? { perPage } : {}),
+    },
+    keys,
+  };
 }
