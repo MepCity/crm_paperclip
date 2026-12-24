@@ -163,7 +163,9 @@
     "sample-report-43": "Firmaya göre faturalar",
     "sample-report-44": "Duruma göre projeler",
     "sample-report-45": "Sahibine göre bütçelenen ve harcanan saatler",
-    "sample-report-46": "Kişiye göre proje zamanı"
+    "sample-report-46": "Kişiye göre proje zamanı",
+    "sample-report-47": "Ekip üyesine göre fırsatlar",
+    "sample-report-48": "Ekip üyesine göre gelir bölüşümü"
   },
   "descriptions": {
     "outreach": "E-posta etkinliklerini inceleyin.",

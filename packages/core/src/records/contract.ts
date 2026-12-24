@@ -16,6 +16,7 @@ import type {
   LineSuggestion,
 } from "./cpq/model";
 import type { CustomViewInput, ViewCategory, ViewDetails } from "./custom-views";
+import type { DealTeamService } from "./deal-team";
 import type { FieldDependency } from "./field-dependencies";
 import type { UploadFormat } from "./files";
 import type { FormulaFormat } from "./formula";
@@ -571,6 +572,8 @@ export interface RecordWriteOptions {
   assignment?: RuleAssignment;
   /** What took the person out of the mailings with this write; "Manual" when omitted. */
   optOutMode?: "Unsubscribe link";
+  /** Change of owner only: the teams of the deals end with it. Without it they stay. */
+  removeTeam?: boolean;
 }
 
 export type RecordInput = Readonly<Record<string, FieldValue>>;
@@ -736,6 +739,8 @@ export interface RecordService {
   recordAbm?(module: ModuleApiName, id: RecordId): Promise<RecordAbm | null>;
   /** The territories of records while the organization uses them (ADR 0040). */
   readonly territories?: RecordTerritoryService;
+  /** The teams of deals and their splits (ADR 0049). */
+  readonly dealTeams?: DealTeamService;
   /** Whether the assignment thresholds leave room for one more record; `id` is the record at hand. */
   assignmentPermit?(
     module: ModuleApiName,

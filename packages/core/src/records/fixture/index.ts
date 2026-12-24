@@ -104,6 +104,7 @@ import {
   SYSTEM_FIELD_PREFIX,
 } from "../currencies";
 import type { ViewSharing } from "../custom-views";
+import { DEAL_TEAM_FIELD, DEAL_TEAM_FIELD_ID, DEAL_TEAM_MODULE } from "../deal-team";
 import { CASCADE_LIMIT, cascadeName, DEPENDENT_MODULES, isNoteParent } from "../delete-cascade";
 import { fieldDefaultValue } from "../field-defaults";
 import { settleDependencies } from "../field-dependencies";
@@ -203,6 +204,17 @@ import { leadConvertMapping } from "./convert-mapping";
 import { transferLeadRelations } from "./convert-related";
 import { currenciesOf } from "./currency-service";
 import { createFixtureCustomViews, type ViewViewer } from "./custom-views";
+import {
+  activeTeams,
+  DEAL_TEAM_KEY,
+  rowsOfTeam,
+  settleOwners,
+  TEAM_SETTINGS,
+  teamAccess,
+  teamHistory,
+  teamValue,
+} from "./deal-team";
+import { fixtureDealTeams } from "./deal-team-records";
 import { calendarDays } from "./deals/history";
 import { deferredService } from "./deferred-service";
 import {
@@ -545,8 +557,9 @@ const SEARCHED_TYPES: ReadonlySet<string> = new Set([
   "autonumber",
 ]);
 
-const isTerritoryField = (field: FieldDefinition) =>
-  "id" in field && field.id === TERRITORY_FIELD_ID;
+/** Fields whose value every read works out from what the engine keeps. */
+const isEngineField = (field: FieldDefinition) =>
+  "id" in field && (field.id === TERRITORY_FIELD_ID || field.id === DEAL_TEAM_FIELD_ID);
 const NUMBER_TYPES: ReadonlySet<string> = new Set(["integer", "double", "currency"]);
 /** Fields whose stored value is the one that a condition compares. */
 const INDEXED_TYPES: ReadonlySet<string> = new Set([
@@ -561,12 +574,18 @@ const SERVER_KEYS: ReadonlySet<string> = new Set([
   SEGMENT_KEY,
   ABM_KEY,
   TERRITORY_KEY,
+  DEAL_TEAM_KEY,
 ]);
 
-/** Stored records as they are read, while the territories in them are the same list. */
-const territoryCopies = new WeakMap<
+/** Stored records as they are read, while the territories and the team in them are the same lists. */
+const readCopies = new WeakMap<
   RecordData,
-  { ids: readonly string[] | null; bundle: EffectiveBundle; copy: RecordData }
+  {
+    ids: readonly string[] | null;
+    team: FieldValue;
+    bundle: EffectiveBundle;
+    copy: RecordData;
+  }
 >();
 
 function effectiveBundle(
@@ -629,12 +648,12 @@ function effectiveBundle(
           : [],
       ),
     ],
-    // Every read gives the territories their value anyway (`withScores`).
-    added: fields.filter((field) => !baseline.has(field.apiName) && !isTerritoryField(field)),
+    // Every read gives the territories and the team their value anyway (`withScores`).
+    added: fields.filter((field) => !baseline.has(field.apiName) && !isEngineField(field)),
     constrained: fields.filter((field) => {
       const original = baseline.get(field.apiName);
-      // The engine alone writes the territories, and a restored record may name a deleted one.
-      if (isTerritoryField(field)) return false;
+      // The engine alone writes these, and a restored record may name a deleted territory.
+      if (isEngineField(field)) return false;
       return (
         !original ||
         (["maxLength", "picklist"] as const).some(
@@ -796,6 +815,7 @@ export type FixtureRecordService = RecordService &
       /** Works the rules out for these records again; for the system alone. */
       settle(module: string, ids: readonly string[]): Promise<void>;
     };
+    readonly dealTeams: ReturnType<typeof fixtureDealTeams>;
     /** Portal reads; only with a portal actor (ADR 0019a §4). */
     readonly portalSelect: (query: PortalSelectQuery) => PortalSelectResult;
   };
@@ -879,6 +899,10 @@ const FIXTURE_SERVICE_SHAPE = {
   links: ["list", "add", "remove", "connections", "connect", "disconnect"],
   recycleBin: ["list", "restore", "purge", "empty"],
   territories: ["of", "choices", "assign", "settle"],
+  dealTeams: [
+    ...["of", "add", "addPreferred", "change", "remove", "withTeam", "manages"],
+    ...["settings", "configure", "activate", "setup", "preferredTeam", "savePreferredTeam"],
+  ],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
 
@@ -1273,8 +1297,14 @@ export function createFixtureRecordService(
       const unseen = hiddenWithFormulas(hiddenOf(rollup.module), children, rollup.module);
       return rollupFields(rollup).some((name) => unseen.has(name));
     });
+    // The rows of the team tell the owner and, with a percentage and its amount, the deal amount.
+    const team =
+      module === DEAL_TEAM_MODULE && (hidden.has("Amount") || hidden.has("Owner"))
+        ? fields.filter(({ apiName }) => apiName === DEAL_TEAM_FIELD)
+        : [];
+    const telling = [...rollups, ...team];
     return hiddenWithFormulas(
-      rollups.length ? new Set([...hidden, ...rollups.map((field) => field.apiName)]) : hidden,
+      telling.length ? new Set([...hidden, ...telling.map((field) => field.apiName)]) : hidden,
       fields,
       module,
     );
@@ -1289,6 +1319,7 @@ export function createFixtureRecordService(
             concealed,
             sharedByAppointment,
             territories.territoriesOf,
+            teamAccess(state, ctx.userId),
             grantedByProject,
           );
           return reader;
@@ -1466,20 +1497,33 @@ export function createFixtureRecordService(
     const territorial = isTerritoryModule(module) && territories.settings() !== undefined;
     const ids = territorial ? territoryValue(module, record, own) : null;
     // A list looks at every record, so what is stored is copied once and not for every reader.
-    const known = territorial ? territoryCopies.get(record) : undefined;
-    if (known && known.ids === ids && known.bundle === bundle) return known.copy;
+    const settings = module === DEAL_TEAM_MODULE ? activeTeams(state) : undefined;
+    const team = settings
+      ? rowsOfTeam(
+          state,
+          settings,
+          record.fields,
+          own ? undefined : state.modules.get(module)?.records.get(record.id)?.fields,
+        )
+      : null;
+    const known = territorial || team ? readCopies.get(record) : undefined;
+    if (known && known.ids === ids && known.team === team && known.bundle === bundle)
+      return known.copy;
     const marked =
       Object.hasOwn(record.fields, SCORES_KEY) ||
       Object.hasOwn(record.fields, SIGNALS_KEY) ||
       Object.hasOwn(record.fields, OVERFLOW_KEY) ||
       Object.hasOwn(record.fields, SEGMENT_KEY) ||
       Object.hasOwn(record.fields, ABM_KEY) ||
-      Object.hasOwn(record.fields, TERRITORY_KEY);
+      Object.hasOwn(record.fields, TERRITORY_KEY) ||
+      Object.hasOwn(record.fields, DEAL_TEAM_KEY);
     const scores = hasScores(bundle);
     const segment = hasSegment(bundle);
     const abm = hasAbm(bundle);
     const placed = isTerritoryModule(module) && Object.hasOwn(record.fields, TERRITORY_FIELD);
-    if (!marked && !scores && !segment && !abm && !placed && !territorial) return record;
+    const listed = module === DEAL_TEAM_MODULE && Object.hasOwn(record.fields, DEAL_TEAM_FIELD);
+    if (!marked && !scores && !segment && !abm && !placed && !territorial && !team && !listed)
+      return record;
     const points = record.fields[SCORES_KEY];
     const fields: Record<string, FieldValue> = {};
     for (const name in record.fields)
@@ -1487,10 +1531,17 @@ export function createFixtureRecordService(
     // Without the feature the field is not there, whatever is stored.
     if (territorial) fields[TERRITORY_FIELD] = ids?.length ? [...ids] : null;
     else if (placed) delete fields[TERRITORY_FIELD];
+    if (team) fields[DEAL_TEAM_FIELD] = team;
+    else if (listed) delete fields[DEAL_TEAM_FIELD];
     if (!scores && !segment && !abm) {
       const copy = { ...record, fields };
-      if (territorial && state.modules.get(module)?.records.get(record.id) === record)
-        territoryCopies.set(record, { ids, bundle, copy });
+      if (
+        (territorial || team) &&
+        state.modules.get(module)?.records.get(record.id) === record &&
+        // A hook may still write into the record of a commit that has not ended.
+        !(team && transactionOriginal)
+      )
+        readCopies.set(record, { ids, team, bundle, copy });
       return copy;
     }
     const source =
@@ -1914,6 +1965,8 @@ export function createFixtureRecordService(
     territories: state.territories,
     territorySettings: state.territorySettings,
     territoryRun: state.territoryRun,
+    dealTeamSettings: state.dealTeamSettings,
+    preferredTeams: state.preferredTeams,
     thresholds: state.thresholds,
     cpqRules: state.cpqRules,
     tallies: state.tallies,
@@ -2393,6 +2446,7 @@ export function createFixtureRecordService(
     state.territories,
     state.territorySettings,
     state.territoryRun,
+    state.dealTeamSettings,
     bundleFor(module).metadata,
     ...rollupsOf(bundleFor(module).metadata.fields).flatMap(({ rollup }) =>
       rollup ? [state.modules.get(rollup.module), bundleFor(rollup.module).metadata] : [],
@@ -2671,6 +2725,8 @@ export function createFixtureRecordService(
     const previousLocking = state.locking;
     const previousTallies = state.tallies;
     const previousMembers = state.blueprintRecords;
+    const previousTeams = state.dealTeamSettings;
+    const previousPreferred = state.preferredTeams;
     movedTasks = [];
     state.deletions = state.fork(previousDeletions);
     const staged = new Map(previous);
@@ -2716,6 +2772,7 @@ export function createFixtureRecordService(
         writable: (module) => moduleStore(module).records,
         ...(operation.territories ? { again: operation.territories } : {}),
       });
+      settleOwners(previous, state.modules, () => moduleStore(DEAL_TEAM_MODULE).records);
       const commit = {
         sequence: state.sequence + 1,
         occurredAt: clock().toISOString(),
@@ -2756,6 +2813,18 @@ export function createFixtureRecordService(
         ),
         { ...operation, operationId },
         commit,
+      );
+      teamHistory(
+        previous,
+        state.modules,
+        state.dealTeamSettings.get(TEAM_SETTINGS),
+        events,
+        (id) => ({
+          ...{ id: randomUUID(), schemaVersion: 1, kind: "fields_updated", ...commit, operationId },
+          ...{ stream: { module: DEAL_TEAM_MODULE, recordId: id } },
+          ...{ subject: { module: DEAL_TEAM_MODULE, recordId: id }, payload: null, changes: [] },
+          ...{ ordinal: events.length, mechanism: operation.mechanism },
+        }),
       );
       const notes = noteHistory(state.history);
       events.push(
@@ -2869,6 +2938,8 @@ export function createFixtureRecordService(
       state.locking = previousLocking;
       state.tallies = previousTallies;
       state.blueprintRecords = previousMembers;
+      state.dealTeamSettings = previousTeams;
+      state.preferredTeams = previousPreferred;
       throw error;
     } finally {
       transactionOriginal = undefined;
@@ -3069,6 +3140,49 @@ export function createFixtureRecordService(
       }
     },
   });
+  const dealTeams = fixtureDealTeams({
+    state,
+    system: options?.system === true,
+    administrator: ctx.role === "admin",
+    access: accessFor,
+    userId: ctx.userId,
+    now: clock,
+    memberIds: async () =>
+      options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds],
+    layoutIds: () => schema.read(ctx.orgId, DEAL_TEAM_MODULE).layouts.map(({ id }) => id),
+    record: (id) => recordFor(DEAL_TEAM_MODULE, id),
+    assertPerson: () => {
+      assertWebformCanMutate();
+      if (isCadenceActor || isJourneyActor || portalActor)
+        throw new ForbiddenError(undefined, "permission_denied");
+    },
+    assertReadable: async (id) => {
+      await service.get(DEAL_TEAM_MODULE, id);
+    },
+    assertEditable: async (id) => {
+      await assertRecordLevel(DEAL_TEAM_MODULE, [id], "edit");
+      await assertUnlocked(DEAL_TEAM_MODULE, [id], "update");
+    },
+    writable: (record) => {
+      try {
+        // Any other team than the stored one: a lock looks at what a write would change.
+        assertWritable(DEAL_TEAM_MODULE, record, "update", { [DEAL_TEAM_KEY]: [{}] });
+        return true;
+      } catch (error) {
+        if (!isAppError(error)) throw error;
+        return false;
+      }
+    },
+    write: (id, team) =>
+      writeBatch(
+        DEAL_TEAM_MODULE,
+        [id],
+        (record) => ({ [DEAL_TEAM_KEY]: team(record) }),
+        "deal_team",
+      ),
+    commit: (mechanism, write) => atomic({ module: DEAL_TEAM_MODULE, mechanism }, write),
+    records: () => moduleStore(DEAL_TEAM_MODULE).records,
+  });
   const writeBatch = (
     module: string,
     ids: readonly string[],
@@ -3132,11 +3246,13 @@ export function createFixtureRecordService(
     ids: readonly string[],
     input: RecordInput,
     mechanism: string,
+    /** What the engine keeps for itself and writes along. */
+    marks: RecordInput = {},
   ) => {
     const unique = [...new Set(ids)];
     await assertUnlocked(module, unique, "update");
     await loadBooking(module, input, unique);
-    await writeBatch(module, ids, input, mechanism);
+    await writeBatch(module, ids, { ...input, ...marks }, mechanism);
   };
 
   const linkedLists = fixtureLinkedLists({
@@ -4311,6 +4427,7 @@ export function createFixtureRecordService(
       });
     },
     territories: territoryRecords,
+    dealTeams,
     locking: {
       setup: (module) => recordLocking.setup(module),
       configure: (module, input) => recordLocking.configure(module, input),
@@ -5394,7 +5511,7 @@ export function createFixtureRecordService(
       writer?.assertWrite(module, normalized);
       await batchWithObserver(module, targets, normalized, "mass_update");
     },
-    async changeOwner(module, ids, ownerId) {
+    async changeOwner(module, ids, ownerId, writeOptions) {
       assertWebformCanMutate();
       if (isCadenceActor || isJourneyActor)
         throw new ForbiddenError(
@@ -5415,7 +5532,19 @@ export function createFixtureRecordService(
       if (writer && !writer.tool("changeOwner", module))
         throw new ForbiddenError(undefined, "permission_denied");
       writer?.assertWrite(module, input);
-      await batchWithObserver(module, targets, input, "change_owner");
+      const endsTeams =
+        module === DEAL_TEAM_MODULE &&
+        writeOptions?.removeTeam === true &&
+        (await dealTeams.withTeam(ids)) > 0;
+      if (endsTeams && !(await dealTeams.manages()))
+        throw new ForbiddenError(undefined, "permission_denied");
+      await batchWithObserver(
+        module,
+        targets,
+        input,
+        "change_owner",
+        endsTeams ? { [DEAL_TEAM_KEY]: teamValue([]) } : {},
+      );
     },
     async previewDelete(module, ids) {
       assertWebformCanRead();

@@ -128,6 +128,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0288_partner_portal.sql",
       "0289_registration_notice.sql",
       "0291_inventory_templates.sql",
+      "0295_forecast_splits.sql",
       "0302_unsubscribe.sql",
       "0303_mass_mail.sql",
     ]);

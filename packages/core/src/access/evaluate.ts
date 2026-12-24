@@ -101,12 +101,14 @@ export function recordLevel(
   ownerId: string | null | undefined,
   /** The territories the record is in. They can only add to what its owner gives. */
   territoryIds: readonly string[] = [],
+  /** What the record itself gives the viewer, such as a place in the team of a deal (ADR 0049). */
+  granted: AccessLevel = "none",
 ): AccessLevel {
   if (snapshot.profileKind === "administrator") return "read_write_delete";
   const admin = snapshot.permissions.admin;
   const m = module as ModuleApiName;
   if (admin.modifyAllRecords.includes(m)) return "read_write_delete";
-  let level: AccessLevel = admin.viewAllRecords.includes(m) ? "read" : "none";
+  let level = maxLevel(granted, admin.viewAllRecords.includes(m) ? "read" : "none");
   if (ownerId) {
     if (ownerId === snapshot.userId) return "read_write_delete";
     level = maxLevel(level, ownerLevels(snapshot, module).get(ownerId) ?? "none");
@@ -131,11 +133,12 @@ export function canOnRecord(
   action: Exclude<ModuleAction, "create">,
   ownerId: string | null | undefined,
   territoryIds?: readonly string[],
+  granted?: AccessLevel,
 ): boolean {
   const op: RecordOperation = action === "view" ? "read" : action === "edit" ? "edit" : "delete";
   return (
     can(snapshot, module, action) &&
-    levelAllows(recordLevel(snapshot, module, ownerId, territoryIds), op)
+    levelAllows(recordLevel(snapshot, module, ownerId, territoryIds, granted), op)
   );
 }
 

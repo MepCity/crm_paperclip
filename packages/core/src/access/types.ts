@@ -137,7 +137,7 @@ export type ClientPermissions = {
   profile: { id: string; name: string; kind: ProfileKind };
   modules: Record<string, ClientModulePermissions>;
   features: ProfilePermissions["features"];
-  tools: { manageViews: boolean; tags: boolean; recordTimeline: boolean };
+  tools: { manageViews: boolean; tags: boolean; recordTimeline: boolean; manageDealTeam: boolean };
   admin: {
     userManagement: boolean;
     moduleCustomization: boolean;
