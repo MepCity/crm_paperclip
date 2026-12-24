@@ -47,6 +47,7 @@ import {
   hasSeries,
   type SeriesInfo,
 } from "@/components/records/series/use-series";
+import { useRecordSharing } from "@/components/records/sharing/api";
 import { RecordTags } from "@/components/records/tags/record-tags";
 import { TerritoryCard } from "@/components/records/territories/territory-card";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
@@ -262,6 +263,12 @@ export function RecordDetailScreen({
   const [lockOpen, setLockOpen] = useState(false);
   const canvas = useRecordCanvas(orgSlug, moduleApiName);
   const setup = useRecordSetup(orgSlug, moduleApiName, recordId);
+  const { data: sharing } = useRecordSharing(
+    orgSlug,
+    moduleApiName,
+    recordId,
+    Boolean(recordQuery.data),
+  );
   const usersQuery = useUsers();
   useRememberRecord(moduleApiName, recordId, Boolean(recordQuery.data));
   const feedsAccess = useFeedsAccess();
@@ -605,7 +612,10 @@ export function RecordDetailScreen({
     !lock.forbids("delete");
   const canCreate = moduleFlags?.create ?? true;
   const canChangeOwner =
-    (moduleFlags?.changeOwner ?? true) && mayEdit && !lock.forbids("change_owner");
+    (moduleFlags?.changeOwner ?? true) &&
+    mayEdit &&
+    !sharing?.ownerFixed &&
+    !lock.forbids("change_owner");
   // The profile's convert tool is about leads. A document offers the targets the user may create.
   const canConvert =
     (moduleApiName !== "Leads" || (moduleFlags?.convert ?? true)) &&
@@ -632,7 +642,8 @@ export function RecordDetailScreen({
     ...(canChangeOwner ? [] : ["change-owner"]),
     ...(canConvert ? [] : ["convert"]),
     ...(canMerge ? [] : ["find-merge-duplicates"]),
-    ...(canPrint ? [] : ["print-preview", "export-pdf", "share"]),
+    ...(canPrint ? [] : ["print-preview", "export-pdf"]),
+    ...((moduleFlags?.share ?? true) ? [] : ["share"]),
     ...(canEnrollCadence ? [] : ["enroll-cadence"]),
     ...(canSendEmail ? [] : ["send-email"]),
     ...(permissions?.modules.Projects?.create === false
@@ -1057,6 +1068,7 @@ export function RecordDetailScreen({
         rules
           .businessCard(adaptedModule ?? module, displayRecord)
           .map((entry) => entry.field.apiName),
+        singularLabel,
       )}
       {lockOpen ? <LockRecordDialog {...lockTarget} onClose={() => setLockOpen(false)} /> : null}
       {headerDialog?.(() => {
@@ -1098,6 +1110,7 @@ export function RecordDetailScreen({
             back={{ label: t("common.actions.back"), href: backHref }}
             titleGlyph={rules.titleGlyph}
             lockedLabel={lock.locked ? t("recordUi.lock.icon") : undefined}
+            shared={sharing?.type}
             titleSuffix={titleSuffix}
             commands={(rules.buildHeaderCommands
               ? rules.buildHeaderCommands(displayRecord, {
