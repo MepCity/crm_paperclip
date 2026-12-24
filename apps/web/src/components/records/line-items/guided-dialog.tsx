@@ -273,7 +273,7 @@ function AnswerInput({
                   })
                 }
               />
-              {display.getPicklistOptionLabel(module, field.apiName, option)}
+              {display.getPicklistOptionLabel(module, field.apiName, option, field.globalSet)}
             </label>
           ))}
         </div>
