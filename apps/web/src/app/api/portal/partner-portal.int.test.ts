@@ -1,8 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { withOrg } from "@crm/core";
+import { CustomizationService } from "@crm/core/customization";
+import { ValidationError } from "@crm/core/errors";
 import { InMemoryJobQueue } from "@crm/core/jobs";
-import { createPartnerPortal, createPartnerPrograms } from "@crm/core/partners";
+import {
+  createPartnerPortal,
+  createPartnerPrograms,
+  createPartnerRegistrations,
+} from "@crm/core/partners";
 import {
   createPortalAdminService,
   createPortalAuthService,
@@ -19,6 +25,7 @@ import {
 } from "@crm/core/portals";
 import { isCalculated, type RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { createTestOrganization } from "@crm/core/testing";
 import { eq, schema } from "@crm/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -266,6 +273,13 @@ const calm = () =>
       .where(eq(schema.publicRateLimits.organizationId, all.ctx.orgId)),
   );
 beforeEach(calm);
+const fresh = {
+  Registration_Name: "Fresh",
+  Customer_Type: "New Customer",
+  Customer_Company: "Fresh customer",
+  Email: "fresh@example.test",
+  Closing_Date: "2027-02-28",
+};
 const ids = (json: { data: { id: string }[] }) => json.data.map((row) => row.id).sort();
 const silent = (text: string) => {
   for (const word of Object.values(all.words)) expect(text).not.toContain(word);
@@ -443,6 +457,204 @@ describe("a partner that registers and changes", () => {
     // A lower tier takes a module away in the running session.
     await programs.decide(ctx, program, company, { from: gold, to: silver, note: "" });
     expect((await own(rows.north.Partner_Contacts)).status).toBe(404);
+  });
+});
+
+describe("a partner that tries harder", () => {
+  it("tells nobody of a decision who may not see it any more", async () => {
+    const { ctx, system, rows, programs, program } = all;
+    const mails: string[] = [];
+    const registrations = createPartnerRegistrations({
+      reader: () => system,
+      writer: () => system,
+      mailer: {
+        resolveSender: async () => ({ address: "sender@example.test" }),
+        deliver: async (_, mail) => {
+          mails.push(mail.to);
+        },
+      },
+      appUrl: APP_URL,
+    });
+    const reject = async () => {
+      const { id } = await system.create("Deal_Registrations", {
+        ...fresh,
+        Partner_Company: { module: "Partner_Companies", id: rows.south.Partner_Companies },
+        Partner_Contact: { module: "Partner_Contacts", id: rows.south.Partner_Contacts },
+      });
+      const seen = (await registrations.review(ctx, id))?.seen ?? "";
+      await registrations.decide(ctx, id, { approve: false, reason: "Other", comment: "", seen });
+      return mails.splice(0).length;
+    };
+    const company = rows.south.Partner_Companies;
+    expect(await reject()).toBe(1);
+    await programs.setPartnerStatus(ctx, program, company, "inactive");
+    expect(await reject()).toBe(0);
+    await programs.setPartnerStatus(ctx, program, company, "active");
+    const { id } = await system.create("Deal_Registrations", {
+      ...fresh,
+      Partner_Company: { module: "Partner_Companies", id: company },
+      Partner_Contact: { module: "Partner_Contacts", id: rows.south.Partner_Contacts },
+    });
+    const move = (to: string) =>
+      system.update("Partner_Contacts", rows.south.Partner_Contacts, {
+        Partner_Company: { module: "Partner_Companies", id: to },
+      });
+    await programs.setPartnerStatus(ctx, program, rows.idle.Partner_Companies, "active");
+    await move(rows.idle.Partner_Companies);
+    const seen = (await registrations.review(ctx, id))?.seen ?? "";
+    await registrations.decide(ctx, id, { approve: false, reason: "Other", comment: "", seen });
+    expect(mails).toEqual([]);
+    await move(company);
+    await programs.setPartnerStatus(ctx, program, rows.idle.Partner_Companies, "inactive");
+  });
+
+  it("cannot change a decided registration or a converted lead", async () => {
+    const { cookies, rows, system, update, list, ctx, programs, program, gold, silver } = all;
+    const company = rows.north.Partner_Companies;
+    const at = (await programs.view(ctx, program)).partners.find((p) => p.companyId === company);
+    if (at?.tierId !== silver)
+      await programs.decide(ctx, program, company, { from: gold, to: silver, note: "" });
+    const of = {
+      Partner_Company: { module: "Partner_Companies", id: company },
+      Partner_Contact: { module: "Partner_Contacts", id: rows.north.Partner_Contacts },
+    };
+    const { id, fields } = await system.create("Deal_Registrations", { ...fresh, ...of });
+    await system.decideRegistration(id, {
+      seen: String(fields.Modified_Time),
+      comment: "secret remark",
+      reason: "Other",
+    });
+    expect((await update(cookies.north, "Deal_Registrations", id, { Amount: 9 })).status).toBe(422);
+    expect((await list(cookies.north, "Deal_Registrations")).text).not.toContain("secret remark");
+    const lead = (await system.create("Leads", { Last_Name: "Gone", Company: "G", ...of })).id;
+    await system.convertLead(lead, {
+      account: { create: {} },
+      contact: { create: {} },
+    } as never);
+    const answer = await update(cookies.north, "Leads", lead, { Description: "late" });
+    expect([answer.status, (await system.get("Leads", lead)).fields.Description]).toEqual([
+      expect.not.stringMatching(/^5/),
+      null,
+    ]);
+  });
+
+  it("answers strange questions without failing", async () => {
+    const { cookies, list, form, update, create, rows } = all;
+    for (const filters of [
+      `{"group":5}`,
+      `{"group":[null]}`,
+      `{"field":"Owner","comparator":"equal","value":"x"}`,
+      `{"field":"Deal_Name","comparator":"equal","value":{"token":"CURRENTUSER"}}`,
+      `{"field":"Deal_Name","comparator":"nope","value":[]}`,
+      `{"field":{"a":1},"comparator":"equal","value":1}`,
+      `{"group_operator":"and","group":[]}`,
+    ]) {
+      const asked = await list(cookies.north, "Deals", `?filters=${encodeURIComponent(filters)}`);
+      expect(asked.status, `${filters} ${asked.text}`).toBeLessThan(500);
+      silent(asked.text);
+    }
+    expect((await form(cookies.north, "Deals", "?id=")).status).toBe(404);
+    for (const body of [
+      { Amount: { a: 1 } },
+      { Description: ["x"] },
+      { Closing_Date: "never" },
+      { id: rows.south.Deals },
+      { constructor: "x" },
+      { Tag: "x" },
+      { Locked__s: true },
+    ]) {
+      const asked = await update(cookies.north, "Deals", rows.north.Deals, body);
+      expect([asked.status, JSON.stringify(body)]).toEqual([422, JSON.stringify(body)]);
+      expect(
+        (await create(cookies.north, "Deal_Registrations", { ...fresh, ...body })).status,
+      ).toBe(422);
+    }
+  });
+
+  it("learns nothing about other customers from a field that has to be unique", async () => {
+    const { ctx, cookies, rows, create, system, words } = all;
+    const port = fixtureCustomizationPort();
+    const expectedRevision = (await system.getModuleProjection("Deal_Registrations")).revision;
+    await new CustomizationService(ctx, port, true).execute(
+      "Deal_Registrations",
+      {
+        expectedRevision,
+        command: {
+          type: "field.patch",
+          fieldId: "field:Phone",
+          properties: { unique: true },
+        },
+      },
+      ["field.patch"],
+    );
+    await system.update("Deal_Registrations", rows.south.Deal_Registrations, {
+      Phone: "+90 212 000 00 01",
+    });
+    const asked = await create(cookies.north, "Deal_Registrations", {
+      ...fresh,
+      Phone: "+90 212 000 00 01",
+    });
+    silent(asked.text);
+    expect(words.south).toBeTruthy();
+    console.info("UNIQUE", asked.status, asked.text);
+  });
+
+  it("keeps the session of one portal out of another, and customers out of partner modules", async () => {
+    const other = await setup();
+    const borrowed = await all.call(other.cookies.north, "records/[module]", { module: "Deals" });
+    expect(borrowed.status).toBe(401);
+    const { ctx, system, slug, list, form, one, create, rows } = other;
+    const mailer = createQueuedPortalMailer({
+      queue: new InMemoryJobQueue(createPortalMailJobCatalog()),
+      resolveSender: async () => ({ address: "sender@example.test" }),
+    });
+    const customers = createPortalAdminService({ mailer, appUrl: APP_URL });
+    for (const module of ["Deal_Registrations", "Partner_Companies", "Leads"])
+      await expect(
+        customers.createUserType(ctx, {
+          name: module,
+          modules: { [module]: { enabled: true, actions: { view: true }, fields: [] } },
+        }),
+      ).rejects.toBeInstanceOf(ValidationError);
+    const type = await customers.createUserType(ctx, {
+      name: "Customers",
+      modules: {
+        Deals: {
+          enabled: true,
+          scope: "contact",
+          actions: { view: true },
+          fields: [{ apiName: "Deal_Name", mode: "read" }],
+        },
+      },
+    });
+    const contact = (
+      await system.create("Contacts", { Last_Name: "Buyer", Email: "buyer@example.test" })
+    ).id;
+    await customers.invite(ctx, { contactId: contact, userTypeId: type.id });
+    const token = [...mailer.outbox.values()].at(-1)?.text.match(/#t=([\w-]{43})/)?.[1] ?? "";
+    const auth = createPortalAuthService({ mailer, appUrl: APP_URL });
+    const accepted = await auth.acceptInvitation(
+      slug,
+      { token, password: PASSWORD },
+      { ip: "1.1.1.1" },
+    );
+    if (!accepted.ok) throw new Error("not accepted");
+    const again = await auth.acceptInvitation(
+      slug,
+      { token, password: PASSWORD },
+      { ip: "1.1.1.1" },
+    );
+    expect(again.ok).toBe(false);
+    const cookie = `${portalCookieName(APP_URL)}=${accepted.token}`;
+    expect((await list(cookie, "Deals")).json.data).toEqual([]);
+    for (const module of ["Deal_Registrations", "Partner_Companies", "Partner_Contacts", "Leads"])
+      for (const asked of [
+        await list(cookie, module),
+        await one(cookie, module, rows.north.Deals),
+        await form(cookie, module),
+        await create(cookie, module, fresh),
+      ])
+        expect(asked.status, module).toBe(404);
   });
 });
 

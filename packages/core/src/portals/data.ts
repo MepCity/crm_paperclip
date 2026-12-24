@@ -259,7 +259,10 @@ function editableColumns(
   );
 }
 
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 function criteriaFields(criteria: Criteria, out: string[] = []): string[] {
+  if (!criteria || typeof criteria !== "object" || ("group" in criteria && !isList(criteria.group)))
+    throw new PortalInvalid({ filters: ["Invalid filter."] });
   if ("group" in criteria) for (const item of criteria.group) criteriaFields(item, out);
   else out.push(criteria.field);
   return out;
