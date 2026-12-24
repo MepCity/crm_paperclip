@@ -197,6 +197,10 @@ export type WireWriteResult = {
     details: { id: string } & Record<string, WireValue>;
     message: string;
     status: "success";
+    /** Of an upsert. */
+    action?: "insert" | "update";
+    /** The field that found the record an upsert changed. */
+    duplicate_field?: string | null;
   }[];
 };
 

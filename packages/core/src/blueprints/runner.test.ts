@@ -4,6 +4,7 @@ import type { AccessData, StoredFieldAccess } from "../access/types";
 import type { CustomizationCommand } from "../customization/commands";
 import { CustomizationService } from "../customization/service";
 import { RecordLockedForApprovalError } from "../errors";
+import { NO_MASKING } from "../masking/model";
 import {
   fixtureCustomizationPort,
   fixtureSchemaCoordinator,
@@ -28,6 +29,7 @@ const now = () => time;
 const setup = testSetup(now);
 let admin: OrgContext;
 let hidden: Record<string, StoredFieldAccess> = {};
+let masking: AccessData["masking"];
 let events: RecordWriteEvent[] = [];
 let editable: RecordWriteObserver["assertEditable"] = async () => {};
 
@@ -60,6 +62,7 @@ const access = (userId: string): AccessData => ({
   groupMembers: [],
   defaults: [{ module: "Leads", level: "private" }],
   rules: [],
+  masking,
 });
 const as = (userId: string): OrgContext => ({
   ...admin,
@@ -118,6 +121,7 @@ const take = async (userId: string, recordId: string, transitionId: string, more
 beforeEach(() => {
   admin = testOrg("admin");
   hidden = {};
+  masking = undefined;
   events = [];
   editable = async () => {};
   time = new Date("2026-12-01T09:00:00.000Z");
@@ -352,6 +356,21 @@ describe("the form of a transition", () => {
     expect((await stored(id)).Lead_Status).toBe("Contacted");
     hidden = { Lead_Status: "hidden" };
     expect(await runner.status(as("rep"), "Leads", id)).toBeNull();
+  });
+
+  it("carries masks also for people who may see the values, and keeps the values", async () => {
+    const message = { kind: "message" as const, id: "m2", text: "In $" + "{City}" };
+    const step = asking();
+    await start([{ ...step, during: [...step.during, message] }]);
+    const { id } = await lead({ City: "Gizlikent" });
+    const City = { type: "text" as const, style: "full" as const, count: null, profiles: ["p"] };
+    masking = { ...NO_MASKING, enabled: true, fields: { Leads: { City } } };
+    const status = await runner.status(as("rep"), "Leads", id);
+    expect(JSON.stringify(status)).not.toContain("Gizlikent");
+    expect(status?.transitions[0]?.form[1]).toMatchObject({ field: "City", value: "********" });
+    const answer = { values: { City: "********" }, note: "x", ticked: ["1", "2"] };
+    await take("rep", id, "call", answer);
+    expect(await stored(id)).toMatchObject({ Lead_Status: "Contacted", City: "Gizlikent" });
   });
 
   it("stops at an approval lock", async () => {

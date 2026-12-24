@@ -13,7 +13,7 @@ import {
   RecordLockedError,
   ValidationError,
 } from "../errors";
-import { coveringMasks } from "../masking/access";
+import { coveringMasks, withMasks } from "../masking/access";
 import type {
   FieldDefinition,
   FieldValue,
@@ -247,7 +247,12 @@ export class BlueprintRunner {
     const labels = this.labels(fields.get(blueprint.field));
     const access = this.raised(standing, module);
     const member = this.options.records(ctx, { access });
-    const record = offered.length ? await member.get(module, recordId) : standing.record;
+    const found = offered.length ? await member.get(module, recordId) : standing.record;
+    // The page carries masks also for people who may lift them, as the page of the record does.
+    const record = {
+      ...found,
+      fields: withMasks(found.fields, coveringMasks(performer.snapshot, module, true)),
+    };
     const own = new Map(
       (offered.length ? (await member.getModule(module)).fields : []).map((field) => [
         field.apiName,

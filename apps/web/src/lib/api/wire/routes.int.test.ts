@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as core from "@crm/core";
 import { removeMember } from "@crm/core";
-import { addTestMember, createTestOrganization } from "@crm/core/testing";
+import { addAccessTestMember, addTestMember, createTestOrganization } from "@crm/core/testing";
+import { eq, schema } from "@crm/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getRecordService } from "@/lib/records";
 import { encodeInput, MAX_CRITERIA_GROUP_SIZE, MAX_CRITERIA_NODES } from "./codec";
@@ -98,6 +99,8 @@ const handlers = [
   [operations.record, () => import("@/app/crm/v2.2/[module]/[recordId]/route")],
   [operations.users, () => import("@/app/crm/v9/users/route")],
   [operations.create, () => import("@/app/crm/v2.2/[module]/route")],
+  [operations.updateSeveral, () => import("@/app/crm/v2.2/[module]/route")],
+  [operations.upsert, () => import("@/app/crm/v2.2/[module]/upsert/route")],
   [operations.update, () => import("@/app/crm/v2.2/[module]/[recordId]/route")],
   [operations.delete, () => import("@/app/crm/v2.2/[module]/[recordId]/route")],
   [operations.deletePreview, () => import("@/app/crm/v2.2/[module]/actions/delete_preview/route")],
@@ -186,6 +189,68 @@ function criteriaTree(nodes: number) {
     }),
   };
 }
+
+it("writes several records of one request with a result for each, in the language of the person", async () => {
+  const org = await createTestOrganization();
+  await core
+    .getDb()
+    .update(schema.users)
+    .set({ uiLanguage: "tr" })
+    .where(eq(schema.users.id, org.ctx.userId));
+  const good = { Company: "A", Last_Name: "Bir", Email: "bir@example.test" };
+  const mixed = await call(operations.create, org, { body: { data: [good, { Company: "B" }] } });
+  expect(mixed.status).toBe(207);
+  expect(mixed.headers.get("cache-control")).toBe("no-store");
+  const { data } = await mixed.json();
+  expect(data[0]).toMatchObject({ code: "SUCCESS", status: "success" });
+  expect(data[1]).toMatchObject({ code: "MANDATORY_NOT_FOUND", status: "error" });
+  expect(data[1].details.fields.Last_Name).toEqual(["Bu alan zorunludur."]);
+  const { id } = data[0].details;
+
+  const refused = await call(operations.create, org, { body: { data: [{}, {}] } });
+  expect(refused.status).toBe(400);
+  expect((await refused.json()).data).toHaveLength(2);
+  const many = await call(operations.create, org, { body: { data: Array(101).fill(good) } });
+  expect(many.status).toBe(400);
+  expect(await many.json()).toMatchObject({
+    code: "LIMIT_EXCEEDED",
+    message: "Bir istekte en fazla 100 kayıt olabilir.",
+  });
+
+  const changed = await call(operations.updateSeveral, org, {
+    body: { data: [{ id, Company: "C" }, { id: "missing", Company: "D" }, { Company: "E" }] },
+  });
+  expect(changed.status).toBe(207);
+  expect((await changed.json()).data.map(({ code }: { code: string }) => code)).toEqual([
+    "SUCCESS",
+    expect.stringMatching(/^(?!SUCCESS)/),
+    "MANDATORY_NOT_FOUND",
+  ]);
+
+  const put = await call(operations.upsert, org, {
+    body: {
+      data: [
+        { Email: "BIR@example.test", Company: "F" },
+        { ...good, Email: "iki@example.test" },
+        { Email: "iki@example.test", Company: "G" },
+      ],
+      duplicate_check_fields: ["Email"],
+    },
+  });
+  expect(put.status).toBe(200);
+  const rows = (await put.json()).data;
+  expect(rows).toMatchObject([
+    { action: "update", duplicate_field: "Email", details: { id } },
+    { action: "insert", duplicate_field: null },
+    { action: "update", duplicate_field: "Email", details: { id: rows[1].details.id } },
+  ]);
+
+  // A record the person cannot see is not told by a match: a new one is made.
+  const member = await addAccessTestMember(org.ctx);
+  const other = { ...org, admin: member } as unknown as Organization;
+  const blind = await call(operations.upsert, other, { body: { data: [good] } });
+  expect((await blind.json()).data[0]).toMatchObject({ action: "insert" });
+});
 
 describe("operation routes", () => {
   it.each([operations.bulk, operations.count, operations.summarize])(
@@ -604,6 +669,8 @@ describe("operation routes", () => {
           operations.guidedFlows,
           operations.guidedProducts,
           operations.create,
+          operations.updateSeveral,
+          operations.upsert,
           operations.update,
           operations.delete,
           operations.deletePreview,

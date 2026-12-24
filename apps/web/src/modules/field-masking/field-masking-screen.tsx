@@ -34,7 +34,7 @@ import { accessName } from "@/i18n/access-names";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { type MaskingAnswer, saveFieldMasking } from "./actions";
+import { type MaskingAnswer, type MaskingProblem, saveFieldMasking } from "./actions";
 
 type Rules = Readonly<Record<string, MaskRule>>;
 
@@ -101,11 +101,33 @@ export function FieldMaskingScreen({
   const profileOptions = profiles.map(({ id, name }) => ({ id, label: accessName(name, t) }));
   const moduleName = (name: string) => display.getModulePlural(name);
   const fieldName = (owner: string, name: string) => {
-    const field = byModule.get(owner)?.fields.find(({ apiName }) => apiName === name);
-    return display.getFieldLabel(
-      owner,
-      (field ?? { apiName: name, label: name }) as unknown as FieldDefinition,
-    );
+    const field =
+      byModule.get(owner)?.fields.find(({ apiName }) => apiName === name) ??
+      // The target of a conversion may be a field that cannot be masked.
+      modules.flatMap(({ copies }) => copies).find((c) => c.module === owner && c.to === name);
+    return display.getFieldLabel(owner, {
+      label: name,
+      ...field,
+      apiName: name,
+    } as unknown as FieldDefinition);
+  };
+  /** The sentence of a refusal with the names of modules and fields that people read. */
+  const problemText = (owner: string, { text: sentence, key, values }: MaskingProblem) => {
+    const field = String(values?.field ?? "");
+    if ((key === "maskingCopy" || key === "maskingCopyRegistration") && values)
+      return t(`serverErrors.messages.${key}`, {
+        module: moduleName(String(values.module)),
+        field: fieldName(String(values.module), field),
+      });
+    if (key === "maskingRule" && field)
+      return t("serverErrors.messages.maskingRule", {
+        uses: display.getFieldLabel(owner, {
+          apiName: field,
+          label: String(values?.uses),
+          custom: values?.custom === 1,
+        }),
+      });
+    return sentence;
   };
 
   const change = (next: Partial<MaskingInput>) => {
@@ -237,11 +259,14 @@ export function FieldMaskingScreen({
                 field={chosen?.fields.find(({ apiName }) => apiName === name)}
                 rule={rule}
                 profiles={profileOptions}
+                approved={module === "Deal_Registrations"}
                 copies={(chosen?.copies ?? [])
                   .filter(({ from }) => from === name)
                   .map((copy) => `${moduleName(copy.module)}: ${fieldName(copy.module, copy.to)}`)}
                 onMaskCopies={openCopies(name, rule).length ? () => maskCopies(name, rule) : null}
-                problems={problems?.fields[`${module}.${name}`] ?? []}
+                problems={(problems?.fields[`${module}.${name}`] ?? []).map((problem) =>
+                  problemText(module, problem),
+                )}
                 onChange={(next) => changeRules({ ...rules, [name]: next })}
                 onRemove={() => {
                   const { [name]: _, ...others } = rules;
@@ -295,7 +320,8 @@ export function FieldMaskingScreen({
                   return (
                     <p key={place}>
                       {moduleName(owner)}
-                      {field ? `, ${fieldName(owner, field)}` : ""}: {lines.join(" ")}
+                      {field ? `, ${fieldName(owner, field)}` : ""}:{" "}
+                      {lines.map((line) => problemText(owner, line)).join(" ")}
                     </p>
                   );
                 })
@@ -332,6 +358,7 @@ function MaskRow({
   field,
   rule,
   profiles,
+  approved,
   copies,
   onMaskCopies,
   problems,
@@ -342,6 +369,8 @@ function MaskRow({
   field: MaskableField | undefined;
   rule: MaskRule;
   profiles: readonly { id: string; label: string }[];
+  /** Copied when a registration is approved and not by a conversion. */
+  approved: boolean;
   copies: readonly string[];
   /** Null when the copies are masked for the same people already. */
   onMaskCopies: (() => void) | null;
@@ -367,7 +396,7 @@ function MaskRow({
         {label}
         {copies.length ? (
           <span className="block text-sm text-text-muted">
-            {text("copies", { fields: copies.join(", ") })}
+            {text(approved ? "copiesRegistration" : "copies", { fields: copies.join(", ") })}
             {onMaskCopies ? (
               <Button
                 variant="ghost"
