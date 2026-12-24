@@ -753,7 +753,8 @@ export async function removeMember(
     await assertNotOwner(tx, ctx, values.userId);
     await withinOwnRights(tx, ctx, async (actor, state) => {
       if (values.userId !== ctx.userId) assertPersonWithin(actor, state, values.userId);
-      await handOverReports(tx, ctx.orgId, state.people, values.userId, values.reportsTo ?? null);
+      const next = values.reportsTo ?? null;
+      await handOverReports(tx, ctx.orgId, actor, state, values.userId, next);
     });
     await preserveAdmin(tx, ctx, target.role);
     await bumpAccessVersion(tx, ctx.orgId);

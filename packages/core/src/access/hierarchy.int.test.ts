@@ -167,10 +167,20 @@ describe("managers", () => {
     await choose(ctx, REPORTING);
     expect(await answer(reports(id("one"), id("side"), await delegate()))).toBe("allowed");
     // Somebody else's people, and oneself.
-    expect(await answer(reports(id("boss"), id("side"), await delegate()))).not.toBe("allowed");
+    expect(await answer(reports(id("boss"), id("side"), await delegate()))).toBe(
+      "managerOutsideOwn",
+    );
     expect(await answer(reports(id("side"), null, await delegate()))).toBe("ownAccessUnchangeable");
-    // Giving somebody the sight of others is no way around it either.
-    expect(await answer(reports(id("one"), id("boss"), await delegate()))).not.toBe("allowed");
+    // Nor may they hand their people to somebody they do not lead, now or when one leaves.
+    expect(await answer(reports(id("one"), id("boss"), await delegate()))).toBe(
+      "managerOutsideOwn",
+    );
+    expect(await answer(reports(id("one"), id("two"), await delegate()))).toBe("allowed");
+    const leave = async (reportsTo: string) =>
+      answer(removeMember(await delegate(), { userId: id("two"), reportsTo }));
+    expect(await leave(id("boss"))).toBe("managerOutsideOwn");
+    expect(await leave(id("side"))).toBe("allowed");
+    expect((await managers(ctx)).get(id("one"))).toBe(id("side"));
   });
 
   it("leave their people to somebody, or to nobody", async () => {

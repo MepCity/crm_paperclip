@@ -15,5 +15,3 @@ ALTER TABLE member_access
   -- Whoever reported to somebody who leaves has no manager until one is chosen.
   ADD CONSTRAINT member_access_reports_to_fk FOREIGN KEY (organization_id, reports_to)
     REFERENCES member_access (organization_id, user_id) ON DELETE SET NULL (reports_to);
-CREATE INDEX member_access_reports_to_idx ON member_access (organization_id, reports_to)
-  WHERE reports_to IS NOT NULL;

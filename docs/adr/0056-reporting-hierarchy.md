@@ -67,6 +67,7 @@ groups of it in which they may see everybody.
 
 Migration 0329: `organizations.people_hierarchy`, `unmanaged_people`, who changed them and when;
 `member_access.reports_to` with a reference to the same table that is emptied when the manager leaves.
+Migration 0330: the index on it.
 No table is new, so isolation, backup, erasure and deletion of an organization cover it already. The
 circle check runs under the lock every change of rights takes, so two changes at once cannot close one.
 
@@ -81,7 +82,8 @@ Preference", managers under "Users".
 - A manager may have a lower role than the report. The reference asks for a higher one, but the
   hierarchy is meant to be independent of roles; the role is shown next to each name.
 - While roles decide only administrators set managers, because the comparison of rights cannot show
-  what a line will give later. Afterwards user managers can, within their own reach.
+  what a line will give later. Afterwards user managers can, for people below
+  them and with a manager who is below them or themselves.
 - With "everybody in a role above", nobody sees their own manager or somebody further up the line
   through the roles.
 - The owner of the organization can report to somebody; profile and role of the owner stay fixed.

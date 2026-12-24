@@ -914,6 +914,7 @@
     "mergeNeedsExport": "Creating documents for several records needs the export permission of the module.",
     "managerUnknown": "Choose a member of this organization.",
     "managerSelf": "Nobody can report to themselves.",
+    "managerOutsideOwn": "You can only decide about people who report to you, and only among them and yourself.",
     "managerCircle": "The person you chose already reports to this user, directly or through others. Choose somebody else.",
     "hierarchyChanged": "Users or roles have changed in the meantime. Look at the effects again."
   }

@@ -38,6 +38,7 @@ import { assertOwnModules } from "./made-modules";
 import {
   type AccessState,
   type Actor,
+  assertLineWithin,
   assertManager,
   assertMayShare,
   assertNotOwnAccess,
@@ -1487,6 +1488,7 @@ export async function setMemberAccess(
       // While roles decide, the comparison of rights cannot see what a line will give one day.
       if (!actor.administrator && state.hierarchy?.kind !== "reporting")
         throw new ForbiddenError(undefined, "permission_denied");
+      assertLineWithin(actor, values.userId, values.reportsTo);
       if (values.reportsTo) assertManager(state.people, values.userId, values.reportsTo);
       patch.reportsTo = values.reportsTo;
     }

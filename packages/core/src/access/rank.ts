@@ -510,6 +510,25 @@ export function assertManager(
     );
 }
 
+/** Whether the actor is, or stands above, the person in the hierarchy that decides. */
+const reaches = (actor: Actor, userId: string) =>
+  actor.administrator ||
+  userId === actor.snapshot.userId ||
+  actor.snapshot.subordinateUserIds.has(userId);
+const managerOutside = () =>
+  refuse(
+    "managerOutsideOwn",
+    "You can only decide about people who report to you, and only among them and yourself.",
+  );
+
+/**
+ * A user manager moves people about below themselves only, as with roles. The comparison of rights
+ * alone would let them hand their people to somebody whom they do not lead.
+ */
+export function assertLineWithin(actor: Actor, userId: string, managerId: string | null): void {
+  if (!reaches(actor, userId) || (managerId && !reaches(actor, managerId))) throw managerOutside();
+}
+
 /**
  * Before somebody leaves: their reports go to `reportsTo`, or stay without a manager. Runs inside
  * the comparison of rights of the caller.
@@ -517,11 +536,19 @@ export function assertManager(
 export async function handOverReports(
   tx: Transaction,
   orgId: string,
-  people: AccessState["people"],
+  actor: Actor,
+  { hierarchy, people }: Pick<AccessState, "hierarchy" | "people">,
   userId: string,
   reportsTo: string | null,
 ): Promise<void> {
-  if (reportsTo) assertManager(people, userId, reportsTo);
+  if (reportsTo) {
+    assertManager(people, userId, reportsTo);
+    // Whoever is above the leaver sees the reports already. Anybody else is chosen like a manager.
+    if (!actor.administrator && !wouldCircle(people, reportsTo, userId)) {
+      if (hierarchy?.kind !== "reporting") throw managerOutside();
+      assertLineWithin(actor, userId, reportsTo);
+    }
+  }
   await tx
     .update(schema.memberAccess)
     .set({ reportsTo })
