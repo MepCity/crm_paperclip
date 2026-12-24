@@ -105,7 +105,13 @@ test("a dashboard is narrowed as a whole, put in order and shown alone", async (
   await choose("Reorder components");
   const order = page.getByRole("dialog", { name: "Reorder components" });
   await order.getByRole("button", { name: "Move LEADS THIS MONTH down" }).click();
+  // The new order shows at once; the reload below may only follow when it is stored.
+  const stored = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" && response.url().includes("/tab/Dashboards/"),
+  );
   await order.getByRole("button", { name: "Save order" }).click();
+  await (await stored).finished();
   const titles = page.getByRole("region", { name: "Analytics" }).locator("section h2");
   await expect(titles.first()).toHaveText("REVENUE THIS MONTH");
   await choose("Full screen");
