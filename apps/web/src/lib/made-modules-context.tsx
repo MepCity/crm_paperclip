@@ -8,6 +8,7 @@ import {
 } from "@crm/core/records/made-modules";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { getModuleScreens, resolveModuleScreenByApiName } from "@/modules/registry";
 import type { ModuleScreenDefinition } from "@/modules/types";
 
@@ -53,7 +54,7 @@ export function useShownMadeModules(): readonly MadeModuleName[] {
   return useMemo(
     () =>
       made
-        .filter(({ apiName, hidden }) => !hidden && permissions?.modules[apiName]?.view !== false)
+        .filter(({ apiName, hidden }) => !hidden && moduleAllows(permissions, apiName, "view"))
         .map(({ apiName }) => apiName)
         .filter(isMadeModule),
     [made, permissions],

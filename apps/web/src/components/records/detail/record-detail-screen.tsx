@@ -61,6 +61,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import {
   useConversionTargets,
   useConvertDocument,
@@ -378,7 +379,7 @@ export function RecordDetailScreen({
     return rawRelatedLists.flatMap((item) => {
       if (closed.includes(item.id)) return [];
       if (item.onlyWhenUsed && !used.includes(item.id)) return [];
-      if (item.linkedModule && permissions?.modules[item.linkedModule]?.view === false) return [];
+      if (item.linkedModule && !moduleAllows(permissions, item.linkedModule, "view")) return [];
       const projects = item.id === "projects" ? permissions?.modules.Projects : undefined;
       if (projects?.view === false) return [];
       let upperControls = item.upperControls;

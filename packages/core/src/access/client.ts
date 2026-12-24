@@ -1,5 +1,5 @@
 import { catalogueNameOf } from "./catalogue";
-import { can } from "./evaluate";
+import { can, isClosedTeamModule } from "./evaluate";
 import type { AccessSnapshot, ClientModulePermissions, ClientPermissions } from "./types";
 
 const list = (value: readonly string[] | undefined, module: string) =>
@@ -7,7 +7,8 @@ const list = (value: readonly string[] | undefined, module: string) =>
 
 /**
  * Browser payload of one snapshot (ADR 0017 §8). No record data, no other users.
- * Administrators get every flag true for every module they are asked about.
+ * Administrators get every flag true for every module they are asked about. A closed team module
+ * is not listed, so the page does not even name it.
  */
 export function toClientPermissions(
   snapshot: AccessSnapshot,
@@ -17,6 +18,7 @@ export function toClientPermissions(
   const admin = snapshot.profileKind === "administrator";
   const modules: Record<string, ClientModulePermissions> = {};
   for (const name of new Set(moduleNames.map(catalogueNameOf))) {
+    if (!admin && isClosedTeamModule(snapshot, name)) continue;
     const view = can(snapshot, name, "view");
     const tool = (toolList: readonly string[]) => admin || (view && list(toolList, name));
     modules[name] = {

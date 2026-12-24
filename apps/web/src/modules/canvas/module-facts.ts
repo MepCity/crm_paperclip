@@ -8,6 +8,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { useModule } from "@/lib/api/client/hooks";
 import { useCustomLookups } from "@/lib/made-modules-context";
 import { hasRecordFeed } from "@/modules/feeds/use-record-feed";
@@ -116,7 +117,7 @@ export function useModuleFacts(module: string): ModuleFacts | null {
       .filter((name) => !placed.has(name) && name !== "Tag");
     const lists = standardLists(module).flatMap((list) => {
       const related = list.linkedModule ?? listModule(list.id);
-      return related && permissions?.modules[related]?.view === false
+      return related && !moduleAllows(permissions, related, "view")
         ? []
         : [{ id: list.id, label: recordLabel(adapter.getRelatedListTitle(list.id, list.title)) }];
     });

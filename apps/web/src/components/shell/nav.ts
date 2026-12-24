@@ -2,6 +2,7 @@ import type { ClientPermissions } from "@crm/core/access";
 import type { MadeModuleSummary } from "@crm/core/records/made-modules";
 import { type Icon, Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleListDefaultPath, moduleTabPath } from "@/lib/crm-paths";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { getModuleScreens } from "@/modules/registry";
@@ -142,7 +143,7 @@ export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions |
     );
   if (!permissions) return true;
   if (ADMINISTRATOR_PAGES.includes(link.id)) return permissions.profile.kind === "administrator";
-  if (link.module && permissions.modules[link.module]?.view === false) return false;
+  if (link.module && !moduleAllows(permissions, link.module, "view")) return false;
   if (link.group && link.id === "translations") return isSettingsPageAllowed(link.id, permissions);
   const adminKey = settingsAdminKey[link.id];
   if (adminKey && link.group && !permissions.admin[adminKey]) return false;

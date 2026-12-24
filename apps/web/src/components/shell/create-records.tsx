@@ -10,6 +10,7 @@ import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { type ClientPermissions, usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath } from "@/lib/crm-paths";
 import { useMadeModules } from "@/lib/made-modules-context";
 import { type CreateRecordEntry, createRecordsNav } from "./nav";
@@ -41,7 +42,7 @@ export function CreateRecordsMenu({
   const label = useShellLabel();
   const permissions = usePermissions();
   const made = useMadeModules()
-    .filter(({ apiName, hidden }) => !hidden && permissions?.modules[apiName]?.create !== false)
+    .filter(({ apiName, hidden }) => !hidden && moduleAllows(permissions, apiName, "create"))
     .map(({ apiName, singular }) => ({
       id: apiName,
       label: singular,
