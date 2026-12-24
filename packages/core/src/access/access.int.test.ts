@@ -521,7 +521,6 @@ describe("database constraints and RLS", () => {
     beforeAll(async () => {
       owner = new pg.Client({ connectionString: process.env.DATABASE_URL });
       await owner.connect();
-      await owner.query("alter role crm_app password 'test-runtime'");
       const url = new URL(process.env.DATABASE_URL ?? "");
       url.username = "crm_app";
       url.password = "test-runtime";
