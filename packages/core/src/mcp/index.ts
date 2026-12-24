@@ -22,9 +22,11 @@ export {
   listConnections,
   type OwnConnection,
   openConnection,
+  pruneConnections,
   revokeToken,
   type TokenFault,
   tradeCode,
   tradeRefresh,
   withdrawConnection,
 } from "./connections";
+export { pruneRequestKeys, REQUEST_KEY_HOURS, RequestKeyTaken, requestKeys } from "./request-keys";

@@ -307,7 +307,6 @@ describe("creating and updating", () => {
     const ids = ({ results }: Answer) => results.map(({ id }: { id: string }) => id);
     expect(ids(second)).toEqual(ids(first));
     expect(await count()).toBe(2);
-    await new Promise((resolve) => setTimeout(resolve, 1_100));
     const late = await call("createRecords", same);
     expect(late.results.map(({ status }: Answer) => status)).toEqual(
       Array(2).fill("stored_before"),
@@ -316,6 +315,43 @@ describe("creating and updating", () => {
     const other = await call("createRecords", { ...same, records: [{ Subject: "Yaz" }] });
     expect(other.results[0].status).toBe("created");
     expect(await count()).toBe(2);
+  });
+
+  it("take 100 records with long texts, and say what to do when it is too much", async () => {
+    const records = (length: number) =>
+      Array.from({ length: 100 }, (_, row) => ({
+        ...{ Last_Name: `Uzun ${row}`, Company: "B", Description: "x".repeat(length) },
+      }));
+    expect((await create("Leads", records(9_000))).done).toBe(100);
+    const { status, message } = await ask(admin, "tools/call", {
+      name: "createRecords",
+      arguments: { module: "Leads", records: records(11_000), ...key() },
+    });
+    expect(status).toBe(413);
+    expect(message.error.message).toContain("nothing was done. Send fewer records in one call");
+  });
+
+  it("does not make a record again that was deleted since", async () => {
+    const same = { module: "Tasks", records: [{ Subject: "Silinen" }], ...key() };
+    const { id } = (await call("createRecords", same)).results[0];
+    await call("deleteRecords", { module: "Tasks", ids: [id] });
+    const [row] = rowsOf(await call("createRecords", same));
+    expect(row).toMatchObject({ row: 1, status: "refused" });
+    expect(row.message).toMatch(new RegExp(`${id}.*deleted since.*restoreRecycleBinRecords`));
+    const { entries } = await call("getRecycleBinRecords", { module: "Tasks" });
+    const { id: entry } = entries.find((row: Answer) => row.record_id === id);
+    await call("restoreRecycleBinRecords", { ids: [entry] });
+    expect((await call("createRecords", same)).results[0]).toMatchObject({
+      ...{ id, status: "stored_before" },
+    });
+    // Somebody else's key is another one, even when it is spelled the same.
+    const own = { ...same, module: "Leads", records: [{ Last_Name: "İki", Company: "B" }] };
+    const [mine, theirs] = [
+      await call("createRecords", own),
+      await call("createRecords", own, narrow.token),
+    ];
+    expect(theirs.results[0].status).toBe("created");
+    expect(theirs.results[0].id).not.toBe(mine.results[0].id);
   });
 
   it("updates by the duplicate-check field and creates what is new", async () => {
@@ -445,7 +481,7 @@ describe("the rights of the person", () => {
       );
       const { isError, content } = answer.message.result;
       expect(isError, name).toBe(true);
-      expect(content[0].text).toContain("may not see stands in the way");
+      expect(content[0].text).toContain("A required field that you may not see is empty");
       expect(content[0].text).not.toContain("Secret");
     }
   });
@@ -585,10 +621,14 @@ describe("converting, deleting and what hangs on a record", () => {
     expect(rowsOf(twice)[0].message).toContain("in the recycle bin already");
     const { entries } = await call("getRecycleBinRecords", { module: "Vendors", per_page: 5 });
     expect(entries.map(({ record_id }: Answer) => record_id).sort()).toEqual([...ids].sort());
-    expect((await call("restoreRecycleBinRecords", { ids })).refused).toContain("record_id");
+    const gone = await call("restoreRecycleBinRecords", { ids: [...ids, "1"] });
+    expect(gone.refused).toContain("1 is not in the recycle bin");
     const back = entries.map(({ id }: Answer) => id);
     expect((await call("restoreRecycleBinRecords", { ids: back })).done).toBe(2);
     expect((await get("Vendors", ids[1])).Vendor_Name).toBe("İki");
+    // The ids that the other tools answer do as well.
+    await call("deleteRecords", { module: "Vendors", ids });
+    expect((await call("restoreRecycleBinRecords", { ids })).done).toBe(2);
   });
 
   it("writes notes as plain text", async () => {
@@ -613,7 +653,15 @@ describe("converting, deleting and what hangs on a record", () => {
     const { results } = await call("postAddTags", input);
     expect(results.map(({ status }: Answer) => status)).toEqual(["tagged", "refused"]);
     expect((await tags.listRecordTags("Leads", id)).map(({ name }) => name)).toEqual(["Önemli"]);
-    expect((await call("postAddTags", { ...input, tags: ["Yok"] })).refused).toContain("Önemli");
+    const unknown = { ...input, tags: ["Yok"] };
+    expect((await call("postAddTags", unknown)).refused).toMatch(/create_missing.*Önemli/);
+    // A new tag needs a record it can go to.
+    const lost = await call("postAddTags", { ...unknown, ids: ["1"], create_missing: true });
+    expect(lost.refused).toContain("refused");
+    expect(await tags.listTags("Leads")).toHaveLength(1);
+    expect((await call("postAddTags", { ...unknown, create_missing: true })).done).toBe(1);
+    expect((await tags.listTags("Leads")).map(({ name }) => name)).toContain("Yok");
+    await call("postRemoveTags", { ...unknown, ids: [id] });
     await call("postRemoveTags", { ...input, ids: [id] });
     expect(await tags.listRecordTags("Leads", id)).toEqual([]);
   });

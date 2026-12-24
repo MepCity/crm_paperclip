@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { OrgContext } from "@crm/core";
 import { grantCode, type McpScope, registerClient, tradeCode } from "@crm/core/mcp";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { answerMcp, appOrigin } from "./endpoint";
 
 const REDIRECT = "https://client.example/cb";
@@ -50,4 +51,18 @@ export async function askServer(
     // Clients of older versions get the message as the one event of a stream.
     message: JSON.parse(/^data: (.+)$/m.exec(text)?.[1] ?? text),
   };
+}
+
+/** The official client of the protocol, connected to a server of this process. */
+export async function sdkClient(ctx: OrgContext, server: string, scopes: McpScope[]) {
+  const token = await connectClient(ctx, server, scopes);
+  const { orgSlug } = ctx;
+  const client = new Client({ name: "Test client", version: "1.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(`${appOrigin()}/mcp/${orgSlug}/${server}`), {
+      fetch: (url, init) => answerMcp(new Request(url, init), { orgSlug, server }),
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    }),
+  );
+  return client;
 }

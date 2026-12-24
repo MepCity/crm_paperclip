@@ -170,7 +170,11 @@ export class RecordDeletedError extends NotFoundError {
 export class ConflictError extends AppError {
   override name = "ConflictError";
 
-  constructor(message: string | ErrorText) {
+  constructor(
+    message: string | ErrorText,
+    /** The field whose value another record has already. */
+    readonly field?: string,
+  ) {
     super("conflict", message);
   }
 }

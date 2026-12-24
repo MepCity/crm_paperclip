@@ -15,6 +15,7 @@ import {
   listConnections,
   MCP_SCOPES,
   openConnection,
+  pruneConnections,
   registerClient,
   revokeToken,
   saveServerAudience,
@@ -23,6 +24,7 @@ import {
   tradeRefresh,
   withdrawConnection,
 } from "./index";
+import { MCP_LIMITS } from "./limits";
 
 const SERVER = "crm-data-insights";
 const ORIGIN = "https://crm.example";
@@ -141,6 +143,94 @@ describe("connections of AI clients", () => {
     const asked = await askCode(ctx);
     await withOrg(ctx, (tx) => tx.execute(sql`UPDATE mcp_tokens SET expires_at = now()`));
     expect(await tradeCode(asked)).toEqual({ error: "invalid_grant" });
+  });
+
+  it("leaves nothing behind of what ended", async () => {
+    const { ctx } = await createTestOrganization();
+    const { ctx: member, user } = await addAccessTestMember(ctx);
+    const kept = await connect(ctx);
+    await askCode(ctx);
+    const refreshed = await connect(ctx);
+    if ("error" in (await refresh(refreshed))) throw new Error("not refreshed");
+    await connect(member);
+    const left = () =>
+      withOrg(ctx, async (tx) => {
+        const count = async (table: "mcp_grants" | "mcp_tokens") => {
+          const { rows } = await tx.execute(
+            sql`SELECT count(*)::int AS count FROM ${sql.identifier(table)}
+              WHERE organization_id = ${ctx.orgId}`,
+          );
+          return Number(rows[0]?.count);
+        };
+        return [await count("mcp_grants"), await count("mcp_tokens")];
+      });
+    await pruneConnections(ctx.orgId);
+    // Nothing has run out: a used refresh token stays, so that its return is noticed.
+    expect(await left()).toEqual([4, 12]);
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE mcp_tokens SET expires_at = now() - interval '1 second'
+        WHERE kind = 'code' AND organization_id = ${ctx.orgId}`),
+    );
+    await getDb()
+      .update(schema.users)
+      .set({ connectionsEndedAt: new Date(Date.now() + 1000) })
+      .where(eq(schema.users.id, user.id));
+    await pruneConnections(ctx.orgId);
+    expect(await left()).toEqual([2, 6]);
+    expect(await open(ctx, kept.access)).not.toBeNull();
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE mcp_tokens SET expires_at = now() - interval '1 second'
+        WHERE organization_id = ${ctx.orgId}`),
+    );
+    await pruneConnections(ctx.orgId);
+    expect(await left()).toEqual([0, 0]);
+  });
+
+  it("cleans the connections that a new password ended", async () => {
+    const { ctx } = await createTestOrganization();
+    const { ctx: member, user } = await addAccessTestMember(ctx);
+    const [ended, kept] = [await connect(member), await connect(ctx)];
+    await getDb()
+      .update(schema.accounts)
+      .set({ passwordChangedAt: new Date(Date.now() + 1000) })
+      .where(eq(schema.accounts.userId, user.id));
+    await pruneConnections(ctx.orgId);
+    expect(await listConnections(member)).toEqual([]);
+    expect(await refresh(ended)).toEqual({ error: "invalid_grant" });
+    expect(await open(ctx, kept.access)).not.toBeNull();
+  });
+
+  it("never cleans a connection that is being refreshed", async () => {
+    const { ctx } = await createTestOrganization();
+    const all = await Promise.all(Array.from({ length: 12 }, () => connect(ctx)));
+    for (let round = 0; round < 5; round++) {
+      // Everything but the refresh token in hand has run out.
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`UPDATE mcp_tokens SET expires_at = now() - interval '1 second'
+          WHERE kind <> 'refresh' OR used_at IS NOT NULL`),
+      );
+      const [next] = await Promise.all([
+        Promise.all(all.map((tokens) => refresh(tokens))),
+        ...Array.from({ length: 4 }, () => pruneConnections(ctx.orgId)),
+      ]);
+      for (const [index, tokens] of next.entries()) {
+        if ("error" in tokens) throw new Error(tokens.error);
+        Object.assign(all[index] as object, tokens);
+      }
+      for (const { access } of all) expect(await open(ctx, access)).not.toBeNull();
+    }
+    expect(await listConnections(ctx)).toHaveLength(12);
+  });
+
+  it("makes one connection wait that refreshes without end, and no other", async () => {
+    const { ctx } = await createTestOrganization();
+    const [busy, calm] = [await connect(ctx), await connect(ctx)];
+    const answers = [];
+    for (let time = 0; time < MCP_LIMITS.connection; time++) answers.push(await refresh(busy));
+    expect(answers.at(-1)).toMatchObject({ error: "temporarily_unavailable" });
+    expect(await refresh(calm)).toHaveProperty("access");
+    // It has only to wait.
+    expect(await open(ctx, busy.access)).not.toBeNull();
   });
 
   it("changes the refresh token with every use and ends when an old one comes back", async () => {

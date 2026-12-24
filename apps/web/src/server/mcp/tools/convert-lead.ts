@@ -1,4 +1,4 @@
-import { isAppError, ValidationError } from "@crm/core/errors";
+import { ValidationError } from "@crm/core/errors";
 import type { FieldValue, ModuleApiName, ModuleMetadata, RecordData } from "@crm/core/records";
 import { z } from "zod";
 import { operations } from "@/lib/api/wire/operations";
@@ -8,7 +8,7 @@ import { recordName } from "@/server/record-name";
 import { defineTool, type ToolContext } from "../tool";
 import { readModule } from "./modules";
 import { valuesInput, wireRecord } from "./value-formats";
-import { HIDDEN_FIELD, hiddenFields, idInput, runOperation, seenErrors } from "./writing";
+import { idInput, runOperation } from "./writing";
 
 const LEADS = "Leads";
 const NO_ROLE = "-None-";
@@ -138,7 +138,7 @@ export const convertLead = defineTool({
         ...(deal ? { deal: { create: await dealValues(tools, deal, company) } } : {}),
         ...(deal && contact_role ? { contactRole: contact_role } : {}),
       },
-    }).catch((error: unknown) => throwSeen(tools, error))) as {
+    })) as {
       accountId: string | null;
       contactId: string | null;
       dealId: string | null;
@@ -151,25 +151,6 @@ export const convertLead = defineTool({
     };
   },
 });
-
-/** The error of a conversion without the names of fields that are hidden from the person. */
-async function throwSeen(tools: ToolContext, error: unknown): Promise<never> {
-  if (!isAppError(error) || error.code !== "validation") throw error;
-  const { fieldErrors, message, reason } = error as ValidationError;
-  const modules = await Promise.all(
-    ["Contacts", "Accounts", "Deals"].map((module) => seen(tools, module)),
-  );
-  const hidden = await Promise.all(
-    modules.map((module) => (module ? hiddenFields(tools, module) : [])),
-  );
-  const visible = new Set(modules.flatMap((module) => module?.fields ?? []).map((f) => f.apiName));
-  const { fields, concealed } = seenErrors(
-    fieldErrors,
-    // An error does not say its module, and a field can be hidden in one and shown in another.
-    new Set(hidden.flatMap((names) => [...names]).filter((name) => !visible.has(name))),
-  );
-  throw new ValidationError(fields, concealed ? HIDDEN_FIELD : message, reason);
-}
 
 /** A deal starts where the page of the conversion lets it start. */
 async function dealValues(

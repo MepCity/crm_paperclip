@@ -10,6 +10,7 @@ import { createRecordAccessChecker, type RecordAccessChecker } from "../records/
 import type { FieldValue, RecordInput, RecordService } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
+import { concealed } from "../records/fixture/unseen-errors";
 import { getOrganizationTimeZone, userNameMap, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
@@ -425,7 +426,8 @@ export function createSubmissionReviewService(deps: SubmissionReviewDependencies
               )
               .catch(async (error) => {
                 await release();
-                throw error;
+                const hidden = access.absentFields(form.module);
+                throw concealed(error, (name) => !hidden.has(name));
               });
             await finishAcceptedSubmission(tx, {
               form,

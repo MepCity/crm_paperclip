@@ -28,7 +28,7 @@ export function assertUniqueFieldValues(
       if (key === null) continue;
       const existing = seen.get(key);
       if (existing && existing !== record.id)
-        throw new ConflictError(`${field.label} is already in use.`);
+        throw new ConflictError(`${field.label} is already in use.`, field.apiName);
       seen.set(key, record.id);
     }
   }

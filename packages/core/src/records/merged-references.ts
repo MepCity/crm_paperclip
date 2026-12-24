@@ -67,6 +67,7 @@ export const MERGED_TABLES: Readonly<Record<string, Decision>> = {
   incentive_history: { stays: LOG },
   jobs: { stays: RUN },
   macro_run_records: { stays: RUN },
+  mcp_request_keys: { stays: "tells what a call made, so that it makes nothing twice" },
   notifications: { stays: LOG },
   partner_membership_events: { stays: LOG },
   recent_items: { stays: "what somebody opened; the record that stays is in the list on its own" },

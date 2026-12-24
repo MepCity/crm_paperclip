@@ -28,7 +28,8 @@
       "boolean": "{label} geçerli bir mantıksal değer olmalı.",
       "tooLong": "{label} değeri çok uzun.",
       "invalid": "{label} geçerli bir değer içermelidir.",
-      "unexpected": "''{label}'' beklenmeyen bir alan."
+      "unexpected": "''{label}'' beklenmeyen bir alan.",
+      "unseen": "Bu form şu anda kabul edilemiyor. Lütfen formun sahibiyle iletişime geçin."
     }
   },
   "portal": {

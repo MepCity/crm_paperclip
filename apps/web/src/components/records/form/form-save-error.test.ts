@@ -50,6 +50,9 @@ test("formSaveBannerMessage returns app messages and generic text for unknown fa
     ),
   ).toBe("This record is locked while an approval is pending.");
   expect(formSaveBannerMessage(new ValidationError({ Email: ["Taken."] }))).toBeNull();
+  // One that is about no field on the form, such as a field the person may not see.
+  expect(formSaveBannerMessage(new ValidationError({}, "Ask for help."))).toBe("Ask for help.");
+  expect(formSaveFieldErrors(new ValidationError({}, "Ask for help."))).toBeNull();
   expect(formSaveBannerMessage(new UnauthenticatedError())).toBeNull();
   expect(formSaveBannerMessage(new UnauthenticatedError(), "Session ended.")).toBe(
     "Session ended.",
