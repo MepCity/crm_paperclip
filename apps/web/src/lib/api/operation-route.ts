@@ -1,4 +1,5 @@
 import { listFormerMembers, listMembers, type OrgContext } from "@crm/core";
+import { getAccessSnapshot } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
 import { viewUserStates } from "@crm/core/records/view-states";
 import { pickableUserIds } from "@/lib/access/pickable-users";
@@ -26,6 +27,8 @@ export const operationDeps = (ctx: OrgContext): OperationDeps => ({
     list: (module) => viewUserStates.list(ctx, module),
     change: (module, viewId, change) => viewUserStates.change(ctx, module, viewId, change),
     changeModule: (module, change) => viewUserStates.changeModule(ctx, module, change),
+    lockReady: (module, viewId, locked) => viewUserStates.lockReady(ctx, module, viewId, locked),
+    mayLockReady: async () => (await getAccessSnapshot(ctx)).profileKind === "administrator",
   },
   shareSubjects: () => shareSubjects(ctx),
   customization: () => getCustomizationService(ctx),

@@ -22,7 +22,11 @@ export function useWeekdayNames(): readonly string[] {
   }, [language, locale]);
 }
 
-export const isWorkWeek = ({ workDays, workStart, workEnd }: WorkWeek) =>
+type WorkTimes = Pick<WorkWeek, "workDays" | "workStart" | "workEnd">;
+/** Monday first, as weeks are listed in the settings. */
+export const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
+export const isWorkWeek = ({ workDays, workStart, workEnd }: WorkTimes) =>
   workDays.length > 0 && workEnd > workStart;
 
 /** Week start, working days and working hours, as the calendar and the company settings edit them. */
@@ -35,9 +39,6 @@ export function WorkWeekFields<T extends WorkWeek>({
 }) {
   const t = useUiTranslations();
   const names = useWeekdayNames();
-  const order = Array.from({ length: 7 }, (_, index) => (1 + index) % 7);
-  // A time field cannot show 24:00, the end of a day that never closes.
-  const end = (time: string) => (time === "00:00" ? "24:00" : time);
   return (
     <>
       <label className="flex flex-col gap-1 text-sm">
@@ -47,16 +48,35 @@ export function WorkWeekFields<T extends WorkWeek>({
           value={value.weekStartsOn}
           onChange={(event) => onChange({ ...value, weekStartsOn: Number(event.target.value) })}
         >
-          {order.map((day) => (
+          {DAY_ORDER.map((day) => (
             <option key={day} value={day}>
               {names[day]}
             </option>
           ))}
         </select>
       </label>
+      <WorkTimesFields value={value} onChange={onChange} />
+    </>
+  );
+}
+
+/** Working days and hours alone, as a shift has them. */
+export function WorkTimesFields<T extends WorkTimes>({
+  value,
+  onChange,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const t = useUiTranslations();
+  const names = useWeekdayNames();
+  // A time field cannot show 24:00, the end of a day that never closes.
+  const end = (time: string) => (time === "00:00" ? "24:00" : time);
+  return (
+    <>
       <fieldset className="flex flex-wrap gap-3 text-sm">
         <legend className="mb-1">{t("modules.calendar.workingDays")}</legend>
-        {order.map((day) => (
+        {DAY_ORDER.map((day) => (
           <label key={day} className="flex items-center gap-1">
             <input
               type="checkbox"

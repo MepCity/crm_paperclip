@@ -1,6 +1,6 @@
 "use server";
 
-import type { OrgContext } from "@crm/core";
+import { type OrgContext, storedNames } from "@crm/core";
 import { loggedModule, throughChannel } from "@crm/core/access";
 import type { AuditAction } from "@crm/core/audit-log";
 import type { CommissionFilter, CommissionLine, CommissionView } from "@crm/core/incentives";
@@ -27,7 +27,7 @@ export async function exportCommissions(
   return answered(orgSlug, (ctx) =>
     throughChannel(
       "export",
-      async () => (await incentives().commissions(ctx, { ...filter, all: true })).rows,
+      async () => (await incentives().commissions(storedNames(ctx), { ...filter, all: true })).rows,
     ),
   );
 }

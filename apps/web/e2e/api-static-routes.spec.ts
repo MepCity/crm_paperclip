@@ -17,7 +17,9 @@ test("Next serves static metadata and user routes with the browser session", asy
       headers: { "X-CRM-ORG": org.slug },
     });
     expect(response.status(), op.path).toBe(200);
-    expect(response.headers()["cache-control"]).toBe("no-store");
+    expect(response.headers()["cache-control"], op.path).toBe(
+      "revalidates" in op ? "private, no-cache" : "no-store",
+    );
     const body = await response.json();
     expect(body[envelope].length, envelope).toBeGreaterThan(0);
   }

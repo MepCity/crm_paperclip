@@ -19,6 +19,7 @@ const { router, actions } = vi.hoisted(() => ({
     restoreFunction: vi.fn(),
     deleteFunction: vi.fn(),
     testFunction: vi.fn(),
+    runFunctionsAgain: vi.fn(),
     loadFunctionRuns: vi.fn(),
     loadFunctionRun: vi.fn(),
     loadFunctionVersions: vi.fn(),
@@ -59,6 +60,7 @@ const run: FunctionRun = {
   createdAt: "2026-12-01T09:00:00.000Z",
   finishedAt: "2026-12-01T09:00:01.000Z",
   computeMs: 12,
+  retried: false,
   arguments: {},
   log: ["hello"],
   result: { city: "İzmir" },
@@ -295,7 +297,7 @@ it("lists failed functions with the reason, and says who they ran for in the det
       ]}
     />,
   );
-  expect(heads()).toEqual(["Name", "Entity", "Module", "Failed Time", "Reason", "Actions"]);
+  expect(heads()).toEqual(["", "Name", "Entity", "Module", "Failed Time", "Reason", "Actions"]);
   expect(screen.getByRole("link", { name: "Record" }).getAttribute("href")).toContain("/7");
   await user.type(screen.getByRole("searchbox", { name: "Search failures" }), "not known");
   expect(screen.queryByRole("link", { name: "Count" })).toBeNull();
@@ -303,6 +305,33 @@ it("lists failed functions with the reason, and says who they ran for in the det
   const dialog = within(await screen.findByRole("dialog"));
   expect(await dialog.findByText("Ada")).toBeTruthy();
   expect(dialog.getByText("Remind")).toBeTruthy();
+});
+
+it("starts chosen failures again, those that were not started before", async () => {
+  const user = userEvent.setup();
+  actions.runFunctionsAgain.mockResolvedValue({
+    ok: true,
+    value: { started: 1, secret: 1, repeated: 0 },
+  });
+  show(
+    <FunctionFailures
+      orgSlug="acme"
+      users={users}
+      runs={[
+        failed({ id: "a" }),
+        failed({ id: "b", functionName: "Count" }),
+        failed({ id: "c", functionName: "Old", retried: true }),
+      ]}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Run Again" }).hasAttribute("disabled")).toBe(true);
+  await user.click(screen.getByRole("checkbox", { name: "Select all failures" }));
+  await user.click(screen.getByRole("button", { name: "Run Again (2)" }));
+  expect(actions.runFunctionsAgain).toHaveBeenCalledWith("acme", ["a", "b"]);
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "1 function was started again. 1 was left out: its secret values are not kept.",
+  );
+  expect(router.refresh).toHaveBeenCalled();
 });
 
 it("says so when older failures are left out", () => {
@@ -328,7 +357,7 @@ it("lists failed schedules and keeps one of them", async () => {
     />,
     "tr",
   );
-  expect(heads().slice(0, 3)).toEqual(["Zamanlama Adı", "Yürütme Zamanı", "Yanıt Mesajı"]);
+  expect(heads().slice(1, 4)).toEqual(["Zamanlama Adı", "Yürütme Zamanı", "Yanıt Mesajı"]);
   expect(screen.getByRole("heading", { name: "Programlar" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: /Program/ }));
   await user.click(await screen.findByRole("option", { name: "Weekly" }));

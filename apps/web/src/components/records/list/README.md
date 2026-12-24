@@ -558,7 +558,7 @@ Query names mirror the reference list requests: `page` (default 1), `per_page`
 (default 30; allowed 10, 20, 30, 40, 50, 100), `sort_by`, `sort_order`.
 Parsing and list-query assembly live in `lib/records/list-search-params.ts`.
 Invalid values fall back to defaults. When the address carries no `per_page`, the
-stored `list.per-page` preference supplies the page size; a stored value outside the
+stored page size of the account supplies the page size; a stored value outside the
 six sizes falls back to 30. Sort Apply and footer Previous / Next
 update the address; Refresh Custom View re-requests the open view's list and
 count queries without changing the URL. View Settings writes `per_page` and resets
@@ -632,10 +632,15 @@ answer the same restriction.
   reference capture; they follow this task's authorized interim rules.
 - Refresh re-requests `bulk` and `count` for the open view; the reference's
   refresh requests were not observed.
-- View Settings preferences are stored in the browser, not on the server: `list.per-page`
-  and `list.wrap-text.<viewId>` go through `usePreference` (`lib/preferences.ts`), whose
-  key is scoped by organization and user id. Server-side storage waits for ADR 0002.
-  `PreferenceProvider` wraps the organization layout once.
+- What a person sets for a list lives with the account (`custom_view_user_state.settings`): the page
+  size for every list, the presentation and the filter pane per module, and the columns, fixed
+  columns, widths and text wrapping per view. It arrives with the list of views, so it costs no
+  request of its own (`useListSettings`); a change is sent behind the screen, one at a time.
+  Whether the filter pane is remembered per module or for every list was not observed.
+- An administrator who manages views may lock a ready-made view on its edit page
+  (`locked_ready_views`). Everybody else then sees its own columns and order and cannot open the
+  page; what they chose before is kept and counts again once the view is open. Who may lock it and
+  what the lock covers was not observed.
 - The reference Wrap Text state was never switched, and the scope of these settings
   (per user or per view) was not observed: the capture tool blocked preference writes.
   Wrap Text is therefore stored per view and defaults to on, which is the behaviour the
@@ -738,7 +743,6 @@ so the gap under the card stays 13 px whatever the shell height.
   and reuses an account that already has the lead's company name.
 - The mass rows of Actions open pages of their own (`../mass/mass-tools-page.tsx`), which find the
   records by conditions and use the dialogs of the list. Only Add to Campaigns asks for ticked records.
-- Columns chosen in Manage Columns are kept per view in the user's browser storage.
 - The view opened last, the tabs, the closed views and the order given to a view live with the
   account (`custom_view_user_state`) and arrive with the list of views. What an older version kept
   in the browser is handed over once (`browser-list-choices.ts`).

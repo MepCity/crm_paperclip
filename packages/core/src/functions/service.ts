@@ -30,6 +30,7 @@ import {
   type FunctionVersion,
   functionCodeSchema,
   functionInputSchema,
+  HIDDEN,
   type RunSource,
   type StoredFunction,
 } from "./model";
@@ -88,7 +89,7 @@ export interface FinishedRun {
 }
 export interface QueuedRun {
   functionId: string;
-  source: Extract<RunSource, "schedule" | "automation" | "circuit">;
+  source: RunSource;
   userId: string;
   values: Record<string, unknown>;
   chain?: FunctionChain;
@@ -96,6 +97,17 @@ export interface QueuedRun {
   schedule?: { id: string; due: Date };
   automation?: { runId: string; step: number };
   circuitStepId?: string;
+  /** The failed run it repeats. */
+  retryOf?: string;
+}
+
+export interface RunsAgain {
+  /** The function of each run that begins now. */
+  started: { id: string; name: string }[];
+  /** Left out: their secret values are not kept. */
+  secret: number;
+  /** Left out: started again before, or not failed any more. */
+  repeated: number;
 }
 
 export const STEP = "function:";
@@ -144,6 +156,7 @@ const runRow = (row: Row): FunctionRunSummary => ({
   createdAt: iso(row.created_at),
   finishedAt: isoOrNull(row.finished_at),
   computeMs: row.compute_ms === null ? null : Number(row.compute_ms),
+  retried: row.retried === true,
 });
 export const lastRunOf = (row: Row) =>
   row.last_at ? { at: iso(row.last_at), status: row.last_status as FunctionRunStatus } : null;
@@ -615,6 +628,46 @@ export class Functions {
   }
 
   /**
+   * Starts failed runs again in the background, with the values they had and the rights of the
+   * person who asks. Each is repeated once; the new run can be repeated when it fails too. The
+   * rule or circuit that wanted the first one has gone on and is not told.
+   */
+  async runAgain(ctx: OrgContext, ids: readonly string[]): Promise<RunsAgain> {
+    const wanted = [...new Set(ids)].filter(isUuid).slice(0, FUNCTION_RUNS_LISTED);
+    if (!wanted.length) return { started: [], secret: 0, repeated: 0 };
+    return this.managed(ctx, async (tx) => {
+      const failed = rowsOf(
+        await tx.execute(sql`${SELECT_RUNS} WHERE r.organization_id = ${ctx.orgId}
+          AND r.status = 'failed' AND r.id IN ${wanted} ORDER BY r.created_at, r.id`),
+      );
+      const started: RunsAgain["started"] = [];
+      let secret = 0;
+      for (const row of failed) {
+        const run = runRow(row);
+        const values = row.arguments as Record<string, unknown>;
+        // The history does not keep secret values, and a run without them would be another one.
+        if (JSON.stringify(values).includes(HIDDEN)) secret++;
+        else if (
+          await this.enqueue(tx, ctx.orgId, {
+            functionId: run.functionId,
+            source: run.source,
+            userId: ctx.userId,
+            values,
+            chain: {
+              rootId: row.root_id === null ? null : String(row.root_id),
+              path: row.path as string[],
+            },
+            ...(run.record ? { record: run.record } : {}),
+            retryOf: run.id,
+          })
+        )
+          started.push({ id: run.functionId, name: run.functionName });
+      }
+      return { started, secret, repeated: wanted.length - started.length - secret };
+    });
+  }
+
+  /**
    * Stores a run that begins later, together with whatever else `tx` stores. False when this time
    * or step has its run already.
    */
@@ -622,14 +675,14 @@ export class Functions {
     const [row] = rowsOf(
       await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, category, source, status,
           user_id, input, arguments, schedule_id, due_at, automation_run_id, automation_step,
-          record_module, record_id, root_id, path, created_at, circuit_step_id)
+          record_module, record_id, root_id, path, created_at, circuit_step_id, retry_of)
         VALUES (${orgId}, ${run.functionId}, ${categoryOf(orgId, run.functionId)}, ${run.source}, 'queued', ${run.userId},
           ${JSON.stringify(run.values)}::jsonb, ${JSON.stringify(this.shown(run.values))}::jsonb,
           ${run.schedule?.id ?? null}, ${run.schedule?.due.toISOString() ?? null},
           ${run.automation?.runId ?? null}, ${run.automation?.step ?? null},
           ${run.record?.module ?? null}, ${run.record?.id ?? null}, ${run.chain?.rootId ?? null},
           ${JSON.stringify(run.chain?.path ?? [])}::jsonb, ${this.now().toISOString()},
-          ${run.circuitStepId ?? null})
+          ${run.circuitStepId ?? null}, ${run.retryOf ?? null})
         ON CONFLICT DO NOTHING RETURNING id`),
     );
     if (!row) return false;
@@ -958,7 +1011,9 @@ export interface ButtonResult {
   result: unknown;
 }
 
-const SELECT_RUNS = sql`SELECT r.*, f.name AS function_name, s.name AS schedule_name
+const SELECT_RUNS = sql`SELECT r.*, f.name AS function_name, s.name AS schedule_name,
+    EXISTS (SELECT 1 FROM function_runs again WHERE again.organization_id = r.organization_id
+      AND again.retry_of = r.id) AS retried
   FROM function_runs r
   JOIN functions f ON f.organization_id = r.organization_id AND f.id = r.function_id
   LEFT JOIN function_schedules s

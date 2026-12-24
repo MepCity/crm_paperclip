@@ -22,4 +22,6 @@ export interface EmailSettingsData {
   signatures: readonly MailSignature[];
   font: MailFont;
   users: readonly { id: string; name: string; role: string; profile: string }[];
+  /** Empty for somebody who may not see the profiles. */
+  profiles?: readonly { id: string; name: string }[];
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import type { OrgContext } from "@crm/core";
+import { type OrgContext, storedNames } from "@crm/core";
 import { throughChannel } from "@crm/core/access";
 import type {
   DefinitionResult,
@@ -78,7 +78,7 @@ export async function saveReport(
 
 export async function addOrganizationAddress(
   orgSlug: string,
-  input: { displayName: string; address: string },
+  input: { displayName: string; address: string; profileIds?: readonly string[] | null },
   idempotencyKey: string,
 ): Promise<DefinitionResult<OrganizationAddress>> {
   const ctx = await requireOrgContext(orgSlug);
@@ -283,7 +283,7 @@ export async function exportReport(
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "export" }),
     async (ctx) => {
       const { EXPORT_ROWS } = await import("@/modules/reports/record-port");
-      return throughChannel("export", () => stored(ctx, id, filter, EXPORT_ROWS));
+      return throughChannel("export", () => stored(storedNames(ctx), id, filter, EXPORT_ROWS));
     },
   );
 }

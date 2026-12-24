@@ -2,6 +2,7 @@ import type {
   DefinitionFamily,
   DefinitionRepository,
   DefinitionRow,
+  OrganizationAddress,
   ReportChart,
   ReportDefinition,
   ReportInput,
@@ -17,7 +18,7 @@ const tables = new Set<DefinitionFamily>([
   "assignment_shells",
   "organization_email_addresses",
 ]);
-const reject = (definitionCode: "conflict" | "not_found" | "unavailable"): never => {
+const reject = (definitionCode: "conflict" | "not_found" | "unavailable" | "validation"): never => {
   throw { definitionCode };
 };
 function table(family: DefinitionFamily): string {
@@ -32,6 +33,7 @@ function project(family: DefinitionFamily, r: Record<string, unknown>): Definiti
       ...base,
       displayName: String(r.display_name),
       address: String(r.address_normalized),
+      profileIds: (r.profile_ids as string[] | null) ?? null,
       status: r.status === "verified" ? "verified" : "unverified",
       createdBy: String(r.created_by),
       createdAt: stamp(r.created_at),
@@ -156,9 +158,21 @@ export function createPostgresDefinitionRepository(db: TenantDatabase): Definiti
             columns = "name,description,module";
             values = [r.name, r.description, r.module];
           } else {
-            const r = input as { displayName: string; address: string };
-            columns = "display_name,address_normalized,created_by";
-            values = [r.displayName, r.address, ctx.userId];
+            const r = input as Pick<OrganizationAddress, "displayName" | "address" | "profileIds">;
+            if (r.profileIds) {
+              const known = await tx.query(
+                "select 1 from access_profiles where organization_id=$1 and id=any($2::uuid[])",
+                [ctx.orgId, r.profileIds],
+              );
+              if (known.rowCount !== new Set(r.profileIds).size) reject("validation");
+            }
+            columns = "display_name,address_normalized,profile_ids,created_by";
+            values = [
+              r.displayName,
+              r.address,
+              r.profileIds && JSON.stringify(r.profileIds),
+              ctx.userId,
+            ];
           }
           const parameters = values.map((_, i) => `$${i + 3}`).join(",");
           const result = await tx.query(

@@ -1,6 +1,6 @@
 "use server";
 
-import { listMembers, type OrgContext } from "@crm/core";
+import { listMembers, type OrgContext, storedNames } from "@crm/core";
 import { throughChannel } from "@crm/core/access";
 import type {
   Dashboard,
@@ -106,7 +106,10 @@ export async function exportDashboard(
   return act(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "export" }),
-    (ctx) => throughChannel("export", () => runStored(ctx, id, period, componentId, filters, wide)),
+    (ctx) =>
+      throughChannel("export", () =>
+        runStored(storedNames(ctx), id, period, componentId, filters, wide),
+      ),
   );
 }
 

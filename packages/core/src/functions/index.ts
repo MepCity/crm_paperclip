@@ -19,6 +19,7 @@ export {
   Functions,
   type FunctionsOptions,
   isFunctionAdmin,
+  type RunsAgain,
   requireFunctionAdmin,
 } from "./service";
 export { toArgument } from "./values";

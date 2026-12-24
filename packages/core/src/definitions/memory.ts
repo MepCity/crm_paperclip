@@ -79,7 +79,7 @@ export function createMemoryDefinitionRepository(): DefinitionRepository {
         };
       else
         row = {
-          ...(input as Pick<OrganizationAddress, "displayName" | "address">),
+          ...(input as Pick<OrganizationAddress, "displayName" | "address" | "profileIds">),
           id,
           status: "unverified",
           createdBy: ctx.userId,

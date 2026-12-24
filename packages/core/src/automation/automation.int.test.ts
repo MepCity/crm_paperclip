@@ -16,7 +16,13 @@ import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { PARTNER_COMPANIES } from "../records/partners";
 import { combineWriteObservers } from "../records/write-observer";
-import { listMembers, saveBusinessHours, saveHoliday, setOrganizationTimeZone } from "../tenancy";
+import {
+  listMembers,
+  saveBusinessHours,
+  saveHoliday,
+  saveHolidayList,
+  setOrganizationTimeZone,
+} from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import {
   addAccessTestMember,
@@ -643,7 +649,8 @@ describe("workflow rules", () => {
       workStart: "09:00",
       workEnd: "17:00",
     });
-    await saveHoliday(ctx, { date: "2026-12-24", name: "Holiday" });
+    const listId = await saveHolidayList(ctx, { name: "Holidays" });
+    await saveHoliday(ctx, { listId, date: "2026-12-24", name: "Holiday" });
     const saved = await rules.saveWorkflow(
       ctx,
       rule({

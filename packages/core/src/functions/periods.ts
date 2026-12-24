@@ -11,6 +11,7 @@ export interface CallCount {
   /** Still waiting or running. */
   open: number;
 }
+export const TOP_FUNCTIONS = 10;
 export interface FunctionUsage {
   period: FunctionPeriod;
   /** One bar of the chart each, also without calls: hours of a day, else days. */
@@ -18,4 +19,7 @@ export interface FunctionUsage {
   categories: (CallCount & { category: FunctionCategory })[];
   sources: (CallCount & { source: RunSource })[];
   total: CallCount;
+  /** The modules whose records functions were run for, and the functions called most. */
+  modules: (CallCount & { module: string })[];
+  functions: (CallCount & { id: string; name: string })[];
 }

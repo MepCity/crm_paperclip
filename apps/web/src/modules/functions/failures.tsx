@@ -5,6 +5,7 @@ import { FUNCTION_RUNS_LISTED } from "@crm/core/functions/limits";
 import type { FunctionRunSummary } from "@crm/core/functions/model";
 import { FUNCTION_PERIODS, type FunctionPeriod } from "@crm/core/functions/periods";
 import { searchKey } from "@crm/core/text";
+import { useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
@@ -23,6 +24,7 @@ import { useFormat } from "@/lib/format-context";
 import { controlClass } from "@/modules/automation-rules/controls";
 import { HeaderFilter, PageHead } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
+import { runFunctionsAgain } from "./actions";
 import { Failed, RunDetails } from "./runs";
 import { LANGUAGE, PageTabs, panelClass } from "./shared";
 
@@ -203,9 +205,51 @@ function FailureTable({
 }) {
   const t = useUiTranslations();
   const format = useFormat();
+  const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ role: "status" | "alert"; text: string } | null>(null);
+  // Only what is listed can be started, and each failed run once.
+  const free = runs.filter((run) => !run.retried).map(({ id }) => id);
+  const chosen = free.filter((id) => marked.has(id));
+  const all = free.length > 0 && chosen.length === free.length;
+  async function runAgain() {
+    setBusy(true);
+    setSaid(null);
+    const answer = await runFunctionsAgain(orgSlug, chosen).catch(() => null);
+    setBusy(false);
+    if (!answer?.ok) return setSaid({ role: "alert", text: answer?.message ?? t("common.error") });
+    const { started, secret, repeated } = answer.value;
+    setMarked(new Set());
+    setSaid({
+      role: "status",
+      text: [
+        t("functions.again.started", { count: started }),
+        ...(secret ? [t("functions.again.secret", { count: secret })] : []),
+        ...(repeated ? [t("functions.again.repeated", { count: repeated })] : []),
+      ].join(" "),
+    });
+    router.refresh();
+  }
   return (
     <>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button isDisabled={busy || chosen.length === 0} onPress={() => void runAgain()}>
+          {t("functions.again.button", { count: chosen.length })}
+        </Button>
+        {chosen.length > 0 && (
+          <p className="text-sm text-text-muted">{t("functions.again.hint")}</p>
+        )}
+        {said && (
+          <p
+            role={said.role}
+            className={`text-md ${said.role === "alert" ? "text-danger" : "text-text"}`}
+          >
+            {said.text}
+          </p>
+        )}
+      </div>
       {isCut && (
         <p className="text-sm text-text-muted">
           {t("functions.failuresCut", { count: FUNCTION_RUNS_LISTED })}
@@ -214,6 +258,15 @@ function FailureTable({
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead>
+              <input
+                type="checkbox"
+                aria-label={t("functions.again.all")}
+                disabled={free.length === 0}
+                checked={all}
+                onChange={() => setMarked(new Set(all ? [] : free))}
+              />
+            </TableHead>
             {heads.map((head) => (
               <TableHead key={head}>{head}</TableHead>
             ))}
@@ -222,9 +275,28 @@ function FailureTable({
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody columnCount={heads.length + 1} emptyMessage={empty}>
+        <TableBody columnCount={heads.length + 2} emptyMessage={empty}>
           {runs.map((run) => (
             <TableRow key={run.id}>
+              <TableCell>
+                {run.retried ? (
+                  <span className="text-sm text-text-muted">{t("functions.again.done")}</span>
+                ) : (
+                  <input
+                    type="checkbox"
+                    aria-label={t("functions.again.choose", {
+                      name: run.scheduleName ?? run.functionName,
+                      time: formatDateTime(run.createdAt, format),
+                    })}
+                    checked={marked.has(run.id)}
+                    onChange={() => {
+                      const next = new Set(marked);
+                      if (!next.delete(run.id)) next.add(run.id);
+                      setMarked(next);
+                    }}
+                  />
+                )}
+              </TableCell>
               {cells(run).map((cell, index) => (
                 <TableCell key={heads[index]}>{cell}</TableCell>
               ))}

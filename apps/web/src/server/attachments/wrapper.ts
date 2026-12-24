@@ -1,4 +1,4 @@
-import { getSession, parseEnv, requireOrgContext, userNameMap } from "@crm/core";
+import { getSession, parseEnv, requireOrgContext, storedNames, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { createUploadBatchRegistry, LocalDiskBlobStore } from "@crm/core/attachments";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@crm/core/errors";
 import { createFixtureAttachmentLifecycle, openRecordStore } from "@crm/core/records/fixture";
 import { schemaGate } from "@crm/core/schema-gate";
+import { fromProgram } from "@/lib/access/channel";
 import { assertRoutePermission } from "@/lib/access/route-permission";
 import { errorLocalizer } from "@/lib/api/error-language";
 import { errorLanguage } from "@/lib/api/server";
@@ -68,7 +69,7 @@ export function attachmentRoute() {
           lifecycle: createFixtureAttachmentLifecycle(ctx),
           blobs,
           batches,
-          memberNames: () => userNameMap(ctx),
+          memberNames: () => userNameMap(fromProgram(request) ? storedNames(ctx) : ctx),
           readDocument: (id) => getDocumentStore(ctx).readContent(id),
           errorLocalizer: async () => errorLocalizer(await errorLanguage(userId)),
         },

@@ -111,6 +111,7 @@
     "noResults": "Sonuç bulunamadı",
     "lock": "Bu Görünümü Kilitle",
     "lockHint": "Görünümün paylaşıldığı kullanıcılar tarafından değişiklik yapılmasını kısıtlayın.",
+    "lockReadyHint": "Yöneticiler dışında herkes bu görünümü hazır sütunları ve sırasıyla görür.",
     "deleteSeveral": "Seçilen {count} görünüm paylaşıldığı herkes için silinir. Kayıtlar kalır."
   },
   "all": "Tümü",

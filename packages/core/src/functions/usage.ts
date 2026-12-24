@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { iso, rowsOf } from "../approvals/shared";
+import { iso, type Row, rowsOf } from "../approvals/shared";
 import {
   addDays,
   DEFAULT_ORGANIZATION_TIME_ZONE,
@@ -9,7 +9,7 @@ import {
 } from "../format";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import type { FunctionCategory, RunSource } from "./model";
-import type { CallCount, FunctionPeriod, FunctionUsage } from "./periods";
+import { type CallCount, type FunctionPeriod, type FunctionUsage, TOP_FUNCTIONS } from "./periods";
 
 const HOUR = 3_600_000;
 
@@ -77,11 +77,39 @@ export async function functionUsage(
       if (count)
         for (const key of ["done", "failed", "open"] as const) count[key] += Number(row[key]);
   }
+  // Of a deleted function only the kinds of its calls are known, not which it was.
+  const kept = sql`r.organization_id = ${ctx.orgId} AND r.created_at >= ${starts[0]}::timestamptz
+    AND r.created_at <= ${now.toISOString()}::timestamptz`;
+  const counts = sql`count(*) FILTER (WHERE r.status = 'done') AS done,
+    count(*) FILTER (WHERE r.status = 'failed') AS failed,
+    count(*) FILTER (WHERE r.status IN ('queued', 'running')) AS open`;
+  const countOf = (row: Row): CallCount => ({
+    done: Number(row.done),
+    failed: Number(row.failed),
+    open: Number(row.open),
+  });
+  const modules = rowsOf(
+    await tx.execute(sql`SELECT r.record_module AS module, ${counts} FROM function_runs r
+      WHERE ${kept} AND r.record_module IS NOT NULL
+      GROUP BY 1 ORDER BY count(*) DESC, 1`),
+  );
+  const functions = rowsOf(
+    await tx.execute(sql`SELECT f.id, f.name, ${counts} FROM function_runs r
+      JOIN functions f ON f.organization_id = r.organization_id AND f.id = r.function_id
+      WHERE ${kept} GROUP BY f.id, f.name ORDER BY count(*) DESC, f.name, f.id
+      LIMIT ${TOP_FUNCTIONS}`),
+  );
   const most = (a: CallCount, b: CallCount) =>
     b.done + b.failed + b.open - (a.done + a.failed + a.open);
   return {
     ...{ period, times, total },
     categories: [...categories].map(([category, count]) => ({ category, ...count })).sort(most),
     sources: [...sources].map(([source, count]) => ({ source, ...count })).sort(most),
+    modules: modules.map((row) => ({ module: String(row.module), ...countOf(row) })),
+    functions: functions.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      ...countOf(row),
+    })),
   };
 }

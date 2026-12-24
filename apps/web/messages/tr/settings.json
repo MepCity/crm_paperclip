@@ -820,9 +820,29 @@
     "useByDefault": "Yeni iletilere ekle"
   },
   "businessHours": {
-    "saved": "Çalışma saatleri kaydedildi.",
-    "help": "Kendi saatlerini seçene kadar herkesin takvimi bu saatlerle başlar. İş akışı kuralları iş günlerini bunlara göre sayar.",
-    "unset": "Çalışma saatleri henüz ayarlanmadı. Kaydedene kadar aşağıdaki değerler yalnızca öneridir."
+    "help": "Kendi saatlerini seçene kadar herkesin takvimi bu saatlerle, vardiyası varsa vardiyasının saatleriyle başlar. İş akışı kuralları iş günlerini bunlara göre sayar.",
+    "unset": "Çalışma saatleri henüz ayarlanmadı.",
+    "configure": "Çalışma Saatlerini Yapılandır",
+    "edit": "Çalışma saatlerini düzenle",
+    "weekStart": "Hafta başlangıcı",
+    "workingDays": "İş günleri",
+    "workingHours": "Çalışma saatleri",
+    "closed": "Kapatıldı",
+    "never": "Her gün açık"
+  },
+  "shifts": {
+    "title": "Vardiya saatleri",
+    "help": "Vardiyadaki kişilerin takvimi vardiyanın gün ve saatleriyle başlar. Vardiya, çalışma saatlerinin içinde kalır.",
+    "name": "Vardiya Adı",
+    "days": "İş günleri",
+    "hours": "Saatler",
+    "people": "Kullanıcılar",
+    "choosePeople": "Kullanıcı seçin",
+    "none": "Henüz vardiya yok.",
+    "add": "Vardiya oluştur",
+    "edit": "{name} vardiyasını düzenle",
+    "remove": "{name} vardiyasını sil",
+    "removeMessage": "Kullanıcıları için yeniden çalışma saatleri geçerli olur."
   },
   "holidays": {
     "title": "Tatil ayrıntıları",
@@ -831,9 +851,14 @@
     "name": "Tatil",
     "none": "Henüz tatil yok.",
     "add": "Tatil ekle",
-    "edit": "{name} tatilini düzenle",
-    "remove": "{name} tatilini sil",
-    "removeMessage": "Bu gün yeniden normal çalışma günü olur."
+    "edit": "{name}: düzenle",
+    "remove": "{name}: sil",
+    "removeMessage": "Bu gün yeniden normal çalışma günü olur.",
+    "createList": "Tatil Listesi oluştur",
+    "listName": "Liste Adı",
+    "defaultList": "Tatil Listesi",
+    "noLists": "Henüz tatil listesi yok.",
+    "removeListMessage": "Listedeki tatiller de silinir ve bu günler yeniden normal çalışma günü olur."
   },
   "fiscalYear": {
     "type": "Mali Yıl Türü",

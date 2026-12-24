@@ -166,3 +166,24 @@ it("adds up the calls of the REST API", async () => {
   expect(screen.getByRole("cell", { name: "Ada" })).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Sürümler" })).toBeNull();
 });
+
+it("lists the parts without records and marks modules made here among the API names", async () => {
+  show(
+    <ApiScreen
+      orgSlug="acme"
+      tab="names"
+      span="day"
+      usage={null}
+      days={7}
+      users={users}
+      modules={["Leads", "CustomModule1"]}
+      module=""
+      fields={[]}
+      calls={[]}
+    />,
+  );
+  expect(screen.getByRole("row", { name: "Raporlar Reports" })).toBeTruthy();
+  expect(screen.getAllByText("Özelleştirilmiş")).toHaveLength(1);
+  await userEvent.type(screen.getByRole("searchbox"), "workq");
+  expect(screen.getAllByRole("row")).toHaveLength(2);
+});

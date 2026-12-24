@@ -39,6 +39,7 @@ export {
 } from "./currencies";
 export type * from "./custom-views";
 export {
+  ALL_MODULES,
   ALL_VIEWS,
   MAX_CARRIED_VIEWS,
   MAX_SAVED_FILTER_NAME,

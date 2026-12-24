@@ -50,11 +50,12 @@ async function setup() {
   for (const fn of made)
     for (const ago of AGO) {
       await pool.query(
-        `INSERT INTO function_runs (organization_id, function_id, category, source, status, user_id, created_at)
-          VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz - $8::interval)`,
+        `INSERT INTO function_runs (organization_id, function_id, category, source, status, user_id, created_at, record_module)
+          VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz - $8::interval, $9)`,
         [
           ...[ctx.orgId, fn.id, fn.category, SOURCES[count % SOURCES.length]],
           ...[STATUSES[count % STATUSES.length], ctx.userId, NOW.toISOString(), ago],
+          [null, "Leads", "Deals"][count % 3],
         ],
       );
       count++;
@@ -106,6 +107,26 @@ it("counts calls by time, category and source like the database, wherever the re
       expect(
         Object.fromEntries(usage.sources.map(({ source, ...count }) => [source, count])),
       ).toEqual(sums("source"));
+      const each = await pool.query(
+        `SELECT f.id, r.record_module AS module, count(*)::int AS n FROM function_runs r
+          JOIN functions f ON f.id = r.function_id
+          WHERE r.organization_id = $1 AND r.created_at BETWEEN (${from}) AND $2
+            AND $3::text IS NOT NULL GROUP BY 1, 2`,
+        [ctx.orgId, NOW.toISOString(), timeZone],
+      );
+      const totals = (key: "id" | "module") => {
+        const found: Record<string, number> = {};
+        for (const row of each.rows) if (row[key]) found[row[key]] = (found[row[key]] ?? 0) + row.n;
+        return found;
+      };
+      const sum = (count: { done: number; failed: number; open: number }) =>
+        count.done + count.failed + count.open;
+      expect(Object.fromEntries(usage.functions.map((row) => [row.id, sum(row)]))).toEqual(
+        totals("id"),
+      );
+      expect(Object.fromEntries(usage.modules.map((row) => [row.module, sum(row)]))).toEqual(
+        totals("module"),
+      );
       const all = rows.reduce((sum, { n }) => sum + n, 0);
       expect(usage.total.done + usage.total.failed + usage.total.open).toBe(all);
       expect(usage.times).toHaveLength(period === "last24" ? 25 : Number(period.slice(4)));
@@ -125,11 +146,14 @@ it("goes on counting the calls of a deleted function, for as long as others", as
       ])
     ).rows[0].n;
   expect(await stored("function_runs")).toBe(2 * AGO.length);
-  expect(await functions.usage(ctx, "last90")).toEqual(before);
+  const after = await functions.usage(ctx, "last90");
+  // Which function it was and for which module is not kept.
+  expect(after.functions).toEqual(before.functions.filter(({ id }) => id !== gone.id));
+  expect(after).toEqual({ ...before, functions: after.functions, modules: after.modules });
   await functions.recover(ctx.orgId);
   // Only the one that is 91 days old went away.
   expect(await stored("deleted_function_runs")).toBe(AGO.length - 1);
-  expect(await functions.usage(ctx, "last90")).toEqual(before);
+  expect(await functions.usage(ctx, "last90")).toEqual(after);
 });
 
 it("remembers the category a function had when it was called", async () => {

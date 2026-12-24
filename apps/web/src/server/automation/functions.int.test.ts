@@ -405,6 +405,44 @@ describe("a workflow rule", () => {
     });
   });
 
+  it("is started again once from the failures, with the rights of who asks", async () => {
+    const { ctx, functions, write, rule, lead, work, test } = await setup();
+    const fn = await write("throw new Error('no')", { category: "automation" });
+    await rule([call(fn.id)]);
+    await lead();
+    await work();
+    const [first] = await functions.runs(ctx, { failed: true });
+    const id = first?.id ?? "";
+    const { ctx: admin } = await addTestMember(ctx, "admin");
+    const { ctx: plain } = await addTestMember(ctx, "member");
+    await expect(functions.runAgain(plain, [id])).rejects.toThrow();
+    // Two people at once: one of them starts it.
+    const both = await Promise.all([
+      functions.runAgain(admin, [id]),
+      functions.runAgain(admin, [id, id]),
+    ]);
+    expect(both.map(({ started }) => started.length).sort()).toEqual([0, 1]);
+    await functions.save(ctx, fn.id, { code: "return 1", arguments: [] }, fn.revision);
+    await work();
+    const runs = await functions.runs(ctx, { functionId: fn.id });
+    expect(runs).toHaveLength(2);
+    expect(runs[0]).toMatchObject({
+      status: "done",
+      source: "automation",
+      userId: admin.userId,
+      record: first?.record,
+      retried: false,
+    });
+    expect(runs[1]).toMatchObject({ id, status: "failed", retried: true });
+    // What succeeded, what is not known and what had secrets is left alone.
+    const secret = await test("throw new Error('no')", [
+      { name: "apiKey", type: "string", value: "sk-very-secret" },
+    ]);
+    expect(
+      await functions.runAgain(ctx, [runs[0]?.id ?? "", crypto.randomUUID(), "x", secret.id]),
+    ).toEqual({ started: [], secret: 1, repeated: 2 });
+  });
+
   it("does not go round: function, rule and function again", async () => {
     const { ctx, functions, write, rule, records, lead, work } = await setup();
     const args: Argument[] = [{ name: "record", type: "record", value: null }];

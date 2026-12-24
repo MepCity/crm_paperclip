@@ -9,6 +9,7 @@ import {
   type FunctionUsage,
 } from "@crm/core/functions/periods";
 import { useRouter } from "next/navigation";
+import { Link } from "@/components/ui/link";
 import {
   Table,
   TableBody,
@@ -18,10 +19,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { BAD, colorAt, GOOD } from "@/modules/analytics/chart-parts";
 import { Choice } from "@/modules/automation-rules/controls";
-import { PageTabs, panelClass } from "./shared";
+import { LANGUAGE, PageTabs, panelClass } from "./shared";
 
 const allOf = ({ done, failed, open }: CallCount) => done + failed + open;
 const PARTS = [
@@ -35,6 +37,7 @@ export function FunctionAnalysis({ orgSlug, usage }: { orgSlug: string; usage: F
   const t = useUiTranslations();
   const router = useRouter();
   const format = useFormat();
+  const display = useMetadataDisplayAdapter();
   const number = (value: number) => formatNumber(value, format);
   const { total, period } = usage;
   return (
@@ -63,6 +66,7 @@ export function FunctionAnalysis({ orgSlug, usage }: { orgSlug: string; usage: F
             ["total", allOf(total)],
             ["done", total.done],
             ["failed", total.failed],
+            ["credits", allOf(total)],
             // Only when there are some: otherwise the two others are the whole.
             ...(total.open ? [["open", total.open] as const] : []),
           ] as const
@@ -78,20 +82,44 @@ export function FunctionAnalysis({ orgSlug, usage }: { orgSlug: string; usage: F
       ) : (
         <>
           <TimeChart usage={usage} />
-          <CallTable
-            title={t("functions.analysis.byCategory")}
-            head={t("functions.category")}
-            rows={usage.categories.map(({ category, ...count }) => ({
-              ...{ id: category, label: t(`functions.categories.${category}`), count },
-            }))}
-          />
-          <CallTable
-            title={t("functions.analysis.bySource")}
-            head={t("functions.source")}
-            rows={usage.sources.map(({ source, ...count }) => ({
-              ...{ id: source, label: t(`functions.sources.${source}`), count },
-            }))}
-          />
+          <div className="grid gap-6 xl:grid-cols-2">
+            <CallTable
+              title={t("functions.analysis.byCategory")}
+              head={t("functions.category")}
+              rows={usage.categories.map(({ category, ...count }) => ({
+                ...{ id: category, label: t(`functions.categories.${category}`), count },
+              }))}
+            />
+            <CallTable
+              title={t("functions.analysis.bySource")}
+              head={t("functions.source")}
+              rows={usage.sources.map(({ source, ...count }) => ({
+                ...{ id: source, label: t(`functions.sources.${source}`), count },
+              }))}
+            />
+            <CallTable
+              title={t("functions.analysis.byLanguage")}
+              head={t("functions.language")}
+              rows={[{ id: LANGUAGE, label: LANGUAGE, count: total }]}
+            />
+            <CallTable
+              title={t("functions.analysis.byModule")}
+              head={t("functions.module")}
+              empty={t("functions.analysis.noModules")}
+              rows={usage.modules.map(({ module, ...count }) => ({
+                ...{ id: module, label: display.getModulePlural(module), count },
+              }))}
+            />
+            <CallTable
+              title={t("functions.analysis.mostCalled")}
+              head={t("functions.name")}
+              empty={t("functions.analysis.none")}
+              rows={usage.functions.map(({ id, name, ...count }) => ({
+                ...{ id, label: name, count },
+                href: `/crm/${orgSlug}/settings/functions/${id}`,
+              }))}
+            />
+          </div>
         </>
       )}
     </section>
@@ -190,31 +218,54 @@ function CallTable({
   title,
   hideTitle,
   head,
+  empty,
   rows,
 }: {
   title: string;
   hideTitle?: boolean;
   head: string;
-  rows: readonly { id: string; label: string; count: CallCount }[];
+  empty?: string;
+  rows: readonly { id: string; label: string; count: CallCount; href?: string }[];
 }) {
   const t = useUiTranslations();
   const format = useFormat();
   const open = rows.some(({ count }) => count.open > 0);
+  const most = Math.max(1, ...rows.map(({ count }) => allOf(count)));
   const columns = ["total", "done", "failed", ...(open ? (["open"] as const) : [])] as const;
   const table = (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>{head}</TableHead>
+          {!hideTitle && (
+            <TableHead>
+              <span className="sr-only">{t("functions.analysis.share")}</span>
+            </TableHead>
+          )}
           {columns.map((id) => (
             <TableHead key={id}>{t(`functions.analysis.${id}`)}</TableHead>
           ))}
         </TableRow>
       </TableHeader>
-      <TableBody columnCount={columns.length + 1}>
-        {rows.map(({ id, label, count }) => (
+      <TableBody columnCount={columns.length + (hideTitle ? 1 : 2)} emptyMessage={empty}>
+        {rows.map(({ id, label, count, href }) => (
           <TableRow key={id}>
-            <TableCell>{label}</TableCell>
+            <TableCell>{href ? <Link href={href}>{label}</Link> : label}</TableCell>
+            {!hideTitle && (
+              <TableCell>
+                {/* The numbers beside it say the same. */}
+                <div aria-hidden="true" className="flex h-3 w-32">
+                  {PARTS.map(([part, color]) =>
+                    count[part] ? (
+                      <span
+                        key={part}
+                        style={{ width: `${(count[part] / most) * 100}%`, backgroundColor: color }}
+                      />
+                    ) : null,
+                  )}
+                </div>
+              </TableCell>
+            )}
             {columns.map((column) => (
               <TableCell key={column}>
                 {formatNumber(column === "total" ? allOf(count) : count[column], format)}
@@ -227,7 +278,7 @@ function CallTable({
   );
   if (hideTitle) return table;
   return (
-    <section aria-label={title} className="space-y-2">
+    <section aria-label={title} className="min-w-0 space-y-2">
       <h3 className="text-lg font-semibold text-text">{title}</h3>
       {table}
     </section>

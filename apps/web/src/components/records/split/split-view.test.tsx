@@ -110,7 +110,11 @@ async function mount(
   );
   for (const record of records) await fixture.create("Vendors", record);
   const metadata = await fixture.getModule("Vendors");
-  const service = createClientRecordService(fixture, { listUsers: async () => [user] as never });
+  const changeModuleViews = vi.fn(async () => {});
+  const service = createClientRecordService(fixture, {
+    listUsers: async () => [user] as never,
+    changeModuleViews,
+  });
   function Page() {
     const [ids, setIds] = useState<string[]>([]);
     return (
@@ -150,7 +154,7 @@ async function mount(
       </ApiProvider>
     </LanguageProvider>,
   );
-  return { fixture };
+  return { fixture, changeModuleViews };
 }
 const vendors = (count: number, fields: RecordInput = {}) =>
   Array.from({ length: count }, (_, index) => ({ Vendor_Name: `Vendor ${index}`, ...fields }));
@@ -181,7 +185,7 @@ test("the first split view is described on its own page and divides by users", a
 });
 
 test("criteria divisions are finished one by one and saved with their conditions", async () => {
-  await mount([], "en", {});
+  const { changeModuleViews } = await mount([], "en", {});
   const page = within(await screen.findByRole("region", { name: "Create Split View" }));
   await userEvent.type(page.getByRole("textbox", { name: /^Name/ }), "Phones");
   await userEvent.click(page.getByRole("radio", { name: "Criteria" }));
@@ -232,8 +236,9 @@ test("criteria divisions are finished one by one and saved with their conditions
     ),
   );
   // The module opens split from now on, without anything in the address.
-  const kept = Object.keys(localStorage).find((key) => key.endsWith("list.presentation.Vendors"));
-  expect(localStorage.getItem(kept ?? "")).toBe('"split"');
+  expect(changeModuleViews).toHaveBeenCalledWith("Vendors", {
+    settings: { presentation: "split" },
+  });
 });
 
 test("a changed split view keeps what the page does not show, and only its editor opens it", async () => {

@@ -111,6 +111,8 @@ export interface FunctionRunSummary {
   createdAt: string;
   finishedAt: string | null;
   computeMs: number | null;
+  /** Whether this failed run was started again; that happens once. */
+  retried: boolean;
 }
 export interface FunctionRun extends FunctionRunSummary {
   /** Values whose names say that they are secret are left out. */

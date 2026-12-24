@@ -1,4 +1,4 @@
-import { type OrgContext, userNameMap } from "@crm/core";
+import { type OrgContext, storedNames, userNameMap } from "@crm/core";
 import { isAppError, ValidationError } from "@crm/core/errors";
 import type { McpAccess } from "@crm/core/mcp/catalogue";
 import type { z } from "zod";
@@ -48,7 +48,9 @@ export interface ServerTools {
 export const defineTool = <Input extends z.ZodObject>(tool: McpTool<Input>): McpTool =>
   tool as unknown as McpTool;
 
-export function toolContext(ctx: OrgContext): ToolContext {
+/** What clients read: people have their stored names, not the order the person chose for the screens. */
+export function toolContext(person: OrgContext): ToolContext {
+  const ctx = storedNames(person);
   let names: Promise<ReadonlyMap<string, string>> | undefined;
   return {
     ctx,

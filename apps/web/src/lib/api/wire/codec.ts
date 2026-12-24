@@ -41,6 +41,7 @@ import {
 import { validateSystemFilters } from "@crm/core/records/system-filters";
 import type { RecordAccess } from "@/lib/access/permissions";
 import { onlyKeys } from "../only-keys";
+import { encodeListSettings, readListSettings } from "./list-settings";
 import type {
   WireCriteria,
   WireCriteriaValue,
@@ -947,6 +948,8 @@ export function encodeViewSummary(view: ListViewSummary): WireViewSummary {
     ...(view.tab === undefined ? {} : { tab: view.tab, tab_time: view.tabAt ?? null }),
     ...(view.userSort === undefined ? {} : { user_sort: view.userSort }),
     ...(view.asDropdown === undefined ? {} : { tabs_as_dropdown: view.asDropdown }),
+    ...(view.settings === undefined ? {} : { list_settings: encodeListSettings(view.settings) }),
+    ...(view.readyLock ? { ready_lock: view.readyLock } : {}),
   };
 }
 export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
@@ -983,6 +986,8 @@ export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
     ...(view.tab === undefined ? {} : { tab: view.tab, tabAt: view.tab_time ?? null }),
     ...(view.user_sort === undefined ? {} : { userSort: view.user_sort }),
     ...(view.tabs_as_dropdown === undefined ? {} : { asDropdown: view.tabs_as_dropdown }),
+    ...(view.list_settings === undefined ? {} : { settings: readListSettings(view.list_settings) }),
+    ...(view.ready_lock ? { readyLock: view.ready_lock } : {}),
   };
 }
 export function encodeViewInput(view: CustomViewInput): Record<string, unknown> {

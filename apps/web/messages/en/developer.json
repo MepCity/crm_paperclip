@@ -246,6 +246,7 @@
       "connectionSize": "Size of one outside answer (KB)",
       "variables": "Variables in one group"
     },
+    "custom": "Customized",
     "namesText": "The API and functions reach modules and fields by these names.",
     "field": "Field",
     "type": "Data type",
