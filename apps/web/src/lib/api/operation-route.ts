@@ -9,6 +9,7 @@ import { getPageRecords } from "@/lib/records";
 import { shareSubjects } from "@/lib/share-subjects";
 import { moveLeadMailToContact } from "@/server/mail/service";
 import { errorLocalizer } from "./error-language";
+import { revalidated } from "./revalidated";
 import { operationPermission } from "./route-permissions";
 import { apiRoute, errorLanguage } from "./server";
 import type { Operation } from "./wire/operations";
@@ -54,6 +55,8 @@ export function operationRoute(operation: Operation) {
         },
         input,
       );
+      if (operation.revalidates && result.status === 200)
+        return revalidated(input.request, result.body);
       return result.status === 200 || result.status === 204
         ? result.body
         : Response.json(result.body, {
