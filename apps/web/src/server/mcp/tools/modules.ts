@@ -1,8 +1,16 @@
+import type { OrgContext } from "@crm/core";
+import { getAccessSnapshot } from "@crm/core/access";
 import { REPORT_MODULES } from "@crm/core/definitions/report-relations";
 import { isAppError, NotFoundError } from "@crm/core/errors";
-import { type FieldDefinition, isSystemGiven, type ModuleMetadata } from "@crm/core/records";
+import {
+  type FieldDefinition,
+  isSystemGiven,
+  type ModuleMetadata,
+  subformColumns,
+} from "@crm/core/records";
 import { madeModuleNames } from "@crm/core/records/made";
 import { z } from "zod";
+import { permissionAllows } from "@/lib/access/route-permission";
 import { defineTool, type ToolContext } from "../tool";
 
 export const moduleInput = z
@@ -11,10 +19,21 @@ export const moduleInput = z
   .max(60)
   .describe('API name of a module as getModules gives it, for example "Leads" or "Deals".');
 
+/** The record service leaves the rights on modules to whoever calls it. */
+async function mayView(ctx: OrgContext): Promise<(module: string) => boolean> {
+  const access = await getAccessSnapshot(ctx);
+  return (module) => permissionAllows(access, { module, action: "view" });
+}
+
 /** The module as this person sees it. */
-export async function readModule({ records }: ToolContext, name: string): Promise<ModuleMetadata> {
+export async function readModule(
+  { ctx, records }: ToolContext,
+  name: string,
+): Promise<ModuleMetadata> {
   try {
-    return await records.getModule(name);
+    const module = await records.getModule(name);
+    if (!(await mayView(ctx))(module.apiName)) throw new NotFoundError();
+    return module;
   } catch (error) {
     if (isAppError(error) && error.code === "not_found")
       throw new NotFoundError(
@@ -26,7 +45,8 @@ export async function readModule({ records }: ToolContext, name: string): Promis
 
 /** Every module this person may see. One that is closed to them is missing, not refused. */
 export async function visibleModules({ ctx, records }: ToolContext): Promise<ModuleMetadata[]> {
-  const names: string[] = [...REPORT_MODULES, ...(await madeModuleNames(ctx))];
+  const [made, viewable] = await Promise.all([madeModuleNames(ctx), mayView(ctx)]);
+  const names = [...REPORT_MODULES, ...made].filter(viewable);
   const found = await Promise.all(
     names.map((name) =>
       records.getModule(name).catch((error: unknown) => {
@@ -70,7 +90,7 @@ export const getModules = defineTool({
 
 const MAX_OPTIONS = 100;
 
-function describeField(field: FieldDefinition) {
+function describeField(field: FieldDefinition): Record<string, unknown> {
   const targets = field.lookup?.modules ?? (field.lookup ? [field.lookup.module] : []);
   const options = field.picklist ?? [];
   return {
@@ -95,6 +115,9 @@ function describeField(field: FieldDefinition) {
             ),
           ...(options.length > MAX_OPTIONS ? { options_in_all: options.length } : {}),
         }
+      : {}),
+    ...(field.subform
+      ? { max_rows: field.subform.maxRows, columns: subformColumns(field).map(describeField) }
       : {}),
   };
 }
