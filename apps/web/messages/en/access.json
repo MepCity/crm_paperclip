@@ -258,7 +258,8 @@
       "manageCompliance": "Manage Compliance Settings",
       "manageMotivator": "Manage Motivator",
       "manageTeamspace": "Manage Teamspaces",
-      "createTeamModule": "Create Team Module"
+      "createTeamModule": "Create Team Module",
+      "manageIncentives": "Manage Incentives"
     },
     "features": {
       "reports": "Reports",
@@ -443,6 +444,7 @@
       "global_sets": "Global Sets",
       "tags": "Tags",
       "email_templates": "Email Templates",
+      "inventory_templates": "Inventory Templates",
       "webforms": "Webforms",
       "auto_response_rules": "Auto-response Rules",
       "portals": "Portals",
@@ -479,6 +481,7 @@
       "connections": "Connections",
       "compliance": "Compliance Settings",
       "motivator": "Motivator",
+      "incentives": "Incentives",
       "ui_components": "UI Builder",
       "signals": "Signals"
     }

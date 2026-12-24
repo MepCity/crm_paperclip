@@ -363,6 +363,7 @@
       "canvas": "Canvas designs",
       "component": "Interface components",
       "emailTemplate": "Email templates",
+      "inventoryTemplate": "Inventory templates",
       "territory": "Territories",
       "locking": "Record locking rules",
       "segmentation": "Segmentations",

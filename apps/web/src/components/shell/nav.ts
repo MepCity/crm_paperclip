@@ -350,6 +350,15 @@ export const shellNav: NavConfig = {
       match: "prefix",
       iconAccentToken: "--color-accent-orange",
     },
+    // Shown to people who manage, earn or approve incentives.
+    {
+      id: "incentives",
+      label: english.shell.incentives,
+      icon: Icons.wallet,
+      href: (slug) => `/crm/${slug}/incentives`,
+      match: "prefix",
+      iconAccentToken: "--color-accent-blue",
+    },
   ],
   sections: [
     {

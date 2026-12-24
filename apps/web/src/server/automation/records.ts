@@ -3,14 +3,15 @@ import type { ActivityAutomationDeps } from "@crm/core/activity-automation";
 import { automatedOrigin } from "@crm/core/automation";
 import type { ActorRef, HistorySource, RecordService } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import type { WriteOrigin } from "@crm/core/records/write-observer";
+import { combineWriteObservers, type WriteOrigin } from "@crm/core/records/write-observer";
 import { getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
+import { incentives } from "@/server/incentives";
 import { jobQueue } from "./queue";
 
 /**
  * Records for automated work. It writes as the system under a name that history shows, and only
- * workflow rules hear of the write: it must not start approvals, journeys or cadences again.
+ * workflow rules and incentives hear of the write: it must not start approvals, journeys or cadences again.
  * `step` names the author in the chain that keeps rules from running in a circle. The rules' own
  * writes wait until the author's transaction ends, because they may need the rows it holds.
  */
@@ -25,10 +26,13 @@ export function automationRecords(
     source: author.source,
     schema: getCustomizationCoordinator(),
     listMemberIds: () => listMemberIds(ctx.orgId),
-    writeObserver: getAutomation().observer(ctx, {
-      defer: afterOrgTransaction(),
-      origin: automatedOrigin(author.step, cause),
-    }),
+    writeObserver: combineWriteObservers(
+      getAutomation().observer(ctx, {
+        defer: afterOrgTransaction(),
+        origin: automatedOrigin(author.step, cause),
+      }),
+      incentives().observer(ctx),
+    ),
   });
 }
 

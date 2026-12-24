@@ -1234,6 +1234,7 @@ our own and is an **interim rule** listed as an open question at the Module 6 ga
 | Record Print Preview (PS-03) — Leads, Contacts, Accounts, Deals: More Options → Print Preview opens `.../tab/<module>/<recordId>/print` in the same tab | Done (interim layout: title + module, Print, Close; sections in detail order, label–value in two columns) |
 | List Print Default view (PS-17/18) — Leads, Contacts, Accounts: Actions → Print View → Print Default view opens `.../tab/<module>/print?viewId=` with the current view's records (current filter and sort, one page) as a table | Done (interim layout) |
 | Deals list Print View | Not added (not observed in the reference) |
+| Print preview of quotes, sales orders, purchase orders and invoices | Done with inventory templates (ADR 0048): choice of template, PDF from the server, sending it as an attachment |
 | Print Using Canvas (PS-19), Print Mailing Labels | Unchanged (later-module placeholders) |
 | Tasks, Meetings, Calls, Campaigns Print entries | Unchanged (Module 5 / Campaigns) |
 
@@ -1544,6 +1545,7 @@ persistence readiness; it does not certify full operational parity.
 | EC-05 | Native Events calendar in Day, Week and Month views, date navigation and event presentation | `calendar.md` › Layout, Control inventory, Documented views | MEP-1062 (views), MEP-1170 (range filtering and slot prefill), under MEP-1036; `apps/web/e2e/calendar.spec.ts`. Day resting evidence and documented alternative views are distinguished in the spec; external sync is not claimed. |
 | EC-06 | Read-only email settings pages with resting controls and explicit setup/access gaps | `email-settings.md` › Final disposition — MEP-1160 accepted scope closure | MEP-1187; `apps/web/e2e/settings-email.spec.ts`. Scope includes Compose, sharing, organization addresses, custom fields, Parser access-gap and BCC resting surfaces; mailbox setup stays disabled; unobserved pages and settings writes remain gaps. |
 | EC-07 | Email templates list, folders, module selector, list controls and later-module entries | `email-templates.md` › Layout, Control inventory, Flows and states | MEP-1080; `apps/web/e2e/settings-email-templates.spec.ts`. Create, edit, clone, move, favorite, share and delete are stored (ADR 0009 Addendum A). Associated Templates lists the templates chosen in cadence email steps and workflow emails. The editor has HTML source, tables, images, quotes and attachments, and a block layout (text, image, button, divider, spacer, columns) with gallery layouts; the reference's own editor body was not observed, so blocks, settings and gallery texts are ours. Folder order and statistics are not built. |
+| EC-07a | Inventory templates: list, folders, sharing, gallery, editor, defaults | `email-templates.md` › Layout | Done (ADR 0048). The reference's own editor was not observed, so blocks, settings and designs are ours. `modules/inventory-templates/*.test.tsx`, `server/inventory-templates/inventory-templates.int.test.ts` under `apps/web/src/`. |
 | EC-08 | Calendar Booking settings entry and business-hours prerequisite dialog | `calendar-settings.md` › Layout and observed prerequisite, Implementation boundary and gate questions | MEP-1121 (MEP-1036 child); `apps/web/e2e/settings-calendar-booking.spec.ts`. The prerequisite is delivered; booking administration and public reservations are not certified. |
 
 ### Write flows and operational readiness — open / deferred
@@ -1964,6 +1966,17 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-MO-01 | KPIs from records, targets for company, role, team and person, badges | Done; sums equal a report on the same records. Limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/reports.int.test.ts` |
 | P2-MO-02 | Games with rounds, points, scoreboard, trophies and top winners | Done | `motivator/motivator.int.test.ts`, `modules/motivator/motivator.test.tsx` |
 | P2-MO-03 | TV channels: KPIs, leaderboards, targets and games in turn on a full screen, refreshed by itself | Done; needs a signed-in user. Forms and limits are guesses | `motivator/motivator.int.test.ts`, `modules/motivator/channel.test.tsx` |
+
+## Phase 2 — Incentives
+
+The screens were not observed; guesses are listed in [ADR 0045](adr/0045-incentives.md).
+
+| ID | Behaviour | State | Evidence |
+|---|---|---|---|
+| P2-IN-01 | Plans in seven steps: per transaction or quota, total or products, four structures, calendar | Done. Shared commissions and foreign currencies are left out | `incentives/model.test.ts`, `modules/incentives/incentives.test.tsx` |
+| P2-IN-02 | Exact calculation, once per sale, difference entries, clawback | Done | `incentives/calculate.test.ts`, `incentives/incentives.int.test.ts` |
+| P2-IN-03 | Approval by users, roles and groups, payments, history | Done; payments are notes, no money moves | `incentives/incentives.int.test.ts` |
+| P2-IN-04 | Own and team overview, trend, CSV | Done | `modules/incentives/incentives.test.tsx` |
 
 ## Phase 2 — Home pages, teamspaces, segmentation
 

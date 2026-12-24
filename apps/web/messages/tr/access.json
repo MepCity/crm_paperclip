@@ -258,7 +258,8 @@
       "manageCompliance": "Uyumluluk Ayarlarını Yönet",
       "manageMotivator": "Motivator’ı Yönet",
       "manageTeamspace": "Teamspace Yönetimi",
-      "createTeamModule": "Ekip Modülü Oluşturma"
+      "createTeamModule": "Ekip Modülü Oluşturma",
+      "manageIncentives": "Primleri Yönet"
     },
     "features": {
       "reports": "Raporlar",
@@ -443,6 +444,7 @@
       "global_sets": "Genel Ayarlar",
       "tags": "Etiketler",
       "email_templates": "E-posta Şablonları",
+      "inventory_templates": "Envanter Şablonları",
       "webforms": "Web Formları",
       "auto_response_rules": "Otomatik Yanıt Kuralları",
       "portals": "Portallar",
@@ -479,6 +481,7 @@
       "connections": "Bağlantılar",
       "compliance": "Uyumluluk Ayarları",
       "motivator": "Motivator",
+      "incentives": "Primler",
       "ui_components": "Arayüz Oluşturucu",
       "signals": "Sinyaller"
     }

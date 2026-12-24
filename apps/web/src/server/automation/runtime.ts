@@ -30,6 +30,7 @@ import { getSignals } from "@/lib/signals";
 import { territories } from "@/lib/territories";
 import { backups } from "@/server/data-admin/backups";
 import { forecasts } from "@/server/forecasts/service";
+import { incentives } from "@/server/incentives";
 import { mailProvider } from "@/server/mail/provider";
 import { mailState } from "@/server/mail/state";
 import { motivator } from "@/server/motivator";
@@ -81,6 +82,7 @@ export const jobHandlers = (): JobHandler[] => [
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
   ...createCircuitHandlers(getCircuits().engine),
   getSignals().handler(),
+  incentives().handler(),
   createMailSendHandler({
     ...mailState,
     ...mailProvider,
@@ -127,6 +129,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     "transfer cleanup": () => getTransferService().clean(ctx),
     // What a restart left without a job.
     signals: () => getSignals().deliver(orgId),
+    incentives: () => incentives().follow(orgId),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);

@@ -123,6 +123,17 @@ export const mailContentTableContracts: readonly TableContract[] = [
   { name: "mail_draft_attachments", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
 
+/** Templates of printed documents (ADR 0048). */
+export const inventoryTemplateTableContracts: readonly TableContract[] = [
+  "inventory_template_folders",
+  "inventory_templates",
+  "inventory_template_shares",
+  "inventory_template_favorites",
+  "inventory_template_files",
+  "inventory_template_defaults",
+  "inventory_template_ready",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Connected mailboxes, their messages and what waits to be sent (ADR 0009 Addendum B). */
 export const mailboxTableContracts: readonly TableContract[] = [
   "mail_mailboxes",
@@ -360,6 +371,16 @@ export const motivatorTableContracts: readonly TableContract[] = [
   "motivator_channels",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
+/** The history and the decisions of incentives can be added to and never changed (ADR 0045). */
+export const incentiveTableContracts: readonly TableContract[] = [
+  { name: "incentive_plans", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "incentive_commissions", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "incentive_payments", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "incentive_entries", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "incentive_decisions", privileges: ["SELECT", "INSERT"] },
+  { name: "incentive_history", privileges: ["SELECT", "INSERT"] },
+];
+
 /** Validate on startup/first use, as the actual runtime connection. No owner connection. */
 export async function assertRuntimeCatalog(
   client: pg.PoolClient,
@@ -440,11 +461,13 @@ export async function assertRuntimeCatalog(
     ...transferTableContracts,
     ...complianceTableContracts,
     ...motivatorTableContracts,
+    ...incentiveTableContracts,
     ...securityTableContracts,
     ...jobTableContracts,
     ...activityAutomationTableContracts,
     ...documentTableContracts,
     ...mailContentTableContracts,
+    ...inventoryTemplateTableContracts,
     ...mailboxTableContracts,
     ...calendarTableContracts,
   ];
