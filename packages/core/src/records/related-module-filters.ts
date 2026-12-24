@@ -15,6 +15,7 @@ export interface RelatedFilterRelation {
   joins?: true;
 }
 
+const PARTNER_LINKS = ["Partner_Company", "Partner_Contact"] as const;
 const ACTIVITY_LINKS = ["Who_Id", "What_Id"] as const;
 
 /** The one definition of every relation a list can be filtered by, keyed by its wire name. */
@@ -29,7 +30,10 @@ export const relatedFilterRelations: Readonly<Record<RelatedFilterModule, Relate
     Cases: { module: "Cases", links: ["Account_Name", "Related_To", "Deal_Name"] },
     Contacts: { module: "Contacts", links: ["Account_Name", "Vendor_Name"] },
     Contact_Roles: { module: "Contact_Roles", links: ["Deal", "Contact"], joins: true },
-    Deals: { module: "Deals", links: ["Account_Name", "Contact_Name", "Campaign_Source"] },
+    Deals: {
+      module: "Deals",
+      links: ["Account_Name", "Contact_Name", "Campaign_Source", ...PARTNER_LINKS],
+    },
     Invoices: {
       module: "Invoices",
       links: ["Account_Name", "Contact_Name", "Deal_Name__s", "Sales_Order"],
@@ -42,6 +46,10 @@ export const relatedFilterRelations: Readonly<Record<RelatedFilterModule, Relate
     Products: { module: "Products", links: ["Vendor_Name"] },
     Quotes: { module: "Quotes", links: ["Account_Name", "Contact_Name", "Deal_Name"] },
     Member_Accounts: { module: "Accounts", links: ["Parent_Account"] },
+    Partner_Contacts: { module: "Partner_Contacts", links: ["Partner_Company"] },
+    Partner_Accounts: { module: "Accounts", links: PARTNER_LINKS },
+    Partner_Leads: { module: "Leads", links: PARTNER_LINKS },
+    Deal_Registrations: { module: "Deal_Registrations", links: PARTNER_LINKS },
     Reporting_Contacts: { module: "Contacts", links: ["Reporting_To"] },
     Child_Campaigns: { module: "Campaigns", links: ["Parent_Campaign"] },
     Converted_Leads: {
@@ -153,6 +161,25 @@ export const relatedFilterRows: Readonly<Record<string, readonly RelatedFilterRo
     TASKS,
     connected("Vendors"),
   ],
+  Partner_Companies: [
+    row("Accounts", "Partner_Accounts"),
+    CALLS,
+    row("Deal Registrations", "Deal_Registrations"),
+    row("Deals", "Deals"),
+    row("Leads", "Partner_Leads"),
+    MEETINGS,
+    NOTES,
+    row("Partner Contacts", "Partner_Contacts"),
+    TASKS,
+  ],
+  Partner_Contacts: [
+    row("Accounts", "Partner_Accounts"),
+    row("Deal Registrations", "Deal_Registrations"),
+    row("Deals", "Deals"),
+    row("Leads", "Partner_Leads"),
+    NOTES,
+  ],
+  Deal_Registrations: [NOTES],
   // Its products are linked to a price book instead of naming it.
   Price_Books: [NOTES, row("Products")],
   Products: RECORD_ROWS,

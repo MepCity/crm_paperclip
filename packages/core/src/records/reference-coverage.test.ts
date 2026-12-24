@@ -39,6 +39,16 @@ const as = (userId: string) =>
 
 /** Field to the module the test points it at. */
 const COVERED: Record<string, string> = {
+  "Leads.Partner_Company": "Partner_Companies",
+  "Leads.Partner_Contact": "Partner_Contacts",
+  "Accounts.Partner_Company": "Partner_Companies",
+  "Accounts.Partner_Contact": "Partner_Contacts",
+  "Deals.Partner_Company": "Partner_Companies",
+  "Deals.Partner_Contact": "Partner_Contacts",
+  "Partner_Companies.Primary_Contact": "Partner_Contacts",
+  "Partner_Contacts.Partner_Company": "Partner_Companies",
+  "Deal_Registrations.Partner_Company": "Partner_Companies",
+  "Deal_Registrations.Partner_Contact": "Partner_Contacts",
   "Accounts.Parent_Account": "Accounts",
   "Accounts.Connected_To__s": "Leads",
   "Appointments__s.Appointment_For": "Leads",
@@ -113,6 +123,12 @@ const NAMES: Record<string, RecordInput> = {
   Quotes: { Subject: "Q" },
   Services__s: { Service_Name: "S", Members: ["bob"], Price: 1 },
   Sales_Orders: { Subject: "S" },
+  Partner_Companies: {
+    Partner_Company_Name: "P",
+    Partner_Status: "Engaged",
+    Email: "p@example.test",
+  },
+  Partner_Contacts: { Last_Name: "P", Email: "c@example.test" },
 };
 
 /** A deal needs an account of its own, a quote and an order also a product. */
@@ -120,6 +136,8 @@ const linked = (module: string, input: RecordInput, ids: Record<string, string>)
   // Every product needs a name of its own (unique field).
   if (module === "Products") return { ...input, Product_Name: `P ${randomUUID()}` };
   if (module === "Services__s") return { ...input, Service_Name: `S ${randomUUID()}` };
+  if (module === "Partner_Contacts")
+    return { ...input, Partner_Company: ref("Partner_Companies", ids.Partner_Companies ?? "") };
   if (!["Deals", "Quotes", "Sales_Orders"].includes(module)) return input;
   const owned = { ...input, Account_Name: ref("Accounts", ids.Accounts ?? "") };
   if (module === "Deals") return owned;
@@ -189,6 +207,14 @@ function base(module: string, own: Record<string, string>): RecordInput {
     },
     Solutions: { Solution_Title: "S", Question: "q", Answer: "a" },
     Tasks: { Subject: "T" },
+    Deal_Registrations: {
+      Registration_Name: "R",
+      Partner_Company: ref("Partner_Companies", own.Partner_Companies ?? ""),
+      Customer_Type: "New Customer",
+      Customer_Company: "C",
+      Email: "r@example.test",
+      Closing_Date: "2027-01-31",
+    },
   };
   return rest[module] ?? linked(module, NAMES[module] ?? {}, own);
 }
@@ -252,11 +278,14 @@ describe("reference fields", () => {
     }
 
     // The write reaches the field: it is accepted with a record the writer can read.
-    const accepted: { id: string } = await bob
-      .create(module, withField(key, own, own[target] ?? ""))
-      .catch((e) => {
-        throw new Error(`visible: ${JSON.stringify(e.fieldErrors)} ${e.message}`);
-      });
+    const visible = withField(key, own, own[target] ?? "");
+    const accepted: { id: string } = await (key === "Partner_Companies.Primary_Contact"
+      ? // Only a contact of the company itself, which a new company does not have yet.
+        bob.update(module, own[module] ?? "", { [field]: visible[field] ?? null })
+      : bob.create(module, visible)
+    ).catch((e) => {
+      throw new Error(`visible: ${JSON.stringify(e.fieldErrors)} ${e.message}`);
+    });
     const missing = await outcome(create(UNKNOWN));
     expect(missing).not.toBe("accepted");
     expect(await outcome(create(hidden[target] ?? ""))).toEqual(missing);

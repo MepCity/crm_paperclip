@@ -1,0 +1,175 @@
+{
+  "empty": {
+    "companies": {
+      "heading": "Manage your partners",
+      "text": "Partner companies sell your products to their own customers. Keep each of them here with its people and what it brings in."
+    },
+    "contacts": {
+      "heading": "Add the people of your partners",
+      "text": "A partner contact is a person of a partner company. Contacts can be invited to the partner portal."
+    },
+    "registrations": {
+      "heading": "No deal registrations yet",
+      "text": "A partner registers a deal to tell you which customer it is working with. Approving a registration creates the deal."
+    }
+  },
+  "program": {
+    "title": "Partner Programs",
+    "intro": "A program says what you ask of your partners and what they get for it. Whether a partner moves to another tier is always decided by a person.",
+    "new": "New program",
+    "back": "All programs",
+    "name": "Name",
+    "description": "Description",
+    "kind": "Kind",
+    "kinds": {
+      "flat": "Without tiers",
+      "tiered": "With tiers"
+    },
+    "none": "No programs yet. Create one and add partner companies to it.",
+    "tiers": "Tiers",
+    "partners": "Partners",
+    "partnersOf": "{active} active of {all}",
+    "status": "Status",
+    "statuses": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "actions": "Actions",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "choose": "Choose",
+    "saved": "Saved.",
+    "tabs": {
+      "partners": "Partners",
+      "program": "Requirements and benefits",
+      "history": "History"
+    },
+    "activate": "Activate program",
+    "deactivate": "Deactivate program",
+    "deactivateTitle": "Deactivate {name}?",
+    "deactivateText": "Its partners stay in the program, but none of them can use the partner portal until you activate it again.",
+    "deleteTitle": "Delete {name}?",
+    "deleteText": "The partners leave the program and lose the portal, and the history of the program is deleted. The partner companies stay. This cannot be undone.",
+    "cycle": "Period",
+    "cycles": {
+      "month": "Monthly",
+      "quarter": "Quarterly",
+      "half": "Half-yearly",
+      "year": "Yearly"
+    },
+    "startMonth": "Periods start in",
+    "stayCycles": "Missed periods before a lower tier is suggested",
+    "tier": {
+      "name": "Name of the tier",
+      "lowest": "The lowest tier comes first.",
+      "add": "Add tier",
+      "remove": "Remove tier {name}",
+      "match": "The tier is met when",
+      "all": "all requirements are met",
+      "any": "one of the requirements is met",
+      "one": "Tier {count}"
+    },
+    "requirement": {
+      "title": "Requirements",
+      "none": "This tier asks for nothing.",
+      "new": "Add requirement",
+      "edit": "Edit requirement",
+      "module": "Records",
+      "count": "What is measured",
+      "counts": {
+        "count": "Number of records",
+        "sum": "Sum of a field",
+        "average": "Average of a field"
+      },
+      "field": "Field",
+      "dateField": "Date a record counts on",
+      "min": "At least",
+      "max": "At most",
+      "records": "Records that count",
+      "every": "All records of the partner",
+      "some": "Records that meet conditions",
+      "atLeast": "at least {value}",
+      "atMost": "at most {value}",
+      "between": "{min} to {max}",
+      "broken": "The module or a field it uses is gone, so nothing counts.",
+      "remove": "Remove {name}"
+    },
+    "benefit": {
+      "title": "Benefits",
+      "none": "No benefits yet.",
+      "new": "Add benefit",
+      "edit": "Edit benefit",
+      "kind": "Value",
+      "kinds": {
+        "text": "Text",
+        "number": "Number"
+      },
+      "value": "What partners get",
+      "remove": "Remove {name}"
+    },
+    "partner": {
+      "add": "Add partners",
+      "none": "No partners in this program yet.",
+      "company": "Partner company",
+      "tier": "Tier",
+      "since": "since {day}",
+      "period": "Period",
+      "current": "Running period",
+      "currentHelp": "{from} – {to}",
+      "met": "met",
+      "notMet": "not met",
+      "noValue": "no records",
+      "noRequirements": "Nothing is asked for.",
+      "advice": "What the numbers say",
+      "keep": "Stays in its tier",
+      "raise": "Meets {tier}",
+      "lower": "Misses its tier; meets {tier}",
+      "decide": "Decide",
+      "decideFor": "Decide on {name}",
+      "remove": "Remove",
+      "removeTitle": "Remove {name} from the program?",
+      "removeText": "Its contacts lose the partner portal at once. The company and its records stay.",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "search": "Search partner companies",
+      "nothing": "No partner company is free. A company can be in one program only.",
+      "more": "Only the first {count} are shown; search for others.",
+      "startTier": "They start in"
+    },
+    "decision": {
+      "title": "Tier of {name}",
+      "tier": "New tier",
+      "note": "Reason (optional)",
+      "keep": "Keep the tier",
+      "raise": "Raise the tier",
+      "lower": "Lower the tier",
+      "help": "The numbers are a help. The decision is yours and is kept in the history."
+    },
+    "event": {
+      "added": "{company} joined the program",
+      "addedTier": "{company} joined the program in {to}",
+      "removed": "{company} left the program",
+      "activated": "{company} was activated",
+      "deactivated": "{company} was deactivated",
+      "raised": "{company} was raised from {from} to {to}",
+      "lowered": "{company} was lowered from {from} to {to}",
+      "kept": "{company} stays in {to}",
+      "none": "Nothing has been decided yet.",
+      "unknown": "Deleted company"
+    },
+    "problem": {
+      "required": "Fill this in.",
+      "tooLong": "Too long.",
+      "tooMany": "Too many.",
+      "taken": "This name is already used.",
+      "target": "Give a least or a most.",
+      "order": "The most is lower than the least.",
+      "number": "Enter a number.",
+      "gone": "It no longer exists.",
+      "limit": "Choose between 1 and {count}.",
+      "current_user": "\"Current user\" cannot be used here.",
+      "invalid": "Check this."
+    }
+  }
+}

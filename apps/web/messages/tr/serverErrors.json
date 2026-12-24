@@ -736,7 +736,12 @@
     "trustedDomainNotFound": "Alan bulunamadı.",
     "trustedDomainAdministratorsOnly": "Güvenilir alanları yalnızca yöneticiler görebilir ve değiştirebilir.",
     "trustedDomainTooMany": "En fazla {count} güvenilir alan olabilir.",
-    "trustedDomainTaken": "Bu alan zaten listede."
+    "trustedDomainTaken": "Bu alan zaten listede.",
+    "partnerContactCompany": "Bu iş ortağı kişisi, seçilen iş ortağı firmasına ait değil.",
+    "registrationDecided": "Karara bağlanan fırsat kaydı artık değiştirilemez.",
+    "partnerTierInUse": "İçinde iş ortağı olan bir seviye kaldırılamaz.",
+    "partnerInProgram": "Bir iş ortağı firması yalnızca tek bir programda olabilir.",
+    "partnerTierChanged": "Bu iş ortağının seviyesi bu arada değişti. Yeniden bakın."
   },
   "0": "Bu dışa aktarmanın dosyası artık saklanmıyor."
 }

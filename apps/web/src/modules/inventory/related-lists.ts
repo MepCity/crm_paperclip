@@ -20,6 +20,11 @@ const RELATED_COLUMNS = {
   Purchase_Orders: ["Subject", "PO_Number", "Status", "Due_Date", "Grand_Total", "Owner"],
   Invoices: ["Subject", "Status", "Invoice_Date", "Grand_Total", "Owner"],
   Contacts: ["Full_Name", "Email", "Phone", "Owner"],
+  Accounts: ["Account_Name", "Phone", "Website", "Owner"],
+  Deals: ["Deal_Name", "Amount", "Stage", "Closing_Date", "Owner"],
+  Leads: ["Full_Name", "Company", "Email", "Lead_Status", "Owner"],
+  Partner_Contacts: ["Full_Name", "Email", "Phone", "Title", "Owner"],
+  Deal_Registrations: ["Registration_Name", "Customer_Company", "Status", "Amount", "Owner"],
   Products: ["Product_Name", "Product_Code", "Unit_Price", "Product_Active", "Owner"],
 } as const satisfies Partial<Record<string, readonly string[]>>;
 type ListedModule = keyof typeof RELATED_COLUMNS;
@@ -29,6 +34,11 @@ const TITLES: Record<ListedModule, string> = {
   Purchase_Orders: lists.purchaseOrders,
   Invoices: lists.invoices,
   Contacts: lists.contacts,
+  Accounts: lists.accounts,
+  Deals: lists.deals,
+  Leads: lists.leads,
+  Partner_Contacts: lists.partnerContacts,
+  Deal_Registrations: lists.dealRegistrations,
   Products: lists.products,
 };
 
@@ -56,7 +66,7 @@ export function relatedRecordsList(
   link: string,
   order: number,
 ): RelatedListDefinition {
-  const id = related.toLowerCase().replace("_", "-");
+  const id = related.toLowerCase().replaceAll("_", "-");
   return {
     id,
     // Read on use: the card imports the module registry, and with it definitions that call this
@@ -89,6 +99,9 @@ type InventoryModule =
   | "Price_Books"
   | "Services__s"
   | "Appointments__s"
+  | "Partner_Companies"
+  | "Partner_Contacts"
+  | "Deal_Registrations"
   | MadeModuleName;
 
 export const notesList = (module: InventoryModule): RelatedListDefinition => ({
@@ -117,7 +130,10 @@ export const attachmentsList = (module: InventoryModule, order: number): Related
 
 /** Open activities, closed activities and e-mails, as on Quotes and Invoices. */
 export const activityLists = (
-  module: Exclude<InventoryModule, "Price_Books" | "Services__s" | "Appointments__s">,
+  module: Exclude<
+    InventoryModule,
+    "Price_Books" | "Services__s" | "Appointments__s" | "Partner_Contacts" | "Deal_Registrations"
+  >,
   order: number,
 ): RelatedListDefinition[] => [
   {

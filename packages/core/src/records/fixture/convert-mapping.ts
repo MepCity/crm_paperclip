@@ -23,6 +23,8 @@ export const leadConvertMapping = {
     Billing_State: "State",
     Billing_Code: "Zip_Code",
     Billing_Coordinates: "Coordinates",
+    Partner_Company: "Partner_Company",
+    Partner_Contact: "Partner_Contact",
   },
   Contacts: {
     First_Name: "First_Name",
@@ -51,5 +53,7 @@ export const leadConvertMapping = {
   Deals: {
     Lead_Source: "Lead_Source",
     Description: "Description",
+    Partner_Company: "Partner_Company",
+    Partner_Contact: "Partner_Contact",
   },
 } as const satisfies Record<string, Record<string, string>>;

@@ -99,6 +99,18 @@
     "Appointments__s": {
       "singular": "Randevu",
       "plural": "Randevular"
+    },
+    "Partner_Companies": {
+      "singular": "İş Ortağı Firması",
+      "plural": "İş Ortağı Firmaları"
+    },
+    "Partner_Contacts": {
+      "singular": "İş Ortağı Kişisi",
+      "plural": "İş Ortağı Kişileri"
+    },
+    "Deal_Registrations": {
+      "singular": "Fırsat Kaydı",
+      "plural": "Fırsat Kayıtları"
     }
   },
   "fields": {
@@ -478,7 +490,25 @@
     "From_Range": "Başlangıç Miktarı",
     "To_Range": "Bitiş Miktarı",
     "Net_Total": "Net Toplam",
-    "Territories": "Bölgeler"
+    "Territories": "Bölgeler",
+    "Partner_Company_Name": "İş Ortağı Firma Adı",
+    "Partner_Company_Owner": "İş Ortağı Firma Sahibi",
+    "Partner_Status": "İş Ortağı Durumu",
+    "Exclusive_Partner": "Yalnızca Bizimle Çalışıyor",
+    "Primary_Contact": "Asıl İş Ortağı Kişisi",
+    "Partner_Company": "İş Ortağı Firması",
+    "Partner_Contact": "İş Ortağı Kişisi",
+    "Partner_Contact_Owner": "İş Ortağı Kişisi Sahibi",
+    "Deal_Registration_Owner": "Fırsat Kaydı Sahibi",
+    "Registration_Name": "Kayıt Adı",
+    "Customer_Type": "Müşteri Türü",
+    "Customer_Company": "Müşteri Firma",
+    "Reject_Reason": "Ret Nedeni",
+    "Review_Comment": "İnceleme Notu",
+    "Reviewed_By": "İnceleyen",
+    "Reviewed_Time": "İnceleme Zamanı",
+    "Registered_Account": "Kaydedilen Firma",
+    "Registered_Deal": "Kaydedilen Fırsat"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",
@@ -528,7 +558,13 @@
     "Address and Notes": "Adres ve Notlar",
     "Changes": "Değişiklikler",
     "Job Sheet": "İş Formu",
-    "Reschedule History": "Erteleme Geçmişi"
+    "Reschedule History": "Erteleme Geçmişi",
+    "Partner Information": "İş Ortağı Bilgileri",
+    "Partner Company Information": "İş Ortağı Firma Bilgileri",
+    "Partner Contact Information": "İş Ortağı Kişisi Bilgileri",
+    "Deal Registration Information": "Fırsat Kaydı Bilgileri",
+    "Customer Information": "Müşteri Bilgileri",
+    "Review": "İnceleme"
   },
   "relatedLists": {
     "overview": "Genel Bakış",
@@ -577,7 +613,11 @@
     "convertedLeads": "Dönüştürülen Müşteri Adayları",
     "inviteesInvitedEvent": "Davetliler (Davet Edilen Toplantı)",
     "appointments": "Randevular",
-    "services": "Hizmetler"
+    "services": "Hizmetler",
+    "partnerCompanies": "İş Ortağı Firmaları",
+    "partnerContacts": "İş Ortağı Kişileri",
+    "dealRegistrations": "Fırsat Kayıtları",
+    "leads": "Müşteri Adayları"
   },
   "views": {
     "convertedLeads": "Dönüştürülen Müşteri Adayları",
@@ -1240,6 +1280,36 @@
         "Available": "Mevcut",
         "Enriched": "Zenginleştirildi",
         "Data not found": "Veri bulunamadı"
+      }
+    },
+    "Partner_Companies": {
+      "Partner_Status": {
+        "Not Contacted": "İletişim Kurulmadı",
+        "Contacted": "İletişim Kuruldu",
+        "Engaged": "Görüşülüyor",
+        "Under Evaluation": "Değerlendiriliyor",
+        "Contract Negotiation": "Sözleşme Görüşmesi",
+        "Qualified": "Uygun",
+        "Not Qualified": "Uygun Değil"
+      }
+    },
+    "Deal_Registrations": {
+      "Customer_Type": {
+        "New Customer": "Yeni Müşteri",
+        "Existing Customer": "Mevcut Müşteri"
+      },
+      "Status": {
+        "Under Review": "İnceleniyor",
+        "Approved": "Onaylandı",
+        "Rejected": "Reddedildi"
+      },
+      "Reject_Reason": {
+        "Already registered": "Daha önce kaydedilmiş",
+        "Already our customer": "Zaten müşterimiz",
+        "Not enough information": "Bilgi yetersiz",
+        "Outside your area": "Bölgenizin dışında",
+        "Not a fit": "Uygun değil",
+        "Other": "Diğer"
       }
     }
   },

@@ -2,6 +2,7 @@ import { isAttachmentParent } from "../attachments/modules";
 import { activityRules, isActivityParent } from "./activities";
 import { APPOINTMENTS } from "./booking";
 import { isMadeModule } from "./made-modules";
+import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS, PARTNER_FIELD } from "./partners";
 
 /** Modules whose reference metadata lists Notes as a related list. */
 export const notesParentModules = [
@@ -20,6 +21,9 @@ export const notesParentModules = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Partner_Companies",
+  "Partner_Contacts",
+  "Deal_Registrations",
   "Tasks",
   "Events",
   "Calls",
@@ -59,6 +63,10 @@ const OWNED_RECORDS: Readonly<Record<string, readonly CascadeRelation[]>> = {
   })),
   Deals: [{ module: "Cases", fields: ["Deal_Name"] }],
   Campaigns: [{ module: "Campaigns", fields: ["Parent_Campaign"] }],
+  [PARTNER_COMPANIES]: [PARTNER_CONTACTS, DEAL_REGISTRATIONS].map((module) => ({
+    module,
+    fields: [PARTNER_FIELD],
+  })),
   Products: ["Solutions", "Cases"].map((module) => ({ module, fields: ["Product_Name"] })),
 };
 /** Campaigns and products own the activities about them, though their lists do not filter by them. */

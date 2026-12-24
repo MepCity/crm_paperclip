@@ -788,6 +788,9 @@ function nameField(module: string, visible: ReadonlySet<string>): string | undef
     Price_Books: "Price_Book_Name",
     Services__s: "Service_Name",
     Appointments__s: "Appointment_Name",
+    Partner_Companies: "Partner_Company_Name",
+    Partner_Contacts: "Full_Name",
+    Deal_Registrations: "Registration_Name",
   }[module];
   return [own, ...NAME_FIELDS].find((field) => field && visible.has(field));
 }

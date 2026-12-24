@@ -1,5 +1,6 @@
 import type { FieldValue, ListView, ModuleMetadata, RecordData, RecordInput } from "../contract";
 import { MADE_NAME_FIELD, madeModuleNumber } from "../made-modules";
+import { REGISTRATION_DECISION_FIELDS } from "../partners";
 import { accountsMetadata } from "./accounts/metadata";
 import { fullName as accountsFullName, generateFixtureAccounts } from "./accounts/seed";
 import { accountsViews } from "./accounts/views";
@@ -49,6 +50,27 @@ import { leadsMetadata } from "./metadata";
 import { notesHooks, transferNotesToMaster } from "./notes/hooks";
 import { notesMetadata } from "./notes/metadata";
 import { generateFixtureNotes } from "./notes/seed";
+import {
+  companiesMetadata,
+  companiesViews,
+  contactsMetadata as partnerContactsMetadata,
+  contactsViews as partnerContactsViews,
+  registrationsMetadata,
+  registrationsViews,
+  withPartnerLinks,
+} from "./partners/metadata";
+import {
+  chained,
+  companiesHooks,
+  contactName,
+  partnerLinkRules,
+  registrationsHooks,
+} from "./partners/rules";
+import {
+  generateFixturePartnerContacts,
+  generateFixturePartners,
+  generateFixtureRegistrations,
+} from "./partners/seed";
 import { priceBooksMetadata } from "./price-books/metadata";
 import { priceBookRules } from "./price-books/rules";
 import { generateFixturePriceBooks, fullName as priceBooksFullName } from "./price-books/seed";
@@ -270,6 +292,44 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
       Modified_Time: stamp,
     }),
   },
+  Partner_Companies: {
+    ...companiesHooks,
+    transferMergedRecords: parentMergeHook("Partner_Companies"),
+    metadata: companiesMetadata,
+    views: companiesViews,
+    displayNameField: "Partner_Company_Name",
+    fullName: (fields) => String(fields.Partner_Company_Name ?? ""),
+    generateSeed: generateFixturePartners,
+    managedFields: recordManaged,
+    searchFields: ["Partner_Company_Name", "Email", "Phone", "Website"],
+    initialNextId: 481000000000000000n,
+    createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
+  },
+  Partner_Contacts: {
+    transferMergedRecords: parentMergeHook("Partner_Contacts"),
+    metadata: partnerContactsMetadata,
+    views: partnerContactsViews,
+    displayNameField: "Full_Name",
+    fullName: contactName,
+    generateSeed: generateFixturePartnerContacts,
+    managedFields: contactsManaged,
+    searchFields: ["Full_Name", "Email", "Phone"],
+    initialNextId: 491000000000000000n,
+    createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
+  },
+  Deal_Registrations: {
+    ...registrationsHooks,
+    transferMergedRecords: parentMergeHook("Deal_Registrations"),
+    metadata: registrationsMetadata,
+    views: registrationsViews,
+    displayNameField: "Registration_Name",
+    fullName: (fields) => String(fields.Registration_Name ?? ""),
+    generateSeed: generateFixtureRegistrations,
+    managedFields: new Set([...recordManaged, ...REGISTRATION_DECISION_FIELDS]),
+    searchFields: ["Registration_Name", "Customer_Company", "Email"],
+    initialNextId: 496000000000000000n,
+    createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
+  },
   Solutions: {
     applyRules: applyCommentRules,
     autoNumberField: "Solution_Number",
@@ -458,7 +518,8 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
   Leads: {
     transferMergedRecords: parentMergeHook("Leads"),
-    metadata: leadsMetadata,
+    applyRules: partnerLinkRules,
+    metadata: withPartnerLinks(leadsMetadata),
     views: leadsViews,
     displayNameField: "Full_Name",
     generateSeed: (now) => generateFixtureLeads(68, now),
@@ -475,7 +536,8 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   },
   Accounts: {
     transferMergedRecords: parentMergeHook("Accounts"),
-    metadata: accountsMetadata,
+    applyRules: partnerLinkRules,
+    metadata: withPartnerLinks(accountsMetadata),
     views: accountsViews,
     displayNameField: "Account_Name",
     generateSeed: (now) => generateFixtureAccounts(68, now),
@@ -501,7 +563,8 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
   Deals: {
     ...dealsHooks,
     transferMergedRecords: parentMergeHook("Deals"),
-    metadata: dealsMetadata,
+    applyRules: chained(dealsHooks.applyRules, partnerLinkRules),
+    metadata: withPartnerLinks(dealsMetadata),
     views: dealsViews,
     displayNameField: "Deal_Name",
     generateSeed: (now) => generateFixtureDeals(68, now),

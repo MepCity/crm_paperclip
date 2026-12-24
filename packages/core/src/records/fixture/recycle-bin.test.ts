@@ -409,6 +409,14 @@ describe("recoverable fixture record deletion contract", () => {
         Cases: { Subject: "Child", Status: "New", Case_Origin: "Web" },
         Solutions: { Solution_Title: "Child", Question: "?", Answer: "!" },
         Campaigns: { Type: "Webinar", Campaign_Name: "Child" },
+        Partner_Contacts: { Last_Name: "Child", Email: "child@example.test" },
+        Deal_Registrations: {
+          Registration_Name: "Child",
+          Customer_Type: "New Customer",
+          Customer_Company: "Child",
+          Email: "child@example.test",
+          Closing_Date: "2027-01-31",
+        },
         Notes: { Note_Content: "Child" },
         Attachments: {
           $type: "link",

@@ -29,6 +29,9 @@ describe("transfer browser boundary", () => {
       "Price_Books",
       "Services__s",
       "Appointments__s",
+      "Partner_Companies",
+      "Partner_Contacts",
+      "Deal_Registrations",
     ]);
     expect(transferOperations.runImport.path).toBe("/crm/v2.2/{module}/actions/import");
   });

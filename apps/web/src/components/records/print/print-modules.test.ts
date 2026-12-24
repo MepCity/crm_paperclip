@@ -48,6 +48,9 @@ describe("print-modules", () => {
       "Price_Books",
       "Services__s",
       "Appointments__s",
+      "Partner_Companies",
+      "Partner_Contacts",
+      "Deal_Registrations",
     ]);
     expect(previewOnly).toEqual(["Deals", "Quotes", "Invoices"]);
     expect(listOnly).toEqual(["Cases"]);

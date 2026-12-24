@@ -146,6 +146,7 @@ describe("Calls sanitized metadata source", () => {
       "Sales_Orders",
       "Vendors",
       "Solutions",
+      "Partner_Companies",
     ]);
   });
 

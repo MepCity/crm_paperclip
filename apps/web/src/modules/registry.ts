@@ -11,6 +11,11 @@ import { invoicesScreenDefinition } from "./invoices/definition";
 import { leadsScreenDefinition } from "./leads/definition";
 import { madeScreenDefinition } from "./made/definition";
 import { meetingsScreenDefinition } from "./meetings/definition";
+import {
+  dealRegistrationsScreenDefinition,
+  partnerCompaniesScreenDefinition,
+  partnerContactsScreenDefinition,
+} from "./partners/definition";
 import { priceBooksScreenDefinition } from "./price-books/definition";
 import { productsScreenDefinition } from "./products/definition";
 import { purchaseOrdersScreenDefinition } from "./purchase-orders/definition";
@@ -40,6 +45,9 @@ export const MODULE_LATER_KEYS: Readonly<Record<string, ModuleKey>> = {
   Price_Books: "P2",
   Services__s: "P2",
   Appointments__s: "P2",
+  Partner_Companies: "P2",
+  Partner_Contacts: "P2",
+  Deal_Registrations: "P2",
   Quotes: "P2",
   Sales_Orders: "P2",
   Purchase_Orders: "P2",
@@ -75,6 +83,9 @@ export function getModuleScreens(): readonly ModuleScreenDefinition[] {
       priceBooksScreenDefinition(),
       servicesScreenDefinition(),
       appointmentsScreenDefinition(),
+      partnerCompaniesScreenDefinition(),
+      partnerContactsScreenDefinition(),
+      dealRegistrationsScreenDefinition(),
     ];
   }
   return cachedModuleScreens;

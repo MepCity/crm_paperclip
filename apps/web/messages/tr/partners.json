@@ -1,0 +1,175 @@
+{
+  "empty": {
+    "companies": {
+      "heading": "İş ortaklarınızı yönetin",
+      "text": "İş ortağı firmalar ürünlerinizi kendi müşterilerine satar. Her birini kişileri ve kazandırdıklarıyla birlikte burada tutun."
+    },
+    "contacts": {
+      "heading": "İş ortaklarınızın kişilerini ekleyin",
+      "text": "İş ortağı kişisi, iş ortağı firmada çalışan kişidir. Bu kişiler iş ortağı portalına davet edilebilir."
+    },
+    "registrations": {
+      "heading": "Henüz fırsat kaydı yok",
+      "text": "İş ortağı hangi müşteriyle görüştüğünü bir fırsat kaydıyla bildirir. Kayıt onaylanınca satış fırsatı oluşturulur."
+    }
+  },
+  "program": {
+    "title": "İş Ortağı Programları",
+    "intro": "Program, iş ortaklarınızdan ne beklediğinizi ve karşılığında ne aldıklarını belirler. Bir iş ortağının seviye değiştirmesine her zaman bir kişi karar verir.",
+    "new": "Yeni program",
+    "back": "Tüm programlar",
+    "name": "Ad",
+    "description": "Açıklama",
+    "kind": "Tür",
+    "kinds": {
+      "flat": "Seviyesiz",
+      "tiered": "Seviyeli"
+    },
+    "none": "Henüz program yok. Bir program oluşturup iş ortağı firmalarını ekleyin.",
+    "tiers": "Seviyeler",
+    "partners": "İş ortakları",
+    "partnersOf": "{all} iş ortağından {active} etkin",
+    "status": "Durum",
+    "statuses": {
+      "active": "Etkin",
+      "inactive": "Pasif"
+    },
+    "actions": "İşlemler",
+    "save": "Kaydet",
+    "edit": "Düzenle",
+    "delete": "Sil",
+    "choose": "Seçin",
+    "saved": "Kaydedildi.",
+    "tabs": {
+      "partners": "İş ortakları",
+      "program": "Koşullar ve avantajlar",
+      "history": "Geçmiş"
+    },
+    "activate": "Programı etkinleştir",
+    "deactivate": "Programı pasifleştir",
+    "deactivateTitle": "{name} pasifleştirilsin mi?",
+    "deactivateText": "İş ortakları programda kalır, ancak yeniden etkinleştirene kadar hiçbiri iş ortağı portalını kullanamaz.",
+    "deleteTitle": "{name} silinsin mi?",
+    "deleteText": "İş ortakları programdan çıkar ve portalı kullanamaz, programın geçmişi de silinir. İş ortağı firmaları kalır. Bu işlem geri alınamaz.",
+    "cycle": "Dönem",
+    "cycles": {
+      "month": "Aylık",
+      "quarter": "Üç aylık",
+      "half": "Altı aylık",
+      "year": "Yıllık"
+    },
+    "startMonth": "Dönemlerin başladığı ay",
+    "stayCycles": "Alt seviye önerilmeden önce kaçırılabilecek dönem",
+    "tier": {
+      "name": "Seviyenin adı",
+      "lowest": "En alt seviye en başta durur.",
+      "add": "Seviye ekle",
+      "remove": "{name} seviyesini kaldır",
+      "match": "Seviye şu durumda sağlanır",
+      "all": "tüm koşullar sağlanınca",
+      "any": "koşullardan biri sağlanınca",
+      "one": "{count}. seviye"
+    },
+    "requirement": {
+      "title": "Koşullar",
+      "none": "Bu seviye için koşul yok.",
+      "new": "Koşul ekle",
+      "edit": "Koşulu düzenle",
+      "module": "Kayıtlar",
+      "count": "Ölçülen",
+      "counts": {
+        "count": "Kayıt sayısı",
+        "sum": "Bir alanın toplamı",
+        "average": "Bir alanın ortalaması"
+      },
+      "field": "Alan",
+      "dateField": "Kaydın sayıldığı tarih",
+      "min": "En az",
+      "max": "En çok",
+      "records": "Sayılan kayıtlar",
+      "every": "İş ortağının tüm kayıtları",
+      "some": "Koşullara uyan kayıtlar",
+      "atLeast": "en az {value}",
+      "atMost": "en çok {value}",
+      "between": "{min} – {max}",
+      "broken": "Kullandığı modül veya alan artık yok, bu yüzden hiçbir şey sayılmıyor.",
+      "remove": "{name} koşulunu kaldır"
+    },
+    "benefit": {
+      "title": "Avantajlar",
+      "none": "Henüz avantaj yok.",
+      "new": "Avantaj ekle",
+      "edit": "Avantajı düzenle",
+      "kind": "Değer",
+      "kinds": {
+        "text": "Metin",
+        "number": "Sayı"
+      },
+      "value": "İş ortağının aldığı",
+      "remove": "{name} avantajını kaldır"
+    },
+    "partner": {
+      "add": "İş ortağı ekle",
+      "none": "Bu programda henüz iş ortağı yok.",
+      "company": "İş ortağı firması",
+      "tier": "Seviye",
+      "since": "{day} tarihinden beri",
+      "period": "Dönem",
+      "current": "Süren dönem",
+      "currentHelp": "{from} – {to}",
+      "met": "sağlandı",
+      "notMet": "sağlanmadı",
+      "noValue": "kayıt yok",
+      "noRequirements": "Koşul yok.",
+      "advice": "Rakamların söylediği",
+      "keep": "Seviyesinde kalır",
+      "raise": "{tier} koşullarını sağlıyor",
+      "lower": "Seviyesini kaçırdı; {tier} koşullarını sağlıyor",
+      "decide": "Karar ver",
+      "decideFor": "{name} için karar ver",
+      "remove": "Çıkar",
+      "removeTitle": "{name} programdan çıkarılsın mı?",
+      "removeText": "Kişileri iş ortağı portalını hemen kaybeder. Firma ve kayıtları kalır.",
+      "activate": "Etkinleştir",
+      "deactivate": "Pasifleştir",
+      "search": "İş ortağı firması ara",
+      "nothing": "Boşta iş ortağı firması yok. Bir firma yalnızca tek bir programda olabilir.",
+      "more": "Yalnızca ilk {count} firma gösteriliyor; diğerleri için arayın.",
+      "startTier": "Başlangıç seviyesi"
+    },
+    "decision": {
+      "title": "{name} seviyesi",
+      "tier": "Yeni seviye",
+      "note": "Gerekçe (isteğe bağlı)",
+      "keep": "Seviyeyi koru",
+      "raise": "Seviyeyi yükselt",
+      "lower": "Seviyeyi düşür",
+      "help": "Rakamlar yalnızca yardımcıdır. Karar sizindir ve geçmişte saklanır."
+    },
+    "event": {
+      "added": "{company} programa katıldı",
+      "addedTier": "{company} programa {to} seviyesinde katıldı",
+      "removed": "{company} programdan çıktı",
+      "activated": "{company} etkinleştirildi",
+      "deactivated": "{company} pasifleştirildi",
+      "raised": "{company} {from} seviyesinden {to} seviyesine yükseltildi",
+      "lowered": "{company} {from} seviyesinden {to} seviyesine düşürüldü",
+      "kept": "{company} {to} seviyesinde kaldı",
+      "none": "Henüz bir karar verilmedi.",
+      "unknown": "Silinmiş firma"
+    },
+    "problem": {
+      "required": "Burayı doldurun.",
+      "tooLong": "Çok uzun.",
+      "tooMany": "Çok fazla.",
+      "taken": "Bu ad zaten kullanılıyor.",
+      "target": "En az veya en çok değerini girin.",
+      "order": "En çok değeri en az değerinden küçük.",
+      "number": "Bir sayı girin.",
+      "gone": "Artık yok.",
+      "limit": "1 ile {count} arasında seçin.",
+      "current_user": "\"Geçerli kullanıcı\" burada kullanılamaz.",
+      "invalid": "Burayı kontrol edin."
+    }
+  }
+}

@@ -57,6 +57,7 @@
   "email": "Email",
   "webforms": "Webforms",
   "portals": "Portals",
+  "partner-programs": "Partner Programs",
   "import-history": "Import History",
   "export-history": "Export History",
   "modules-and-fields": "Modules and Fields",
@@ -185,5 +186,11 @@
   "remove-sample-data": "Remove Sample Data",
   "admin-tools": "Admin Tools",
   "compliance": "Compliance Settings",
-  "motivator": "Motivator"
+  "motivator": "Motivator",
+  "partner-companies": "Partner Companies",
+  "partner-contacts": "Partner Contacts",
+  "deal-registrations": "Deal Registrations",
+  "partnerCompany": "Partner Company",
+  "partnerContact": "Partner Contact",
+  "dealRegistration": "Deal Registration"
 }

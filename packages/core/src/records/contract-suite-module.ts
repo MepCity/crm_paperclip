@@ -96,6 +96,8 @@ export type RecordServiceContractOptionalScenarios = {
   lengthValidationField?: string;
   filterValidationPicklist?: string;
   filterValidationBoolean?: string;
+  /** The module has no pick list, so there is nothing to group its records by. */
+  noPicklist?: true;
 };
 
 export type RecordServiceContractModuleDefinition = {
@@ -127,7 +129,7 @@ export const leadsRecordServiceContractModule: RecordServiceContractModuleDefini
   apiName: "Leads",
   singularLabel: "Lead",
   pluralLabel: "Leads",
-  expectedFieldCount: 56,
+  expectedFieldCount: 58,
   buildMinimalValidInput: (extra = {}) => ({
     Last_Name: "Contract Lead",
     Company: "Contract Company",
@@ -259,7 +261,7 @@ export const accountsRecordServiceContractModule: RecordServiceContractModuleDef
   apiName: "Accounts",
   singularLabel: "Account",
   pluralLabel: "Accounts",
-  expectedFieldCount: 51,
+  expectedFieldCount: 53,
   buildMinimalValidInput: (extra = {}) => ({ Account_Name: "Contract Account", ...extra }),
   systemFields: leadsSystemFields,
   filterMarker: {
@@ -298,7 +300,7 @@ export const dealsRecordServiceContractModule: RecordServiceContractModuleDefini
   apiName: "Deals",
   singularLabel: "Deal",
   pluralLabel: "Deals",
-  expectedFieldCount: 29,
+  expectedFieldCount: 31,
   buildMinimalValidInput: (extra = {}) => ({
     Deal_Name: "Contract Deal",
     Stage: "Qualification",
@@ -750,6 +752,96 @@ export const priceBooksRecordServiceContractModule: RecordServiceContractModuleD
     ["Active", "no"],
   ],
 };
+
+const partnerModule = (
+  definition: Pick<
+    RecordServiceContractModuleDefinition,
+    | "apiName"
+    | "singularLabel"
+    | "pluralLabel"
+    | "expectedFieldCount"
+    | "buildMinimalValidInput"
+    | "sortFields"
+    | "typeValidationCases"
+  >,
+): RecordServiceContractModuleDefinition => ({
+  ...definition,
+  systemFields: leadsSystemFields,
+  filterMarker: {
+    field: definition.sortFields[0],
+    sample: "Contract sample",
+    updated: "Contract updated",
+    tenantOther: "Other tenant",
+  },
+  duplicatePermittedField: "Description",
+  optional: {
+    massUpdateScenario: { field: "Description", value: "Mass Updated" },
+    ...(definition.apiName === "Partner_Contacts" ? { noPicklist: true as const } : {}),
+  },
+  expectedUniqueFields: [],
+});
+const SAMPLE_PARTNER = { module: "Partner_Companies", id: "480000000000000000" };
+
+export const partnerCompaniesRecordServiceContractModule = partnerModule({
+  apiName: "Partner_Companies",
+  singularLabel: "Partner Company",
+  pluralLabel: "Partner Companies",
+  expectedFieldCount: 22,
+  buildMinimalValidInput: (extra = {}) => ({
+    Partner_Company_Name: "Example partner",
+    Partner_Status: "Engaged",
+    Email: "partner@example.test",
+    ...extra,
+  }),
+  sortFields: ["Partner_Company_Name", "City"],
+  typeValidationCases: [
+    ["Partner_Company_Name", 1],
+    ["Exclusive_Partner", "no"],
+    ["Email", "nobody"],
+  ],
+});
+
+export const partnerContactsRecordServiceContractModule = partnerModule({
+  apiName: "Partner_Contacts",
+  singularLabel: "Partner Contact",
+  pluralLabel: "Partner Contacts",
+  expectedFieldCount: 17,
+  buildMinimalValidInput: (extra = {}) => ({
+    Partner_Company: SAMPLE_PARTNER,
+    Last_Name: "Example person",
+    Email: "person@example.test",
+    ...extra,
+  }),
+  sortFields: ["Last_Name", "Title"],
+  typeValidationCases: [
+    ["Last_Name", 1],
+    ["Partner_Company", { module: "Accounts", id: "1" }],
+    ["Email", "nobody"],
+  ],
+});
+
+export const dealRegistrationsRecordServiceContractModule = partnerModule({
+  apiName: "Deal_Registrations",
+  singularLabel: "Deal Registration",
+  pluralLabel: "Deal Registrations",
+  expectedFieldCount: 29,
+  buildMinimalValidInput: (extra = {}) => ({
+    Registration_Name: "Example registration",
+    Partner_Company: SAMPLE_PARTNER,
+    Customer_Type: "New Customer",
+    Customer_Company: "Example customer",
+    Email: "customer@example.test",
+    Closing_Date: "2027-01-31",
+    ...extra,
+  }),
+  sortFields: ["Registration_Name", "Customer_Company"],
+  typeValidationCases: [
+    ["Registration_Name", 1],
+    ["Amount", "much"],
+    // Only a decision writes it.
+    ["Status", "Approved"],
+  ],
+});
 
 let bookedDays = 0;
 /** Eleven in Istanbul on the next working day not used yet: one member is never booked twice. */

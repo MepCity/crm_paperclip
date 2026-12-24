@@ -736,7 +736,12 @@
     "trustedDomainNotFound": "Domain not found.",
     "trustedDomainAdministratorsOnly": "Only administrators can see and change trusted domains.",
     "trustedDomainTooMany": "There can be at most {count} trusted domains.",
-    "trustedDomainTaken": "This domain is already listed."
+    "trustedDomainTaken": "This domain is already listed.",
+    "partnerContactCompany": "This partner contact does not belong to the partner company.",
+    "registrationDecided": "A decided deal registration can no longer change.",
+    "partnerTierInUse": "A tier with partners in it cannot be removed.",
+    "partnerInProgram": "A partner company can be in one program only.",
+    "partnerTierChanged": "The tier of this partner has changed. Look again."
   },
   "0": "The file of this export is not kept any more."
 }

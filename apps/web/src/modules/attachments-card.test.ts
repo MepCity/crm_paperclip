@@ -9,6 +9,11 @@ import { contactsRelatedLists } from "./contacts/contacts-related-lists";
 import { dealsRelatedLists } from "./deals/deals-related-lists";
 import { invoicesRelatedLists } from "./invoices/invoices-related-lists";
 import { createLeadsRelatedLists } from "./leads/leads-related-lists";
+import {
+  dealRegistrationsScreenDefinition,
+  partnerCompaniesScreenDefinition,
+  partnerContactsScreenDefinition,
+} from "./partners/definition";
 import { priceBooksScreenDefinition } from "./price-books/definition";
 import { productsRelatedLists } from "./products/products-related-lists";
 import { purchaseOrdersScreenDefinition } from "./purchase-orders/definition";
@@ -42,6 +47,9 @@ describe("attachments card contract", () => {
       Purchase_Orders: purchaseOrdersScreenDefinition().detail.relatedLists ?? [],
       Services__s: servicesScreenDefinition().detail.relatedLists ?? [],
       Appointments__s: appointmentsScreenDefinition().detail.relatedLists ?? [],
+      Partner_Companies: partnerCompaniesScreenDefinition().detail.relatedLists ?? [],
+      Partner_Contacts: partnerContactsScreenDefinition().detail.relatedLists ?? [],
+      Deal_Registrations: dealRegistrationsScreenDefinition().detail.relatedLists ?? [],
       Tasks: activityRelatedLists("Tasks"),
       Events: activityRelatedLists("Events"),
     };

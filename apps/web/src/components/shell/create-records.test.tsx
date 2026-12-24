@@ -56,6 +56,9 @@ test("The registry holds CRM and activity entries pointing at their create pages
     "Price Book",
     "Service",
     "Appointment",
+    "Partner Company",
+    "Partner Contact",
+    "Deal Registration",
   ]);
   expect(createRecordsNav[0]?.path("example")).toBe("/crm/example/tab/Leads/create");
   expect(createRecordsNav[1]?.path("example")).toBe("/crm/example/tab/Contacts/create");
@@ -113,7 +116,7 @@ test("The Lead row links to the Create Lead page", async () => {
   const dialog = await openMenu(user);
   const row = within(dialog).getByRole("link", { name: "Lead" });
   expect(row.getAttribute("href")).toBe("/crm/example/tab/Leads/create");
-  expect(within(dialog).getAllByRole("link")).toHaveLength(19);
+  expect(within(dialog).getAllByRole("link")).toHaveLength(22);
 });
 
 test("Choosing a row closes the menu", async () => {
@@ -153,6 +156,9 @@ test("The search box filters rows by label and leaves the list empty on no match
     "Price Book",
     "Service",
     "Appointment",
+    "Partner Company",
+    "Partner Contact",
+    "Deal Registration",
   ]);
   await user.type(search, "CON");
   expect(within(dialog).getByRole("link", { name: "Contact" })).toBeTruthy();

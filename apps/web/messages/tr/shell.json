@@ -57,6 +57,7 @@
   "email": "E-posta",
   "webforms": "Web Formları",
   "portals": "Portallar",
+  "partner-programs": "İş Ortağı Programları",
   "import-history": "İçe Aktarma Geçmişi",
   "export-history": "Dışa Aktarma Geçmişi",
   "modules-and-fields": "Modüller ve Alanlar",
@@ -185,5 +186,11 @@
   "remove-sample-data": "Örnek Verileri Kaldır",
   "admin-tools": "Yönetici Araçları",
   "compliance": "Uyumluluk Ayarları",
-  "motivator": "Motivator"
+  "motivator": "Motivator",
+  "partner-companies": "İş Ortağı Firmaları",
+  "partner-contacts": "İş Ortağı Kişileri",
+  "deal-registrations": "Fırsat Kayıtları",
+  "partnerCompany": "İş Ortağı Firması",
+  "partnerContact": "İş Ortağı Kişisi",
+  "dealRegistration": "Fırsat Kaydı"
 }
