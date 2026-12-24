@@ -505,7 +505,7 @@
     "latest": "EN SON ETKİNLİK",
     "filter": "Süz",
     "today": "Bugün",
-    "sentence": "{entity} {verb}: ",
+    "sentence": "{entity} {action}: ",
     "exportInfo": "Aktarma hakkında bilgi"
   },
   "loginHistory": {

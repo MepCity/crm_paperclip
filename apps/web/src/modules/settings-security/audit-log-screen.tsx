@@ -96,9 +96,12 @@ export function AuditLogScreen({
     const action = t(`access.auditLog.actions.${entry.action}`);
     const entity = entityOf(entry);
     // Only plain verbs fit in front of "a Task named"; the others already are whole phrases.
-    return !entry.area && SPOKEN.has(entry.action)
-      ? t("access.auditLog.sentence", { action, entity, verb: action.toLocaleLowerCase(language) })
-      : `${action}: ${entity} - `;
+    if (entry.area || !SPOKEN.has(entry.action)) return `${action}: ${entity} - `;
+    const said = t("access.auditLog.sentence", {
+      action: action.toLocaleLowerCase(language),
+      entity,
+    });
+    return said.charAt(0).toLocaleUpperCase(language) + said.slice(1);
   };
   const who = (entry: AuditEntry) =>
     entry.actorName

@@ -3,8 +3,11 @@ import { AUDIT_AREAS, type AuditEntry, type LoginEntry } from "@crm/core/audit-l
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { AuditLogScreen } from "./audit-log-screen";
 import { LoginHistoryScreen } from "./login-history-screen";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -69,6 +72,24 @@ describe("AuditLogScreen", () => {
     expect(said[1]).toContain("Added: Tags (Leads) - VIP");
     expect(screen.getByRole("heading", { name: "Tuesday, Dec 1, 2026" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "VIP" })).toBeNull();
+  });
+
+  it("puts the record before the verb in Turkish", async () => {
+    render(
+      <LanguageProvider language="tr">
+        <AuditLogScreen
+          orgSlug="acme"
+          first={{ entries: [entry({}), entry({ id: "e3", action: "deleted" })], next: null }}
+          users={users}
+          modules={["Leads"]}
+          areas={AUDIT_AREAS}
+          load={vi.fn()}
+        />
+      </LanguageProvider>,
+    );
+    const said = (await screen.findAllByRole("listitem")).map((row) => row.textContent);
+    expect(said[0]).toContain("Müşteri Adayı güncellendi: First Lead");
+    expect(said[1]).toContain("Müşteri Adayı silindi: First Lead");
   });
 
   it("asks again with the chosen filters and shows the answer", async () => {
