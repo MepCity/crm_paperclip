@@ -242,6 +242,7 @@
     "./translations/catalogue": "./src/translations/catalogue.ts",
     "./translations/model": "./src/translations/model.ts",
     "./webforms": "./src/webforms/index.ts",
+    "./webforms/ab-model": "./src/webforms/ab-model.ts",
     "./cadences": "./src/cadences/index.ts",
     "./journeys": "./src/journeys/index.ts",
     "./ads": "./src/ads/index.ts"

@@ -4,6 +4,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { createFixtureRecordService } from "../records/fixture";
 import { assertNotSandbox, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
+import { assertNoAbTestRuns, followFormStatus, nextVersionNumber } from "./ab-tests";
 import { waitingSubmission } from "./submission-review";
 import { derivePublicKey } from "./tokens";
 import {
@@ -394,7 +395,7 @@ export function createWebformService() {
             );
           if (!publishedRow) throw new NotFoundError("Published version not found");
 
-          const nextNumber = publishedRow.number + 1;
+          const nextNumber = await nextVersionNumber(tx, ctx.orgId, formRow.id);
           const [newDraft] = await tx
             .insert(schema.webformVersions)
             .values({
@@ -484,10 +485,10 @@ export function createWebformService() {
         const [formRow] = await tx
           .select()
           .from(schema.webforms)
-          .where(
-            and(eq(schema.webforms.organizationId, ctx.orgId), eq(schema.webforms.id, formId)),
-          );
+          .where(and(eq(schema.webforms.organizationId, ctx.orgId), eq(schema.webforms.id, formId)))
+          .for("update");
         if (!formRow) throw new NotFoundError("Webform not found");
+        await assertNoAbTestRuns(tx, ctx.orgId, formId);
         if (!formRow.draftVersionId) throw new NotFoundError("No draft version to publish");
 
         const [draftRow] = await tx
@@ -618,6 +619,7 @@ export function createWebformService() {
           .returning();
 
         if (!updated) throw new NotFoundError("Webform not found");
+        await followFormStatus(tx, ctx.orgId, formId, true);
         return mapForm(updated);
       });
     },
@@ -630,6 +632,7 @@ export function createWebformService() {
           .where(and(eq(schema.webforms.organizationId, ctx.orgId), eq(schema.webforms.id, formId)))
           .returning();
         if (!updated) throw new NotFoundError("Webform not found");
+        await followFormStatus(tx, ctx.orgId, formId, false);
         return mapForm(updated);
       });
     },
