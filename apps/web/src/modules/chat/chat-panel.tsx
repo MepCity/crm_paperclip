@@ -176,7 +176,10 @@ export function ChatPanel({
 
   // Chats rows
   const chatRows = dataSource.conversations
-    .filter((c: ChatConversation) => destination === "chats" && c.kind !== "channel")
+    .filter(
+      (c: ChatConversation) =>
+        destination === "chats" && (c.kind !== "channel" || c.isMember !== false),
+    )
     .filter((c) => !needle || containsText(c.title, needle));
   const unreadChatRows = chatRows.filter((c) => c.unreadCount > 0);
 
@@ -215,7 +218,9 @@ export function ChatPanel({
   const unreadTabCount = (() => {
     switch (destination) {
       case "chats":
-        return dataSource.counts?.chats ?? unreadChatRows.length;
+        return dataSource.counts
+          ? dataSource.counts.chats + (dataSource.counts.channels ?? 0)
+          : unreadChatRows.length;
       case "pins":
         return unreadPinnedRows.length;
       case "threads":
@@ -271,6 +276,44 @@ export function ChatPanel({
         return "chat-tab-threads";
     }
   })();
+
+  /** Public channels the person has not joined, each with a way in. */
+  const browseList = (
+    <ul className="chat-list" data-testid="chat-browse-channel-list">
+      {browseChannels.map((c) => (
+        <li key={c.id}>
+          <div
+            className="chat-row flex items-center justify-between"
+            data-testid={`chat-browse-channel-${c.id}`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-text-muted">
+                <HashIcon className="size-4" aria-hidden />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="chat-row-title truncate">{c.title}</div>
+                <div className="chat-row-preview text-xs text-text-muted">
+                  {t("chat.memberCount", { count: c.memberCount ?? 1 })}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="rounded bg-accent-blue px-3 py-1 text-xs font-semibold text-primary-text hover:bg-accent-blue/90 outline-none"
+              onClick={async () => {
+                await dataSource.joinChannel(c.id);
+                setOpenThreadRootId(null);
+                setOpenId(c.id);
+              }}
+              data-testid="chat-channel-join"
+            >
+              {t("chat.join")}
+            </button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <>
@@ -563,6 +606,8 @@ export function ChatPanel({
             {/* === Body === */}
             <div className="chat-body" role="tabpanel">
               {/* === Destination: Chats === */}
+              {/* A search also finds the public channels one can join. */}
+              {destination === "chats" && needle && browseChannels.length > 0 && browseList}
               {destination === "chats" &&
                 (tab === "primary" ? (
                   chatRows.length > 0 ? (
@@ -574,7 +619,7 @@ export function ChatPanel({
                         setOpenId(id);
                       }}
                     />
-                  ) : (
+                  ) : needle && browseChannels.length > 0 ? null : (
                     <div className="chat-empty-state chat-empty-chats">
                       <ChatEmptyIllustration />
                       <p className="chat-empty-description">{t("chat.emptyChatsDescription")}</p>
@@ -729,40 +774,7 @@ export function ChatPanel({
                     </div>
                   )
                 ) : browseChannels.length > 0 ? (
-                  <ul className="chat-list" data-testid="chat-browse-channel-list">
-                    {browseChannels.map((c) => (
-                      <li key={c.id}>
-                        <div
-                          className="chat-row flex items-center justify-between"
-                          data-testid={`chat-browse-channel-${c.id}`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-text-muted">
-                              <HashIcon className="size-4" aria-hidden />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="chat-row-title truncate">{c.title}</div>
-                              <div className="chat-row-preview text-xs text-text-muted">
-                                {t("chat.memberCount", { count: c.memberCount ?? 1 })}
-                              </div>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className="rounded bg-accent-blue px-3 py-1 text-xs font-semibold text-primary-text hover:bg-accent-blue/90 outline-none"
-                            onClick={async () => {
-                              await dataSource.joinChannel(c.id);
-                              setOpenThreadRootId(null);
-                              setOpenId(c.id);
-                            }}
-                            data-testid="chat-channel-join"
-                          >
-                            {t("chat.join")}
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  browseList
                 ) : (
                   <div className="chat-empty-state" data-testid="chat-browse-empty">
                     <p className="chat-empty-description">{t("chat.noBrowseChannels")}</p>
