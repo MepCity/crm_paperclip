@@ -30,7 +30,7 @@ test("search groups Leads and Contacts, opens a detail and remembers the record"
   const dialog = page.getByRole("dialog", { name: "Search records" });
   await dialog.getByRole("textbox", { name: "Search records" }).fill("Global");
   await expect(dialog.getByRole("region", { name: "Leads" })).toBeVisible();
-  await expect(dialog.getByRole("region", { name: "Contacts" })).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Contacts", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("global-search-results.png") });
   await dialog.getByRole("link", { name: "Global Contact", exact: true }).click();
   await expect(page).toHaveURL(/\/tab\/Contacts\/[^/]+$/);
@@ -56,7 +56,7 @@ test("Enter and advanced search preserve query and selected module in the route"
   await page.getByRole("button", { name: "Search module" }).click();
   await page
     .getByRole("dialog", { name: "Search Modules" })
-    .getByRole("button", { name: "Contacts" })
+    .getByRole("button", { name: "Contacts", exact: true })
     .click();
   await page.getByRole("textbox", { name: "Search records" }).fill("#Global");
   await page.keyboard.press("Enter");
