@@ -181,6 +181,10 @@ describe("result pages", () => {
       X: ["Your name zorunludur."],
     });
     expect(localizeIssues(issues, "en").Status).toEqual(["Select a valid option for Status."]);
+    // About a field that the form does not hold: said without its name.
+    const unseen = [{ code: "unseen" as const, field: "form" }];
+    expect(localizeIssues(unseen, "tr").form?.[0]).toContain("şu anda kabul edilemiyor");
+    expect(localizeIssues(unseen, "en").form?.[0]).toContain("cannot be accepted");
     const html = renderValidationErrorHtml(localizeIssues(issues, "en"), "en");
     expect(html).toContain("Please fix the following:");
     expect(html).toContain("Go back");
