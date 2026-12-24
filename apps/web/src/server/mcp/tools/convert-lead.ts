@@ -8,7 +8,7 @@ import { recordName } from "@/server/record-name";
 import { defineTool, type ToolContext } from "../tool";
 import { readModule } from "./modules";
 import { valuesInput, wireRecord } from "./value-formats";
-import { HIDDEN_FIELD, idInput, runOperation, seenErrors } from "./writing";
+import { HIDDEN_FIELD, hiddenFields, idInput, runOperation, seenErrors } from "./writing";
 
 const LEADS = "Leads";
 const NO_ROLE = "-None-";
@@ -157,13 +157,18 @@ async function throwSeen(tools: ToolContext, error: unknown): Promise<never> {
   if (!isAppError(error) || error.code !== "validation") throw error;
   const { fieldErrors, message, reason } = error as ValidationError;
   const modules = await Promise.all(
-    [LEADS, "Contacts", "Accounts", "Deals"].map((module) => seen(tools, module)),
+    ["Contacts", "Accounts", "Deals"].map((module) => seen(tools, module)),
   );
-  const { fields, hidden } = seenErrors(
+  const hidden = await Promise.all(
+    modules.map((module) => (module ? hiddenFields(tools, module) : [])),
+  );
+  const visible = new Set(modules.flatMap((module) => module?.fields ?? []).map((f) => f.apiName));
+  const { fields, concealed } = seenErrors(
     fieldErrors,
-    modules.flatMap((module) => module?.fields ?? []),
+    // An error does not say its module, and a field can be hidden in one and shown in another.
+    new Set(hidden.flatMap((names) => [...names]).filter((name) => !visible.has(name))),
   );
-  throw new ValidationError(fields, hidden ? HIDDEN_FIELD : message, reason);
+  throw new ValidationError(fields, concealed ? HIDDEN_FIELD : message, reason);
 }
 
 /** A deal starts where the page of the conversion lets it start. */

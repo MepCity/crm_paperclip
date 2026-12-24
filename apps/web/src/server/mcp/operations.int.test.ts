@@ -527,6 +527,15 @@ describe("the rights of the person", () => {
 });
 
 describe("converting, deleting and what hangs on a record", () => {
+  it("says of an error that is about no field what it is about", async () => {
+    const [{ id }] = (await create("Leads", [{ Last_Name: "Aynı", Company: "Anda" }])).results;
+    const answers = await Promise.all([call("convertLead", { id }), call("convertLead", { id })]);
+    const refused = answers.flatMap((answer) => answer.refused ?? []);
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toContain("converted");
+    expect(refused[0]).not.toContain("may not see");
+  });
+
   it("converts a lead once", async () => {
     const Email = "aday@example.test";
     const [{ id: account }] = (await create("Accounts", [{ Account_Name: "Aday Ltd." }])).results;
