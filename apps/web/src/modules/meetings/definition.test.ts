@@ -26,13 +26,13 @@ test("exports a complete Meetings module screen definition registered in the mod
   expect(moduleScreens.some((definition) => definition.apiName === "Events")).toBe(true);
 });
 
-test("binds the Meetings detail screen without a portrait, rail or completion command", () => {
+test("binds the Meetings detail screen with a side column, without a portrait or completion command", () => {
   const detail = meetingsScreenDefinition.detail;
   expect(detail.hasPortrait).toBe(false);
   expect(detail.recordNavigation).toBe(true);
   expect(detail.lastUpdatePlacement).toBe("tab-row");
   expect(detail.relatedLists?.map((card) => card.id)).toEqual(["notes", "attachments"]);
-  expect(detail.relatedListRail).toBeUndefined();
+  expect(detail.relatedListRail?.linksGroup).toBeDefined();
   expect(detail.headerCommands).toBeUndefined();
   expect(
     detail.header({ id: "meeting-sample", fields: { Event_Title: "Planning Meeting" } }).title,

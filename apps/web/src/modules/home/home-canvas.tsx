@@ -99,7 +99,7 @@ export function HomeCanvas({
       items={components}
       titleOf={(component) => homeComponentTitle(component, data?.[component.id], t, display)}
       deleteMessage={(name) => t("homePages.deleteComponentText", { name })}
-      editing={editing}
+      editing={editing && { ...editing, arrange: true }}
       tools={(component, title) =>
         ["text", "links", "activities"].includes(component.kind) ? null : (
           <Button

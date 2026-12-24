@@ -1,11 +1,11 @@
 import { Icons } from "@/components/ui/icon";
-import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import { buildCasesBusinessCardFields, buildCasesDetailSections } from "./cases-detail-sections";
 import {
@@ -51,7 +51,7 @@ export const casesScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isCaseInlineEditable,
     lastUpdate: formatCasesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Case"),
+    moreOptions: (handlers) => recordMoreMenu("Cases", handlers),
     deleteTitle: CASES_DELETE_CONFIRM_TITLE,
     deleteMessage: CASES_DELETE_CONFIRM_MESSAGE,
     relatedLists: casesRelatedLists,

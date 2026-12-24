@@ -1,11 +1,11 @@
 import { Icons } from "@/components/ui/icon";
-import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import { PRODUCTS_LIST_CURRENCY_CODE, productsListPageConfig } from "./list-config";
 import { buildProductsFilterGroups } from "./list-filters";
@@ -49,7 +49,7 @@ export const productsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isProductInlineEditable,
     lastUpdate: formatProductsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Product"),
+    moreOptions: (handlers) => recordMoreMenu("Products", handlers),
     deleteTitle: PRODUCTS_DELETE_CONFIRM_TITLE,
     deleteMessage: PRODUCTS_DELETE_CONFIRM_MESSAGE,
     relatedLists: productsRelatedLists,

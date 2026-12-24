@@ -112,12 +112,12 @@ async function purge(deps: AttachmentDeps) {
 }
 
 describe("Attachments HTTP handlers", () => {
-  it("rejects Calls before reading records or processing attachment inputs", async () => {
+  it("rejects records without attachments before reading records or processing attachment inputs", async () => {
     const deps = setup();
     deps.records.get = async () => {
       throw new Error("Unsupported attachment parents must not reach record lookup.");
     };
-    const parent = { module: "Calls", recordId: randomUUID() };
+    const parent = { module: "DealHistory", recordId: randomUUID() };
     const attachment = { ...parent, attachmentId: randomUUID() };
     for (const [params, init] of [
       [parent, {}],
@@ -133,7 +133,7 @@ describe("Attachments HTTP handlers", () => {
     expect(deps.lifecycle.cleanupIntents()).toEqual([]);
   });
 
-  it.each(["Tasks", "Events", "Campaigns", "Cases", "Solutions"])(
+  it.each(["Tasks", "Events", "Calls", "Campaigns", "Cases", "Solutions"])(
     "serves %s files and links with pagination and parent/tenant isolation",
     async (module) => {
       const deps = setup();
@@ -148,11 +148,18 @@ describe("Attachments HTTP handlers", () => {
             }
           : module === "Campaigns"
             ? { Type: "Conference", Campaign_Name: "Synthetic" }
-            : module === "Solutions"
-              ? { Solution_Title: "Synthetic", Question: "Q", Answer: "A" }
-              : module === "Cases"
-                ? { Subject: "Synthetic", Status: "New", Case_Origin: "Phone" }
-                : { Subject: "Synthetic" },
+            : module === "Calls"
+              ? {
+                  Subject: "Synthetic",
+                  Call_Type: "Outbound",
+                  Call_Start_Time: "2030-01-01T10:00:00Z",
+                  Outgoing_Call_Status: "Scheduled",
+                }
+              : module === "Solutions"
+                ? { Solution_Title: "Synthetic", Question: "Q", Answer: "A" }
+                : module === "Cases"
+                  ? { Subject: "Synthetic", Status: "New", Case_Origin: "Phone" }
+                  : { Subject: "Synthetic" },
       );
       const params = { module, recordId: parent.id };
       const created = await post(deps, parent.id, form({ file: pdf() }), undefined, module);

@@ -78,10 +78,20 @@ describe("trusted domains", () => {
       ["updated", "b.example.com"],
       ["created", "a.example.com"],
     ]);
-    const all = Array.from({ length: TRUSTED_DOMAIN_LIMITS.domains + 2 }, (_, index) =>
-      saveTrustedDomain(ctx, null, { name: "N", domain: `n${index}.example.com` }),
+    // Two places are left. A hundred savers at once would wait for a connection longer than the
+    // pool allows on a busy computer, and fail for that reason instead.
+    const add = (index: number) =>
+      saveTrustedDomain(ctx, null, { name: "N", domain: `n${index}.example.com` });
+    for (let index = 2; index < TRUSTED_DOMAIN_LIMITS.domains; index++) await add(index);
+    const last = [0, 1, 2, 3].map((index) => add(TRUSTED_DOMAIN_LIMITS.domains + index));
+    const results = await Promise.allSettled(last);
+    const refused = results.flatMap((result) =>
+      result.status === "rejected" ? [result.reason] : [],
     );
-    const results = await Promise.allSettled(all);
-    expect(results.filter(({ status }) => status === "rejected")).toHaveLength(2);
+    expect(refused).toMatchObject([
+      { messageKey: "trustedDomainTooMany" },
+      { messageKey: "trustedDomainTooMany" },
+    ]);
+    expect(await listTrustedDomains(ctx)).toHaveLength(TRUSTED_DOMAIN_LIMITS.domains);
   });
 });

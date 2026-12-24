@@ -5,7 +5,7 @@ import type { FieldDefinition, ModuleApiName, RecordData } from "@crm/core/recor
 import { offeredField } from "@crm/core/records/field-dependencies";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { InlineFieldEditor } from "@/components/records/detail/inline-field-editor";
-import { ACTIVITY_PARENT_MODULES } from "@/components/records/detail/record-call-context";
+import { createsActivities } from "@/components/records/detail/record-call-context";
 import type { OwnerOption } from "@/components/records/form/field-input";
 import { CellValue } from "@/components/records/list/cell-value";
 import {
@@ -87,7 +87,7 @@ export function SheetView({
   const [editing, setEditing] = useState<{ id: string; field: string } | null>(null);
   const opened = useRef(editing);
   opened.current = editing;
-  const calls = ACTIVITY_PARENT_MODULES.some((name) => name === module);
+  const calls = createsActivities(module);
   const here = records.map((record) => record.id);
   const ticked = here.filter((id) => selection.ids.includes(id));
   // Another page or column set can be smaller than the one that was left.

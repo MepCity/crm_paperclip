@@ -147,12 +147,57 @@ describe("the home page of a person", () => {
     expect(mocks.chooseHomePage).toHaveBeenCalledWith("acme", "own");
   });
 
+  it("draws a missing number as empty and names the time before in short", async () => {
+    const range = { from: "2026-11-01", to: "2026-11-30" };
+    const dashboard = (id: string, amount: number | null): HomeResults[string] =>
+      ({
+        ...{ state: "dashboard", dashboardId: null, period: null },
+        component: { id, type: "kpi", title: id, module: "Deals", period: "this_month" },
+        result: {
+          ...{ state: "ready", measure: { fn: "count" }, amount, points: [], range },
+          previous: { amount: 121, range },
+        },
+      }) as unknown as HomeResults[string];
+    results = { deals: dashboard("deals", 139), revenue: dashboard("revenue", null) };
+    const components = ["deals", "revenue"].map(
+      (id): HomeComponent => ({
+        ...{ id, kind: "dashboard", title: id, dashboardId: "d", componentId: id },
+        ...{ width: 3, height: 1 },
+      }),
+    );
+    show(home({ current: { id: "built", components } }), "tr");
+    const deals = await screen.findByRole("region", { name: "deals" });
+    expect(await within(deals).findByText("Geçen Ay: 121")).toBeTruthy();
+    const revenue = screen.getByRole("region", { name: "revenue" });
+    expect(within(revenue).queryByText("—")).toBeNull();
+    expect(within(revenue).queryByText(/Geçen Ay/)).toBeNull();
+  });
+
   it("says why a component is empty", async () => {
     results = { kiosk: { state: "unavailable", reason: "missing" } };
     show(home({ current: { id: "built", components: [kiosk] } }), "tr");
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Bu bileşen silinmiş ya da sizinle paylaşılmamış.",
     );
+  });
+
+  it("names the report that took the place of a removed ready-made one", async () => {
+    const report: HomeComponent = {
+      ...{ id: "old", kind: "report", title: "", reportId: "sample-report-1" },
+      ...{ width: 6, height: 3 },
+    };
+    const table = {
+      ...{ id: "sample-report-61", name: "Stored name", description: "", module: "Calls" },
+      ...{ relations: [], systemReport: true, fixed: true, columns: [], grouping: [] },
+      ...{ aggregates: [], rows: [], rowCount: 0, groups: [], totals: [], ownerNames: {} },
+      ...{ currency: null, timeZone: "UTC", notes: [], chart: null },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    results = { old: { state: "report", table } };
+    show(home({ current: { id: "built", components: [report] } }));
+    expect(
+      await screen.findByRole("region", { name: "Email and Activities Analytics Report" }),
+    ).toBeTruthy();
   });
 
   it("lets people arrange their own page", async () => {

@@ -11,3 +11,9 @@ export const reportTitle = (
   item: Pick<ReportListItem, "id" | "name" | "systemFolder">,
   t: (key: MessageKey, values?: MessageValues) => string,
 ) => (item.systemFolder ? t(`reports.readyMade.${item.id}` as MessageKey) : item.name);
+
+/** Ready-made reports are described one by one, like their names. */
+export const reportDescription = (
+  item: Pick<ReportListItem, "id" | "description" | "systemFolder">,
+  t: (key: MessageKey, values?: MessageValues) => string,
+) => (item.systemFolder ? t(`reports.descriptions.${item.id}` as MessageKey) : item.description);

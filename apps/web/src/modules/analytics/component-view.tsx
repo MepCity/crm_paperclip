@@ -22,7 +22,6 @@ import {
   dayRange,
   isEmptyResult,
   measureName,
-  periodLabel,
   periodName,
 } from "./labels";
 import { axisTicks } from "./plane";
@@ -55,6 +54,15 @@ interface Line {
   label: string;
   items: readonly Item[];
 }
+
+/** What a KPI is compared with, where a current period has a name for the one before. */
+const PREVIOUS: Readonly<Record<string, "day" | "week" | "month" | "quarter" | "year">> = {
+  today: "day",
+  this_week: "week",
+  this_month: "month",
+  this_quarter: "quarter",
+  this_year: "year",
+};
 
 /** Vertical axis, columns or a line, and labels; many groups scroll sideways. */
 function AxisChart({
@@ -354,14 +362,12 @@ function TargetMeter({
   target,
   text,
   href,
-  readyMade,
   label,
 }: {
   amount: number;
   target: number | null;
   text(value: number): string;
   href: string | null;
-  readyMade: boolean;
   label: string;
 }) {
   const t = useUiTranslations();
@@ -398,10 +404,7 @@ function TargetMeter({
           </span>
         </>
       ) : (
-        <span className="text-center text-xs text-text-muted">
-          {t("dashboards.noTarget")}
-          {readyMade && ` · ${t("dashboards.noTargetHint")}`}
-        </span>
+        <span className="text-center text-xs text-text-muted">{t("dashboards.noTarget")}</span>
       )}
     </div>
   );
@@ -409,11 +412,9 @@ function TargetMeter({
 
 function MonitorTable({
   result,
-  readyMade,
   link,
 }: {
   result: Extract<ComponentResult, { state: "monitor" }>;
-  readyMade: boolean;
   link: RecordsLink | null;
 }) {
   const t = useUiTranslations();
@@ -436,7 +437,7 @@ function MonitorTable({
         </thead>
         <tbody>
           {result.lines.map((line, row) => {
-            const title = componentTitle(line.title, readyMade, t);
+            const title = componentTitle(line.title, t);
             return (
               <tr key={line.title} className="border-b border-border/40 last:border-b-0">
                 <th scope="row" className="py-1.5 text-left font-normal text-text-muted">
@@ -617,14 +618,14 @@ function Drawing({
   component,
   result,
   link,
-  readyMade,
   title,
+  home,
 }: {
   component: DashboardComponent;
   result: ReadyResult;
   link: RecordsLink | null;
-  readyMade: boolean;
   title: string;
+  home: boolean;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -635,8 +636,12 @@ function Drawing({
   const percent = (share: number) => formatNumber(Math.round(share * 10000) / 100, format);
 
   if (component.type === "kpi") {
+    if (home && result.amount === null) return <EmptyComponent />;
     const change = changePercent(result);
     const previous = result.previous;
+    const span = PREVIOUS[String(component.period)] ?? "period";
+    const relative = (value: string) =>
+      t(`dashboards.${home ? "relativeHome" : "relative"}.${span}`, { value });
     return (
       <div className="flex h-full flex-col items-center justify-center">
         <Element
@@ -656,16 +661,12 @@ function Drawing({
         {previous && (
           <Element
             href={link?.({ previous: true }) ?? null}
-            label={t("dashboards.previous", {
-              period: dayRange(previous.range, t, format),
-              value: amount(previous.amount),
-            })}
+            label={relative(amount(previous.amount))}
             className="mt-1 text-xs text-text-muted"
           >
-            {t("dashboards.previous", {
-              period: dayRange(previous.range, t, format),
-              value: brief(previous.amount),
-            })}
+            <span title={dayRange(previous.range, t, format)}>
+              {relative(brief(previous.amount))}
+            </span>
           </Element>
         )}
       </div>
@@ -678,7 +679,6 @@ function Drawing({
         target={component.target}
         text={brief}
         href={link?.({}) ?? null}
-        readyMade={readyMade}
         label={t("dashboards.element", { name: title, value: amount(result.amount) })}
       />
     );
@@ -857,20 +857,18 @@ const NOTHING = { id: "", state: "unavailable", reason: "failed" } as const;
 export function ComponentView({
   component,
   result,
-  readyMade = false,
-  period,
   link = null,
   own,
+  home = false,
 }: {
   component: DashboardComponent;
   result: ComponentResult | undefined;
-  readyMade?: boolean;
-  /** The period chosen for the whole dashboard. */
-  period: DashboardComponent["period"];
   /** Null while the component is only a draft. */
   link?: RecordsLink | null;
   /** What this person narrowed the component by. */
   own?: ComponentFilterValue | undefined;
+  /** The home page names the time before shorter and draws a missing number as empty. */
+  home?: boolean;
 }) {
   const t = useUiTranslations();
   const format = useFormat();
@@ -888,8 +886,7 @@ export function ComponentView({
         {t(`dashboards.unavailable.${result.reason}`)}
       </p>
     );
-  const title = componentTitle(component.title, readyMade, t);
-  const applied = own?.period ?? period ?? component.period;
+  const title = componentTitle(component.title, t);
   const filtered = (own ? own.criteria : component.filter?.criteria) != null;
   const shownGroups =
     result.state === "ready"
@@ -908,16 +905,8 @@ export function ComponentView({
   const flags = (
     result.state === "ready" ? (result.series?.map(({ bands }) => bands) ?? [result.bands]) : []
   ).flatMap((bands) => bands ?? []);
-  // A number on the lowest card of a home page has no place for more than its comparison.
-  const low = component.type === "kpi" && component.height === 1;
   const notes = [
     filtered ? t("dashboards.filter.note") : null,
-    applied && result.range && !low
-      ? typeof applied === "string"
-        ? `${periodLabel(applied, t, format)} (${dayRange(result.range, t, format)})`
-        : dayRange(result.range, t, format)
-      : null,
-    result.currency && !low ? t("dashboards.currency", { code: result.currency }) : null,
     result.state === "ready" && result.ratio
       ? t("dashboards.ratio", {
           first: ratioName(result.ratio[0]),
@@ -969,7 +958,7 @@ export function ComponentView({
         {isEmptyResult(component, result) && component.type !== "target" ? (
           <EmptyComponent />
         ) : result.state === "monitor" ? (
-          <MonitorTable result={result} readyMade={readyMade} link={link} />
+          <MonitorTable result={result} link={link} />
         ) : result.state === "cohort" ? (
           <CohortTable component={component} result={result} link={link} />
         ) : result.state === "comparator" ? (
@@ -977,13 +966,7 @@ export function ComponentView({
         ) : result.state === "stage" ? (
           <StageView component={component} result={result} link={link} />
         ) : (
-          <Drawing
-            component={component}
-            result={result}
-            link={link}
-            readyMade={readyMade}
-            title={title}
-          />
+          <Drawing component={component} result={result} link={link} title={title} home={home} />
         )}
       </div>
       {notes.length > 0 && (

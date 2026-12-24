@@ -228,7 +228,7 @@ describe("dashboard numbers", () => {
       "leadsCreated",
       "dealsCreated",
       "dealsWon",
-      "revenue",
+      "quarterRevenue",
     ]);
     expect(result.lines.slice(2).map((line) => line.amounts)).toEqual([
       [0, 1, 0, 1],

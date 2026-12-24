@@ -44,7 +44,15 @@ test.describe("Meetings record detail", () => {
     await header.getByRole("button", { name: "Add Tags" }).click({ force: true });
     expect(page.url()).toBe(before);
     await expect(page.locator("[data-record-tab-row]").getByText(/Last Update/)).toBeVisible();
-    await expect(page.locator("[data-record-rail], [data-record-rail-control]")).toHaveCount(0);
+    await expect(page.locator("[data-record-rail-control]")).toHaveCount(1);
+    await expect(page.locator("[data-record-rail]")).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-related-card]")
+          .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-related-card"))),
+      )
+      .toEqual(["notes", "attachments"]);
 
     const card = page.getByRole("region", { name: "Business card" });
     await expect(card.locator(".detail-field-label")).toHaveText([
@@ -87,7 +95,7 @@ test.describe("Meetings record detail", () => {
     }
     expect(
       await page
-        .locator(".detail-card")
+        .locator(".detail-card:visible")
         .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
     ).toEqual([
       "Business card",
@@ -114,7 +122,7 @@ test.describe("Meetings record detail", () => {
     await expect(card.locator('[data-part="opaque"]')).toBeVisible();
   });
 
-  test("More Options has six rows and Timeline has no logs", async ({ page }) => {
+  test("More Options has all rows and Timeline has no logs", async ({ page }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await openMeeting(page, org.slug);
@@ -128,7 +136,11 @@ test.describe("Meetings record detail", () => {
       "Delete",
       "Print Preview",
       "Export Meeting",
+      "Customize Business Card",
+      "Organize Meeting Details",
+      "Add Related List",
       "Create Button",
+      "Create Client Script",
     ]);
     await page.keyboard.press("Escape");
     await page.locator("[data-record-frame]").getByRole("tab", { name: "Timeline" }).click();
@@ -168,7 +180,7 @@ test.describe("Meetings record detail", () => {
     await expect(panel.getByRole("tab", { name: "Conversations", exact: true })).toBeVisible();
     await expect(panel.getByRole("region", { name: "Deal Summary" })).toBeVisible();
     const open = panel.getByRole("region", { name: "Open Activities" });
-    for (const name of ["Tasks", "Meetings", "Calls"])
+    for (const name of ["Tasks", "Meetings", "Calls", "Appointments"])
       await expect(open.getByRole("button", { name })).toBeVisible();
   });
 });

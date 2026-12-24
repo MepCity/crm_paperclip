@@ -33,8 +33,11 @@ export const SYSTEM_MANAGED_FIELDS: ReadonlySet<string> = new Set([
   "Lead_Status_Modified_Time",
 ]);
 
-export function isMergeValueSelectable(field: FieldDefinition): boolean {
-  if (field.readOnly) return false;
+export function isMergeValueSelectable(
+  field: FieldDefinition,
+  fixedFields: readonly string[] = [],
+): boolean {
+  if (field.readOnly || fixedFields.includes(field.apiName)) return false;
   if (SYSTEM_MANAGED_FIELDS.has(field.apiName)) return false;
   if (field.views && !field.views.edit) return false;
   return true;
@@ -59,11 +62,12 @@ export function buildMergeSources(
   records: readonly RecordData[],
   choices: Readonly<Record<string, RecordId>>,
   masterId: RecordId,
+  fixedFields: readonly string[] = [],
 ): Record<string, RecordId> {
   const byId = new Map(records.map((record) => [record.id, record]));
   const sources: Record<string, RecordId> = {};
   for (const field of fields) {
-    if (!isMergeValueSelectable(field)) continue;
+    if (!isMergeValueSelectable(field, fixedFields)) continue;
     const sourceId = choices[field.apiName];
     if (!sourceId || sourceId === masterId) continue;
     if (byId.get(sourceId)?.fields[field.apiName] !== undefined) sources[field.apiName] = sourceId;
@@ -75,10 +79,11 @@ export function defaultFieldChoices(
   fields: readonly FieldDefinition[],
   records: readonly RecordData[],
   masterId: RecordId,
+  fixedFields: readonly string[] = [],
 ): Record<string, RecordId> {
   const choices: Record<string, RecordId> = {};
   for (const field of fields) {
-    if (!isMergeValueSelectable(field)) continue;
+    if (!isMergeValueSelectable(field, fixedFields)) continue;
     const masterValue = records.find((record) => record.id === masterId)?.fields[field.apiName];
     if (fieldValueKey(masterValue) !== "") {
       choices[field.apiName] = masterId;

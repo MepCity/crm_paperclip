@@ -1,7 +1,9 @@
 "use client";
 
 import type { Criteria, ModuleApiName, ModuleRecordReference, RecordData } from "@crm/core/records";
+import { APPOINTMENT_PARENTS, APPOINTMENTS } from "@crm/core/records/booking";
 import { isRestrictedId } from "@crm/core/records/restricted";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   type ActivityRelationDeal,
@@ -17,7 +19,10 @@ import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { recordFormat } from "@/lib/records/record-format";
 import { useParentActivities } from "@/lib/records/use-parent-activities";
-import { RecordCompose } from "./emails/compose/record-compose";
+import { openActivityCreate } from "./activity-add-new";
+import { openDealCreateWithContact } from "./contacts/contacts-record-create";
+import { RecordCompose, recordRecipient } from "./emails/compose/record-compose";
+import { EmailsRecordCard } from "./emails/record-card";
 import { resolveModuleScreenByApiName } from "./registry";
 
 function asRef(value: unknown): ModuleRecordReference | undefined {
@@ -54,6 +59,12 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
   );
   const [selected, setSelected] = useState<string | null>(null);
   const [emailTo, setEmailTo] = useState<string | null>(null);
+  const router = useRouter();
+  const person = personQuery.data;
+  const readsAppointments = useModulePermission(APPOINTMENTS, "view");
+  const createsDeals = useModulePermission("Deals", "create");
+  const createsTasks = useModulePermission("Tasks", "create");
+  const createsCalls = useModulePermission("Calls", "create");
   const canSendEmail = useModulePermission(personRef?.module, "sendEmail");
   const fields = personQuery.data?.fields ?? {};
   const account = asRef(fields.Account_Name);
@@ -125,7 +136,7 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
     personRef?.id ?? "",
     (module, id) => moduleRecordPath(orgSlug, tabOf(module), id),
   );
-  const groupOf = (kind: "task" | "meeting" | "call") => {
+  const groupOf = (kind: "task" | "meeting" | "call" | "appointment") => {
     const category = activities.open.find((c) => c.kind === kind);
     return {
       count: category?.count ?? 0,
@@ -136,6 +147,15 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
       })),
     };
   };
+  const go = (path: string) => router.push(path);
+  const start = (activity: "Tasks" | "Calls") => {
+    if (personRef && person)
+      openActivityCreate(orgSlug, activity, personRef.module, person, go, window.location.pathname);
+  };
+  const mailModule =
+    personRef?.module === "Contacts" || personRef?.module === "Leads"
+      ? personRef.module
+      : undefined;
   return (
     <>
       {emailTo !== null && personRef ? (
@@ -148,6 +168,24 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
       ) : null}
       <ActivityRelationPanel
         onSendEmail={canSendEmail ? (person) => setEmailTo(person.email ?? "") : undefined}
+        conversations={
+          mailModule && person ? (
+            <EmailsRecordCard
+              key={person.id}
+              parentModule={mailModule}
+              recordId={person.id}
+              recipient={recordRecipient(person.fields)}
+              targetId="activity-person-emails"
+            />
+          ) : undefined
+        }
+        onCall={person && createsCalls ? () => start("Calls") : undefined}
+        onNewDeal={
+          person && isContact && createsDeals
+            ? () => openDealCreateWithContact(orgSlug, person, go)
+            : undefined
+        }
+        onNewActivity={person && createsTasks ? () => start("Tasks") : undefined}
         persons={persons}
         selectedPersonId={selectedId}
         onSelectPerson={setSelected}
@@ -156,6 +194,10 @@ export function ActivitySidePanel({ record, orgSlug }: { record: RecordData; org
           tasks: groupOf("task"),
           meetings: groupOf("meeting"),
           calls: groupOf("call"),
+          ...(readsAppointments &&
+          (APPOINTMENT_PARENTS as readonly string[]).includes(personRef?.module ?? "")
+            ? { appointments: groupOf("appointment") }
+            : {}),
         }}
         contactRecordPath={(id) =>
           moduleRecordPath(orgSlug, tabOf(personRef?.module ?? "Contacts"), id)

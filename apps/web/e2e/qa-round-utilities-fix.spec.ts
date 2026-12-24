@@ -182,7 +182,7 @@ test("captures corrected Turkish utility, support and customization screens", as
       .locator('[data-related-card="notes"]')
       .evaluate((el) => el.scrollIntoView({ block: "start" }));
     const notes = page.locator('[data-related-card="notes"]');
-    await expect(notes.getByTestId("note-composer-collapsed")).toHaveText("Bir not ekleyin");
+    await expect(notes.getByTestId("note-composer-collapsed")).toHaveText("Bir not ekle");
     await shot(`${tab}-notes`);
     await notes.getByTestId("note-composer-collapsed").click();
     await expect(notes.getByPlaceholder("Ünvan", { exact: true })).toBeVisible();

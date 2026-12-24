@@ -950,6 +950,8 @@
   },
   "links": {
     "add": "Add {title}",
+    "addProducts": "Add Products",
+    "assign": "Assign {title}",
     "addConfirm": "Add",
     "search": "Search {title}",
     "remove": "Remove",

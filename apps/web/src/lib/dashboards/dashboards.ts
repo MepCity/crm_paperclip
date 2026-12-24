@@ -40,7 +40,7 @@ import type {
   ReportSourceOption,
   WideFilterOffer,
 } from "@/modules/analytics/port";
-import { managerHome, ORG_OVERVIEW, ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
+import { isReadyDashboard, managerHome, READY_DASHBOARDS } from "@/modules/analytics/ready-made";
 import { allOf, derivedDefinition, queriesOf, withCriteria } from "@/modules/analytics/sources";
 import type { ReportResult } from "@/modules/reports/port";
 
@@ -62,6 +62,7 @@ export function dashboardPort() {
     customization: definitionMetadata(),
     canManage: async (ctx) => (await dashboardAccess(ctx)).canManage,
     roleOf: async (ctx) => (await dashboardAccess(ctx)).roleId,
+    readyMade: READY_DASHBOARDS,
   });
 }
 
@@ -82,32 +83,24 @@ export async function listDashboards(ctx: OrgContext): Promise<DashboardListItem
     const state = states.find((item: DashboardUserState) => item.dashboardId === id);
     return { favorite: state?.favorite ?? false, isDefault: state?.isDefault ?? false };
   };
-  return [
-    {
-      id: ORG_OVERVIEW_ID,
-      name: ORG_OVERVIEW.name,
-      folder: "",
-      access: "everyone",
-      createdBy: null,
-      ...personal(ORG_OVERVIEW_ID),
-      canEdit: false,
-    },
-    ...rows.map(
-      (row: Dashboard): DashboardListItem => ({
-        id: row.id,
-        name: row.name,
-        folder: row.folder,
-        access: row.access,
-        createdBy: { id: row.createdBy, name: names.get(row.createdBy) ?? row.createdBy },
-        ...personal(row.id),
-        canEdit: access.canManage && (ctx.role === "admin" || row.createdBy === ctx.userId),
-      }),
-    ),
-  ];
+  return rows.map((row: Dashboard): DashboardListItem => {
+    const ready = isReadyDashboard(row.id);
+    return {
+      id: row.id,
+      name: row.name,
+      folder: row.folder,
+      access: row.access,
+      createdBy: ready
+        ? null
+        : { id: row.createdBy, name: names.get(row.createdBy) ?? row.createdBy },
+      ...personal(row.id),
+      canEdit: access.canManage && (ready || ctx.role === "admin" || row.createdBy === ctx.userId),
+    };
+  });
 }
 
 /** Whoever a dashboard is shared with is not told what it asks of a team module closed to them. */
-async function openComponents(ctx: OrgContext, dashboard: Dashboard): Promise<Dashboard> {
+export async function openComponents(ctx: OrgContext, dashboard: Dashboard): Promise<Dashboard> {
   if (ctx.role === "admin" || dashboard.createdBy === ctx.userId) return dashboard;
   const snapshot = await getAccessSnapshot(ctx);
   const { filter, ...shown } = dashboard;
@@ -127,11 +120,10 @@ async function openComponents(ctx: OrgContext, dashboard: Dashboard): Promise<Da
 
 /** Null when there is no such dashboard for this person. */
 export async function findDashboard(ctx: OrgContext, id: string): Promise<DashboardView | null> {
-  if (id === ORG_OVERVIEW_ID) return { ...ORG_OVERVIEW, id, revision: null };
   if (id === MANAGER_HOME_DASHBOARD) {
     const { timeZone } = await loadUserFormat(ctx);
     const today = zonedDay(new Date(), timeZone);
-    return { ...managerHome(today, ctx.fiscalYear), id, revision: null };
+    return { ...managerHome(today, ctx.fiscalYear), id, revision: 0 };
   }
   const found = await (await dashboardPort()).get(ctx, id);
   if (found.ok) return openComponents(ctx, found.value);

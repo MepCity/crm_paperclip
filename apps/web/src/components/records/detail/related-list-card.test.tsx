@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { consumeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import type { RelatedListDefinition } from "@/modules/types";
 import { render } from "@/test/render";
 import { RelatedListCard } from "./related-list-card";
@@ -92,31 +93,36 @@ it("runs control actions by role and name", () => {
   expect(onExpand).toHaveBeenCalledTimes(1);
 });
 
-it.each(["Cases"] as const)("keeps unsupported %s activity Add New controls inactive", (module) => {
-  render(
-    <RelatedListCard
-      definition={{
-        ...base,
-        id: "open-activities",
-        title: "Open Activities",
-        moduleKey: "M5",
-        upperControls: [{ id: "add-new", label: "Add New", type: "split-button", moduleKey: "M5" }],
-      }}
-      context={{
-        orgSlug: "example",
-        module,
-        record: { id: "parent-1", fields: {} },
-        recordPath: () => "/parent",
-      }}
-    />,
-  );
-  const card = screen.getByRole("region", { name: "Open Activities" });
-  for (const label of ["Add New", "More"]) {
-    const control = within(card).getByRole("button", { name: label });
-    expect(control.getAttribute("data-later-module")).toBe("M5");
-    expect(control.getAttribute("aria-disabled")).toBe("true");
-  }
-});
+it.each(["Price_Books"] as const)(
+  "keeps unsupported %s activity Add New controls inactive",
+  (module) => {
+    render(
+      <RelatedListCard
+        definition={{
+          ...base,
+          id: "open-activities",
+          title: "Open Activities",
+          moduleKey: "M5",
+          upperControls: [
+            { id: "add-new", label: "Add New", type: "split-button", moduleKey: "M5" },
+          ],
+        }}
+        context={{
+          orgSlug: "example",
+          module,
+          record: { id: "parent-1", fields: {} },
+          recordPath: () => "/parent",
+        }}
+      />,
+    );
+    const card = screen.getByRole("region", { name: "Open Activities" });
+    for (const label of ["Add New", "More"]) {
+      const control = within(card).getByRole("button", { name: label });
+      expect(control.getAttribute("data-later-module")).toBe("M5");
+      expect(control.getAttribute("aria-disabled")).toBe("true");
+    }
+  },
+);
 
 it("lists activity columns with their counts and empty texts", () => {
   render(
@@ -160,4 +166,28 @@ it("uses a custom body when renderBody returns content", () => {
   render(<RelatedListCard definition={{ ...base, renderBody: () => <p>Custom body</p> }} />);
   expect(screen.getByText("Custom body")).toBeTruthy();
   expect(screen.queryByText("No records found")).toBeNull();
+});
+
+it("starts a new record of the list with this one filled in", () => {
+  const navigate = vi.fn();
+  render(
+    <RelatedListCard
+      definition={{ ...base, id: "sales-orders", title: "Sales Orders" }}
+      context={{
+        orgSlug: "example",
+        module: "Quotes",
+        record: { id: "q1", fields: { Subject: "Offer" } },
+        recordPath: () => "/parent",
+        navigate,
+      }}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Assign" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "New" }));
+  expect(navigate).toHaveBeenCalledOnce();
+  const [path] = navigate.mock.calls[0] as [string];
+  expect(path).toContain("example");
+  expect(consumeRecordCreatePrefill("example", "Sales_Orders")?.fields).toEqual({
+    Quote_Name: { module: "Quotes", id: "q1", name: "Offer" },
+  });
 });

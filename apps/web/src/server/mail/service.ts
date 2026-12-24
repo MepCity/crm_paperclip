@@ -27,6 +27,10 @@ export const recordModules: Record<MailRecordName, MailRecordModule> = {
   Deals: "deals",
   Quotes: "quotes",
   Invoices: "invoices",
+  Sales_Orders: "sales_orders",
+  Purchase_Orders: "purchase_orders",
+  Vendors: "vendors",
+  Cases: "cases",
 };
 const mailRecordNames = Object.keys(recordModules) as MailRecordName[];
 export const isMailRecordName = (name: string | undefined): name is MailRecordName =>

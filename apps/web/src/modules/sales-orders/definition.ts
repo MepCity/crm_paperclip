@@ -4,7 +4,7 @@ import { BILLING_SHIPPING_FORM_RULES } from "../accounts/accounts-form-rules";
 import { salesOrderFills } from "../inventory/autofill";
 import { convertCommands } from "../inventory/convert-command";
 import {
-  documentCommands,
+  editCommand,
   INVENTORY_OMITTED_FIELDS,
   inventoryScreenDefinition,
 } from "../inventory/definition";
@@ -64,7 +64,7 @@ export const salesOrdersScreenDefinition = (): ModuleScreenDefinition =>
     businessCard: ["SO_Number", "Status", "Due_Date", "Owner", "Pending"],
     headerCommands: (record, actions) => [
       ...convertCommands("Sales_Orders", record, actions),
-      ...documentCommands(actions),
+      editCommand(actions),
     ],
     relatedLists: [
       notesList("Sales_Orders"),

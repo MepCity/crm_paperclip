@@ -32,7 +32,7 @@ test.describe("Solutions record detail (provisional rules, MEP-863)", () => {
     await header.getByRole("button", { name: "More Options" }).click();
     await expect(page.getByRole("menuitem", { name: "Clone" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Mail Merge" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Mail Merge" })).toHaveCount(0);
     await page.keyboard.press("Escape");
 
     await header.getByRole("link", { name: "Edit" }).click();
@@ -59,7 +59,7 @@ test.describe("Solutions record detail (provisional rules, MEP-863)", () => {
     const cards = await page
       .locator("[data-related-card]")
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-related-card")));
-    expect(cards).toEqual(["connected-records", "notes", "attachments"]);
+    expect(cards).toEqual(["notes", "connected-records", "attachments"]);
 
     // GK-5: Notes card works
     const notesCard = page.locator("#related-list-notes");

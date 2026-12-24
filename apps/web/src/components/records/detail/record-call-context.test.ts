@@ -1,15 +1,11 @@
 import { expect, test } from "vitest";
-import { ACTIVITY_PARENT_MODULES } from "./record-call-context";
+import { createsActivities } from "./record-call-context";
 
-test("only the activity parent modules enable the Phone Call control", () => {
-  expect([...ACTIVITY_PARENT_MODULES].sort()).toEqual([
-    "Accounts",
-    "Campaigns",
-    "Contacts",
-    "Deals",
-    "Invoices",
-    "Leads",
-    "Quotes",
-  ]);
-  expect(ACTIVITY_PARENT_MODULES.includes("Cases")).toBe(false);
+test("records an activity can be about can start one", () => {
+  const parents = "Leads Contacts Accounts Deals Campaigns Cases Solutions Products Quotes";
+  const documents = "Sales_Orders Purchase_Orders Invoices Vendors Projects CustomModule1";
+  for (const module of `${parents} ${documents}`.split(" "))
+    expect(createsActivities(module), module).toBe(true);
+  for (const module of ["Tasks", "Events", "Calls", "Price_Books", "Appointments__s"])
+    expect(createsActivities(module), module).toBe(false);
 });

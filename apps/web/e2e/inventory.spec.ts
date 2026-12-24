@@ -90,7 +90,8 @@ test("a sales order takes over its quote; print preview shows it", async ({ page
   await expect(grand(page)).toHaveText(money(2545));
   await save(page, org.slug, "SalesOrders");
   await expect(grand(page)).toHaveText(money(2545));
-  await page.getByRole("link", { name: "Print Preview" }).first().click();
+  await page.getByRole("button", { name: "More Options" }).click();
+  await page.getByRole("menuitem", { name: "Print Preview" }).click();
   await expect(page.locator(".print-page")).toContainText(subject);
 
   // A template of one's own is offered beside the ready one, and the server writes the PDF.

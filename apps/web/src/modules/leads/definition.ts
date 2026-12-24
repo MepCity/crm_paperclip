@@ -9,10 +9,6 @@ import { leadsFormRules } from "./leads-form-rules";
 import { isLeadInlineEditable } from "./leads-inline-edit";
 import { formatLeadsLastUpdateLabel } from "./leads-last-update";
 import { leadsRecordHeaderIdentity } from "./leads-record-header";
-import {
-  LEADS_DELETE_CONFIRM_MESSAGE,
-  LEADS_DELETE_CONFIRM_TITLE,
-} from "./leads-record-more-options";
 import { readLeadStatusValue } from "./leads-status-ribbon";
 import { LEADS_LIST_CURRENCY_CODE, LEADS_MODULE, leadsListPageConfig } from "./list-config";
 import { buildLeadsFilterGroups } from "./list-filters";
@@ -55,8 +51,8 @@ export const leadsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isLeadInlineEditable,
     lastUpdate: formatLeadsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    deleteTitle: LEADS_DELETE_CONFIRM_TITLE,
-    deleteMessage: LEADS_DELETE_CONFIRM_MESSAGE,
+    deleteTitle: "Delete Lead",
+    deleteMessage: "Are you sure you want to delete this Lead?",
     loadingAttributes: { "data-lead-record-loading": true },
     statusRibbon: {
       field: "Lead_Status",

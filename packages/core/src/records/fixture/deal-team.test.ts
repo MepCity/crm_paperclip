@@ -349,6 +349,9 @@ describe("the team of a deal", () => {
     await system().recycleBin.restore([entry?.id as string]);
     expect(await shares(id)).toContainEqual([BOB, "revenue", 20, 200]);
     await system().merge("Deals", { masterId: id, duplicateIds: [other], values: {} });
+    // The team and its shares stay those of the master.
+    expect((await system().dealTeams.of(id))?.lines.map(({ user }) => user)).not.toContain(CEM);
+    expect(await shares(id)).toContainEqual([BOB, "revenue", 20, 200]);
     expect(await answer(as(CEM).get("Deals", id))).toBe("recordNotFound");
     expect(await answer(as(BOB).get("Deals", id))).toBe("done");
   });
