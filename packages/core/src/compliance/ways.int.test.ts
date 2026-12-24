@@ -26,6 +26,7 @@ import {
   fixtureSchemaCoordinator,
 } from "../records/fixture/metadata-projection";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
+import { PARTNER_CONTACT_FIELD, PARTNER_FIELD } from "../records/partners";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { installRecordRestrictions, recordRestrictions } from "../records/restrictions";
 import { createSandbox } from "../sandbox";
@@ -541,10 +542,16 @@ describe("in a sandbox and a copy", () => {
     });
     return { ctx, inside: await requireOrgContext(org.admin.headers, slug), ann, bob };
   };
-  const withheld = async (ctx: OrgContext) =>
-    (
-      await limitedAccess(ctx, await getAccessSnapshot(ctx), "export", "external", "api")
-    ).withheld?.get("Leads") ?? new Set();
+  /** Without the links to partners, which nobody has while PRM is not installed (ADR 0059). */
+  const withheld = async (ctx: OrgContext) => {
+    const { withheld } = await limitedAccess(
+      ctx,
+      await getAccessSnapshot(ctx),
+      ...(["export", "external", "api"] as const),
+    );
+    const links = new Set<string>([PARTNER_FIELD, PARTNER_CONTACT_FIELD]);
+    return new Set([...(withheld?.get("Leads") ?? [])].filter((name) => !links.has(name)));
+  };
 
   it("keeps production's restrictions for the copied records, as they are now", async () => {
     const { ctx, inside, ann, bob } = await partial();
