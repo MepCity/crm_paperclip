@@ -27,6 +27,7 @@ const KINDS: Record<string, MessageKey> = {
   journey_action: "modules.cadences.jobs.kinds.journey_action",
   activity_reminder: "modules.cadences.jobs.kinds.activity_reminder",
   activity_series: "modules.cadences.jobs.kinds.activity_series",
+  sticky_note_reminder: "modules.cadences.jobs.kinds.sticky_note_reminder",
   automation_run: "modules.cadences.jobs.kinds.automation_run",
   automation_date: "modules.cadences.jobs.kinds.automation_date",
 };

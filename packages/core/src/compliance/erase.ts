@@ -10,6 +10,7 @@ import { activitiesOf, eraseFromState, type RecordRef } from "../records/fixture
 import { bundleOf } from "../records/fixture/made/store";
 import { type Person, peopleIn, personIn, recordStoreOf } from "../records/fixture/people";
 import type { FixtureStore } from "../records/fixture/store";
+import { forgetInStickyNotes } from "../sticky-notes/forget";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { forgetInTransfers } from "../transfer/postgres-store";
@@ -222,6 +223,7 @@ async function eraseEverywhere(
       mailFiles.push(...(await forgetInMail(tx, ctx.orgId, people, email)));
     }
     await forgetInTransfers(tx, ctx.orgId, people, words);
+    await forgetInStickyNotes(tx, ctx.orgId, words);
     await forgetMerges(tx, ctx.orgId);
     const subjects = [...new Set(people.map((person) => subjectOf(ctx.orgId, person)))];
     if (subjects.length) {
@@ -269,6 +271,7 @@ async function eraseEverywhere(
       mailFiles.push(...(await forgetInMail(tx, ctx.orgId, result.gone, email)));
     }
     await forgetInTransfers(tx, ctx.orgId, result.gone, words);
+    await forgetInStickyNotes(tx, ctx.orgId, words);
     await forgetMerges(tx, ctx.orgId);
     const names = JSON.stringify([...people, ...named].map((person) => person.name.trim()));
     await tx.execute(

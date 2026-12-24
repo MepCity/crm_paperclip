@@ -21,6 +21,8 @@ export const NOTIFICATION_KINDS = [
   "deal_registration",
   /** Incentives that wait for a decision; its row names the plan and how many (ADR 0045). */
   "incentive_approval",
+  /** The reminder of a sticky note (ADR 0053); its row names the note, never its words. */
+  "sticky_note",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

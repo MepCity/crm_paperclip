@@ -1998,6 +1998,7 @@
         "journey_action": "Journey eylemi",
         "activity_reminder": "Hatırlatma",
         "activity_series": "Yinelenen aktivite",
+        "sticky_note_reminder": "Yapışkan not hatırlatması",
         "automation_run": "Kuralın zamanlanmış eylemleri",
         "automation_date": "Tarih kuralı",
         "other": "Diğer"

@@ -1998,6 +1998,7 @@
         "journey_action": "Journey action",
         "activity_reminder": "Reminder",
         "activity_series": "Repeating activity",
+        "sticky_note_reminder": "Sticky note reminder",
         "automation_run": "Scheduled actions of a rule",
         "automation_date": "Date rule",
         "other": "Other"
