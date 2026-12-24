@@ -1,4 +1,4 @@
-import { getWorkCalendar } from "@crm/core";
+import { getCompanyCalendar, shiftOf } from "@crm/core";
 import { getCalendarPreferenceRepository } from "@crm/core/definitions/runtime";
 import { zonedDay } from "@crm/core/format";
 import { MandatoryFieldsGate } from "@/components/records/form/mandatory-fields-gate";
@@ -27,9 +27,16 @@ export default async function CalendarPage({
   const context = await requireOrgContext(orgSlug);
   const t = await getUiTranslations();
   const today = zonedDay(new Date(), context.timeZone ?? "UTC");
-  const { hours, holidays } = await getWorkCalendar(context.orgId);
-  // Until a user chooses, the calendar follows the organization's business hours.
-  const standard = { ...DEFAULT_CALENDAR_PREFERENCES, ...hours };
+  const { hours, holidays, shifts } = await getCompanyCalendar(context.orgId);
+  // Until a user chooses, the calendar follows their shift, else the organization's business hours.
+  const shift = shiftOf(shifts, context.userId);
+  const standard = {
+    ...DEFAULT_CALENDAR_PREFERENCES,
+    ...hours,
+    ...(shift
+      ? { workDays: shift.workDays, workStart: shift.workStart, workEnd: shift.workEnd }
+      : {}),
+  };
   const preferences = await getCalendarPreferenceRepository()
     .then((repository) => repository.get(context.orgId, context.userId))
     .then((stored) => validCalendarPreferences({ ...standard, ...stored }) ?? standard)

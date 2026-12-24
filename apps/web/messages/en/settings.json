@@ -820,9 +820,29 @@
     "useByDefault": "Add to new messages"
   },
   "businessHours": {
-    "saved": "Business hours saved.",
-    "help": "Everyone's calendar starts from these hours until they choose their own. Workflow rules count business days with them.",
-    "unset": "Business hours are not set yet. The values below are a suggestion until you save them."
+    "help": "Everyone's calendar starts from these hours, or from those of their shift, until they choose their own. Workflow rules count business days with them.",
+    "unset": "Business hours are not set yet.",
+    "configure": "Configure Business Hours",
+    "edit": "Edit business hours",
+    "weekStart": "Week starts on",
+    "workingDays": "Business days",
+    "workingHours": "Business hours",
+    "closed": "Closed",
+    "never": "Open every day"
+  },
+  "shifts": {
+    "title": "Shift Hours",
+    "help": "People in a shift start with its days and hours in their calendar. A shift stays inside the business hours.",
+    "name": "Shift Name",
+    "days": "Business days",
+    "hours": "Hours",
+    "people": "Users",
+    "choosePeople": "Choose users",
+    "none": "No shifts yet.",
+    "add": "Create Shift",
+    "edit": "Edit {name}",
+    "remove": "Delete {name}",
+    "removeMessage": "The business hours count again for its users."
   },
   "holidays": {
     "title": "Holiday Details",
@@ -833,7 +853,12 @@
     "add": "Add holiday",
     "edit": "Edit {name}",
     "remove": "Delete {name}",
-    "removeMessage": "The day becomes a normal working day again."
+    "removeMessage": "The day becomes a normal working day again.",
+    "createList": "Create Holiday List",
+    "listName": "List Name",
+    "defaultList": "Holiday List",
+    "noLists": "No holiday lists yet.",
+    "removeListMessage": "The holidays in the list are deleted too and become normal working days again."
   },
   "fiscalYear": {
     "type": "Fiscal Year Type",

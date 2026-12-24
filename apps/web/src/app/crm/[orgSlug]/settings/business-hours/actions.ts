@@ -3,11 +3,16 @@
 import {
   type BusinessHours,
   deleteHoliday,
-  getWorkCalendar,
+  deleteHolidayList,
+  deleteShift,
+  getCompanyCalendar,
   type Holiday,
   type OrgContext,
+  type Shift,
   saveBusinessHours,
   saveHoliday,
+  saveHolidayList,
+  saveShift,
 } from "@crm/core";
 import { revalidatePath } from "next/cache";
 import { requireActionPermission } from "@/lib/access/action-guard";
@@ -69,12 +74,72 @@ export async function deleteHolidayAction(orgSlug: string, id: string): Promise<
   const org = await requireOrgContext(orgSlug);
   return change(orgSlug, org, async () => {
     await requireActionPermission(org, ACCESS);
-    const { holidays } = await getWorkCalendar(org.orgId);
+    const { holidays } = await getCompanyCalendar(org.orgId);
     await deleteHoliday(org, id);
     await noteSettings(org, {
       area: "holidays",
       action: "deleted",
       targetName: holidays.find((day) => day.id === id)?.name,
+    });
+  });
+}
+
+export async function saveHolidayListAction(
+  orgSlug: string,
+  list: { id?: string; name: string },
+): Promise<ActionState> {
+  const org = await requireOrgContext(orgSlug);
+  return change(orgSlug, org, async () => {
+    await requireActionPermission(org, ACCESS);
+    await saveHolidayList(org, list);
+    await noteSettings(org, {
+      area: "holidays",
+      action: list.id ? "updated" : "created",
+      targetName: list.name,
+    });
+  });
+}
+
+export async function deleteHolidayListAction(orgSlug: string, id: string): Promise<ActionState> {
+  const org = await requireOrgContext(orgSlug);
+  return change(orgSlug, org, async () => {
+    await requireActionPermission(org, ACCESS);
+    const { holidayLists } = await getCompanyCalendar(org.orgId);
+    await deleteHolidayList(org, id);
+    await noteSettings(org, {
+      area: "holidays",
+      action: "deleted",
+      targetName: holidayLists.find((list) => list.id === id)?.name ?? undefined,
+    });
+  });
+}
+
+export async function saveShiftAction(
+  orgSlug: string,
+  shift: Omit<Shift, "id"> & { id?: string },
+): Promise<ActionState> {
+  const org = await requireOrgContext(orgSlug);
+  return change(orgSlug, org, async () => {
+    await requireActionPermission(org, ACCESS);
+    await saveShift(org, shift);
+    await noteSettings(org, {
+      area: "business_hours",
+      action: shift.id ? "updated" : "created",
+      targetName: shift.name,
+    });
+  });
+}
+
+export async function deleteShiftAction(orgSlug: string, id: string): Promise<ActionState> {
+  const org = await requireOrgContext(orgSlug);
+  return change(orgSlug, org, async () => {
+    await requireActionPermission(org, ACCESS);
+    const { shifts } = await getCompanyCalendar(org.orgId);
+    await deleteShift(org, id);
+    await noteSettings(org, {
+      area: "business_hours",
+      action: "deleted",
+      targetName: shifts.find((shift) => shift.id === id)?.name,
     });
   });
 }

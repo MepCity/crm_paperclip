@@ -41,7 +41,24 @@ export const organizations = pgTable(
       workEnd: string;
     }>(),
     holidays: jsonb("holidays")
-      .$type<{ id: string; date: string; name: string }[]>()
+      .$type<{ id: string; date: string; name: string; listId: string }[]>()
+      .notNull()
+      .default([]),
+    holidayLists: jsonb("holiday_lists")
+      .$type<{ id: string; name: string | null }[]>()
+      .notNull()
+      .default([]),
+    shifts: jsonb("shifts")
+      .$type<
+        {
+          id: string;
+          name: string;
+          workDays: number[];
+          workStart: string;
+          workEnd: string;
+          userIds: string[];
+        }[]
+      >()
       .notNull()
       .default([]),
     /** Null stands for the calendar year. */
