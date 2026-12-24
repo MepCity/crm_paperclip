@@ -1,3 +1,4 @@
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import { expectNoA11yViolations } from "./support/a11y";
 import { installApp, openApp } from "./support/apps";
 import { AUTH_NAVIGATION_TIMEOUT_MS, signUpNewUser } from "./support/auth";
@@ -22,7 +23,7 @@ test("account-based marketing: setup, segment, results, the account, and a membe
     return (await response.json()).data[0].details.id as string;
   };
   const account = await post("Accounts", { Account_Name: "Best Buyer", Employees: 100_000 });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = zonedDay(new Date(), DEFAULT_ORGANIZATION_TIME_ZONE);
   for (const Deal_Name of ["First", "Second", "Third"])
     await post("Deals", {
       ...{ Deal_Name, Account_Name: { id: account }, Stage: "Closed Won" },

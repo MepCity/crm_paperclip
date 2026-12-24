@@ -1,3 +1,4 @@
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { createRecord } from "./support/records";
@@ -25,7 +26,7 @@ test("a forecast is configured, gets a target and counts a won deal", async ({ p
     Deal_Name: "Won",
     Account_Name: { id: account },
     Stage: "Closed Won",
-    Closing_Date: new Date().toISOString().slice(0, 10),
+    Closing_Date: zonedDay(new Date(), DEFAULT_ORGANIZATION_TIME_ZONE),
     Amount: 500,
   });
   await page.reload();

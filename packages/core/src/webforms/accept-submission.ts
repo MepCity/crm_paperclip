@@ -209,9 +209,17 @@ export async function finishAcceptedSubmission(
         );
 
       if (!existingLimit) {
+        const [organization] = await tx
+          .select({ timeZone: dbSchema.organizations.timeZone })
+          .from(dbSchema.organizations)
+          .where(eq(dbSchema.organizations.id, orgId));
         // Find first matching active rule
         for (const rule of autoRules) {
-          const matches = matchesCondition(record.fields, rule.criteria as ProcessCondition);
+          const matches = matchesCondition(
+            record.fields,
+            rule.criteria as ProcessCondition,
+            organization?.timeZone,
+          );
           if (matches) {
             // Record frequency limit mark
             await tx.insert(dbSchema.publicRateLimits).values({

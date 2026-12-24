@@ -281,6 +281,7 @@ export async function executeCadenceStep(
       const matchedExitRule = await evaluateExitRules(exitRules, {
         record,
         orgId: ctx.orgId,
+        timeZone,
         recordModule: enrollment.recordModule as CadenceModule,
         recordId: enrollment.recordId,
         enrollmentCreatedAt: enrollment.createdAt,

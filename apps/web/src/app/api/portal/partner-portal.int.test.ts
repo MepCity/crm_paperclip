@@ -4,6 +4,7 @@ import { withOrg } from "@crm/core";
 import { CustomizationService } from "@crm/core/customization";
 import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
 import { ValidationError } from "@crm/core/errors";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import { InMemoryJobQueue } from "@crm/core/jobs";
 import {
   createPartnerPortal,
@@ -678,7 +679,7 @@ describe("a partner that tries harder", () => {
     const service = incentives();
     const [one, two] = [rows.north, rows.south];
     expect((await call(cookies.north, "commissions", {})).json).toMatchObject({ rows: [] });
-    const day = new Date().toISOString().slice(0, 10);
+    const day = zonedDay(new Date(), DEFAULT_ORGANIZATION_TIME_ZONE);
     const id = await service.savePlan(ctx, null, {
       ...{ name: "Secret plan", code: "SECRET-1", description: "Secret terms" },
       ...{ type: "transaction", basis: "total" },
