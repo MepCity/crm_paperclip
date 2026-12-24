@@ -3,6 +3,7 @@ import { type AccessData, buildAccessSnapshot, standardPermissions } from "../..
 import type { ListQuery } from "../contract";
 import { createFixtureRecordService, type FixtureRecordServiceOptions } from "./index";
 import { loadedStore } from "./open-store";
+import { VersionedMap } from "./versioned-map";
 
 /**
  * A list is evaluated over the whole module. Reading its pages one after another must not repeat
@@ -163,6 +164,45 @@ it("asks again when time passes or the caller's own read rule may have changed",
   expect(await ruled.count("Leads", linked)).toBe(35);
   readable = false;
   expect(await ruled.count("Leads", linked)).toBe(0);
+});
+
+/** Counts how often a write goes through all rows of a collection that holds these records. */
+const passes = () => {
+  let count = 0;
+  for (const { prototype } of [Map, VersionedMap] as { prototype: Map<unknown, unknown> }[])
+    for (const name of ["values", "keys", "entries"] as const) {
+      const own = prototype[name];
+      vi.spyOn(prototype, name).mockImplementation(function (this: Map<unknown, unknown>) {
+        // Not the map of the modules.
+        if (this.size >= 30 && !this.has("Leads")) count++;
+        return own.call(this) as never;
+      });
+    }
+  return () => count;
+};
+
+it("deletes one after another without going through the module or the recycle bin each time", async () => {
+  const service = serviceFor();
+  const leads = (await service.list("Leads", query(1, { perPage: 30 }))).records;
+  const tasks = await Promise.all(
+    leads.map(({ id }) =>
+      service.create("Tasks", { Subject: "Goes along", Who_Id: { module: "Leads", id } }),
+    ),
+  );
+  const count = passes();
+  const costs: number[] = [];
+  await service.atomically(async () => {
+    for (const { id } of leads) {
+      const before = count();
+      await service.delete("Leads", [id]);
+      costs.push(count() - before);
+    }
+  });
+  // The first one makes the indexes.
+  expect(costs.slice(1)).toEqual(costs.slice(1).map(() => 0));
+  expect((await service.recycleBin.list({ perPage: 200 })).entries).toHaveLength(leads.length);
+  for (const { id } of tasks)
+    await expect(service.get("Tasks", id)).rejects.toMatchObject({ code: "not_found" });
 });
 
 it("merges without rewriting the records that name none of the merged ones", async () => {

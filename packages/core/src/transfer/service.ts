@@ -636,8 +636,11 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         const turn = turnTaker();
         for (const recordId of createdIds) {
           const wait = turn();
-          if (wait) await wait;
-          await deps.authorize(ctx, job.module, "delete");
+          if (wait) {
+            await wait;
+            // While others worked the right may have been taken away, as during an import.
+            await deps.authorize(ctx, job.module, "delete");
+          }
           try {
             await records.get(job.module, recordId);
             await records.delete(job.module, [recordId]);

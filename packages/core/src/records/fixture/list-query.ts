@@ -258,6 +258,9 @@ const linkKeys =
     if (Array.isArray(value)) return linkedRefs(value).map(({ id }) => id);
     return typeof value === "object" && value !== null && "id" in value ? [String(value.id)] : [];
   };
+/** The records whose lookup `field` names the record `id` of any module. */
+export const linkedTo = (rows: Rows, field: string, id: string): RecordData[] =>
+  indexedRows(rows, `link ${field}`, linkKeys(field), id);
 const withValue = (rows: Rows, name: string, value: string | number) =>
   indexedRows(rows, `value ${name}`, valueKeys(name), foldCase(String(value)));
 
@@ -267,8 +270,7 @@ function linkCandidates(
   field: FieldDefinition,
   value: CriteriaValue,
 ): RecordData[] | undefined {
-  const withLink = (id: string) =>
-    indexedRows(rows, `link ${field.apiName}`, linkKeys(field.apiName), id);
+  const withLink = (id: string) => linkedTo(rows, field.apiName, id);
   if (typeof value === "object" && value !== null)
     return "id" in value && typeof value.id === "string" && !isRestrictedId(value.id)
       ? withLink(value.id)

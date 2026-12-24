@@ -396,6 +396,9 @@ export function openRows<K, V>(entries: Iterable<[K, V]>): Map<K, V> {
 export function settleRows(map: ReadonlyMap<unknown, unknown>): void {
   if (plainIndexes.get(map)?.open) plainIndexes.delete(map);
 }
+/** Whether a running write may change rows in place, so that every lookup looks at all of them. */
+export const hasOpenRows = (map: ReadonlyMap<unknown, unknown>): boolean =>
+  plainIndexes.get(map)?.open === true;
 const TRACKED = Symbol.for("mepcity.records.tracked-map");
 interface Tracking {
   /** Weak, or every state would keep the one before it. */

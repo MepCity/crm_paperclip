@@ -2,6 +2,9 @@ import type { RecordData } from "../contract";
 import { cascadeRelations } from "../delete-cascade";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureModuleStore } from "./hooks";
+import { linkedTo } from "./list-query";
+import { sortRecords } from "./query";
+import { hasOpenRows } from "./versioned-map";
 
 export interface CascadeRow {
   module: string;
@@ -34,7 +37,9 @@ export function cascadeParents(module: string, record: RecordData, modules: Iter
 /**
  * Each root with everything that is deleted with it: its related records, theirs, and so on. A
  * record two roots share goes with the first of them, and so does a root another root owns, which
- * then has no tree of its own. Every related module is read once, however many roots there are.
+ * then has no tree of its own. Related records are found by the index of their links, so that a
+ * delete costs what it deletes and not what the organization holds; an undone import deletes
+ * thousands of records one after the other.
  */
 export function cascadeTrees(
   stores: ReadonlyMap<string, FixtureModuleStore>,
@@ -43,7 +48,16 @@ export function cascadeTrees(
 ): CascadeRow[][] {
   const byField = parentsByField(stores.keys());
   const indexes = new Map<string, Map<string, RecordData[]>>();
-  const childrenOf = (child: string, parent: string) => {
+  const childrenOf = (child: string, { module: parent, record: { id } }: CascadeRow) => {
+    const rows = stores.get(child)?.records;
+    if (rows && !hasOpenRows(rows)) {
+      const found = new Set<RecordData>();
+      for (const [field, parents] of byField.get(child) ?? [])
+        if (parents.has(parent))
+          for (const row of linkedTo(rows, field, id))
+            if (attachmentParent(row.fields[field])?.module === parent) found.add(row);
+      return found.size > 1 ? sortRecords([...found], { field: "id", order: "asc" }) : [...found];
+    }
     let index = indexes.get(child);
     if (!index) {
       index = new Map();
@@ -59,7 +73,7 @@ export function cascadeTrees(
         }
       indexes.set(child, index);
     }
-    return index.get(parent) ?? [];
+    return index.get(parentKey(parent, id)) ?? [];
   };
   const taken = new Set<string>();
   return roots.flatMap((root) => {
@@ -70,7 +84,7 @@ export function cascadeTrees(
     for (const row of tree)
       for (const relation of cascadeRelations(row.module)) {
         if (!stores.has(relation.module)) continue;
-        for (const record of childrenOf(relation.module, parentKey(row.module, row.record.id))) {
+        for (const record of childrenOf(relation.module, row)) {
           const key = parentKey(relation.module, record.id);
           if (taken.has(key)) continue;
           taken.add(key);

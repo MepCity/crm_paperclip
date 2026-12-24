@@ -180,6 +180,10 @@ tags, history, the recycle bin and attachment metadata.
   organization. Over HTTP with a production build and 100,000 contacts (24 December 2026, one
   laptop, load 4 to 10): 7.3 s before, during which nobody else was answered; 0.09 s after, others
   wait 40 ms at most. The first merge after a start makes the indexes: 0.6 s, others wait 0.14 s.
+- Undoing an import deletes record by record, so that history, observers and recycle bin see single
+  deletes. Each finds what goes along through the index of the links. With 100,000 contacts (as
+  above) 4,000 created contacts took 126 s before and 8 s after; others wait 0.2 s at most. The
+  right to delete is checked again after each time the undo gave way.
 - The right to import is checked again after each time an import gave way, not for every row.
 - Mass update, delete and change of owner are single writes and do not give way: about 30 ms for
   500 of 10,000 contacts.

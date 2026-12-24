@@ -320,7 +320,7 @@ import {
   shareGrants,
   shareViewTest,
 } from "./record-shares";
-import { deletionOf, fixtureRecycleBinService, retainDeletions } from "./recycle-bin";
+import { deletionOf, fixtureRecycleBinService, leftBin, retainDeletions } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import type { FixtureModuleBundle } from "./registry";
 import {
@@ -3295,9 +3295,8 @@ export function createFixtureRecordService(
           changes.push({ module, id, before, after, recoverable: hasDeleted(current, id) });
       }
       // A purge takes records out of the recycle bin, where they are no rows any more.
-      if (prior?.deletedRecords === current.deletedRecords) continue;
-      for (const id of prior?.deletedRecords?.keys() ?? [])
-        if (!current.records.has(id) && !hasDeleted(current, id))
+      for (const id of leftBin(prior, current))
+        if (!current.records.has(id))
           changes.push({ module, id, before: undefined, after: undefined, recoverable: false });
     }
     if (!changes.length) return [];
@@ -3668,6 +3667,7 @@ export function createFixtureRecordService(
     manifests: () => state.deletions,
     links: linkStore,
     moduleStore,
+    fork: <K, V>(map: Map<K, V>) => state.fork(map),
     bundle: bundleFor,
   };
   /** Why a record is not there, as far as this reader may know. */
