@@ -254,6 +254,13 @@ describe("made modules in the database", () => {
         await tx.execute(sql`INSERT INTO wizards (organization_id, module, name, layout_id,
           definition, created_by, updated_by)
           VALUES (${ctx.orgId}, ${module}, 'Steps', 'x', '{}', ${ctx.userId}, ${ctx.userId})`);
+      for (const module of [name, other.apiName])
+        await tx.execute(sql`WITH macro AS (
+            INSERT INTO macros (organization_id, module, name, actions, visibility, created_by)
+            VALUES (${ctx.orgId}, ${module}, 'Macro', '[]', 'public', ${ctx.userId}) RETURNING id)
+          INSERT INTO macro_runs (organization_id, macro_id, macro_name, module, actions, run_by,
+            lent_by, status) SELECT ${ctx.orgId}, id, 'Macro', ${module}, '[]', ${ctx.userId},
+            ${ctx.userId}, 'done' FROM macro`);
       await tx.execute(sql`INSERT INTO dashboards (organization_id, name, description, access,
         components, idempotency_key, created_by, updated_by)
         VALUES (${ctx.orgId}, 'Board', '', 'everyone',
@@ -296,6 +303,10 @@ describe("made modules in the database", () => {
           WHERE organization_id = ${ctx.orgId}) AS places,
         (SELECT json_agg(module) FROM wizards
           WHERE organization_id = ${ctx.orgId}) AS wizards,
+        (SELECT json_agg(module) FROM macros
+          WHERE organization_id = ${ctx.orgId}) AS macros,
+        (SELECT json_agg(module) FROM macro_runs
+          WHERE organization_id = ${ctx.orgId}) AS macro_runs,
         (SELECT json_agg(module) FROM report_definitions
           WHERE organization_id = ${ctx.orgId} AND deleted_at IS NULL) AS reports,
         (SELECT components FROM dashboards WHERE organization_id = ${ctx.orgId}) AS parts,
@@ -308,6 +319,8 @@ describe("made modules in the database", () => {
       buttons: [other.apiName],
       places: [other.apiName],
       wizards: [other.apiName],
+      macros: [other.apiName],
+      macro_runs: [other.apiName],
       reports: [other.apiName],
       parts: [{ id: "b" }],
       queues: [{ id: "b" }],

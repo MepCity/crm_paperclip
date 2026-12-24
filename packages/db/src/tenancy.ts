@@ -163,6 +163,14 @@ export const massMailTableContracts: readonly TableContract[] = [
   "mass_mail_days",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
+/** Macros and what became of each run (ADR 0055). */
+export const macroTableContracts: readonly TableContract[] = [
+  "macros",
+  "macro_shares",
+  "macro_runs",
+  "macro_run_records",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Workflow and assignment rules with their execution log (ADR 0013). */
 export const automationTableContracts: readonly TableContract[] = [
   { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -511,6 +519,7 @@ export async function assertRuntimeCatalog(
     ...inventoryTemplateTableContracts,
     ...mailboxTableContracts,
     ...massMailTableContracts,
+    ...macroTableContracts,
     ...calendarTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];

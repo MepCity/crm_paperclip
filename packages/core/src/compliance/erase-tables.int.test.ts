@@ -17,7 +17,7 @@ const ERASED = list(`
   circuit_runs circuit_steps compliance_consents compliance_history compliance_links
   compliance_records compliance_requests content_blobs document_merges feed_comments feed_follows
   feed_likes feed_mentions feed_posts function_runs jobs journey_due_actions journey_instances
-  journey_transition_runs kiosk_runs mail_attachments mail_bodies mail_body_images
+  journey_transition_runs kiosk_runs macro_run_records mail_attachments mail_bodies mail_body_images
   mail_draft_attachments mail_drafts mail_links mail_messages mail_outbox mass_mail_recipients
   notifications portal_auth_events portal_identities portal_sessions portal_tokens
   public_endpoint_keys recent_items record_attributions record_files record_store_entries signals
@@ -32,7 +32,7 @@ const NOBODY = list(`
   configuration_transfers custom_view_user_state dashboard_user_state data_backup_log
   data_backup_schedules deleted_function_runs document_shares email_template_favorites forecast_targets home_page_users
   incentive_commissions incentive_entries incentive_history incentive_payments
-  inventory_template_favorites invitations login_history mail_credentials mail_mailboxes
+  inventory_template_favorites invitations login_history macro_runs mail_credentials mail_mailboxes
   mail_sync_states mail_threads mass_mail_days mass_mails member_access memberships
   motivator_results partner_company_merges partner_memberships password_reset_links public_rate_limits
   record_store_commits record_store_heads report_schedule_runs report_user_state
