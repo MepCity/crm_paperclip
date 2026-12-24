@@ -36,33 +36,40 @@ export function mailRecordFilters(
       FROM jsonb_array_elements(m.to_list) WITH ORDINALITY AS x(p, n)) AS "Sent_To"`,
   };
   return {
-    latestEmail: (module, { status, period }) => {
-      // The first message sent in a conversation and the first with a header, each read once for
-      // all records: asked record by record, 40,000 of them take minutes.
-      const firstSent = (by: SQL) => sql`
-        SELECT mailbox_id, ${by} AS mark, min(at) AS at FROM mail_messages
-        WHERE organization_id = ${ctx.orgId} AND folder = 'sent' AND ${by} IS NOT NULL
-        GROUP BY mailbox_id, ${by}`;
-      const answers = sql`(coalesce(t.at <= z.at, false) OR coalesce(h.at <= z.at, false))`;
-      return ids(sql`
-        SELECT z.record_id FROM (
+    async latestEmail(module, { status, period }) {
+      const at = (column: SQL) => sql`extract(epoch FROM ${column})::float8`;
+      const latest = await read(sql`
+        SELECT z.record_id, z.mailbox_id, z.thread_id, z.in_reply_to, ${at(sql`z.at`)} AS at FROM (
           SELECT DISTINCT ON (l.record_id) l.record_id, m.folder, m.at, m.mailbox_id, m.thread_id,
             m.in_reply_to
           ${seen(module)} AND m.folder <> 'draft'
           ORDER BY l.record_id, m.at DESC, m.id DESC
         ) z
-        ${
-          status === "sent"
-            ? sql``
-            : sql`
-        LEFT JOIN (${firstSent(sql`thread_id`)}) t
-          ON t.mailbox_id = z.mailbox_id AND t.mark = z.thread_id
-        LEFT JOIN (${firstSent(sql`message_id_header`)}) h
-          ON h.mailbox_id = z.mailbox_id AND h.mark = z.in_reply_to`
-        }
         WHERE z.at >= ${period.from}::timestamptz AND z.at < ${period.to}::timestamptz
-          AND z.folder = ${status === "sent" ? "sent" : "inbox"}
-          ${status === "sent" ? sql`` : sql`AND ${status === "replied" ? sql`` : sql`NOT`} ${answers}`}`);
+          AND z.folder = ${status === "sent" ? "sent" : "inbox"}`);
+      const found = (rows: typeof latest) => new Set(rows.map((row) => String(row.record_id)));
+      if (status === "sent" || !latest.length) return found(latest);
+      // The first message sent in a conversation and the first with a header, each read once for
+      // all records and matched here: the database may choose to go through all of them for every
+      // record, and 50,000 of them then take minutes.
+      const firstSent = async (by: SQL) => {
+        const rows = await read(sql`
+          SELECT mailbox_id, ${by} AS mark, ${at(sql`min(at)`)} AS at FROM mail_messages
+          WHERE organization_id = ${ctx.orgId} AND folder = 'sent' AND ${by} IS NOT NULL
+          GROUP BY mailbox_id, ${by}`);
+        const first = new Map(rows.map((row) => [`${row.mailbox_id} ${row.mark}`, Number(row.at)]));
+        return (row: (typeof latest)[number], mark: unknown) =>
+          (first.get(`${row.mailbox_id} ${mark}`) ?? Number.POSITIVE_INFINITY) <= Number(row.at);
+      };
+      const inThread = await firstSent(sql`thread_id`);
+      const withHeader = await firstSent(sql`message_id_header`);
+      return found(
+        latest.filter(
+          (row) =>
+            (inThread(row, row.thread_id) || withHeader(row, row.in_reply_to)) ===
+            (status === "replied"),
+        ),
+      );
     },
     emailed: (module) => ids(sql`SELECT DISTINCT l.record_id ${seen(module)} AND ${sentHere}`),
     async sentEmails(module, fields) {

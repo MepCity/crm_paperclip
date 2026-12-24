@@ -1,6 +1,8 @@
+import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import type { RelatedModuleFilter, SystemFiltersValue } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
+import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addTestMember, createTestOrganization } from "../testing";
 import { createPostgresMailRepository } from "./postgres-repository";
@@ -156,4 +158,34 @@ it("tells nobody about mail that they cannot open", async () => {
   expect(await mailRecordFilters({ ...other.ctx, userId: ctx.userId }).emailed("Leads")).toEqual(
     new Set(),
   );
+});
+
+it("tells answers from first messages among very many, also before the database knows them", async () => {
+  const { ctx } = await setup();
+  await withOrg(systemOrgContext(ctx.orgId), async (tx) => {
+    // Every second message is an answer; half of those answer the one before.
+    await tx.execute(sql`
+      INSERT INTO mail_messages (organization_id, id, mailbox_id, provider_message_key,
+        message_id_header, in_reply_to, reference_ids, subject, from_list, to_list, cc_list,
+        bcc_list, from_addresses, summary, folder, sent_at, received_at)
+      SELECT ${ctx.orgId}, 'm' || n, 'box', 'k' || n, '<' || n || '>',
+        CASE WHEN n % 4 = 0 THEN '<' || n - 1 || '>' END, '[]', '', '[]', '[]', '[]', '[]', '{}', '',
+        CASE WHEN n % 2 = 0 THEN 'inbox' ELSE 'sent' END, ${day(1)}::timestamptz + n * interval '1 s',
+        CASE WHEN n % 2 = 0 THEN ${day(1)}::timestamptz + n * interval '1 s' END
+      FROM generate_series(1, 40000) n`);
+    // The checks of the links would go on with the plan they had while the table was empty.
+    await tx.execute(sql`DISCARD PLANS`);
+    await tx.execute(sql`
+      INSERT INTO mail_links (organization_id, message_id, module, record_id, source, ambiguous)
+      SELECT ${ctx.orgId}, 'm' || n, 'leads', 'r' || n, 'auto', false
+      FROM generate_series(1, 40000) n`);
+  });
+  const { latestEmail } = mailRecordFilters(ctx);
+  const count = async (status: "sent" | "received" | "replied") =>
+    (await latestEmail("Leads", { status, period: february })).size;
+  const start = performance.now();
+  expect(await count("sent")).toBe(20_000);
+  expect(await count("received")).toBe(10_000);
+  expect(await count("replied")).toBe(10_000);
+  expect(performance.now() - start).toBeLessThan(10_000);
 });
