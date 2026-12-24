@@ -1066,3 +1066,20 @@ describe("activity field codec", () => {
     },
   );
 });
+
+describe("lookup cells of subform rows", () => {
+  it("fills in the one target module of a cell sent by id alone", () => {
+    const rows = {
+      apiName: "Parts",
+      dataType: "subform",
+      acceptsJsonArray: true,
+      subform: {
+        columns: [{ apiName: "Part", dataType: "lookup", lookup: { module: "Products" } }],
+      },
+    } as unknown as FieldDefinition;
+    const metadata = { apiName: "Deals", fields: [rows] } as unknown as ModuleMetadata;
+    expect(decodeInput({ Parts: [{ Part: { id: "1" } }, { Part: null }] }, metadata).Parts).toEqual(
+      [{ Part: { id: "1", module: "Products" } }, { Part: null }],
+    );
+  });
+});
