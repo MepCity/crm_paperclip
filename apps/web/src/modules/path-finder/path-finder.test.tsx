@@ -33,9 +33,12 @@ it("lists the ready draft with links to both pages", () => {
 
 it("shows what each stage listens to and narrows to one stage", async () => {
   render(<PathFinderOverview orgSlug="acme" finder={finder} fields={{}} />);
+  expect(screen.getByRole("link", { name: "Back" })).toBeTruthy();
   const row = screen.getByRole("row", { name: /^Lead Contacted / });
-  expect(row.textContent).toContain("Record created OR Record edited");
+  expect(row.textContent).toContain("Record created");
   expect(row.textContent).toContain("( 1 OR 2 )");
+  // Its other touchpoint has a row of its own.
+  expect(row.nextElementSibling?.textContent).toMatch(/^ORRecord edited/);
   expect(row.textContent).toContain("Lead_Status EQUALS Contacted");
   await userEvent.click(screen.getByRole("button", { name: /All Stages/ }));
   await userEvent.click(screen.getByRole("option", { name: "Email Sent" }));

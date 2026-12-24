@@ -2442,6 +2442,7 @@
   "pathFinder": {
     "intro": "PathFinder listens to the points where customers meet you on every channel and draws their journey.",
     "configure": "Configure PathFinder",
+    "more": "More actions for {name}",
     "configureLater": "A PathFinder cannot be set up or put to work yet.",
     "name": "PathFinder Name",
     "records": "Current Record Count",
