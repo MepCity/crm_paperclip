@@ -80,6 +80,11 @@ describe("the automation server", () => {
     });
   });
 
+  it("asks a new client for everything it can do, or it would never see what changes", async () => {
+    const { headers } = await ask("wrong", "tools/list");
+    expect(headers.get("WWW-Authenticate")).toContain('scope="mcp:read mcp:execute"');
+  });
+
   it("changes nothing for a client that was only allowed to read", async () => {
     const refused = await ask(reader, "tools/call", {
       ...{ name: "postWorkflowRule", arguments: rule() },

@@ -37,10 +37,16 @@ function refuse(status: number, message: string, headers: Record<string, string>
   );
 }
 
+/**
+ * What a client asks for when it signs in: all the server can do. The rights of the person and their
+ * answer narrow it. One that asked to read alone would never be shown the tools that change something.
+ */
+const everyScope = ({ access }: McpServerEntry) => access.map((kind) => MCP_SCOPES[kind]).join(" ");
+
 /** The header that sends a client to the sign-in, or to ask for more. */
 const challenge = (
   asked: { orgSlug: string; server: McpServerEntry },
-  scope: McpScope,
+  scope: string,
   error?: string,
 ) =>
   `Bearer ${error ? `error="${error}", ` : ""}resource_metadata="${metadataAddress(asked.orgSlug, asked.server.name)}", scope="${scope}"`;
@@ -68,7 +74,9 @@ export async function answerMcp(
   const asked = { orgSlug, server };
   const token = /^Bearer +([\w-]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
   if (!token)
-    return refuse(401, "Sign in first.", { "WWW-Authenticate": challenge(asked, MCP_SCOPES.read) });
+    return refuse(401, "Sign in first.", {
+      "WWW-Authenticate": challenge(asked, everyScope(server)),
+    });
   const body = await readBoundedBody(request, REQUEST_LIMIT);
   if (body === null)
     return refuse(413, `A request may have ${REQUEST_LIMIT} bytes at most.`, {
@@ -78,7 +86,7 @@ export async function answerMcp(
     const connection = await openConnection(request.headers, token, { orgSlug, server: name });
     if (!connection)
       return refuse(401, "The access token is not valid here, or it has ended.", {
-        "WWW-Authenticate": challenge(asked, MCP_SCOPES.read, "invalid_token"),
+        "WWW-Authenticate": challenge(asked, everyScope(server), "invalid_token"),
       });
     const { ctx } = connection;
     const [access, audiences] = await Promise.all([getAccessSnapshot(ctx), serverAudiences(ctx)]);

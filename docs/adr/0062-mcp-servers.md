@@ -124,7 +124,8 @@ Everybody agrees with an account of their own, as is the default of the referenc
 shared connection that everybody works through, is left out on purpose: rights and the audit log would
 no longer follow the person.
 
-Scopes are `mcp:read` and `mcp:execute`. A connection never has more than the person agreed to.
+Scopes are `mcp:read` and `mcp:execute`. A connection never has more than the person agreed to. The refusal
+that sends a client to the sign-in names all scopes of the server, because clients ask for exactly those.
 
 ## Answers
 
