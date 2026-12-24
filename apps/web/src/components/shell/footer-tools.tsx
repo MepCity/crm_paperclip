@@ -124,6 +124,7 @@ const KEYS = [
   ["Enter", "shell.helpKeyEnter"],
   ["↑ ↓ ← →", "shell.helpKeyArrows"],
   ["Esc", "shell.helpKeyEscape"],
+  ["C C", "commands.helpKey"],
 ] as const;
 
 export function HelpButton() {

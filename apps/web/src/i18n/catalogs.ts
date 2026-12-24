@@ -10,6 +10,7 @@ import canvasEn from "../../messages/en/canvas.json" with { type: "json" };
 import chatEn from "../../messages/en/chat.json" with { type: "json" };
 import circuitsEn from "../../messages/en/circuits.json" with { type: "json" };
 import clientCodeEn from "../../messages/en/clientCode.json" with { type: "json" };
+import commandsEn from "../../messages/en/commands.json" with { type: "json" };
 import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
 import complianceEn from "../../messages/en/compliance.json" with { type: "json" };
@@ -69,6 +70,7 @@ import canvasTr from "../../messages/tr/canvas.json" with { type: "json" };
 import chatTr from "../../messages/tr/chat.json" with { type: "json" };
 import circuitsTr from "../../messages/tr/circuits.json" with { type: "json" };
 import clientCodeTr from "../../messages/tr/clientCode.json" with { type: "json" };
+import commandsTr from "../../messages/tr/commands.json" with { type: "json" };
 import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
 import complianceTr from "../../messages/tr/compliance.json" with { type: "json" };
@@ -154,6 +156,7 @@ export const english = {
   partners: partnersEn,
   publicPages: publicPagesEn,
   crm: crmEn,
+  commands: commandsEn,
   commerce: commerceEn,
   app: appEn,
   wizards: wizardsEn,
@@ -215,6 +218,7 @@ export const turkish = {
   partners: partnersTr,
   publicPages: publicPagesTr,
   crm: crmTr,
+  commands: commandsTr,
   commerce: commerceTr,
   app: appTr,
   wizards: wizardsTr,

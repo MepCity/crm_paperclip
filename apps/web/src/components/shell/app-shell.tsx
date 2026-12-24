@@ -9,6 +9,7 @@ import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
 import { PreferenceProvider } from "@/lib/preferences";
+import { CommandWindowTool } from "@/modules/command-window/command-window";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
 import { StickyNotesTool } from "@/modules/sticky-notes/sticky-notes";
 import { LiveChatBottomBar } from "./chat-bottom-bar";
@@ -280,6 +281,13 @@ export function AppShell({
             />
           </div>
           <div className="flex h-full items-center gap-3">
+            <CommandWindowTool
+              key={`commands:${orgSlug}`}
+              orgSlug={orgSlug}
+              userId={user.id}
+              config={navConfig}
+              onReminders={() => setRemindersRequest((count) => count + 1)}
+            />
             <Button
               variant="icon"
               size="compact"

@@ -1,6 +1,7 @@
 import { type OrgContext, parseEnv } from "@crm/core";
 import { getAccessSnapshot, throughChannel } from "@crm/core/access";
 import { CLIENT_CODE_LIMITS, ClientScripts, StaticResources, Widgets } from "@crm/core/client-code";
+import { CommandWindow } from "@crm/core/command-window";
 import { errorText, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import { recordGate } from "@crm/core/functions";
 import { z } from "zod";
@@ -14,6 +15,10 @@ export const getClientScripts = (): ClientScripts =>
     fields: async (ctx, module) =>
       (await getRecordService(ctx).getModule(module)).fields.map(({ apiName }) => apiName),
   }));
+
+let commandWindow: CommandWindow | undefined;
+export const getCommandWindow = (): CommandWindow =>
+  (commandWindow ??= new CommandWindow(getClientScripts()));
 
 const resources = new StaticResources();
 export const getStaticResources = (): StaticResources => resources;

@@ -98,7 +98,7 @@ export class ClientScripts {
   private async checked(ctx: OrgContext, raw: unknown): Promise<ScriptInput> {
     const input = parseInput(scriptInputSchema, raw);
     await requireFunctionAdmin(ctx);
-    const fields = await this.deps.fields(ctx, input.module);
+    const fields = input.module ? await this.deps.fields(ctx, input.module) : [];
     if (input.field !== null && !fields.includes(input.field))
       throw new ValidationError({ field: ["invalid"] });
     const read = await (this.deps.runCode ?? runCode)({
@@ -154,20 +154,35 @@ export class ClientScripts {
       files: new Set([...others, ...resourceIds]).size,
     };
   }
-  private checkFiles(files: number) {
-    if (files > CLIENT_CODE_LIMITS.resourcesPerPage)
+  private checkFiles({ page }: Pick<ScriptInput, "page">, files: number) {
+    // Commands run alone; each may have as many files as its input allows.
+    if (page !== "command" && files > CLIENT_CODE_LIMITS.resourcesPerPage)
       throw new ConflictError(
         filledText("clientScriptFiles", "The scripts of one page can load at most {max} files.", {
           max: CLIENT_CODE_LIMITS.resourcesPerPage,
         }),
       );
   }
-  private readonly pageFull = () =>
-    new ConflictError(
-      filledText("clientScriptsPerPage", "At most {max} scripts can be on for one page.", {
-        max: CLIENT_CODE_LIMITS.scriptsPerPage,
-      }),
-    );
+  private checkPlaces({ page }: Pick<ScriptInput, "page">, here: number) {
+    if (page === "command") {
+      if (here >= CLIENT_CODE_LIMITS.commands)
+        throw new ConflictError(
+          filledText("commandLimit", "At most {max} commands can be on.", {
+            max: CLIENT_CODE_LIMITS.commands,
+          }),
+        );
+    } else if (here >= CLIENT_CODE_LIMITS.scriptsPerPage)
+      throw new ConflictError(
+        filledText("clientScriptsPerPage", "At most {max} scripts can be on for one page.", {
+          max: CLIENT_CODE_LIMITS.scriptsPerPage,
+        }),
+      );
+  }
+  /** Nobody keeps keys for a command that does not run any more. */
+  private forgetKeys(tx: Transaction, ctx: OrgContext, id: string) {
+    return tx.execute(sql`DELETE FROM command_shortcuts
+      WHERE organization_id = ${ctx.orgId} AND script_id = ${id}`);
+  }
 
   private async storeVersion(
     tx: Transaction,
@@ -206,8 +221,8 @@ export class ClientScripts {
             max: CLIENT_CODE_LIMITS.scripts,
           }),
         );
-      if (here >= CLIENT_CODE_LIMITS.scriptsPerPage) throw this.pageFull();
-      this.checkFiles(files);
+      this.checkPlaces(input, here);
+      this.checkFiles(input, files);
       const [row] = rowsOf(
         await tx.execute(sql`INSERT INTO client_scripts (organization_id, name, name_key,
             description, module, page, event, field, code, resource_ids, created_by, updated_by)
@@ -236,9 +251,9 @@ export class ClientScripts {
       if (current.revision !== revision) throw stale();
       if (JSON.stringify(contentOf(current)) === JSON.stringify(contentOf(input))) return current;
       const moves = current.module !== input.module || current.page !== input.page;
-      if (current.active && moves && here >= CLIENT_CODE_LIMITS.scriptsPerPage)
-        throw this.pageFull();
-      if (current.active) this.checkFiles(files);
+      if (current.active && moves) this.checkPlaces(input, here);
+      if (current.active) this.checkFiles(input, files);
+      if (moves) await this.forgetKeys(tx, ctx, id);
       const [row] = rowsOf(
         await tx.execute(sql`UPDATE client_scripts SET name = ${input.name},
             name_key = ${foldCase(input.name)}, description = ${input.description},
@@ -259,9 +274,9 @@ export class ClientScripts {
     return this.managed(ctx, async (tx) => {
       const current = await this.row(tx, ctx, id);
       const { here, files } = await this.room(tx, ctx, current, id);
-      if (active && !current.active && here >= CLIENT_CODE_LIMITS.scriptsPerPage)
-        throw this.pageFull();
-      if (active) this.checkFiles(files);
+      if (active && !current.active) this.checkPlaces(current, here);
+      if (active) this.checkFiles(current, files);
+      else await this.forgetKeys(tx, ctx, id);
       const [row] = rowsOf(
         await tx.execute(sql`UPDATE client_scripts SET active = ${active},
             revision = revision + 1, updated_by = ${ctx.userId}, updated_at = now()
@@ -317,12 +332,42 @@ export class ClientScripts {
 
   /** What runs on one page for anybody who opens it; nothing while the switch is off. */
   async forPage(ctx: OrgContext, module: string, page: ScriptPage): Promise<PageScript[]> {
+    return this.ready(
+      ctx,
+      sql`module = ${module} AND page = ${page} AND page <> 'command'
+        ORDER BY created_at, id LIMIT ${CLIENT_CODE_LIMITS.scriptsPerPage}`,
+    );
+  }
+
+  /** The commands anybody can start in the command window; nothing while the switch is off. */
+  async commands(ctx: OrgContext): Promise<Pick<ClientScript, "id" | "name" | "description">[]> {
+    if (!(await clientCodeEnabled(ctx))) return [];
+    return withOrg(ctx, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT id, name, description FROM client_scripts
+          WHERE organization_id = ${ctx.orgId} AND page = 'command' AND active
+          ORDER BY name_key LIMIT ${CLIENT_CODE_LIMITS.commands}`),
+      ).map(({ id, name, description }) => ({
+        id: String(id),
+        name: String(name),
+        description: String(description),
+      })),
+    );
+  }
+
+  /** One command with its code, for the page that runs it. */
+  async command(ctx: OrgContext, id: string): Promise<PageScript> {
+    const [found] = isUuid(id) ? await this.ready(ctx, sql`id = ${id} AND page = 'command'`) : [];
+    if (!found) throw missing();
+    return found;
+  }
+
+  private async ready(ctx: OrgContext, which: SQL): Promise<PageScript[]> {
     if (!(await clientCodeEnabled(ctx))) return [];
     return withOrg(ctx, async (tx) => {
       const scripts = rowsOf(
-        await tx.execute(sql`SELECT * FROM client_scripts WHERE organization_id = ${ctx.orgId}
-          AND module = ${module} AND page = ${page} AND active
-          ORDER BY created_at, id LIMIT ${CLIENT_CODE_LIMITS.scriptsPerPage}`),
+        await tx.execute(sql`SELECT * FROM client_scripts
+          WHERE organization_id = ${ctx.orgId} AND active AND ${which}`),
       ).map(project);
       const files = new Map(
         scripts.some(({ resourceIds }) => resourceIds.length)

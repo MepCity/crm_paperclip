@@ -197,6 +197,12 @@ export const stickyNoteTableContracts: readonly TableContract[] = [
   { name: "sticky_notes", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** What each person keeps for the command window (migration 0322). */
+export const commandWindowTableContracts: readonly TableContract[] = [
+  { name: "command_window_state", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "command_shortcuts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Queues people make for the work queue page, and what each person chose there. */
 export const workQueueTableContracts: readonly TableContract[] = [
   { name: "work_queue_views", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -470,6 +476,7 @@ export async function assertRuntimeCatalog(
     ...customViewTableContracts,
     ...recentItemTableContracts,
     ...stickyNoteTableContracts,
+    ...commandWindowTableContracts,
     ...canvasTableContracts,
     ...workQueueTableContracts,
     ...splitViewTableContracts,
