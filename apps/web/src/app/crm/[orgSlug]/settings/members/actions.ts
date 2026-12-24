@@ -14,6 +14,7 @@ import {
   personalFormatOf,
   removeMember,
   revokeInvitation,
+  storedNames,
 } from "@crm/core";
 import { releaseContentBlobs } from "@crm/core/attachments";
 import { isAppError } from "@crm/core/errors";
@@ -50,7 +51,7 @@ function readRole(formData: FormData): OrgRole {
 }
 
 async function member(org: OrgContext, userId: string) {
-  const found = (await listMembers(org)).find((row) => row.userId === userId);
+  const found = (await listMembers(storedNames(org))).find((row) => row.userId === userId);
   return { targetId: userId, targetName: found?.name || found?.email };
 }
 
