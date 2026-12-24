@@ -80,8 +80,8 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(mainNav).toBeVisible();
 
-  // Calendar uses the compact application rail, without the full CRM switcher.
-  await expect(page.getByRole("button", { name: /^Organization switcher:/ })).toHaveCount(0);
+  // Calendar uses the compact application rail, without the app menu.
+  await expect(page.getByRole("button", { name: /^App menu:/ })).toHaveCount(0);
 
   // C-004: Home navigation link
   const homeLink = mainNav.getByRole("link", { name: "Home", exact: true });

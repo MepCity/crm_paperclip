@@ -106,7 +106,10 @@ test("home pages, teamspaces and segments made by an administrator reach a membe
     const menu = bea.getByRole("navigation", { name: "Main navigation" });
     await expect(menu.getByRole("link", { name: "Leads", exact: true })).toBeVisible();
     await menu.getByRole("button", { name: "Teamspace: CRM Teamspace" }).click();
-    await bea.getByRole("menuitem", { name: "Field team" }).click();
+    await bea
+      .getByRole("dialog", { name: "Choose a teamspace" })
+      .getByRole("button", { name: "Field team" })
+      .click();
     await expect(menu.getByRole("button", { name: "Selling" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Leads", exact: true })).toHaveCount(0);
     // What is not in the menu still opens: a teamspace is no right.

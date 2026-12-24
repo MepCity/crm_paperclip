@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { markOrganizationAddressVerified } from "@crm/core/testing";
+import { installApp } from "./support/apps";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { createRecord } from "./support/records";
@@ -15,6 +16,7 @@ test("partners earn by a plan, are paid, and see only their own commissions", as
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUpNewUser(page);
   const { slug } = await createOrganization(page);
+  await installApp(page, "PRM");
   const rand = randomBytes(4).toString("hex");
   const portal = `partners-${rand}`;
   const account = await createRecord(page, slug, "Accounts", { Account_Name: "Buyer" });
