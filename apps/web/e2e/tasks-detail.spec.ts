@@ -42,7 +42,7 @@ test.describe("Tasks record detail", () => {
     await expect(header.locator("[data-record-portrait]")).toBeVisible();
     // Last Update sits in the tab row, at its end.
     await expect(page.locator("[data-record-tab-row]").getByText(/Last Update/i)).toBeVisible();
-    await expect(page.locator("[data-record-rail-control]")).toHaveCount(0);
+    await expect(page.locator("[data-record-rail-control]")).toHaveCount(1);
 
     const card = page.getByRole("region", { name: "Business card" });
     const cardText = (await card.innerText()).replace(/\s+/g, " ");
@@ -60,8 +60,15 @@ test.describe("Tasks record detail", () => {
     );
     expect(infoPositions.every((p) => p >= 0)).toBe(true);
     expect(infoPositions).toEqual([...infoPositions].sort((x, y) => x - y));
-    // No related list rail on activity records.
-    await expect(page.locator("[data-record-rail]")).toHaveCount(0);
+    // Notes and attachments in the side column.
+    await expect(page.locator("[data-record-rail]")).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-related-card]")
+          .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-related-card"))),
+      )
+      .toEqual(["notes", "attachments"]);
     ignoreFailedResponses(pageErrors, [400]);
   });
 

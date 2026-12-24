@@ -44,7 +44,15 @@ test.describe("Meetings record detail", () => {
     await header.getByRole("button", { name: "Add Tags" }).click({ force: true });
     expect(page.url()).toBe(before);
     await expect(page.locator("[data-record-tab-row]").getByText(/Last Update/)).toBeVisible();
-    await expect(page.locator("[data-record-rail], [data-record-rail-control]")).toHaveCount(0);
+    await expect(page.locator("[data-record-rail-control]")).toHaveCount(1);
+    await expect(page.locator("[data-record-rail]")).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-related-card]")
+          .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-related-card"))),
+      )
+      .toEqual(["notes", "attachments"]);
 
     const card = page.getByRole("region", { name: "Business card" });
     await expect(card.locator(".detail-field-label")).toHaveText([

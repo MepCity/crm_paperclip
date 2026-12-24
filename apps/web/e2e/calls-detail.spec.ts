@@ -97,8 +97,15 @@ test.describe("Calls record detail", () => {
 
     // Details sections
     await expect(page.getByText("Call Information")).toBeVisible();
-    // No related list rail on activity records
-    await expect(page.locator("[data-record-rail]")).toHaveCount(0);
+    // Notes and attachments in the side column
+    await expect(page.locator("[data-record-rail]")).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-related-card]")
+          .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-related-card"))),
+      )
+      .toEqual(["notes", "attachments"]);
     ignoreFailedResponses(pageErrors, [400]);
   });
 
