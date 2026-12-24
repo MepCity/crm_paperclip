@@ -2,7 +2,11 @@ import { isMadeModule } from "../records/made-modules";
 
 /** Modules whose records have an address that mass e-mail goes to. */
 export const hasMassMail = (module: string): boolean =>
-  ["Leads", "Contacts", "Cases"].includes(module) || isMadeModule(module);
+  ["Leads", "Contacts", "Cases", "Vendors"].includes(module) ||
+  mailsThroughContact(module) ||
+  isMadeModule(module);
+/** Modules without an address of their own: the messages go to the contact of the record. */
+export const mailsThroughContact = (module: string): boolean => module === "Deals";
 
 /** Messages of one organization in one of its days. */
 export const MASS_MAIL_DAILY_LIMIT = 1_000;
