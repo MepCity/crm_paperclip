@@ -82,6 +82,36 @@ describe("a list that reads only what it needs", () => {
   });
 });
 
+describe("the rows of a list", () => {
+  it("are the records that the viewer can open, for every viewer", async () => {
+    const org = await listOrganization(orgId, createFixtureRecordService, { size: 40 });
+    let closed = 0;
+    for (const viewer of VIEWERS)
+      for (const module of MODULES) {
+        const views = await org.admin.listViews(module);
+        const viewId = views.find((view) => view.isDefault)?.id ?? "";
+        const open = async (id: string) =>
+          org
+            .as(viewer)
+            .get(module, id)
+            .then(
+              () => [id],
+              () => [],
+            );
+        const ids = [...(org.store.modules.get(module)?.records.keys() ?? [])];
+        const opened = (await Promise.all(ids.map(open))).flat();
+        const listed: string[] = [];
+        const everything = { viewId, filters: { groupOperator: "and" as const, group: [] } };
+        for await (const row of await org.as(viewer).openView(module, everything))
+          listed.push(row.id);
+        expect(listed.sort(), `${viewer} ${module}`).toEqual(opened.sort());
+        expect(await org.as(viewer).count(module, everything)).toBe(opened.length);
+        closed += ids.length - opened.length;
+      }
+    expect(closed).toBeGreaterThan(100);
+  });
+});
+
 /** `count` contacts that note when somebody looks into them or reads them as a whole. */
 async function watched(count: number) {
   const ctx = { orgId, orgSlug: "s", orgName: "S", userId: "alice", role: "admin" as const };

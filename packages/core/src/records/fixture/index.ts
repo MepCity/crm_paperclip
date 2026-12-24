@@ -341,7 +341,7 @@ import {
 } from "./thresholds";
 import { assertUniqueFieldValues, assertUniqueOverrides } from "./unique";
 import { assertSourceTimes, validateInput, validateValueRules } from "./validation";
-import { changedKeys, indexedRows, VersionedMap } from "./versioned-map";
+import { changedKeys, indexedRows, openRows, settleRows, VersionedMap } from "./versioned-map";
 
 const copy = <T>(value: T): T => structuredClone(value);
 
@@ -1183,7 +1183,7 @@ export function createFixtureRecordService(
       const original = transactionOriginal.get(module);
       if (staged.records instanceof VersionedMap) staged.records.ownRows(original?.records, copy);
       else
-        staged.records = new Map(
+        staged.records = openRows(
           [...staged.records].map(([id, record]) => [
             id,
             original?.records.get(id) === record ? copy(record) : record,
@@ -3435,6 +3435,10 @@ export function createFixtureRecordService(
       throw error;
     } finally {
       transactionOriginal = undefined;
+      for (const module of hookCopies) {
+        const records = state.modules.get(module)?.records;
+        if (records) settleRows(records);
+      }
     }
   };
   /** Adding or removing a tag writes the Tag field. */

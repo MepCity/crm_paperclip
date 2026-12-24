@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { addTestFields, everyField } from "../../customization/test-fields";
 import { ConflictError } from "../../errors";
 import type { FieldDataType, FieldDefinition, RecordData } from "../contract";
+import { createFixtureRecordService } from "./index";
 import { assertUniqueFieldValues, assertUniqueOverrides } from "./unique";
 import { trackedCopy } from "./versioned-map";
 
@@ -225,5 +227,28 @@ describe("assertUniqueOverrides", () => {
       }
     }
     expect(Math.min(seen.kept, seen.refused)).toBeGreaterThan(30);
+  });
+});
+
+describe("a unique field of a module whose rules look at its other records", () => {
+  it("knows the value that the write before has stored", async () => {
+    const ctx = { orgId: "unique-hook", orgSlug: "s", orgName: "S", userId: "alice" };
+    const admin = { ...ctx, role: "admin" as const };
+    const service = createFixtureRecordService(admin);
+    await addTestFields(
+      admin,
+      "Campaigns",
+      everyField.filter(({ apiName }) => apiName === "Note"),
+    );
+    const viewId = (await service.listViews("Campaigns"))[0]?.id ?? "";
+    const { records } = await service.list("Campaigns", { viewId, page: 1, perPage: 10 });
+    const [top, one, other] = records.map(({ id }) => id) as [string, string, string];
+    const parent = { module: "Campaigns", id: top };
+    await service.update("Campaigns", one, { Parent_Campaign: parent, Note: "first" });
+    await service.update("Campaigns", one, { Note: "second" });
+    await expect(service.update("Campaigns", other, { Note: "second" })).rejects.toThrow(
+      ConflictError,
+    );
+    await service.update("Campaigns", other, { Note: "first" });
   });
 });

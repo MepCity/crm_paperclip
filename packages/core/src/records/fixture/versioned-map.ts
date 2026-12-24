@@ -311,7 +311,8 @@ export class VersionedMap<K, V> implements Map<K, V> {
 /** Which rows had which key at some time. A lookup compares each row it finds, so more is fine. */
 interface PlainIndex {
   keysOf: Keys<unknown>;
-  byKey: Map<string, Set<unknown>>;
+  /** Most keys name one row, which then stands without a set around it: that saves much memory. */
+  byKey: Map<string, unknown>;
   /** Entries added since it was built; the ones they replaced are still there. */
   added: number;
 }
@@ -325,6 +326,8 @@ interface PlainIndexes {
   size?: number;
   /** Until the next copy is made: the indexes of the map before, and what this one changed. */
   prior?: { indexes: PlainIndexes; touched: ReadonlySet<unknown> };
+  /** Rows may still change in place, unseen by an index: every lookup goes through all rows. */
+  open?: true;
 }
 const PLAIN = Symbol.for("mepcity.records.plain-indexes");
 const shared = globalThis as { [PLAIN]?: WeakMap<object, PlainIndexes> };
@@ -337,9 +340,9 @@ const isWorn = (index: PlainIndex, rows: number) => index.added > Math.max(MAX_A
 function addKeys(index: PlainIndex, id: unknown, value: unknown): void {
   for (const key of index.keysOf(value)) {
     const ids = index.byKey.get(key);
-    if (ids?.has(id)) continue;
-    if (ids) ids.add(id);
-    else index.byKey.set(key, new Set([id]));
+    if (ids instanceof Set ? ids.has(id) : ids === id) continue;
+    if (ids instanceof Set) ids.add(id);
+    else index.byKey.set(key, ids === undefined ? id : new Set([ids, id]));
     index.added++;
   }
 }
@@ -359,6 +362,16 @@ function indexesToInherit<K, V>(map: ReadonlyMap<K, V>): PlainIndexes {
   }
   delete own.prior;
   return own;
+}
+/** A map whose rows a running write may change in place; `settleRows` ends that. */
+export function openRows<K, V>(entries: Iterable<[K, V]>): Map<K, V> {
+  const map = new Map(entries);
+  plainIndexes.set(map, { names: new Map(), open: true });
+  return map;
+}
+/** From now on the rows of the map stay as they are and can be indexed. */
+export function settleRows(map: ReadonlyMap<unknown, unknown>): void {
+  if (plainIndexes.get(map)?.open) plainIndexes.delete(map);
 }
 const TRACKED = Symbol.for("mepcity.records.tracked-map");
 interface Tracking {
@@ -421,6 +434,7 @@ export function indexedRows<K, V>(
   if (map instanceof VersionedMap) return map.find(name, keysOf, key);
   const own: PlainIndexes = plainIndexes.get(map) ?? { names: new Map(), size: map.size };
   plainIndexes.set(map, own);
+  if (own.open) return [...map.values()].filter((value) => keysOf(value).includes(key));
   if (own.size !== undefined && own.size !== map.size) {
     own.names.clear();
     own.size = map.size;
@@ -441,7 +455,9 @@ export function indexedRows<K, V>(
     changed = NO_KEYS;
   }
   const rows: V[] = [];
-  for (const id of new Set([...(index.byKey.get(key) ?? []), ...changed])) {
+  const ids = index.byKey.get(key);
+  const known = ids instanceof Set ? ids : ids === undefined ? NO_KEYS : [ids];
+  for (const id of new Set([...known, ...changed])) {
     const value = map.get(id as K);
     if (value !== undefined && keysOf(value).includes(key)) rows.push(value);
   }

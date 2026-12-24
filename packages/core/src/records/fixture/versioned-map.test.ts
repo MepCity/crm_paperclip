@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { changedKeys, indexedRows, trackedCopy, VersionedMap } from "./versioned-map";
+import {
+  changedKeys,
+  indexedRows,
+  openRows,
+  settleRows,
+  trackedCopy,
+  VersionedMap,
+} from "./versioned-map";
 
 type Row = { id: string; group: string };
 const row = (id: string, group: string): Row => ({ id, group });
@@ -165,6 +172,16 @@ describe("the indexes of plain maps", () => {
     expect(indexedRows(map, "group", groupOf, "one")).toHaveLength(1);
     map.set("b", row("b", "one"));
     expect(indexedRows(map, "group", groupOf, "one")).toHaveLength(2);
+  });
+
+  it("wait until the rows that a write may change in place are settled", () => {
+    const map = openRows([["a", row("a", "one")] as const]);
+    expect(indexedRows(map, "group", groupOf, "one")).toHaveLength(1);
+    map.set("a", row("a", "two"));
+    expect(indexedRows(map, "group", groupOf, "two")).toHaveLength(1);
+    settleRows(map);
+    expect(indexedRows(map, "group", groupOf, "two")).toHaveLength(1);
+    expect(indexedRows(trackedCopy(map), "group", groupOf, "two")).toHaveLength(1);
   });
 
   it("go on after a unit", () => {
