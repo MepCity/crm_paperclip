@@ -165,19 +165,22 @@ async function perform(
   return reason === "already_set" ? { state: "done", reason } : { state: "done" };
 }
 
+/** The record as the runner sees it now; null when they do not, or it is gone. */
+async function visible(records: Records, module: string, id: string): Promise<RecordData | null> {
+  try {
+    return await records.get(module, id);
+  } catch (error) {
+    if (isAppError(error) && ["not_found", "permission_denied"].includes(error.code)) return null;
+    throw error;
+  }
+}
+
 /** False when the run was stopped meanwhile. */
 async function runOnRecord(bench: Bench, row: MacroRunRecord): Promise<boolean> {
   const { ctx, run, plan, records } = bench;
   const { position, recordId } = row;
   const results: Results = {};
-  let record: RecordData | null = null;
-  if (recordId)
-    try {
-      record = await records.get(run.module, recordId);
-    } catch (error) {
-      if (!isAppError(error) || !["not_found", "permission_denied"].includes(error.code))
-        throw error;
-    }
+  let record = recordId ? await visible(records, run.module, recordId) : null;
   const updates: { index: number; action: MacroRecordAction }[] = [];
   const tasks: { index: number; action: MacroRecordAction }[] = [];
   for (const [index, action] of run.actions.entries()) {
@@ -194,13 +197,15 @@ async function runOnRecord(bench: Bench, row: MacroRunRecord): Promise<boolean> 
   if (record) {
     if (updates.length)
       Object.assign(results, await updateFields(bench, position, record, updates));
-    // A task takes the values the updates left behind.
-    if (updates.length && tasks.length) record = await records.get(run.module, record.id);
+    // A task takes the values the updates left behind. They can take the record out of sight too.
+    if (updates.length && tasks.length) record = await visible(records, run.module, record.id);
     for (const { index, action } of tasks) {
       const about = record;
-      results[index] = await once(records, [`macro:${run.id}:${position}:${index}`], () =>
-        perform(bench, position, about, index, action),
-      );
+      if (!about) results[index] = refused("not_visible");
+      else
+        results[index] = await once(records, [`macro:${run.id}:${position}:${index}`], () =>
+          perform(bench, position, about, index, action),
+        );
     }
   }
   await macros.settle(ctx.orgId, run.id, position, results);
