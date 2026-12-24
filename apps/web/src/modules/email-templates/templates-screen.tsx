@@ -164,7 +164,8 @@ export function TemplatesScreen<Item extends TemplateRow>({
         <div className="flex flex-wrap items-center gap-6">
           <h1 className="text-xl font-bold text-text">{t("modules.templates.templates")}</h1>
           {/* Type Tabs Strip */}
-          <nav
+          <div
+            role="tablist"
             aria-label={t("modules.templates.types")}
             className="flex items-center gap-4 text-sm"
           >
@@ -184,7 +185,7 @@ export function TemplatesScreen<Item extends TemplateRow>({
                 {t(`modules.templates.${type}`)}
               </a>
             ))}
-          </nav>
+          </div>
         </div>
 
         {/* Right Controls */}

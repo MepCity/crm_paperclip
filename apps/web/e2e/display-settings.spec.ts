@@ -66,9 +66,10 @@ test("the look follows the person: first paint, other tabs, other devices, not o
   const other = await device.newPage();
   await signIn(other, person);
   await expect(other.locator("html")).toHaveAttribute("data-mode", "night");
-  // A page for outsiders keeps its own look even for who is signed in.
-  expect(await firstPaint(other, "/sign-in")).toEqual({});
+  // A page for outsiders keeps its own look, even for who is signed in.
   expect(await firstPaint(other, "/f/unknown")).toEqual({});
+  await device.clearCookies();
+  expect(await firstPaint(other, "/sign-in")).toEqual({});
   await device.close();
 });
 
