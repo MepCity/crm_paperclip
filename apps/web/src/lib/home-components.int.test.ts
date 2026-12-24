@@ -145,6 +145,14 @@ describe("components of a home page", () => {
     expect([count(all.k), count(own.k)]).toEqual([2, 1]);
   });
 
+  it("shows the report that took the place of a removed ready-made one", async () => {
+    const old: HomeComponent = { ...place, id: "o", kind: "report", reportId: "sample-report-1" };
+    expect((await runHomeComponents(admin, [old])).o).toMatchObject({
+      state: "report",
+      table: { name: "Email and Activities Analytics Report", systemReport: true },
+    });
+  });
+
   it("says nothing about what the person may not open", async () => {
     const results = await runHomeComponents(closed, [leads, kpi, report]);
     for (const id of ["l", "k", "r"])

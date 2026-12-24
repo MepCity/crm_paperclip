@@ -4,6 +4,7 @@ import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { componentTitle } from "@/modules/analytics/labels";
 import { READY_TITLES } from "@/modules/analytics/ready-made";
+import { currentReportId } from "@/modules/reports/ready-made";
 import { reportTitle } from "@/modules/reports/report-paths";
 import type { HomeResult } from "./port";
 
@@ -32,7 +33,7 @@ export function homeComponentTitle(
   if (component.kind === "report" && result?.state === "report")
     return reportTitle(
       {
-        id: component.reportId,
+        id: currentReportId(component.reportId),
         name: result.table.name,
         systemFolder: result.table.systemReport ? "deal" : null,
       },
