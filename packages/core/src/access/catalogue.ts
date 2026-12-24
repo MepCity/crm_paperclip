@@ -208,6 +208,8 @@ export const profilePermissionsSchema = z.object({
     manageViews: z.boolean(),
     tags: z.boolean(),
     recordTimeline: z.boolean(),
+    // Profiles stored before team selling have no key: whoever edits a deal manages its team.
+    manageDealTeam: z.boolean().default(true),
     onlyListSubordinates: z.boolean(),
     enrollInCadence: moduleList.default(["Leads", "Contacts", "Deals"]),
     // Profiles stored before record locking have no key: an administrator grants it.
@@ -372,6 +374,7 @@ export function administratorPermissions(opts?: {
             manageViews: true,
             tags: true,
             recordTimeline: true,
+            manageDealTeam: true,
             onlyListSubordinates: false,
             enrollInCadence: all(),
             lock: all(),

@@ -213,6 +213,7 @@ const encodeSubform = (subform: SubformFormat): WireSubform => ({
   type: subform.type,
   max_rows: subform.maxRows,
   allow_reorder: subform.reorder,
+  ...(subform.system ? { system_defined: true as const } : {}),
   ...(subform.bulkAdd ? { bulk_add_field: { api_name: subform.bulkAdd } } : {}),
   ...(subform.title ? { title_field: { api_name: subform.title } } : {}),
   fields: subform.columns.map((column) => ({
@@ -246,6 +247,7 @@ const decodeSubform = (subform: WireSubform): SubformFormat => ({
   type: subform.type,
   maxRows: subform.max_rows,
   reorder: subform.allow_reorder,
+  ...(subform.system_defined ? { system: true as const } : {}),
   ...(subform.bulk_add_field ? { bulkAdd: subform.bulk_add_field.api_name } : {}),
   ...(subform.title_field ? { title: subform.title_field.api_name } : {}),
   columns: subform.fields.map((column) => ({

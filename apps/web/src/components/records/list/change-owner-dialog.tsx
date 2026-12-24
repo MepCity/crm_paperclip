@@ -23,6 +23,8 @@ export interface ChangeOwnerDialogProps {
   recordIds: readonly RecordId[];
   ownerField: FieldDefinition;
   users: readonly OwnerOption[];
+  /** Asks what becomes of the deal teams. */
+  asksForTeam?: boolean;
   onSuccess: () => void;
 }
 
@@ -41,12 +43,14 @@ export function ChangeOwnerDialog({
   recordIds,
   ownerField,
   users,
+  asksForTeam = false,
   onSuccess,
 }: ChangeOwnerDialogProps) {
   const t = useUiTranslations();
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [ownerId, setOwnerId] = useState<string | null>(null);
+  const [removeTeam, setRemoveTeam] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -55,6 +59,7 @@ export function ChangeOwnerDialog({
   useEffect(() => {
     if (!isOpen) return;
     setOwnerId(null);
+    setRemoveTeam(false);
     setPickerOpen(false);
     setFieldError(null);
     setGeneralError(null);
@@ -75,7 +80,11 @@ export function ChangeOwnerDialog({
     setFieldError(null);
     setGeneralError(null);
     try {
-      await changeOwner.mutateAsync({ ids: recordIds, ownerId });
+      await changeOwner.mutateAsync({
+        ids: recordIds,
+        ownerId,
+        ...(asksForTeam && removeTeam ? { removeTeam } : {}),
+      });
       onOpenChange(false);
       onSuccess();
     } catch (error) {
@@ -149,6 +158,25 @@ export function ChangeOwnerDialog({
                 count={recordIds.length}
                 users={users}
               />
+              {asksForTeam && (
+                <fieldset className="mt-4 space-y-2" disabled={busy}>
+                  <legend className="text-md font-semibold text-text-strong">
+                    {t("dealTeams.owner.question")}
+                  </legend>
+                  {([false, true] as const).map((option) => (
+                    <label key={String(option)} className="flex items-center gap-2 text-md">
+                      <input
+                        type="radio"
+                        name="deal-team"
+                        checked={removeTeam === option}
+                        onChange={() => setRemoveTeam(option)}
+                      />
+                      {t(option ? "dealTeams.owner.remove" : "dealTeams.owner.keep")}
+                    </label>
+                  ))}
+                  <p className="text-sm text-text-muted">{t("dealTeams.owner.hint")}</p>
+                </fieldset>
+              )}
             </div>
             {generalError ? (
               <p className="mb-3 text-sm text-danger" role="alert">

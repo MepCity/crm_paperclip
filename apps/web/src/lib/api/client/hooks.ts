@@ -396,8 +396,18 @@ export function useChangeOwner(module: ModuleApiName) {
   const service = useClientRecordService();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ ids, ownerId }: { ids: readonly RecordId[]; ownerId: string }) =>
-      service.changeOwner(module, ids, ownerId),
+    mutationFn: ({
+      ids,
+      ownerId,
+      removeTeam,
+    }: {
+      ids: readonly RecordId[];
+      ownerId: string;
+      removeTeam?: boolean;
+    }) =>
+      removeTeam
+        ? service.changeOwner(module, ids, ownerId, { removeTeam })
+        : service.changeOwner(module, ids, ownerId),
     onSuccess: (_result, { ids }) => {
       invalidateModuleLists(queryClient, orgSlug, module);
       for (const id of ids)
