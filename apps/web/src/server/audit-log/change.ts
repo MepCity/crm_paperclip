@@ -19,6 +19,7 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
   map_dependency: "map_dependency",
   tags: "tags",
   email_templates: "email_templates",
+  inventory_templates: "inventory_templates",
   webforms: "webforms",
   webform_auto_response_rules: "auto_response_rules",
   portals: "portals",
@@ -39,6 +40,7 @@ const AREAS: Readonly<Record<string, AuditArea>> = {
 /** Requests below a setting that change no setting: previews, a user's own marks, running items. */
 const NOT_A_CHANGE = new Set([
   "preview",
+  "print",
   "render",
   "favorite",
   "enroll",

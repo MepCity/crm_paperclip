@@ -31,6 +31,7 @@ const USE_KEYS = {
   field_files: "dataAdmin.storage.useFieldFiles",
   documents: "dataAdmin.storage.useDocuments",
   email_templates: "dataAdmin.storage.useEmailTemplates",
+  inventory_templates: "dataAdmin.storage.useInventoryTemplates",
   unused: "dataAdmin.storage.useUnused",
 } as const satisfies Record<FileUse, string>;
 /** Tables behind the record pages; they have no name of their own in the metadata. */

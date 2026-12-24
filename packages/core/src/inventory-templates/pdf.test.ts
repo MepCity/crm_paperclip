@@ -1,0 +1,250 @@
+import { inflateSync } from "node:zlib";
+import { describe, expect, it } from "vitest";
+import { mergeToken } from "../mail/merge";
+import { cleanTemplateHtml, readHtml, tableRows } from "./html";
+import { DEFAULT_PAGE, fieldsOf, templateDefinitionSchema } from "./model";
+import { isPrintableImage, writePdf } from "./pdf";
+import { hexColor } from "./pdf-html";
+import { PAGE_COUNT, PAGE_NUMBER, type PrintBlock, type PrintDocument } from "./print";
+import { standardDefinition } from "./ready";
+import { testPng } from "./testing";
+
+const look = { align: "left", background: "", space: "none" } as const;
+const text = (html: string): PrintBlock => ({ ...look, type: "text", html });
+const print = (part: Partial<PrintDocument>): PrintDocument => ({
+  title: "Teklif",
+  language: "tr",
+  page: DEFAULT_PAGE,
+  header: [],
+  body: [],
+  footer: [],
+  headerOn: "all",
+  footerOn: "all",
+  ...part,
+});
+
+/** Text of every page: fonts are embedded as subsets, so glyphs are read through their own map. */
+async function pages(document: PrintDocument, images = new Map()): Promise<string[]> {
+  const file = (await writePdf(document, images)).toString("latin1");
+  const objects = new Map(
+    [...file.matchAll(/(\d+) 0 obj\n([\s\S]*?)endobj/g)].map(([, id, body]) => [id, body ?? ""]),
+  );
+  const stream = (id: string | undefined) => {
+    const [, bytes] = /stream\n([\s\S]*?)\nendstream/.exec(objects.get(id) ?? "") ?? [];
+    return bytes ? inflateSync(Buffer.from(bytes, "latin1")).toString("latin1") : "";
+  };
+  const maps = new Map<string, string[]>();
+  for (const body of objects.values()) {
+    for (const [, name = "", font] of body.matchAll(/\/(F\d+) (\d+) 0 R/g)) {
+      const [, map] = /\/ToUnicode (\d+)/.exec(objects.get(font) ?? "") ?? [];
+      const glyphs: string[] = [];
+      for (const [, list = ""] of stream(map).matchAll(/\[([^\]]*)\]/g))
+        for (const [, hex = ""] of list.matchAll(/<([0-9a-f ]*)>/gi))
+          glyphs.push(Buffer.from(hex.replaceAll(" ", ""), "hex").swap16().toString("utf16le"));
+      maps.set(name, glyphs);
+    }
+  }
+  return [...objects.values()]
+    .filter((body) => /\/Type \/Page\n/.test(body))
+    .map((body) => {
+      let font: string[] = [];
+      let out = "";
+      const content = stream(/\/Contents (\d+)/.exec(body)?.[1]);
+      for (const [, name, codes] of content.matchAll(/\/(F\d+) [\d.]+ Tf|\[([^\]]*)\] TJ/g)) {
+        if (name) font = maps.get(name) ?? [];
+        for (const [, hex = ""] of (codes ?? "").matchAll(/<([0-9a-f]+)>/g))
+          for (let at = 0; at < hex.length; at += 4)
+            out += font[Number.parseInt(hex.slice(at, at + 4), 16)] ?? "";
+      }
+      return out;
+    });
+}
+
+describe("the PDF of a template", () => {
+  it("writes Turkish letters and signs of currencies", async () => {
+    const [page] = await pages(print({ body: [text("<p>İğdiş ŞÇÖÜ ışık ₺1.250,50 €</p>")] }));
+    expect(page).toBe("İğdiş ŞÇÖÜ ışık ₺1.250,50 €");
+  });
+
+  it("repeats the head of a long product table and numbers the pages", async () => {
+    const all = await pages(
+      print({
+        header: [{ ...look, type: "text", html: "<p>Üst</p>" }],
+        footer: [{ ...look, type: "text", html: `<p>${PAGE_NUMBER}/${PAGE_COUNT}</p>` }],
+        body: [
+          {
+            ...look,
+            type: "products",
+            columns: [
+              { title: "Ürün", align: "left", width: 3 },
+              { title: "Miktar", align: "right", width: 1 },
+            ],
+            rows: Array.from({ length: 90 }, (_, at) => [
+              { text: `Kalem-${at + 1};`, note: "not" },
+              { text: "1" },
+            ]),
+            headBackground: "#eee",
+            headColor: "",
+            borders: "grid",
+            stripes: true,
+          },
+        ],
+      }),
+    );
+    expect(all.length).toBeGreaterThan(2);
+    for (const [at, page] of all.entries()) {
+      expect(page).toContain("Üst");
+      expect(page).toContain("ÜrünMiktar");
+      expect(page).toContain(`${at + 1}/${all.length}`);
+    }
+    const shown = all.join("");
+    for (let line = 1; line <= 90; line += 1) expect(shown).toContain(`Kalem-${line};`);
+  });
+
+  it("shows the header on the first page only and the footer on the last only when asked", async () => {
+    const all = await pages(
+      print({
+        header: [{ ...look, type: "text", html: "<p>Üst</p>" }],
+        footer: [{ ...look, type: "text", html: "<p>Alt</p>" }],
+        headerOn: "first",
+        footerOn: "last",
+        body: [text("<p>bir</p>"), { ...look, type: "pageBreak" }, text("<p>iki</p>")],
+      }),
+    );
+    expect(all).toEqual(["Üstbir", "ikiAlt"]);
+  });
+
+  it("writes every kind of block, tables with joined cells, and an empty document", async () => {
+    const [page] = await pages(
+      print({
+        body: [
+          text(
+            '<h2>B</h2><ul><li>x<ol><li>y</li></ol></li></ul><blockquote>q</blockquote><hr><table border="1"><thead><tr><th colspan="2">H</th></tr></thead><tbody><tr><td rowspan="2">1</td><td>2</td></tr><tr><td style="background-color:#ffcc00">3</td></tr></tbody></table>',
+          ),
+          { ...look, type: "image", source: "logo", alt: "", width: 50 },
+          { ...look, type: "image", source: "gone", alt: "", width: 50 },
+          { ...look, type: "line", color: "#ccc", thickness: 2 },
+          { ...look, type: "spacer", height: 20 },
+          { ...look, type: "field", label: "Ad", above: true, value: "Acme" },
+          { ...look, type: "address", title: "Adres", lines: [], empty: "yok" },
+          {
+            ...look,
+            type: "table",
+            header: true,
+            borders: true,
+            rows: [
+              ["a", "b"],
+              ["", "<b>c</b>"],
+            ],
+          },
+          {
+            ...look,
+            align: "right",
+            background: "#eef",
+            type: "totals",
+            width: 200,
+            rows: [{ label: "Toplam", value: "5", strong: true }],
+          },
+          { ...look, type: "signature", title: "İmza", width: 200 },
+          {
+            ...look,
+            type: "columns",
+            columns: [[text("<p>sol</p>")], [text("<p>sağ</p>")]],
+          } as PrintBlock,
+        ],
+      }),
+      new Map([["logo", { bytes: testPng(), mediaType: "image/png" }]]),
+    );
+    for (const part of [
+      "B",
+      "x",
+      "y",
+      "q",
+      "H",
+      "123",
+      "AdAcme",
+      "Adresyok",
+      "c",
+      "Toplam5",
+      "İmza",
+      "solsağ",
+    ])
+      expect(page).toContain(part);
+    expect(await pages(print({}))).toHaveLength(1);
+  });
+
+  it("knows an image it can show", async () => {
+    expect(await isPrintableImage(testPng(), "image/png")).toBe(true);
+    expect(await isPrintableImage(testPng(60_000, 60_000), "image/png")).toBe(false);
+    expect(await isPrintableImage(new Uint8Array(40), "image/jpeg")).toBe(false);
+  });
+});
+
+describe("the HTML of a template", () => {
+  it("keeps no script, no address to load from, no image and no font", () => {
+    expect(
+      cleanTemplateHtml(
+        '<p style="font-family: Arial; color: red">a</p><img src="http://169.254.169.254/x"><img src="cid:0190a000-0000-7000-8000-000000000001"><script>x()</script><table background="http://a.b/c"><tr><td style="background-image:url(http://a.b/c)">b</td></tr></table>',
+      ),
+    ).not.toMatch(/http|img|cid|script|font-family|url/);
+  });
+
+  it("finds the innermost rows and reads a tree", () => {
+    const html = cleanTemplateHtml(
+      "<table><tr><td><table><tr><td>a</td></tr></table></td></tr><tr><td>b</td></tr></table>",
+    );
+    expect(tableRows(html)).toEqual(["<tr><td>a</td></tr>", "<tr><td>b</td></tr>"]);
+    expect(readHtml("<p>a &amp; <b>b</b><br>c</p>")).toMatchObject([
+      { tag: "p", children: ["a & ", { tag: "b", children: ["b"] }, { tag: "br" }, "c"] },
+    ]);
+  });
+
+  it("reads colours", () => {
+    expect(["#abc", "rgb(255, 0, 10)", "red", "rgba(0,0,0,0)", "nope"].map(hexColor)).toEqual([
+      "#aabbcc",
+      "#ff000a",
+      "#ff0000",
+      undefined,
+      undefined,
+    ]);
+  });
+});
+
+describe("a template", () => {
+  const html = (row: string) => ({
+    kind: "html",
+    page: DEFAULT_PAGE,
+    numbers: true,
+    html: `<table><tr><td>${row}</td></tr></table>`,
+  });
+  it("names its fields and is valid in the ready form", () => {
+    for (const module of ["Quotes", "Sales_Orders", "Purchase_Orders", "Invoices"] as const) {
+      const definition = standardDefinition(module);
+      expect(templateDefinitionSchema.parse(definition)).toEqual(definition);
+    }
+    expect([...fieldsOf(standardDefinition("Quotes"))]).toEqual([
+      "Organization.Name",
+      "Quotes.Subject",
+      "Document.Title",
+      "Quotes.Valid_Till",
+      "Quotes.Account_Name",
+      "Quotes.Contact_Name",
+      "Quotes.Terms_and_Conditions",
+    ]);
+  });
+  it("needs the name of the product in the repeated row", () => {
+    expect(
+      templateDefinitionSchema.safeParse(html(mergeToken("Products", "Quantity"))).success,
+    ).toBe(false);
+    expect(
+      templateDefinitionSchema.safeParse(html(mergeToken("Products", "Product_Name"))).success,
+    ).toBe(true);
+  });
+  it("has no page break or product table in the header", () => {
+    const definition = standardDefinition("Quotes");
+    const products = definition.body.filter((block) => block.type === "products");
+    expect(
+      templateDefinitionSchema.safeParse({ ...definition, body: [], header: products }).success,
+    ).toBe(false);
+  });
+});

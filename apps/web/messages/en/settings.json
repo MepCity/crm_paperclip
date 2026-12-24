@@ -361,7 +361,8 @@
       "wizard": "Wizards",
       "canvas": "Canvas designs",
       "component": "Interface components",
-      "emailTemplate": "Email templates"
+      "emailTemplate": "Email templates",
+      "inventoryTemplate": "Inventory templates"
     },
     "deleteConfirm": "Delete Field",
     "deleted": "Deleted Fields",

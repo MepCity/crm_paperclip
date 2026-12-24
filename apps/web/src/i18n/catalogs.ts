@@ -25,6 +25,7 @@ import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
 import functionsEn from "../../messages/en/functions.json" with { type: "json" };
 import homePagesEn from "../../messages/en/homePages.json" with { type: "json" };
+import inventoryTemplatesEn from "../../messages/en/inventoryTemplates.json" with { type: "json" };
 import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
 import loadErrorsEn from "../../messages/en/loadErrors.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
@@ -76,6 +77,7 @@ import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
 import functionsTr from "../../messages/tr/functions.json" with { type: "json" };
 import homePagesTr from "../../messages/tr/homePages.json" with { type: "json" };
+import inventoryTemplatesTr from "../../messages/tr/inventoryTemplates.json" with { type: "json" };
 import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
 import loadErrorsTr from "../../messages/tr/loadErrors.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
@@ -143,6 +145,7 @@ export const english = {
   scoring: scoringEn,
   thresholds: thresholdsEn,
   cpq: cpqEn,
+  inventoryTemplates: inventoryTemplatesEn,
   kiosks: kiosksEn,
   clientCode: clientCodeEn,
   security: securityEn,
@@ -196,6 +199,7 @@ export const turkish = {
   scoring: scoringTr,
   thresholds: thresholdsTr,
   cpq: cpqTr,
+  inventoryTemplates: inventoryTemplatesTr,
   kiosks: kiosksTr,
   clientCode: clientCodeTr,
   security: securityTr,

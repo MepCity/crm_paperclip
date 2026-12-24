@@ -26,6 +26,7 @@ export const FILE_USES = [
   "field_files",
   "documents",
   "email_templates",
+  "inventory_templates",
   /** Uploads no record names any more; the sweep deletes them a day later. */
   "unused",
 ] as const;
@@ -140,6 +141,9 @@ async function readFiles(tx: Transaction, orgId: string): Promise<StorageReport[
         WHERE organization_id = ${orgId}
         UNION ALL
         SELECT 'email_templates', created_by::text, blob_id FROM email_template_files
+        WHERE organization_id = ${orgId}
+        UNION ALL
+        SELECT 'inventory_templates', created_by::text, blob_id FROM inventory_template_files
         WHERE organization_id = ${orgId}
       ) held ORDER BY blob_id, use, user_id
     ) files

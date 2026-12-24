@@ -361,7 +361,8 @@
       "wizard": "Sihirbazlar",
       "canvas": "Canvas tasarımları",
       "component": "Arayüz bileşenleri",
-      "emailTemplate": "E-posta şablonları"
+      "emailTemplate": "E-posta şablonları",
+      "inventoryTemplate": "Envanter şablonları"
     },
     "deleteConfirm": "Alanı Sil",
     "deleted": "Silinen Alanlar",
