@@ -170,6 +170,7 @@ export type ClientPermissions = {
     manageIncentives: boolean;
     manageTeamspace: boolean;
     createTeamModule: boolean;
+    manageAbm: boolean;
   };
   onlyListSubordinates: boolean;
   /** The viewer's profile in each team module they have a part in, and where the module is. */

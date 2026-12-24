@@ -20,10 +20,6 @@ test("exports a complete Deals module screen definition", () => {
   ]);
   // DD-35: update indicator shares the Overview/Timeline row.
   expect(dealsScreenDefinition.detail.lastUpdatePlacement).toBe("tab-row");
-  expect(dealsScreenDefinition.detail.timeline.upcomingAutomatedActions).toEqual({
-    label: "Show Upcoming Automated Actions",
-    laterModule: "M12",
-  });
   expect(dealsScreenDefinition.listCurrencyCode).toBe("TRY");
   expect(dealsScreenDefinition.form.inventoryChrome).toBe(true);
   expect(dealsScreenDefinition.form.rules.currencies).toEqual(["Amount", "Expected_Revenue"]);

@@ -302,12 +302,11 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
 
   // Print View
   const print = page.getByRole("menuitem", { name: "Print View", exact: true });
-  await expect(print.locator("svg")).toBeVisible();
-  // Deals has no list print: the row is dimmed instead of closing the menu without an effect.
-  await expect(print).toHaveAttribute("aria-disabled", "true");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  expect(page.url()).toBe(before);
+  // Opens the printer view of the table directly, without a submenu.
+  await print.click();
+  await expect(page).toHaveURL(/\/tab\/Deals\/print\?/);
+  await expect(page.locator("[data-print-kind=list]")).toBeVisible();
+  await page.goto(before);
 
   // Mass actions without selection do not open dialogs
   for (const action of ["Mass Transfer", "Mass Delete", "Mass Update"]) {

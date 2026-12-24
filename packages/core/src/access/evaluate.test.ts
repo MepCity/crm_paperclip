@@ -98,6 +98,7 @@ describe("catalogue", () => {
         forecasts: { view: true },
         priceRules: admin.features.priceRules,
         productRules: admin.features.productRules,
+        abm: admin.features.abm,
       },
       tools: { ...std.tools, enrollInCadence: admin.tools.enrollInCadence },
     }).toEqual({ ...admin, admin: null });
@@ -106,6 +107,7 @@ describe("catalogue", () => {
     const nothing = { view: false, create: false, edit: false, delete: false };
     expect(std.features.priceRules).toEqual(nothing);
     expect(std.features.productRules).toEqual(nothing);
+    expect(std.features.abm).toEqual(nothing);
     expect(std.tools.enrollInCadence).toEqual(["Leads", "Contacts", "Deals"]);
     expect(std.admin.userManagement).toBe(false);
     expect(std.admin.viewAllRecords).toEqual([]);

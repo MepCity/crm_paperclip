@@ -24,6 +24,7 @@ import {
   type FixtureRecordServiceOptions,
   openRecordStore,
 } from "../fixture";
+import { AbmService } from "../fixture/abm-service";
 import { GlobalSetService } from "../fixture/global-set-service";
 import { fixtureCustomizationPort } from "../fixture/metadata-projection";
 import { forgetRecordStoresForTests, readyStore } from "../fixture/open-store";
@@ -1094,6 +1095,63 @@ describe("scoring rules and assignment thresholds", () => {
     restart();
     await openRecordStore(ctx);
     expect(snapshot(ctx)).toEqual(kept);
+  });
+
+  it("finishes a calculation of account labels that a restart cut off", async () => {
+    const ctx = context();
+    const account = await service(ctx).create("Accounts", {
+      Account_Name: "Buyer",
+      Industry: "Technology",
+    });
+    const criteria = (value: string) => ({
+      rows: [{ field: "Industry", comparator: "equal" as const, value: [value] }],
+      pattern: "1",
+    });
+    const first = new AbmService(ctx);
+    const running = vi.spyOn(first, "resume").mockResolvedValue();
+    await first.save(
+      {
+        mapping: {
+          accounts: { module: "Accounts", industry: "Industry", location: null },
+          contacts: { module: "Contacts", link: "Account_Name" },
+          deals: {
+            ...{ module: "Deals", link: "Account_Name" },
+            ...{ date: "Closing_Date", amount: "Amount" },
+          },
+          products: null,
+        },
+        entry: { mode: "all", criteria: null },
+        rfm: null,
+        firmographics: {
+          labels: [
+            { id: "tech", name: "Technology", criteria: criteria("Technology") },
+            { id: "bank", name: "Consulting", criteria: criteria("Consulting") },
+          ],
+        },
+        engagement: null,
+      },
+      null,
+    );
+    const { id } = await first.saveSegment({
+      ...{ name: "Focus", description: "" },
+      labels: { rfm: [], firmographics: ["tech"], engagement: [] },
+    });
+    expect(running).toHaveBeenCalled();
+    restart();
+    expect((await service(ctx).get("Accounts", account.id)).fields.ABM_Segments__s).toBeNull();
+    await new AbmService(ctx).resume();
+    restart();
+    expect((await service(ctx).get("Accounts", account.id)).fields).toMatchObject({
+      ABM_Firmographics__s: "Technology",
+      ABM_Segments__s: "Focus",
+    });
+    const kept = snapshot(ctx);
+    restart();
+    await openRecordStore(ctx);
+    expect(snapshot(ctx)).toEqual(kept);
+    await new AbmService(ctx).removeSegment(id);
+    restart();
+    expect((await service(ctx).get("Accounts", account.id)).fields.ABM_Segments__s).toBeNull();
   });
 
   it("keeps a limit exact for simultaneous records and over a restart", async () => {

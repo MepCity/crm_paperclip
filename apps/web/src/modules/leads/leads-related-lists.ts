@@ -6,6 +6,7 @@ import { JourneysCardBody } from "@/components/records/journeys/journeys-card-bo
 import { WebformUsageCardBody } from "@/components/records/webforms/webform-usage-card-body";
 import { Icons } from "@/components/ui/icon";
 import { attachmentsCard } from "../attachments-card";
+import { connectedRecordsCard } from "../connected-records-card";
 import { emailsCard } from "../emails/record-card";
 import { linkedRecordsList } from "../linked-records-list";
 import { notesCardBody } from "../notes-card";
@@ -70,6 +71,7 @@ export function createLeadsRelatedLists(
     },
     {
       id: "connected-records",
+      renderCard: connectedRecordsCard("Leads"),
       title: t("metadata.relatedLists.connectedRecords"),
       moduleKey: "P3",
       order: 1,

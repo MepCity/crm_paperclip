@@ -40,7 +40,8 @@ export type FeatureKey =
   | "journeys"
   | "forecasts"
   | "priceRules"
-  | "productRules";
+  | "productRules"
+  | "abm";
 export type AdminKey =
   | "userManagement"
   | "moduleCustomization"
@@ -58,6 +59,7 @@ export type AdminKey =
   | "manageMotivator"
   | "manageIncentives"
   | "manageTeamspace"
+  | "manageAbm"
   | "createTeamModule";
 export type ToolKey = "manageViews" | "tags" | "recordTimeline";
 

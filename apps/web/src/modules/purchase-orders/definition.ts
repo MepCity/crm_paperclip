@@ -7,7 +7,12 @@ import {
   INVENTORY_OMITTED_FIELDS,
   inventoryScreenDefinition,
 } from "../inventory/definition";
-import { activityLists, attachmentsList, notesList } from "../inventory/related-lists";
+import {
+  activityLists,
+  attachmentsList,
+  connectedRecordsList,
+  notesList,
+} from "../inventory/related-lists";
 import type { ModuleScreenDefinition } from "../types";
 
 /** Built on first use: the shared cards import the registry, which imports this file. */
@@ -60,6 +65,7 @@ export const purchaseOrdersScreenDefinition = (): ModuleScreenDefinition =>
     headerCommands: (_record, actions) => documentCommands(actions),
     relatedLists: [
       notesList("Purchase_Orders"),
+      connectedRecordsList("Purchase_Orders", 1.2),
       attachmentsList("Purchase_Orders", 2),
       ...activityLists("Purchase_Orders", 3),
     ],

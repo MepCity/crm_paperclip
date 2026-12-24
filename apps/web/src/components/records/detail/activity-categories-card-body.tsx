@@ -1,31 +1,21 @@
 "use client";
 
 import type { ActivityKind } from "@crm/core/records";
+import type { ReactNode } from "react";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { english } from "@/i18n/catalogs";
 import { useRecordLabel } from "@/i18n/record-labels";
+import type { ParentActivityCategory, ParentActivityRow } from "@/lib/records/parent-activities";
 import "./activity-categories-card-body.css";
 
-export interface ParentActivityRow {
-  id: string;
-  subject: string;
-  href: string;
-  dateText: string | null;
-  ownerName: string | null;
-  contactName?: string | null;
-  details: readonly { label: string; value: string }[];
-}
-
-export interface ParentActivityCategory {
-  kind: ActivityKind;
-  count: number;
-  rows: readonly ParentActivityRow[];
-}
+export type { ParentActivityCategory, ParentActivityRow };
 
 export interface ActivityCategoriesCardBodyProps {
   variant: "open" | "closed";
   categories: readonly ParentActivityCategory[];
+  /** What the reader added to each activity. */
+  addedFields?: (kind: ActivityKind, row: ParentActivityRow) => ReactNode;
 }
 
 const categoryDefinitions = [
@@ -42,6 +32,7 @@ const categoryDefinitions = [
 export function ActivityCategoriesCardBody({
   variant,
   categories,
+  addedFields,
 }: ActivityCategoriesCardBodyProps) {
   const recordLabel = useRecordLabel();
   const prefix = variant === "open" ? "Open" : "Closed";
@@ -106,6 +97,7 @@ export function ActivityCategoriesCardBody({
                         ))}
                       </dl>
                     )}
+                    {addedFields?.(kind, row)}
                   </li>
                 ))
               )}

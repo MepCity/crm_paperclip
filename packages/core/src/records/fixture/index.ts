@@ -30,6 +30,7 @@ import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../..
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
 import { turnTaker } from "../../turns";
+import { ABM_FIELDS } from "../abm";
 import {
   type ChildLevelResolver,
   createRecordAccessChecker,
@@ -180,6 +181,7 @@ import type {
   RecordWriteEvent,
   RecordWriteObserver,
 } from "../write-observer";
+import { ABM_KEY, abmSummary, projectedAbm } from "./abm";
 import { assertMemberFree, memberAppointments } from "./appointments/rules";
 import {
   attachmentParent,
@@ -549,6 +551,7 @@ const SERVER_KEYS: ReadonlySet<string> = new Set([
   SIGNALS_KEY,
   OVERFLOW_KEY,
   SEGMENT_KEY,
+  ABM_KEY,
   TERRITORY_KEY,
 ]);
 
@@ -589,9 +592,12 @@ function effectiveBundle(
       ...bundle.metadata,
       singularLabel: effective.singularLabel,
       pluralLabel: effective.pluralLabel,
-      businessCardFields: bundle.metadata.businessCardFields.filter((field) =>
-        effective.fields.some((candidate) => candidate.apiName === field),
-      ),
+      businessCardFields:
+        effective.businessCard?.fields.map(name) ??
+        bundle.metadata.businessCardFields.filter((field) =>
+          effective.fields.some((candidate) => candidate.apiName === field),
+        ),
+      ...(effective.businessCard ? { businessCard: { shown: effective.businessCard.shown } } : {}),
       fields,
       layout: effective.inheritsBaselineLayouts
         ? bundle.metadata.layout
@@ -655,6 +661,9 @@ const hasScores = (bundle: EffectiveBundle) =>
 const SEGMENT_ID = `${SYSTEM_FIELD_PREFIX}Segment__s`;
 const hasSegment = (bundle: EffectiveBundle) =>
   bundle.added.some((field) => "id" in field && field.id === SEGMENT_ID);
+const ABM_ID = `${SYSTEM_FIELD_PREFIX}${ABM_FIELDS[0]}`;
+const hasAbm = (bundle: EffectiveBundle) =>
+  bundle.added.some((field) => "id" in field && field.id === ABM_ID);
 
 const TAX_FIELDS: ReadonlySet<string> = new Set(["Tax", "Header_Tax"]);
 const taxedBundles = new WeakMap<readonly TaxDefinition[], Map<ModuleMetadata, EffectiveBundle>>();
@@ -747,6 +756,7 @@ export type FixtureRecordService = RecordService &
       | "pendingAppointments"
       | "ruleScores"
       | "recordSegment"
+      | "recordAbm"
       | "assignmentPermit"
       | "atomically"
       | "markUnit"
@@ -810,6 +820,7 @@ const FIXTURE_SERVICE_SHAPE = {
   pendingAppointments: "call",
   ruleScores: "call",
   recordSegment: "call",
+  recordAbm: "call",
   assignmentPermit: "call",
   merge: "call",
   findDuplicateGroups: "call",
@@ -855,7 +866,7 @@ const FIXTURE_SERVICE_SHAPE = {
     "removeTags",
     "listRecordTags",
   ],
-  links: ["list", "add", "remove"],
+  links: ["list", "add", "remove", "connections", "connect", "disconnect"],
   recycleBin: ["list", "restore", "purge", "empty"],
   territories: ["of", "choices", "assign", "settle"],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
@@ -1506,11 +1517,13 @@ export function createFixtureRecordService(
       Object.hasOwn(record.fields, SIGNALS_KEY) ||
       Object.hasOwn(record.fields, OVERFLOW_KEY) ||
       Object.hasOwn(record.fields, SEGMENT_KEY) ||
+      Object.hasOwn(record.fields, ABM_KEY) ||
       Object.hasOwn(record.fields, TERRITORY_KEY);
     const scores = hasScores(bundle);
     const segment = hasSegment(bundle);
+    const abm = hasAbm(bundle);
     const placed = isTerritoryModule(module) && Object.hasOwn(record.fields, TERRITORY_FIELD);
-    if (!marked && !scores && !segment && !placed && !territorial) return record;
+    if (!marked && !scores && !segment && !abm && !placed && !territorial) return record;
     const points = record.fields[SCORES_KEY];
     const fields: Record<string, FieldValue> = {};
     for (const name in record.fields)
@@ -1518,7 +1531,7 @@ export function createFixtureRecordService(
     // Without the feature the field is not there, whatever is stored.
     if (territorial) fields[TERRITORY_FIELD] = ids?.length ? [...ids] : null;
     else if (placed) delete fields[TERRITORY_FIELD];
-    if (!scores && !segment) {
+    if (!scores && !segment && !abm) {
       const copy = { ...record, fields };
       if (territorial && state.modules.get(module)?.records.get(record.id) === record)
         territoryCopies.set(record, { ids, bundle, copy });
@@ -1532,6 +1545,7 @@ export function createFixtureRecordService(
         ...fields,
         ...(scores ? projectedScores(module, source ?? record, state.scoringRules) : {}),
         ...(segment ? projectedSegment(module, record, state.segmentations) : {}),
+        ...(abm ? projectedAbm(module, record, state.abm, state.abmSegments) : {}),
       },
     };
   };
@@ -1938,6 +1952,8 @@ export function createFixtureRecordService(
     booking: state.booking,
     scoringRules: state.scoringRules,
     segmentations: state.segmentations,
+    abm: state.abm,
+    abmSegments: state.abmSegments,
     territories: state.territories,
     territorySettings: state.territorySettings,
     territoryRun: state.territoryRun,
@@ -2317,7 +2333,12 @@ export function createFixtureRecordService(
     }
     return settled;
   };
-  const linkedActivities = (module: string, now: Date) => {
+  /** Open and closed activities of every record of a module, as far as the reader may see them. */
+  const linkedActivities = (
+    module: string,
+    now: Date,
+    reader: Awaited<ReturnType<typeof accessFor>>,
+  ) => {
     const result = new Map<string, LinkedActivity[]>();
     if (!isActivityParent(module)) return result;
     for (const [activityModule, rule] of Object.entries(activityRules)) {
@@ -2325,7 +2346,7 @@ export function createFixtureRecordService(
       const { readRecord } = bundleFor(activityModule);
       for (const record of moduleStore(activityModule).records.values()) {
         const ids = activityParentIds(module, record);
-        if (!ids.length) continue;
+        if (!ids.length || reader?.visible(activityModule, record.fields) === false) continue;
         const computed = readRecord?.(record, now, readSettings()) ?? record;
         for (const id of ids) {
           const items = result.get(id) ?? [];
@@ -2409,6 +2430,8 @@ export function createFixtureRecordService(
     state.booking,
     state.scoringRules,
     state.segmentations,
+    state.abm,
+    state.abmSegments,
     // Changed rules can end an assignment before the run over the stored records has reached it.
     state.territories,
     state.territorySettings,
@@ -2533,7 +2556,7 @@ export function createFixtureRecordService(
     const relatedRows = query.relatedModules?.length
       ? await relatedModuleMatcher(module, query.relatedModules)
       : undefined;
-    const activities = query.activityFilter ? linkedActivities(module, now) : undefined;
+    const activities = query.activityFilter ? linkedActivities(module, now, acc) : undefined;
     const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
     const hiddenFields = acc?.hiddenFields(module);
     // A search that found records by a hidden value would tell what the value is.
@@ -2928,6 +2951,7 @@ export function createFixtureRecordService(
     now: clock,
     links: linkStore,
     record: recordFor,
+    nameField: (module) => bundleFor(module).displayNameField,
     access: accessFor,
     assertModuleView,
     rows: (module, search) => matching(module, { viewId: "", search }, false),
@@ -4273,6 +4297,18 @@ export function createFixtureRecordService(
         assertWebformCanMutate();
         return linkedListOf(input[2]) ? linkedLists.remove(...input) : links.remove(...input);
       },
+      async connections(...input) {
+        assertWebformCanRead();
+        return links.connections(...input);
+      },
+      async connect(...input) {
+        assertWebformCanMutate();
+        return links.connect(...input);
+      },
+      async disconnect(...input) {
+        assertWebformCanMutate();
+        return links.disconnect(...input);
+      },
     },
     recycleBin: {
       list(query) {
@@ -4654,7 +4690,9 @@ export function createFixtureRecordService(
       (await accessFor())?.assertCriteria(module, undefined, applied);
       const rows = inOrder(await matching(module, query, true, now), applied, fieldMap);
       const start = (query.page - 1) * query.perPage;
-      const activities = query.includeActivitySummary ? linkedActivities(module, now) : undefined;
+      const activities = query.includeActivitySummary
+        ? linkedActivities(module, now, viewAcc)
+        : undefined;
       const activitySummaries = Object.fromEntries(
         rows.slice(start, start + query.perPage).flatMap((row) => {
           const summary = selectActivitySummary(activities?.get(row.id) ?? []);
@@ -4870,6 +4908,12 @@ export function createFixtureRecordService(
             options?.canReadRecord?.(source, row.id) !== false,
         );
       return segmentSummary(found, open);
+    },
+    async recordAbm(module, id) {
+      const { fields } = await service.get(module, id);
+      const found = abmSummary(module, recordFor(module, id), state.abm, state.abmSegments);
+      // Who may not see the labels in a list does not see them here.
+      return found && ABM_FIELDS.every((name) => Object.hasOwn(fields, name)) ? found : null;
     },
     async assignmentPermit(module, ownerId, calendar, id) {
       assertWebformCanRead();

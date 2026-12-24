@@ -15,6 +15,7 @@ import type { OrgContext } from "../tenancy/types";
 import { foldCase } from "../text";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
+import { fitsBusinessCard } from "./field-types";
 import {
   canUseSet,
   joinedValues,
@@ -488,6 +489,17 @@ export class CustomizationService {
       }
       case "layout.patch":
         break;
+      case "businessCard.save": {
+        const { card } = command;
+        if (module === "Attachments" || card.layoutId !== current.layouts[0]?.id)
+          invalid("Only the existing default layout can be changed.");
+        const fields = new Map(current.fields.map((field) => [field.id, field]));
+        if (card.fields.some((fieldId) => !fitsBusinessCard(fields.get(fieldId))))
+          invalid("The card can show only fields that the record page shows.");
+        patch.businessCard = card;
+        targetIds.push(card.layoutId);
+        break;
+      }
       case "conversion.patch":
         if (module !== "Leads") invalid("Only leads are converted.");
         this.assertMapping(command.mapping);

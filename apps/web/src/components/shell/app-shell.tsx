@@ -114,7 +114,11 @@ export function AppShell({
             className={`${isCalendar ? "hidden" : "flex"} relative h-(--size-topbar-height) shrink-0 items-start gap-2 pl-(--size-rail-header-inset) pr-(--size-rail-inset) pt-(--size-rail-header-top)`}
           >
             <div className="min-w-0 flex-1">
-              <OrganizationSwitcher organizations={organizations} currentSlug={orgSlug} />
+              <OrganizationSwitcher
+                organizations={organizations}
+                currentSlug={orgSlug}
+                hasAbm={permissions?.features.abm?.view || permissions?.admin.manageAbm}
+              />
             </div>
             <Button
               ref={hideControl}

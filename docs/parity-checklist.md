@@ -159,7 +159,7 @@ assigned to M2 moved to "Module 2 — Contacts".
 | Print Preview and Print View | M6 | `leads.md` › Actions |
 | Notifications in the top bar | M12 | `app-shell.md` › Actions |
 | User menu in the top bar | M1 for sign-out through our own account screens; the reference menu's options are unobserved | `app-shell.md` › Actions |
-| Connected Records card | Unresolved: its use in our organization is unknown | `record-detail.md` › Related-list structure and use |
+| Connected Records card | Done: "Add New" connects a record to records of any of 13 modules; it is shown on both and also lists members of connected workflows. The columns are our choice | `record-detail.md` › Related-list structure and use |
 | Recycle Bin: deleted records are kept 60 days, can be restored, and are removed for good only by an administrator | M6, with the other data administration tools; keeping deleted records is decided in ADR 0002 | `leads-write-behaviour.md` › A1 |
 | Mass Update, Mass Transfer and Mass Delete tool pages with a criteria step (list Actions menu) | M11, with view criteria editing | `leads-write-behaviour.md` › A4–A6 |
 | Filter panel: owner operators by role and by group; date operators by fiscal year and fiscal quarter | Fiscal operators done, from Company Details › Fiscal Year. Role and group operators unresolved | `list-views.md` › Filter operators by field type |
@@ -261,7 +261,7 @@ remain authoritative.
 
 Share (M11) and Print Preview (M6) are later-module controls in More Options (Module
 1 gate assignment). Find and Merge Duplicates opens the shared merge flow (MEP-352).
-Connected Records (`?`) uses `laterModule="P3"`. Lower Contact Information field order
+Connected Records is live (see above). Lower Contact Information field order
 follows layout metadata (interim rule).
 
 ### Find and Merge Duplicates (record detail) — done; QA MEP-355 (MEP-352)
@@ -522,7 +522,7 @@ DL-18 is not in the Deals inventory (the Campaigns system filter is absent).
 
 Temporary table rules (not painted in the Deals capture; Accounts table behaviour): row selection, Deal Name alphabet menu, pagination and total, refresh, row menu, Deal Name detail link, Account Name and Contact Name links, Amount drawn like the board card (`TRY 31,800.00`, empty stays empty; Deals only), Closing Date through the shared date cell (`Sep 26, 2026`, while board cards draw `dd.MM.yyyy`; the difference is a temporary rule), Stage as plain text. Selection, alphabet, paging, both links and the Amount filter are covered by `deals-list.spec.ts`.
 
-Later-module controls: DL-13 M6; DL-17 M5; DL-19 M10; DL-25 P3; DL-66 M7; Create Client Script M11; Sheet view P3. View Settings, Manage Tags, Export Deals, Drafts and Deduplicate Deals work; Print View is dimmed because Deals has no list print.
+Later-module controls: DL-13 M6; DL-17 M5; DL-19 M10; DL-25 P3; DL-66 M7; Create Client Script M11; Sheet view P3. View Settings, Manage Tags, Export Deals, Drafts and Deduplicate Deals work; Print View prints the table.
 
 ### Deals record detail — done; QA MEP-453 (MEP-412)
 
@@ -1146,7 +1146,7 @@ Later-module controls: CF-01, CF-22, CF-23, CF-24 (M11 `laterModule`).
 - GK-5 Leads and Contacts cards (campaign membership, Member Status, Email, Phone): implemented by provisional rule; closing QA 2/2 verified populated cards and their left-to-right headings (MEP-853).
 - GK-6 Deals card (Campaign Source matching deals, Accounts Deals card behaviour): implemented by provisional rule; closing QA 2/2 verified the populated card and record navigation (MEP-853).
 - GK-7 Child Campaigns card (Parent Campaign matching campaigns, standard columns): implemented by provisional rule; closing QA 2/2 verified the populated card (MEP-853).
-- GK-8 Notes, Attachments, open/closed activities, Checklists, Connected Records (Accounts counterparts and laterModule): implemented by provisional rule; closing QA 2/2 verified the Notes flow and related-card order (MEP-853).
+- GK-8 Notes, Attachments, open/closed activities, Checklists (Accounts counterparts and laterModule), Connected Records (live): implemented by provisional rule; closing QA 2/2 verified the Notes flow and related-card order (MEP-853).
 
 Closing QA 2/2 found that the populated Leads/Contacts cards still render the
 phone Call action with `data-later-module="M5"`; clicking it opens no call flow.
@@ -1231,12 +1231,11 @@ our own and is an **interim rule** listed as an open question at the Module 6 ga
 
 | Item | Status |
 | --- | --- |
-| Record Print Preview (PS-03) — Leads, Contacts, Accounts, Deals: More Options → Print Preview opens `.../tab/<module>/<recordId>/print` in the same tab | Done (interim layout: title + module, Print, Close; sections in detail order, label–value in two columns) |
-| List Print Default view (PS-17/18) — Leads, Contacts, Accounts: Actions → Print View → Print Default view opens `.../tab/<module>/print?viewId=` with the current view's records (current filter and sort, one page) as a table | Done (interim layout) |
-| Deals list Print View | Not added (not observed in the reference) |
+| Record Print Preview (PS-03) — every module: More Options → Print Preview opens `.../tab/<module>/<recordId>/print` in the same tab | Done (interim layout: title + module, Print, Close; sections in detail order, label–value in two columns) |
+| List Print Default view (PS-17/18) — every module (Deals: from its table); without a submenu Print View opens the page directly: Actions → Print View → Print Default view opens `.../tab/<module>/print?viewId=` with the current view's records (current filter and sort, one page) as a table | Done (interim layout) |
+| Deals list Print View | Done from the table; the board has no such row |
 | Print preview of quotes, sales orders, purchase orders and invoices | Done with inventory templates (ADR 0048): choice of template, PDF from the server, sending it as an attachment |
 | Print Using Canvas (PS-19), Print Mailing Labels | Unchanged (later-module placeholders) |
-| Tasks, Meetings, Calls, Campaigns Print entries | Unchanged (Module 5 / Campaigns) |
 
 Interim rule details: Print calls `window.print()`, Close goes back, `@media print` hides the
 buttons and everything outside the print page.
@@ -1288,9 +1287,8 @@ provisional. Closing QA compared it with the running Accounts detail pattern.
 **Closed:** real Attachments cards and Attach for Cases/Solutions by MEP-973
 (`c8494314`); Notes rail selection and Add composer by MEP-994 (`5e9a98b2`,
 merged through MEP-936). Cases activity bodies use the existing live parent
-activity flow. **Open / accepted scope exception:** Column View and Expand
-remain M5 and inert, explicitly excluded by the MEP-994 CTO decision;
-`LIVE_MODULE_KEYS` was not broadened. M11/P3/M10 detail placeholders remain inert.
+activity flow. Column View, Expand and Customize of the activity cards work on
+every module that has them, with the choice kept per person. M11/M10 detail placeholders remain inert.
 Evidence: both modules' related-list definitions, `notes-card-body.tsx`,
 `parent-activity-cards.tsx` and `cases-detail.spec.ts`.
 
@@ -1333,8 +1331,7 @@ both list configs, `inventory-manage-tags.spec.ts` and
 `inventory-selection-tags-filter.spec.ts`.
 **Open / gate-accepted question:** SL-13's Create chevron remains inert M6;
 its reference menu contents were not observed, and MEP-933 explicitly excluded
-it. Solutions Print View also remains open: no submenu is configured and
-`PRINT_LIST_MODULES` excludes Solutions; MEP-936 fixed Cases only.
+it. Solutions Print View opens the print page directly.
 
 ### Solutions create / edit form
 
@@ -1994,3 +1991,19 @@ Observed: the settings pages. The rest follows the public help; guesses are list
 | P2-SG-01 | Segmentation by recency, frequency and monetary value: modules, conditions, fields, scale, automatic or manual scores, up to 8 labels | Done. The reference has no other model | `segmentation.test.ts` |
 | P2-SG-02 | Publish, unpublish, count in the background, daily count, restart | Done | `segmentation.test.ts` (50,000 records), `persistence.int.test.ts` |
 | P2-SG-03 | Segment section on the record page; label and scores in filters, sorting and views | Done | `segmentation.test.ts` |
+
+## Phase 2 — Account-based marketing
+
+Not observed; it follows the public help. Guesses and what is left out are listed in
+[ADR 0050](adr/0050-account-based-marketing.md).
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-AB-01 | Setup: modules and fields, who takes part, switch off | Done. Conditions of entry on accounts only | `abm.test.ts`, `e2e/abm.spec.ts` |
+| P2-AB-02 | Techniques: RFM, firmographics, engagement | Done. Website visits, surveys and social media have no source here | `abm.test.ts` |
+| P2-AB-03 | Segments from labels, results, distribution, trend | Done. No static or nested segments, no suggestions | `abm.test.ts`, `modules/abm/abm.test.tsx` |
+| P2-AB-04 | Members: filter, tags, tasks, contacts to a campaign, export | Done; 500 accounts at a time | `e2e/abm.spec.ts` |
+| P2-AB-05 | Calculation in the background, daily, after a restart | Done | `abm.test.ts` (20,000 accounts), `persistence.int.test.ts` |
+| P2-AB-06 | Labels on the account, in filters, sorting, reports and workflow conditions | Done | `modules/abm/reports.test.ts`, `e2e/abm.spec.ts` |
+| P2-AB-07 | Menu at the top left switches between CRM and this page | Done | `organization-switcher.test.tsx` |
+| P2-AB-08 | Enriched firmographics, suggested segments, journeys, voice of the customer | Planned | needs outside data or AI |

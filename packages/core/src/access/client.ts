@@ -73,6 +73,7 @@ export function toClientPermissions(
       manageIncentives: admin || p.admin.manageIncentives,
       manageTeamspace: admin || p.admin.manageTeamspace,
       createTeamModule: admin || p.admin.createTeamModule,
+      manageAbm: admin || p.admin.manageAbm,
     },
     onlyListSubordinates: !admin && p.tools.onlyListSubordinates,
     teamModules: Object.fromEntries(
