@@ -613,7 +613,7 @@ describe("the ways to a record of a team module", () => {
     const values = [{ label: "Red" }, { label: "Blue" }];
     const id = await getGlobalSetService(org.ctx).create({ name: "Shades", values });
     const { ctx } = actor("administrator");
-    await addTestFields(ctx, module, [
+    await addTestFields(org.ctx, module, [
       { ...fieldBase, label: "Shade", apiName: "Shade", dataType: "picklist", globalSet: id },
     ]);
     const { fields } = await getRecordService(ctx).getModuleProjection(module);
