@@ -3,7 +3,7 @@
 import { isAppError } from "@crm/core/errors";
 import { formatNumber } from "@crm/core/format";
 import type { MacroAction } from "@crm/core/macros/model";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
@@ -39,7 +39,8 @@ export function MacroRunView({
   const format = useFormat();
   const [run, setRun] = useState<ShownRun | null>(null);
   const [rows, setRows] = useState<readonly ShownRunRecord[]>([]);
-  const [next, setNext] = useState<number | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [pages, setPages] = useState(1);
   const [error, setError] = useState("");
   const [stopping, setStopping] = useState(false);
   const [followed, setFollowed] = useState(false);
@@ -50,12 +51,19 @@ export function MacroRunView({
     const read = async () => {
       let again = true;
       try {
-        const [current, page] = await Promise.all([port.run(id), port.records(id, 0)]);
+        // The run first: when it is over, the results read after it are the last ones.
+        const current = await port.run(id);
+        const found: ShownRunRecord[] = [];
+        let after: number | null = 0;
+        for (let page = 0; page < pages && after !== null; page++) {
+          const { data, next } = await port.records(id, after);
+          found.push(...data);
+          after = next;
+        }
         if (!live) return;
         setRun(current);
-        // Pages that were opened below the first one stay as they are.
-        setRows((before) => [...page.data, ...before.slice(page.data.length)]);
-        setNext((before) => before ?? page.next);
+        setRows(found);
+        setHasMore(after !== null);
         setError("");
         again = isUnderWay(current);
         if (again) setFollowed(true);
@@ -72,10 +80,14 @@ export function MacroRunView({
       live = false;
       clearTimeout(timer);
     };
-  }, [port, id, messageOf]);
+  }, [port, id, messageOf, pages]);
   const over = run !== null && !isUnderWay(run);
+  // Once: whoever is told reads the records again and hands down a new function each time.
+  const told = useRef(false);
   useEffect(() => {
-    if (over && followed) onFinished();
+    if (!over || !followed || told.current) return;
+    told.current = true;
+    onFinished();
   }, [over, followed, onFinished]);
 
   const number = (value: number) => formatNumber(value, format);
@@ -134,19 +146,8 @@ export function MacroRunView({
             </tbody>
           </table>
         ) : null}
-        {next !== null ? (
-          <Button
-            variant="secondary"
-            onPress={() =>
-              void port.records(id, next).then(
-                (page) => {
-                  setRows((before) => [...before, ...page.data]);
-                  setNext(page.next);
-                },
-                (failure) => setError(messageOf(failure)),
-              )
-            }
-          >
+        {hasMore ? (
+          <Button variant="secondary" onPress={() => setPages(pages + 1)}>
             {t("macros.run.more")}
           </Button>
         ) : null}

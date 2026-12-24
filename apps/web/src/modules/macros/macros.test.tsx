@@ -3,6 +3,7 @@ import type { FieldDefinition } from "@crm/core/records";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { MacroDialog } from "./macro-dialog";
@@ -39,7 +40,7 @@ const detail: MacroDetail = {
   ...macro,
   steps: [
     { kind: "email", problem: "no_mailbox", templateName: "Welcome" },
-    { kind: "field_update", problem: "no_field", field: null, value: null },
+    { kind: "field_update", problem: "no_field", field: null, value: null, isValueHidden: false },
     {
       kind: "create_task",
       problem: null,
@@ -155,6 +156,72 @@ it("reviews a macro before it runs, and shows what became of each record", async
   expect(grace).toContain("Update Field: The record is locked");
   expect(grace).toContain("Add Task: Done");
   screen.getByRole("row", { name: /Hidden or deleted record/ });
+});
+
+it("tells the page once that a run is over, also when the page draws again for it", async () => {
+  let asked = 0;
+  const port = {
+    list: async () => ({ data: [macro], canCreate: true }),
+    runs: async () => [run],
+    run: async () => (asked++ ? run : { ...run, status: "running" as const }),
+    records: async () => ({ data: rows, next: null }),
+  } as unknown as MacroPort;
+  let told = 0;
+  // As the record page does: it reads the record again and hands down a new function.
+  function Page() {
+    const [, draw] = useState(0);
+    const onDone = () => {
+      if (++told < 20) draw(told);
+    };
+    return (
+      <MacroDialog
+        orgSlug="acme"
+        module="Leads"
+        recordIds={["7"]}
+        port={port}
+        onDone={onDone}
+        onClose={() => {}}
+      />
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LanguageProvider language="en">
+        <Page />
+      </LanguageProvider>
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: /records: 2/i }));
+  await screen.findByText("Follow up: Finished", {}, { timeout: 4_000 });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(told).toBe(1);
+});
+
+it("keeps every opened page of the results up to date until the run is over", async () => {
+  let isOver = false;
+  const row = (position: number): ShownRunRecord =>
+    ({
+      position,
+      record: { id: `${position}`, name: `Lead ${position}` },
+      settled: isOver,
+      results: [null, null, isOver ? { state: "done" } : null],
+      mail: null,
+    }) as ShownRunRecord;
+  const { user } = open({
+    runs: vi.fn(async () => [run]),
+    run: vi.fn(async () => (isOver ? run : { ...run, status: "running" as const })),
+    records: vi.fn(async (_: string, after: number) =>
+      after ? { data: [row(3), row(4)], next: null } : { data: [row(1), row(2)], next: 2 },
+    ),
+  });
+  await user.click(await screen.findByRole("button", { name: /records: 2/i }));
+  await user.click(await screen.findByRole("button", { name: "Show more" }));
+  await screen.findByRole("row", { name: /Lead 4 Waiting/ });
+  isOver = true;
+  await screen.findByRole("row", { name: /Lead 4.*Add Task: Done/ }, { timeout: 4_000 });
+  expect(screen.getAllByRole("row", { name: /^Lead/ })).toHaveLength(4);
+  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
 });
 
 it("does not run a macro of which nothing can be done", async () => {
