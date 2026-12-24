@@ -121,4 +121,37 @@ describe("names of people as their reader wants them", () => {
     expect(await names(usual)).toEqual(["Zengin", "Kaya", "Acar"]);
     expect(await names(reader(orgId, null, "last-first"))).toEqual(["Acar", "Kaya", "Zengin"]);
   });
+
+  it("sorts by a linked person as the reader sorts names", async () => {
+    const orgId = "named-linked";
+    const usual = reader(orgId, null);
+    for (const [First_Name, Last_Name] of [
+      ["Zeki", "Acar"],
+      ["Ali", "Zengin"],
+      ["Mine", "Kaya"],
+    ] as const) {
+      const { id } = await usual.create("Contacts", { First_Name, Last_Name });
+      await usual.create("Tasks", {
+        Subject: `Call ${Last_Name}`,
+        Who_Id: { module: "Contacts", id },
+      });
+    }
+    const subjects = async (service: typeof usual) => {
+      const view = (await service.listViews("Tasks")).find(({ name }) => name === "All Tasks");
+      const { records } = await service.list("Tasks", {
+        viewId: view?.id ?? "",
+        page: 1,
+        perPage: 10,
+        filters: { field: "Subject", comparator: "starts_with", value: "Call " },
+        sort: { field: "Who_Id", order: "asc" },
+      });
+      return records.map(({ fields }) => fields.Subject);
+    };
+    expect(await subjects(usual)).toEqual(["Call Zengin", "Call Kaya", "Call Acar"]);
+    expect(await subjects(reader(orgId, null, "last-first"))).toEqual([
+      "Call Acar",
+      "Call Kaya",
+      "Call Zengin",
+    ]);
+  });
 });
