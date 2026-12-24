@@ -100,11 +100,19 @@ describe("a configuration on its way to another organization", () => {
       value: { hidden: false },
     };
     const { put } = unpack(
-      [made, item("query", id(10), { from: "CustomModule2", not: "CustomModule22" })],
+      [
+        made,
+        item("query", id(10), {
+          from: "CustomModule2",
+          not: "CustomModule22",
+          link: "CustomModule2__Owner",
+        }),
+      ],
       receiver([], { moduleNumbers: [2, 5] }),
     );
     expect(put[0]).toMatchObject({ key: "CustomModule6", module: "CustomModule6" });
     expect(put[1]?.value.row).toMatchObject({ from: "CustomModule6", not: "CustomModule22" });
+    expect(put[1]?.value.row).toMatchObject({ link: "CustomModule6__Owner" });
   });
 
   it("deletes somebody's own list only when it needs what goes", () => {

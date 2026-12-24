@@ -3,11 +3,12 @@
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 
-/** Pages that hold items but are entries of the main menu. */
+/** Pages that hold items but are no entries of the settings menu. */
 const OUTSIDE_SETUP: Readonly<Record<string, MessageKey>> = {
   reports: "shell.reports",
   dashboards: "shell.analytics",
   abm: "shell.abm",
+  "team-selling": "dealTeams.title",
 };
 
 /** The name of a settings page as the settings menu shows it. */

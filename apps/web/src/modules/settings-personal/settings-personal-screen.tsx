@@ -61,6 +61,7 @@ export function SettingsPersonalScreen({
   actions,
   roleHref,
   organizationHref,
+  preferredTeam,
 }: {
   user: PersonalSettingsUser;
   settings: PersonalSettings;
@@ -71,6 +72,8 @@ export function SettingsPersonalScreen({
   /** Given when the viewer may open the page behind the name. */
   roleHref?: string;
   organizationHref?: string;
+  /** The preferred deal team, while the organization uses them and the person may. */
+  preferredTeam?: ReactNode;
 }) {
   const copy = useSettingsLabel();
   const t = useUiTranslations();
@@ -285,6 +288,9 @@ export function SettingsPersonalScreen({
           <Section title={t("settings.signatures.title")}>
             <SignaturesEditor signatures={signatures} actions={actions.signatures} />
           </Section>
+          {preferredTeam && (
+            <Section title={t("dealTeams.personal.title")}>{preferredTeam}</Section>
+          )}
           <Section title={copy("Groups")}>
             <p className="text-sm text-muted-foreground">
               {settings.groups.length ? settings.groups.join(", ") : copy("No groups")}

@@ -11,6 +11,7 @@ import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useModulePermission } from "@/lib/access/permissions";
+import { printFile } from "@/lib/print-file";
 import { saveBlob } from "@/lib/save-blob";
 import { RecordCompose, recordRecipient } from "@/modules/emails/compose/record-compose";
 import {
@@ -175,28 +176,4 @@ export function InventoryRecordPrint({
       ) : null}
     </div>
   );
-}
-
-/** Opens the print window of the browser's own PDF viewer. */
-function printFile(file: File): void {
-  const url = URL.createObjectURL(file);
-  const frame = document.createElement("iframe");
-  // Not `hidden`: a frame that is not laid out has no viewer to print from.
-  frame.style.cssText =
-    "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;visibility:hidden";
-  frame.src = url;
-  frame.onload = () => {
-    try {
-      frame.contentWindow?.focus();
-      frame.contentWindow?.print();
-    } catch {
-      window.open(url, "_blank", "noopener");
-    }
-  };
-  document.body.append(frame);
-  // The print window may stay open for a while and reads the file until then.
-  setTimeout(() => {
-    frame.remove();
-    URL.revokeObjectURL(url);
-  }, 10 * 60_000);
 }

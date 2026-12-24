@@ -8,7 +8,7 @@ import type { LeftOut } from "./model";
 export const SOMEBODY = "00000000-0000-4000-8000-000000000001";
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const RECORD_ID = /(?<![0-9])\d{18}(?![0-9])/g;
-const MADE = /\bCustomModule[1-9]\d{0,3}\b/g;
+const MADE = /\bCustomModule[1-9]\d{0,3}(?=\b|__[A-Z])/g;
 
 export interface Package {
   items: Item[];

@@ -22,11 +22,12 @@ it("ends work that runs by the clock without a run in a sandbox", async () => {
 it("lets only these kinds of work run in a sandbox", async () => {
   inSandbox.mockResolvedValue(true);
   const running = jobHandlers().filter((one) => !one.isCurrent.toString().includes("isSandbox"));
-  // Another kind joins this list only if it answers a change of a record in the sandbox itself.
+  // Another kind joins this list only if it answers what somebody did in the sandbox itself.
   expect(running.map(({ kind }) => kind).sort()).toEqual([
     "activity_series",
     "automation_run",
     "circuit_run",
+    "document_merge",
     "function_run",
   ]);
 });

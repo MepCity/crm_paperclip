@@ -68,6 +68,14 @@ describe("comparison of a sandbox with production", () => {
     expect(change?.obstacles).toEqual([{ reason: "inUse", items: ["Report", ""] }]);
   });
 
+  it("knows a lookup that a letter names together with its module", () => {
+    const letter = item("inventory_template", "t", { text: "Leads__Partner.Name" });
+    const obstacle = (name: string) =>
+      run([field(name), letter], [letter], [field(name), letter])[0]?.obstacles;
+    expect(obstacle("Partner")).toEqual([{ reason: "inUse", items: ["t"] }]);
+    expect(obstacle("Part")).toEqual([]);
+  });
+
   it("refuses files, records of the sandbox and the deletion of a module", () => {
     const record = (1_000_000_000_000n * 100_001n + SANDBOX_ID_OFFSET + 5n).toString();
     expect(run([], [query("a", record)], [])[0]?.obstacles).toEqual([

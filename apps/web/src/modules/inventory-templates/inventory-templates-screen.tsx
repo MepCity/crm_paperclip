@@ -1,6 +1,6 @@
 "use client";
 
-import { INVENTORY_TEMPLATE_MODULES } from "@crm/core/inventory-templates/model";
+import { INVENTORY_TEMPLATE_MODULES, MERGE_MODULES } from "@crm/core/inventory-templates/model";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -8,9 +8,10 @@ import { toast } from "@/components/ui/toast";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useWithMadeModules } from "@/lib/made-modules-context";
 import { ErrorText } from "@/modules/documents/document-dialogs";
 import { documentErrorKey } from "@/modules/documents/errors";
-import { TemplatesScreen } from "@/modules/email-templates/templates-screen";
+import { type TemplateKind, TemplatesScreen } from "@/modules/email-templates/templates-screen";
 import { InventoryTemplateCreate } from "./create";
 import { InventoryTemplateEditor } from "./editor";
 import {
@@ -41,29 +42,7 @@ export function InventoryTemplatesScreen({
       kind={{
         type: "inventory",
         modules: INVENTORY_TEMPLATE_MODULES,
-        folders: [
-          { id: "all", label: t("modules.templates.all"), holds: () => true },
-          {
-            id: "favorites",
-            label: t("modules.templates.favorites"),
-            holds: (item) => item.isFavorite,
-          },
-          {
-            id: "created-by-me",
-            label: t("modules.templates.createdByMe"),
-            holds: (item) => item.isMine,
-          },
-          {
-            id: "shared-with-me",
-            label: t("modules.templates.sharedWithMe"),
-            holds: (item) => !item.isMine && item.visibility === "shared",
-          },
-          {
-            id: "public",
-            label: t("inventoryTemplates.publicFolder"),
-            holds: (item) => item.visibility === "public",
-          },
-        ],
+        folders: standardFolders(t, "inventoryTemplates.publicFolder"),
         nameOf,
         noteOf: (item) => (item.isDefault ? t("inventoryTemplates.default") : ""),
         canChange: (item) => item.canEdit,
@@ -94,6 +73,64 @@ export function InventoryTemplatesScreen({
               },
         ],
         create: (props) => <InventoryTemplateCreate port={port} {...props} />,
+        edit: (props) => <TemplateEdit port={port} {...props} />,
+      }}
+    />
+  );
+}
+
+/** The folders everybody has. */
+const standardFolders = (
+  t: (key: MessageKey) => string,
+  publicLabel: MessageKey,
+): TemplateKind<InventoryTemplateItem>["folders"] => [
+  { id: "all", label: t("modules.templates.all"), holds: () => true },
+  {
+    id: "favorites",
+    label: t("modules.templates.favorites"),
+    holds: (item) => item.isFavorite,
+  },
+  {
+    id: "created-by-me",
+    label: t("modules.templates.createdByMe"),
+    holds: (item) => item.isMine,
+  },
+  {
+    id: "shared-with-me",
+    label: t("modules.templates.sharedWithMe"),
+    holds: (item) => !item.isMine && item.visibility === "shared",
+  },
+  {
+    id: "public",
+    label: t(publicLabel),
+    holds: (item) => item.visibility === "public",
+  },
+];
+
+/** Settings › Templates › Mail Merge: the same list and editor for letters of any module. */
+export function MergeTemplatesScreen({
+  orgSlug,
+  port: givenPort,
+}: {
+  orgSlug: string;
+  port?: InventoryTemplatesPort;
+}) {
+  const t = useUiTranslations();
+  const modules = useWithMadeModules(MERGE_MODULES);
+  const port = useMemo(
+    () => givenPort ?? createInventoryTemplatesPort(orgSlug, "merge"),
+    [givenPort, orgSlug],
+  );
+  return (
+    <TemplatesScreen<InventoryTemplateItem>
+      port={port}
+      kind={{
+        type: "merge",
+        modules,
+        folders: standardFolders(t, "inventoryTemplates.merge.publicFolder"),
+        canChange: (item) => item.canEdit,
+        sharesEditing: true,
+        create: (props) => <InventoryTemplateCreate port={port} use="merge" {...props} />,
         edit: (props) => <TemplateEdit port={port} {...props} />,
       }}
     />

@@ -430,6 +430,7 @@ export const ENVIRONMENT_ENTRIES: readonly string[] = [
   "abm",
   "abm_segment",
   "currency",
+  "deal_team_settings",
   "kanban",
   "territory",
   "territory_settings",
@@ -443,6 +444,7 @@ export const ENVIRONMENT_PAGES: readonly ItemPage[] = [
   "currencies",
   "scoring-rules",
   "segmentation",
+  "team-selling",
   "territory-management",
   "translations",
 ];

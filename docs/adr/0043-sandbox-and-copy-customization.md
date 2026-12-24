@@ -44,7 +44,7 @@ query instead.
 - The worker runs only what a change of a record in the sandbox started. Everything driven by the
   clock (schedules, reports, reminders, cadences, journeys, backups) is dropped for a sandbox.
 - What still runs inside: rules, connected workflows, circuits and functions after a change of a record,
-  and the next activity of a series. A test keeps that list.
+  the next activity of a series, and a mail merge somebody asked for. A test keeps that list.
 - Writing a message is refused, and the job that sends one never runs. Mailboxes, their messages and
   credentials are never copied.
 - Nobody comes in from outside: a portal cannot be made and a web form cannot be published in a
@@ -107,7 +107,7 @@ Literal secrets that somebody wrote into the code of a function cannot be recogn
 | | |
 | --- | --- |
 | Deployed | modules, fields, global sets, layouts, business cards, rules of fields, pipelines, list views, profiles, roles, groups, sharing, approval and review processes, workflow and assignment rules, actions, connected workflows, circuits, blueprints, functions, client scripts, static resources, widgets, buttons, links, web tabs, templates of e-mails and documents without files, reports, dashboards, home pages, teamspaces, kiosks, wizards, canvas, components, queries, variables, locking, thresholds, taxes, booking, price and product rules |
-| Copied, not deployed | currencies, time zone, fiscal year, hours, company details, scoring rules, segmentations, account-based marketing, territories, board settings, translations |
+| Copied, not deployed | currencies, time zone, fiscal year, hours, company details, scoring rules, segmentations, account-based marketing, team selling, territories, board settings, translations |
 | Not copied | connections, schedules of functions and reports, web forms, portals, partner programs with their settings, cadences, journeys, signals, forecasts, motivator with its channels, incentives, mailboxes, compliance, security policies, trusted domains, sender addresses, personal settings, documents and files |
 
 Scoring rules, segmentations, account-based marketing and territories start long runs over all records, and schedules would

@@ -377,14 +377,18 @@ function textOf(item: Item): string {
   return held;
 }
 const WORD = /[\p{L}\p{N}_]/u;
+/** Not a part of a longer name. A letter writes a linked record as `Contacts__Account_Name`. */
+const alone = (held: string, from: number, to: number): boolean =>
+  (!WORD.test(held[from - 1] ?? " ") ||
+    /[\p{L}\p{N}]__$/u.test(held.slice(Math.max(0, from - 3), from))) &&
+  (!WORD.test(held[to] ?? " ") || /^__\p{Lu}/u.test(held.slice(to, to + 3)));
 /** Whether the words stand somewhere in the item, each on its own. */
 export function mentions(item: Item, words: readonly string[]): boolean {
   const held = textOf(item);
   return words.every((word) => {
     const sought = JSON.stringify(word).slice(1, -1);
     for (let at = held.indexOf(sought); at >= 0; at = held.indexOf(sought, at + 1))
-      if (!WORD.test(held[at - 1] ?? " ") && !WORD.test(held[at + sought.length] ?? " "))
-        return true;
+      if (alone(held, at, at + sought.length)) return true;
     return false;
   });
 }

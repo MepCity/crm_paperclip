@@ -21,7 +21,8 @@ import {
 } from "../format";
 import type { Criteria, FieldDefinition, RecordData } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
-import { homeAmount } from "../records/currencies";
+import { currencyDecimals, homeAmount } from "../records/currencies";
+import { creditsOf, DEAL_TEAM_FIELD, type SplitKind, splitsIn } from "../records/deal-team";
 import { matches, validateCriteria } from "../records/fixture/query";
 import { TERRITORY_FIELD, territoryTree } from "../records/territories";
 import { requireCurrentAdmin, withOrg } from "../tenancy";
@@ -38,6 +39,7 @@ import {
   type ForecastModel,
   type ForecastSettings,
   type ForecastSettingsInput,
+  type ForecastSplit,
   type ForecastState,
   type ForecastTarget,
   type ForecastUnit,
@@ -52,6 +54,7 @@ import {
   REVENUE_FIELDS,
   type RevenueField,
   STAGE_FORECAST,
+  shownFigures,
   stageCategory,
   type TargetStatus,
   YEARS_AHEAD,
@@ -103,6 +106,7 @@ interface Row {
   name: string;
   model: ForecastModel;
   hierarchy: ForecastHierarchy;
+  split: ForecastSplit;
   measure: ForecastMeasure;
   revenueField: RevenueField | null;
   unit: ForecastUnit;
@@ -129,6 +133,8 @@ export interface ForecastOverview {
   forecasts: Forecast[];
   /** Whether forecasts can be made by territory. */
   byTerritory: boolean;
+  /** The deal splits that forecasts can be made of. */
+  splits: readonly SplitKind[];
   /** Whether the viewer may make, change and delete forecasts. */
   manages: boolean;
   /** The hierarchy of today, as far as the viewer may see it. */
@@ -179,6 +185,7 @@ const openCategory = z.enum(OPEN_CATEGORIES);
 const settingsInput = z.strictObject({
   model: z.enum(["top_down", "bottom_up"]),
   hierarchy: z.enum(["roles", "territories"]).default("roles"),
+  split: z.enum(["none", "revenue", "overlay"]).default("none"),
   revenueField: z.enum(REVENUE_FIELDS).nullable(),
   quantity: z.boolean(),
   categories: z.partialRecord(openCategory, categoryName),
@@ -209,6 +216,7 @@ async function readSettings(tx: Transaction, orgId: string): Promise<ForecastSet
     ? {
         model: row.model as ForecastModel,
         hierarchy: row.hierarchy as ForecastHierarchy,
+        split: row.split as ForecastSplit,
         revenueField: row.revenue_field as RevenueField | null,
         quantity: row.quantity === true,
         categories: row.categories as ForecastSettings["categories"],
@@ -221,7 +229,7 @@ async function readSettings(tx: Transaction, orgId: string): Promise<ForecastSet
 
 async function readForecasts(tx: Transaction, orgId: string, id?: string): Promise<Row[]> {
   const { rows } = await tx.execute(sql`
-    SELECT id, name, model, hierarchy, measure, revenue_field, unit, fiscal_year, number,
+    SELECT id, name, model, hierarchy, split, measure, revenue_field, unit, fiscal_year, number,
       from_day::text AS from_day, to_day::text AS to_day, criteria, targets_locked,
       archived_at IS NOT NULL AS archived, snapshot
     FROM forecasts WHERE organization_id = ${orgId} ${id ? sql`AND id = ${id}` : sql``}
@@ -231,6 +239,7 @@ async function readForecasts(tx: Transaction, orgId: string, id?: string): Promi
     name: String(row.name),
     model: row.model as ForecastModel,
     hierarchy: row.hierarchy as ForecastHierarchy,
+    split: row.split as ForecastSplit,
     measure: row.measure as ForecastMeasure,
     revenueField: row.revenue_field as RevenueField | null,
     unit: row.unit as ForecastUnit,
@@ -361,7 +370,9 @@ function settingsEffect(
       before &&
       (before.model !== after.model ||
         row.hierarchy !== (after.hierarchy ?? "roles") ||
-        (row.measure === "quantity" ? !after.quantity : row.revenueField !== after.revenueField)),
+        (row.measure === "quantity"
+          ? !after.quantity
+          : row.revenueField !== after.revenueField || row.split !== (after.split ?? "none"))),
   );
   return {
     deleted: ended.filter((row) => !row.snapshot).map((row) => row.id),
@@ -421,7 +432,9 @@ export function createForecastService({
         revenueField,
         criteria,
         hierarchy,
-      }: Pick<Row, "revenueField" | "criteria" | "hierarchy">) =>
+        split,
+      }: Pick<Row, "revenueField" | "criteria" | "hierarchy" | "split">) =>
+        (split === "none" || sees(DEAL_TEAM_FIELD)) &&
         (hierarchy !== "territories" || sees(TERRITORY_FIELD)) &&
         (!revenueField || sees(revenueField)) &&
         criteriaRows(criteria).every((row) => sees(row.field)),
@@ -451,6 +464,7 @@ export function createForecastService({
     const wanted = new Set([
       ...DEAL_FIELDS,
       ...(rows.some((row) => row.hierarchy === "territories") ? [TERRITORY_FIELD] : []),
+      ...(rows.some((row) => row.split !== "none") ? [DEAL_TEAM_FIELD] : []),
       ...rows.flatMap((row) => [
         ...(row.revenueField ? [row.revenueField] : []),
         ...criteriaRows(row.criteria).map((item) => item.field),
@@ -462,6 +476,9 @@ export function createForecastService({
       fields: [...wanted].filter((name) => definitions.has(name)),
     });
     const runtime = { userId: "", now: now(), ...calendar };
+    const places = rows.some((row) => row.split !== "none")
+      ? currencyDecimals(await source.currency(ctx))
+      : 0;
     for (const deal of deals) {
       const closingDate = String(deal.fields.Closing_Date ?? "").slice(0, 10);
       const stage = String(deal.fields.Stage ?? "");
@@ -470,7 +487,13 @@ export function createForecastService({
         if (closingDate < row.from || closingDate > row.to || !usable.get(row.id)) continue;
         if (row.criteria && !matches(deal, row.criteria, runtime, definitions)) continue;
         const revenue = row.revenueField ? deal.fields[row.revenueField] : 1;
-        found.get(row.id)?.push({
+        const value =
+          typeof revenue !== "number"
+            ? null
+            : row.revenueField
+              ? homeAmount(deal.fields, revenue)
+              : revenue;
+        const counted: ForecastDeal = {
           id: deal.id,
           name: String(deal.fields.Deal_Name ?? ""),
           owner: ownerId(deal.fields.Owner),
@@ -481,13 +504,23 @@ export function createForecastService({
           stageValue: stage,
           closingDate,
           category,
-          value:
-            typeof revenue !== "number"
-              ? null
-              : row.revenueField
-                ? homeAmount(deal.fields, revenue)
-                : revenue,
+          value,
+        };
+        if (row.split === "none") {
+          found.get(row.id)?.push(counted);
+          continue;
+        }
+        const credits = creditsOf(deal, row.split, value, {
+          places,
+          fixed: (amount) => homeAmount(deal.fields, amount),
         });
+        // Without rows nobody shares the deal: all of it is the owner's.
+        const everything = [{ user: counted.owner, value }];
+        for (const credit of credits.length || row.split === "overlay" ? credits : everything)
+          found.get(row.id)?.push({
+            ...counted,
+            ...{ owner: credit.user, dealOwner: counted.owner, value: credit.value },
+          });
       }
     }
     return found;
@@ -571,9 +604,10 @@ export function createForecastService({
       ? rows.filter((row) => seesForecast(row) && peopleOf(people, row.hierarchy) !== null)
       : [];
     const live = shown.filter((row) => !row.snapshot);
-    const [deals, currency] = await Promise.all([
+    const [deals, currency, splits] = await Promise.all([
       settings ? count(ctx, live, settings, calendar) : new Map<string, ForecastDeal[]>(),
       source.currency(ctx),
+      source.fields(ctx).then(splitsIn),
     ]);
     const forecasts = shown.map(({ snapshot, archived, ...row }): Forecast => {
       const current = peopleOf(people, row.hierarchy) ?? people;
@@ -596,7 +630,7 @@ export function createForecastService({
         currency: snapshot?.currency ?? currency,
         categories: snapshot?.categories ?? settings?.categories ?? {},
         // Numbers of a closed period stay, and so do its targets.
-        tree: snapshot ? readOnly(visible) : visible,
+        tree: shownTree(snapshot ? readOnly(visible) : visible),
       };
     });
     const model = settings?.model ?? "top_down";
@@ -605,6 +639,7 @@ export function createForecastService({
       settings: settings && { ...settings, hierarchy: hierarchy ?? "roles" },
       forecasts,
       byTerritory: people.byTerritory !== null,
+      splits,
       manages: viewer(hierarchy).company,
       currency,
       hierarchy: visibleForecast(
@@ -660,7 +695,7 @@ export function createForecastService({
       below.map((item) => (item.kind === "user" ? item.id.slice("user:".length) : item.id)),
     );
     const former = shownRows.has(FORMER_NODE);
-    const chosen = all.filter(
+    const matching = all.filter(
       (deal) =>
         (shownRows.has(rowOf(deal)) || (former && !names.has(deal.owner))) &&
         (query.category === undefined ||
@@ -668,6 +703,20 @@ export function createForecastService({
             ? (OPEN_CATEGORIES as readonly string[]).includes(deal.category)
             : deal.category === query.category)),
     );
+    // The shares of one deal that count in this row are one line, with the owner of the deal.
+    const byDeal = new Map<string, ForecastDeal>();
+    for (const { dealOwner, ...share } of matching) {
+      const known = byDeal.get(share.id);
+      byDeal.set(share.id, {
+        ...share,
+        owner: dealOwner ?? share.owner,
+        value:
+          known && (known.value !== null || share.value !== null)
+            ? addUp([known.value ?? 0, share.value ?? 0])
+            : share.value,
+      });
+    }
+    const chosen = [...byDeal.values()];
     chosen.sort(
       (a, b) =>
         (b.value ?? -1) - (a.value ?? -1) ||
@@ -718,6 +767,15 @@ export function createForecastService({
       !(await withOrg(ctx, (tx) => loadTerritories(tx, ctx.orgId))).length
     )
       throw noTerritories();
+    // Quantities count deals, and a deal is its owner's.
+    if (!input.revenueField) input.split = "none";
+    if (input.split && input.split !== "none") {
+      const splits = splitsIn(await source.fields(ctx));
+      if (!splits.some((split) => split === input.split))
+        throw new ValidationError({
+          split: [errorText("forecastSplit", "Switch this deal split on first.")],
+        });
+    }
     if (!input.revenueField && !input.quantity)
       throw new ValidationError({
         measure: [errorText("forecastMeasure", "Choose at least one forecast type.")],
@@ -770,11 +828,12 @@ export function createForecastService({
           WHERE organization_id = ${ctx.orgId} AND id IN (${listOf(archived)})`);
       await tx.execute(sql`
         INSERT INTO forecast_settings
-          (organization_id, model, hierarchy, revenue_field, quantity, categories, stages, updated_by)
-        VALUES (${ctx.orgId}, ${input.model}, ${input.hierarchy}, ${input.revenueField}, ${input.quantity},
+          (organization_id, model, hierarchy, split, revenue_field, quantity, categories, stages, updated_by)
+        VALUES (${ctx.orgId}, ${input.model}, ${input.hierarchy}, ${input.split}, ${input.revenueField},
+          ${input.quantity},
           ${json(input.categories)}, '{}'::jsonb, ${ctx.userId})
         ON CONFLICT (organization_id) DO UPDATE SET model = excluded.model,
-          hierarchy = excluded.hierarchy, revenue_field = excluded.revenue_field, quantity = excluded.quantity,
+          hierarchy = excluded.hierarchy, split = excluded.split, revenue_field = excluded.revenue_field, quantity = excluded.quantity,
           categories = excluded.categories, stages = excluded.stages,
           updated_by = excluded.updated_by, updated_at = now()`);
     });
@@ -841,6 +900,7 @@ export function createForecastService({
       const settings = await readSettings(tx, ctx.orgId);
       if (!settings) throw missing();
       const revenueField = input.measure === "revenue" ? settings.revenueField : null;
+      const split = input.measure === "revenue" ? settings.split : "none";
       if (input.measure === "revenue" ? !revenueField : !settings.quantity)
         throw new ValidationError({
           measure: [errorText("forecastMeasureOff", "This forecast type is not enabled.")],
@@ -879,10 +939,10 @@ export function createForecastService({
       const created = newId();
       try {
         await tx.execute(sql`
-          INSERT INTO forecasts (organization_id, id, name, model, hierarchy, measure, revenue_field,
+          INSERT INTO forecasts (organization_id, id, name, model, hierarchy, split, measure, revenue_field,
             unit, fiscal_year, number, from_day, to_day, criteria, created_by)
           VALUES (${ctx.orgId}, ${created}, ${input.name}, ${settings.model}, ${settings.hierarchy},
-            ${input.measure}, ${revenueField}, ${input.unit}, ${input.year}, ${input.number}, ${from}::date,
+            ${split}, ${input.measure}, ${revenueField}, ${input.unit}, ${input.year}, ${input.number}, ${from}::date,
             ${to}::date, ${input.criteria ? json(input.criteria) : null}, ${ctx.userId})`);
       } catch (error) {
         throw isUnique(error) ? nameTaken() : error;
@@ -1048,6 +1108,12 @@ export function createForecastService({
     });
   }
 
+  /** The split the forecasts are made of; it cannot be switched off meanwhile. */
+  async function splitInUse(ctx: OrgContext): Promise<SplitKind | null> {
+    const split = await withOrg(ctx, async (tx) => (await readSettings(tx, ctx.orgId))?.split);
+    return !split || split === "none" ? null : split;
+  }
+
   /** Open deal stages with the category each has of its own. */
   async function stages(
     ctx: OrgContext,
@@ -1083,6 +1149,7 @@ export function createForecastService({
     proposeTarget,
     decideTarget,
     endTerritories,
+    splitInUse,
     freezeDue,
   };
 }
@@ -1093,6 +1160,12 @@ const ownerId = (value: unknown): string =>
 
 const territoryOf = (value: unknown): string | null =>
   Array.isArray(value) && value.length ? String(value[0]) : null;
+
+const shownTree = (node: ForecastNode): ForecastNode => ({
+  ...node,
+  figures: shownFigures(node.figures),
+  children: node.children.map(shownTree),
+});
 
 const readOnly = (node: ForecastNode): ForecastNode => ({
   ...node,

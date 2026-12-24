@@ -16,6 +16,7 @@ import {
 } from "@crm/core/cadences";
 import { CIRCUIT_JOB_KIND, createCircuitHandlers } from "@crm/core/circuits";
 import { forgetExpiredTransfers } from "@crm/core/copy-customization";
+import { MERGE_JOB_KIND } from "@crm/core/document-merges";
 import { createFunctionHandlers, FUNCTION_RUN_JOB_KIND } from "@crm/core/functions";
 import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/jobs";
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
@@ -32,6 +33,7 @@ import { segmentations } from "@/lib/segmentations";
 import { getSignals } from "@/lib/signals";
 import { territories } from "@/lib/territories";
 import { backups } from "@/server/data-admin/backups";
+import { documentMerges } from "@/server/document-merges/service";
 import { forecasts } from "@/server/forecasts/service";
 import { incentives } from "@/server/incentives";
 import { mailProvider } from "@/server/mail/provider";
@@ -79,6 +81,7 @@ const SANDBOX_JOBS: ReadonlySet<string> = new Set([
   AUTOMATION_RUN_JOB_KIND,
   FUNCTION_RUN_JOB_KIND,
   CIRCUIT_JOB_KIND,
+  MERGE_JOB_KIND,
 ]);
 /** In a sandbox (ADR 0043) nothing starts by itself: its jobs of that kind end without a run. */
 export const quietInSandbox = (handler: JobHandler): JobHandler =>
@@ -102,6 +105,7 @@ const handlers = (): JobHandler[] => [
   ...createAutomationHandlers(getAutomation()),
   createReportScheduleHandler({ jobQueue, isReportOpen }),
   backups.handler(),
+  documentMerges.handler(),
   ...createFunctionHandlers(getFunctions(), getFunctionSchedules()),
   ...createCircuitHandlers(getCircuits().engine),
   getSignals().handler(),
@@ -126,6 +130,8 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     await getAutomation().recover(orgId);
     await getFunctions().recover(orgId);
     await getCircuits().engine.recover(orgId);
+    // Files of merges name people, also of a person who was erased.
+    await documentMerges.clean(orgId);
     if (deep) await pruneJobs(orgId);
     return;
   }
@@ -160,6 +166,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     redistribution: () => redistributeRecords(ctx),
     "data backup": () => backups.runDue(orgId),
     "backup cleanup": () => backups.clean(orgId),
+    "merge cleanup": () => documentMerges.clean(orgId),
     "transfer cleanup": () => getTransferService().clean(ctx),
     // What a restart left without a job.
     signals: () => getSignals().deliver(orgId),

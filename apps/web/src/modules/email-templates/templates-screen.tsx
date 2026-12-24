@@ -34,7 +34,7 @@ type Dialog<Item> =
   | { kind: "folder-new" }
   | { kind: "folder-rename" | "folder-delete"; folder: TemplateFolder };
 
-const TABS = ["email", "inventory"] as const;
+const TABS = ["email", "inventory", "merge"] as const;
 export type TemplateType = (typeof TABS)[number];
 
 /** What differs between the kinds of templates. */
@@ -184,19 +184,6 @@ export function TemplatesScreen<Item extends TemplateRow>({
                 {t(`modules.templates.${type}`)}
               </a>
             ))}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={false}
-              aria-disabled="true"
-              data-later-module="M10"
-              title={laterReason}
-              aria-description={laterReason}
-              onClick={(e) => e.preventDefault()}
-              className="cursor-default pb-1 text-text-muted transition-colors hover:text-text"
-            >
-              {t("modules.templates.merge")}
-            </button>
           </nav>
         </div>
 
