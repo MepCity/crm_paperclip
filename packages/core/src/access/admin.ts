@@ -14,6 +14,7 @@ import { sharedMadeModules } from "../records/fixture/made/service";
 import { MAX_MADE_MODULES } from "../records/made-modules";
 import { type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
+import { compareText } from "../text";
 import {
   isCatalogueModule,
   MANAGED_SYSTEM_FIELDS,
@@ -24,11 +25,21 @@ import {
   STANDARD_EDITABLE_SECTIONS,
 } from "./catalogue";
 import { getAccessSnapshot } from "./context";
-import { assertGroupGraph, descendantRoleIds } from "./groups";
+import { assertGroupGraph } from "./groups";
+import {
+  descendantRoleIds,
+  HIERARCHY_KINDS,
+  type HierarchyPeople,
+  type HierarchySettings,
+  peopleTree,
+  UNMANAGED_CHOICES,
+} from "./hierarchy";
 import { assertOwnModules } from "./made-modules";
 import {
   type AccessState,
   type Actor,
+  assertLineWithin,
+  assertManager,
   assertMayShare,
   assertNotOwnAccess,
   assertPersonWithin,
@@ -41,7 +52,7 @@ import {
   withinOwnRights,
 } from "./rank";
 import { bumpAccessVersion } from "./seed";
-import { loadTerritories } from "./store";
+import { loadPeople, loadTerritories } from "./store";
 import {
   DEFAULT_ACCESS_VALUES,
   type DefaultAccess,
@@ -103,6 +114,8 @@ export type MemberAccessRow = {
   isOwner: boolean;
   profileId: string;
   roleId: string;
+  /** The manager; it decides only while the reporting hierarchy is on. */
+  reportsTo: string | null;
 };
 export type FieldPermissionRow = { field: string; access: StoredFieldAccess };
 
@@ -1298,7 +1311,7 @@ export async function createSharingRule(
     }
     await assertSubject(tx, ctx.orgId, values.sourceKind, values.sourceId, "sourceId");
     await assertSubject(tx, ctx.orgId, values.targetKind, values.targetId, "targetId");
-    assertMayShare(actor, state.roles, values);
+    assertMayShare(actor, state, values);
     const [row] = await tx
       .insert(schema.accessSharingRules)
       .values({
@@ -1337,7 +1350,7 @@ export async function updateSharingRule(
     }
     await assertSubject(tx, ctx.orgId, values.sourceKind, values.sourceId, "sourceId");
     await assertSubject(tx, ctx.orgId, values.targetKind, values.targetId, "targetId");
-    assertMayShare(actor, state.roles, values);
+    assertMayShare(actor, state, values);
     const [row] = await tx
       .update(schema.accessSharingRules)
       .set({ ...values, ...audit(ctx) })
@@ -1404,6 +1417,7 @@ export async function listMemberAccess(ctx: OrgContext): Promise<MemberAccessRow
         email: schema.users.email,
         profileId: schema.memberAccess.profileId,
         roleId: schema.memberAccess.roleId,
+        reportsTo: schema.memberAccess.reportsTo,
       })
       .from(schema.memberAccess)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberAccess.userId))
@@ -1418,15 +1432,20 @@ export async function getGrantableAccess(ctx: OrgContext): Promise<GrantableAcce
   return read(ctx, async (tx) => grantableIn(await loadAccessState(tx, ctx.orgId), ctx.userId));
 }
 
-const assignInput = z.object({ userId: uuid, profileId: uuid.optional(), roleId: uuid.optional() });
+const assignInput = z.object({
+  userId: uuid,
+  profileId: uuid.optional(),
+  roleId: uuid.optional(),
+  reportsTo: uuid.nullish(),
+});
 
 /**
- * Sets a member's profile and/or role. The organisation owner is immutable; a change that
+ * Sets a member's profile, role and/or manager. The organisation owner is immutable; a change that
  * would leave no Administrator is rejected (lockout guard).
  */
 export async function setMemberAccess(
   ctx: OrgContext,
-  input: { userId: string; profileId?: string; roleId?: string },
+  input: { userId: string; profileId?: string; roleId?: string; reportsTo?: string | null },
 ): Promise<MemberAccessRow> {
   const values = parseInput(assignInput, input);
   await write(ctx, async (tx, actor, state) => {
@@ -1434,7 +1453,9 @@ export async function setMemberAccess(
       .select({ owner: schema.organizations.ownerUserId })
       .from(schema.organizations)
       .where(eq(schema.organizations.id, ctx.orgId));
-    if (org?.owner === values.userId) {
+    // The profile and the role of the owner are fixed; the owner can still report to somebody.
+    const ofAccess = values.profileId || values.roleId || values.reportsTo === undefined;
+    if (org?.owner === values.userId && ofAccess) {
       throw new ConflictError(
         errorText("ownerUnchangeable", "The organization owner cannot be changed."),
       );
@@ -1451,7 +1472,7 @@ export async function setMemberAccess(
     if (!current) throw new NotFoundError();
     assertNotOwnAccess(actor, values.userId);
     assertPersonWithin(actor, state, values.userId);
-    const patch: { profileId?: string; roleId?: string } = {};
+    const patch: { profileId?: string; roleId?: string; reportsTo?: string | null } = {};
     let legacy: "admin" | "member" | undefined;
     if (values.profileId && values.profileId !== current.profileId) {
       const profile = await loadProfile(tx, ctx.orgId, values.profileId);
@@ -1462,6 +1483,14 @@ export async function setMemberAccess(
       await loadRole(tx, ctx.orgId, values.roleId);
       assertRoleWithin(actor, state.roles, values.roleId);
       patch.roleId = values.roleId;
+    }
+    if (values.reportsTo !== undefined && values.reportsTo !== current.reportsTo) {
+      // While roles decide, the comparison of rights cannot see what a line will give one day.
+      if (!actor.administrator && state.hierarchy?.kind !== "reporting")
+        throw new ForbiddenError(undefined, "permission_denied");
+      assertLineWithin(actor, values.userId, values.reportsTo);
+      if (values.reportsTo) assertManager(state.people, values.userId, values.reportsTo);
+      patch.reportsTo = values.reportsTo;
     }
     if (Object.keys(patch).length === 0) return;
     await tx
@@ -1510,4 +1539,151 @@ export async function setMemberAccess(
   const row = rows.find((r) => r.userId === values.userId);
   if (!row) throw new NotFoundError();
   return row;
+}
+
+// -------------------------------------------------------- hierarchy preference (ADR 0056)
+
+export type HierarchyPreference = HierarchySettings & {
+  updatedBy: string | null;
+  updatedAt: string | null;
+};
+export type HierarchyEffect = {
+  /** Of the rights that were looked at; saving asks for it, so nobody agrees to something else. */
+  version: number;
+  /** People who are no administrators and would see the records of more or of fewer people. */
+  changed: { userId: string; name: string; before: number; after: number; lost: number }[];
+  /** People without a manager, administrators left out. */
+  unmanaged: { userId: string; name: string }[];
+  /** Sharing rules, group members and policies that name a role together with those below it. */
+  named: number;
+};
+
+const hierarchyInput = z.strictObject({
+  kind: z.enum(HIERARCHY_KINDS),
+  unmanaged: z.enum(UNMANAGED_CHOICES),
+});
+
+export async function getHierarchyPreference(ctx: OrgContext): Promise<HierarchyPreference> {
+  return read(ctx, async (tx) => {
+    const [row] = await tx
+      .select({
+        kind: schema.organizations.peopleHierarchy,
+        unmanaged: schema.organizations.unmanagedPeople,
+        updatedBy: schema.organizations.hierarchyUpdatedBy,
+        updatedAt: schema.organizations.hierarchyUpdatedAt,
+      })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, ctx.orgId));
+    if (!row) throw new NotFoundError();
+    return { ...row, updatedAt: row.updatedAt?.toISOString() ?? null };
+  });
+}
+
+/** Who sees the records of whom only because of the hierarchy. */
+const sightIn = (people: HierarchyPeople) => {
+  const tree = peopleTree(people);
+  return (userId: string) => new Set([...tree.below(userId), ...tree.peers(userId)]);
+};
+
+const versionOf = async (tx: Transaction, orgId: string): Promise<number> => {
+  const [row] = await tx
+    .select({ version: schema.accessVersions.version })
+    .from(schema.accessVersions)
+    .where(eq(schema.accessVersions.organizationId, orgId));
+  return row?.version ?? 0;
+};
+
+/** What another preference would change, before anybody agrees to it. */
+export async function previewHierarchy(
+  ctx: OrgContext,
+  input: HierarchySettings,
+): Promise<HierarchyEffect> {
+  const hierarchy = parseInput(hierarchyInput, input);
+  await requireAdministrator(ctx);
+  return withOrg(ctx, async (tx) => {
+    const version = await versionOf(tx, ctx.orgId);
+    const people = await loadPeople(tx, ctx.orgId);
+    const administrators = new Set(
+      (
+        await tx
+          .select({ id: schema.accessProfiles.id })
+          .from(schema.accessProfiles)
+          .where(
+            and(
+              eq(schema.accessProfiles.organizationId, ctx.orgId),
+              eq(schema.accessProfiles.kind, "administrator"),
+            ),
+          )
+      ).map(({ id }) => id),
+    );
+    const rows = people.members.filter(({ profileId }) => !administrators.has(profileId));
+    const names = await userNames(
+      tx,
+      rows.map(({ userId }) => userId),
+    );
+    const named = (userId: string) => ({ userId, name: names.get(userId) ?? "" });
+    const byName = (a: { name: string }, b: { name: string }) => compareText(a.name, b.name);
+    const [before, after] = [sightIn(people), sightIn({ ...people, hierarchy })];
+    const changed = rows.flatMap(({ userId }) => {
+      const [then, now] = [before(userId), after(userId)];
+      const lost = [...then].filter((id) => !now.has(id)).length;
+      return lost || now.size !== then.size
+        ? [{ ...named(userId), before: then.size, after: now.size, lost }]
+        : [];
+    });
+    const { rows: counted } = await tx.execute(sql`
+      SELECT (SELECT count(*) FROM access_sharing_rules WHERE organization_id = ${ctx.orgId}
+          AND 'role_and_subordinates' IN (source_kind, target_kind))
+        + (SELECT count(*) FROM access_group_members WHERE organization_id = ${ctx.orgId}
+          AND member_kind = 'role_and_subordinates')
+        + (SELECT count(*) FROM security_policies WHERE organization_id = ${ctx.orgId}
+          AND assignees @> '[{"kind": "role_and_subordinates"}]'::jsonb) AS total`);
+    return {
+      version,
+      changed: changed.sort(byName),
+      unmanaged: rows
+        .filter(({ reportsTo }) => !reportsTo)
+        .map(({ userId }) => named(userId))
+        .sort(byName),
+      named: Number(counted[0]?.total ?? 0),
+    };
+  });
+}
+
+async function requireAdministrator(ctx: OrgContext): Promise<void> {
+  if ((await getAccessSnapshot(ctx)).profileKind !== "administrator")
+    throw new ForbiddenError(undefined, "permission_denied");
+}
+
+/**
+ * Chooses the hierarchy for the whole organization. The version of the rights rises with it, so
+ * every server process decides by the new one from its next request on. Roles and managers stay as
+ * they are, whichever of them decides.
+ */
+export async function saveHierarchy(
+  ctx: OrgContext,
+  input: HierarchySettings,
+  /** `version` of the effect the administrator was shown. */
+  agreed: number,
+): Promise<void> {
+  const values = parseInput(hierarchyInput, input);
+  await write(ctx, async (tx, actor) => {
+    if (!actor.administrator) throw new ForbiddenError(undefined, "permission_denied");
+    if ((await versionOf(tx, ctx.orgId)) !== agreed)
+      throw new ConflictError(
+        errorText(
+          "hierarchyChanged",
+          "Users or roles have changed in the meantime. Look at the effects again.",
+        ),
+      );
+    await tx
+      .update(schema.organizations)
+      .set({
+        peopleHierarchy: values.kind,
+        unmanagedPeople: values.unmanaged,
+        hierarchyUpdatedBy: ctx.userId,
+        hierarchyUpdatedAt: new Date(),
+      })
+      .where(eq(schema.organizations.id, ctx.orgId));
+  });
 }

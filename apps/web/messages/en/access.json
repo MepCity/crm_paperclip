@@ -93,7 +93,11 @@
       "timeFormat": "Time Format",
       "timeZone": "Time Zone",
       "memberIn": "Member in"
-    }
+    },
+    "reportsTo": "Reports To",
+    "reportsToOf": "The person {name} reports to",
+    "nobody": "Nobody",
+    "reports": "Direct Reports"
   },
   "members": {
     "roles": {
@@ -104,6 +108,7 @@
     "removeMessage": "{name} will lose access to this organization.",
     "removeMail": "E-mail: messages linked to records or shared stay under this person's name, visible to the same people as now. Other messages and the connection to the mail account are deleted.",
     "removeWaiting": "{count, plural, one {# message that waits to be sent is cancelled and will not go out.} other {# messages that wait to be sent are cancelled and will not go out.}}",
+    "removeReports": "{count, plural, one {# person reports to this user. Their new manager:} other {# people report to this user. Their new manager:}}",
     "mailCancelled": "{count, plural, one {# scheduled message of the removed member was cancelled and not sent.} other {# scheduled messages of the removed member were cancelled and not sent.}}",
     "profileOf": "Profile of {name}",
     "accessRoleOf": "Access role of {name}",
@@ -154,7 +159,8 @@
     "associatedUsers": "Associated users",
     "emailAddress": "Email address",
     "userStatus": "User status",
-    "noUsers": "No users have this role."
+    "noUsers": "No users have this role.",
+    "reporting": "The reporting hierarchy is on: people's managers, not roles, decide whose records somebody sees. Sharing with peers has no effect."
   },
   "profiles": {
     "systemDescription": {
@@ -428,6 +434,7 @@
       "data_sharing": "Data Sharing Settings",
       "company_details": "Company Details",
       "fiscal_year": "Fiscal Year",
+      "hierarchy": "Hierarchy Preference",
       "forecasts": "Forecasts",
       "business_hours": "Business Hours",
       "holidays": "Holidays",

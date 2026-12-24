@@ -307,6 +307,7 @@ export function UsersScreen({
             localization={localization}
             roleName={nameOf(access?.roles ?? [], access?.byUser[selected.userId]?.roleId)}
             profileName={nameOf(access?.profiles ?? [], access?.byUser[selected.userId]?.profileId)}
+            others={users}
             onChangeRole={onChangeRole}
             onRemove={onRemove}
             onResetPassword={mayHelp(selected.userId) ? onResetPassword : undefined}
@@ -389,8 +390,10 @@ function UserDetail({
   onRemoveSecondFactor,
   report,
   waitingMail,
+  others,
 }: {
   user: UserRow;
+  others: readonly UserRow[];
   isOwner: boolean;
   canManage: boolean;
   access?: UserAccessInfo;
@@ -411,6 +414,17 @@ function UserDetail({
   const [editing, setEditing] = useState(false);
   const { first, last } = splitName(user.name);
   const editable = canManage && Boolean(onChangeRole && onRemove);
+  const managerId = access?.byUser[user.userId]?.reportsTo ?? null;
+  const reports = others.filter(({ userId }) => access?.byUser[userId]?.reportsTo === user.userId);
+  const managers = others
+    .filter(({ userId }) => userId !== user.userId)
+    .map(({ userId, name }) => ({
+      id: userId,
+      name: `${name} (${accessName(
+        access?.roles.find(({ id }) => id === access.byUser[userId]?.roleId)?.name ?? "",
+        t,
+      )})`,
+    }));
   return (
     <article
       aria-label={t("access.users.details", { name: user.name })}
@@ -471,13 +485,17 @@ function UserDetail({
               name={user.name}
               report={report}
               showLabels
+              managers={managers}
             />
           ) : null}
           <RemoveMemberButton
             name={user.name}
             waitingMail={waitingMail}
+            reports={reports.length}
+            managers={managers}
+            manager={managerId}
             report={report}
-            onRemove={() => onRemove(user.userId, initialActionState, new FormData())}
+            onRemove={(form) => onRemove(user.userId, initialActionState, form)}
           />
         </div>
       ) : null}
@@ -509,6 +527,17 @@ function UserDetail({
               {roleName || translatedRoleLabel(user.role, t)}
             </Row>
             <Row label={t("access.common.profile")}>{profileName}</Row>
+            {access?.reporting ? (
+              <>
+                <Row label={t("access.users.reportsTo")}>
+                  {others.find(({ userId }) => userId === managerId)?.name ??
+                    t("access.users.nobody")}
+                </Row>
+                <Row label={t("access.users.reports")}>
+                  {reports.map(({ name }) => name).join(", ") || "-"}
+                </Row>
+              </>
+            ) : null}
             {secondFactor === undefined ? null : (
               <Row label={t("security.remove.status")}>
                 {t(secondFactor ? "security.remove.on" : "security.remove.off")}

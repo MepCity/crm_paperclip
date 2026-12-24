@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { fieldAccess, getAccessSnapshot } from "../access";
 import { can } from "../access/evaluate";
-import { loadTerritories } from "../access/store";
+import { peopleTree } from "../access/hierarchy";
+import { loadPeople, loadTerritories } from "../access/store";
 import {
   ConflictError,
   errorText,
@@ -28,6 +29,7 @@ import { matches, validateCriteria } from "../records/fixture/query";
 import { TERRITORY_FIELD, territoryFieldIn, territoryTree } from "../records/territories";
 import { requireCurrentAdmin, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
+import { compareText } from "../text";
 import {
   addUp,
   type CategoryFigures,
@@ -71,8 +73,8 @@ import {
   findNode,
   forecastNodes,
   forecastTree,
+  groupNode,
   memberOf,
-  roleNode,
   userNode,
   visibleForecast,
 } from "./tree";
@@ -138,6 +140,8 @@ export interface Forecast extends Omit<Row, "snapshot" | "archived"> {
 export interface ForecastOverview {
   settings: ForecastSettings | null;
   forecasts: Forecast[];
+  /** Whether managers instead of roles decide who is below whom. */
+  byManager: boolean;
   /** Whether forecasts can be made by territory. */
   byTerritory: boolean;
   /** The deal splits that forecasts can be made of. */
@@ -201,7 +205,7 @@ const settingsInput = z.strictObject({
 });
 const amount = z.number().min(0).max(MAX_TARGET).nullable();
 const targetInput = z.record(
-  z.string().regex(/^(company|(role|user):[0-9a-f-]{36}|user:[0-9a-f-]{36}@[0-9a-f-]{36})$/),
+  z.string().regex(/^(company|(role|team|user):[0-9a-f-]{36}|user:[0-9a-f-]{36}@[0-9a-f-]{36})$/),
   amount,
 );
 const forecastInput = z.strictObject({
@@ -286,15 +290,25 @@ interface Hierarchy extends ForecastPeople {
   byTerritory: ForecastPeople | null;
 }
 async function readPeople(tx: Transaction, orgId: string): Promise<Hierarchy> {
-  const roles = await tx.execute(sql`
-    SELECT id, name, parent_role_id, share_with_peers FROM access_roles
-    WHERE organization_id = ${orgId} ORDER BY lower(name), id`);
+  const people = await loadPeople(tx, orgId);
   const users = await tx.execute(sql`
     SELECT u.id, u.name, a.role_id FROM member_access a JOIN users u ON u.id = a.user_id
     WHERE a.organization_id = ${orgId} ORDER BY lower(u.name), u.id`);
   const names = users.rows.map((row) => ({ id: String(row.id), name: String(row.name) }));
   const territories = await loadTerritories(tx, orgId);
   const byName = new Map(names.map(({ id, name }) => [id, name]));
+  const byRoles = {
+    roles: people.roles
+      .map(({ id, name, parentRoleId, shareWithPeers }) => ({
+        ...{ id, name, parentId: parentRoleId, shares: shareWithPeers },
+      }))
+      .sort((a, b) => compareText(a.name, b.name) || a.id.localeCompare(b.id)),
+    users: users.rows.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      roleId: String(row.role_id),
+    })),
+  };
   return {
     byTerritory: territories.length
       ? {
@@ -311,16 +325,26 @@ async function readPeople(tx: Transaction, orgId: string): Promise<Hierarchy> {
           ),
         }
       : null,
-    roles: roles.rows.map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      parentId: row.parent_role_id === null ? null : String(row.parent_role_id),
-      shares: row.share_with_peers === true,
-    })),
-    users: users.rows.map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      roleId: String(row.role_id),
+    ...(people.hierarchy.kind === "reporting" ? teamsOf(people, names) : byRoles),
+  };
+}
+
+/** Everybody who has reports with a team; the others are in the team of their manager, if any. */
+function teamsOf(
+  people: Parameters<typeof peopleTree>[0],
+  names: readonly { id: string; name: string }[],
+): Pick<Hierarchy, "reporting" | "roles" | "users"> {
+  const tree = peopleTree(people);
+  const manager = new Map(names.map(({ id }) => [id, tree.managerOf(id)]));
+  const leads = new Set(manager.values());
+  return {
+    reporting: true,
+    roles: names
+      .filter(({ id }) => leads.has(id))
+      .map(({ id, name }) => ({ id, name, parentId: manager.get(id) ?? null, shares: false })),
+    users: names.map(({ id, name }) => ({
+      ...{ id, name },
+      roleId: leads.has(id) ? id : (manager.get(id) ?? ""),
     })),
   };
 }
@@ -344,7 +368,12 @@ const peopleOf = (
   people: Hierarchy,
   hierarchy: ForecastHierarchy | undefined,
 ): ForecastPeople | null =>
-  hierarchy === "territories" ? people.byTerritory : { roles: people.roles, users: people.users };
+  hierarchy === "territories"
+    ? people.byTerritory
+    : {
+        ...(people.reporting ? { reporting: true } : {}),
+        ...{ roles: people.roles, users: people.users },
+      };
 
 const newId = () => crypto.randomUUID();
 const json = (value: unknown) => sql`${JSON.stringify(value)}::jsonb`;
@@ -422,7 +451,13 @@ export function createForecastService({
       userId: ctx.userId,
       roleId: access.roleId,
       wholeRole,
-      company: administrator || (wholeRole && roots.length === 1 && roots[0]?.id === access.roleId),
+      company:
+        administrator ||
+        (!people.reporting && wholeRole && roots.length === 1 && roots[0]?.id === access.roleId),
+    };
+    const byPeople: ForecastViewer = {
+      ...viewer,
+      people: new Set([ctx.userId, ...access.subordinateUserIds]),
     };
     /** By territory the managers see their branch; everything is for administrators only. */
     const byTerritory: ForecastViewer = {
@@ -435,8 +470,13 @@ export function createForecastService({
     // Administrators too: a mask or a limit of the organization can keep a field from them.
     const sees = (field: string) => fieldAccess(access, DEALS, field) !== "hidden";
     return {
-      viewer: (hierarchy: ForecastHierarchy | undefined) =>
-        hierarchy === "territories" ? byTerritory : viewer,
+      /** `counted`: the people of a closed forecast, which can stem from the other hierarchy. */
+      viewer: (hierarchy: ForecastHierarchy | undefined, counted?: ForecastPeople) =>
+        hierarchy === "territories"
+          ? byTerritory
+          : people.reporting || counted?.reporting
+            ? byPeople
+            : viewer,
       sees,
       // The numbers would tell what a hidden field holds that the forecast is limited by.
       seesForecast: ({
@@ -640,7 +680,7 @@ export function createForecastService({
         targets: targets.get(row.id) ?? {},
         model: row.model,
       });
-      const visible = visibleForecast(tree, viewer(row.hierarchy), row.model);
+      const visible = visibleForecast(tree, viewer(row.hierarchy, snapshot?.people), row.model);
       return {
         ...row,
         state: archived
@@ -661,6 +701,7 @@ export function createForecastService({
     return {
       settings: settings && { ...settings, hierarchy: hierarchy ?? "roles" },
       forecasts,
+      byManager: people.reporting === true,
       byTerritory: people.byTerritory !== null,
       splits,
       manages: viewer(hierarchy).company,
@@ -1220,8 +1261,8 @@ function targetNodes(people: ForecastPeople, model: ForecastModel): Set<string> 
   const roots = people.roles.filter((role) => !role.parentId);
   // The only top role is the company itself.
   const roles =
-    roots.length === 1 && !people.territories
+    roots.length === 1 && !people.territories && !people.reporting
       ? people.roles.filter((role) => role.parentId)
       : people.roles;
-  return new Set([COMPANY_NODE, ...roles.map((role) => roleNode(role.id)), ...users]);
+  return new Set([COMPANY_NODE, ...roles.map((role) => groupNode(people, role.id)), ...users]);
 }

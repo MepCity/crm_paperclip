@@ -6,9 +6,12 @@ import { maskingHere, sandboxMasking } from "../masking/store";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot } from "./evaluate";
+import { type HierarchySettings, ROLE_HIERARCHY } from "./hierarchy";
 import { loadTeamModules } from "./team-modules";
 import type {
   AccessData,
+  AccessMemberRow,
+  AccessRoleRow,
   AccessSnapshot,
   AccessTerritoryRow,
   DefaultAccess,
@@ -98,6 +101,39 @@ export async function loadTerritories(
   }));
 }
 
+/** The roles and members of an organization and the hierarchy it chose: all of `peopleTree`. */
+export async function loadPeople(
+  tx: Transaction,
+  orgId: string,
+): Promise<{ hierarchy: HierarchySettings; roles: AccessRoleRow[]; members: AccessMemberRow[] }> {
+  const [organization] = await tx
+    .select({
+      kind: schema.organizations.peopleHierarchy,
+      unmanaged: schema.organizations.unmanagedPeople,
+    })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
+  const roles = await tx
+    .select({
+      id: schema.accessRoles.id,
+      name: schema.accessRoles.name,
+      parentRoleId: schema.accessRoles.parentRoleId,
+      shareWithPeers: schema.accessRoles.shareWithPeers,
+    })
+    .from(schema.accessRoles)
+    .where(eq(schema.accessRoles.organizationId, orgId));
+  const members = await tx
+    .select({
+      userId: schema.memberAccess.userId,
+      roleId: schema.memberAccess.roleId,
+      profileId: schema.memberAccess.profileId,
+      reportsTo: schema.memberAccess.reportsTo,
+    })
+    .from(schema.memberAccess)
+    .where(eq(schema.memberAccess.organizationId, orgId));
+  return { hierarchy: organization ?? ROLE_HIERARCHY, roles, members };
+}
+
 /** Reads every row the engine needs for one user (11 small queries, one transaction). */
 export async function loadAccessData(
   tx: Transaction,
@@ -108,14 +144,7 @@ export async function loadAccessData(
     .select({ version: schema.accessVersions.version })
     .from(schema.accessVersions)
     .where(eq(schema.accessVersions.organizationId, orgId));
-  const members = await tx
-    .select({
-      userId: schema.memberAccess.userId,
-      roleId: schema.memberAccess.roleId,
-      profileId: schema.memberAccess.profileId,
-    })
-    .from(schema.memberAccess)
-    .where(eq(schema.memberAccess.organizationId, orgId));
+  const { hierarchy, roles, members } = await loadPeople(tx, orgId);
   const me = members.find((m) => m.userId === userId);
   if (!me) throw new NotFoundError();
   const [profile] = await tx
@@ -137,10 +166,6 @@ export async function loadAccessData(
         eq(schema.accessFieldPermissions.profileId, me.profileId),
       ),
     );
-  const roles = await tx
-    .select()
-    .from(schema.accessRoles)
-    .where(eq(schema.accessRoles.organizationId, orgId));
   const groupMembers = await tx
     .select()
     .from(schema.accessGroupMembers)
@@ -171,12 +196,8 @@ export async function loadAccessData(
       field: r.fieldApiName,
       access: r.access as StoredFieldAccess,
     })),
-    roles: roles.map((r) => ({
-      id: r.id,
-      name: r.name,
-      parentRoleId: r.parentRoleId,
-      shareWithPeers: r.shareWithPeers,
-    })),
+    hierarchy,
+    roles,
     members,
     groupMembers: groupMembers.map((g) => ({
       groupId: g.groupId,
