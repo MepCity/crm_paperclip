@@ -29,6 +29,8 @@ it("answers cadence filters only for people who may see cadences", async () => {
   expect(await filters.cadences("Leads", "completed", ["one"])).toEqual(new Set(["lead-1"]));
   expect(recordsIn).toHaveBeenCalledWith(ctx, "Leads", "completed", ["one"]);
   allow(false);
-  await expect(filters.cadences("Leads", "completed")).rejects.toMatchObject({ code: "permission_denied" });
+  await expect(filters.cadences("Leads", "completed")).rejects.toMatchObject({
+    code: "permission_denied",
+  });
   expect(recordsIn).toHaveBeenCalledTimes(1);
 });
