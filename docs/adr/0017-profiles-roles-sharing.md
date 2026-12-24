@@ -96,7 +96,7 @@ All logic is in `packages/core/src/access/` as pure functions over an **AccessSn
 5. Child modules without own owner semantics (`Notes`, `Attachments`, line items): the parent record's level (note author additionally gets RWD on their own note if parent level ≥ R).
 
 `ownerLevels[M]` — map from owner user id to level, built once per snapshot:
-- **Role hierarchy**: every user whose role is a strict descendant of the viewer's role → RWD (hierarchy grants upwards only, never down or sideways; spec §3.2).
+- **Role hierarchy**: every user whose role is a strict descendant of the viewer's role → RWD (or, once the organization chooses it, whoever reports to the viewer: [ADR 0056](0056-reporting-hierarchy.md); hierarchy grants upwards only, never down or sideways; spec §3.2).
 - **Peers**: if the viewer's role has `share_with_peers`, every other user in the same role → RWD.
 - **Sharing rules** of module M whose target set contains the viewer: every user in the rule's source set → the rule's level. Source/target sets: `role` = users in that role; `role_and_subordinates` = users in that role or any descendant; `group` = resolved group members (§4.4). Access granted to a subordinate by a sharing rule is **not** inherited by their managers (open question O1; narrower is the safe default).
 - Levels for the same owner are combined by maximum. Profile still gates the action (4.1), so RWD from hierarchy means "as much as your profile allows".
