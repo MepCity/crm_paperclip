@@ -780,6 +780,20 @@ orders, invoices and cases along, and each of those its own related records in t
 parent adds a relation there, not an `afterDelete` hook. `previewDelete` counts what a delete would
 take, as far as the reader may see it, and says what would refuse it.
 
+### What a list asks outside the record store
+
+E-mails and cadences are kept in tables of their own. `OutsideRecordFilters`
+(`outside-filters.ts`) answers which records they concern, for the person who asks: mail counts by
+the rule of the Emails card, so only mail in one's own mailbox or shared by its owner. A service
+built without it (workers, imports) refuses such a filter instead of guessing.
+
+- Latest e-mail: `sent`, `received`, or `replied` (received after one was sent in the conversation).
+- Cadences: `in_progress`, `completed`, `left`, `not_in` (in none now); at most 25 cadences.
+- Emails as a related module: only mail sent from this application, by sender, time, subject, To.
+
+Custom views keep conditions on related modules like those on fields. A viewer who may not see a
+field in them is told only that conditions are hidden; the view goes on filtering by it.
+
 ## Campaigns
 
 `Campaigns` publishes the 21 exported fields, two layout sections, Type/Status
@@ -884,9 +898,6 @@ Interim/open questions:
 
 - Confirm actual auto-number prefix/suffix/start when research supplies evidence;
   the export has null for each, so the approved fallback starts at 1.
-- Product_Name points to unregistered Products (Phase 2). The existing shared
-  reference policy preserves its reference unchanged; existence/name validation
-  starts when that module is registered. No synthetic Products module is added.
 - Unread views preserve Common_Status although it is absent from exported fields,
   following the existing shared saved-view policy.
 - Layout-required Question/Answer do not change Solutions' module-level required

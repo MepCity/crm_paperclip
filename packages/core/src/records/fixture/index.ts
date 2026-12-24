@@ -572,6 +572,8 @@ const NO_NAMES: ReadonlySet<string> = new Set();
 const EMAIL_FIELDS: ReadonlyMap<string, FieldDefinition> = new Map(
   emailFilterFields.map((field) => [field.apiName, field]),
 );
+/** Types whose stored value is the one a reader sees, unless the field is worked out. */
+const STORED_AS_SHOWN = new Set<string>(["text", "textarea", "date", "datetime", "picklist"]);
 /** How many scans of a list one service keeps, and for how long. */
 const SCANS_KEPT = 4;
 const SCAN_AGE_MS = 5_000;
@@ -2562,6 +2564,11 @@ export function createFixtureRecordService(
     return answer;
   };
   const outsideSet = (...input: Parameters<typeof outsideAnswer>) => outsideAnswer(...input).ids;
+  /** Which records the last conditions on related records found, kept like `scans`. */
+  const relatedSets = new Map<
+    string,
+    { basis: readonly unknown[]; at: number; parents: ReadonlySet<string> }
+  >();
   /**
    * Builds a per-parent predicate for `relatedModules` conditions (EXISTS / NOT EXISTS). Only
    * children the viewer can read count, on fields the viewer can see: a hidden record must look
@@ -2614,6 +2621,36 @@ export function createFixtureRecordService(
       }
       const hidden = acc?.hiddenFields(relation.module);
       const links = relation.links.filter((field) => !hidden?.has(field));
+      // A list and its count ask the same. `canReadRecord` may answer differently next time.
+      const key = options?.canReadRecord
+        ? undefined
+        : JSON.stringify([module, row.module, row.criteria]);
+      const basis = scanBasis(relation.module);
+      const before = key === undefined ? undefined : relatedSets.get(key);
+      const age = before ? now.getTime() - before.at : 0;
+      if (
+        before &&
+        age >= 0 &&
+        age < SCAN_AGE_MS &&
+        before.basis.every((part, i) => part === basis[i])
+      )
+        return before.parents;
+      // Reading a record as a whole costs far more than comparing what is stored as it is shown.
+      const { added, retired, readRecord } = bundleFor(relation.module);
+      const asStored =
+        !readRecord &&
+        row.criteria.every(({ field: name }) => {
+          const field = childFields.get(name);
+          return (
+            field !== undefined &&
+            STORED_AS_SHOWN.has(field.dataType) &&
+            name !== "Tag" &&
+            !field.formula &&
+            !retired.has(name) &&
+            !added.some((other) => other.apiName === name) &&
+            !hidden?.has(name)
+          );
+        });
       const parents = new Set<string>();
       for (const child of moduleStore(relation.module).records.values()) {
         const parentIds = links.flatMap((field) => relatedParentIds(module, child.fields[field]));
@@ -2628,10 +2665,19 @@ export function createFixtureRecordService(
         )
           continue;
         if (row.criteria.length) {
-          const resolved = resolveRead(relation.module, child, now);
+          if (parentIds.every((id) => parents.has(id))) continue;
+          const resolved = asStored ? child : resolveRead(relation.module, child, now);
           if (!row.criteria.every((c) => matches(resolved, c, runtimeCtx, childFields))) continue;
         }
         for (const id of parentIds) parents.add(id);
+      }
+      if (key !== undefined) {
+        relatedSets.delete(key);
+        relatedSets.set(key, { basis, at: now.getTime(), parents });
+        for (const oldest of relatedSets.keys()) {
+          if (relatedSets.size <= SCANS_KEPT) break;
+          relatedSets.delete(oldest);
+        }
       }
       return parents;
     };
