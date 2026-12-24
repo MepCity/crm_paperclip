@@ -41,6 +41,8 @@ export interface SubformFormat {
   maxRows: number;
   /** Whether the rows can be put in another order. */
   reorder: boolean;
+  /** The product's own rows: its names are known in every language, others are typed. */
+  system?: true;
   /** The lookup column through which several rows are added at once. */
   bulkAdd?: string;
   /** The column that names a row in the timeline, instead of its number. */
@@ -116,7 +118,7 @@ export function subformColumns({ subform }: SubformField): readonly FieldDefinit
         unique: false,
         massUpdate: false,
         views,
-        custom: true,
+        custom: subform.system !== true,
       }),
     );
   columns.set(subform, known);

@@ -1,7 +1,7 @@
 import type { ReportInput } from "@crm/core/definitions";
 import type { Criteria, CriteriaValue, FieldValue, RecordData } from "@crm/core/records";
 import { storedInstant } from "@crm/core/records/activities";
-import { DEAL_TEAM_FIELD, type SplitKind } from "@crm/core/records/deal-team";
+import { DEAL_TEAM_FIELD, OWNER_ROLE, type SplitKind } from "@crm/core/records/deal-team";
 
 export type SystemFolder =
   | "outreach"
@@ -318,10 +318,22 @@ const REPORTS: readonly Omit<ReadyMadeReport, "id">[] = [
   invoices("Invoices by account", "Account_Name"),
   // The identifiers count: new ones go to the end.
   {
-    ...plain("deal", "Deals", "Deals by team member", [...TEAM_DEAL, `${TEAM}.Team_Role`], {
-      ...by(`${TEAM}.Member`),
-      related: IN_TEAMS,
-    }),
+    // Somebody in both splits has a row for each; the owner is no member.
+    ...plain(
+      "deal",
+      "Deals",
+      "Deals by team member",
+      [...TEAM_DEAL, `${TEAM}.Team_Role`, `${TEAM}.Team_Access`, `${TEAM}.Split_Type`],
+      {
+        ...by(`${TEAM}.Member`),
+        criteria: {
+          field: `${TEAM}.Team_Role`,
+          comparator: "not_equal",
+          value: OWNER_ROLE,
+        },
+        related: IN_TEAMS,
+      },
+    ),
     needs: "team",
   },
   {

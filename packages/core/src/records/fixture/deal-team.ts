@@ -160,7 +160,7 @@ export function dealTeamFields(settings: DealTeamSettings): readonly Customizati
         ...{ label: "Deal Team", dataType: "subform", required: false, readOnly: true },
         ...{ unique: false, massUpdate: false, acceptsJsonArray: true },
         subform: {
-          ...{ type: "standard", columns, reorder: false },
+          ...{ type: "standard", columns, reorder: false, system: true },
           maxRows: DEAL_TEAM_LIMITS.members * 2 + 1,
         },
         views: { view: true, create: false, edit: false, quickCreate: false },

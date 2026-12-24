@@ -8,7 +8,7 @@ import {
   type PreferredMember,
   SPLIT_KINDS,
 } from "@crm/core/records/deal-team";
-import { requireActionPermission } from "@/lib/access/action-guard";
+import { declareActionExempt, requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
 import { getRecordService } from "@/lib/records";
@@ -73,6 +73,7 @@ export async function savePreferredTeam(
   members: readonly PreferredMember[],
 ): Promise<ActionState> {
   const ctx = await requireOrgContext(orgSlug);
+  declareActionExempt("memberOnly", "the service asks for the permission to manage deal teams");
   try {
     await teams(ctx).savePreferredTeam(members);
     return { status: "success" };

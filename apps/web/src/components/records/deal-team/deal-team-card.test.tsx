@@ -101,8 +101,11 @@ it("asks before it removes somebody, and says why a change was refused", async (
   expect(dialog.textContent).toContain("the access it gave ends at once");
   fetched.mockImplementation(async () =>
     answer(
-      { code: "conflict", message: "This person is no longer in the team.", status: "error" },
-      409,
+      {
+        ...{ code: "DUPLICATE_DATA", message: "This person is no longer in the team." },
+        ...{ status: "error", details: {} },
+      },
+      400,
     ),
   );
   await user.click(within(dialog).getByRole("button", { name: "Remove" }));

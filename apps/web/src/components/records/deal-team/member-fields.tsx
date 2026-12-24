@@ -2,7 +2,6 @@
 
 import {
   SPLIT_KINDS,
-  SPLIT_LIMITS,
   type SplitKind,
   type SplitShare,
   TEAM_ACCESS,
@@ -179,7 +178,7 @@ export function MemberFields({
                     disabled={isDisabled}
                     minValue={0}
                     {...(share.by === "percent"
-                      ? { maxValue: SPLIT_LIMITS[split], maximumFractionDigits: 2 }
+                      ? { maximumFractionDigits: 2 }
                       : { maximumFractionDigits: 6 })}
                     onChange={(value) => set({ [split]: { ...share, value } })}
                   />

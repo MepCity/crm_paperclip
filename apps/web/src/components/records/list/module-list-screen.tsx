@@ -1434,7 +1434,7 @@ function ModuleListScreenLoaded({
           onOpenChange={setChangeOwnerOpen}
           module={config.module}
           recordIds={pageSelectedIds}
-          ownerField={ownerField}
+          ownerField={adapter.adaptField(config.module, ownerField)}
           users={ownerOptions}
           asksForTeam={hasDealTeams && (permissions?.tools.manageDealTeam ?? true)}
           onSuccess={clearSelection}

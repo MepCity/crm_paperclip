@@ -495,12 +495,16 @@ describe("who changes a team", () => {
     const id = await deal();
     await add(id, { user: BOB, role: engineer });
     await add(id, { user: CEM, role: engineer, access: "read_write" });
-    if (obstacle === "lock")
-      await createFixtureRecordService(ctx(), { listMemberIds }).locking.lock(
-        "Deals",
-        id,
-        "Signed",
-      );
+    if (obstacle === "lock") {
+      const { locking } = createFixtureRecordService(ctx(), {
+        ...{ listMemberIds, listProfileIds: async () => [] },
+      });
+      await locking.configure("Deals", {
+        ...{ manual: true, automatic: false, rules: [], exemptProfiles: [] },
+        ...{ restrictedActions: ["edit"], editableFields: [] },
+      });
+      await locking.lock("Deals", id, "Signed");
+    }
     const service = as(userId, (permissions) => {
       if (obstacle === "tool") permissions.tools.manageDealTeam = false;
     });

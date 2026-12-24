@@ -1,5 +1,4 @@
 import type { FieldDefinition, ModuleMetadata, PicklistOption } from "@crm/core/records";
-import { DEAL_TEAM_FIELD } from "@crm/core/records/deal-team";
 import type { NameTranslations } from "@crm/core/translations/model";
 import { useMemo } from "react";
 import { accessName } from "./access-names";
@@ -222,7 +221,7 @@ export function createMetadataDisplayAdapter(
     const label = getFieldLabel(moduleApiName, field);
     const optioned = withTranslatedOptions(translations, language, moduleApiName, field);
     // The product's own list of rows; those that organizations make are named by them.
-    const subform = field.apiName === DEAL_TEAM_FIELD && field.readOnly && field.subform;
+    const subform = field.subform?.system && field.subform;
     const named = subform
       ? {
           ...optioned,

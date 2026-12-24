@@ -5,7 +5,6 @@ import {
   type DealTeamSettings,
   type DealTeamSettingsInput,
   SPLIT_KINDS,
-  SPLIT_LIMITS,
 } from "@crm/core/records/deal-team";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -44,6 +43,8 @@ export function TeamSellingScreen({
 }) {
   const t = useUiTranslations();
   const [started, setStarted] = useState(false);
+  /** The change that was saved last; the form is a new one after it. */
+  const [saved, setSaved] = useState<number | null>(null);
   if (!settings && !started)
     return (
       <section aria-label={t("dealTeams.title")} className={`${panel} py-16 text-center`}>
@@ -57,6 +58,8 @@ export function TeamSellingScreen({
     <SetupForm
       key={settings?.revision ?? 0}
       {...{ orgSlug, settings, layouts }}
+      isSaved={saved !== null && saved !== (settings?.revision ?? 0)}
+      onSaved={() => setSaved(settings?.revision ?? 0)}
       onCancel={settings ? undefined : () => setStarted(false)}
     />
   );
@@ -66,11 +69,15 @@ function SetupForm({
   orgSlug,
   settings,
   layouts,
+  isSaved,
+  onSaved,
   onCancel,
 }: {
   orgSlug: string;
   settings: DealTeamSettings | null;
   layouts: readonly { id: string; name: string }[];
+  isSaved: boolean;
+  onSaved: () => void;
   onCancel?: () => void;
 }) {
   const t = useUiTranslations();
@@ -108,6 +115,7 @@ function SetupForm({
     );
     setBusy(false);
     setResult(outcome);
+    if (outcome.status === "success") onSaved();
     router.refresh();
   }
   const save = () => {
@@ -230,7 +238,6 @@ function SetupForm({
                             className={controlClass}
                             value={role[split]}
                             minValue={0}
-                            maxValue={SPLIT_LIMITS[split]}
                             maximumFractionDigits={2}
                             onChange={(value) => setRole(role.key, { [split]: value })}
                           />
@@ -347,6 +354,11 @@ function SetupForm({
         <Button isDisabled={busy} onPress={save}>
           {t(busy ? "dealTeams.saving" : "dealTeams.save")}
         </Button>
+        {isSaved && !busy && result === null && (
+          <p role="status" className="text-sm text-text-muted">
+            {t("dealTeams.saved")}
+          </p>
+        )}
         {onCancel && (
           <Button variant="secondary" isDisabled={busy} onPress={onCancel}>
             {t("dealTeams.cancel")}

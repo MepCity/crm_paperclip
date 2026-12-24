@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCurrency, formatPercent } from "@crm/core/format";
+import { formatCurrency, formatNumberInput } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
 import {
   defaultSplit,
@@ -241,8 +241,11 @@ export function DealTeamCard({ record, targetId }: { record: RecordData; targetI
       : (team.roles.find((role) => role.id === id)?.name ?? "—");
   const active = SPLIT_KINDS.filter((split) => team.splits[split]);
   const sections: readonly (SplitKind | null)[] = active.length ? active : [null];
-  const percentText = (percent: number) =>
-    formatPercent(percent / 100, { ...format, maximumFractionDigits: 2 });
+  const percentText = (value: number) => {
+    // Shares worked out from an amount have more decimals than anybody reads.
+    const number = formatNumberInput(Math.round(value * 100) / 100, format);
+    return format.language === "tr" ? `%${number}` : `${number}%`;
+  };
   const amountText = (amount: number) =>
     formatCurrency(amount, team.currency ?? amountCurrencyCode(format), format);
   /** Whether somebody stays in the team by the other split. */
