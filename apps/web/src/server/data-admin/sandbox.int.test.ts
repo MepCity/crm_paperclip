@@ -639,3 +639,14 @@ it("never takes a module of the sandbox for another one that production made sin
     "Theirs",
   ]);
 });
+
+it("keeps security policies and trusted domains out of a sandbox", async () => {
+  const org = await organization();
+  const sandbox = await createSandbox(org.ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  const refused = { messageKey: "sandboxOnly" };
+  await expect(saveDefaultPolicy(inside, {}, null)).rejects.toMatchObject(refused);
+  await expect(
+    saveTrustedDomain(inside, null, { name: "x", description: "", domain: "https://a.example" }),
+  ).rejects.toMatchObject(refused);
+});
