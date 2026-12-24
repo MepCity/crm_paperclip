@@ -50,7 +50,7 @@ describe("the page of the MCP servers", () => {
       // Nothing that does nothing: no button at all until the server has tools.
       expect(card?.queryAllByRole("button").length ?? 0).toBe(server.available ? 3 : 0);
     });
-    expect(screen.getAllByText("Not available yet")).toHaveLength(3);
+    expect(screen.getAllByText("Not available yet")).toHaveLength(2);
   });
 
   it("opens the details from the menu, with address, tools and steps for each client", async () => {
@@ -78,7 +78,8 @@ describe("the page of the MCP servers", () => {
   it("copies the address and says when the browser does not allow it", async () => {
     const user = userEvent.setup();
     render(<McpScreen {...data()} />);
-    const copy = screen.getByRole("button", { name: "Copy address" });
+    const card = screen.getByRole("listitem", { name: english.mcp.servers.insights.name });
+    const copy = within(card).getByRole("button", { name: "Copy address" });
     await user.click(copy);
     expect(await screen.findByText("Copied")).toBeTruthy();
     expect(await navigator.clipboard.readText()).toBe(url);

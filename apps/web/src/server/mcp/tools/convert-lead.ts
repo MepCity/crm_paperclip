@@ -1,0 +1,161 @@
+import { ValidationError } from "@crm/core/errors";
+import type { FieldValue, ModuleApiName, ModuleMetadata, RecordData } from "@crm/core/records";
+import { z } from "zod";
+import { operations } from "@/lib/api/wire/operations";
+import { dealStart } from "@/lib/records/deal-start";
+import { type LeadMatch, readLeadMatches } from "@/modules/leads/lead-match-rules";
+import { recordName } from "@/server/record-name";
+import { defineTool, type ToolContext } from "../tool";
+import { readModule } from "./modules";
+import { valuesInput, wireRecord } from "./value-formats";
+import { idInput, runOperation } from "./writing";
+
+const LEADS = "Leads";
+const NO_ROLE = "-None-";
+const text = (value: FieldValue | undefined) => (typeof value === "string" ? value.trim() : "");
+
+const convertedTo = ({ fields }: RecordData) =>
+  Object.fromEntries(
+    (["Account", "Contact", "Deal"] as const).flatMap((name) => {
+      const value = fields[`Converted_${name}`];
+      return value ? [[name.toLowerCase(), value]] : [];
+    }),
+  );
+
+export const getLeadConversionOptions = defineTool({
+  name: "getLeadConversionOptions",
+  title: "Prepare a lead conversion",
+  description:
+    "What a lead can be converted into: accounts and contacts that are there already for the same company, e-mail address or name, the stages and the required fields of a deal, and the roles of a contact. Call it before convertLead, and ask the person when something fits. For a converted lead it tells what it became.",
+  access: "read",
+  input: z.strictObject({ id: idInput.describe("Id of the lead.") }),
+  module: () => LEADS,
+  async run(tools, { id }) {
+    await readModule(tools, LEADS);
+    const lead = await tools.records.get(LEADS, id);
+    const named = { id, name: recordName(LEADS, lead), company: text(lead.fields.Company) };
+    if (lead.fields.Converted__s === true)
+      return { lead: named, converted: true, became: convertedTo(lead) };
+    const [deals, roles, matches] = await Promise.all([
+      seen(tools, "Deals"),
+      seen(tools, "Contact_Roles"),
+      readLeadMatches(tools.records, lead),
+    ]);
+    const { pipelines, stages, stage } = dealStart(deals, { pipeline: null, stage: null });
+    const shown = ({ reference, detail, account }: LeadMatch) => ({
+      ...{ id: reference.id, name: reference.name },
+      ...(detail ? { detail } : {}),
+      ...(account ? { account } : {}),
+    });
+    return {
+      lead: named,
+      converted: false,
+      accounts: matches.accounts.map(shown),
+      contacts: matches.contacts.map(shown),
+      ...(matches.contactByEmail
+        ? { note: "A contact has the e-mail address of this lead: convert into that contact." }
+        : {}),
+      ...(deals
+        ? {
+            deal: {
+              required: deals.fields
+                .filter(({ required, readOnly }) => required && !readOnly)
+                .map(({ apiName }) => apiName),
+              ...(pipelines.length > 1 ? { pipelines: pipelines.map(({ id }) => id) } : {}),
+              ...{ stages: stages.map(({ storedValue }) => storedValue), first_stage: stage },
+            },
+          }
+        : {}),
+      contact_roles: (
+        roles?.fields.find(({ apiName }) => apiName === "Contact_Role")?.picklist ?? []
+      ).flatMap(({ storedValue }) => (storedValue === NO_ROLE ? [] : [storedValue])),
+    };
+  },
+});
+
+/** A module, or undefined when it is closed to the person. */
+const seen = (tools: ToolContext, module: ModuleApiName): Promise<ModuleMetadata | undefined> =>
+  readModule(tools, module).catch(() => undefined);
+
+const targetInput = z.strictObject({
+  id: idInput.optional().describe("Id of an existing record. Without it a new one is created."),
+  values: valuesInput
+    .optional()
+    .describe("Values by API names of fields, on top of those that come from the lead."),
+});
+
+export const convertLead = defineTool({
+  name: "convertLead",
+  title: "Convert a lead",
+  description:
+    "Turns a lead into a contact, an account and, if you ask for it, a deal. The values of the lead come along, and so do its notes, tasks and files. It cannot be undone: call getLeadConversionOptions first and ask the person whether to use records that are there. Calling it again for a converted lead changes nothing and tells what the lead became. Values as in createRecords.",
+  access: "execute",
+  effect: { destructive: true, idempotent: true },
+  input: z.strictObject({
+    id: idInput.describe("Id of the lead."),
+    contact: targetInput.default({}).describe("Without it: a new contact."),
+    account: targetInput
+      .nullable()
+      .optional()
+      .describe(
+        "Without it: a new account named after the company of the lead, when it has one. null: no account.",
+      ),
+    deal: valuesInput
+      .optional()
+      .describe(
+        'Values of a new deal; without it there is none. Closing_Date is needed: {"Closing_Date": "2026-12-31", "Amount": 1250.5}. The name is the company and the stage is the first one unless you give others.',
+      ),
+    contact_role: z
+      .string()
+      .max(200)
+      .optional()
+      .describe("Role of the contact on the deal, from getLeadConversionOptions."),
+  }),
+  module: () => LEADS,
+  async run(tools, { id, contact, account, deal, contact_role }) {
+    await readModule(tools, LEADS);
+    const lead = await tools.records.get(LEADS, id);
+    if (lead.fields.Converted__s === true)
+      throw new ValidationError(
+        {},
+        `This lead is converted already; nothing was changed. It became ${JSON.stringify(convertedTo(lead))}.`,
+      );
+    const company = text(lead.fields.Company);
+    const target = async (module: ModuleApiName, given: z.output<typeof targetInput>) => {
+      const values = wireRecord(await readModule(tools, module), given.values ?? {});
+      if (!given.id) return { create: values };
+      return { reuseId: given.id, ...(given.values ? { update: values } : {}) };
+    };
+    const accountGiven = account === undefined && company ? {} : account;
+    const result = (await runOperation(tools, operations.convertLead, {
+      params: { module: LEADS, recordId: id },
+      body: {
+        contact: await target("Contacts", contact),
+        ...(accountGiven ? { account: await target("Accounts", accountGiven) } : {}),
+        ...(deal ? { deal: { create: await dealValues(tools, deal, company) } } : {}),
+        ...(deal && contact_role ? { contactRole: contact_role } : {}),
+      },
+    })) as { accountId: string | null; contactId: string | null; dealId: string | null };
+    return {
+      converted: true,
+      contact_id: result.contactId,
+      account_id: result.accountId,
+      deal_id: result.dealId,
+    };
+  },
+});
+
+/** A deal starts where the page of the conversion lets it start. */
+async function dealValues(
+  tools: ToolContext,
+  given: Readonly<Record<string, unknown>>,
+  company: string,
+) {
+  const deals = await readModule(tools, "Deals");
+  const start = dealStart(deals, { pipeline: text(given.Pipeline as FieldValue), stage: null });
+  return {
+    ...(company ? { Deal_Name: company } : {}),
+    ...(Object.hasOwn(given, "Stage") ? {} : start.fields),
+    ...wireRecord(deals, given),
+  };
+}

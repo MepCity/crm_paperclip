@@ -15,7 +15,7 @@ test("a client is shown how to connect, asks for consent, reads and is withdrawn
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("link", { name: "MCP", exact: true }).click();
   await expect(page.getByRole("heading", { name: "MCP Servers" })).toBeVisible();
-  await expect(page.getByText("Not available yet")).toHaveCount(3);
+  await expect(page.getByText("Not available yet")).toHaveCount(2);
   await expectNoA11yViolations(page, { include: ["section[aria-labelledby=mcp-title]"] });
   await page.getByRole("button", { name: "View Details: crm-data-insights" }).click();
   const panel = page.getByRole("dialog", { name: "crm-data-insights" });
