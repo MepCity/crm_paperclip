@@ -235,7 +235,7 @@ export function PlaneView({
                     height: 2 * r,
                     // A link has corners of its own.
                     borderRadius: r,
-                    backgroundColor: zone ? "#9a3412" : colorAt(quarter),
+                    backgroundColor: zone ? "var(--color-chart-low)" : colorAt(quarter),
                     ...(sizes ? { opacity: 0.8 } : {}),
                   }}
                 >
@@ -297,4 +297,5 @@ export function PlaneView({
   );
 }
 /** The best zone is the darkest one. */
-const shade = (zone: number) => `rgb(147 197 253 / ${[0, 0.95, 0.65, 0.38, 0.15][zone] ?? 0})`;
+const shade = (zone: number) =>
+  `color-mix(in srgb, var(--color-chart-zone) ${[0, 95, 65, 38, 15][zone] ?? 0}%, transparent)`;

@@ -12,6 +12,8 @@ import { isAppError } from "@crm/core/errors";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { useDisplay } from "@/components/display/display-provider";
+import { useActionName } from "@/components/display/shortcut-names";
 import type { NavConfig } from "@/components/shell/nav";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -23,6 +25,8 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useGlobalSearch } from "@/lib/api/client/hooks";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { moduleTabPath } from "@/lib/crm-paths";
+import { clashesWithCommands, setCommandKeys } from "@/lib/display/command-keys";
+import { keysInUse } from "@/lib/display/shortcuts";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { changeCommandWindow, readCommandWindow, saveCommandKeys } from "./api";
 import { type CommandEntry, findCommands } from "./entries";
@@ -59,6 +63,15 @@ export function CommandWindowTool({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // The shortcuts of the pages leave these keys to the window.
+  const live = state.shortcuts
+    ? [WINDOW_KEYS, ...state.commands.flatMap(({ keys }) => keys ?? [])].join(" ")
+    : "";
+  useEffect(() => {
+    setCommandKeys(live ? live.split(" ") : []);
+    return () => setCommandKeys([]);
+  }, [live]);
 
   const runCommand = (id: string) => run(id, pathname);
   const used = (id: string) => {
@@ -444,6 +457,8 @@ function KeysRow({
   const [keys, setKeys] = useState(command.keys ?? "");
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const { settings } = useDisplay();
+  const nameOf = useActionName();
   return (
     <li className="py-3">
       <form
@@ -452,6 +467,21 @@ function KeysRow({
           event.preventDefault();
           const wanted = commandKeysSchema.safeParse({ keys: keys || null });
           if (!wanted.success) return setResult({ ok: false, text: t("commands.keysInvalid") });
+          const chosen = wanted.data.keys;
+          const [action] =
+            (chosen &&
+              settings.shortcuts &&
+              Object.entries(keysInUse(settings.shortcutKeys)).find(([, one]) =>
+                clashesWithCommands(one, [chosen]),
+              )) ||
+            [];
+          if (action)
+            return setResult({
+              ok: false,
+              text: t("commands.keysOfPages", {
+                name: nameOf(action) ?? action.replace(/^tab:/, ""),
+              }),
+            });
           setBusy(true);
           try {
             onSaved(await saveCommandKeys(orgSlug, command.id, wanted.data.keys));

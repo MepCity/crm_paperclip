@@ -167,6 +167,7 @@ export function RichTextEditor({
       contentEditable={!isDisabled}
       suppressContentEditableWarning
       tabIndex={0}
+      data-paper
       className={`${EMAIL_BODY_CLASS} ${className ?? ""}`}
       onInput={(event) => {
         changed();

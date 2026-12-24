@@ -224,7 +224,10 @@ export function MyJobsScreen({
   );
   const emptyRow = (cols: number, text: string) => (
     <tr>
-      <td colSpan={cols} className="h-14 text-center text-[15px] font-normal text-[#7c8b9e]">
+      <td
+        colSpan={cols}
+        className="h-14 text-center text-[15px] font-normal text-(--color-approval-quiet)"
+      >
         {text}
       </td>
     </tr>

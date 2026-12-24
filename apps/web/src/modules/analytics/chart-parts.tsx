@@ -10,16 +10,16 @@ import { createComponentPresenter, shortNumber } from "./labels";
 import type { ComponentResult, MeasureInfo, RecordsRequest } from "./port";
 
 const COLORS = [
-  "#1f6be8",
-  "#10b981",
-  "#f59e0b",
-  "#8b5cf6",
-  "#ec4899",
-  "#06b6d4",
-  "#64748b",
+  "var(--color-chart-1)",
+  "var(--color-chart-2)",
+  "var(--color-chart-3)",
+  "var(--color-chart-4)",
+  "var(--color-chart-5)",
+  "var(--color-chart-6)",
+  "var(--color-chart-7)",
 ] as const;
-export const GOOD = "#059669";
-export const BAD = "#dc2626";
+export const GOOD = "var(--color-chart-good)";
+export const BAD = "var(--color-chart-bad)";
 export const colorAt = (index: number): string => COLORS[index % COLORS.length] as string;
 
 export type RecordsLink = (

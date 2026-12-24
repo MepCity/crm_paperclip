@@ -65,7 +65,7 @@
   overflow-y: auto;
 }
 .calendar-all-day-label {
-  color: var(--color-success-text);
+  color: var(--color-calendar-all-day-label);
 }
 .calendar-item {
   background: var(--color-primary-subtle);

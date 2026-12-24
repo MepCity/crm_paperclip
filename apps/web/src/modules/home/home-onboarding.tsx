@@ -46,7 +46,7 @@ export function HomeOnboarding({
       >
         {t("modules.home.skip")}
       </Button>
-      <section className="flex w-[34%] flex-col rounded-[48px] bg-linear-to-b from-sky-100 to-white p-10">
+      <section className="flex w-[34%] flex-col rounded-[48px] bg-linear-to-b from-sky-100 to-surface p-10">
         <h2 className="text-2xl font-semibold">
           <span className="block">{t("modules.home.hello")}</span>
           <span className="block">{userName} 👋</span>
@@ -56,14 +56,14 @@ export function HomeOnboarding({
         <p className="mt-8 font-semibold">{t("modules.home.watchVideo")}</p>
         <p className="text-text-muted">{t("modules.home.viewFeatures")}</p>
         <div
-          className="mt-6 flex h-36 w-48 items-center justify-center rounded-xl bg-white/70"
+          className="mt-6 flex h-36 w-48 items-center justify-center rounded-xl bg-surface/70"
           data-testid="home-intro-video"
         >
           <Button
             variant="icon"
             laterModule="P3"
             aria-label={t("modules.home.playVideo")}
-            className="flex size-10 items-center justify-center rounded-full bg-text text-white"
+            className="flex size-10 items-center justify-center rounded-full bg-text text-surface"
           >
             ▶
           </Button>
@@ -75,7 +75,7 @@ export function HomeOnboarding({
           </Button>
         </p>
       </section>
-      <section className="flex flex-1 gap-6 rounded-[48px] bg-linear-to-br from-cyan-100 via-white to-pink-100 p-10">
+      <section className="flex flex-1 gap-6 rounded-[48px] bg-linear-to-br from-cyan-100 via-surface to-pink-100 p-10">
         <div className="flex-1">
           <h2 className="text-2xl font-semibold">{t("modules.home.setupCrm")}</h2>
           <p className="mt-2 text-text-muted">{t("modules.home.makeSmarter")}</p>
@@ -88,7 +88,7 @@ export function HomeOnboarding({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelected(key)}
-                    className={`flex h-16 w-full items-center justify-between rounded-md bg-white px-5 text-left ${
+                    className={`flex min-h-16 w-full items-center justify-between rounded-md bg-surface px-5 text-left ${
                       active ? "border-2 border-primary font-semibold" : "border border-border"
                     }`}
                   >

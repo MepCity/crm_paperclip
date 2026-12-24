@@ -142,6 +142,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0318_macros.sql",
       "0321_sticky_notes.sql",
       "0322_command_window.sql",
+      "0323_display_settings.sql",
       "0325_review_outcomes.sql",
       "0326_function_usage.sql",
       "0327_dashboard_filters.sql",

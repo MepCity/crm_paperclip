@@ -174,6 +174,7 @@ export function NoteComposer({
         aria-multiline="true"
         aria-label={t("records.notes.noteContent")}
         contentEditable
+        data-written
         suppressContentEditableWarning
         data-placeholder={t("records.notes.placeholder")}
         data-empty={isNoteContentEmpty(content) ? "true" : "false"}

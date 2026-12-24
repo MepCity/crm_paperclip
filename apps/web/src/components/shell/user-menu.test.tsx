@@ -1,6 +1,8 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { DisplayProvider } from "@/components/display/display-provider";
+import { STANDARD } from "@/lib/display/model";
 import { render } from "@/test/render";
 import { type ShellUser, UserMenu } from "./user-menu";
 
@@ -11,6 +13,7 @@ const router = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/crm/acme",
   useRouter: () => router,
 }));
 
@@ -54,6 +57,34 @@ test("opening the menu shows the user name, email, and a Sign out item", async (
   expect(screen.getByText("Ada Lovelace")).toBeTruthy();
   expect(screen.getByText("ada@example.test")).toBeTruthy();
   expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeTruthy();
+});
+
+test("the menu changes the look, stays open meanwhile and leads to the person's own pages", async () => {
+  vi.stubGlobal("fetch", async () => Response.json(STANDARD));
+  const user = userEvent.setup();
+  render(
+    <DisplayProvider
+      userId="user-1"
+      initial={STANDARD}
+      words={{ on: "On", off: "Off", required: "Required" }}
+    >
+      <UserMenu user={defaultUser} orgSlug="acme" />
+    </DisplayProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "User menu" }));
+  expect(screen.getByRole("menuitemradio", { name: "Day" }).ariaChecked).toBe("true");
+  await user.click(screen.getByRole("menuitemradio", { name: "Night" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "Teal" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "Light" }));
+  expect(document.documentElement.dataset).toMatchObject({
+    mode: "night",
+    themeColor: "teal",
+    menu: "lite",
+  });
+  expect(screen.getByRole("menuitem", { name: "Accessibility" }).getAttribute("href")).toBe(
+    "/crm/acme/settings/accessibility",
+  );
+  vi.unstubAllGlobals();
 });
 
 test("signing out with ok: true redirects to /sign-in and refreshes", async () => {

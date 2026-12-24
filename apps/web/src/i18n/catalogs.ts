@@ -24,6 +24,7 @@ import dataAdminEn from "../../messages/en/dataAdmin.json" with { type: "json" }
 import dataModelEn from "../../messages/en/dataModel.json" with { type: "json" };
 import dealTeamsEn from "../../messages/en/dealTeams.json" with { type: "json" };
 import developerEn from "../../messages/en/developer.json" with { type: "json" };
+import displayEn from "../../messages/en/display.json" with { type: "json" };
 import feedsEn from "../../messages/en/feeds.json" with { type: "json" };
 import forecastsEn from "../../messages/en/forecasts.json" with { type: "json" };
 import functionsEn from "../../messages/en/functions.json" with { type: "json" };
@@ -87,6 +88,7 @@ import dataAdminTr from "../../messages/tr/dataAdmin.json" with { type: "json" }
 import dataModelTr from "../../messages/tr/dataModel.json" with { type: "json" };
 import dealTeamsTr from "../../messages/tr/dealTeams.json" with { type: "json" };
 import developerTr from "../../messages/tr/developer.json" with { type: "json" };
+import displayTr from "../../messages/tr/display.json" with { type: "json" };
 import feedsTr from "../../messages/tr/feeds.json" with { type: "json" };
 import forecastsTr from "../../messages/tr/forecasts.json" with { type: "json" };
 import functionsTr from "../../messages/tr/functions.json" with { type: "json" };
@@ -149,6 +151,7 @@ export const english = {
   dashboards: dashboardsEn,
   dataAdmin: dataAdminEn,
   dealTeams: dealTeamsEn,
+  display: displayEn,
   feeds: feedsEn,
   forecasts: forecastsEn,
   approvals: approvalsEn,
@@ -214,6 +217,7 @@ export const turkish = {
   dashboards: dashboardsTr,
   dataAdmin: dataAdminTr,
   dealTeams: dealTeamsTr,
+  display: displayTr,
   feeds: feedsTr,
   forecasts: forecastsTr,
   approvals: approvalsTr,

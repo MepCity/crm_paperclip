@@ -74,6 +74,7 @@ export function SignaturesEditor({
                   ) : null}
                 </p>
                 <div
+                  data-written
                   className={`mt-1 max-h-24 overflow-hidden text-text-muted ${EMAIL_BODY_CLASS}`}
                   // biome-ignore lint/security/noDangerouslySetInnerHtml: cleaned by the shared allowlist.
                   dangerouslySetInnerHTML={{ __html: sanitizeNoteHtml(signature.bodyHtml) }}

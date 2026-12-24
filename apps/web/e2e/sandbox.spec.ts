@@ -1,4 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
+import { expectNoA11yViolations } from "./support/a11y";
 import { AUTH_NAVIGATION_TIMEOUT_MS, signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
@@ -65,6 +66,18 @@ test("a change is tried in a sandbox, deployed and seen in production", async ({
   await page.getByRole("link", { name: "Open Sandbox" }).click();
   const strip = page.getByRole("region", { name: "Sandbox" });
   await expect(strip).toContainText("You are in the sandbox “Trial”.");
+  // The strip keeps its colour at night, and so do the links on it.
+  const look = (mode: "day" | "night") =>
+    page.request.put("/api/personal-settings/display", {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { mode },
+    });
+  expect((await look("night")).ok()).toBe(true);
+  await page.reload();
+  await expect(strip.getByRole("link")).toHaveCount(2);
+  await expectNoA11yViolations(page, { include: ['section[aria-label="Sandbox"]'] });
+  expect((await look("day")).ok()).toBe(true);
+  await page.reload();
   await addField(page, `${org.slug}-trial`, "Tried Out");
 
   // Bea is a member of production, but not on the list; the address tells her nothing.

@@ -113,7 +113,7 @@ export function CreateChannelDialog({
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
             {error && (
               <div
-                className="rounded-md bg-red-50 p-3 text-xs text-red-600 dark:bg-red-950/50 dark:text-red-400"
+                className="rounded-md bg-red-50 p-3 text-xs text-red-600"
                 role="alert"
                 data-testid="chat-create-channel-error"
               >

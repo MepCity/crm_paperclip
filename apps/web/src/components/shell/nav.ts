@@ -444,6 +444,7 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["personal-settings"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/personal-settings`,
+    alsoActive: (slug) => [`/crm/${slug}/settings/accessibility`],
     match: "exact",
     group: "General",
   },

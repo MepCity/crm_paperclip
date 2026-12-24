@@ -865,6 +865,85 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--color-call-form-border` | `#c5c4d3` | activities-form.md → Visual layout — Call form (measured) | from spec |
 | `--color-call-form-focus` | `#5464f2` | activities-form.md → Visual layout — Call form (measured) | from spec |
 | `--color-call-form-required` | `#ff5d5a` | activities-form.md → Visual layout — Call form (measured) | from spec |
+| `--color-chart-1` | `#1f6be8` | Charts | moved here from a single screen, same value |
+| `--color-chart-2` | `#10b981` | Charts | moved here from a single screen, same value |
+| `--color-chart-3` | `#f59e0b` | Charts | moved here from a single screen, same value |
+| `--color-chart-4` | `#8b5cf6` | Charts | moved here from a single screen, same value |
+| `--color-chart-5` | `#ec4899` | Charts | moved here from a single screen, same value |
+| `--color-chart-6` | `#06b6d4` | Charts | moved here from a single screen, same value |
+| `--color-chart-7` | `#64748b` | Charts | moved here from a single screen, same value |
+| `--color-chart-good` | `#059669` | Charts, better than before | moved here from a single screen, same value |
+| `--color-chart-bad` | `#dc2626` | Charts, worse than before | moved here from a single screen, same value |
+| `--color-chart-delayed` | `#d97706` | Charts, stage behind plan | moved here from a single screen, same value |
+| `--color-chart-low` | `#9a3412` | Charts, quarter of a zone | moved here from a single screen, same value |
+| `--color-chart-zone` | `#93c5fd` | Charts, zones of a plane | moved here from a single screen, same value |
+| `--color-chart-rest` | `#94a3b8` | Charts, everything else | moved here from a single screen, same value |
+| `--color-flow-dot` | `#c5ccd9` | Flow editors, dots of the ground | moved here from a single screen, same value |
+| `--color-flow-line` | `#566072` | Flow editors, connecting line | moved here from a single screen, same value |
+| `--color-flow-line-picked` | `#2c66dd` | Flow editors, chosen line | moved here from a single screen, same value |
+| `--color-map-system` | `#3b5bdb` | Data model map, system module | moved here from a single screen, same value |
+| `--color-map-made` | `#087f5b` | Data model map, made module | moved here from a single screen, same value |
+| `--color-map-subform` | `#c2410c` | Data model map, subform | moved here from a single screen, same value |
+| `--color-map-linking` | `#7048e8` | Data model map, linking module | moved here from a single screen, same value |
+| `--color-map-history` | `#5c677d` | Data model map, history | moved here from a single screen, same value |
+| `--color-map-line` | `#8592ab` | Data model map, line | moved here from a single screen, same value |
+| `--color-map-frame` | `#1f3f94` | Data model map, label of a line | moved here from a single screen, same value |
+| `--color-ribbon-future` | `#ddf8ec` | Activity ribbon, later | moved here from a single screen, same value |
+| `--color-ribbon-future-text` | `#0b7a49` | Activity ribbon, later | moved here from a single screen, same value |
+| `--color-ribbon-overdue` | `#fde4e4` | Activity ribbon, overdue | moved here from a single screen, same value |
+| `--color-ribbon-overdue-text` | `#b91c1c` | Activity ribbon, overdue | moved here from a single screen, same value |
+| `--color-ribbon-today` | `#fdeccf` | Activity ribbon, today | moved here from a single screen, same value |
+| `--color-ribbon-today-text` | `#92400e` | Activity ribbon, today | moved here from a single screen, same value |
+| `--color-approval-quiet` | `#7c8b9e` | Approval lists, empty text | moved here from a single screen, same value |
+| `--color-form-error` | `#ff5d5a` | Forms, error text and the border of a refused field | moved here from a single screen, same value |
+| `--color-chat-border` | `#e6e6e6` | Chat, lines and fields | moved here from a single screen, same value |
+| `--color-chat-border-hover` | `#d9d9d9` | Chat, button under the pointer | moved here from a single screen, same value |
+| `--color-chat-search-border-hover` | `#d0d0d0` | Chat, search button under the pointer | moved here from a single screen, same value |
+| `--color-chat-hover` | `#f5f7fa` | Chat, row under the pointer | moved here from a single screen, same value |
+| `--color-chat-accent` | `#0a79cc` | Chat, chosen tab and round button | moved here from a single screen, same value |
+| `--color-chat-accent-hover` | `#086ab3` | Chat, round button under the pointer | moved here from a single screen, same value |
+| `--color-chat-accent-text` | `#ffffff` | Chat, text on the accent | moved here from a single screen, same value |
+| `--color-chat-accent-surface` | `#daebf7` | Chat, chosen tab | moved here from a single screen, same value |
+| `--color-chat-tab` | `#f2f5f8` | Chat, tab | moved here from a single screen, same value |
+| `--color-chat-tab-hover` | `#e5ebf1` | Chat, tab under the pointer | moved here from a single screen, same value |
+| `--color-chat-card` | `#ffffff` | Chat, card of quick actions | moved here from a single screen, same value |
+| `--color-chat-card-header` | `#f1f4f7` | Chat, card header | moved here from a single screen, same value |
+| `--color-chat-ink-strong` | `#222222` | Chat, card title | moved here from a single screen, same value |
+| `--color-chat-ink` | `#333333` | Chat, menu text | moved here from a single screen, same value |
+| `--color-chat-ink-soft` | `#555555` | Chat, search button | moved here from a single screen, same value |
+| `--color-chat-ink-faint` | `#aaaaaa` | Chat, empty text | moved here from a single screen, same value |
+| `--color-chat-ink-muted` | `#999999` | Chat, unavailable action | moved here from a single screen, same value |
+| `--color-chat-icon` | `#6b7a8c` | Chat, action icon | moved here from a single screen, same value |
+| `--color-chat-icon-muted` | `#bbbbbb` | Chat, unavailable icon | moved here from a single screen, same value |
+| `--color-chat-notice` | `#fdf5e8` | Chat, notice | moved here from a single screen, same value |
+| `--color-chat-notice-text` | `#b7791f` | Chat, notice | moved here from a single screen, same value |
+| `--color-chat-badge` | `#e53e3e` | Chat, count of unread | moved here from a single screen, same value |
+| `--color-surface-muted` | `#f8f9fa` | View editor, quiet bands | moved here from a single screen, same value |
+| `--color-switch-quiet` | `#c8cdd6` | Form switch that is off | moved here from a single screen, same value |
+| `--color-field-soft` | `#f0f4ff` | Form, chosen part of a field | moved here from a single screen, same value |
+| `--color-required-line` | `#ff3b30` | Web form dialog, mark of a required field | moved here from a single screen, same value |
+| `--color-on-accent` | `#313949` | Text on an accent colour | moved here from a single screen, same value |
+| `--color-map-label` | `#ffffff` | Data model map, edge around a label | moved here from a single screen, same value |
+| `--color-help-tab` | `#ffa860` | Web forms, help tab | moved here from a single screen, same value |
+| `--color-picture-pink` | `#ffa9bc` | Documents, drawing of an empty folder | moved here from a single screen, same value |
+| `--color-illustration-line` | `#cbd5e1` | Drawings of empty pages, lines | moved here from a single screen, same value |
+| `--color-illustration-fill` | `#e2e8f0` | Drawings of empty pages, plates | moved here from a single screen, same value |
+| `--color-illustration-paper` | `#f8fafc` | Drawings of empty pages, paper | moved here from a single screen, same value |
+| `--color-illustration-ink` | `#334155` | Drawings of empty pages, ink | moved here from a single screen, same value |
+| `--color-illustration-quiet` | `#94a3b8` | Drawings of empty pages, quiet line | moved here from a single screen, same value |
+| `--color-auth-title` | `#223458` | Account pages, title | moved here from a single screen, same value |
+| `--color-auth-street` | `color-mix(in srgb, var(--color-rail-surface), var(--color-text-strong) 32%)` | Account pages, strip at the foot | moved here from a single screen, same value |
+| `--color-choice-border` | `#ced0e1` | Radio buttons and switches that are off | moved here from a single screen, same value |
+| `--color-switch-knob-off` | `#ffffff` | Knob of a switch that is off | moved here from a single screen, same value |
+| `--color-calendar-all-day-label` | `#047857` | label of the all-day row of the calendar | the success colour; it was white on white before |
+| `--color-sticky-yellow` | `#fff4b8` | ground of a yellow sticky note | moved here from a single screen, same value |
+| `--color-sticky-orange` | `#ffe0c2` | ground of a orange sticky note | moved here from a single screen, same value |
+| `--color-sticky-pink` | `#ffdbe7` | ground of a pink sticky note | moved here from a single screen, same value |
+| `--color-sticky-purple` | `#eadfff` | ground of a purple sticky note | moved here from a single screen, same value |
+| `--color-sticky-blue` | `#d9eafe` | ground of a blue sticky note | moved here from a single screen, same value |
+| `--color-sticky-green` | `#d9f5dc` | ground of a green sticky note | moved here from a single screen, same value |
+| `--color-sticky-gray` | `#eceef2` | ground of a gray sticky note | moved here from a single screen, same value |
+| `--color-sticky-white` | `#ffffff` | ground of a white sticky note | moved here from a single screen, same value |
 
 ### Measured values that carry no token
 

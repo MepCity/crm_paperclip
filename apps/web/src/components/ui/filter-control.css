@@ -138,7 +138,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--size-filter-choice-row-height);
+  min-height: var(--size-filter-choice-row-height);
   padding: 0 6px;
   color: var(--color-text);
   font-size: var(--text-sm);
@@ -176,7 +176,7 @@
   height: var(--size-filter-user-body-height);
 }
 .filter-user-body .filter-choice-option {
-  height: var(--size-filter-user-row-height);
+  min-height: var(--size-filter-user-row-height);
 }
 .filter-user-avatar {
   display: grid;

@@ -550,7 +550,9 @@ function CohortTable({
                     <td
                       key={keyOf(column.key)}
                       className="whitespace-nowrap px-2 py-1.5 text-right"
-                      style={{ backgroundColor: `rgb(31 107 232 / ${0.45 * share})` }}
+                      style={{
+                        backgroundColor: `color-mix(in srgb, var(--color-chart-1) ${45 * share}%, transparent)`,
+                      }}
                     >
                       <Element
                         href={

@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { apiFetch } from "@/lib/api/client/fetch";
+import { NOTIFICATION_ARRIVED } from "@/lib/display/events";
 import { NotificationBell } from "./notification-bell";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -135,4 +136,24 @@ test("a signal names the record, and the tab asks for signals only", async () =>
   // Following it closes the panel, which would cover the record.
   await user.click(await screen.findByRole("button", { name: /Missed call/ }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("a growing count is announced to the page, the first one is not", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const heard = vi.fn();
+  window.addEventListener(NOTIFICATION_ARRIVED, heard);
+  let count = 2;
+  const original = vi.mocked(apiFetch).getMockImplementation();
+  vi.mocked(apiFetch).mockImplementation(async () => ({ count }) as never);
+  render(<NotificationBell orgSlug="acme" />);
+  await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+  expect(heard).not.toHaveBeenCalled();
+  count = 3;
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(heard).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(heard).toHaveBeenCalledOnce();
+  window.removeEventListener(NOTIFICATION_ARRIVED, heard);
+  if (original) vi.mocked(apiFetch).mockImplementation(original);
+  vi.useRealTimers();
 });

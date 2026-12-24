@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { DisplayProvider } from "@/components/display/display-provider";
+import { KeyboardShortcuts } from "@/components/display/keyboard-shortcuts";
 import { shellNav } from "@/components/shell/nav";
 import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { apiFetch } from "@/lib/api/client/fetch";
+import { STANDARD, withPatch } from "@/lib/display/model";
 import { STICKY_NOTES_EVENT } from "@/modules/sticky-notes/events";
 import { render } from "@/test/render";
 import { CommandWindowTool } from "./command-window";
@@ -191,4 +194,58 @@ test("a person gives a command other keys and hears when they are taken", async 
   await user.type(keys, "x");
   await user.click(screen.getByRole("button", { name: "Save the keys for Say hello" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Taken.");
+});
+
+const pages = (shortcutKeys: Record<string, string> = {}, first = true) => {
+  const own = <KeyboardShortcuts orgSlug="o" />;
+  const commands = (
+    <CommandWindowTool orgSlug="o" userId="u" config={shellNav} onReminders={() => {}} />
+  );
+  return render(
+    <DisplayProvider
+      userId="u"
+      initial={withPatch(STANDARD, { shortcuts: true, shortcutKeys })}
+      words={{ on: "On", off: "Off", required: "Required" }}
+    >
+      {first ? own : commands}
+      {first ? commands : own}
+    </DisplayProvider>,
+  );
+};
+
+test.each([true, false])(
+  "the shortcuts of the pages and of the commands work side by side (%s)",
+  async (first) => {
+    pages({ "tab:Tasks": "g h", "tab:Events": "g m" }, first);
+    await ready();
+    await waitFor(() => {
+      press("g", "h");
+      expect(started).toHaveBeenCalledWith(HELLO, "/crm/o/home");
+    });
+    push.mockClear();
+    // The same keys: only the command runs. A shared first key: both reach their end.
+    started.mockClear();
+    press("g", "h");
+    expect(started).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    press("g", "m");
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(started).toHaveBeenCalledTimes(1);
+    press("z", "h");
+    expect(push).toHaveBeenLastCalledWith("/crm/o");
+    press("c", "c");
+    expect(await screen.findByRole("combobox", { name: "Command" })).toBeTruthy();
+  },
+);
+
+test("a command does not get keys that a shortcut of the pages has", async () => {
+  const user = userEvent.setup();
+  pages();
+  await user.click(screen.getByRole("button", { name: "Commands" }));
+  await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+  const keys = await screen.findByRole("textbox", { name: "Keys for Say hello" });
+  await user.clear(keys);
+  await user.type(keys, "zh");
+  await user.click(screen.getByRole("button", { name: "Save the keys for Say hello" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("“Home”");
 });

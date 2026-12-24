@@ -459,8 +459,8 @@ function UserDetail({
             ) : null}
           </div>
           {roleName ? <p className="text-md text-text-muted">{roleName}</p> : null}
-          <p className="flex items-center gap-2 text-md text-text">
-            <Icons.envelope aria-hidden="true" className="h-4 w-4 text-primary" />
+          <p className="flex items-center gap-2 text-md wrap-anywhere text-text">
+            <Icons.envelope aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
             {user.email}
           </p>
         </div>
@@ -519,7 +519,7 @@ function UserDetail({
             <Row label={t("access.users.fields.firstName")}>{first}</Row>
             <Row label={t("access.users.fields.lastName")}>{last}</Row>
             <Row label={t("access.common.email")}>
-              <a className="text-primary" href={`mailto:${user.email}`}>
+              <a className="text-primary wrap-anywhere" href={`mailto:${user.email}`}>
                 {user.email}
               </a>
             </Row>

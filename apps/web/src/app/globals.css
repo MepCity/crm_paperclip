@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./themes.css";
 
 /* Only the namespaces Tailwind generates utilities from are mapped here. The --size-*
    metrics are plain custom properties; consume them with var() or with the
@@ -62,6 +63,8 @@
   --color-text-empty: var(--color-text-empty);
 
   --color-monogram: var(--color-monogram);
+  --color-choice-border: var(--color-choice-border);
+  --color-switch-knob-off: var(--color-switch-knob-off);
   --color-avatar: var(--color-avatar);
   --color-accent-blue: var(--color-accent-blue);
   --color-accent-orange: var(--color-accent-orange);
@@ -119,20 +122,6 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
-}
-
-/* Per-user accessibility choices (footer > Accessibility). Sizes scale from the root. */
-html[data-text-size="large"] {
-  font-size: 112.5%;
-}
-html[data-text-size="larger"] {
-  font-size: 125%;
-}
-html[data-contrast="high"] {
-  --color-text: #000000;
-  --color-text-muted: #2b3240;
-  --color-text-empty: #3d4557;
-  --color-border: #5a6275;
 }
 
 /* A control whose function is not built says so: its reason shows on hover (title). */

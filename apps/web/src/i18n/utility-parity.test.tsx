@@ -25,7 +25,10 @@ import { personalSettingsProps } from "@/modules/settings-personal/test-props";
 import { render } from "@/test/render";
 import { LanguageProvider } from "./client-provider";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  usePathname: () => "/crm/test-org/settings/personal-settings",
+}));
 afterEach(cleanup);
 const tr = (children: React.ReactNode) =>
   render(<LanguageProvider language="tr">{children}</LanguageProvider>);
@@ -78,7 +81,9 @@ test("personal and currency panels translate headings and complete confirmation 
     />,
   );
   expect(await screen.findByRole("region", { name: "Kullanıcı Bilgisi" })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "Erişilebilirlik" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Erişilebilirlik" }).getAttribute("href")).toBe(
+    "/crm/test-org/settings/accessibility",
+  );
   expect(screen.getByRole("button", { name: "Detayları sakla" })).toBeTruthy();
   result.unmount();
   tr(<SettingsCurrenciesScreen {...currencySettingsProps()} />);

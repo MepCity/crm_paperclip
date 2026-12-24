@@ -422,7 +422,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
               <Link
                 href={`/crm/${orgSlug}/settings/webforms/help#what-is-webform`}
                 aria-label={t("modules.webforms.list.contextHelp")}
-                className="absolute top-[51px] right-0 flex items-center justify-center w-[25px] h-[44px] rounded-l-full bg-[#ffa860] hover:bg-[#ffa860]/90 text-white shadow-sm transition-colors cursor-pointer"
+                className="absolute top-[51px] right-0 flex items-center justify-center w-[25px] h-[44px] rounded-l-full bg-(--color-help-tab) hover:bg-(--color-help-tab)/90 text-white shadow-sm transition-colors cursor-pointer"
                 data-testid="contextual-help-marker"
               >
                 <span className="text-sm font-bold pl-0.5">?</span>
@@ -786,7 +786,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
                     placeholder={t("modules.webforms.dialogs.formNamePlaceholder")}
-                    className="h-[34px] w-full rounded-md border border-border border-l-[3px] border-l-[#ff3b30] bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                    className="h-[34px] w-full rounded-md border border-border border-l-[3px] border-l-(--color-required-line) bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
                     data-testid="form-name-input"
                   />
                 </div>
@@ -810,7 +810,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                     aria-expanded={moduleMenuOpen}
                     aria-labelledby="form-module-label form-module-select"
                     onClick={() => setModuleMenuOpen((prev) => !prev)}
-                    className="h-[34px] w-full rounded-md border border-border border-l-[3px] border-l-[#ff3b30] bg-background px-3 text-sm flex items-center justify-between text-left focus:outline-none focus:ring-1 focus:ring-ring"
+                    className="h-[34px] w-full rounded-md border border-border border-l-[3px] border-l-(--color-required-line) bg-background px-3 text-sm flex items-center justify-between text-left focus:outline-none focus:ring-1 focus:ring-ring"
                     data-testid="form-module-select"
                   >
                     <span className={formModule ? "text-foreground" : "text-muted-foreground"}>

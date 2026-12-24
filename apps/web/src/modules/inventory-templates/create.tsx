@@ -138,6 +138,7 @@ export function InventoryTemplateCreate({
                   >
                     <span
                       aria-hidden
+                      data-paper
                       className="flex flex-col bg-white p-3 shadow-sm"
                       style={{
                         width: "100%",

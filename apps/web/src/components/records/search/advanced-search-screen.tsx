@@ -386,8 +386,8 @@ export function AdvancedSearchScreen({
       ))}
 
       {/* Top Header Bar (Dark) */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 bg-rail-surface px-6 text-white shadow-md">
-        <h1 className="text-lg font-bold tracking-tight text-white">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-4 bg-rail-surface px-6 text-rail-item-active-text shadow-md">
+        <h1 className="text-lg font-bold tracking-tight text-rail-item-active-text">
           {t("records.chrome.search")}
         </h1>
 
@@ -414,7 +414,7 @@ export function AdvancedSearchScreen({
             type="button"
             aria-label={t("common.actions.close")}
             onClick={handleClose}
-            className="flex size-8 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+            className="flex size-8 items-center justify-center rounded-full bg-white/10 text-rail-item-active-text transition-colors hover:bg-white/20"
           >
             <Icons.close className="size-4" />
           </button>

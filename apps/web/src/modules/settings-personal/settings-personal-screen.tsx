@@ -12,6 +12,7 @@ import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
 import { SignaturesEditor } from "@/modules/email-settings/signatures-editor";
 import { LANGUAGE_NAMES, LocaleEditor } from "./locale-editor";
+import { PersonalTabs } from "./personal-tabs";
 import type { PersonalSettings, PersonalSettingsActions, PersonalSettingsUser } from "./port";
 import { ProfileEditor } from "./profile-editor";
 import { addressRows, personRows } from "./profile-rows";
@@ -143,26 +144,7 @@ export function SettingsPersonalScreen({
 
   return (
     <div className="rounded-lg border border-border bg-surface shadow-xs" data-settings-personal>
-      <div role="tablist" className="flex gap-8 border-b border-border px-6">
-        <button
-          type="button"
-          role="tab"
-          aria-selected="true"
-          className="border-b-2 border-primary py-3 text-sm font-semibold"
-        >
-          {t("shell.personal-settings")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected="false"
-          disabled
-          title={t("settings.personal.accessibilityUnavailable")}
-          className="py-3 text-sm text-muted-foreground"
-        >
-          {copy("Accessibility")}
-        </button>
-      </div>
+      <PersonalTabs current="personal-settings" />
       <div className="flex items-center gap-5 px-6 py-5">
         <div
           aria-hidden

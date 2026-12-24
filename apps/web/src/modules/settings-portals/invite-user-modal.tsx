@@ -69,7 +69,7 @@ export function InviteUserModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm rounded-md">
+          <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-600 text-sm rounded-md">
             {error}
           </div>
         )}

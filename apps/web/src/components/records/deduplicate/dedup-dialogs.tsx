@@ -199,14 +199,14 @@ export function DedupConflictPopup({
     <DedupModal labelledBy={titleId} widthClassName="w-[32rem]" bodyClassName="p-0">
       <div data-dedup-conflict-popup>
         <div className="flex items-center justify-between bg-overlay px-6 py-3">
-          <h2 id={titleId} className="text-md font-semibold text-surface">
+          <h2 id={titleId} className="text-md font-semibold text-white">
             {t("recordTools.dedup.title", { plural: pluralLabel })}
           </h2>
           <Button
             variant="icon"
             size="compact"
             aria-label={t("recordTools.dedup.collapse")}
-            className="text-surface"
+            className="text-white"
             onPress={onLater}
           >
             <Icons.minus aria-hidden className="size-4" />

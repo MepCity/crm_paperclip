@@ -13,8 +13,8 @@
   line-height: 1;
   border-top-left-radius: var(--radius-sm, 2px);
   border-bottom-left-radius: var(--radius-sm, 2px);
-  background-color: #ddf8ec;
-  color: #0b7a49;
+  background-color: var(--color-ribbon-future);
+  color: var(--color-ribbon-future-text);
   text-decoration: none;
   white-space: nowrap;
   box-sizing: border-box;
@@ -23,13 +23,13 @@
 }
 
 .activity-ribbon[data-due="overdue"] {
-  background-color: #fde4e4;
-  color: #b91c1c;
+  background-color: var(--color-ribbon-overdue);
+  color: var(--color-ribbon-overdue-text);
 }
 
 .activity-ribbon[data-due="today"] {
-  background-color: #fdeccf;
-  color: #92400e;
+  background-color: var(--color-ribbon-today);
+  color: var(--color-ribbon-today-text);
 }
 
 a.activity-ribbon:hover,

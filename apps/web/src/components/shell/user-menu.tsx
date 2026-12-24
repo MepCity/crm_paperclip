@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Translate } from "@/components/auth/validation";
+import { LookSection } from "@/components/display/look-section";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuItem, MenuSection, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type AuthResult, signOut } from "@/lib/auth-client";
 
@@ -18,9 +19,12 @@ export interface ShellUser {
 
 export function UserMenu({
   user,
+  orgSlug,
   onSignOut = signOut,
 }: {
   user: ShellUser;
+  /** Where the links to the person's own settings lead; without it there are none. */
+  orgSlug?: string;
   onSignOut?: (t: Translate) => Promise<AuthResult>;
 }) {
   const t = useUiTranslations();
@@ -64,6 +68,8 @@ export function UserMenu({
         </Button>
         <Menu
           appearance="measured"
+          tall
+          widthPx={300}
           aria-label={t("shell.userActions")}
           header={
             <>
@@ -71,17 +77,49 @@ export function UserMenu({
               <p className="text-sm text-text-muted break-all">{user.email}</p>
             </>
           }
-          onAction={() => void logout()}
         >
-          <MenuItem
-            appearance="measured"
-            id="sign-out"
-            textValue={t("shell.signOut")}
-            isDisabled={pending}
+          <LookSection setting="mode" />
+          <LookSection setting="menu" />
+          <LookSection setting="color" />
+          <MenuSection
+            aria-label={t("display.panel.personal")}
+            className="border-t border-border pt-1"
           >
-            <Icons.signOut className="size-(--size-menu-icon)" aria-hidden />
-            {t("shell.signOut")}
-          </MenuItem>
+            {orgSlug ? (
+              <MenuItem
+                appearance="measured"
+                id="personal-settings"
+                href={`/crm/${orgSlug}/settings/personal-settings`}
+              >
+                <Icons.settings className="size-(--size-menu-icon)" aria-hidden />
+                {t("display.panel.personal")}
+              </MenuItem>
+            ) : null}
+            {orgSlug ? (
+              <MenuItem
+                appearance="measured"
+                id="accessibility"
+                href={`/crm/${orgSlug}/settings/accessibility`}
+              >
+                <Icons.accessibility className="size-(--size-menu-icon)" aria-hidden />
+                {t("display.page.title")}
+              </MenuItem>
+            ) : null}
+            <MenuItem appearance="measured" id="security" href="/account/security">
+              <Icons.lock className="size-(--size-menu-icon)" aria-hidden />
+              {t("display.panel.security")}
+            </MenuItem>
+            <MenuItem
+              appearance="measured"
+              id="sign-out"
+              onAction={() => void logout()}
+              textValue={t("shell.signOut")}
+              isDisabled={pending}
+            >
+              <Icons.signOut className="size-(--size-menu-icon)" aria-hidden />
+              {t("shell.signOut")}
+            </MenuItem>
+          </MenuSection>
         </Menu>
       </MenuTrigger>
       {error && (

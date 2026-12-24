@@ -3,7 +3,7 @@
   margin: 0;
   font-size: var(--text-sm);
   font-weight: var(--font-weight-normal);
-  color: var(--color-form-required);
+  color: var(--color-form-error);
 }
 .record-control {
   box-sizing: border-box;
@@ -41,7 +41,7 @@
 }
 .record-control[aria-invalid="true"],
 .record-control[data-invalid] {
-  border-color: var(--color-form-required);
+  border-color: var(--color-form-error);
 }
 .record-control:disabled,
 .record-control[data-disabled] {
@@ -93,7 +93,7 @@
 }
 .record-input-frame[data-invalid],
 .record-input-frame:has([aria-invalid="true"]) {
-  border-color: var(--color-form-required);
+  border-color: var(--color-form-error);
 }
 .record-input-frame:has(:disabled),
 .record-choice-shell:has(:disabled) {
@@ -171,7 +171,7 @@
     var(--shadow-form-focus-glow);
 }
 .record-choice-shell[data-invalid] {
-  border-color: var(--color-form-required);
+  border-color: var(--color-form-error);
 }
 .record-choice-shell .record-choice-trigger {
   flex: 1;

@@ -351,6 +351,7 @@ export function BlockStage<B extends BlockNode>({
       <div className="min-w-0 flex-1 overflow-x-auto pb-4">
         <section
           aria-label={label}
+          data-paper
           className={`mx-auto bg-white shadow-sm ${className}`}
           style={style}
         >

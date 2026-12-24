@@ -36,6 +36,7 @@ Guard legend: **S** = session + `X-CRM-ORG` + membership (what `apiRoute` gives 
 | `apps/web/src/app/api/auth/[...all]/route.ts` GET, POST | sign-in/up, session, password reset | none (this *is* auth); origin check on non-GET; attempts limited; no answer tells whether an account exists; links handed over by an administrator are checked again (`docs/security/password-reset.md`) | `handleAuthRequest` |
 | `apps/web/src/app/api/health/route.ts` GET | health | none | `checkHealth` |
 | `apps/web/src/app/api/personal-settings/language/route.ts` GET, PUT | personal setting | session only (no org) | `persistLanguage` |
+| `apps/web/src/app/api/personal-settings/display/route.ts` GET, PUT | personal setting | session only (no org) | `saveDisplaySettings` |
 | `apps/web/src/app/api/session/route.ts` GET, POST | whether the own session is open; notes that it was used | session only; own origin for POST | `getSession`, `noteActivity` |
 | `apps/web/src/app/api/account/second-factor/route.ts` POST | two-step sign-in of the own account | session + own origin + own password or code | `packages/core/src/auth/account-security.ts` |
 | `apps/web/src/app/crm/v9/users/route.ts` GET | list members (user lookup) | S | `listMembers` |

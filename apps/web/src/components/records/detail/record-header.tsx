@@ -73,6 +73,12 @@ export interface RecordHeaderProps {
   shared?: RecordShare["type"] | null;
 }
 
+/** Lets the keyboard shortcuts find the command (`components/display/keyboard-shortcuts.tsx`). */
+const shortcutOf = ({ id }: RecordCommand) =>
+  id === "edit" || id === "send-email"
+    ? { "data-shortcut": id === "edit" ? "edit" : "sendEmail" }
+    : {};
+
 export function RecordHeader({
   title,
   subtitle,
@@ -249,6 +255,7 @@ export function RecordHeader({
                     size="record"
                     isDisabled={command.isDisabled}
                     laterModule={command.laterModule}
+                    {...shortcutOf(command)}
                     className="rounded-r-none"
                   >
                     {command.label}
@@ -260,6 +267,7 @@ export function RecordHeader({
                     onPress={command.onPress}
                     isDisabled={command.isDisabled}
                     laterModule={command.laterModule}
+                    {...shortcutOf(command)}
                     className="rounded-r-none"
                   >
                     {command.label}
@@ -314,6 +322,7 @@ export function RecordHeader({
               size="record"
               isDisabled={command.isDisabled}
               laterModule={command.laterModule}
+              {...shortcutOf(command)}
             >
               {command.label}
             </Link>
@@ -325,6 +334,7 @@ export function RecordHeader({
               onPress={command.onPress}
               isDisabled={command.isDisabled}
               laterModule={command.laterModule}
+              {...shortcutOf(command)}
             >
               {command.label}
             </Button>

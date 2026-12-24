@@ -94,6 +94,7 @@ function SearchControl({ orgSlug, userId }: { orgSlug: string; userId: string })
         variant="icon"
         size="compact"
         aria-label={t("shell.searchRecords")}
+        data-shortcut="search"
         className="h-(--size-topbar-control-pitch) w-(--size-topbar-control-pitch) justify-center! gap-2 bg-primary/10! px-0! sm:w-56 sm:justify-start! sm:px-3!"
       >
         <Icons.filterSearch className="size-(--size-topbar-icon)" aria-hidden />

@@ -124,7 +124,11 @@ export function Shares({ title, shares }: { title: string; shares: readonly AbmS
               <span className={`truncate ${name ? "" : "text-text-muted"}`} title={name ?? ""}>
                 {name ?? t("abm.noLabel")}
               </span>
-              <Bar share={count / top} text={number(count)} color={id ? colorAt(0) : "#94a3b8"} />
+              <Bar
+                share={count / top}
+                text={number(count)}
+                color={id ? colorAt(0) : "var(--color-chart-rest)"}
+              />
             </li>
           ))}
         </ul>

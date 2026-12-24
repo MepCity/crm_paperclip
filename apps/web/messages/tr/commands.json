@@ -41,6 +41,7 @@
   "keysSaveOf": "{name} için tuşları kaydet",
   "keysSaved": "Kaydedildi",
   "keysInvalid": "Bir ila üç harf ya da rakam kullanın.",
+  "keysOfPages": "Klavye kısayollarınız bu tuşları “{name}” için zaten kullanıyor.",
   "keysFailed": "Değişiklik kaydedilemedi. Yeniden deneyin.",
   "back": "Komutlara dön",
   "helpKey": "Komut penceresini açar (iki kez C'ye basın)."

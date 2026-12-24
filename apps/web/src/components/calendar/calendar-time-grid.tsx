@@ -380,7 +380,7 @@ export function CalendarTimeGrid({
             ))}
             {nowMinute >= 0 && nowLabel && (
               <span
-                className="calendar-now-label absolute right-1 z-30 -translate-y-1/2 rounded px-1 text-white"
+                className="calendar-now-label absolute right-1 z-30 -translate-y-1/2 rounded px-1 text-danger-text"
                 style={{ top: (nowMinute / DAY_MINUTES) * height }}
               >
                 {nowLabel}

@@ -37,16 +37,16 @@ import { StickyEditor, type StickyEditorHandle } from "./note-editor";
 import { type Box, fit, type Room, step } from "./place";
 import type { ShownNote, StickyNotesState } from "./use-sticky-notes";
 
-/** Content colours, light enough for the dark text of the pages. */
+/** Content colours, light by day and deep at night, so the text of the pages stays readable. */
 export const NOTE_FILL: Readonly<Record<StickyNoteColor, string>> = {
-  yellow: "#fff4b8",
-  orange: "#ffe0c2",
-  pink: "#ffdbe7",
-  purple: "#eadfff",
-  blue: "#d9eafe",
-  green: "#d9f5dc",
-  gray: "#eceef2",
-  white: "#ffffff",
+  yellow: "var(--color-sticky-yellow)",
+  orange: "var(--color-sticky-orange)",
+  pink: "var(--color-sticky-pink)",
+  purple: "var(--color-sticky-purple)",
+  blue: "var(--color-sticky-blue)",
+  green: "var(--color-sticky-green)",
+  gray: "var(--color-sticky-gray)",
+  white: "var(--color-sticky-white)",
 };
 // The muted text of the pages is too weak on a colour.
 const TOOL = "size-7 shrink-0 text-text!";
@@ -147,6 +147,8 @@ export function StickyNoteCard({
       role="group"
       aria-label={t("stickyNotes.note", { title })}
       data-testid="sticky-note"
+      // Text colours somebody chose were chosen on a light note.
+      data-written
       data-color={note.color}
       className="pointer-events-auto absolute flex flex-col rounded-md border border-border shadow-lg"
       style={{
@@ -170,7 +172,7 @@ export function StickyNoteCard({
       <span id={`${hints}-size`} className="sr-only">
         {t("stickyNotes.resizeHint")}
       </span>
-      <header className="flex shrink-0 items-center border-b border-black/10 px-1">
+      <header className="flex shrink-0 items-center border-b border-text/10 px-1">
         <button
           type="button"
           className={`${HANDLE} h-8 min-w-0 flex-1 cursor-move`}
@@ -234,7 +236,7 @@ export function StickyNoteCard({
         </Button>
       </header>
       {note.other ? (
-        <div role="alert" className="border-b border-black/10 px-3 py-2 text-sm text-text">
+        <div role="alert" className="border-b border-text/10 px-3 py-2 text-sm text-text">
           {t("stickyNotes.other")}
           <span className="mt-1 flex gap-2">
             <Button size="sm" variant="secondary" onPress={() => state.settle(id, "mine")}>
@@ -276,7 +278,7 @@ export function StickyNoteCard({
           ) : null}
         </p>
       ) : null}
-      <footer className="flex shrink-0 items-end border-t border-black/10">
+      <footer className="flex shrink-0 items-end border-t border-text/10">
         <div
           role="toolbar"
           aria-label={t("stickyNotes.formatting")}

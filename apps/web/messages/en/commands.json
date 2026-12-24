@@ -41,6 +41,7 @@
   "keysSaveOf": "Save the keys for {name}",
   "keysSaved": "Saved",
   "keysInvalid": "Use one to three letters or digits.",
+  "keysOfPages": "Your keyboard shortcuts already use these keys for “{name}”.",
   "keysFailed": "The change could not be saved. Try again.",
   "back": "Back to the commands",
   "helpKey": "Open the command window (press C twice)."

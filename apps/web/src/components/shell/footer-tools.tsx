@@ -1,49 +1,28 @@
 "use client";
 
-import { useEffect } from "react";
-import { Dialog, DialogTrigger, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { type ReactNode, useContext } from "react";
+import {
+  Dialog,
+  DialogTrigger,
+  Heading,
+  Modal,
+  ModalOverlay,
+  OverlayTriggerStateContext,
+} from "react-aria-components";
+import { DisplayChoice } from "@/components/display/display-choice";
+import { useDisplay } from "@/components/display/display-provider";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { RadioGroup } from "@/components/ui/radio-group";
+import { Link } from "@/components/ui/link";
+import { Switch } from "@/components/ui/switch";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { usePreference } from "@/lib/preferences";
 
-export const TEXT_SIZES = ["normal", "large", "larger"] as const;
-export type TextSize = (typeof TEXT_SIZES)[number];
-export const CONTRASTS = ["standard", "high"] as const;
-export type Contrast = (typeof CONTRASTS)[number];
-
-const pick = <T extends string>(values: readonly T[], value: string, fallback: T): T =>
-  (values as readonly string[]).includes(value) ? (value as T) : fallback;
-
-/** The user's own text size and contrast, kept with the user's other preferences. */
-export function useAccessibilityChoices() {
-  const [size, setSize] = usePreference("accessibility:text-size", "normal");
-  const [contrast, setContrast] = usePreference("accessibility:contrast", "standard");
-  return {
-    textSize: pick(TEXT_SIZES, size, "normal"),
-    contrast: pick(CONTRASTS, contrast, "standard"),
-    setTextSize: (next: TextSize) => setSize(next),
-    setContrast: (next: Contrast) => setContrast(next),
-  };
-}
-
-/** Puts the choices on the page root, where the global style sheet reads them. */
-export function AccessibilityApplier() {
-  const { textSize, contrast } = useAccessibilityChoices();
-  useEffect(() => {
-    const root = document.documentElement;
-    if (textSize === "normal") delete root.dataset.textSize;
-    else root.dataset.textSize = textSize;
-    if (contrast === "standard") delete root.dataset.contrast;
-    else root.dataset.contrast = contrast;
-  }, [textSize, contrast]);
-  return null;
-}
+/** The switches the panel offers beside text size and contrast; the page has the rest. */
+const PANEL_SWITCHES = ["formModes", "flash", "landmarks", "shortcuts", "readingFocus"] as const;
 
 const overlayClass = "fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4";
 const modalClass =
-  "w-full max-w-md rounded-lg border border-border bg-surface p-6 shadow-lg outline-none";
+  "max-h-full w-full max-w-md overflow-auto rounded-lg border border-border bg-surface p-6 shadow-lg outline-none";
 
 function DialogFrame({
   title,
@@ -52,7 +31,7 @@ function DialogFrame({
 }: {
   title: string;
   testId: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const t = useUiTranslations();
   return (
@@ -83,39 +62,43 @@ function DialogFrame({
   );
 }
 
-export function AccessibilityButton() {
+export function AccessibilityButton({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
-  const { textSize, contrast, setTextSize, setContrast } = useAccessibilityChoices();
+  const { settings, change } = useDisplay();
   return (
     <DialogTrigger>
       <Button variant="icon" size="compact" aria-label={t("shell.accessibility")}>
         <Icons.accessibility aria-hidden className="size-4" />
       </Button>
-      <DialogFrame title={t("shell.accessibilityTitle")} testId="accessibility-dialog">
-        <p className="mt-1 text-sm text-text-muted">{t("shell.accessibilityHint")}</p>
+      <DialogFrame title={t("display.page.title")} testId="accessibility-dialog">
+        <p className="mt-1 text-sm text-text-muted">{t("display.panel.hint")}</p>
         <div className="mt-4 flex flex-col gap-4">
-          <RadioGroup
-            label={t("shell.textSize")}
-            value={textSize}
-            onChange={(value) => setTextSize(pick(TEXT_SIZES, value, "normal"))}
-            options={[
-              { value: "normal", label: t("shell.textSizeNormal") },
-              { value: "large", label: t("shell.textSizeLarge") },
-              { value: "larger", label: t("shell.textSizeLarger") },
-            ]}
-          />
-          <RadioGroup
-            label={t("shell.contrast")}
-            value={contrast}
-            onChange={(value) => setContrast(pick(CONTRASTS, value, "standard"))}
-            options={[
-              { value: "standard", label: t("shell.contrastStandard") },
-              { value: "high", label: t("shell.contrastHigh") },
-            ]}
-          />
+          <DisplayChoice setting="textSize" />
+          <DisplayChoice setting="contrast" />
+          {PANEL_SWITCHES.map((key) => (
+            <Switch
+              key={key}
+              label={t(`display.page.${key}`)}
+              isSelected={settings[key]}
+              onChange={(on) => change({ [key]: on })}
+            />
+          ))}
+          <PanelLink href={`/crm/${orgSlug}/settings/accessibility`}>
+            {t("display.panel.more")}
+          </PanelLink>
         </div>
       </DialogFrame>
     </DialogTrigger>
+  );
+}
+
+/** A link that closes the window it stands in. */
+function PanelLink({ href, children }: { href: string; children: ReactNode }) {
+  const overlay = useContext(OverlayTriggerStateContext);
+  return (
+    <Link href={href} onPress={() => overlay?.close()} className="w-fit text-sm">
+      {children}
+    </Link>
   );
 }
 

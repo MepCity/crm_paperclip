@@ -20,7 +20,7 @@ const styles = {
     "data-disabled:cursor-not-allowed data-disabled:opacity-50",
   track: "flex h-4 w-8 shrink-0 items-center rounded-full border px-0.5",
   trackBorder: {
-    off: "border-border",
+    off: "border-choice-border",
     on: "border-primary",
     invalid: "border-danger",
   },
@@ -28,7 +28,7 @@ const styles = {
     off: "justify-start bg-surface-pressed",
     on: "justify-end bg-primary",
   },
-  knob: "h-3 w-3 rounded-full bg-surface shadow-sm",
+  knob: { off: "bg-switch-knob-off", on: "bg-surface" },
   label: "text-sm text-text",
   description: "text-sm text-text-muted",
   error: "text-sm text-danger",
@@ -75,7 +75,9 @@ export function Switch({
                 styles.trackFill[isSelected ? "on" : "off"]
               }`}
             >
-              <span className={styles.knob} />
+              <span
+                className={`h-3 w-3 rounded-full shadow-sm ${styles.knob[isSelected ? "on" : "off"]}`}
+              />
             </span>
             <span className={hideLabel ? "sr-only" : styles.label}>{label}</span>
           </>
