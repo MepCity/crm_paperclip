@@ -1,10 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { createAdminResetToken, removeMember, requireOrgContext, withOrg } from "@crm/core";
+import {
+  createAdminResetToken,
+  type OrgContext,
+  removeMember,
+  requireOrgContext,
+  withOrg,
+} from "@crm/core";
 import {
   cloneProfile,
   getAccessSnapshot,
+  getHierarchyPreference,
   getProfile,
+  listMemberAccess,
   listProfiles,
+  previewHierarchy,
+  saveHierarchy,
   setMemberAccess,
   updateProfile,
 } from "@crm/core/access";
@@ -816,3 +826,34 @@ it("keeps the masks of production over the copied values, whatever profile someb
   await save(ctx, [administrator], settings.revision);
   expect((await shown()).open).toBe(true);
 });
+
+it("takes the hierarchy along and gives people added later the managers of production", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const [top, middle, low] = await Promise.all(
+    [1, 2, 3].map(async () => (await addAccessTestMember(ctx)).ctx.userId),
+  );
+  if (!top || !middle || !low) throw new Error("No people");
+  await setMemberAccess(ctx, { userId: low, reportsTo: middle });
+  await setMemberAccess(ctx, { userId: middle, reportsTo: top });
+  const reporting = { kind: "reporting", unmanaged: "superiors" } as const;
+  await saveHierarchy(ctx, reporting, (await previewHierarchy(ctx, reporting)).version);
+  const sandbox = await createSandbox(ctx, input(org, { userIds: [ctx.userId, top, middle, low] }));
+  const inside = await enter(org, sandbox.slug);
+  expect(await getHierarchyPreference(inside)).toMatchObject(reporting);
+  const managers = () => managersOf(inside);
+  expect(await managers()).toMatchObject({ [low]: middle, [middle]: top, [top]: null });
+  // Changed in the copy the other way round, and then set to production's lines again.
+  await setMemberAccess(inside, { userId: low, reportsTo: null });
+  await setMemberAccess(inside, { userId: middle, reportsTo: null });
+  await setMemberAccess(inside, { userId: top, reportsTo: low });
+  const [shown] = await listSandboxes(ctx);
+  await changeSandbox(ctx, sandbox.id, shown?.revision ?? 0, {
+    ...{ name: "Trial", description: "", userIds: [ctx.userId, top, middle, low] },
+  });
+  expect(await managers()).toMatchObject({ [low]: middle, [middle]: top, [top]: null });
+  expect((await managersOf(ctx))[low]).toBe(middle);
+});
+
+const managersOf = async (ctx: OrgContext) =>
+  Object.fromEntries((await listMemberAccess(ctx)).map((row) => [row.userId, row.reportsTo]));

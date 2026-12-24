@@ -1,4 +1,5 @@
 import { getAccessSnapshot } from "../access";
+import { wouldCircle } from "../access/hierarchy";
 import { adminPermitted } from "../access-gate";
 import { applyConfiguration } from "../configuration/apply";
 import { type Change, compare, withNeeds } from "../configuration/diff";
@@ -156,6 +157,43 @@ async function openModules(ctx: OrgContext): Promise<string[]> {
   return moduleNamesOf(store.made).filter((name) => !NOT_COPIED_MODULES.has(name));
 }
 
+/**
+ * Gives people in a copy the managers production gives them now. A manager who is not in the copy
+ * is passed over for the next one above. A line that would lead back to the person, because others
+ * were changed in the copy, stays out.
+ */
+async function followManagers(query: Query, orgId: string, copyId: string, ids: readonly string[]) {
+  // Only the rows of the organization that is entered can be read.
+  const linesOf = async (id: string) => {
+    await query("SELECT set_config('app.org_id', $1, true)", [id]);
+    const rows = await query(
+      "SELECT user_id, role_id, reports_to FROM member_access WHERE organization_id = $1::uuid",
+      [id],
+    );
+    return rows.map((row) => ({
+      userId: String(row.user_id),
+      roleId: String(row.role_id),
+      reportsTo: row.reports_to === null ? null : String(row.reports_to),
+    }));
+  };
+  const production = new Map((await linesOf(orgId)).map((row) => [row.userId, row.reportsTo]));
+  const copy = new Map((await linesOf(copyId)).map((row) => [row.userId, row]));
+  const rows = ids.flatMap((id) => copy.get(id) ?? []);
+  // All of them first, so that a line the copy still has cannot look like a circle.
+  for (const row of rows) row.reportsTo = null;
+  for (const row of rows) {
+    let manager = production.get(row.userId) ?? null;
+    while (manager && !copy.has(manager)) manager = production.get(manager) ?? null;
+    if (manager && !wouldCircle([...copy.values()], row.userId, manager)) row.reportsTo = manager;
+  }
+  await query(
+    `UPDATE member_access a SET reports_to = l.reports_to
+     FROM unnest($2::uuid[], $3::uuid[]) AS l(user_id, reports_to)
+     WHERE a.organization_id = $1::uuid AND a.user_id = l.user_id`,
+    [copyId, rows.map(({ userId }) => userId), rows.map(({ reportsTo }) => reportsTo)],
+  );
+}
+
 async function setUsers(
   query: Query,
   orgId: string,
@@ -183,7 +221,7 @@ async function setUsers(
   const placed = await query(
     `INSERT INTO member_access
      SELECT (jsonb_populate_record(NULL::member_access,
-       to_jsonb(a) || jsonb_build_object('organization_id', $2::uuid))).*
+       to_jsonb(a) || jsonb_build_object('organization_id', $2::uuid, 'reports_to', null))).*
      FROM member_access a
      WHERE a.organization_id = $1 AND a.user_id = ANY ($3::uuid[])
        AND EXISTS (SELECT 1 FROM access_profiles p
@@ -195,6 +233,7 @@ async function setUsers(
      RETURNING user_id`,
     [orgId, sandbox.copyId, ids],
   );
+  await followManagers(query, orgId, sandbox.copyId, ids);
   await query(
     `INSERT INTO access_versions (organization_id, version) VALUES ($1::uuid, 1)
      ON CONFLICT (organization_id) DO UPDATE SET version = access_versions.version + 1`,
