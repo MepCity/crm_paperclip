@@ -42,7 +42,7 @@ test.describe("Tasks record detail", () => {
     await expect(header.locator("[data-record-portrait]")).toBeVisible();
     // Last Update sits in the tab row, at its end.
     await expect(page.locator("[data-record-tab-row]").getByText(/Last Update/i)).toBeVisible();
-    await expect(page.locator("[data-record-rail-control]")).toHaveCount(0);
+    await expect(page.locator("[data-record-rail-control]")).toHaveCount(1);
 
     const card = page.getByRole("region", { name: "Business card" });
     const cardText = (await card.innerText()).replace(/\s+/g, " ");
@@ -60,8 +60,28 @@ test.describe("Tasks record detail", () => {
     );
     expect(infoPositions.every((p) => p >= 0)).toBe(true);
     expect(infoPositions).toEqual([...infoPositions].sort((x, y) => x - y));
-    // No related list rail on activity records.
-    await expect(page.locator("[data-record-rail]")).toHaveCount(0);
+    // Notes and attachments in the side column.
+    await expect(page.locator("[data-record-rail]")).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-related-card]")
+          .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-related-card"))),
+      )
+      .toEqual(["notes", "attachments"]);
+    // A narrow window gives the room of the side column to the record.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expect(page.locator("[data-record-rail]")).toBeHidden();
+    await expect(page.locator("[data-record-side-panel]")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Add Link" })).toBeVisible();
+    // On a phone the panel is under the record, which keeps the whole width.
+    await page.setViewportSize({ width: 390, height: 800 });
+    const width = async (part: string) => (await page.locator(part).boundingBox())?.width ?? 0;
+    await expect.poll(() => width("[data-record-scroller]")).toBeGreaterThan(300);
+    expect(await width("[data-record-side-panel]")).toBeGreaterThan(300);
+    if (size) await page.setViewportSize(size);
+    await expect(page.locator("[data-record-rail]")).toBeVisible();
     ignoreFailedResponses(pageErrors, [400]);
   });
 
@@ -77,7 +97,7 @@ test.describe("Tasks record detail", () => {
     ignoreFailedResponses(pageErrors, [400]);
   });
 
-  test("More Options lists seven rows", async ({ page, pageErrors }) => {
+  test("More Options lists every row", async ({ page, pageErrors }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await openTaskFromList(page, org.slug);
@@ -92,7 +112,9 @@ test.describe("Tasks record detail", () => {
       "Print Preview",
       "Customize Business Card",
       "Organize Task Details",
+      "Add Related List",
       "Create Button",
+      "Create Client Script",
     ]);
     ignoreFailedResponses(pageErrors, [400]);
   });

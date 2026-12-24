@@ -17,7 +17,7 @@ import {
   type FieldDefinition,
   type RecordData,
 } from "@crm/core/records";
-import { isReadyDashboard, PIPELINE } from "@/modules/analytics/ready-made";
+import { PIPELINE } from "@/modules/analytics/ready-made";
 import {
   HOME_ACTIVITY_FIELDS,
   HOME_ACTIVITY_ROWS,
@@ -276,7 +276,6 @@ export async function runHomeComponents(
     return {
       state: "dashboard",
       dashboardId,
-      readyMade: dashboardId === null || isReadyDashboard(dashboardId),
       period: shownPeriod,
       component,
       result,

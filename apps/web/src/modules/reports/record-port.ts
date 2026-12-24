@@ -27,6 +27,7 @@ import {
   recordCurrency,
 } from "@crm/core/records";
 import { DEFAULT_FORMAT } from "@/lib/locale";
+import { runActivitySummary } from "./activity-summary";
 import { amountOf, chartPoints } from "./chart";
 import { computeReport } from "./engine";
 import { flatRows, joinPart, readJoinedRows, repeatsNumbers, withPlainDays } from "./join";
@@ -38,7 +39,7 @@ import type {
   ReportNote,
   ReportResult,
 } from "./port";
-import { isCloneable, READY_MADE_REPORTS, type ReadyMadeReport } from "./ready-made";
+import { isCloneable, isFixed, READY_MADE_REPORTS, type ReadyMadeReport } from "./ready-made";
 
 /** Rows sent to the screen. Counts, groups and totals always cover every record. */
 export const SCREEN_ROWS = 2000;
@@ -87,10 +88,14 @@ export async function executeReport(
   service: ReportSource,
   input: ReportInput & { id?: string },
   options: ReportRunOptions = {},
-  readyMade?: Pick<ReadyMadeReport, "untracked" | "keep">,
+  readyMade?: Pick<ReadyMadeReport, "input" | "untracked" | "keep" | "mailOnly" | "activities">,
 ): Promise<ReportResult> {
   if (reportModules(input).some((module) => options.canViewModule?.(module) === false))
     throw new ForbiddenError(undefined, "permission_denied");
+  if (readyMade?.activities) {
+    const summary = { ...readyMade, activities: readyMade.activities };
+    return { ...(await runActivitySummary(service, summary, options)), id: input.id ?? "" };
+  }
   const [metadata, ...joined] = await Promise.all([
     service.getModule(input.module),
     ...(input.related ?? []).map((relation) => service.getModule(relation.module)),
@@ -188,7 +193,7 @@ export async function executeReport(
   const ownerNames = Object.fromEntries(options.ownerNames ?? []);
   const timeZone = options.timeZone ?? DEFAULT_FORMAT.timeZone;
   const read = async () => {
-    if (hiddenFilter) return [];
+    if (hiddenFilter || readyMade?.mailOnly) return [];
     if (!parts.length) {
       const all = await service.readAll(input.module, {
         fields: keep
@@ -196,7 +201,7 @@ export async function executeReport(
           : [...new Set([...paths, ...(own.has("All_day") ? ["All_day"] : [])])],
         ...(input.criteria ? { filters: input.criteria } : {}),
       });
-      return (keep ? all.filter((record) => keep(record, now, timeZone)) : all).map(withPlainDays);
+      return (keep ? all.filter(keep) : all).map(withPlainDays);
     }
     const { fiscalYear } = options;
     const runtime = { userId: options.userId ?? "", now, timeZone, fiscalYear };
@@ -281,6 +286,7 @@ export async function executeReport(
       linkField: (relation.type === "child" ? fields : own).get(relation.link) ?? null,
     })),
     systemReport: Boolean(readyMade),
+    ...(readyMade?.mailOnly ? { fixed: true } : {}),
     columns: [...columns, ...(readyMade?.untracked ?? []).map((label) => ({ label, field: null }))],
     grouping: grouping.map(({ field, unit }) => ({ field, unit })),
     aggregates,
@@ -391,7 +397,8 @@ export function listItems(
         deleted: false,
         canManage: false,
         canClone: viewer.canManage && isCloneable(report),
-        canChart: viewer.canManage && viewer.admin,
+        canChart: viewer.canManage && viewer.admin && !isFixed(report),
+        ...(report.offList ? { offList: true } : {}),
       }),
     ),
   ];

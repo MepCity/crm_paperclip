@@ -2,11 +2,7 @@ import { zonedDay } from "@crm/core/format";
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { BILLING_SHIPPING_FORM_RULES } from "../accounts/accounts-form-rules";
-import {
-  documentCommands,
-  INVENTORY_OMITTED_FIELDS,
-  inventoryScreenDefinition,
-} from "../inventory/definition";
+import { INVENTORY_OMITTED_FIELDS, inventoryScreenDefinition } from "../inventory/definition";
 import {
   activityLists,
   attachmentsList,
@@ -61,7 +57,6 @@ export const purchaseOrdersScreenDefinition = (): ModuleScreenDefinition =>
       }),
     },
     businessCard: ["PO_Number", "Status", "Due_Date", "Owner", "Vendor_Name"],
-    headerCommands: (_record, actions) => documentCommands(actions),
     relatedLists: [
       notesList("Purchase_Orders"),
       connectedRecordsList("Purchase_Orders", 1.2),

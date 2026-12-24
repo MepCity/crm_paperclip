@@ -63,8 +63,10 @@ test("Activities record details drop the copied rail and show the relation panel
   ];
   for (const item of cases) {
     await open(page, org.slug, item.tab, item.id);
-    await expect(page.locator("[data-record-rail]")).toHaveCount(0);
-    await expect(page.locator("[data-record-rail-control]")).toHaveCount(0);
+    const rail = page.locator("[data-record-rail]");
+    await expect(rail.getByRole("link").first()).toHaveText("Notes");
+    await expect(rail.getByRole("link").nth(1)).toHaveText("Attachments");
+    await expect(rail.getByRole("button", { name: "Add Related List" })).toBeVisible();
     await expect(page.locator("[data-record-side-panel]")).toBeVisible();
     await expect(page.locator("[data-activity-relation-panel]")).toBeVisible();
     await expect(page.locator("[data-record-header] h1")).toContainText(item.title);

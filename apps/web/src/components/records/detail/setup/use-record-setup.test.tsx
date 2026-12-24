@@ -8,7 +8,7 @@ import { SettingsReturnLink } from "@/components/shell/settings-return-link";
 import { PermissionsProvider } from "@/lib/access";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
 import { readSettingsReturn, rememberSettingsReturn } from "@/lib/settings-return";
-import { buildLeadsRecordMoreMenuGroups } from "@/modules/leads/leads-record-more-options";
+import { recordMoreMenu } from "@/modules/record-page-table";
 import { render } from "@/test/render";
 import { useRecordSetup } from "./use-record-setup";
 
@@ -37,7 +37,7 @@ afterEach(() => {
 function Menu({ lists = true }: { lists?: boolean }) {
   const setup = useRecordSetup("acme", "Leads", "1");
   const groups: RecordMenuGroup[] = setup.connect(
-    buildLeadsRecordMoreMenuGroups({ onClone: () => {}, onDelete: () => {} }),
+    recordMoreMenu("Leads", { onClone: () => {}, onDelete: () => {} }),
     { ...PAGE, organize: lists ? organize : undefined },
   );
   return (

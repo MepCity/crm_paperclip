@@ -1,11 +1,11 @@
 import { Icons } from "@/components/ui/icon";
-import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import { CampaignRecordScreen } from "./campaign-record-screen";
 import {
@@ -54,7 +54,7 @@ export const campaignsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isCampaignInlineEditable,
     lastUpdate: formatCampaignsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Campaign"),
+    moreOptions: (handlers) => recordMoreMenu("Campaigns", handlers),
     deleteTitle: CAMPAIGNS_DELETE_CONFIRM_TITLE,
     deleteMessage: CAMPAIGNS_DELETE_CONFIRM_MESSAGE,
     relatedLists: campaignsRelatedLists,

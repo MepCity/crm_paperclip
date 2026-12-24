@@ -115,7 +115,7 @@ test("related lists follow the reference order", () => {
   expect(open?.upperControls?.map((control) => control.id)).toEqual(["add-new"]);
 });
 
-test("header commands include convert with both targets, print preview, and edit", async () => {
+test("header commands include convert with both targets, and edit", async () => {
   const record: RecordData = { id: "q1", fields: { Subject: "Quote 1" } };
   let confirmedRequest: HeaderConfirmRequest | null = null;
   const navigate = vi.fn();
@@ -123,7 +123,6 @@ test("header commands include convert with both targets, print preview, and edit
 
   const commands = quotesScreenDefinition.detail.buildHeaderCommands?.(record, {
     editHref: "/crm/test/tab/Quotes/q1/edit",
-    printHref: "/crm/test/tab/Quotes/q1/print",
     orgSlug: "test",
     navigate,
     confirm: (req) => {
@@ -135,7 +134,7 @@ test("header commands include convert with both targets, print preview, and edit
   });
 
   expect(commands).toBeDefined();
-  expect(commands?.map((c) => c.id)).toEqual(["convert", "print-preview", "edit"]);
+  expect(commands?.map((c) => c.id)).toEqual(["convert", "edit"]);
   const convertCommand = commands?.find((c) => c.id === "convert");
   expect(convertCommand?.menu?.map((item) => item.label)).toEqual(["Sales Order", "Invoice"]);
 

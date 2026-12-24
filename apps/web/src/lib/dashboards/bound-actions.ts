@@ -1,11 +1,13 @@
 import type { DashboardActions } from "@/modules/analytics/port";
 import {
+  addComponentToHome,
   cloneDashboard,
   dashboardFields,
   dashboardFilterFields,
   deleteDashboard,
   exportDashboard,
   favoriteDashboard,
+  moveComponent,
   previewComponents,
   runDashboard,
   saveDashboard,
@@ -19,6 +21,8 @@ export const dashboardActions = (orgSlug: string): DashboardActions => ({
   run: runDashboard.bind(null, orgSlug),
   preview: previewComponents.bind(null, orgSlug),
   export: exportDashboard.bind(null, orgSlug),
+  moveComponent: moveComponent.bind(null, orgSlug),
+  addToHome: addComponentToHome.bind(null, orgSlug),
   fields: dashboardFields.bind(null, orgSlug),
   filterFields: dashboardFilterFields.bind(null, orgSlug),
   save: saveDashboard.bind(null, orgSlug),

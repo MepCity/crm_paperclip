@@ -5,13 +5,10 @@ import {
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
-import {
-  buildDocumentBusinessCardFields,
-  buildDocumentDetailSections,
-  buildDocumentMoreMenuGroups,
-} from "../document-detail";
+import { buildDocumentBusinessCardFields, buildDocumentDetailSections } from "../document-detail";
 import { convertCommands } from "../inventory/convert-command";
-import { documentCommands } from "../inventory/definition";
+import { editCommand } from "../inventory/definition";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import { QUOTES_LIST_CURRENCY_CODE, quotesListPageConfig } from "./list-config";
 import { buildQuotesFilterGroups } from "./list-filters";
@@ -49,14 +46,14 @@ export const quotesScreenDefinition: ModuleScreenDefinition = {
     recordNavigation: true,
     buildHeaderCommands: (record, actions) => [
       ...convertCommands("Quotes", record, actions),
-      ...documentCommands(actions),
+      editCommand(actions),
     ],
     businessCard: buildDocumentBusinessCardFields,
     sections: buildDocumentDetailSections,
     inlineEditable: isQuoteInlineEditable,
     lastUpdate: formatQuotesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) => buildDocumentMoreMenuGroups(handlers, "Quote"),
+    moreOptions: (handlers) => recordMoreMenu("Quotes", handlers),
     deleteTitle: QUOTES_DELETE_CONFIRM_TITLE,
     deleteMessage: QUOTES_DELETE_CONFIRM_MESSAGE,
     relatedLists: quotesRelatedLists,

@@ -68,6 +68,10 @@ export const vendorsScreenDefinition = (): ModuleScreenDefinition =>
       omitted: INVENTORY_OMITTED_FIELDS,
       defaultValues: { GL_Account: "Sales-Software" },
     },
+    merge: {
+      criterionFields: ["Vendor_Name", "Email", "Phone", "Website"],
+      matchingColumns: ["Vendor_Name", "Email", "Phone", "Website", "Category", "Owner"],
+    },
     businessCard: ["Phone", "Email", "Website", "Owner"],
     relatedLists: [
       notesList("Vendors"),

@@ -35,8 +35,10 @@ import {
   comparatorForField,
   fieldValueToCriterionString,
   initialCriterionRows,
+  isInClosedStage,
   type MergeCriterionRow,
   type MergeGroupOperator,
+  withOpenStages,
 } from "./merge-criteria";
 import { buildMergeSources, defaultFieldChoices, fieldValueKey } from "./merge-field-selection";
 import { MergeMatchingTable } from "./merge-matching-table";
@@ -44,6 +46,7 @@ import "./merge-duplicates.css";
 
 const LIST_PAGE_SIZE = 30;
 const MAX_SELECTED = 3;
+const MAX_CRITERIA = 6;
 
 type Step = "search" | "compare";
 
@@ -178,7 +181,11 @@ export function MergeDuplicatesScreen({
       criterionFields,
       orgFormat,
     );
-    setAppliedCriteria(criteria);
+    setAppliedCriteria(
+      mergeDefinition.openStagesOnly
+        ? withOpenStages(criteria, moduleQuery.data?.fields ?? [])
+        : criteria,
+    );
     setHasSearched(true);
     setSearchPage(1);
     setSelectedIds(new Set([recordId]));
@@ -192,6 +199,7 @@ export function MergeDuplicatesScreen({
     criterionFields,
     orgFormat,
     sourceQuery.data,
+    moduleQuery.data?.fields,
   ]);
 
   const toggleRow = useCallback(
@@ -264,7 +272,7 @@ export function MergeDuplicatesScreen({
     setCompareRecords(records);
     setMasterId(recordId);
     const fields = moduleQuery.data?.fields ?? [];
-    setFieldChoices(defaultFieldChoices(fields, records, recordId));
+    setFieldChoices(defaultFieldChoices(fields, records, recordId, mergeDefinition?.fixedFields));
     setConflictsOnly(false);
     setStep("compare");
   }, [
@@ -274,6 +282,7 @@ export function MergeDuplicatesScreen({
     module,
     recordId,
     moduleQuery.data?.fields,
+    mergeDefinition?.fixedFields,
     t,
   ]);
 
@@ -285,7 +294,13 @@ export function MergeDuplicatesScreen({
   const confirmMerge = useCallback(async () => {
     setMergeError(null);
     const fields = moduleQuery.data?.fields ?? [];
-    const sources = buildMergeSources(fields, compareRecords, fieldChoices, masterId);
+    const sources = buildMergeSources(
+      fields,
+      compareRecords,
+      fieldChoices,
+      masterId,
+      mergeDefinition?.fixedFields,
+    );
     try {
       const merged = await mergeMutation.mutateAsync({
         masterId,
@@ -313,6 +328,7 @@ export function MergeDuplicatesScreen({
     }
   }, [
     moduleQuery.data?.fields,
+    mergeDefinition?.fixedFields,
     compareRecords,
     fieldChoices,
     mergeMutation,
@@ -353,6 +369,13 @@ export function MergeDuplicatesScreen({
     return <div className="p-6 text-md text-text">{t("recordTools.merge.notAvailable")}</div>;
   }
 
+  if (
+    mergeDefinition.openStagesOnly &&
+    isInClosedStage(moduleQuery.data.fields, sourceQuery.data)
+  ) {
+    return <div className="p-6 text-md text-text">{t("recordTools.merge.closedRecord")}</div>;
+  }
+
   const displayNameField = definition.list.linkField;
   const detailHref = paths.record(orgSlug, module, recordId);
 
@@ -385,6 +408,7 @@ export function MergeDuplicatesScreen({
             ownerNames={ownerNames}
             format={orgFormat}
             displayNameField={displayNameField}
+            fixedFields={mergeDefinition.fixedFields}
             onMasterChange={setMasterId}
             onFieldChoiceChange={(fieldApiName, id) =>
               setFieldChoices((current) => ({ ...current, [fieldApiName]: id }))
@@ -534,6 +558,7 @@ export function MergeDuplicatesScreen({
               variant="icon"
               size="compact"
               aria-label={t("recordTools.merge.addCriterion")}
+              isDisabled={criteriaRows.length >= MAX_CRITERIA}
               onPress={() => {
                 const unused = criterionFields.find(
                   (field) => !criteriaRows.some((row) => row.fieldApiName === field.apiName),
@@ -542,7 +567,7 @@ export function MergeDuplicatesScreen({
                 setCriteriaRows((rows) => [
                   ...rows,
                   {
-                    id: `criterion-${rows.length}`,
+                    id: `criterion-${unused.apiName}`,
                     fieldApiName: unused.apiName,
                     comparator: comparatorForField(unused),
                     value: fieldValueToCriterionString(

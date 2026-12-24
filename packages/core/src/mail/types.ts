@@ -10,6 +10,10 @@ export const mailRecordModuleSchema = z.enum([
   "deals",
   "quotes",
   "invoices",
+  "sales_orders",
+  "purchase_orders",
+  "vendors",
+  "cases",
 ]);
 export type MailFolder = z.infer<typeof mailFolderSchema>;
 export type MailRecordModule = z.infer<typeof mailRecordModuleSchema>;

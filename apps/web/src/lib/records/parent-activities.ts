@@ -66,15 +66,22 @@ export function referenceCriteria(
     : { groupOperator: "or", group: conditions };
 }
 
-const RELATED_TO_PARENTS: ReadonlySet<string> = new Set([
-  "Accounts",
-  "Deals",
-  "Campaigns",
-  "Cases",
-  "Products",
-  "Quotes",
-  "Invoices",
-]);
+/** Modules an activity can be related to, with the field that names their records. */
+export const RELATED_TO_PARENTS: Readonly<Record<string, string>> = {
+  Accounts: "Account_Name",
+  Deals: "Deal_Name",
+  Campaigns: "Campaign_Name",
+  Cases: "Subject",
+  Solutions: "Solution_Title",
+  Products: "Product_Name",
+  Quotes: "Subject",
+  Sales_Orders: "Subject",
+  Purchase_Orders: "Subject",
+  Invoices: "Subject",
+  Vendors: "Vendor_Name",
+  Partner_Companies: "Partner_Company_Name",
+  Projects: "Project_Name",
+};
 
 /** Leads and Contacts link through Who_Id; every other parent through What_Id. */
 export function parentActivityCriteria(
@@ -86,7 +93,7 @@ export function parentActivityCriteria(
   const field =
     parentModule === "Leads" || parentModule === "Contacts"
       ? "Who_Id"
-      : RELATED_TO_PARENTS.has(parentModule) || isMadeModule(parentModule)
+      : Object.hasOwn(RELATED_TO_PARENTS, parentModule) || isMadeModule(parentModule)
         ? "What_Id"
         : null;
   if (!field) return null;

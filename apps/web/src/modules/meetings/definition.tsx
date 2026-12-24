@@ -2,7 +2,8 @@ import { Icons } from "@/components/ui/icon";
 import { isAccountInlineEditable } from "../accounts/accounts-inline-edit";
 import { formatAccountsLastUpdateLabel } from "../accounts/accounts-last-update";
 import { ActivitySidePanel } from "../activity-detail";
-import { activityRelatedLists } from "../activity-related-lists";
+import { activityRail, activityRelatedLists } from "../activity-related-lists";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import { MEETINGS_LIST_CURRENCY_CODE, meetingsListPageConfig } from "./list-config";
 import { buildMeetingsFilterGroups } from "./list-filters";
@@ -13,11 +14,6 @@ import {
 } from "./meetings-detail-sections";
 import { meetingsFormRules } from "./meetings-form-rules";
 import { meetingsRecordHeaderIdentity } from "./meetings-record-header";
-import {
-  buildMeetingsRecordMoreMenuGroups,
-  MEETINGS_DELETE_CONFIRM_MESSAGE,
-  MEETINGS_DELETE_CONFIRM_TITLE,
-} from "./meetings-record-more-options";
 import {
   MEETINGS_TIMELINE_MODULE_OPTIONS,
   MEETINGS_TIMELINE_SOURCE_OPTIONS,
@@ -52,12 +48,13 @@ export const meetingsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isAccountInlineEditable,
     lastUpdate: formatAccountsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildMeetingsRecordMoreMenuGroups,
-    deleteTitle: MEETINGS_DELETE_CONFIRM_TITLE,
-    deleteMessage: MEETINGS_DELETE_CONFIRM_MESSAGE,
+    moreOptions: (handlers) => recordMoreMenu("Events", handlers),
+    deleteTitle: "Delete Meeting",
+    deleteMessage: "Are you sure you want to delete this Meeting?",
     BetweenCards: ({ record }) => <MeetingParticipantsSlot record={record} />,
     SidePanel: ActivitySidePanel,
     relatedLists: activityRelatedLists("Events"),
+    relatedListRail: activityRail("Meeting"),
     timeline: {
       subtabs: MEETINGS_TIMELINE_SUBTABS,
       modules: MEETINGS_TIMELINE_MODULE_OPTIONS,

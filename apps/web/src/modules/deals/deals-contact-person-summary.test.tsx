@@ -6,7 +6,12 @@ import { DealsContactPersonSummary } from "./deals-contact-person-summary";
 
 const contact: RecordData = {
   id: "contact-1",
-  fields: { Full_Name: "Ada Test", Email: "ada@example.test" },
+  fields: {
+    Full_Name: "Ada Test",
+    Email: "ada@example.test",
+    Phone: "555-0100",
+    Mobile: "555-0101",
+  },
 } as unknown as RecordData;
 
 vi.mock("@/lib/api/client/hooks", () => ({
@@ -29,4 +34,6 @@ test("renders the Contact Person title above the summary", () => {
   );
   expect(screen.getByRole("heading", { name: "Contact Person" })).toBeTruthy();
   expect(screen.getByText("Ada Test")).toBeTruthy();
+  for (const text of ["ada@example.test", "555-0100", "555-0101"])
+    expect(screen.getByText(text)).toBeTruthy();
 });

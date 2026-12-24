@@ -19,13 +19,22 @@ import { useFormat } from "@/lib/format-context";
 import { useWithMadeModules } from "@/lib/made-modules-context";
 import type { ReportListItem } from "./port";
 import {
+  createReportPresenter,
+  download,
+  exportFile,
+  exportRows,
+  SHOWN_EXPORT_ROWS,
+} from "./present";
+import { SYSTEM_FOLDERS } from "./ready-made";
+import {
   REPORT_MODULES,
   type ReportBuilderActions,
   type ReportItemActions,
   reportErrorKey,
 } from "./report-actions";
 import { ReportBuilder } from "./report-builder";
-import { reportPath, reportTitle } from "./report-paths";
+import { ManageFoldersPanel, useReportFolders } from "./report-folders";
+import { reportDescription, reportPath, reportTitle } from "./report-paths";
 import {
   folderKey,
   type ReportChoice,
@@ -33,10 +42,16 @@ import {
   reportsOf,
 } from "./reports-category-selector";
 
+const placeOf = (key: string) => {
+  const at = SYSTEM_FOLDERS.findIndex((folder) => key === `system:${folder}`);
+  return at < 0 ? SYSTEM_FOLDERS.length : at;
+};
+
 export function ReportsScreen({
   orgSlug,
   userId,
   canManage,
+  canExport,
   initialReports,
   actions,
   builderActions,
@@ -44,6 +59,7 @@ export function ReportsScreen({
   orgSlug: string;
   userId: string;
   canManage: boolean;
+  canExport: boolean;
   /** Null when the list could not be read. */
   initialReports: readonly ReportListItem[] | null;
   actions: ReportItemActions;
@@ -63,22 +79,23 @@ export function ReportsScreen({
   const [deleting, setDeleting] = useState<ReportListItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [managing, setManaging] = useState(false);
 
   const folderLabel = (item: ReportListItem) =>
     item.systemFolder ? t(`reports.folders.${item.systemFolder}`) : item.folder;
-  const description = (item: ReportListItem) =>
-    item.systemFolder ? t(`reports.descriptions.${item.systemFolder}`) : item.description;
+  const description = (item: ReportListItem) => reportDescription(item, t);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the labels only depend on `t`.
   const folders = useMemo(() => {
     const known = new Map<string, string>();
     for (const item of reports ?? []) {
       const key = folderKey(item);
-      if (key && !item.deleted) known.set(key, folderLabel(item));
+      if (key && !item.deleted && !item.offList) known.set(key, folderLabel(item));
     }
     return [...known]
       .map(([key, label]) => ({ key, label }))
-      .sort((a, b) => compareText(a.label, b.label));
+      .sort((a, b) => placeOf(a.key) - placeOf(b.key) || compareText(a.label, b.label));
   }, [reports, t]);
+  const layout = useReportFolders(folders);
   const needle = query.trim().toLocaleLowerCase();
   const visible = reportsOf(reports ?? [], choice, userId).filter((item) =>
     `${reportTitle(item, t)} ${description(item)} ${folderLabel(item)}`
@@ -106,6 +123,23 @@ export function ReportsScreen({
     }
   }
 
+  /** The same file as "Excel, as shown" of the report; a long one holds the records only. */
+  const exportReport = (report: ReportListItem, name: string) =>
+    void change(async () => {
+      const found = await actions.export(report.id);
+      if (!found.ok) return found;
+      const result = found.value;
+      const words = {
+        recordCount: t(result.relations.length ? "reports.rowCount" : "reports.recordCount"),
+        subtotal: t("reports.subtotal"),
+        total: t("reports.grandTotal"),
+      };
+      const presenter = createReportPresenter(result, t, display, format);
+      const form = result.rowCount > SHOWN_EXPORT_ROWS ? "details" : "shown";
+      download(exportFile(name, "xlsx", exportRows(result, presenter, form, words), format));
+      return { ok: true };
+    });
+
   if (building)
     return (
       <ReportBuilder
@@ -131,7 +165,11 @@ export function ReportsScreen({
           {t("reports.restore")}
         </MenuItem>,
       ];
+    const folder = folderKey(report);
     return [
+      <MenuItem key="run" onAction={() => window.location.assign(reportPath(orgSlug, report.id))}>
+        {t("reports.run")}
+      </MenuItem>,
       report.canManage && (
         <MenuItem
           key="edit"
@@ -148,6 +186,16 @@ export function ReportsScreen({
           }
         >
           {t("reports.clone")}
+        </MenuItem>
+      ),
+      canExport && (
+        <MenuItem key="export" onAction={() => exportReport(report, name)}>
+          {t("reports.export")}
+        </MenuItem>
+      ),
+      folder && (
+        <MenuItem key="folder" onAction={() => setChoice({ folder })}>
+          {t("reports.showFolder")}
         </MenuItem>
       ),
       report.canManage && (
@@ -176,7 +224,7 @@ export function ReportsScreen({
           <p className="leading-relaxed">{t("modules.reports.primaryDescription")}</p>
           <Select
             label={t("modules.observedFlows.selectPrimaryModule")}
-            placeholder={t("modules.observedFlows.selectModule")}
+            placeholder={t("modules.reports.choosePrimaryModule")}
             items={modules
               .filter((id) => moduleAllows(permissions, id, "view"))
               .map((id) => ({ id }))}
@@ -202,7 +250,13 @@ export function ReportsScreen({
         </div>
       </TopAlignedModal>
       <div className="flex flex-wrap items-center justify-between gap-4 pb-3">
-        <ReportsCategorySelector folders={folders} value={choice} onChange={setChoice} />
+        <ReportsCategorySelector
+          folders={layout.shown}
+          value={choice}
+          onChange={setChoice}
+          onManage={() => setManaging(true)}
+        />
+        {managing && <ManageFoldersPanel folders={layout} onClose={() => setManaging(false)} />}
         <div className="flex items-center gap-4">
           <div className="w-60 rounded-md border border-control-border bg-surface px-2">
             <TextField
@@ -297,7 +351,7 @@ export function ReportsScreen({
                             {name}
                           </Link>
                         )}
-                        {(report.canManage || report.canClone) && (
+                        {(report.canManage || !report.deleted) && (
                           <MenuTrigger>
                             <Button
                               variant="icon"

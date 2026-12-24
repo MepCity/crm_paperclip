@@ -155,6 +155,25 @@ describe("the home page of a person", () => {
     );
   });
 
+  it("names the report that took the place of a removed ready-made one", async () => {
+    const report: HomeComponent = {
+      ...{ id: "old", kind: "report", title: "", reportId: "sample-report-1" },
+      ...{ width: 6, height: 3 },
+    };
+    const table = {
+      ...{ id: "sample-report-61", name: "Stored name", description: "", module: "Calls" },
+      ...{ relations: [], systemReport: true, fixed: true, columns: [], grouping: [] },
+      ...{ aggregates: [], rows: [], rowCount: 0, groups: [], totals: [], ownerNames: {} },
+      ...{ currency: null, timeZone: "UTC", notes: [], chart: null },
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    results = { old: { state: "report", table } };
+    show(home({ current: { id: "built", components: [report] } }));
+    expect(
+      await screen.findByRole("region", { name: "Email and Activities Analytics Report" }),
+    ).toBeTruthy();
+  });
+
   it("lets people arrange their own page", async () => {
     choices = { ...emptyChoices, kiosks: [{ id: "p1", title: "Visit" }] };
     results = {};

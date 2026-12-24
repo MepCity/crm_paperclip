@@ -20,6 +20,8 @@ export interface MergeComparisonProps {
   ownerNames: Readonly<Record<string, string>>;
   format: FormatOptions;
   displayNameField: string;
+  /** Fields that keep the value of the master. */
+  fixedFields?: readonly string[];
   onMasterChange: (id: RecordId) => void;
   onFieldChoiceChange: (fieldApiName: string, recordId: RecordId) => void;
   onSelectAllFromRecord: (recordId: RecordId) => void;
@@ -35,6 +37,7 @@ export function MergeComparison({
   ownerNames,
   format,
   displayNameField,
+  fixedFields,
   onMasterChange,
   onFieldChoiceChange,
   onSelectAllFromRecord,
@@ -105,7 +108,7 @@ export function MergeComparison({
           </thead>
           <tbody>
             {visibleRows.map((field) => {
-              const selectable = isMergeValueSelectable(field);
+              const selectable = isMergeValueSelectable(field, fixedFields);
               return (
                 <tr key={field.apiName} className="border-b border-row-separator">
                   <th

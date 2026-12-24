@@ -966,6 +966,8 @@
     "rejectReasonKept": "Bir neden kapatılabilir ama kaldırılamaz.",
     "rejectReasonTwice": "İki neden aynı adı taşıyor.",
     "rejectReasonMax": "Aynı anda en çok {max} neden açık olabilir.",
-    "rejectReasonClosed": "Nedenlerden biri bu arada kapatıldı. Kaydı yeniden açın."
+    "rejectReasonClosed": "Nedenlerden biri bu arada kapatıldı. Kaydı yeniden açın.",
+    "mergeClosedDeal": "Yalnız açık satış fırsatları birleştirilebilir.",
+    "mergeFixedField": "Bu değer her zaman ana kayıttan alınır."
   }
 }

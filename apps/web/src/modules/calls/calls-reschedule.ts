@@ -8,3 +8,7 @@ export function isCallScheduled(record: RecordData): boolean {
   const status = record.fields.Outgoing_Call_Status;
   return status === "Scheduled" || status === "Overdue";
 }
+
+/** The time of the call has passed and nobody said how it went. */
+export const isCallOverdue = (record: RecordData): boolean =>
+  record.fields.Outgoing_Call_Status === "Overdue";

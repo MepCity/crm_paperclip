@@ -13,16 +13,19 @@ import { ForbiddenError } from "@crm/core/errors";
 import type { Criteria } from "@crm/core/records";
 import { getUiTranslations } from "@/i18n/request";
 import { requireActionPermission } from "@/lib/access/action-guard";
+import { getHomePages } from "@/lib/home-pages";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { componentTitle } from "@/modules/analytics/labels";
 import type { ComponentFilters, DashboardRun, WideFilterOffer } from "@/modules/analytics/port";
-import { ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
+import { toInput } from "@/modules/analytics/stored";
 import {
   checkFilters,
   checkWideFilter,
   dashboardPort,
   findDashboard,
+  listDashboards,
+  openComponents,
   readableFields,
   runComponents,
   wideFilterOffer,
@@ -94,13 +97,14 @@ export async function exportDashboard(
   orgSlug: string,
   id: string,
   period?: DashboardPeriod | null,
+  componentId?: string,
   filters?: ComponentFilters,
   wide?: Criteria | null,
 ): Promise<DefinitionResult<DashboardRun>> {
   return act(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "export" }),
-    (ctx) => throughChannel("export", () => runStored(ctx, id, period, undefined, filters, wide)),
+    (ctx) => throughChannel("export", () => runStored(ctx, id, period, componentId, filters, wide)),
   );
 }
 
@@ -215,13 +219,99 @@ export async function saveDashboard(
     (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "manage" }),
     async (ctx) => {
       const port = await dashboardPort();
-      return "id" in options
-        ? port.update(
-            ctx,
-            { ...input, id: options.id },
-            { expectedRevision: options.expectedRevision },
-          )
-        : port.create(ctx, input, options);
+      if (!("id" in options)) return port.create(ctx, input, options);
+      return change(ctx, options.id, input, options.expectedRevision);
+    },
+  );
+}
+
+/** Stores a dashboard without losing the parts its editor is not shown. */
+async function change(
+  ctx: OrgContext,
+  id: string,
+  input: DashboardInput,
+  expectedRevision: number,
+): Promise<DefinitionResult<Dashboard>> {
+  const port = await dashboardPort();
+  const stored = await port.get(ctx, id);
+  if (!stored.ok) return stored;
+  const shown = await openComponents(ctx, stored.value);
+  const hidden = stored.value.components.filter((item) => !shown.components.includes(item));
+  const { filter } = stored.value;
+  const saved = await port.update(
+    ctx,
+    {
+      ...input,
+      id,
+      ...(filter && !shown.filter && !input.filter ? { filter } : {}),
+      ...(hidden.length ? { components: [...input.components, ...hidden] } : {}),
+    },
+    { expectedRevision },
+  );
+  return saved.ok ? { ok: true, value: await openComponents(ctx, saved.value) } : saved;
+}
+
+/** On the other dashboard first: when the second half fails there are two, never none. */
+export async function moveComponent(
+  orgSlug: string,
+  id: string,
+  componentId: string,
+  to: string,
+): Promise<DefinitionResult<Dashboard>> {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "manage" }),
+    async (ctx) => {
+      const editable = new Set(
+        (await listDashboards(ctx)).flatMap((item) => (item.canEdit ? [item.id] : [])),
+      );
+      if (id === to || !editable.has(id) || !editable.has(to)) return failed("forbidden");
+      const [from, target] = [await findDashboard(ctx, id), await findDashboard(ctx, to)];
+      const component = from?.components.find((item) => item.id === componentId);
+      if (!from || !target || !component) return failed("not_found");
+      const added = await change(
+        ctx,
+        to,
+        toInput({
+          ...target,
+          components: [...target.components, { ...component, id: crypto.randomUUID() }],
+        }),
+        target.revision,
+      );
+      if (!added.ok) return added;
+      return change(
+        ctx,
+        id,
+        toInput({ ...from, components: from.components.filter((item) => item !== component) }),
+        from.revision,
+      );
+    },
+  );
+}
+
+export async function addComponentToHome(
+  orgSlug: string,
+  id: string,
+  componentId: string,
+): Promise<DefinitionResult<null>> {
+  return act(
+    orgSlug,
+    (ctx) => requireActionPermission(ctx, { feature: "analytics", action: "view" }),
+    async (ctx) => {
+      const component = (await findDashboard(ctx, id))?.components.find(
+        (item) => item.id === componentId,
+      );
+      if (!component) return failed("not_found");
+      await getHomePages().addToOwn(ctx, {
+        id: crypto.randomUUID(),
+        kind: "dashboard",
+        title: "",
+        dashboardId: id,
+        componentId,
+        width: component.width,
+        height: component.height,
+      });
+      return { ok: true, value: null };
     },
   );
 }
@@ -254,13 +344,12 @@ export async function cloneDashboard(
       ]);
       if (!source) return failed("not_found");
       if (typeof name !== "string") return failed("validation");
-      const readyMade = id === ORG_OVERVIEW_ID;
       const components = source.components.map((component) => ({
         ...component,
-        title: componentTitle(component.title, readyMade, t),
+        title: componentTitle(component.title, t),
         rows: component.rows.map((row) => ({
           ...row,
-          title: componentTitle(row.title, readyMade, t),
+          title: componentTitle(row.title, t),
         })),
       }));
       const { description, folder, period, filter } = source;

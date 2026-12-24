@@ -7,6 +7,7 @@ import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
 import { connectedRecordsCard } from "../connected-records-card";
+import { emailsCard } from "../emails/record-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
@@ -139,29 +140,11 @@ export const casesRelatedLists: readonly RelatedListDefinition[] = [
   },
   {
     id: "emails",
+    renderCard: emailsCard("Cases"),
     title: english.metadata.relatedLists.emails,
     moduleKey: "M10",
     order: 16,
     targetId: "related-list-emails",
-    upperControls: [
-      {
-        id: "compose-email",
-        label: english.modules.emails.composeEmail,
-        type: "button",
-        moduleKey: "M10",
-      },
-    ],
-    subtabs: [
-      { id: "mails", label: english.modules.emails.mails },
-      { id: "drafts", label: english.records.chrome.drafts },
-      { id: "scheduled", label: english.modules.emails.folderScheduled },
-    ],
-    subtabRowEndControl: {
-      id: "sent-mail-source",
-      label: english.modules.emails.folderSent,
-      type: "select",
-      moduleKey: "M10",
-    },
     emptyStateText: english.records.chrome.noRecords,
   },
   {

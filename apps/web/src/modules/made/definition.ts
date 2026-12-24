@@ -18,6 +18,10 @@ export function madeScreenDefinition(module: MadeModuleName): ModuleScreenDefini
     navigation: { id: module, icon: Icons.grid },
     title: { field: MADE_NAME_FIELD, label: MADE_NAME_FIELD },
     searchColumns: [MADE_NAME_FIELD, "Email", "Owner"],
+    merge: {
+      criterionFields: [MADE_NAME_FIELD, "Email"],
+      matchingColumns: [MADE_NAME_FIELD, "Email", "Owner", "Created_Time"],
+    },
     sortFieldLabels: [
       "Created Time",
       "Email",

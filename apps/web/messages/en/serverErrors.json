@@ -966,6 +966,8 @@
     "rejectReasonKept": "A reason can be closed, but not removed.",
     "rejectReasonTwice": "Two reasons have the same name.",
     "rejectReasonMax": "At most {max} reasons can be open at the same time.",
-    "rejectReasonClosed": "One of the reasons was closed in the meantime. Open the record again."
+    "rejectReasonClosed": "One of the reasons was closed in the meantime. Open the record again.",
+    "mergeClosedDeal": "Only open deals can be merged.",
+    "mergeFixedField": "This value always comes from the master record."
   }
 }
