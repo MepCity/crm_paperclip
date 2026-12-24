@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -81,6 +82,23 @@ describe("organizations", () => {
     await expect(getPathFinder(second.ctx, String(finders[0]?.id))).rejects.toBeInstanceOf(
       NotFoundError,
     );
+  });
+
+  it("gives an older organization the draft of a new one, once", async () => {
+    const [older, newer] = [await createTestOrganization(), await createTestOrganization()];
+    const finders = async (ctx: typeof older.ctx) =>
+      (await listPathFinders(ctx)).map(({ name, status, stages }) => ({ name, status, stages }));
+    const backfill = await readFile(
+      new URL("../../../db/migrations/0347_path_finder_for_all.sql", import.meta.url),
+      "utf8",
+    );
+    const wanted = await finders(newer.ctx);
+    expect(wanted).toHaveLength(1);
+    await getDb().execute(sql`DELETE FROM path_finders WHERE organization_id = ${older.ctx.orgId}`);
+    expect(await finders(older.ctx)).toEqual([]);
+    for (let run = 0; run < 2; run++) await getDb().execute(sql.raw(backfill));
+    expect(await finders(older.ctx)).toEqual(wanted);
+    expect(await finders(newer.ctx)).toEqual(wanted);
   });
 
   it("returns the same not found error for absent and inaccessible organizations", async () => {
