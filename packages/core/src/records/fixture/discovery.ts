@@ -93,18 +93,18 @@ export function globalSearchMatcher(
     const key = searchKey(text);
     return terms.filter((term) => hasWordStart(key, term));
   };
-  /** By field and link: the words its name has. Thousands of records name the same few others. */
-  const linked = new Map(lookups.map((field) => [field, new Map<string, readonly string[]>()]));
+  /** By field and record: the words its name has. Thousands of records name the same few others. */
+  type Known = { module: unknown; name: unknown; words: readonly string[] };
+  const linked = new Map(lookups.map((field) => [field, new Map<unknown, Known>()]));
   const inName = (value: FieldValue, field: FieldDefinition) => {
     if (typeof value !== "object" || value === null || !("id" in value) || !("module" in value))
       return inText(lookupName(value, field));
-    const known = linked.get(field);
-    const link = `${value.module} ${value.id} ${value.name ?? ""}`;
-    let words = known?.get(link);
-    if (!words) {
-      words = inText(lookupName(value, field));
-      known?.set(link, words);
-    }
+    const links = linked.get(field);
+    const { module, id, name } = value as { module: unknown; id: unknown; name?: unknown };
+    const known = links?.get(id);
+    if (known && known.module === module && known.name === name) return known.words;
+    const words = inText(lookupName(value, field));
+    links?.set(id, { module, name, words });
     return words;
   };
   return (record) => {
