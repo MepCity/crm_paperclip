@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type AccessData, buildAccessSnapshot, standardPermissions } from "../../../access";
 import type { RecordInput } from "../../contract";
+import { CurrencyService } from "../currency-service";
 import { createFixtureRecordService, type FixtureRecordServiceOptions } from "../index";
 import { PipelineService } from "../pipeline-service";
 
@@ -133,6 +134,48 @@ describe("merging deals", () => {
     });
     expect(await fields(master)).toMatchObject({
       ...{ Pipeline: "Renewals", Stage: "Negotiation/Review", Probability: 15 },
+    });
+  });
+
+  it("keeps the stage of the master when both deals are in one pipeline", async () => {
+    const master = await deal();
+    const service = new PipelineService(ctx());
+    await service.savePipeline((await service.read()).revision, {
+      ...{ name: "Renewals", isDefault: false },
+      stages: ["Needs Analysis", "Closed Won", "Closed Lost"],
+    });
+    const other = await deal({ Stage: "Needs Analysis" });
+    const { Pipeline } = await fields(other);
+    expect(Pipeline).toBeTruthy();
+    await system().merge("Deals", {
+      ...{ masterId: master, duplicateIds: [other], values: {} },
+      sources: { Pipeline: other },
+    });
+    expect(await fields(master)).toMatchObject({ Stage: "Qualification", Pipeline });
+  });
+
+  it("takes the currency along with the amount, and never on its own", async () => {
+    const currencies = new CurrencyService(ctx());
+    const look = { prefixSymbol: true, decimalPlaces: 2 };
+    await currencies.confirmHome({ isoCode: "TRY", symbol: "TL", ...look });
+    await currencies.add({
+      ...{ isoCode: "USD", symbol: "$", ...look, exchangeRate: 40, isActive: true },
+    });
+    const master = await deal({ Probability: 50 });
+    const merge = async (sources: (other: string) => Record<string, string>) => {
+      const other = await deal({ Amount: 300, Currency: "USD" });
+      return system().merge("Deals", {
+        ...{ masterId: master, duplicateIds: [other], values: {}, sources: sources(other) },
+      });
+    };
+    await expect(merge((other) => ({ Currency: other }))).rejects.toMatchObject({
+      name: "ValidationError",
+    });
+    await merge(() => ({}));
+    expect(await fields(master)).toMatchObject({ Amount: 1000, Currency: "TRY" });
+    await merge((other) => ({ Amount: other }));
+    expect(await fields(master)).toMatchObject({
+      ...{ Amount: 300, Currency: "USD", Exchange_Rate: 40, Expected_Revenue: 150 },
     });
   });
 

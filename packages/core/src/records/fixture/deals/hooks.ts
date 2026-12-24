@@ -1,5 +1,6 @@
 import { errorText, ValidationError } from "../../../errors";
 import type { FieldValue } from "../../contract";
+import { CURRENCY_FIELD } from "../../currencies";
 import { PIPELINE_FIELD } from "../../pipelines";
 import type { FixtureModuleHooks } from "../hooks";
 import { pointsAt, rowsByParent } from "../rollups";
@@ -68,12 +69,22 @@ export const dealsHooks: FixtureModuleHooks = {
         })
       : null;
   },
-  mergeFixedFields: ["Stage", "Closing_Date", "Probability", "Expected_Revenue"],
-  // The stage belongs to its pipeline, so it comes along; the probability stays the master's.
+  mergeFixedFields: ["Stage", "Closing_Date", "Probability", "Expected_Revenue", CURRENCY_FIELD],
+  // A stage belongs to its pipeline and an amount to its currency, so they come along; the
+  // probability stays the master's.
   mergeValues(master, source): Record<string, FieldValue> {
-    const taken = source(PIPELINE_FIELD);
-    if (!taken || taken.Stage === master.Stage) return {};
-    return { Stage: taken.Stage ?? null, Probability: master.Probability ?? null };
+    const process = source(PIPELINE_FIELD);
+    const money = source("Amount");
+    return {
+      ...(process &&
+      process[PIPELINE_FIELD] !== master[PIPELINE_FIELD] &&
+      process.Stage !== master.Stage
+        ? { Stage: process.Stage ?? null, Probability: master.Probability ?? null }
+        : {}),
+      ...(money && money[CURRENCY_FIELD] !== master[CURRENCY_FIELD]
+        ? { [CURRENCY_FIELD]: money[CURRENCY_FIELD] ?? null }
+        : {}),
+    };
   },
   mergeRelatedRecords: [{ module: "DealHistory", field: "Potential_Name" }],
 };

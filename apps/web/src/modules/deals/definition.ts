@@ -23,8 +23,11 @@ export const dealsMergeDefinition = {
     "Closing_Date",
     "Owner",
   ],
-  // The stage comes with the pipeline, the expected revenue with the amount.
-  fixedFields: ["Stage", "Closing_Date", "Probability", "Expected_Revenue", "Reason_For_Loss__s"],
+  // The stage comes with the pipeline, the currency and the expected revenue with the amount.
+  fixedFields: [
+    ...["Stage", "Closing_Date", "Probability", "Expected_Revenue", "Reason_For_Loss__s"],
+    "Currency",
+  ],
   openStagesOnly: true,
 } as const;
 
