@@ -31,14 +31,17 @@ export function KioskList({
   orgSlug,
   kiosks,
   members,
+  createFor,
 }: {
   orgSlug: string;
   kiosks: readonly ListedKiosk[];
   members: readonly Named[];
+  /** Module whose record page asked for a new kiosk; opens the dialog at once. */
+  createFor?: string;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(createFor !== undefined);
   const [deleting, setDeleting] = useState<ListedKiosk | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -62,7 +65,9 @@ export function KioskList({
     return true;
   }
 
-  const dialog = creating && <CreateDialog orgSlug={orgSlug} onClose={() => setCreating(false)} />;
+  const dialog = creating && (
+    <CreateDialog orgSlug={orgSlug} initialModule={createFor} onClose={() => setCreating(false)} />
+  );
   if (!kiosks.length)
     return (
       <section

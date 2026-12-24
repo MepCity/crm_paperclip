@@ -1171,8 +1171,8 @@
     "templatesHint": "Böylece şablondan hazırlanan her ileti ve belge, kim hazırlarsa hazırlasın maskeyi taşır.",
     "openEnds": {
       "title": "Değerin yine de okunabileceği yerler",
-      "automation": "Maskeli değeri başka bir alana kopyalayan kurallar, fonksiyonlar ve devreler oraya gerçek değeri yazar. O alanı da maskeleyin.",
-      "mail": "Gönderilen ve alınan iletiler gerçek adresleri ve içeriklerini, notlar ve dosyalar da içlerine yazılanı gösterir.",
+      "automation": "Maskeli değeri başka bir alana kopyalayan kurallar, fonksiyonlar, devreler ve onaylanan fırsat kayıtları oraya gerçek değeri yazar. O alanı da maskeleyin.",
+      "mail": "Gönderilen ve alınan iletiler gerçek adresleri ve içeriklerini, notlar ve dosyalar da içlerine yazılanı gösterir. Portal hesapları oturum açtıkları adresi gösterir.",
       "files": "İçe aktarma dosyaları ile önceki dışa aktarmalar ve yedekler içlerindekini korur. Tam yedek yalnızca bütün alanları görenlere verilir.",
       "unique": "Yinelenmeye izin vermeyen bir alan, değer giren kişiye o değerin zaten bulunduğunu söyler.",
       "criteria": "İş akışları, onaylar ve diğer süreçler maskeli bir değere göre karar verebilir; sonuçları görülebilir.",

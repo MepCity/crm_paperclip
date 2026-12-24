@@ -59,7 +59,7 @@ profiles.
 | E-mail and document templates | mask | mask, unless switched off |
 | Texts of rules, notifications, tasks, circuits | mask or absent | mask |
 | Approval and review card | mask | mask |
-| Portals, whatever the visitor | mask | – |
+| Portals (customers and partners), whatever the visitor | mask | – |
 | Kiosks | mask; cannot be stored or compared | same |
 | Backup of all data | refused | complete |
 | Import | cannot match by the field | works |
@@ -78,7 +78,10 @@ and replaced. Mass update of a field one cannot see is refused.
 
 The settings page lists these, so that none is a surprise:
 
-- Rules, functions and circuits copy the real value into other fields; mask those as well.
+- Rules, functions, circuits and approved deal registrations copy the real value into other fields;
+  mask those as well.
+- Portal accounts keep and show the address they sign in with.
+- Reviewers of a deal registration see that a record with the same address or number exists.
 - Sent and received mail, notes and files keep their contents. Mail to a masked address is sent by the
   server to the real one.
 - Import files, earlier exports and earlier backups.

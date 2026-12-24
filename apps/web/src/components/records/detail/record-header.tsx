@@ -344,6 +344,7 @@ export function RecordHeader({
                         onAction={item.onAction}
                         isDisabled={item.isDisabled}
                         laterModule={item.laterModule}
+                        unavailableReason={item.unavailableReason}
                       >
                         <span className="block whitespace-nowrap" title={item.label}>
                           {item.label}

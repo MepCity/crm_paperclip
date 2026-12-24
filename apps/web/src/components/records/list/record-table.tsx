@@ -23,14 +23,25 @@ import { usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
 import { useLiftedMasks } from "../masked-values";
 import { PhoneCallButton } from "../phone-call-button";
 import { RowActionsMenu } from "../row-actions-menu";
+import { activityDue } from "./activity-due";
 import { ActivityRibbon } from "./activity-ribbon";
 import { CellValue } from "./cell-value";
+import { ColumnResizeHandle } from "./column-resize-handle";
+import type { ColumnWidths } from "./column-widths";
 import { RecordTableFooter, type RecordTableFooterProps } from "./record-table-footer";
+
+type ActivitySummary = NonNullable<ListResult["activitySummaries"]>[string];
 
 export interface RecordTableProps {
   laterInventory?: boolean;
   badgeColumn?: boolean;
   activitySummaries?: ListResult["activitySummaries"];
+  /** Page of the activity a row's flag stands for. */
+  activityHref?: (activity: ActivitySummary) => string;
+  /** Widths the person gave to columns, by API name. */
+  columnWidths?: ColumnWidths;
+  /** Makes the column edges movable; null asks for the default width. */
+  onColumnResize?: (field: string, width: number | null) => void;
   /** Module of the rows; a populated phone cell then offers Call, which logs a call. */
   phoneCallModule?: ModuleApiName;
   /** The records' module: row tools the reader has no right to are left out. */
@@ -121,6 +132,9 @@ export function RecordTable({
   laterInventory = false,
   badgeColumn = true,
   activitySummaries,
+  activityHref,
+  columnWidths,
+  onColumnResize,
   phoneCallModule,
   module,
   linkWebsite = false,
@@ -150,6 +164,11 @@ export function RecordTable({
   const t = useUiTranslations();
   const empty = records.length === 0;
   const masks = useLiftedMasks(module, records);
+  const [draft, setDraft] = useState<{ field: string; width: number } | null>(null);
+  const columnStyle = (field: string) => {
+    const width = draft?.field === field ? draft.width : columnWidths?.[field];
+    return width === undefined ? undefined : { width, minWidth: width, maxWidth: width };
+  };
   const canEdit = useModulePermission(module, "edit");
   const hasRowButtons = usePlacedButtons().at("row").length > 0;
   const toolsFor = (record: RecordData & { $access?: RecordAccess }) =>
@@ -244,6 +263,7 @@ export function RecordTable({
                     scope="col"
                     data-part="column"
                     aria-label={label}
+                    style={columnStyle(field.apiName)}
                     className={`${dataColumn} ${headerBox} z-20 group/column`}
                   >
                     <div className={`flex h-full items-center overflow-hidden ${inset}`}>
@@ -273,6 +293,16 @@ export function RecordTable({
                       aria-hidden="true"
                       className="pointer-events-none absolute top-(--size-list-header-rule-offset) right-0 h-(--size-list-header-rule) w-px bg-panel-border"
                     />
+                    {onColumnResize ? (
+                      <ColumnResizeHandle
+                        label={label}
+                        width={columnWidths?.[field.apiName]}
+                        onDraft={(width) =>
+                          setDraft(width === null ? null : { field: field.apiName, width })
+                        }
+                        onResize={(width) => onColumnResize(field.apiName, width)}
+                      />
+                    ) : null}
                   </th>
                 );
               })}
@@ -379,7 +409,11 @@ export function RecordTable({
                       data-part="badge"
                       className={`${badgeColumnClass} ${bodyBox} sticky left-(--size-list-leading-pair-width) z-10`}
                     >
-                      <SummaryRibbon summary={activitySummaries?.[record.id]} format={format} />
+                      <SummaryRibbon
+                        summary={activitySummaries?.[record.id]}
+                        format={format}
+                        href={activityHref}
+                      />
                       {laterInventory ? (
                         <Button
                           variant="ghost"
@@ -397,6 +431,7 @@ export function RecordTable({
                     <td
                       key={field.apiName}
                       data-part="column"
+                      style={columnStyle(field.apiName)}
                       className={`${dataColumn} ${bodyBox}`}
                     >
                       <div className={`${cellLine} ${inset} ${wrapText ? "" : "overflow-hidden"}`}>
@@ -610,9 +645,11 @@ function SelectionBox({
 function SummaryRibbon({
   summary,
   format,
+  href,
 }: {
-  summary: NonNullable<ListResult["activitySummaries"]>[string] | undefined;
+  summary: ActivitySummary | undefined;
   format: FormatOptions;
+  href: RecordTableProps["activityHref"];
 }) {
   if (!summary) return null;
   const date = summary.date;
@@ -620,6 +657,8 @@ function SummaryRibbon({
     <div className="py-(--size-list-row-pad) pe-2">
       <ActivityRibbon
         kind={summary.kind}
+        due={activityDue(summary, format)}
+        href={href?.(summary)}
         dateText={formatDate(date && date.length !== 10 ? new Date(date) : date, format) || null}
       />
     </div>

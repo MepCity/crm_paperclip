@@ -113,11 +113,13 @@ describe("ActivityRibbon", () => {
   });
 
   describe("design constraints and details", () => {
-    it("does not render a tooltip or title attribute", () => {
-      render(<ActivityRibbon kind="call" dateText="Jun 29" />);
+    it("says in the tooltip and by colour whether the activity is overdue", () => {
+      render(<ActivityRibbon kind="call" dateText="Jun 29" due="overdue" href="/call" />);
 
-      const ribbon = screen.getByLabelText("Open call, Jun 29");
-      expect(ribbon.getAttribute("title")).toBeNull();
+      const ribbon = screen.getByRole("link", { name: "Open call, Jun 29 – overdue" });
+      expect(ribbon.getAttribute("title")).toBe("Open call, Jun 29 – overdue");
+      expect(ribbon.dataset.due).toBe("overdue");
+      expect(ribbon.getAttribute("href")).toBe("/call");
     });
 
     it("merges custom className when provided", () => {

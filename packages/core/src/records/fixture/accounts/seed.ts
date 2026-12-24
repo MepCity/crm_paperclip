@@ -1,4 +1,5 @@
 import type { FieldValue, RecordData } from "../../contract";
+import { NO_PARTNER } from "../../partners";
 import { accountsMetadata } from "./metadata";
 
 export const fixtureAccountId = (index: number): string =>
@@ -17,9 +18,10 @@ export function generateFixtureAccounts(
     const id = fixtureAccountId(index);
     const suffix = String(index + 1).padStart(3, "0");
     const stamp = new Date(now.getTime() - (index % 45) * 86_400_000).toISOString();
-    const fields: Record<string, FieldValue> = Object.fromEntries(
-      accountsMetadata.fields.map((field) => [field.apiName, null]),
-    );
+    const fields: Record<string, FieldValue> = {
+      ...Object.fromEntries(accountsMetadata.fields.map((field) => [field.apiName, null])),
+      ...NO_PARTNER,
+    };
     Object.assign(fields, {
       id,
       Account_Name: `Account ${suffix}`,

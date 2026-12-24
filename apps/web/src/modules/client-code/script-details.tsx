@@ -35,11 +35,14 @@ const NEW: ScriptInput = {
 export function ScriptDetails({
   orgSlug,
   existing,
+  start,
   onClose,
   onDone,
 }: {
   orgSlug: string;
   existing?: ScriptInput;
+  /** What a new script is for, when the opener knows. */
+  start?: Pick<ScriptInput, "module" | "page">;
   onClose: () => void;
   /** Answers with what was refused, if anything. */
   onDone: (input: ScriptInput) => Promise<Result<unknown>>;
@@ -47,7 +50,13 @@ export function ScriptDetails({
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const modules = useWithMadeModules(AUTOMATION_MODULES);
-  const [draft, setDraft] = useState<ScriptInput>(existing ?? NEW);
+  const [draft, setDraft] = useState<ScriptInput>(
+    () =>
+      existing ?? {
+        ...NEW,
+        ...(start && modules.some((id) => id === start.module) ? start : {}),
+      },
+  );
   const [fields, setFields] = useState<readonly FieldDefinition[]>([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result<unknown> | null>(null);

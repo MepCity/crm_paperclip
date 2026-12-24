@@ -370,7 +370,7 @@ function MaskRow({
             {text("copies", { fields: copies.join(", ") })}
             {onMaskCopies ? (
               <Button
-                variant="link"
+                variant="ghost"
                 size="sm"
                 aria-label={text("maskCopiesOf", { field: label })}
                 onPress={onMaskCopies}

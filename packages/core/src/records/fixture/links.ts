@@ -7,23 +7,43 @@ export interface RecordLink {
   item: Ref;
   createdBy: string;
   createdTime: string;
+  /** Made by hand in Connected Records, between any two records: it has no holder and no item. */
+  connected?: true;
 }
 export type RecordLinks = Map<string, RecordLink>;
 
-/** The pair is the key, so one pair can never be linked twice. */
-export const linkKey = ({ holder, item }: Pick<RecordLink, "holder" | "item">) =>
-  `${holder.module}:${holder.id}|${item.module}:${item.id}`;
+/** The pair is the key, so one pair can never be linked twice; a connection has no direction. */
+export const linkKey = ({
+  holder,
+  item,
+  connected,
+}: Pick<RecordLink, "holder" | "item" | "connected">) => {
+  const ends = [holder, item].map(({ module, id }) => `${module}:${id}`);
+  return connected ? `connected|${ends.sort().join("|")}` : ends.join("|");
+};
 
 const is = (ref: Ref, module: string, id: string) => ref.module === module && ref.id === id;
 
 /** The other ends of a record's links into one module, newest link first. */
 export function linkedIds(links: RecordLinks, module: string, id: string, related: string) {
   const ids: string[] = [];
-  for (const { holder, item } of links.values()) {
+  for (const { holder, item, connected } of links.values()) {
+    if (connected) continue;
     if (is(holder, module, id) && item.module === related) ids.push(item.id);
     else if (is(item, module, id) && holder.module === related) ids.push(holder.id);
   }
   return ids.reverse();
+}
+
+/** The other ends of a record's connections, newest first. */
+export function connectionsOf(links: RecordLinks, module: string, id: string) {
+  const found: (Ref & { connectedTime: string })[] = [];
+  for (const { holder, item, connected, createdTime } of links.values()) {
+    if (!connected) continue;
+    if (is(holder, module, id)) found.push({ ...item, connectedTime: createdTime });
+    else if (is(item, module, id)) found.push({ ...holder, connectedTime: createdTime });
+  }
+  return found.reverse();
 }
 
 /** Merged-away records hand their links to the master; a pair it already has stays single. */
@@ -45,6 +65,8 @@ export function mergeLinks(
     else {
       changed = true;
       const replacement = { ...link, holder, item };
+      // The two records of the connection have become one.
+      if (is(holder, item.module, item.id)) continue;
       const replacementKey = linkKey(replacement);
       if (!links.has(replacementKey)) next.set(replacementKey, replacement);
     }
@@ -58,14 +80,20 @@ export function convertLinks(
   leadId: string,
   targets: readonly { module: string; id: string | null }[],
 ): RecordLinks {
-  const own = [...links].filter(([, link]) => is(link.holder, "Leads", leadId));
+  const own = [...links].filter(
+    ([, { holder, item, connected }]) =>
+      is(holder, "Leads", leadId) || (connected && is(item, "Leads", leadId)),
+  );
   if (!own.length) return links;
   const next: RecordLinks = new Map(links);
   for (const [key, link] of own) {
     next.delete(key);
     for (const { module, id } of targets) {
       if (!id) continue;
-      const copy = { ...link, holder: { module, id } };
+      const copy = is(link.holder, "Leads", leadId)
+        ? { ...link, holder: { module, id } }
+        : { ...link, item: { module, id } };
+      if (is(copy.holder, copy.item.module, copy.item.id)) continue;
       if (!next.has(linkKey(copy))) next.set(linkKey(copy), copy);
     }
   }

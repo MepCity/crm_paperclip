@@ -77,6 +77,9 @@ const DEFAULT_MATCH: Readonly<Record<string, string>> = {
   Price_Books: "Price_Book_Name",
   Services__s: "Service_Name",
   Appointments__s: "id",
+  Partner_Companies: "Partner_Company_Name",
+  Partner_Contacts: "Email",
+  Deal_Registrations: "id",
   Projects: "Project_Name",
   Notes: "id",
 };

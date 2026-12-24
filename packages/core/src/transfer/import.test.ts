@@ -167,6 +167,7 @@ describe("writable", () => {
 
 describe("matchFields", () => {
   it("offers no field whose value is behind a mask", () => {
+    const leadMeta = makeMetadata("Leads", [lastNameField, emailField]);
     const masked = (open: boolean) => ({
       ...leadMeta,
       fields: leadMeta.fields.map((field) =>

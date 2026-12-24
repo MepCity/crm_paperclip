@@ -4,8 +4,7 @@
     "expand": "Genişlet",
     "approveCases": "Servis Dosyalarını Onayla",
     "exportMeeting": "Toplantıyı Dışa Aktar",
-    "organizeTaskDetails": "Görev Detaylarını Düzenle",
-    "upcomingActions": "Yaklaşan Otomatik Eylemler"
+    "organizeTaskDetails": "Görev Detaylarını Düzenle"
   },
   "calls": {
     "reschedule": "Arama yeniden planla",

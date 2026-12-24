@@ -102,7 +102,7 @@ describe("global sets", () => {
     expect(list[0]?.usedIn).toEqual([]);
     expect(list[2]?.usedIn.map(({ module }) => module).sort()).toEqual([
       ...["Accounts", "Contacts", "Invoices", "Leads"],
-      ...["Purchase_Orders", "Quotes", "Sales_Orders", "Vendors"],
+      ...["Partner_Companies", "Purchase_Orders", "Quotes", "Sales_Orders", "Vendors"],
     ]);
     expect((await optionsOf("Leads", "Country"))?.slice(0, 2)).toEqual(["-None-", "Afghanistan"]);
     await expect(sets.remove("Source__s")).rejects.toMatchObject({

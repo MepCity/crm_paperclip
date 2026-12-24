@@ -1,6 +1,6 @@
 "use client";
 
-import { type ClientScript, EVENT_NAMES } from "@crm/core/client-code/model";
+import { type ClientScript, EVENT_NAMES, type ScriptPage } from "@crm/core/client-code/model";
 import { formatDateTime } from "@crm/core/format";
 import { searchKey } from "@crm/core/text";
 import { useRouter } from "next/navigation";
@@ -33,18 +33,21 @@ export function ScriptList({
   scripts,
   users,
   enabled,
+  createFor,
 }: {
   orgSlug: string;
   scripts: readonly Omit<ClientScript, "code">[];
   users: readonly Named[];
   enabled: boolean;
+  /** The page that asked for a new script; opens the dialog at once. */
+  createFor?: { module: string; page: ScriptPage };
 }) {
   const t = useUiTranslations();
   const router = useRouter();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
   const [query, setQuery] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(createFor !== undefined);
   const [asked, setAsked] = useState<Pick<ClientScript, "id" | "name"> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<Result<unknown> | null>(null);
@@ -167,6 +170,7 @@ export function ScriptList({
       {creating && (
         <ScriptDetails
           orgSlug={orgSlug}
+          start={createFor}
           onClose={() => setCreating(false)}
           onDone={async (input) => {
             const answer = await saveScript(orgSlug, input);

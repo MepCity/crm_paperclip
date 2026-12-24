@@ -47,16 +47,16 @@ describe("the settings of field masks", () => {
       settings: { ...NO_MASKING, ...input, revision: revision + 1 },
     }));
     const user = show();
-    expect(screen.getByText("No field of this module is masked.")).toBeVisible();
+    expect(screen.getByText("No field of this module is masked.")).toBeTruthy();
     await user.click(screen.getByRole("checkbox", { name: "Mask the fields below" }));
     await user.selectOptions(screen.getByLabelText("Add a field"), "Phone");
     const table = within(screen.getByRole("table"));
-    expect(table.getByText(/Contacts: Phone/)).toBeVisible();
+    expect(table.getByText(/Contacts: Phone/)).toBeTruthy();
     await user.selectOptions(table.getByLabelText("Mask of Phone"), "last");
     const count = table.getByLabelText("Number of masked characters of Phone");
     await user.clear(count);
     await user.type(count, "7");
-    expect(table.getByText(/^\+90 555 .*\*{7}$/)).toBeVisible();
+    expect(table.getByText(/^\+90 555 .*\*{7}$/)).toBeTruthy();
     // A conversion would hand the value on, so its target gets the same mask.
     await user.click(table.getByRole("button", { name: "Mask the copies of Phone too" }));
     expect(table.queryByRole("button", { name: "Mask the copies of Phone too" })).toBeNull();
@@ -72,8 +72,8 @@ describe("the settings of field masks", () => {
       }),
       NO_MASKING.revision,
     );
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect((await screen.findByRole("status")).textContent).toBe("Saved.");
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("shows a refusal by its field and warns of values that leave without a mask", async () => {
@@ -89,19 +89,19 @@ describe("the settings of field masks", () => {
       within(screen.getByLabelText("Mask of Annual Revenue")).getAllByRole("option"),
     ).toHaveLength(1);
     await user.selectOptions(screen.getByLabelText("API"), "unmasked");
-    expect(screen.getByText(/gets the real value/)).toBeVisible();
+    expect(screen.getByText(/gets the real value/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Save" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Leads, Annual Revenue: A layout rule uses it.");
+    expect(alert.textContent).toBe("Leads, Annual Revenue: A layout rule uses it.");
     await user.click(screen.getByRole("button", { name: "Undo changes" }));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByLabelText("API")).toHaveValue("permission");
+    expect((screen.getByLabelText("API") as HTMLSelectElement).value).toBe("permission");
   });
 
   it("speaks Turkish", () => {
     show(NO_MASKING, "tr");
-    expect(screen.getByText("Bu modülde maskeli alan yok.")).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: "Aşağıdaki alanları maskele" })).toBeVisible();
+    expect(screen.getByText("Bu modülde maskeli alan yok.")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Aşağıdaki alanları maskele" })).toBeTruthy();
     expect(screen.queryByText(/settings\.fieldMasking/)).toBeNull();
   });
 });

@@ -16,6 +16,34 @@ export function portalValueText(
   return optionTexts(null, language, module, field)?.(option) ?? displayValue;
 }
 
+/** A day or a moment, as people of this language write it. */
+function dayText(value: string, language: UiLanguage): string | null {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (!day && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(language, {
+    dateStyle: "medium",
+    ...(day ? { timeZone: "UTC" } : { timeStyle: "short" }),
+  }).format(date);
+}
+
+/** The name of a linked record, or the value as words. */
+export function portalCellText(
+  names: PortalValueNames | undefined,
+  language: UiLanguage,
+  module: string,
+  field: string,
+  value: unknown,
+): string {
+  if (typeof value === "string")
+    return dayText(value, language) ?? portalValueText(names, language, module, field, value);
+  if (value === null || value === undefined) return "—";
+  if (typeof value !== "object") return String(value);
+  const name = (value as { name?: unknown }).name;
+  return typeof name === "string" ? name : JSON.stringify(value);
+}
+
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 
 /** The portal API answers in English; known answers are shown in the portal's language. */
@@ -50,11 +78,23 @@ export function portalErrorMessage(error: unknown, t: Translate, fallback: Messa
   return error.message;
 }
 
-const MODULES = ["Contacts", "Accounts", "Deals", "Cases", "Quotes", "Invoices"] as const;
+/** Every module a portal can show, in the order of its menu. */
+export const PORTAL_PAGES = [
+  "Deal_Registrations",
+  "Leads",
+  "Contacts",
+  "Accounts",
+  "Deals",
+  "Cases",
+  "Quotes",
+  "Invoices",
+  "Partner_Companies",
+  "Partner_Contacts",
+] as const;
 
 /** Portal module names follow the metadata catalog; an unknown name is shown as given. */
 export function portalModuleLabel(module: string, t: Translate): string {
-  return (MODULES as readonly string[]).includes(module)
+  return (PORTAL_PAGES as readonly string[]).includes(module)
     ? t(`metadata.modules.${module}.plural` as MessageKey)
     : module;
 }

@@ -61,5 +61,6 @@
   "deleteMessage": "Herkes için kaldırılır ve geri getirilemez.",
   "bellBackupReady": "CRM yedeğiniz indirilmeye hazır.",
   "bellBackupFailed": "CRM yedeği hazırlanamadı.",
+  "bellRegistration": "Bir fırsat kaydı incelemenizi bekliyor",
   "bellIncentiveApproval": "{count, plural, one {Onayınızı bekleyen bir prim var} other {Onayınızı bekleyen # prim var}}"
 }
