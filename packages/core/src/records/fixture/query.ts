@@ -848,19 +848,15 @@ function compareDecimal(left: string, right: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-export function sortRecords(
-  records: RecordData[],
+type SortKey = string | number | boolean | null;
+/** Checks the order that is asked for; answers how a value is compared, or undefined for the id. */
+function sortKeys(
   sort: SortSpec,
-  fields: ReadonlyMap<string, FieldDefinition> = fieldByName,
-): RecordData[] {
+  fields: ReadonlyMap<string, FieldDefinition>,
+): ((record: RecordData) => SortKey) | undefined {
   if (sort.order !== "asc" && sort.order !== "desc")
     throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
-  const direction = sort.order === "asc" ? 1 : -1;
-  const copy = [...records];
-  if (sort.field === "id") {
-    copy.sort((a, b) => compareDecimal(a.id, b.id) * direction);
-    return copy;
-  }
+  if (sort.field === "id") return undefined;
   const field = fields.get(sort.field);
   if (
     !field ||
@@ -869,9 +865,7 @@ export function sortRecords(
     field.dataType === "RRULE"
   )
     throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
-  // Ties keep the default id-descending order. Array.sort is stable.
-  copy.sort((a, b) => compareDecimal(b.id, a.id));
-  const normalize = (value: FieldValue): string | number | boolean | null => {
+  const normalize = (value: FieldValue): SortKey => {
     if (value === null || value === "") return null;
     if (typeof value === "object") {
       if (!("id" in value)) return null;
@@ -887,20 +881,72 @@ export function sortRecords(
       return Date.parse(value);
     return value;
   };
-  copy.sort((a, b) => {
-    const left = normalize(plainText(field, a.fields[sort.field]));
-    const right = normalize(plainText(field, b.fields[sort.field]));
-    if (left === null) return right === null ? 0 : 1;
-    if (right === null) return -1;
-    const comparison =
-      typeof left === "string" && typeof right === "string"
-        ? compareText(left, right)
-        : left < right
-          ? -1
-          : left > right
-            ? 1
-            : 0;
-    return direction * comparison;
-  });
-  return copy;
+  return (record) => normalize(plainText(field, record.fields[sort.field]));
+}
+/** Records without a value come last in both directions. */
+function compareKeys(left: SortKey, right: SortKey, direction: number): number {
+  if (left === null) return right === null ? 0 : 1;
+  if (right === null) return -1;
+  const comparison =
+    typeof left === "string" && typeof right === "string"
+      ? compareText(left, right)
+      : left < right
+        ? -1
+        : left > right
+          ? 1
+          : 0;
+  return direction * comparison;
+}
+
+export function sortRecords(
+  records: readonly RecordData[],
+  sort: SortSpec,
+  fields: ReadonlyMap<string, FieldDefinition> = fieldByName,
+): RecordData[] {
+  const keyOf = sortKeys(sort, fields);
+  const direction = sort.order === "asc" ? 1 : -1;
+  const copy = [...records];
+  if (!keyOf) return copy.sort((a, b) => compareDecimal(a.id, b.id) * direction);
+  // Ties keep the default id-descending order. Array.sort is stable.
+  return copy
+    .sort((a, b) => compareDecimal(b.id, a.id))
+    .map((record) => ({ record, key: keyOf(record) }))
+    .sort((a, b) => compareKeys(a.key, b.key, direction))
+    .map(({ record }) => record);
+}
+
+/** From here on putting all records in order costs no more than picking the first ones. */
+const MAX_PICKED = 1_000;
+/** The beginning of `sortRecords`, without putting the others in order. */
+export function firstRecords(
+  records: readonly RecordData[],
+  sort: SortSpec,
+  fields: ReadonlyMap<string, FieldDefinition>,
+  count: number,
+): RecordData[] {
+  const keyOf = sortKeys(sort, fields);
+  const all = () => sortRecords(records, sort, fields).slice(0, count);
+  if (count > MAX_PICKED || records.length <= count * 4) return all();
+  const direction = sort.order === "asc" ? 1 : -1;
+  type Row = { record: RecordData; key: SortKey };
+  const compare = (a: Row, b: Row) =>
+    keyOf
+      ? compareKeys(a.key, b.key, direction) || compareDecimal(b.record.id, a.record.id)
+      : compareDecimal(a.record.id, b.record.id) * direction;
+  let kept: Row[] = [];
+  let last: Row | undefined;
+  for (const record of records) {
+    const key = keyOf ? keyOf(record) : null;
+    // A date that is none has no place in an order that only looks at some of the records.
+    if (Number.isNaN(key)) return all();
+    const row = { record, key };
+    if (last && compare(row, last) >= 0) continue;
+    if (kept.push(row) < count * 2) continue;
+    kept = kept.sort(compare).slice(0, count);
+    last = kept[count - 1];
+  }
+  return kept
+    .sort(compare)
+    .slice(0, count)
+    .map(({ record }) => record);
 }

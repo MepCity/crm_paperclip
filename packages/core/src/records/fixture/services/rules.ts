@@ -138,6 +138,7 @@ export const servicesHooks: FixtureModuleHooks = {
     fields.Status = null;
     if (Object.keys(errors).length) throw new ValidationError(errors);
   },
+  readFields: ["Status"],
   readRecord: (record, now, settings) => ({
     ...record,
     fields: {

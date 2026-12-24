@@ -90,6 +90,8 @@ export interface FixtureModuleHooks {
   /** Required fields that may stay empty for this record's field values. */
   optionalFields?: (fields: Readonly<Record<string, FieldValue>>) => readonly string[];
   readRecord?: (record: RecordData, now: Date, settings?: ReadSettings) => RecordData;
+  /** Every field that `readRecord` may give another value; a list compares the others as stored. */
+  readFields?: readonly string[];
   afterWrite?: (
     record: RecordData,
     previous: RecordData | undefined,

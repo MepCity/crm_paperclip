@@ -77,6 +77,7 @@ import type {
   ConversionTarget,
   ConvertibleModule,
   ConvertLeadInput,
+  Criteria,
   DuplicateGroup,
   FieldDefinition,
   FieldValue,
@@ -96,7 +97,6 @@ import type {
   RecordViewReader,
   RecordWriteOptions,
   RelatedModuleFilter,
-  SortSpec,
 } from "../contract";
 import { isCalculated, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "../contract";
 import { activeRules as activeCpqRules } from "../cpq/apply";
@@ -259,6 +259,15 @@ import { createFixtureKanbanViews } from "./kanban-views";
 import { LINK_CAPS_KEY, linkCap, minLevel, settleLinkCaps } from "./link-caps";
 import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
+import {
+  candidatesFor,
+  FoundRecords,
+  RecentScans,
+  SCAN_AGE_MS,
+  SCANS_KEPT,
+  splitCriteria,
+  storedAsShown,
+} from "./list-query";
 import { fixtureRecordLocking, LOCK_MECHANISMS, type LockedWrite } from "./locking";
 import { lookupRelationHistory } from "./lookup-relation-history";
 import { hasModule, moduleBundleOf, moduleNamesOf, withMadeParents } from "./made/store";
@@ -608,6 +617,27 @@ interface EffectiveBundle extends FixtureModuleBundle {
   own?: ReadonlySet<string>;
   conversionMapping?: EffectiveModuleDefinition["conversionMapping"];
 }
+const calculatedRows = new WeakMap<readonly FieldDefinition[], readonly FieldDefinition[]>();
+/** The subforms with a column that is worked out from the others. */
+function calculatedRowsOf(fields: readonly FieldDefinition[]): readonly FieldDefinition[] {
+  const known =
+    calculatedRows.get(fields) ??
+    fields.filter((field) => field.subform?.columns.some(({ formula }) => formula));
+  calculatedRows.set(fields, known);
+  return known;
+}
+
+/** One list query over the records of a module. */
+interface ListReader {
+  /** Names the question for `RecentScans`; absent when its answer cannot be kept. */
+  key: string | undefined;
+  viewFilter: Criteria | null;
+  reads: boolean;
+  fitsStored(stored: RecordData): boolean;
+  show(stored: RecordData): RecordData;
+  /** Both together: the record as the reader sees it, when it fits. */
+  read(stored: RecordData): RecordData | undefined;
+}
 // By definition object: a publication replaces it, and nothing else does.
 const effectiveBundles = new WeakMap<EffectiveModuleDefinition, EffectiveBundle>();
 /** One copy per definition, for readers that ask for every record (`sharedMetadata`). */
@@ -616,11 +646,6 @@ const NO_NAMES: ReadonlySet<string> = new Set();
 const EMAIL_FIELDS: ReadonlyMap<string, FieldDefinition> = new Map(
   emailFilterFields.map((field) => [field.apiName, field]),
 );
-/** Types whose stored value is the one a reader sees, unless the field is worked out. */
-const STORED_AS_SHOWN = new Set<string>(["text", "textarea", "date", "datetime", "picklist"]);
-/** How many scans of a list one service keeps, and for how long. */
-const SCANS_KEPT = 4;
-const SCAN_AGE_MS = 5_000;
 /** Added fields of these types are found by the search box; a long text or a choice is filtered. */
 const SEARCHED_TYPES: ReadonlySet<string> = new Set([
   "text",
@@ -633,12 +658,6 @@ const SEARCHED_TYPES: ReadonlySet<string> = new Set([
 /** Fields whose value every read works out from what the engine keeps. */
 const isEngineField = (field: FieldDefinition) =>
   "id" in field && (field.id === TERRITORY_FIELD_ID || field.id === DEAL_TEAM_FIELD_ID);
-const NUMBER_TYPES: ReadonlySet<string> = new Set(["integer", "double", "currency"]);
-/** Fields whose stored value is the one that a condition compares. */
-const INDEXED_TYPES: ReadonlySet<string> = new Set([
-  ...["text", "email", "phone", "website", "autonumber"],
-  ...NUMBER_TYPES,
-]);
 /** The fields of an appointment that name the records it is about. */
 const APPOINTMENT_LINKS = ["Appointment_For", "Contact_Name"];
 /** What the engine keeps in a record for itself. */
@@ -1948,7 +1967,7 @@ export function createFixtureRecordService(
     const { fields } = bundleFor(module).metadata;
     const formulas = formulasOf(fields, module);
     const summed = rollups ? rollupsOf(fields) : [];
-    const rows = fields.filter((field) => field.subform?.columns.some(({ formula }) => formula));
+    const rows = calculatedRowsOf(fields);
     if (!formulas.length && !summed.length && !rows.length) return record;
     const skip = masked ? reader?.hiddenFields(module) : undefined;
     for (const field of rows) record = withRowFormulas(module, record, field, now);
@@ -2817,21 +2836,8 @@ export function createFixtureRecordService(
       )
         return before.parents;
       // Reading a record as a whole costs far more than comparing what is stored as it is shown.
-      const { added, retired, readRecord } = bundleFor(relation.module);
-      const asStored =
-        !readRecord &&
-        row.criteria.every(({ field: name }) => {
-          const field = childFields.get(name);
-          return (
-            field !== undefined &&
-            STORED_AS_SHOWN.has(field.dataType) &&
-            name !== "Tag" &&
-            !field.formula &&
-            !retired.has(name) &&
-            !added.some((other) => other.apiName === name) &&
-            !hidden?.has(name)
-          );
-        });
+      const plain = storedAsShown(bundleFor(relation.module));
+      const asStored = row.criteria.every(({ field }) => plain.has(field));
       const parents = new Set<string>();
       for (const child of moduleStore(relation.module).records.values()) {
         const parentIds = links.flatMap((field) => relatedParentIds(module, child.fields[field]));
@@ -2867,13 +2873,8 @@ export function createFixtureRecordService(
     return (id: string) =>
       linked.every(({ presence, parents }) => (presence === "with") === parents.has(id));
   };
-  /**
-   * The last scans of this service, which lives as long as one request. A caller that walks the
-   * pages of a list, or lists and counts the same records, reads the module once instead of once
-   * per page. Every commit replaces the collections in `basis`, so a write is seen at once; the
-   * age limit keeps criteria such as "now" right for a service that lives longer.
-   */
-  const scans = new Map<string, { basis: readonly unknown[]; at: number; rows: RecordData[] }>();
+  const scans = new RecentScans();
+  /** Every commit replaces these collections, so what was found on the same ones is still right. */
   const scanBasis = (module: string): readonly unknown[] => [
     state.modules,
     state.recordShares,
@@ -2894,41 +2895,10 @@ export function createFixtureRecordService(
       rollup ? [state.modules.get(rollup.module), bundleFor(rollup.module).metadata] : [],
     ),
   ];
-  const scanOnce = (
-    key: string | undefined,
-    module: string,
-    now: Date,
-    scan: () => RecordData[],
-  ) => {
-    if (key === undefined) return scan();
-    const basis = scanBasis(module);
-    const known = scans.get(key);
-    const age = known ? now.getTime() - known.at : 0;
-    if (known && age >= 0 && age < SCAN_AGE_MS && known.basis.every((part, i) => part === basis[i]))
-      return known.rows;
-    const rows = scan();
-    scans.delete(key);
-    scans.set(key, { basis, at: now.getTime(), rows });
-    for (const oldest of scans.keys()) {
-      if (scans.size <= SCANS_KEPT) break;
-      scans.delete(oldest);
-    }
-    return rows;
-  };
-  /** The rows of one scan in one order; the pages of a list share it like the scan itself. */
-  const orders = new WeakMap<readonly RecordData[], Map<string, readonly RecordData[]>>();
-  const inOrder = (
-    rows: RecordData[],
-    sort: SortSpec,
-    fields: ReadonlyMap<string, FieldDefinition>,
-  ): readonly RecordData[] => {
-    const key = `${sort.field} ${sort.order}`;
-    const known = orders.get(rows) ?? new Map<string, readonly RecordData[]>();
-    const ordered = known.get(key) ?? sortRecords(rows, sort, fields);
-    orders.set(rows, known.set(key, ordered));
-    return ordered;
-  };
-  /** What a list query asks of one stored record, and the record as the reader sees it. */
+  /**
+   * What a list query asks of one stored record, and the record as the reader sees it. `reads`
+   * tells that some condition needs the record as it is read, not only as it is stored.
+   */
   const listReader = async (
     module: string,
     query: Pick<
@@ -2944,7 +2914,7 @@ export function createFixtureRecordService(
     applyView = true,
     now = clock(),
     found?: (record: RecordData) => boolean,
-  ): Promise<{ key: string | undefined; read(record: RecordData): RecordData | undefined }> => {
+  ): Promise<ListReader> => {
     const bundle = bundleFor(module);
     const acc = await accessFor();
     acc?.assertCriteria(module, query.filters);
@@ -3063,9 +3033,15 @@ export function createFixtureRecordService(
             // What was asked outside is not in the basis of a scan; its answer is.
             [...answers].map(([asked, { id }]) => [asked, id]),
           ]);
-    const read = (stored: RecordData) => {
-      // The search runs before the read projection, which costs far more than the prepared keys.
-      if (
+    const plain = storedAsShown(bundle);
+    const ofView = splitCriteria(viewFilter, plain, fieldMap);
+    const ofQuery = splitCriteria(query.filters, plain, fieldMap);
+    const shownFilters = [ofView.shown, ofQuery.shown].filter((criteria) => criteria !== undefined);
+    const fits = (record: RecordData, criteria: Criteria | undefined) =>
+      !criteria || matches(record, criteria, runtimeCtx, fieldMap);
+    /** Everything that is known without reading the record, which costs far more. */
+    const fitsStored = (stored: RecordData) =>
+      !(
         (shareView &&
           viewer &&
           !isInShareView(
@@ -3087,70 +3063,77 @@ export function createFixtureRecordService(
             systemEvents.get(stored.id) ?? [],
           )) ||
         (searched && !searched(stored)) ||
-        (found && !found(stored))
-      )
-        return;
-      const record = resolveRead(module, stored, now);
-      if (
+        (found && !found(stored)) ||
         ((systemFilters || relatedRows.length > 0) &&
-          options?.canReadRecord?.(module, record.id) === false) ||
-        (viewFilter && !matches(record, viewFilter, runtimeCtx, fieldMap)) ||
-        (query.filters && !matches(record, query.filters, runtimeCtx, fieldMap)) ||
-        (campaignMembers && !campaignMembers.has(record.id)) ||
+          options?.canReadRecord?.(module, stored.id) === false) ||
+        !fits(stored, ofView.stored) ||
+        !fits(stored, ofQuery.stored) ||
+        (campaignMembers && !campaignMembers.has(stored.id)) ||
         (query.activityFilter &&
           !matchesActivityFilter(
-            activities?.get(record.id) ?? [],
+            activities?.get(stored.id) ?? [],
             query.activityFilter,
             now,
             timeZone,
           ))
-      )
-        return;
-      return acc ? acc.project(module, record) : record;
+      );
+    const show = (record: RecordData) => (acc ? acc.project(module, record) : record);
+    return {
+      key,
+      viewFilter,
+      // A module that does not tell what it works out is read as a whole.
+      reads: shownFilters.length > 0 || Boolean(bundle.readRecord && !bundle.readFields),
+      fitsStored,
+      show: (stored) => show(resolveRead(module, stored, now)),
+      read(stored) {
+        if (!fitsStored(stored)) return;
+        const record = resolveRead(module, stored, now);
+        return shownFilters.every((criteria) => fits(record, criteria)) ? show(record) : undefined;
+      },
     };
-    return { key, read };
   };
   const storedInOrder = (module: string) => {
     const rows = [...moduleStore(module).records.values()];
     bundleFor(module).orderRows?.(rows);
     return rows;
   };
-  /**
-   * The only records that `filters` can match, when it asks for one value of a field: an import
-   * asks this for every row, after it has written the rows before.
-   */
-  const candidates = (module: string, filters: ListQuery["filters"]): RecordData[] | undefined => {
-    if (!state.inLongUnit || !filters || "group" in filters || filters.comparator !== "equal")
-      return undefined;
-    const { field: name, value } = filters;
-    const bundle = bundleFor(module);
-    const field = bundle.metadata.fields.find((item) => item.apiName === name);
-    // A value that is worked out when a record is read is not in the stored one.
-    if (!field || !INDEXED_TYPES.has(field.dataType) || isCalculated(field)) return undefined;
-    if (field.acceptsJsonArray) return undefined;
-    // What a module works out by itself (`readRecord`) are numbers and choices, never a text.
-    if (bundle.readRecord && NUMBER_TYPES.has(field.dataType)) return undefined;
-    if ((typeof value !== "string" && typeof value !== "number") || value === "") return undefined;
-    return indexedRows(
-      moduleStore(module).records,
-      `value ${name}`,
-      ({ fields }) => {
-        const stored = fields[name];
-        return stored == null || stored === "" ? [] : [foldCase(String(stored))];
+  /** The records that the conditions of a view and of a query can match; most often a few. */
+  const rowsToCompare = (module: string, criteria: readonly (Criteria | null | undefined)[]) =>
+    candidatesFor(
+      {
+        module: bundleFor(module),
+        rows: moduleStore(module).records,
+        target: (name) => {
+          const target = referenceModules.get(name);
+          const rows = state.modules.get(name)?.records;
+          return target && rows && { ...target, rows };
+        },
+        hiddenName,
       },
-      foldCase(String(value)),
+      { groupOperator: "and", group: criteria.flatMap((part) => part ?? []) },
+    ) ?? storedInOrder(module);
+  const findRecords = async (...input: Parameters<typeof listReader>): Promise<FoundRecords> => {
+    const [module, query, applyView = true, now = clock(), found] = input;
+    const reader = await listReader(module, query, applyView, now, found);
+    return scans.once(
+      reader.key,
+      () => scanBasis(module),
+      now,
+      () => {
+        const rows = rowsToCompare(module, [query.filters, reader.viewFilter]);
+        return reader.reads
+          ? FoundRecords.read(rows.flatMap((record) => reader.read(record) ?? []))
+          : FoundRecords.stored(rows.filter(reader.fitsStored), reader.show);
+      },
     );
   };
   /** Shared between callers: the result and its records are read, never changed. */
-  const matching = async (...input: Parameters<typeof listReader>): Promise<RecordData[]> => {
-    const [module, query, applyView = true, now = clock(), found] = input;
-    const { key, read } = await listReader(module, query, applyView, now, found);
-    const few = candidates(module, query.filters);
-    if (few) return few.flatMap((record) => read(record) ?? []);
-    return scanOnce(key, module, now, () =>
-      storedInOrder(module).flatMap((record) => read(record) ?? []),
-    );
-  };
+  const matching = async (...input: Parameters<typeof listReader>): Promise<RecordData[]> =>
+    (await findRecords(...input)).all();
+  /** Whether the stored value of a field orders records like the value that the reader gets. */
+  const sortsAsStored = (module: string, name: string, acc: RecordAccessChecker | undefined) =>
+    name === "id" ||
+    (storedAsShown(bundleFor(module)).has(name) && !acc?.hiddenFields(module).has(name));
   const validateIds = (ids: readonly string[]) => {
     if (ids.length < 1 || ids.length > MAX_SELECTED_RECORDS)
       throw new ValidationError(
@@ -5429,17 +5412,25 @@ export function createFixtureRecordService(
           },
           readRecord && ((record) => readRecord(record, now, readSettings())),
         );
-        const rows = sortRecords(
-          await matching(module, { viewId: "", filters: query.filters }, false, now, found),
-          query.sort ?? DEFAULT_LIST_SORT,
-          fieldMap,
+        const sort = query.sort ?? DEFAULT_LIST_SORT;
+        const matched = await findRecords(
+          module,
+          { viewId: "", filters: query.filters },
+          false,
+          now,
+          found,
         );
-        if (!rows.length) continue;
-        const start = (page - 1) * perPage;
+        const rows = matched.page(
+          sort,
+          { page, perPage },
+          fieldMap,
+          sortsAsStored(module, sort.field, acc),
+        );
+        if (!matched.size) continue;
         groups.push({
           module,
-          total: rows.length,
-          records: rows.slice(start, start + perPage).map((record) =>
+          total: matched.size,
+          records: rows.map((record) =>
             query.fields === undefined
               ? record
               : {
@@ -5575,19 +5566,24 @@ export function createFixtureRecordService(
       const applied = query.sort ?? view.sort ?? DEFAULT_LIST_SORT;
       const now = clock();
       (await accessFor())?.assertCriteria(module, undefined, applied);
-      const rows = inOrder(await matching(module, query, true, now), applied, fieldMap);
-      const start = (query.page - 1) * query.perPage;
+      const found = await findRecords(module, query, true, now);
+      const rows = found.page(
+        applied,
+        query,
+        fieldMap,
+        sortsAsStored(module, applied.field, viewAcc),
+      );
       const activities = query.includeActivitySummary
         ? linkedActivities(module, now, viewAcc)
         : undefined;
       const activitySummaries = Object.fromEntries(
-        rows.slice(start, start + query.perPage).flatMap((row) => {
+        rows.flatMap((row) => {
           const summary = selectActivitySummary(activities?.get(row.id) ?? []);
           return summary ? [[row.id, summary]] : [];
         }),
       );
       const shared = Object.fromEntries(
-        rows.slice(start, start + query.perPage).flatMap(({ id }) => {
+        rows.flatMap(({ id }) => {
           const share = state.recordShares.get(shareKey(module, id));
           return share ? [[id, share.type]] : [];
         }),
@@ -5595,7 +5591,7 @@ export function createFixtureRecordService(
       return copy({
         ...(query.includeActivitySummary ? { activitySummaries } : {}),
         ...(Object.keys(shared).length ? { shared } : {}),
-        records: rows.slice(start, start + query.perPage).map((record) =>
+        records: rows.map((record) =>
           query.fields === undefined
             ? record
             : {
@@ -5613,7 +5609,7 @@ export function createFixtureRecordService(
         ),
         page: query.page,
         perPage: query.perPage,
-        moreRecords: start + query.perPage < rows.length,
+        moreRecords: query.page * query.perPage < found.size,
         sort: applied,
       });
     },
@@ -5627,7 +5623,7 @@ export function createFixtureRecordService(
         (viewId === null ? undefined : viewFor(module, viewId, acc).sort) ?? DEFAULT_LIST_SORT;
       acc?.assertCriteria(module, undefined, sort);
       const now = clock();
-      const { read } = await listReader(
+      const { read, viewFilter } = await listReader(
         module,
         { ...query, viewId: viewId ?? "" },
         viewId !== null,
@@ -5635,7 +5631,7 @@ export function createFixtureRecordService(
       );
       const turn = turnTaker();
       const rows: RecordData[] = [];
-      for (const record of storedInOrder(module)) {
+      for (const record of rowsToCompare(module, [query.filters, viewFilter])) {
         const row = read(record);
         if (row) rows.push(row);
         const wait = turn();
@@ -5710,7 +5706,7 @@ export function createFixtureRecordService(
     },
     async count(module, query) {
       assertWebformCanRead();
-      return (await matching(module, query)).length;
+      return (await findRecords(module, query)).size;
     },
     async summarize(module, query) {
       assertWebformCanRead();
