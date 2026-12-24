@@ -82,9 +82,7 @@ export async function loadJoinImpact(
   fieldId: string,
   id: string,
 ): Promise<Answer<ValueImpact[]>> {
-  declareActionExempt(
-    "the service asks who sets up the module, in a team module its administrators",
-  );
+  declareActionExempt("memberOnly", "The service asks who sets up this module.");
   const ctx = await requireOrgContext(orgSlug);
   return read(() => getGlobalSetService(ctx).joinImpact(module, fieldId, id));
 }
