@@ -6,7 +6,6 @@ import type { AbmInput, AbmSegment, AbmSegmentInput } from "@crm/core/records/ab
 import type { AbmService } from "@crm/core/records/abm-service";
 import { abm } from "@/lib/abm";
 import { requireActionPermission } from "@/lib/access/action-guard";
-import type { RoutePermission } from "@/lib/access/route-permission";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
 import { getRecordService } from "@/lib/records";
@@ -17,16 +16,14 @@ type Failed = Exclude<ActionState, { status: "success" }>;
 export type AbmResult = Failed | { status: "success" };
 export type ContactsResult = Failed | { status: "success"; ids: string[]; found: number };
 
-/** Runs one change and writes what it was about to the audit log. */
+/** Runs one change, which checks its own permission, and writes what it was about to the audit log. */
 async function change(
   orgSlug: string,
-  permission: RoutePermission,
   action: AuditAction,
   work: (service: AbmService, ctx: OrgContext) => Promise<AbmSegment | null>,
 ): Promise<AbmResult> {
   const ctx = await requireOrgContext(orgSlug);
   try {
-    await requireActionPermission(ctx, permission);
     const segment = await work(abm(ctx), ctx);
     await noteSettings(ctx, {
       area: "abm",
@@ -46,21 +43,24 @@ export async function saveAbmSettings(
   input: AbmInput,
   revision: number | null,
 ): Promise<AbmResult> {
-  return change(orgSlug, MANAGE, revision === null ? "created" : "updated", async (service) => {
+  return change(orgSlug, revision === null ? "created" : "updated", async (service, ctx) => {
+    await requireActionPermission(ctx, MANAGE);
     await service.save(input, revision);
     return null;
   });
 }
 
 export async function switchOffAbm(orgSlug: string): Promise<AbmResult> {
-  return change(orgSlug, MANAGE, "deactivated", async (service) => {
+  return change(orgSlug, "deactivated", async (service, ctx) => {
+    await requireActionPermission(ctx, MANAGE);
     await service.switchOff();
     return null;
   });
 }
 
 export async function recalculateAbm(orgSlug: string): Promise<AbmResult> {
-  return change(orgSlug, MANAGE, "updated", async (service) => {
+  return change(orgSlug, "updated", async (service, ctx) => {
+    await requireActionPermission(ctx, MANAGE);
     await service.recalculate();
     return null;
   });
@@ -71,18 +71,17 @@ export async function saveAbmSegment(
   input: AbmSegmentInput,
   existing?: { id: string; revision: number },
 ): Promise<AbmResult> {
-  return change(
-    orgSlug,
-    { feature: "abm", action: existing ? "edit" : "create" },
-    existing ? "updated" : "created",
-    (service) => service.saveSegment(input, existing),
-  );
+  return change(orgSlug, existing ? "updated" : "created", async (service, ctx) => {
+    await requireActionPermission(ctx, { feature: "abm", action: existing ? "edit" : "create" });
+    return service.saveSegment(input, existing);
+  });
 }
 
 export async function deleteAbmSegment(orgSlug: string, id: string): Promise<AbmResult> {
-  return change(orgSlug, { feature: "abm", action: "delete" }, "deleted", (service) =>
-    service.removeSegment(id),
-  );
+  return change(orgSlug, "deleted", async (service, ctx) => {
+    await requireActionPermission(ctx, { feature: "abm", action: "delete" });
+    return service.removeSegment(id);
+  });
 }
 
 /** Contacts of the chosen accounts, for a campaign. */

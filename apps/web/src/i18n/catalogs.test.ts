@@ -56,7 +56,20 @@ describe("interface language and catalogs", () => {
     // user audit headings the reference keeps in English and the signature validation it paints
     // in Turkish in both interface languages.
     const shared = new Set([
-      ...["Avatar", "Webhook", "URL", "KPI", "PDF", "CPQ", "HTML", "iFrame", "Webform", "Normal"],
+      ...[
+        "Avatar",
+        "Webhook",
+        "URL",
+        "KPI",
+        "RFM",
+        "3. RFM",
+        "PDF",
+        "CPQ",
+        "HTML",
+        "iFrame",
+        "Webform",
+        "Normal",
+      ],
       ...["Alarm", "Twitter", "Google", "Google Ads", "Google Chat", "Microsoft", "Facebook"],
       ...["LinkedIn", "TikTok", "QuickBooks", "Motivator", "Kiosk Studio", "Canvas", "Teamspace"],
       ...["Blueprint", "Sandbox", "Marketplace", "Signals", "CommandCenter", "Vision"],
@@ -70,7 +83,7 @@ describe("interface language and catalogs", () => {
         "Unicode",
       ],
       ...["Audit Information", "Invited By", "Confirmed Time"],
-      ...["Kiosk", "CRM Teamspace", "Teamspace: {name}", "Segment"],
+      ...["Kiosk", "CRM", "CRM Teamspace", "Teamspace: {name}", "Segment"],
       ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
     ]);
     const en = leaves(english);

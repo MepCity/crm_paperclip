@@ -249,7 +249,7 @@ function flatNavLinks(): NavLink[] {
     id: "abm",
     feature: "abm",
     label: english.shell.abm,
-    icon: Icons.target,
+    icon: Icons.recordTag,
     href: (slug) => `/crm/${slug}/abm`,
     match: "prefix",
   });
