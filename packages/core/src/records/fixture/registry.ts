@@ -39,6 +39,7 @@ import { eventsHooks } from "./events/hooks";
 import { eventsMetadata } from "./events/metadata";
 import { fullName as eventsFullName, generateFixtureEvents } from "./events/seed";
 import { eventsViews } from "./events/views";
+import { builtInSet } from "./global-sets";
 import type { FixtureModuleHooks } from "./hooks";
 import { invoicesMetadata } from "./invoices/metadata";
 import { generateFixtureInvoices, fullName as invoicesFullName } from "./invoices/seed";
@@ -545,9 +546,21 @@ function withTagSupport(bundle: FixtureModuleBundle): FixtureModuleBundle {
   };
 }
 
+/** Names the global set of the fields that share the countries and the states. */
+function withSharedLists(bundle: FixtureModuleBundle): FixtureModuleBundle {
+  const fields = bundle.metadata.fields.map((field) => {
+    const globalSet = builtInSet(field);
+    return globalSet ? { ...field, globalSet } : field;
+  });
+  return { ...bundle, metadata: { ...bundle.metadata, fields } };
+}
+
 /** The modules defined in code. Which modules an organization has is a question for its store. */
 export const fixtureModules: Readonly<Record<string, FixtureModuleBundle>> = Object.fromEntries(
-  Object.entries(moduleBundles).map(([module, bundle]) => [module, withTagSupport(bundle)]),
+  Object.entries(moduleBundles).map(([module, bundle]) => [
+    module,
+    withSharedLists(withTagSupport(bundle)),
+  ]),
 );
 
 const madeBundles = new Map<string, FixtureModuleBundle>();

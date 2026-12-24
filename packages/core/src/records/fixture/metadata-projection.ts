@@ -31,7 +31,7 @@ import { criteriaFields, renameCriteria } from "../validation-rules";
 import { withAutoNumberChanges } from "./auto-number";
 import { viewUsesField } from "./custom-views";
 import { withStageChanges } from "./deals/stage-changes";
-import { builtInSet, globalSetsOf, withReplacedValues } from "./global-sets";
+import { globalSetsOf, withReplacedValues } from "./global-sets";
 import type { FixtureModuleStore } from "./hooks";
 import { bundleOf, hasModule, madeModulesOf, moduleNamesOf, withMadeParents } from "./made/store";
 import { loadedStore, openRecordStore, readyStore } from "./open-store";
@@ -94,7 +94,6 @@ function moduleBaseline(module: string): ModuleBaseline {
     pluralLabel: metadata.pluralLabel,
     fields: metadata.fields.map((field) => ({
       ...field,
-      ...(builtInSet(field) ? { globalSet: builtInSet(field) as string } : {}),
       id: fieldId(field.apiName),
       lifecycle: "active" as const,
       customizable: [
