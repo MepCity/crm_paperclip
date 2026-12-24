@@ -1,6 +1,6 @@
 "use server";
 
-import type { HomeComponent } from "@crm/core/home-pages/model";
+import type { HomeActivities, HomeComponent } from "@crm/core/home-pages/model";
 import { declareActionExempt } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
@@ -29,6 +29,36 @@ export async function saveOwnHomePage(
   const ctx = await requireOrgContext(orgSlug);
   try {
     await getHomePages().saveOwn(ctx, revision, components);
+    return { status: "success" };
+  } catch (error) {
+    return actionErrorState(error);
+  }
+}
+
+/** Puts the classic page in the order this person wants. */
+export async function orderClassicHome(
+  orgSlug: string,
+  ids: readonly string[],
+): Promise<ActionState> {
+  declareActionExempt("memberOnly", "everybody orders the classic page for themselves");
+  const ctx = await requireOrgContext(orgSlug);
+  try {
+    await getHomePages().orderClassic(ctx, ids);
+    return { status: "success" };
+  } catch (error) {
+    return actionErrorState(error);
+  }
+}
+
+/** Remembers how the person left the list of their open activities. */
+export async function rememberHomeActivities(
+  orgSlug: string,
+  activities: HomeActivities,
+): Promise<ActionState> {
+  declareActionExempt("memberOnly", "keeps the person's own choice of a list");
+  const ctx = await requireOrgContext(orgSlug);
+  try {
+    await getHomePages().rememberActivities(ctx, activities);
     return { status: "success" };
   } catch (error) {
     return actionErrorState(error);

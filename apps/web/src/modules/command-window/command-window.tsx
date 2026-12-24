@@ -20,6 +20,7 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useGlobalSearch } from "@/lib/api/client/hooks";
@@ -29,7 +30,7 @@ import { clashesWithCommands, setCommandKeys } from "@/lib/display/command-keys"
 import { keysInUse } from "@/lib/display/shortcuts";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { changeCommandWindow, readCommandWindow, saveCommandKeys } from "./api";
-import { type CommandEntry, findCommands } from "./entries";
+import { type CommandEntry, findCommands, OFFERED } from "./entries";
 import { useCommandRunner } from "./run-command";
 import { useCommandEntries } from "./use-entries";
 import { useShortcuts } from "./use-shortcuts";
@@ -118,7 +119,7 @@ export function CommandWindowTool({
         isDismissable
         className="fixed inset-0 z-50 flex items-start justify-center bg-overlay/50 p-4 pt-[12vh]"
       >
-        <Modal className="w-full max-w-2xl overflow-hidden rounded-md border border-border bg-surface shadow-lg outline-none">
+        <Modal className="w-full max-w-lg overflow-hidden rounded-md border border-border bg-surface shadow-lg outline-none">
           <Dialog data-testid="command-window" className="flex max-h-[70vh] flex-col outline-none">
             {view === "keys" ? (
               <KeysView
@@ -173,7 +174,7 @@ function CommandsView({
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
-  const entries = useCommandEntries({
+  const all = useCommandEntries({
     orgSlug,
     config,
     commands: state.commands,
@@ -181,14 +182,19 @@ function CommandsView({
     openReminders: onReminders,
     openShortcuts: onKeys,
   });
+  const entries = OFFERED.everything ? all : all.filter(({ group }) => group === "script");
   const records = useRecordEntries(orgSlug, query);
   // Commands that are gone or closed to the person are left out here.
-  const recent = state.recent.flatMap((one): CommandEntry[] => {
+  const recent = (OFFERED.everything ? state.recent : []).flatMap((one): CommandEntry[] => {
     const entry = entries.find((known) => known.id === one);
     return entry ? [{ ...entry, group: "recent" }] : [];
   });
   const typed = query.trim();
-  const groups = findCommands(typed ? entries : [...recent, ...entries], query);
+  const groups = typed
+    ? findCommands(entries, query)
+    : OFFERED.everything
+      ? findCommands([...recent, ...entries], query)
+      : [];
   if (records.entries.length) groups.push({ group: "record", entries: records.entries });
   const flat = groups.flatMap((group) => group.entries);
   const chosen = Math.min(at, flat.length - 1);
@@ -229,7 +235,6 @@ function CommandsView({
           aria-activedescendant={flat.length ? `${id}-${chosen}` : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder={t("commands.placeholder")}
           className="min-w-0 flex-1 bg-transparent text-md text-text outline-none placeholder:text-text-muted"
           value={query}
           onChange={(event) => {
@@ -317,6 +322,17 @@ function CommandsView({
           </div>
         ))}
       </div>
+      {typed || flat.length ? null : (
+        <p className="flex items-center justify-center gap-2 px-4 py-6 text-md text-text-muted">
+          {t("commands.start")}
+          <TooltipTrigger>
+            <Button variant="icon" size="compact" aria-label={t("commands.about")}>
+              <Icons.help aria-hidden className="size-4" />
+            </Button>
+            <Tooltip className="max-w-xs">{t("commands.about")}</Tooltip>
+          </TooltipTrigger>
+        </p>
+      )}
       <div role="status" className="px-4">
         {records.searching ? (
           <p className="py-2 text-sm text-text-muted">{t("commands.searching")}</p>
@@ -354,7 +370,7 @@ function useRecordEntries(orgSlug: string, query: string) {
     const timer = setTimeout(() => setSettled(text), SEARCH_MS);
     return () => clearTimeout(timer);
   }, [text]);
-  const wanted = text.length >= RECORD_TEXT;
+  const wanted = OFFERED.everything && text.length >= RECORD_TEXT;
   const ready = wanted && settled === text;
   const found = useGlobalSearch({ text, scope: "all", perPage: 3 }, ready);
   const entries = (ready ? (found.data ?? []) : []).flatMap((group): CommandEntry[] => {

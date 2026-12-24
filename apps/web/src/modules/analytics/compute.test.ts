@@ -5,7 +5,7 @@ import { executeReport, type ReportSource } from "@/modules/reports/record-port"
 import { componentRecords, computeComponent, sharedSource } from "./compute";
 import { base, byStage, outline, setup, sumOfAmount, without } from "./fixtures";
 import type { ReadyResult } from "./port";
-import { ORG_OVERVIEW } from "./ready-made";
+import { managerHome, ORG_OVERVIEW } from "./ready-made";
 
 describe("dashboard numbers", () => {
   it("counts days in the organization's zone and compares with the previous period", async () => {
@@ -210,6 +210,37 @@ describe("dashboard numbers", () => {
     ]);
     expect(await names(monitor, { row: 4, group: "2026-02-01" })).toEqual(["b", "c"]);
     expect(await names(monitor, { row: 9 })).toBeUndefined();
+  });
+
+  it("puts the last four quarters of the manager's page side by side", async () => {
+    const { deal, run, service, options } = setup();
+    await deal("a", { Amount: 5, Closing_Date: "2025-08-31", Stage: "Closed Won" });
+    await deal("b", { Amount: 7, Closing_Date: "2026-02-01", Stage: "Closed Won" });
+    await deal("c", { Amount: 9, Closing_Date: "2025-03-31", Stage: "Closed Won" });
+    const { components } = managerHome("2026-03-15");
+    const quarters = components.find((item) => item.type === "monitor");
+    if (!quarters) throw new Error("Monitor missing");
+    const result = await run(quarters);
+    if (result.state !== "monitor") throw new Error("Monitor expected");
+    expect(result.unit).toBe("quarter");
+    expect(result.months).toEqual(["2025-04-01", "2025-07-01", "2025-10-01", "2026-01-01"]);
+    expect(result.lines.map(({ title }) => title)).toEqual([
+      "leadsCreated",
+      "dealsCreated",
+      "dealsWon",
+      "quarterRevenue",
+    ]);
+    expect(result.lines.slice(2).map((line) => line.amounts)).toEqual([
+      [0, 1, 0, 1],
+      [0, 5, 0, 7],
+    ]);
+    const found = await componentRecords(
+      service,
+      quarters,
+      { component: quarters.id, row: 3, group: "2025-07-01" },
+      options,
+    );
+    expect(found?.rows.map((row) => row.values[0])).toEqual(["a"]);
   });
 
   it("reads each set of records once for a whole dashboard", async () => {

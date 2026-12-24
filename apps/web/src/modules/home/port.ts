@@ -1,9 +1,80 @@
 import type { DashboardComponent, DashboardPeriod } from "@crm/core/dashboards/types";
+import type { HomeActivityKind } from "@crm/core/home-pages/model";
+import type { SortSpec } from "@crm/core/records";
+import type { RecordAccess } from "@/lib/access";
 import type { ComponentResult } from "@/modules/analytics/port";
 import type { ReportResult } from "@/modules/reports/port";
 
-/** Shown at once in a component; the rest is behind its link. */
+/** Records on one page of a list. */
 export const HOME_ROWS = 10;
+/** Overdue ones, and as many of the period, of each kind of open activity. */
+export const HOME_ACTIVITY_ROWS = 100;
+
+/**
+ * Of each kind of activity: its module, name and start, what the list always tells, what it tells
+ * until the person chooses, and the field of the record it belongs to.
+ */
+export const HOME_ACTIVITY_FIELDS = {
+  tasks: {
+    module: "Tasks",
+    name: "Subject",
+    start: "Due_Date",
+    required: ["What_Id"],
+    standard: ["Status", "Priority", "Who_Id"],
+    related: "What_Id",
+  },
+  meetings: {
+    module: "Events",
+    name: "Event_Title",
+    start: "Start_DateTime",
+    required: ["End_DateTime", "What_Id"],
+    standard: ["Who_Id"],
+    related: "What_Id",
+  },
+  appointments: {
+    module: "Appointments__s",
+    name: "Appointment_Name",
+    start: "Appointment_Start_Time",
+    required: ["Appointment_For"],
+    standard: ["Service_Name", "Location"],
+    related: "Appointment_For",
+  },
+  calls: {
+    module: "Calls",
+    name: "Subject",
+    start: "Call_Start_Time",
+    required: ["What_Id"],
+    standard: ["Call_Type", "Call_Duration", "Who_Id"],
+    related: "What_Id",
+  },
+} as const satisfies Record<
+  HomeActivityKind,
+  {
+    module: string;
+    name: string;
+    start: string;
+    required: readonly string[];
+    standard: readonly string[];
+    related: string;
+  }
+>;
+
+/** What the person may do with each record, where that is less than their profile lets them. */
+export type HomeAccess = Readonly<Record<string, RecordAccess>>;
+/** The page and the order a person looks at one list in. */
+export interface HomeListState {
+  page: number;
+  sort: SortSpec | null;
+}
+
+export interface HomeActivity {
+  kind: HomeActivityKind;
+  id: string;
+  /** The start as an instant; of a task its day. Null when the person may not see it. */
+  at: number | null;
+  late: boolean;
+  allDay: boolean;
+}
 
 /** What one component shows to the person who looks. */
 export type HomeResult =
@@ -21,11 +92,20 @@ export type HomeResult =
       name: string;
       systemDefined: boolean;
       table: ReportResult;
+      page: number;
+      /** The fields the list can be sorted by. */
+      sortable: readonly { apiName: string; label: string }[];
+      access: HomeAccess;
     }
   | { state: "report"; table: ReportResult }
   | {
       state: "activities";
-      lists: readonly { id: "tasks" | "meetings" | "calls"; table: ReportResult }[];
+      lists: readonly { id: HomeActivityKind; table: ReportResult }[];
+      /** All of them by their time. */
+      items: readonly HomeActivity[];
+      /** There are more than the first ones of a kind that are listed. */
+      cut: boolean;
+      access: HomeAccess;
     }
   | { state: "kiosk"; title: string; description: string }
   | { state: "unavailable"; reason: "forbidden" | "missing" | "failed" };

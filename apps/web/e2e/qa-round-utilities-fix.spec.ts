@@ -220,7 +220,7 @@ test("captures corrected Turkish utility, support and customization screens", as
   const createFolder = async (trigger: string, dialogTitle: string, name: string) => {
     await page.getByRole("button", { name: trigger, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: dialogTitle });
-    await dialog.getByRole("textbox", { name: "Ad", exact: true }).fill(name);
+    await dialog.getByRole("textbox", { name: "Adı", exact: true }).fill(name);
     await dialog.getByRole("button", { name: "Oluştur", exact: true }).click();
     await expect(dialog).toHaveCount(0);
   };

@@ -6,8 +6,8 @@ import { render } from "@/test/render";
 import { type CalendarLocation, DEFAULT_CALENDAR_PREFERENCES } from "./calendar-model";
 import { CalendarScreen } from "./calendar-screen";
 
-const { push, list, get, update, remove, fetchSeries, applyToSeries, saveAction } = vi.hoisted(
-  () => ({
+const { push, list, get, update, remove, fetchSeries, applyToSeries, saveAction, rememberAction } =
+  vi.hoisted(() => ({
     push: vi.fn(),
     list: vi.fn(),
     get: vi.fn(),
@@ -16,8 +16,8 @@ const { push, list, get, update, remove, fetchSeries, applyToSeries, saveAction 
     fetchSeries: vi.fn(),
     applyToSeries: vi.fn(),
     saveAction: vi.fn(),
-  }),
-);
+    rememberAction: vi.fn(async () => {}),
+  }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/api/client/provider", () => ({
   useClientRecordService: () => ({ list, get, update, delete: remove }),
@@ -29,6 +29,7 @@ vi.mock("@/components/records/series/use-series", () => ({
 }));
 vi.mock("@/app/crm/[orgSlug]/calendar/actions", () => ({
   saveCalendarPreferencesAction: saveAction,
+  rememberCalendarViewAction: rememberAction,
   ownMeetingsForFile: vi.fn(),
 }));
 // The meeting window has its own tests; here it shows what the calendar handed it.
@@ -106,6 +107,8 @@ const planning = {
   Modified_Time: "2026-01-01T00:00:00Z",
 };
 
+const title = () => document.querySelector("[data-calendar-title]")?.textContent;
+
 test("switches views, navigates dates, keeps them in the address and returns to today", async () => {
   data({});
   const user = userEvent.setup();
@@ -127,16 +130,41 @@ test("switches views, navigates dates, keeps them in the address and returns to 
     }),
   );
   await screen.findByRole("grid", { name: "Month calendar 2026-02" });
-  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe("28.02.2026");
+  expect(title()).toBe("February 2026");
+  expect(rememberAction.mock.calls).toEqual([
+    ["acme", "week"],
+    ["acme", "month"],
+  ]);
   await user.click(screen.getByRole("button", { name: "All Users" }));
   expect(window.location.search).toBe("?view=month&date=2026-02-28&calendar=all");
   await user.click(screen.getByRole("button", { name: "Today" }));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(
     new Date(),
   );
-  expect((screen.getByLabelText("Calendar date") as HTMLInputElement).value).toBe(
-    today.replace(/(\d+)-(\d+)-(\d+)/, "$3.$2.$1"),
+  expect(window.location.search).toBe(`?view=month&date=${today}&calendar=all`);
+});
+
+test("the sign before the date opens months in the month view and days in the others", async () => {
+  data({});
+  const user = userEvent.setup();
+  mount();
+  await screen.findByText("No events in this date range.");
+  expect(title()).toBe("Saturday, Jan 31, 2026");
+  await user.click(screen.getByRole("button", { name: "Calendar date" }));
+  const days = within(await screen.findByRole("dialog", { name: "Calendar date" }));
+  await user.click(days.getByRole("button", { name: "Next month" }));
+  await user.click(days.getByRole("button", { name: "Select date 2026-02-03" }));
+  expect(title()).toBe("Tuesday, Feb 3, 2026");
+  await user.click(
+    within(screen.getByRole("group", { name: "Calendar view" })).getByRole("button", {
+      name: "Month",
+    }),
   );
+  await user.click(screen.getByRole("button", { name: "Calendar date" }));
+  const months = within(await screen.findByRole("dialog", { name: "Calendar date" }));
+  await user.click(months.getByRole("button", { name: "Next year" }));
+  await user.click(months.getByRole("button", { name: "Oct" }));
+  expect(title()).toBe("October 2027");
 });
 
 test("draws meetings, calls and tasks, filters types and opens an item with its actions", async () => {
@@ -175,7 +203,20 @@ test("draws meetings, calls and tasks, filters types and opens an item with its 
     }),
   );
   await user.click(screen.getByRole("button", { name: "Options" }));
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+    "Import",
+    "Export",
+    "Preferences",
+    "Calendar Booking",
+  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Preferences" }));
+  saveAction.mockResolvedValue({ status: "success" });
   await user.click(screen.getByRole("checkbox", { name: "Calls" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(saveAction).toHaveBeenCalledWith(
+    "acme",
+    expect.objectContaining({ kinds: ["meeting", "task", "appointment"] }),
+  );
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: /^Call: Follow up/ })).toBeNull(),
   );
@@ -457,15 +498,16 @@ test("calendar settings save working hours and week start for this user", async 
     "Open day 2026-01-26",
   );
   await user.click(screen.getByRole("button", { name: "Options" }));
-  await user.click(screen.getByRole("button", { name: "Calendar settings" }));
-  const dialog = screen.getByRole("dialog", { name: "Calendar settings" });
+  await user.click(screen.getByRole("menuitem", { name: "Preferences" }));
+  const dialog = screen.getByRole("dialog", { name: "Preferences" });
   await user.selectOptions(within(dialog).getByLabelText("Week starts on"), "0");
   await user.click(within(dialog).getByRole("button", { name: "Save" }));
   expect(saveAction).toHaveBeenCalledWith("acme", {
     ...DEFAULT_CALENDAR_PREFERENCES,
     weekStartsOn: 0,
+    kinds: ["meeting", "call", "task", "appointment"],
   });
-  await screen.findByText("Calendar settings saved.");
+  await screen.findByText("Calendar preferences saved.");
   expect(screen.getAllByRole("button", { name: /^Open day/ })[0]?.getAttribute("aria-label")).toBe(
     "Open day 2026-01-25",
   );
@@ -484,8 +526,8 @@ test("a holiday shows as a day off, and the organization's hours can be taken ov
   );
   expect(await screen.findByText(/· Founding Day/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Options" }));
-  await user.click(screen.getByRole("button", { name: "Calendar settings" }));
-  const dialog = screen.getByRole("dialog", { name: "Calendar settings" });
+  await user.click(screen.getByRole("menuitem", { name: "Preferences" }));
+  const dialog = screen.getByRole("dialog", { name: "Preferences" });
   await user.selectOptions(within(dialog).getByLabelText("Default view"), "month");
   await user.click(
     within(dialog).getByRole("button", { name: "Use the organization's business hours" }),
@@ -497,5 +539,6 @@ test("a holiday shows as a day off, and the organization's hours can be taken ov
     workStart: "08:00",
     workEnd: "24:00",
     defaultView: "month",
+    kinds: ["meeting", "call", "task", "appointment"],
   });
 });

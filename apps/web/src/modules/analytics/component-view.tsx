@@ -16,7 +16,14 @@ import {
   useComponentPresenter,
 } from "./chart-parts";
 import { ComparatorView } from "./comparator-view";
-import { changePercent, componentTitle, dayRange, isEmptyResult, measureName } from "./labels";
+import {
+  changePercent,
+  componentTitle,
+  dayRange,
+  isEmptyResult,
+  measureName,
+  periodName,
+} from "./labels";
 import { axisTicks } from "./plane";
 import { PlaneView } from "./plane-view";
 import type {
@@ -413,12 +420,8 @@ function MonitorTable({
   const t = useUiTranslations();
   const format = useFormat();
   const presenter = useComponentPresenter(result);
-  const month = (key: string) =>
-    new Intl.DateTimeFormat(format.language === "tr" ? "tr-TR" : "en-US", {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(`${key}T00:00:00Z`));
+  const display = useMetadataDisplayAdapter();
+  const month = (key: string) => periodName(key, result.unit ?? "month", t, display, format);
   return (
     <div className="h-full overflow-auto">
       <table className="w-full text-xs">

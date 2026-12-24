@@ -82,11 +82,7 @@
 .workqueue-table th {
   padding-block: 5px;
   border-bottom-width: 2px;
-  white-space: nowrap;
-}
-
-/* Any field can be a column here: its long name wraps instead of running into the next one. */
-.workqueue-table .workqueue-made th {
+  /* A long name wraps instead of running into the next one. */
   white-space: normal;
 }
 

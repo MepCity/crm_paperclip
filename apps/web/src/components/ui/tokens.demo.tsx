@@ -206,6 +206,7 @@ const COLOUR_GROUPS = [
       "--color-rail-surface-raised",
       "--color-rail-border",
       "--color-rail-text",
+      "--color-rail-danger",
       "--color-rail-icon",
       "--color-rail-placeholder",
       "--color-rail-scrollbar",

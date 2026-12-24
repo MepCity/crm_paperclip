@@ -1,4 +1,5 @@
 import {
+  CALENDAR_KINDS,
   CALENDAR_VIEWS,
   type CalendarPreferences,
   type CalendarView,
@@ -10,7 +11,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** A preference value as stored, or null when it is not one a user could have chosen. */
 export function validCalendarPreferences(value: unknown): CalendarPreferences | null {
   if (!value || typeof value !== "object") return null;
-  const { weekStartsOn, workDays, workStart, workEnd, defaultView } = value as Record<
+  const { weekStartsOn, workDays, workStart, workEnd, defaultView, kinds } = value as Record<
     string,
     unknown
   >;
@@ -36,6 +37,9 @@ export function validCalendarPreferences(value: unknown): CalendarPreferences | 
     workStart,
     workEnd,
     defaultView: defaultView as CalendarView,
+    ...(Array.isArray(kinds)
+      ? { kinds: CALENDAR_KINDS.filter((kind) => (kinds as unknown[]).includes(kind)) }
+      : {}),
   };
 }
 

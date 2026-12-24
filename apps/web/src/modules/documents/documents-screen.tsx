@@ -35,6 +35,7 @@ import type {
   DocumentSort,
   DocumentsPort,
 } from "./port";
+import { DOCUMENT_SEARCH } from "./port";
 import { UploadList } from "./upload-list";
 import { useFolderParam } from "./use-folder-param";
 import { useUploads } from "./use-uploads";
@@ -461,17 +462,19 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
         aria-label={t("modules.documents.folders")}
         className="flex w-64 shrink-0 flex-col rounded-lg border border-border bg-surface px-3 py-3"
       >
-        <div className="mb-2">
-          <TextField
-            label={t("modules.documents.search")}
-            variant="filter-search"
-            size="fill"
-            type="search"
-            placeholder={t("modules.documents.search")}
-            value={searchText}
-            onChange={setSearchText}
-          />
-        </div>
+        {DOCUMENT_SEARCH.shown ? (
+          <div className="mb-2">
+            <TextField
+              label={t("modules.documents.search")}
+              variant="filter-search"
+              size="fill"
+              type="search"
+              placeholder={t("modules.documents.search")}
+              value={searchText}
+              onChange={setSearchText}
+            />
+          </div>
+        ) : null}
         {own.map((folder) => (
           <FolderRow
             key={folder.id}
@@ -925,7 +928,7 @@ export function DocumentsScreen({ port, orgSlug = "" }: { port: DocumentsPort; o
             <Icons.info className="size-4" aria-hidden="true" />
             {t("modules.documents.details")}
           </button>
-          {/* Assistant: no such service here. */}
+          {/* The assistant needs an outside service, which there is none of yet. */}
           <button
             type="button"
             disabled

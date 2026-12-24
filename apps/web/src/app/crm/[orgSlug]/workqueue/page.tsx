@@ -1,4 +1,5 @@
 import { userNameMap } from "@crm/core";
+import { getAccessSnapshot } from "@crm/core/access";
 import { readableQueueView } from "@crm/core/work-queues/types";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
@@ -10,6 +11,7 @@ import { requireOrgContext, requireUser } from "@/lib/session";
 import {
   activityQueueIds,
   isQueueHidden,
+  OFFERS_USER_CHOICE,
   openedQueue,
   queueRows,
 } from "@/modules/workqueue/layout";
@@ -68,7 +70,7 @@ export default async function WorkqueuePage({
     ],
   };
   const chosen = rows.find((row) => row.id === selected)?.made;
-  const [ready, made, ownerNames, jobs] = await Promise.all([
+  const [ready, made, ownerNames, jobs, access] = await Promise.all([
     chosen || !isQueueId(selected)
       ? loadQueueCounts(service, history, now, options).then((counts) => ({
           counts,
@@ -78,6 +80,7 @@ export default async function WorkqueuePage({
     chosen ? loadMadeQueue(service, await queueModuleGate(ctx), chosen, page, sort) : undefined,
     userNameMap(ctx),
     getBlueprintRunner().waiting(ctx),
+    getAccessSnapshot(ctx),
   ]);
   const showWelcome = !(await hasSeenWorkQueueWelcome(user.id));
   const t = await getUiTranslations();
@@ -92,6 +95,7 @@ export default async function WorkqueuePage({
             name: user.name,
             role: ctx.role === "admin" ? t("app.roles.administrator") : t("app.roles.member"),
           }}
+          managesUsers={OFFERS_USER_CHOICE && access.managesRoles === true}
           accessDenied={ready.opened === null}
           queues={ready.opened ? [ready.opened] : []}
           counts={ready.counts}

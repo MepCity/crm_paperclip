@@ -6,13 +6,20 @@ import {
   putFieldPermissions,
   updateProfile,
 } from "@crm/core/access";
-import type { HomeComponent } from "@crm/core/home-pages/model";
+import {
+  CLASSIC_COMPONENTS,
+  type HomeComponent,
+  MANAGER_COMPONENTS,
+  MANAGER_HOME_DASHBOARD,
+  OWN_COMPONENTS,
+} from "@crm/core/home-pages/model";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { READY_TITLES } from "@/modules/analytics/ready-made";
 import type { HomeResult } from "@/modules/home/port";
 import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
 import { homeChoices } from "./home-choices";
@@ -127,6 +134,37 @@ describe("components of a home page", () => {
     if (db) await closeDb(db);
   });
 
+  it("draws every component of the ready-made manager's page", async () => {
+    const results = await runHomeComponents(admin, MANAGER_COMPONENTS);
+    expect(Object.keys(results)).toEqual(MANAGER_COMPONENTS.map(({ id }) => id));
+    for (const [id, result] of Object.entries(results)) {
+      if (result.state !== "dashboard") throw new Error(`${id}: ${JSON.stringify(result)}`);
+      expect(result, id).toMatchObject({ dashboardId: MANAGER_HOME_DASHBOARD, component: { id } });
+      expect(READY_TITLES.has(id), id).toBe(true);
+      if (result.result.state === "unavailable") throw new Error(`${id}: ${result.result.reason}`);
+    }
+    expect(await runHomeComponents(closed, MANAGER_COMPONENTS.slice(0, 1))).toMatchObject({
+      dealsCreatedThisMonth: { state: "unavailable", reason: "forbidden" },
+    });
+  });
+
+  it("draws every component of the classic and of a person's own page", async () => {
+    const results = {
+      ...(await runHomeComponents(admin, CLASSIC_COMPONENTS)),
+      ...(await runHomeComponents(admin, OWN_COMPONENTS)),
+    };
+    for (const { id } of [...CLASSIC_COMPONENTS, ...OWN_COMPONENTS]) {
+      const result = results[id];
+      expect(result?.state, `${id}: ${JSON.stringify(result)}`).toMatch(
+        /^(activities|records|dashboard)$/,
+      );
+      if (result?.state === "dashboard" && result.result.state === "unavailable")
+        throw new Error(`${id}: ${result.result.reason}`);
+    }
+    // Only one's own records are counted there.
+    expect(results.myLeads).toMatchObject({ result: { amount: 1 } });
+  });
+
   const rows = (result: HomeResult | undefined) =>
     result?.state === "records" ? result.table.rowCount : result;
   const columns = (result: HomeResult | undefined) =>
@@ -186,9 +224,96 @@ describe("components of a home page", () => {
     expect(results.k).toEqual({ state: "unavailable", reason: "missing" });
     expect(results.a).toMatchObject({
       state: "activities",
-      lists: [{ id: "tasks", table: { rowCount: 1 } }, { id: "meetings" }, { id: "calls" }],
+      lists: [
+        { id: "tasks", table: { rowCount: 1 } },
+        { id: "meetings" },
+        { id: "appointments" },
+        { id: "calls" },
+      ],
+      items: [{ kind: "tasks", late: false, allDay: true }],
+      cut: false,
     });
+    if (results.a?.state !== "activities") throw new Error("Activities missing");
+    expect(results.a.lists[0]?.table.columns.map(({ field }) => field?.apiName)).toEqual([
+      "Subject",
+      "Due_Date",
+      "Status",
+      "Priority",
+      "Who_Id",
+      "What_Id",
+    ]);
     expect(results.p).toMatchObject({ state: "dashboard", dashboardId: null });
     expect(results.t).toBeUndefined();
+  });
+
+  describe("with many tasks", () => {
+    const activities: HomeComponent = { ...place, id: "a", kind: "activities" };
+    const tasks: HomeComponent = { ...leads, id: "t", module: "Tasks", viewId: "my-open-tasks" };
+    const names = (result: HomeResult | undefined) =>
+      result?.state === "records" ? result.table.rows.map(({ values }) => values[0]) : result;
+    let busy: OrgContext;
+    let blind: OrgContext;
+
+    beforeAll(async () => {
+      busy = (await addAccessTestMember(admin, {})).ctx;
+      const standard = (await listProfiles(admin)).find(({ kind }) => kind === "standard");
+      const hidden = await cloneProfile(admin, {
+        sourceProfileId: standard?.id as string,
+        name: "No dates",
+      });
+      await putFieldPermissions(admin, {
+        profileId: hidden.id,
+        module: "Tasks",
+        fields: [{ field: "Due_Date", access: "hidden" }],
+      });
+      blind = (await addAccessTestMember(admin, { profile: hidden.id })).ctx;
+      const service = getRecordService(busy);
+      for (let index = 10; index < 22; index++)
+        await service.create("Tasks", { Subject: `Late ${index}`, Due_Date: `2024-03-${index}` });
+      const day = new Date().toISOString().slice(0, 10);
+      await getRecordService(admin).create("Tasks", {
+        Subject: "Undated",
+        Due_Date: day,
+        Owner: blind.userId,
+      });
+    });
+
+    it("lists every overdue one, the oldest first, with the chosen columns", async () => {
+      const { a } = await runHomeComponents(busy, [activities], {
+        activities: { period: "this-week", columns: { tasks: ["Owner", "Gone"] } },
+      });
+      if (a?.state !== "activities") throw new Error(JSON.stringify(a));
+      expect(a.items).toHaveLength(12);
+      expect(a.items.every(({ late }) => late)).toBe(true);
+      const { rows, columns: shown } = a.lists[0]?.table ?? {};
+      expect(rows?.[0]?.values[0]).toBe("Late 10");
+      expect(shown?.map(({ field }) => field?.apiName)).toEqual([
+        "Subject",
+        "Due_Date",
+        "Owner",
+        "What_Id",
+      ]);
+    });
+
+    it("leaves out the kind whose day a person may not see, and keeps the others", async () => {
+      const { a } = await runHomeComponents(blind, [activities]);
+      if (a?.state !== "activities") throw new Error(JSON.stringify(a));
+      expect(a.lists.map(({ id }) => id)).toEqual(["meetings", "appointments", "calls"]);
+    });
+
+    it("turns the pages of a list in the chosen order", async () => {
+      const read = async (page: number, field: string) =>
+        (
+          await runHomeComponents(busy, [tasks], {
+            list: { page, sort: { field, order: "desc" } },
+          })
+        ).t;
+      const first = await read(1, "Due_Date");
+      expect(first).toMatchObject({ page: 1, table: { rowCount: 12 } });
+      expect(names(first)).toHaveLength(10);
+      expect(names(await read(2, "Due_Date"))).toEqual(["Late 11", "Late 10"]);
+      // A page that is gone falls back to the last one, and an unknown field sorts nothing.
+      expect(await read(9, "Nonsense")).toMatchObject({ page: 2 });
+    });
   });
 });

@@ -271,7 +271,7 @@ describe("ready-made numbers at the turn of the year", () => {
     ],
     ["openTasks", "Tasks", null, "f->>'Status' <> 'Completed'"],
     [
-      "overdueTasks",
+      "tasksOverdue",
       "Tasks",
       null,
       "f->>'Status' <> 'Completed' AND f->>'Due_Date' < '2027-01-01'",

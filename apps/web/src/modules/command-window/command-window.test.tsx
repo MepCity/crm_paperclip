@@ -10,6 +10,7 @@ import { STANDARD, withPatch } from "@/lib/display/model";
 import { STICKY_NOTES_EVENT } from "@/modules/sticky-notes/events";
 import { render } from "@/test/render";
 import { CommandWindowTool } from "./command-window";
+import { OFFERED } from "./entries";
 
 const push = vi.hoisted(() => vi.fn());
 const started = vi.hoisted(() => vi.fn());
@@ -40,6 +41,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  OFFERED.everything = false;
   cleanup();
   vi.clearAllMocks();
 });
@@ -67,7 +69,22 @@ const press = (...keys: string[]) => {
 const ready = () => waitFor(() => expect(apiFetch).toHaveBeenCalled()).then(() => {});
 const optionNames = () => screen.queryAllByRole("option").map((option) => option.textContent);
 
+test("offers the commands of the organization only, once something is typed", async () => {
+  const user = userEvent.setup();
+  show();
+  await user.click(screen.getByRole("button", { name: "Commands" }));
+  expect(screen.getByRole("dialog").textContent).toContain("Start typing a command");
+  expect(optionNames()).toEqual([]);
+  const field = screen.getByRole("combobox", { name: "Command" });
+  await user.type(field, "leads");
+  expect(optionNames()).toEqual([]);
+  await user.clear(field);
+  await user.type(field, "say{Enter}");
+  await waitFor(() => expect(started).toHaveBeenCalledWith(HELLO, "/crm/o/home"));
+});
+
 test("C C opens the window, the keyboard finds and opens a page, and the focus stays in the field", async () => {
+  OFFERED.everything = true;
   const user = userEvent.setup();
   show();
   await ready();
@@ -140,6 +157,7 @@ test("keys that choose in a closed list box do not open the window as well", asy
 });
 
 test("offers only what the person may open", async () => {
+  OFFERED.everything = true;
   const user = userEvent.setup();
   show(rights);
   await user.click(screen.getByRole("button", { name: "Commands" }));
@@ -155,6 +173,7 @@ test("offers only what the person may open", async () => {
 });
 
 test("starts what the bottom bar does and says when nothing is found", async () => {
+  OFFERED.everything = true;
   const user = userEvent.setup();
   const asked = vi.fn();
   window.addEventListener(STICKY_NOTES_EVENT, asked);

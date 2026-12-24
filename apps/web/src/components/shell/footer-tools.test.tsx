@@ -11,8 +11,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  delete document.documentElement.dataset.textSize;
-  delete document.documentElement.dataset.contrast;
 });
 
 function Footer() {
@@ -29,20 +27,29 @@ function Footer() {
 }
 
 describe("footer tools", () => {
-  it("changes text size, contrast and the switches, and leads to all settings", async () => {
+  it("offers the switches of the reference and leads to all settings", async () => {
     vi.stubGlobal("fetch", async () => Response.json(STANDARD));
     const user = userEvent.setup();
     render(<Footer />);
     await user.click(screen.getByRole("button", { name: "Accessibility" }));
-    await user.click(await screen.findByRole("radio", { name: "Largest" }));
-    await user.click(screen.getByRole("radio", { name: "High contrast" }));
-    await user.click(screen.getByRole("switch", { name: "Keyboard shortcuts" }));
-    expect(document.documentElement.dataset.textSize).toBe("largest");
-    expect(document.documentElement.dataset.contrast).toBe("high");
+    await screen.findByRole("dialog", { name: "Accessibility Shortcut" });
+    await user.click(screen.getByRole("switch", { name: "Keyboard Shortcuts" }));
     expect(
-      screen.getByRole<HTMLInputElement>("switch", { name: "Keyboard shortcuts" }).checked,
+      screen
+        .getAllByRole<HTMLInputElement>("switch")
+        .map((one) => [one.labels?.[0]?.textContent, one.disabled]),
+    ).toEqual([
+      ["Form Display Modes", false],
+      ["Flash Screen for Notifications", false],
+      ["ARIA Landmark", false],
+      ["Keyboard Shortcuts", false],
+      ["Zia Voice Assistant", true],
+      ["Reading Focus", false],
+    ]);
+    expect(
+      screen.getByRole<HTMLInputElement>("switch", { name: "Keyboard Shortcuts" }).checked,
     ).toBe(true);
-    expect(screen.getByRole("link", { name: "More settings" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Additional Settings" }).getAttribute("href")).toBe(
       "/crm/acme/settings/accessibility",
     );
   });

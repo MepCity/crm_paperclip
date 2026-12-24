@@ -4,6 +4,13 @@ import type {
   DashboardPeriodName,
   DashboardQuery,
 } from "@crm/core/dashboards";
+import {
+  CALENDAR_FISCAL_YEAR,
+  type FiscalYearSettings,
+  fiscalSpanOf,
+  shiftFiscalSpan,
+} from "@crm/core/format";
+import { MANAGER_HOME_DASHBOARD } from "@crm/core/home-pages/model";
 import type { Criteria, CriteriaValue } from "@crm/core/records";
 
 export const ORG_OVERVIEW_ID = "org-overview";
@@ -270,7 +277,7 @@ const ACTIVITY_STATS = ready("Activity Stats", [
     { period: "this_month" },
   ),
   component(
-    "overdueTasks",
+    "tasksOverdue",
     "kpi",
     {
       ...tasks,
@@ -401,9 +408,149 @@ export const GALLERY: readonly {
   { id: "marketing-metrics", components: MARKETING_METRICS.components },
 ];
 
+const dueTasks: DashboardQuery = { ...leads, module: "Tasks", dateField: "Due_Date" };
+const byValue = (field: string, limit: number | null) =>
+  ({ grouping: { field, direction: "asc" }, order: "value_desc", limit }) as const;
+const byWeek = (field: string) =>
+  ({ grouping: { field, direction: "asc", unit: "week" }, period: "this_quarter" }) as const;
+const open: DashboardQuery = { ...deals, criteria: stage("Open"), dateField: "Closing_Date" };
+const closingAmount: DashboardQuery = { ...open, measure: amount };
+const wonAmount: DashboardQuery = { ...won, measure: amount };
+
+const owner: Criteria = { field: "Owner", comparator: "equal", value: { token: "CURRENTUSER" } };
+/** Only the records of the person who looks. */
+const mine = (query: DashboardQuery, ...more: Criteria[]): DashboardQuery => ({
+  ...query,
+  criteria: {
+    groupOperator: "and",
+    group: [owner, ...(query.criteria ? [query.criteria] : []), ...more],
+  },
+});
+
+/**
+ * The components of the ready-made home pages. They are on no dashboard anybody can open; the home
+ * page and the lists behind its numbers read them by this id.
+ */
+export function managerHome(
+  today: string,
+  fiscalYear: FiscalYearSettings = CALENDAR_FISCAL_YEAR,
+): DashboardInput {
+  const low = { height: 1 } as const;
+  const quarter = fiscalSpanOf(fiscalYear, "quarter", today);
+  return {
+    ...ORG_OVERVIEW,
+    name: MANAGER_HOME_DASHBOARD,
+    components: [
+      component("myOpenDeals", "kpi", mine(open), low),
+      component(
+        "myUntouchedDeals",
+        "kpi",
+        mine(open, { field: "Last_Activity_Time", comparator: "is_empty", value: null }),
+        low,
+      ),
+      component(
+        "myCallsToday",
+        "kpi",
+        mine(calls, {
+          field: "Call_Start_Time",
+          comparator: "equal",
+          value: { token: "TODAY" },
+        }),
+        low,
+      ),
+      component("myLeads", "kpi", mine(leads), low),
+      component("myPipelineByStage", "funnel", mine(open), {
+        grouping: { field: "Stage", direction: "asc" },
+      }),
+      component(
+        "amountByStage",
+        "column",
+        { ...deals, measure: amount },
+        { grouping: { field: "Stage", direction: "asc" } },
+      ),
+      component("dealsCreatedThisMonth", "kpi", deals, {
+        ...low,
+        period: "this_month",
+        compare: true,
+      }),
+      component("thisMonthRevenue", "kpi", wonAmount, { ...low, period: "this_month" }),
+      component("dealsClosingThisMonth", "kpi", open, { ...low, period: "this_month" }),
+      component(
+        "overdueTasks",
+        "kpi",
+        {
+          ...dueTasks,
+          criteria: {
+            groupOperator: "and",
+            group: [
+              { field: "Due_Date", comparator: "less_than", value: today },
+              { field: "Status", comparator: "not_equal", value: "Completed" },
+            ],
+          },
+        },
+        low,
+      ),
+      component("lastFourQuarters", "monitor", leads, {
+        grouping: { field: "Created_Time", direction: "asc", unit: "quarter" },
+        period: { from: shiftFiscalSpan(fiscalYear, quarter, -3).from, to: quarter.to },
+        rows: [
+          row("leadsCreated", leads),
+          row("dealsCreated", deals),
+          row("dealsWon", won),
+          row("quarterRevenue", wonAmount),
+        ],
+      }),
+      component("leadAnomaly", "anomaly", leads, byWeek("Created_Time")),
+      component("leadsBySourceThisMonth", "donut", leads, {
+        grouping: { field: "Lead_Source", direction: "asc" },
+        period: "this_month",
+      }),
+      component("dealAnomaly", "anomaly", wonAmount, byWeek("Closing_Date")),
+      component("pipelineByStage", "funnel", deals, {
+        grouping: { field: "Stage", direction: "asc" },
+      }),
+      component("topOpenDeals", "table", closingAmount, {
+        ...byValue("Account_Name", 10),
+        period: "this_month",
+      }),
+      component("topClosedDeals", "table", wonAmount, {
+        ...byValue("Account_Name", 10),
+        period: "this_month",
+      }),
+      component(
+        "bigDealsLost",
+        "table",
+        { ...closingAmount, criteria: stage("Closed Lost") },
+        { ...byValue("Account_Name", 10), period: "this_month" },
+      ),
+      component("topAccounts", "table", wonAmount, {
+        ...byValue("Account_Name", 20),
+        period: "this_year",
+      }),
+      component("pipelineByRep", "table", closingAmount, {
+        ...byValue("Owner", null),
+        period: "this_quarter",
+      }),
+      component("topRepsByRevenue", "table", wonAmount, {
+        ...byValue("Owner", 10),
+        period: "this_quarter",
+      }),
+      component("topRepsByTasks", "table", dueTasks, {
+        ...byValue("Owner", 10),
+        period: "this_month",
+      }),
+    ],
+  };
+}
+
 /** Titles that stand for a text of the message catalog. */
 export const READY_TITLES: ReadonlySet<string> = new Set(
-  [...READY_DASHBOARDS.map(({ input }) => input.components), ...GALLERY.map((g) => g.components)]
+  [
+    ...READY_DASHBOARDS.map(({ input }) => input.components),
+    ...GALLERY.map((g) => g.components),
+    // Any day: the texts do not depend on it.
+    managerHome("2000-01-01").components,
+  ]
     .flat()
     .flatMap(({ title, rows }) => [title, ...rows.map((line) => line.title)]),
 );
