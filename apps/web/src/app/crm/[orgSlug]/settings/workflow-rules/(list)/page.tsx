@@ -1,4 +1,3 @@
-import { getAccessSnapshot } from "@crm/core/access";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
@@ -18,12 +17,10 @@ export default async function WorkflowRulesPage({
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
   const setup = getAutomationRules();
-  const [rules, usage, webhooksEnabled, users, access, t] = await Promise.all([
+  const [rules, usage, users, t] = await Promise.all([
     setup.listWorkflows(ctx),
     setup.usage(ctx),
-    setup.webhooksEnabled(ctx),
     loadUsers(ctx),
-    getAccessSnapshot(ctx),
     getUiTranslations(),
   ]);
   const records = getRecordService(ctx);
@@ -50,10 +47,6 @@ export default async function WorkflowRulesPage({
         users={users}
         fieldLabels={fieldLabels}
         usage={usage}
-        webhooks={{
-          enabled: webhooksEnabled,
-          canChange: access.profileKind === "administrator",
-        }}
       />
     </>
   );

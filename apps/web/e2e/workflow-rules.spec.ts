@@ -53,7 +53,8 @@ test("a workflow rule built by clicking acts on a new record", async ({ page }) 
   await expect(list.getByRole("columnheader", { name: "Last run" })).toBeVisible();
   await expectNoA11yViolations(page, { include: ['section[aria-label="Workflow Rules"]'] });
   await list.getByRole("tab", { name: "Rules" }).click();
-  await page.getByRole("button", { name: "Delete Bursa leads" }).click();
+  await page.getByRole("button", { name: "More actions for Bursa leads" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No rules yet.")).toBeVisible();
 });

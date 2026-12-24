@@ -79,7 +79,12 @@ test("a saved action starts a circuit, and a connected workflow follows an accou
   await page.goto(`${settings}/actions/circuits`);
   const row = page.getByRole("row", { name: /Start the welcome/ });
   await expect(row).toContainText("New lead");
-  await expect(row.getByRole("button", { name: "Delete Start the welcome" })).toBeDisabled();
+  await row.getByRole("button", { name: "More actions for Start the welcome" }).click();
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await page.keyboard.press("Escape");
   await expectNoA11yViolations(page, { include: ['section[aria-label="Actions"]'] });
 
   await page.goto(`${home}/tab/Leads/create`);
