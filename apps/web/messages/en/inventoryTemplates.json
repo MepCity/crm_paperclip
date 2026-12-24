@@ -1,5 +1,5 @@
 {
-  "editor": "Inventory Template Editor",
+  "editor": "Template Editor",
   "publicFolder": "Public Inventory Templates",
   "visibilityShared": "Selected people, roles and groups",
   "groupName": "Group: {name}",
@@ -34,7 +34,10 @@
     "simple": "Simple list",
     "addHtml": "Add HTML",
     "addText": "Add plain text",
-    "module": "Module"
+    "module": "Module",
+    "personal": "Letter",
+    "notice": "Notice",
+    "certificate": "Certificate"
   },
   "sample": {
     "greeting": "Dear customer,",
@@ -44,7 +47,14 @@
     "prepared": "Prepared by",
     "approval": "Customer approval",
     "text": "Write your text here.",
-    "cell": "Text"
+    "cell": "Text",
+    "personalGreeting": "Dear [name],",
+    "personalText": "Write the text of your letter here. Type # to add a field of the record.",
+    "noticeTitle": "NOTICE",
+    "about": "About",
+    "date": "Date",
+    "certificateTitle": "Certificate of Appreciation",
+    "certificateText": "With thanks from [company] for the good cooperation."
   },
   "zones": {
     "label": "Part of the page",
@@ -173,7 +183,10 @@
     "userName": "Your name",
     "userEmail": "Your email",
     "pageNumber": "Page number",
-    "pageCount": "Number of pages"
+    "pageCount": "Number of pages",
+    "recordName": "Record name",
+    "ownerName": "Name",
+    "ownerEmail": "Email"
   },
   "sources": {
     "Organization": "Organization",
@@ -211,5 +224,42 @@
     "email": "Send as email attachment",
     "failed": "The PDF could not be made.",
     "loadFailed": "The document could not be loaded."
+  },
+  "merge": {
+    "publicFolder": "Public Mail Merge Templates",
+    "create": "Create Mail Merge Template",
+    "title": "Mail Merge",
+    "template": "Template",
+    "noTemplates": "There is no mail merge template for this module yet.",
+    "makeTemplate": "Go to the templates",
+    "noPermission": "Ask a person who manages templates to make one.",
+    "records": "{count, plural, one {# record} other {# records}}",
+    "position": "Record {at} of {total}",
+    "previous": "Previous record",
+    "next": "Next record",
+    "notThere": "This record will be left out: you cannot see it, or it may not be handed out.",
+    "output": "File",
+    "one": "One PDF with all records",
+    "each": "One PDF for each record (ZIP)",
+    "attach": "{count, plural, one {Attach the document to the record} other {Attach each document to its record}}",
+    "start": "Create document",
+    "again": "Back",
+    "working": "Preparing document {done} of {total}…",
+    "background": "You can close this window. The bell tells you when the file is ready.",
+    "ready": "The document is ready",
+    "skipped": "{count, plural, one {# record was left out: you cannot see it, or it may not be handed out.} other {# records were left out: you cannot see them, or they may not be handed out.}}",
+    "attached": "{count, plural, one {The document was attached to the record.} other {The documents were attached to # records.}}",
+    "expires": "The file can be downloaded for {hours} hours.",
+    "download": "Download",
+    "print": "Print",
+    "email": "Send as email attachment",
+    "tooMany": "Choose at most {max} records",
+    "needsExport": "Needs the export permission for several records",
+    "problems": {
+      "empty": "No document was made: you cannot see any of these records, or they may not be handed out.",
+      "too_large": "The file is too large. Choose fewer records or smaller images.",
+      "not_allowed": "You no longer have the permission this needs, or the template is gone.",
+      "failed": "The document could not be made. Try again."
+    }
   }
 }

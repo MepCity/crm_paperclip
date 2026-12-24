@@ -835,6 +835,9 @@
     "timeLogMinutes": "Enter between 1 minute and 24 hours.",
     "projectTemplateName": "A template with this name exists.",
     "projectTemplatePlan": "The rows of the template do not fit together.",
-    "projectTemplateSize": "A template holds up to {tasks} tasks and {milestones} milestones."
+    "projectTemplateSize": "A template holds up to {tasks} tasks and {milestones} milestones.",
+    "mergeGone": "This document is not available any more. Create it again.",
+    "mergesPending": "Your other documents are still being prepared. Wait until one of them is done.",
+    "mergeNeedsExport": "Creating documents for several records needs the export permission of the module."
   }
 }

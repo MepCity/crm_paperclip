@@ -835,6 +835,9 @@
     "timeLogMinutes": "1 dakika ile 24 saat arasında bir süre girin.",
     "projectTemplateName": "Bu adda bir şablon var.",
     "projectTemplatePlan": "Şablonun satırları birbiriyle uyuşmuyor.",
-    "projectTemplateSize": "Bir şablon en çok {tasks} görev ve {milestones} kilometre taşı tutar."
+    "projectTemplateSize": "Bir şablon en çok {tasks} görev ve {milestones} kilometre taşı tutar.",
+    "mergeGone": "Bu belge artık yok. Yeniden oluşturun.",
+    "mergesPending": "Diğer belgeleriniz hâlâ hazırlanıyor. Biri bitene kadar bekleyin.",
+    "mergeNeedsExport": "Birden çok kayıt için belge oluşturmak, modülün dışa aktarma iznini gerektirir."
   }
 }

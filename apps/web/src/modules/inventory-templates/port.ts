@@ -1,4 +1,8 @@
-import type { DocumentModule, TemplateDefinition } from "@crm/core/inventory-templates/model";
+import type {
+  DocumentModule,
+  TemplateDefinition,
+  TemplateUse,
+} from "@crm/core/inventory-templates/model";
 import type { PrintDocument } from "@crm/core/inventory-templates/print";
 import { type ApiFetchFn, apiFetch, CRM_ORG_HEADER } from "@/lib/api/client/fetch";
 import { uploadFile } from "@/lib/api/client/upload";
@@ -13,7 +17,6 @@ import type {
 
 /** Data port of inventory templates: the settings screen, the editor and the print page. */
 export interface InventoryTemplateItem extends TemplateRow {
-  module: DocumentModule;
   kind: TemplateDefinition["kind"];
   revision: number;
   isReady: boolean;
@@ -25,6 +28,8 @@ export interface InventoryTemplateContent extends InventoryTemplateItem {
 }
 export interface TemplateField extends MergeField {
   custom?: boolean;
+  /** Set for a field of a linked record: the lookup it is reached by, and no module for a person. */
+  link?: { field: string; label: string; module: string | null };
 }
 export interface TemplatePreviewResult {
   document: PrintDocument | null;
@@ -37,7 +42,7 @@ export interface PrintResult {
   templates: readonly { id: string; name: string; isReady: boolean }[];
 }
 type PreviewInput = {
-  module: DocumentModule;
+  module: string;
   definition: TemplateDefinition;
   recordId: string | null;
 };
@@ -46,7 +51,7 @@ type PrintInput = { module: DocumentModule; recordId: string; templateId: string
 export interface InventoryTemplatesPort extends TemplateListPort<InventoryTemplateItem> {
   get(id: string): Promise<InventoryTemplateContent>;
   create(input: {
-    module: DocumentModule;
+    module: string;
     name: string;
     definition: TemplateDefinition;
     folderId: string | null;
@@ -59,9 +64,7 @@ export interface InventoryTemplatesPort extends TemplateListPort<InventoryTempla
   ): Promise<InventoryTemplateContent>;
   setDefault(id: string, isDefault: boolean): Promise<void>;
   /** The fields a template can name, and whether the organization has a logo. */
-  listFields(
-    module: DocumentModule,
-  ): Promise<{ fields: readonly TemplateField[]; hasLogo: boolean }>;
+  listFields(module: string): Promise<{ fields: readonly TemplateField[]; hasLogo: boolean }>;
   preview(input: PreviewInput): Promise<TemplatePreviewResult>;
   previewPdf(input: PreviewInput): Promise<File>;
   uploadImage(file: File): Promise<{ imageId: string }>;
@@ -88,6 +91,8 @@ export function fileNameOf(header: string | null): string {
 
 export function createInventoryTemplatesPort(
   orgSlug: string,
+  /** Templates of documents, or those of mail merge. */
+  use: TemplateUse = "document",
   fetcher: ApiFetchFn = (path, options) => apiFetch(orgSlug, path, options),
 ): InventoryTemplatesPort {
   const at = (id: string, rest = "") => `${BASE}/${encodeURIComponent(id)}${rest}`;
@@ -115,14 +120,14 @@ export function createInventoryTemplatesPort(
     `${BASE}/images/${encodeURIComponent(source)}?${new URLSearchParams({ org: orgSlug })}`;
   return {
     async list() {
-      const { data, folders } = (await fetcher(BASE)) as Body;
+      const { data, folders } = (await fetcher(`${BASE}?${new URLSearchParams({ use })}`)) as Body;
       return {
         templates: data as InventoryTemplateItem[],
         folders: folders as TemplateFolder[],
       };
     },
     get: (id) => send(at(id)),
-    create: (input) => send(BASE, "POST", input),
+    create: (input) => send(BASE, "POST", { ...input, use }),
     update: (id, input) => send(at(id), "PATCH", input),
     clone: (id, name) => send(at(id, "/clone"), "POST", { name }),
     remove: (id) => send(at(id), "DELETE"),
@@ -133,18 +138,23 @@ export function createInventoryTemplatesPort(
       return { ...(data as TemplateSharing), targets: targets as TemplateSharing["targets"] };
     },
     setSharing: (id, sharing) => send(at(id, "/sharing"), "PUT", sharing),
-    createFolder: (name) => send(`${BASE}/folders`, "POST", { name }),
+    createFolder: (name) => send(`${BASE}/folders`, "POST", { name, use }),
     renameFolder: (id, name) => send(folder(id), "PATCH", { name }),
     removeFolder: (id) => send(folder(id), "DELETE"),
     async listFields(module) {
-      const path = `${BASE}/fields?${new URLSearchParams({ module })}`;
+      const path = `${BASE}/fields?${new URLSearchParams({ module, use })}`;
       const { data, hasLogo } = (await fetcher(path)) as Body & { hasLogo: boolean };
       return { fields: data as TemplateField[], hasLogo };
     },
     preview: async (input) =>
-      ((await fetcher(`${BASE}/preview`, { method: "POST", body: input, read: true })) as Body)
-        .data as TemplatePreviewResult,
-    previewPdf: (input) => pdf(`${BASE}/preview/pdf`, input),
+      (
+        (await fetcher(`${BASE}/preview`, {
+          method: "POST",
+          body: { ...input, use },
+          read: true,
+        })) as Body
+      ).data as TemplatePreviewResult,
+    previewPdf: (input) => pdf(`${BASE}/preview/pdf`, { ...input, use }),
     uploadImage: async (file) =>
       ((await uploadFile(orgSlug, `${BASE}/images`, file)) as { data: { imageId: string } }).data,
     async uploadLogo(file) {

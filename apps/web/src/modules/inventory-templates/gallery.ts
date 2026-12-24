@@ -19,6 +19,8 @@ import {
 import { escapeHtml, mergeToken } from "@crm/core/mail/merge";
 import type { MessageKey } from "@/i18n/catalogs";
 
+import { LABEL_PLACE } from "./new-block";
+
 type Translate = (key: MessageKey) => string;
 
 /** Starting points of our own; every one of them prints without any change. */
@@ -34,6 +36,10 @@ export const DESIGNS = [
   "simple",
 ] as const;
 export type Design = (typeof DESIGNS)[number];
+
+/** Starting points of a mail merge: a letter about a record instead of a list of products. */
+export const MERGE_DESIGNS = ["blank", "personal", "notice", "certificate"] as const;
+export type MergeDesign = (typeof MERGE_DESIGNS)[number];
 
 const organization = (name: string) => mergeToken("Organization", name);
 const paragraph = (text: string) => `<p>${text}</p>`;
@@ -273,6 +279,127 @@ export function designOf(design: Design, module: DocumentModule, t: Translate): 
         ],
       };
   }
+}
+
+const RECORD_NAME = mergeToken("Document", "Title");
+
+/** `Document.Title` is the name of the record here, so every design fits every module. */
+export function mergeDesignOf(design: MergeDesign, t: Translate): DesignDefinition {
+  const make = blockMaker();
+  type Look = Parameters<typeof make>[1];
+  const text = (html: string, look?: Look): LeafBlock => make({ type: "text", html }, look);
+  const say = (key: MessageKey) =>
+    escapeHtml(t(key)).replaceAll("[name]", RECORD_NAME).replaceAll("[company]", company);
+  const company = organization("Name");
+  const today = paragraph(mergeToken("Document", "Today"));
+  const contact = `<p>${organization("Address")}</p><p>${organization("Phone")} ${organization("Email")}</p>`;
+  const signature: LeafBlock = make(
+    { type: "signature", text: t("inventoryTemplates.signature"), width: 200 },
+    { align: "right" },
+  );
+  const base: DesignDefinition = {
+    kind: "design",
+    page: DEFAULT_PAGE,
+    header: [],
+    body: [],
+    footer: [],
+    headerOn: "all",
+    footerOn: "all",
+  };
+  switch (design) {
+    case "blank":
+      return base;
+    case "personal":
+      return {
+        ...base,
+        body: [
+          make(
+            {
+              type: "columns",
+              columns: [
+                [make({ type: "logo", width: 140 })],
+                [text(`<p><b>${company}</b></p>${contact}`, { align: "right" })],
+              ],
+            },
+            { space: "medium" },
+          ),
+          text(today, { align: "right", space: "medium" }),
+          text(
+            paragraph(say("inventoryTemplates.sample.personalGreeting")) +
+              paragraph(say("inventoryTemplates.sample.personalText")),
+            { space: "medium" },
+          ),
+          text(paragraph(say("inventoryTemplates.sample.closing")), { space: "medium" }),
+          text(`<p>${mergeToken("Users", "Name")}</p><p>${company}</p>`),
+        ],
+      };
+    case "notice":
+      return {
+        ...base,
+        header: [
+          text(`<p><b>${company}</b></p>${contact}`, { align: "center" }),
+          make({ type: "line", color: "#333333", thickness: 1 }, { space: "medium" }),
+        ],
+        body: [
+          text(`<h2>${say("inventoryTemplates.sample.noticeTitle")}</h2>`, {
+            align: "center",
+            space: "medium",
+          }),
+          make({
+            type: "field",
+            field: "Document.Title",
+            label: LABEL_PLACE,
+            text: t("inventoryTemplates.sample.about"),
+            keepEmpty: true,
+          }),
+          make({
+            type: "field",
+            field: "Document.Today",
+            label: LABEL_PLACE,
+            text: t("inventoryTemplates.sample.date"),
+            keepEmpty: true,
+          }),
+          text(paragraph(say("inventoryTemplates.sample.text")), { space: "large" }),
+          signature,
+        ],
+        footer: [
+          text(`<p>${mergeToken("Page", "Number")} / ${mergeToken("Page", "Count")}</p>`, {
+            align: "center",
+          }),
+        ],
+      };
+    case "certificate":
+      return {
+        ...base,
+        page: { ...DEFAULT_PAGE, landscape: true },
+        body: [
+          make({ type: "logo", width: 160 }, { align: "center", space: "large" }),
+          text(`<h1>${say("inventoryTemplates.sample.certificateTitle")}</h1>`, {
+            align: "center",
+            space: "large",
+          }),
+          text(`<h2>${RECORD_NAME}</h2>`, { align: "center", space: "medium" }),
+          text(paragraph(say("inventoryTemplates.sample.certificateText")), {
+            align: "center",
+            space: "large",
+          }),
+          make({ type: "columns", columns: [[text(today)], [signature]] }, { space: "large" }),
+        ],
+      };
+  }
+}
+
+/** A letter as HTML or plain text. */
+export function mergeStartOf(kind: "html" | "text", t: Translate): TemplateDefinition {
+  const greeting = escapeHtml(t("inventoryTemplates.sample.personalGreeting")).replaceAll(
+    "[name]",
+    RECORD_NAME,
+  );
+  const body = t("inventoryTemplates.sample.text");
+  const page = { page: DEFAULT_PAGE, numbers: false };
+  return kind === "html"
+    ? { kind, ...page, html: `<p>${greeting}</p><p>${escapeHtml(body)}</p>` }
+    : { kind, ...page, text: `${greeting}\n\n${body}\n` };
 }
 
 /** What "Add HTML" and "Add plain text" start with: a heading and the row of the products. */

@@ -59,7 +59,7 @@ function toRow(item: WireAttachment, format: FormatOptions): AttachmentRow {
   };
 }
 
-function attachmentsKey(orgSlug: string, module: string, id: string) {
+export function attachmentsKey(orgSlug: string, module: string, id: string) {
   return ["attachments", orgSlug, module, id] as const;
 }
 
