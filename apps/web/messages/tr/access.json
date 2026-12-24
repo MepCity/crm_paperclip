@@ -254,7 +254,8 @@
       "dataManagement": "Veri Yönetimi",
       "manageCompliance": "Uyumluluk Ayarlarını Yönet",
       "manageMotivator": "Motivator’ı Yönet",
-      "manageTeamspace": "Teamspace Yönetimi"
+      "manageTeamspace": "Teamspace Yönetimi",
+      "managePartners": "İş Ortaklarını Yönet"
     },
     "features": {
       "reports": "Raporlar",
@@ -474,6 +475,7 @@
       "connections": "Bağlantılar",
       "compliance": "Uyumluluk Ayarları",
       "motivator": "Motivator",
+      "partner_programs": "İş Ortağı Programları",
       "ui_components": "Arayüz Oluşturucu",
       "signals": "Sinyaller"
     }

@@ -254,7 +254,8 @@
       "dataManagement": "Data Management",
       "manageCompliance": "Manage Compliance Settings",
       "manageMotivator": "Manage Motivator",
-      "manageTeamspace": "Manage Teamspaces"
+      "manageTeamspace": "Manage Teamspaces",
+      "managePartners": "Manage Partners"
     },
     "features": {
       "reports": "Reports",
@@ -474,6 +475,7 @@
       "connections": "Connections",
       "compliance": "Compliance Settings",
       "motivator": "Motivator",
+      "partner_programs": "Partner Programs",
       "ui_components": "UI Builder",
       "signals": "Signals"
     }
