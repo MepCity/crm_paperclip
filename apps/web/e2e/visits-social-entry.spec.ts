@@ -52,7 +52,9 @@ test("Visits and Social entry controls stay local inside the shell", async ({
   await nextSlide.click();
   const dot2 = page.getByRole("button", { name: "Slide 2", exact: true }); // V03
   await expect(dot2).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("heading", { name: "Give Your Sales Team Customer Context" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Give Your Sales Team Customer Context" }),
+  ).toBeVisible();
 
   // V01: Previous slide moves backwards from Slide 2 to Slide 1 (V02)
   await previousSlide.click();

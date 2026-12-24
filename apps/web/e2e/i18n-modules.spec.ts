@@ -187,7 +187,7 @@ test.describe("CRM modules Turkish localization", () => {
     // 7. Visits & Social
     await page.goto(`/crm/${org.slug}/tab/Visits`);
     await expect(page.getByRole("heading", { name: "Ziyaretçi İzleme" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Başlayın" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Başlarken" })).toBeVisible();
 
     await page.goto(`/crm/${org.slug}/tab/Social`);
     await expect(page.getByRole("button", { name: "Başlayalım" })).toBeVisible();
