@@ -3,7 +3,8 @@ import { READY_HOME_PAGES, READY_LISTS } from "@crm/core/home-pages/model";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { componentTitle } from "@/modules/analytics/labels";
-import { isReadyDashboard } from "@/modules/analytics/ready-made";
+import { READY_TITLES } from "@/modules/analytics/ready-made";
+import { currentReportId } from "@/modules/reports/ready-made";
 import { reportTitle } from "@/modules/reports/report-paths";
 import type { HomeResult } from "./port";
 
@@ -27,10 +28,10 @@ export function homeComponentTitle(
   display: MetadataDisplayAdapter,
 ): string {
   if (component.title) return component.title;
-  if (component.kind === "dashboard" && isReadyDashboard(component.dashboardId))
-    return componentTitle(component.componentId, true, t);
   if (component.kind === "dashboard" && result?.state === "dashboard")
-    return componentTitle(result.component.title, result.readyMade, t);
+    return componentTitle(result.component.title, t);
+  if (component.kind === "dashboard" && READY_TITLES.has(component.componentId))
+    return componentTitle(component.componentId, t);
   if (component.kind === "view" && READY_LISTS.some((id) => id === component.id))
     return t(`homePages.lists.${component.id as ReadyList}`);
   if (result?.state === "records") return display.getNamedLabel(result.name, !result.systemDefined);
@@ -38,7 +39,7 @@ export function homeComponentTitle(
   if (component.kind === "report" && result?.state === "report")
     return reportTitle(
       {
-        id: component.reportId,
+        id: currentReportId(component.reportId),
         name: result.table.name,
         systemFolder: result.table.systemReport ? "deal" : null,
       },

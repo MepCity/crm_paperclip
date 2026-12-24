@@ -19,6 +19,7 @@ import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { fiscalSpanLabel } from "@/lib/fiscal-labels";
 import { valueText } from "@/lib/records/value-text";
+import { metricOf } from "./activity-summary";
 import type {
   ReportColumn,
   ReportGrouping,
@@ -118,7 +119,11 @@ export function createReportPresenter(
     const relation = relations.find((item) => item.key === key);
     return { relation, module: relation?.module ?? result.module, field: { ...field, apiName } };
   };
+  const metricLabel = (name: string) =>
+    t(`reports.metrics.${name.replaceAll(" ", "_")}` as MessageKey);
   const fieldLabel = (path: FieldDefinition) => {
+    const metric = metricOf(path);
+    if (metric) return metricLabel(metric);
     const { relation, module, field } = locate(path);
     const label = display.getFieldLabel(module, field);
     return relation
@@ -182,9 +187,7 @@ export function createReportPresenter(
     fieldLabel,
     isRelated: (field: FieldDefinition) => locate(field).relation !== undefined,
     columnLabel: (column: ReportColumn) =>
-      column.field
-        ? fieldLabel(column.field)
-        : t(`reports.metrics.${column.label.replaceAll(" ", "_")}` as MessageKey),
+      column.field ? fieldLabel(column.field) : metricLabel(column.label),
     groupingLabel: (grouping: ReportGrouping) =>
       grouping.unit
         ? t("reports.fieldBy", {

@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Criteria } from "../records/contract";
-import type { Dashboard, DashboardRepository, DashboardUserState } from "./types";
+import {
+  type Dashboard,
+  type DashboardRepository,
+  type DashboardUserState,
+  isReadyKey,
+} from "./types";
 
 /** Unit-test twin only. Never compose this repository into a product store. */
 export function createMemoryDashboardRepository(): DashboardRepository {
@@ -13,7 +18,8 @@ export function createMemoryDashboardRepository(): DashboardRepository {
     [...rows.values()].filter((entry) => entry.org === org && !entry.deleted);
   const nameTaken = (org: string, owner: string, name: string, except?: string) =>
     present(org).some(
-      ({ row }) =>
+      ({ key, row }) =>
+        !isReadyKey(key) &&
         row.createdBy === owner &&
         row.id !== except &&
         row.name.toLowerCase() === name.toLowerCase(),
@@ -34,7 +40,8 @@ export function createMemoryDashboardRepository(): DashboardRepository {
           null,
       ),
     async create(ctx, input, key) {
-      if (nameTaken(ctx.orgId, ctx.userId, input.name)) return reject("conflict");
+      if (!isReadyKey(key) && nameTaken(ctx.orgId, ctx.userId, input.name))
+        return reject("conflict");
       const now = new Date().toISOString();
       const row: Dashboard = {
         ...structuredClone(input),
@@ -53,7 +60,7 @@ export function createMemoryDashboardRepository(): DashboardRepository {
       if (!entry) return reject("not_found");
       if (
         entry.row.revision !== revision ||
-        nameTaken(ctx.orgId, entry.row.createdBy, input.name, input.id)
+        (!isReadyKey(entry.key) && nameTaken(ctx.orgId, entry.row.createdBy, input.name, input.id))
       )
         return reject("conflict");
       const { filter: _, ...before } = entry.row;

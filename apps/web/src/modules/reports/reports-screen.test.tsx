@@ -6,6 +6,7 @@ import { LanguageProvider } from "@/i18n/client-provider";
 import { reportBuilderActions, reportItemActions } from "@/lib/definitions/bound-actions";
 import { listReportItems, reportAccess, runStoredReport } from "@/lib/definitions/reports";
 import { FormatProvider } from "@/lib/format-context";
+import { resetPreferenceStoreForTests } from "@/lib/preferences";
 import { ReportEditScreen } from "./report-edit-screen";
 import { ReportResultScreen } from "./report-result-screen";
 import { ReportsScreen } from "./reports-screen";
@@ -52,6 +53,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetPreferenceStoreForTests();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -68,6 +70,7 @@ async function openList(language: "en" | "tr" = "en") {
         orgSlug="org"
         userId={ctx.userId}
         canManage={access.canManage}
+        canExport={access.canExport}
         initialReports={reports}
         actions={itemActions}
         builderActions={builderActions}
@@ -142,11 +145,19 @@ async function deal(name: string, Amount: number | null, Stage: string) {
 describe("report list", () => {
   it("lists the ready-made reports without invented people or dates, in the user's language", async () => {
     await openList();
-    expect(listed()).toHaveLength(56);
-    const row = screen.getByRole("row", { name: /Weekly outreach overview/ });
+    expect(listed()).toHaveLength(66);
+    expect(listed().slice(0, 3)).toEqual([
+      "Top 10 Templates by Click Rate",
+      "Top 10 Templates by Open Rate",
+      "Email and Activities Analytics Report",
+    ]);
+    const row = screen.getByRole("row", { name: /Bounce Report/ });
+    expect(row.textContent).toContain("Bounced emails with the reason");
     expect(within(row).getAllByRole("cell").at(-1)?.textContent).toBe("-");
     await openList("tr");
-    expect(screen.getByRole("link", { name: "Haftalık e-posta özeti" })).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Tıklama Oranına Göre En İyi 10 Şablon" }),
+    ).toBeTruthy();
   });
 
   it("searches, and filters by category and folder", async () => {
@@ -155,8 +166,8 @@ describe("report list", () => {
     await saveReport({ name: "Theirs" });
     backend().signInAs("admin");
     const user = await openList();
-    await user.type(screen.getByRole("textbox", { name: "Search All Reports" }), "account meeting");
-    expect(listed()).toEqual(["Account meeting summary"]);
+    await user.type(screen.getByRole("textbox", { name: "Search All Reports" }), "key acc");
+    expect(listed()).toEqual(["Key Accounts"]);
     await user.clear(screen.getByRole("textbox", { name: "Search All Reports" }));
     await choose(user, "All Reports", "My Reports");
     expect(listed()).toEqual(["Mine"]);
@@ -168,6 +179,41 @@ describe("report list", () => {
     expect(listed()).toHaveLength(6);
     await choose(user, "Meeting Reports", "Scheduled Reports");
     expect(listed()).toEqual([]);
+  });
+
+  it("keeps the ready-made folders in their order, and lets each person hide and move them", async () => {
+    const user = await openList();
+    const folders = async () => {
+      await user.click(screen.getByRole("button", { name: "All Reports" }));
+      const names = (await screen.findAllByRole("option")).map((option) => option.textContent);
+      return names.slice(7);
+    };
+    expect((await folders()).slice(0, 3)).toEqual([
+      "Account and Contact Reports",
+      "Deal Reports",
+      "Lead Reports",
+    ]);
+    await user.click(screen.getByRole("button", { name: "Manage Folders" }));
+    const panel = await screen.findByRole("dialog", { name: "Manage Folders" });
+    await user.click(within(panel).getByRole("checkbox", { name: "Deal Reports" }));
+    within(panel)
+      .getByRole("button", { name: /^Move Lead Reports/ })
+      .focus();
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+    expect((await folders()).slice(0, 3)).toEqual([
+      "Lead Reports",
+      "Account and Contact Reports",
+      "Campaign Reports",
+    ]);
+  });
+
+  it("shows the folder of a report and takes the report out as a file", async () => {
+    const user = await openList();
+    await rowAction(user, "Bounce Report", "Export");
+    await waitFor(() => expect(files.map(({ name }) => name)).toEqual(["Bounce Report.xlsx"]));
+    await rowAction(user, "Bounce Report", "Show Enclosing Folder");
+    await waitFor(() => expect(listed()).toHaveLength(7));
   });
 
   it("lists folders in Turkish alphabetical order", async () => {
@@ -182,18 +228,18 @@ describe("report list", () => {
 
   it("keeps favourites and the last view per person", async () => {
     const user = await openList();
-    await user.click(screen.getByRole("button", { name: "Add Follow-up coverage to favorites" }));
-    await screen.findByRole("button", { name: "Remove Follow-up coverage from favorites" });
-    await openReport("sample-report-8");
+    await user.click(screen.getByRole("button", { name: "Add Lost Deals to favorites" }));
+    await screen.findByRole("button", { name: "Remove Lost Deals from favorites" });
+    await openReport("sample-report-67");
     await waitFor(async () => {
       const items = await listReportItems(backend().context());
-      expect(items.find((item) => item.id === "sample-report-8")?.lastViewedAt).toBeTruthy();
+      expect(items.find((item) => item.id === "sample-report-67")?.lastViewedAt).toBeTruthy();
     });
     const again = await openList();
     await choose(again, "All Reports", "Favorites");
-    expect(listed()).toEqual(["Follow-up coverage"]);
+    expect(listed()).toEqual(["Lost Deals"]);
     await choose(again, "Favorites", "Recently Viewed");
-    expect(listed()).toEqual(["Meeting attendance overview"]);
+    expect(listed()).toEqual(["Number of Check-Ins by Salesperson"]);
     backend().signInAs("member");
     const other = await openList();
     await choose(other, "All Reports", "Favorites");
@@ -227,7 +273,9 @@ describe("report list", () => {
     await openList();
     await userEvent.click(screen.getByRole("button", { name: "Report actions: Pipeline" }));
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Run",
       "Clone",
+      "Export",
     ]);
     backend().feature.manage = false;
     backend().hiddenModules.add("Deals");
@@ -235,7 +283,7 @@ describe("report list", () => {
     expect(screen.queryByRole("button", { name: "Create Report" })).toBeNull();
     // Reports on a module the profile cannot view are not even named, also as a related module.
     expect(listed()).toHaveLength(48);
-    expect(listed()).not.toContain("Campaign revenue");
+    expect(listed()).not.toContain("Campaigns Revenue Report");
     const [stored] = (await backend()
       .ports.reports.list(backend().context())
       .then((result) => (result.ok ? result.value : []))) as { id: string }[];
@@ -255,6 +303,7 @@ describe("report list", () => {
         orgSlug="org"
         userId="admin"
         canManage
+        canExport
         initialReports={null}
         actions={itemActions}
         builderActions={builderActions}
@@ -262,7 +311,7 @@ describe("report list", () => {
     );
     expect(screen.getByRole("alert").textContent).toBe("Reports could not be loaded.");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(listed()).toHaveLength(56));
+    await waitFor(() => expect(listed()).toHaveLength(66));
   });
 });
 
@@ -502,8 +551,13 @@ describe("report result", () => {
   });
 
   it("explains columns without data in the user's language", async () => {
-    await openReport("sample-report-2", "tr");
-    expect(screen.getByText(/Bu uygulama şunları kaydetmiyor: Geri Dönen, İzlenen/)).toBeTruthy();
+    await openReport("sample-report-59", "tr");
+    expect(
+      screen.getByText(/Bu uygulama şunları kaydetmiyor: Şablon Adı, Gönderildi, Geri Dönen/),
+    ).toBeTruthy();
+    // Nothing of it comes from records, so there is nothing to narrow or to draw.
+    expect(screen.queryByRole("button", { name: "Filtre" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Grafik Oluştur" })).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Açılan" })).toBeTruthy();
   });
 });

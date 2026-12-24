@@ -235,6 +235,10 @@ export interface Dashboard extends DashboardInput {
   createdAt: string;
   updatedAt: string;
 }
+/** The key under which a ready-made dashboard is stored once somebody changes it. */
+const READY_KEY = "ready:";
+export const readyKey = (id: string) => `${READY_KEY}${id}`;
+export const isReadyKey = (key: string) => key.startsWith(READY_KEY);
 /** What one person did with a dashboard, ready-made ones included. */
 export interface DashboardUserState {
   dashboardId: string;
@@ -245,7 +249,10 @@ export interface DashboardUserState {
 }
 
 export interface DashboardPort {
-  /** The dashboards this person may open. */
+  /**
+   * The dashboards this person may open. The ready-made ones come first and keep their fixed ids;
+   * until somebody changes one, its revision is 0. Nobody owns them, and everybody sees them.
+   */
   list(ctx: OrgContext): Promise<DefinitionResult<readonly Dashboard[]>>;
   get(ctx: OrgContext, id: string): Promise<DefinitionResult<Dashboard>>;
   create(

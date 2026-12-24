@@ -74,15 +74,15 @@ test("a dashboard is narrowed as a whole, put in order and shown alone", async (
   await choose("Clone");
   await expect(page).toHaveURL(/tab\/Dashboards\/[0-9a-f-]{36}$/);
 
-  await choose("Add dashboard filter");
-  const dialog = page.getByRole("dialog", { name: "Dashboard filter" });
+  await choose("Add Dashboard Filters");
+  const dialog = page.getByRole("dialog", { name: "Dashboard Filters" });
   await dialog.getByLabel("Module").selectOption("Leads");
   await dialog.getByRole("button", { name: "Fields" }).click();
   await page.getByRole("option", { name: "Lead Source", exact: true }).click();
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
 
-  const bar = page.getByRole("region", { name: "Dashboard filter" });
+  const bar = page.getByRole("region", { name: "Dashboard Filters" });
   await bar.getByLabel("Field 1").selectOption("Lead_Source");
   await bar.getByLabel("Value 1").selectOption({ label: "Partner" });
   await bar.getByRole("button", { name: "Save for me" }).click();
@@ -98,17 +98,17 @@ test("a dashboard is narrowed as a whole, put in order and shown alone", async (
   await page.reload();
   await expect(sources.getByRole("link")).toHaveCount(1);
 
-  await choose("Edit dashboard filter");
+  await choose("Edit Dashboard Filters");
   await expect(dialog.getByRole("button", { name: "Fields" })).toContainText("Lead Source");
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
-  await choose("Reorder components");
-  const order = page.getByRole("dialog", { name: "Reorder components" });
+  await choose("Reorder");
+  const order = page.getByRole("dialog", { name: "Reorder" });
   await order.getByRole("button", { name: "Move LEADS THIS MONTH down" }).click();
   await order.getByRole("button", { name: "Save order" }).click();
   const titles = page.getByRole("region", { name: "Analytics" }).locator("section h2");
   await expect(titles.first()).toHaveText("REVENUE THIS MONTH");
-  await choose("Full screen");
+  await choose("View Full Screen");
   await expect(page.locator("[data-page-chrome]").first()).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Leave full screen" })).toHaveCount(0);

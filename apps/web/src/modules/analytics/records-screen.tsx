@@ -17,13 +17,11 @@ import type { RecordsResult } from "./port";
 export function RecordsScreen({
   orgSlug,
   dashboardId,
-  readyMade,
   component,
   result,
 }: {
   orgSlug: string;
   dashboardId: string;
-  readyMade: boolean;
   component: DashboardComponent;
   result: RecordsResult;
 }) {
@@ -40,9 +38,7 @@ export function RecordsScreen({
         >
           <Icons.arrowLeft className="size-4" aria-hidden />
         </Link>
-        <h1 className="truncate text-xl font-semibold">
-          {componentTitle(component.title, readyMade, t)}
-        </h1>
+        <h1 className="truncate text-xl font-semibold">{componentTitle(component.title, t)}</h1>
       </header>
       <p className="p-3">
         {t("reports.records", { count: formatNumber(result.rowCount, format) })}

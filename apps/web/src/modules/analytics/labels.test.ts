@@ -2,7 +2,7 @@ import { DOTTED_DAY_FIRST_FORMAT, formatOptionsFromOrganization } from "@crm/cor
 import { expect, it } from "vitest";
 import { changeOf } from "./comparator-view";
 import { base } from "./fixtures";
-import { measureSlots, shortNumber } from "./labels";
+import { isEmptyResult, measureSlots, shortNumber } from "./labels";
 import { readRecordsRequest, recordsPath } from "./paths";
 
 const dotted = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
@@ -45,4 +45,17 @@ it("keeps the filter of a viewer in the address of the records", () => {
   const url = new URL(recordsPath("org", "d", request), "http://test");
   expect(readRecordsRequest(Object.fromEntries(url.searchParams))).toEqual(request);
   expect(readRecordsRequest({ component: "c", filter: "{" })).toEqual({ component: "c" });
+});
+
+it("says 0 for a number without a comparison, and nothing for one without either number", () => {
+  const range = { from: "2026-12-01", to: "2026-12-31" };
+  const empty = (type: "kpi" | "target" | "column", previous: number | null) =>
+    isEmptyResult({ ...base, type }, {
+      ...{ id: "c", state: "ready", module: "Events", measure: { function: "count", field: null } },
+      ...{ grouping: null, points: [], count: 0, amount: 0, rest: null, range: null },
+      ...{ currency: null, ownerNames: {} },
+      previous: previous === null ? null : { range, count: previous, amount: previous },
+    } as Parameters<typeof isEmptyResult>[1]);
+  expect([empty("kpi", null), empty("kpi", 0), empty("kpi", 3)]).toEqual([false, true, false]);
+  expect([empty("target", null), empty("column", null)]).toEqual([true, true]);
 });

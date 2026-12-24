@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import english from "../../../messages/en/reports.json";
 import turkish from "../../../messages/tr/reports.json";
 import type { ReportResult } from "./port";
-import { READY_MADE_REPORTS } from "./ready-made";
+import { currentReportId, isCloneable, READY_MADE_REPORTS } from "./ready-made";
 import { executeReport, type ReportRunOptions, type ReportSource } from "./record-port";
 import { createReportBackend } from "./test-backend";
 
@@ -40,6 +40,7 @@ function setup(instant = "2026-03-15T12:00:00Z") {
     listMemberIds: async () => ["rep-one", "rep-two"],
   });
   const scoped = createFixtureRecordService(ctx, {
+    now: () => new Date(instant),
     canReadRecord: (_module, id) => readable.has(id),
   });
   const options: ReportRunOptions = {
@@ -75,7 +76,7 @@ function setup(instant = "2026-03-15T12:00:00Z") {
     reader: ReportSource = scoped,
   ) => executeReport(reader, { ...base, ...input }, { ...options, ...extra });
   const runReady = (number: number) => {
-    const report = READY_MADE_REPORTS[number - 1];
+    const report = READY_MADE_REPORTS.find(({ id }) => id === `sample-report-${number}`);
     if (!report) throw new Error("Unknown report");
     return executeReport(scoped, { ...report.input, id: report.id }, options, report);
   };
@@ -379,58 +380,130 @@ describe("custom reports", () => {
 });
 
 describe("ready-made reports", () => {
-  it("fills every column that names a field with that field and marks the others as untracked", async () => {
+  it("shows the reports over mail as empty and says what is not recorded", async () => {
     const { create, runReady } = setup();
-    await create("Campaigns", {
-      Campaign_Name: "Spring",
-      Num_sent: "2500",
-      Expected_Response: "350",
-      Budgeted_Cost: 12500,
-      Actual_Cost: 9800,
-      Start_Date: "2026-03-04",
-      Status: "Active",
-      Type: "Email",
-      Owner: "rep-one",
-    });
-    for (let number = 1; number <= 6; number++) {
+    await create("Contacts", { Last_Name: "Somebody" });
+    for (const number of [59, 60, 63, 64, 65]) {
       const result = await runReady(number);
-      expect(result.rowCount, result.name).toBe(1);
-      const row = result.rows[0]?.values ?? [];
-      for (const [index, column] of result.columns.entries()) {
-        const { field } = column;
-        if (!field) expect(row[index], column.label).toBeNull();
-        else if (field.apiName === "Num_sent") expect(Number(row[index])).toBe(2500);
-        else expect(["Campaign_Name", "Start_Date"]).toContain(field.apiName);
-      }
-      // Costs and expected answers are no message statistics.
-      expect(JSON.stringify(result)).not.toMatch(/12500|9800|"350"/);
-      expect(result.notes).toEqual(["untracked"]);
-      expect(result.totals).toEqual([2500]);
+      expect(result, result.name).toMatchObject({ rowCount: 0, notes: ["untracked"], fixed: true });
+      expect(result.columns.every(({ field }) => field === null)).toBe(true);
+      expect(result.columns.length).toBeGreaterThan(3);
     }
-    expect((await runReady(1)).groups.map((group) => group.key)).toEqual(["2026-03-02"]);
-    expect(await runReady(7)).toMatchObject({ rowCount: 0, notes: ["untracked"] });
   });
 
-  it("separates upcoming, completed, lead and account meetings", async () => {
-    const { create, runReady } = setup();
+  it("counts calls, meetings, check-ins and tasks by day and person", async () => {
+    const { create, runReady, scoped, options } = setup();
     const lead = await create("Leads", { Last_Name: "Lead", Company: "Co" });
-    const account = await create("Accounts", { Account_Name: "Account" });
-    const meeting = (Event_Title: string, day: string, input: RecordInput = {}) =>
-      create("Events", {
-        Event_Title,
-        Start_DateTime: `2026-03-${day}T10:00:00Z`,
-        End_DateTime: `2026-03-${day}T11:00:00Z`,
-        Meeting_Venue__s: "In-office",
+    const call = (type: string, at: string, duration: string | null, input: RecordInput = {}) =>
+      create("Calls", {
+        Subject: "Call",
+        Call_Type: type,
+        Call_Start_Time: at,
+        Call_Duration: duration,
+        Who_Id: { module: "Leads", id: lead.id },
+        Owner: "rep-one",
         ...input,
       });
-    await meeting("Past", "10", { Who_Id: { module: "Leads", id: lead.id } });
-    await meeting("Next", "20", { What_Id: { module: "Accounts", id: account.id } });
-    const names = async (number: number) => firstColumn(await runReady(number));
-    expect(await names(8)).toEqual(["Past", "Next"]);
-    expect(await names(9)).toEqual(["Next"]);
-    expect(await names(11)).toEqual(["Past"]);
-    expect(await names(12)).toEqual(["Past"]);
-    expect(await names(13)).toEqual(["Next"]);
+    // 22:30 UTC on 10 March is 01:30 on 11 March in Istanbul.
+    await call("Outbound", "2026-03-10T22:30:00Z", "01:30", { Outgoing_Call_Status: "Completed" });
+    await call("Inbound", "2026-03-11T08:00:00Z", "00:30");
+    await call("Missed", "2026-03-11T09:00:00Z", null);
+    await call("Inbound", "2026-03-10T08:00:00Z", "01:00", { Owner: "rep-two" });
+    await create("Events", {
+      Event_Title: "Visit",
+      Start_DateTime: "2026-03-11T10:00:00Z",
+      End_DateTime: "2026-03-11T10:45:00Z",
+      Meeting_Venue__s: "In-office",
+      Owner: "rep-one",
+    });
+    const daily = await runReady(61);
+    expect(daily.columns.map(({ label }) => label)).toEqual([
+      ...["User", "Dialled", "Received Calls", "Total Call Duration", "Events", "Event Duration"],
+      ...["Check-Ins", "Tasks Completed", "Sent", "Replied"],
+    ]);
+    expect(daily.rows.map(({ values }) => values)).toEqual([
+      ["rep-one", 1, 1, 2, 1, 45, 0, 0, null, null],
+      ["rep-two", 0, 1, 1, 0, 0, 0, 0, null, null],
+    ]);
+    expect(daily.groups.map(({ key, count }) => [key, count])).toEqual([
+      ["2026-03-11", 1],
+      ["2026-03-10", 1],
+    ]);
+    expect(daily.totals).toEqual([1, 2, 3, 1, 45, 0, 0]);
+    expect(daily.notes).toEqual(["untracked"]);
+
+    const people = await runReady(62);
+    // Attended and missed calls of each person; what mail would add stays empty.
+    expect(people.rows.map(({ values }) => values)).toEqual([
+      ["rep-two", 1, 0, null, null],
+      ["rep-one", 2, 1, null, null],
+    ]);
+    // A module or field that is closed to this person takes its columns along.
+    const report = READY_MADE_REPORTS.find(({ id }) => id === "sample-report-61");
+    if (!report) throw new Error("Unknown report");
+    const calls = await executeReport(
+      scoped,
+      report.input,
+      { ...options, canViewModule: (module) => module === "Calls" },
+      report,
+    );
+    expect(calls.columns).toHaveLength(6);
+    expect(calls.notes).toEqual(["untracked", "hiddenFields"]);
+    const masked = await executeReport(
+      without(scoped, "Closed_Time"),
+      report.input,
+      options,
+      report,
+    );
+    expect(masked.columns.map(({ label }) => label)).not.toContain("Tasks Completed");
+  });
+
+  it("asks for check-ins only where they are the subject", async () => {
+    const { create, runReady } = setup();
+    const meeting = (Event_Title: string, day: string) =>
+      create("Events", {
+        Event_Title,
+        Start_DateTime: `${day}T10:00:00Z`,
+        End_DateTime: `${day}T11:00:00Z`,
+        Meeting_Venue__s: "In-office",
+      });
+    await meeting("Planned", "2026-03-20");
+    await meeting("Last month", "2026-02-20");
+    expect(firstColumn(await runReady(66))).toEqual(["Planned"]);
+    for (const number of [67, 68, 69, 70, 71])
+      expect((await runReady(number)).rowCount, String(number)).toBe(0);
+  });
+
+  it("measures deals by day, stage and account", async () => {
+    const { deal, create, runReady } = setup();
+    await deal("today", { Amount: 1, Stage: "Closed Won", Closing_Date: "2026-03-15" });
+    await deal("this month", { Amount: 2, Stage: "Closed Won", Closing_Date: "2026-03-31" });
+    await deal("before", { Amount: 4, Stage: "Closed Won", Closing_Date: "2026-02-28" });
+    await deal("open", { Amount: 8, Stage: "Qualification", Closing_Date: "2026-03-20" });
+    await deal("lost", { Amount: 16, Stage: "Closed Lost", Closing_Date: "2026-04-20" });
+    const totals = [];
+    for (const number of [72, 73, 74, 75, 76, 77, 78, 79, 80, 81])
+      totals.push((await runReady(number)).totals[0]);
+    expect(totals).toEqual([1, 3, 7, 31, 8, 31, 16, 7, 11, 31]);
+    // The account with the most deals leads, whatever they are worth.
+    const account = await create("Accounts", { Account_Name: "Busy" });
+    for (const name of ["one", "two"])
+      await deal(name, { Amount: 0.5, Account_Name: { module: "Accounts", id: account.id } });
+    expect((await runReady(57)).groups[0]).toMatchObject({
+      key: `Accounts:${account.id}`,
+      count: 2,
+    });
+  });
+
+  it("sends an address of a replaced report to the one that took its place", () => {
+    const known = new Set(READY_MADE_REPORTS.map(({ id }) => id));
+    expect(known.size).toBe(READY_MADE_REPORTS.length);
+    for (let number = 1; number <= 81; number++) {
+      const id = `sample-report-${number}`;
+      expect(known, id).toContain(currentReportId(id));
+      expect(currentReportId(id) === id).toBe(number > 13);
+    }
+    expect(currentReportId("5b0f")).toBe("5b0f");
   });
 
   const SPLITS = { revenue: true, overlay: false };
@@ -450,14 +523,15 @@ describe("ready-made reports", () => {
     const { ctx, scoped } = setup();
     const backend = createReportBackend();
     for (const org of [ctx, backend.context()]) await switchTeamsOn(org);
-    for (const { id, input, untracked, keep } of READY_MADE_REPORTS.slice(13)) {
-      expect(keep, id).toBeUndefined();
-      expect(untracked, id).toEqual([]);
+    for (const report of READY_MADE_REPORTS) {
+      const { id, input } = report;
+      for (const catalog of [english, turkish])
+        for (const texts of [catalog.readyMade, catalog.descriptions])
+          expect((texts as Record<string, string>)[id], id).toBeTruthy();
+      if (!isCloneable(report)) continue;
       // The same rules as for a report someone saves, so that a copy can be stored.
       await validateReportDefinition(backend.customization, backend.context(), input);
       expect((await executeReport(scoped, input)).notes, input.name).toEqual([]);
-      for (const catalog of [english, turkish])
-        expect((catalog.readyMade as Record<string, string>)[id], id).toBeTruthy();
       expect((english.readyMade as Record<string, string>)[id]).toBe(input.name);
     }
   });

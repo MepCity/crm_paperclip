@@ -749,7 +749,7 @@ export function ComponentDialog({
                   {t("dashboards.form.incomplete")}
                 </p>
               ) : (
-                <ComponentView component={finished} result={preview} period={null} />
+                <ComponentView component={finished} result={preview} />
               )}
             </section>
           </div>

@@ -26,6 +26,7 @@ export default async function ReportsPage({ params }: { params: Promise<{ orgSlu
         orgSlug={orgSlug}
         userId={ctx.userId}
         canManage={access.canManage}
+        canExport={access.canExport}
         initialReports={reports}
         actions={reportItemActions(orgSlug)}
         builderActions={reportBuilderActions(orgSlug)}

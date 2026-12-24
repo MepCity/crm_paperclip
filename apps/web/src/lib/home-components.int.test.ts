@@ -10,6 +10,7 @@ import {
   CLASSIC_COMPONENTS,
   type HomeComponent,
   MANAGER_COMPONENTS,
+  MANAGER_HOME_DASHBOARD,
   OWN_COMPONENTS,
 } from "@crm/core/home-pages/model";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
@@ -18,6 +19,7 @@ import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { READY_TITLES } from "@/modules/analytics/ready-made";
 import type { HomeResult } from "@/modules/home/port";
 import { READY_MADE_REPORTS } from "@/modules/reports/ready-made";
 import { homeChoices } from "./home-choices";
@@ -137,7 +139,8 @@ describe("components of a home page", () => {
     expect(Object.keys(results)).toEqual(MANAGER_COMPONENTS.map(({ id }) => id));
     for (const [id, result] of Object.entries(results)) {
       if (result.state !== "dashboard") throw new Error(`${id}: ${JSON.stringify(result)}`);
-      expect(result, id).toMatchObject({ readyMade: true, component: { id } });
+      expect(result, id).toMatchObject({ dashboardId: MANAGER_HOME_DASHBOARD, component: { id } });
+      expect(READY_TITLES.has(id), id).toBe(true);
       if (result.result.state === "unavailable") throw new Error(`${id}: ${result.result.reason}`);
     }
     expect(await runHomeComponents(closed, MANAGER_COMPONENTS.slice(0, 1))).toMatchObject({
@@ -178,6 +181,14 @@ describe("components of a home page", () => {
     const count = (result: HomeResult | undefined) =>
       result?.state === "dashboard" && result.result.state === "ready" ? result.result.count : null;
     expect([count(all.k), count(own.k)]).toEqual([2, 1]);
+  });
+
+  it("shows the report that took the place of a removed ready-made one", async () => {
+    const old: HomeComponent = { ...place, id: "o", kind: "report", reportId: "sample-report-1" };
+    expect((await runHomeComponents(admin, [old])).o).toMatchObject({
+      state: "report",
+      table: { name: "Email and Activities Analytics Report", systemReport: true },
+    });
   });
 
   it("says nothing about what the person may not open", async () => {
