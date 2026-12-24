@@ -147,7 +147,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     // Files of merges name people, also of a person who was erased.
     await documentMerges.clean(orgId);
     if (deep) {
-      await cleanDashboardTrash(orgId);
+      await cleanDashboardTrash(ctx);
       await pruneJobs(orgId);
     }
     return;
@@ -191,7 +191,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
     macros: () => macros.recover(orgId),
     incentives: () => incentives().follow(orgId),
     "web form tests": () => getAbTests().recover(orgId),
-    ...(deep ? { "deleted dashboards": () => cleanDashboardTrash(orgId) } : {}),
+    ...(deep ? { "deleted dashboards": () => cleanDashboardTrash(ctx) } : {}),
   });
   if (deep) {
     await reconcileActivities(activityAutomation, orgId);
