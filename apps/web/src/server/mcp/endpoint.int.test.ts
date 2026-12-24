@@ -176,7 +176,7 @@ describe("the door of an MCP server", () => {
     const without = await addAccessTestMember(ctx, {});
     expect((await send(await connect(without.ctx), list, at())).status).toBe(403);
     expect((await send(member.token, list, at())).status).toBe(200);
-    await saveServerAudience(ctx, SERVER, [{ kind: "user", id: ctx.userId, below: false }]);
+    await saveServerAudience(ctx, SERVER, [{ kind: "user", id: ctx.userId }]);
     expect((await send(member.token, list, at())).status).toBe(403);
     expect((await send(admin, list, at())).status).toBe(200);
     await saveServerAudience(ctx, SERVER, null);

@@ -1,0 +1,197 @@
+{
+  "title": "Yapay zeka temsilciler için MCP",
+  "serversTitle": "MCP Sunucuları",
+  "intro": "Yapay zeka aracınızı MCP ile CRM'e bağlayın: CRM verileriyle çalışsın, kullanabileceği araçları görün ve bunlara kimlerin erişebileceğini yönetin.",
+  "help": "MCP nasıl çalışır?",
+  "helpText": "Aracınız bir sunucunun adresine bağlanır ve sizi burada oturum açmaya yönlendirir. Bağlantı sizin yetkilerinizle çalışır: yalnızca sizin görebildiğiniz kayıtları görür. Üç şey birlikte gerekir: profilinizde \"MCP için API Erişimi\" hakkı, sunucunun erişim listesinde olmanız ve profilinizin kayıtlar üzerindeki olağan hakları. Bağladığınız araçları Kişisel Ayarlar'da görür ve oradan geri çekersiniz.",
+  "install": "Yükle",
+  "details": "Ayrıntıları Görüntüle",
+  "copyLink": "Adresi kopyala",
+  "copied": "Kopyalandı",
+  "copyFailed": "Kopyalanamadı. Adresi seçip kendiniz kopyalayın.",
+  "later": "Henüz kullanılamıyor",
+  "notAllowed": "Bu sunucuya şu an bağlanamazsınız: profilinizde \"MCP için API Erişimi\" hakkı ve sunucunun erişim listesinde yeriniz olmalı.",
+  "url": "URL",
+  "about": "Bilgi",
+  "tagsTitle": "Etiketler",
+  "toolsTitle": "Araçlar",
+  "toolsText": "Bu sunucunun {count} aracı var:",
+  "changes": "Değişiklik yapar",
+  "chooseClient": "IDE'inizi seçin",
+  "manual": "El ile yapılandırma",
+  "servers": {
+    "insights": {
+      "name": "Veri İçgörüleri",
+      "text": "CRM verilerinizi okuyup sayar; hiçbir şeyi değiştirmez.",
+      "about": "Salt okunurdur. Kayıtları süzer, sıralar, gruplar ve sayfalar; sorgu dilini yanıtlar, kayıtları ve bir kayda bağlı kayıtları sayar, özel görünümleri ve modüllerin alanlarını gösterir."
+    },
+    "operations": {
+      "name": "Veri İşlemleri",
+      "text": "Kayıtları oluşturur, okur ve günceller."
+    },
+    "customization": {
+      "name": "Modül Özelleştirmesi",
+      "text": "Modülleri, alanları ve düzenleri inceler ve düzenler."
+    },
+    "automation": {
+      "name": "İş Akışı ve Proses Otomasyonu",
+      "text": "İş akışı kurallarını ve eylemlerini kurar ve yönetir."
+    }
+  },
+  "tags": {
+    "metrics": "Veri Ölçümleri",
+    "forecasting": "Satış Tahmini",
+    "processAnalysis": "Süreç Analizi",
+    "operationalReviews": "Operasyonel İncelemeler",
+    "churnAnalysis": "Müşteri Kaybı Analizi",
+    "leadCapture": "Müşteri Adayı Yakalama/Dönüştürme",
+    "dataAnalysis": "Veri Analizi",
+    "recordCreation": "Kayıt Oluşturma",
+    "recordUpdate": "Kayıt Güncelleme",
+    "moduleConfiguration": "Modül Yapılandırması",
+    "fieldManagement": "Alan Yönetimi",
+    "layoutCustomization": "Düzen Özelleştirme",
+    "moduleDiscovery": "Modül Keşfi",
+    "dataModeling": "Veri Modellemesi",
+    "workflowManagement": "İşakışı Yönetimi",
+    "processAutomation": "Proses Otomasyonu",
+    "emailNotification": "E-posta Bildirimi",
+    "webhooks": "Webhook'lar"
+  },
+  "tools": {
+    "list_modules": "Görebildiğiniz modülleri listeler",
+    "describe_module": "Bir modülün alanlarını anlatır",
+    "query_records": "Sorgu dilinde bir soruyu yanıtlar; toplam, ortalama ve gruplar da verir",
+    "list_records": "Kayıtları süzer, sıralar ve sayfa sayfa verir",
+    "get_record": "Bir kaydı bütün alanlarıyla verir",
+    "search_records": "Bir metni bütün modüllerde arar",
+    "count_records": "Koşullara uyan kayıtları sayar",
+    "count_related_records": "Bir kayda bağlı kayıtları listelerine göre sayar",
+    "list_related_records": "Bir kayda bağlı kayıtları listeler",
+    "list_views": "Bir modülün özel görünümlerini listeler"
+  },
+  "access": {
+    "title": "Kimler erişebilir",
+    "everybody": "MCP hakkı olan herkes",
+    "chosen": "Yalnızca seçilenler",
+    "none": "En az bir kişi, grup, rol ya da profil seçin.",
+    "save": "Kaydet",
+    "saved": "Erişim listesi kaydedildi.",
+    "text": "Listede olanların profilinde ayrıca \"MCP için API Erişimi\" hakkı olmalıdır."
+  },
+  "menu": {
+    "workbench": "VS Code",
+    "editor": "Cursor",
+    "others": "Diğer IDE'ler"
+  },
+  "clients": {
+    "desktop": {
+      "name": "Claude Desktop",
+      "steps": {
+        "one": {
+          "title": "Claude Desktop MCP Yapılandırmasını Aç",
+          "text": "Claude Desktop'ta Ayarlar → Bağlayıcılar'ı açın.",
+          "note": "Team ve Enterprise planlarında bağlayıcıyı bir sahip, Kuruluş ayarları → Bağlayıcılar altında ekler."
+        },
+        "two": {
+          "title": "MCP Sunucunu Bağlayıcı olarak Ekle",
+          "text": "\"Özel bağlayıcı ekle\"yi seçin, bir ad verin ve yukarıdaki URL'yi yapıştırın."
+        },
+        "three": {
+          "title": "MCP'ye bağlan",
+          "text": "\"Bağlan\"a basın. Tarayıcıda açılan sayfada oturum açın ve erişime izin verin."
+        },
+        "four": {
+          "title": "Yapılandırmayı bitir",
+          "text": "Yeni bir sohbet açın, bağlayıcıyı etkinleştirin ve CRM'inizle ilgili bir soru sorun."
+        }
+      }
+    },
+    "editor": {
+      "name": "Cursor",
+      "link": "cursor://anysphere.cursor-deeplink/mcp/install?name={name}&config={encoded}",
+      "steps": {
+        "one": {
+          "title": "Cursor MCP yapılandırmasını aç",
+          "text": "Bütün projeler için ana klasörünüzdeki .cursor/mcp.json dosyasını, tek proje için projedeki .cursor/mcp.json dosyasını açın."
+        },
+        "two": {
+          "title": "MCP sunucusunu ekle",
+          "text": "Aşağıdaki yapılandırmayı dosyaya ekleyip kaydedin."
+        },
+        "three": {
+          "title": "MCP'ye bağlan",
+          "text": "Cursor ayarlarında MCP bölümünü açın ve sunucunun yanında oturum açmayı başlatın. Tarayıcıda açılan sayfada erişime izin verin."
+        },
+        "four": {
+          "title": "Yapılandırmayı bitir",
+          "text": "Sunucunun araçları listede görününce sohbette CRM'inizle ilgili bir soru sorun."
+        }
+      }
+    },
+    "workbench": {
+      "name": "VS Code",
+      "link": "vscode:mcp/install?{config}",
+      "steps": {
+        "one": {
+          "title": "Komut paletini aç",
+          "text": "\"MCP: Add Server\" komutunu çalıştırın ve HTTP türünü seçin."
+        },
+        "two": {
+          "title": "MCP sunucusunu ekle",
+          "text": "Yukarıdaki URL'yi yapıştırın, sunucuya bir ad verin ve bütün çalışma alanları mı yoksa yalnızca bu mu olduğunu seçin."
+        },
+        "three": {
+          "title": "MCP'ye bağlan",
+          "text": "VS Code oturum açmak için izin ister. İzin verin ve tarayıcıda açılan sayfada erişimi onaylayın."
+        },
+        "four": {
+          "title": "Yapılandırmayı bitir",
+          "text": "Sohbeti temsilci kipinde açın, araç listesinde sunucuyu seçin ve CRM'inizle ilgili bir soru sorun."
+        }
+      }
+    }
+  },
+  "consent": {
+    "title": "Erişime izin verilsin mi?",
+    "ask": "{client}, {organization} kuruluşundaki CRM'inize bağlanmak istiyor.",
+    "account": "{name} ({email}) olarak oturum açtınız.",
+    "server": "Sunucu",
+    "may": "Yapabilecekleri",
+    "read": "Sizin görebildiğiniz kayıtları okumak, aramak ve saymak",
+    "execute": "Sizin yapabildiğiniz değişiklikleri sizin adınıza yapmak",
+    "limits": "Profilinizin göstermediği hiçbir şeyi göremez. İzni istediğiniz an Kişisel Ayarlar'dan geri çekersiniz.",
+    "verified": "Adı {host} adresinden doğrulandı.",
+    "unverified": "Bu adı uygulama kendisi bildirdi; doğrulanamadı. Yalnızca bağlanmayı az önce siz başlattıysanız izin verin.",
+    "goes": "İzinden sonra {host} adresine dönersiniz.",
+    "goesLocal": "İzinden sonra bu bilgisayardaki uygulamaya dönersiniz.",
+    "allow": "İzin ver",
+    "deny": "Reddet",
+    "done": "Yanıtınız uygulamaya gönderildi. Bu sekmeyi kapatabilirsiniz.",
+    "problemTitle": "Bağlantı kurulamadı",
+    "problems": {
+      "client": "Bağlanmak isteyen uygulama tanınmadı. Uygulamada sunucuyu kaldırıp yeniden ekleyin.",
+      "redirect": "Uygulama, kayıtlı olmayan bir dönüş adresi verdi. Güvenliğiniz için oraya yönlendirilmediniz.",
+      "request": "Uygulamanın isteği eksik ya da hatalı.",
+      "server": "Uygulama, bu CRM'de olmayan bir MCP sunucusu istedi. Adresi MCP sayfasından yeniden kopyalayın.",
+      "organization": "Bu kuruluşu açamazsınız. Başka bir hesapla oturum açmış olabilirsiniz.",
+      "notAllowed": "Bu MCP sunucusunu kullanamazsınız. Yöneticinizden profilinize \"MCP için API Erişimi\" hakkını ve sunucunun erişim listesinde yer vermesini isteyin."
+    },
+    "back": "Uygulamaya dön"
+  },
+  "connections": {
+    "title": "Bağlı yapay zeka araçları",
+    "text": "MCP ile sizin adınıza bu CRM'e erişen uygulamalar.",
+    "none": "Bağlı bir uygulama yok.",
+    "client": "Uygulama",
+    "server": "Sunucu",
+    "connected": "Bağlandı",
+    "used": "Son kullanım",
+    "never": "Kullanılmadı",
+    "actions": "İşlemler",
+    "withdraw": "Geri çek",
+    "withdrawNamed": "{client} erişimini geri çek",
+    "confirmTitle": "{client} erişimi geri çekilsin mi?",
+    "confirmText": "Uygulama hemen erişimini yitirir. Yeniden kullanmak için baştan bağlamanız gerekir."
+  }
+}

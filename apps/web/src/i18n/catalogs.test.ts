@@ -84,7 +84,7 @@ describe("interface language and catalogs", () => {
       ...["Audit Information", "Invited By", "Confirmed Time"],
       // The names of the apps, and the row of the menu the reference keeps in English.
       ...["ABM", "VoC", "Incentives", "PRM", "Projects"],
-      ...["API", "Excel", "CSV", "Kiosk", "CRM", "CRM Teamspace", "CRM API"],
+      ...["API", "MCP", "Excel", "CSV", "Kiosk", "CRM", "CRM Teamspace", "CRM API"],
       ...["Teamspace: {name}", "Segment"],
       ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
     ]);
@@ -99,6 +99,8 @@ describe("interface language and catalogs", () => {
       if (key.startsWith("metadata.picklistValues.")) return false;
       // Many countries have the same name in both languages.
       if (key.startsWith("metadata.countries.")) return false;
+      // The names of outside clients and the addresses that open them.
+      if (/^mcp\.(menu\.|clients\.\w+\.(name|link)$)/.test(key)) return false;
       return tr[key] === en[key] && /\p{L}{2}/u.test(words ?? "") && !shared.has(en[key] ?? "");
     });
     expect(untranslated).toEqual([]);
