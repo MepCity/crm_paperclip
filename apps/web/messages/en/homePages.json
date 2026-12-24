@@ -72,8 +72,6 @@
     "failed": "This component could not be loaded."
   },
   "noRecords": "No records found.",
-  "shown": "{shown} of {count} records",
-  "openView": "Open the view",
   "openReport": "Open the report",
   "openDashboard": "Open the dashboard",
   "refresh": "Refresh {name}",
@@ -132,6 +130,16 @@
     "related": "Related To",
     "overdue": "Overdue",
     "upcoming": "Upcoming",
-    "cut": "Only the first {count} of each kind are listed."
+    "cut": "Only the first {count} of each kind are listed.",
+    "unnamed": "Unnamed activity"
+  },
+  "rows": {
+    "edit": "Edit: {name}",
+    "complete": "Mark as Completed: {name}",
+    "more": "More options: {name}",
+    "actions": "Row actions",
+    "unsort": "Clear sorting",
+    "previous": "Previous page: {name}",
+    "next": "Next page: {name}"
   }
 }

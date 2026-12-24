@@ -98,12 +98,17 @@ export interface HomePage extends HomePageInput {
 /** The days whose open activities are listed; what is overdue is listed with each of them. */
 export const HOME_PERIODS = ["today", "this-week", "next-week", "next-7-days"] as const;
 export type HomePeriod = (typeof HOME_PERIODS)[number];
+/** What the list of open activities holds, in the order of its menu of columns. */
+export const HOME_ACTIVITY_KINDS = ["tasks", "meetings", "appointments", "calls"] as const;
+export type HomeActivityKind = (typeof HOME_ACTIVITY_KINDS)[number];
 /** How a person left the list of their open activities. */
 export const homeActivitiesSchema = z.object({
   period: z.enum(HOME_PERIODS).default("today"),
   hideOverdue: z.boolean().default(false),
   overdueLast: z.boolean().default(false),
   allDayFirst: z.boolean().default(false),
+  /** The fields told about each kind besides its name and time; the standard ones when absent. */
+  columns: z.partialRecord(z.enum(HOME_ACTIVITY_KINDS), z.array(id).max(50)).default({}),
 });
 export type HomeActivities = z.infer<typeof homeActivitiesSchema>;
 export const HOME_ACTIVITIES: HomeActivities = homeActivitiesSchema.parse({});
@@ -186,8 +191,8 @@ export const MANAGER_COMPONENTS: readonly HomeComponent[] = (
     ["topClosedDeals", 3, 3],
     ["bigDealsLost", 3, 3],
     ["topAccounts", 3, 3],
-    ["pipelineByRep", 4, 3],
-    ["topRepsByRevenue", 4, 3],
-    ["topRepsByTasks", 4, 3],
+    ["pipelineByRep", 3, 3],
+    ["topRepsByRevenue", 3, 3],
+    ["topRepsByTasks", 3, 3],
   ] as const
 ).map(([componentId, width, height]) => ready(componentId, width, height));

@@ -224,7 +224,7 @@ export function managerHome(
         period: "this_month",
       }),
       component("dealAnomaly", "anomaly", wonAmount, byWeek("Closing_Date")),
-      component("pipelineByStage", "funnel", open, {
+      component("pipelineByStage", "funnel", deals, {
         grouping: { field: "Stage", direction: "asc" },
       }),
       component("topOpenDeals", "table", openAmount, {

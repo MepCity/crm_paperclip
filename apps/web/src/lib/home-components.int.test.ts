@@ -222,7 +222,87 @@ describe("components of a home page", () => {
       items: [{ kind: "tasks", late: false, allDay: true }],
       cut: false,
     });
+    if (results.a?.state !== "activities") throw new Error("Activities missing");
+    expect(results.a.lists[0]?.table.columns.map(({ field }) => field?.apiName)).toEqual([
+      "Subject",
+      "Due_Date",
+      "Status",
+      "Priority",
+      "Who_Id",
+      "What_Id",
+    ]);
     expect(results.p).toMatchObject({ state: "dashboard", dashboardId: null });
     expect(results.t).toBeUndefined();
+  });
+
+  describe("with many tasks", () => {
+    const activities: HomeComponent = { ...place, id: "a", kind: "activities" };
+    const tasks: HomeComponent = { ...leads, id: "t", module: "Tasks", viewId: "my-open-tasks" };
+    const names = (result: HomeResult | undefined) =>
+      result?.state === "records" ? result.table.rows.map(({ values }) => values[0]) : result;
+    let busy: OrgContext;
+    let blind: OrgContext;
+
+    beforeAll(async () => {
+      busy = (await addAccessTestMember(admin, {})).ctx;
+      const standard = (await listProfiles(admin)).find(({ kind }) => kind === "standard");
+      const hidden = await cloneProfile(admin, {
+        sourceProfileId: standard?.id as string,
+        name: "No dates",
+      });
+      await putFieldPermissions(admin, {
+        profileId: hidden.id,
+        module: "Tasks",
+        fields: [{ field: "Due_Date", access: "hidden" }],
+      });
+      blind = (await addAccessTestMember(admin, { profile: hidden.id })).ctx;
+      const service = getRecordService(busy);
+      for (let index = 10; index < 22; index++)
+        await service.create("Tasks", { Subject: `Late ${index}`, Due_Date: `2024-03-${index}` });
+      const day = new Date().toISOString().slice(0, 10);
+      await getRecordService(admin).create("Tasks", {
+        Subject: "Undated",
+        Due_Date: day,
+        Owner: blind.userId,
+      });
+    });
+
+    it("lists every overdue one, the oldest first, with the chosen columns", async () => {
+      const { a } = await runHomeComponents(busy, [activities], {
+        activities: { period: "this-week", columns: { tasks: ["Owner", "Gone"] } },
+      });
+      if (a?.state !== "activities") throw new Error(JSON.stringify(a));
+      expect(a.items).toHaveLength(12);
+      expect(a.items.every(({ late }) => late)).toBe(true);
+      const { rows, columns: shown } = a.lists[0]?.table ?? {};
+      expect(rows?.[0]?.values[0]).toBe("Late 10");
+      expect(shown?.map(({ field }) => field?.apiName)).toEqual([
+        "Subject",
+        "Due_Date",
+        "Owner",
+        "What_Id",
+      ]);
+    });
+
+    it("leaves out the kind whose day a person may not see, and keeps the others", async () => {
+      const { a } = await runHomeComponents(blind, [activities]);
+      if (a?.state !== "activities") throw new Error(JSON.stringify(a));
+      expect(a.lists.map(({ id }) => id)).toEqual(["meetings", "appointments", "calls"]);
+    });
+
+    it("turns the pages of a list in the chosen order", async () => {
+      const read = async (page: number, field: string) =>
+        (
+          await runHomeComponents(busy, [tasks], {
+            list: { page, sort: { field, order: "desc" } },
+          })
+        ).t;
+      const first = await read(1, "Due_Date");
+      expect(first).toMatchObject({ page: 1, table: { rowCount: 12 } });
+      expect(names(first)).toHaveLength(10);
+      expect(names(await read(2, "Due_Date"))).toEqual(["Late 11", "Late 10"]);
+      // A page that is gone falls back to the last one, and an unknown field sorts nothing.
+      expect(await read(9, "Nonsense")).toMatchObject({ page: 2 });
+    });
   });
 });

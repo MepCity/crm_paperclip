@@ -37,7 +37,7 @@ export function HomeReorder({
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
-  const { data } = useHomeResults(orgSlug, components, HOME_ACTIVITIES.period);
+  const { data } = useHomeResults(orgSlug, components, HOME_ACTIVITIES);
   return (
     <ReorderDialog
       {...dialog}
@@ -50,10 +50,10 @@ export function HomeReorder({
 function useHomeResults(
   orgSlug: string,
   components: readonly HomeComponent[],
-  period: HomeActivities["period"],
+  { period, columns }: Pick<HomeActivities, "period" | "columns">,
 ) {
   const read = components.filter(({ kind }) => kind !== "text" && kind !== "links");
-  const key = ["home", orgSlug, period, read.map(contentOf).sort()];
+  const key = ["home", orgSlug, period, columns, read.map(contentOf).sort()];
   const { data, isError } = useQuery({
     queryKey: key,
     queryFn: async () =>
@@ -61,13 +61,13 @@ function useHomeResults(
         (await apiFetch(orgSlug, "/crm/v2.2/home_components", {
           method: "POST",
           read: true,
-          body: { components: read, period },
+          body: { components: read, period, columns },
         })) as { results: HomeResults }
       ).results,
     enabled: read.length > 0,
     placeholderData: keepPreviousData,
   });
-  return { key, data, isError };
+  return { data, isError };
 }
 
 /** The components of a home page with what they show to this person. */
@@ -87,7 +87,8 @@ export function HomeCanvas({
   const display = useMetadataDisplayAdapter();
   const client = useQueryClient();
   const [activities, setActivities] = useState(remembered);
-  const { key, data, isError } = useHomeResults(orgSlug, components, activities.period);
+  const { data, isError } = useHomeResults(orgSlug, components, activities);
+  const refresh = () => void client.invalidateQueries({ queryKey: ["home", orgSlug] });
   function choose(next: HomeActivities) {
     setActivities(next);
     // The list already shows the choice; that it is not remembered is no reason to interrupt.
@@ -100,12 +101,12 @@ export function HomeCanvas({
       deleteMessage={(name) => t("homePages.deleteComponentText", { name })}
       editing={editing}
       tools={(component, title) =>
-        component.kind === "text" || component.kind === "links" ? null : (
+        ["text", "links", "activities"].includes(component.kind) ? null : (
           <Button
             variant="icon"
             size="compact"
             aria-label={t("homePages.refresh", { name: title })}
-            onPress={() => void client.invalidateQueries({ queryKey: key })}
+            onPress={refresh}
           >
             <Icons.refresh className="size-3.5" aria-hidden />
           </Button>
@@ -121,6 +122,8 @@ export function HomeCanvas({
           title={homeComponentTitle(component, data?.[component.id], t, display)}
           activities={activities}
           onActivities={choose}
+          onRefresh={refresh}
+          editing={editing !== null}
         />
       )}
     </GridFrame>

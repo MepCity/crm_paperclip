@@ -19,6 +19,8 @@ export interface ManageColumnsDialogProps {
   onSave: (columns: string[]) => void;
   /** Refuses to save without a column. */
   requireOne?: boolean;
+  /** Always shown: ticked, marked with a star and not to be changed. */
+  required?: readonly string[];
   /** Another choice that belongs to the save. */
   extra?: ReactNode;
 }
@@ -31,6 +33,7 @@ export function ManageColumnsDialog({
   selectedColumns,
   onSave,
   requireOne = false,
+  required = [],
   extra,
 }: ManageColumnsDialogProps) {
   const t = useUiTranslations();
@@ -111,11 +114,12 @@ export function ManageColumnsDialog({
           >
             {filteredFields.map((field) => {
               const isChecked = draft.includes(field.apiName);
-              const isDisabled = !isChecked && atLimit;
+              const isRequired = required.includes(field.apiName);
+              const isDisabled = isRequired || (!isChecked && atLimit);
               return (
                 <div key={field.apiName} className="flex items-center">
                   <Checkbox
-                    label={field.label}
+                    label={isRequired ? `${field.label} *` : field.label}
                     isSelected={isChecked}
                     isDisabled={isDisabled}
                     onChange={(checked) => toggleField(field.apiName, checked)}

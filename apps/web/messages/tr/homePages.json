@@ -72,8 +72,6 @@
     "failed": "Bu bileşen yüklenemedi."
   },
   "noRecords": "Kayıt bulunamadı.",
-  "shown": "{count} kaydın {shown} tanesi",
-  "openView": "Görünümü aç",
   "openReport": "Raporu aç",
   "openDashboard": "Panoyu aç",
   "refresh": "Yenile: {name}",
@@ -132,6 +130,16 @@
     "related": "İlişkilisi",
     "overdue": "Geciken",
     "upcoming": "Yaklaşan",
-    "cut": "Her türden yalnızca ilk {count} kayıt listelenir."
+    "cut": "Her türden yalnızca ilk {count} kayıt listelenir.",
+    "unnamed": "Adsız etkinlik"
+  },
+  "rows": {
+    "edit": "Düzenle: {name}",
+    "complete": "Tamamlandı Olarak İşaretle: {name}",
+    "more": "Diğer seçenekler: {name}",
+    "actions": "Satır eylemleri",
+    "unsort": "Sıralamayı kaldır",
+    "previous": "Önceki sayfa: {name}",
+    "next": "Sonraki sayfa: {name}"
   }
 }

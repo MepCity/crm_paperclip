@@ -200,7 +200,13 @@ describe("home pages", () => {
     await home.choose(member, "classic");
     const ids = CLASSIC_COMPONENTS.map(({ id }) => id).reverse();
     await home.orderClassic(member, ids);
-    const left = { period: "next-week", hideOverdue: true, overdueLast: false, allDayFirst: true };
+    const left = {
+      period: "next-week",
+      hideOverdue: true,
+      overdueLast: false,
+      allDayFirst: true,
+      columns: { tasks: ["Status"] },
+    };
     await home.rememberActivities(member, left);
     const seen = await home.personal(member);
     expect(seen.current.components.map(({ id }) => id)).toEqual(ids);

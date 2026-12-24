@@ -86,6 +86,21 @@ function OwnEditor({ orgSlug, home, onClose }: { orgSlug: string; home: Home; on
   );
 }
 
+/** Reads every component of the page again. */
+function RefreshAll({ orgSlug }: { orgSlug: string }) {
+  const t = useUiTranslations();
+  const client = useQueryClient();
+  return (
+    <Button
+      variant="icon"
+      aria-label={t("homePages.refreshAll")}
+      onPress={() => void client.invalidateQueries({ queryKey: ["home", orgSlug] })}
+    >
+      <Icons.refresh className="size-4" aria-hidden />
+    </Button>
+  );
+}
+
 /**
  * What can be done with the page that is shown. One's own is changed here; a shared one is changed
  * for everybody, by people who may customize home pages. The classic page only takes an order.
@@ -107,7 +122,6 @@ function HomeMenu({
 }) {
   const t = useUiTranslations();
   const router = useRouter();
-  const client = useQueryClient();
   const [reordering, setReordering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -141,13 +155,6 @@ function HomeMenu({
           {problem}
         </p>
       )}
-      <Button
-        variant="icon"
-        aria-label={t("homePages.refreshAll")}
-        onPress={() => void client.invalidateQueries({ queryKey: ["home", orgSlug] })}
-      >
-        <Icons.refresh className="size-4" aria-hidden />
-      </Button>
       <MenuTrigger>
         <Button variant="icon" aria-label={t("homePages.more")}>
           <Icons.ellipsis className="size-4" aria-hidden />
@@ -226,6 +233,7 @@ export function PersonalHome({
             <p className="grow text-lg font-semibold">
               {t("homePages.welcome", { name: userName })}
             </p>
+            {!editing && <RefreshAll orgSlug={orgSlug} />}
             <MenuTrigger>
               <Button
                 variant="secondary"

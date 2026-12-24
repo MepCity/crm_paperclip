@@ -112,7 +112,11 @@ const home = (patch: Partial<Home>): Home => ({
   ...patch,
 });
 const may = (customizeHome: boolean) =>
-  ({ profile: { kind: "standard" }, admin: { customizeHome } }) as unknown as ClientPermissions;
+  ({
+    profile: { kind: "standard" },
+    admin: { customizeHome },
+    modules: {},
+  }) as unknown as ClientPermissions;
 const show = (value: Home, language: "en" | "tr" = "en") =>
   render(
     <LanguageProvider language={language}>
@@ -235,6 +239,7 @@ describe("the open activities of a person", () => {
           activity("3", "2026-12-26T12:00:00Z", false),
         ],
         cut: true,
+        access: {},
       },
     };
     show(home({ current: { id: "classic", components: [list] } }));
@@ -247,7 +252,7 @@ describe("the open activities of a person", () => {
     };
     expect(await lines()).toEqual(["Overdue", "Late one", "Upcoming", "Timed one", "Whole day"]);
     expect(screen.getAllByText("High")).toHaveLength(3);
-    expect(screen.getByText("Only the first 10 of each kind are listed.")).toBeTruthy();
+    expect(screen.getByText("Only the first 100 of each kind are listed.")).toBeTruthy();
     const prefer = async (name: string) => {
       await userEvent.click(screen.getByRole("button", { name: "Preferences" }));
       await userEvent.click(await screen.findByRole("menuitemcheckbox", { name }));
@@ -258,6 +263,13 @@ describe("the open activities of a person", () => {
     expect(await lines()).toEqual(["Upcoming", "Whole day", "Timed one", "Overdue", "Late one"]);
     await prefer("Hide overdue activities");
     expect(await lines()).toEqual(["Upcoming", "Whole day", "Timed one"]);
+    // Every row has its buttons; those of a task complete, edit and delete it.
+    await userEvent.click(screen.getByRole("button", { name: "More options: Whole day" }));
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Edit",
+      "Delete",
+    ]);
+    await userEvent.keyboard("{Escape}");
     await userEvent.selectOptions(
       screen.getByRole("combobox", { name: "Activity period" }),
       "My open activities this week",
@@ -267,14 +279,108 @@ describe("the open activities of a person", () => {
       hideOverdue: true,
       overdueLast: true,
       allDayFirst: true,
+      columns: {},
     });
     await waitFor(() =>
       expect(mocks.apiFetch).toHaveBeenLastCalledWith(
         "acme",
         "/crm/v2.2/home_components",
-        expect.objectContaining({ body: { components: [list], period: "this-week" } }),
+        expect.objectContaining({ body: { components: [list], period: "this-week", columns: {} } }),
       ),
     );
+  });
+});
+
+describe("a list on the home page", () => {
+  const tasks: HomeComponent = {
+    id: "openTasks",
+    kind: "view",
+    title: "",
+    module: "Tasks",
+    viewId: "my-open-tasks",
+    width: 6,
+    height: 3,
+  };
+  const page = (names: string[], number: number, count = 12) => ({
+    openTasks: {
+      state: "records" as const,
+      viewId: "my-open-tasks",
+      name: "My Open Tasks",
+      systemDefined: true,
+      page: number,
+      sortable: [{ apiName: "Subject", label: "Subject" }],
+      access: { t2: "read" as const },
+      table: {
+        id: "",
+        name: "",
+        description: "",
+        module: "Tasks",
+        relations: [],
+        systemReport: true,
+        columns: [
+          {
+            label: "Subject",
+            field: { apiName: "Subject", label: "Subject", dataType: "text" } as FieldDefinition,
+          },
+        ],
+        grouping: [],
+        aggregates: [],
+        rows: names.map((name, index) => ({ id: `t${index + 1}`, values: [name] })),
+        rowCount: count,
+        groups: [],
+        totals: [],
+        ownerNames: {},
+        currency: null,
+        timeZone: "UTC",
+        notes: [],
+        chart: null,
+        updatedAt: "2026-12-24T00:00:00Z",
+      },
+    },
+  });
+  const looks = () =>
+    mocks.apiFetch.mock.calls
+      .filter(([, path]) => path.endsWith("home_components"))
+      .map(([, , options]) => options.body.list)
+      .filter(Boolean);
+
+  it("is paged and sorted by itself", async () => {
+    results = page(["First", "Second"], 1);
+    show(home({ current: { id: "own", components: [tasks] } }));
+    expect(await screen.findByRole("link", { name: "First" })).toBeTruthy();
+    expect(screen.getByText("Total Records").textContent).toContain("12");
+    results = page(["Eleventh"], 2);
+    await userEvent.click(screen.getByRole("button", { name: /^Next page/ }));
+    expect(await screen.findByRole("link", { name: "Eleventh" })).toBeTruthy();
+    expect(looks()).toEqual([{ page: 2, sort: null }]);
+    await userEvent.click(screen.getByRole("button", { name: "Sort" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: /Sort By/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Subject" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    await waitFor(() =>
+      expect(looks().at(-1)).toEqual({ page: 1, sort: { field: "Subject", order: "asc" } }),
+    );
+    expect(screen.getByRole("columnheader", { name: "Subject" }).getAttribute("aria-sort")).toBe(
+      "ascending",
+    );
+  });
+
+  it("keeps its columns when it is empty", async () => {
+    results = page([], 1, 0);
+    show(home({ current: { id: "own", components: [tasks] } }));
+    expect(await screen.findByText("No Tasks found.")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Subject" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Next page/ })).toBeNull();
+  });
+
+  it("offers to edit and complete only what the person may change", async () => {
+    results = page(["Mine", "Shared"], 1, 2);
+    show(home({ current: { id: "own", components: [tasks] } }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit: Mine" }));
+    expect(mocks.push).toHaveBeenCalledWith("/crm/acme/tab/Tasks/t1/edit");
+    expect(screen.getByRole("button", { name: "Mark as Completed: Mine" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Shared$/ })).toBeNull();
   });
 });
 
