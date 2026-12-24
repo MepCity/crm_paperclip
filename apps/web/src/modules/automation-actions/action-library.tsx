@@ -497,14 +497,17 @@ export function ActionLibraryPage({
         title={t(`automation.library.heading.${tab}`)}
         intro={t(`automation.library.about.${tab}`)}
       >
-        <input
-          type="search"
-          aria-label={t("automation.library.search")}
-          placeholder={t("automation.library.search")}
-          className={controlClass}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
+        {/* Of the tabs on the screen the reference CRM searches in the tasks only. */}
+        {(tab === "tasks" || !SHOWN_TABS.some((id) => id === tab)) && (
+          <input
+            type="search"
+            aria-label={t("automation.library.search")}
+            placeholder={t("automation.library.search")}
+            className={controlClass}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        )}
         {kinds[0] && (
           <Button onPress={() => setOpen("new")}>{t(`automation.library.new.${kinds[0]}`)}</Button>
         )}

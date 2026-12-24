@@ -189,3 +189,13 @@ it("shows only the four kinds of the reference CRM as tabs", () => {
       .map(({ textContent }) => textContent),
   ).toEqual(["E-posta Bildirimleri", "Görevler", "Alan Güncelleştirmeleri", "Web kancaları"]);
 });
+
+it("searches in the tasks only, and on the pages that are opened by address", () => {
+  const searches = (tab: ActionTab) => {
+    cleanup();
+    show(tab);
+    return screen.queryAllByRole("searchbox").length;
+  };
+  expect((["alerts", "field-updates", "webhooks"] as const).map(searches)).toEqual([0, 0, 0]);
+  expect((["tasks", "functions"] as const).map(searches)).toEqual([1, 1]);
+});
