@@ -869,6 +869,18 @@ export function RecordDetailScreen({
                     />
                     {ruleScores}
                     {hasRelatedLists ? null : linksCard}
+                    {/* A narrow window has no room for the side column, which holds the links. */}
+                    {hasRelatedLists && rules.SidePanel ? (
+                      <div className="hidden @max-[900px]:block">
+                        <RecordLinks
+                          orgSlug={orgSlug}
+                          module={moduleApiName}
+                          recordId={recordId}
+                          place="card"
+                          offerAdd={Boolean(rules.relatedListRail?.linksGroup)}
+                        />
+                      </div>
+                    ) : null}
                     {hasRelatedLists ? (
                       <RelatedCardsContainer
                         relatedLists={shownRelatedLists}
