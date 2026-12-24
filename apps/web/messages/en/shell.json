@@ -195,6 +195,7 @@
   "organizationId": "Organization ID: {id}",
   "manageOrganization": "Manage Organization",
   "searchMenu": "Search",
+  "searchInMenu": "Search in the menu",
   "menuNoMatch": "No matching module.",
   "collaborationItems": "New Collaboration Items",
   "appMenu": {

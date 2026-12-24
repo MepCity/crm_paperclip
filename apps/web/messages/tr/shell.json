@@ -195,6 +195,7 @@
   "organizationId": "Kuruluş Kimliği: {id}",
   "manageOrganization": "Kuruluşu Yönet",
   "searchMenu": "Ara",
+  "searchInMenu": "Menüde ara",
   "menuNoMatch": "Eşleşen modül yok.",
   "collaborationItems": "Yeni İş Birliği Öğeleri",
   "appMenu": {

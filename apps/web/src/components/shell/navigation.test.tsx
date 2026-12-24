@@ -113,7 +113,7 @@ test("shows the commerce module names in Turkish", () => {
 test("the search narrows the menu below it and leaves the rows above alone", async () => {
   const user = userEvent.setup();
   render(<Navigation orgSlug="acme" />);
-  const search = screen.getByRole("textbox", { name: "Search" });
+  const search = screen.getByRole("textbox", { name: "Search in the menu" });
   await user.type(search, "deal");
   const names = () => screen.getAllByRole("link").map((link) => link.textContent);
   expect(names()).toEqual(["Home", "Workqueue", "Reports", "Analytics", "Deals"]);

@@ -137,7 +137,7 @@ export function Navigation({
           </div>
           <div className="shrink-0 px-(--size-rail-inset) py-2">
             <TextField
-              label={t("shell.searchMenu")}
+              label={t("shell.searchInMenu")}
               placeholder={t("shell.searchMenu")}
               variant="filter-search"
               size="fill"

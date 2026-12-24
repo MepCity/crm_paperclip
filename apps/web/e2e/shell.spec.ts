@@ -64,6 +64,7 @@ test("Home, settings, user identity and sign out work inside the shell", async (
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page).toHaveTitle(/^Sign in/);
   await expectNoA11yViolations(page);
   await page.goto(`/crm/${slug}/settings`);
   await expect(page).toHaveURL(/\/sign-in\?next=/);
@@ -221,7 +222,7 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await next();
   await expect(page.getByRole("button", { name: "Teamspace: CRM Teamspace" })).toBeFocused();
   await next();
-  await expect(page.getByRole("textbox", { name: "Search", exact: true })).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Search in the menu" })).toBeFocused();
   await next();
   await expect(page.getByRole("button", { name: "Sales", exact: true })).toBeFocused();
   await next();
