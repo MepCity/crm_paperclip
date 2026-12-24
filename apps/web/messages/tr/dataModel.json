@@ -1,8 +1,7 @@
 {
   "title": "Veri Modeli",
-  "intro": "Kuruluşunuzun veri modelini görselleştirin; modüllerin, alt formların ve alanlarının birbirine nasıl bağlandığını görün.",
+  "intro": "Kuruluşunuzun veri modelini görselleştirin; varlıkların ve yapılarının birbiriyle ilişkisini kolayca anlayın.",
   "create": "Model Oluştur",
-  "createHint": "Model, şu anki modüllerden ve alanlardan çizilir. Hiçbir kayıt okunmaz, hiçbir şey değişmez.",
   "views": "Görünüm",
   "map": "Harita",
   "list": "Liste",

@@ -45,22 +45,25 @@ export function QueryEditor({
   stored,
   users,
   modules,
+  names,
 }: {
   orgSlug: string;
   stored: StoredQuery | null;
   users: readonly Named[];
   modules: readonly string[];
+  /** Chosen before a new query is opened. */
+  names?: { name: string; apiName: string };
 }) {
   const t = useUiTranslations();
   const router = useRouter();
   const [current, setCurrent] = useState(stored);
   const [draft, setDraft] = useState<Required<QueryInput>>({
-    name: stored?.name ?? "",
-    apiName: stored?.apiName ?? "",
+    name: stored?.name ?? names?.name ?? "",
+    apiName: stored?.apiName ?? names?.apiName ?? "",
     description: stored?.description ?? "",
     text: stored?.text ?? formText(START, new Map()),
   });
-  const [named, setNamed] = useState(stored !== null);
+  const [named, setNamed] = useState(stored !== null || Boolean(names?.apiName));
   const [byForm, setByForm] = useState(() => !stored || formOf(stored.text) !== null);
   const [fields, setFields] = useState<Record<string, readonly FieldDefinition[]>>({});
   const [values, setValues] = useState<Record<string, string>>({});

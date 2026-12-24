@@ -165,8 +165,24 @@ export function describeTransferStoreContract(
       expect(await store.import(org, second.id, query(9, userId))).toBeUndefined();
       expect(await store.import(org, "not-an-id", query(9))).toBeUndefined();
       expect(await store.imports(org, { now: at(9), since: at(5) })).toEqual([]);
-      await store.expire(org, at(1));
+      await store.expire(org, at(1), at(1));
       expect(await ids()).toEqual([second.id, first.id]);
+    });
+
+    it("keeps the line of an export longer than its file", async () => {
+      const { store, org, userId } = await open();
+      const jobs = [1, 3].map((second) =>
+        exportJob(userId, { createdAt: at(second).toISOString() }),
+      );
+      for (const job of jobs) {
+        await store.addExport(org, job, [], at(60));
+        await store.completeExport(org, job.id, { rowCount: 1, bytes: 1 }, 100);
+      }
+      const files = async () => (await store.exports(org, query(9))).map(({ job }) => job.file);
+      await store.expire(org, at(2), at(0));
+      expect(await files()).toEqual(["stored", "expired"]);
+      await store.expire(org, at(2), at(1));
+      expect(await files()).toEqual(["stored"]);
     });
 
     it("drops the oldest files first and keeps every line and the newest file", async () => {
@@ -250,7 +266,7 @@ export function describeTransferStoreContract(
       expect(await store.export(foreign, file.id, query(1))).toBeUndefined();
       expect(await store.loseFiles(foreign, { ids: [file.id] }, "missing")).toEqual([]);
       await store.failImport(foreign, job.id, "stopped");
-      await store.expire(foreign, at(9999));
+      await store.expire(foreign, at(9999), at(9999));
       expect((await store.import(org, job.id, query(1)))?.job.status).toBe("running");
       expect((await store.export(org, file.id, query(1)))?.job.file).toBe("stored");
     });

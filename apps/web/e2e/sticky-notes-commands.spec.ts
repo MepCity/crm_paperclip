@@ -80,7 +80,7 @@ test("the command window is used with the keyboard alone and runs an administrat
   const org = await createOrganization(page);
   const dialog = page.getByRole("dialog");
   await page.goto(`/crm/${org.slug}/settings/client-script`);
-  await page.getByRole("button", { name: "New Script" }).click();
+  await page.getByRole("button", { name: "Create New Script" }).click();
   await dialog.getByLabel("Name *").fill("Where am I");
   await dialog.getByLabel("Page *").selectOption({ label: "Command" });
   await expect(dialog.getByLabel("Module *")).toHaveCount(0);

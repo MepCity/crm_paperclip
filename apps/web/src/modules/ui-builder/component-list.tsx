@@ -23,6 +23,7 @@ import {
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { RowMenu } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import type { Failure } from "@/modules/functions/result";
 import { createComponent, deleteComponent } from "./actions";
@@ -57,7 +58,6 @@ export function ComponentList({
         <h2 className="text-xl font-semibold text-text">{t("uiBuilder.title")}</h2>
         <p className="max-w-2xl text-md text-text-muted">{t("uiBuilder.intro")}</p>
         <Button onPress={() => setCreating(true)}>{t("uiBuilder.create")}</Button>
-        <Missing />
         {dialog}
       </section>
     );
@@ -120,31 +120,29 @@ export function ComponentList({
                 ) : null}
               </TableCell>
               <TableCell>
-                <div className="flex items-center gap-3">
-                  <Link
-                    href={`${base}/${component.id}`}
-                    aria-label={t("uiBuilder.editNamed", { name: component.name })}
-                  >
-                    {t("common.actions.edit")}
-                  </Link>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("uiBuilder.deleteNamed", { name: component.name })}
-                    onPress={() => {
-                      setFailure(null);
-                      setDeleting(component);
-                    }}
-                  >
-                    {t("common.actions.delete")}
-                  </Button>
-                </div>
+                <RowMenu
+                  name={component.name}
+                  actions={[
+                    {
+                      id: "edit",
+                      label: t("common.actions.edit"),
+                      onAction: () => router.push(`${base}/${component.id}`),
+                    },
+                    {
+                      id: "delete",
+                      label: t("common.actions.delete"),
+                      onAction: () => {
+                        setFailure(null);
+                        setDeleting(component);
+                      },
+                    },
+                  ]}
+                />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      <Missing />
       {dialog}
       {deleting ? (
         <ConfirmDialog
@@ -175,23 +173,6 @@ export function ComponentList({
         />
       ) : null}
     </section>
-  );
-}
-
-const MISSING = ["code", "events", "kiosks", "scripts", "portals"] as const;
-
-/** Says plainly what a builder of this kind offers elsewhere and this one does not. */
-function Missing() {
-  const t = useUiTranslations();
-  return (
-    <details className="max-w-3xl text-left text-sm text-text-muted">
-      <summary className="cursor-pointer font-semibold">{t("uiBuilder.missing.title")}</summary>
-      <ul className="mt-2 list-disc space-y-1 pl-5">
-        {MISSING.map((id) => (
-          <li key={id}>{t(`uiBuilder.missing.${id}`)}</li>
-        ))}
-      </ul>
-    </details>
   );
 }
 

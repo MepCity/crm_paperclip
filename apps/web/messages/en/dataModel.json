@@ -1,8 +1,7 @@
 {
   "title": "Data Model",
-  "intro": "Visualize the data model of your organization and see how modules, subforms and their fields are connected.",
+  "intro": "Visualize the data model of your organization and easily understand how its entities and their structures relate.",
   "create": "Create Model",
-  "createHint": "The model is drawn from the current modules and fields. It reads no records and changes nothing.",
   "views": "View",
   "map": "Map",
   "list": "List",

@@ -27,23 +27,22 @@
     "usedWarning": "API adı değişir veya öğe silinirse bunlar çalışmaz."
   },
   "variables": {
-    "title": "Değişkenler",
-    "intro": "Kayıtların dışında tutulan ve yeniden kullanılan değerler. İşlevlerde, REST API'de ve izin verirseniz e-posta şablonlarında kullanılır. Bu sayfayı ve değerleri yalnızca yöneticiler görür.",
+    "title": "CRM Değişkenleri",
+    "intro": "CRM değişkenleri, statik ve yeniden kullanılabilir bilgileri saklar. İşlevlerde ve API'lerde değer olarak, e-posta şablonlarında birleştirme alanı olarak kullanılır.",
     "create": "Yeni Değişken",
     "createTitle": "Yeni Değişken",
     "editTitle": "Değişkeni Düzenle",
-    "first": "İlk değişkeninizi oluşturun",
+    "first": "İlk CRM değişkeninizi oluşturun",
     "empty": "Bu grupta değişken yok.",
     "noMatch": "Eşleşen değişken yok.",
     "general": "Genel",
-    "group": "Grup",
-    "newGroup": "Yeni Grup",
+    "group": "Şunun Altında Gruplandırıldı",
+    "newGroup": "Yeni Grup Oluştur",
     "editGroup": "Grubu Düzenle",
     "deleteGroup": "Grubu Sil",
     "deleteGroupTitle": "Grup silinsin mi?",
     "deleteGroupText": "\"{name}\" grubu silinir. Bu işlem geri alınamaz.",
     "groupCount": "{count} / {max} değişken",
-    "groupLimit": "Genel grubuna ek olarak en fazla {max} grup oluşturabilirsiniz.",
     "editValues": "Değerleri Düzenle",
     "editValuesOf": "{name} grubunun değerlerini düzenle",
     "fixedHint": "Tür ve grup sonradan değiştirilemez.",
@@ -71,22 +70,18 @@
       "textarea": "Çok Satırlı",
       "checkbox": "Onay Kutusu",
       "long": "Uzun Tamsayı"
-    },
-    "usage": "Kullanım",
-    "usageFunction": "İşlevde okuma ve yazma",
-    "usageTemplate": "E-posta şablonunda",
-    "usageApi": "REST API'de"
+    }
   },
   "queries": {
     "title": "Sorgular",
     "intro": "Kayıtlar üzerinde salt okunur sorular. İşlevler bir sorguyu API adıyla çalıştırır; sonuç, işlevin adına çalıştığı kişinin görebildiği kayıtlar ve alanlardan oluşur.",
-    "create": "Yeni Sorgu",
+    "create": "Sorgu Oluştur",
     "empty": "Henüz sorgu yok.",
     "noMatch": "Eşleşen sorgu yok.",
     "deleteTitle": "Sorgu silinsin mi?",
     "deleteText": "\"{name}\" silinir. Bu işlem geri alınamaz.",
     "sources": "Kaynaklar",
-    "sourcesText": "Sorgular bu CRM'deki kayıtları okur. Dış REST hizmetlerine işlevlerden, Bağlantılar üzerinden ulaşılır. Başka veritabanlarına bağlanılamaz.",
+    "sourcesText": "Kaynaklar, sorguların REST API sunan uygulamalar, SQL veritabanları ve bulut veritabanları gibi başka hizmetlerden veri okumasını sağlar.",
     "editor": "Sorgu düzenleyici",
     "back": "Sorgular",
     "mode": "Yazma biçimi",
@@ -142,12 +137,16 @@
       "asc": "Artan",
       "desc": "Azalan"
     },
-    "limit": "Satır sayısı"
+    "limit": "Satır sayısı",
+    "name": "Sorgu Adı",
+    "next": "Sonraki",
+    "createSource": "Kaynak Oluştur",
+    "sourcesLater": "Dış kaynaklar henüz kullanılamıyor. Sorgular bu CRM'deki kayıtları okur."
   },
   "connections": {
     "title": "Bağlantılar",
-    "intro": "İşlevlerin dış hizmetlere erişimi. Anahtarlar şifreli saklanır ve bir daha gösterilmez. Bir bağlantı kuruluşun tüm işlevlerinde kullanılabilir; bu sayfayı yalnızca yöneticiler görür.",
-    "create": "Yeni Bağlantı",
+    "intro": "İşlevlerin dış hizmetlere erişimi. Anahtarlar şifreli saklanır.",
+    "create": "Bağlantı Oluştur",
     "editTitle": "Bağlantıyı Düzenle",
     "empty": "Henüz bağlantı yok.",
     "notReady": "Sunucuda gizli değerleri şifreleyecek anahtar yok. SECRET_BOX_KEYS ve SECRET_BOX_ACTIVE_KEY_ID ayarlanana kadar anahtarlı bağlantı kaydedilemez.",
@@ -192,40 +191,42 @@
     "testOf": "{name} bağlantısını dene",
     "testHint": "Bu adrese gerçek bir GET isteği gönderilir.",
     "address": "Adres",
-    "send": "İstek gönder"
+    "send": "İstek gönder",
+    "noMatch": "Eşleşen bağlantı yok.",
+    "services": "Hizmetler",
+    "places": {
+      "mine": "Bağlantılarım ({count})",
+      "shared": "Paylaşılan Bağlantılar",
+      "system": "Sistem Bağlantıları",
+      "default": "Hazır Hizmetler",
+      "custom": "Özel Hizmetler"
+    }
   },
   "api": {
-    "title": "API'ler ve SDK'lar",
-    "intro": "Bu uygulamanın REST API'si: kullanım, sınırlar, API adları ve çağrılabilecek adresler.",
+    "title": "API'ler ve SDK'ler",
     "tabs": {
-      "usage": "Kullanım",
-      "limits": "Sınırlar",
-      "names": "API Adları",
-      "calls": "Adresler",
-      "sdks": "SDK'lar"
+      "usage": "Pano",
+      "names": "API adları",
+      "sdks": "SDK'ler",
+      "credits": "Krediler"
     },
     "span": "Süre",
     "spans": {
-      "day": "Son 24 saat",
-      "week": "Son 7 gün"
+      "day": "API Kredi Kullanımı - Son 24 Saat",
+      "week": "API Kredi Kullanımı - Son 7 Gün"
     },
     "counted": "Kuruluşta oturum açmış kullanıcıların biten çağrıları sayılır; buna uygulamanın kendi ekranlarının çağrıları da dahildir. Sayılar {days} gün saklanır. İşlevlerin kayıt istekleri REST API'den geçmediği için sayılmaz.",
-    "total": "Çağrı",
-    "done": "Başarılı",
-    "failed": "Başarısız",
-    "byHour": "Saatlere göre",
-    "byVersion": "Sürümlere göre",
-    "byRoute": "Adreslere göre",
-    "byModule": "Modüllere göre",
-    "byUser": "Kullanıcılara göre",
+    "total": "Tüketilen Toplam API Kredi Sayısı",
+    "byHour": "API Kullanım Deseni",
+    "byVersion": "Sürümler",
+    "byRoute": "Erişim Noktaları",
+    "byModule": "Modüle Göre Krediler",
     "noCalls": "Bu sürede çağrı yok.",
-    "hour": "Saat",
     "version": "Sürüm",
     "route": "Adres",
     "module": "Modül",
     "user": "Kullanıcı",
     "noModule": "Modülsüz",
-    "top": "En çok kullanılan {count} satır gösteriliyor.",
     "noCredits": "Bu kurulumda günlük çağrı kotası, kredi ya da satın alınabilen ek kullanım yoktur. Geçerli sınırlar aşağıdadır; bunlar tek bir istek veya çalıştırma içindir.",
     "limit": "Sınır",
     "amount": "Değer",
@@ -244,7 +245,6 @@
       "connectionSize": "Bir dış yanıtın boyutu (KB)",
       "variables": "Bir gruptaki değişken"
     },
-    "chooseModule": "Modül",
     "namesText": "API ve işlevler modüllere ve alanlara bu adlarla ulaşır.",
     "field": "Alan",
     "type": "Veri türü",
@@ -291,6 +291,30 @@
       "deleteVariable": "Bir değişkeni siler",
       "variableGroups": "Değişken gruplarını verir",
       "raiseSignals": "Müşteri adayları ve kişiler için sinyal oluşturur"
-    }
+    },
+    "allVersions": "Tüm Sürümler",
+    "look": "Görünüm",
+    "looks": {
+      "cards": "Grafik",
+      "table": "Tablo"
+    },
+    "notices": "Bildirimleri Yapılandır",
+    "noNotices": "Bildirim, günlük kredinin belli bir bölümü kullanılınca gönderilir. Bu kurulumda sınır yoktur.",
+    "credits": "Kredi",
+    "showAll": "Tümünü görüntüle",
+    "creditDetails": "Kredi ayrıntıları",
+    "creditsText": "Her API çağrısı bir kredi kullanır. Sayılar son 24 saate aittir.",
+    "creditLimit": "Günlük kullanılabilir ücretsiz kredi limiti",
+    "creditsUsed": "Kullanılan kredi",
+    "creditsLeft": "Kullanılmayan kredi",
+    "unlimited": "Sınırsız",
+    "search": "Ara",
+    "filterBy": "Filtre Ölçütü:",
+    "modules": "Modüller",
+    "fieldsOf": "Alanlar: {module}",
+    "shownAs": "Sekmelerde Şu Olarak Gösterildi",
+    "noNames": "Aramanızla eşleşen ad yok.",
+    "serverSdks": "Sunucu Tarafı SDK'ları",
+    "mobileSdks": "Mobil SDK'lar"
   }
 }

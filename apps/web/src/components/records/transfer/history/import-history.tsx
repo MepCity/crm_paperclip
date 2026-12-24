@@ -23,6 +23,7 @@ import {
   IMPORT_STATUS_KEYS,
   type ImportHistoryProps,
   type ImportJob,
+  type ImportTab,
   reasonMessage,
   TRANSFER_MODULES,
 } from "./types";
@@ -38,6 +39,7 @@ const STATUS_VARIANT = {
 } as const;
 
 export function ImportHistory({
+  tab: first = "import",
   jobs,
   loading,
   onUndo,
@@ -50,8 +52,9 @@ export function ImportHistory({
   const copy = useUtilityLabel();
   const t = useUiTranslations();
   const orgFormat = useFormat();
-  const [tab, setTab] = useState("history");
+  const [tab, setTab] = useState<ImportTab>(first);
   const modules = useWithMadeModules(TRANSFER_MODULES).filter(canImport);
+  const [choosing, setChoosing] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
   const details = jobs.find((j) => j.id === detailsId);
@@ -65,8 +68,8 @@ export function ImportHistory({
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface">
       <div role="tablist" className="flex gap-6 border-b border-border px-6">
         {[
-          { id: "import", label: t("records.utilities.importTab") },
-          { id: "history", label: t("records.utilities.importHistory") },
+          { id: "import" as const, label: t("records.utilities.importTab") },
+          { id: "history" as const, label: t("records.utilities.importHistory") },
         ].map((item) => (
           <button
             key={item.id}
@@ -82,24 +85,41 @@ export function ImportHistory({
       </div>
       {tab === "import" ? (
         <div role="tabpanel" className="p-6">
-          <h2 className="mb-4 font-semibold">{t("records.utilities.chooseImportModule")}</h2>
-          <ul className="space-y-3">
-            {modules.map((module) => (
-              <li key={module}>
-                {importHref ? (
-                  <a href={importHref(module)} className="text-accent-blue">
-                    {moduleLabel(module)}
-                  </a>
-                ) : (
-                  moduleLabel(module)
-                )}
-              </li>
-            ))}
-          </ul>
+          <h2 className="text-xl font-semibold">{t("records.utilities.moveTitle")}</h2>
+          <p className="mt-2 max-w-3xl text-text-muted">{t("records.utilities.moveText")}</p>
+          <h3 className="mt-6 mb-3 font-semibold">{t("records.utilities.moveFrom")}</h3>
+          {/* Moving straight out of another CRM needs an account there; a file from any does not. */}
+          <button
+            type="button"
+            aria-expanded={choosing}
+            onClick={() => setChoosing(!choosing)}
+            className={`w-56 rounded-md border p-6 text-md ${
+              choosing ? "border-primary font-semibold text-primary" : "border-border text-text"
+            }`}
+          >
+            {t("records.utilities.otherCrm")}
+          </button>
+          {choosing && (
+            <section className="mt-6">
+              <h3 className="mb-4 font-semibold">{t("records.utilities.chooseImportModule")}</h3>
+              <ul className="space-y-3">
+                {modules.map((module) => (
+                  <li key={module}>
+                    {importHref ? (
+                      <a href={importHref(module)} className="text-accent-blue">
+                        {moduleLabel(module)}
+                      </a>
+                    ) : (
+                      moduleLabel(module)
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       ) : (
         <div role="tabpanel">
-          <div className="flex justify-end p-6 text-text-muted">{copy("Help")}</div>
           {jobs.length === 0 ? (
             <p className="border border-border bg-surface-muted/30 py-6 text-center text-text-muted">
               {t("records.utilities.importsEmpty")}

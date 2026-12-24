@@ -27,23 +27,22 @@
     "usedWarning": "They stop working when the API name changes or the item is deleted."
   },
   "variables": {
-    "title": "Variables",
-    "intro": "Reusable values kept outside the records. Functions and the REST API use them, and email templates if you allow it. Only administrators see this page and the values.",
+    "title": "CRM Variables",
+    "intro": "CRM variables hold values that do not change often. Functions and the API use them again and again, and email templates take them as merge fields.",
     "create": "New Variable",
     "createTitle": "New Variable",
     "editTitle": "Edit Variable",
-    "first": "Create your first variable",
+    "first": "Create your first CRM variable",
     "empty": "This group has no variables.",
     "noMatch": "No variable matches.",
     "general": "General",
-    "group": "Group",
-    "newGroup": "New Group",
+    "group": "Grouped Under",
+    "newGroup": "Create New Group",
     "editGroup": "Edit Group",
     "deleteGroup": "Delete Group",
     "deleteGroupTitle": "Delete group?",
     "deleteGroupText": "The group \"{name}\" is deleted. This cannot be undone.",
     "groupCount": "{count} / {max} variables",
-    "groupLimit": "You can make {max} groups at most besides General.",
     "editValues": "Edit Values",
     "editValuesOf": "Edit the values of {name}",
     "fixedHint": "The type and the group cannot be changed later.",
@@ -71,22 +70,18 @@
       "textarea": "Multi Line",
       "checkbox": "Checkbox",
       "long": "Long Integer"
-    },
-    "usage": "Usage",
-    "usageFunction": "Read and write in a function",
-    "usageTemplate": "In an email template",
-    "usageApi": "In the REST API"
+    }
   },
   "queries": {
     "title": "Queries",
     "intro": "Read-only questions over the records. Functions run a query by its API name; the answer holds the records and fields that the person the function runs for may see.",
-    "create": "New Query",
+    "create": "Create Query",
     "empty": "There are no queries yet.",
     "noMatch": "No query matches.",
     "deleteTitle": "Delete query?",
     "deleteText": "\"{name}\" is deleted. This cannot be undone.",
     "sources": "Sources",
-    "sourcesText": "Queries read the records of this CRM. Functions reach outside REST services through Connections. Other databases cannot be connected.",
+    "sourcesText": "Sources let queries read from other services: applications with a REST API, SQL databases and cloud databases.",
     "editor": "Query editor",
     "back": "Queries",
     "mode": "Way of writing",
@@ -142,12 +137,16 @@
       "asc": "Ascending",
       "desc": "Descending"
     },
-    "limit": "Number of rows"
+    "limit": "Number of rows",
+    "name": "Query Name",
+    "next": "Next",
+    "createSource": "Create Source",
+    "sourcesLater": "Outside sources are not available yet. Queries read the records of this CRM."
   },
   "connections": {
     "title": "Connections",
-    "intro": "Access of functions to outside services. Keys are stored encrypted and never shown again. Every function of the organization can use a connection; only administrators see this page.",
-    "create": "New Connection",
+    "intro": "Access of functions to outside services. Keys are stored encrypted.",
+    "create": "Create Connection",
     "editTitle": "Edit Connection",
     "empty": "There are no connections yet.",
     "notReady": "The server has no key to encrypt secrets. Until SECRET_BOX_KEYS and SECRET_BOX_ACTIVE_KEY_ID are set, a connection with a key cannot be saved.",
@@ -192,40 +191,42 @@
     "testOf": "Test {name}",
     "testHint": "A real GET request is sent to this address.",
     "address": "Address",
-    "send": "Send request"
+    "send": "Send request",
+    "noMatch": "No connection matches.",
+    "services": "Services",
+    "places": {
+      "mine": "My Connections ({count})",
+      "shared": "Shared Connections",
+      "system": "System Connections",
+      "default": "Default Services",
+      "custom": "Custom Services"
+    }
   },
   "api": {
     "title": "APIs & SDKs",
-    "intro": "The REST API of this application: usage, limits, API names and the addresses that can be called.",
     "tabs": {
-      "usage": "Usage",
-      "limits": "Limits",
+      "usage": "Dashboard",
       "names": "API Names",
-      "calls": "Addresses",
-      "sdks": "SDKs"
+      "sdks": "SDKs",
+      "credits": "Credits"
     },
     "span": "Time span",
     "spans": {
-      "day": "Last 24 hours",
-      "week": "Last 7 days"
+      "day": "API Credit Usage - Last 24 Hours",
+      "week": "API Credit Usage - Last 7 Days"
     },
     "counted": "Finished calls of users signed in to the organization are counted, including those that the application's own screens make. Counts are kept for {days} days. Record requests of functions do not pass the REST API and are not counted.",
-    "total": "Calls",
-    "done": "Successful",
-    "failed": "Failed",
-    "byHour": "By hour",
-    "byVersion": "By version",
-    "byRoute": "By address",
-    "byModule": "By module",
-    "byUser": "By user",
+    "total": "Total API Credits Consumed",
+    "byHour": "API Usage Pattern",
+    "byVersion": "Versions",
+    "byRoute": "Endpoints",
+    "byModule": "Credits by Module",
     "noCalls": "There are no calls in this time.",
-    "hour": "Hour",
     "version": "Version",
     "route": "Address",
     "module": "Module",
     "user": "User",
     "noModule": "No module",
-    "top": "The {count} most used rows are shown.",
     "noCredits": "This installation has no daily number of calls, no credits and no extra use to buy. The limits that hold are below; each is for one request or one run.",
     "limit": "Limit",
     "amount": "Value",
@@ -244,7 +245,6 @@
       "connectionSize": "Size of one outside answer (KB)",
       "variables": "Variables in one group"
     },
-    "chooseModule": "Module",
     "namesText": "The API and functions reach modules and fields by these names.",
     "field": "Field",
     "type": "Data type",
@@ -291,6 +291,30 @@
       "deleteVariable": "Deletes a variable",
       "variableGroups": "Gives the groups of variables",
       "raiseSignals": "Raises signals about leads and contacts"
-    }
+    },
+    "allVersions": "All Versions",
+    "look": "Look",
+    "looks": {
+      "cards": "Chart",
+      "table": "Table"
+    },
+    "notices": "Configure Notifications",
+    "noNotices": "A notification is sent when a share of the daily credits is used. This installation sets no limit.",
+    "credits": "Credits",
+    "showAll": "View all",
+    "creditDetails": "Credit details",
+    "creditsText": "Every API call uses one credit. The numbers are of the last 24 hours.",
+    "creditLimit": "Free credits available per day",
+    "creditsUsed": "Credits used",
+    "creditsLeft": "Unused credits",
+    "unlimited": "Unlimited",
+    "search": "Search",
+    "filterBy": "Filter by:",
+    "modules": "Modules",
+    "fieldsOf": "Fields: {module}",
+    "shownAs": "Displayed in Tabs as",
+    "noNames": "Nothing matches your search.",
+    "serverSdks": "Server Side SDKs",
+    "mobileSdks": "Mobile SDKs"
   }
 }

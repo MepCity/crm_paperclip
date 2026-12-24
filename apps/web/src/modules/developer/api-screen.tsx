@@ -8,6 +8,8 @@ import { QUERY_LIMITS } from "@crm/core/queries/model";
 import { type FieldDefinition, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "@crm/core/records";
 import { VARIABLE_LIMITS } from "@crm/core/variables/model";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import {
   Table,
@@ -21,15 +23,16 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { MAX_RECORDS_PER_REQUEST, MAX_SEARCH_LENGTH } from "@/lib/api/wire/limits";
 import { useFormat } from "@/lib/format-context";
-import { controlClass, Labeled } from "@/modules/automation-rules/controls";
+import { controlClass } from "@/modules/automation-rules/controls";
+import { PageHead, PageLinks, Pills } from "@/modules/automation-rules/list-parts";
 import type { Named } from "@/modules/automation-rules/types";
 import { panelClass } from "@/modules/functions/shared";
 import type { ApiCallEntry } from "./api-catalog";
-import { type ApiTab, apiTabs } from "./api-tabs";
+import type { ApiTab } from "./api-tabs";
 
 const SPANS = ["day", "week"] as const;
-/** Lines of one table of the usage tab. */
-const TOP = 20;
+/** Lines a card shows at first. */
+const TOP = 5;
 
 export function ApiScreen({
   orgSlug,
@@ -51,6 +54,7 @@ export function ApiScreen({
   days: number;
   users: readonly Named[];
   modules: readonly string[];
+  /** Empty: the list of the modules. */
   module: string;
   fields: readonly FieldDefinition[];
   calls: readonly ApiCallEntry[];
@@ -59,25 +63,30 @@ export function ApiScreen({
   const base = `/crm/${orgSlug}/settings/api`;
   return (
     <section aria-label={t("developer.api.title")} className={panelClass}>
-      <h2 className="text-xl font-semibold text-text">{t("developer.api.title")}</h2>
-      <p className="max-w-3xl text-md text-text-muted">{t("developer.api.intro")}</p>
-      <nav aria-label={t("developer.api.title")} className="flex flex-wrap border-b border-border">
-        {apiTabs.map((id) => (
-          <Link
-            key={id}
-            href={`${base}?tab=${id}`}
-            aria-current={id === tab ? "page" : undefined}
-            className={`border-b-2 px-4 py-2 text-sm font-semibold ${
-              id === tab ? "border-primary text-primary" : "border-transparent text-text-muted"
-            }`}
-          >
-            {t(`developer.api.tabs.${id}`)}
-          </Link>
-        ))}
-      </nav>
+      <PageLinks
+        label={t("developer.api.title")}
+        current={tab === "sdks" ? "sdks" : "api"}
+        pages={[
+          { id: "api", label: "CRM API", href: base },
+          { id: "sdks", label: t("developer.api.tabs.sdks"), href: `${base}?tab=sdks` },
+        ]}
+      />
+      {tab !== "sdks" && (
+        <PageLinks
+          look="pills"
+          label="CRM API"
+          current={tab}
+          pages={(["usage", "credits", "names"] as const).map((id) => ({
+            id,
+            label: t(`developer.api.tabs.${id}`),
+            href: `${base}?tab=${id}`,
+          }))}
+        />
+      )}
       {tab === "usage" && usage && (
         <Usage base={base} span={span} days={days} usage={usage} users={users} />
       )}
+      {tab === "credits" && usage && <Credits usage={usage} />}
       {tab === "limits" && <Limits />}
       {tab === "names" && <Names base={base} modules={modules} module={module} fields={fields} />}
       {tab === "calls" && <Calls calls={calls} />}
@@ -89,9 +98,10 @@ export function ApiScreen({
 interface Line {
   id: string;
   label: string;
-  done: number;
-  failed: number;
+  used: number;
 }
+const versionOf = (route: string) => route.split("/")[2] ?? "";
+/** Every finished call costs one credit, as in the function credits. */
 function linesOf<Item extends { done: number; failed: number }>(
   items: readonly Item[],
   keyOf: (item: Item) => { id: string; label: string },
@@ -99,14 +109,14 @@ function linesOf<Item extends { done: number; failed: number }>(
   const lines = new Map<string, Line>();
   for (const item of items) {
     const key = keyOf(item);
-    const line = lines.get(key.id) ?? { ...key, done: 0, failed: 0 };
-    line.done += item.done;
-    line.failed += item.failed;
+    const line = lines.get(key.id) ?? { ...key, used: 0 };
+    line.used += item.done + item.failed;
     lines.set(key.id, line);
   }
   return [...lines.values()];
 }
-const calledMost = (a: Line, b: Line) => b.done + b.failed - (a.done + a.failed);
+const total = (items: readonly { done: number; failed: number }[]) =>
+  items.reduce((sum, { done, failed }) => sum + done + failed, 0);
 
 function Usage({
   base,
@@ -126,14 +136,21 @@ function Usage({
   const router = useRouter();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
+  const [version, setVersion] = useState("");
+  const [look, setLook] = useState<"cards" | "table">("cards");
   const names = new Map(users.map(({ id, name }) => [id, name]));
+  const versions = [...new Set(usage.rows.map(({ route }) => versionOf(route)))].sort();
+  const rows = usage.rows.filter(({ route }) => !version || versionOf(route) === version);
   const by = (keyOf: (row: UsageRow) => { id: string; label: string }) =>
-    linesOf(usage.rows, keyOf).sort(calledMost);
-  const [all = { done: 0, failed: 0 }] = linesOf(usage.rows, () => ({ id: "", label: "" }));
+    linesOf(rows, keyOf).sort((a, b) => b.used - a.used);
+  const moduleName = (module: string) =>
+    module ? display.getModulePlural(module) : t("developer.api.noModule");
+  const userName = (id: string) => names.get(id) ?? t("developer.common.unknown");
   return (
     <div className="space-y-6">
-      <Labeled label={t("developer.api.span")}>
+      <div className="flex flex-wrap items-center gap-3">
         <select
+          aria-label={t("developer.api.span")}
           className={controlClass}
           value={span}
           onChange={(event) => router.push(`${base}?tab=usage&span=${event.target.value}`)}
@@ -144,114 +161,162 @@ function Usage({
             </option>
           ))}
         </select>
-      </Labeled>
+        <div className="grow" />
+        <select
+          aria-label={t("developer.api.version")}
+          className={controlClass}
+          value={version}
+          onChange={(event) => setVersion(event.target.value)}
+        >
+          <option value="">{t("developer.api.allVersions")}</option>
+          {versions.map((id) => (
+            <option key={id} value={id}>
+              {id}
+            </option>
+          ))}
+        </select>
+        <Pills
+          label={t("developer.api.look")}
+          current={look}
+          pills={[
+            { id: "cards", label: t("developer.api.looks.cards") },
+            { id: "table", label: t("developer.api.looks.table") },
+          ]}
+          onChange={setLook}
+        />
+        <Button
+          variant="secondary"
+          laterModule="P3"
+          unavailableReason={t("developer.api.noNotices")}
+        >
+          {t("developer.api.notices")}
+        </Button>
+      </div>
       <p className="max-w-3xl text-sm text-text-muted">{t("developer.api.counted", { days })}</p>
-      <dl className="flex flex-wrap gap-8">
-        {(
-          [
-            ["total", all.done + all.failed],
-            ["done", all.done],
-            ["failed", all.failed],
-          ] as const
-        ).map(([id, amount]) => (
-          <div key={id}>
-            <dt className="text-sm text-text-muted">{t(`developer.api.${id}`)}</dt>
-            <dd className="text-xl font-semibold text-text">{formatNumber(amount, format)}</dd>
+      {look === "table" ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("developer.api.user")}</TableHead>
+              <TableHead>{t("developer.api.module")}</TableHead>
+              <TableHead>{t("developer.api.credits")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody columnCount={3} emptyMessage={t("developer.api.noCalls")}>
+            {by(({ userId, module }) => ({ id: `${userId} ${module}`, label: "" })).map(
+              ({ id, used }) => {
+                const [userId = "", module = ""] = id.split(" ");
+                return (
+                  <TableRow key={id}>
+                    <TableCell>{userName(userId)}</TableCell>
+                    <TableCell>{moduleName(module)}</TableCell>
+                    <TableCell>{formatNumber(used, format)}</TableCell>
+                  </TableRow>
+                );
+              },
+            )}
+          </TableBody>
+        </Table>
+      ) : (
+        <>
+          <dl>
+            <dt className="text-sm text-text-muted">{t("developer.api.total")}</dt>
+            <dd className="text-xl font-semibold text-text">{formatNumber(total(rows), format)}</dd>
+          </dl>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <UsageCard
+              title={t("developer.api.byVersion")}
+              lines={by(({ route }) => ({ id: versionOf(route), label: versionOf(route) }))}
+            />
+            <UsageCard
+              title={t("developer.api.byRoute")}
+              lines={by(({ method, route }) => ({
+                id: `${method} ${route}`,
+                label: `${method} ${route}`,
+              }))}
+            />
+            <UsageCard
+              title={t("developer.api.byModule")}
+              lines={by(({ module }) => ({ id: module, label: moduleName(module) }))}
+            />
+            {/* The hours are kept without the version. */}
+            {!version && (
+              <UsageCard
+                title={t("developer.api.byHour")}
+                lines={linesOf(usage.hours, ({ hour }) => {
+                  const label =
+                    span === "week" ? formatDate(hour, format) : formatDateTime(hour, format);
+                  return { id: label, label };
+                })
+                  .filter(({ used }) => used > 0)
+                  .reverse()}
+              />
+            )}
           </div>
-        ))}
-      </dl>
-      <UsageTable
-        title={t("developer.api.byHour")}
-        head={t("developer.api.hour")}
-        lines={linesOf(usage.hours, ({ hour }) => {
-          const label = span === "week" ? formatDate(hour, format) : formatDateTime(hour, format);
-          return { id: label, label };
-        })
-          .filter(({ done, failed }) => done + failed > 0)
-          .reverse()}
-        limit={24}
-      />
-      <UsageTable
-        title={t("developer.api.byVersion")}
-        head={t("developer.api.version")}
-        lines={by(({ route }) => {
-          const version = route.split("/")[2] ?? "";
-          return { id: version, label: version };
-        })}
-      />
-      <UsageTable
-        mono
-        title={t("developer.api.byRoute")}
-        head={t("developer.api.route")}
-        lines={by(({ method, route }) => ({
-          id: `${method} ${route}`,
-          label: `${method} ${route}`,
-        }))}
-      />
-      <UsageTable
-        title={t("developer.api.byModule")}
-        head={t("developer.api.module")}
-        lines={by(({ module }) => ({
-          id: module,
-          label: module ? display.getModulePlural(module) : t("developer.api.noModule"),
-        }))}
-      />
-      <UsageTable
-        title={t("developer.api.byUser")}
-        head={t("developer.api.user")}
-        lines={by(({ userId }) => ({
-          id: userId,
-          label: names.get(userId) ?? t("developer.common.unknown"),
-        }))}
-      />
+        </>
+      )}
     </div>
   );
 }
 
-function UsageTable({
-  title,
-  head,
-  lines,
-  limit = TOP,
-  mono,
-}: {
-  title: string;
-  head: string;
-  lines: readonly Line[];
-  limit?: number;
-  mono?: boolean;
-}) {
+/** The largest amounts as bars; the rest on request. */
+function UsageCard({ title, lines }: { title: string; lines: readonly Line[] }) {
+  const t = useUiTranslations();
+  const format = useFormat();
+  const [all, setAll] = useState(false);
+  const most = Math.max(1, ...lines.map(({ used }) => used));
+  return (
+    <section aria-label={title} className="space-y-3 rounded-md border border-border p-4">
+      <h3 className="text-md font-semibold text-text">{title}</h3>
+      {lines.length === 0 && (
+        <p className="text-sm text-text-muted">{t("developer.api.noCalls")}</p>
+      )}
+      <ul className="space-y-2">
+        {(all ? lines : lines.slice(0, TOP)).map(({ id, label, used }) => (
+          <li key={id} className="space-y-1 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="min-w-0 break-words text-text">{label}</span>
+              <span className="text-text-muted">{formatNumber(used, format)}</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-surface-hover">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${(used / most) * 100}%` }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {lines.length > TOP && !all && (
+        <Button variant="ghost" size="sm" onPress={() => setAll(true)}>
+          {t("developer.api.showAll")}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function Credits({ usage }: { usage: ApiUsage }) {
   const t = useUiTranslations();
   const format = useFormat();
   return (
-    <section aria-label={title} className="space-y-2">
-      <h3 className="text-lg font-semibold text-text">{title}</h3>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{head}</TableHead>
-            <TableHead>{t("developer.api.total")}</TableHead>
-            <TableHead>{t("developer.api.done")}</TableHead>
-            <TableHead>{t("developer.api.failed")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody columnCount={4} emptyMessage={t("developer.api.noCalls")}>
-          {lines.slice(0, limit).map((line) => (
-            <TableRow key={line.id}>
-              <TableCell>
-                <span className={mono ? "font-mono text-sm" : undefined}>{line.label}</span>
-              </TableCell>
-              <TableCell>{formatNumber(line.done + line.failed, format)}</TableCell>
-              <TableCell>{formatNumber(line.done, format)}</TableCell>
-              <TableCell>{formatNumber(line.failed, format)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {lines.length > limit && (
-        <p className="text-sm text-text-muted">{t("developer.api.top", { count: limit })}</p>
-      )}
-    </section>
+    <div className="space-y-4">
+      <PageHead title={t("developer.api.creditDetails")} intro={t("developer.api.creditsText")} />
+      <dl className="max-w-xl divide-y divide-border rounded-md border border-border text-md">
+        {(
+          [
+            ["creditLimit", t("developer.api.unlimited")],
+            ["creditsUsed", formatNumber(total(usage.rows), format)],
+            ["creditsLeft", t("developer.api.unlimited")],
+          ] as const
+        ).map(([id, value]) => (
+          <div key={id} className="flex justify-between gap-4 p-4">
+            <dt className="text-text">{t(`developer.api.${id}`)}</dt>
+            <dd className="font-semibold text-text">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -315,48 +380,96 @@ function Names({
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
+  const [search, setSearch] = useState("");
+  const wanted = search.trim().toLocaleLowerCase("tr");
+  const fits = (...texts: string[]) =>
+    texts.some((text) => text.toLocaleLowerCase("tr").includes(wanted));
   return (
     <div className="space-y-4">
-      <p className="text-sm text-text-muted">{t("developer.api.namesText")}</p>
-      <Labeled label={t("developer.api.chooseModule")}>
-        <select
-          className={controlClass}
-          value={module}
-          onChange={(event) =>
-            router.push(`${base}?tab=names&module=${encodeURIComponent(event.target.value)}`)
-          }
-        >
-          {modules.map((name) => (
-            <option key={name} value={name}>
-              {display.getModulePlural(name)} ({name})
-            </option>
-          ))}
-        </select>
-      </Labeled>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("developer.api.field")}</TableHead>
-            <TableHead>{t("developer.common.apiName")}</TableHead>
-            <TableHead>{t("developer.api.type")}</TableHead>
-            <TableHead>{t("developer.api.required")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody columnCount={4}>
-          {fields.map((field) => (
-            <TableRow key={field.apiName}>
-              <TableCell>{display.getFieldLabel(module, field)}</TableCell>
-              <TableCell>
-                <span className="font-mono text-sm">{field.apiName}</span>
-              </TableCell>
-              <TableCell>
-                <span className="font-mono text-sm">{field.dataType}</span>
-              </TableCell>
-              <TableCell>{field.required ? t("developer.api.yes") : ""}</TableCell>
+      <p className="text-md text-text-muted">{t("developer.api.namesText")}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          aria-label={t("developer.api.search")}
+          placeholder={t("developer.api.search")}
+          className={`${controlClass} max-w-xs`}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <label className="flex items-center gap-2 text-sm text-text-muted">
+          {t("developer.api.filterBy")}
+          <select
+            className={controlClass}
+            value={module}
+            onChange={(event) =>
+              router.push(
+                `${base}?tab=names${event.target.value && `&module=${encodeURIComponent(event.target.value)}`}`,
+              )
+            }
+          >
+            <option value="">{t("developer.api.modules")}</option>
+            {modules.map((name) => (
+              <option key={name} value={name}>
+                {t("developer.api.fieldsOf", { module: display.getModulePlural(name) })}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {!module && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("developer.api.shownAs")}</TableHead>
+              <TableHead>{t("developer.common.apiName")}</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody columnCount={2} emptyMessage={t("developer.api.noNames")}>
+            {modules
+              .filter((name) => fits(name, display.getModulePlural(name)))
+              .map((name) => (
+                <TableRow key={name}>
+                  <TableCell>
+                    <Link href={`${base}?tab=names&module=${encodeURIComponent(name)}`}>
+                      {display.getModulePlural(name)}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-mono text-sm">{name}</span>
+                  </TableCell>
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      )}
+      {module && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("developer.api.field")}</TableHead>
+              <TableHead>{t("developer.common.apiName")}</TableHead>
+              <TableHead>{t("developer.api.type")}</TableHead>
+              <TableHead>{t("developer.api.required")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody columnCount={4} emptyMessage={t("developer.api.noNames")}>
+            {fields
+              .filter((field) => fits(field.apiName, display.getFieldLabel(module, field)))
+              .map((field) => (
+                <TableRow key={field.apiName}>
+                  <TableCell>{display.getFieldLabel(module, field)}</TableCell>
+                  <TableCell>
+                    <span className="font-mono text-sm">{field.apiName}</span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-mono text-sm">{field.dataType}</span>
+                  </TableCell>
+                  <TableCell>{field.required ? t("developer.api.yes") : ""}</TableCell>
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      )}
     </div>
   );
 }
@@ -396,7 +509,12 @@ function Sdks({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
   return (
     <div className="max-w-3xl space-y-4 text-sm text-text">
-      <p>{t("developer.api.noSdks")}</p>
+      {(["serverSdks", "mobileSdks"] as const).map((id) => (
+        <section key={id} className="rounded-md border border-border p-4">
+          <h3 className="text-lg font-semibold">{t(`developer.api.${id}`)}</h3>
+          <p className="text-text-muted">{t("developer.api.noSdks")}</p>
+        </section>
+      ))}
       <h3 className="text-lg font-semibold">{t("developer.api.how")}</h3>
       <ul className="list-disc space-y-1 pl-5">
         <li>{t("developer.api.how1")}</li>
