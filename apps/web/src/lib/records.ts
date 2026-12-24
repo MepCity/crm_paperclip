@@ -56,7 +56,6 @@ export function recordWriteObserver(
   if (origin?.kind === QUIET.kind) {
     const { assertEditable } = getApprovals().writeObserver(ctx);
     return combineWriteObservers(
-      processingGuard(ctx),
       // An open approval still locks its record.
       { assertEditable, afterWrite: async () => {}, origin: QUIET },
       portalContactDeleteObserver(ctx),
