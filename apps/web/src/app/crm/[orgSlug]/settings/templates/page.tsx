@@ -4,7 +4,10 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { titleMetadata } from "@/lib/page-language";
 import { EmailTemplatesScreen } from "@/modules/email-templates/email-templates-screen";
-import { InventoryTemplatesScreen } from "@/modules/inventory-templates/inventory-templates-screen";
+import {
+  InventoryTemplatesScreen,
+  MergeTemplatesScreen,
+} from "@/modules/inventory-templates/inventory-templates-screen";
 
 export const generateMetadata = titleMetadata("shell.settings");
 
@@ -26,6 +29,8 @@ export default async function TemplatesSettingsPage({
       <ApiProvider orgSlug={orgSlug}>
         {type === "inventory" ? (
           <InventoryTemplatesScreen orgSlug={orgSlug} />
+        ) : type === "merge" ? (
+          <MergeTemplatesScreen orgSlug={orgSlug} />
         ) : (
           <EmailTemplatesScreen orgSlug={orgSlug} />
         )}
