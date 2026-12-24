@@ -686,29 +686,28 @@ describe("erasing a person", () => {
 
   it("knows a person by every address of the record", async () => {
     const ctx = await setup();
-    const [first, second, shared] = ["a", "b", "c"].map((x) => `${x}-${randomUUID()}@example.test`);
+    const address = (name: string) => `${name}-${randomUUID()}@example.test`;
+    const [first, second, shared] = [address("a"), address("b"), address("c")];
     const person = await records(ctx).create("Contacts", {
       Last_Name: "Silinecek",
       Email: first,
-      Secondary_Email: second?.toUpperCase(),
+      Secondary_Email: second.toUpperCase(),
     });
     // The second address of one person can be the first of somebody who stays.
     const twin = await lead(ctx, "Silinecek", { Email: first, Secondary_Email: shared });
     const stays = await lead(ctx, "Kalan", { Email: shared });
     await setStopped(ctx, "Contacts", person.id, true);
-    expect(await addressesWithoutMail(ctx, [second ?? "", shared ?? ""])).toEqual([second]);
+    expect(await addressesWithoutMail(ctx, [second, shared])).toEqual([second]);
 
     const feed = (body?: string) => sql`INSERT INTO feed_posts
       (organization_id, author_user_id, body) VALUES (${ctx.orgId}, ${ctx.userId}, ${body})
       RETURNING body`;
-    for (const address of [second, shared]) await rows(ctx, feed(`Write to ${address}`));
+    for (const email of [second, shared]) await rows(ctx, feed(`Write to ${email}`));
     await erasePerson(ctx, blobs, "Contacts", person.id, { block: true, expected: 2 });
     expect(
       await rows(ctx, sql`SELECT body FROM feed_posts WHERE organization_id = ${ctx.orgId}`),
     ).toEqual([{ body: `Write to ${shared}` }]);
-    expect(await erasedAddresses(ctx, [first ?? "", second ?? "", shared ?? ""])).toEqual(
-      new Set([first, second]),
-    );
+    expect(await erasedAddresses(ctx, [first, second, shared])).toEqual(new Set([first, second]));
     expect(await stored(ctx)).toContain(stays.id);
     expect(await stored(ctx)).not.toContain(twin.id);
   });
