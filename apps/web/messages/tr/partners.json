@@ -171,5 +171,47 @@
       "current_user": "\"Geçerli kullanıcı\" burada kullanılamaz.",
       "invalid": "Burayı kontrol edin."
     }
+  },
+  "portal": {
+    "tab": "İş ortağı portalı",
+    "missing": "Henüz bir portal yok. Önce portalı oluşturun; iş ortakları müşterilerle aynı adresten oturum açar.",
+    "openSettings": "Portallar'a git",
+    "address": "Portal adresi",
+    "closed": "Portal kapalı, bu yüzden kimse oturum açamaz.",
+    "sees": "İş ortakları ne görür",
+    "seesHelp": "Burada ne seçerseniz seçin, iş ortakları yalnızca kendi şirketlerinin kayıtlarını görür.",
+    "per": "Ayarlar",
+    "perProgram": "Tüm program için tek",
+    "perTier": "Her seviye için ayrı",
+    "unsaved": "Burada henüz bir şey kaydedilmedi, bu yüzden bu iş ortakları oturum açamaz.",
+    "modules": "En fazla {count} modül seçin.",
+    "create": "Oluşturabilir",
+    "edit": "Düzenleyebilir",
+    "ownContact": "İş ortakları yalnızca kendi kişi kayıtlarını düzenler.",
+    "fields": "Alanlar ({count} gösteriliyor)",
+    "hidden": "Gizli",
+    "read": "Görebilir",
+    "write": "Düzenleyebilir",
+    "saved": "Kaydedildi.",
+    "users": "Portal kullanıcıları",
+    "usersHelp": "Bu programdaki şirketlerden oturum açabilecek kişiler.",
+    "invite": "İş ortağı kişisini davet et",
+    "contact": "İş ortağı kişisi",
+    "lastLogin": "Son oturum",
+    "noUsers": "Henüz kimse davet edilmedi.",
+    "shut": "Oturum açamaz: iş ortağı ya da program etkin değil veya onun için bir şey kaydedilmedi.",
+    "linkHelp": "Bu sunucudan e-posta çıkmıyor. Bu bağlantıyı iş ortağı kişisine siz iletin:",
+    "linkMailed": "Bağlantı e-postayla gönderildi.",
+    "status": {
+      "invited": "Davet edildi",
+      "active": "Etkin",
+      "disabled": "Devre dışı"
+    },
+    "action": {
+      "reinvite": "Yeniden davet et",
+      "reset": "Sıfırlama bağlantısı gönder",
+      "disable": "Devre dışı bırak",
+      "enable": "Etkinleştir"
+    }
   }
 }

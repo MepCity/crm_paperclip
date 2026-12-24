@@ -418,8 +418,13 @@ export function createPartnerPrograms({ now = () => new Date() }: { now?: () => 
             throw new ConflictError(
               errorText("partnerTierInUse", "A tier with partners in it cannot be removed."),
             );
-          await tx.execute(sql`UPDATE partner_programs SET ${values}
+          await tx.execute(sql`UPDATE partner_programs SET ${values},
+              portal_by_tier = portal_by_tier AND ${input.kind === "tiered"}
             WHERE organization_id = ${ctx.orgId} AND id = ${id}`);
+          // The portal group of a tier goes with the tier.
+          await tx.execute(sql`DELETE FROM portal_user_types
+            WHERE organization_id = ${ctx.orgId} AND program_id = ${id} AND tier_id IS NOT NULL
+              AND NOT tier_id::text = ANY(ARRAY(SELECT jsonb_array_elements_text(${json([...left])})))`);
           return id;
         }
         const [row] = rowsOf(

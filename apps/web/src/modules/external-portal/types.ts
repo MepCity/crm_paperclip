@@ -1,4 +1,8 @@
-import type { PortalModule, PortalModules, PortalUserTypeSettings } from "@crm/core/portals";
+import type {
+  AnyPortalModule as PortalModule,
+  PortalModules,
+  PortalUserTypeSettings,
+} from "@crm/core/portals";
 
 export type { PortalModule, PortalModules, PortalUserTypeSettings };
 
@@ -7,6 +11,8 @@ export interface PortalUser {
   name: string;
   userTypeId: string;
   recordId: string;
+  /** `Partner_Contacts` for a partner; a customer otherwise. */
+  recordModule?: string;
 }
 
 export interface PortalMeta {

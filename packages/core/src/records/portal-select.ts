@@ -2,6 +2,7 @@ import { NotFoundError, ValidationError } from "../errors";
 import { findsText } from "../text";
 import type { Criteria, FieldDefinition, FieldValue, RecordData, SortSpec } from "./contract";
 import { isJsonObject } from "./json";
+import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS, PARTNER_FIELD } from "./partners";
 
 /**
  * Portal reads (ADR 0019a §3–§4). The portal query builder (`packages/core/src/portals/`)
@@ -15,8 +16,12 @@ import { isJsonObject } from "./json";
  * this single evaluation: no record is fetched first and checked afterwards.
  */
 
-/** `contact` = the identity's linked Contact `C`; `contactAccount` = `A`, its Account. */
-export type PortalRef = "contact" | "contactAccount";
+/**
+ * `contact` = the identity's linked Contact `C`; `contactAccount` = `A`, its Account.
+ * `partnerCompany` = the company of a partner contact.
+ */
+export type PortalRef = "contact" | "contactAccount" | "partnerCompany";
+export type PortalContactModule = "Contacts" | "Partner_Contacts";
 
 export type PortalPredicate =
   | { readonly op: "eq"; readonly field: string; readonly ref: PortalRef }
@@ -76,6 +81,41 @@ export const PORTAL_READ_MODULES: ReadonlySet<string> = new Set([
   "Invoices",
 ]);
 
+/**
+ * The modules a partner may read, each with the field that holds the company a record belongs to
+ * (ADR 0047). Whatever a query asks for, a partner gets a record only when this field names the
+ * company of the partner contact at this moment.
+ */
+export const PARTNER_OWNER_FIELDS = {
+  [PARTNER_COMPANIES]: "id",
+  [PARTNER_CONTACTS]: PARTNER_FIELD,
+  [DEAL_REGISTRATIONS]: PARTNER_FIELD,
+  Deals: PARTNER_FIELD,
+  Leads: PARTNER_FIELD,
+  Accounts: PARTNER_FIELD,
+} as const;
+
+export const portalReadable = (module: string, contactModule: PortalContactModule): boolean =>
+  contactModule === PARTNER_CONTACTS
+    ? Object.hasOwn(PARTNER_OWNER_FIELDS, module)
+    : PORTAL_READ_MODULES.has(module);
+
+/** The company of a partner contact; null once the contact or its company is gone. */
+export function partnerCompanyOf(
+  get: (module: string, id: string) => RecordData | undefined,
+  contactId: string,
+): string | null {
+  const company = refId(get(PARTNER_CONTACTS, contactId)?.fields[PARTNER_FIELD]);
+  return company && get(PARTNER_COMPANIES, company) ? company : null;
+}
+
+/** Whether a record belongs to a partner company; nothing does without one. */
+export function ownedByPartner(module: string, record: RecordData, company: string | null) {
+  if (!company || !Object.hasOwn(PARTNER_OWNER_FIELDS, module)) return false;
+  const field = PARTNER_OWNER_FIELDS[module as keyof typeof PARTNER_OWNER_FIELDS];
+  return (field === "id" ? record.id : refId(record.fields[field])) === company;
+}
+
 /** Store access the evaluation needs; live rows only (never the recycle bin). */
 export interface PortalSelectSource {
   rows(module: string): Iterable<RecordData>;
@@ -100,16 +140,35 @@ function refId(value: FieldValue | undefined): string | null {
 }
 
 interface Bindings {
-  readonly contact: string;
+  readonly contact: string | null;
   readonly contactAccount: string | null;
+  readonly partnerCompany: string | null;
+  /** A partner: every record has to belong to its company, beside the proof of the query. */
+  readonly partner: boolean;
 }
 
+const mayRead = (module: string, record: RecordData, bindings: Bindings): boolean =>
+  !bindings.partner || ownedByPartner(module, record, bindings.partnerCompany);
+
 /** `A` is read from `C`'s current row inside the same evaluation, never from the session. */
-function bind(source: PortalSelectSource, contactId: string): Bindings {
+function bind(
+  source: PortalSelectSource,
+  contactId: string,
+  contactModule: PortalContactModule,
+): Bindings {
+  if (contactModule === PARTNER_CONTACTS)
+    return {
+      contact: null,
+      contactAccount: null,
+      partnerCompany: partnerCompanyOf(source.get, contactId),
+      partner: true,
+    };
   const contact = source.get("Contacts", contactId);
   return {
     contact: contactId,
     contactAccount: contact ? refId(contact.fields.Account_Name) : null,
+    partnerCompany: null,
+    partner: false,
   };
 }
 
@@ -131,7 +190,8 @@ function lookupValue(
   if (!isJsonObject(value) || typeof value.module !== "string" || typeof value.id !== "string")
     return null;
   const target = source.get(value.module, value.id);
-  if (!target) return null;
+  // Not even the name of a record that is not theirs reaches a partner.
+  if (!target || !mayRead(value.module, target, bindings)) return null;
   const name = source.displayName(value.module, target);
   const proof = query.linkProofs[value.module];
   return proof && holds(proof, target, bindings)
@@ -166,15 +226,17 @@ function filterView(
   source: PortalSelectSource,
   record: RecordData,
   columns: readonly string[],
+  bindings: Bindings,
 ): RecordData {
   const fields: Record<string, FieldValue> = { id: record.id };
   for (const column of columns) {
     const value = record.fields[column] ?? null;
     if (isJsonObject(value) && typeof value.module === "string" && typeof value.id === "string") {
       const target = source.get(value.module, value.id);
-      fields[column] = target
-        ? { module: value.module, id: value.id, name: source.displayName(value.module, target) }
-        : null;
+      fields[column] =
+        target && mayRead(value.module, target, bindings)
+          ? { module: value.module, id: value.id, name: source.displayName(value.module, target) }
+          : null;
     } else fields[column] = value;
   }
   return { id: record.id, fields };
@@ -184,6 +246,7 @@ export function evaluatePortalSelect(
   source: PortalSelectSource,
   contactId: string,
   query: PortalSelectQuery,
+  contactModule: PortalContactModule = "Contacts",
 ): PortalSelectResult {
   if (
     !Number.isSafeInteger(query.page) ||
@@ -193,7 +256,7 @@ export function evaluatePortalSelect(
     query.perPage > PORTAL_MAX_PER_PAGE
   )
     throw new ValidationError({ perPage: [`Choose 1 to ${PORTAL_MAX_PER_PAGE} records.`] });
-  const bindings = bind(source, contactId);
+  const bindings = bind(source, contactId, contactModule);
   const fieldMap = source.fields(query.module);
   const projected = new Map(
     query.columns.flatMap((name) => {
@@ -206,6 +269,7 @@ export function evaluatePortalSelect(
   const selected: RecordData[] = [];
   for (const record of source.rows(query.module)) {
     if (query.id !== undefined && record.id !== query.id) continue;
+    if (!mayRead(query.module, record, bindings)) continue;
     if (!holds(query.proof, record, bindings)) continue;
     if (parent) {
       const pointer = record.fields[parent.field];
@@ -216,7 +280,7 @@ export function evaluatePortalSelect(
       )
         continue;
     }
-    const view = filterView(source, record, [...projected.keys()]);
+    const view = filterView(source, record, [...projected.keys()], bindings);
     if (query.filters && !source.matches(view, query.filters, projected)) continue;
     if (needle) {
       const hit = (query.search?.fields ?? []).some((name) => {

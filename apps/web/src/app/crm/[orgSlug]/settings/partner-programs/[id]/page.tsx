@@ -2,11 +2,12 @@ import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
-import { titleMetadata } from "@/lib/page-language";
+import { pageTranslations, titleMetadata } from "@/lib/page-language";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { ProgramsFrame } from "@/modules/partner-programs/frame";
+import { PartnerPortalPanel } from "@/modules/partner-programs/portal-panel";
 import { ProgramScreen } from "@/modules/partner-programs/program-view";
-import { partnerPrograms } from "@/server/partners";
+import { partnerPortal, partnerPrograms } from "@/server/partners";
 
 export const generateMetadata = titleMetadata("shell.partner-programs");
 
@@ -26,11 +27,25 @@ export default async function PartnerProgramPage({
       }),
     partnerPrograms().form(ctx),
   ]);
+  const portal = await partnerPortal().view(ctx, id);
+  const t = await pageTranslations();
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
       <ProgramsFrame>
-        <ProgramScreen orgSlug={orgSlug} view={view} form={form} />
+        <ProgramScreen
+          orgSlug={orgSlug}
+          view={view}
+          form={form}
+          extraTab={t("partners.portal.tab")}
+        >
+          <PartnerPortalPanel
+            orgSlug={orgSlug}
+            programId={id}
+            tiered={view.program.kind === "tiered"}
+            view={portal}
+          />
+        </ProgramScreen>
       </ProgramsFrame>
     </>
   );

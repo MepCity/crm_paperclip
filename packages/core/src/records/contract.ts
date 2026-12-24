@@ -816,10 +816,11 @@ export interface PortalActorRef {
   readonly kind: "portal";
   readonly identityId: string;
   readonly userTypeId: string;
-  /** The identity's linked Contact `C`. */
+  /** The identity's linked record: a Contact `C`, or the contact of a partner company. */
   readonly contactId: string;
+  readonly contactModule: "Contacts" | "Partner_Contacts";
   /** Field keys the user type projects in `edit` mode, per writable module. */
-  readonly editableFields: Readonly<Partial<Record<"Contacts" | "Cases", readonly string[]>>>;
+  readonly editableFields: Readonly<Partial<Record<string, readonly string[]>>>;
 }
 
 export type ActorRef = WebformActorRef | ExecutionActorRef | PortalActorRef;

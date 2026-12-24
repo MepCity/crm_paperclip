@@ -76,6 +76,7 @@ import type {
   MergeInput,
   ModuleMetadata,
   ModuleMetadataReader,
+  PortalActorRef,
   RecordData,
   RecordId,
   RecordInput,
@@ -111,13 +112,22 @@ import { missingFields, requirementFields } from "../layout-rules";
 import type { LineItemTotals } from "../line-items";
 import { LOCK_FIELD, type RecordLockingService } from "../locking";
 import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
+import {
+  DEAL_REGISTRATIONS,
+  PARTNER_COMPANIES,
+  PARTNER_CONTACT_FIELD,
+  PARTNER_CONTACTS,
+  PARTNER_FIELD,
+} from "../partners";
 import { PIPELINE_FIELD, pipelineDependency, settlePipeline } from "../pipelines";
 import {
   evaluatePortalSelect,
+  ownedByPartner,
   PORTAL_CASE_START,
-  PORTAL_READ_MODULES,
   type PortalSelectQuery,
   type PortalSelectResult,
+  partnerCompanyOf,
+  portalReadable,
 } from "../portal-select";
 import type { ProductPriceBooks } from "../price-books";
 import type { RecordLinkService } from "../record-links";
@@ -3773,14 +3783,59 @@ export function createFixtureRecordService(
     return isJsonObject(account) && typeof account.id === "string" ? account.id : null;
   };
   /** Case create (ADR 0019a §4.3): projected `edit` keys plus server-set relationship. */
+  const assertPortalFields = (
+    module: string,
+    input: RecordInput,
+    server: readonly string[] = [],
+  ) => {
+    const allowed = new Set([...(portalActor?.editableFields[module] ?? []), ...server]);
+    for (const key of Object.keys(input))
+      if (!allowed.has(key))
+        throw new ForbiddenError(`Portal actor cannot write field '${key}'`, "field_forbidden");
+  };
+  /** The company of the signed-in partner contact, read from the live rows (ADR 0047). */
+  const partnerCompany = (): string => {
+    const company =
+      portalActor?.contactModule === PARTNER_CONTACTS
+        ? partnerCompanyOf(
+            (name, id) => state.modules.get(name)?.records.get(id),
+            portalActor.contactId,
+          )
+        : null;
+    if (!company) throw new NotFoundError(errorText("recordNotFound", "Record not found."));
+    return company;
+  };
+  /** A partner registers a deal for its own company and in its own name, nothing else. */
+  const portalRegistrationInput = (module: string, input: RecordInput): RecordInput => {
+    if (!portalActor || module !== DEAL_REGISTRATIONS) throw portalDenied();
+    const company = partnerCompany();
+    assertPortalFields(module, input, ["Owner"]);
+    return {
+      ...input,
+      [PARTNER_FIELD]: { module: PARTNER_COMPANIES, id: company },
+      [PARTNER_CONTACT_FIELD]: { module: PARTNER_CONTACTS, id: portalActor.contactId },
+    };
+  };
+  const portalCreateInput = (module: string, input: RecordInput): RecordInput =>
+    portalActor?.contactModule === PARTNER_CONTACTS
+      ? portalRegistrationInput(module, input)
+      : portalCaseInput(module, input);
+  /** Of its company's records a partner edits all but the contacts, of which only its own. */
+  const assertPartnerEdit = (module: string, id: string, input: RecordInput) => {
+    const record = state.modules.get(module)?.records.get(id);
+    if (
+      !record ||
+      !ownedByPartner(module, record, partnerCompany()) ||
+      (module === PARTNER_CONTACTS && id !== portalActor?.contactId)
+    )
+      throw new NotFoundError(errorText("recordNotFound", "Record not found."));
+    assertPortalFields(module, input);
+  };
   const portalCaseInput = (module: string, input: RecordInput): RecordInput => {
     if (!portalActor || module !== "Cases") throw portalDenied();
     if (!state.modules.get("Contacts")?.records.has(portalActor.contactId))
       throw new NotFoundError(errorText("recordNotFound", "Record not found."));
-    const allowed = new Set([...(portalActor.editableFields.Cases ?? []), "Owner"]);
-    for (const key of Object.keys(input))
-      if (!allowed.has(key))
-        throw new ForbiddenError(`Portal actor cannot write field '${key}'`, "field_forbidden");
+    assertPortalFields(module, input, ["Owner"]);
     const account = portalContactAccount();
     return {
       ...PORTAL_CASE_START,
@@ -3789,16 +3844,16 @@ export function createFixtureRecordService(
       Account_Name: account ? { module: "Accounts", id: account } : null,
     };
   };
-  const assertPortalSelfEdit = (module: string, id: string, input: RecordInput) => {
+  const assertPortalEdit = (module: string, id: string, input: RecordInput) => {
+    if (portalActor?.contactModule === PARTNER_CONTACTS)
+      return assertPartnerEdit(module, id, input);
     if (!portalActor || module !== "Contacts" || id !== portalActor.contactId) throw portalDenied();
-    const allowed = new Set(portalActor.editableFields.Contacts ?? []);
-    for (const key of Object.keys(input))
-      if (!allowed.has(key))
-        throw new ForbiddenError(`Portal actor cannot write field '${key}'`, "field_forbidden");
+    assertPortalFields(module, input);
   };
   const portalSelect = (query: PortalSelectQuery): PortalSelectResult => {
     if (!portalActor) throw portalDenied();
-    if (!PORTAL_READ_MODULES.has(query.module)) throw new NotFoundError("Not found.");
+    if (!portalReadable(query.module, portalActor.contactModule))
+      throw new NotFoundError("Not found.");
     const fieldsOf = (module: string) =>
       new Map(bundleFor(module).metadata.fields.map((field) => [field.apiName, field]));
     const projected = fieldsOf(query.module);
@@ -3824,6 +3879,7 @@ export function createFixtureRecordService(
         },
         portalActor.contactId,
         query,
+        portalActor.contactModule,
       ),
     );
   };
@@ -4732,7 +4788,7 @@ export function createFixtureRecordService(
     },
     async create(module, rawInput, createOpts) {
       assertCadenceCanAccess(module);
-      const input = portalActor ? portalCaseInput(module, rawInput) : rawInput;
+      const input = portalActor ? portalCreateInput(module, rawInput) : rawInput;
       if (isWebformActor && options?.actor?.kind === "webform") {
         if (webformRecordsCreated > 0) {
           throw new ForbiddenError("Webform actor may only create one record", "permission_denied");
@@ -4888,7 +4944,7 @@ export function createFixtureRecordService(
     async update(module, id, input, options) {
       assertWebformCanMutate();
       assertCadenceCanAccess(module);
-      if (portalActor) assertPortalSelfEdit(module, id, input);
+      if (portalActor) assertPortalEdit(module, id, input);
       assertModuleWritable(module);
       await assertRecordLevel(module, [id], "edit");
       assertSourceTimes(options?.sourceTimes);
@@ -4943,6 +4999,7 @@ export function createFixtureRecordService(
         () => {
           // Membership resolution may yield; preserve intervening partial writes/deletes.
           const record = recordFor(module, id);
+          if (portalActor) assertPortalEdit(module, id, input);
           if (takesTransition(module, id)) assertWritable(module, record, "transition");
           else assertWritable(module, record, "update", normalized);
           previous = copy(record);
@@ -5174,16 +5231,21 @@ export function createFixtureRecordService(
     },
   };
   const bound = schemaRecordService(ctx, service, schema);
-  return portalActor ? portalGuard(bound, portalActor.contactId) : bound;
+  return portalActor ? portalGuard(bound, portalActor) : bound;
 }
 
 const PORTAL_OPERATIONS = new Set(["portalSelect", "create", "update"]);
 
 /**
  * The record service accepts the portal actor only for portal reads, the identity's own
- * Contact edit and Case create (ADR 0019a §4.3); every other member throws.
+ * Contact edit and Case create (ADR 0019a §4.3), and for a partner the records of its company and
+ * the registration of a deal (ADR 0047); every other member throws.
  */
-function portalGuard<T extends object>(service: T, contactId: string): T {
+function portalGuard<T extends object>(
+  service: T,
+  { contactId, contactModule }: Pick<PortalActorRef, "contactId" | "contactModule">,
+): T {
+  const partner = contactModule === PARTNER_CONTACTS;
   const denied = () =>
     new ForbiddenError("Portal actor cannot perform this operation", "permission_denied");
   const deniedObject = new Proxy(
@@ -5196,10 +5258,16 @@ function portalGuard<T extends object>(service: T, contactId: string): T {
       if (typeof prop === "string" && PORTAL_OPERATIONS.has(prop) && typeof value === "function") {
         if (prop === "create")
           return (module: string, ...rest: unknown[]) =>
-            module === "Cases" ? value.call(target, module, ...rest) : Promise.reject(denied());
+            module === (partner ? DEAL_REGISTRATIONS : "Cases")
+              ? value.call(target, module, ...rest)
+              : Promise.reject(denied());
         if (prop === "update")
           return (module: string, id: string, ...rest: unknown[]) =>
-            module === "Contacts" && id === contactId
+            (
+              partner
+                ? portalReadable(module, contactModule)
+                : module === "Contacts" && id === contactId
+            )
               ? value.call(target, module, id, ...rest)
               : Promise.reject(denied());
         return value.bind(target);

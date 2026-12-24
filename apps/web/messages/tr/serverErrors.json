@@ -741,7 +741,9 @@
     "registrationDecided": "Karara bağlanan fırsat kaydı artık değiştirilemez.",
     "partnerTierInUse": "İçinde iş ortağı olan bir seviye kaldırılamaz.",
     "partnerInProgram": "Bir iş ortağı firması yalnızca tek bir programda olabilir.",
-    "partnerTierChanged": "Bu iş ortağının seviyesi bu arada değişti. Yeniden bakın."
+    "partnerTierChanged": "Bu iş ortağının seviyesi bu arada değişti. Yeniden bakın.",
+    "partnerNoPortal": "Bu kişinin şirketi, portalı olan bir programın etkin iş ortağı değil.",
+    "partnerPortalMissing": "Önce portalı oluşturun."
   },
   "0": "Bu dışa aktarmanın dosyası artık saklanmıyor."
 }

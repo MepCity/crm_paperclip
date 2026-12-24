@@ -1,7 +1,6 @@
 import { errorText, ValidationError } from "../../../errors";
 import type { FieldValue } from "../../contract";
 import {
-  DEAL_REGISTRATIONS,
   linkedId,
   PARTNER_COMPANIES,
   PARTNER_CONTACT_FIELD,

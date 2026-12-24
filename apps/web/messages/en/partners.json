@@ -171,5 +171,47 @@
       "current_user": "\"Current user\" cannot be used here.",
       "invalid": "Check this."
     }
+  },
+  "portal": {
+    "tab": "Partner portal",
+    "missing": "There is no portal yet. Create it first; partners sign in at the same address as customers.",
+    "openSettings": "Go to Portals",
+    "address": "Portal address",
+    "closed": "The portal is switched off, so nobody can sign in.",
+    "sees": "What partners see",
+    "seesHelp": "Partners only ever see the records of their own company, whatever you choose here.",
+    "per": "Settings",
+    "perProgram": "One for the whole program",
+    "perTier": "One for each tier",
+    "unsaved": "Nothing has been saved here yet, so these partners cannot sign in.",
+    "modules": "Choose at most {count} modules.",
+    "create": "Can create",
+    "edit": "Can edit",
+    "ownContact": "Partners edit only their own contact record.",
+    "fields": "Fields ({count} shown)",
+    "hidden": "Hidden",
+    "read": "Can see",
+    "write": "Can edit",
+    "saved": "Saved.",
+    "users": "Portal users",
+    "usersHelp": "People of the companies in this program who may sign in.",
+    "invite": "Invite partner contact",
+    "contact": "Partner contact",
+    "lastLogin": "Last sign-in",
+    "noUsers": "Nobody has been invited yet.",
+    "shut": "Cannot sign in: the partner or the program is inactive, or nothing has been saved for it.",
+    "linkHelp": "No email leaves this server. Give this link to the partner contact yourself:",
+    "linkMailed": "The link has been sent by email.",
+    "status": {
+      "invited": "Invited",
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "action": {
+      "reinvite": "Invite again",
+      "reset": "Send reset link",
+      "disable": "Disable",
+      "enable": "Enable"
+    }
   }
 }

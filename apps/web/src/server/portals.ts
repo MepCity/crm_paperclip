@@ -1,4 +1,4 @@
-import { parseEnv, readBoundedBody, systemOrgContext } from "@crm/core";
+import { type OrgContext, parseEnv, readBoundedBody, systemOrgContext, withOrg } from "@crm/core";
 import { InMemoryJobQueue } from "@crm/core/jobs";
 import {
   checkPortalCsrf,
@@ -13,6 +13,7 @@ import {
   PORTAL_RESPONSE_HEADERS,
   type PortalAdminService,
   type PortalAuthService,
+  type PortalContactModule,
   type PortalDataResult,
   type PortalDataService,
   type PortalPrincipal,
@@ -23,6 +24,7 @@ import {
 import { combineWriteObservers } from "@crm/core/records/write-observer";
 import { signalWriteObserver } from "@crm/core/signals";
 import { getClientIp } from "@crm/core/webforms";
+import { and, eq, schema } from "@crm/db";
 import { localizedFieldErrors } from "@/lib/api/error-language";
 import { getApprovals } from "@/lib/approvals";
 import { assignOwner, getAutomation } from "@/lib/automation";
@@ -38,6 +40,7 @@ import { getSignals } from "@/lib/signals";
 let mailer: ReturnType<typeof createQueuedPortalMailer> | undefined;
 let auth: PortalAuthService | undefined;
 let admin: PortalAdminService | undefined;
+let partnerAdmin: PortalAdminService | undefined;
 let data: PortalDataService | undefined;
 
 /** Staging mailer: queue + outbox in memory; no provider is connected (same as member mail). */
@@ -64,6 +67,54 @@ export function getPortalAdmin(): PortalAdminService {
     contacts: createFixtureContactReader(getCustomizationCoordinator()),
   });
   return admin;
+}
+
+/** The logins of partners (ADR 0047): the same portal, another permission and other people. */
+export function getPartnerPortalAdmin(): PortalAdminService {
+  partnerAdmin ??= createPortalAdminService({
+    audience: "Partner_Contacts",
+    mailer: getPortalMailer(),
+    appUrl: appUrl(),
+    contacts: createFixtureContactReader(getCustomizationCoordinator()),
+  });
+  return partnerAdmin;
+}
+
+/**
+ * Test/staging only: the last invite or reset mail of a login. In production a token travels
+ * through its email alone (ADR 0019a §1/§5), so there is never one here.
+ */
+export async function stagingPortalLink(
+  ctx: OrgContext,
+  identityId: string,
+  recordModule: PortalContactModule,
+) {
+  if (process.env.NODE_ENV === "production" && !process.env.E2E_PORT) return null;
+  const [identity] = await withOrg(ctx, (tx) =>
+    tx
+      .select({ email: schema.portalIdentities.email })
+      .from(schema.portalIdentities)
+      .where(
+        and(
+          eq(schema.portalIdentities.organizationId, ctx.orgId),
+          eq(schema.portalIdentities.recordModule, recordModule),
+          eq(schema.portalIdentities.id, identityId),
+        ),
+      ),
+  );
+  const mail = [...getPortalMailer().outbox.values()]
+    .filter(
+      (one) => one.orgId === ctx.orgId && one.to.toLowerCase() === identity?.email.toLowerCase(),
+    )
+    .at(-1);
+  return mail
+    ? {
+        link: mail.text.match(/(https?:\/\/[^\s]+#t=[A-Za-z0-9_-]+)/)?.[1] ?? null,
+        token: mail.text.match(/#t=([A-Za-z0-9_-]+)/)?.[1] ?? null,
+        kind: mail.kind,
+        to: mail.to,
+      }
+    : null;
 }
 
 /** Portal data access (ADR 0019a §3–§4); writes fire the same observers as member writes. */

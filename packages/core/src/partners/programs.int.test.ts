@@ -211,7 +211,8 @@ describe("partner programs", () => {
       () => programs.decide(ctx, id, north, { from: BRONZE, to: GOLD, note: "" }),
       () => programs.remove(ctx, id),
     ];
-    for (const call of calls(member)) await expect(call()).rejects.toMatchObject({ code: "permission_denied" });
+    for (const call of calls(member))
+      await expect(call()).rejects.toMatchObject({ code: "permission_denied" });
     await expect(programs.list(member)).rejects.toMatchObject({ code: "permission_denied" });
     for (const call of calls(stranger)) await expect(call()).rejects.toThrow();
     expect(await programs.list(stranger)).toEqual([]);
