@@ -529,7 +529,12 @@ export function createPostgresMailRepository(): MailRepository {
                   JOIN mail_mailboxes b ON b.organization_id = m.organization_id
                     AND b.id = m.mailbox_id AND b.owner_user_id = d.owner_user_id
                   WHERE a.organization_id = m.organization_id AND NOT a.inline
-                    AND d.id::text = ${draft[1]} AND a.id::text = ${draft[2]})
+                    AND d.id::text = ${draft[1]} AND a.id::text = ${draft[2]}),
+                -- One of several messages that were made of a draft that is gone by now.
+                (SELECT a.blob_id FROM mail_attachments a JOIN mail_messages o
+                  ON o.organization_id = a.organization_id AND o.id = a.message_id
+                  WHERE a.organization_id = m.organization_id AND o.mailbox_id = m.mailbox_id
+                    AND a.blob_ref = ${row.blobRef} AND a.blob_id IS NOT NULL LIMIT 1)
               ) AS blob_id
               FROM mail_messages m
               WHERE m.organization_id = ${row.organizationId} AND m.id = ${row.messageId}`)

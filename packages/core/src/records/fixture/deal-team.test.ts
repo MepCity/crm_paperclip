@@ -525,9 +525,15 @@ describe("access through the team", () => {
 });
 
 describe("who changes a team", () => {
+  // Nobody shares a deal then, so whoever may edit it may change its team.
+  const OPEN: Partial<AccessData> = {
+    defaults: [{ module: "Deals", level: "public_read_write" }],
+  };
   it.each([
     ["the owner", OWNER, undefined, "done"],
-    ["a member with read and write", CEM, undefined, "done"],
+    ["a member with read and write", CEM, undefined, "permission_denied"],
+    ["a member while everybody may change deals", CEM, "open", "done"],
+    ["the owner without the right to share", OWNER, "share", "permission_denied"],
     ["a member who only reads", BOB, undefined, "permission_denied"],
     ["somebody who does not see the deal", EVE, undefined, "recordNotFound"],
     ["the owner without the permission", OWNER, "tool", "permission_denied"],
@@ -547,9 +553,14 @@ describe("who changes a team", () => {
       });
       await locking.lock("Deals", id, "Signed");
     }
-    const service = as(userId, (permissions) => {
-      if (obstacle === "tool") permissions.tools.manageDealTeam = false;
-    });
+    const service = as(
+      userId,
+      (permissions) => {
+        if (obstacle === "tool") permissions.tools.manageDealTeam = false;
+        if (obstacle === "share") permissions.tools.share = [];
+      },
+      obstacle === "open" ? OPEN : {},
+    );
     const view = await service.dealTeams.of(id).catch(() => null);
     expect(view?.manages === true).toBe(expected === "done");
     expect((view?.candidates.length ?? 0) > 0).toBe(expected === "done");
@@ -562,7 +573,7 @@ describe("who changes a team", () => {
     const id = await deal();
     await add(id, { user: BOB, role: engineer, access: "read_write" });
     const rows = [{ module: "Deals", field: "Owner", access: "hidden" as const }];
-    const { dealTeams } = as(BOB, undefined, { fieldRows: rows } as never);
+    const { dealTeams } = as(BOB, undefined, { ...OPEN, fieldRows: rows });
     const view = await dealTeams.of(id);
     expect(view?.manages).toBe(true);
     expect(view?.candidates).toEqual([ADMIN, OWNER, CEM, EVE]);
@@ -570,8 +581,9 @@ describe("who changes a team", () => {
     const member = { user: OWNER, role: engineer, access: "read" as const };
     expect(await answer(dealTeams.add(id, [member]))).toBe("dealTeamNobody");
     // Whoever sees the owner is told why.
-    expect((await as(BOB).dealTeams.of(id))?.candidates).toEqual([ADMIN, CEM, EVE]);
-    expect(await answer(as(BOB).dealTeams.add(id, [member]))).toBe("dealTeamOwner");
+    const seeing = as(BOB, undefined, OPEN).dealTeams;
+    expect((await seeing.of(id))?.candidates).toEqual([ADMIN, CEM, EVE]);
+    expect(await answer(seeing.add(id, [member]))).toBe("dealTeamOwner");
   });
 
   it("hides amounts from people who may not see the one of the deal", async () => {

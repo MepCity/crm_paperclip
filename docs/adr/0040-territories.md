@@ -13,6 +13,8 @@ What the reference neither showed nor documents is marked "guess".
 
 - A territory has a name, a parent, a manager, members, one permission for its people (read, or
   read, write and delete) and a rule for accounts, leads and deals each. At most 500 of them.
+- Somebody removed from the organization leaves every territory, as its manager too; the rules and
+  the records in it stay. An invitation gives nothing back.
 - They are entries of kind `territory`, `territory_settings` and `territory_run` in the record store,
   so that a rule, the records it assigns and the rights that follow change in one commit. Migration
   0218 raises the access version of the organization with every such change.

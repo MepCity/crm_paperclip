@@ -5,6 +5,8 @@ export type ComposeMailInput = Omit<ComposeMail, "bodyRef"> & {
   body: string;
   /** The message as it was designed; `body` is its text. */
   bodyHtml?: string;
+  /** One message to each recipient instead of one to all of them. */
+  separately?: boolean;
   /** The record it is written on; its lock may forbid email. */
   record?: RecordRef;
 };

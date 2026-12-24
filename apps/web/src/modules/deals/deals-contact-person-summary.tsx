@@ -1,6 +1,7 @@
 "use client";
 
 import type { ModuleRecordReference, RecordData } from "@crm/core/records";
+import { isRestrictedId } from "@crm/core/records/restricted";
 import { MailAddress } from "@/components/records/masked-values";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
@@ -71,13 +72,17 @@ export function DealsContactPersonSummary({
           {accountRef && accountName ? (
             <p className="text-md text-text">
               <span className="text-text-muted">{t("crm.deals.summary.at")} </span>
-              <Link
-                href={accountRecordPath(accountRef.id)}
-                variant="body"
-                className="text-primary hover:underline"
-              >
-                {accountName}
-              </Link>
+              {isRestrictedId(accountRef.id) ? (
+                accountName
+              ) : (
+                <Link
+                  href={accountRecordPath(accountRef.id)}
+                  variant="body"
+                  className="text-primary hover:underline"
+                >
+                  {accountName}
+                </Link>
+              )}
             </p>
           ) : null}
           {email ? (

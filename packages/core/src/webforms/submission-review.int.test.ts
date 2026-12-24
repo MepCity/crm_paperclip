@@ -3,9 +3,11 @@ import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getAccessSnapshot } from "../access";
+import { getAccessSnapshot, profileChoices } from "../access";
 import { getDb } from "../database";
 import { ConflictError, NotFoundError } from "../errors";
+import { saveMaskingSettings } from "../masking";
+import { NO_MASKING } from "../masking/model";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
@@ -144,6 +146,21 @@ describe("submissions waiting for a decision", () => {
       accepted: 2,
       duplicatePendingApproval: 0,
     });
+  });
+
+  it("compares with masked values of a record without telling them", async () => {
+    const { ctx } = await createTestOrganization();
+    const form = await publishedForm(ctx);
+    await form.send({ ...ayse, Phone: "0212 111 11 11" });
+    await form.send({ ...ayse, Phone: "0212 222 22 22" });
+    const { revision, ...none } = NO_MASKING;
+    const profiles = (await profileChoices(ctx)).map(({ id }) => id);
+    const rule = { style: "full" as const, count: null, profiles };
+    const fields = { Leads: { Phone: rule }, Contacts: { Phone: rule }, Accounts: { Phone: rule } };
+    await saveMaskingSettings(ctx, { ...none, enabled: true, fields }, revision);
+    const { submissions } = await review.list(ctx, { module: "Leads" });
+    const { matches } = await review.get(ctx, submissions[0]?.id ?? "");
+    expect(matches).toMatchObject([{ fields: { Company: "Isı AŞ", Phone: "********" } }]);
   });
 
   it("creates the record on approval, with its advertising source, and tells the timeline", async () => {

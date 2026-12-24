@@ -22,6 +22,8 @@ import {
 import { NO_HEALTH } from "../compliance/model";
 import { addTestFields, fieldBase } from "../customization/test-fields";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { saveMaskingSettings } from "../masking";
+import { NO_MASKING } from "../masking/model";
 import { createFixtureRecordService, createFixtureTagService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
@@ -770,4 +772,51 @@ it("must be finished before the blueprint transition that asks for it", async ()
   await go(started.run);
   await take();
   expect((await system(ctx).get("Leads", recordId)).fields.Lead_Status).toBe("Contacted");
+});
+
+it("shows a masked value as its mask also to people who may see it, and still copies it", async () => {
+  const { revision, ...none } = NO_MASKING;
+  const profiles = (await profileChoices(ctx)).map(({ id }) => id);
+  const rule = { style: "full" as const, count: null, profiles };
+  await saveMaskingSettings(
+    ctx,
+    { ...none, enabled: true, fields: { Leads: { Skype_ID: rule }, Contacts: { Skype_ID: rule } } },
+    revision,
+  );
+  const { id } = await lead(ctx.userId, { Skype_ID: "gizli-faks" });
+  const copy: KioskAction = {
+    kind: "create",
+    module: "Contacts",
+    fields: [
+      { field: "Last_Name", value: fixed("Kopya") },
+      { field: "Skype_ID", value: ref("current.Skype_ID") },
+    ],
+    parent: null,
+  };
+  const list = {
+    ...{
+      kind: "records" as const,
+      id: "r1",
+      label: "Leads",
+      module: "Leads",
+      columns: ["Skype_ID"],
+    },
+    ...{ criteria: null, choose: "none" as const, required: false },
+  };
+  const { run } = await open(
+    kiosk(
+      act("a1", copy, "s1"),
+      screen("s1", null, [
+        { kind: "text", id: "t1", text: "Skype_ID: ${current.Skype_ID}" },
+        { kind: "details", id: "x1", of: "current", fields: ["Skype_ID"] },
+        list as never,
+      ]),
+    ),
+    { module: "Leads", recordId: id },
+  );
+  const page = JSON.stringify(run);
+  expect(page).toContain("Skype_ID: ********");
+  expect(page).not.toContain("gizli-faks");
+  const made = await system(ctx).readAll("Contacts", { fields: ["Skype_ID"] });
+  expect(made.map(({ fields }) => fields.Skype_ID)).toEqual(["gizli-faks"]);
 });

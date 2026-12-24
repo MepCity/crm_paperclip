@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/table";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { MAX_SEARCH_LENGTH } from "@/lib/api/wire/limits";
+import { MAX_RECORDS_PER_REQUEST, MAX_SEARCH_LENGTH } from "@/lib/api/wire/limits";
 import { useFormat } from "@/lib/format-context";
 import { controlClass, Labeled } from "@/modules/automation-rules/controls";
 import type { Named } from "@/modules/automation-rules/types";
@@ -261,6 +261,7 @@ function Limits() {
   const rows = {
     pageSizes: RECORD_PAGE_SIZES.join(", "),
     selected: MAX_SELECTED_RECORDS,
+    written: MAX_RECORDS_PER_REQUEST,
     search: MAX_SEARCH_LENGTH,
     functionTime: FUNCTION_LIMITS.totalMs / 1000,
     functionCalls: FUNCTION_LIMITS.calls,

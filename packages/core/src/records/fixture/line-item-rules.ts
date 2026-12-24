@@ -168,12 +168,10 @@ function applyPriceBooks(
     const bookId = item.Price_Book_Name?.id;
     const product = item.Product_Name?.id;
     if (!bookId || !product) return bookId ? { ...item, Price_Book_Name: null } : item;
-    const same = kept(item, index).find(
-      (row) =>
-        productId(row) === product &&
-        referenceId(row, "Price_Book_Name") === bookId &&
-        row.Quantity === item.Quantity,
+    const booked = kept(item, index).filter(
+      (row) => productId(row) === product && referenceId(row, "Price_Book_Name") === bookId,
     );
+    const same = booked.find((row) => row.Quantity === item.Quantity);
     if (typeof same?.List_Price === "number") return { ...item, List_Price: same.List_Price };
     const book = ctx.moduleStore("Price_Books").records.get(bookId)?.fields;
     const only = ctx.priceBookProducts?.(bookId) ?? [];
@@ -186,6 +184,16 @@ function applyPriceBooks(
     if (only.length && !only.includes(product)) {
       errors[`${itemsField}[${index}].Price_Book_Name`] = [
         errorText("priceBookProduct", "This price book does not include the product."),
+      ];
+      return item;
+    }
+    // The price of the book would tell the hidden one. A line that had it already told it.
+    if (!booked.length && ctx.unitPriceHidden?.()) {
+      errors[`${itemsField}[${index}].Price_Book_Name`] = [
+        errorText(
+          "priceBookHidden",
+          "You cannot use a price book because you may not see the prices of products.",
+        ),
       ];
       return item;
     }
@@ -326,6 +334,7 @@ export function lineItemRules(
     const priced = applyPriceRules(applyPriceBooks(configured.items, keptAt, ctx, itemsField), {
       ...base,
       kept: keptAt,
+      priceHidden: ctx.unitPriceHidden?.() === true,
     });
     const items = priced.map((item, index) => {
       const own = keptAt(item, index).filter((row) => productId(row) === item.Product_Name?.id);
