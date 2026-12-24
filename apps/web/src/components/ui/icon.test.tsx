@@ -180,6 +180,10 @@ test("filter icons omit img role when decorative", () => {
   expect(screen.queryByRole("img")).toBeNull();
   const { container } = render(<Icons.filterChevronDown />);
   expect(container.querySelector("svg")?.getAttribute("role")).toBeNull();
+  for (const Icon of [Icons.filter, Icons.sort]) {
+    const one = render(<Icon />);
+    expect(one.container.querySelector("svg")?.getAttribute("role")).toBeNull();
+  }
 });
 
 test("Icons aria-hidden removes a labelled icon from the accessibility tree", () => {

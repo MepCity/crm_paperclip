@@ -7,7 +7,6 @@ import {
   updateProfile,
 } from "@crm/core/access";
 import { addTestFields, fieldBase, retireTestField } from "@crm/core/customization/test-fields";
-import type { JobHandler } from "@crm/core/jobs";
 import { MACRO_RECORDS, type MacroAction } from "@crm/core/macros";
 import { mergeToken } from "@crm/core/mail/merge";
 import type { MailSendRequest } from "@crm/core/mail/outbox";
@@ -17,7 +16,7 @@ import { MASS_MAIL_DAILY_LIMIT } from "@crm/core/mass-mail";
 import type { RecordData, RecordInput } from "@crm/core/records";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { createSandbox } from "@crm/core/sandbox";
-import { addAccessTestMember, createTestOrganization, runDueJobs } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { closeDb, createDb, type Database, sql } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
@@ -27,7 +26,8 @@ import { getMadeModules } from "@/lib/made-modules";
 import { shareRecord } from "@/lib/record-sharing";
 import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { territories } from "@/lib/territories";
-import { jobCatalog, jobQueue } from "@/server/automation/queue";
+import { jobQueue } from "@/server/automation/queue";
+import { runAppJobs } from "@/server/automation/testing";
 import { optOut } from "@/server/mail/opt-out";
 import { mailState } from "@/server/mail/state";
 import { getTemplateStore } from "@/server/mail/templates";
@@ -86,17 +86,7 @@ afterAll(async () => {
   if (db) await closeDb(db);
 });
 
-const { createMailSendHandler } = await import("@crm/core/mail/outbox");
-const { mailProvider } = await import("@/server/mail/provider");
-const mailHandler = () =>
-  createMailSendHandler({
-    ...mailState,
-    ...mailProvider,
-    recordAddressLookup: { findByAddress: async () => [] },
-    canReadRecord: () => false,
-  });
-const work = (ctx: OrgContext, handlers: JobHandler[] = [macroRunHandler(), mailHandler()]) =>
-  runDueJobs({ queue: jobQueue, catalog: jobCatalog, handlers, organizationId: ctx.orgId });
+const work = (ctx: OrgContext) => runAppJobs(ctx);
 
 const connect = (ctx: OrgContext) =>
   mailState.repository.createMailbox({

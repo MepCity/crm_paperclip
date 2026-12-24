@@ -85,7 +85,7 @@ const show = (records: ClientRecordService, line: Record<string, unknown>) => {
   return written;
 };
 const quantity = () => screen.getByRole("textbox", { name: /^Miktar/ }) as HTMLInputElement;
-const price = () => screen.getByRole("textbox", { name: /^Liste Fiyatı/ }) as HTMLInputElement;
+const price = () => screen.getByRole("textbox", { name: /^Teklif Fiyatı/ }) as HTMLInputElement;
 
 it("shows the price that saving will store, closed to typing, and takes it back", async () => {
   const user = userEvent.setup();

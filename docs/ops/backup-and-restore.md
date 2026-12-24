@@ -15,8 +15,8 @@ the records of one organization as CSV files (ADR 0033); nothing can be restored
 
 | Part | Content |
 | --- | --- |
-| `database/` | Every table of every organization as compressed text: records, recycle bin, history, users and password hashes, profiles, roles, sharing, custom fields and layouts, workflows and waiting jobs, templates, drafts, chats, feeds, portals, web forms, consents and erasures, Motivator, incentives, sealed secrets |
-| `files/attachments/` | Every uploaded file: attachments, Documents with all versions, files and images of fields, of templates and of drafts |
+| `database/` | Every table of every organization as compressed text: records, recycle bin, history, users and password hashes, profiles, roles, sharing, custom fields and layouts, workflows and waiting jobs, mailboxes with their messages and what waits to be sent, templates, drafts, chats, feeds, portals, web forms, consents and erasures, Motivator, incentives, sealed secrets |
+| `files/attachments/` | Every uploaded file: attachments, Documents with all versions, files and images of fields, of templates, of drafts and of messages written here |
 | `files/backups/` | The archives of the Data Backup page that can still be downloaded |
 | `files/exports/` | The CSV files of the export history, and the documents of mail merges, that can still be downloaded |
 | `manifest.json` | Row counts, checksums, migration level, rights and row level security as text, names of the settings |
@@ -29,15 +29,16 @@ where the application keeps files outside the database.
 
 - **Values of settings.** The manifest names them and says which were set. Keep `APP_SECRET`,
   `SECRET_BOX_KEYS` and `SECRET_BOX_ACTIVE_KEY_ID` (`.env.local` or your secret store) in a password
-  manager, apart from the backup. Without them the secrets of connections and the second factors of
-  users are lost for good, consents and blocked addresses are no longer found by e-mail address, and
+  manager, apart from the backup. Without them the secrets of connections, the sign-ins of mailboxes
+  and the second factors of users are lost for good, consents and blocked addresses are no longer found by e-mail address, and
   everybody has to sign in again.
 - **Passwords of the database roles** `crm_owner`, `crm_app` and `crm_auth`. The roles are created
   when they are missing; their passwords belong to the server.
 - **The application itself.** Note the commit that runs. A restore needs that version or a newer one.
+- **Attachments of received messages.** The application stores their name and size; the file stays
+  with the mail provider.
 - **What the application only keeps in memory** and loses at every restart, with or without a
-  backup: e-mail messages and mailboxes (drafts, templates and signatures are stored), and files
-  uploaded for an import that was not started yet.
+  backup: files uploaded for an import that was not started yet. The wizard asks for them again.
 - Uploads that were still under way.
 
 A backup holds customer data and password hashes and is **not encrypted**. Its folders have mode
@@ -83,8 +84,9 @@ PostgreSQL or of its provider; the stored files then still need a copy of their 
    installation had and this one lacks.
 6. With your own server give `crm_app` its password and set `CRM_DATABASE_URL`. `pnpm dev` does this
    itself for the embedded one.
-7. **Start with `CRM_AUTOMATION=off` first.** Otherwise reminders, cadences, webhooks and functions
-   that were due since the backup run at once. Sign in, look at records and files, then start normally.
+7. **Start with `CRM_AUTOMATION=off` first.** Otherwise reminders, cadences, webhooks, functions
+   and planned e-mails that were due since the backup run at once, although the old installation may
+   have done them already. Sign in, look at records and files, then start normally.
 8. Sessions that were open at the time of the backup are valid again, also ones that were ended
    later. After a break-in, empty the table `sessions` and `portal_sessions` before the start, and
    repeat password changes that were made since the backup.

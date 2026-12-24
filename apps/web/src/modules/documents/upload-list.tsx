@@ -8,7 +8,7 @@ import type { useUploads } from "./use-uploads";
 export function UploadList({ queue }: { queue: ReturnType<typeof useUploads> }) {
   const t = useUiTranslations();
   if (queue.uploads.length === 0) return null;
-  const action = "text-accent-blue";
+  const action = "text-primary";
   return (
     <ul
       aria-label={t("modules.documents.uploads")}

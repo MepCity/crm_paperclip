@@ -58,7 +58,7 @@
   "productLabel": "Ürün: {field}",
   "line": {
     "Quantity": "Miktar",
-    "List_Price": "Liste Fiyatı",
+    "List_Price": "Teklif Fiyatı",
     "Discount": "İndirim",
     "Description": "Açıklama"
   },
@@ -84,15 +84,15 @@
       "volume": "Fiyat miktara göre değişir."
     },
     "fields": {
-      "List_Price": "Liste Fiyatı",
+      "List_Price": "Teklif Fiyatı",
       "Discount": "İndirim"
     },
     "set": {
-      "List_Price": "Liste Fiyatını Ayarla",
+      "List_Price": "Teklif Fiyatını Ayarla",
       "Discount": "İndirimi Ayarla"
     },
     "setHint": {
-      "List_Price": "Seçtiğiniz ürünler için bir liste fiyatı ayarlayın.",
+      "List_Price": "Seçtiğiniz ürünler için bir teklif fiyatı ayarlayın.",
       "Discount": "Seçtiğiniz ürünler için bir indirim ayarlayın."
     },
     "base": "Şuradaki değeri hesapla",
@@ -102,7 +102,7 @@
     },
     "baseHints": {
       "List_Price": {
-        "rate": "Ürünün birim fiyatının yüzdesi.",
+        "rate": "Ürünün liste fiyatının yüzdesi.",
         "absolute": "Bir birimin fiyatı."
       },
       "Discount": {
@@ -117,10 +117,10 @@
     },
     "methodHints": {
       "flat": "Miktarın düştüğü aralık tüm birimleri fiyatlar.",
-      "slab": "Her aralık yalnızca kendi birimlerini fiyatlar. Aralık dışındaki birimler birim fiyattan hesaplanır."
+      "slab": "Her aralık yalnızca kendi birimlerini fiyatlar. Aralık dışındaki birimler liste fiyatından hesaplanır."
     },
     "value": {
-      "List_Price": "Liste fiyatı",
+      "List_Price": "Teklif fiyatı",
       "Discount": "İndirim"
     },
     "ranges": "Miktar aralığı",

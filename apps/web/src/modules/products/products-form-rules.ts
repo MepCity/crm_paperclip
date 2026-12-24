@@ -22,22 +22,20 @@ export function buildProductsFormDefaults(): Record<string, FieldValue> {
     Product_Active: true,
     Manufacturer: PRODUCTS_FORM_PICKLIST_NONE,
     Product_Category: PRODUCTS_FORM_PICKLIST_NONE,
-    Usage_Unit: PRODUCTS_FORM_PICKLIST_NONE,
-    Taxable: false,
+    // This list has no empty choice; its first unit is the starting one.
+    Usage_Unit: "Box",
+    Taxable: true,
     Tax: null,
   };
 }
 
 /**
  * Product Name is required by metadata. Vendor_Name is an optional lookup.
- * Owner defaults to the signed-in user. Unit Price is displayed as List Price.
+ * Owner defaults to the signed-in user.
  */
 export const productsFormRules: FormRules = {
   owner: "Owner",
   currencies: ["Unit_Price", "Commission_Rate"],
-  labelOverrides: {
-    Unit_Price: "List Price",
-  },
   omitted: ["Connected_To__s", "Tag", "Locked__s", ...PRODUCTS_FORM_SYSTEM_FIELDS],
   defaultValues: buildProductsFormDefaults,
 };

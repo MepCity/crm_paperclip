@@ -315,7 +315,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
   return (
     <div className="relative flex flex-col rounded-xl border border-border bg-surface shadow-xs overflow-hidden min-h-[580px]">
       {/* Tabs */}
-      <div className="flex border-b border-border px-6 pt-3 bg-surface">
+      <div role="tablist" className="flex border-b border-border px-6 pt-3 bg-surface">
         <button
           type="button"
           role="tab"
@@ -859,7 +859,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
                             }}
                             className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors flex items-center justify-between ${
                               formModule === mod
-                                ? "bg-primary/10 text-primary font-semibold"
+                                ? "bg-primary/10 text-primary-hover font-semibold"
                                 : "hover:bg-muted/50 text-foreground"
                             }`}
                             data-testid={`module-option-${mod}`}

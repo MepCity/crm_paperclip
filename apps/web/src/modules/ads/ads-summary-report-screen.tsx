@@ -134,7 +134,7 @@ export function AdsSummaryReportScreen({
       </Button>
       <button
         type="button"
-        className="px-1 text-primary"
+        className="px-1 text-primary-hover"
         onClick={() => {
           setFrom("");
           setTo("");

@@ -543,7 +543,7 @@ export const eventsMetadataSource = {
         view: true,
         create: true,
         edit: true,
-        quickCreate: false,
+        quickCreate: true,
       },
       maxLength: 120,
     },

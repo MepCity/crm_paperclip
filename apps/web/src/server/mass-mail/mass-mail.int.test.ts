@@ -10,16 +10,12 @@ import type { JobHandler } from "@crm/core/jobs";
 import { mergeToken } from "@crm/core/mail/merge";
 import type { MailSendRequest } from "@crm/core/mail/outbox";
 import { createMassMailStore, MASS_MAIL_DAILY_LIMIT } from "@crm/core/mass-mail";
-import {
-  addAccessTestMember,
-  addTestMember,
-  createTestOrganization,
-  runDueJobs,
-} from "@crm/core/testing";
+import { addAccessTestMember, addTestMember, createTestOrganization } from "@crm/core/testing";
 import { sql } from "@crm/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getRecordService } from "@/lib/records";
-import { jobCatalog, jobQueue } from "@/server/automation/queue";
+import { jobQueue } from "@/server/automation/queue";
+import { runAppJobs } from "@/server/automation/testing";
 import { optOut } from "@/server/mail/opt-out";
 import { mailState } from "@/server/mail/state";
 import { getTemplateStore } from "@/server/mail/templates";
@@ -52,17 +48,7 @@ beforeEach(() => {
   left.length = 0;
 });
 
-const { createMailSendHandler } = await import("@crm/core/mail/outbox");
-const { mailProvider } = await import("@/server/mail/provider");
-const mailHandler = () =>
-  createMailSendHandler({
-    ...mailState,
-    ...mailProvider,
-    recordAddressLookup: { findByAddress: async () => [] },
-    canReadRecord: () => false,
-  });
-const work = (ctx: OrgContext, handlers: JobHandler[] = [massMailHandler(), mailHandler()]) =>
-  runDueJobs({ queue: jobQueue, catalog: jobCatalog, handlers, organizationId: ctx.orgId });
+const work = (ctx: OrgContext, ...replace: JobHandler[]) => runAppJobs(ctx, { replace });
 
 const connect = (ctx: OrgContext) =>
   mailState.repository.createMailbox({
@@ -195,7 +181,7 @@ describe("a mass e-mail to chosen records", () => {
           },
         }),
     };
-    expect((await work(ctx, [crash, mailHandler()])).failures).toHaveLength(1);
+    expect((await work(ctx, crash)).failures).toHaveLength(1);
     expect((await getMassMail(ctx, id)).counts).toMatchObject({ waiting: 3 });
     // The retry of the queue waits a while; the recovery stands in for it here.
     await withOrg(ctx, (tx) =>
@@ -271,7 +257,7 @@ describe("records with the same address", () => {
           },
         }),
     };
-    await work(ctx, [crash, mailHandler()]);
+    await work(ctx, crash);
     await withOrg(ctx, (tx) =>
       tx.execute(sql`UPDATE mass_mails SET scheduled_at = now() - interval '1 hour'
         WHERE id::text = ${id}`),
@@ -507,7 +493,7 @@ describe("who may send and change a mass e-mail", () => {
           },
         }),
     };
-    await work(ctx, [loses, mailHandler()]);
+    await work(ctx, loses);
     expect(await getMassMail(ctx, id)).toMatchObject({
       status: "stopped",
       stopReason: "not_allowed",

@@ -192,7 +192,7 @@ export function AdvancedSearchDialog({
               <span className="font-semibold text-text">{t("chat.filterOptions")}</span>
               <button
                 type="button"
-                className="text-accent-blue hover:underline font-semibold"
+                className="text-primary hover:underline font-semibold"
                 onClick={handleClearAll}
                 data-testid="chat-search-clear-all"
               >
@@ -351,7 +351,7 @@ export function AdvancedSearchDialog({
                 type="button"
                 className={`font-semibold pb-2 -mb-2 border-b-2 transition-colors ${
                   activeTab === "messages"
-                    ? "border-accent-blue text-accent-blue"
+                    ? "border-primary text-primary"
                     : "border-transparent text-text-muted hover:text-text"
                 }`}
                 onClick={() => setActiveTab("messages")}
@@ -363,7 +363,7 @@ export function AdvancedSearchDialog({
                 type="button"
                 className={`font-semibold pb-2 -mb-2 border-b-2 transition-colors ${
                   activeTab === "links"
-                    ? "border-accent-blue text-accent-blue"
+                    ? "border-primary text-primary"
                     : "border-transparent text-text-muted hover:text-text"
                 }`}
                 onClick={() => setActiveTab("links")}

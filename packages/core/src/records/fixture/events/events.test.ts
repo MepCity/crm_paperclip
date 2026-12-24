@@ -53,7 +53,7 @@ describe("Events", () => {
     ]);
     // Digest of the sanitized 34-row source table, including independent surface flags.
     expect(createHash("sha256").update(JSON.stringify(table)).digest("hex")).toBe(
-      "0e34764527edc274249cf0be13ae58e948882d7d37c00b93a505c9b1912baecd",
+      "dfd486be243b6e6f9fcd86460338aa1e226fc7da25dc1de0b69fd1fda4d42de4",
     );
     expect(
       eventsMetadata.fields

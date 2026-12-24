@@ -283,7 +283,7 @@ describe("language and money", () => {
       "Ara Toplam",
       "İndirim",
       "Vergi",
-      "Düzeltme",
+      "Yuvarlama",
       "Genel Toplam",
     ]);
     for (const { value } of totals?.rows ?? []) expect(value).toContain("€");
