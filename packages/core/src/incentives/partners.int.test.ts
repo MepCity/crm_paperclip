@@ -4,6 +4,7 @@ import { createTenantDatabase } from "@crm/db/tenancy";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cloneProfile, listProfiles, updateProfile } from "../access";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import type { ProgramInput } from "../partners/model";
 import { createPartnerPrograms, partnerMergeObserver } from "../partners/programs";
 import { createPartnerRegistrations } from "../partners/registrations";
@@ -11,7 +12,7 @@ import { createFixtureRecordService } from "../records/fixture";
 import { CurrencyService } from "../records/fixture/currency-service";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
-import { withOrg } from "../tenancy";
+import { setOrganizationTimeZone, withOrg } from "../tenancy";
 import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
 import type { PartnerScope, PlanInput } from "./model";
 import { Incentives } from "./service";
@@ -38,7 +39,8 @@ afterAll(async () => {
 });
 
 const DAY = 86_400_000;
-const dayAt = (time: number) => new Date(time).toISOString().slice(0, 10);
+/** The day of the organization, which the plans go by. */
+const dayAt = (time: number) => zonedDay(time, DEFAULT_ORGANIZATION_TIME_ZONE);
 const ago = (days: number) => dayAt(Date.now() - days * DAY);
 const tierId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [BRONZE, GOLD] = [tierId(1), tierId(2)] as const;
@@ -212,6 +214,28 @@ describe("commissions of partners", () => {
       ["adjustment", 50],
       ["clawback", -150],
     ]);
+  });
+
+  it("runs a plan of a single day on that day of the organization", async () => {
+    const world = await setup();
+    const { admin, service, clock, plan } = world;
+    for (const [timeZone, now, today, other] of [
+      ["Europe/Istanbul", "2026-11-10T21:30:00Z", "2026-11-11", "2026-11-10"],
+      ["America/Los_Angeles", "2026-11-11T03:30:00Z", "2026-11-10", "2026-11-09"],
+    ] as const) {
+      await setOrganizationTimeZone(admin, { timeZone });
+      clock.now = new Date(now);
+      const start = async (day: string) => {
+        const code = `${timeZone.slice(0, 2)}-${day}`;
+        const input = plan({ code, name: code, from: day, to: day });
+        const id = await service.savePlan(admin, null, input);
+        return () => service.activate(admin, id, { overlap: true });
+      };
+      await expect((await start(other))()).rejects.toMatchObject({
+        fieldErrors: { calendar: expect.anything() },
+      });
+      expect(await (await start(today))()).toEqual({ overlaps: [] });
+    }
   });
 
   it("pays by the tier of the day of the sale, whatever the tier is later", async () => {

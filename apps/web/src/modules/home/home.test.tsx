@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import { addDays, zonedDay } from "@crm/core/format";
 import {
   HOME_ACTIVITIES,
   type PersonalHome as Home,
@@ -11,6 +13,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
+import { FormatProvider } from "@/lib/format-context";
+import { DEFAULT_FORMAT } from "@/lib/locale";
 import { HomePageEditor } from "@/modules/home-pages/home-page-editor";
 import { HomePageList } from "@/modules/home-pages/home-page-list";
 import { PersonalHome } from "./personal-home";
@@ -475,8 +479,8 @@ describe("the task list of the classic page", () => {
     label: apiName,
     field: { apiName, label: apiName, dataType } as FieldDefinition,
   });
-  const day = (offset: number) =>
-    new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const day = (offset: number, timeZone = DEFAULT_FORMAT.timeZone) =>
+    addDays(zonedDay(Date.now(), timeZone), offset);
   const listed = (days: string[]): HomeResults => ({
     openTasks: {
       state: "records",
@@ -515,8 +519,11 @@ describe("the task list of the classic page", () => {
   const classic = (patch: Partial<Home> = {}) =>
     home({ current: { id: "classic", components: [tasks] }, ...patch });
   beforeEach(() => mocks.rememberHomeList.mockResolvedValue({ status: "success" }));
+  afterEach(() => void vi.useRealTimers());
 
   it("says how near a task is, in both languages", async () => {
+    // Held, or once a year "3 days late" is also a DEC 22.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-10T09:00:00Z") });
     results = listed([day(0), day(-3), "2099-12-22"]);
     const english = show(classic());
     expect(await screen.findByText("TODAY")).toBeTruthy();
@@ -528,6 +535,25 @@ describe("the task list of the classic page", () => {
     expect(await screen.findByText("BUGÜN")).toBeTruthy();
     expect(screen.getByText("3 gün gecikti")).toBeTruthy();
     expect(screen.getByText("ARA 22")).toBeTruthy();
+  });
+
+  it.each([
+    ["Europe/Istanbul", "2026-11-10T21:30:00Z", "2026-11-11"],
+    ["America/Los_Angeles", "2026-11-10T23:30:00Z", "2026-11-10"],
+    ["America/Los_Angeles", "2026-11-11T03:30:00Z", "2026-11-10"],
+  ])("counts the days by the clock of the person: %s at %s", async (timeZone, now, today) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    expect(day(0, timeZone)).toBe(today);
+    results = listed([today, addDays(today, -1), addDays(today, -3)]);
+    render(
+      <FormatProvider format={{ ...DEFAULT_FORMAT, timeZone }}>
+        <PermissionsProvider permissions={may(false)}>
+          <PersonalHome orgSlug="acme" userName="Ada" home={classic()} />
+        </PermissionsProvider>
+      </FormatProvider>,
+    );
+    expect(await screen.findByText("TODAY")).toBeTruthy();
+    expect(screen.getByText("3 days late")).toBeTruthy();
   });
 
   it("shows another view and remembers it", async () => {
