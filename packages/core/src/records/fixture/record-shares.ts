@@ -216,6 +216,7 @@ export type KnownSubjects = Readonly<
 
 export function fixtureRecordSharing(deps: {
   ctx: OrgContext;
+  system: boolean;
   now: () => Date;
   state: FixtureStore;
   record(module: string, id: string): RecordData;
@@ -364,6 +365,22 @@ export function fixtureRecordSharing(deps: {
         deps.record(module, id);
         // Somebody else was faster; the result is what was asked for.
         if (state.recordShares.has(shareKey(module, id))) put(module, id, undefined);
+      });
+    },
+    async leave(userId) {
+      if (!deps.system) throw new ForbiddenError(undefined, "permission_denied");
+      const isTheirs = ({ kind, id }: ShareEntry) => kind === "user" && id === userId;
+      const first = [...state.recordShares].find(([, { entries }]) => entries.some(isTheirs))?.[0];
+      if (!first) return;
+      await deps.atomic({ module: first.slice(0, first.indexOf("/")), mechanism: "share" }, () => {
+        const next = new Map(state.recordShares);
+        for (const [key, share] of state.recordShares) {
+          const entries = share.entries.filter((entry) => !isTheirs(entry));
+          if (entries.length === share.entries.length) continue;
+          if (entries.length) next.set(key, { ...share, revision: randomUUID(), entries });
+          else next.delete(key);
+        }
+        state.recordShares = next;
       });
     },
   };

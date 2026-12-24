@@ -938,7 +938,7 @@ const FIXTURE_SERVICE_SHAPE = {
     ],
   ],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
-  sharing: ["info", "save", "revoke"],
+  sharing: ["info", "save", "revoke", "leave"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
 
 export function createFixtureRecordService(
@@ -3175,6 +3175,7 @@ export function createFixtureRecordService(
   });
   const sharing = fixtureRecordSharing({
     ctx,
+    system: options?.system === true,
     now: clock,
     state,
     record: recordFor,
@@ -4643,6 +4644,10 @@ export function createFixtureRecordService(
       revoke(module, id) {
         assertWebformCanMutate();
         return sharing.revoke(module, id);
+      },
+      leave(userId) {
+        assertWebformCanMutate();
+        return sharing.leave(userId);
       },
     },
     async bookingSettings() {

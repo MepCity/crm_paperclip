@@ -287,6 +287,23 @@ describe("who may share", () => {
   });
 });
 
+it("opens nothing again to somebody who was removed and comes back", async () => {
+  const [alone, among] = [await org.lead(), await org.lead()];
+  await org.share(alone, [{ id: "mate" }]);
+  await org.share(among, [{ id: "mate" }, { id: "other" }]);
+  const system = createFixtureRecordService(
+    { orgId: org.orgId, orgSlug: "s", orgName: "S", userId: "boss", role: "admin" },
+    { system: true },
+  );
+  await expect(org.as("owner").sharing.leave("mate")).rejects.toThrow(ForbiddenError);
+  await system.sharing.leave("mate");
+  for (const id of [alone, among]) expect(await reads("mate", id)).toBe("none");
+  expect(await reads("other", among)).toBe("read");
+  expect((await org.as("owner").sharing.info("Leads", alone)).type).toBeNull();
+  const { events } = await org.as("owner").history.list("Leads", among, { perPage: 10 });
+  expect(events[0]).toMatchObject({ payload: { given: [], taken: [{ id: "mate" }] } });
+});
+
 describe("related records", () => {
   const family = async () => {
     const owner = org.as("owner");
