@@ -3,6 +3,7 @@
 import { isAppError } from "@crm/core/errors";
 import { formatDateTime } from "@crm/core/format";
 import { hasEmailContent } from "@crm/core/mail/email-html";
+import { inMailFont, type MailFont, mailFontStyle } from "@crm/core/mail/mail-font";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { NoteColorPicker } from "@/components/records/notes/note-color-picker";
 import { NoteFormatToolbar } from "@/components/records/notes/note-format-toolbar";
@@ -45,7 +46,12 @@ import {
   type MailDraftsPort,
   type RecordRef,
 } from "./drafts-port";
-import { browserComposeOrg, createHttpComposePort, fetchSignatures } from "./http-port";
+import {
+  browserComposeOrg,
+  createHttpComposePort,
+  fetchMailFont,
+  fetchSignatures,
+} from "./http-port";
 import {
   type ComposeMailbox,
   type ComposeMailInput,
@@ -67,6 +73,8 @@ export interface MailComposeProps {
   templates?: EmailTemplatesPort;
   /** Reads the writer's signatures; organization routes use the HTTP default. */
   signatures?: () => Promise<readonly ComposeSignature[]>;
+  /** Reads the font new messages are written in; organization routes use the HTTP default. */
+  font?: () => Promise<MailFont>;
   initialTo?: string;
   /** Attached as soon as the window opens; the message then is a draft. */
   initialFiles?: readonly File[];
@@ -80,7 +88,7 @@ export interface MailComposeProps {
 
 export function MailCompose(props: MailComposeProps) {
   const t = useUiTranslations();
-  const { port, drafts, templates, signatures, draftId, onClose } = props;
+  const { port, drafts, templates, signatures, font, draftId, onClose } = props;
   const orgSlug = browserComposeOrg();
   const ports = useMemo(
     () => ({
@@ -93,8 +101,9 @@ export function MailCompose(props: MailComposeProps) {
       templates:
         templates ?? (orgSlug ? createHttpTemplatesPort(orgSlug) : createFixtureTemplatesPort()),
       signatures: signatures ?? (orgSlug ? () => fetchSignatures() : async () => []),
+      font: font ?? (orgSlug ? () => fetchMailFont() : undefined),
     }),
-    [port, drafts, templates, signatures, orgSlug],
+    [port, drafts, templates, signatures, font, orgSlug],
   );
   const [draft, setDraft] = useState<MailDraft | null>(null);
   const [failed, setFailed] = useState(false);
@@ -131,17 +140,19 @@ function ComposeWindow({
   drafts,
   templates,
   signatures: readSignatures,
+  font: readFont,
   initialTo = "",
   initialFiles,
   record,
   draft,
   onClose,
   onSent,
-}: Omit<MailComposeProps, "port" | "drafts" | "templates" | "signatures" | "draftId"> & {
+}: Omit<MailComposeProps, "port" | "drafts" | "templates" | "signatures" | "font" | "draftId"> & {
   port: MailComposePort;
   drafts: MailDraftsPort;
   templates: EmailTemplatesPort;
   signatures: NonNullable<MailComposeProps["signatures"]>;
+  font: MailComposeProps["font"];
   draft: MailDraft | null;
 }) {
   const t = useUiTranslations();
@@ -194,6 +205,7 @@ function ComposeWindow({
   );
   const [signatures, setSignatures] = useState<readonly ComposeSignature[]>([]);
   const [signatureId, setSignatureId] = useState("");
+  const [font, setFont] = useState<MailFont | null>(null);
   const signed = useRef<string | null>(null);
   const signing = useRef(false);
   const locked = pending || uploading !== null;
@@ -231,6 +243,7 @@ function ComposeWindow({
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    readFont?.().then(setFont, () => {});
     readSignatures().then(
       (list) => {
         setSignatures(list);
@@ -298,7 +311,7 @@ function ComposeWindow({
       bcc: parsed[2]?.recipients ?? [],
       subject,
       body,
-      bodyHtml,
+      bodyHtml: font ? inMailFont(bodyHtml, font) : bodyHtml,
       summary: body.slice(0, 2000),
       attachments: files.map((file) => ({
         id: file.id,
@@ -591,6 +604,7 @@ function ComposeWindow({
                 images={images}
                 isDisabled={pending}
                 onChange={(bodyHtml) => update({ bodyHtml })}
+                {...(font ? { style: mailFontStyle(font) } : {})}
                 className="min-h-48 overflow-auto p-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               />
             </div>

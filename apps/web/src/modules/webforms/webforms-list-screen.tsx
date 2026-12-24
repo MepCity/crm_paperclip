@@ -4,8 +4,6 @@ import { formatDate } from "@crm/core/format";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
-import { SubmissionsPanel } from "@/components/records/submissions/submissions-panel";
-import { useSubmissions } from "@/components/records/submissions/use-submissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -49,7 +47,7 @@ function getModuleLabel(mod: WebformModule, t: ReturnType<typeof useUiTranslatio
   }
 }
 
-type Tab = "webforms" | "ab-tests" | "auto-response-rules" | "submissions";
+type Tab = "webforms" | "ab-tests" | "auto-response-rules";
 
 interface WebformsListScreenProps {
   orgSlug: string;
@@ -62,7 +60,6 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [testedForm, setTestedForm] = useState<string>();
-  const waiting = useSubmissions({});
 
   // Webforms state
   const [forms, setForms] = useState<Webform[]>([]);
@@ -329,22 +326,24 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
         >
           {t("modules.webforms.tabs.webforms")}
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "ab-tests"}
-          onClick={() => {
-            setTestedForm(undefined);
-            setActiveTab("ab-tests");
-          }}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
-            activeTab === "ab-tests"
-              ? "border-primary text-foreground"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {t("modules.webforms.tabs.abTests")}
-        </button>
+        {(forms.length > 0 || activeTab === "ab-tests") && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "ab-tests"}
+            onClick={() => {
+              setTestedForm(undefined);
+              setActiveTab("ab-tests");
+            }}
+            className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+              activeTab === "ab-tests"
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t("modules.webforms.tabs.abTests")}
+          </button>
+        )}
         <button
           type="button"
           role="tab"
@@ -358,27 +357,7 @@ export function WebformsListScreen({ orgSlug, initialTab = "webforms" }: Webform
         >
           {t("modules.webforms.tabs.rules")}
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "submissions"}
-          onClick={() => setActiveTab("submissions")}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
-            activeTab === "submissions"
-              ? "border-primary text-foreground"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {t("modules.webforms.submissions.tab")}
-          {waiting.data?.total ? ` (${waiting.data.total})` : ""}
-        </button>
       </div>
-
-      {activeTab === "submissions" && (
-        <div className="p-6">
-          <SubmissionsPanel />
-        </div>
-      )}
 
       {activeTab === "ab-tests" && (
         <AbTestsPanel orgSlug={orgSlug} forms={forms} newFor={testedForm} />

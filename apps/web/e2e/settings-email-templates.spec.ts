@@ -39,8 +39,8 @@ test("Email templates settings screen opens without sample rows and has no conso
   await expect(page.getByRole("columnheader", { name: "Last Used" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Stats" })).toBeVisible();
 
-  // 4. A new organization has no templates
-  await expect(page.getByText("No records to display.")).toBeVisible();
+  // 4. A new organization starts with one ready template
+  await expect(page.getByRole("row", { name: /Big Deal Alert/ })).toBeVisible();
 
   // 5. Assert no 4xx or 5xx responses or console errors
   expect(failedResponses).toEqual([]);

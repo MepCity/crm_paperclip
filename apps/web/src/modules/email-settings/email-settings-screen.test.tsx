@@ -12,6 +12,7 @@ afterEach(() => {
 });
 const data: EmailSettingsData = {
   accounts: [],
+  font: { family: "Verdana", size: 10 },
   signatures: [{ id: "s1", name: "Work", bodyHtml: "<b>Ada</b> Sales", isDefault: true }],
   users: [
     { id: "u1", name: "Ada Lovelace", role: "CEO", profile: "Administrator" },
@@ -27,7 +28,6 @@ describe("EmailSettingsScreen", () => {
   it("says what sending cannot do yet and names a connected account", () => {
     const view = render(<EmailSettingsScreen orgSlug="demo" data={data} />);
     expect(screen.getByRole("heading", { name: "Compose Settings" })).toBeTruthy();
-    expect(screen.getAllByText(/messages are sent as plain text/)).toHaveLength(2);
     expect(screen.getAllByText(/No mail account is connected/)).toHaveLength(2);
     expect(screen.getByRole("tab", { name: "Email" }).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Email Deliverability").title).toBe(
@@ -37,6 +37,15 @@ describe("EmailSettingsScreen", () => {
       <EmailSettingsScreen orgSlug="demo" data={{ ...data, accounts: ["ada@example.test"] }} />,
     );
     expect(screen.getAllByText("ada@example.test")).toHaveLength(2);
+  });
+
+  it("keeps the font of new messages and shows it", async () => {
+    const user = userEvent.setup();
+    const saveFont = vi.fn(async () => ({ status: "success" as const }));
+    render(<EmailSettingsScreen orgSlug="demo" data={data} saveFont={saveFont} />);
+    await user.selectOptions(screen.getByLabelText("Default Font Family"), "Georgia");
+    expect(saveFont).toHaveBeenLastCalledWith({ family: "Georgia", size: 10 });
+    expect(screen.getByText(/start in this font/).style.fontFamily).toContain("Georgia");
   });
 
   it("adds, edits and deletes signatures", async () => {

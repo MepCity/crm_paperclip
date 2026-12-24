@@ -127,14 +127,19 @@ export function TranslationsScreen({
           />
         ) : (
           <>
+            <div className="flex items-center gap-3">
+              <h2 className="text-xl font-semibold text-text">
+                {t("settings.translations.title")}
+              </h2>
+              <Switch
+                hideLabel
+                label={t("settings.translations.enable")}
+                isSelected={setup.enabled}
+                isDisabled={busy}
+                onChange={(on) => (on ? void setEnabled(true) : setOpen({ dialog: "disable" }))}
+              />
+            </div>
             <p className="max-w-3xl text-md text-text">{t("settings.translations.intro")}</p>
-            <p className="max-w-3xl text-sm text-text-muted">{t("settings.translations.scope")}</p>
-            <Switch
-              label={t("settings.translations.enable")}
-              isSelected={setup.enabled}
-              isDisabled={busy}
-              onChange={(on) => (on ? void setEnabled(true) : setOpen({ dialog: "disable" }))}
-            />
             {setup.enabled ? (
               <>
                 <div className="flex flex-wrap gap-2">

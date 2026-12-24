@@ -1,4 +1,4 @@
-import { listMailSignatures, listMembers } from "@crm/core";
+import { getMailFont, listMailSignatures, listMembers } from "@crm/core";
 import { listMemberAccess, listProfiles, listRoles } from "@crm/core/access";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
@@ -7,11 +7,14 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { addOrganizationAddress } from "@/lib/definitions/actions";
 import { titleMetadata } from "@/lib/page-language";
 import { requireUser } from "@/lib/session";
-import { shellPageTitle } from "@/lib/shell-page-title";
 import { EmailSettingsScreen } from "@/modules/email-settings/email-settings-screen";
 import { configurationTabs } from "@/modules/email-settings/port";
 import { listConnectedMailboxes } from "@/server/mail/mailboxes";
-import { deleteSignatureAction, saveSignatureAction } from "../../personal-settings/actions";
+import {
+  deleteSignatureAction,
+  saveMailFontAction,
+  saveSignatureAction,
+} from "../../personal-settings/actions";
 
 export const generateMetadata = titleMetadata("shell.settings");
 
@@ -25,9 +28,10 @@ export default async function EmailConfigurationTabPage({
   const selected = configurationTabs.find((item) => item.id === tab && !("disabled" in item));
   if (!selected) notFound();
   const t = await getUiTranslations();
-  const [user, signatures, members, access] = await Promise.all([
+  const [user, signatures, font, members, access] = await Promise.all([
     requireUser(`/crm/${orgSlug}`),
     listMailSignatures(ctx.userId),
+    getMailFont(ctx.userId),
     listMembers(ctx),
     // Names of roles and profiles show only to those who may manage them.
     Promise.all([listMemberAccess(ctx), listRoles(ctx), listProfiles(ctx)]).catch(() => null),
@@ -49,8 +53,10 @@ export default async function EmailConfigurationTabPage({
         data={{
           accounts: accounts.map((account) => account.address),
           signatures,
+          font,
           users: members.map(({ userId, name }) => ({ id: userId, name, ...accessOf(userId) })),
         }}
+        saveFont={saveMailFontAction.bind(null, orgSlug)}
         signatureActions={{
           save: saveSignatureAction.bind(null, orgSlug),
           remove: deleteSignatureAction.bind(null, orgSlug),

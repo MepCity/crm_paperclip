@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  MAIL_FONT_SIZES,
+  MAIL_FONTS,
+  type MailFont,
+  mailFontStyle,
+} from "@crm/core/mail/mail-font";
 import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,6 +17,7 @@ import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
+import type { ActionState } from "@/lib/action";
 import { type OrganizationAddressActions, OrganizationAddresses } from "./organization-addresses";
 import {
   configurationTabs,
@@ -49,6 +56,7 @@ export function EmailSettingsScreen({
   data,
   addressActions,
   signatureActions,
+  saveFont,
 }: {
   orgSlug: string;
   area?: EmailSettingsArea;
@@ -57,6 +65,7 @@ export function EmailSettingsScreen({
   data?: EmailSettingsData;
   addressActions?: OrganizationAddressActions;
   signatureActions?: SignatureActions;
+  saveFont?: (font: MailFont) => Promise<ActionState>;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -137,6 +146,7 @@ export function EmailSettingsScreen({
                       data={data}
                       addressActions={addressActions}
                       signatureActions={signatureActions}
+                      saveFont={saveFont}
                       orgSlug={orgSlug}
                     />
                   ) : null}
@@ -216,6 +226,7 @@ function ConfigurationContent({
   data,
   addressActions,
   signatureActions,
+  saveFont,
   orgSlug,
 }: {
   orgSlug: string;
@@ -223,6 +234,7 @@ function ConfigurationContent({
   data: EmailSettingsData;
   addressActions?: OrganizationAddressActions;
   signatureActions?: SignatureActions;
+  saveFont?: (font: MailFont) => Promise<ActionState>;
 }) {
   const t = useUiTranslations();
   if (tab === "email-sharing") return <Sharing data={data} />;
@@ -248,11 +260,8 @@ function ConfigurationContent({
         </p>
       </>
     );
-  const noFont = t("modules.emailSettings.fontUnavailable");
   const account = data.accounts.join(", ") || t("modules.emailSettings.noMailAccount");
   const rows = [
-    [t("modules.emailSettings.fontFamily"), noFont],
-    [t("modules.emailSettings.fontSize"), noFont],
     [t("modules.emailSettings.from"), account],
     [t("modules.emailSettings.replyTo"), account],
   ] as const;
@@ -260,7 +269,8 @@ function ConfigurationContent({
     <>
       <Heading title={t("modules.emailSettings.composeTitle")} />
       <p className="mt-3 text-md">{t("modules.emailSettings.composeDescription")}</p>
-      <dl className="mt-8 grid max-w-3xl grid-cols-1 gap-x-5 gap-y-5 text-md sm:grid-cols-4">
+      <FontSettings font={data.font} save={saveFont} />
+      <dl className="mt-5 grid max-w-3xl grid-cols-1 gap-x-5 gap-y-5 text-md sm:grid-cols-4">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-text-muted sm:text-right">{label}</dt>
@@ -280,6 +290,82 @@ function ConfigurationContent({
         ) : null}
       </section>
     </>
+  );
+}
+
+function FontSettings({
+  font,
+  save,
+}: {
+  font: MailFont;
+  save?: (font: MailFont) => Promise<ActionState>;
+}) {
+  const t = useUiTranslations();
+  const [chosen, setChosen] = useState(font);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function change(next: MailFont) {
+    const before = chosen;
+    setChosen(next);
+    setPending(true);
+    setFailed(false);
+    const result = await save?.(next).catch(() => null);
+    setPending(false);
+    if (result?.status === "success") return;
+    setChosen(before);
+    setFailed(true);
+  }
+  const row = "grid grid-cols-1 items-center gap-5 sm:grid-cols-4";
+  return (
+    <div className="mt-8 max-w-3xl space-y-5 text-md">
+      <label className={row}>
+        <span className="text-text-muted sm:text-right">
+          {t("modules.emailSettings.fontFamily")}
+        </span>
+        <select
+          className="rounded border border-control-border bg-surface px-3 py-2 sm:col-span-3"
+          disabled={pending || !save}
+          value={chosen.family}
+          onChange={(event) =>
+            void change({ ...chosen, family: event.target.value as MailFont["family"] })
+          }
+        >
+          {MAIL_FONTS.map((family) => (
+            <option key={family}>{family}</option>
+          ))}
+        </select>
+      </label>
+      <label className={row}>
+        <span className="text-text-muted sm:text-right">{t("modules.emailSettings.fontSize")}</span>
+        <select
+          className="rounded border border-control-border bg-surface px-3 py-2 sm:col-span-3"
+          disabled={pending || !save}
+          value={chosen.size}
+          onChange={(event) =>
+            void change({ ...chosen, size: Number(event.target.value) as MailFont["size"] })
+          }
+        >
+          {MAIL_FONT_SIZES.map((size) => (
+            <option key={size}>{size}</option>
+          ))}
+        </select>
+      </label>
+      <div className={row}>
+        <span className="text-text-muted sm:text-right">{t("modules.emailSettings.preview")}</span>
+        <p
+          data-paper
+          className="rounded border border-border p-4 sm:col-span-3"
+          style={mailFontStyle(chosen)}
+        >
+          {t("modules.emailSettings.previewText")}
+        </p>
+      </div>
+      {failed && (
+        <p role="alert" className="text-sm text-danger">
+          {t("settings.saveError")}
+        </p>
+      )}
+    </div>
   );
 }
 

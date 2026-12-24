@@ -1,7 +1,7 @@
 "use client";
 
 import { sanitizeEmailHtml } from "@crm/core/mail/email-html";
-import { type ReactNode, type Ref, useImperativeHandle, useRef } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useImperativeHandle, useRef } from "react";
 import {
   applyNoteEditorCommand,
   saveSelection,
@@ -53,6 +53,7 @@ export function RichTextEditor({
   images,
   isDisabled = false,
   className,
+  style,
   onChange,
   onTyped,
   onFocus,
@@ -64,6 +65,7 @@ export function RichTextEditor({
   images?: EmailImages;
   isDisabled?: boolean;
   className?: string;
+  style?: CSSProperties;
   onChange: (html: string) => void;
   onTyped?: (text: string) => void;
   onFocus?: () => void;
@@ -168,6 +170,7 @@ export function RichTextEditor({
       suppressContentEditableWarning
       tabIndex={0}
       data-paper
+      style={style}
       className={`${EMAIL_BODY_CLASS} ${className ?? ""}`}
       onInput={(event) => {
         changed();

@@ -171,77 +171,81 @@ export function BackupScreen({
         )}
       </section>
 
-      <section className={card}>
-        <h2 className="mb-4 text-xl font-semibold text-text">{t("dataAdmin.backup.backups")}</h2>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("dataAdmin.backup.requested")}</TableHead>
-              <TableHead>{t("dataAdmin.backup.status")}</TableHead>
-              <TableHead>{t("dataAdmin.backup.content")}</TableHead>
-              <TableHead>{t("dataAdmin.backup.files")}</TableHead>
-              <TableHead>{t("dataAdmin.backup.expires")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody columnCount={5} emptyMessage={t("dataAdmin.backup.emptyBackups")}>
-            {backups.map((backup) => (
-              <TableRow key={backup.id}>
-                <TableCell>{formatDateTime(backup.requestedAt, format)}</TableCell>
-                <TableCell>{t(`dataAdmin.backup.${backup.status}`)}</TableCell>
-                <TableCell>
-                  {backup.recordCount === null
-                    ? "—"
-                    : t("dataAdmin.backup.counts", {
-                        records: formatNumber(backup.recordCount, format),
-                        files: formatNumber(backup.fileCount ?? 0, format),
-                      })}
-                  {backup.missingFiles > 0 && (
-                    <span className="block text-text-muted">
-                      {t("dataAdmin.backup.missing", { count: backup.missingFiles })}
-                    </span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {backup.status === "ready" ? (
-                    <Downloads backup={backup} orgSlug={orgSlug} />
-                  ) : (
-                    "—"
-                  )}
-                </TableCell>
-                <TableCell>
-                  {backup.expiresAt ? formatDateTime(backup.expiresAt, format) : "—"}
-                </TableCell>
+      {backups.length > 0 && (
+        <section className={card}>
+          <h2 className="mb-4 text-xl font-semibold text-text">{t("dataAdmin.backup.backups")}</h2>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("dataAdmin.backup.requested")}</TableHead>
+                <TableHead>{t("dataAdmin.backup.status")}</TableHead>
+                <TableHead>{t("dataAdmin.backup.content")}</TableHead>
+                <TableHead>{t("dataAdmin.backup.files")}</TableHead>
+                <TableHead>{t("dataAdmin.backup.expires")}</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </section>
+            </TableHeader>
+            <TableBody columnCount={5} emptyMessage={t("dataAdmin.backup.emptyBackups")}>
+              {backups.map((backup) => (
+                <TableRow key={backup.id}>
+                  <TableCell>{formatDateTime(backup.requestedAt, format)}</TableCell>
+                  <TableCell>{t(`dataAdmin.backup.${backup.status}`)}</TableCell>
+                  <TableCell>
+                    {backup.recordCount === null
+                      ? "—"
+                      : t("dataAdmin.backup.counts", {
+                          records: formatNumber(backup.recordCount, format),
+                          files: formatNumber(backup.fileCount ?? 0, format),
+                        })}
+                    {backup.missingFiles > 0 && (
+                      <span className="block text-text-muted">
+                        {t("dataAdmin.backup.missing", { count: backup.missingFiles })}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {backup.status === "ready" ? (
+                      <Downloads backup={backup} orgSlug={orgSlug} />
+                    ) : (
+                      "—"
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {backup.expiresAt ? formatDateTime(backup.expiresAt, format) : "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </section>
+      )}
 
-      <section className={card}>
-        <h2 className="mb-4 text-xl font-semibold text-text">{t("dataAdmin.backup.log")}</h2>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("dataAdmin.backup.time")}</TableHead>
-              <TableHead>{t("dataAdmin.backup.event")}</TableHead>
-              <TableHead>{t("dataAdmin.backup.by")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody columnCount={3} emptyMessage={t("dataAdmin.backup.emptyLog")}>
-            {log.map((entry) => (
-              <TableRow key={entry.id}>
-                <TableCell>{formatDateTime(entry.at, format)}</TableCell>
-                <TableCell>{t(EVENTS[entry.event], { file: entry.detail ?? "" })}</TableCell>
-                <TableCell>
-                  {entry.actorId
-                    ? (users[entry.actorId] ?? t("dataAdmin.backup.formerUser"))
-                    : t("dataAdmin.backup.system")}
-                </TableCell>
+      {log.length > 0 && (
+        <section className={card}>
+          <h2 className="mb-4 text-xl font-semibold text-text">{t("dataAdmin.backup.log")}</h2>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("dataAdmin.backup.time")}</TableHead>
+                <TableHead>{t("dataAdmin.backup.event")}</TableHead>
+                <TableHead>{t("dataAdmin.backup.by")}</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </section>
+            </TableHeader>
+            <TableBody columnCount={3} emptyMessage={t("dataAdmin.backup.emptyLog")}>
+              {log.map((entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell>{formatDateTime(entry.at, format)}</TableCell>
+                  <TableCell>{t(EVENTS[entry.event], { file: entry.detail ?? "" })}</TableCell>
+                  <TableCell>
+                    {entry.actorId
+                      ? (users[entry.actorId] ?? t("dataAdmin.backup.formerUser"))
+                      : t("dataAdmin.backup.system")}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </section>
+      )}
 
       <ConfirmDialog
         isOpen={stopping}

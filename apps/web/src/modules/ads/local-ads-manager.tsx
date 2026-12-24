@@ -10,7 +10,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
-import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { messageOr } from "@/lib/api/client/message-or";
@@ -31,15 +30,12 @@ import {
   updateCampaign,
 } from "./api";
 
-interface GoogleExtensionsScreenProps {
-  orgSlug: string;
-}
-
-type TabKey = "contacts" | "calendar" | "ads" | "chat";
-
-export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps) {
+/**
+ * Campaigns, ad groups, keywords and text ads kept here instead of in an ad account. The Google page
+ * leaves it out (see `LOCAL_ADS_SHOWN` there); its data still feeds the ad attribution of web forms.
+ */
+export function LocalAdsManager({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
-  const [selectedTab, setSelectedTab] = useState<TabKey>("ads");
 
   // Ads tree data state
   const [loading, setLoading] = useState(true);
@@ -334,518 +330,401 @@ export function GoogleExtensionsScreen({ orgSlug }: GoogleExtensionsScreenProps)
   const items = data?.items ?? [];
 
   return (
-    <div className="flex flex-col gap-6 p-6 max-w-6xl mx-auto w-full">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-border pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t("modules.googleExtensions.title")}
-          </h1>
+    <div className="flex flex-col gap-6">
+      {/* Attribution Card */}
+      <div className="flex items-start gap-3 p-4 rounded-lg bg-surface border border-border">
+        <Icons.info className="size-5 text-primary mt-0.5 shrink-0" />
+        <div className="flex-1">
+          <h4 className="text-sm font-semibold text-foreground">
+            {t("modules.googleExtensions.ads.attributionCardTitle")}
+          </h4>
           <p className="text-sm text-muted-foreground mt-1">
-            {t("modules.googleExtensions.description")}
+            {t("modules.googleExtensions.ads.attributionCardDescription")}
           </p>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-primary cursor-pointer hover:underline">
-          <Icons.help className="size-4" />
-          <span>{t("modules.googleExtensions.help")}</span>
+          <Link
+            href={`/crm/${orgSlug}/tab/Reports/ads-summary`}
+            className="mt-2 inline-block text-sm text-primary hover:underline"
+            data-testid="ads-summary-link"
+          >
+            {t("modules.adsSummary.link")}
+          </Link>
         </div>
       </div>
 
-      {/* Tabs */}
-      <Tabs
-        selectedKey={selectedTab}
-        onSelectionChange={(key) => setSelectedTab(key as TabKey)}
-        className="w-full"
-      >
-        <TabList
-          aria-label={t("modules.googleExtensions.title")}
-          className="border-b border-border"
-        >
-          <Tab id="contacts">{t("modules.googleExtensions.tabs.contacts")}</Tab>
-          <Tab id="calendar">{t("modules.googleExtensions.tabs.calendar")}</Tab>
-          <Tab id="ads">{t("modules.googleExtensions.tabs.ads")}</Tab>
-          <Tab id="chat">{t("modules.googleExtensions.tabs.chat")}</Tab>
-        </TabList>
-
-        {/* Contacts Tab */}
-        <TabPanel id="contacts" className="py-6">
-          <div className="rounded-lg border border-border bg-surface p-6 flex flex-col items-center justify-center text-center max-w-xl mx-auto gap-4">
-            <div className="p-3 bg-muted rounded-full">
-              <Icons.warning className="size-6 text-muted-foreground" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-foreground">
-                {t("modules.googleExtensions.disabledTab.bannerTitle")}
-              </h3>
-              <p className="text-sm text-muted-foreground mt-1">
-                {t("modules.googleExtensions.disabledTab.bannerDescription")}
-              </p>
-            </div>
-            <Button variant="secondary" isDisabled className="mt-2">
-              {t("modules.googleExtensions.disabledTab.authButton")}
-            </Button>
+      {/* Model Tree Section */}
+      <div className="rounded-lg border border-border bg-surface overflow-hidden">
+        <div className="flex items-center justify-between p-4 border-b border-border bg-surface-raised">
+          <div className="flex items-center gap-2">
+            <Icons.barChart className="size-5 text-primary" />
+            <h3 className="font-semibold text-foreground">
+              {t("modules.googleExtensions.ads.campaigns")}
+            </h3>
           </div>
-        </TabPanel>
+          <Button
+            variant="primary"
+            onClick={openCreateCampaign}
+            data-testid="create-campaign-button"
+          >
+            <Icons.plus className="size-4 mr-1" />
+            <span>{t("modules.googleExtensions.ads.newCampaign")}</span>
+          </Button>
+        </div>
 
-        {/* Calendar Tab */}
-        <TabPanel id="calendar" className="py-6">
-          <div className="rounded-lg border border-border bg-surface p-6 flex flex-col items-center justify-center text-center max-w-xl mx-auto gap-4">
-            <div className="p-3 bg-muted rounded-full">
-              <Icons.warning className="size-6 text-muted-foreground" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-foreground">
-                {t("modules.googleExtensions.disabledTab.bannerTitle")}
-              </h3>
-              <p className="text-sm text-muted-foreground mt-1">
-                {t("modules.googleExtensions.disabledTab.bannerDescription")}
-              </p>
-            </div>
-            <Button variant="secondary" isDisabled className="mt-2">
-              {t("modules.googleExtensions.disabledTab.authButton")}
-            </Button>
+        {loading ? (
+          <div className="flex justify-center items-center p-12">
+            <Spinner className="size-8 text-primary" />
           </div>
-        </TabPanel>
-
-        {/* Google Ads Tab */}
-        <TabPanel id="ads" className="py-6 flex flex-col gap-6">
-          {/* Disconnected Banner */}
-          <div className="flex items-start gap-3 p-4 rounded-lg bg-surface border border-border">
-            <Icons.info className="size-5 text-muted-foreground mt-0.5 shrink-0" />
-            <div className="flex-1">
-              <h4 className="text-sm font-semibold text-foreground">
-                {t("modules.googleExtensions.ads.bannerTitle")}
-              </h4>
-              <p className="text-sm text-muted-foreground mt-1">
-                {t("modules.googleExtensions.ads.bannerDescription")}
-              </p>
-            </div>
+        ) : error ? (
+          <div className="p-8 text-center text-sm text-danger">{error}</div>
+        ) : campaigns.length === 0 ? (
+          <div className="p-12">
+            <EmptyState
+              title={t("modules.googleExtensions.ads.emptyTitle")}
+              description={t("modules.googleExtensions.ads.emptyDescription")}
+            />
           </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {campaigns.map((campaign) => {
+              const campaignGroups = groups.filter((g) => g.campaignId === campaign.id);
+              const isExp = Boolean(expandedCampaigns[campaign.id]);
 
-          {/* Attribution Card */}
-          <div className="flex items-start gap-3 p-4 rounded-lg bg-surface border border-border">
-            <Icons.info className="size-5 text-primary mt-0.5 shrink-0" />
-            <div className="flex-1">
-              <h4 className="text-sm font-semibold text-foreground">
-                {t("modules.googleExtensions.ads.attributionCardTitle")}
-              </h4>
-              <p className="text-sm text-muted-foreground mt-1">
-                {t("modules.googleExtensions.ads.attributionCardDescription")}
-              </p>
-              <Link
-                href={`/crm/${orgSlug}/tab/Reports/ads-summary`}
-                className="mt-2 inline-block text-sm text-primary hover:underline"
-                data-testid="ads-summary-link"
-              >
-                {t("modules.adsSummary.link")}
-              </Link>
-            </div>
-          </div>
-
-          {/* Model Tree Section */}
-          <div className="rounded-lg border border-border bg-surface overflow-hidden">
-            <div className="flex items-center justify-between p-4 border-b border-border bg-surface-raised">
-              <div className="flex items-center gap-2">
-                <Icons.barChart className="size-5 text-primary" />
-                <h3 className="font-semibold text-foreground">
-                  {t("modules.googleExtensions.ads.campaigns")}
-                </h3>
-              </div>
-              <Button
-                variant="primary"
-                onClick={openCreateCampaign}
-                data-testid="create-campaign-button"
-              >
-                <Icons.plus className="size-4 mr-1" />
-                <span>{t("modules.googleExtensions.ads.newCampaign")}</span>
-              </Button>
-            </div>
-
-            {loading ? (
-              <div className="flex justify-center items-center p-12">
-                <Spinner className="size-8 text-primary" />
-              </div>
-            ) : error ? (
-              <div className="p-8 text-center text-sm text-danger">{error}</div>
-            ) : campaigns.length === 0 ? (
-              <div className="p-12">
-                <EmptyState
-                  title={t("modules.googleExtensions.ads.emptyTitle")}
-                  description={t("modules.googleExtensions.ads.emptyDescription")}
-                />
-              </div>
-            ) : (
-              <div className="divide-y divide-border">
-                {campaigns.map((campaign) => {
-                  const campaignGroups = groups.filter((g) => g.campaignId === campaign.id);
-                  const isExp = Boolean(expandedCampaigns[campaign.id]);
-
-                  return (
-                    <div
-                      key={campaign.id}
-                      className="flex flex-col"
-                      data-testid={`campaign-row-${campaign.id}`}
-                    >
-                      {/* Campaign Header Row */}
-                      <div className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors">
-                        <div className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => toggleCampaign(campaign.id)}
-                            className="p-1 text-muted-foreground hover:text-foreground rounded"
-                            aria-label={
-                              isExp
-                                ? t("common.actions.close")
-                                : t("modules.googleExtensions.ads.campaigns")
-                            }
-                          >
-                            {isExp ? (
-                              <Icons.chevronDown className="size-4" />
-                            ) : (
-                              <Icons.chevronRight className="size-4" />
-                            )}
-                          </button>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-foreground">{campaign.name}</span>
-                              <Badge variant={campaign.status === "active" ? "success" : "neutral"}>
-                                {campaign.status === "active"
-                                  ? t("modules.googleExtensions.ads.statuses.active")
-                                  : t("modules.googleExtensions.ads.statuses.paused")}
-                              </Badge>
-                            </div>
-                            <span className="text-xs text-muted-foreground">
-                              {campaign.createdAt.slice(0, 10)}
-                            </span>
-                          </div>
-                        </div>
-
+              return (
+                <div
+                  key={campaign.id}
+                  className="flex flex-col"
+                  data-testid={`campaign-row-${campaign.id}`}
+                >
+                  {/* Campaign Header Row */}
+                  <div className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleCampaign(campaign.id)}
+                        className="p-1 text-muted-foreground hover:text-foreground rounded"
+                        aria-label={
+                          isExp
+                            ? t("common.actions.close")
+                            : t("modules.googleExtensions.ads.campaigns")
+                        }
+                      >
+                        {isExp ? (
+                          <Icons.chevronDown className="size-4" />
+                        ) : (
+                          <Icons.chevronRight className="size-4" />
+                        )}
+                      </button>
+                      <div>
                         <div className="flex items-center gap-2">
-                          <Button
-                            variant="secondary"
-                            onClick={() => openCreateGroup(campaign.id)}
-                            className="h-8 text-xs px-2.5"
-                            data-testid={`add-group-button-${campaign.id}`}
-                          >
-                            <Icons.plus className="size-3.5 mr-1" />
-                            <span>{t("modules.googleExtensions.ads.addAdGroup")}</span>
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            onClick={() => openEditCampaign(campaign)}
-                            className="h-8 text-xs px-2.5"
-                            data-testid={`edit-campaign-${campaign.id}`}
-                          >
-                            <Icons.fieldEdit className="size-3.5 mr-1" />
-                            <span>{t("modules.googleExtensions.ads.edit")}</span>
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            onClick={() =>
-                              setDeleteTarget({
-                                type: "campaign",
-                                id: campaign.id,
-                                name: campaign.name,
-                              })
-                            }
-                            className="h-8 text-xs px-2.5 text-danger hover:text-danger"
-                            data-testid={`delete-campaign-${campaign.id}`}
-                          >
-                            <Icons.close className="size-3.5 mr-1" />
-                            <span>{t("modules.googleExtensions.ads.delete")}</span>
-                          </Button>
+                          <span className="font-semibold text-foreground">{campaign.name}</span>
+                          <Badge variant={campaign.status === "active" ? "success" : "neutral"}>
+                            {campaign.status === "active"
+                              ? t("modules.googleExtensions.ads.statuses.active")
+                              : t("modules.googleExtensions.ads.statuses.paused")}
+                          </Badge>
                         </div>
+                        <span className="text-xs text-muted-foreground">
+                          {campaign.createdAt.slice(0, 10)}
+                        </span>
                       </div>
+                    </div>
 
-                      {/* Expanded Ad Groups */}
-                      {isExp && (
-                        <div className="pl-10 pr-4 pb-4 pt-1 bg-muted/10 border-t border-border flex flex-col gap-3">
-                          {campaignGroups.length === 0 ? (
-                            <div className="text-xs text-muted-foreground py-2">
-                              {t("modules.googleExtensions.ads.noAdGroups")}
-                            </div>
-                          ) : (
-                            campaignGroups.map((group) => {
-                              const groupKeywords = keywords.filter(
-                                (k) => k.adGroupId === group.id,
-                              );
-                              const groupItems = items.filter((i) => i.adGroupId === group.id);
-                              const isGroupExp = Boolean(expandedGroups[group.id]);
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        onClick={() => openCreateGroup(campaign.id)}
+                        className="h-8 text-xs px-2.5"
+                        data-testid={`add-group-button-${campaign.id}`}
+                      >
+                        <Icons.plus className="size-3.5 mr-1" />
+                        <span>{t("modules.googleExtensions.ads.addAdGroup")}</span>
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => openEditCampaign(campaign)}
+                        className="h-8 text-xs px-2.5"
+                        data-testid={`edit-campaign-${campaign.id}`}
+                      >
+                        <Icons.fieldEdit className="size-3.5 mr-1" />
+                        <span>{t("modules.googleExtensions.ads.edit")}</span>
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          setDeleteTarget({
+                            type: "campaign",
+                            id: campaign.id,
+                            name: campaign.name,
+                          })
+                        }
+                        className="h-8 text-xs px-2.5 text-danger hover:text-danger"
+                        data-testid={`delete-campaign-${campaign.id}`}
+                      >
+                        <Icons.close className="size-3.5 mr-1" />
+                        <span>{t("modules.googleExtensions.ads.delete")}</span>
+                      </Button>
+                    </div>
+                  </div>
 
-                              return (
-                                <div
-                                  key={group.id}
-                                  className="rounded border border-border bg-surface overflow-hidden"
-                                  data-testid={`group-row-${group.id}`}
-                                >
-                                  {/* Ad Group Row */}
-                                  <div className="flex items-center justify-between p-3 bg-surface-raised">
-                                    <div className="flex items-center gap-2">
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleGroup(group.id)}
-                                        className="p-1 text-muted-foreground hover:text-foreground rounded"
-                                        aria-label={
-                                          isGroupExp
-                                            ? t("common.actions.close")
-                                            : t("modules.googleExtensions.ads.adGroups")
-                                        }
-                                      >
-                                        {isGroupExp ? (
-                                          <Icons.chevronDown className="size-3.5" />
-                                        ) : (
-                                          <Icons.chevronRight className="size-3.5" />
-                                        )}
-                                      </button>
-                                      <span className="text-sm font-semibold text-foreground">
-                                        {group.name}
-                                      </span>
-                                      <Badge
-                                        variant={group.status === "active" ? "success" : "neutral"}
-                                      >
-                                        {group.status === "active"
-                                          ? t("modules.googleExtensions.ads.statuses.active")
-                                          : t("modules.googleExtensions.ads.statuses.paused")}
-                                      </Badge>
-                                    </div>
+                  {/* Expanded Ad Groups */}
+                  {isExp && (
+                    <div className="pl-10 pr-4 pb-4 pt-1 bg-muted/10 border-t border-border flex flex-col gap-3">
+                      {campaignGroups.length === 0 ? (
+                        <div className="text-xs text-muted-foreground py-2">
+                          {t("modules.googleExtensions.ads.noAdGroups")}
+                        </div>
+                      ) : (
+                        campaignGroups.map((group) => {
+                          const groupKeywords = keywords.filter((k) => k.adGroupId === group.id);
+                          const groupItems = items.filter((i) => i.adGroupId === group.id);
+                          const isGroupExp = Boolean(expandedGroups[group.id]);
 
-                                    <div className="flex items-center gap-1.5">
-                                      <Button
-                                        variant="secondary"
-                                        onClick={() => openCreateKeyword(campaign.id, group.id)}
-                                        className="h-7 text-xs px-2"
-                                        data-testid={`add-keyword-${group.id}`}
-                                      >
-                                        <Icons.plus className="size-3 mr-1" />
-                                        <span>{t("modules.googleExtensions.ads.addKeyword")}</span>
-                                      </Button>
-                                      <Button
-                                        variant="secondary"
-                                        onClick={() => openCreateItem(campaign.id, group.id)}
-                                        className="h-7 text-xs px-2"
-                                        data-testid={`add-item-${group.id}`}
-                                      >
-                                        <Icons.plus className="size-3 mr-1" />
-                                        <span>{t("modules.googleExtensions.ads.addAdItem")}</span>
-                                      </Button>
-                                      <Button
-                                        variant="secondary"
-                                        onClick={() => openEditGroup(group)}
-                                        className="h-7 text-xs px-2"
-                                      >
-                                        <Icons.fieldEdit className="size-3 mr-1" />
-                                        <span>{t("modules.googleExtensions.ads.edit")}</span>
-                                      </Button>
-                                      <Button
-                                        variant="secondary"
-                                        onClick={() =>
-                                          setDeleteTarget({
-                                            type: "group",
-                                            id: group.id,
-                                            name: group.name,
-                                          })
-                                        }
-                                        className="h-7 text-xs px-2 text-danger hover:text-danger"
-                                      >
-                                        <Icons.close className="size-3 mr-1" />
-                                        <span>{t("modules.googleExtensions.ads.delete")}</span>
-                                      </Button>
-                                    </div>
+                          return (
+                            <div
+                              key={group.id}
+                              className="rounded border border-border bg-surface overflow-hidden"
+                              data-testid={`group-row-${group.id}`}
+                            >
+                              {/* Ad Group Row */}
+                              <div className="flex items-center justify-between p-3 bg-surface-raised">
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleGroup(group.id)}
+                                    className="p-1 text-muted-foreground hover:text-foreground rounded"
+                                    aria-label={
+                                      isGroupExp
+                                        ? t("common.actions.close")
+                                        : t("modules.googleExtensions.ads.adGroups")
+                                    }
+                                  >
+                                    {isGroupExp ? (
+                                      <Icons.chevronDown className="size-3.5" />
+                                    ) : (
+                                      <Icons.chevronRight className="size-3.5" />
+                                    )}
+                                  </button>
+                                  <span className="text-sm font-semibold text-foreground">
+                                    {group.name}
+                                  </span>
+                                  <Badge
+                                    variant={group.status === "active" ? "success" : "neutral"}
+                                  >
+                                    {group.status === "active"
+                                      ? t("modules.googleExtensions.ads.statuses.active")
+                                      : t("modules.googleExtensions.ads.statuses.paused")}
+                                  </Badge>
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() => openCreateKeyword(campaign.id, group.id)}
+                                    className="h-7 text-xs px-2"
+                                    data-testid={`add-keyword-${group.id}`}
+                                  >
+                                    <Icons.plus className="size-3 mr-1" />
+                                    <span>{t("modules.googleExtensions.ads.addKeyword")}</span>
+                                  </Button>
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() => openCreateItem(campaign.id, group.id)}
+                                    className="h-7 text-xs px-2"
+                                    data-testid={`add-item-${group.id}`}
+                                  >
+                                    <Icons.plus className="size-3 mr-1" />
+                                    <span>{t("modules.googleExtensions.ads.addAdItem")}</span>
+                                  </Button>
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() => openEditGroup(group)}
+                                    className="h-7 text-xs px-2"
+                                  >
+                                    <Icons.fieldEdit className="size-3 mr-1" />
+                                    <span>{t("modules.googleExtensions.ads.edit")}</span>
+                                  </Button>
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() =>
+                                      setDeleteTarget({
+                                        type: "group",
+                                        id: group.id,
+                                        name: group.name,
+                                      })
+                                    }
+                                    className="h-7 text-xs px-2 text-danger hover:text-danger"
+                                  >
+                                    <Icons.close className="size-3 mr-1" />
+                                    <span>{t("modules.googleExtensions.ads.delete")}</span>
+                                  </Button>
+                                </div>
+                              </div>
+
+                              {/* Expanded Keywords & Ads */}
+                              {isGroupExp && (
+                                <div className="p-3 flex flex-col gap-4 border-t border-border">
+                                  {/* Keywords Sub-Table */}
+                                  <div>
+                                    <h5 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                                      {t("modules.googleExtensions.ads.keywords")} (
+                                      {groupKeywords.length})
+                                    </h5>
+                                    {groupKeywords.length === 0 ? (
+                                      <div className="text-xs text-muted-foreground">
+                                        {t("modules.googleExtensions.ads.noKeywords")}
+                                      </div>
+                                    ) : (
+                                      <div className="divide-y divide-border rounded border border-border">
+                                        {groupKeywords.map((kw) => (
+                                          <div
+                                            key={kw.id}
+                                            className="flex items-center justify-between p-2 text-xs"
+                                            data-testid={`keyword-row-${kw.id}`}
+                                          >
+                                            <div className="flex items-center gap-2">
+                                              <span className="font-mono text-foreground">
+                                                {kw.name}
+                                              </span>
+                                              <Badge variant="neutral">
+                                                {kw.matchType === "exact"
+                                                  ? t(
+                                                      "modules.googleExtensions.ads.matchTypes.exact",
+                                                    )
+                                                  : kw.matchType === "phrase"
+                                                    ? t(
+                                                        "modules.googleExtensions.ads.matchTypes.phrase",
+                                                      )
+                                                    : t(
+                                                        "modules.googleExtensions.ads.matchTypes.broad",
+                                                      )}
+                                              </Badge>
+                                              <Badge
+                                                variant={
+                                                  kw.status === "active" ? "success" : "neutral"
+                                                }
+                                              >
+                                                {kw.status === "active"
+                                                  ? t(
+                                                      "modules.googleExtensions.ads.statuses.active",
+                                                    )
+                                                  : t(
+                                                      "modules.googleExtensions.ads.statuses.paused",
+                                                    )}
+                                              </Badge>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={() => openEditKeyword(kw)}
+                                                className="p-1 text-muted-foreground hover:text-foreground"
+                                                aria-label={t("modules.googleExtensions.ads.edit")}
+                                              >
+                                                <Icons.fieldEdit className="size-3" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setDeleteTarget({
+                                                    type: "keyword",
+                                                    id: kw.id,
+                                                    name: kw.name,
+                                                  })
+                                                }
+                                                className="p-1 text-danger hover:text-danger"
+                                                aria-label={t(
+                                                  "modules.googleExtensions.ads.delete",
+                                                )}
+                                              >
+                                                <Icons.close className="size-3" />
+                                              </button>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
                                   </div>
 
-                                  {/* Expanded Keywords & Ads */}
-                                  {isGroupExp && (
-                                    <div className="p-3 flex flex-col gap-4 border-t border-border">
-                                      {/* Keywords Sub-Table */}
-                                      <div>
-                                        <h5 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                                          {t("modules.googleExtensions.ads.keywords")} (
-                                          {groupKeywords.length})
-                                        </h5>
-                                        {groupKeywords.length === 0 ? (
-                                          <div className="text-xs text-muted-foreground">
-                                            {t("modules.googleExtensions.ads.noKeywords")}
-                                          </div>
-                                        ) : (
-                                          <div className="divide-y divide-border rounded border border-border">
-                                            {groupKeywords.map((kw) => (
-                                              <div
-                                                key={kw.id}
-                                                className="flex items-center justify-between p-2 text-xs"
-                                                data-testid={`keyword-row-${kw.id}`}
-                                              >
-                                                <div className="flex items-center gap-2">
-                                                  <span className="font-mono text-foreground">
-                                                    {kw.name}
-                                                  </span>
-                                                  <Badge variant="neutral">
-                                                    {kw.matchType === "exact"
-                                                      ? t(
-                                                          "modules.googleExtensions.ads.matchTypes.exact",
-                                                        )
-                                                      : kw.matchType === "phrase"
-                                                        ? t(
-                                                            "modules.googleExtensions.ads.matchTypes.phrase",
-                                                          )
-                                                        : t(
-                                                            "modules.googleExtensions.ads.matchTypes.broad",
-                                                          )}
-                                                  </Badge>
-                                                  <Badge
-                                                    variant={
-                                                      kw.status === "active" ? "success" : "neutral"
-                                                    }
-                                                  >
-                                                    {kw.status === "active"
-                                                      ? t(
-                                                          "modules.googleExtensions.ads.statuses.active",
-                                                        )
-                                                      : t(
-                                                          "modules.googleExtensions.ads.statuses.paused",
-                                                        )}
-                                                  </Badge>
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => openEditKeyword(kw)}
-                                                    className="p-1 text-muted-foreground hover:text-foreground"
-                                                    aria-label={t(
-                                                      "modules.googleExtensions.ads.edit",
-                                                    )}
-                                                  >
-                                                    <Icons.fieldEdit className="size-3" />
-                                                  </button>
-                                                  <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                      setDeleteTarget({
-                                                        type: "keyword",
-                                                        id: kw.id,
-                                                        name: kw.name,
-                                                      })
-                                                    }
-                                                    className="p-1 text-danger hover:text-danger"
-                                                    aria-label={t(
-                                                      "modules.googleExtensions.ads.delete",
-                                                    )}
-                                                  >
-                                                    <Icons.close className="size-3" />
-                                                  </button>
-                                                </div>
-                                              </div>
-                                            ))}
-                                          </div>
-                                        )}
+                                  {/* Text Ads Sub-Table */}
+                                  <div>
+                                    <h5 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                                      {t("modules.googleExtensions.ads.adItems")} (
+                                      {groupItems.length})
+                                    </h5>
+                                    {groupItems.length === 0 ? (
+                                      <div className="text-xs text-muted-foreground">
+                                        {t("modules.googleExtensions.ads.noAdItems")}
                                       </div>
-
-                                      {/* Text Ads Sub-Table */}
-                                      <div>
-                                        <h5 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-                                          {t("modules.googleExtensions.ads.adItems")} (
-                                          {groupItems.length})
-                                        </h5>
-                                        {groupItems.length === 0 ? (
-                                          <div className="text-xs text-muted-foreground">
-                                            {t("modules.googleExtensions.ads.noAdItems")}
-                                          </div>
-                                        ) : (
-                                          <div className="divide-y divide-border rounded border border-border">
-                                            {groupItems.map((item) => (
-                                              <div
-                                                key={item.id}
-                                                className="flex items-center justify-between p-2 text-xs"
-                                                data-testid={`item-row-${item.id}`}
+                                    ) : (
+                                      <div className="divide-y divide-border rounded border border-border">
+                                        {groupItems.map((item) => (
+                                          <div
+                                            key={item.id}
+                                            className="flex items-center justify-between p-2 text-xs"
+                                            data-testid={`item-row-${item.id}`}
+                                          >
+                                            <div className="flex items-center gap-2">
+                                              <span className="font-semibold text-foreground">
+                                                {item.name}
+                                              </span>
+                                              <Badge
+                                                variant={
+                                                  item.status === "active" ? "success" : "neutral"
+                                                }
                                               >
-                                                <div className="flex items-center gap-2">
-                                                  <span className="font-semibold text-foreground">
-                                                    {item.name}
-                                                  </span>
-                                                  <Badge
-                                                    variant={
-                                                      item.status === "active"
-                                                        ? "success"
-                                                        : "neutral"
-                                                    }
-                                                  >
-                                                    {item.status === "active"
-                                                      ? t(
-                                                          "modules.googleExtensions.ads.statuses.active",
-                                                        )
-                                                      : t(
-                                                          "modules.googleExtensions.ads.statuses.paused",
-                                                        )}
-                                                  </Badge>
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => openEditItem(item)}
-                                                    className="p-1 text-muted-foreground hover:text-foreground"
-                                                    aria-label={t(
-                                                      "modules.googleExtensions.ads.edit",
+                                                {item.status === "active"
+                                                  ? t(
+                                                      "modules.googleExtensions.ads.statuses.active",
+                                                    )
+                                                  : t(
+                                                      "modules.googleExtensions.ads.statuses.paused",
                                                     )}
-                                                  >
-                                                    <Icons.fieldEdit className="size-3" />
-                                                  </button>
-                                                  <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                      setDeleteTarget({
-                                                        type: "item",
-                                                        id: item.id,
-                                                        name: item.name,
-                                                      })
-                                                    }
-                                                    className="p-1 text-danger hover:text-danger"
-                                                    aria-label={t(
-                                                      "modules.googleExtensions.ads.delete",
-                                                    )}
-                                                  >
-                                                    <Icons.close className="size-3" />
-                                                  </button>
-                                                </div>
-                                              </div>
-                                            ))}
+                                              </Badge>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={() => openEditItem(item)}
+                                                className="p-1 text-muted-foreground hover:text-foreground"
+                                                aria-label={t("modules.googleExtensions.ads.edit")}
+                                              >
+                                                <Icons.fieldEdit className="size-3" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setDeleteTarget({
+                                                    type: "item",
+                                                    id: item.id,
+                                                    name: item.name,
+                                                  })
+                                                }
+                                                className="p-1 text-danger hover:text-danger"
+                                                aria-label={t(
+                                                  "modules.googleExtensions.ads.delete",
+                                                )}
+                                              >
+                                                <Icons.close className="size-3" />
+                                              </button>
+                                            </div>
                                           </div>
-                                        )}
+                                        ))}
                                       </div>
-                                    </div>
-                                  )}
+                                    )}
+                                  </div>
                                 </div>
-                              );
-                            })
-                          )}
-                        </div>
+                              )}
+                            </div>
+                          );
+                        })
                       )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </TabPanel>
-
-        {/* Google Chat Tab */}
-        <TabPanel id="chat" className="py-6">
-          <div className="rounded-lg border border-border bg-surface p-6 flex flex-col items-center justify-center text-center max-w-xl mx-auto gap-4">
-            <div className="p-3 bg-muted rounded-full">
-              <Icons.warning className="size-6 text-muted-foreground" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-foreground">
-                {t("modules.googleExtensions.disabledTab.bannerTitle")}
-              </h3>
-              <p className="text-sm text-muted-foreground mt-1">
-                {t("modules.googleExtensions.disabledTab.bannerDescription")}
-              </p>
-            </div>
-            <Button variant="secondary" isDisabled className="mt-2">
-              {t("modules.googleExtensions.disabledTab.authButton")}
-            </Button>
-          </div>
-        </TabPanel>
-      </Tabs>
+        )}
+      </div>
 
       {/* Campaign Modal */}
       {campaignModal.open && (
