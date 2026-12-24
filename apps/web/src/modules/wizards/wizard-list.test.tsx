@@ -130,7 +130,7 @@ it("says in both languages that fields are gone", () => {
 });
 
 it("filters by a module of the organization, and offers it for a new wizard", async () => {
-  const names = { singular: "Project", plural: "Projects" };
+  const names = { singular: "Building", plural: "Buildings" };
   render(
     <ModuleNamesProvider names={{ CustomModule1: names }}>
       <MadeModulesProvider modules={[{ apiName: "CustomModule1", ...names, hidden: false }]}>
@@ -150,5 +150,5 @@ it("filters by a module of the organization, and offers it for a new wizard", as
   expect(screen.queryByRole("link", { name: "Lead steps" })).toBeNull();
   press("Create Wizard");
   const dialog = within(await screen.findByRole("dialog"));
-  expect(dialog.getByRole("option", { name: "Projects" })).toBeDefined();
+  expect(dialog.getByRole("option", { name: "Buildings" })).toBeDefined();
 });

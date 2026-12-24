@@ -97,6 +97,8 @@
     "./records/tax": "./src/records/tax.ts",
     "./records/price-books": "./src/records/price-books.ts",
     "./records/booking": "./src/records/booking.ts",
+    "./records/project-templates": "./src/records/project-templates.ts",
+    "./records/projects": "./src/records/projects.ts",
     "./records/sample-data": "./src/records/fixture/sample-data.ts",
     "./records/retire-service": "./src/records/retire-service.ts",
     "./records/campaigns": "./src/records/campaigns.ts",

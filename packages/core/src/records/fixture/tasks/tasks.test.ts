@@ -57,6 +57,7 @@ describe("Tasks activity foundation", () => {
       "Sales_Orders",
       "Vendors",
       "Solutions",
+      "Projects",
     ]);
     const metadata = await make().getModule("Tasks");
     expect(
@@ -65,7 +66,8 @@ describe("Tasks activity foundation", () => {
     expect(
       lookupTargetModules(required(metadata.fields.find((field) => field.apiName === "What_Id"))),
     ).toEqual(tasksWhatTargets);
-    expect(metadata.fields).toHaveLength(20);
+    // 20 of the export and four for projects (ADR 0044).
+    expect(metadata.fields).toHaveLength(24);
     expect(await make().count("Tasks", { viewId: "all-tasks" })).toBe(250);
   });
   it("projects only BEST_TIME out of exactly seven source views, retaining all other columns", async () => {
