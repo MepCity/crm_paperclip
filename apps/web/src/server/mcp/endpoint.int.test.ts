@@ -217,6 +217,12 @@ describe("the door of an MCP server", () => {
 });
 
 describe("the tools", () => {
+  it("tell which stages of a deal are open", async () => {
+    const { fields } = await call("getFields", { module: "Deals", fields: ["Stage"] });
+    expect(fields[0].options).toContainEqual({ value: "Qualification", category: "Open" });
+    expect(fields[0].options).toContainEqual({ value: "Closed Lost", category: "Closed Lost" });
+  });
+
   it("name the person, the day and the modules", async () => {
     const answer = await call("getModules");
     expect(answer.user.id).toBe(ctx.userId);

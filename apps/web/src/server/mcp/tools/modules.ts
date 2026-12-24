@@ -107,13 +107,16 @@ function describeField(field: FieldDefinition): Record<string, unknown> {
     ...(field.masked ? { masked: true } : {}),
     ...(options.length
       ? {
-          options: options
-            .slice(0, MAX_OPTIONS)
-            .map(({ storedValue, displayValue }) =>
-              storedValue === displayValue
-                ? storedValue
-                : { value: storedValue, label: displayValue },
-            ),
+          options: options.slice(0, MAX_OPTIONS).map(({ storedValue, displayValue, stage }) =>
+            storedValue === displayValue && !stage
+              ? storedValue
+              : {
+                  value: storedValue,
+                  ...(storedValue === displayValue ? {} : { label: displayValue }),
+                  // Which stages are open is a setting, and their names do not tell it.
+                  ...(stage ? { category: stage.category } : {}),
+                },
+          ),
           ...(options.length > MAX_OPTIONS ? { options_in_all: options.length } : {}),
         }
       : {}),
@@ -127,7 +130,7 @@ export const getFields = defineTool({
   name: "getFields",
   title: "Describe a module",
   description:
-    "The fields of one module: API name, label, type, whether required or read-only, the options of pick lists and the modules a lookup leads to. Fields this person may not see are missing. Use it before you filter, sort or query by a field you have not seen yet.",
+    "The fields of one module: API name, label, type, whether required or read-only, the options of pick lists (stages with their category Open, Closed Won or Closed Lost) and the modules a lookup leads to. Fields this person may not see are missing. Use it before you filter, sort or query by a field you have not seen yet.",
   access: "read",
   input: z.strictObject({
     module: moduleInput,

@@ -101,9 +101,15 @@ export function fittingRows<T>(rows: readonly T[], reserved = 2_000): { rows: T[
 }
 
 /** A refusal in words that say what to change; null for a fault of ours, which stays in the log. */
+/** The words that forms show beside marked fields say nothing to a program that sees no form. */
+export const messageOf = ({ message }: { message: string }): string =>
+  message === "Check the highlighted fields." ? "Correct what is named here." : message;
+
 export function refusalText(error: unknown): string | null {
   const { status, body } = encodeError(error);
   if (status === 500) return null;
   const fields = isAppError(error) ? Object.entries(body.details.fields ?? {}) : [];
-  return [body.message, ...fields.map(([name, texts]) => `${name}: ${texts.join(" ")}`)].join("\n");
+  return [messageOf(body), ...fields.map(([name, texts]) => `${name}: ${texts.join(" ")}`)].join(
+    "\n",
+  );
 }

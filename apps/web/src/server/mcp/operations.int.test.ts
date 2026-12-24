@@ -621,10 +621,14 @@ describe("converting, deleting and what hangs on a record", () => {
     expect(rowsOf(twice)[0].message).toContain("in the recycle bin already");
     const { entries } = await call("getRecycleBinRecords", { module: "Vendors", per_page: 5 });
     expect(entries.map(({ record_id }: Answer) => record_id).sort()).toEqual([...ids].sort());
-    expect((await call("restoreRecycleBinRecords", { ids })).refused).toContain("record_id");
+    const gone = await call("restoreRecycleBinRecords", { ids: [...ids, "1"] });
+    expect(gone.refused).toContain("1 is not in the recycle bin");
     const back = entries.map(({ id }: Answer) => id);
     expect((await call("restoreRecycleBinRecords", { ids: back })).done).toBe(2);
     expect((await get("Vendors", ids[1])).Vendor_Name).toBe("İki");
+    // The ids that the other tools answer do as well.
+    await call("deleteRecords", { module: "Vendors", ids });
+    expect((await call("restoreRecycleBinRecords", { ids })).done).toBe(2);
   });
 
   it("writes notes as plain text", async () => {
@@ -649,7 +653,15 @@ describe("converting, deleting and what hangs on a record", () => {
     const { results } = await call("postAddTags", input);
     expect(results.map(({ status }: Answer) => status)).toEqual(["tagged", "refused"]);
     expect((await tags.listRecordTags("Leads", id)).map(({ name }) => name)).toEqual(["Önemli"]);
-    expect((await call("postAddTags", { ...input, tags: ["Yok"] })).refused).toContain("Önemli");
+    const unknown = { ...input, tags: ["Yok"] };
+    expect((await call("postAddTags", unknown)).refused).toMatch(/create_missing.*Önemli/);
+    // A new tag needs a record it can go to.
+    const lost = await call("postAddTags", { ...unknown, ids: ["1"], create_missing: true });
+    expect(lost.refused).toContain("refused");
+    expect(await tags.listTags("Leads")).toHaveLength(1);
+    expect((await call("postAddTags", { ...unknown, create_missing: true })).done).toBe(1);
+    expect((await tags.listTags("Leads")).map(({ name }) => name)).toContain("Yok");
+    await call("postRemoveTags", { ...unknown, ids: [id] });
     await call("postRemoveTags", { ...input, ids: [id] });
     expect(await tags.listRecordTags("Leads", id)).toEqual([]);
   });

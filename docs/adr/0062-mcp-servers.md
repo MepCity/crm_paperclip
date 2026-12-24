@@ -43,7 +43,7 @@ of the same form and is marked "guess" here; so far there is none.
 | `getNotes`, `createNotes`, `postAddTags`, `postRemoveTags` | notes and tags of records |
 
 The reference describes this server only in a sentence, so the choice is a guess that covers the sentence.
-Left out: files and pictures (a client has no upload), making tags (a setting here), changing or
+Left out: files and pictures (a client has no upload), changing or
 deleting a note (`updateRecords` and `deleteRecords` do it with the module Notes), merging, mass update,
 converting quotes and orders, and everything that sends an e-mail itself.
 
@@ -61,6 +61,8 @@ those of the API, and the person is the author. A rule may send an e-mail, as af
 | Refusals | In English, by field, with the form the value should have. A field that is hidden from the person is unknown, not forbidden. One that a rule asks for is not named: the record service takes its name out of the refusal for pages, REST API and tools alike and says that a field stands in the way that the person may not see |
 | Values | Ids may stand alone for lookups and users. A text that an earlier answer cut off is refused, because writing it back would lose its end |
 | Repeating a call | `request_key` is required where something new is made. Person, key and content of a record lead to a row in `mcp_request_keys`, which is written in the transaction that stores the record, so a repeated call finds what it stored; a key used again for other content hides nothing. A key holds for 24 hours (guess: clients repeat within minutes) and the automation removes older ones every ten minutes. One indexed read per call finds the rows, however many there are. A record that was deleted in between is not made again: its row is refused and names the record, the recycle bin and the way to make a new one. Updating, deleting, tagging and restoring change nothing the second time. A lead converts once, and a second call tells what it became |
+| Tags | A name that the module does not know is refused with the names there are, because models misspell; with `create_missing` (guess) the tag is made, by the right that lets a person do it on a record's page |
+| Restoring | Takes the ids of the deleted records as well as those of the entries: a client that has just deleted something knows only the former |
 | Annotations | `effect` of a tool gives `destructiveHint` and `idempotentHint`; `readOnlyHint` follows from `access` |
 
 ## Transport

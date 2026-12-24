@@ -11,7 +11,7 @@ import { encodeError, type WireErrorBody } from "@/lib/api/wire/errors";
 import { MAX_RECORDS_PER_REQUEST } from "@/lib/api/wire/limits";
 import type { Operation, OperationDeps } from "@/lib/api/wire/operations";
 import type { WireWriteResult } from "@/lib/api/wire/types";
-import { ANSWER_LIMIT, type ToolContext } from "../tool";
+import { ANSWER_LIMIT, messageOf, type ToolContext } from "../tool";
 import { formatOf, valuesInput, wireRecord } from "./value-formats";
 
 export const MAX_ROWS = MAX_RECORDS_PER_REQUEST;
@@ -192,7 +192,7 @@ export function refusalOf(
     ),
   ]);
   return {
-    ...{ code, message },
+    ...{ code, message: messageOf({ message }) },
     ...(entries.length ? { fields: Object.fromEntries(entries) } : {}),
   };
 }
