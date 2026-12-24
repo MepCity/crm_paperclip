@@ -13,6 +13,7 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from "@crm/core/errors";
+import { BUSY_RETRY_SECONDS, busyError, waitedForConnection } from "@crm/core/records/heavy-reads";
 
 const STATUS_BY_CODE = {
   schema_stale: 409,
@@ -42,6 +43,7 @@ const STATUS_BY_CODE = {
   bad_encoding: 400,
   upload_expired: 400,
   database_unavailable: 503,
+  busy: 503,
   import_unconfirmed: 503,
   mapping_duplicate_field: 400,
   mapping_missing_required: 400,
@@ -94,6 +96,7 @@ const WIRE_CODES = {
   bad_encoding: "bad_encoding",
   upload_expired: "upload_expired",
   database_unavailable: "database_unavailable",
+  busy: "busy",
   import_unconfirmed: "import_unconfirmed",
   mapping_duplicate_field: "mapping_duplicate_field",
   mapping_missing_required: "mapping_missing_required",
@@ -258,6 +261,10 @@ function restore(parsed: ParsedBody, status: number): AppError | UnexpectedApiEr
   }
 }
 
+/** Tells whoever was turned away for want of capacity when to ask again. */
+export const retryHeaders = ({ code }: WireErrorBody): Record<string, string> =>
+  code === "busy" ? { "Retry-After": String(BUSY_RETRY_SECONDS) } : {};
+
 /** Writes an error as the four-key body. Non-`AppError` values become a fixed 500. */
 /** Renders keyed server messages in the user's language; the default keeps the English text. */
 export type ErrorLocalizer = {
@@ -273,9 +280,10 @@ const ENGLISH: ErrorLocalizer = {
 };
 
 export function encodeError(
-  error: unknown,
+  thrown: unknown,
   localize: ErrorLocalizer = ENGLISH,
 ): { status: number; body: WireErrorBody } {
+  const error = !isAppError(thrown) && waitedForConnection(thrown) ? busyError() : thrown;
   if (isAppError(error)) {
     const status = STATUS_BY_CODE[error.code];
     const details =

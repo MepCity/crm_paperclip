@@ -246,6 +246,8 @@ export class FixtureStore {
   private foreign = new Map<string, number>();
   private foreignCheck: ReturnType<typeof setTimeout> | undefined;
   private tail: Promise<unknown> = Promise.resolve();
+  /** Writes whose turn has not come yet. */
+  private queued = 0;
   private delivering = new Set<string>();
   private retry: ReturnType<typeof setTimeout> | undefined;
   private retryMs = RETRY_MS;
@@ -281,6 +283,12 @@ export class FixtureStore {
   /** Whether the caller runs inside a write unit, which keeps the state it started on. */
   get inUnit(): boolean {
     return this.unit() !== undefined;
+  }
+
+  /** Whether the caller reads one state to its end, so that it may let others work in between. */
+  get steady(): boolean {
+    const unit = this.persistence && this.units?.getStore();
+    return unit !== undefined && !unit.open && unit.reads === "always";
   }
 
   /** What a reader keeps while it runs; a commit of this process ends it, a refresh does not. */
@@ -604,6 +612,11 @@ export class FixtureStore {
     unit.also = work;
   }
 
+  /** Whether other writes wait for the one that runs now. */
+  get othersWait(): boolean {
+    return this.queued > 0;
+  }
+
   /** Whether a unit of many writes is running for the caller. */
   get inLongUnit(): boolean {
     return this.unit()?.long === true;
@@ -718,7 +731,9 @@ export class FixtureStore {
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
+    this.queued++;
     const result = this.tail.then(async () => {
+      this.queued--;
       this.writing = true;
       try {
         return await work();

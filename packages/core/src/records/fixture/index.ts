@@ -97,6 +97,7 @@ import type {
   RecordViewReader,
   RecordWriteOptions,
   RelatedModuleFilter,
+  SortSpec,
 } from "../contract";
 import { isCalculated, MAX_SELECTED_RECORDS, RECORD_PAGE_SIZES } from "../contract";
 import { activeRules as activeCpqRules } from "../cpq/apply";
@@ -117,6 +118,7 @@ import { CASCADE_LIMIT, cascadeName, DEPENDENT_MODULES, isNoteParent } from "../
 import { fieldDefaultValue } from "../field-defaults";
 import { settleDependencies } from "../field-dependencies";
 import { isFileField, type RecordFile } from "../files";
+import { heavyRead } from "../heavy-reads";
 import type { HistorySource, RecordHistoryEvent, RecordHistoryService } from "../history";
 import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
@@ -261,8 +263,14 @@ import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
 import {
   candidatesFor,
+  comparedFields,
+  eachRow,
   FoundRecords,
+  onceForSame,
+  type Pause,
+  partFor,
   RecentScans,
+  type RecordPart,
   SCAN_AGE_MS,
   SCANS_KEPT,
   splitCriteria,
@@ -635,10 +643,16 @@ interface ListReader {
   viewFilter: Criteria | null;
   reads: boolean;
   fitsStored(stored: RecordData): boolean;
+  /** The rest of the conditions, when they can be answered without the whole record. */
+  fitsPart?(stored: RecordData): boolean;
   show(stored: RecordData): RecordData;
   /** Both together: the record as the reader sees it, when it fits. */
   read(stored: RecordData): RecordData | undefined;
 }
+/** Shorter than other turns: one request needs many of them, and two such reads take each. */
+const HEAVY_TURN_MS = 5;
+/** So many records are read at once, without waiting for a turn. */
+const FEW_RECORDS = 500;
 // By definition object: a publication replaces it, and nothing else does.
 const effectiveBundles = new WeakMap<EffectiveModuleDefinition, EffectiveBundle>();
 /** One copy per definition, for readers that ask for every record (`sharedMetadata`). */
@@ -885,6 +899,8 @@ export type FixtureRecordService = RecordService &
       | "assignmentPermit"
       | "atomically"
       | "markUnit"
+      | "othersWait"
+      | "storeWithUnit"
       | "unitStored"
       | "createView"
       | "updateView"
@@ -930,6 +946,8 @@ export type AttachmentLifecycle = Omit<
 const FIXTURE_SERVICE_SHAPE = {
   atomically: "call",
   markUnit: "call",
+  othersWait: "sync",
+  storeWithUnit: "sync",
   unitStored: "call",
   convertLead: "call",
   convertQuoteToInvoice: "call",
@@ -2894,6 +2912,68 @@ export function createFixtureRecordService(
       rollup ? [state.modules.get(rollup.module), bundleFor(rollup.module).metadata] : [],
     ),
   ];
+  /** The fields `names` of a stored record as `resolveRead` gives them, without the others. */
+  const partReader = (module: string, part: RecordPart, now: Date) => {
+    const bundle = bundleFor(module);
+    const { links, formulas } = part;
+    const linking = referenceFieldNames(links);
+    const tagged = moduleStore(module);
+    const added = new Set(bundle.added.map((field) => field.apiName));
+    const skip = reader?.hiddenFields(module);
+    const calculation = { now: now.getTime(), timeZone: orgTimeZone, ...(skip ? { skip } : {}) };
+    return ({ id, fields: stored }: RecordData): RecordData => {
+      const fields: Record<string, FieldValue> = {};
+      for (const name of part.names)
+        if (Object.hasOwn(stored, name)) fields[name] = stored[name] as FieldValue;
+        else if (added.has(name)) fields[name] = null;
+      let record: RecordData = { id, fields };
+      if (part.tags) record = projectTags(tagged, record);
+      if (links.length)
+        record = maskRestrictedRefs(
+          resolveRecordReferences(record, links, referenceModules),
+          linking,
+          hiddenTarget,
+          hiddenName,
+        );
+      return formulas.length
+        ? { id, fields: withFormulas(record.fields, formulas, calculation) }
+        : record;
+    };
+  };
+  /**
+   * Work over many records as they are read: it takes its turn among such reads, and lets others
+   * work meanwhile when the caller keeps one state. What the system does by itself can wait.
+   */
+  const throughAll = <T>(count: number, work: (pause: Pause) => Promise<T>): Promise<T> =>
+    state.steady && count > FEW_RECORDS
+      ? heavyRead(
+          () => work(turnTaker(HEAVY_TURN_MS)),
+          options?.access ? undefined : Number.POSITIVE_INFINITY,
+        )
+      : work(() => undefined);
+  /** One page of what was found, reading no more of the other records than their order needs. */
+  const pageOf = async (
+    module: string,
+    found: FoundRecords,
+    sort: SortSpec,
+    query: Pick<ListQuery, "page" | "perPage">,
+    fields: ReadonlyMap<string, FieldDefinition>,
+    now: Date,
+  ): Promise<RecordData[]> => {
+    const acc = await accessFor();
+    const plain = sortsAsStored(module, sort.field, acc);
+    const turn = () => found.page(sort, query, fields, plain);
+    if (plain || !found.unread(sort.field)) return turn();
+    const needed = acc?.hiddenFields(module).has(sort.field)
+      ? undefined
+      : partFor(bundleFor(module), module, [sort.field]);
+    const part = needed && partReader(module, needed, now);
+    const shown = part && acc ? (stored: RecordData) => acc.project(module, part(stored)) : part;
+    return throughAll(found.size, async (pause) => {
+      await found.prepare(sort.field, shown, pause);
+      return turn();
+    });
+  };
   /**
    * What a list query asks of one stored record, and the record as the reader sees it. `reads`
    * tells that some condition needs the record as it is read, not only as it is stored.
@@ -3077,17 +3157,29 @@ export function createFixtureRecordService(
           ))
       );
     const show = (record: RecordData) => (acc ? acc.project(module, record) : record);
+    const reads = shownFilters.length > 0 || Boolean(bundle.readRecord && !bundle.readFields);
+    const compared = reads ? comparedFields(shownFilters, fieldMap) : undefined;
+    const part = compared && partFor(bundle, module, compared);
+    const partOf = part && partReader(module, part, now);
+    const fitsShown = (record: RecordData) =>
+      shownFilters.every((criteria) => fits(record, criteria));
+    const fitsPart = partOf && ((stored: RecordData) => fitsShown(partOf(stored)));
+    const fitsSame = part && fitsPart && onceForSame(part, fitsPart);
+    // Whoever reads without keeping one state may meet a linked record that changed meanwhile.
+    const fitsRead = state.steady ? fitsSame : fitsPart;
     return {
       key,
       viewFilter,
       // A module that does not tell what it works out is read as a whole.
-      reads: shownFilters.length > 0 || Boolean(bundle.readRecord && !bundle.readFields),
+      reads,
       fitsStored,
+      ...(fitsSame ? { fitsPart: fitsSame } : {}),
       show: (stored) => show(resolveRead(module, stored, now)),
       read(stored) {
         if (!fitsStored(stored)) return;
+        if (fitsRead && !fitsRead(stored)) return;
         const record = resolveRead(module, stored, now);
-        return shownFilters.every((criteria) => fits(record, criteria)) ? show(record) : undefined;
+        return fitsRead || fitsShown(record) ? show(record) : undefined;
       },
     };
   };
@@ -3118,17 +3210,32 @@ export function createFixtureRecordService(
       reader.key,
       () => scanBasis(module),
       now,
-      () => {
+      async () => {
         const rows = rowsToCompare(module, [query.filters, reader.viewFilter]);
-        return reader.reads
-          ? FoundRecords.read(rows.flatMap((record) => reader.read(record) ?? []))
-          : FoundRecords.stored(rows.filter(reader.fitsStored), reader.show);
+        const { reads, fitsStored, fitsPart } = reader;
+        const kept = (fits: (stored: RecordData) => boolean) => async (pause: Pause) =>
+          FoundRecords.stored(
+            await eachRow(rows, pause, (stored) => (fits(stored) ? stored : undefined)),
+            reader.show,
+          );
+        if (!reads) return kept(fitsStored)(state.steady ? turnTaker() : () => undefined);
+        return throughAll(
+          rows.length,
+          fitsPart
+            ? kept((stored) => fitsStored(stored) && fitsPart(stored))
+            : async (pause) => FoundRecords.read(await eachRow(rows, pause, reader.read)),
+        );
       },
     );
   };
+  const allOf = async (found: FoundRecords): Promise<RecordData[]> => {
+    if (found.unread("id"))
+      await throughAll(found.size, (pause) => found.prepare("id", undefined, pause));
+    return found.all();
+  };
   /** Shared between callers: the result and its records are read, never changed. */
   const matching = async (...input: Parameters<typeof listReader>): Promise<RecordData[]> =>
-    (await findRecords(...input)).all();
+    allOf(await findRecords(...input));
   /** Whether the stored value of a field orders records like the value that the reader gets. */
   const sortsAsStored = (module: string, name: string, acc: RecordAccessChecker | undefined) =>
     name === "id" ||
@@ -4892,6 +4999,12 @@ export function createFixtureRecordService(
   const service: FixtureRecordService = {
     atomically,
     markUnit,
+    othersWait: () => state.othersWait,
+    storeWithUnit(work) {
+      if (!state.persistence || !state.inUnit) return false;
+      state.alsoInCommit(work);
+      return true;
+    },
     async unitStored(key) {
       return state.unitMarks.has(key);
     },
@@ -5441,12 +5554,7 @@ export function createFixtureRecordService(
           now,
           found,
         );
-        const rows = matched.page(
-          sort,
-          { page, perPage },
-          fieldMap,
-          sortsAsStored(module, sort.field, acc),
-        );
+        const rows = await pageOf(module, matched, sort, { page, perPage }, fieldMap, now);
         if (!matched.size) continue;
         groups.push({
           module,
@@ -5588,12 +5696,7 @@ export function createFixtureRecordService(
       const now = clock();
       (await accessFor())?.assertCriteria(module, undefined, applied);
       const found = await findRecords(module, query, true, now);
-      const rows = found.page(
-        applied,
-        query,
-        fieldMap,
-        sortsAsStored(module, applied.field, viewAcc),
-      );
+      const rows = await pageOf(module, found, applied, query, fieldMap, now);
       const activities = query.includeActivitySummary
         ? linkedActivities(module, now, viewAcc)
         : undefined;

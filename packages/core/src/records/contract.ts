@@ -1,3 +1,4 @@
+import type { OrgTransaction } from "@crm/db/tenancy";
 import type { ErrorText } from "../errors";
 import type { FieldMask } from "../masking/model";
 import type { OrgContext } from "../tenancy/types";
@@ -744,6 +745,13 @@ export interface RecordService {
    * whether it was stored. Kept for the days given and then dropped by the next mark.
    */
   markUnit?(key: string, days: number): Promise<void>;
+  /** Whether other writes wait for the unit of the caller to end. */
+  othersWait?(): boolean;
+  /**
+   * Runs `work` in the transaction that stores the running unit: both are stored or neither is.
+   * Once per unit. False where units are not stored; `work` does not run then.
+   */
+  storeWithUnit?(work: (tx: OrgTransaction) => Promise<void>): boolean;
   unitStored?(key: string): Promise<boolean>;
   /** The points each scoring rule gave the record, for a reader who may see its score. */
   ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;

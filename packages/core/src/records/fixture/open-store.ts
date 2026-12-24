@@ -82,8 +82,12 @@ export async function openRecordStore(ctx: OrgContext, now = () => new Date()): 
 const RESTING_MS = 5_000;
 /** A service in steady use reads anew after this long: nothing may stay on one state for good. */
 const LONGEST_READER_MS = 60_000;
-/** Reads that go on for a while; they and what they return keep one state to the end. */
-const LONG_READS: ReadonlySet<string> = new Set(["openView", "scan"]);
+/** Reads that go on for a while and let others work meanwhile; they keep one state to the end. */
+const LONG_READS: ReadonlySet<string> = new Set([
+  ...["openView", "scan", "list", "readAll", "count", "summarize", "search"],
+]);
+/** Those whose result is worked out while it is read, on the same state. */
+const READ_LATER: ReadonlySet<string> = new Set(["openView", "scan"]);
 
 /**
  * How a record service of durable storage is used (`deferredService`): its first call makes the
@@ -141,7 +145,9 @@ export function storedServiceAccess<T extends object>(
       running++;
       try {
         const result = await current.reading(own, () => work(target));
-        return own === kept ? result : keeping(result, (step) => current.reading(own, step));
+        return READ_LATER.has(name)
+          ? keeping(result, (step) => current.reading(own, step))
+          : result;
       } finally {
         running--;
         rested = Date.now();

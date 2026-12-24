@@ -245,6 +245,7 @@
     "./notifications": "./src/notifications/index.ts",
     "./records/restrictions": "./src/records/restrictions.ts",
     "./records/write-observer": "./src/records/write-observer.ts",
+    "./records/heavy-reads": "./src/records/heavy-reads.ts",
     "./records/merged-references": "./src/records/merged-references.ts",
     "./definitions/memory": "./src/definitions/memory.ts",
     "./definitions/report-fields": "./src/definitions/report-fields.ts",

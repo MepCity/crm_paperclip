@@ -203,7 +203,7 @@ function isValueList(value: CriteriaValue): value is readonly FieldValue[] {
   return Array.isArray(value);
 }
 
-function isCriteriaToken(value: CriteriaValue): value is CriteriaToken {
+export function isCriteriaToken(value: CriteriaValue): value is CriteriaToken {
   if (typeof value !== "object" || value === null || Array.isArray(value) || !("token" in value))
     return false;
   const record = value as unknown as Record<string, unknown>;

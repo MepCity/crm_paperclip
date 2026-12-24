@@ -615,6 +615,52 @@ describe("commit", () => {
   });
 });
 
+describe("a read of every record", () => {
+  it("lets others work meanwhile and answers from the state it began on", async () => {
+    const ctx = context();
+    const { id } = await service(ctx).create("Accounts", { Account_Name: "Old name" });
+    await service(ctx).atomically(async () => {
+      for (let index = 0; index < 1_000; index++)
+        await service(ctx).create("Contacts", {
+          Last_Name: `Person ${index}`,
+          Account_Name: { module: "Accounts", id },
+        });
+    });
+    const named = (name: string) => ({
+      viewId: "all-contacts",
+      filters: { field: "Account_Name", comparator: "contains", value: name } as const,
+    });
+    const page = { page: 1, perPage: 10, sort: { field: "Account_Name", order: "asc" } } as const;
+    const plain = await service(ctx).list("Contacts", { ...named("Old"), ...page });
+    expect(plain.records).toHaveLength(10);
+    // Every look at the clock ends a turn.
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => {
+      now += 1_000;
+      return now;
+    });
+    try {
+      // More of them than run at once: the last ones start after the change.
+      let left = 6;
+      const reads = Array.from({ length: left }, () =>
+        service(ctx)
+          .list("Contacts", { ...named("Old"), ...page })
+          .finally(() => left--),
+      );
+      const counted = service(ctx).count("Contacts", named("Old"));
+      await new Promise((resolve) => setImmediate(resolve));
+      await service(ctx).update("Accounts", id, { Account_Name: "New name" });
+      expect(left).toBe(6);
+      for (const read of await Promise.all(reads)) expect(read).toEqual(plain);
+      expect(await counted).toBe(1_000);
+      expect(await service(ctx).count("Contacts", named("Old"))).toBe(0);
+      expect(await service(ctx).count("Contacts", named("New"))).toBe(1_000);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
+
 describe("several writes as one", () => {
   const member = { id: "durable-user", name: "Member" };
   const csv = (rows: string[]) =>
@@ -623,14 +669,17 @@ describe("several writes as one", () => {
     { column: 0, field: "Last_Name" },
     { column: 1, field: "Company" },
   ];
-  const transfer = () =>
+  /** Longer than any import, so that it is stored in one part. */
+  const ONE_PART = { partMs: 1e12, sharedPartMs: 1e12 };
+  const transfer = (limits = {}) =>
     createTransferService({
+      limits,
       records: (ctx) => service(ctx),
       authorize: async () => {},
       listActors: async () => [member],
     });
-  const runImport = async (ctx: OrgContext, rows: string[]) => {
-    const transfers = transfer();
+  const runImport = async (ctx: OrgContext, rows: string[], limits = {}) => {
+    const transfers = transfer(limits);
     const { uploadId } = await transfers.previewImport(ctx, "Leads", {
       name: "leads.csv",
       charset: "UTF-8",
@@ -644,7 +693,7 @@ describe("several writes as one", () => {
     } as never);
   };
 
-  it("stores an import in one commit and keeps no row when storing fails", async () => {
+  it("stores a short import in one commit and keeps no row when storing fails", async () => {
     const ctx = context();
     await openRecordStore(ctx);
     const commit = vi.spyOn(repository, "commit");
@@ -682,7 +731,7 @@ describe("several writes as one", () => {
     expect(found[0]?.total).toBe(20);
   });
 
-  it("shows an import to nobody before it is stored, and answers readers meanwhile", async () => {
+  it("shows a part of an import to nobody before it is stored, and answers readers meanwhile", async () => {
     const ctx = context();
     await service(ctx).create("Leads", lead("Neighbour"));
     // Every look at the clock ends a turn, so the import yields after each row.
@@ -696,6 +745,7 @@ describe("several writes as one", () => {
       const job = runImport(
         ctx,
         Array.from({ length: 100 }, (_, index) => `Row ${index},X`),
+        ONE_PART,
       ).finally(() => {
         done = true;
       });

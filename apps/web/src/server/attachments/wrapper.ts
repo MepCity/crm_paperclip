@@ -13,7 +13,7 @@ import { schemaGate } from "@crm/core/schema-gate";
 import { assertRoutePermission } from "@/lib/access/route-permission";
 import { errorLocalizer } from "@/lib/api/error-language";
 import { errorLanguage } from "@/lib/api/server";
-import { encodeError } from "@/lib/api/wire/errors";
+import { encodeError, retryHeaders } from "@/lib/api/wire/errors";
 import { getRecordService } from "@/lib/records";
 import { getDocumentStore } from "@/server/documents/service";
 import { maintenanceResponse } from "@/server/maintenance";
@@ -80,7 +80,7 @@ export function attachmentRoute() {
       const encoded = encodeError(error, errorLocalizer(await errorLanguage(userId)));
       return Response.json(encoded.body, {
         status: encoded.status,
-        headers: { "Cache-Control": "no-store" },
+        headers: { "Cache-Control": "no-store", ...retryHeaders(encoded.body) },
       });
     }
   };

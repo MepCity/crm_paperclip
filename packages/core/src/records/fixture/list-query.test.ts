@@ -14,13 +14,22 @@ afterEach(() => installSharerAccess(undefined));
 
 const PAGE = 10;
 /**
- * A condition that no record fits and that is compared with the record as it is read. Beside it,
- * in an "or", no index and no stored value can answer the rest: every record is read and compared.
+ * Conditions that no record fits: one asks for what is not stored with the record, the other for
+ * more than its own field. Beside them, in an "or", no index, no stored value and no part of a
+ * record can answer the rest: every record is read as a whole and compared.
  */
-const NEVER: Criteria = { field: "Tag", comparator: "equal", value: "~never~" };
+const NEVER: Criteria[] = [
+  { field: "Tag", comparator: "equal", value: "~never~" },
+  {
+    groupOperator: "and",
+    group: (["greater_than", "less_than"] as const).map((comparator) => ({
+      ...{ field: "Created_Time", comparator, value: { token: "CURRENTTIME" } },
+    })),
+  },
+];
 const readingAll = (criteria: Criteria): Criteria => ({
   groupOperator: "or",
-  group: [criteria, NEVER],
+  group: [criteria, ...NEVER],
 });
 
 describe("a list that reads only what it needs", () => {
