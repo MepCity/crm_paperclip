@@ -589,6 +589,11 @@ export interface RecordWriteOptions {
   /** Optional idempotency key for deduplication across retried operations. */
   idempotencyKey?: string;
   /**
+   * Create only: runs in the transaction that stores the record, both or neither. Not called where
+   * records are not stored.
+   */
+  alongside?: (tx: OrgTransaction, id: RecordId) => Promise<void>;
+  /**
    * Create only: the record of the same module being cloned. Links the caller was shown as
    * restricted are copied from it by the server.
    */

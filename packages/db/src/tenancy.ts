@@ -259,6 +259,7 @@ export const mcpTableContracts: readonly TableContract[] = [
   "mcp_servers",
   "mcp_grants",
   "mcp_tokens",
+  "mcp_request_keys",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
 /** What customers did, and who hears of it (ADR 0039). */

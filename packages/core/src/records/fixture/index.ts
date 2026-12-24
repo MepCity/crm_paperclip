@@ -6090,6 +6090,9 @@ export function createFixtureRecordService(
             const record = insertRecord(module, normalized, createOpts, undefined, members);
             if (!createOpts?.webformSubmission)
               assertLayoutRules(module, record, undefined, writer);
+            const alongside = createOpts?.alongside;
+            if (alongside && state.persistence && state.inUnit)
+              state.alsoInCommit((tx) => alongside(tx, record.id));
             return record;
           };
           if (!key) return insert();

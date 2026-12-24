@@ -307,7 +307,6 @@ describe("creating and updating", () => {
     const ids = ({ results }: Answer) => results.map(({ id }: { id: string }) => id);
     expect(ids(second)).toEqual(ids(first));
     expect(await count()).toBe(2);
-    await new Promise((resolve) => setTimeout(resolve, 1_100));
     const late = await call("createRecords", same);
     expect(late.results.map(({ status }: Answer) => status)).toEqual(
       Array(2).fill("stored_before"),
@@ -316,6 +315,29 @@ describe("creating and updating", () => {
     const other = await call("createRecords", { ...same, records: [{ Subject: "Yaz" }] });
     expect(other.results[0].status).toBe("created");
     expect(await count()).toBe(2);
+  });
+
+  it("does not make a record again that was deleted since", async () => {
+    const same = { module: "Tasks", records: [{ Subject: "Silinen" }], ...key() };
+    const { id } = (await call("createRecords", same)).results[0];
+    await call("deleteRecords", { module: "Tasks", ids: [id] });
+    const [row] = rowsOf(await call("createRecords", same));
+    expect(row).toMatchObject({ row: 1, status: "refused" });
+    expect(row.message).toMatch(new RegExp(`${id}.*deleted since.*restoreRecycleBinRecords`));
+    const { entries } = await call("getRecycleBinRecords", { module: "Tasks" });
+    const { id: entry } = entries.find((row: Answer) => row.record_id === id);
+    await call("restoreRecycleBinRecords", { ids: [entry] });
+    expect((await call("createRecords", same)).results[0]).toMatchObject({
+      ...{ id, status: "stored_before" },
+    });
+    // Somebody else's key is another one, even when it is spelled the same.
+    const own = { ...same, module: "Leads", records: [{ Last_Name: "İki", Company: "B" }] };
+    const [mine, theirs] = [
+      await call("createRecords", own),
+      await call("createRecords", own, narrow.token),
+    ];
+    expect(theirs.results[0].status).toBe("created");
+    expect(theirs.results[0].id).not.toBe(mine.results[0].id);
   });
 
   it("updates by the duplicate-check field and creates what is new", async () => {
