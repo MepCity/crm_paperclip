@@ -1,7 +1,5 @@
 {
   "title": "Komutlar",
-  "intro": "Bir sayfa, kayıt, ayar ya da komut bulmak için yazın.",
-  "placeholder": "Komut yazmaya başlayın",
   "field": "Komut",
   "results": "Sonuçlar",
   "groups": {
@@ -44,5 +42,7 @@
   "keysOfPages": "Klavye kısayollarınız bu tuşları “{name}” için zaten kullanıyor.",
   "keysFailed": "Değişiklik kaydedilemedi. Yeniden deneyin.",
   "back": "Komutlara dön",
-  "helpKey": "Komut penceresini açar (iki kez C'ye basın)."
+  "helpKey": "Komut penceresini açar (iki kez C'ye basın).",
+  "start": "Komut yazmaya başlayın",
+  "about": "Bu pencere, kuruluşunuzun istemci betiğiyle hazırladığı komutları çalıştırır. Komutun adını yazın, Enter'a basın."
 }
