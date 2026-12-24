@@ -59,11 +59,10 @@ test("email folders and messages persist in URL and browser history", async ({ p
   await expect(reader.getByRole("heading", { name: "Project overview" })).toBeVisible();
   expect(requests.length).toBeGreaterThan(0);
   // Besides the lists, only the one that marks the opened message as read.
-  expect(
-    requests
-      .map((url) => new URL(url).pathname)
-      .filter((path) => path !== "/crm/v2.2/mail/conversations"),
-  ).toEqual(["/crm/v2.2/mail/messages"]);
+  // The synthetic list stays unread, so coming back to the message marks it again.
+  expect(new Set(requests.map((url) => new URL(url).pathname))).toEqual(
+    new Set(["/crm/v2.2/mail/messages", "/crm/v2.2/mail/conversations"]),
+  );
   await page.reload();
   await expect(reader.getByRole("heading", { name: "Project overview" })).toBeVisible();
   await page.getByRole("button", { name: "Scheduled 0" }).click();
