@@ -1160,7 +1160,10 @@ describe("operation routes", () => {
     const settings = await call(operations.fields, a, { module: "Tasks" });
     expect(settings.status).toBe(200);
     const fields = (await settings.json()).fields;
-    expect(fields).toHaveLength(20);
+    expect(fields).toHaveLength(24);
+    expect(fields.map((field: { api_name: string }) => field.api_name)).toEqual(
+      expect.arrayContaining(["Start_Date__s", "Milestone__s", "Depends_On__s", "Sequence__s"]),
+    );
     expect(
       fields.find((field: { api_name: string }) => field.api_name === "Who_Id").lookup,
     ).toEqual({
