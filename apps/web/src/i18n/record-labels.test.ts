@@ -80,10 +80,10 @@ test("names the ready views of shared records in every module", () => {
 });
 
 test.each([
-  ["Tasks", "Görevler", "My Tasks", "Benim Görevler"],
-  ["Tasks", "Görevler", "Today's Tasks", "Bugünün Görevler"],
+  ["Tasks", "Görevler", "My Tasks", "Benim Görevlerim"],
+  ["Tasks", "Görevler", "Today's Tasks", "Bugünün Görevleri"],
   ["Tasks", "Görevler", "My Overdue Tasks", "Süresi Geçmiş Görevlerim"],
-  ["Calls", "Aramalar", "My Calls", "Benim Aramalar"],
+  ["Calls", "Aramalar", "My Calls", "Benim Aramalarım"],
   ["Leads", "Müşteri Adayları", "Unread Leads", "Açılmamış Müşteri Adayları"],
   ["Contacts", "Kişiler", "Unread Contacts", "Görüntülenmemiş Kişiler"],
 ])("uses the wording of the reference for %s / %s / %s", (module, plural, name, expected) => {

@@ -186,7 +186,7 @@ it("translates capture vocabulary without altering record values or custom field
   expect(
     adapter.getFieldLabel("Contacts", { apiName: "Asst_Phone", label: "Asst Phone", custom: true }),
   ).toBe("Asst Phone");
-  expect(adapter.getLayoutSectionLabel("Contacts", "Contact Image")).toBe("Kişi Resim");
+  expect(adapter.getLayoutSectionLabel("Contacts", "Contact Image")).toBe("Kişi Resmi");
   expect(adapter.getRelatedListTitle("sales-orders", "Sales Orders")).toBe("Satış Siparişleri");
 });
 
