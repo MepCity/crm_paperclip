@@ -207,7 +207,7 @@ describe("Quotes and Invoices", () => {
   });
   it("accepts a product named by its id alone, but not one of another module", async () => {
     const service = make();
-    const line = (Product_Name: object) => ({
+    const line = (Product_Name: { id: string; module?: string }) => ({
       Account_Name: { module: "Accounts", id: "500000000000000000" },
       Subject: "By id",
       Quoted_Items: [{ Product_Name, Quantity: 1, List_Price: 5 }],

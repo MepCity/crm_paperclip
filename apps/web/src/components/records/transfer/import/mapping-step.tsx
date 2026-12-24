@@ -25,7 +25,7 @@ export interface MappingField {
   required: boolean;
   type?: string;
   aliases?: string[];
-  synonyms?: string[];
+  synonyms?: readonly string[];
   options?: { value: string; label: string }[];
 }
 

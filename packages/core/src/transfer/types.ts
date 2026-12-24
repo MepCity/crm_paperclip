@@ -83,7 +83,7 @@ export interface ImportPreview {
     /** Other accepted column names (API name excluded); used by Auto Mapping. */
     aliases?: string[];
     /** Everyday words for the field; used where no column name matches. */
-    synonyms?: string[];
+    synonyms?: readonly string[];
     /** The options of a picklist, to choose a default value from. */
     options?: { value: string; label: string }[];
   }[];

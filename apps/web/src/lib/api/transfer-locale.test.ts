@@ -199,7 +199,13 @@ const everyday = [
 describe("everyday column names", () => {
   const mapped = async (module: string, headers: string[], language: "tr" | "en" = "tr") => {
     const locale = createTransferLocale(language);
-    const records = createFixtureRecordService({ orgId: randomUUID(), userId: randomUUID() });
+    const records = createFixtureRecordService({
+      orgId: randomUUID(),
+      orgSlug: "example",
+      orgName: "Example",
+      userId: randomUUID(),
+      role: "admin",
+    });
     const meta = await records.getModule(module);
     const fields = meta.fields.filter(importable).map((item) => ({
       apiName: item.apiName,
