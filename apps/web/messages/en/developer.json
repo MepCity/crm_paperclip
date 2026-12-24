@@ -208,7 +208,8 @@
       "usage": "Dashboard",
       "names": "API Names",
       "sdks": "SDKs",
-      "credits": "Credits"
+      "credits": "Credits",
+      "api": "CRM API"
     },
     "span": "Time span",
     "spans": {

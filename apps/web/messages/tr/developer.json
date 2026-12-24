@@ -208,7 +208,8 @@
       "usage": "Pano",
       "names": "API adları",
       "sdks": "SDK'ler",
-      "credits": "Krediler"
+      "credits": "Krediler",
+      "api": "CRM API"
     },
     "span": "Süre",
     "spans": {

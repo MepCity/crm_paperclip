@@ -12,6 +12,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { messageOr } from "@/lib/api/client/message-or";
 import { useFormat } from "@/lib/format-context";
+import { CommandCenterTabs } from "@/modules/path-finder/command-center-tabs";
 import { createJourney, fetchJourneys } from "./api";
 import type { JourneyModule, JourneySummary } from "./types";
 
@@ -120,23 +121,8 @@ export function JourneysListScreen({ orgSlug }: JourneysListScreenProps) {
 
   return (
     <div className="flex flex-col w-full">
-      {/* Top Tabs: PathFinder & Journey Builder */}
-      <div className="border-b border-border bg-card px-6 pt-3">
-        <div className="flex items-center gap-8 text-sm font-semibold">
-          <button
-            type="button"
-            className="pb-2.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            onClick={() => router.push(`/crm/${orgSlug}/settings/commandcenter/path-finder`)}
-          >
-            {t("modules.journeys.list.pathFinderTab")}
-          </button>
-          <button
-            type="button"
-            className="pb-2.5 text-primary border-b-2 border-primary font-semibold cursor-pointer"
-          >
-            {t("modules.journeys.list.journeyBuilderTab")}
-          </button>
-        </div>
+      <div className="px-6 pt-3">
+        <CommandCenterTabs orgSlug={orgSlug} current="journey-builder" />
       </div>
 
       <div className="flex flex-col gap-5 p-6 max-w-7xl mx-auto w-full">

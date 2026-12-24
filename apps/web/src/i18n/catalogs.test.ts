@@ -89,7 +89,7 @@ describe("interface language and catalogs", () => {
         "Unicode",
       ],
       ...["Audit Information", "Invited By", "Confirmed Time"],
-      ...["API", "Kiosk", "CRM", "CRM Teamspace", "Teamspace: {name}", "Segment"],
+      ...["API", "Kiosk", "CRM", "CRM Teamspace", "CRM API", "Teamspace: {name}", "Segment"],
       ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
     ]);
     const en = leaves(english);

@@ -2585,5 +2585,39 @@
     "saveChanges": "Save Changes",
     "saving": "Saving…",
     "saved": "Saved successfully."
+  },
+  "pathFinder": {
+    "intro": "PathFinder listens to the points where customers meet you on every channel and draws their journey.",
+    "configure": "Configure PathFinder",
+    "configureLater": "A PathFinder cannot be set up or put to work yet.",
+    "name": "PathFinder Name",
+    "records": "Current Record Count",
+    "modified": "Last Modified Date",
+    "status": "Status",
+    "empty": "There is no PathFinder yet.",
+    "states": {
+      "draft": "Draft",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "edit": "Edit",
+    "setup": "Setup Overview",
+    "reports": "Reports",
+    "stage": "Stage",
+    "allStages": "All Stages",
+    "listens": "Listens to Signals",
+    "module": "Module",
+    "anyLayout": "Any Layout",
+    "filters": "Filters",
+    "identifiers": "Identifiers",
+    "noStages": "There are no stages.",
+    "or": "OR",
+    "pattern": "Touchpoint Pattern: {pattern}",
+    "equals": "{field} EQUALS {value}",
+    "touchpoints": {
+      "record_create": "Record created",
+      "record_edit": "Record edited",
+      "email_sent": "Outgoing email sent"
+    }
   }
 }

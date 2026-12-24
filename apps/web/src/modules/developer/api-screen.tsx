@@ -67,14 +67,14 @@ export function ApiScreen({
         label={t("developer.api.title")}
         current={tab === "sdks" ? "sdks" : "api"}
         pages={[
-          { id: "api", label: "CRM API", href: base },
+          { id: "api", label: t("developer.api.tabs.api"), href: base },
           { id: "sdks", label: t("developer.api.tabs.sdks"), href: `${base}?tab=sdks` },
         ]}
       />
       {tab !== "sdks" && (
         <PageLinks
           look="pills"
-          label="CRM API"
+          label={t("developer.api.tabs.api")}
           current={tab}
           pages={(["usage", "credits", "names"] as const).map((id) => ({
             id,

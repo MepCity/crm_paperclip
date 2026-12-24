@@ -27,11 +27,12 @@ documented is marked "guess".
 - Web forms, portals, appointments, calls, cases, campaign answers, cadences, notes and custom ones.
   They are recognised from the write of a record (the observers of ADR 0020), wherever it came
   from: page, API, portal, booking page or rule. Imports raise none.
-- Off at first: web forms, case comments, cadences and notes (guess), because they mostly tell of
-  the work of colleagues or have a notice already.
+- Off at first: case comments, and every signal the reference CRM does not have (web forms, portals,
+  appointments, campaign answers, cadences, notes). The page lists one of those only where it is
+  on; organizations that heard of them before migration 0339 still do.
 - E-mail, e-mail insights, surveys, live chat, social networks, events, webinars and business
   messages need an outside account or the tracking of sent mail. The page lists them as not
-  available, without a box to tick.
+  available, with a box that cannot be ticked.
 
 ## Custom signals
 

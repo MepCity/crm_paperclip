@@ -17,9 +17,15 @@ test("journeys: empty list → create dialog → canvas editor with states & tra
 
   // 1. Navigate to Settings -> Process Management -> CommandCenter: Journey Builder
   await page.goto(`/crm/${org.slug}/settings/commandcenter/journey-builder`);
-  await expect(page.getByTestId("journey-empty-state")).toBeVisible();
 
-  // Screenshot 1: empty list
+  await expect(page.getByRole("link", { name: "Qualify Leads through Call" })).toBeVisible();
+  await page.getByRole("link", { name: "PathFinder", exact: true }).click();
+  await page.getByRole("link", { name: "Sales Journey (Default Path Finder)" }).click();
+  await expect(page.getByRole("row", { name: /^Lead Created / })).toBeVisible();
+  await page.goBack();
+  await page.getByRole("link", { name: "Journey Builder" }).click();
+
+  // Screenshot 1: list of a new organization
   await page.screenshot({ path: join(evidenceDir, "journeys-empty.png") });
 
   // 2. Open Create Journey dialog

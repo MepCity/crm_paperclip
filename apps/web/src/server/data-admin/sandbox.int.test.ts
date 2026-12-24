@@ -265,7 +265,7 @@ it("carries no secret into the copy and sends nothing out of it", async () => {
   const inside = await enter(org, sandbox.slug);
   const [copied] = await rows(
     inside.orgId,
-    "SELECT to_jsonb(r)::text AS row FROM workflow_rules r WHERE organization_id = $1",
+    "SELECT to_jsonb(r)::text AS row FROM workflow_rules r WHERE organization_id = $1 AND name <> 'Big Deal Rule'",
     [inside.orgId],
   );
   expect(copied?.row).toContain("hooks.example.com/hidden-value-");
@@ -722,7 +722,9 @@ it("lets one of two deployments at the same time win, as a whole", async () => {
   expect(done.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
   expect(await deploymentHistory(org.ctx)).toHaveLength(1);
   expect((await sandboxChanges(org.ctx, sandbox.id)).changes).toEqual([]);
-  expect(await getAutomationRules().listWorkflows(org.ctx)).toHaveLength(1);
+  expect(
+    (await getAutomationRules().listWorkflows(org.ctx)).map(({ name }) => name).sort(),
+  ).toEqual(["Big Deal Rule", "By channel"]);
 });
 
 it("gives an administrator of a sandbox no power over the accounts of production", async () => {

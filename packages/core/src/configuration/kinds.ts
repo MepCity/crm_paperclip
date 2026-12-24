@@ -509,6 +509,7 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   // A program is the portal of its partners, and the partners in it are records.
   "partner_programs",
   "partner_settings",
+  "path_finders",
   "portals",
   "portal_user_types",
   "report_schedules",

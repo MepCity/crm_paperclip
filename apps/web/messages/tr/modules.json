@@ -2585,5 +2585,39 @@
     "saveChanges": "Değişiklikleri Kaydet",
     "saving": "Kaydediliyor…",
     "saved": "Başarıyla kaydedildi."
+  },
+  "pathFinder": {
+    "intro": "PathFinder, kanallar genelinde çeşitli temas noktalarını dinler ve müşterinin yolculuğunu tanımlar.",
+    "configure": "PathFinder'ı yapılandır",
+    "configureLater": "PathFinder henüz yapılandırılamıyor ve çalıştırılamıyor.",
+    "name": "PathFinder Adı",
+    "records": "Geçerli Kayıt Sayısı",
+    "modified": "Son Değiştirildiği Tarih",
+    "status": "Durum",
+    "empty": "Henüz PathFinder yok.",
+    "states": {
+      "draft": "Taslak",
+      "active": "Aktif",
+      "inactive": "Etkin Değil"
+    },
+    "edit": "Düzenle",
+    "setup": "Kuruluma Genel Bakış",
+    "reports": "Raporlar",
+    "stage": "Aşama",
+    "allStages": "Tüm Aşamalar",
+    "listens": "Sinyalleri Dinle",
+    "module": "Modül",
+    "anyLayout": "Herhangi Bir Düzen",
+    "filters": "Filtreler",
+    "identifiers": "Tanımlayıcılar",
+    "noStages": "Aşama yok.",
+    "or": "VEYA",
+    "pattern": "Temas Noktası Düzeni: {pattern}",
+    "equals": "{field} EŞİTTİR {value}",
+    "touchpoints": {
+      "record_create": "Kayıt oluşturuldu",
+      "record_edit": "Kayıt düzenlendi",
+      "email_sent": "Giden e-posta gönderildi"
+    }
   }
 }

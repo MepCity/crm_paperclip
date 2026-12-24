@@ -6,5 +6,5 @@ export default async function CommandCenterPage({
   params: Promise<{ orgSlug: string }>;
 }) {
   const { orgSlug } = await params;
-  redirect(`/crm/${orgSlug}/settings/commandcenter/journey-builder`);
+  redirect(`/crm/${orgSlug}/settings/commandcenter/path-finder`);
 }

@@ -260,6 +260,8 @@
     "./webforms/ab-model": "./src/webforms/ab-model.ts",
     "./cadences": "./src/cadences/index.ts",
     "./journeys": "./src/journeys/index.ts",
+    "./path-finder": "./src/path-finder/index.ts",
+    "./path-finder/model": "./src/path-finder/model.ts",
     "./ads": "./src/ads/index.ts"
   },
   "dependencies": {
