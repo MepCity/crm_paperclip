@@ -4,7 +4,7 @@ import type { ListView } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { shareViewOf } from "@crm/core/records/record-shares";
 import { useMemo } from "react";
-import { english, type MessageKey, type MessageValues } from "./catalogs";
+import { english, type MessageKey, type MessageValues, turkish } from "./catalogs";
 import { useUiTranslations } from "./client-provider";
 
 /** Flat label groups other namespaces publish for record chrome, searched in order. */
@@ -121,11 +121,10 @@ export function builtInViewLabel(
     });
   const own = Object.entries(english.metadata.views).find(([, name]) => name === view.name);
   const ownName = own && t(`metadata.views.${own[0]}` as MessageKey);
-  const module = Object.entries(english.metadata.modules).find(
-    ([, name]) => name.plural === plural,
+  // The catalogs themselves, for `t` answers with the name an organization chose.
+  const renamed = ![english, turkish].some(({ metadata }) =>
+    Object.values(metadata.modules).some((name) => name.plural === translatedPlural),
   );
-  const renamed =
-    module && t(`metadata.modules.${module[0]}.plural` as MessageKey) !== translatedPlural;
   // A wording of its own comes before the pattern, but only the pattern can say the name that an
   // organization gave the module.
   if (ownName && !renamed) return ownName;

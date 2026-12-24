@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { translator } from "./catalogs";
+import { withModuleNames } from "./module-names";
 import { builtInViewLabel } from "./record-labels";
 
 test("translates built-in view names and preserves user-created names", () => {
@@ -101,8 +102,10 @@ test("words the views a person shared by module", () => {
 
 test("a ready view follows the name an organization gave the module", () => {
   const view = { name: "My Tasks", systemDefined: true, isDefault: false };
-  expect(builtInViewLabel(view, "Tasks", "İşler", translator("tr"))).toBe("Bana Ait İşler");
-  expect(builtInViewLabel(view, "Tasks", "Jobs", translator("en"))).toBe("My Jobs");
+  const named = (language: "tr" | "en", plural: string) =>
+    withModuleNames(translator(language), { Tasks: { singular: plural, plural } });
+  expect(builtInViewLabel(view, "Tasks", "İşler", named("tr", "İşler"))).toBe("Bana Ait İşler");
+  expect(builtInViewLabel(view, "Tasks", "Jobs", named("en", "Jobs"))).toBe("My Jobs");
   const overdue = { ...view, name: "Overdue Tasks" };
   expect(builtInViewLabel(overdue, "Tasks", "İşler", translator("tr"))).toBe(
     "Son Tarihi Geçmiş Görevler",
