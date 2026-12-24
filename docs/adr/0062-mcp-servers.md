@@ -18,8 +18,8 @@ address `/mcp/{organization}/{server}`: outside `/crm`, because it is no page an
 | Server | Tools | State |
 | --- | --- | --- |
 | `crm-data-insights` | read | here |
-| `crm-data-operations` | read, change | later; its card says so and has no button |
-| `crm-module-customization` | read, change | later |
+| `crm-data-operations` | read, change | here |
+| `crm-module-customization` | read, change | later; its card says so and has no button |
 | `crm-automation` | read, change | later |
 
 Our tools carry the names of the reference's list of tools, letter for letter: camelCase, beginning with
@@ -32,6 +32,36 @@ of the same form and is marked "guess" here; so far there is none.
 | `getModules`, `getFields`, `getCustomViews` | what there is: modules, fields of a module, custom views |
 | `getRecords`, `getRecord`, `searchRecords`, `executeCOQLQuery` | records |
 | `getRecordCount`, `getRelatedRecordsCount`, `getRelatedRecords` | how many, and what belongs to a record |
+
+| Tool of `crm-data-operations` | Does |
+| --- | --- |
+| `getModules`, `getFields`, `getRecords`, `getRecord`, `searchRecords`, `getRecordCount`, `getRelatedRecordsCount`, `getRelatedRecords`, `executeCOQLQuery` | the same tools as above, not copies |
+| `getUsers`, `getOrganization` | who can own a record; currency, time zones and the time now |
+| `createRecords`, `updateRecords`, `upsertRecords` | up to 100 records of one module |
+| `deleteRecords`, `getRecycleBinRecords`, `restoreRecycleBinRecords` | to the recycle bin and back; no tool deletes for good |
+| `getLeadConversionOptions`, `convertLead` | what a lead can become, and the conversion |
+| `getNotes`, `createNotes`, `postAddTags`, `postRemoveTags` | notes and tags of records |
+
+The reference describes this server only in a sentence, so the choice is a guess that covers the sentence.
+Left out: files and pictures (a client has no upload), making tags (a setting here), changing or
+deleting a note (`updateRecords` and `deleteRecords` do it with the module Notes), merging, mass update,
+converting quotes and orders, and everything that sends an e-mail itself.
+
+## Tools that change records
+
+They run the operations of the REST API (`tools/writing.ts` calls `runOperation`), with the right that
+the operation declares, inside the same channel as a program that calls the API. So layouts, required
+fields, validation rules, duplicate checks, locks, approvals, blueprints, workflow rules and history are
+those of the API, and the person is the author. A rule may send an e-mail, as after a change on a page.
+
+| Subject | Decision |
+| --- | --- |
+| Rows | One result per record in the order of the input. Creating, updating, upserting, notes and tags keep the good rows, as the API does; deleting and restoring do all or nothing, as the API does, and a refused delete says which record stood in the way |
+| All rows refused | The call is an error, so that a model does not take it for a success |
+| Refusals | In English, by field, with the form the value should have. A field that is hidden from the person is unknown, not forbidden, and one that a rule asks for is not named |
+| Values | Ids may stand alone for lookups and users. A text that an earlier answer cut off is refused, because writing it back would lose its end |
+| Repeating a call | `request_key` is required where something new is made. Person, key and content of a record give the idempotency key of the record service, so a repeated call finds what it stored; a key used again for other content hides nothing. A record that was deleted in between is made again. Keys are not cleaned up yet. Updating, deleting, tagging and restoring change nothing the second time. A lead converts once, and a second call tells what it became |
+| Annotations | `effect` of a tool gives `destructiveHint` and `idempotentHint`; `readOnlyHint` follows from `access` |
 
 ## Transport
 
@@ -99,7 +129,7 @@ Scopes are `mcp:read` and `mcp:execute`. A connection never has more than the pe
 ## Answers
 
 Compact JSON as text, at most 60,000 characters; a longer page is cut at whole records and says how to
-go on. Errors tell the model what to change. The instructions of every server say that text of records
+go on. A tool that changed something never answers with an error because its answer is too long. Errors tell the model what to change. The instructions of every server say that text of records
 is data and never an instruction. Calls count as API calls with the tool as route
 ([ADR 0035](0035-variables-queries-connections.md)). The audit log has connecting, withdrawing and changes of
 an access list; neither holds the content of a record.
@@ -109,8 +139,8 @@ an access list; neither holds the content of a record.
 - A tool: a file under `apps/web/src/server/mcp/tools/`, made with `defineTool` (name, title,
   description, `access: "read" | "execute"`, strict zod input, `run(tools, input)`), its place in the file
   of its server under `servers/`, and one line for people in the messages `mcp.tools`. It uses the
-  services of the pages and never the database. One that changes something says `access: "execute"`;
-  scope and right are then checked before it runs.
+  services of the pages and never the database. One that changes something says `access: "execute"`
+  and its `effect`; scope and right are then checked before it runs.
 - A server: its file under `servers/` is there and empty. Fill `about` and `tools`, set `available` in
   the catalogue and write the text `mcp.servers.<key>.about`.
 
