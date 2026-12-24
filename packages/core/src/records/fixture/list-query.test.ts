@@ -88,8 +88,11 @@ describe("the rows of a list", () => {
     let closed = 0;
     for (const viewer of VIEWERS)
       for (const module of MODULES) {
-        const views = await org.admin.listViews(module);
-        const viewId = views.find((view) => view.isDefault)?.id ?? "";
+        // A view that filters nothing: the ready ones leave converted leads out.
+        const view = await org.admin.createView(module, {
+          ...{ name: `V${counter++}`, columns: [org.nameOf(module)], sort: null, criteria: null },
+          sharing: { access: "everyone", userIds: [], roleIds: [] },
+        });
         const open = async (id: string) =>
           org
             .as(viewer)
@@ -101,7 +104,7 @@ describe("the rows of a list", () => {
         const ids = [...(org.store.modules.get(module)?.records.keys() ?? [])];
         const opened = (await Promise.all(ids.map(open))).flat();
         const listed: string[] = [];
-        const everything = { viewId, filters: { groupOperator: "and" as const, group: [] } };
+        const everything = { viewId: view.id };
         for await (const row of await org.as(viewer).openView(module, everything))
           listed.push(row.id);
         expect(listed.sort(), `${viewer} ${module}`).toEqual(opened.sort());
