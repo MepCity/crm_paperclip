@@ -774,6 +774,8 @@
     "callStopped": "The compliance settings allow no call with this person.",
     "mailLeft": "This message is being sent or has been sent; it cannot be changed.",
     "mailTimePassed": "Choose a time in the future.",
+    "apiRecordLimit": "A request can hold at most {max} records.",
+    "upsertSeveral": "Several records have this value in the field {field}; update one of them by its id.",
     "unsubscribeSeveral": "An unsubscribe link belongs to one person. Remove it or send one message to each recipient.",
     "mailStopped": "The compliance settings allow no mail to this person.",
     "complianceChanged": "Somebody else changed these settings. Reload the page.",

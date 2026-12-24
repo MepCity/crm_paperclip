@@ -115,6 +115,9 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
     memberOnly: "User picker; onlyListSubordinates is applied in the user list.",
   },
   "POST /crm/v2.2/{module}": record("create"),
+  "PUT /crm/v2.2/{module}": record("edit"),
+  // Which of the two a record needs is only known once it was looked for.
+  "POST /crm/v2.2/{module}/upsert": { allOf: [record("create"), record("edit")] },
   "PUT /crm/v2.2/{module}/{recordId}": record("edit"),
   "DELETE /crm/v2.2/{module}/{recordId}": record("delete"),
   "POST /crm/v2.2/{module}/actions/delete_preview": record("delete"),

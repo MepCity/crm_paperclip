@@ -9,6 +9,8 @@ const RECORDS = [
   "record",
   "create",
   "update",
+  "updateSeveral",
+  "upsert",
   "delete",
   "massUpdate",
   "massDelete",
