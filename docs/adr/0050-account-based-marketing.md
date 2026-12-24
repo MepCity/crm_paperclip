@@ -82,6 +82,10 @@ After saving the setup, on request, and 24 hours after the last start. It reads 
 small parts, stores 500 accounts at a time and writes only what changed. A restart starts an unfinished
 one again.
 
+Measured with 20,000 accounts and as many deals on PostgreSQL: 2.8 s for the first run with storing,
+0.1 s when nothing changed. One write and one list together took 0.11 s meanwhile (median) against
+0.06 s at rest; the page of a segment takes 0.24 s.
+
 ## Menu
 
 The page stands in the side menu after Forecasts. For people with the right the menu at the top left also
