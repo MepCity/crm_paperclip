@@ -435,6 +435,8 @@ export interface ListView {
   asDropdown?: boolean;
   /** How the viewer set up this view, the lists of the module and lists as a whole. */
   settings?: ListSettings;
+  /** Of a ready-made view an administrator locked; `binds` everybody else to its own columns. */
+  readyLock?: { binds: boolean };
   /** Whether the viewer may change, share and delete the view. */
   editable?: boolean;
   /** The view filters by a field the viewer may not read; `criteria` is null here. */

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { usePermissions } from "@/lib/access";
 import {
   useChangeViewState,
   useListSettings,
@@ -29,6 +30,11 @@ export function CustomViewPage({
   const { orgSlug, module } = props;
   const router = useRouter();
   const { query, views, last, listHref, refresh } = useViewPage(props);
+  const permissions = usePermissions();
+  const service = useClientRecordService();
+  // A ready-made view belongs to nobody, so its lock is the administrators' to set.
+  const mayLock =
+    !permissions || (permissions.profile.kind === "administrator" && permissions.tools.manageViews);
   const metadata = useModule(module);
   const users = useUsers();
   const stored = useView(module, viewId);
@@ -46,7 +52,10 @@ export function CustomViewPage({
     (viewId ? !stored.data : last && !start.data && !start.isError)
   )
     return null;
-  if (mode === "edit" && !stored.data?.systemDefined && !stored.data?.editable)
+  if (
+    mode === "edit" &&
+    (stored.data?.systemDefined ? stored.data.readyLock?.binds : !stored.data?.editable)
+  )
     return <AccessDenied />;
   const name = views.find((view) => view.id === viewId)?.name ?? stored.data?.name ?? "";
   // What the person chose for a ready-made view, whose definition is everybody's.
@@ -62,8 +71,14 @@ export function CustomViewPage({
       {...(start.data ? { initialColumns: start.data.columns } : {})}
       users={(users.data ?? []).map((user) => ({ id: user.userId, name: user.name }))}
       onClose={() => router.push(listHref)}
-      onColumns={(columns) => {
-        changeSettings.ofView({ columns });
+      mayLock={mayLock}
+      onReadyMade={async ({ columns, locked }) => {
+        if (mayLock && locked !== Boolean(stored.data?.readyLock)) {
+          await service.lockReadyView?.(module, viewId, locked);
+          refresh(viewId);
+        }
+        if (columns.join() !== (ownColumns ?? stored.data?.columns)?.join())
+          changeSettings.ofView({ columns });
         open(viewId);
       }}
       onSaved={(saved) => {
@@ -88,7 +103,7 @@ export function ManageViewsPage({ mayManage, ...props }: ViewPageProps & { mayMa
   if (query.isError) throw query.error;
   if (!query.data) return null;
   const editHref = (view: ViewSummary) =>
-    view.systemDefined || (mayManage && view.editable)
+    (view.systemDefined ? !view.readyLock?.binds : mayManage && view.editable)
       ? moduleViewEditPath(orgSlug, module, view.id)
       : undefined;
   return (

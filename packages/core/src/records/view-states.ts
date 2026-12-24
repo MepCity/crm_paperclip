@@ -55,6 +55,10 @@ export const viewUserStates: ViewUserStateRepository = {
         FROM custom_view_user_state
         WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}
           AND (module = ${module} OR (module = ${ALL_MODULES} AND view_id = ${ALL_VIEWS}))`);
+      const locks = await tx.execute(sql`
+        SELECT view_id FROM locked_ready_views
+        WHERE organization_id = ${ctx.orgId} AND module = ${module}`);
+      const lockedReady = locks.rows.map((row) => String(row.view_id));
       const everywhere = rows.find((row) => row.module === ALL_MODULES);
       const own = rows.filter((row) => row !== everywhere);
       if (everywhere) {
@@ -66,6 +70,8 @@ export const viewUserStates: ViewUserStateRepository = {
           };
         else own.push(everywhere);
       }
+      if (lockedReady.length && !own.some((row) => row.view_id === ALL_VIEWS))
+        own.push({ view_id: ALL_VIEWS, filters: [], settings: {} });
       return own.map((row) => ({
         viewId: String(row.view_id),
         favorite: row.favorite === true,
@@ -77,7 +83,18 @@ export const viewUserStates: ViewUserStateRepository = {
         sort: readSort(row.sort),
         asDropdown: row.as_dropdown === true,
         settings: row.settings as ListSettings,
+        lockedReady: row.view_id === ALL_VIEWS ? lockedReady : [],
       }));
+    }),
+  lockReady: (ctx, module, viewId, locked) =>
+    withOrg(ctx, async (tx) => {
+      await tx.execute(
+        locked
+          ? sql`INSERT INTO locked_ready_views (organization_id, module, view_id)
+              VALUES (${ctx.orgId}, ${module}, ${viewId}) ON CONFLICT DO NOTHING`
+          : sql`DELETE FROM locked_ready_views WHERE organization_id = ${ctx.orgId}
+              AND module = ${module} AND view_id = ${viewId}`,
+      );
     }),
   change: (ctx, module, viewId, change) =>
     withOrg(ctx, async (tx) => {

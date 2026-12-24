@@ -637,6 +637,10 @@ answer the same restriction.
   columns, widths and text wrapping per view. It arrives with the list of views, so it costs no
   request of its own (`useListSettings`); a change is sent behind the screen, one at a time.
   Whether the filter pane is remembered per module or for every list was not observed.
+- An administrator who manages views may lock a ready-made view on its edit page
+  (`locked_ready_views`). Everybody else then sees its own columns and order and cannot open the
+  page; what they chose before is kept and counts again once the view is open. Who may lock it and
+  what the lock covers was not observed.
 - The reference Wrap Text state was never switched, and the scope of these settings
   (per user or per view) was not observed: the capture tool blocked preference writes.
   Wrap Text is therefore stored per view and defaults to on, which is the behaviour the

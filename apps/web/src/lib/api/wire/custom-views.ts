@@ -31,8 +31,14 @@ export async function withUserStates(
   const byId = new Map((await states.list(module)).map((state) => [state.viewId, state]));
   const ofModule = byId.get(ALL_VIEWS);
   const asDropdown = ofModule?.asDropdown ?? false;
-  return views.map((view) => {
-    const state = byId.get(view.id);
+  const locked = ofModule?.lockedReady ?? [];
+  const binds = locked.length > 0 && !(await states.mayLockReady());
+  return views.map((stored) => {
+    const state = byId.get(stored.id);
+    const view =
+      stored.systemDefined && locked.includes(stored.id)
+        ? { ...stored, readyLock: { binds } }
+        : stored;
     return {
       ...view,
       favorite: state?.favorite ?? false,
@@ -141,7 +147,8 @@ function moduleChange(body: unknown): ModuleViewsChange {
 }
 
 /** A locked view shows its columns and order to those it is shared with. */
-const fixedFor = (view: ListView) => Boolean(view.details?.locked && !view.editable);
+const fixedFor = (view: ListView) =>
+  Boolean((view.details?.locked && !view.editable) || view.readyLock?.binds);
 
 const STATE_KEYS = { favorite: "favorite", default: "isDefault", used: "used" } as const;
 function stateChange(body: unknown): ViewUserStateChange {
@@ -199,8 +206,10 @@ export const customViewOperations = {
       // Nobody can probe for or keep state on a view that is not theirs to see.
       const view = await records.getView(module, viewId);
       const change = stateChange(await bodyOf(input));
-      if ((change.sort || change.settings?.columns) && fixedFor(view))
-        throw new ForbiddenError(undefined, "permission_denied");
+      if (change.sort || change.settings?.columns) {
+        const [shown = view] = await withUserStates([view], module, viewStates);
+        if (fixedFor(shown)) throw new ForbiddenError(undefined, "permission_denied");
+      }
       await viewStates?.change(module, viewId, change);
       return { status: 200, body: { custom_views: [{ id: viewId }] } };
     },
@@ -210,7 +219,8 @@ export const customViewOperations = {
     path: `${PATH}/state`,
     async run({ records, viewStates }, input) {
       const module = moduleOf(input);
-      const views = new Map((await records.listViews(module)).map((view) => [view.id, view]));
+      const listed = await withUserStates(await records.listViews(module), module, viewStates);
+      const views = new Map(listed.map((view) => [view.id, view]));
       const { carried, ...change } = moduleChange(await bodyOf(input));
       await viewStates?.changeModule(module, {
         ...change,
@@ -232,6 +242,21 @@ export const customViewOperations = {
           : {}),
       });
       return { status: 200, body: { custom_views: [] } };
+    },
+  },
+  viewLock: {
+    method: "PUT",
+    path: `${PATH}/{viewId}/lock`,
+    async run({ records, viewStates }, input) {
+      const { module, viewId } = target(input);
+      const { locked, ...rest } = ((await bodyOf(input)) ?? {}) as Record<string, unknown>;
+      if (typeof locked !== "boolean" || Object.keys(rest).length) invalid("locked");
+      if (!(await viewStates?.mayLockReady()))
+        throw new ForbiddenError(undefined, "permission_denied");
+      // The lock of a view somebody made is stored with that view.
+      if (!(await records.getView(module, viewId)).systemDefined) invalid("viewId");
+      await viewStates?.lockReady(module, viewId, locked as boolean);
+      return { status: 200, body: { custom_views: [{ id: viewId }] } };
     },
   },
   viewShareSubjects: {

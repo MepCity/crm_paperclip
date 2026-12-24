@@ -508,6 +508,8 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "motivator_settings",
   "motivator_targets",
   "motivator_teams",
+  // Which ready-made views of the lists are locked.
+  "locked_ready_views",
   "organization_email_addresses",
   // A program is the portal of its partners, and the partners in it are records.
   "partner_programs",

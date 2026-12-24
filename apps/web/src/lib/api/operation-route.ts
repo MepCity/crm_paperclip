@@ -1,4 +1,5 @@
 import { listFormerMembers, listMembers } from "@crm/core";
+import { getAccessSnapshot } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
 import { viewUserStates } from "@crm/core/records/view-states";
 import { pickableUserIds } from "@/lib/access/pickable-users";
@@ -32,6 +33,12 @@ export function operationRoute(operation: Operation) {
               viewUserStates.change(input.ctx, module, viewId, change),
             changeModule: (module, change) =>
               viewUserStates.changeModule(input.ctx, module, change),
+            lockReady: (module, viewId, locked) =>
+              viewUserStates.lockReady(input.ctx, module, viewId, locked),
+            mayLockReady: async () => {
+              const { profileKind } = await getAccessSnapshot(input.ctx);
+              return profileKind === "administrator";
+            },
           },
           shareSubjects: () => shareSubjects(input.ctx),
           customization: () => getCustomizationService(input.ctx),

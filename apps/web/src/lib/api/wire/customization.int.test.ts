@@ -29,6 +29,7 @@ const viewRoutes = [
   [operations.updateView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
   [operations.deleteView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
   [operations.viewState, () => import("@/app/crm/v9/settings/custom_views/[viewId]/state/route")],
+  [operations.viewLock, () => import("@/app/crm/v9/settings/custom_views/[viewId]/lock/route")],
   [operations.viewStates, () => import("@/app/crm/v9/settings/custom_views/state/route")],
   [
     operations.viewShareSubjects,
@@ -457,6 +458,43 @@ describe("customization HTTP authorization and publication", () => {
         .status,
     ).toBe(400);
     await call(operations.deleteView, {}, { ...contacts, viewId: locked.id });
+  });
+
+  it("lets administrators lock a ready-made view for everybody else", async () => {
+    const theirs = { headers: member.headers, module: "Contacts" };
+    const mine = { module: "Contacts" };
+    const viewId = "all-contacts";
+    const lock = (body: unknown, options: object = mine, id = viewId) =>
+      call(operations.viewLock, body, { ...options, viewId: id });
+    const state = (body: unknown, options: object) =>
+      call(operations.viewState, body, { ...options, viewId });
+    const of = async (options: object) =>
+      (
+        (await (await call(operations.views, undefined, options)).json()).custom_views as {
+          id: string;
+          ready_lock?: object;
+          user_sort: unknown;
+          list_settings: object;
+        }[]
+      ).find((item) => item.id === viewId);
+    const own = { sort: { field: "Email", order: "asc" }, settings: { columns: ["Email"] } };
+    expect((await state(own, theirs)).status).toBe(200);
+    expect((await lock({ locked: true }, theirs)).status).toBe(403);
+    expect((await lock({ locked: 1 })).status).toBe(400);
+    expect((await lock({ locked: true }, mine, "gone")).status).toBe(404);
+    expect((await lock({ locked: true })).status).toBe(200);
+    expect(await of(theirs)).toMatchObject({ ready_lock: { binds: true }, user_sort: null });
+    expect((await of(theirs))?.list_settings).not.toHaveProperty("columns");
+    expect((await state({ settings: { columns: ["Phone"] } }, theirs)).status).toBe(403);
+    expect((await state({ sort: own.sort }, theirs)).status).toBe(403);
+    expect((await state({ favorite: true }, theirs)).status).toBe(200);
+    expect(await of(mine)).toMatchObject({ ready_lock: { binds: false } });
+    expect((await state(own, mine)).status).toBe(200);
+    // Their choice was kept and counts again once the view is open.
+    expect((await lock({ locked: false })).status).toBe(200);
+    expect(await of(theirs)).toMatchObject({ user_sort: own.sort, list_settings: own.settings });
+    expect(await of(theirs)).not.toHaveProperty("ready_lock");
+    await state({ sort: null, settings: { columns: null } }, mine);
   });
 
   it("keeps the list settings of a view, of a module and of every list with the person", async () => {

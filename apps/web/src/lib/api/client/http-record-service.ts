@@ -110,6 +110,8 @@ export type ClientRecordService = RecordService & {
   /** Likewise what holds for the views of a module together. */
   changeModuleViews?(module: ModuleApiName, change: ModuleViewsChange): Promise<void>;
   listViewShareSubjects?(): Promise<ShareSubjects>;
+  /** Locks a ready-made view for everybody but administrators, or opens it again. */
+  lockReadyView?(module: ModuleApiName, viewId: string, locked: boolean): Promise<void>;
   /** A project with the milestones and tasks of a template (ADR 0044). */
   projectFromTemplate?(templateId: RecordId, input: RecordInput): Promise<{ id: RecordId }>;
   saveProjectAsTemplate?(
@@ -648,6 +650,12 @@ export function createHttpRecordService({
           },
         }),
       );
+    },
+
+    async lockReadyView(module, viewId, locked) {
+      const path = operationPath(operations.viewLock, { viewId });
+      const { method } = operations.viewLock;
+      await viewChange(request(`${path}${queryString({ module })}`, { method, body: { locked } }));
     },
 
     listViewShareSubjects: async () =>

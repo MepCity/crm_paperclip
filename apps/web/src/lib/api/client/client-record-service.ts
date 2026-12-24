@@ -11,7 +11,10 @@ export function createClientRecordService(
   records: RecordService,
   extensions: Pick<ClientRecordService, "listUsers"> &
     Partial<
-      Pick<ClientRecordService, "changeModuleViews" | "changeViewState" | "listViewShareSubjects">
+      Pick<
+        ClientRecordService,
+        "changeModuleViews" | "changeViewState" | "listViewShareSubjects" | "lockReadyView"
+      >
     >,
 ): ClientRecordService {
   return {

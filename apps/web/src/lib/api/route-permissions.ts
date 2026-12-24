@@ -102,6 +102,7 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "PUT /crm/v9/settings/custom_views/{viewId}/state": {
     memberOnly: "Everyone keeps their own favourite, default, tabs and order of a view.",
   },
+  "PUT /crm/v9/settings/custom_views/{viewId}/lock": manageViews,
   "PUT /crm/v9/settings/custom_views/state": {
     memberOnly: "Everyone chooses how the views of a module are offered to them.",
   },

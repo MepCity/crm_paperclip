@@ -100,6 +100,8 @@ export interface ViewUserState {
   asDropdown: boolean;
   /** Of `ALL_VIEWS`: the ones of the module. */
   settings: ListSettings;
+  /** Of `ALL_VIEWS`: the ready-made views that are locked in the organization. */
+  lockedReady: readonly string[];
 }
 
 export interface ViewUserStateChange {
@@ -142,6 +144,8 @@ export interface ModuleViewsChange {
 
 export interface ViewUserStateRepository {
   list(ctx: OrgContext, module: string): Promise<readonly ViewUserState[]>;
+  /** Locks a ready-made view for the organization, or opens it again. */
+  lockReady(ctx: OrgContext, module: string, viewId: string, locked: boolean): Promise<void>;
   change(
     ctx: OrgContext,
     module: string,

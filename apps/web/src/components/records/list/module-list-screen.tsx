@@ -417,7 +417,9 @@ function ModuleListScreenLoaded({
   const changeModuleViews = useChangeModuleViews(config.module);
   const viewSummary = viewsQuery.data?.find((item) => item.id === viewId);
   // Whoever a locked view is shared with sees it as it is.
-  const viewFixed = Boolean(viewSummary?.details?.locked && !viewSummary.editable);
+  const viewFixed = Boolean(
+    (viewSummary?.details?.locked && !viewSummary.editable) || viewSummary?.readyLock?.binds,
+  );
   // The order a person chose stays with the view until they take it off.
   const userSort = viewFixed ? null : viewSummary?.userSort;
   const savedSort = userSort ? `${userSort.field}:${userSort.order}` : "";

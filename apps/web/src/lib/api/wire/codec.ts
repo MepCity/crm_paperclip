@@ -949,6 +949,7 @@ export function encodeViewSummary(view: ListViewSummary): WireViewSummary {
     ...(view.userSort === undefined ? {} : { user_sort: view.userSort }),
     ...(view.asDropdown === undefined ? {} : { tabs_as_dropdown: view.asDropdown }),
     ...(view.settings === undefined ? {} : { list_settings: encodeListSettings(view.settings) }),
+    ...(view.readyLock ? { ready_lock: view.readyLock } : {}),
   };
 }
 export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
@@ -986,6 +987,7 @@ export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
     ...(view.user_sort === undefined ? {} : { userSort: view.user_sort }),
     ...(view.tabs_as_dropdown === undefined ? {} : { asDropdown: view.tabs_as_dropdown }),
     ...(view.list_settings === undefined ? {} : { settings: readListSettings(view.list_settings) }),
+    ...(view.ready_lock ? { readyLock: view.ready_lock } : {}),
   };
 }
 export function encodeViewInput(view: CustomViewInput): Record<string, unknown> {

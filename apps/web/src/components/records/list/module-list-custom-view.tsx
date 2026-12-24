@@ -96,7 +96,7 @@ export function useViewActions({
       pinned: isPinned,
       hideEdit: !editable,
       onPin: () => onTab(id, isPinned ? "open" : "pinned"),
-      ...(view?.systemDefined
+      ...(view?.systemDefined && !view.readyLock?.binds
         ? { onEdit: () => router.push(moduleViewEditPath(orgSlug, config.module, id)) }
         : {}),
       ...(own
