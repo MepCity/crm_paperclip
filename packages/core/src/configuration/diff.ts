@@ -18,7 +18,7 @@ import { hasMark, type JsonObject, unmarked } from "./marks";
 export type ChangeAction = "added" | "changed" | "removed";
 /** Why a change cannot be deployed as it is. `items` are names, never values. */
 export interface Obstacle {
-  reason: "files" | "record" | "removedModule" | "inUse";
+  reason: "files" | "record" | "removedModule" | "inUse" | "missing";
   items: readonly string[];
 }
 export interface Change {
@@ -73,7 +73,8 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
     (id) => {
       const [copy, real] = [sandbox.get(id), production.get(id)];
       const item = copy ?? real;
-      if (!item || copy?.personal || (pages && !pages.has(pageOf(item)))) return [];
+      if (!item || copy?.personal || real?.personal || (pages && !pages.has(pageOf(item))))
+        return [];
       const now = copy && fingerprint(copy, salt);
       if (now === baseline.get(id)) return [];
       const there = real && fingerprint(real, salt);
@@ -98,6 +99,15 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
   const offered = [...sandbox.values()].filter((item) =>
     ["global_set", "field"].includes(item.kind),
   );
+
+  // What production deleted while the sandbox still has it as it was copied is no row of its own.
+  const arriving = [...added.values()].flat();
+  const lost = [...sandbox].flatMap(([id, item]) => {
+    if (changed.has(id)) return [];
+    const real = production.get(id);
+    const words = minus(minus(namesOf(item), real ? namesOf(real) : none), arriving);
+    return words.map((one) => ({ item, words: one }));
+  });
 
   return rows.map(({ id, item, copy, real, conflict }): Change => {
     const needs = new Set<string>();
@@ -134,6 +144,14 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
     // A save in the sandbox takes the images out of a document, as they were not copied.
     const images = item.kind === "inventory_template" && real?.refused === "files";
     if (copy?.refused === "files" || images) obstacles.push({ reason: "files", items: [] });
+    const missing = lost.filter(
+      ({ words }) => copy && mentions(copy, words) && !(real && mentions(real, words)),
+    );
+    if (missing.length)
+      obstacles.push({
+        reason: "missing",
+        items: [...new Set(missing.map(({ item: one }) => (one.personal ? "" : one.name)))],
+      });
     if (copy && namesSandboxRecord(copy)) obstacles.push({ reason: "record", items: [] });
     return {
       id,

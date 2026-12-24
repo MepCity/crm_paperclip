@@ -639,6 +639,23 @@ it("does not delete a field that a web form of production still asks for", async
   expect(fields.map(({ apiName }) => apiName)).toContain("Channel");
 });
 
+it("does not deploy what names something production has deleted since", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  await addTestFields(ctx, "Leads", [plainField("Channel")]);
+  const sandbox = await createSandbox(ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  await retireTestField(ctx, "Leads", "Channel");
+  await getAutomationRules().saveWorkflow(inside, onField("By channel", "Channel"));
+  const { changes } = await sandboxChanges(ctx, sandbox.id);
+  expect(changes.find(({ kind }) => kind === "workflow_rule")?.obstacles).toEqual([
+    { reason: "missing", items: ["Channel"] },
+  ]);
+  await expect(everything(org, sandbox.id)).rejects.toMatchObject({
+    messageKey: "changeSetObstacle",
+  });
+});
+
 it("never takes a module of the sandbox for another one that production made since", async () => {
   const org = await organization();
   const sandbox = await createSandbox(org.ctx, input(org));
@@ -668,4 +685,24 @@ it("keeps security policies and trusted domains out of a sandbox", async () => {
   await expect(
     saveTrustedDomain(inside, null, { name: "x", description: "", domain: "https://a.example" }),
   ).rejects.toMatchObject(refused);
+});
+
+it("deploys a layout once the field production has deleted is gone from it too", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  await addTestFields(ctx, "Leads", [plainField("Channel")]);
+  const sandbox = await createSandbox(ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  await addTestFields(inside, "Leads", [plainField("Region")]);
+  await retireTestField(ctx, "Leads", "Channel");
+  const { changes } = await sandboxChanges(ctx, sandbox.id);
+  expect(changes.find(({ kind }) => kind === "layout")?.obstacles).toEqual([
+    { reason: "missing", items: ["Channel"] },
+  ]);
+  await retireTestField(inside, "Leads", "Channel");
+  await everything(org, sandbox.id, true);
+  const { fields } = await getRecordService(ctx).getModule("Leads");
+  const names = fields.map(({ apiName }) => apiName);
+  expect(names).toContain("Region");
+  expect(names).not.toContain("Channel");
 });

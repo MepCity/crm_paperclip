@@ -332,6 +332,7 @@
     "blockedRecord": "Yalnızca bu kum havuzunda bulunan bir kayda başvuruyor.",
     "blockedRemovedModule": "Bir modülü silmek kayıtlarını da siler. Üretimde silin.",
     "blockedInUse": "Üretimde hâlâ kullanan öğeler: {items}",
+    "blockedMissing": "Üretimde artık bulunmayan öğeleri kullanıyor: {items}",
     "somebody": "özel bir öğe",
     "variableValue": "Şablonlarda kullanılmayan bir değişken, değeri olmadan dağıtılır.",
     "chosen": "{count} seçildi",

@@ -332,6 +332,7 @@
     "blockedRecord": "It names a record that exists only in this sandbox.",
     "blockedRemovedModule": "Deleting a module would delete its records. Delete it in production.",
     "blockedInUse": "Still used in production by: {items}",
+    "blockedMissing": "It uses what production no longer has: {items}",
     "somebody": "a private item",
     "variableValue": "A variable that is not used in templates is deployed without its value.",
     "chosen": "{count} chosen",

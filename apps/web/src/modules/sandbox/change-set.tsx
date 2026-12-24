@@ -31,6 +31,7 @@ const OBSTACLE = {
   record: "dataAdmin.sandbox.blockedRecord",
   removedModule: "dataAdmin.sandbox.blockedRemovedModule",
   inUse: "dataAdmin.sandbox.blockedInUse",
+  missing: "dataAdmin.sandbox.blockedMissing",
 } as const;
 
 export function ChangeSet({

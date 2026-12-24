@@ -142,3 +142,12 @@ describe("comparison of a sandbox with production", () => {
     expect(run([], [variable(true)], [])).toMatchObject([{ incomplete: false }]);
   });
 });
+
+describe("something that became private in production", () => {
+  it("is neither named nor touched, whatever the sandbox did with its copy", () => {
+    const shared = query("a", "old");
+    const own: Item = { ...query("a", "mine"), name: "Dismissals", personal: true };
+    expect(run([shared], [], [own])).toEqual([]);
+    expect(run([shared], [query("a", "new")], [own])).toEqual([]);
+  });
+});
