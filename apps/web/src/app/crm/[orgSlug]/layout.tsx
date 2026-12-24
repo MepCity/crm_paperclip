@@ -2,9 +2,9 @@ import { listOrganizationsForUser } from "@crm/core";
 import {
   can,
   catalogueNameOf,
-  permittedAccess,
   getAccessSnapshot,
   isCatalogueModule,
+  permittedAccess,
   toClientPermissions,
 } from "@crm/core/access";
 import { motivatorEnabled } from "@crm/core/motivator";

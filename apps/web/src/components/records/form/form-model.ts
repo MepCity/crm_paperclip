@@ -1,4 +1,4 @@
-import { enteredField, isMaskText } from "@crm/core/masking/model";
+import { enteredField } from "@crm/core/masking/model";
 import type {
   FieldDefinition,
   FieldValue,
