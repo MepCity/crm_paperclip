@@ -60,7 +60,7 @@ organization, outside of row level security. What we need of it is small.
 | Discovery | `/.well-known/oauth-protected-resource/mcp/{organization}/{server}`, `/.well-known/oauth-authorization-server` |
 | Clients | Public ones only. Either the address of a client metadata document (read after the person signed in, over the guarded way of [ADR 0035](0035-variables-queries-connections.md)'s connections), or dynamic registration, which the protocol keeps for older clients |
 | Registration | Stores nothing: the client id holds name and redirect addresses under a keyed hash. Nobody can fill a table without signing in |
-| Redirects | https, this computer, or the scheme of an installed application (RFC 8252; the protocol names only the first two, one common editor needs the third). The exact address, except for the port of this computer |
+| Redirects | https, this computer, or the scheme of an installed application, never one of the operating system or a browser (RFC 8252; the protocol names only the first two, one common editor needs the third). The exact address, except for the port of this computer |
 | Consent | Asked every time. Names client, organization, server, what it may do and where the answer goes; warns when that is this computer or when only the client itself vouches for its name |
 | Tokens | Random, stored as SHA-256. Code 1 minute, access 1 hour, refresh 30 days from its last use (guess) |
 | Rotation | Every refresh token works once. A code or refresh token that comes back ends the whole connection; a refresh token within ten seconds does not, because clients refresh side by side |

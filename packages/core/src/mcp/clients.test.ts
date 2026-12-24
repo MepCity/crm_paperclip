@@ -26,6 +26,7 @@ describe("where an answer may go", () => {
       "http://127.0.0.1/",
       "http://[::1]:1234/cb",
       "editor://some.extension/oauth/callback",
+      "com.example.app://callback",
     ])
       expect(isRedirectUri(uri), uri).toBe(true);
     for (const uri of [
@@ -40,6 +41,14 @@ describe("where an answer may go", () => {
       `https://client.example/${"x".repeat(600)}`,
     ])
       expect(isRedirectUri(uri), uri).toBe(false);
+  });
+
+  it("opens no part of the operating system and no other computer", () => {
+    for (const scheme of [
+      ...["ms-msdt", "ms-settings", "MS-Word", "search-ms", "shell", "intent", "chrome"],
+      ...["x-apple.systempreferences", "applescript", "smb", "afp", "ssh", "telnet", "ldap"],
+    ])
+      expect(isRedirectUri(`${scheme}://host/callback`), scheme).toBe(false);
   });
 
   it("compares the whole address, but not the port of this computer", () => {
