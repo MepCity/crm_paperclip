@@ -26,6 +26,7 @@ import {
   type MaskedType,
   type MaskingInput,
   type MaskingSettings,
+  MIN_STARS,
   maskingInputSchema,
   type StoredMaskRule,
   stylesOf,
@@ -52,7 +53,7 @@ export interface MaskableModule {
   module: string;
   fields: MaskableField[];
   /** Where converting a record copies the values of these fields. */
-  copies: { from: string; module: string; to: string }[];
+  copies: { from: string; module: string; to: string; label: string; custom: boolean }[];
 }
 
 /** Modules without a page of their own have no fields to mask. */
@@ -71,6 +72,12 @@ const LEFT_OUT = new Set([
 export async function maskableModules(ctx: OrgContext): Promise<MaskableModule[]> {
   const { made } = await recordStoreOf(ctx);
   const port = fixtureCustomizationPort();
+  const nameOf = async (module: string, name: string) => {
+    const field = port.hasModule(module)
+      ? (await port.readEffective(ctx.orgId, module)).fields.find(({ apiName }) => apiName === name)
+      : undefined;
+    return { label: field?.label ?? name, custom: Boolean(field?.custom) };
+  };
   const found: MaskableModule[] = [];
   for (const module of moduleNamesOf(made)) {
     if (LEFT_OUT.has(module) || !port.hasModule(module)) continue;
@@ -93,8 +100,10 @@ export async function maskableModules(ctx: OrgContext): Promise<MaskableModule[]
     found.push({
       module,
       fields,
-      copies: conversionCopies(module, effective.conversionMapping).filter(({ from }) =>
-        names.has(from),
+      copies: await Promise.all(
+        conversionCopies(module, effective.conversionMapping)
+          .filter(({ from }) => names.has(from))
+          .map(async (copy) => ({ ...copy, ...(await nameOf(copy.module, copy.to)) })),
       ),
     });
   }
@@ -186,13 +195,19 @@ async function problemsOf(
         : (await fieldUses(ctx, module, id ?? "")).filter(({ kind }) =>
             ["validationRule", "layoutRule"].includes(kind),
           );
-      const names = [...uses.map((use) => use.name), inRules.get(key) ?? ""].filter(Boolean);
-      if (names.length)
-        problems[key] ??= [
-          errorText("maskingRule", `Used by the rules of: ${names.join(", ")}.`, {
-            uses: names.join(", "),
-          }),
-        ];
+      const design = inRules.get(key);
+      const texts = [...uses, ...(design ? [{ kind: "design", name: design }] : [])].map((use) => {
+        // A validation rule goes by the name of its field, which a screen shows in its language.
+        const field =
+          use.kind === "validationRule"
+            ? effective.fields.find(({ label }) => label === use.name)
+            : undefined;
+        return errorText("maskingRule", `Used by the rules of: ${use.name}.`, {
+          uses: use.name,
+          ...(field ? { field: field.apiName, custom: field.custom ? 1 : 0 } : {}),
+        });
+      });
+      if (texts.length) problems[key] ??= texts;
       for (const copy of modules.get(module)?.copies ?? []) {
         if (copy.from !== name) continue;
         const target = kept[copy.module]?.[copy.to];
@@ -200,7 +215,7 @@ async function problemsOf(
         problems[key] ??= [
           errorText(
             "maskingCopy",
-            `Converting copies the value to ${copy.module}.${copy.to}. Mask that field for the same profiles, or take it out of the conversion mapping.`,
+            `Converting copies the value to ${copy.module}: ${copy.label}. Mask that field for the same profiles, or take it out of the conversion mapping.`,
             { module: copy.module, field: copy.to },
           ),
         ];
@@ -215,6 +230,31 @@ const changed = () =>
     errorText("maskingChanged", "Somebody else changed these settings. Reload the page."),
   );
 
+/** The page as it was sent; what is wrong with a mask is told by its `Module.Field`. */
+function readInput(raw: unknown): MaskingInput {
+  const parsed = maskingInputSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const rules = parsed.error.issues.filter(
+    ({ path }) => path[0] === "fields" && path.length > 2 && path.at(-1) === "count",
+  );
+  if (rules.length !== parsed.error.issues.length) return parseInput(maskingInputSchema, raw);
+  const { characters } = MASKING_LIMITS;
+  throw new ValidationError(
+    Object.fromEntries(
+      rules.map(({ path }) => [
+        `${String(path[1])}.${String(path[2])}`,
+        [
+          errorText(
+            "maskingCount",
+            `Enter how many characters to mask, from ${MIN_STARS} to ${characters}.`,
+            { min: MIN_STARS, max: characters },
+          ),
+        ],
+      ]),
+    ),
+  );
+}
+
 /** Stores the whole page; answers with what an audit entry needs to know. */
 export async function saveMaskingSettings(
   ctx: OrgContext,
@@ -223,7 +263,7 @@ export async function saveMaskingSettings(
 ): Promise<{ settings: MaskingSettings; before: MaskingSettings }> {
   await requireMaskingManager(ctx);
   await assertNotSandbox(ctx.orgId);
-  const input: MaskingInput = parseInput(maskingInputSchema, raw);
+  const input = readInput(raw);
   const { problems, kept } = await problemsOf(ctx, input.fields, await maskingSettings(ctx));
   // Settings that are switched off hide nothing, so they may be put right later.
   if (input.enabled && Object.keys(problems).length) throw new ValidationError(problems);

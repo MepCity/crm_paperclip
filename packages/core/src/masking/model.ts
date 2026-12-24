@@ -35,7 +35,7 @@ export const stylesOf = (type: string): readonly MaskStyle[] =>
       : ["full"];
 
 /** Fewer covered characters could not be told from a value that really holds an asterisk. */
-const MIN_STARS = 3;
+export const MIN_STARS = 3;
 const STAR = "*";
 const stars = (count: number) => STAR.repeat(count);
 /** The same length whatever is behind it, because the length of a value says something too. */

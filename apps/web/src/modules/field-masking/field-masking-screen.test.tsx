@@ -3,7 +3,7 @@ import { type MaskingSettings, NO_MASKING } from "@crm/core/masking/model";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LanguageProvider } from "@/i18n/client-provider";
+import { LanguageProvider, ModuleNamesProvider } from "@/i18n/client-provider";
 import { render } from "@/test/render";
 import { FieldMaskingScreen } from "./field-masking-screen";
 
@@ -27,6 +27,7 @@ const modules = [
   },
   { module: "Contacts", fields: [field("Phone", "Phone", "phone")], copies: [] },
 ] as unknown as MaskableModule[];
+const RULE = { type: "phone" as const, style: "full" as const, count: null, profiles: [] };
 const profiles = [
   { id: "a", name: "Administrator" },
   { id: "s", name: "Sales" },
@@ -81,7 +82,7 @@ describe("the settings of field masks", () => {
     save.mockResolvedValue({
       ok: false,
       message: "Check the fields.",
-      fields: { "Leads.Annual_Revenue": ["A layout rule uses it."] },
+      fields: { "Leads.Annual_Revenue": [{ text: "A layout rule uses it." }] },
     });
     const user = show();
     await user.selectOptions(screen.getByLabelText("Add a field"), "Annual_Revenue");
@@ -97,6 +98,54 @@ describe("the settings of field masks", () => {
     await user.click(screen.getByRole("button", { name: "Undo changes" }));
     expect(screen.queryByRole("alert")).toBeNull();
     expect((screen.getByLabelText("API") as HTMLSelectElement).value).toBe("permission");
+  });
+
+  it.each([
+    ["en", "Leads, Phone: Converting copies the value to Firms: Direct line."],
+    [
+      "tr",
+      'Müşteri Adayları, Telefon: Dönüştürme bu değeri "Firms: Direct line" alanına kopyalıyor.',
+    ],
+  ] as const)("names a renamed module and field in a refusal (%s)", async (language, sentence) => {
+    save.mockResolvedValue({
+      ok: false,
+      message: "Check the fields.",
+      fields: {
+        "Leads.Phone": [
+          {
+            text: "Accounts: Phone",
+            key: "maskingCopy",
+            values: { module: "Accounts", field: "Phone" },
+          },
+          {
+            text: "raw",
+            key: "maskingRule",
+            values: { uses: "Annual Revenue", field: "Annual_Revenue", custom: 0 },
+          },
+        ],
+      },
+    });
+    const copy = { from: "Phone", module: "Accounts", to: "Phone", label: "Direct line" };
+    const [leads, contacts] = modules as [MaskableModule, MaskableModule];
+    render(
+      <LanguageProvider language={language}>
+        <ModuleNamesProvider names={{ Accounts: { singular: "Firm", plural: "Firms" } }}>
+          <FieldMaskingScreen
+            orgSlug="o"
+            initial={{ ...NO_MASKING, fields: { Leads: { Phone: RULE } } }}
+            modules={[{ ...leads, copies: [{ ...copy, custom: false }] }, contacts]}
+            profiles={profiles}
+          />
+        </ModuleNamesProvider>
+      </LanguageProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole("checkbox")[0] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: language === "en" ? "Save" : "Kaydet" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(sentence);
+    expect(alert.textContent).toContain(language === "en" ? "Annual Revenue" : "Yıllık Gelir");
+    expect(alert.textContent).not.toMatch(/Accounts|Annual_Revenue|raw/);
   });
 
   it("speaks Turkish", () => {

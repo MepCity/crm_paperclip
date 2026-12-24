@@ -1,6 +1,6 @@
 "use server";
 
-import { isAppError } from "@crm/core/errors";
+import { isAppError, type ValidationError } from "@crm/core/errors";
 import { saveMaskingSettings } from "@crm/core/masking";
 import type { MaskingInput, MaskingSettings } from "@crm/core/masking/model";
 import { requireActionPermission } from "@/lib/access/action-guard";
@@ -10,8 +10,14 @@ import { noteSettings } from "@/server/audit-log/record";
 
 export type MaskingAnswer =
   | { ok: true; settings: MaskingSettings }
-  /** `fields` has a sentence by `Module.Field`. */
-  | { ok: false; message: string | null; fields: Record<string, readonly string[]> };
+  /** `fields` has what is wrong by `Module.Field`. */
+  | { ok: false; message: string | null; fields: Record<string, readonly MaskingProblem[]> };
+/** A sentence, and what it names: the page knows the names people read. */
+export interface MaskingProblem {
+  text: string;
+  key?: string;
+  values?: Readonly<Record<string, string | number>>;
+}
 
 export async function saveFieldMasking(
   orgSlug: string,
@@ -38,8 +44,20 @@ export async function saveFieldMasking(
       return { ok: false, message: null, fields: {} };
     }
     const state = await actionErrorState(error);
-    return state.status === "error"
-      ? { ok: false, message: state.message, fields: state.fieldErrors ?? {} }
-      : { ok: false, message: null, fields: {} };
+    if (state.status !== "error") return { ok: false, message: null, fields: {} };
+    const known = (error as Partial<ValidationError>).fieldErrorTexts;
+    return {
+      ok: false,
+      message: state.message,
+      fields: Object.fromEntries(
+        Object.entries(state.fieldErrors ?? {}).map(([place, lines]) => [
+          place,
+          lines.map((text, index) => {
+            const { key, values } = known?.[place]?.[index] ?? {};
+            return { text, ...(key ? { key } : {}), ...(values ? { values } : {}) };
+          }),
+        ]),
+      ),
+    };
   }
 }
