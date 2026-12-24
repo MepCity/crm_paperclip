@@ -27,6 +27,8 @@ export class RequestKeyTaken extends Error {
 
 export function requestKeys(ctx: OrgContext, requestKey: string): RequestKeys {
   const request = sha256(JSON.stringify([ctx.userId, requestKey]));
+  /** With the key, which is stored nowhere: short values alone could be guessed from their hash. */
+  const hashOf = (content: string) => sha256(JSON.stringify([ctx.userId, requestKey, content]));
   let known: Promise<Map<string, string>> | undefined;
   /** All rows of the call at once: most calls are new and have none. */
   const read = async () =>
@@ -50,10 +52,10 @@ export function requestKeys(ctx: OrgContext, requestKey: string): RequestKeys {
   return {
     async find(content) {
       known ??= read();
-      return (await known).get(sha256(content));
+      return (await known).get(hashOf(content));
     },
     async note(content, recordId, tx) {
-      const values = [ctx.orgId, request, sha256(content), recordId];
+      const values = [ctx.orgId, request, hashOf(content), recordId];
       const rows = tx
         ? (await tx.query(insert, values)).rows
         : await withOrg(ctx, (own) => drizzleQuery(own)(insert, values));
@@ -66,7 +68,7 @@ export function requestKeys(ctx: OrgContext, requestKey: string): RequestKeys {
       await withOrg(ctx, (tx) =>
         tx.execute(sql`
           DELETE FROM mcp_request_keys WHERE organization_id = ${ctx.orgId}
-            AND request_hash = ${request} AND content_hash = ${sha256(content)}`),
+            AND request_hash = ${request} AND content_hash = ${hashOf(content)}`),
       );
     },
   };

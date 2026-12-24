@@ -5,8 +5,9 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createFixtureRecordService } from "../records/fixture";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { type OrgContext, withOrg } from "../tenancy";
-import { createTestOrganization } from "../testing";
+import { addAccessTestMember, createTestOrganization } from "../testing";
 import { pruneRequestKeys, REQUEST_KEY_HOURS, RequestKeyTaken, requestKeys } from "./request-keys";
+import { sha256 } from "./secrets";
 
 let ctx: OrgContext;
 beforeAll(async () => {
@@ -45,6 +46,30 @@ describe("the keys of repeated calls", () => {
     await requestKeys(ctx, "new-key").note("a", "15");
     await pruneRequestKeys(ctx.orgId);
     expect(await count()).toBe(1);
+  });
+
+  it("belong to one person of one organization", async () => {
+    const { ctx: other } = await createTestOrganization();
+    const { ctx: colleague } = await addAccessTestMember(ctx);
+    await requestKeys(ctx, "shared-key").note("a", "21");
+    for (const who of [colleague, other, { ...ctx, orgId: other.orgId }]) {
+      expect(await requestKeys(who, "shared-key").find("a")).toBeUndefined();
+      await requestKeys(who, "shared-key").note("a", "22");
+      await requestKeys(who, "shared-key").forget("a");
+    }
+    expect(await requestKeys(ctx, "shared-key").find("a")).toBe("21");
+  });
+
+  it("hold nothing from which a value could be guessed", async () => {
+    await requestKeys(ctx, "secret-key").note("Yılmaz", "31");
+    const { rows } = await withOrg(ctx, (tx) =>
+      tx.execute(
+        sql`SELECT request_hash, content_hash FROM mcp_request_keys WHERE record_id = '31'`,
+      ),
+    );
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain(sha256("Yılmaz"));
+    expect(JSON.stringify(rows)).not.toContain(sha256("secret-key"));
   });
 
   it("are stored together with the record or not at all", async () => {

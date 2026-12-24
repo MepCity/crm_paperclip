@@ -102,11 +102,11 @@ export function fittingRows<T>(rows: readonly T[], reserved = 2_000): { rows: T[
   return { rows: fitting, cut: fitting.length < rows.length };
 }
 
-/** A refusal in words that say what to change; null for a fault of ours, which stays in the log. */
 /** The words that forms show beside marked fields say nothing to a program that sees no form. */
 export const messageOf = ({ message }: { message: string }): string =>
   message === "Check the highlighted fields." ? "Correct what is named here." : message;
 
+/** A refusal in words that say what to change; null for a fault of ours, which stays in the log. */
 export function refusalText(error: unknown): string | null {
   const { status, body } = encodeError(error);
   if (status === 500) return null;

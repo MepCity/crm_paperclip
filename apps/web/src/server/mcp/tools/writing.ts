@@ -115,8 +115,10 @@ export function storedOnce({ ctx }: ToolContext, requestKey: string) {
             if (first) return first;
           }
           // An approval that could not be asked for takes the record back after it was stored.
+          // Only a record that is not there: one that cannot be read now would be made twice.
           const id = noted;
-          if (id !== undefined && !(await records.get(module, id).catch(() => null)))
+          const gone = (failure: unknown) => isAppError(failure) && failure.code === "not_found";
+          if (id !== undefined && (await records.get(module, id).then(() => false, gone)))
             await keys.forget(content);
           throw error;
         }
