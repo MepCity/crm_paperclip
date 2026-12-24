@@ -1,5 +1,7 @@
 # ADR 0061 — Look and accessibility of one person
 
+Migration 0323 still names it by its first number, 0055.
+
 - Status: Accepted
 - Date: 2026-12-24
 - Depends on: [ADR 0003](0003-ui-foundations.md), [ADR 0014](0014-interface-internationalization.md)
