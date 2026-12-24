@@ -11,6 +11,8 @@ import type { JobHandler } from "@crm/core/jobs";
 import { MACRO_RECORDS, type MacroAction } from "@crm/core/macros";
 import { mergeToken } from "@crm/core/mail/merge";
 import type { MailSendRequest } from "@crm/core/mail/outbox";
+import { maskingSettings, saveMaskingSettings } from "@crm/core/masking";
+import { NO_MASKING } from "@crm/core/masking/model";
 import { MASS_MAIL_DAILY_LIMIT } from "@crm/core/mass-mail";
 import type { RecordData, RecordInput } from "@crm/core/records";
 import { createSandbox } from "@crm/core/sandbox";
@@ -661,6 +663,46 @@ describe("what a macro of somebody else lends", () => {
     await share("read_write");
     expect((await go())[0]?.[1]).toBe("done");
     expect(await title(ctx, theirs)).toBe("Ankara");
+  });
+
+  it("nothing that is behind a mask for the runner", async () => {
+    const { ctx, maker } = await lent();
+    const own = await maker.now();
+    const phone = "+905417008919";
+    const id = await make(
+      own,
+      [
+        { kind: "email", templateId: await template(own, ` ${mergeToken("Leads", "Phone")}`) },
+        set("Phone", "+905550001122"),
+        task(`Ara: ${"$"}{Phone}`),
+      ],
+      everybody,
+    );
+    const runner = await person(ctx, without);
+    await connect(runner.ctx);
+    const { revision: _, ...off } = NO_MASKING;
+    const Phone = { style: "last" as const, count: 7, profiles: [maker.profileId] };
+    const Email = { style: "email_name" as const, count: null, profiles: [maker.profileId] };
+    // A conversion copies them, so they are masked where they go as well.
+    const fields = { Leads: { Phone, Email }, Contacts: { Phone, Email }, Accounts: { Phone } };
+    await saveMaskingSettings(
+      ctx,
+      { ...off, enabled: true, fields },
+      (await maskingSettings(ctx)).revision,
+    );
+    const mine = await lead(ctx, "Maskeli", {
+      ...{ Phone: phone, Email: "gizli@example.test", Owner: runner.ctx.userId },
+    });
+    const now = await runner.now();
+    const review = await getMacro(now, id);
+    expect(review.steps[1]).toMatchObject({ field: null, value: null, problem: "no_field" });
+    expect(JSON.stringify(review)).not.toContain("0001122");
+    const runId = await run(now, id, [mine]);
+    expect(await outcomes(now, runId)).toEqual([["no_address", "no_field", "done"]]);
+    expect(left).toEqual([]);
+    const [made] = (await tasksOf(ctx)).filter(({ Subject }) => String(Subject).startsWith("Ara"));
+    expect(made?.Subject).toContain("*");
+    expect(JSON.stringify(made)).not.toContain("7008919");
   });
 
   it("no module the runner may not open, also when that changes during the run", async () => {

@@ -25,6 +25,7 @@ import {
   macroInputSchema,
 } from "@crm/core/macros";
 import type { EmailTemplateContent } from "@crm/core/mail";
+import { isClosed } from "@crm/core/masking/model";
 import { hasMassMail } from "@crm/core/mass-mail";
 import type { FieldDefinition } from "@crm/core/records";
 import { z } from "zod";
@@ -289,7 +290,9 @@ async function shownActions(
       if (action.kind === "email")
         return { kind: "email", problem, templateName: email?.template.name ?? null };
       if (action.kind === "field_update") {
-        const field = fields.get(action.field) ?? null;
+        // The value a macro writes would tell what is behind a mask the reader cannot lift.
+        const known = fields.get(action.field);
+        const field = known && !isClosed(known) ? known : null;
         const texts = field
           ? await recordTexts(
               ctx,
