@@ -312,3 +312,37 @@ test("while the tax rates load a taxed line has its tax but no total", async () 
   await user.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(grand()).toMatch(/^120/));
 }, 60_000);
+
+test("a new product starts with what the organization set, and with no unit it removed", async () => {
+  const { service } = services();
+  const changed = {
+    ...service,
+    getModule: async (...args: Parameters<typeof service.getModule>) => {
+      const metadata = await service.getModule(...args);
+      return {
+        ...metadata,
+        fields: metadata.fields.map((item) =>
+          item.apiName === "Taxable"
+            ? { ...item, defaultValue: false }
+            : item.apiName === "Usage_Unit"
+              ? {
+                  ...item,
+                  picklist: item.picklist?.filter(({ storedValue }) => storedValue !== "Box"),
+                }
+              : item,
+        ),
+      };
+    },
+  };
+  form(service, "Products");
+  expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "Taxable" })).checked).toBe(
+    true,
+  );
+  expect(screen.getByRole("button", { name: /Usage Unit/ }).textContent).toContain("Box");
+  cleanup();
+  form(changed, "Products");
+  expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "Taxable" })).checked).toBe(
+    false,
+  );
+  expect(screen.getByRole("button", { name: /Usage Unit/ }).textContent).not.toContain("Box");
+});

@@ -120,7 +120,6 @@ test("Products form: validation, section layout, vendor lookup, and create flow"
     .fill("E2E Titanium Widget");
   await page.getByRole("textbox", { name: "Product Code", exact: true }).fill("TW-8800");
 
-  // Unit Price (labelled List Price in Price Information section)
   const unitPriceField = page.locator('[data-form-field="Unit_Price"]');
   await unitPriceField.getByRole("textbox").fill("1500");
 

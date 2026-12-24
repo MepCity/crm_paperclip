@@ -110,6 +110,7 @@ import {
   initialFormValues,
   normalizeFormValue,
   numberEntry,
+  offeredValues,
   resolveFormRules,
   shiftedRangeEnds,
   stageProbabilityWrite,
@@ -364,9 +365,10 @@ function LoadedRecordForm({
   };
   const startedValues = () => {
     const started = initialFormValues(fields, {
-      ...defaultFormValues(fields, orgFormat.timeZone),
       [rules.owner]: currentUserId,
-      ...ruleDefaults,
+      ...offeredValues(fields, ruleDefaults),
+      // What the organization set on a field comes before what the module starts with.
+      ...defaultFormValues(fields, orgFormat.timeZone),
       ...config.createPrefill,
     });
     const rule = rules.stageProbability;

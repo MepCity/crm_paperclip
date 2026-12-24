@@ -17,3 +17,11 @@ test("every field type has a name in both languages", () => {
     for (const name of Object.values(catalogue.settings.leadFieldTypes))
       expect(name).not.toMatch(/_|^[a-z]/);
 });
+
+test("totals added up from line items are named formulas, a person's own field is not", () => {
+  const total = { apiName: "Grand_Total", dataType: "currency" as const };
+  expect(typeLabel(total)).toBe("Formula");
+  expect(typeLabel({ ...total, apiName: "Sub_Total" })).toBe("Formula");
+  expect(typeLabel({ ...total, custom: true })).toBe("Currency");
+  expect(typeLabel({ ...total, apiName: "Adjustment" })).toBe("Currency");
+});

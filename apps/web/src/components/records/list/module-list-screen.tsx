@@ -511,10 +511,9 @@ function ModuleListScreenLoaded({
   const [columnsOpen, setColumnsOpen] = useState(false);
   // The person's own column choice for this view, as comma-separated field names.
   const [savedColumns, setSavedColumns] = usePreference(`list.columns.${viewId}`, "");
-  const sortedByName = ["Campaigns", "Cases", "Solutions"].includes(config.module);
   const shownViews = (viewsQuery.data ?? [])
     .map((item) => ({ ...item, name: builtInViewLabel(item, config.pluralLabel, pluralLabel, t) }))
-    .sort((a, b) => (sortedByName ? a.name.localeCompare(b.name, adapter.language) : 0));
+    .sort((a, b) => a.name.localeCompare(b.name, adapter.language));
   const [pinnedIds, setPinnedIds] = usePreference(
     `list.pinned.${config.module}`,
     (config.pinnedViews ?? [])
