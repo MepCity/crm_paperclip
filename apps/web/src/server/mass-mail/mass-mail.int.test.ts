@@ -1,4 +1,4 @@
-import { type OrgContext, requireOrgContext, withOrg } from "@crm/core";
+import { listMembers, type OrgContext, requireOrgContext, withOrg } from "@crm/core";
 import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
 import type { JobHandler } from "@crm/core/jobs";
 import { mergeToken } from "@crm/core/mail/merge";
@@ -327,6 +327,59 @@ describe("who may send and change a mass e-mail", () => {
     });
     await removeMassMail(ctx, id);
     expect((await listMassMails(ctx, "Leads")).data).toEqual([]);
+  });
+
+  it("asks again while it is under way, and stops when the sender may no longer", async () => {
+    const { ctx, templateId } = await setup();
+    const standard = (await listProfiles(ctx)).find((profile) => profile.kind === "standard");
+    const { id: profile, permissions } = await cloneProfile(ctx, {
+      sourceProfileId: standard?.id ?? "",
+      name: "Mass for now",
+    });
+    const allow = (mass: string[]) =>
+      updateProfile(ctx, {
+        profileId: profile,
+        permissions: { ...permissions, email: { ...permissions.email, mass } },
+      });
+    await allow(["Leads"]);
+    const member = await addAccessTestMember(ctx, { profile });
+    await connect(member.ctx);
+    await getTemplateStore(ctx).setSharing(templateId, { visibility: "public", shares: [] });
+    const ids: string[] = [];
+    for (let at = 0; at < 30; at++)
+      ids.push(await lead(member.ctx, `L${at}`, `l${at}@example.test`));
+    const { id } = await createMassMail(member.ctx, "Leads", { audience: { ids }, templateId });
+    const handler = massMailHandler();
+    let steps = 0;
+    const loses: JobHandler = {
+      ...handler,
+      run: (context) =>
+        handler.run({
+          ...context,
+          checkpoint: async () => {
+            if (++steps === 1) await allow([]);
+          },
+        }),
+    };
+    await work(ctx, [loses, mailHandler()]);
+    expect(await getMassMail(ctx, id)).toMatchObject({
+      status: "stopped",
+      stopReason: "not_allowed",
+      counts: { sent: 25, waiting: 5 },
+    });
+  });
+
+  it("leaves out a member of the organization who unsubscribed", async () => {
+    const { ctx } = await setup();
+    const { ctx: colleague } = await addTestMember(ctx, "member");
+    const email =
+      (await listMembers(ctx)).find(({ userId }) => userId === colleague.userId)?.email ?? "";
+    const ids = [await lead(ctx, "Uye", email)];
+    await optOut(ctx, email, null);
+    expect(await previewAudience(ctx, "Leads", { ids })).toMatchObject({
+      ready: 0,
+      skipped: { opted_out: 1 },
+    });
   });
 
   it("says no more about a hidden record than about one that does not exist", async () => {
