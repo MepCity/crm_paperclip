@@ -173,6 +173,28 @@ describe("uses of a field", () => {
     expect(await uses()).toEqual([]);
   });
 
+  it("finds it in a letter about a record that is linked to one with the field", async () => {
+    const { ctx, uses } = await organization("Accounts");
+    const letter = (name: string, html: string) =>
+      withOrg(ctx, (tx) =>
+        tx.execute(sql`INSERT INTO inventory_templates
+            (organization_id, use, module, name, definition, visibility, created_by)
+          VALUES (${ctx.orgId}, 'merge', 'Contacts', ${name}, ${json({ kind: "html", html })},
+            'public', ${ctx.userId})`),
+      );
+    await letter("Own", `\${Contacts.Zone}`);
+    expect(await uses()).toEqual([]);
+    await letter("It", `\${Contacts__Account_Name.Zone}`);
+    expect(await uses()).toEqual([{ kind: "inventoryTemplate", name: "It" }]);
+    const lookup = fixtureCustomizationPort()
+      .readEffectiveSync(ctx.orgId, "Contacts")
+      .fields.find(({ apiName }) => apiName === "Account_Name");
+    expect(await fieldUses(ctx, "Contacts", lookup?.id ?? "")).toContainEqual({
+      kind: "inventoryTemplate",
+      name: "It",
+    });
+  });
+
   it("finds it in a forecast that is still open", async () => {
     const { ctx, uses } = await organization("Deals");
     await withOrg(ctx, (tx) =>

@@ -25,6 +25,18 @@
   "roles": "Roller",
   "territory": "Bölge",
   "noTerritories": "Bölge yönetimi kapalı ya da henüz bölge yok.",
+  "split": "Fırsatların sayıldığı kişi",
+  "splits": {
+    "none": "Fırsat sahibi",
+    "revenue": "Gelir bölüşümü",
+    "overlay": "Ek bölüşüm"
+  },
+  "splitHelp": {
+    "none": "Fırsatın tutarının tamamı sahibi için sayılır.",
+    "revenue": "Fırsatın gelir bölüşümündeki herkes kendi payıyla sayılır; payların toplamı fırsatın tutarına eşittir.",
+    "overlay": "Fırsatın ek bölüşümündeki herkes kendi payıyla sayılır; payların toplamı fırsatın tutarından az veya çok olabilir."
+  },
+  "noSplits": "Fırsat bölüşümleri kapalı. Ekip satışı ayarlarından açılır.",
   "enable": "Öngörü türünü etkinleştirin",
   "measure": {
     "revenue": "Satış Fırsatı Geliri",

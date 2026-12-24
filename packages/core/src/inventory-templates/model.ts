@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { usedMergeFields } from "../mail/merge";
+import { isMadeModule } from "../records/made-modules";
 import { isSafeColor } from "../records/note-html";
 import { cleanTemplateHtml, tableRows } from "./html";
 
@@ -14,6 +15,44 @@ export type DocumentModule = keyof typeof DOCUMENT_MODULES;
 export const INVENTORY_TEMPLATE_MODULES = Object.keys(DOCUMENT_MODULES) as DocumentModule[];
 export const isDocumentModule = (module: unknown): module is DocumentModule =>
   typeof module === "string" && Object.hasOwn(DOCUMENT_MODULES, module);
+
+/**
+ * What a template is for: a quote, order or invoice (ADR 0048), or a letter filled with the records
+ * of any module (ADR 0052).
+ */
+export const TEMPLATE_USES = ["document", "merge"] as const;
+export type TemplateUse = (typeof TEMPLATE_USES)[number];
+export const isTemplateUse = (value: unknown): value is TemplateUse =>
+  (TEMPLATE_USES as readonly unknown[]).includes(value);
+
+/** Modules with mail merge, besides those an administrator made: every one but the activities. */
+export const MERGE_MODULES: readonly string[] = [
+  "Leads",
+  "Contacts",
+  "Accounts",
+  "Deals",
+  "Campaigns",
+  "Cases",
+  "Solutions",
+  "Products",
+  "Quotes",
+  "Sales_Orders",
+  "Purchase_Orders",
+  "Invoices",
+  "Vendors",
+  "Price_Books",
+  "Services__s",
+  "Appointments__s",
+  "Projects",
+];
+export const isMergeModule = (module: string): boolean =>
+  MERGE_MODULES.includes(module) || isMadeModule(module);
+
+/** Fields of a linked record: `Contacts__Account_Name` stands for the account of a contact. */
+export const linkSource = (module: string, lookup: string): string => `${module}__${lookup}`;
+/** The lookup a source names; null for any other source. */
+export const linkOf = (module: string, source: string): string | null =>
+  source.startsWith(`${module}__`) ? source.slice(module.length + 2) || null : null;
 
 /** Sources of merge fields besides the module itself. */
 export const ORGANIZATION_SOURCE = "Organization";

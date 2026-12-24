@@ -8,6 +8,7 @@ import {
   reportFieldNames,
   reportModules,
 } from "../../definitions/report-relations";
+import { linkSource } from "../../inventory-templates/model";
 import { type KioskDefinition, kioskModules, recordSources } from "../../kiosks/model";
 import { withOrg } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
@@ -234,7 +235,14 @@ async function tableUses(
         ? (definition as (KioskDefinition | null)[]).some(
             (version) => version && mentions(version, module, kioskSources(version, module)),
           )
-        : mentions(definition, module);
+        : kind === "inventoryTemplate"
+          ? // A letter names the fields of a linked record through the lookup, and so the lookup too.
+            mentions(definition, module, linkSources(orgId, module)) ||
+            (!values &&
+              JSON.stringify(definition).includes(
+                `${linkSource(...(target.split(".") as [string, string]))}.`,
+              ))
+          : mentions(definition, module);
     if (!found) continue;
     const versions = kind === "kiosk" ? (definition as (KioskDefinition | null)[]) : [];
     const owners = versions.flatMap((version) => (version ? kioskModules(version, module) : []));
@@ -272,6 +280,14 @@ const kioskSources = (
   module: string | null,
 ): NonNullable<NamedFieldsOptions["sources"]> =>
   new Map(recordSources(definition, module).map((source) => [source.ref, source.module]));
+
+/** The modules behind the lookups of a template's module, as its fields are written. */
+function linkSources(orgId: string, module: string | null): ReadonlyMap<string, string> {
+  const port = fixtureCustomizationPort();
+  if (!module || !port.organizationHas(orgId, module)) return new Map();
+  const { fields } = port.readEffectiveSync(orgId, module);
+  return new Map([...lookupSources(fields)].map(([name, to]) => [linkSource(module, name), to]));
+}
 
 /**
  * Every place that would stop working, or would silently match something else, without the field.

@@ -131,7 +131,7 @@ flows, from the public documentation), with `request-shapes.md` and
 | Notes card; Attachments card and image upload; Add Tags and Manage Tags | M6 | `record-detail.md` › Related-list structure and use; `leads.md` › Actions |
 | Import Leads, Import Notes, Export Leads | M6 | `list-views.md` › Actions |
 | Campaigns card and Add to Campaigns | M7 | `record-detail.md` › Related-list structure and use |
-| Emails card, Send Email, Drafts, Mass Email, Mail Merge, unsubscribe handling; calendar shortcut in the top bar | M10 | `leads.md` › Actions; `app-shell.md` › Actions |
+| Emails card, Send Email, Drafts, Mass Email, unsubscribe handling; calendar shortcut in the top bar | M10 | `leads.md` › Actions; `app-shell.md` › Actions |
 | View authoring and sharing (Edit, Pin, Clone, Close and Delete View sit in the menu on the open view's tab; favourites in Manage Custom View), Manage Columns, Reset Column Size, view types other than the table | M11 | `list-views.md` › Actions |
 | Column header menu entries Pin Column, Hide Column and Filter by | M11 | `list-views.md` › Filters / views / sorting / search |
 | Customize Business Card, Organize Lead Details, Add Related List, custom record page, layout and validation rules, dependent picklist authoring, layout editor and field permission administration; Settings entry | M11 | `leads.md` › Actions; `leads-fields-and-layout.md` › Layout |
@@ -1543,6 +1543,7 @@ persistence readiness; it does not certify full operational parity.
 | EC-06 | Read-only email settings pages with resting controls and explicit setup/access gaps | `email-settings.md` › Final disposition — MEP-1160 accepted scope closure | MEP-1187; `apps/web/e2e/settings-email.spec.ts`. Scope includes Compose, sharing, organization addresses, custom fields, Parser access-gap and BCC resting surfaces; mailbox setup stays disabled; unobserved pages and settings writes remain gaps. |
 | EC-07 | Email templates list, folders, module selector, list controls and later-module entries | `email-templates.md` › Layout, Control inventory, Flows and states | MEP-1080; `apps/web/e2e/settings-email-templates.spec.ts`. Create, edit, clone, move, favorite, share and delete are stored (ADR 0009 Addendum A). Associated Templates lists the templates chosen in cadence email steps and workflow emails. The editor has HTML source, tables, images, quotes and attachments, and a block layout (text, image, button, divider, spacer, columns) with gallery layouts; the reference's own editor body was not observed, so blocks, settings and gallery texts are ours. Folder order and statistics are not built. |
 | EC-07a | Inventory templates: list, folders, sharing, gallery, editor, defaults | `email-templates.md` › Layout | Done (ADR 0048). The reference's own editor was not observed, so blocks, settings and designs are ours. `modules/inventory-templates/*.test.tsx`, `server/inventory-templates/inventory-templates.int.test.ts` under `apps/web/src/`. |
+| EC-07b | Mail Merge templates and merging from the record menu and the list | `email-templates.md` › Layout | Done (ADR 0052): one PDF, a PDF for each record, print, attachment, e-mail. No `.docx`. `modules/document-merges/*.test.tsx`, `server/document-merges/document-merges.int.test.ts` under `apps/web/src/`; `apps/web/e2e/mail-merge.spec.ts`. |
 | EC-08 | Calendar Booking settings entry and business-hours prerequisite dialog | `calendar-settings.md` › Layout and observed prerequisite, Implementation boundary and gate questions | MEP-1121 (MEP-1036 child); `apps/web/e2e/settings-calendar-booking.spec.ts`. The prerequisite is delivered; booking administration and public reservations are not certified. |
 
 ### Write flows and operational readiness — open / deferred
@@ -1561,7 +1562,7 @@ is absent. W-numbers refer to `research/module-10-write-only-flows.md`.
 | Settings changes: signatures, mailbox connection, sharing preferences, organization addresses, custom fields, parser, BCC configuration, deliverability, tracking and unsubscribe | MEP-1187 is read-only UI; signatures are kept per user since (editor and rules are a guess, the reference form was not seen). MEP-1160 closes further R5 capture scope with accepted gaps; it does not supply missing settings forms, saves or effects. BCC page-load side effects remain an explicit uncertainty. | `email-settings.md` › Final disposition; write-only register R5 and W7/W8/W12/W14/W15/W19 |
 | Sharing of whole folders and folder order | Templates themselves are stored (EC-07); W9/N4 and R7 observation limits remain open for MEP-1239. | `email-templates.md` › Open questions; write-only register §9 |
 | Business/personal hours, calendar defaults, meeting-provider setup, booking create/edit/publish and public reservations | MEP-1043 accepts documentation-only R6 closure; MEP-1121 delivers the prerequisite only. Post-configuration screens, defaults and validation remain gaps for MEP-1239. | `calendar-settings.md` › Implementation boundary and gate questions; write-only register R6 |
-| Notify Email (CSV-09), tracking/bounce/unsubscribe results, mass email/mail merge and complete record-link/sharing behaviour | ADR 0009 and W11–W15/W19 retain the missing integrated flows and reference result-state questions. MEP-1093 supplies bounded manual link/sharing routes, not full UI/provider parity. Workflow-triggered mail W16 belongs to M12. | Write-only register W11–W16/W19; `email-record-detail.md` › Open questions and gate handoff |
+| Notify Email (CSV-09), tracking/bounce/unsubscribe results, mass email and complete record-link/sharing behaviour | ADR 0009 and W11–W15/W19 retain the missing integrated flows and reference result-state questions. MEP-1093 supplies bounded manual link/sharing routes, not full UI/provider parity. Workflow-triggered mail W16 belongs to M12. | Write-only register W11–W16/W19; `email-record-detail.md` › Open questions and gate handoff |
 
 ### Module 10 — R9 documentation follow-up (MEP-1302)
 
@@ -1901,7 +1902,7 @@ follows its public documentation. Rows marked "guess" were neither seen nor docu
 | # | Surface | State | Verification |
 | --- | --- | --- | --- |
 | P2-FC-01 | Empty page with three cards and Configure Now | Done; only the Administrator profile configures | `modules/forecasts/forecasts.test.tsx` |
-| P2-FC-02 | Configuration: model, hierarchy, Deal Revenue (Amount or Expected Revenue), Deal Quantity, fiscal year with Manage, category names and stages, two own categories | Done. Territories can be chosen once there are some (ADR 0040) | `packages/core/src/forecasts/service.int.test.ts` |
+| P2-FC-02 | Configuration: model, hierarchy, Deal Revenue (Amount or Expected Revenue), Deal Quantity, fiscal year with Manage, category names and stages, two own categories | Done. Territories can be chosen once there are some (ADR 0040), and deal splits once they are on (ADR 0049) | `packages/core/src/forecasts/service.int.test.ts` |
 | P2-FC-03 | Forecast for a month, period or quarter, two years back to one ahead, all deals or conditions, at most 20 open | Done. Clone proposes the next period (guess) | `forecasts.test.tsx`, `service.int.test.ts` |
 | P2-FC-04 | Targets for company, roles and users; a target that differs from the sum below is marked and can be saved | Done. Bottom-up: a person proposes, the superior approves or rejects (details are guesses) | `target-drafts.test.ts`, `service.int.test.ts` |
 | P2-FC-05 | Target, achieved, gap, open deals per category, with the deals behind each number; filters by type, year, role or user | Done. Numbers are read live, not every two hours; the gap is target minus achieved | `lib/forecasts/actions.int.test.ts` |
@@ -1991,6 +1992,19 @@ Observed: the settings pages. The rest follows the public help; guesses are list
 | P2-SG-01 | Segmentation by recency, frequency and monetary value: modules, conditions, fields, scale, automatic or manual scores, up to 8 labels | Done. The reference has no other model | `segmentation.test.ts` |
 | P2-SG-02 | Publish, unpublish, count in the background, daily count, restart | Done | `segmentation.test.ts` (50,000 records), `persistence.int.test.ts` |
 | P2-SG-03 | Segment section on the record page; label and scores in filters, sorting and views | Done | `segmentation.test.ts` |
+
+## Phase 2 — Team selling and deal splits
+
+Not observed; follows the public help. Guesses are listed in
+[ADR 0049](adr/0049-team-selling-and-deal-splits.md).
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-DT-01 | Setup: get started, layouts, roles, splits, preferred team, off and on again without loss | Done | `team-selling-screen.test.tsx`, `records/fixture/deal-team.test.ts` |
+| P2-DT-02 | Related list Deal Team: add, change, remove, preferred team | Done | `deal-team-card.test.tsx` |
+| P2-DT-03 | Membership opens the deal and nothing else, and ends at once | Done | `lib/deal-team-access.int.test.ts` |
+| P2-DT-04 | Revenue and overlay split, exact sums, role percentages | Done | `records/deal-team.test.ts` |
+| P2-DT-05 | Forecasts by split; two ready-made reports | Done | `packages/core/src/forecasts/service.int.test.ts` |
 
 ## Phase 2 — Partners
 

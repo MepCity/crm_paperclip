@@ -406,6 +406,18 @@ describe("schema coordinated fixture records", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it("leaves a field alone that is called like the team of a deal", async () => {
+    const t = setup();
+    await t.add("Deals", { ...custom, id: "own-team", apiName: "Deal_Team", label: "Deal Team" });
+    const account = await t.records.create("Accounts", { Account_Name: "Port" });
+    const deal = await t.records.create("Deals", {
+      ...{ Deal_Name: "Harbour", Stage: "Qualification", Closing_Date: "2027-01-01" },
+      ...{ Account_Name: { module: "Accounts", id: account.id }, Deal_Team: "North" },
+    });
+    await t.records.update("Deals", deal.id, { Next_Step: "Call" });
+    expect((await t.records.get("Deals", deal.id)).fields.Deal_Team).toBe("North");
+  });
+
   it("validates conversion and merge through the effective constraints atomically", async () => {
     const t = setup();
     await t.add("Contacts");

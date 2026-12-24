@@ -2,6 +2,7 @@ import {
   type DesignDefinition,
   fieldsOf,
   fieldsOfBlock,
+  isDocumentModule,
   PAGE_SOURCE,
   PRODUCT_SOURCE,
   type TemplateBlock,
@@ -17,9 +18,15 @@ export function fieldsFor(
   fields: readonly TemplateField[],
   kind: TemplateDefinition["kind"],
   zone: Zone,
+  /** The module of the template: only a quote, order or invoice has product lines. */
+  owner: string,
 ): readonly TemplateField[] {
   return fields.filter(({ module }) =>
-    module === PAGE_SOURCE ? zone !== "body" : module === PRODUCT_SOURCE ? kind !== "design" : true,
+    module === PAGE_SOURCE
+      ? zone !== "body"
+      : module === PRODUCT_SOURCE && isDocumentModule(owner)
+        ? kind !== "design"
+        : true,
   );
 }
 
@@ -34,10 +41,13 @@ export interface UnknownField {
 export function unknownFields(
   definition: TemplateDefinition,
   fields: readonly TemplateField[],
+  owner: string,
 ): UnknownField[] {
   const missing = (paths: Iterable<string>, zone: Zone, blockId: string | null) => {
     const known = new Set(
-      fieldsFor(fields, definition.kind, zone).map(({ module, name }) => `${module}.${name}`),
+      fieldsFor(fields, definition.kind, zone, owner).map(
+        ({ module, name }) => `${module}.${name}`,
+      ),
     );
     return [...paths].flatMap((path) => (known.has(path) ? [] : [{ path, zone, blockId }]));
   };

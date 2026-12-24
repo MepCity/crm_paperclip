@@ -25,6 +25,18 @@
   "roles": "Roles",
   "territory": "Territory",
   "noTerritories": "Territory management is off or has no territories yet.",
+  "split": "Deals count for",
+  "splits": {
+    "none": "Deal owner",
+    "revenue": "Revenue split",
+    "overlay": "Overlay split"
+  },
+  "splitHelp": {
+    "none": "The whole amount of a deal counts for its owner.",
+    "revenue": "Everybody in the revenue split of a deal counts with their share; the shares add up to the amount of the deal.",
+    "overlay": "Everybody in the overlay split of a deal counts with their share; the shares can add up to more or less than the amount of the deal."
+  },
+  "noSplits": "Deal splits are off. They are switched on in the team selling settings.",
   "enable": "Enable forecast types",
   "measure": {
     "revenue": "Deal Revenue",

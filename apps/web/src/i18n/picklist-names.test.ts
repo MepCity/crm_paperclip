@@ -1,3 +1,5 @@
+import type { FieldDefinition, OrgContext } from "@crm/core/records";
+import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureMetadataBaselines } from "@crm/core/records/fixture/metadata-projection";
 import { arrangeTranslations, nameKey } from "@crm/core/translations/model";
 import { describe, expect, it } from "vitest";
@@ -10,7 +12,35 @@ import {
   withTranslatedModule,
 } from "./name-translations";
 
-const modules = new Map(fixtureMetadataBaselines().map((module) => [module.apiName, module]));
+// The rows of deal teams are there only while team selling is on.
+const ctx = { orgId: "picklist-names", orgSlug: "o", orgName: "O", userId: "u", role: "admin" };
+const service = createFixtureRecordService(ctx as OrgContext, { system: true });
+await service.dealTeams?.configure(
+  {
+    layoutIds: ["Deals:layout:default"],
+    roles: [{ name: "Engineer", active: true, revenue: 0, overlay: 0 }],
+    ...{ preferred: false, splits: { revenue: true, overlay: true } },
+  },
+  0,
+);
+const [engineer] = (await service.dealTeams?.setup())?.roles ?? [];
+const teamColumns = (await service.getModule("Deals")).fields
+  .flatMap((field) => (field.apiName === "Deal_Team__s" ? (field.subform?.columns ?? []) : []))
+  // The roles that an organization made have the names it gave them.
+  .map(({ picklist, ...column }) => ({
+    ...column,
+    ...(picklist
+      ? { picklist: picklist.filter(({ storedValue }) => storedValue !== engineer?.id) }
+      : {}),
+  }));
+const modules = new Map(
+  fixtureMetadataBaselines().map((module) => [
+    module.apiName,
+    module.apiName === "Deals"
+      ? { ...module, fields: [...module.fields, ...(teamColumns as unknown as FieldDefinition[])] }
+      : module,
+  ]),
+);
 const fieldOf = (module: string, apiName: string) => {
   const field = modules.get(module)?.fields.find((item) => item.apiName === apiName);
   if (!field) throw new Error(`No ${module}.${apiName}`);
