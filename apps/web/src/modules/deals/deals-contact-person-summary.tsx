@@ -45,6 +45,10 @@ export function DealsContactPersonSummary({
     typeof contact.fields.Email === "string" && contact.fields.Email.length > 0
       ? contact.fields.Email
       : null;
+  const phones = (["Phone", "Mobile"] as const).flatMap((name) => {
+    const value = contact.fields[name];
+    return typeof value === "string" && value ? [{ name, value }] : [];
+  });
 
   return (
     <section
@@ -88,6 +92,12 @@ export function DealsContactPersonSummary({
           {email ? (
             <MailAddress address={email} className="text-md text-primary hover:underline" />
           ) : null}
+          {phones.map(({ name, value }) => (
+            <p key={name} className="flex items-center gap-2 text-md text-text">
+              <Icons.phone className="size-3.5 text-text-muted" aria-hidden />
+              {value}
+            </p>
+          ))}
         </div>
       </div>
     </section>

@@ -123,6 +123,28 @@ describe("ActivityRelationPanel", () => {
     expect(calls.textContent).toContain("1");
   });
 
+  it("lists appointments only for a person who can have them", () => {
+    const { rerender } = render(<ActivityRelationPanel {...props()} />);
+    expect(screen.queryByRole("button", { name: /Appointments/ })).toBeNull();
+    const appointments = { count: 1, items: [{ id: "x1", label: "Fitting", path: "/a/x1" }] };
+    const { openActivities } = props();
+    rerender(
+      <ActivityRelationPanel {...props({ openActivities: { ...openActivities, appointments } })} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Appointments/ }));
+    expect(screen.getByRole("link", { name: "Fitting" })).toBeTruthy();
+  });
+
+  it("opens the conversations of the person in place of the information", () => {
+    render(<ActivityRelationPanel {...props({ conversations: <p>Letters</p> })} />);
+    expect(screen.queryByText("Letters")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Conversations" }));
+    expect(screen.getByText("Letters")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Person summary" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Info" }));
+    expect(screen.queryByText("Letters")).toBeNull();
+  });
+
   it("shows empty deal text and omits empty-valued rows", () => {
     const p = props({ deals: [] });
     p.persons = [{ id: "p1", name: "Ada Test", moduleLabel: "Contact" }];
