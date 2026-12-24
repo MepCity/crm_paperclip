@@ -148,7 +148,7 @@ export function UsageReports({
   const seconds = (value: number | null) =>
     value === null ? "—" : durationText(value, format.language ?? format.locale);
   const time = (value: Duration | null, part: "average" | "shortest" | "longest" = "average") =>
-    seconds(value && value[part]);
+    seconds(value?.[part] ?? null);
   const nameOf = ({ name, deleted }: BlueprintUsage) =>
     deleted ? t("blueprints.usage.deletedName", { name }) : name;
   const word = (
