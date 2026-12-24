@@ -467,6 +467,7 @@ export type RelatedFilterModule =
   | "Member_Accounts"
   | "Notes"
   | "Products"
+  | "Projects"
   | "Purchase_Orders"
   | "Quotes"
   | "Reporting_Contacts"

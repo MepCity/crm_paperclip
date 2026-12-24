@@ -29,6 +29,7 @@ test("the shipped modules is registered", () => {
     "PriceBooks",
     "Services",
     "Appointments",
+    "Projects",
   ]);
   expect(resolveModuleScreen("Leads")).toBe(leadsScreenDefinition);
   expect(resolveModuleScreen("Accounts")).toBe(accountsScreenDefinition);

@@ -36,6 +36,7 @@ const groups = {
   Leads: leadsFilterGroups,
   Price_Books: inventory("Price_Books"),
   Products: productsFilterGroups,
+  Projects: inventory("Projects"),
   Purchase_Orders: inventory("Purchase_Orders"),
   Quotes: quotesFilterGroups,
   Sales_Orders: inventory("Sales_Orders"),
@@ -69,6 +70,7 @@ test("Accounts can be filtered by the records that name an account", () => {
     "Deals",
     "Invoices",
     "Leads (Converted Leads)",
+    "Projects",
     "Quotes",
     "Sales Orders",
   ]);

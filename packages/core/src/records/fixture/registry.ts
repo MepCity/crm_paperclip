@@ -57,6 +57,15 @@ import { priceBooksViews } from "./price-books/views";
 import { productsMetadata } from "./products/metadata";
 import { generateFixtureProducts, fullName as productsFullName } from "./products/seed";
 import { productsViews } from "./products/views";
+import {
+  milestones,
+  projectsMetadata,
+  projectsViews,
+  projectTemplates,
+  timeLogs,
+} from "./projects/metadata";
+import { milestonesHooks, projectsHooks, templatesHooks, timeLogsHooks } from "./projects/rules";
+import { generateFixtureMilestones, generateFixtureProjects } from "./projects/seed";
 import { purchaseOrdersMetadata } from "./purchase-orders/metadata";
 import {
   generateFixturePurchaseOrders,
@@ -156,6 +165,25 @@ const documentBundle = (
   searchFields: ["Subject", ...(numberField ? [numberField] : [])],
   initialNextId: base,
   createDefaults: (stamp) => ({ Locked__s: false, Created_Time: stamp, Modified_Time: stamp }),
+});
+
+/** What belongs to projects without a page of its own. */
+const projectRowBundle = (
+  source: Pick<FixtureModuleBundle, "metadata" | "views">,
+  displayNameField: string,
+  initialNextId: bigint,
+  hooks: Partial<FixtureModuleBundle>,
+): FixtureModuleBundle => ({
+  generateSeed: () => [],
+  ...hooks,
+  ...source,
+  childModule: true,
+  displayNameField,
+  fullName: (fields) => String(fields[displayNameField] ?? ""),
+  managedFields: new Set(["id", "Created_By", "Modified_By", "Created_Time", "Modified_Time"]),
+  searchFields: [],
+  initialNextId,
+  createDefaults: (stamp) => ({ Created_Time: stamp, Modified_Time: stamp }),
 });
 
 const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
@@ -271,6 +299,38 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
       Modified_Time: stamp,
     }),
   },
+  Projects: {
+    ...projectsHooks,
+    transferMergedRecords: parentMergeHook("Projects"),
+    metadata: projectsMetadata,
+    views: projectsViews,
+    displayNameField: "Project_Name",
+    fullName: (fields) => String(fields.Project_Name ?? ""),
+    generateSeed: generateFixtureProjects,
+    managedFields: recordManaged,
+    searchFields: ["Project_Name", "Description"],
+    initialNextId: 441000000000000000n,
+    createDefaults: (stamp, input) => ({
+      Locked__s: false,
+      Status: input?.Status ?? "Planned",
+      Progress: 0,
+      Logged_Hours: 0,
+      Billable_Hours: 0,
+      Created_Time: stamp,
+      Modified_Time: stamp,
+    }),
+  },
+  Project_Milestones: projectRowBundle(milestones, "Milestone_Name", 451000000000000000n, {
+    ...milestonesHooks,
+    generateSeed: generateFixtureMilestones,
+  }),
+  Project_Time_Logs: projectRowBundle(timeLogs, "id", 461000000000000000n, timeLogsHooks),
+  Project_Templates: projectRowBundle(
+    projectTemplates,
+    "Template_Name",
+    471000000000000000n,
+    templatesHooks,
+  ),
   Solutions: {
     applyRules: applyCommentRules,
     autoNumberField: "Solution_Number",

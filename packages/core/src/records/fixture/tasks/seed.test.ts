@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtureModules } from "../registry";
-import { tasksMetadataSource } from "./metadata";
+import { tasksMetadata } from "./metadata";
 import { tasksPicklists } from "./picklists";
 import { fullName, generateFixtureTasks } from "./seed";
 
@@ -13,9 +13,7 @@ describe("prepared Tasks seed", () => {
     expect(tasks).toEqual(generateFixtureTasks(68, now));
     expect(new Set(tasks.map((task) => task.id)).size).toBe(250);
     for (const task of tasks) {
-      expect(Object.keys(task.fields)).toEqual(
-        tasksMetadataSource.fields.map((field) => field.apiName),
-      );
+      expect(Object.keys(task.fields)).toEqual(tasksMetadata.fields.map((field) => field.apiName));
       expect(task.fields.id).toBe(task.id);
       expect(fullName(task.fields)).toBe(task.fields.Subject);
       expect(task.fields.Remind_At).toBeNull();
