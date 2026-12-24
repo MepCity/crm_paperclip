@@ -243,11 +243,12 @@ describe("what is stored", () => {
       await add("Şükrü Işık.csv".normalize("NFD"), "Şükrü  IŞIK"),
     ];
     await withOrg(ctx, (tx) =>
-      forgetInTransfers(tx, ctx.orgId, [{ id: "1" }], [
-        "ada@example.com",
-        "Ada Lovelace",
-        "Şükrü Işık",
-      ]),
+      forgetInTransfers(
+        tx,
+        ctx.orgId,
+        [{ id: "1" }],
+        ["ada@example.com", "Ada Lovelace", "Şükrü Işık"],
+      ),
     );
     const { rows } = await admin.query(
       `select id, file_name, scope->>'name' as view, scope->>'kind' as kind, request, row_count, file
