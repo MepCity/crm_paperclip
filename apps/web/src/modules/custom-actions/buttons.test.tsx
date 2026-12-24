@@ -428,7 +428,7 @@ it("shows what a function gave back, why it stopped, and a refusal", async () =>
     offered("1", { place: "mass", action: "function" }),
   ]);
   function Page() {
-    const [buttons] = useCustomButtons("acme", "Leads");
+    const [buttons, dialog] = useCustomButtons("acme", "Leads");
     return (
       <>
         <ButtonRow
