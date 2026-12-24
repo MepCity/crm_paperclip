@@ -379,7 +379,7 @@
     "deletedHelp": "Kayıtlar, alan geri yüklenene kadar bu alanların değerlerini saklar.",
     "restore": "Geri yükle",
     "restoreField": "{field} alanını geri yükle",
-    "conversionMapping": "Müşteri Adayı Dönüştürme Eşlemesi",
+    "conversionMapping": "Müşteri Adayı Dönüştürme Eşleşmesi",
     "colorOf": "{name} rengi",
     "colors": {
       "none": "Renksiz",
@@ -522,7 +522,7 @@
     "systemModule": "{module} bir sistem modülüdür"
   },
   "conversionMapping": {
-    "title": "Müşteri Adayı Dönüştürme Eşlemesi",
+    "title": "Müşteri Adayı Dönüştürme Eşleşmesi",
     "help": "Müşteri adayı dönüştürüldüğünde her alanın değeri; firma, kişi ve satış fırsatı için seçilen alana kopyalanır.",
     "leadField": "Müşteri adayı alanı",
     "none": "-Yok-",

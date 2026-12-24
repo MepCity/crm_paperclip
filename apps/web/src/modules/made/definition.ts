@@ -27,7 +27,6 @@ export function madeScreenDefinition(module: MadeModuleName): ModuleScreenDefini
       "Owner",
       "Secondary Email",
     ],
-    massActions: true,
     form: { omitted: [...INVENTORY_OMITTED_FIELDS, "Record_Image"] },
     businessCard: ["Owner", "Email", "Modified_Time"],
     relatedLists: [notesList(module), attachmentsList(module, 2), ...activityLists(module, 3)],

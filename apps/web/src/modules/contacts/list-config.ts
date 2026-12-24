@@ -7,7 +7,6 @@ import {
   moduleRecordPath,
   moduleTagsPath,
 } from "@/lib/crm-paths";
-import { englishCrm } from "../leads/crm-i18n";
 import { contactsFilterGroups } from "./list-filters";
 
 export const CONTACTS_LIST_CURRENCY_CODE = "TRY";
@@ -77,47 +76,6 @@ export const contactsListPageConfig: ModuleListScreenConfig = {
   filterTitle: "Filter Contacts by",
   filterGroups: contactsFilterGroups,
   sortFieldLabels: CONTACTS_SORT_FIELD_LABELS,
-  inventory: {
-    createItems: [
-      {
-        id: "import",
-        label: englishCrm("records.transfer.importItem.Contacts"),
-        onAction: () => {},
-      },
-    ],
-    actions: [
-      { id: "mass-transfer", label: englishCrm("records.chrome.massTransfer") },
-      { id: "mass-delete", label: englishCrm("records.actions.massDelete") },
-      { id: "mass-update", label: englishCrm("records.actions.massUpdate") },
-      { id: "tags", label: englishCrm("records.actions.manageTags") },
-      { id: "drafts", label: englishCrm("records.chrome.drafts") },
-      { id: "mass-email", label: englishCrm("records.chrome.massEmail") },
-      { id: "approve", label: englishCrm("crm.list.approveContacts") },
-      { id: "deduplicate", label: englishCrm("crm.list.deduplicateContacts") },
-      { id: "campaigns", label: englishCrm("records.chrome.addCampaigns") },
-      { id: "client-script", label: englishCrm("records.chrome.clientScript"), laterModule: "M11" },
-      { id: "export", label: englishCrm("records.transfer.exportItem.Contacts") },
-      { id: "sheet", label: englishCrm("records.chrome.sheetView") },
-      {
-        id: "print",
-        label: englishCrm("records.chrome.printView"),
-        submenuIndicator: true,
-        submenu: [
-          {
-            id: "print-default",
-            label: englishCrm("records.chrome.printDefault"),
-            laterModule: "M6",
-          },
-          {
-            id: "print-canvas",
-            label: englishCrm("records.chrome.printCanvas"),
-            laterModule: "M6",
-            accent: true,
-          },
-        ],
-      },
-    ],
-  },
   paths: {
     defaultList: moduleListDefaultPath,
     customList: moduleListCustomPath,

@@ -20,8 +20,6 @@ export interface ViewTabStripProps {
   onViewChange?: (id: string) => void;
   /** Ids of the views that keep a tab of their own. */
   pinnedViews?: readonly string[];
-  /** Draws a Search box above the views that filters the rows by name. */
-  searchable?: boolean;
   /** Manage-views permission is off: the New/Manage entries are not rendered (ADR 0017 §8). */
   hideViewManagement?: boolean;
   onNew?: () => void;
@@ -45,7 +43,6 @@ export function ViewTabStrip({
   views,
   onViewChange,
   pinnedViews,
-  searchable,
   hideViewManagement,
   onNew,
   onManage,
@@ -121,15 +118,13 @@ export function ViewTabStrip({
             tall
             widthPx={320}
             header={
-              searchable ? (
-                <TextField
-                  label={t("records.chrome.searchViews")}
-                  placeholder={t("records.chrome.search")}
-                  variant="filter-search"
-                  value={query}
-                  onChange={setQuery}
-                />
-              ) : undefined
+              <TextField
+                label={t("records.chrome.searchViews")}
+                placeholder={t("records.chrome.search")}
+                variant="filter-search"
+                value={query}
+                onChange={setQuery}
+              />
             }
           >
             {sections.flatMap((section) => [
@@ -156,7 +151,12 @@ export function ViewTabStrip({
                   ))),
             ])}
             <MenuDivider />
-            <MenuItem id="dropdown">{t("records.chrome.showAsDropdown")}</MenuItem>
+            <MenuItem id="dropdown">
+              <span className="flex items-center gap-2">
+                <Icons.eye aria-hidden className="h-4 w-4 shrink-0" />
+                {t("records.chrome.showAsDropdown")}
+              </span>
+            </MenuItem>
             {hideViewManagement ? null : <MenuDivider />}
             {hideViewManagement ? null : (
               <MenuItem id="new" {...(onNew ? { onAction: onNew } : later)}>

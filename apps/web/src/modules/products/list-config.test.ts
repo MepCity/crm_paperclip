@@ -20,12 +20,7 @@ test("products list page config matches module identity and inventory", () => {
   expect(productsListPageConfig.pinnedViews).toEqual(["All Products"]);
   expect(productsListPageConfig.badgeColumn).toBe(false);
 
-  expect(productsListPageConfig.zeroState).toBeDefined();
-  expect(productsListPageConfig.zeroState?.description).toContain(
-    "Products refer to goods or services",
-  );
-  expect(productsListPageConfig.zeroState?.createLabel).toBe("Create");
-  expect(productsListPageConfig.zeroState?.importLabel).toBe("Import");
+  expect(productsListPageConfig.emptyState?.text).toContain("Products refer to goods or services");
 
   expect(PRODUCTS_SORT_FIELD_LABELS).toContain("Product Name");
   expect(PRODUCTS_SORT_FIELD_LABELS).toContain("Unit Price");

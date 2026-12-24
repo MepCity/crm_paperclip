@@ -8,7 +8,6 @@ import {
   moduleRecordPath,
   moduleTagsPath,
 } from "@/lib/crm-paths";
-import { englishCrm } from "./crm-i18n";
 import { leadsFilterGroups } from "./list-filters";
 
 export const LEADS_MODULE: ModuleApiName = "Leads";
@@ -74,44 +73,6 @@ export const leadsListPageConfig: ModuleListScreenConfig = {
    * Actions menu rows in the order the reference list screen shows them; rows of later modules
    * stay inert, and the rows Module 1 delivered without a handler keep that boundary.
    */
-  toolbarActions: [
-    { id: "mass-transfer", label: englishCrm("records.chrome.massTransfer") },
-    { id: "mass-delete", label: englishCrm("records.actions.massDelete") },
-    { id: "mass-update", label: englishCrm("records.actions.massUpdate") },
-    { id: "mass-convert", label: englishCrm("records.chrome.massConvert") },
-    { id: "tags", label: englishCrm("records.actions.manageTags") },
-    {
-      id: "assignment-rules",
-      label: englishCrm("records.chrome.assignmentRules"),
-      laterModule: "M12",
-    },
-    { id: "drafts", label: englishCrm("records.chrome.drafts") },
-    { id: "mass-email", label: englishCrm("records.chrome.massEmail") },
-    { id: "approve", label: englishCrm("records.chrome.approveLeads") },
-    { id: "deduplicate", label: englishCrm("records.chrome.deduplicateLeads") },
-    { id: "campaigns", label: englishCrm("records.chrome.addCampaigns") },
-    { id: "client-script", label: englishCrm("records.chrome.clientScript"), laterModule: "M11" },
-    { id: "export", label: englishCrm("records.transfer.exportItem.Leads") },
-    { id: "sheet", label: englishCrm("records.chrome.sheetView") },
-    {
-      id: "print",
-      label: englishCrm("records.chrome.printView"),
-      submenuIndicator: true,
-      submenu: [
-        {
-          id: "print-default",
-          label: englishCrm("records.chrome.printDefault"),
-          laterModule: "M6",
-        },
-        {
-          id: "print-canvas",
-          label: englishCrm("records.chrome.printCanvas"),
-          laterModule: "M6",
-          accent: true,
-        },
-      ],
-    },
-  ],
   paths: {
     defaultList: moduleListDefaultPath,
     customList: moduleListCustomPath,

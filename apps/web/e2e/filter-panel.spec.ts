@@ -65,7 +65,7 @@ test("filter panel matches the scoped Visual layout measurements", async ({ page
     "rgb(49, 57, 73)",
   );
 
-  const search = panel.getByRole("textbox", { name: "Search filter choices" });
+  const search = panel.getByRole("textbox", { name: "Search", exact: true });
   await expect(search).toHaveAttribute("placeholder", "Search");
   await expect(search).toHaveCSS("height", "34px");
   await expect(search).toHaveCSS("width", "167px");

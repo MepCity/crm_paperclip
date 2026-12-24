@@ -25,7 +25,6 @@ export const projectsScreenDefinition = (): ModuleScreenDefinition =>
       "Start Date",
       "Status",
     ],
-    massActions: true,
     empty: {
       heading: empty.heading,
       text: empty.text,

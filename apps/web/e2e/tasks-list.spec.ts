@@ -170,6 +170,8 @@ test("Tasks import and export open while later-module controls stay inert", asyn
     "Mass Delete",
     "Mass Update",
     "Manage Tags",
+    "Assignment Rules",
+    "Create Client Script",
     "Export Tasks",
     "Print View",
   ]);

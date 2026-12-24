@@ -81,12 +81,6 @@
       "notQualified": "Not Qualified"
     }
   },
-  "list": {
-    "approveContacts": "Approve Contacts",
-    "deduplicateAccounts": "Deduplicate Accounts",
-    "deduplicateContacts": "Deduplicate Contacts",
-    "deduplicateDeals": "Deduplicate Deals"
-  },
   "moreOptions": {
     "organizeAccountDetails": "Organize Account Details",
     "organizeContactDetails": "Organize Contact Details",

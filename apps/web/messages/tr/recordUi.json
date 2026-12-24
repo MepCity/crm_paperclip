@@ -277,7 +277,11 @@
     "openActivityAt": "Açık {kind}, {date}",
     "openActivity": "Açık {kind}",
     "recordActions": "Kayıt eylemleri",
-    "userName": "Kullanıcı Adı"
+    "userName": "Kullanıcı Adı",
+    "pinColumn": "Sütunu Sabitle",
+    "unpinColumn": "Sütunu Serbest Bırak",
+    "filterBy": "Filtre ölçütü",
+    "hideColumn": "Sütun Gizle"
   },
   "common": {
     "call": "Ara",

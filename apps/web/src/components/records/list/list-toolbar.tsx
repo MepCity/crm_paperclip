@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/menu";
 import { SplitButton, type SplitButtonProps } from "@/components/ui/split-button";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useRecordLabel } from "@/i18n/record-labels";
 import type { ListPresentation } from "../presentations/presentation";
 import { SortPopover, type SortPopoverProps } from "./sort-popover";
 import { ViewTypeSwitcher } from "./view-type-switcher";
@@ -63,7 +62,6 @@ export function ListToolbar({
   actionsMenuWidth,
 }: ListToolbarProps) {
   const t = useUiTranslations();
-  const label = useRecordLabel();
   const notAvailable = t("records.bulk.notAvailable");
   return (
     <div
@@ -132,7 +130,7 @@ export function ListToolbar({
                   <MenuItem
                     key={item.id}
                     id={item.id}
-                    textValue={label(item.label)}
+                    textValue={item.label}
                     laterModule={item.submenu ? undefined : item.laterModule}
                     isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
                     className={[
@@ -141,7 +139,10 @@ export function ListToolbar({
                     ].join(" ")}
                   >
                     <span className="flex items-center justify-between gap-3" title={reason}>
-                      {label(item.label)}
+                      <span className="flex items-center gap-1">
+                        {item.label}
+                        {item.accent ? <AccentMark /> : null}
+                      </span>
                       {item.submenuIndicator || item.submenu ? (
                         <Icons.chevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
                       ) : null}
@@ -151,26 +152,21 @@ export function ListToolbar({
                 return item.submenu ? (
                   <SubmenuTrigger key={item.id}>
                     {row}
-                    <Submenu ariaLabel={label(item.label)} placement="left top">
+                    <Submenu ariaLabel={item.label} placement="left top">
                       {item.submenu.map((child) => (
                         <MenuItem
                           key={child.id}
                           id={child.id}
-                          textValue={label(child.label)}
+                          textValue={child.label}
                           appearance="measured"
                           laterModule={child.laterModule}
                           className={child.laterModule ? "opacity-50" : undefined}
                           onAction={child.onAction}
                         >
                           <span title={child.laterModule ? notAvailable : undefined}>
-                            {label(child.label)}
+                            {child.label}
                           </span>
-                          {child.accent ? (
-                            <Icons.sparkles
-                              aria-hidden="true"
-                              className="h-4 w-4 shrink-0 text-accent-amber"
-                            />
-                          ) : null}
+                          {child.accent ? <AccentMark /> : null}
                         </MenuItem>
                       ))}
                     </Submenu>
@@ -185,4 +181,8 @@ export function ListToolbar({
       </div>
     </div>
   );
+}
+
+function AccentMark() {
+  return <Icons.sparkles aria-hidden="true" className="h-4 w-4 shrink-0 text-accent-amber" />;
 }

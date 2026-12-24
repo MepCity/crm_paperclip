@@ -35,7 +35,6 @@ export const purchaseOrdersScreenDefinition = (): ModuleScreenDefinition =>
       "Subject",
       "Vendor Name",
     ],
-    massActions: false,
     empty: english.commerce.purchaseOrders,
     form: {
       currencies: ["Sales_Commission", "Excise_Duty"],

@@ -57,18 +57,13 @@ test("renders multiple pinned tabs and allows switching between them", async () 
   expect(change).toHaveBeenCalledWith("locked");
 });
 
-test("searchable draws the search box only when enabled and filters case-insensitively", async () => {
+test("the search box filters the views case-insensitively", async () => {
   const user = userEvent.setup();
   const views = [
     { id: "a", name: "Open Tasks" },
     { id: "b", name: "Overdue Tasks" },
   ];
-  const { unmount } = render(<ViewTabStrip viewName="Open Tasks" views={views} />);
-  await user.click(screen.getByRole("button", { name: "Custom views" }));
-  expect(screen.queryByRole("textbox", { name: "Search views" })).toBeNull();
-  unmount();
-  cleanup();
-  render(<ViewTabStrip viewName="Open Tasks" views={views} searchable />);
+  render(<ViewTabStrip viewName="Open Tasks" views={views} />);
   await user.click(screen.getByRole("button", { name: "Custom views" }));
   const box = screen.getByRole("textbox", { name: "Search views" });
   await user.type(box, "OVER");

@@ -116,10 +116,14 @@ it("goes back to the plain list from a design", async () => {
   expect(onChange).toHaveBeenCalledWith("table");
 });
 
-it("says so when no design is switched on, and forgets one that is gone", async () => {
+it("lists the three kinds without a design too, and forgets a design that is gone", async () => {
   const user = userEvent.setup();
   const { arrow, canvas } = switcher({ designs: [], gone: true });
   expect(canvas.save).toHaveBeenCalledWith("");
   await user.click(arrow);
-  expect(screen.getByText("No list design is switched on for this module.")).toBeTruthy();
+  expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
+    "Custom List View",
+    "Tile View",
+    "Table View",
+  ]);
 });

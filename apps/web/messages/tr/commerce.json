@@ -1,10 +1,7 @@
 {
-  "labels": {
-    "exportQuotes": "Teklifleri Dışa Aktar",
-    "exportInvoices": "Faturaları Dışa Aktar"
-  },
   "products": {
-    "zeroDescription": "Ürünler, bir kuruluşun sattığı veya tedarik ettiği mal ya da hizmetlerdir."
+    "heading": "Ürünlerinizi yönetin",
+    "text": "Ürünler, bir kuruluşun sattığı veya tedarik ettiği mal ya da hizmetlerdir."
   },
   "quotes": {
     "convertTitle": "Teklifi Dönüştür",
@@ -12,20 +9,20 @@
     "convertAgainMessage": "Bu tekliften daha önce fatura oluşturuldu. Yeniden dönüştürmek istiyor musunuz?",
     "conversionFailed": "Dönüştürme başarısız oldu",
     "conversionUnsupported": "Teklif dönüştürme desteklenmiyor.",
-    "emptyHeading": "Müşteri tekliflerini yönetin",
-    "emptyDescription": "Teklifler, talep edilen ürünlerin belirli bir süre içinde üzerinde anlaşılan fiyattan teslim edilmesine yönelik anlaşmalardır.",
-    "convertOrderMessage": "Bu Teklifi Siparişe dönüştürmek istediğinizden emin misiniz?"
+    "convertOrderMessage": "Bu Teklifi Siparişe dönüştürmek istediğinizden emin misiniz?",
+    "heading": "Müşteri tekliflerini yönetin",
+    "text": "Teklifler, talep edilen ürünlerin belirli bir süre içinde üzerinde anlaşılan fiyattan teslim edilmesine yönelik anlaşmalardır."
   },
   "invoices": {
-    "emptyHeading": "Fatura Oluştur",
-    "emptyDescription": "Faturalar, teslim anında mal veya hizmetler için satıcı tarafından düzenlenen belgelerdir."
+    "heading": "Faturalar Oluşturun",
+    "text": "Faturalar, teslim anında mal veya hizmetler için satıcı tarafından düzenlenen belgelerdir."
   },
   "vendors": {
-    "heading": "Tedarikçilerinizi yönetin",
+    "heading": "Tedarikçiler ile Bağlantı Kurun",
     "text": "Tedarikçiler, ürün ve hizmet satın aldığınız firmalardır."
   },
   "priceBooks": {
-    "heading": "Fiyat listeleri oluşturun",
+    "heading": "Fiyat Listeleri ile En İyi Fiyatları Sunun",
     "text": "Fiyat listesi, satılan miktara göre ürünün liste fiyatından indirim uygular.",
     "choose": "Fiyat Listesi Seç",
     "search": "Fiyat listesi ara",
@@ -45,7 +42,7 @@
     "convertMessage": "Bu Siparişi Faturaya dönüştürmek istediğinizden emin misiniz?"
   },
   "purchaseOrders": {
-    "heading": "Satın alma siparişlerini yönetin",
+    "heading": "Satın Alma Siparişleri",
     "text": "Satın alma siparişleri, hangi ürünleri hangi fiyata aldığınızı tedarikçiye bildirir."
   },
   "booking": {
@@ -64,12 +61,12 @@
     "addTiming": "Saat aralığı ekle",
     "removeTiming": "{n}. saat aralığını kaldır",
     "services": {
-      "heading": "Hizmetlerinizi sunun",
+      "heading": "Hizmetler öğelerinizin kataloğunu nasıl yaparsınız?",
       "text": "Hizmet, ekibinizin müşteriler için kararlaştırılan bir saatte yaptığı iştir; örneğin bir danışmanlık veya ziyaret."
     },
     "appointments": {
-      "heading": "Randevu oluşturun",
-      "text": "Randevu, üyelerinizden birinin bir müşteriye hizmet verdiği zamandır."
+      "heading": "Hizmetler için Randevular rezervasyonunu nasıl yaparsınız?",
+      "text": "Müşterilerinizle randevuları buradan ayarlayın; planlar değişince yeniden zamanlayın ya da iptal edin."
     },
     "times": {
       "label": "{date} tarihindeki uygun saatler",
@@ -143,5 +140,17 @@
       "useJobSheet": "İş formu kullan",
       "useJobSheetHelp": "İş formu gerektiren hizmetler ancak form doldurulunca tamamlanabilir."
     }
+  },
+  "campaigns": {
+    "heading": "Kampanyalar Planlayın",
+    "text": "Kampanyalar, pazarlama çalışmanızı, maliyetini ve kazandırdığı müşteri adaylarını tek yerde toplar."
+  },
+  "cases": {
+    "heading": "Kaydedin: Müşteri Servis Dosyaları",
+    "text": "Servis dosyaları, müşterilerinizin soru ve sorunlarını çözülene kadar takip etmenizi sağlar."
+  },
+  "solutions": {
+    "heading": "Sağlayın: Olay Çözümler",
+    "text": "Çözümler, sık karşılaşılan sorunların yanıtlarını saklar; böylece yeni servis dosyaları daha hızlı kapanır."
   }
 }

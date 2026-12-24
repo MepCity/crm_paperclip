@@ -70,7 +70,7 @@
     "byRelated": "Filter By Related Modules",
     "apply": "Apply Filter",
     "clear": "Clear",
-    "searchChoices": "Search filter choices"
+    "searchChoices": "Search"
   },
   "detail": {
     "overview": "Overview",
@@ -230,12 +230,9 @@
     "massConvert": "Mass Convert",
     "massEmail": "Mass Email",
     "drafts": "Drafts",
-    "approveLeads": "Approve Leads",
-    "deduplicateLeads": "Deduplicate Leads",
     "addCampaigns": "Add to Campaigns",
     "clientScript": "Create Client Script",
-    "exportLeads": "Export Leads",
-    "sheetView": "Sheet view",
+    "sheetView": "Sheet View",
     "printView": "Print View",
     "assignmentRules": "Assignment Rules",
     "allRecords": "All {module}",
@@ -293,7 +290,6 @@
     "typeHere": "Type here",
     "is": "is",
     "addRelatedList": "Add Related List",
-    "sheetViewAlias": "Sheet view",
     "deleteRecord": "Delete",
     "loadingHistory": "Loading history…",
     "historyError": "Could not load history.",
@@ -318,7 +314,18 @@
     "createFromImage": "Create from Image",
     "createFromImageUnavailable": "Creating records from an image is not available.",
     "openAppointments": "Open Appointments",
-    "closedAppointments": "Closed Appointments"
+    "closedAppointments": "Closed Appointments",
+    "approveModule": "Approve {module}",
+    "deduplicateModule": "Deduplicate {module}",
+    "reorderPurchase": "Generate PO for Record below Reorder Level",
+    "facebookSync": "Facebook Ads Sync",
+    "linkedinSync": "LinkedIn Ads Sync",
+    "tiktokSync": "TikTok Ads Sync",
+    "changeOwnerRow": "Change Owner",
+    "copyUrl": "Copy URL",
+    "urlCopied": "URL copied",
+    "moreActions": "More…",
+    "clipText": "Clip Text"
   },
   "calls": {
     "schedule": "Schedule a call",
@@ -731,30 +738,6 @@
       "stopped": "An unexpected error ended this. Nothing was saved; try again.",
       "erased": "Records were permanently deleted while this was running. Try again."
     },
-    "exportItem": {
-      "Leads": "Export Leads",
-      "Contacts": "Export Contacts",
-      "Accounts": "Export Accounts",
-      "Deals": "Export Deals",
-      "Campaigns": "Export Campaigns",
-      "Tasks": "Export Tasks",
-      "Events": "Export Events",
-      "Meetings": "Export Meetings",
-      "Calls": "Export Calls",
-      "Solutions": "Export Solutions",
-      "Cases": "Export Cases",
-      "Products": "Export Products",
-      "Sales_Orders": "Export Sales Orders",
-      "Purchase_Orders": "Export Purchase Orders",
-      "Vendors": "Export Vendors",
-      "Price_Books": "Export Price Books",
-      "Services__s": "Export Services",
-      "Appointments__s": "Export Appointments",
-      "Partner_Companies": "Export Partner Companies",
-      "Partner_Contacts": "Export Partner Contacts",
-      "Deal_Registrations": "Export Deal Registrations",
-      "Projects": "Export Projects"
-    },
     "importItem": {
       "Leads": "Import Leads",
       "Contacts": "Import Contacts",
@@ -762,7 +745,7 @@
       "Deals": "Import Deals",
       "Campaigns": "Import Campaigns",
       "Tasks": "Import Tasks",
-      "Events": "Import Events",
+      "Events": "Import Meetings",
       "Meetings": "Import Meetings",
       "Calls": "Import Calls",
       "Solutions": "Import Solutions",
@@ -778,7 +761,9 @@
       "Partner_Companies": "Import Partner Companies",
       "Partner_Contacts": "Import Partner Contacts",
       "Deal_Registrations": "Import Deal Registrations",
-      "Projects": "Import Projects"
+      "Projects": "Import Projects",
+      "Quotes": "Import Quotes",
+      "Invoices": "Import Invoices"
     },
     "undoTitle": "Undo Import",
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",
@@ -830,7 +815,13 @@
     "createFieldType": "Type of the field for {column}",
     "downloadRefused": "Download skipped and failed rows (XLSX)",
     "refusedSheet": "Rows",
-    "refusedSuffix": "not-imported"
+    "refusedSuffix": "not-imported",
+    "importLines": {
+      "Quotes": "Import Quoted Items",
+      "Sales_Orders": "Import Ordered Items",
+      "Purchase_Orders": "Import Purchase Items",
+      "Invoices": "Import Invoiced Items"
+    }
   },
   "reminder": {
     "mailHint": "No mail account is connected: the reminder arrives as a pop-up, not by email.",
@@ -1079,5 +1070,11 @@
     "noViews": "No split view is shared with you. Ask someone who may manage views to create one.",
     "loadFailed": "The records could not be loaded.",
     "saveFailed": "The split view could not be saved. Try again."
+  },
+  "reorder": {
+    "empty": "No Vendor has Products below their reorder level.",
+    "chooseVendor": "Choose a vendor",
+    "generate": "Generate Purchase Order",
+    "tooMany": "A purchase order holds at most {max} products."
   }
 }

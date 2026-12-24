@@ -171,6 +171,7 @@ test("Calls import and export open while later-module controls stay inert", asyn
     "Mass Delete",
     "Mass Update",
     "Manage Tags",
+    "Create Client Script",
     "Export Calls",
     "Print View",
   ]);

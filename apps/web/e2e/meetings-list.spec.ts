@@ -170,6 +170,7 @@ test("Meetings import and export open while later-module controls stay inert", a
     "Mass Delete",
     "Mass Update",
     "Manage Tags",
+    "Create Client Script",
     "Export Meetings",
     "Print View",
   ]);

@@ -75,8 +75,6 @@ export interface InventoryScreen {
   title: { field: string; label: string };
   searchColumns: readonly string[];
   sortFieldLabels: readonly string[];
-  /** Orders offer no mass transfer, delete or update on the list, as observed. */
-  massActions: boolean;
   empty?: ModuleScreenDefinition["list"]["emptyState"];
   form: Omit<FormRules, "owner">;
   businessCard: readonly string[];
@@ -86,6 +84,8 @@ export interface InventoryScreen {
   notInline?: readonly string[];
   /** Sections after those of the layout. */
   extraSections?: (record: RecordData) => DetailSection[];
+  alwaysLands?: boolean;
+  presentations?: ModuleScreenDefinition["list"]["presentations"];
   quickCreate?: ModuleScreenDefinition["list"]["quickCreate"];
   createDialog?: ModuleScreenDefinition["list"]["createDialog"];
   relatedLists: readonly RelatedListDefinition[];
@@ -97,7 +97,6 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
   const { singular, plural } = isMadeModule(apiName)
     ? { singular: apiName, plural: madePluralLabel(apiName) }
     : english.metadata.modules[apiName];
-  const { chrome, actions } = english.records;
   const filterGroups = (input: Parameters<ModuleScreenDefinition["buildFilterGroups"]>[0]) =>
     buildInventoryFilterGroups(apiName, input);
   return {
@@ -124,36 +123,12 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
       sortFieldLabels: screen.sortFieldLabels,
       pinnedViews: [`All ${plural}`],
       ...(screen.empty ? { emptyState: screen.empty } : {}),
+      ...(screen.presentations ? { presentations: screen.presentations } : {}),
+      ...(screen.alwaysLands ? { alwaysLands: true } : {}),
       badgeColumn: false,
       cellCurrencyCode: CURRENCY,
       ...(screen.createDialog ? { createDialog: screen.createDialog } : {}),
       ...(screen.quickCreate ? { quickCreate: screen.quickCreate } : {}),
-      inventory: {
-        actions: [
-          ...(screen.massActions
-            ? [
-                { id: "mass-transfer", label: chrome.massTransfer },
-                { id: "mass-delete", label: actions.massDelete },
-                { id: "mass-update", label: actions.massUpdate },
-              ]
-            : []),
-          { id: "tags", label: actions.manageTags },
-          { id: "drafts", label: chrome.drafts },
-          ...(isMadeModule(apiName) ? [{ id: "mass-email", label: chrome.massEmail }] : []),
-          {
-            id: "export",
-            label: isMadeModule(apiName)
-              ? `Export ${plural}`
-              : english.records.transfer.exportItem[apiName],
-          },
-          {
-            id: "print",
-            label: chrome.printView,
-            submenuIndicator: true,
-            submenu: [{ id: "print-default", label: chrome.printDefault }],
-          },
-        ],
-      },
       paths: {
         defaultList: moduleListDefaultPath,
         customList: moduleListCustomPath,

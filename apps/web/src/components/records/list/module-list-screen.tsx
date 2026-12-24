@@ -7,7 +7,7 @@ import { NotFoundError, ValidationError } from "@crm/core/errors";
 import type { FormatOptions } from "@crm/core/format";
 import { isMergeModule } from "@crm/core/inventory-templates/model";
 import { hasMacros } from "@crm/core/macros/model";
-import { hasMassMail } from "@crm/core/mass-mail/model";
+import { hasMassMail, mailsThroughContact } from "@crm/core/mass-mail/model";
 import type {
   ActivityFilterValue,
   ActivityKind,
@@ -45,8 +45,6 @@ import { TerritoryMenu } from "@/components/records/territories/territory-menu";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import type { ModuleKey } from "@/components/ui/later-module";
-import { Link } from "@/components/ui/link";
 import type { MenuAction } from "@/components/ui/menu";
 import { toast } from "@/components/ui/toast";
 import { english, type MessageKey } from "@/i18n/catalogs";
@@ -85,6 +83,7 @@ import {
 } from "../presentations/presentation";
 import { SheetView } from "../presentations/sheet-view";
 import { TimelineView } from "../presentations/timeline-view";
+import { RowMenuProvider } from "../row-menu";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
 import { SplitToolbar } from "../split/split-toolbar";
 import { SplitView } from "../split/split-view";
@@ -96,6 +95,7 @@ import { CreateTasksDialog } from "./create-tasks-dialog";
 import { effectiveColumns, effectiveFilterGroups } from "./effective-fields";
 import type { FilterGroup } from "./filter-panel";
 import { FilterPanel } from "./filter-panel";
+import { type CreateMenuId, createMenuOf, listMenu } from "./list-menu";
 import { ListToolbar } from "./list-toolbar";
 import { MassConvertDialog } from "./mass-convert-dialog";
 import { MassUpdateDialog } from "./mass-update-dialog";
@@ -107,7 +107,7 @@ import { SelectionBar } from "./selection-bar";
 import { SelectionTagsDialog } from "./selection-tags-dialog";
 import type { SystemFilterDraft } from "./system-filter-editor";
 import "./module-list-page.css";
-import { usePermissions } from "@/lib/access";
+import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
 import {
   useChangeViewState,
   useDeleteRecords,
@@ -122,12 +122,14 @@ import {
 } from "@/lib/api/client/hooks";
 import type { ViewSummary } from "@/lib/api/client/http-record-service";
 import {
+  moduleCreatePath,
   moduleDeduplicatePath,
   moduleDraftsPath,
   moduleImportPath,
   moduleMassEmailPath,
   moduleRecordPath,
   moduleSubmissionsPath,
+  moduleTabPath,
   moduleTagsPath,
   notesImportPath,
   withSearchParams,
@@ -151,6 +153,7 @@ import {
   parseListSearchParams,
   searchParamsFromListState,
 } from "@/lib/records/list-search-params";
+import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import { writeRecordListContext } from "@/lib/records/record-list-context";
 import { resolveSortFieldLabels } from "@/lib/records/sort-fields";
 import { rememberSettingsReturn } from "@/lib/settings-return";
@@ -192,16 +195,6 @@ export interface ModuleListBoardProps {
   onExit: () => void;
 }
 
-export interface ModuleZeroStateConfig {
-  description: string;
-  createLabel?: string;
-  importLabel?: string;
-  importLaterModule?: ModuleKey;
-}
-
-/** A row of the list's Actions menu; `tableOnly` rows are not offered on the stage board. */
-export type ListMenuAction = Omit<MenuAction, "onAction"> & { tableOnly?: boolean };
-
 const activityModule = (kind: ActivityKind): ModuleApiName =>
   Object.keys(activityRules).find((module) => activityRules[module]?.kind === kind) ?? "Tasks";
 
@@ -227,7 +220,6 @@ export interface ModuleListScreenConfig {
   sortFieldLabels: readonly string[];
   linkFieldLabel: string;
   paths: ModuleListPaths;
-  zeroState?: ModuleZeroStateConfig;
   pinnedViews?: readonly string[];
   /** Rows offer Call next to a phone number; it opens the Log a Call form. */
   phoneCall?: boolean;
@@ -235,8 +227,6 @@ export interface ModuleListScreenConfig {
   /** ISO 4217 code for currency cells of the table; plain number when omitted. */
   cellCurrencyCode?: string;
   badgeColumn?: boolean;
-  /** Interim: Search box in the view menu, filtering the view rows by name (Tasks). */
-  viewMenuSearch?: boolean;
   /** Fields the Sheet presentation edits in place; omitted keeps the sheet read-only. */
   inlineEditable?: (field: FieldDefinition) => boolean;
   /** Presentations of the module (see `ViewTypeSwitcher`); omitted offers all six. */
@@ -253,16 +243,6 @@ export interface ModuleListScreenConfig {
   /** Row edit pencil links to the record edit page; leave off until the module has an edit form. */
   rowEditLink?: boolean;
   rowTools?: readonly ("edit" | "ellipsis" | "note")[];
-  /** Screen inventory absent from field metadata; omitted for the original Leads screen. */
-  inventory?: {
-    actions: readonly ListMenuAction[];
-    createItems?: readonly MenuAction[];
-  };
-  /**
-   * Toolbar Actions menu of a screen that carries no other inventory, as the original Leads
-   * list does; `inventory.actions` wins when both are given.
-   */
-  toolbarActions?: readonly ListMenuAction[];
   /** Create opens this dialog over the list instead of the create page (Meetings). */
   renderCreateControl?: (props: {
     orgSlug: string;
@@ -275,13 +255,15 @@ export interface ModuleListScreenConfig {
     labelKey: MessageKey;
     render: (close: () => void) => ReactNode;
   };
-  /** Whole-list empty state (no records, no filter/search): heading, text, Create and Import. */
+  /** The page that stands in for the list of a module without records. */
   emptyState?: {
     heading: string;
     text: string;
     cards?: ModuleListEmptyStateProps["cards"];
     createLabel?: string;
   };
+  /** Its list opens on that page by every address while there are no records. */
+  alwaysLands?: boolean;
   quickCreate?: (props: {
     orgSlug: string;
     currentUserId: string;
@@ -321,6 +303,10 @@ export interface ModuleListScreenProps {
   currentUserId?: string;
   /** Working week and holidays of the organization, for the Timeline presentation. */
   workCalendar?: WorkCalendar;
+  /** The address of a module without records: its landing page instead of an empty list. */
+  begin?: boolean;
+  /** Half-filled wizards wait in a module whose menu has no Drafts row. */
+  hasDrafts?: boolean;
 }
 
 function ListNotFound() {
@@ -350,6 +336,8 @@ export function ModuleListScreen({
   viewId: routeViewId,
   currentUserId,
   workCalendar,
+  begin,
+  hasDrafts,
 }: ModuleListScreenProps) {
   const viewsQuery = useViews(config.module);
   // Choosing another default must not move the list the user is reading.
@@ -368,7 +356,7 @@ export function ModuleListScreen({
 
   return (
     // biome-ignore format: preserve line numbers
-    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} workCalendar={workCalendar} />
+    <ModuleListScreenLoaded orgSlug={orgSlug} config={config} routeViewId={routeViewId} viewId={resolvedViewId} currentUserId={currentUserId} workCalendar={workCalendar} begin={begin} hasDrafts={hasDrafts} />
   );
 }
 
@@ -380,6 +368,8 @@ function ModuleListScreenLoaded({
   viewId,
   currentUserId,
   workCalendar,
+  begin,
+  hasDrafts,
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
   const t = useUiTranslations();
@@ -509,7 +499,10 @@ function ModuleListScreenLoaded({
     router.push(withSearchParams(config.paths.customList(orgSlug, config.module, id), params));
   };
   const [columnsOpen, setColumnsOpen] = useState(false);
+  /** The one record a row menu acts on; null: the ticked ones. */
+  const [rowTarget, setRowTarget] = useState<string | null>(null);
   // The person's own column choice for this view, as comma-separated field names.
+  const [pinnedColumnNames, setPinnedColumnNames] = usePreference(`list.fixed.${viewId}`, "");
   const [savedColumns, setSavedColumns] = usePreference(`list.columns.${viewId}`, "");
   const sortedByName = ["Campaigns", "Cases", "Solutions"].includes(config.module);
   const shownViews = (viewsQuery.data ?? [])
@@ -936,7 +929,9 @@ function ModuleListScreenLoaded({
   }
 
   function clearSelection() {
-    setSelectedIds([]);
+    if (rowTarget !== null) setSelectedIds(selectedIds.filter((id) => id !== rowTarget));
+    else setSelectedIds([]);
+    setRowTarget(null);
   }
 
   function changePresentation(next: ListPresentation, canvasId = "") {
@@ -995,6 +990,11 @@ function ModuleListScreenLoaded({
   const page = listPage.page;
   const perPage = listPage.perPage;
 
+  // A module without records opens on a card of its own; its list stays reachable by view address.
+  const landing =
+    (begin || config.alwaysLands) && records.length === 0 && total === 0 && !hasActiveFilter
+      ? config.emptyState
+      : undefined;
   const pageRecordIds = new Set(records.map((record) => record.id));
   // A board shows records of every column and a split view those of every part, not of one page.
   const manyPages = presentation === "board" || presentation === "split";
@@ -1002,13 +1002,24 @@ function ModuleListScreenLoaded({
     manyPages ? selectedIds : selectedIds.filter((id) => pageRecordIds.has(id));
   const selectionActive = pageSelectedIds.length > 0;
 
+  // A row's own menu acts on that row alone and leaves the ticked rows as they are.
+  const actionIds = rowTarget === null ? pageSelectedIds : [rowTarget];
+  const onRow = (record: RecordData, open: () => void) => () => {
+    setRowTarget(record.id);
+    open();
+  };
+  const onSelection = (open: () => void) => () => {
+    setRowTarget(null);
+    open();
+  };
+
   function openDeleteDialog() {
     setDeleteError(null);
     setDeleteOpen(true);
   }
 
   async function confirmDelete() {
-    const ids = [...pageSelectedIds];
+    const ids = [...actionIds];
     if (ids.length === 0) return;
     setDeleteError(null);
     try {
@@ -1056,6 +1067,10 @@ function ModuleListScreenLoaded({
         ? config.paths.drafts(orgSlug, config.module)
         : moduleDraftsPath(orgSlug, config.module);
       router.push(href);
+      return;
+    }
+    if (action === "reorder-purchase") {
+      router.push(moduleTabPath(orgSlug, config.module, "generate-po"));
       return;
     }
     if (action === "sheet") {
@@ -1109,16 +1124,16 @@ function ModuleListScreenLoaded({
   }
 
   const deleteTitle =
-    pageSelectedIds.length === 1
+    actionIds.length === 1
       ? t("records.actions.delete", { module: singularLabel })
       : t("records.actions.delete", { module: pluralLabel });
-  const selectedRecord = records.find((record) => record.id === pageSelectedIds[0]);
-  const selectedName = String(selectedRecord?.fields[config.linkField] || pageSelectedIds[0]);
+  const selectedRecord = records.find((record) => record.id === actionIds[0]);
+  const selectedName = String(selectedRecord?.fields[config.linkField] || actionIds[0]);
   const deleteMessage =
-    pageSelectedIds.length === 1
+    actionIds.length === 1
       ? t("records.list.deleteSingle", { name: selectedName })
       : t("records.list.deleteMultiple", {
-          count: pageSelectedIds.length,
+          count: actionIds.length,
           module: pluralLabel,
         });
 
@@ -1148,6 +1163,16 @@ function ModuleListScreenLoaded({
     page > 1 && listBasePath ? withSearchParams(listBasePath, previousParams) : null;
   const nextHref = moreRecords && listBasePath ? withSearchParams(listBasePath, nextParams) : null;
 
+  const pinnedColumns = columns.flatMap(({ apiName }) =>
+    pinnedColumnNames.split(",").includes(apiName) ? [apiName] : [],
+  );
+  const filterableFields = new Set(
+    filterGroups.flatMap((group) =>
+      group.id === "fields"
+        ? group.items.flatMap((item) => (item.editor && !item.disabled ? [item.id] : []))
+        : [],
+    ),
+  );
   const footer = {
     total,
     page,
@@ -1177,7 +1202,8 @@ function ModuleListScreenLoaded({
     massEmail:
       hasMassMail(config.module) &&
       (flags?.massEmail ?? true) &&
-      moduleQuery.data?.fields.some(({ dataType }) => dataType === "email") !== false,
+      (mailsThroughContact(config.module) ||
+        moduleQuery.data?.fields.some(({ dataType }) => dataType === "email") !== false),
     convert: flags ? flags.convert : true,
     createTask: permissions?.modules.Tasks?.create ?? true,
   };
@@ -1185,13 +1211,16 @@ function ModuleListScreenLoaded({
     (id !== "export" || allow.export) &&
     (id !== "import" || allow.import) &&
     (id !== "tags" || allow.tags) &&
-    (id !== "print" || allow.print) &&
+    (id !== "print" || (allow.print && supportsPrint(config.module))) &&
     (id !== "deduplicate" || allow.merge) &&
     (id !== "mass-update" || allow.massUpdate) &&
     (id !== "mass-delete" || (allow.massDelete && allow.delete)) &&
     (id !== "mass-transfer" || allow.changeOwner) &&
     (id !== "mass-convert" || allow.convert) &&
     (id !== "mass-email" || !hasMassMail(config.module) || allow.massEmail) &&
+    (id !== "reorder-purchase" ||
+      ((permissions?.modules.Products?.view ?? true) &&
+        (permissions?.modules.Purchase_Orders?.create ?? true))) &&
     (id !== "drafts" || allow.create);
   /** The rows that lead to a settings page are open to whoever may use that page. */
   const setupTarget = (id: string) => {
@@ -1201,14 +1230,14 @@ function ModuleListScreenLoaded({
         : id === "assignment-rules"
           ? !permissions || permissions.admin.manageAutomation
           : null;
-    if (may === null) return {};
-    return {
-      laterModule: undefined,
-      ...(may ? {} : { unavailableReason: t("recordTools.page.noRight") }),
-    };
+    if (may === false) return { unavailableReason: t("recordTools.page.noRight") };
+    // Only the modules a web form can fill have records waiting there.
+    return id === "approve" && !isWebformUsageSupported(config.module)
+      ? { unavailableReason: t("records.bulk.notAvailable") }
+      : {};
   };
-  const toolbarActions = (config.inventory?.actions ?? config.toolbarActions)?.filter(
-    (item) => toolbarActionAllowed(item.id) && !(item.tableOnly && presentation === "board"),
+  const toolbarActions = listMenu(config.module, pluralLabel, t, hasDrafts).filter((item) =>
+    toolbarActionAllowed(item.id),
   );
   const transferModule = isTransferModule(config.module) ? config.module : null;
   const exportSelectedTooLarge = pageSelectedIds.length > MAX_EXPORT_SELECTION;
@@ -1250,49 +1279,63 @@ function ModuleListScreenLoaded({
   const filterTitle = isStandardFilterTitle
     ? t("records.filter.filterBy", { plural: pluralLabel })
     : config.filterTitle;
-  const importItemKey = config.pluralLabel.replaceAll(" ", "_");
   const mayImport = transferModule !== null && allow.import;
-  // The reference puts the image row first; it is missing on Leads.
+  const mayImportNotes =
+    mayImport && (permissions?.features.notes.create ?? true) && isNoteParent(config.module);
+  const createRow = (id: CreateMenuId): MenuAction | null => {
+    const row = (label: string, onAction: () => void) => ({ id, label, onAction });
+    const missing = (label: string, reason: string) => ({
+      ...row(label, () => {}),
+      unavailableReason: reason,
+    });
+    const none = t("records.bulk.notAvailable");
+    switch (id) {
+      case "create-from-image":
+        return allow.create
+          ? {
+              ...missing(
+                t("records.chrome.createFromImage"),
+                t("records.chrome.createFromImageUnavailable"),
+              ),
+            }
+          : null;
+      case "import":
+        return mayImport
+          ? {
+              ...row(
+                Object.hasOwn(english.records.transfer.importItem, config.module)
+                  ? t(`records.transfer.importItem.${config.module}` as MessageKey)
+                  : t("records.transfer.title", { module: pluralLabel }),
+                () => router.push(moduleImportPath(orgSlug, config.module)),
+              ),
+            }
+          : null;
+      case "import-line-items":
+        return mayImport
+          ? missing(t(`records.transfer.importLines.${config.module}` as MessageKey), none)
+          : null;
+      case "import-notes":
+        return mayImportNotes
+          ? row(t("records.transfer.importItem.Notes"), () =>
+              router.push(notesImportPath(orgSlug, config.module)),
+            )
+          : null;
+      case "facebook-sync":
+        return missing(t("records.chrome.facebookSync"), none);
+      case "linkedin-sync":
+        return missing(t("records.chrome.linkedinSync"), none);
+      case "tiktok-sync":
+        return missing(t("records.chrome.tiktokSync"), none);
+    }
+  };
   const createItems: readonly MenuAction[] = [
-    ...(allow.create && config.module !== "Leads"
-      ? [
-          {
-            id: "create-from-image",
-            label: t("records.chrome.createFromImage"),
-            unavailableReason: t("records.chrome.createFromImageUnavailable"),
-            onAction: () => {},
-          },
-        ]
-      : []),
-    ...(mayImport
-      ? [
-          {
-            id: "import",
-            label: Object.hasOwn(english.records.transfer.importItem, importItemKey)
-              ? t(`records.transfer.importItem.${importItemKey}` as MessageKey)
-              : t("records.transfer.title", { module: pluralLabel }),
-            onAction: () => router.push(moduleImportPath(orgSlug, config.module)),
-          },
-        ]
-      : []),
+    ...createMenuOf(config.module).flatMap((id) => createRow(id) ?? []),
     ...(allow.create && config.createDialog
       ? [
           {
             id: config.createDialog.id,
             label: t(config.createDialog.labelKey),
             onAction: () => setCreateDialogOpen(true),
-          },
-        ]
-      : []),
-    ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
-    ...(mayImport &&
-    (permissions?.features.notes.create ?? true) &&
-    isNoteParent(config.module)
-      ? [
-          {
-            id: "import-notes",
-            label: t("records.transfer.importItem.Notes"),
-            onAction: () => router.push(notesImportPath(orgSlug, config.module)),
           },
         ]
       : []),
@@ -1395,7 +1438,125 @@ function ModuleListScreenLoaded({
           : undefined,
       onAction: () => customButtons.press(button, { recordIds: pageSelectedIds }),
     })),
-  ].filter((action): action is MenuAction => Boolean(action));
+  ]
+    .filter((action): action is MenuAction => Boolean(action))
+    .map((action) => ({ ...action, onAction: onSelection(action.onAction) }));
+  const rowMenu = (record: RecordData): MenuAction[] => {
+    const access = (record as { $access?: RecordAccess }).$access;
+    const mayEdit = allow.edit && recordAllows(access, "edit");
+    const linked = config.module === "Leads" || config.module === "Contacts" ? "Who_Id" : "What_Id";
+    const createFor = (module: ModuleApiName, field: string) => ({
+      id: `create-${module}`,
+      label: t("records.actions.create", {
+        module: t(`metadata.modules.${module}.singular` as MessageKey),
+      }),
+      onAction: () => {
+        const name = String(record.fields[config.linkField] ?? "");
+        writeRecordCreatePrefill(orgSlug, {
+          module,
+          fields: { [field]: { module: config.module, id: record.id, name } },
+        });
+        router.push(moduleCreatePath(orgSlug, module));
+      },
+    });
+    const more = isActivity
+      ? []
+      : [
+          ...((permissions?.modules.Calls?.create ?? true) ? [createFor("Calls", linked)] : []),
+          ...((permissions?.modules.Events?.create ?? true) ? [createFor("Events", linked)] : []),
+          ...(["Leads", "Contacts", "Accounts", "Deals"].includes(config.module) &&
+          (permissions?.modules.Appointments__s?.create ?? true)
+            ? [createFor("Appointments__s", "Appointment_For")]
+            : []),
+        ];
+    const rows: (MenuAction | false | null | undefined)[] = [
+      allow.massEmail && {
+        id: "send-email",
+        label: t("records.actions.sendEmail"),
+        onAction: onRow(record, () => setMassMailOpen(true)),
+      },
+      !isActivity &&
+        allow.createTask && {
+          id: "create-task",
+          label: t("records.bulk.createTask"),
+          onAction: onRow(record, () => setCreateTasksOpen(true)),
+        },
+      allow.tags &&
+        mayEdit && {
+          id: "add-tags",
+          label: t("records.actions.addTags"),
+          onAction: onRow(record, () => setSelectionTagsOpen(true)),
+        },
+      ownerField &&
+        allow.changeOwner &&
+        mayEdit && {
+          id: "change-owner",
+          label: t("records.chrome.changeOwnerRow"),
+          onAction: onRow(record, () => setChangeOwnerOpen(true)),
+        },
+      allow.delete &&
+        recordAllows(access, "delete") && {
+          id: "delete",
+          label: t("common.actions.delete"),
+          onAction: onRow(record, openDeleteDialog),
+        },
+      {
+        id: "copy-url",
+        label: t("records.chrome.copyUrl"),
+        onAction: () => {
+          const url = new URL(
+            config.paths.record(orgSlug, config.module, record.id),
+            window.location.origin,
+          );
+          void navigator.clipboard
+            .writeText(url.href)
+            .then(() => toast({ variant: "success", title: t("records.chrome.urlCopied") }));
+        },
+      },
+      more.length > 0 && {
+        id: "more",
+        label: t("records.chrome.moreActions"),
+        onAction: () => {},
+        submenu: more,
+      },
+    ];
+    return rows.filter((action): action is MenuAction => Boolean(action));
+  };
+  if (landing)
+    return (
+      <div className="module-list-page">
+        <ModuleListEmptyState
+          heading={catalogText(landing.heading)}
+          text={catalogText(landing.text)}
+          cards={landing.cards?.map((card) => ({
+            ...card,
+            heading: catalogText(card.heading),
+            text: catalogText(card.text),
+          }))}
+          createLabel={landing.createLabel && catalogText(landing.createLabel)}
+          onCreate={
+            allow.create
+              ? () =>
+                  config.quickCreate
+                    ? setQuickCreateOpen(true)
+                    : router.push(config.paths.create(orgSlug, config.module))
+              : undefined
+          }
+          onImport={
+            mayImport && createMenuOf(config.module).includes("import")
+              ? () => router.push(moduleImportPath(orgSlug, config.module))
+              : undefined
+          }
+        />
+        {quickCreateOpen
+          ? config.quickCreate?.({
+              orgSlug,
+              currentUserId: currentUserId ?? "",
+              onClose: () => setQuickCreateOpen(false),
+            })
+          : null}
+      </div>
+    );
   return (
     <div
       className="module-list-page"
@@ -1406,7 +1567,6 @@ function ModuleListScreenLoaded({
         viewName={builtInViewLabel(view, config.pluralLabel, pluralLabel, t)}
         views={shownViews}
         pinnedViews={pinned}
-        searchable={config.module === "Leads" || config.viewMenuSearch}
         onViewChange={openView}
         hideViewManagement={!allow.manageViews}
         viewId={viewId}
@@ -1415,12 +1575,12 @@ function ModuleListScreenLoaded({
       {scripts.notices}
       {selectionActive && ["table", "board", "split", "sheet"].includes(presentation) ? (
         <SelectionBar
-          onTags={allow.tags ? () => setSelectionTagsOpen(true) : undefined}
+          onTags={allow.tags ? onSelection(() => setSelectionTagsOpen(true)) : undefined}
           selectedCount={pageSelectedIds.length}
           onClear={clearSelection}
-          onSendEmail={allow.massEmail ? () => setMassMailOpen(true) : undefined}
+          onSendEmail={allow.massEmail ? onSelection(() => setMassMailOpen(true)) : undefined}
           hideSendEmail={hasMassMail(config.module) && !allow.massEmail}
-          onMassUpdate={massUpdateFields.length > 0 && allow.massUpdate ? () => setMassUpdateOpen(true) : undefined}
+          onMassUpdate={massUpdateFields.length > 0 && allow.massUpdate ? onSelection(() => setMassUpdateOpen(true)) : undefined}
           actions={selectionActions}
         />
       ) : (
@@ -1464,21 +1624,29 @@ function ModuleListScreenLoaded({
               sortOrder: next?.order ?? null,
             });
           }}
-          actions={toolbarActions?.map((item) => ({
+          actions={toolbarActions.map((item) => ({
             ...item,
             onAction: () => openToolbarAction(item.id),
             ...setupTarget(item.id),
-            // Without a second way to print, the row itself opens the print page.
-            ...(item.id === "print" && !item.submenu && supportsPrint(config.module)
-              ? { submenuIndicator: false, onAction: openPrintDefaultView }
-              : {}),
-            ...(item.id === "print" && item.submenu && supportsPrint(config.module)
+            ...(item.id === "print"
               ? {
-                  submenu: item.submenu.map((child) =>
-                    child.id === "print-default"
-                      ? { ...child, laterModule: undefined, onAction: openPrintDefaultView }
-                      : child,
-                  ),
+                  submenu: [
+                    {
+                      id: "print-default",
+                      label: t("records.chrome.printDefault"),
+                      onAction: openPrintDefaultView,
+                    },
+                    ...(item.accent
+                      ? [
+                          {
+                            id: "print-canvas",
+                            label: t("records.chrome.printCanvas"),
+                            laterModule: "M6" as const,
+                            accent: true,
+                          },
+                        ]
+                      : []),
+                  ],
                 }
               : {}),
           }))}
@@ -1489,7 +1657,6 @@ function ModuleListScreenLoaded({
             href: config.quickCreate ? undefined : config.paths.create(orgSlug, config.module),
             onPress: config.quickCreate ? () => setQuickCreateOpen(true) : undefined,
             items: createItems,
-            moreLaterModule: config.inventory && transferModule === null ? "M6" : undefined,
           }}
         />
         </ListCanvasContext.Provider>
@@ -1520,9 +1687,9 @@ function ModuleListScreenLoaded({
           isOpen
           onOpenChange={setMassUpdateOpen}
           module={config.module}
-          recordIds={pageSelectedIds}
+          recordIds={actionIds}
           fields={massUpdateFields}
-          records={records.filter(({ id }) => pageSelectedIds.includes(id))}
+          records={records.filter(({ id }) => actionIds.includes(id))}
           dependencies={dependencies}
           users={ownerOptions}
           onSuccess={clearSelection}
@@ -1532,7 +1699,7 @@ function ModuleListScreenLoaded({
         <SelectionTagsDialog
           orgSlug={orgSlug}
           module={config.module}
-          recordIds={pageSelectedIds}
+          recordIds={actionIds}
           onOpenChange={setSelectionTagsOpen}
           onSuccess={clearSelection}
         />
@@ -1542,7 +1709,7 @@ function ModuleListScreenLoaded({
           isOpen
           onOpenChange={setChangeOwnerOpen}
           module={config.module}
-          recordIds={pageSelectedIds}
+          recordIds={actionIds}
           ownerField={adapter.adaptField(config.module, ownerField)}
           users={ownerOptions}
           asksForTeam={hasDealTeams && (permissions?.tools.manageDealTeam ?? true)}
@@ -1552,7 +1719,7 @@ function ModuleListScreenLoaded({
       {territoriesOpen ? (
         <AssignTerritoriesDialog
           module={config.module}
-          recordIds={pageSelectedIds}
+          recordIds={actionIds}
           onClose={() => setTerritoriesOpen(false)}
           onDone={() => {
             setTerritoriesOpen(false);
@@ -1563,7 +1730,7 @@ function ModuleListScreenLoaded({
       {createTasksOpen ? (
         <CreateTasksDialog
           module={config.module}
-          recordIds={pageSelectedIds}
+          recordIds={actionIds}
           onClose={() => setCreateTasksOpen(false)}
           onDone={() => {
             setCreateTasksOpen(false);
@@ -1575,7 +1742,7 @@ function ModuleListScreenLoaded({
         <MacroDialog
           orgSlug={orgSlug}
           module={config.module}
-          recordIds={pageSelectedIds}
+          recordIds={actionIds}
           onClose={() => setMacrosOpen(false)}
         />
       ) : null}
@@ -1584,7 +1751,7 @@ function ModuleListScreenLoaded({
           orgSlug={orgSlug}
           module={config.module}
           plural={config.pluralLabel}
-          ids={pageSelectedIds}
+          ids={actionIds}
           onClose={() => setMassMailOpen(false)}
           onCreated={(message) => {
             setMassMailOpen(false);
@@ -1595,7 +1762,7 @@ function ModuleListScreenLoaded({
       ) : null}
       {massConvertOpen ? (
         <MassConvertDialog
-          leadIds={pageSelectedIds}
+          leadIds={actionIds}
           onClose={() => setMassConvertOpen(false)}
           onDone={() => {
             setMassConvertOpen(false);
@@ -1630,7 +1797,7 @@ function ModuleListScreenLoaded({
           onOpenChange={setEnrollCadenceOpen}
           orgSlug={orgSlug}
           module={config.module as "Leads" | "Contacts" | "Accounts" | "Deals"}
-          recordIds={pageSelectedIds}
+          recordIds={actionIds}
           onSuccess={clearSelection}
         />
       ) : null}
@@ -1648,7 +1815,7 @@ function ModuleListScreenLoaded({
       {campaignsOpen && campaignsModule ? (
         <AddToCampaignsDialog
           module={campaignsModule}
-          recordIds={pageSelectedIds}
+          recordIds={actionIds}
           onDone={() => {
             setCampaignsOpen(false);
             clearSelection();
@@ -1673,7 +1840,7 @@ function ModuleListScreenLoaded({
           }}
           title={deleteTitle}
           message={deleteMessage}
-          details={<DeleteNote module={config.module} ids={pageSelectedIds} />}
+          details={<DeleteNote module={config.module} ids={actionIds} />}
           confirmLabel={t("common.actions.delete")}
           cancelLabel={t("common.actions.cancel")}
           tone="danger"
@@ -1700,6 +1867,7 @@ function ModuleListScreenLoaded({
       {isWebformUsageSupported(config.module) ? (
         <WaitingSubmissionsNotice module={config.module} />
       ) : null}
+      <RowMenuProvider value={rowMenu}>
       <div className="module-list-body">
         {filterOpen ? (
           <FilterPanel
@@ -1752,21 +1920,6 @@ function ModuleListScreenLoaded({
               ownerNames={ownerNames}
               workCalendar={workCalendar}
               footer={footer}
-            />
-          ) : config.emptyState && records.length === 0 && total === 0 && !hasActiveFilter && !searchParams.get("search") ? (
-            <ModuleListEmptyState
-              heading={catalogText(config.emptyState.heading)}
-              text={catalogText(config.emptyState.text)}
-              cards={config.emptyState.cards?.map((card) => ({
-                ...card,
-                heading: catalogText(card.heading),
-                text: catalogText(card.text),
-              }))}
-              createLabel={
-                config.emptyState.createLabel && catalogText(config.emptyState.createLabel)
-              }
-              onCreate={() => router.push(config.paths.create(orgSlug, config.module))}
-              onImport={() => router.push(moduleImportPath(orgSlug, config.module))}
             />
           ) : presentation === "sheet" ? (
             <SheetView
@@ -1823,7 +1976,28 @@ function ModuleListScreenLoaded({
           ) : (
 <PlacedButtonsProvider value={customButtons}>
             <RecordTable
-              laterInventory={Boolean(config.inventory)}
+              laterInventory
+              pinnedColumns={pinnedColumns}
+              onPinColumn={(name) =>
+                setPinnedColumnNames(
+                  (pinnedColumns.includes(name)
+                    ? pinnedColumns.filter((other) => other !== name)
+                    : [...pinnedColumns, name]
+                  ).join(","),
+                )
+              }
+              onHideColumn={(name) =>
+                setSavedColumns(
+                  columns
+                    .flatMap((field) => (field.apiName === name ? [] : field.apiName))
+                    .join(","),
+                )
+              }
+              filterableFields={filterableFields}
+              onFilterColumn={(name) => {
+                setFilterSelection([...new Set([...appliedItemIds(), name])]);
+                setFilterOpen(true);
+              }}
               badgeColumn={
                 (config.badgeColumn ?? true) ||
                 Object.keys(listPage.activitySummaries ?? {}).length > 0
@@ -1862,34 +2036,6 @@ function ModuleListScreenLoaded({
               alphabet={{ value: applied.letter, onChange: applyLetter }}
               wrapText={wrapText}
               emptyMessage={emptyMessage}
-              emptyContent={
-                config.zeroState && total === 0 && !hasActiveFilter && records.length === 0 ? (
-                  <div data-part="zero-state" className="flex flex-col items-center justify-center p-8 text-center">
-                    <p className="max-w-lg text-sm text-(--color-text-secondary) mb-6">
-                      {catalogText(config.zeroState.description)}
-                    </p>
-                    <div className="flex items-center justify-center gap-3">
-                      <Link
-                        href={config.paths.create(orgSlug, config.module)}
-                        className="inline-flex items-center justify-center h-8 px-4 text-xs font-semibold rounded bg-(--color-brand-primary) text-(--color-brand-foreground) hover:opacity-95"
-                      >
-                        {config.zeroState.createLabel
-                          ? catalogText(config.zeroState.createLabel)
-                          : createLabel}
-                      </Link>
-                      <Link
-                        href={moduleImportPath(orgSlug, config.module)}
-                        laterModule={config.zeroState.importLaterModule}
-                        className="inline-flex items-center justify-center h-8 px-4 text-xs font-semibold rounded border border-(--color-panel-border) bg-(--color-surface) text-(--color-text-primary) hover:bg-(--color-surface-hover)"
-                      >
-                        {config.zeroState.importLabel
-                          ? catalogText(config.zeroState.importLabel)
-                          : t("common.actions.import")}
-                      </Link>
-                    </div>
-                  </div>
-                ) : undefined
-              }
               settings={viewSettings}
               ownerNames={ownerNames}
               format={orgFormat}
@@ -1899,6 +2045,7 @@ function ModuleListScreenLoaded({
           )}
         </div>
       </div>
+      </RowMenuProvider>
     </div>
   );
 }

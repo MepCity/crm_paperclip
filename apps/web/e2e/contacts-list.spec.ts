@@ -98,6 +98,7 @@ test("Contacts later-module inventory stays inert and mass flows reuse selection
     "Mass Delete",
     "Mass Update",
     "Manage Tags",
+    "Assignment Rules",
     "Drafts",
     "Mass Email",
     "Approve Contacts",
@@ -105,7 +106,7 @@ test("Contacts later-module inventory stays inert and mass flows reuse selection
     "Add to Campaigns",
     "Create Client Script",
     "Export Contacts",
-    "Sheet view",
+    "Sheet View",
     "Print View",
   ]);
   // TAG-02 / PS-05: these entries now navigate instead of remaining inert.

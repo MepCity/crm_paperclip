@@ -173,6 +173,8 @@ export interface MenuAction {
     onAction?: () => void;
     accent?: boolean;
   }[];
+  /** Marks the row with the sparkle of the newer tools. */
+  accent?: boolean;
   /** Draws a divider above the row (Activities Actions menu, MEP-590 row 40). */
   separatorBefore?: boolean;
   id: string;

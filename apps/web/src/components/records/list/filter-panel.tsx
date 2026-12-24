@@ -146,19 +146,28 @@ export function FilterPanel({
     .flatMap((group) => group.items)
     .find((item) => selectedIds.includes(item.id) && item.editor?.tagModule)?.editor?.tagModule;
   const tags = useModuleTags(tagModule);
+  const byShownName = (a: FilterItem, b: FilterItem) =>
+    adapter
+      .getNamedLabel(a.label, a.custom)
+      .localeCompare(adapter.getNamedLabel(b.label, b.custom), adapter.language);
   const resolvedGroups = groups.map((group) => ({
     ...group,
-    items: group.items.map((item) =>
-      item.editor?.tagModule
-        ? {
-            ...item,
-            editor: {
-              ...item.editor,
-              tagStatus: tags.status,
-              options: tags.tags.map((tag) => ({ id: tag.id, label: tag.name, color: tag.color })),
-            },
-          }
-        : item,
+    items: (group.id === "related" ? group.items : [...group.items].sort(byShownName)).map(
+      (item) =>
+        item.editor?.tagModule
+          ? {
+              ...item,
+              editor: {
+                ...item.editor,
+                tagStatus: tags.status,
+                options: tags.tags.map((tag) => ({
+                  id: tag.id,
+                  label: tag.name,
+                  color: tag.color,
+                })),
+              },
+            }
+          : item,
     ),
   }));
   const titleId = useId();

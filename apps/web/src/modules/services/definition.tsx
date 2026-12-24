@@ -92,8 +92,8 @@ export const servicesScreenDefinition = (): ModuleScreenDefinition =>
       "Service Name",
       "Service Owner",
     ],
-    massActions: true,
     empty: english.commerce.booking.services,
+    presentations: ["table"],
     form: {
       inputs: {
         Duration: DurationInput,
