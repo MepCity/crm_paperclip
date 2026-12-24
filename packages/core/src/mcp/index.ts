@@ -22,6 +22,7 @@ export {
   listConnections,
   type OwnConnection,
   openConnection,
+  pruneConnections,
   revokeToken,
   type TokenFault,
   tradeCode,

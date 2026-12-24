@@ -24,7 +24,7 @@ import { HandlerRegistry, type JobHandler, pruneJobs, Worker } from "@crm/core/j
 import { createJourneyActionHandler, sweepDueJourneyActions } from "@crm/core/journeys";
 import { MACRO_RUN_JOB_KIND } from "@crm/core/macros";
 import { createMailSendHandler } from "@crm/core/mail/outbox";
-import { pruneRequestKeys } from "@crm/core/mcp";
+import { pruneConnections, pruneRequestKeys } from "@crm/core/mcp";
 import { createReportScheduleHandler } from "@crm/core/report-schedules";
 import { abm } from "@/lib/abm";
 import { exportFiles, getTransferService } from "@/lib/api/transfer-route";
@@ -151,6 +151,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
       await cleanDashboardTrash(ctx);
       await pruneJobs(orgId);
       await pruneRequestKeys(orgId);
+      await pruneConnections(orgId);
     }
     return;
   }
@@ -197,6 +198,7 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
       ? {
           "deleted dashboards": () => cleanDashboardTrash(ctx),
           "request keys": () => pruneRequestKeys(orgId),
+          "ended AI connections": () => pruneConnections(orgId),
         }
       : {}),
   });

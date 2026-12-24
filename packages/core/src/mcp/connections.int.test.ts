@@ -15,6 +15,7 @@ import {
   listConnections,
   MCP_SCOPES,
   openConnection,
+  pruneConnections,
   registerClient,
   revokeToken,
   saveServerAudience,
@@ -141,6 +142,47 @@ describe("connections of AI clients", () => {
     const asked = await askCode(ctx);
     await withOrg(ctx, (tx) => tx.execute(sql`UPDATE mcp_tokens SET expires_at = now()`));
     expect(await tradeCode(asked)).toEqual({ error: "invalid_grant" });
+  });
+
+  it("leaves nothing behind of what ended", async () => {
+    const { ctx } = await createTestOrganization();
+    const { ctx: member, user } = await addAccessTestMember(ctx);
+    const kept = await connect(ctx);
+    await askCode(ctx);
+    const refreshed = await connect(ctx);
+    if ("error" in (await refresh(refreshed))) throw new Error("not refreshed");
+    await connect(member);
+    const left = () =>
+      withOrg(ctx, async (tx) => {
+        const count = async (table: "mcp_grants" | "mcp_tokens") => {
+          const { rows } = await tx.execute(
+            sql`SELECT count(*)::int AS count FROM ${sql.identifier(table)}
+              WHERE organization_id = ${ctx.orgId}`,
+          );
+          return Number(rows[0]?.count);
+        };
+        return [await count("mcp_grants"), await count("mcp_tokens")];
+      });
+    await pruneConnections(ctx.orgId);
+    // Nothing has run out: a used refresh token stays, so that its return is noticed.
+    expect(await left()).toEqual([4, 12]);
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE mcp_tokens SET expires_at = now() - interval '1 second'
+        WHERE kind = 'code' AND organization_id = ${ctx.orgId}`),
+    );
+    await getDb()
+      .update(schema.users)
+      .set({ connectionsEndedAt: new Date(Date.now() + 1000) })
+      .where(eq(schema.users.id, user.id));
+    await pruneConnections(ctx.orgId);
+    expect(await left()).toEqual([2, 6]);
+    expect(await open(ctx, kept.access)).not.toBeNull();
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE mcp_tokens SET expires_at = now() - interval '1 second'
+        WHERE organization_id = ${ctx.orgId}`),
+    );
+    await pruneConnections(ctx.orgId);
+    expect(await left()).toEqual([0, 0]);
   });
 
   it("changes the refresh token with every use and ends when an old one comes back", async () => {

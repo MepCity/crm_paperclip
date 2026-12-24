@@ -122,6 +122,10 @@ door as the pages (`assertEntry`: address, second factor, age of the password). 
 - after the days and the idle time of the session rules, counted from consent and last use (guess);
 - beyond the number of sessions: the newest clients stay (guess).
 
+The automation removes expired codes and tokens every ten minutes, with connections that have none left
+or that a password or second factor ended. A used refresh token stays until it runs out, because only
+then its return can be noticed.
+
 The page is at `/tab/mcp` and among the settings for developers, for whoever may use or manage the
 servers. A person sees and withdraws connections under personal settings, beside the account security.
 

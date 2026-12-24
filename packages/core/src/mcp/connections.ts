@@ -104,6 +104,22 @@ async function sweep(tx: Transaction, orgId: string): Promise<void> {
       SELECT 1 FROM mcp_tokens t WHERE t.organization_id = g.organization_id AND t.grant_id = g.id)`);
 }
 
+/**
+ * Removes what opens nothing any more: expired codes and tokens, connections without one, and those
+ * that a new password or second factor ended. The automation runs it for every organization.
+ */
+export async function pruneConnections(orgId: string): Promise<void> {
+  await withOrg(systemOrgContext(orgId), async (tx) => {
+    await tx.execute(sql`
+      DELETE FROM mcp_grants g WHERE organization_id = ${orgId} AND (
+        EXISTS (SELECT 1 FROM users u
+          WHERE u.id = g.user_id AND u.connections_ended_at > g.created_at)
+        OR EXISTS (SELECT 1 FROM accounts a WHERE a.user_id = g.user_id
+          AND a.password IS NOT NULL AND a.password_changed_at > g.created_at))`);
+    await sweep(tx, orgId);
+  });
+}
+
 /** What a person agreed to on the consent page, as a code for the client. */
 export async function grantCode(
   ctx: OrgContext,
