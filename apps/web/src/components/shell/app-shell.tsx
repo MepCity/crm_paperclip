@@ -10,6 +10,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
 import { PreferenceProvider } from "@/lib/preferences";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
+import { StickyNotesTool } from "@/modules/sticky-notes/sticky-notes";
 import { LiveChatBottomBar } from "./chat-bottom-bar";
 import { CreateRecordsMenu } from "./create-records";
 import { AccessibilityApplier, AccessibilityButton, HelpButton } from "./footer-tools";
@@ -296,6 +297,7 @@ export function AppShell({
             >
               <Icons.clock aria-hidden className="size-4" />
             </Button>
+            <StickyNotesTool key={orgSlug} orgSlug={orgSlug} />
             <RecentItemsButton orgSlug={orgSlug} />
             <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
               <AccessibilityApplier />

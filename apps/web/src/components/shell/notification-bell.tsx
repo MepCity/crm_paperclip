@@ -15,6 +15,7 @@ import { useFormat } from "@/lib/format-context";
 import { createDocumentMergePort, saveFrom } from "@/modules/document-merges/port";
 import { SignalChoices } from "@/modules/signals/signal-choices";
 import { SignalContent, SignalLinks, signalName } from "@/modules/signals/signal-content";
+import { askStickyNotes } from "@/modules/sticky-notes/events";
 
 const BASE = "/crm/v2.2/notifications";
 const POLL_MS = 30_000;
@@ -31,6 +32,7 @@ const KIND_KEYS = {
   review_assigned: "feeds.bellReviewAssigned",
   deal_registration: "feeds.bellRegistration",
   incentive_approval: "feeds.bellIncentiveApproval",
+  sticky_note: "feeds.bellStickyNote",
 } as const;
 
 /** Decisions name their outcome; the subject carries `approved` or `rejected`. */
@@ -161,6 +163,11 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
       }
       return;
     }
+    if (item.kind === "sticky_note") {
+      setShown(false);
+      askStickyNotes({ action: "open", id: String(item.subject.noteId) });
+      return;
+    }
     // The panel would cover the page it leads to.
     if (href) {
       setShown(false);
@@ -275,7 +282,7 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                         {t("feeds.bellEmailNotSent")}
                       </span>
                     ) : null}
-                    {href ? null : (
+                    {href || item.kind === "sticky_note" ? null : (
                       <span className="block text-sm font-normal text-text-muted">
                         {t("feeds.bellUnavailable")}
                       </span>

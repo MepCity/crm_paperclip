@@ -13,7 +13,8 @@ export type NoteEditorCommand =
   | "subscript"
   | "superscript"
   | "insertText"
-  | "removeFormat";
+  | "removeFormat"
+  | "fontSize";
 
 /** Selection saved before a toolbar click steals focus from the editor. */
 export interface SavedSelection {
@@ -104,6 +105,7 @@ export function applyNoteEditorCommand(
     case "subscript":
     case "superscript":
     case "removeFormat":
+    case "fontSize":
       exec(command, value);
       return;
     default:
