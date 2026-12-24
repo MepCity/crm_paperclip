@@ -2,6 +2,7 @@
 
 import type { FieldDefinition, ModuleApiName } from "@crm/core/records";
 import type { SplitView } from "@crm/core/split-views/types";
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,33 +14,30 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useToolPermission } from "@/lib/access";
 import { useUserNames } from "@/lib/api/client/hooks";
+import { useOrgSlug } from "@/lib/api/client/provider";
+import { moduleSplitViewCreatePath, moduleSplitViewEditPath } from "@/lib/crm-paths";
 import { useSplitFailureText } from "./split-failure";
-import { SplitViewDialog } from "./split-view-dialog";
 import { useSplitViews } from "./use-split-views";
 import "@/components/records/views/view-editor.css";
 
 const CREATE = "__create__";
 const MANAGE = "__manage__";
-type Open =
-  | { kind: "create" }
-  | { kind: "manage" }
-  | { kind: "edit"; view: SplitView; back?: boolean };
 
 /** Chooses, creates, changes and deletes the saved split views of a module. */
 export function SplitToolbar({
   module,
   fields,
-  initialColumns,
 }: {
   module: ModuleApiName;
   fields: readonly FieldDefinition[];
-  initialColumns: readonly string[];
 }) {
   const t = useUiTranslations();
   const failureText = useSplitFailureText();
   const mayManage = useToolPermission("manageViews");
-  const { views, view, defaultId, select, save, remove, setDefault } = useSplitViews(module);
-  const [open, setOpen] = useState<Open | null>(null);
+  const { views, view, defaultId, select, remove, setDefault } = useSplitViews(module);
+  const router = useRouter();
+  const orgSlug = useOrgSlug();
+  const [managing, setManaging] = useState(false);
   const [deleting, setDeleting] = useState<readonly SplitView[]>([]);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   if (!view) return null;
@@ -48,6 +46,7 @@ export function SplitToolbar({
       toast({ variant: "danger", title: failureText(failure) }),
     );
   const isDefault = view.id === defaultId;
+  const edit = (item: SplitView) => router.push(moduleSplitViewEditPath(orgSlug, module, item.id));
   return (
     <>
       <select
@@ -55,8 +54,8 @@ export function SplitToolbar({
         className="h-[27px] max-w-60 rounded border border-control-border bg-surface px-2 text-sm text-text-muted"
         value={view.id}
         onChange={({ target }) => {
-          if (target.value === CREATE) setOpen({ kind: "create" });
-          else if (target.value === MANAGE) setOpen({ kind: "manage" });
+          if (target.value === CREATE) router.push(moduleSplitViewCreatePath(orgSlug, module));
+          else if (target.value === MANAGE) setManaging(true);
           else select(target.value);
         }}
       >
@@ -76,7 +75,7 @@ export function SplitToolbar({
           aria-label={t("records.split.actions")}
           placement="bottom start"
           onAction={(key) => {
-            if (key === "edit") setOpen({ kind: "edit", view });
+            if (key === "edit") edit(view);
             else if (key === "delete") setDeleting([view]);
             else void chooseDefault(isDefault ? null : view.id);
           }}
@@ -98,29 +97,15 @@ export function SplitToolbar({
             ))}
         </Menu>
       </MenuTrigger>
-      {open?.kind === "create" || open?.kind === "edit" ? (
-        <SplitViewDialog
-          module={module}
-          fields={fields}
-          initialColumns={initialColumns}
-          {...(open.kind === "edit" ? { view: open.view } : {})}
-          onCancel={() => setOpen(open.kind === "edit" && open.back ? { kind: "manage" } : null)}
-          onSave={async (input) => {
-            const saved = await save(input, open.kind === "edit" ? open.view : undefined);
-            if (open.kind === "create") select(saved.id);
-            setOpen(null);
-          }}
-        />
-      ) : null}
-      {open?.kind === "manage" ? (
+      {managing ? (
         <ManageSplitViews
           views={views}
           defaultId={defaultId}
           fields={fields}
           onDefault={(id) => void chooseDefault(id)}
-          onEdit={(item) => setOpen({ kind: "edit", view: item, back: true })}
+          onEdit={edit}
           onDelete={setDeleting}
-          onClose={() => setOpen(null)}
+          onClose={() => setManaging(false)}
         />
       ) : null}
       {deleting.length ? (

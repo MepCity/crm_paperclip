@@ -2169,6 +2169,36 @@ it("opens View Settings and the column dialog on a screen with the inventory chr
 });
 
 describe("presentations of a list", () => {
+  it("turns to the page of the first split view and changes nothing until it is saved", async () => {
+    const user = userEvent.setup();
+    let views: object[] = [];
+    vi.stubGlobal("fetch", async () => Response.json({ data: { views, defaultId: null } }));
+    try {
+      const service = createClientRecordService(createFixtureRecordService(ctx), {
+        listUsers: async () => [],
+      });
+      render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
+        wrapper: wrapper(service),
+      });
+      const split = await screen.findByRole("button", { name: "Split presentation" });
+      await user.click(split);
+      await waitFor(() =>
+        expect(navigation.push).toHaveBeenLastCalledWith(
+          `/crm/${ctx.orgSlug}/tab/Leads/split-views/create`,
+        ),
+      );
+      views = [{ id: "one", name: "One", basis: "criteria", parts: [] }];
+      await user.click(split);
+      await waitFor(() =>
+        expect(navigation.push).toHaveBeenLastCalledWith(
+          expect.stringContaining("presentation=split"),
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("opens each one with the page, order and filter of the list", async () => {
     navigation.params = new URLSearchParams("per_page=10&page=2&sort_by=Company&sort_order=desc");
     const records = createFixtureRecordService(ctx);

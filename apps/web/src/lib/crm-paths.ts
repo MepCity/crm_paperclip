@@ -150,6 +150,18 @@ export function moduleMassEmailPath(orgSlug: string, moduleApiName: string): str
   return moduleTabPath(orgSlug, moduleApiName, "mass-email");
 }
 
+export function moduleSplitViewCreatePath(orgSlug: string, moduleApiName: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "split-views", "create");
+}
+
+export function moduleSplitViewEditPath(
+  orgSlug: string,
+  moduleApiName: string,
+  splitId: string,
+): string {
+  return moduleTabPath(orgSlug, moduleApiName, "split-views", splitId, "edit");
+}
+
 /** Finds records by conditions and carries a mass action out on them. */
 export function moduleMassToolPath(orgSlug: string, moduleApiName: string, type: string): string {
   return `${moduleTabPath(orgSlug, moduleApiName, "actions", "mass-tools")}?${new URLSearchParams({ type })}`;

@@ -4,10 +4,12 @@ import type { FieldDefinition } from "@crm/core/records";
 import type { SplitView as SavedSplitView, SplitPart } from "@crm/core/split-views/types";
 import { useRouter } from "next/navigation";
 import type { ModuleListBoardProps } from "@/components/records/list/module-list-screen";
+import { Link } from "@/components/ui/link";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useModulePermission, useToolPermission } from "@/lib/access";
 import { useRecordSummary } from "@/lib/api/client/hooks";
+import { moduleSplitViewCreatePath } from "@/lib/crm-paths";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import { useSplitFailureText } from "./split-failure";
 import {
@@ -18,22 +20,19 @@ import {
   type SplitPartTableProps,
   type SplitScope,
 } from "./split-part";
-import { SplitViewDialog } from "./split-view-dialog";
 import { splitViewInput, useSplitViews } from "./use-split-views";
 
 export interface SplitViewProps
-  extends Omit<ModuleListBoardProps, "selection" | "perPage" | "metadata"> {
+  extends Omit<ModuleListBoardProps, "selection" | "perPage" | "metadata" | "onExit"> {
   metadata: ModuleListBoardProps["metadata"];
   selection: SplitPartTableProps["selection"];
-  /** The columns of the list, offered to a new split view. */
-  columns: readonly string[];
 }
 
 /** The records of the list in small tables side by side, as a saved split view divides them. */
 export function SplitView(props: SplitViewProps) {
   const t = useUiTranslations();
   const module = props.metadata.apiName;
-  const { view, loaded, error, select, save } = useSplitViews(module);
+  const { view, loaded, error, save } = useSplitViews(module);
   const mayManage = useToolPermission("manageViews");
   if (error)
     return (
@@ -42,16 +41,13 @@ export function SplitView(props: SplitViewProps) {
       </p>
     );
   if (!loaded) return null;
-  // The first split view of a module starts by describing it, as in the reference CRM.
   if (!view)
     return mayManage ? (
-      <SplitViewDialog
-        module={module}
-        fields={props.metadata.fields}
-        initialColumns={props.columns}
-        onCancel={props.onExit}
-        onSave={async (input) => select((await save(input)).id)}
-      />
+      <div className="p-6">
+        <Link href={moduleSplitViewCreatePath(props.orgSlug, module)}>
+          {t("records.split.create")}
+        </Link>
+      </div>
     ) : (
       <p className="p-6 text-md text-text-muted">{t("records.split.noViews")}</p>
     );

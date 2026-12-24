@@ -30,6 +30,7 @@ export interface ModuleRouteParams {
   moduleTab: string;
   viewId?: string;
   recordId?: string;
+  splitId?: string;
 }
 
 type RouteProps = {
@@ -224,6 +225,9 @@ export const moduleViewClonePage = (props: RouteProps) => renderModuleRoute(prop
 export const moduleViewsManagePage = (props: RouteProps) =>
   renderModuleRoute(props, "views-manage");
 export const moduleMassToolsPage = (props: RouteProps) => renderModuleRoute(props, "mass-tools");
+export const moduleSplitCreatePage = (props: RouteProps) =>
+  renderModuleRoute(props, "split-create");
+export const moduleSplitEditPage = (props: RouteProps) => renderModuleRoute(props, "split-edit");
 export const moduleTagsPage = (props: RouteProps) => renderModuleRoute(props, "tags");
 export const moduleDraftsPage = (props: RouteProps) => renderModuleRoute(props, "drafts");
 export const moduleSubmissionsPage = (props: RouteProps) => renderModuleRoute(props, "submissions");

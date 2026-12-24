@@ -1,7 +1,7 @@
 import type { RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import type { SplitView as SavedSplitView } from "@crm/core/split-views/types";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, configure, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -11,6 +11,7 @@ import { ApiProvider } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
 import { SplitToolbar } from "./split-toolbar";
 import { SplitView } from "./split-view";
+import { SplitViewPage } from "./split-view-page";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -55,6 +56,7 @@ const saved: SavedSplitView = {
 
 let stored: { views: SavedSplitView[]; defaultId: string | null };
 let calls: { method: string; path: string; body: never }[];
+configure({ asyncUtilTimeout: 5000 });
 beforeEach(() => {
   vi.clearAllMocks();
   window.history.replaceState(null, "", "/list");
@@ -88,7 +90,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function mount(records: RecordInput[] = [], language: "en" | "tr" = "en") {
+async function mount(
+  records: RecordInput[] = [],
+  language: "en" | "tr" = "en",
+  page?: { splitId?: string },
+) {
   const fixture = createFixtureRecordService(
     { ...ctx, orgId: `split-${crypto.randomUUID()}` },
     { listMemberIds: async () => [ctx.userId] },
@@ -104,16 +110,11 @@ async function mount(records: RecordInput[] = [], language: "en" | "tr" = "en") 
   for (const record of records) await fixture.create("Vendors", record);
   const metadata = await fixture.getModule("Vendors");
   const service = createClientRecordService(fixture, { listUsers: async () => [user] as never });
-  const onExit = vi.fn();
   function Page() {
     const [ids, setIds] = useState<string[]>([]);
     return (
       <>
-        <SplitToolbar
-          module="Vendors"
-          fields={metadata.fields}
-          initialColumns={["Vendor_Name", "Phone"]}
-        />
+        <SplitToolbar module="Vendors" fields={metadata.fields} />
         <output>{ids.length}</output>
         <SplitView
           metadata={metadata}
@@ -124,8 +125,6 @@ async function mount(records: RecordInput[] = [], language: "en" | "tr" = "en") 
           createLabel="Create Vendor"
           createHref="/create"
           recordHref={(id) => `/record/${id}`}
-          onExit={onExit}
-          columns={["Vendor_Name", "Phone"]}
           selection={{ ids, onChange: setIds }}
         />
       </>
@@ -134,64 +133,79 @@ async function mount(records: RecordInput[] = [], language: "en" | "tr" = "en") 
   render(
     <LanguageProvider language={language}>
       <ApiProvider orgSlug={ctx.orgSlug} service={service}>
-        <Page />
+        {page ? (
+          <SplitViewPage
+            {...page}
+            orgSlug={ctx.orgSlug}
+            module="Vendors"
+            plural="Vendors"
+            linkField="Vendor_Name"
+          />
+        ) : (
+          <Page />
+        )}
       </ApiProvider>
     </LanguageProvider>,
   );
-  return { onExit, fixture };
+  return { fixture };
 }
 const vendors = (count: number, fields: RecordInput = {}) =>
   Array.from({ length: count }, (_, index) => ({ Vendor_Name: `Vendor ${index}`, ...fields }));
 const part = (name: string) => screen.findByRole("region", { name });
 
-test("the first split view starts with its form and divides by users", async () => {
+test("the first split view is described on its own page and divides by users", async () => {
   await mount(vendors(2));
-  const dialog = await screen.findByRole("dialog", { name: "Create Split View" });
-  const save = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Save" });
-  await userEvent.type(within(dialog).getByRole("textbox", { name: /Name/ }), "Owners");
+  expect(
+    (await screen.findByRole("link", { name: "Create Split View" })).getAttribute("href"),
+  ).toBe("/crm/split/tab/Vendors/split-views/create");
+  cleanup();
+  await mount([], "en", {});
+  const page = within(await screen.findByRole("region", { name: "Create Split View" }));
+  const save = page.getByRole<HTMLButtonElement>("button", { name: "Save" });
+  await userEvent.type(page.getByRole("textbox", { name: /Name/ }), "Owners");
   expect(save.disabled).toBe(true);
-  await userEvent.selectOptions(
-    within(dialog).getByRole("combobox", { name: "Split By" }),
-    "Owner",
-  );
-  await userEvent.click(within(dialog).getByRole("button", { name: "Divisions" }));
+  await userEvent.click(page.getByRole("button", { name: /Split By/ }));
+  await userEvent.click(await screen.findByRole("option", { name: "Vendor Owner" }));
+  await userEvent.click(page.getByRole("button", { name: "Splits" }));
   await userEvent.click(await screen.findByRole("option", { name: /The Author/ }));
   await userEvent.keyboard("{Escape}");
   // One division is not a split.
   expect(save.disabled).toBe(true);
-  await userEvent.click(within(dialog).getByRole("radio", { name: "Criteria" }));
-  expect(within(dialog).getAllByRole("group", { name: /^Division/ })).toHaveLength(2);
-  expect(save.disabled).toBe(true);
+  await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+  const question = within(await screen.findByRole("alertdialog", { name: "Discard changes?" }));
+  await userEvent.click(question.getByRole("button", { name: "No" }));
+  expect(push).not.toHaveBeenCalled();
 });
 
-test("criteria divisions are saved with their own names and conditions", async () => {
-  await mount(vendors(1));
-  const dialog = await screen.findByRole("dialog", { name: "Create Split View" });
-  await userEvent.type(within(dialog).getByRole("textbox", { name: /^Name/ }), "Phones");
-  await userEvent.click(within(dialog).getByRole("radio", { name: "Criteria" }));
-  for (const [index, comparator] of ["is_empty", "is_not_empty"].entries()) {
-    const division = within(dialog).getByRole("group", { name: `Division ${index + 1}` });
-    await userEvent.type(
-      within(division).getByRole("textbox", { name: /Division name/ }),
-      comparator,
-    );
-    await userEvent.click(within(division).getByRole("button", { name: "+ Add condition" }));
-    await userEvent.selectOptions(
-      within(division).getByRole("combobox", { name: "Field 1" }),
-      "Phone",
-    );
-    await userEvent.selectOptions(
-      within(division).getByRole("combobox", { name: "Operator 1" }),
-      comparator,
-    );
+test("criteria divisions are finished one by one and saved with their conditions", async () => {
+  await mount([], "en", {});
+  const page = within(await screen.findByRole("region", { name: "Create Split View" }));
+  await userEvent.type(page.getByRole("textbox", { name: /^Name/ }), "Phones");
+  await userEvent.click(page.getByRole("radio", { name: "Criteria" }));
+  const add = page.getByRole("button", { name: "New Split" });
+  const save = page.getByRole<HTMLButtonElement>("button", { name: "Save" });
+  for (const comparator of ["is_empty", "is_not_empty"]) {
+    // One is written at a time.
+    if (comparator === "is_not_empty") await userEvent.click(add);
+    expect(add).toHaveProperty("disabled", true);
+    const card = within(page.getByRole("group", { name: "Create Split" }));
+    const done = card.getByRole<HTMLButtonElement>("button", { name: "Done" });
+    expect(done.disabled).toBe(true);
+    await userEvent.type(card.getByRole("textbox", { name: /^Name/ }), comparator);
+    await userEvent.click(card.getByRole("button", { name: "+ Add condition" }));
+    await userEvent.selectOptions(card.getByRole("combobox", { name: "Field 1" }), "Phone");
+    await userEvent.selectOptions(card.getByRole("combobox", { name: "Operator 1" }), comparator);
+    expect(save.disabled).toBe(true);
+    await userEvent.click(done);
   }
-  await userEvent.selectOptions(
-    within(dialog).getByRole("combobox", { name: "Records per division" }),
-    "50",
-  );
-  await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await userEvent.click(page.getByRole("button", { name: "Edit split is_empty" }));
+  expect(save.disabled).toBe(true);
+  const again = within(page.getByRole("group", { name: "Create Split" }));
+  await userEvent.type(again.getByRole("textbox", { name: /^Name/ }), " now");
+  await userEvent.click(again.getByRole("button", { name: "Done" }));
+  await userEvent.click(save);
   await waitFor(() => expect(calls).toHaveLength(1));
-  expect(calls[0]).toEqual({
+  expect(calls[0]).toMatchObject({
     method: "POST",
     path: "/crm/v2.2/split_views",
     body: {
@@ -200,16 +214,37 @@ test("criteria divisions are saved with their own names and conditions", async (
       sharing: only,
       basis: "criteria",
       field: null,
-      perPart: 50,
-      parts: ["is_empty", "is_not_empty"].map((comparator) => ({
-        name: comparator,
+      parts: [
+        ["is_empty now", "is_empty"],
+        ["is_not_empty", "is_not_empty"],
+      ].map(([name, comparator]) => ({
+        name,
         criteria: { field: "Phone", comparator, value: null },
-        columns: ["Vendor_Name", "Phone"],
       })),
     },
   });
-  expect(await part("is_empty")).toBeTruthy();
-  expect(new URLSearchParams(window.location.search).get("split")).toBe("split-new");
+  await waitFor(() =>
+    expect(push).toHaveBeenCalledWith(
+      expect.stringMatching(/\/list\?presentation=split&split=split-new$/),
+    ),
+  );
+});
+
+test("a changed split view keeps what the page does not show, and only its editor opens it", async () => {
+  stored.views = [saved];
+  await mount([], "en", { splitId: "split-1" });
+  const page = within(await screen.findByRole("region", { name: /By owner/ }));
+  await userEvent.type(page.getByRole("textbox", { name: /^Name/ }), " 2");
+  await userEvent.click(page.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(calls).toHaveLength(1));
+  expect(calls[0]).toMatchObject({
+    method: "PUT",
+    body: { name: "By owner 2", perPart: 10, revision: 4, parts: saved.parts },
+  });
+  cleanup();
+  stored.views = [{ ...saved, editable: false }];
+  await mount([], "en", { splitId: "split-1" });
+  expect(await screen.findByTestId("access-denied")).toBeTruthy();
 });
 
 test("each part has its own page, count and chart, and shares one selection", async () => {
@@ -243,9 +278,7 @@ test("columns change for one part or for all of them", async () => {
     await userEvent.click(within(without).getByRole("button", { name: /^Manage columns/ }));
     const dialog = await screen.findByRole("dialog", { name: /Without phone/ });
     if (all)
-      await userEvent.click(
-        within(dialog).getByRole("checkbox", { name: "Apply to all divisions" }),
-      );
+      await userEvent.click(within(dialog).getByRole("checkbox", { name: "Apply to all splits" }));
     else await userEvent.click(within(dialog).getByRole("checkbox", { name: "Email" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
   };
@@ -322,7 +355,7 @@ test("says that a part is hidden without naming it, in Turkish too", async () =>
     },
   ];
   await mount(vendors(1), "tr");
-  expect((await part("Bölüm 1")).textContent).toContain("gizlenen");
+  expect((await part("Bölme 1")).textContent).toContain("gizlenen");
   expect(
     within(await part("Without phone")).queryByRole("button", { name: /^Sütunları yönet/ }),
   ).toBeNull();

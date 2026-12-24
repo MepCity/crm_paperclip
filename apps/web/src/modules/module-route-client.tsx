@@ -10,6 +10,7 @@ import { MassToolsPage } from "@/components/records/mass/mass-tools-page";
 import { MergeDuplicatesScreen } from "@/components/records/merge/merge-duplicates-screen";
 import { ListPrintScreen } from "@/components/records/print/list-print-screen";
 import { RecordPrintScreen } from "@/components/records/print/record-print-screen";
+import { SplitViewPage } from "@/components/records/split/split-view-page";
 import { SubmissionsPage } from "@/components/records/submissions/submissions-page";
 import { ManageTagsClient } from "@/components/records/tags/manage-tags-client";
 import { CustomViewPage, ManageViewsPage } from "@/components/records/views/custom-view-page";
@@ -40,6 +41,8 @@ export type ModuleRouteKind =
   | "view-clone"
   | "views-manage"
   | "mass-tools"
+  | "split-create"
+  | "split-edit"
   | "tags"
   | "drafts"
   | "submissions"
@@ -64,6 +67,8 @@ const routePermission: Record<
   "view-clone": "view",
   "views-manage": "view",
   "mass-tools": "view",
+  "split-create": "view",
+  "split-edit": "view",
   tags: "view",
   drafts: "create",
   submissions: "view",
@@ -72,7 +77,12 @@ const routePermission: Record<
 };
 
 /** Pages for whose use the profile needs the right to manage views. */
-const makesViews: ReadonlySet<ModuleRouteKind> = new Set(["view-create", "view-clone"]);
+const makesViews: ReadonlySet<ModuleRouteKind> = new Set([
+  "view-create",
+  "view-clone",
+  "split-create",
+  "split-edit",
+]);
 const viewModes = { "view-create": "create", "view-edit": "edit", "view-clone": "clone" } as const;
 
 interface ModuleRouteProps {
@@ -87,6 +97,7 @@ interface ModuleRouteProps {
   drafts?: readonly WizardDraftItem[];
   hasDrafts?: boolean;
   massTool?: MassTool;
+  splitId?: string;
   /** Given to the list, whose timeline can leave the days off out. */
   workCalendar?: WorkCalendar;
 }
@@ -119,6 +130,7 @@ function ModuleRoute({
   drafts,
   hasDrafts,
   massTool,
+  splitId,
   workCalendar,
 }: ModuleRouteProps) {
   const definition = resolveModuleScreen(moduleTab);
@@ -140,6 +152,8 @@ function ModuleRoute({
     return <CustomViewPage {...page} mode={viewModes[kind]} viewId={viewId} />;
   if (kind === "views-manage")
     return <ManageViewsPage {...page} mayManage={permissions?.tools.manageViews ?? true} />;
+  if (kind === "split-create" || kind === "split-edit")
+    return <SplitViewPage {...page} linkField={definition.list.linkField} splitId={splitId} />;
   if (kind === "mass-tools" && massTool)
     return (
       <MassToolsPage
