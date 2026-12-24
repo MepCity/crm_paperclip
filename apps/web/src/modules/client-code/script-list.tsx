@@ -109,7 +109,7 @@ export function ScriptList({
                   </span>
                 )}
               </TableCell>
-              <TableCell>{display.getModulePlural(script.module)}</TableCell>
+              <TableCell>{script.module ? display.getModulePlural(script.module) : "—"}</TableCell>
               <TableCell>{t(`clientCode.pages.${script.page}`)}</TableCell>
               <TableCell>
                 {EVENT_NAMES[script.event]}

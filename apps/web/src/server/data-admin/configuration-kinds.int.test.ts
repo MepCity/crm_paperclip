@@ -51,7 +51,7 @@ const DATA_TABLES = `
   ad_items ad_keywords admin_tool_deletions api_usage approval_actions
   approval_request_approvers approval_requests assignment_turns audit_log automation_runs
   cadence_enrollments cadence_step_runs calendar_incoming_invitations calendar_invitation_states
-  calendar_preferences calendar_processed_messages calendar_unavailability chat_conversations
+  command_shortcuts command_window_state calendar_preferences calendar_processed_messages calendar_unavailability chat_conversations
   chat_members chat_messages chat_presence chat_stars chat_thread_reads circuit_runs
   circuit_steps compliance_consents compliance_erasures compliance_history compliance_links
   compliance_records compliance_requests configuration_transfers connected_records content_blobs custom_view_user_state
@@ -67,7 +67,7 @@ const DATA_TABLES = `
   portal_tokens public_endpoint_keys public_rate_limits recent_items record_attributions
   record_files record_store_commits record_store_entries record_store_heads report_schedule_runs
   report_user_state sandbox_baseline sandbox_deployments sandbox_users sandboxes
-  signal_preferences signals split_view_defaults teamspace_users transfer_exports
+  signal_preferences signals split_view_defaults sticky_notes teamspace_users transfer_exports
   transfer_imports webform_ab_visitors webform_daily_stats webform_submissions wizard_drafts
   wizard_submissions
   work_queue_preferences

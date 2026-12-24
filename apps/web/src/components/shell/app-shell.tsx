@@ -10,7 +10,9 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
 import { PreferenceProvider } from "@/lib/preferences";
+import { CommandWindowTool } from "@/modules/command-window/command-window";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
+import { StickyNotesTool } from "@/modules/sticky-notes/sticky-notes";
 import { LiveChatBottomBar } from "./chat-bottom-bar";
 import { CreateRecordsMenu } from "./create-records";
 import { AccessibilityApplier, AccessibilityButton, HelpButton } from "./footer-tools";
@@ -260,7 +262,7 @@ export function AppShell({
           className="fixed inset-x-0 bottom-0 z-40 flex h-(--size-utility-strip-height) items-center justify-between border-t border-border bg-surface px-3 text-text-muted shadow-sm"
           data-shell-utilities
         >
-          <div className="flex h-full items-center gap-6">
+          <div className="flex h-full items-center gap-2 sm:gap-6">
             <LiveChatBottomBar
               orgSlug={orgSlug}
               user={{ id: user.id, name: user.name, initials }}
@@ -268,7 +270,14 @@ export function AppShell({
               canInvite={canInvite}
             />
           </div>
-          <div className="flex h-full items-center gap-3">
+          <div className="flex h-full items-center gap-2 sm:gap-3">
+            <CommandWindowTool
+              key={`commands:${orgSlug}`}
+              orgSlug={orgSlug}
+              userId={user.id}
+              config={navConfig}
+              onReminders={() => setRemindersRequest((count) => count + 1)}
+            />
             <Button
               variant="icon"
               size="compact"
@@ -286,6 +295,7 @@ export function AppShell({
             >
               <Icons.clock aria-hidden className="size-4" />
             </Button>
+            <StickyNotesTool key={orgSlug} orgSlug={orgSlug} />
             <RecentItemsButton orgSlug={orgSlug} />
             <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
               <AccessibilityApplier />

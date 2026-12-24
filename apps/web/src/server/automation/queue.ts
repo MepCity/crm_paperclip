@@ -13,6 +13,7 @@ import { mailSendJobDefinition } from "@crm/core/mail/outbox";
 import { massMailJobDefinitions } from "@crm/core/mass-mail";
 import { reportScheduleJobDefinitions } from "@crm/core/report-schedules";
 import { signalJobDefinitions } from "@crm/core/signals";
+import { stickyNoteJobDefinitions } from "@crm/core/sticky-notes";
 
 /** Every kind of work the application's worker runs. */
 export const jobCatalog = new JobCatalog([
@@ -27,6 +28,7 @@ export const jobCatalog = new JobCatalog([
   ...circuitJobDefinitions,
   ...signalJobDefinitions,
   ...incentiveJobDefinitions,
+  ...stickyNoteJobDefinitions,
   mailSendJobDefinition,
   ...massMailJobDefinitions,
   ...macroJobDefinitions,

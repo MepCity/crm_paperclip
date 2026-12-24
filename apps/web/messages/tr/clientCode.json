@@ -37,7 +37,8 @@
     "edit": "Düzenleme Sayfası",
     "clone": "Kopyalama Sayfası",
     "detail": "Ayrıntı Sayfası",
-    "list": "Liste Sayfası"
+    "list": "Liste Sayfası",
+    "command": "Komut"
   },
   "eventHint": {
     "load": "Sayfa açıldığında bir kez çalışır.",
@@ -45,7 +46,8 @@
     "save": "Kayıt kaydedilmeden önce çalışır. Komut dosyası kaydetmeyi durdurabilir.",
     "field": "Biri bu alanı değiştirdikten sonra çalışır.",
     "before_update": "Kayıt sayfasındaki bir değişiklik kaydedilmeden önce çalışır. Komut dosyası bunu durdurabilir.",
-    "before_view_change": "Başka bir görünüm açılmadan önce çalışır. Komut dosyası bunu durdurabilir."
+    "before_view_change": "Başka bir görünüm açılmadan önce çalışır. Komut dosyası bunu durdurabilir.",
+    "run": "Biri komut penceresinden ya da tuşlarla başlattığında, hangi sayfa açıksa orada çalışır."
   },
   "help": {
     "field": "Kişinin gördüğü bir alan; yoksa null",
@@ -61,7 +63,8 @@
     "event": "Ne olduğu",
     "crm": "Sayfayı açan kişinin yetkileriyle kayıtlar",
     "log": "Tarayıcının konsoluna yazar",
-    "records": "Açık görünüm ve satırları"
+    "records": "Açık görünüm ve satırları",
+    "place": "Açık olan sayfa; başka yerlerde module ve recordId null olur"
   },
   "scripts": {
     "title": "İstemci Komut Dosyası",

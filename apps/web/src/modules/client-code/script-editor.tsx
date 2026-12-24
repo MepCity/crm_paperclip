@@ -44,6 +44,7 @@ const COMMON_HELP = [
   ["log", "log(value)"],
 ] as const;
 const DETAIL_HELP = [["hide", 'page.field("City").hide()']] as const;
+const COMMAND_HELP = [["place", "page.path, page.module, page.recordId"]] as const;
 const LIST_HELP = [["records", "page.view, page.records"]] as const;
 
 const inputOf = (script: ScriptInput): ScriptInput => ({
@@ -101,8 +102,18 @@ export function ScriptEditor({
     setBusy(false);
   };
   const help = [
-    ...(draft.page === "detail" ? DETAIL_HELP : draft.page === "list" ? LIST_HELP : FORM_HELP),
-    ...COMMON_HELP.filter(([id]) => id !== "values" || draft.page !== "list"),
+    ...(draft.page === "detail"
+      ? DETAIL_HELP
+      : draft.page === "list"
+        ? LIST_HELP
+        : draft.page === "command"
+          ? COMMAND_HELP
+          : FORM_HELP),
+    ...COMMON_HELP.filter(
+      ([id]) =>
+        (id !== "values" || (draft.page !== "list" && draft.page !== "command")) &&
+        ((id !== "stop" && id !== "event") || draft.page !== "command"),
+    ),
   ];
   const failure = script.lastFailure;
   return (
@@ -113,8 +124,8 @@ export function ScriptEditor({
         <div className="min-w-0 grow">
           <h2 className="text-xl font-semibold text-text">{draft.name}</h2>
           <p className="text-sm text-text-muted">
-            {display.getModulePlural(draft.module)} · {t(`clientCode.pages.${draft.page}`)} ·{" "}
-            {EVENT_NAMES[draft.event]}
+            {draft.module && `${display.getModulePlural(draft.module)} · `}
+            {t(`clientCode.pages.${draft.page}`)} · {EVENT_NAMES[draft.event]}
             {draft.field && ` (${draft.field})`} ·{" "}
             {t("functions.versionNow", { version: script.version })}
           </p>

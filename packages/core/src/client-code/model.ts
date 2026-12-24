@@ -3,6 +3,8 @@ import { z } from "zod";
 /** Shared with the browser (ADR 0034). */
 export const CLIENT_CODE_LIMITS = {
   scripts: 200,
+  /** Of these, the ones people start in the command window. */
+  commands: 30,
   /** Scripts that are on for one page of one module. */
   scriptsPerPage: 10,
   codeBytes: 100 * 1024,
@@ -31,7 +33,7 @@ export const CLIENT_CODE_LIMITS = {
   widgetHosts: 10,
 } as const;
 
-export const SCRIPT_PAGES = ["create", "edit", "clone", "detail", "list"] as const;
+export const SCRIPT_PAGES = ["create", "edit", "clone", "detail", "list", "command"] as const;
 export type ScriptPage = (typeof SCRIPT_PAGES)[number];
 export const SCRIPT_EVENTS = [
   "load",
@@ -40,6 +42,7 @@ export const SCRIPT_EVENTS = [
   "field",
   "before_update",
   "before_view_change",
+  "run",
 ] as const;
 export type ScriptEvent = (typeof SCRIPT_EVENTS)[number];
 
@@ -51,6 +54,7 @@ export const EVENT_NAMES: Readonly<Record<ScriptEvent, string>> = {
   field: "onChange",
   before_update: "onBeforeUpdate",
   before_view_change: "onBeforeCustomViewChange",
+  run: "onRun",
 };
 
 const FORM: readonly ScriptEvent[] = ["load", "change", "save", "field"];
@@ -61,6 +65,7 @@ export const PAGE_EVENTS: Readonly<Record<ScriptPage, readonly ScriptEvent[]>> =
   clone: FORM,
   detail: ["load", "before_update"],
   list: ["load", "before_view_change"],
+  command: ["run"],
 };
 
 const bytes = (text: string) => new TextEncoder().encode(text).length;
@@ -69,7 +74,8 @@ export const scriptInputSchema = z
   .object({
     name: z.string().trim().min(1, "required").max(100),
     description: z.string().trim().max(1000),
-    module: z.string().min(1, "required").max(100),
+    /** Empty for a command, which runs on whatever page is open. */
+    module: z.string().max(100),
     page: z.enum(SCRIPT_PAGES),
     event: z.enum(SCRIPT_EVENTS),
     field: z.string().min(1, "required").max(100).nullable(),
@@ -84,6 +90,10 @@ export const scriptInputSchema = z
       .max(CLIENT_CODE_LIMITS.resourcesPerPage)
       .refine((ids) => new Set(ids).size === ids.length, "duplicate")
       .default([]),
+  })
+  .refine(({ page, module }) => (page === "command") === (module === ""), {
+    path: ["module"],
+    message: "required",
   })
   .refine(({ page, event }) => PAGE_EVENTS[page].includes(event), {
     path: ["event"],

@@ -21,6 +21,8 @@ export const NOTIFICATION_KINDS = [
   "deal_registration",
   /** Incentives that wait for a decision; its row names the plan and how many (ADR 0045). */
   "incentive_approval",
+  /** The reminder of a sticky note (ADR 0058); its row names the note, never its words. */
+  "sticky_note",
   /** Somebody shared a record with the person (ADR 0054). */
   "record_shared",
   /** An A/B test of a web form has a winner (ADR 0060). */
