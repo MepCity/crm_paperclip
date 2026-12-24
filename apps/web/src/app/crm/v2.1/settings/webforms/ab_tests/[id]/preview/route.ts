@@ -25,6 +25,7 @@ export const POST = apiRoute<{ id: string }>(
         challengeSvg: form.publishedVersion?.settings.challenge ? generateChallenge().svg : null,
         numberFormat: await loadOrganizationFormat(undefined),
         style: design.style,
+        still: true,
       }),
     };
   },

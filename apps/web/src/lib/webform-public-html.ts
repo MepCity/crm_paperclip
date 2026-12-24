@@ -279,6 +279,8 @@ export interface WebformPageInput {
   style?: WebformStyle;
   /** The visitor takes part in an A/B test: the page tells that it was seen and begun. */
   counted?: boolean;
+  /** Only to look at: the page runs nothing. */
+  still?: boolean;
 }
 
 const SYSTEM_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -531,7 +533,7 @@ export function renderWebformHtml(input: WebformPageInput): string {
       <button type="submit" class="submit-btn">${escapeHtml(submitBtnLabel)}</button>
     </form>
   </div>
-  ${validationScriptHtml}${mappingScriptHtml}${seenScriptHtml}
+  ${input.still ? "" : validationScriptHtml + mappingScriptHtml + seenScriptHtml}
 </body>
 </html>`;
 }

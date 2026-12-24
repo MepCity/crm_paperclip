@@ -7,6 +7,7 @@ import { expect, test } from "./support/test";
 test("an embedded form is tested against a variant and the winner is measured", async ({
   page,
   browser,
+  pageErrors,
 }) => {
   test.setTimeout(180_000);
   await signUpNewUser(page);
@@ -56,6 +57,14 @@ test("an embedded form is tested against a variant and the winner is measured", 
     page.frameLocator("iframe").getByRole("button", { name: "Get my quote" }),
   ).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  // The trace recorder puts a script into every frame and this one runs none; the page itself has
+  // no script (ab-visit.int.test.ts).
+  const recorder = "Blocked script execution in 'about:srcdoc'";
+  pageErrors.splice(
+    0,
+    pageErrors.length,
+    ...pageErrors.filter((error) => !error.startsWith(recorder)),
+  );
   await page.getByRole("button", { name: "Start test" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Start test" }).click();
   await expect(page.getByText("Running", { exact: true })).toBeVisible();

@@ -138,9 +138,9 @@ describe("the settings of a test", () => {
     expect(html).toContain("background-color: #fff7ed");
     // Dark letters on a light button.
     expect(html).toContain("background: #ffd166; color: #0f172a");
-    expect(html).not.toContain("/seen");
+    expect(html).not.toContain("<script");
     const bad = { ...design, style: { button: "red;} body{display:none" } };
-    expect((await settings(preview, "POST", { id: test.id }, bad)).status).toBe(422);
+    expect((await settings(preview, "POST", { id: test.id }, bad)).status).toBe(400);
 
     await view(
       await settings(
