@@ -68,8 +68,6 @@ test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) =>
     "All Locked Deals",
     "Closing Next Month",
     "Closing This Month",
-    "Deals Shared by Me",
-    "Deals Shared to Me",
     "My Deals",
     "My Deals Closing This Month",
     "New Last Week",
@@ -77,6 +75,8 @@ test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) =>
     "Recently Created Deals",
     "Recently Modified Deals",
     "Unread Deals",
+    "Deals Shared by Me",
+    "Deals Shared to Me",
   ]);
 
   // Switch to "My Deals" (DL-02.5: Owner column is omitted)

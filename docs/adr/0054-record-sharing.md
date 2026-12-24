@@ -33,6 +33,9 @@ person are read through `installSharerAccess`; without them, or when the person 
 records stay closed. Products, campaigns, contact roles, closed activities and the meetings somebody is
 only invited to are left out.
 
+The answer for one record and the rows of a list now carry `$access`, as ADR 0017 asks; the browser
+never got it before and offered Edit on records that can only be read, also through sharing rules.
+
 ## Data
 
 - No table. Entries of kind `record_share` in the record store, one per shared record: type, members

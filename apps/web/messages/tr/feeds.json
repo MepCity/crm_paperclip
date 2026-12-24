@@ -62,5 +62,5 @@
   "bellBackupReady": "CRM yedeğiniz indirilmeye hazır.",
   "bellBackupFailed": "CRM yedeği hazırlanamadı.",
   "bellIncentiveApproval": "{count, plural, one {Onayınızı bekleyen bir prim var} other {Onayınızı bekleyen # prim var}}",
-  "bellRecordShared": "{actor} sizinle bir kayıt paylaştı ({module})"
+  "bellRecordShared": "{actor} sizinle bir kayıt paylaştı{module, select, none {} other { ({module})}}"
 }

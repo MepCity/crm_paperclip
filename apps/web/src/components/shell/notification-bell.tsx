@@ -71,10 +71,11 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   return null;
 }
 
+/** The singular name; a module of the organization is not in the messages, so it stays unnamed. */
 const moduleName = (t: ReturnType<typeof useUiTranslations>, module: unknown) =>
   typeof module === "string" && Object.hasOwn(english.metadata.modules, module)
     ? t(`metadata.modules.${module}.singular` as MessageKey)
-    : "";
+    : "none";
 
 const TABS = ["all", "signals"] as const;
 

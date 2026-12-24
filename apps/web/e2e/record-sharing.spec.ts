@@ -53,7 +53,7 @@ test("a lead is shared, found by the other person, and taken back", async ({ pag
     await expect(other).toHaveURL(new RegExp(`${lead}$`));
     const theirs = other.locator("[data-record-header]");
     await expect(theirs).toContainText(NAME);
-    await expect(theirs.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    await expect(theirs.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
     await other.goto(moduleListCustomPath(slug, LEADS_MODULE, "shared-to-me-leads"));
     await expect(other.locator("[data-view-pill]")).toHaveText("Leads Shared to Me");
     await expect(other.getByRole("link", { name: NAME })).toBeVisible();
@@ -65,7 +65,7 @@ test("a lead is shared, found by the other person, and taken back", async ({ pag
     await manage.getByRole("button", { name: "Save", exact: true }).click();
     await expect(manage).toHaveCount(0);
     await other.goto(path);
-    await expect(theirs.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    await expect(theirs.getByRole("link", { name: "Edit", exact: true })).toBeVisible();
 
     await openDialog();
     await manage.getByRole("button", { name: "Revoke Sharing" }).click();

@@ -3,7 +3,7 @@ import { buildAccessSnapshot, standardPermissions } from "../../access";
 import type { AccessData, DefaultAccess } from "../../access/types";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
-import type { RecordShareInput, ShareMember } from "../record-shares";
+import { type RecordShareInput, type ShareMember, shareKey } from "../record-shares";
 import { installSharerAccess } from "../sharer-access";
 import { createFixtureRecordService } from "./index";
 import { loadedStore } from "./open-store";
@@ -371,4 +371,52 @@ describe("the life of a shared record", () => {
       { kind: "record_share_revoked", payload: { given: [], taken: [member] } },
     ]);
   });
+});
+
+it("lists 50,000 records with 5,000 shares about as fast as without", {
+  timeout: 60_000,
+}, async () => {
+  const first = await org.lead();
+  const store = loadedStore(org.orgId);
+  if (!store) throw new Error("No store");
+  const leads = store.modules.get("Leads");
+  if (!leads) throw new Error("No leads");
+  const pattern = leads.records.get(first)?.fields;
+  const rows = Array.from({ length: 50_000 }, (_, index) => {
+    const id = String(600_000_000_000_000_000n + BigInt(index));
+    return [id, { id, fields: { ...pattern, id, Last_Name: `L${index}` } }] as const;
+  });
+  store.modules = new Map(store.modules).set("Leads", { ...leads, records: new Map(rows) });
+  const time = async () => {
+    let best = Number.POSITIVE_INFINITY;
+    let total = 0;
+    for (let round = 0; round < 3; round++) {
+      // Another record each time, so no list is answered from the one before.
+      await org.as("owner").update("Leads", rows[round]?.[0] ?? "", { Company: `C${round}` });
+      const start = performance.now();
+      const mate = org.as("mate");
+      await mate.list("Leads", { viewId: "all-leads", page: 1, perPage: 100 });
+      total = await mate.count("Leads", { viewId: "all-leads" });
+      best = Math.min(best, performance.now() - start);
+    }
+    return { best, total };
+  };
+  const plain = await time();
+  store.recordShares = new Map(
+    rows.slice(0, 5_000).map(([id], index) => [
+      shareKey("Leads", id),
+      {
+        revision: "r",
+        type: "private" as const,
+        entries: ["mate", "other"].map((person) => ({
+          ...{ kind: "user" as const, id: person, level: "read" as const },
+          ...{ related: index % 2 === 0, by: "owner", at: "2026-12-24T00:00:00Z" },
+        })),
+      },
+    ]),
+  );
+  const shared = await time();
+  console.info(`without ${Math.round(plain.best)} ms, with shares ${Math.round(shared.best)} ms`);
+  expect(shared.total).toBe(5_000);
+  expect(shared.best).toBeLessThan(plain.best * 3 + 250);
 });
