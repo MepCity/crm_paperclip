@@ -185,7 +185,7 @@ export function MaskedInput({
         {masks && isLiftable(field, value) ? (
           <Button
             variant="secondary"
-            size="compact"
+            size="sm"
             isDisabled={disabled || masks.busy}
             aria-label={t("recordUi.masking.show", { label: field.label })}
             onPress={() =>
@@ -198,7 +198,7 @@ export function MaskedInput({
         {field.readOnly ? null : (
           <Button
             variant="secondary"
-            size="compact"
+            size="sm"
             isDisabled={disabled}
             aria-label={t("recordUi.masking.clear", { label: field.label })}
             onPress={() => onChange(null)}

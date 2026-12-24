@@ -131,6 +131,10 @@ beforeAll(async () => {
         [ctx.orgId],
       );
       await db.query(
+        "INSERT INTO field_masking (organization_id, exits, updated_by) VALUES ($1, '{}', 'x')",
+        [ctx.orgId],
+      );
+      await db.query(
         `INSERT INTO compliance_records (organization_id, module, record_id, basis, updated_by)
           VALUES ($1, 'Leads', '1', 'consent', 'x')`,
         [ctx.orgId],

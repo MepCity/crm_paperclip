@@ -4,7 +4,7 @@ import { activityWriteObserver } from "@crm/core/activity-automation";
 import { uploadedRecordFiles } from "@crm/core/attachments";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
-import { coveredRecords } from "@crm/core/masking";
+import { coveredAccess, coveredRecords } from "@crm/core/masking";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
   HistorySource,
@@ -168,7 +168,7 @@ export function withUserNames(
 export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
   const records = createFixtureRecordHistoryService(ctx, {
     schema: getCustomizationCoordinator(),
-    access: () => channelAccess(ctx),
+    access: async () => coveredAccess(await channelAccess(ctx)),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
   });
   const history = withApprovalEvents(ctx, records);

@@ -179,6 +179,7 @@ const NEVER_MASKED = new Set([
   "Modified_Time",
   "Last_Activity_Time",
   "Exchange_Rate",
+  "Tag",
 ]);
 /** What the total of a document is made of; its lines and its total would tell the rest. */
 const DOCUMENT_AMOUNTS = ["Discount", "Discount_Percentage", "Adjustment"];
@@ -246,6 +247,19 @@ export const enteredField = <Field extends FieldDefinition>(field: Field): Field
   field.masked && field.masked.type !== field.dataType
     ? { ...field, dataType: field.masked.type }
     : field;
+
+/** The value of a field as a screen shows it before its mask is lifted. */
+export const coverValue = ({ masked }: Pick<FieldDefinition, "masked">, value: FieldValue) =>
+  masked?.open
+    ? maskValue(
+        {
+          type: masked.type as MaskedType,
+          style: masked.style ?? "full",
+          count: masked.count ?? null,
+        },
+        value,
+      )
+    : value;
 
 /** Whether somebody only sees the mask of a field, so that nothing can be decided by it. */
 export const isClosed = (field: Pick<FieldDefinition, "masked"> | undefined): boolean =>

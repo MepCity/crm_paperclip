@@ -12,7 +12,7 @@ import {
   wallClockToInstant,
   zonedDay,
 } from "../format";
-import { enteredField } from "../masking/model";
+import { enteredField, isClosed } from "../masking/model";
 import type {
   FieldDefinition,
   FieldValue,
@@ -237,7 +237,10 @@ export function matchFields(
     ...metadata.fields
       .filter(
         (field) =>
-          field.apiName !== "id" && (field.unique || field.apiName === defaultMatch(module)),
+          // Matching would tell somebody who only sees a mask which value is behind it.
+          field.apiName !== "id" &&
+          !isClosed(field) &&
+          (field.unique || field.apiName === defaultMatch(module)),
       )
       .map((field) => ({ field: field.apiName, label: locale.fieldLabel(module, field) })),
   ];

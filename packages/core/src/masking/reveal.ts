@@ -14,7 +14,7 @@ export const REVEAL_LIMIT = 200;
  */
 export async function revealValues(
   ctx: OrgContext,
-  records: Pick<RecordService, "get" | "getModule">,
+  records: Pick<RecordService, "get">,
   module: string,
   request: { ids: readonly string[]; fields: readonly string[] },
   nameOf: (record: { id: string; fields: Readonly<Record<string, FieldValue>> }) => string,
@@ -25,11 +25,7 @@ export async function revealValues(
   if (!names.length) throw new ValidationError({ fields: ["1+"] });
   const masks = (await getAccessSnapshot(ctx)).masks?.get(catalogueNameOf(module));
   if (!names.every((name) => masks?.get(name)?.open)) throw new ForbiddenError();
-  const [{ fields }, found] = await Promise.all([
-    records.getModule(module),
-    Promise.all(ids.map((id) => records.get(module, id))),
-  ]);
-  const labels = names.map((name) => fields.find(({ apiName }) => apiName === name)?.label ?? name);
+  const found = await Promise.all(ids.map((id) => records.get(module, id)));
   await recordSettingChanges(
     ctx,
     found.map((record) => ({
@@ -37,7 +33,8 @@ export async function revealValues(
       action: "revealed",
       module,
       targetId: record.id,
-      targetName: `${nameOf(record)} · ${labels.join(", ")}`,
+      // The screen of the log gives the fields the names its reader knows them by.
+      targetName: `${nameOf(record)} · ${names.join(", ")}`,
     })),
   );
   return found.map((record) => ({

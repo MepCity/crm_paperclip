@@ -347,6 +347,11 @@ export const transferTableContracts: readonly TableContract[] = [
   { name: "transfer_exports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
+/** Which fields are masked, for whom, and what leaves the application instead (ADR 0053). */
+export const maskingTableContracts: readonly TableContract[] = [
+  { name: "field_masking", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
 /** Personal data, consents and the requests of the people concerned (ADR 0042). */
 export const complianceTableContracts: readonly TableContract[] = [
   "compliance_settings",
@@ -458,6 +463,7 @@ export async function assertRuntimeCatalog(
     ...dataAdminTableContracts,
     ...transferTableContracts,
     ...complianceTableContracts,
+    ...maskingTableContracts,
     ...motivatorTableContracts,
     ...incentiveTableContracts,
     ...securityTableContracts,

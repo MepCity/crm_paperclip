@@ -1,4 +1,4 @@
-export { coveringMasks, maskedAccess, masksFor, withMasks } from "./access";
+export { coveredAccess, coveringMasks, maskedAccess, masksFor, withMasks } from "./access";
 export { coveredRecords } from "./cover";
 export { REVEAL_LIMIT, revealValues } from "./reveal";
 export {

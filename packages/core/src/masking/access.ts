@@ -96,6 +96,20 @@ export function coveringMasks(
   return lifted ? masks : new Map([...masks].filter(([, { open }]) => !open));
 }
 
+/** The rights of a screen that shows masks and cannot lift them, such as a timeline. */
+export function coveredAccess<Snapshot extends Pick<AccessSnapshot, "masks">>(
+  snapshot: Snapshot,
+): Snapshot {
+  if (!snapshot.masks) return snapshot;
+  const masks = new Map(
+    [...snapshot.masks].map(([module, own]) => [
+      module,
+      new Map([...own].map(([name, mask]) => [name, { ...mask, open: false }])),
+    ]),
+  );
+  return { ...snapshot, masks };
+}
+
 /** The values with a mask over those that have one. */
 export function withMasks<Fields extends Readonly<Record<string, FieldValue>>>(
   fields: Fields,
