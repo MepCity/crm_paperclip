@@ -7,14 +7,19 @@ import type {
 import type { InvitationState } from "../../core/src/calendar/rsvp";
 import type { TenantDatabase } from "./definitions";
 
-/** Calendar preferences of one user; times are `HH:mm`, days Sunday 0 … Saturday 6. */
+/**
+ * Calendar preferences of one user; times are `HH:mm`, days Sunday 0 … Saturday 6. The four values
+ * of the working week are there together or not at all.
+ */
 export interface StoredCalendarPreferences {
-  weekStartsOn: number;
-  workDays: number[];
-  workStart: string;
-  workEnd: string;
-  /** What the calendar shows when it is opened without a choice. */
+  weekStartsOn?: number;
+  workDays?: number[];
+  workStart?: string;
+  workEnd?: string;
+  /** What the calendar shows when it is opened without a choice: the view chosen last. */
   defaultView: "day" | "week" | "month";
+  /** The activities that are drawn; all of them until the person chooses. */
+  kinds?: string[];
 }
 
 export interface CalendarPreferenceRepository {
@@ -129,7 +134,7 @@ export function createPostgresCalendarPreferenceRepository(
       const row = (
         await db.withOrg({ orgId: organizationId }, (tx) =>
           tx.query(
-            `select week_starts_on, work_days, work_start, work_end, default_view from calendar_preferences
+            `select week_starts_on, work_days, work_start, work_end, default_view, kinds from calendar_preferences
              where organization_id=$1 and user_id=$2`,
             [organizationId, userId],
           ),
@@ -137,11 +142,16 @@ export function createPostgresCalendarPreferenceRepository(
       ).rows[0];
       return row
         ? {
-            weekStartsOn: Number(row.week_starts_on),
-            workDays: (row.work_days as number[]).map(Number),
-            workStart: String(row.work_start),
-            workEnd: String(row.work_end),
+            ...(row.work_days
+              ? {
+                  weekStartsOn: Number(row.week_starts_on),
+                  workDays: (row.work_days as number[]).map(Number),
+                  workStart: String(row.work_start),
+                  workEnd: String(row.work_end),
+                }
+              : {}),
             defaultView: row.default_view as StoredCalendarPreferences["defaultView"],
+            ...(row.kinds ? { kinds: row.kinds as string[] } : {}),
           }
         : null;
     },
@@ -149,20 +159,21 @@ export function createPostgresCalendarPreferenceRepository(
       await db.withOrg({ orgId: organizationId }, (tx) =>
         tx.query(
           `insert into calendar_preferences
-             (organization_id, user_id, week_starts_on, work_days, work_start, work_end, default_view)
-           values ($1,$2,$3,$4,$5,$6,$7)
+             (organization_id, user_id, week_starts_on, work_days, work_start, work_end, default_view, kinds)
+           values ($1,$2,$3,$4,$5,$6,$7,$8)
            on conflict (organization_id, user_id) do update set
              week_starts_on=excluded.week_starts_on, work_days=excluded.work_days,
              work_start=excluded.work_start, work_end=excluded.work_end,
-             default_view=excluded.default_view, updated_at=now()`,
+             default_view=excluded.default_view, kinds=excluded.kinds, updated_at=now()`,
           [
             organizationId,
             userId,
-            value.weekStartsOn,
-            [...new Set(value.workDays)].sort(),
-            value.workStart,
-            value.workEnd,
+            value.weekStartsOn ?? null,
+            value.workDays ? [...new Set(value.workDays)].sort() : null,
+            value.workStart ?? null,
+            value.workEnd ?? null,
             value.defaultView,
+            value.kinds ?? null,
           ],
         ),
       );

@@ -1,11 +1,11 @@
+import type { Page } from "@playwright/test";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { isShellBackgroundRequest } from "./support/shell-requests";
 import { expect, test } from "./support/test";
 
-/** The date field shows days as `dd.MM.yyyy`; addresses and grid names keep `yyyy-MM-dd`. */
-const shownDay = (day: string) => day.split("-").reverse().join(".");
-const modelDay = (day: string) => day.split(".").reverse().join("-");
+/** The address keeps the shown day as `yyyy-MM-dd`. */
+const dayOf = (page: Page) => new URL(page.url()).searchParams.get("date") ?? "";
 
 test("calendar shortcut opens native views, navigates dates and opens a meeting", async ({
   page,
@@ -16,7 +16,7 @@ test("calendar shortcut opens native views, navigates dates and opens a meeting"
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/calendar\\?view=day&date=`));
   await expect(page.getByRole("heading", { name: "Calendar", exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "All Users", exact: true }).click();
-  const date = modelDay(await page.getByLabel("Calendar date", { exact: true }).inputValue());
+  const date = dayOf(page);
   const nextWeek = new Date(Date.parse(`${date}T12:00:00Z`) + 7 * 86400000)
     .toISOString()
     .slice(0, 10);
@@ -25,7 +25,7 @@ test("calendar shortcut opens native views, navigates dates and opens a meeting"
   await views.getByRole("button", { name: "Week", exact: true }).click();
   await expect(page.getByRole("grid", { name: `week calendar ${date}` })).toBeVisible();
   await page.getByRole("button", { name: "Next week" }).click();
-  await expect(page.getByLabel("Calendar date", { exact: true })).toHaveValue(shownDay(nextWeek));
+  await expect(page).toHaveURL(new RegExp(`date=${nextWeek}`));
   await page.getByRole("button", { name: "Previous week" }).click();
   await views.getByRole("button", { name: "Month", exact: true }).click();
   await expect(
@@ -166,9 +166,7 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   await expect(weekdaySpans).toHaveText(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
 
   // C-025 – C-059: Chronological date cells (at least 35 cells)
-  const initialDate = modelDay(
-    await page.getByLabel("Calendar date", { exact: true }).inputValue(),
-  );
+  const initialDate = dayOf(page);
   const dateCells = miniCalendar.getByRole("button", { name: /^Select date \d{4}-\d{2}-\d{2}$/ });
   const cellCount = await dateCells.count();
   expect(cellCount).toBeGreaterThanOrEqual(35);
@@ -210,10 +208,9 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   await expect(schedule.getByRole("button", { name: "Options", exact: true })).toBeVisible();
 
   // Date strip controls:
-  // C-076: Calendar date input
-  const dateInput = schedule.getByLabel("Calendar date", { exact: true });
-  await expect(dateInput).toBeVisible();
-  await expect(dateInput).toHaveValue(shownDay(initialDate));
+  // C-076: Calendar sign that opens the date picker
+  const datePicker = schedule.getByRole("button", { name: "Calendar date", exact: true });
+  await expect(datePicker).toBeVisible();
 
   // C-077: Selected date and weekday formatted label
   const dateLabel = schedule.locator(".calendar-date-strip span.text-lg");
@@ -287,17 +284,17 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
     .toISOString()
     .slice(0, 10);
   await nextDayBtn.click();
-  await expect(dateInput).toHaveValue(shownDay(nextDate));
+  await expect(page).toHaveURL(new RegExp(`date=${nextDate}`));
   await expect(schedule.getByRole("grid", { name: `day calendar ${nextDate}` })).toBeVisible();
 
   await prevDayBtn.click();
-  await expect(dateInput).toHaveValue(shownDay(initialDate));
+  await expect(page).toHaveURL(new RegExp(`date=${initialDate}`));
   await expect(schedule.getByRole("grid", { name: `day calendar ${initialDate}` })).toBeVisible();
 
   await nextDayBtn.click();
   await nextDayBtn.click();
   await todayBtn.click();
-  await expect(dateInput).toHaveValue(shownDay(initialDate));
+  await expect(page).toHaveURL(new RegExp(`date=${initialDate}`));
 
   // 4. Mini-calendar month navigation
   const monthHeaderSpan = miniCalendar.locator(".flex > span").first();
@@ -316,9 +313,9 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   });
   if ((await cellToSelect.count()) > 0) {
     await cellToSelect.click();
-    await expect(dateInput).toHaveValue(shownDay(nextDate));
+    await expect(page).toHaveURL(new RegExp(`date=${nextDate}`));
     await todayBtn.click();
-    await expect(dateInput).toHaveValue(shownDay(initialDate));
+    await expect(page).toHaveURL(new RegExp(`date=${initialDate}`));
   }
 
   // Request guard: assert zero mutation / write requests throughout initial load and all safe interactions

@@ -32,9 +32,14 @@ export default async function CalendarPage({
   const standard = { ...DEFAULT_CALENDAR_PREFERENCES, ...hours };
   const preferences = await getCalendarPreferenceRepository()
     .then((repository) => repository.get(context.orgId, context.userId))
-    .then((stored) => validCalendarPreferences(stored) ?? standard)
+    .then((stored) => validCalendarPreferences({ ...standard, ...stored }) ?? standard)
     .catch(() => standard);
-  const location = parseCalendarLocation(await searchParams, today, preferences.defaultView);
+  const location = parseCalendarLocation(
+    await searchParams,
+    today,
+    preferences.defaultView,
+    preferences.kinds,
+  );
   return (
     <>
       <PageTitle title={t("shell.calendar")} />
