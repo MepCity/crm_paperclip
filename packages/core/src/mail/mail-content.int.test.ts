@@ -69,7 +69,7 @@ describe("email templates", () => {
     await store.create({ ...template, name: "Diğer" });
     const cadences = createCadenceService();
     const associated = async () =>
-      (await store.list()).filter((row) => row.isAssociated).map((row) => row.id);
+      (await ownOf(store)).filter((row) => row.isAssociated).map((row) => row.id);
     const step = {
       id: "s1",
       kind: "email" as const,

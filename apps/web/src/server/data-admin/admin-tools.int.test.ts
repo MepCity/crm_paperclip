@@ -90,7 +90,7 @@ it("finds and deletes unused items, and keeps what is in use", async () => {
   const found = await findUnused(ctx, "templates", never);
   expect(new Map(found.map(({ name, blocked }) => [name, blocked]))).toEqual(
     new Map([
-      ["Big Deal Alert", null],
+      ["Big Deal Alert", "in_use"],
       ["Free", null],
       ["Used", "in_use"],
     ]),
