@@ -1,4 +1,4 @@
-import { listMembers, type OrgContext } from "@crm/core";
+import { assertNotSandbox, listMembers, type OrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { addressesWithoutMail } from "@crm/core/compliance";
 import {
@@ -186,6 +186,7 @@ const createSchema = z.strictObject({
 
 export async function createMassMail(ctx: OrgContext, module: ModuleApiName, input: unknown) {
   await assertMaySend(ctx, module);
+  await assertNotSandbox(ctx.orgId);
   const { audience, templateId, mailboxId, scheduledAt } = parseInput(createSchema, input);
   await addressField(getRecordService(ctx), module);
   const sender = await senderOf(ctx, mailboxId);
