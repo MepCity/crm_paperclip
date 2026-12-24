@@ -54,6 +54,7 @@ export type AdminKey =
   | "managePortals"
   | "manageCompliance"
   | "manageMotivator"
+  | "manageIncentives"
   | "manageTeamspace";
 export type ToolKey = "manageViews" | "tags" | "recordTimeline";
 

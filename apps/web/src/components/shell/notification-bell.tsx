@@ -27,6 +27,7 @@ const KIND_KEYS = {
   activity_reminder: "feeds.bellReminder",
   approval_assigned: "feeds.bellApprovalAssigned",
   review_assigned: "feeds.bellReviewAssigned",
+  incentive_approval: "feeds.bellIncentiveApproval",
 } as const;
 
 /** Decisions name their outcome; the subject carries `approved` or `rejected`. */
@@ -63,6 +64,7 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   if (typeof recordModule === "string" && typeof recordId === "string")
     return moduleRecordPath(orgSlug, recordModule, recordId);
   if (item.kind === "data_backup") return `/crm/${orgSlug}/settings/data-backup`;
+  if (item.kind === "incentive_approval") return `/crm/${orgSlug}/incentives?tab=approvals`;
   if (item.subject.postId) return `/crm/${orgSlug}/tab/Feeds`;
   return null;
 }
@@ -229,6 +231,7 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                         ? t(key, {
                             actor: item.actor?.name ?? "",
                             title: typeof title === "string" ? title : "",
+                            count: Number(item.subject.count ?? 1),
                           })
                         : item.kind === "workflow_rule"
                           ? String(item.subject.message ?? "")
