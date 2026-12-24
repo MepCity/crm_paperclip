@@ -65,7 +65,6 @@ export function ChartDrawing({ result, title }: { result: ReportResult; title: s
         range: null,
         ...drawing,
       }}
-      period={null}
     />
   );
 }

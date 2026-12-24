@@ -162,7 +162,7 @@ describe("the menu of the home page", () => {
 
   it("puts the own page in order without opening the editor", async () => {
     show(home({ current: { id: "own", components: [text, links] } }));
-    await open("Reorder components");
+    await open("Reorder");
     const dialog = within(await screen.findByRole("dialog"));
     await userEvent.click(dialog.getByRole("button", { name: "Move Handy up" }));
     await userEvent.click(dialog.getByRole("button", { name: "Save order" }));
@@ -183,9 +183,9 @@ describe("the menu of the home page", () => {
     await waitFor(() => expect(reads()).toBe(before + 1));
     await userEvent.click(screen.getByRole("button", { name: "More options" }));
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
-      "Full screen",
+      "View Full Screen",
     ]);
-    await userEvent.click(screen.getByRole("menuitem", { name: "Full screen" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "View Full Screen" }));
     expect(screen.getByTestId("home-canvas").className).toContain("fixed");
     await userEvent.click(screen.getByRole("button", { name: "Leave full screen" }));
     expect(screen.getByTestId("home-canvas").className).not.toContain("fixed");

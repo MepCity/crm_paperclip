@@ -17,7 +17,6 @@ import { STAGE_KINDS } from "./stages";
 export function dashboardRows(
   components: readonly DashboardComponent[],
   results: readonly ComponentResult[],
-  readyMade: boolean,
   t: Translate,
   display: MetadataDisplayAdapter,
   format: FormatOptions,
@@ -33,7 +32,7 @@ export function dashboardRows(
   for (const component of components) {
     const result = results.find((item) => item.id === component.id);
     if (!result) continue;
-    const title = componentTitle(component.title, readyMade, t);
+    const title = componentTitle(component.title, t);
     if (result.state === "unavailable") {
       rows.push({ cells: [title, null, null, t(`dashboards.unavailable.${result.reason}`)] });
       continue;
@@ -52,7 +51,7 @@ export function dashboardRows(
         for (const [index, amount] of line.amounts.entries())
           rows.push({
             cells: [
-              `${title}: ${componentTitle(line.title, readyMade, t)}`,
+              `${title}: ${componentTitle(line.title, t)}`,
               period,
               measure(line.module, line.measure),
               { date: result.months[index] as string },

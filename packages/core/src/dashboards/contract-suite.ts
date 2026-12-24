@@ -118,6 +118,43 @@ export function dashboardContract(
       expect(await port.remove(owner, row.id)).toEqual(failure("forbidden"));
     });
 
+    it("lets whoever manages dashboards change the ready-made one, for everybody", async () => {
+      const id = "org-overview";
+      const input = { ...dashboardInput, access: "everyone" as const, period: null };
+      const port = createDashboardPort({
+        ...(await setup()),
+        canManage: async (ctx) => ctx.userId === "owner",
+        roleOf: async () => null,
+        readyMade: { id, input },
+      });
+      expect(unwrap(await port.get(viewer, id))).toMatchObject({ ...input, id, revision: 0 });
+      const own = await port.create(owner, input, { idempotencyKey: "own" });
+      expect(unwrap(own).name).toBe(input.name);
+      expect(await port.create(owner, input, { idempotencyKey: "ready:other" })).toEqual(
+        failure("validation"),
+      );
+
+      const patch = { ...input, id, access: "private" as const, components: [] };
+      const change = (ctx: typeof owner, expectedRevision: number) =>
+        port.update(ctx, patch, { expectedRevision });
+      expect(await change(viewer, 0)).toEqual(failure("forbidden"));
+      const changed = unwrap(await change(owner, 0));
+      expect(changed).toMatchObject({ id, access: "everyone", components: [], createdBy: "" });
+      expect(await change(owner, 0)).toEqual(failure("conflict"));
+      expect(unwrap(await port.get(viewer, id))).toEqual(changed);
+      expect(unwrap(await port.list(viewer)).map((row) => row.id)).toEqual([id, unwrap(own).id]);
+      // Another organization still has it as it came.
+      expect(unwrap(await port.get(otherContext, id)).revision).toBe(0);
+
+      unwrap(await change(owner, changed.revision));
+      unwrap(await port.remove(owner, id));
+      expect(await port.get(viewer, id)).toEqual(failure("not_found"));
+      expect(await port.remove(owner, id)).toEqual(failure("not_found"));
+      expect(unwrap(await port.list(viewer))).toHaveLength(1);
+      unwrap(await port.remove({ ...otherContext, role: "admin" }, id));
+      expect(await port.get(otherContext, id)).toEqual(failure("not_found"));
+    });
+
     it("remembers favourites and one default dashboard per person", async () => {
       const port = await create();
       unwrap(await port.setFavorite(owner, "org-overview", true));

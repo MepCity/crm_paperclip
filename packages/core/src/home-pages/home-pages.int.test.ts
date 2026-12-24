@@ -185,12 +185,18 @@ describe("home pages", () => {
       components: [text("mine")],
     });
     await expect(home.saveOwn(member, revision, [])).rejects.toBeInstanceOf(ConflictError);
+    await home.addToOwn(member, text("more"));
+    expect((await home.personal(member)).current.components).toEqual([text("mine"), text("more")]);
+    // Whoever had not opened their own page sees it from now on.
+    await home.choose(member, "classic");
+    await home.addToOwn(member, text("last"));
+    expect((await home.personal(member)).current).toMatchObject({ id: "own" });
     await home.choose(ctx, "own");
     expect((await home.personal(ctx)).current.components).toEqual(OWN_COMPONENTS);
-    await home.saveOwn(member, revision + 1, null);
+    await home.saveOwn(member, revision + 3, null);
     expect((await home.personal(member)).current.components).toEqual(OWN_COMPONENTS);
     await expect(
-      home.saveOwn(member, revision + 2, [{ ...text("x"), width: 40 }]),
+      home.saveOwn(member, revision + 4, [{ ...text("x"), width: 40 }]),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 });

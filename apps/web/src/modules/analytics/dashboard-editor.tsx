@@ -8,7 +8,7 @@ import { TextField } from "@/components/ui/text-field";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { ComponentGrid } from "./component-grid";
-import { PeriodSelect } from "./period-select";
+import { dashboardTitle } from "./labels";
 import type {
   ComponentResult,
   DashboardActions,
@@ -16,7 +16,9 @@ import type {
   ReportSourceOption,
   ShareSubjects,
 } from "./port";
+import { ORG_OVERVIEW_ID } from "./ready-made";
 import { SettingsDialog } from "./settings-dialog";
+import { toInput } from "./stored";
 import { ComponentPalette, useComponentForms } from "./use-component-forms";
 
 export interface EditorContext {
@@ -31,18 +33,6 @@ export const errorKey = (code: string): MessageKey =>
   ["conflict", "forbidden", "not_found", "validation"].includes(code)
     ? (`dashboards.errors.${code}` as MessageKey)
     : "dashboards.errors.unavailable";
-/** The stored part of a dashboard, without its identity. */
-export const toInput = (view: DashboardInput): DashboardInput => ({
-  name: view.name,
-  description: view.description,
-  folder: view.folder,
-  access: view.access,
-  sharedUsers: view.sharedUsers,
-  sharedRoles: view.sharedRoles,
-  period: view.period,
-  components: view.components,
-  ...(view.filter ? { filter: view.filter } : {}),
-});
 /** What decides the numbers; moving, resizing and renaming do not. */
 const queryOf = ({ title: _t, width: _w, height: _h, ...query }: DashboardComponent) =>
   JSON.stringify(query);
@@ -65,7 +55,7 @@ export function DashboardEditor({
   const t = useUiTranslations();
   const [draft, setDraft] = useState<DashboardInput>(() =>
     initial
-      ? toInput(initial)
+      ? { ...toInput(initial), name: dashboardTitle(initial, t) }
       : {
           name: t("modules.analytics.untitled"),
           description: "",
@@ -147,8 +137,12 @@ export function DashboardEditor({
     saveKey.current ??= crypto.randomUUID();
     try {
       const result = await actions.save(
-        { ...draft, name: draft.name.trim() },
-        initial?.revision
+        {
+          ...draft,
+          name:
+            initial && draft.name === dashboardTitle(initial, t) ? initial.name : draft.name.trim(),
+        },
+        initial
           ? { id: initial.id, expectedRevision: initial.revision }
           : { idempotencyKey: saveKey.current },
       );
@@ -174,7 +168,7 @@ export function DashboardEditor({
         {forms.full ? (
           <p role="status">{t("dashboards.full", { count: draft.components.length })}</p>
         ) : (
-          <ComponentPalette onChoose={forms.choose} />
+          <ComponentPalette onChoose={forms.choose} onGallery={forms.openGallery} />
         )}
       </aside>
       <div className="min-w-0 flex-1">
@@ -201,22 +195,16 @@ export function DashboardEditor({
             <Icons.userRound className="size-4" aria-hidden />
             {t(`dashboards.access.${draft.access}`)}
           </span>
-          <Button
-            variant="icon"
-            aria-label={t("modules.observedFlows.editDashboardAccess")}
-            onPress={() => setSettings(true)}
-          >
-            <Icons.fieldEdit className="size-4" aria-hidden />
-          </Button>
-          <PeriodSelect
-            label={t("dashboards.period")}
-            emptyLabel={t("dashboards.ownPeriods")}
-            value={draft.period}
-            onChange={(period) => {
-              update({ period });
-              if (draft.components.length) void compute(draft.components, period);
-            }}
-          />
+          {/* Everybody has the ready-made dashboard. */}
+          {initial?.id !== ORG_OVERVIEW_ID && (
+            <Button
+              variant="icon"
+              aria-label={t("modules.observedFlows.editDashboardAccess")}
+              onPress={() => setSettings(true)}
+            >
+              <Icons.fieldEdit className="size-4" aria-hidden />
+            </Button>
+          )}
           <div className="ml-auto flex gap-3">
             <Button variant="secondary" onPress={onCancel} isDisabled={saving}>
               {t("modules.observedFlows.cancel")}
@@ -240,7 +228,6 @@ export function DashboardEditor({
             <ComponentGrid
               components={draft.components}
               results={results}
-              period={draft.period}
               recordsHref={null}
               onRefresh={(id) =>
                 void compute(

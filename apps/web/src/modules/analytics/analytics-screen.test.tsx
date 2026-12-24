@@ -13,7 +13,13 @@ import { createReportBackend, type ReportBackend } from "@/modules/reports/test-
 import { readRecordsRequest } from "./paths";
 
 // Only storage and sign-in are replaced; actions, permissions and the report engine are real.
-const holder = vi.hoisted(() => ({ backend: null as unknown, repository: null as unknown }));
+const holder = vi.hoisted(() => ({
+  backend: null as unknown,
+  repository: null as unknown,
+  /** Team modules the signed-in person is not in. */
+  closed: [] as string[],
+  addedToHome: [] as unknown[],
+}));
 const backend = () => holder.backend as ReportBackend;
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => {
@@ -51,12 +57,23 @@ vi.mock("@crm/core", async (original) => ({
 }));
 vi.mock("@crm/core/access", async (original) => ({
   ...(await original<object>()),
-  getAccessSnapshot: async () => backend().snapshot(),
+  getAccessSnapshot: async () => ({
+    ...(await backend().snapshot()),
+    teamModules: new Map(holder.closed.map((name) => [name, { requests: false, profile: null }])),
+  }),
   listRoleNames: async () => [{ id: "r", name: "CEO" }],
   listMemberRoles: async () => backend().members.map(({ userId }) => ({ userId, roleId: "r" })),
 }));
 
+vi.mock("@/lib/home-pages", () => ({
+  getHomePages: () => ({
+    addToOwn: async (_: unknown, component: unknown) => holder.addedToHome.push(component),
+  }),
+}));
+
 beforeEach(() => {
+  holder.closed = [];
+  holder.addedToHome = [];
   holder.backend = createReportBackend();
   holder.repository = createMemoryDashboardRepository();
   push.mockReset();
@@ -132,10 +149,114 @@ describe("dashboards", () => {
       }, 0);
     expect(leads.length).toBeGreaterThan(0);
     expect(total).toBe(leads.length);
-    // No goal is stored anywhere, so none is shown.
-    const target = screen.getByRole("region", { name: "GELİR HEDEFİ - BU YIL" });
-    expect(within(target).getByText(/Hedef belirlenmedi/)).toBeTruthy();
+    const target = screen.getByRole("region", { name: "MÜŞTERİ ADAYI OLUŞTURMA HEDEFİ - BU YIL" });
+    expect(within(target).getByText(/Hedef : 1\.000/)).toBeTruthy();
+    const accounts = screen.getByRole("region", { name: "FİRMALAR BU AY" });
+    expect(within(accounts).getByText(/^Geçen Ay İlgili: \d/)).toBeTruthy();
+    // Whoever may only look gets no way to change it.
+    backend().signInAs("member");
+    Object.assign(backend().analytics, { manage: false, export: false });
+    await open("org-overview", "tr");
     expect(screen.queryByRole("button", { name: "Bileşen Ekle" })).toBeNull();
+  });
+
+  it("changes the ready-made dashboard for everybody", async () => {
+    const user = (await open("org-overview", "tr")) as User;
+    await user.click(screen.getByRole("button", { name: "Bileşen Ekle" }));
+    await user.click(await screen.findByRole("button", { name: "Galeriden seç" }));
+    const gallery = within(await screen.findByRole("dialog", { name: "Analytics Galerisi" }));
+    await user.click(gallery.getByRole("button", { name: /SEKTÖR BAZINDA FİRMALAR/ }));
+    await waitFor(async () =>
+      expect((await currentView("org-overview")).components).toHaveLength(10),
+    );
+    await choose(user, "Bileşen işlemleri: FİRMALAR BU AY", "Düzenle");
+    const form = within(await screen.findByRole("dialog", { name: "Bileşeni düzenle" }));
+    expect(form.getByLabelText("Bileşen Adı")).toHaveProperty("value", "FİRMALAR BU AY");
+    await waitFor(() =>
+      expect(form.getByRole("button", { name: "Bitti" })).toHaveProperty("disabled", false),
+    );
+    await user.click(form.getByRole("button", { name: "Bitti" }));
+    await choose(user, "Bileşen işlemleri: BU AYKİ GELİR", "Sil");
+    await user.click(await screen.findByRole("button", { name: "Sil" }));
+    await waitFor(async () =>
+      expect((await currentView("org-overview")).components).toHaveLength(9),
+    );
+
+    // The names still follow the language of whoever looks.
+    backend().signInAs("member");
+    await open("org-overview");
+    expect(screen.getByRole("region", { name: "ACCOUNTS BY INDUSTRY" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "ACCOUNTS THIS MONTH" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "REVENUE THIS MONTH" })).toBeNull();
+    expect((await listDashboards(backend().context()))[0]).toMatchObject({
+      id: "org-overview",
+      createdBy: null,
+      access: "everyone",
+    });
+  });
+
+  it("keeps the components an editor cannot see, and offers no period or default", async () => {
+    backend().signInAs("member");
+    const { saveDashboard } = await import("@/lib/dashboards/actions");
+    const { toInput } = await import("./stored");
+    const user = (await open("org-overview")) as User;
+    expect(screen.queryByRole("combobox", { name: "Period" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    const names = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+    expect(names).toEqual([
+      "Add Dashboard Filters",
+      "Clone",
+      "Reorder",
+      "View Full Screen",
+      "Delete",
+    ]);
+    holder.closed = ["Accounts"];
+    const view = await currentView("org-overview");
+    expect(view.components).toHaveLength(8);
+    const saved = await saveDashboard(
+      "org",
+      { ...toInput(view), components: view.components.slice(1) },
+      { id: view.id, expectedRevision: 0 },
+    );
+    expect(saved.ok && saved.value.components.length).toBe(7);
+    holder.closed = [];
+    expect((await currentView("org-overview")).components.map(({ id }) => id)).toContain(
+      "accountsThisMonth",
+    );
+  });
+
+  it("prints, downloads and sends one component to the home page", async () => {
+    const row = await createDashboard("Sources");
+    const user = (await open(row.id)) as User;
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    await choose(user, "Component actions: Sources", "Print");
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    await choose(user, "Component actions: Sources", "Add to Home");
+    await screen.findByText('"Sources" is now on your home page.');
+    const [component] = (await currentView(row.id)).components;
+    expect(holder.addedToHome).toMatchObject([
+      { kind: "dashboard", dashboardId: row.id, componentId: component?.id },
+    ]);
+    const { exportDashboard } = await import("@/lib/dashboards/actions");
+    const run = await exportDashboard("org", "org-overview", undefined, "leadsThisMonth");
+    expect(run.ok && run.value.results.map(({ id }) => id)).toEqual(["leadsThisMonth"]);
+  });
+
+  it("moves a component to another dashboard and lets the ready-made one go", async () => {
+    const row = await createDashboard("Sources");
+    const user = (await open(row.id)) as User;
+    await choose(user, "Component actions: Sources", "Move to another dashboard");
+    const dialog = within(await screen.findByRole("dialog", { name: "Move to another dashboard" }));
+    await user.selectOptions(dialog.getByLabelText("Dashboard"), "org-overview");
+    await user.click(dialog.getByRole("button", { name: "Move" }));
+    await waitFor(async () => expect((await currentView(row.id)).components).toEqual([]));
+    expect((await currentView("org-overview")).components.at(-1)?.title).toBe("Sources");
+
+    await open("org-overview");
+    await choose(user, "More actions", "Delete");
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(async () => expect(await open("org-overview")).toBeNull());
+    expect((await listDashboards(backend().context())).map(({ id }) => id)).toEqual([row.id]);
   });
 
   it("builds a chart by clicking and still has it after reopening", async () => {
@@ -323,7 +444,7 @@ describe("dashboards", () => {
   it("filters one component for the person who looks, within the chosen fields", async () => {
     const row = await createDashboard("Sources");
     const actions = await import("@/lib/dashboards/actions");
-    const { toInput } = await import("./dashboard-editor");
+    const { toInput } = await import("./stored");
     const view = await currentView(row.id);
     const [component] = view.components;
     if (!component) throw new Error("No component");
@@ -376,12 +497,16 @@ describe("dashboards", () => {
     const user = (await open(row.id)) as User;
     const components = async () =>
       (await currentView(row.id)).components.map(({ title, width }) => `${title} ${width}`);
-    await choose(user, "Component actions: Sources", "Wider");
+    screen.getByRole("button", { name: "Resize Sources" }).focus();
+    await user.keyboard("{ArrowRight}");
     await choose(user, "Component actions: Sources", "Clone");
     await waitFor(async () =>
       expect(await components()).toEqual(["Sources 7", "Sources (copy) 7"]),
     );
-    await choose(user, "Component actions: Sources (copy)", "Move earlier");
+    await choose(user, "More actions", "Reorder");
+    const order = within(await screen.findByRole("dialog", { name: "Reorder" }));
+    await user.click(order.getByRole("button", { name: "Move Sources (copy) up" }));
+    await user.click(order.getByRole("button", { name: "Save order" }));
     await waitFor(async () =>
       expect(await components()).toEqual(["Sources (copy) 7", "Sources 7"]),
     );
@@ -411,37 +536,42 @@ describe("dashboards", () => {
       components,
     };
     await saveDashboard("org", input, { id, expectedRevision: revision as number });
-    await choose(user, "Component actions: Sources", "Wider");
+    screen.getByRole("button", { name: "Resize Sources" }).focus();
+    await user.keyboard("{ArrowRight}");
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect((await currentView(row.id)).components[0]?.width).toBe(6);
   });
 
-  it("shares, favourites, copies, sets the default and deletes", async () => {
+  it("shares, favourites, copies and deletes", async () => {
     const row = await createDashboard("Sources");
     const user = (await open(row.id)) as User;
     backend().signInAs("member");
     expect(await open(row.id)).toBeNull();
     backend().signInAs("admin");
     await open(row.id);
-    await choose(user, "More actions", "Rename and share");
+    await user.click(screen.getByRole("button", { name: "Edit dashboard" }));
+    await user.click(await screen.findByRole("button", { name: "Edit dashboard access" }));
     const form = await screen.findByRole("dialog", { name: "Rename and share" });
     await user.selectOptions(
       within(form).getByRole("combobox", { name: /Who can see/ }),
       "everyone",
     );
     await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () => expect((await stored()).access).toBe("everyone"));
 
     // The other person looks, but cannot change it.
     backend().signInAs("member");
     await open(row.id);
     expect(screen.getByRole("region", { name: "Sources" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Component actions/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Component actions: Sources" }));
+    await screen.findByRole("menuitem", { name: "Add to Home" });
+    expect(screen.queryByRole("menuitem", { name: /Edit|Clone|Delete|Move/ })).toBeNull();
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Favorite Team" }));
     await screen.findByRole("button", { name: "Remove Team from favorites" });
-    await choose(user, "More actions", "Make this my default dashboard");
-    await screen.findByText("Default");
-    expect(await stored()).toMatchObject({ favorite: true, isDefault: true, canEdit: false });
+    expect(await stored()).toMatchObject({ favorite: true, canEdit: false });
     push.mockReset();
     await choose(user, "More actions", "Clone");
     await waitFor(() => expect(push).toHaveBeenCalled());
@@ -452,8 +582,7 @@ describe("dashboards", () => {
 
     backend().signInAs("admin");
     await open(row.id);
-    expect(screen.queryByText("Default")).toBeNull();
-    await choose(user, "More actions", "Delete Dashboard");
+    await choose(user, "More actions", "Delete");
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(async () => expect(await open(row.id)).toBeNull());
   });
@@ -461,7 +590,7 @@ describe("dashboards", () => {
   it("orders folders, report sources and chart fields alphabetically in Turkish", async () => {
     const row = await createDashboard("Sources");
     const { saveDashboard } = await import("@/lib/dashboards/actions");
-    const { toInput } = await import("./dashboard-editor");
+    const { toInput } = await import("./stored");
     const view = await currentView(row.id);
     for (const folder of ["İbrahim", "Ilgaz", "Çınar", "Cem"])
       await saveDashboard(
@@ -516,7 +645,7 @@ describe("dashboards", () => {
   it("narrows the whole dashboard, says where it cannot, and remembers it for one person", async () => {
     const row = await createDashboard("Sources");
     const { saveDashboard, runDashboard } = await import("@/lib/dashboards/actions");
-    const { toInput } = await import("./dashboard-editor");
+    const { toInput } = await import("./stored");
     const view = await currentView(row.id);
     const [chart] = view.components;
     if (!chart) throw new Error("No component");
@@ -547,8 +676,8 @@ describe("dashboards", () => {
     const deals = shown("Deals");
     expect(all.length).toBeGreaterThan(1);
 
-    await choose(user, "More actions", "Add dashboard filter");
-    const form = within(await screen.findByRole("dialog", { name: "Dashboard filter" }));
+    await choose(user, "More actions", "Add Dashboard Filters");
+    const form = within(await screen.findByRole("dialog", { name: "Dashboard Filters" }));
     expect(form.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
     await user.selectOptions(form.getByLabelText("Module"), "Leads");
     await waitFor(() =>
@@ -560,7 +689,7 @@ describe("dashboards", () => {
     await user.keyboard("{Escape}");
     await user.click(form.getByRole("button", { name: "Save" }));
 
-    const bar = () => within(screen.getByRole("region", { name: "Dashboard filter" }));
+    const bar = () => within(screen.getByRole("region", { name: "Dashboard Filters" }));
     await user.selectOptions(await bar().findByLabelText("Field 1"), "Lead_Source");
     const value = bar().getByLabelText<HTMLSelectElement>("Value 1");
     const label = all[0]?.split(":")[0] ?? "";
@@ -576,8 +705,8 @@ describe("dashboards", () => {
     await screen.findByText(/Saved for you/);
 
     // The author finds the chosen field when changing the filter.
-    await choose(user, "More actions", "Edit dashboard filter");
-    const edit = within(await screen.findByRole("dialog", { name: "Dashboard filter" }));
+    await choose(user, "More actions", "Edit Dashboard Filters");
+    const edit = within(await screen.findByRole("dialog", { name: "Dashboard Filters" }));
     await waitFor(() =>
       expect(edit.getByRole("button", { name: "Fields" }).textContent).toContain("Lead Source"),
     );
@@ -606,7 +735,7 @@ describe("dashboards", () => {
     backend().signInAs("member");
     await open(row.id);
     expect(shown("Sources")).toEqual(ofMember);
-    expect(screen.queryByRole("button", { name: "Dashboard filter, applied" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Dashboard Filters, applied" })).toBeNull();
     expect(await runDashboard("org", row.id, null, undefined, {}, criteria)).toMatchObject({
       ok: true,
       value: { unfiltered: ["deals"] },
@@ -630,7 +759,7 @@ describe("dashboards", () => {
   it("puts components in order and shows the dashboard alone on the screen", async () => {
     const row = await createDashboard("Sources");
     const { saveDashboard } = await import("@/lib/dashboards/actions");
-    const { toInput } = await import("./dashboard-editor");
+    const { toInput } = await import("./stored");
     const view = await currentView(row.id);
     const [first] = view.components;
     if (!first) throw new Error("No component");
@@ -640,8 +769,8 @@ describe("dashboards", () => {
       { id: row.id, expectedRevision: view.revision as number },
     );
     const user = (await open(row.id)) as User;
-    await choose(user, "More actions", "Reorder components");
-    const dialog = within(await screen.findByRole("dialog", { name: "Reorder components" }));
+    await choose(user, "More actions", "Reorder");
+    const dialog = within(await screen.findByRole("dialog", { name: "Reorder" }));
     expect(dialog.getByRole("button", { name: "Move Second down" })).toHaveProperty(
       "disabled",
       true,
@@ -656,11 +785,11 @@ describe("dashboards", () => {
     );
 
     const page = screen.getByRole("region", { name: "Analytics" });
-    await choose(user, "More actions", "Full screen");
+    await choose(user, "More actions", "View Full Screen");
     expect(page.className).toContain("fixed");
     await user.click(screen.getByRole("button", { name: "Leave full screen" }));
     expect(page.className).not.toContain("fixed");
-    await choose(user, "More actions", "Full screen");
+    await choose(user, "More actions", "View Full Screen");
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     await user.keyboard("{Escape}");
     expect(page.className).not.toContain("fixed");
@@ -669,7 +798,7 @@ describe("dashboards", () => {
   it("computes a shared dashboard for the person who looks", async () => {
     const row = await createDashboard("Sources");
     const { saveDashboard } = await import("@/lib/dashboards/actions");
-    const { toInput } = await import("./dashboard-editor");
+    const { toInput } = await import("./stored");
     const view = await currentView(row.id);
     const input = { ...toInput(view), access: "everyone" as const };
     await saveDashboard("org", input, { id: row.id, expectedRevision: view.revision as number });
@@ -682,8 +811,8 @@ describe("dashboards", () => {
     expect(within(card).queryAllByRole("link")).toEqual([]);
     expect(screen.queryByRole("button", { name: "Create Dashboard" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "More actions" }));
-    await screen.findByRole("menuitem", { name: "Make this my default dashboard" });
-    expect(screen.queryByRole("menuitem", { name: /Export|Clone/ })).toBeNull();
+    await screen.findByRole("menuitem", { name: "View Full Screen" });
+    expect(screen.queryByRole("menuitem", { name: /Clone|Delete/ })).toBeNull();
 
     // The server refuses what the screen does not offer.
     const actions = await import("@/lib/dashboards/actions");

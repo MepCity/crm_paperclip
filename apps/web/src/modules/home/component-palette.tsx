@@ -62,7 +62,7 @@ export function ComponentPalette({
           id: dashboard.id,
           name: dashboardTitle(dashboard, t),
           items: dashboard.components.map(({ id, title }) => ({
-            name: componentTitle(title, dashboard.id === ORG_OVERVIEW_ID, t),
+            name: componentTitle(title, t),
             component: {
               kind: "dashboard",
               title: "",

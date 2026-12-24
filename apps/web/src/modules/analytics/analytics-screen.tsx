@@ -1,6 +1,6 @@
 "use client";
 
-import type { DashboardInput, DashboardPeriod } from "@crm/core/dashboards/types";
+import type { DashboardComponent, DashboardInput } from "@crm/core/dashboards/types";
 import type { DefinitionResult } from "@crm/core/definitions";
 import type { Criteria } from "@crm/core/records";
 import { compareText } from "@crm/core/text";
@@ -10,19 +10,19 @@ import { controlClass } from "@/components/records/criteria/control-class";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuItem, MenuTrigger, SubmenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
 import { FULL_SCREEN_CLASS, useFullScreen } from "@/lib/use-full-screen";
 import { download, type ExportFormat, exportFile } from "@/modules/reports/present";
-import { relativeUpdate } from "@/modules/reports/updated";
 import { ComponentGrid } from "./component-grid";
-import { DashboardEditor, type EditorContext, errorKey, toInput } from "./dashboard-editor";
+import { DashboardEditor, type EditorContext, errorKey } from "./dashboard-editor";
 import { dashboardRows } from "./export";
+import { OFFERS_DEFAULT_DASHBOARD } from "./extras";
 import { componentTitle, dashboardTitle } from "./labels";
+import { MoveDialog } from "./move-dialog";
 import { dashboardPath, recordsPath } from "./paths";
-import { PeriodSelect } from "./period-select";
 import type {
   ComponentFilters,
   ComponentFilterValue,
@@ -31,9 +31,8 @@ import type {
   DashboardListItem,
   DashboardView,
 } from "./port";
-import { ORG_OVERVIEW_ID } from "./ready-made";
 import { ReorderDialog } from "./reorder-dialog";
-import { SettingsDialog } from "./settings-dialog";
+import { toInput } from "./stored";
 import { useComponentForms } from "./use-component-forms";
 import { WideFilterBar, WideFilterDialog } from "./wide-filter";
 
@@ -84,24 +83,33 @@ export function AnalyticsScreen({
   const format = useFormat();
   const router = useRouter();
   const [view, setView] = useState(initialView);
-  const [period, setPeriod] = useState<DashboardPeriod | null>(initialView.period);
   const [results, setResults] = useState<Record<string, ComponentResult>>({});
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  const [now, setNow] = useState(0);
   const [category, setCategory] = useState<Category>("all");
   const [mode, setMode] = useState<"view" | "create" | "edit">("view");
-  const [dialog, setDialog] = useState<
-    "settings" | "delete" | "reorder" | "filter" | "deleteFilter" | null
-  >(null);
+  const [dialog, setDialog] = useState<"delete" | "reorder" | "filter" | "deleteFilter" | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const stored = items.find((row) => row.id === view.id);
   const [favorite, setFavorite] = useState(stored?.favorite ?? false);
   const [isDefault, setIsDefault] = useState(stored?.isDefault ?? false);
-  const readyMade = view.id === ORG_OVERVIEW_ID;
   const name = dashboardTitle(view, t);
   const canEdit = editor !== null && (stored?.canEdit ?? false);
   const screen = useFullScreen();
+  /** The component that goes to paper alone, and the one that goes to another dashboard. */
+  const [printing, setPrinting] = useState<string | null>(null);
+  const [moving, setMoving] = useState<DashboardComponent | null>(null);
+  const [atHome, setAtHome] = useState<string | null>(null);
+  useEffect(() => {
+    if (printing === null) return;
+    // The menu has to be gone first.
+    const timer = setTimeout(() => {
+      window.print();
+      setPrinting(null);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [printing]);
 
   /** Newest request per component; an older answer never replaces a newer one. */
   const requests = useRef(new Map<string, number>());
@@ -114,12 +122,7 @@ export function AnalyticsScreen({
   const [filterOpen, setFilterOpen] = useState(savedFilter !== null);
   const [kept, setKept] = useState(false);
   const load = useCallback(
-    async (
-      ids: readonly string[],
-      chosen: DashboardPeriod | null,
-      only: string | undefined,
-      narrowed: ComponentFilters,
-    ) => {
+    async (ids: readonly string[], only: string | undefined, narrowed: ComponentFilters) => {
       const tickets = new Map(
         ids.map((id) => {
           const next = (requests.current.get(id) ?? 0) + 1;
@@ -128,7 +131,7 @@ export function AnalyticsScreen({
         }),
       );
       const answer = await actions
-        .run(initialView.id, chosen, only, narrowed, askedWide.current)
+        .run(initialView.id, undefined, only, narrowed, askedWide.current)
         .catch(() => null);
       const found = new Map(
         answer?.ok ? answer.value.results.map((result) => [result.id, result]) : [],
@@ -149,16 +152,13 @@ export function AnalyticsScreen({
           ...before.filter((id) => !current.includes(id)),
           ...missed.filter((id) => current.includes(id)),
         ]);
-        setUpdatedAt(answer.value.updatedAt);
-        setNow(Date.now());
       }
     },
     [actions, initialView.id],
   );
-  const loadAll = (chosen = period) =>
+  const loadAll = () =>
     load(
       view.components.map(({ id }) => id),
-      chosen,
       undefined,
       filters,
     );
@@ -172,7 +172,7 @@ export function AnalyticsScreen({
     const { [id]: _, ...others } = filters;
     const next = value ? { ...others, [id]: value } : others;
     setFilters(next);
-    void load([id], period, id, next);
+    void load([id], id, next);
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: later loads follow an action.
   useEffect(() => {
@@ -220,8 +220,7 @@ export function AnalyticsScreen({
       }
       saved.current = outcome.value;
       if ("filter" in patch && askedWide.current) narrow(null);
-      if (reload.length)
-        await load(reload, period, reload.length === 1 ? reload[0] : undefined, narrowed);
+      if (reload.length) await load(reload, reload.length === 1 ? reload[0] : undefined, narrowed);
       if (patch.name !== undefined || patch.access !== undefined) router.refresh();
     });
   };
@@ -248,15 +247,15 @@ export function AnalyticsScreen({
     actions,
   });
 
-  const save = (fileFormat: ExportFormat) =>
+  const save = (component: DashboardComponent, fileFormat: ExportFormat) =>
     perform(
-      () => actions.export(view.id, period, filters, wide),
+      () => actions.export(view.id, undefined, component.id, filters, wide),
       (run) =>
         download(
           exportFile(
-            name,
+            componentTitle(component.title, t),
             fileFormat,
-            dashboardRows(view.components, run.results, readyMade, t, display, format),
+            dashboardRows([component], run.results, t, display, format),
             format,
           ),
         ),
@@ -276,7 +275,6 @@ export function AnalyticsScreen({
           }
           saved.current = dashboard;
           setView(dashboard);
-          setPeriod(dashboard.period);
           setResults({});
           setFilters({});
           setFilterOpen(false);
@@ -285,7 +283,6 @@ export function AnalyticsScreen({
           setMode("view");
           void load(
             dashboard.components.map(({ id }) => id),
-            dashboard.period,
             undefined,
             {},
           );
@@ -296,14 +293,14 @@ export function AnalyticsScreen({
 
   const listed = items.filter((item) => inCategory(item, category, userId));
   const folders = [...new Set(listed.map((item) => item.folder))].sort(compareText);
-  const samePeriod = JSON.stringify(period) === JSON.stringify(view.period);
+  const others = items.filter((item) => item.canEdit && item.id !== view.id);
   return (
     <section
       aria-label={t("modules.analytics.analytics")}
       className={`min-h-full bg-bg p-4 text-md text-text ${screen.on ? FULL_SCREEN_CLASS : ""}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 print:hidden">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="group flex flex-wrap items-center gap-3">
           <select
             className={controlClass}
             aria-label={t("dashboards.category")}
@@ -373,21 +370,28 @@ export function AnalyticsScreen({
           >
             {t(`dashboards.access.${view.access}`)}
           </span>
-          {isDefault && (
+          {canEdit && !screen.on && (
+            <Button
+              variant="icon"
+              size="compact"
+              className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+              aria-label={t("dashboards.edit")}
+              onPress={() => {
+                // Pending changes first: the editor starts from what is stored.
+                void queue.current.then(() => {
+                  setView(saved.current);
+                  setMode("edit");
+                });
+              }}
+            >
+              <Icons.fieldEdit className="size-3.5" aria-hidden />
+            </Button>
+          )}
+          {OFFERS_DEFAULT_DASHBOARD && isDefault && (
             <span className="text-xs text-text-muted">{t("dashboards.isDefault")}</span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <PeriodSelect
-            key={JSON.stringify(view.period)}
-            label={t("dashboards.period")}
-            emptyLabel={t("dashboards.ownPeriods")}
-            value={period}
-            onChange={(next) => {
-              setPeriod(next);
-              if (view.components.length) void loadAll(next);
-            }}
-          />
           {view.filter && (
             <Button
               variant="icon"
@@ -397,14 +401,6 @@ export function AnalyticsScreen({
             >
               <Icons.filter className={`size-4 ${wide ? "text-primary" : ""}`} aria-hidden />
             </Button>
-          )}
-          {canEdit && !samePeriod && (
-            <Button variant="secondary" size="compact" onPress={() => change({ period })}>
-              {t("dashboards.savePeriod")}
-            </Button>
-          )}
-          {updatedAt && (
-            <span className="text-xs text-text-muted">{relativeUpdate(updatedAt, now, t)}</span>
           )}
           <Button
             variant="icon"
@@ -442,14 +438,6 @@ export function AnalyticsScreen({
               <Icons.ellipsis className="size-4" aria-hidden />
             </Button>
             <Menu>
-              {!screen.on && (
-                <MenuItem onAction={screen.enter}>{t("dashboards.fullScreen")}</MenuItem>
-              )}
-              {canEdit && view.components.length > 1 && (
-                <MenuItem onAction={() => setDialog("reorder")}>
-                  {t("dashboards.reorder.open")}
-                </MenuItem>
-              )}
               {canEdit && (
                 <MenuItem onAction={() => setDialog("filter")}>
                   {t(view.filter ? "dashboards.wide.edit" : "dashboards.wide.add")}
@@ -458,24 +446,6 @@ export function AnalyticsScreen({
               {canEdit && view.filter && (
                 <MenuItem onAction={() => setDialog("deleteFilter")}>
                   {t("dashboards.wide.delete")}
-                </MenuItem>
-              )}
-              {canEdit && (
-                <MenuItem
-                  onAction={() => {
-                    // Pending changes first: the editor starts from what is stored.
-                    void queue.current.then(() => {
-                      setView(saved.current);
-                      setMode("edit");
-                    });
-                  }}
-                >
-                  {t("dashboards.edit")}
-                </MenuItem>
-              )}
-              {canEdit && (
-                <MenuItem onAction={() => setDialog("settings")}>
-                  {t("dashboards.settings")}
                 </MenuItem>
               )}
               {editor && (
@@ -490,24 +460,25 @@ export function AnalyticsScreen({
                   {t("dashboards.clone")}
                 </MenuItem>
               )}
-              <MenuItem
-                onAction={() =>
-                  void perform(
-                    () => actions.setDefault(view.id, !isDefault),
-                    () => setIsDefault(!isDefault),
-                  )
-                }
-              >
-                {t(isDefault ? "dashboards.clearDefault" : "dashboards.makeDefault")}
-              </MenuItem>
-              {canExport && (
-                <MenuItem onAction={() => void save("xlsx")}>{t("dashboards.exportXlsx")}</MenuItem>
+              {canEdit && view.components.length > 1 && (
+                <MenuItem onAction={() => setDialog("reorder")}>
+                  {t("dashboards.reorder.open")}
+                </MenuItem>
               )}
-              {canExport && (
-                <MenuItem onAction={() => void save("csv")}>{t("dashboards.exportCsv")}</MenuItem>
+              {!screen.on && (
+                <MenuItem onAction={screen.enter}>{t("dashboards.fullScreen")}</MenuItem>
               )}
-              {canExport && (
-                <MenuItem onAction={() => window.print()}>{t("dashboards.print")}</MenuItem>
+              {OFFERS_DEFAULT_DASHBOARD && (
+                <MenuItem
+                  onAction={() =>
+                    void perform(
+                      () => actions.setDefault(view.id, !isDefault),
+                      () => setIsDefault(!isDefault),
+                    )
+                  }
+                >
+                  {t(isDefault ? "dashboards.clearDefault" : "dashboards.makeDefault")}
+                </MenuItem>
               )}
               {canEdit && (
                 <MenuItem onAction={() => setDialog("delete")}>{t("dashboards.delete")}</MenuItem>
@@ -550,14 +521,17 @@ export function AnalyticsScreen({
           {t("dashboards.wide.kept")}
         </p>
       )}
+      {atHome && (
+        <p role="status" className="pb-3 text-text-muted print:hidden">
+          {t("dashboards.addedToHome", { name: atHome })}
+        </p>
+      )}
       {view.description && <p className="pb-3 text-text-muted">{view.description}</p>}
       {view.components.length ? (
         <>
           <ComponentGrid
             components={view.components}
             results={results}
-            period={period}
-            readyMade={readyMade}
             filtering={{
               values: filters,
               fields: (id) => actions.filterFields(view.id, id),
@@ -588,7 +562,7 @@ export function AnalyticsScreen({
             }}
             wide={wide ? { criteria: wide, unfiltered } : undefined}
             recordsHref={(request) => recordsPath(orgSlug, view.id, request)}
-            onRefresh={(id) => void load([id], period, id, filters)}
+            onRefresh={(id) => void load([id], id, filters)}
             editing={
               canEdit
                 ? {
@@ -598,6 +572,46 @@ export function AnalyticsScreen({
                   }
                 : null
             }
+            alone={printing}
+            entries={(component) => (
+              <>
+                {canExport && (
+                  <MenuItem onAction={() => setPrinting(component.id)}>
+                    {t("dashboards.card.print")}
+                  </MenuItem>
+                )}
+                <MenuItem
+                  onAction={() =>
+                    void queue.current.then(() =>
+                      perform(
+                        () => actions.addToHome(view.id, component.id),
+                        () => setAtHome(componentTitle(component.title, t)),
+                      ),
+                    )
+                  }
+                >
+                  {t("dashboards.card.addToHome")}
+                </MenuItem>
+                {canEdit && others.length > 0 && (
+                  <MenuItem onAction={() => setMoving(component)}>
+                    {t("dashboards.card.move")}
+                  </MenuItem>
+                )}
+                {canExport && (
+                  <SubmenuTrigger>
+                    <MenuItem>{t("dashboards.card.download")}</MenuItem>
+                    <Menu>
+                      <MenuItem onAction={() => void save(component, "xlsx")}>
+                        {t("dashboards.card.xlsx")}
+                      </MenuItem>
+                      <MenuItem onAction={() => void save(component, "csv")}>
+                        {t("dashboards.card.csv")}
+                      </MenuItem>
+                    </Menu>
+                  </SubmenuTrigger>
+                )}
+              </>
+            )}
           />
           <p className="pt-3 text-xs text-text-muted print:hidden">{t("dashboards.help")}</p>
         </>
@@ -613,22 +627,29 @@ export function AnalyticsScreen({
         </div>
       )}
       {forms.dialogs}
-      {dialog === "settings" && (
-        <SettingsDialog
-          initial={view}
-          folders={editor?.folders ?? []}
-          subjects={editor?.subjects ?? NO_EDITOR.subjects}
-          onCancel={() => setDialog(null)}
-          onApply={({ name: title, description, folder, access, sharedUsers, sharedRoles }) => {
-            setDialog(null);
-            change({ name: title, description, folder, access, sharedUsers, sharedRoles });
+      {moving && (
+        <MoveDialog
+          name={componentTitle(moving.title, t)}
+          dashboards={others}
+          onCancel={() => setMoving(null)}
+          onMove={(to) => {
+            setMoving(null);
+            void queue.current.then(() =>
+              perform(
+                () => actions.moveComponent(view.id, moving.id, to),
+                (left) => {
+                  saved.current = left;
+                  setView(left);
+                },
+              ),
+            );
           }}
         />
       )}
       {dialog === "reorder" && (
         <ReorderDialog
           items={view.components}
-          titleOf={({ title }) => componentTitle(title, readyMade, t)}
+          titleOf={({ title }) => componentTitle(title, t)}
           onCancel={() => setDialog(null)}
           onSave={(components) => {
             setDialog(null);

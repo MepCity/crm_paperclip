@@ -2,11 +2,11 @@
   "category": "Pano listesi",
   "categories": {
     "all": "Tümü",
-    "favorites": "Favoriler",
-    "mine": "Oluşturduklarım",
-    "shared": "Benimle paylaşılanlar",
-    "public": "Herkese açık",
-    "others": "Diğer kullanıcıların panoları"
+    "favorites": "Sık Kullanılanlar",
+    "mine": "Benim oluşturduğum",
+    "shared": "Benimle paylaşılan",
+    "public": "Genel",
+    "others": "Diğer Kullanıcıların Panoları"
   },
   "noMatches": "Bu listede pano yok.",
   "addFavorite": "{name} favorilere ekle",
@@ -17,13 +17,11 @@
     "everyone": "Tüm Kullanıcılar"
   },
   "period": "Dönem",
-  "ownPeriods": "Her bileşenin kendi dönemi",
   "noPeriod": "Tüm zamanlar",
   "customPeriod": "Özel tarihler",
   "from": "Başlangıç",
   "to": "Bitiş",
   "range": "{from} – {to}",
-  "savePeriod": "Filtreyi kaydet",
   "periods": {
     "today": "Bugün",
     "yesterday": "Dün",
@@ -42,15 +40,11 @@
     "last_365_days": "Son 365 gün"
   },
   "edit": "Panoyu düzenle",
-  "settings": "Yeniden adlandır ve paylaş",
   "clone": "Kopyala",
   "cloneName": "{name} (kopya)",
   "makeDefault": "Varsayılan panom yap",
   "clearDefault": "Varsayılan pano olmaktan çıkar",
-  "exportXlsx": "Excel'e aktar",
-  "exportCsv": "CSV'ye aktar",
-  "print": "Yazdır veya PDF olarak kaydet",
-  "delete": "Panoyu Sil",
+  "delete": "Sil",
   "deleteTitle": "Panoyu sil",
   "deleteText": "\"{name}\" silinsin mi? Bu işlem geri alınamaz. Kayıtlar silinmez.",
   "deleteComponentTitle": "Bileşeni sil",
@@ -84,7 +78,13 @@
     "taller": "Yükselt",
     "shorter": "Kısalt",
     "resize": "{name} boyutunu değiştir",
-    "loading": "Yükleniyor…"
+    "loading": "Yükleniyor…",
+    "print": "Yazdır",
+    "addToHome": "Girişe Ekle",
+    "move": "Başka bir Panoya taşı",
+    "download": "İndir",
+    "xlsx": "Excel",
+    "csv": "CSV"
   },
   "unavailable": {
     "line": "Size görünür değil",
@@ -98,11 +98,8 @@
   "rest": "Diğerleri ({count})",
   "restNote": "{total} gruptan ilk {shown} tanesi gösteriliyor.",
   "total": "Toplam",
-  "previous": "{period}: {value}",
   "noTarget": "Hedef belirlenmedi",
-  "noTargetHint": "Belirlemek için panoyu kopyalayın.",
   "negativeSlices": "Dilimler eksi veya sıfır değerleri gösteremez; bu gruplar yalnızca listelenir.",
-  "currency": "Tutarlar {code} cinsinden",
   "count": "Kayıt Sayısı",
   "types": {
     "column": "Sütun grafik",
@@ -114,11 +111,11 @@
     "funnel": "Huni",
     "waterfall": "Şelale",
     "kpi": "KPI",
-    "target": "Hedef ölçer",
+    "target": "Hedef Ölçer",
     "monitor": "Aylık izleme",
-    "anomaly": "Anomali dedektörü",
+    "anomaly": "Anomali Dedektörü",
     "cohort": "Kohort",
-    "quadrant": "Çeyrek daire",
+    "quadrant": "Çeyrek Daire",
     "zone": "Bölge",
     "comparator": "Karşılaştırıcı",
     "stage": "Aşama"
@@ -281,20 +278,24 @@
     "previous": "Önceki dönem"
   },
   "readyMade": {
-    "leadsThisMonth": "BU AY KAZANILAN MÜŞTERİ ADAYLARI",
-    "revenueThisMonth": "BU AYIN GELİRİ",
-    "dealsInPipeline": "BORU HATTINDAKİ FIRSATLAR",
-    "accountsThisMonth": "BU AY OLUŞTURULAN FİRMALAR",
+    "leadsThisMonth": "MÜŞTERİ ADAYLARI BU AY",
+    "revenueThisMonth": "BU AYKİ GELİR",
+    "dealsInPipeline": "SATIŞ FIRSATLARI POTANSİYEL SATIŞLARDA",
+    "accountsThisMonth": "FİRMALAR BU AY",
     "leadTargetYear": "MÜŞTERİ ADAYI OLUŞTURMA HEDEFİ - BU YIL",
     "revenueTargetYear": "GELİR HEDEFİ - BU YIL",
-    "performanceMonitor": "SON 3 AYIN PERFORMANS TAKİBİ",
+    "performanceMonitor": "SON 3 AY PERFORMANS İZLEME",
     "leadsBySource": "KAYNAĞA GÖRE MÜŞTERİ ADAYLARI",
-    "prolificReps": "EN ÜRETKEN SATIŞ TEMSİLCİLERİ",
-    "leadsCreated": "OLUŞTURULAN ADAYLAR",
-    "dealsCreated": "OLUŞTURULAN FIRSATLAR",
-    "dealsWon": "KAZANILAN FIRSATLAR",
+    "prolificReps": "ÜRETKEN SATIŞ TEMSİLCİLERİ",
+    "leadsCreated": "OLUŞTURULAN MÜŞTERİ ADAYLARI",
+    "dealsCreated": "OLUŞTURULAN SATIŞ FIRSATLARI",
+    "dealsWon": "KAZANILAN SATIŞ FIRSATLARI",
     "revenueWon": "KAZANILAN GELİR",
-    "openAmount": "AÇIK TUTAR"
+    "openAmount": "AÇIK MİKTAR",
+    "invoicesThisMonth": "FATURALAR BU AY",
+    "quotesThisMonth": "TEKLİFLER BU AY",
+    "pipeline": "AŞAMALARA GÖRE SATIŞ FIRSATLARI",
+    "accountsByIndustry": "SEKTÖR BAZINDA FİRMALAR"
   },
   "anomalyText": {
     "high": "{text}. Olağan dışı yüksek, beklenen {low} ile {high} arası",
@@ -386,19 +387,19 @@
   "flagGood": "{text}, olumlu",
   "flagBad": "{text}, olumsuz",
   "wide": {
-    "add": "Pano filtresi ekle",
-    "edit": "Pano filtresini düzenle",
-    "delete": "Pano filtresini sil",
-    "deleteTitle": "Pano filtresini sil",
+    "add": "Pano Filtreleri Ekle",
+    "edit": "Pano Filtrelerini Düzenle",
+    "delete": "Pano Filtrelerini Sil",
+    "deleteTitle": "Pano filtrelerini sil",
     "deleteText": "Bu pano artık bütün olarak filtrelenemez. Kişilerin kendileri için kaydettiği filtreler de geçerliliğini yitirir.",
-    "title": "Pano filtresi",
+    "title": "Pano Filtreleri",
     "hint": "Panodaki tüm bileşenlerin hangi alanlara göre filtrelenebileceğini seçin.",
     "module": "Modül",
     "allModules": "Tüm modüller",
     "fields": "Alanlar",
     "chooseFields": "En fazla {count} alan seçin",
-    "open": "Pano filtresi",
-    "active": "Pano filtresi, uygulandı",
+    "open": "Pano Filtreleri",
+    "active": "Pano Filtreleri, uygulandı",
     "apply": "Uygula",
     "keep": "Benim için kaydet",
     "clear": "Temizle",
@@ -407,12 +408,31 @@
     "unfiltered": "{name}: pano filtresi bu bileşene uygulanmıyor"
   },
   "reorder": {
-    "open": "Bileşenleri sırala",
-    "title": "Bileşenleri sırala",
+    "open": "Yeniden Sırala",
+    "title": "Yeniden Sırala",
     "up": "{name} bileşenini yukarı taşı",
     "down": "{name} bileşenini aşağı taşı",
     "save": "Sırayı kaydet"
   },
-  "fullScreen": "Tam ekran",
-  "leaveFullScreen": "Tam ekrandan çık"
+  "fullScreen": "Tam Ekran Görüntüle",
+  "leaveFullScreen": "Tam ekrandan çık",
+  "relative": {
+    "day": "Dün İlgili: {value}",
+    "week": "Geçen Hafta İlgili: {value}",
+    "month": "Geçen Ay İlgili: {value}",
+    "quarter": "Geçen Çeyrek İlgili: {value}",
+    "year": "Geçen Yıl İlgili: {value}",
+    "period": "Önceki Dönem İlgili: {value}"
+  },
+  "move": {
+    "target": "Pano",
+    "choose": "Pano seçin",
+    "confirm": "Taşı"
+  },
+  "gallery": {
+    "open": "Galeriden seç",
+    "title": "Analytics Galerisi"
+  },
+  "addedToHome": "\"{name}\" giriş sayfanıza eklendi.",
+  "settings": "Yeniden adlandır ve paylaş"
 }

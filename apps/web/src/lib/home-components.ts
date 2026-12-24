@@ -154,7 +154,6 @@ export async function runHomeComponents(
     return {
       state: "dashboard",
       dashboardId,
-      readyMade: dashboardId === null || dashboardId === ORG_OVERVIEW_ID,
       period: shownPeriod,
       component,
       result,

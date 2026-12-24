@@ -250,7 +250,7 @@ export function ChartView({
         ) : null}
       </div>
       <div className="flex min-h-0 flex-1 flex-col p-4" data-part="chart">
-        <ComponentView component={component} result={result} period={null} />
+        <ComponentView component={component} result={result} />
       </div>
       <RecordTableFooter
         total={summary.data ? count : null}

@@ -45,8 +45,8 @@ const component = (
 
 /**
  * The dashboard every organization starts with. Its numbers come from records like any other
- * dashboard's. Goals have no data source here, so the target meters wait for one to be set in
- * a copy.
+ * dashboard's; the goals are examples to be changed. Stored for an organization once somebody
+ * who manages dashboards changes it.
  */
 export const ORG_OVERVIEW: DashboardInput = {
   name: "Org Overview",
@@ -66,12 +66,16 @@ export const ORG_OVERVIEW: DashboardInput = {
       { ...leads, module: "Accounts" },
       { period: "this_month", compare: true },
     ),
-    component("leadTargetYear", "target", leads, { period: "this_year", width: 4 }),
+    component("leadTargetYear", "target", leads, {
+      period: "this_year",
+      target: 1000,
+      width: 4,
+    }),
     component(
       "revenueTargetYear",
       "target",
       { ...won, measure: amount },
-      { period: "this_year", width: 8 },
+      { period: "this_year", target: 10_000, width: 8 },
     ),
     component("performanceMonitor", "monitor", leads, {
       period: "last_3_months",
@@ -107,10 +111,39 @@ export const ORG_OVERVIEW: DashboardInput = {
   ],
 };
 
-/** Open deals by stage, for home pages; on no dashboard. */
+/** Open deals by stage; also a component of home pages. */
 export const PIPELINE: DashboardComponent = component(
   "pipeline",
   "column",
   { ...deals, criteria: stage("Open") },
   { grouping: { field: "Stage", direction: "asc" } },
+);
+
+/** Ready components on offer when somebody adds one to a dashboard. */
+export const GALLERY: readonly DashboardComponent[] = [
+  ...ORG_OVERVIEW.components,
+  component(
+    "invoicesThisMonth",
+    "kpi",
+    { ...leads, module: "Invoices" },
+    { period: "this_month", compare: true },
+  ),
+  component(
+    "quotesThisMonth",
+    "kpi",
+    { ...leads, module: "Quotes" },
+    { period: "this_month", compare: true },
+  ),
+  PIPELINE,
+  component(
+    "accountsByIndustry",
+    "donut",
+    { ...leads, module: "Accounts" },
+    { grouping: { field: "Industry", direction: "asc" }, width: 4 },
+  ),
+];
+
+/** Titles that stand for a text of the message catalog. */
+export const READY_TITLES: ReadonlySet<string> = new Set(
+  GALLERY.flatMap(({ title, rows }) => [title, ...rows.map((line) => line.title)]),
 );

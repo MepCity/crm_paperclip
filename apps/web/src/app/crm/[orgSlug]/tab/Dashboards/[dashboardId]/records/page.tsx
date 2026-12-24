@@ -40,7 +40,6 @@ export default async function DashboardRecordsPage({
       <RecordsScreen
         orgSlug={orgSlug}
         dashboardId={dashboardId}
-        readyMade={dashboardId === ORG_OVERVIEW_ID}
         component={found.component}
         result={found.result}
       />
