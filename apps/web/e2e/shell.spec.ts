@@ -153,13 +153,18 @@ test("an app opens a workspace of its own once an administrator installs it", as
 test("hiding and restoring the rail keeps an accessible focused control", async ({ page }) => {
   const rail = page.getByRole("complementary", { name: "Navigation rail", includeHidden: true });
   await page.getByRole("button", { name: "Hide Menu" }).click();
-  await expect(rail).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show Menu" })).toBeFocused();
+  // The icons stay; the teamspace opens beside them.
+  await expect(rail).toHaveCSS("width", "64px");
+  await rail.getByRole("button", { name: "CRM Teamspace" }).click();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Leads" })).toBeVisible();
+  await page.keyboard.press("Escape");
   const show = page.getByRole("button", { name: "Show Menu" });
-  await expect(show).toBeFocused();
   await expect(show).toHaveAttribute("aria-expanded", "false");
   await expectNoA11yViolations(page);
+  await show.focus();
   await page.keyboard.press("Enter");
-  await expect(rail).toBeVisible();
+  await expect(rail).toHaveCSS("width", "320px");
   await expect(page.getByRole("button", { name: "Hide Menu" })).toBeFocused();
   await expectNoA11yViolations(page);
 });

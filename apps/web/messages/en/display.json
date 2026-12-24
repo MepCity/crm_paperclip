@@ -5,14 +5,14 @@
   "saveFailed": "Your choice could not be saved. The page shows what is stored.",
   "offControl": "Unavailable control",
   "look": {
-    "mode": "Appearance",
+    "mode": "Mode",
     "day": "Day",
     "night": "Night",
-    "auto": "Automatic",
+    "auto": "Auto",
     "autoHint": "Follows this device",
-    "menu": "Side menu",
+    "menu": "Themes",
     "dark": "Dark",
-    "lite": "Light",
+    "lite": "Lite",
     "color": "Theme colour",
     "colors": {
       "blue": "Blue",

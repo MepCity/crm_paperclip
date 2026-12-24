@@ -120,9 +120,33 @@ test("the search narrows the menu below it and leaves the rows above alone", asy
   expect(screen.queryByRole("button", { name: "Activities" })).toBeNull();
   await user.clear(search);
   await user.type(search, "zzz");
-  expect(screen.getByRole("status").textContent).toBe("No matching module.");
+  expect(screen.getByRole("status").textContent).toBe("No Module(s) Found");
   await user.clear(search);
   expect(screen.getByRole("button", { name: "Activities" })).toBeTruthy();
+});
+
+test("a search that fits a folder shows all of it", async () => {
+  const user = userEvent.setup();
+  render(<Navigation orgSlug="acme" />);
+  await user.type(screen.getByRole("textbox", { name: "Search in the menu" }), "sales");
+  const names = screen.getAllByRole("link").map((link) => link.textContent);
+  expect(names).toEqual(expect.arrayContaining(["Leads", "Contacts", "Accounts", "Sales Orders"]));
+  expect(names).not.toContain("Tasks");
+});
+
+test("the folded menu keeps the rows above and opens the teamspace beside it", async () => {
+  const user = userEvent.setup();
+  render(<Navigation orgSlug="acme" folded />);
+  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+    "Home",
+    "Workqueue",
+    "Reports",
+    "Analytics",
+  ]);
+  await user.click(screen.getByRole("button", { name: /Teamspace/ }));
+  const menu = within(screen.getByRole("dialog", { name: "Teamspace" }));
+  expect(menu.getByRole("textbox", { name: "Search in the menu" })).toBeTruthy();
+  expect(menu.getByRole("link", { name: "Leads" })).toBeTruthy();
 });
 
 test("a teamspace is always chosen above the menu, and its pencil changes it", async () => {

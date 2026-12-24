@@ -5,13 +5,13 @@
   "saveFailed": "Seçiminiz kaydedilemedi. Sayfa, kayıtlı olan ayarı gösteriyor.",
   "offControl": "Kullanılamayan düğme",
   "look": {
-    "mode": "Görünüm",
-    "day": "Gündüz",
+    "mode": "Mod",
+    "day": "Gün",
     "night": "Gece",
     "auto": "Otomatik",
     "autoHint": "Bu cihazı izler",
-    "menu": "Yan menü",
-    "dark": "Koyu",
+    "menu": "Temalar",
+    "dark": "Karanlık",
     "lite": "Açık",
     "color": "Tema rengi",
     "colors": {

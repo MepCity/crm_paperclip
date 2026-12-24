@@ -253,12 +253,16 @@ test("Rail hiding and reopening transfer focus to the available control", async 
   );
   const hide = screen.getByRole("button", { name: "Hide Menu" });
   await keyboard.click(hide);
-  expect(screen.getByLabelText("Navigation rail").className).toContain("hidden");
+  // On a wide page the icons stay.
+  expect(screen.getByLabelText("Navigation rail").className).toContain("w-16");
+  expect(screen.getByRole("link", { name: "Workqueue" })).toBeTruthy();
   const show = screen.getByRole("button", { name: "Show Menu" });
   await waitFor(() => expect(document.activeElement).toBe(show));
   await keyboard.keyboard("{Enter}");
-  expect(screen.getByLabelText("Navigation rail").className).not.toContain("hidden");
-  await waitFor(() => expect(document.activeElement).toBe(hide));
+  expect(screen.getByLabelText("Navigation rail").className).not.toContain("w-16");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Hide Menu" })),
+  );
 });
 
 test("Mobile rail starts hidden and changes with viewport width", () => {

@@ -106,6 +106,9 @@ export function AppShell({
   // No title yet: the screen sets it; until then the interface-language "Loading" shows.
   const [title, setTitle] = useState<string | null>(null);
   const [railVisible, setRailVisible] = useState<boolean | null>(null);
+  const [isWide, setWide] = useState(false);
+  // A hidden menu leaves its icons behind where the page has room for them.
+  const isFolded = isWide && railVisible === false && !isCalendar;
   const [remindersRequest, setRemindersRequest] = useState(0);
   const mainContent = useRef<HTMLElement>(null);
   const showControl = useRef<HTMLButtonElement>(null);
@@ -122,7 +125,10 @@ export function AppShell({
       .toUpperCase() || "?";
   useEffect(() => {
     const media = window.matchMedia("(min-width: 48rem)");
-    const update = () => setRailVisible(media.matches);
+    const update = () => {
+      setRailVisible(media.matches);
+      setWide(media.matches);
+    };
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
@@ -149,10 +155,26 @@ export function AppShell({
         <aside
           aria-label={t("shell.rail")}
           id="navigation-rail"
-          className={`${isSettings ? "hidden" : railVisible === null ? "hidden md:flex" : railVisible ? "flex" : "hidden"} absolute inset-y-0 bottom-(--size-utility-strip-height) left-0 z-30 ${isCalendar ? "w-20" : "w-(--size-rail-width)"} max-w-full shrink-0 flex-col bg-rail-surface md:static`}
+          className={`${isSettings ? "hidden" : railVisible === null ? "hidden md:flex" : railVisible || isFolded ? "flex" : "hidden"} absolute inset-y-0 bottom-(--size-utility-strip-height) left-0 z-30 ${isCalendar ? "w-20" : isFolded ? "w-16" : "w-(--size-rail-width)"} max-w-full shrink-0 flex-col bg-rail-surface md:static`}
         >
+          {isFolded && (
+            <div className="flex h-(--size-topbar-height) shrink-0 items-center justify-center">
+              <Button
+                ref={showControl}
+                variant="railIcon"
+                size="compact"
+                aria-label={t("shell.showMenu")}
+                aria-controls="navigation-rail"
+                aria-expanded={false}
+                onPress={() => toggleRail(true)}
+                className="size-(--size-rail-product-selector-height)"
+              >
+                <Icons.showMenu className="size-(--size-topbar-icon)" aria-hidden />
+              </Button>
+            </div>
+          )}
           <div
-            className={`${isCalendar ? "hidden" : "flex"} relative h-(--size-topbar-height) shrink-0 items-start gap-2 pl-(--size-rail-header-inset) pr-(--size-rail-inset) pt-(--size-rail-header-top)`}
+            className={`${isCalendar || isFolded ? "hidden" : "flex"} relative h-(--size-topbar-height) shrink-0 items-start gap-2 pl-(--size-rail-header-inset) pr-(--size-rail-inset) pt-(--size-rail-header-top)`}
           >
             <div className="min-w-0 flex-1">
               <AppMenu
@@ -196,7 +218,7 @@ export function AppShell({
                 ))}
             </nav>
           ) : (
-            <Navigation orgSlug={orgSlug} config={navConfig} />
+            <Navigation orgSlug={orgSlug} config={navConfig} folded={isFolded} />
           )}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -213,7 +235,8 @@ export function AppShell({
                   <Icons.arrowLeft className="size-(--size-topbar-icon)" aria-hidden />
                 </Link>
               ) : (
-                railVisible !== true && (
+                railVisible !== true &&
+                !isFolded && (
                   <Button
                     ref={showControl}
                     variant="icon"
@@ -234,7 +257,7 @@ export function AppShell({
             </div>
             <div className="flex shrink-0 items-center gap-(--size-topbar-control-gap)">
               <GlobalSearch key={`${orgSlug}:${user.id}`} orgSlug={orgSlug} userId={user.id} />
-              <Hint text={t("shell.createRecords")}>
+              <Hint text={t("shell.createNew")}>
                 <CreateRecordsMenu orgSlug={orgSlug} />
               </Hint>
               <Hint text={t("shell.assistant")}>

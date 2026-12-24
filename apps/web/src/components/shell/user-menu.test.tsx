@@ -75,7 +75,7 @@ test("the menu changes the look, stays open meanwhile and leads to the person's 
   expect(screen.getByRole("menuitemradio", { name: "Day" }).ariaChecked).toBe("true");
   await user.click(screen.getByRole("menuitemradio", { name: "Night" }));
   await user.click(screen.getByRole("menuitemradio", { name: "Teal" }));
-  await user.click(screen.getByRole("menuitemradio", { name: "Light" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "Lite" }));
   expect(document.documentElement.dataset).toMatchObject({
     mode: "night",
     themeColor: "teal",
