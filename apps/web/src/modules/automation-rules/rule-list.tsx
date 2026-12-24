@@ -39,17 +39,20 @@ type Rule = StoredWorkflowRule | StoredAssignmentRule;
 function CreateDialog({
   kind,
   base,
+  chosen,
   onClose,
 }: {
   kind: RuleKind;
   base: string;
+  /** The module the list is about. */
+  chosen: string;
   onClose: () => void;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
   const display = useMetadataDisplayAdapter();
   const modules = useWithMadeModules(AUTOMATION_MODULES);
-  const [module, setModule] = useState("");
+  const [module, setModule] = useState(modules.some((id) => id === chosen) ? chosen : "");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const title = t(kind === "workflow" ? "automation.createRule" : "automation.createAssignment");
@@ -146,6 +149,7 @@ export function RuleList({
   fieldLabels = {},
   usage = {},
   webhooks,
+  initialModule,
 }: {
   orgSlug: string;
   kind: RuleKind;
@@ -156,6 +160,8 @@ export function RuleList({
   usage?: Readonly<Record<string, RuleUsage>>;
   /** Only workflow rules send webhooks; only an administrator may switch them. */
   webhooks?: { enabled: boolean; canChange: boolean };
+  /** The module the reader comes from; any other name shows every rule. */
+  initialModule?: string;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -163,7 +169,9 @@ export function RuleList({
   const display = useMetadataDisplayAdapter();
   const modules = useWithMadeModules(AUTOMATION_MODULES);
   const triggerText = useTriggerText();
-  const [module, setModule] = useState("");
+  const [module, setModule] = useState(
+    modules.some((id) => id === initialModule) ? (initialModule ?? "") : "",
+  );
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const [order, setOrder] = useState<readonly string[] | null>(null);
@@ -457,7 +465,9 @@ export function RuleList({
       ) : (
         rulesPanel
       )}
-      {creating && <CreateDialog kind={kind} base={base} onClose={() => setCreating(false)} />}
+      {creating && (
+        <CreateDialog kind={kind} base={base} chosen={module} onClose={() => setCreating(false)} />
+      )}
       <ConfirmDialog
         tone="danger"
         title={t("automation.deleteTitle")}

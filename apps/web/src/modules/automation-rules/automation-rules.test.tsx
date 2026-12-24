@@ -347,6 +347,29 @@ it("asks for module and name before the editor opens", async () => {
   );
 });
 
+it("opens for the module the reader comes from", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(
+    <RuleList orgSlug="acme" kind="assignment" rules={[]} users={[]} initialModule="Leads" />,
+  );
+  const filter = () => (screen.getByLabelText("Filter by module") as HTMLSelectElement).value;
+  expect(filter()).toBe("Leads");
+  await user.click(screen.getByRole("button", { name: "Create Assignment Rule" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect((dialog.getByLabelText("Module") as HTMLSelectElement).value).toBe("Leads");
+  rerender(
+    <RuleList
+      key="other"
+      orgSlug="acme"
+      kind="assignment"
+      rules={[]}
+      users={[]}
+      initialModule="x"
+    />,
+  );
+  expect(filter()).toBe("");
+});
+
 it("sends assignment entries in the order shown", async () => {
   const user = userEvent.setup();
   render(
