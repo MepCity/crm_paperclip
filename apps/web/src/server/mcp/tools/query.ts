@@ -4,8 +4,8 @@ import { answerQuery } from "@/server/developer/queries";
 import { defineTool, fittingRows } from "../tool";
 import { plainValue } from "../values";
 
-export const queryRecords = defineTool({
-  name: "query_records",
+export const executeCOQLQuery = defineTool({
+  name: "executeCOQLQuery",
   title: "Query records",
   description: `Answers a SELECT over the records this person may see. Take it for sums, averages, counts per group, and for fields of related records.
 Form: SELECT fields FROM Module WHERE … GROUP BY … ORDER BY … LIMIT n OFFSET n. API names only, no *, no JOIN, no subqueries.

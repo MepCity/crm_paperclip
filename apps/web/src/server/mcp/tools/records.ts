@@ -35,7 +35,7 @@ const filterInput = z.strictObject({
     ),
 });
 
-/** What list_records and count_records choose records by. */
+/** What getRecords and getRecordCount choose records by. */
 const choiceInput = {
   module: moduleInput,
   view: z
@@ -43,7 +43,7 @@ const choiceInput = {
     .max(100)
     .optional()
     .describe(
-      "Id of a custom view from list_views. Without it: all records of the module, for leads those not converted yet.",
+      "Id of a custom view from getCustomViews. Without it: all records of the module, for leads those not converted yet.",
     ),
   filters: z.array(filterInput).max(25).optional(),
   match: z.enum(["all", "any"]).default("all").describe("Whether all filters have to fit, or one."),
@@ -90,7 +90,7 @@ function criteriaOf(
 }
 
 const unknownField = (module: string, field: string) =>
-  `${module} has no field "${field}" that you may see. describe_module gives the API names.`;
+  `${module} has no field "${field}" that you may see. getFields gives the API names.`;
 
 export function checkFields({ apiName, fields }: ModuleMetadata, names: readonly string[]): void {
   const missing = names.filter(
@@ -140,11 +140,11 @@ const listInput = z.strictObject({
   per_page: perPageInput,
 });
 
-export const listRecords = defineTool({
-  name: "list_records",
+export const getRecords = defineTool({
+  name: "getRecords",
   title: "List records",
   description:
-    "Records of one module, page by page, chosen by a custom view, filters and a text, sorted by one field. Name the fields you need. For sums, groups or fields of related records take query_records; to know only how many there are, count_records.",
+    "Records of one module, page by page, chosen by a custom view, filters and a text, sorted by one field. Name the fields you need. For sums, groups or fields of related records take executeCOQLQuery; to know only how many there are, getRecordCount.",
   access: "read",
   input: listInput,
   module: ({ module }) => module,
@@ -187,11 +187,11 @@ export function pageAnswer(page: number, more: boolean, records: readonly unknow
   };
 }
 
-export const countRecords = defineTool({
-  name: "count_records",
+export const getRecordCount = defineTool({
+  name: "getRecordCount",
   title: "Count records",
   description:
-    "How many records of one module fit a custom view, filters and a text. For a count per group take query_records with COUNT and GROUP BY.",
+    "How many records of one module fit a custom view, filters and a text. For a count per group take executeCOQLQuery with COUNT and GROUP BY.",
   access: "read",
   input: z.strictObject(choiceInput),
   module: ({ module }) => module,
@@ -202,7 +202,7 @@ export const countRecords = defineTool({
 });
 
 export const getRecord = defineTool({
-  name: "get_record",
+  name: "getRecord",
   title: "Get a record",
   description:
     "One record by its id, with every field that has a value, or only the fields you name.",
@@ -230,10 +230,10 @@ export const getRecord = defineTool({
 });
 
 export const searchRecords = defineTool({
-  name: "search_records",
+  name: "searchRecords",
   title: "Search records",
   description:
-    "Finds a text of at least three characters in the records of all modules, or of those you name, for example a person, a company, an e-mail address or a phone number. Answers name and id per module; get_record gives the rest.",
+    "Finds a text of at least three characters in the records of all modules, or of those you name, for example a person, a company, an e-mail address or a phone number. Answers name and id per module; getRecord gives the rest.",
   access: "read",
   input: z.strictObject({
     text: z.string().trim().min(3).max(200),
@@ -261,11 +261,11 @@ export const searchRecords = defineTool({
   },
 });
 
-export const listViews = defineTool({
-  name: "list_views",
+export const getCustomViews = defineTool({
+  name: "getCustomViews",
   title: "List custom views",
   description:
-    'The custom views of one module: saved selections of records such as "My open deals". Their ids go into list_records and count_records.',
+    'The custom views of one module: saved selections of records such as "My open deals". Their ids go into getRecords and getRecordCount.',
   access: "read",
   input: z.strictObject({ module: moduleInput }),
   module: ({ module }) => module,

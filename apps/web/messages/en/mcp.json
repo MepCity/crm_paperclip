@@ -59,16 +59,16 @@
     "webhooks": "Webhooks"
   },
   "tools": {
-    "list_modules": "Lists the modules you can see",
-    "describe_module": "Describes the fields of a module",
-    "query_records": "Answers a question in the query language, with sums, averages and groups",
-    "list_records": "Filters and sorts records and gives them page by page",
-    "get_record": "Gives one record with all of its fields",
-    "search_records": "Searches all modules for a text",
-    "count_records": "Counts the records that meet conditions",
-    "count_related_records": "Counts what belongs to a record, list by list",
-    "list_related_records": "Lists the records that belong to a record",
-    "list_views": "Lists the custom views of a module"
+    "getModules": "Lists the modules you can see",
+    "getFields": "Describes the fields of a module",
+    "executeCOQLQuery": "Answers a question in the query language, with sums, averages and groups",
+    "getRecords": "Filters and sorts records and gives them page by page",
+    "getRecord": "Gives one record with all of its fields",
+    "searchRecords": "Searches all modules for a text",
+    "getRecordCount": "Counts the records that meet conditions",
+    "getRelatedRecordsCount": "Counts what belongs to a record, list by list",
+    "getRelatedRecords": "Lists the records that belong to a record",
+    "getCustomViews": "Lists the custom views of a module"
   },
   "access": {
     "title": "Who can access",

@@ -185,17 +185,17 @@ describe("the door of an MCP server", () => {
   });
 
   it("counts each call of a tool, without what was asked or answered", async () => {
-    await call("search_records", { text: "Confidential words" });
+    await call("searchRecords", { text: "Confidential words" });
     await flushApiUsage();
     const usage = JSON.stringify(await readApiUsage(ctx, 24));
-    expect(usage).toContain(`/mcp/${ctx.orgSlug}/${SERVER}/search_records`);
+    expect(usage).toContain(`/mcp/${ctx.orgSlug}/${SERVER}/searchRecords`);
     expect(usage).not.toContain("Confidential");
   });
 });
 
 describe("the tools", () => {
   it("name the person, the day and the modules", async () => {
-    const answer = await call("list_modules");
+    const answer = await call("getModules");
     expect(answer.user.id).toBe(ctx.userId);
     expect(answer.today).toMatch(/^\d{4}-\d\d-\d\d$/);
     expect(answer.modules.map(({ module }: { module: string }) => module)).toEqual(
@@ -204,12 +204,12 @@ describe("the tools", () => {
   });
 
   it("describe the fields of a module", async () => {
-    const { fields } = await call("describe_module", { module: "Contacts" });
+    const { fields } = await call("getFields", { module: "Contacts" });
     const named = (name: string) => fields.find(({ field }: { field: string }) => field === name);
     expect(named("Last_Name")).toMatchObject({ required: true });
     expect(named("Account_Name")).toMatchObject({ type: "lookup", leads_to: ["Accounts"] });
-    expect(await call("describe_module", { module: "Nothing" })).toEqual({
-      refused: expect.stringContaining("list_modules"),
+    expect(await call("getFields", { module: "Nothing" })).toEqual({
+      refused: expect.stringContaining("getModules"),
     });
   });
 
@@ -218,7 +218,7 @@ describe("the tools", () => {
       module: "Contacts",
       filters: [{ field: "Account_Name", operator: "equal", value: account }],
     };
-    const first = await call("list_records", {
+    const first = await call("getRecords", {
       ...{ ...input, fields: ["Last_Name", "Account_Name"], per_page: 10 },
       ...{ sort_by: "Last_Name", sort_order: "desc" },
     });
@@ -228,38 +228,38 @@ describe("the tools", () => {
       "Ada",
     ]);
     expect(first.records[0].Account_Name).toEqual({ id: account, name: "Example Ltd" });
-    expect(await call("count_records", input)).toEqual({ module: "Contacts", count: 3 });
+    expect(await call("getRecordCount", input)).toEqual({ module: "Contacts", count: 3 });
     const one = { field: "Last_Name", operator: "equal", value: ["Ada", "Can"] };
-    expect(await call("count_records", { module: "Contacts", filters: [one] })).toMatchObject({
+    expect(await call("getRecordCount", { module: "Contacts", filters: [one] })).toMatchObject({
       count: 2,
     });
   });
 
   it("say what is wrong with a call, so that the next one can be right", async () => {
     const wrong = { module: "Contacts", filters: [{ field: "Nope", operator: "equal", value: 1 }] };
-    expect((await call("list_records", wrong)).refused).toContain('no field "Nope"');
-    expect(
-      (await call("list_records", { module: "Contacts", fields: ["Nope"] })).refused,
-    ).toContain("describe_module");
-    expect((await call("query_records", { query: "SELECT Nope FROM Contacts" })).refused).toContain(
-      "Nope",
+    expect((await call("getRecords", wrong)).refused).toContain('no field "Nope"');
+    expect((await call("getRecords", { module: "Contacts", fields: ["Nope"] })).refused).toContain(
+      "getFields",
     );
-    expect((await call("get_record", { module: "Contacts", id: "1" })).refused).toBeTruthy();
     expect(
-      (await call("get_record", { module: "Contacts", id: account, extra: 1 })).refused,
+      (await call("executeCOQLQuery", { query: "SELECT Nope FROM Contacts" })).refused,
+    ).toContain("Nope");
+    expect((await call("getRecord", { module: "Contacts", id: "1" })).refused).toBeTruthy();
+    expect(
+      (await call("getRecord", { module: "Contacts", id: account, extra: 1 })).refused,
     ).toMatch(/extra/);
   });
 
   it("answer queries with groups and fields of related records", async () => {
     const query = `SELECT Account_Name.Account_Name, COUNT(*) AS people FROM Contacts
       WHERE Account_Name = '${account}' GROUP BY Account_Name.Account_Name`;
-    const { columns, rows } = await call("query_records", { query });
+    const { columns, rows } = await call("executeCOQLQuery", { query });
     expect(columns).toHaveLength(2);
     expect(rows).toEqual([["Example Ltd", 3]]);
   });
 
   it("find records by a text", async () => {
-    const { results } = await call("search_records", { text: "Bora" });
+    const { results } = await call("searchRecords", { text: "Bora" });
     expect(results).toEqual([
       { module: "Contacts", found: 1, records: [{ id: expect.any(String), name: "Bora" }] },
     ]);
@@ -268,27 +268,27 @@ describe("the tools", () => {
   it("count and list what belongs to a record, by lookups and by joining lists", async () => {
     const product = await getRecordService(ctx).create("Products", { Product_Name: "Thing" });
     await getRecordLinks(ctx).add("Leads", free, "Products", [product.id]);
-    const related = await call("count_related_records", { module: "Accounts", id: account });
+    const related = await call("getRelatedRecordsCount", { module: "Accounts", id: account });
     expect(related.related).toEqual([
       expect.objectContaining({ relation: "Contacts.Account_Name", count: 3 }),
     ]);
-    const people = await call("list_related_records", {
+    const people = await call("getRelatedRecords", {
       ...{ module: "Accounts", id: account, relation: "Contacts.Account_Name" },
       ...{ fields: ["Last_Name"], per_page: 10 },
     });
     expect(people.records).toHaveLength(3);
-    const things = await call("list_related_records", {
+    const things = await call("getRelatedRecords", {
       ...{ module: "Leads", id: free, relation: "Products" },
     });
     expect(things.records).toEqual([expect.objectContaining({ id: product.id })]);
     const wrong = { module: "Accounts", id: account, relation: "Nope" };
-    expect((await call("list_related_records", wrong)).refused).toContain("Contacts.Account_Name");
+    expect((await call("getRelatedRecords", wrong)).refused).toContain("Contacts.Account_Name");
   });
 
   it("list the custom views", async () => {
-    const { views } = await call("list_views", { module: "Leads" });
+    const { views } = await call("getCustomViews", { module: "Leads" });
     expect(views.length).toBeGreaterThan(1);
-    expect(await call("count_records", { module: "Leads", view: views[0].view })).toHaveProperty(
+    expect(await call("getRecordCount", { module: "Leads", view: views[0].view })).toHaveProperty(
       "count",
     );
   });
@@ -300,7 +300,7 @@ describe("the tools", () => {
       await records.create("Vendors", { Vendor_Name: `Long ${index}`, Description });
     // The same long text eight times over, as many columns of an organization would be.
     const columns = Array.from({ length: 8 }, (_, index) => `Description AS d${index}`).join();
-    const answer = await call("query_records", {
+    const answer = await call("executeCOQLQuery", {
       query: `SELECT ${columns} FROM Vendors WHERE Vendor_Name LIKE 'Long%'`,
     });
     expect(answer.rows.length).toBeGreaterThan(5);
@@ -314,7 +314,7 @@ describe("what a person may not see", () => {
   const newest = { sort_by: "Created_Time", sort_order: "desc", per_page: 10 };
   const leads = async (token: string) =>
     (
-      await call("list_records", { module: "Leads", fields: ["Last_Name"], ...newest }, token)
+      await call("getRecords", { module: "Leads", fields: ["Last_Name"], ...newest }, token)
     ).records.map((record: { Last_Name: string }) => record.Last_Name);
 
   it("is missing in every tool: records of others", async () => {
@@ -331,16 +331,16 @@ describe("what a person may not see", () => {
       );
     expect(own.includes("Silent")).toBe(seen);
     expect(
-      "refused" in (await call("get_record", { module: "Leads", id: silent }, member.token)),
+      "refused" in (await call("getRecord", { module: "Leads", id: silent }, member.token)),
     ).toBe(!seen);
   });
 
   it("is missing in every tool: health fields and stopped records", async () => {
     const answers = async () =>
       JSON.stringify([
-        await call("get_record", { module: "Leads", id: free }),
-        await call("list_records", { module: "Leads", fields: ["Last_Name", "Pulse"], ...newest }),
-        await call("query_records", {
+        await call("getRecord", { module: "Leads", id: free }),
+        await call("getRecords", { module: "Leads", fields: ["Last_Name", "Pulse"], ...newest }),
+        await call("executeCOQLQuery", {
           query: "SELECT Last_Name, Pulse FROM Leads WHERE Last_Name = 'Free'",
         }),
       ]);
@@ -359,9 +359,9 @@ describe("what a person may not see", () => {
       revision,
     );
     await setStopped(ctx, "Leads", silent, true);
-    expect(await call("get_record", { module: "Leads", id: silent })).toHaveProperty("refused");
+    expect(await call("getRecord", { module: "Leads", id: silent })).toHaveProperty("refused");
     expect(await leads(admin)).not.toContain("Silent");
-    const { rows } = await call("query_records", {
+    const { rows } = await call("executeCOQLQuery", {
       query: "SELECT Last_Name FROM Leads WHERE Last_Name IN ('Free', 'Silent')",
     });
     expect(rows).toEqual([["Free"]]);

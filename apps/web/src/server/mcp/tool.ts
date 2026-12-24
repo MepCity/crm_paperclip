@@ -29,6 +29,14 @@ export interface McpTool<Input extends z.ZodObject = z.ZodObject> {
   module?(input: z.output<Input>): string | undefined;
 }
 
+/** What one server of the catalogue consists of: one file under `servers/` each. */
+export interface ServerTools {
+  /** For models: what the server does, in a sentence or two. */
+  about: string;
+  /** In the order clients get them, which stays the same from call to call. */
+  tools: readonly McpTool[];
+}
+
 /** Keeps the type of the input between schema and `run`; the lists of a server do not need it. */
 export const defineTool = <Input extends z.ZodObject>(tool: McpTool<Input>): McpTool =>
   tool as unknown as McpTool;

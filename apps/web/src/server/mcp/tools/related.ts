@@ -52,11 +52,11 @@ const recordInput = {
   id: z.string().min(1).max(60).describe("Id of the record whose related records you want."),
 };
 
-export const countRelatedRecords = defineTool({
-  name: "count_related_records",
+export const getRelatedRecordsCount = defineTool({
+  name: "getRelatedRecordsCount",
   title: "Count related records",
   description:
-    "What belongs to one record and how many of each: the contacts and deals of an account, the tasks of a deal, the products of a lead. Gives the names of the relations for list_related_records.",
+    "What belongs to one record and how many of each: the contacts and deals of an account, the tasks of a deal, the products of a lead. Gives the names of the relations for getRelatedRecords.",
   access: "read",
   input: z.strictObject(recordInput),
   module: ({ module }) => module,
@@ -90,11 +90,11 @@ export const countRelatedRecords = defineTool({
   },
 });
 
-export const listRelatedRecords = defineTool({
-  name: "list_related_records",
+export const getRelatedRecords = defineTool({
+  name: "getRelatedRecords",
   title: "List related records",
   description:
-    'The records that belong to one record by one relation, page by page. Relations look like "Contacts.Account_Name" (module and lookup field) or "Products"; count_related_records gives those of a record.',
+    'The records that belong to one record by one relation, page by page. Relations look like "Contacts.Account_Name" (module and lookup field) or "Products"; getRelatedRecordsCount gives those of a record.',
   access: "read",
   input: z.strictObject({
     ...recordInput,

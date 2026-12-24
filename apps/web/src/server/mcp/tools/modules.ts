@@ -9,7 +9,7 @@ export const moduleInput = z
   .string()
   .min(1)
   .max(60)
-  .describe('API name of a module as list_modules gives it, for example "Leads" or "Deals".');
+  .describe('API name of a module as getModules gives it, for example "Leads" or "Deals".');
 
 /** The module as this person sees it. */
 export async function readModule({ records }: ToolContext, name: string): Promise<ModuleMetadata> {
@@ -18,7 +18,7 @@ export async function readModule({ records }: ToolContext, name: string): Promis
   } catch (error) {
     if (isAppError(error) && error.code === "not_found")
       throw new NotFoundError(
-        `There is no module "${name}" that you may see. list_modules gives the API names.`,
+        `There is no module "${name}" that you may see. getModules gives the API names.`,
       );
     throw error;
   }
@@ -38,8 +38,8 @@ export async function visibleModules({ ctx, records }: ToolContext): Promise<Mod
   return found.filter((module) => module !== null);
 }
 
-export const listModules = defineTool({
-  name: "list_modules",
+export const getModules = defineTool({
+  name: "getModules",
   title: "List modules",
   description:
     "The modules (kinds of records) this person may see, with API name and labels, and who the person is: user id, organization, time zone, today's date. Start here when you do not know the API name of a module.",
@@ -99,8 +99,8 @@ function describeField(field: FieldDefinition) {
   };
 }
 
-export const describeModule = defineTool({
-  name: "describe_module",
+export const getFields = defineTool({
+  name: "getFields",
   title: "Describe a module",
   description:
     "The fields of one module: API name, label, type, whether required or read-only, the options of pick lists and the modules a lookup leads to. Fields this person may not see are missing. Use it before you filter, sort or query by a field you have not seen yet.",

@@ -59,16 +59,16 @@
     "webhooks": "Webhook'lar"
   },
   "tools": {
-    "list_modules": "Görebildiğiniz modülleri listeler",
-    "describe_module": "Bir modülün alanlarını anlatır",
-    "query_records": "Sorgu dilinde bir soruyu yanıtlar; toplam, ortalama ve gruplar da verir",
-    "list_records": "Kayıtları süzer, sıralar ve sayfa sayfa verir",
-    "get_record": "Bir kaydı bütün alanlarıyla verir",
-    "search_records": "Bir metni bütün modüllerde arar",
-    "count_records": "Koşullara uyan kayıtları sayar",
-    "count_related_records": "Bir kayda bağlı kayıtları listelerine göre sayar",
-    "list_related_records": "Bir kayda bağlı kayıtları listeler",
-    "list_views": "Bir modülün özel görünümlerini listeler"
+    "getModules": "Görebildiğiniz modülleri listeler",
+    "getFields": "Bir modülün alanlarını anlatır",
+    "executeCOQLQuery": "Sorgu dilinde bir soruyu yanıtlar; toplam, ortalama ve gruplar da verir",
+    "getRecords": "Kayıtları süzer, sıralar ve sayfa sayfa verir",
+    "getRecord": "Bir kaydı bütün alanlarıyla verir",
+    "searchRecords": "Bir metni bütün modüllerde arar",
+    "getRecordCount": "Koşullara uyan kayıtları sayar",
+    "getRelatedRecordsCount": "Bir kayda bağlı kayıtları listelerine göre sayar",
+    "getRelatedRecords": "Bir kayda bağlı kayıtları listeler",
+    "getCustomViews": "Bir modülün özel görünümlerini listeler"
   },
   "access": {
     "title": "Kimler erişebilir",

@@ -21,7 +21,7 @@ test("a client is shown how to connect, asks for consent, reads and is withdrawn
   const panel = page.getByRole("dialog", { name: "crm-data-insights" });
   const address = await panel.locator("code").first().innerText();
   expect(address).toBe(`${baseURL}/mcp/${org.slug}/crm-data-insights`);
-  await expect(panel.getByText("list_related_records")).toBeVisible();
+  await expect(panel.getByText("getRelatedRecords")).toBeVisible();
   await expectNoA11yViolations(page, { include: ["[role=dialog]"] });
 
   // The client: it finds the sign-in from the refusal and introduces itself.
@@ -33,7 +33,7 @@ test("a client is shown how to connect, asks for consent, reads and is withdrawn
       },
       data: {
         ...{ jsonrpc: "2.0", id: 1, method: "tools/call" },
-        params: { name: "list_modules", arguments: {} },
+        params: { name: "getModules", arguments: {} },
       },
     });
   const refused = await ask();

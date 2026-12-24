@@ -7,8 +7,8 @@
   [ADR 0042](0042-compliance-and-motivator.md)
 
 A person connects an AI client to the CRM and lets it work with their own rights. The reference
-offers four servers, the page that shows them and the three conditions of access. It publishes
-neither names nor schemas of its tools: ours are our own. What it leaves open is marked "guess".
+offers four servers, the page that shows them and the three conditions of access. What it leaves open
+is marked "guess".
 
 ## Servers and addresses
 
@@ -21,6 +21,17 @@ address `/mcp/{organization}/{server}`: outside `/crm`, because it is no page an
 | `crm-data-operations` | read, change | later; its card says so and has no button |
 | `crm-module-customization` | read, change | later |
 | `crm-automation` | read, change | later |
+
+Our tools carry the names of the reference's list of tools, letter for letter: camelCase, beginning with
+a verb. It does not say which of them its ready-made servers hold, so which tool stands in which server
+is a guess. So are descriptions and input schemas. A tool without a counterpart in that list gets a name
+of the same form and is marked "guess" here; so far there is none.
+
+| Tool of `crm-data-insights` | Answers |
+| --- | --- |
+| `getModules`, `getFields`, `getCustomViews` | what there is: modules, fields of a module, custom views |
+| `getRecords`, `getRecord`, `searchRecords`, `executeCOQLQuery` | records |
+| `getRecordCount`, `getRelatedRecordsCount`, `getRelatedRecords` | how many, and what belongs to a record |
 
 ## Transport
 
@@ -79,6 +90,10 @@ All three are needed, as in the reference:
    `throughChannel("api")` and `throughChannel("external")`: hidden fields, sharing, territories, masks,
    health data and stopped processing hold by themselves.
 
+Everybody agrees with an account of their own, as is the default of the reference. Its other way, one
+shared connection that everybody works through, is left out on purpose: rights and the audit log would
+no longer follow the person.
+
 Scopes are `mcp:read` and `mcp:execute`. A connection never has more than the person agreed to.
 
 ## Answers
@@ -92,12 +107,15 @@ an access list; neither holds the content of a record.
 ## Adding a tool or a server
 
 - A tool: a file under `apps/web/src/server/mcp/tools/`, made with `defineTool` (name, title,
-  description, `access: "read" | "execute"`, strict zod input, `run(tools, input)`), its place in the
-  list of the server in `servers.ts` and one line for people in the messages `mcp.tools`. It uses the services of the pages and never the database. A tool that changes
-  something says `access: "execute"`; scope and right are then checked before it runs.
-- A server: set `available` in the catalogue, add its list and one sentence for models in
-  `servers.ts`, and its text `mcp.servers.<key>.about`. The page, the addresses, the
-  consent and the metadata follow from both. A test compares them all.
+  description, `access: "read" | "execute"`, strict zod input, `run(tools, input)`), its place in the file
+  of its server under `servers/`, and one line for people in the messages `mcp.tools`. It uses the
+  services of the pages and never the database. One that changes something says `access: "execute"`;
+  scope and right are then checked before it runs.
+- A server: its file under `servers/` is there and empty. Fill `about` and `tools`, set `available` in
+  the catalogue and write the text `mcp.servers.<key>.about`.
+
+Nothing else changes: endpoint, page, addresses, consent and metadata follow from the catalogue and
+these files, and a test compares them all.
 
 ## Left out
 

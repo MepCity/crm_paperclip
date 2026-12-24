@@ -174,7 +174,7 @@ export function ServerDetails({
                 {server.tools.map(({ name, access }) => (
                   <li key={name}>
                     <code className="font-semibold">{name}</code>:{" "}
-                    {t(`mcp.tools.${name as "list_modules"}`)}
+                    {t(`mcp.tools.${name as "getModules"}`)}
                     {access === "execute" && ` (${t("mcp.changes")})`}
                   </li>
                 ))}

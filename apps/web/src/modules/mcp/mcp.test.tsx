@@ -27,7 +27,7 @@ const data = (changes: Partial<McpPageData> = {}): McpPageData => ({
   servers: MCP_SERVERS.map(({ name, key, tags, available }) => ({
     ...{ name, key, tags, allowed: available, audience: null },
     url: available ? url : null,
-    tools: available ? [{ name: "list_modules", access: "read" as const }] : [],
+    tools: available ? [{ name: "getModules", access: "read" as const }] : [],
   })),
   ...changes,
 });
@@ -66,7 +66,7 @@ describe("the page of the MCP servers", () => {
     await user.click(screen.getByRole("menuitem", { name: menu.others }));
     const panel = within(await details());
     expect(panel.getByText(url)).toBeTruthy();
-    expect(panel.getByText("list_modules")).toBeTruthy();
+    expect(panel.getByText("getModules")).toBeTruthy();
     expect(panel.getByText(clients.desktop.steps.one.note)).toBeTruthy();
     await user.click(panel.getByRole("tab", { name: clients.editor.name }));
     expect(panel.getByText(/"mcpServers"/).textContent).toContain(url);
