@@ -31,8 +31,9 @@ dropped when the page or teamspace is saved.
   `lists`, keeps what the person chose for each list by page and component: columns, their widths,
   records per page, wrapped or cut text and, for the task list of the classic page, its view.
 - The logo of the company stands before the greeting. It is a PNG, JPEG, GIF or WebP picture of at
-  most 1 MB in `organization_logos`, recognized by its first bytes; SVG is refused because it can
-  hold scripts. People who may manage users change it in the company details; every member reads it
+  most 1 MB and 4096 × 4096 pixels in `organization_logos`. `picture-clean.ts` reads it to its end
+  and stores it without camera data, texts and whatever follows the picture; SVG is refused because
+  it can hold scripts. Browsers ask again for every use, so it is gone after signing out. People who may manage users change it in the company details; every member reads it
   at `GET org/logo`.
 - The numbers and charts of the ready-made pages are `managerHome` in `modules/analytics/ready-made.ts`; no
   dashboard shows them. Adding to a shared page opens its editor in the settings; its order can be
