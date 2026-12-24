@@ -32,14 +32,14 @@ test("Cases shell entry, views, columns and sorting", async ({ page }) => {
   await expectViewMenu(page, [
     "All Cases",
     "All Locked Cases",
+    "Cases Shared by Me",
+    "Cases Shared to Me",
     "Closed Cases",
     "Escalated Cases",
     "My Cases",
     "Open Cases",
     "Today's Cases",
     "Unread Cases",
-    "Cases Shared by Me",
-    "Cases Shared to Me",
   ]);
   await page.getByRole("menuitem", { name: "Escalated Cases", exact: true }).click();
   await expect(list.locator("[data-view-pill]")).toHaveText("Escalated Cases");

@@ -28,9 +28,9 @@ test("Solutions shell entry, views, columns and sorting", async ({ page }) => {
     "All Locked Solutions",
     "All Solutions",
     "My Solutions",
-    "Unread Solutions",
     "Solutions Shared by Me",
     "Solutions Shared to Me",
+    "Unread Solutions",
   ]);
   await page.getByRole("menuitem", { name: "My Solutions", exact: true }).click();
   await expect(list.locator("[data-view-pill]")).toHaveText("My Solutions");
