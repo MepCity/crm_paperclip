@@ -96,6 +96,21 @@ export async function loadFunctionRuns(
   });
 }
 
+/** Starts failed runs again; says how many begin and why the others do not. */
+export async function runFunctionsAgain(
+  orgSlug: string,
+  ids: readonly string[],
+): Promise<Result<{ started: number; secret: number; repeated: number }>> {
+  return answered(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    const { started, ...left } = await getFunctions().runAgain(ctx, ids);
+    // One entry per function, however many of its runs began.
+    for (const fn of new Map(started.map((item) => [item.id, item])).values())
+      await note(ctx, "run_started", fn);
+    return { started: started.length, ...left };
+  });
+}
+
 export async function loadFunctionRun(orgSlug: string, id: string): Promise<Result<FunctionRun>> {
   return answered(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, { admin: "manageAutomation" });
