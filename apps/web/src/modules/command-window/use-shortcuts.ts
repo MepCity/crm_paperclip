@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 
 /** Where letters are typed or already mean something. */
 const TYPING =
-  "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], [role=combobox], [role=menu], [role=listbox], [role=grid], [role=tree]";
+  "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], [role=combobox], [role=menu], [role=listbox], [aria-haspopup=listbox], [role=grid], [role=tree]";
 const WINDOWS = "[role=dialog], [role=alertdialog], [aria-modal=true]";
 
 const visible = (element: Element) =>

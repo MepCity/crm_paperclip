@@ -120,6 +120,22 @@ test("keys start a person's command, but not in a field, with a modifier or when
   expect(started).not.toHaveBeenCalled();
 });
 
+test("keys that choose in a closed list box do not open the window as well", async () => {
+  show(
+    null,
+    <button type="button" aria-haspopup="listbox">
+      City
+    </button>,
+  );
+  await waitFor(() => {
+    press("g", "h");
+    expect(started).toHaveBeenCalled();
+  });
+  screen.getByRole("button", { name: "City" }).focus();
+  press("c", "c");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 test("offers only what the person may open", async () => {
   const user = userEvent.setup();
   show(rights);
