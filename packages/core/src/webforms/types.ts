@@ -154,6 +154,9 @@ export interface EligibleField {
   required: boolean;
   readOnly?: boolean;
   picklistOptions?: readonly PicklistOption[];
+  /** Of the options: the global set they come from and whether they go by name. */
+  globalSet?: string;
+  alphabetical?: true;
   /** What a new record starts with. */
   defaultValue?: FieldValue;
   /** The field whose value decides which of the options are offered. */

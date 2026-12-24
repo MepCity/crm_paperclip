@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type AccessLoader, adminPermitted } from "../access-gate";
 import { ForbiddenError, NotFoundError, SchemaStaleError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
+import type { PicklistOption } from "../records/contract";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
@@ -13,6 +14,15 @@ import { foldCase } from "../text";
 import { type CustomizationCommand, customizationRequestSchema } from "./commands";
 import { schemaRevision } from "./coordinator";
 import { fitsBusinessCard } from "./field-types";
+import {
+  canUseSet,
+  joinedValues,
+  MAX_SET_FIELDS,
+  noneOf,
+  replacedDefault,
+  setOptions,
+  withoutNone,
+} from "./global-sets";
 import { withFieldPlaced } from "./layout-placement";
 import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
 import { refusal, refusalText } from "./refusals";
@@ -24,6 +34,7 @@ import type {
   CustomizationPatch,
   EffectiveModuleDefinition,
   FieldDependencyDefinition,
+  FieldProperties,
   LayoutDefinition,
   RuleStamp,
 } from "./types";
@@ -111,7 +122,12 @@ export class CustomizationService {
     /** Refuses a name another module is shown with; without it only given names are compared. */
     private readonly assertNamesFree?: (module: string, names: ModuleNamePair) => void,
     /** Everything that names a field; without it only the module definitions are checked. */
-    private readonly usesOf?: (module: string, fieldId: string) => Promise<readonly FieldUse[]>,
+    private readonly usesOf?: (
+      module: string,
+      fieldId: string,
+      /** Only what uses one of these stored values. */
+      values?: readonly string[],
+    ) => Promise<readonly FieldUse[]>,
   ) {
     this.context = { ...context };
     this.mayCustomize = context.role === "admin";
@@ -167,6 +183,110 @@ export class CustomizationService {
     return (await this.usesOf?.(module, fieldId)) ?? [];
   }
 
+  /** The set a field is to take its values from; a default outside of it is refused. */
+  private joinSet(
+    id: string,
+    field: Pick<CustomizationField, "apiName" | "dataType" | "formula" | "rollup">,
+    given: Pick<Partial<CustomizationField>, "picklist" | "defaultValue">,
+  ) {
+    const { orgId } = this.context;
+    const set = this.metadata.globalSets(orgId)?.get(id);
+    if (!set) throw refusal("globalSet", "Unknown global set.", "globalSetMissing");
+    if (!canUseSet(field)) throw refusal("globalSet", "Unusable field.", "globalSetField");
+    if (withoutNone(given.picklist).length)
+      throw refusal("picklist", "The set has the values.", "globalSetOwnsValues");
+    if ((this.metadata.fieldsOnSets(orgId).get(id)?.length ?? 0) >= MAX_SET_FIELDS)
+      throw refusal("globalSet", "Too many fields.", "globalSetFieldLimit", {
+        max: String(MAX_SET_FIELDS),
+      });
+    return set;
+  }
+
+  private assertSetDefault(
+    options: readonly PicklistOption[] | undefined,
+    value: CustomizationField["defaultValue"],
+  ) {
+    const offered = new Set<unknown>(options?.map(({ storedValue }) => storedValue));
+    if (value != null && ![value].flat().every((item) => offered.has(item)))
+      throw refusal("defaultValue", "The default value does not fit the field.", "defaultMisfit");
+  }
+
+  /** What a changed field takes from its global set, leaves there or brings into it. */
+  private async withSet(
+    module: string,
+    current: EffectiveModuleDefinition,
+    command: Extract<CustomizationCommand, { type: "field.patch" }>,
+    properties: Partial<FieldProperties>,
+  ): Promise<Pick<CustomizationPatch, "fieldPatches" | "replaceValues">> {
+    const { fieldId, replaceValues: chosen } = command;
+    const field = current.fields.find(({ id }) => id === fieldId);
+    const plain = { fieldPatches: { [fieldId]: properties } };
+    if (!field) return plain;
+    const target = properties.globalSet === undefined ? field.globalSet : properties.globalSet;
+    if (!target) {
+      if (!field.globalSet) return plain;
+      // Off the set, the field goes on with what it offered.
+      const own = {
+        picklist: field.picklist ?? [],
+        defaultValue: field.defaultValue ?? null,
+        ...properties,
+        globalSet: null,
+      };
+      return { fieldPatches: { [fieldId]: own } };
+    }
+    if (target === field.globalSet) {
+      if (properties.picklist)
+        throw refusal("picklist", "The set has the values.", "globalSetOwnsValues");
+      this.assertSetDefault(field.picklist, properties.defaultValue);
+      return plain;
+    }
+    const set = this.joinSet(target, field, properties);
+    const joined = joinedValues(field.picklist, set, chosen);
+    await this.assertValuesFree(
+      module,
+      fieldId,
+      joined.map(({ option }) => option),
+    );
+    const replaced = Object.fromEntries(
+      joined.flatMap(({ option, to }) => (to === undefined ? [] : [[option.storedValue, to]])),
+    );
+    const picklist = noneOf(properties.picklist ?? field.picklist);
+    this.assertSetDefault([...picklist, ...setOptions(set)], properties.defaultValue);
+    const defaultValue =
+      properties.defaultValue === undefined
+        ? replacedDefault(field.defaultValue, replaced)
+        : properties.defaultValue;
+    return {
+      fieldPatches: {
+        [fieldId]: {
+          ...properties,
+          picklist,
+          ...(defaultValue === null && !("defaultValue" in properties) ? {} : { defaultValue }),
+        },
+      },
+      ...(Object.keys(replaced).length ? { replaceValues: { [fieldId]: replaced } } : {}),
+    };
+  }
+
+  /** Rules and other definitions keep the value they name, so it cannot go. */
+  async assertValuesFree(
+    module: string,
+    fieldId: string,
+    options: readonly PicklistOption[],
+  ): Promise<void> {
+    if (!options.length || !this.usesOf) return;
+    const values = options.map(({ storedValue }) => storedValue);
+    if (!(await this.usesOf(module, fieldId, values)).length) return;
+    for (const { storedValue, displayValue } of options) {
+      const uses = await this.usesOf(module, fieldId, [storedValue]);
+      if (uses.length)
+        throw refusal("picklist", "Used by definitions.", "valueInUse", {
+          option: displayValue,
+          uses: [...new Set(uses.map(({ name, module: owner }) => name || owner))].join(", "),
+        });
+    }
+  }
+
   /** A mapping copies a value only between fields that can hold the same kind of value. */
   private assertMapping(mapping: ConversionMapping): void {
     const fieldsOf = (module: string) =>
@@ -191,7 +311,9 @@ export class CustomizationService {
   }
 
   /** Every module that a field or a column of its rows points to. */
-  private assertTargets(field: Partial<CustomizationField> | undefined): void {
+  private assertTargets(
+    field: Pick<Partial<CustomizationField>, "lookup" | "subform"> | undefined,
+  ): void {
     for (const one of [field, ...(field?.subform?.columns ?? [])])
       if (one?.lookup?.module) this.assertTarget(one.lookup.module);
   }
@@ -269,6 +391,14 @@ export class CustomizationService {
         if (command.placed && !command.layout && shown)
           setLayout(withFieldPlaced(shown, command.field.apiName));
         guard = () => this.assertTargets(command.field);
+        const { globalSet } = command.field;
+        if (globalSet) {
+          const set = this.joinSet(globalSet, command.field, command.field);
+          this.assertSetDefault(
+            [...(command.field.picklist ?? []), ...setOptions(set)],
+            command.field.defaultValue,
+          );
+        }
         patch.addFields = [
           {
             ...command.field,
@@ -297,7 +427,10 @@ export class CustomizationService {
         if (module === "Deals" && command.fieldId === STAGE_FIELD_ID && command.properties.picklist)
           throw refusal("picklist", "Stages carry a probability.", "stagesOwnPage");
         guard = () => this.assertTargets(command.properties);
-        patch.fieldPatches = { [command.fieldId]: withRemovedColumns(current, command) };
+        Object.assign(
+          patch,
+          await this.withSet(module, current, command, withRemovedColumns(current, command)),
+        );
         if (command.renumber) renumber(command.fieldId);
         targetIds.push(command.fieldId);
         break;

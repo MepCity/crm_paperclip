@@ -11,6 +11,7 @@ import { invoicesRelatedLists } from "./invoices/invoices-related-lists";
 import { createLeadsRelatedLists } from "./leads/leads-related-lists";
 import { priceBooksScreenDefinition } from "./price-books/definition";
 import { productsRelatedLists } from "./products/products-related-lists";
+import { projectsScreenDefinition } from "./projects/definition";
 import { purchaseOrdersScreenDefinition } from "./purchase-orders/definition";
 import { quotesRelatedLists } from "./quotes/quotes-related-lists";
 import { salesOrdersScreenDefinition } from "./sales-orders/definition";
@@ -42,6 +43,7 @@ describe("attachments card contract", () => {
       Purchase_Orders: purchaseOrdersScreenDefinition().detail.relatedLists ?? [],
       Services__s: servicesScreenDefinition().detail.relatedLists ?? [],
       Appointments__s: appointmentsScreenDefinition().detail.relatedLists ?? [],
+      Projects: projectsScreenDefinition().detail.relatedLists ?? [],
       Tasks: activityRelatedLists("Tasks"),
       Events: activityRelatedLists("Events"),
     };

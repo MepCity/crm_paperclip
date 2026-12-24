@@ -93,7 +93,7 @@ import { MassConvertDialog } from "./mass-convert-dialog";
 import { MassUpdateDialog } from "./mass-update-dialog";
 import { massUpdateFieldsInLayoutOrder } from "./mass-update-fields";
 import { useViewActions } from "./module-list-custom-view";
-import { ModuleListEmptyState } from "./module-list-empty-state";
+import { ModuleListEmptyState, type ModuleListEmptyStateProps } from "./module-list-empty-state";
 import type { RelatedModuleDraft } from "./related-module-filter-editor";
 import { SelectionBar } from "./selection-bar";
 import { SelectionTagsDialog } from "./selection-tags-dialog";
@@ -260,8 +260,19 @@ export interface ModuleListScreenConfig {
     currentUserId: string;
     items?: readonly MenuAction[];
   }) => ReactNode;
+  /** Another way to create a record: an entry of the create menu that opens this window. */
+  createDialog?: {
+    id: string;
+    labelKey: MessageKey;
+    render: (close: () => void) => ReactNode;
+  };
   /** Whole-list empty state (no records, no filter/search): heading, text, Create and Import. */
-  emptyState?: { heading: string; text: string };
+  emptyState?: {
+    heading: string;
+    text: string;
+    cards?: ModuleListEmptyStateProps["cards"];
+    createLabel?: string;
+  };
   quickCreate?: (props: {
     orgSlug: string;
     currentUserId: string;
@@ -436,6 +447,7 @@ function ModuleListScreenLoaded({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [massUpdateOpen, setMassUpdateOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [changeOwnerOpen, setChangeOwnerOpen] = useState(false);
   const [territoriesOpen, setTerritoriesOpen] = useState(false);
   const [selectionTagsOpen, setSelectionTagsOpen] = useState(false);
@@ -1226,6 +1238,15 @@ function ModuleListScreenLoaded({
           },
         ]
       : []),
+    ...(allow.create && config.createDialog
+      ? [
+          {
+            id: config.createDialog.id,
+            label: t(config.createDialog.labelKey),
+            onAction: () => setCreateDialogOpen(true),
+          },
+        ]
+      : []),
     ...(config.inventory?.createItems ?? []).filter((item) => item.id !== "import"),
     ...(mayImport &&
     (permissions?.features.notes.create ?? true) &&
@@ -1432,6 +1453,7 @@ function ModuleListScreenLoaded({
         </div>
       ) : null}
       {buttonWindow}
+      {createDialogOpen ? config.createDialog?.render(() => setCreateDialogOpen(false)) : null}
       {quickCreateOpen
         ? config.quickCreate?.({
             orgSlug,
@@ -1650,6 +1672,14 @@ function ModuleListScreenLoaded({
             <ModuleListEmptyState
               heading={catalogText(config.emptyState.heading)}
               text={catalogText(config.emptyState.text)}
+              cards={config.emptyState.cards?.map((card) => ({
+                ...card,
+                heading: catalogText(card.heading),
+                text: catalogText(card.text),
+              }))}
+              createLabel={
+                config.emptyState.createLabel && catalogText(config.emptyState.createLabel)
+              }
               onCreate={() => router.push(config.paths.create(orgSlug, config.module))}
               onImport={() => router.push(moduleImportPath(orgSlug, config.module))}
             />

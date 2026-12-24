@@ -49,6 +49,7 @@ const expectedIcons = [
   "minus",
   "package",
   "productCaretDown",
+  "projects",
   "settings",
   "users",
   "bell",

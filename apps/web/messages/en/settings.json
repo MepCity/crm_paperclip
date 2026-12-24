@@ -207,7 +207,8 @@
     "lead": "Lead",
     "contact": "Contact",
     "deal": "Deal",
-    "campaign": "Campaign"
+    "campaign": "Campaign",
+    "projects": "Projects"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",
   "teamspaces": "{count} Teamspaces",
@@ -361,7 +362,11 @@
       "wizard": "Wizards",
       "canvas": "Canvas designs",
       "component": "Interface components",
-      "emailTemplate": "Email templates"
+      "emailTemplate": "Email templates",
+      "territory": "Territories",
+      "locking": "Record locking rules",
+      "segmentation": "Segmentations",
+      "cpqRule": "Price and product rules"
     },
     "deleteConfirm": "Delete Field",
     "deleted": "Deleted Fields",
@@ -458,7 +463,18 @@
     "maxImages": "Most images in a record",
     "maxFiles": "Most files in a record",
     "imageRules": "JPG, PNG or GIF, up to 20 MB each.",
-    "fileRules": "Up to 20 MB each."
+    "fileRules": "Up to 20 MB each.",
+    "globalSet": {
+      "source": "Values from",
+      "ownValues": "Values of this field",
+      "setValues": "The values come from the global set and are changed there: {values}",
+      "setValuesMore": "The values come from the global set and are changed there: {values} and {count} more",
+      "saveAsSet": "Save as global set",
+      "setName": "Name of the global set",
+      "setAfterSave": "Save or discard the changes to the options first.",
+      "mapTitle": "Records hold values that the global set does not have. Choose what takes their place.",
+      "mapLoading": "Checking the values in the records…"
+    }
   },
   "layoutEditor": {
     "back": "Back to Layouts",
@@ -962,5 +978,143 @@
     }
   },
   "moduleStatus": "{name} status",
-  "layoutStatus": "{name} layout status"
+  "layoutStatus": "{name} layout status",
+  "globalSets": {
+    "title": "Global Sets",
+    "intro": "Global sets are lists of values that pick lists of several modules can share.",
+    "create": "Create Global Set",
+    "edit": "Edit {name}",
+    "search": "Search global sets",
+    "empty": "No global sets yet.",
+    "noMatch": "No global set matches your search.",
+    "name": "Global Set Name",
+    "usedIn": "Used In",
+    "createdBy": "Created By",
+    "modifiedBy": "Modified By",
+    "actions": "Actions",
+    "by": "{name}, {time}",
+    "notUsed": "Not used",
+    "names": {
+      "Source__s": "Source",
+      "Industry__s": "Industry",
+      "Country__s": "Countries and States List"
+    },
+    "editSet": "Edit {name}",
+    "deleteSet": "Delete {name}",
+    "inUse": "A global set that fields use cannot be deleted.",
+    "deleteTitle": "Delete {name}?",
+    "deleteMessage": "The list and its unused values are deleted. This cannot be undone.",
+    "deleteConfirm": "Delete Global Set",
+    "description": "Description",
+    "values": "Global Set Values",
+    "count": "{count} values",
+    "value": "Option {number}",
+    "add": "Add value",
+    "options": "Value settings",
+    "drag": "Drag to change the order of {name}",
+    "remove": "Remove {name}",
+    "enlarge": "Enlarge",
+    "shrink": "Reduce",
+    "unused": "View Unused Values",
+    "unusedHelp": "These values are not offered any more. One you add back is the same value for the records as before.",
+    "noUnused": "There are no unused values.",
+    "restore": "Add back {name}",
+    "restoreShort": "Add back",
+    "purge": "Delete {name} permanently",
+    "purgeShort": "Delete permanently",
+    "restoreAll": "Add all back",
+    "predefined": "Add Predefined Options",
+    "predefinedList": "List",
+    "predefinedAdd": "Add options",
+    "bulk": "Add Options in Bulk",
+    "bulkHelp": "Write every option on a line of its own.",
+    "bulkAdd": "Add options",
+    "added": "{count} added.",
+    "skipped": "{count} added, {skipped} already in the list.",
+    "order": "Order preference",
+    "entered": "Entered order",
+    "alphabetical": "Alphabetical order",
+    "orderHelp": "The order also applies in lists, filters, boards, reports and dashboards.",
+    "colors": "Use colors for the options",
+    "countries": "Countries",
+    "states": "States",
+    "which": "Values shown",
+    "find": "Find a value",
+    "more": "{count} more values. Search to reach them.",
+    "replaceTitle": "Values in use",
+    "replaceMessage": "Records hold the values you removed. Choose the value that takes their place.",
+    "replaceFor": "In place of {name}",
+    "records": "{count} records",
+    "choose": "Choose a value",
+    "blocked": "These values are named in the places below. Change them there first.",
+    "loading": "Loading…",
+    "close": "Close",
+    "save": "Save",
+    "errors": {
+      "name": "Enter a name for the global set.",
+      "empty": "Add at least one value.",
+      "valueEmpty": "Give every value a name.",
+      "valueRepeated": "The value \"{name}\" is in the list more than once.",
+      "replace": "Choose a value for each of them.",
+      "load": "The global set could not be loaded."
+    },
+    "predefinedLists": {
+      "days": {
+        "name": "Days of the week",
+        "values": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday"
+      },
+      "months": {
+        "name": "Months",
+        "values": "January\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\nNovember\nDecember"
+      },
+      "quarters": {
+        "name": "Quarters",
+        "values": "1st quarter\n2nd quarter\n3rd quarter\n4th quarter"
+      },
+      "gender": {
+        "name": "Gender",
+        "values": "Female\nMale\nOther\nPrefer not to say"
+      },
+      "marital": {
+        "name": "Marital status",
+        "values": "Single\nMarried\nDivorced\nWidowed"
+      },
+      "education": {
+        "name": "Education",
+        "values": "Primary school\nSecondary school\nHigh school\nAssociate degree\nBachelor's degree\nMaster's degree\nDoctorate"
+      },
+      "employment": {
+        "name": "Employment",
+        "values": "Full-time\nPart-time\nSelf-employed\nStudent\nRetired\nNot working"
+      },
+      "age": {
+        "name": "Age ranges",
+        "values": "Under 18\n18–24\n25–34\n35–44\n45–54\n55–64\n65 and over"
+      },
+      "satisfaction": {
+        "name": "Satisfaction",
+        "values": "Very satisfied\nSatisfied\nNeutral\nDissatisfied\nVery dissatisfied"
+      },
+      "agreement": {
+        "name": "Agreement",
+        "values": "Strongly agree\nAgree\nUndecided\nDisagree\nStrongly disagree"
+      },
+      "frequency": {
+        "name": "How often",
+        "values": "Every day\nEvery week\nEvery month\nEvery year\nNever"
+      },
+      "priority": {
+        "name": "Priority",
+        "values": "High\nMedium\nLow"
+      },
+      "sizes": {
+        "name": "Sizes",
+        "values": "Extra Small\nSmall\nMedium\nLarge\nExtra Large"
+      },
+      "payment": {
+        "name": "Payment methods",
+        "values": "Cash\nCredit card\nBank transfer\nCheck\nPromissory note"
+      }
+    }
+  }
 }

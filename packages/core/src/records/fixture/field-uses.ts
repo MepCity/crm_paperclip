@@ -1,7 +1,11 @@
 import { sql } from "drizzle-orm";
-import { type NamedFieldsOptions, namedFields } from "../../customization/named-fields";
+import { type NamedFieldsOptions, namedFields, namesValue } from "../../customization/named-fields";
 import type { CustomizationField, EffectiveModuleDefinition } from "../../customization/types";
-import { reportFieldNames } from "../../definitions/report-relations";
+import {
+  type ReportRelation,
+  relationKey,
+  reportFieldNames,
+} from "../../definitions/report-relations";
 import { type KioskDefinition, recordSources } from "../../kiosks/model";
 import { withOrg } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
@@ -41,6 +45,10 @@ export const FIELD_USE_KINDS = [
   "canvas",
   "component",
   "emailTemplate",
+  "territory",
+  "locking",
+  "segmentation",
+  "cpqRule",
 ] as const;
 export type FieldUseKind = (typeof FIELD_USE_KINDS)[number];
 /** `module` is set where the name alone would not say enough; thresholds have no name at all. */
@@ -52,7 +60,28 @@ export interface FieldUse {
 export interface FieldUsesOptions {
   /** Ready-made reports, which are not stored; only their charts can name a field. */
   readyReports?: () => Promise<ReadonlyMap<string, { name: string; module: string }>>;
+  /** Only what uses one of these stored values of the field, rather than the field itself. */
+  values?: readonly string[];
 }
+type Mentions = (
+  definition: unknown,
+  module: string | null,
+  sources?: NamedFieldsOptions["sources"],
+) => boolean;
+/** Whether a definition uses the field, or the values of it that were asked for. */
+const mentionsOf =
+  (
+    module: string,
+    { apiName, id }: Pick<CustomizationField, "apiName" | "id">,
+    values: FieldUsesOptions["values"],
+  ): Mentions =>
+  (definition, owner, sources) => {
+    const names = [`${module}.${apiName}`, `${module}.${id}`];
+    const options = sources ? { sources } : {};
+    if (values) return namesValue(definition, owner, names, values, options);
+    const found = namedFields(definition, owner, options);
+    return names.some((name) => found.has(name));
+  };
 
 const lookupSources = (fields: readonly CustomizationField[]) =>
   new Map(
@@ -67,14 +96,13 @@ function definitionUses(
   modules: readonly EffectiveModuleDefinition[],
   module: string,
   target: CustomizationField,
+  mentions: Mentions,
 ): FieldUse[] {
-  const names = [`${module}.${target.apiName}`, `${module}.${target.id}`];
   const uses: FieldUse[] = [];
   for (const { apiName, fields, ...rules } of modules) {
     const sources = lookupSources(fields);
     const check = (kind: FieldUseKind, name: string, definition: unknown) => {
-      const found = namedFields(definition, apiName, { sources });
-      if (names.some((one) => found.has(one)))
+      if (mentions(definition, apiName, sources))
         uses.push({ kind, name, ...(apiName === module ? {} : { module: apiName }) });
     };
     const label = (id: string) => fields.find((field) => field.id === id)?.label ?? id;
@@ -165,7 +193,8 @@ type StoredReport = Parameters<typeof reportFieldNames>[0] & { id: string; name:
 async function tableUses(
   ctx: OrgContext,
   target: string,
-  { readyReports }: FieldUsesOptions,
+  mentions: Mentions,
+  { readyReports, values }: FieldUsesOptions,
 ): Promise<FieldUse[]> {
   const { orgId } = ctx;
   const { definitions, reports, charts } = await withOrg(ctx, async (tx) => ({
@@ -185,16 +214,21 @@ async function tableUses(
   for (const { kind, name, module, definition } of definitions) {
     const found =
       kind === "kiosk"
-        ? (definition as (KioskDefinition | null)[]).flatMap((version) =>
-            version
-              ? [...namedFields(version, module, { sources: kioskSources(version, module) })]
-              : [],
+        ? (definition as (KioskDefinition | null)[]).some(
+            (version) => version && mentions(version, module, kioskSources(version, module)),
           )
-        : [...namedFields(definition, module)];
-    if (found.includes(target)) uses.push({ kind, name });
+        : mentions(definition, module);
+    if (found) uses.push({ kind, name });
   }
   const chartOf = new Map(charts.map((row) => [row.report_id, row.chart]));
   for (const report of reports) {
+    if (values) {
+      const relations = (report.related ?? []) as readonly ReportRelation[];
+      const sources = new Map(relations.map((item) => [relationKey(item), item.module]));
+      if (mentions([report.criteria, chartOf.get(report.id)], report.module, sources))
+        uses.push({ kind: "report", name: report.name });
+      continue;
+    }
     const found = new Set(
       reportFieldNames(report).map(({ module, field }) => `${module}.${field}`),
     );
@@ -208,7 +242,7 @@ async function tableUses(
   }
   const ready = charts.length ? await readyReports?.() : undefined;
   for (const [id, { name, module }] of ready ?? [])
-    if (namedFields(chartOf.get(id), module).has(target)) uses.push({ kind: "report", name });
+    if (mentions(chartOf.get(id), module)) uses.push({ kind: "report", name });
   return uses;
 }
 
@@ -238,21 +272,24 @@ export async function fieldUses(
     .customizedModules(ctx.orgId)
     .filter((name) => name !== module && port.organizationHas(ctx.orgId, name))
     .map((name) => port.readEffectiveSync(ctx.orgId, name));
-  const uses = definitionUses([own, ...others], module, field);
+  const mentions = mentionsOf(module, field, options.values);
+  const uses = definitionUses([own, ...others], module, field, mentions);
   const store = loadedStore(ctx.orgId);
   const add = (kind: FieldUseKind, name: string, owner: string, definition: unknown) => {
-    if (namedFields(definition, owner).has(target)) uses.push({ kind, name });
+    if (mentions(definition, owner)) uses.push({ kind, name });
   };
   for (const view of store?.views.values() ?? [])
-    if (view.module === module && viewUsesField(view, field.apiName))
+    if (
+      view.module === module &&
+      (options.values ? mentions(view.criteria, module) : viewUsesField(view, field.apiName))
+    )
       uses.push({ kind: "view", name: view.name });
   for (const { name, categorizeBy, aggregateBy } of store?.kanban.get(module)?.views ?? [])
     add("kanban", name, module, { fields: [categorizeBy, aggregateBy] });
   for (const { name, module: owner, fieldRules } of store?.scoringRules.values() ?? [])
     add("scoringRule", name, owner, fieldRules);
   for (const threshold of store?.thresholds.values() ?? [])
-    if (namedFields(threshold, threshold.module).has(target))
-      uses.push({ kind: "threshold", name: "", module });
+    if (mentions(threshold, threshold.module)) uses.push({ kind: "threshold", name: "", module });
   for (const {
     name,
     module: owner,
@@ -261,8 +298,30 @@ export async function fieldUses(
     draft,
     published,
   } of store?.blueprints.values() ?? [])
-    if (!removed) add("blueprint", name, owner, [{ field: state }, draft, published]);
-  uses.push(...(await tableUses(ctx, target, options)));
+    if (!removed) add("blueprint", name, owner, { field: state, versions: [draft, published] });
+  // Deleting a field asks the first two itself, in the commit.
+  if (options.values) {
+    for (const { name, rules } of store?.territories.values() ?? [])
+      add("territory", name, module, rules[module as keyof typeof rules]);
+    for (const { name, criteria } of store?.locking.get(module)?.rules ?? [])
+      add("locking", name, module, criteria);
+    for (const {
+      name,
+      module: owner,
+      criteria,
+      source,
+      sourceCriteria,
+    } of store?.segmentations.values() ?? []) {
+      add("segmentation", name, owner, criteria);
+      add("segmentation", name, source, sourceCriteria);
+    }
+    for (const rule of store?.cpqRules.values() ?? []) {
+      if (!("products" in rule)) continue;
+      add("cpqRule", rule.name, rule.module, rule.criteria);
+      for (const { criteria } of rule.products) add("cpqRule", rule.name, "Products", criteria);
+    }
+  }
+  uses.push(...(await tableUses(ctx, target, mentions, options)));
   const seen = new Set<string>();
   return uses
     .filter(({ kind, name, module: other }) => {

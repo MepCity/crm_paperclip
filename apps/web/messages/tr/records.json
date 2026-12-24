@@ -747,7 +747,8 @@
       "Vendors": "Tedarikçileri Dışa Aktar",
       "Price_Books": "Fiyat Listelerini Dışa Aktar",
       "Services__s": "Hizmetleri Dışa Aktar",
-      "Appointments__s": "Randevuları Dışa Aktar"
+      "Appointments__s": "Randevuları Dışa Aktar",
+      "Projects": "Projeleri Dışa Aktar"
     },
     "importItem": {
       "Leads": "Müşteri Adaylarını İçe Aktar",
@@ -768,7 +769,8 @@
       "Price_Books": "Fiyat Listelerini İçe Aktar",
       "Notes": "Notları İçe Aktar",
       "Services__s": "Hizmetleri İçe Aktar",
-      "Appointments__s": "Randevuları İçe Aktar"
+      "Appointments__s": "Randevuları İçe Aktar",
+      "Projects": "Projeleri İçe Aktar"
     },
     "undoTitle": "İçe Aktarmayı Geri Al",
     "undoMessage": "Bu içe aktarmayla eklenen {count} kayıt silinecek. Güncellenen kayıtlar değişmez. Bu işlem geri alınamaz.",

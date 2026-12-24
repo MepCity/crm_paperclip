@@ -40,6 +40,7 @@ export interface AccountsRelatedListHandlers {
   onQuotesNew?: () => void;
   onInvoicesNew?: () => void;
   onSalesOrdersNew?: () => void;
+  onProjectsNew?: () => void;
 }
 
 export interface AccountsRelatedListRailDefinition {
@@ -596,6 +597,23 @@ export function createAccountsRelatedLists(
       moduleKey: "M2",
       order: 17,
       targetId: "related-list-journeys",
+      emptyStateText: t("records.chrome.noRecords"),
+    },
+    {
+      id: "projects",
+      title: t("metadata.relatedLists.projects"),
+      moduleKey: "P2",
+      order: 18,
+      targetId: "related-list-projects",
+      upperControls: [
+        {
+          id: "new-project",
+          label: t("records.chrome.new"),
+          type: "button",
+          onAction: handlers.onProjectsNew,
+        },
+      ],
+      renderBody: relatedRecordsBody("Projects", "Account_Name"),
       emptyStateText: t("records.chrome.noRecords"),
     },
   ];

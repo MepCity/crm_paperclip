@@ -39,8 +39,10 @@ describe("SettingsModulesScreen", () => {
     const webTabs = screen.getByRole("tab", { name: "Web Tabs" });
     expect(webTabs.getAttribute("href")).toBe("/crm/acme/settings/web-tabs");
     const globalSets = screen.getByRole("tab", { name: "Global Sets" });
-    expect(globalSets).toHaveProperty("disabled", true);
-    expect(globalSets.title).toBe("This page is not available in this CRM yet.");
+    expect(globalSets.getAttribute("href")).toBe("/crm/acme/settings/global-sets");
+    const deals = screen.getByRole("tab", { name: "Deal Management" });
+    expect(deals).toHaveProperty("disabled", true);
+    expect(deals.title).toBe("This page is not available in this CRM yet.");
     expect(screen.queryByRole("button", { name: "Create module using assistant" })).toBeNull();
     expect(screen.getByRole("switch", { name: "Leads status" })).toHaveProperty("disabled", true);
   });
@@ -138,17 +140,17 @@ describe("SettingsModulesScreen", () => {
   it("offers status, order and delete for made modules only", () => {
     const made: ModuleSummary = {
       apiName: "CustomModule1",
-      label: "Projects",
+      label: "Buildings",
       lastModifiedAt: null,
       made: { hidden: true, profiles: ["Standard"] },
       editor: { module: "CustomModule1", revision: "v1:1" },
     };
     render(<SettingsModulesScreen orgSlug="acme" modules={[...modules, made]} />);
-    const status = screen.getByRole("switch", { name: "Show Projects in the menu" });
+    const status = screen.getByRole("switch", { name: "Show Buildings in the menu" });
     expect(status.getAttribute("aria-checked")).toBe("false");
     expect(status).toHaveProperty("disabled", false);
     expect(screen.getAllByRole("button", { name: /^Delete / })).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Projects" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Buildings" }).getAttribute("href")).toBe(
       "/crm/acme/settings/modules/CustomModule1/fields",
     );
   });

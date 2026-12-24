@@ -747,7 +747,8 @@
       "Vendors": "Export Vendors",
       "Price_Books": "Export Price Books",
       "Services__s": "Export Services",
-      "Appointments__s": "Export Appointments"
+      "Appointments__s": "Export Appointments",
+      "Projects": "Export Projects"
     },
     "importItem": {
       "Leads": "Import Leads",
@@ -768,7 +769,8 @@
       "Price_Books": "Import Price Books",
       "Notes": "Import Notes",
       "Services__s": "Import Services",
-      "Appointments__s": "Import Appointments"
+      "Appointments__s": "Import Appointments",
+      "Projects": "Import Projects"
     },
     "undoTitle": "Undo Import",
     "undoMessage": "This will delete the {count} records added by this import. Updated records are not changed. This cannot be reversed.",

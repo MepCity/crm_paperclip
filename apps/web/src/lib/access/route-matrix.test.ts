@@ -45,6 +45,16 @@ describe("generated route matrix", () => {
     ...Object.entries(TAGS_BIN_PERMISSIONS),
   ] as [string, PermissionSpec][];
 
+  it("needs both rights to make a project out of a template", () => {
+    const spec = OPERATION_PERMISSIONS["POST /crm/v2.2/{module}/actions/from_template"];
+    const permissions = administratorPermissions();
+    permissions.modules.Tasks = { view: true, create: false, edit: true, delete: true };
+    const request = { params: { module: "Projects" }, method: "POST" };
+    if (!spec || typeof spec === "function") throw new Error("Expected a plain declaration.");
+    expect(permissionAllows(admin, spec, request)).toBe(true);
+    expect(permissionAllows(snapshot("custom", permissions), spec, request)).toBe(false);
+  });
+
   it.each(entries)("%s", (_name, spec) => {
     const request = { params: { module: "leads" }, query: { module: "Leads" }, method: "GET" };
     const permission = typeof spec === "function" ? spec(request) : spec;

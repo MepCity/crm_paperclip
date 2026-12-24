@@ -436,6 +436,7 @@
       "translations": "Translations",
       "map_dependency": "Map Dependency Fields",
       "pipelines": "Pipelines",
+      "global_sets": "Global Sets",
       "tags": "Tags",
       "email_templates": "Email Templates",
       "webforms": "Webforms",

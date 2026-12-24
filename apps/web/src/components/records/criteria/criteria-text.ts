@@ -38,7 +38,7 @@ export function useCriteriaText(
     if (field?.dataType === "ownerlookup") return names[String(value)] ?? String(value);
     const option = field?.picklist?.find(({ storedValue }) => storedValue === value);
     return field && option
-      ? display.getPicklistOptionLabel(module, field.apiName, option)
+      ? display.getPicklistOptionLabel(module, field.apiName, option, field.globalSet)
       : String(value);
   };
   return (criteria) => {

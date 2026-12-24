@@ -1,6 +1,6 @@
 import type { FieldValue, RecordData } from "../../contract";
 import { fixtureAccountId } from "../accounts/seed";
-import { tasksMetadataSource } from "./metadata";
+import { tasksMetadata } from "./metadata";
 import { tasksPicklists } from "./picklists";
 
 export function fullName(fields: Readonly<Record<string, FieldValue>>): string {
@@ -19,7 +19,7 @@ export function generateFixtureTasks(
     const targetIndex = Math.floor(index / 8);
     const stamp = new Date(now.getTime() - (index % 45) * 86_400_000).toISOString();
     const fields: Record<string, FieldValue> = Object.fromEntries(
-      tasksMetadataSource.fields.map((field) => [field.apiName, null]),
+      tasksMetadata.fields.map((field) => [field.apiName, null]),
     );
     const status =
       index === 2 ? "Completed" : statuses[(index + seed) % statuses.length]?.storedValue;

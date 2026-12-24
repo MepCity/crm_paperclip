@@ -158,3 +158,26 @@ describe("shipped names of picklist values", () => {
     expect(withTranslatedModule(null, "tr", tasks)).toBe(withTranslatedModule(null, "tr", tasks));
   });
 });
+
+describe("options of a global set", () => {
+  const option = (value: string) => ({ storedValue: value, displayValue: value });
+  const field = {
+    ...fieldOf("Leads", "Rating"),
+    ...{ apiName: "Channel", globalSet: "Source__s", alphabetical: true as const },
+    picklist: [NO_VALUE, "Advertisement", "Cold Call", "Chat"].map(option),
+  };
+  const shown = (language: "en" | "tr") =>
+    withTranslatedModule(null, language, {
+      apiName: "Accounts",
+      fields: [field],
+    }).fields[0]?.picklist?.map(({ displayValue }) => displayValue);
+
+  it("have the names of the ready-made set in any field, in the order of the language", () => {
+    expect(shown("en")).toEqual([NO_VALUE, "Advertisement", "Chat", "Cold Call"]);
+    const turkishNames = shown("tr") ?? [];
+    expect(turkishNames.slice(1)).toEqual(
+      [...turkishNames.slice(1)].sort(new Intl.Collator("tr").compare),
+    );
+    expect(turkishNames).toContain("Reklam");
+  });
+});

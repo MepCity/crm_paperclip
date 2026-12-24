@@ -25,6 +25,7 @@ export const PRINT_MODULES: readonly ModuleApiName[] = [
   "Price_Books",
   "Services__s",
   "Appointments__s",
+  "Projects",
 ];
 
 export function supportsPrint(module: ModuleApiName): boolean {

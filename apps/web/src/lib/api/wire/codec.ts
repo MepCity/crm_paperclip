@@ -359,6 +359,10 @@ export function encodeField(
                 }),
           })),
         }),
+    ...(field.globalSet
+      ? { global_picklist: { api_name: field.globalSet, id: field.globalSet } }
+      : {}),
+    ...(field.alphabetical ? { pick_list_values_sorted_lexically: true as const } : {}),
     ...(field.lookup === undefined
       ? {}
       : {
@@ -487,6 +491,8 @@ export function decodeField(field: WireField): FieldDefinition {
             ...decodeStage(option),
           })),
         }),
+    ...(field.global_picklist ? { globalSet: field.global_picklist.api_name } : {}),
+    ...(field.pick_list_values_sorted_lexically ? { alphabetical: true as const } : {}),
     ...(field.lookup === undefined
       ? {}
       : {
