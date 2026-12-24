@@ -82,6 +82,7 @@
     "./records/scoring": "./src/records/scoring.ts",
     "./records/segmentation": "./src/records/segmentation.ts",
     "./records/segmentation-service": "./src/records/fixture/segmentation-service.ts",
+    "./records/deal-team": "./src/records/deal-team.ts",
     "./records/territories": "./src/records/territories.ts",
     "./records/territory-service": "./src/records/fixture/territory-service.ts",
     "./records/scoring-service": "./src/records/fixture/scoring-service.ts",

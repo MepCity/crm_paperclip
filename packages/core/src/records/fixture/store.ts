@@ -7,6 +7,7 @@ import type { OrgContext } from "../../tenancy/types";
 import type { BookingPreferences } from "../booking";
 import type { CpqRule } from "../cpq/model";
 import type { StoredCurrency } from "../currencies";
+import type { DealTeamSettings, PreferredMember } from "../deal-team";
 import type { RecordHistoryEvent } from "../history";
 import type { LockState } from "../locking";
 import type { MadeModule } from "../made-modules";
@@ -77,6 +78,10 @@ export interface RecordState extends LockState {
   territorySettings: ReadonlyMap<string, TerritorySettings>;
   /** The last run of the territory rules over stored records, under the key `run`. */
   territoryRun: ReadonlyMap<string, TerritoryRun>;
+  /** Under the key `settings`; no entry means that team selling was never used. */
+  dealTeamSettings: ReadonlyMap<string, DealTeamSettings>;
+  /** The team somebody adds to their deals at once, by the person. */
+  preferredTeams: ReadonlyMap<string, readonly PreferredMember[]>;
   thresholds: ReadonlyMap<string, AssignmentThreshold>;
   /** Rules around the product lines of documents, by id. */
   cpqRules: ReadonlyMap<string, CpqRule>;
@@ -479,6 +484,18 @@ export class FixtureStore {
   }
   set territoryRun(value) {
     this.current.territoryRun = value;
+  }
+  get dealTeamSettings() {
+    return this.current.dealTeamSettings;
+  }
+  set dealTeamSettings(value) {
+    this.current.dealTeamSettings = value;
+  }
+  get preferredTeams() {
+    return this.current.preferredTeams;
+  }
+  set preferredTeams(value) {
+    this.current.preferredTeams = value;
   }
   get thresholds() {
     return this.current.thresholds;

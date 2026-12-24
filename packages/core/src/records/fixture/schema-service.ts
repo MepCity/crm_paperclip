@@ -49,7 +49,7 @@ export function schemaRecordService<
     massUpdate: (module, ids, input, options) =>
       run([module], options, () => service.massUpdate(module, ids, input)),
     changeOwner: (module, ids, ownerId, options) =>
-      run([module], options, () => service.changeOwner(module, ids, ownerId)),
+      run([module], options, () => service.changeOwner(module, ids, ownerId, options)),
     delete: (module, ids, options) => run([module], options, () => service.delete(module, ids)),
     merge: (module, input, options) => run([module], options, () => service.merge(module, input)),
     deduplicate: (module, fields, options) =>

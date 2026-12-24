@@ -54,6 +54,7 @@ export function toClientPermissions(
       manageViews: admin || p.tools.manageViews,
       tags: admin || p.tools.tags,
       recordTimeline: admin || p.tools.recordTimeline,
+      manageDealTeam: admin || p.tools.manageDealTeam,
     },
     admin: {
       userManagement: admin || p.admin.userManagement,

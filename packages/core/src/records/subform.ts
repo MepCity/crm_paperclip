@@ -163,6 +163,9 @@ export interface SubformRowChange {
   /** Place of the row, from 1; of a removed row, the place it had. */
   number: number;
   title: string | null;
+  /** In the team of a deal: the person, named when the entry is read, and another access. */
+  user?: string;
+  access?: { old: string; new: string };
 }
 export function rowChanges(
   field: FieldDefinition,
