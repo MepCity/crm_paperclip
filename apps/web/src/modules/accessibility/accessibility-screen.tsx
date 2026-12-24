@@ -169,7 +169,7 @@ function Details({ setting }: { setting: PageSetting }) {
     );
   if (setting === "flash" && settings.flash)
     return (
-      <Button variant="secondary" size="compact" className="mt-3" onPress={announceNotification}>
+      <Button variant="secondary" size="sm" className="mt-3" onPress={announceNotification}>
         {t("display.page.tryFlash")}
       </Button>
     );
