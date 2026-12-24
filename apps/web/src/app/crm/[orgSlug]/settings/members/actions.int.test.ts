@@ -139,4 +139,34 @@ describe("members actions", () => {
     expect(await line()).toMatchObject({ access: "read_write", percent: 25 });
     expect(await reads()).toBe(true);
   });
+
+  it("does not give a shared record back to somebody who left and was invited again", async () => {
+    const { org, ctx, admin } = await createTestOrganization();
+    const { user, headers } = await addAccessTestMember(ctx, { role: "Manager" });
+    const records = getRecordService(ctx);
+    const { id } = await records.create("Accounts", { Account_Name: "Port" });
+    await records.sharing.save("Accounts", id, {
+      ...{ type: "private", revision: null },
+      members: [{ kind: "user", id: user.id, level: "read_write", related: false }],
+    });
+    const reads = async () => {
+      const who = await requireOrgContext(headers, org.slug);
+      return getRecordService(who)
+        .get("Accounts", id)
+        .then(
+          () => true,
+          () => false,
+        );
+    };
+    expect(await reads()).toBe(true);
+    requestHeaders.current = new Headers(admin.headers);
+    await expect(
+      removeMemberAction(org.slug, user.id, { status: "idle" }, new FormData()),
+    ).resolves.toEqual({ status: "success" });
+    const roleId = (await listRoles(ctx)).find(({ name }) => name === "Manager")?.id;
+    const { token } = await createInvitation(ctx, { email: user.email, role: "member", roleId });
+    await acceptInvitation(user, { token });
+    expect(await reads()).toBe(false);
+    expect((await getRecordService(ctx).sharing.info("Accounts", id)).type).toBeNull();
+  });
 });

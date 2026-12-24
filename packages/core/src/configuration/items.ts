@@ -3,6 +3,7 @@ import { COUNTRY_SET, type GlobalSet, STATE_SET } from "../customization/global-
 import type { StoredCustomization } from "../customization/memory";
 import type { CustomizationSnapshot } from "../customization/types";
 import { isMadeModule, type MadeModule } from "../records/made-modules";
+import type { TeamspaceItem } from "../teamspaces/model";
 import { type ItemPage, kindInfo, STATE_KINDS, TABLE_KINDS } from "./kinds";
 import { type Json, type JsonObject, marked, secretsBehind } from "./marks";
 
@@ -16,7 +17,7 @@ export interface Item {
   value: JsonObject;
   /** Why the item cannot leave its organization; it is shown and refused. */
   refused?: "files";
-  /** Somebody's own: neither copied nor shown to anybody. */
+  /** Somebody's own, or of a team module: neither copied nor shown to anybody. */
   personal?: true;
   /** What a field on a global set offers, and for a set the words its values stand with. */
   offers?: readonly (readonly string[])[];
@@ -319,11 +320,47 @@ function withOffers(items: readonly Item[]): Item[] {
 }
 const partOf = ({ key }: Item) => key.slice(key.indexOf(":") + 1);
 
+/** Team modules as the record store has them; also deleted ones, whose rules can still be there. */
+export const teamModulesOf = (
+  entries: readonly { kind: string; key: string; data: unknown }[],
+): string[] =>
+  entries.flatMap(({ kind, key, data }) =>
+    kind === "made_module" && (data as MadeModule).team ? [key] : [],
+  );
+
+/**
+ * A team module stays where its people are (ADR 0046): a copy would open it to whoever has the
+ * rights of the organization there. All that names it stays as well, but for the ready-made
+ * teamspace, which every organization has: that one only loses the entry.
+ */
+const ALWAYS_CARRIED: ReadonlySet<string> = new Set(["profile", "role", "group", "global_set"]);
+function withoutTeams(items: readonly Item[], teams: readonly string[]): Item[] {
+  if (!teams.length) return [...items];
+  const closed = new Set(teams);
+  const open = (ids: Json | undefined) =>
+    Array.isArray(ids) ? ids.filter((id) => !closed.has(String(id))) : [];
+  return items.map((item) => {
+    if (ALWAYS_CARRIED.has(item.kind) || !teams.some((team) => mentions(item, [team]))) return item;
+    const { row } = item.value;
+    if (item.kind !== "teamspace" || !isObject(row) || row.is_default !== true)
+      return { ...item, personal: true };
+    const places = ((row.items ?? []) as unknown as TeamspaceItem[]).flatMap(
+      (place): TeamspaceItem[] =>
+        place.kind === "folder"
+          ? [{ ...place, links: open(place.links) as string[] }]
+          : closed.has(place.id)
+            ? []
+            : [place],
+    );
+    const own = { ...row, items: places as unknown as Json, known: open(row.known) };
+    return { ...item, value: { ...item.value, row: own } };
+  });
+}
+
 export function itemsOf(raw: RawConfiguration): Items {
+  const items = withOffers([...stateItems(raw), ...tableItems(raw)]);
   return new Map(
-    withOffers([...stateItems(raw), ...tableItems(raw)]).map(
-      (item) => [itemId(item), item] as const,
-    ),
+    withoutTeams(items, teamModulesOf(raw.entries)).map((item) => [itemId(item), item] as const),
   );
 }
 

@@ -1,5 +1,10 @@
 import { listMembers, type OrgContext } from "@crm/core";
-import { getAccessSnapshot, isCatalogueModule, listRoleNames } from "@crm/core/access";
+import {
+  closedModules,
+  getAccessSnapshot,
+  isCatalogueModule,
+  listRoleNames,
+} from "@crm/core/access";
 import { errorText, isAppError, ValidationError } from "@crm/core/errors";
 import type { ViewSharing } from "@crm/core/records";
 import { criteriaFit } from "@crm/core/records/criteria-fit";
@@ -145,7 +150,20 @@ export interface QueueLayout {
   preferences: WorkQueuePreferences;
 }
 export async function loadQueueLayout(ctx: OrgContext): Promise<QueueLayout> {
-  const [views, preferences] = await Promise.all([store.list(ctx), store.preferences(ctx)]);
+  const [stored, preferences, closed] = await Promise.all([
+    store.list(ctx),
+    store.preferences(ctx),
+    closedModules(ctx),
+  ]);
+  // Somebody else's queue over a team module closed to the reader; whoever edits sees them all.
+  const views = stored.map((view) =>
+    view.editable
+      ? view
+      : {
+          ...view,
+          queues: view.queues.filter((entry) => !isMadeQueue(entry) || !closed.has(entry.module)),
+        },
+  );
   const place = ({ id }: WorkQueueView) => {
     const at = preferences.viewOrder.indexOf(id);
     return at < 0 ? Number.MAX_SAFE_INTEGER : at;

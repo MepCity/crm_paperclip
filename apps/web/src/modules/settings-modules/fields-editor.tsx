@@ -262,7 +262,7 @@ function FieldUsesDialog({
             <div key={kind} className="mb-2">
               <dt className="font-semibold">{text(`uses.${kind}`)}</dt>
               {uses
-                .filter((use) => use.kind === kind)
+                .filter((use) => use.kind === kind && shown(use))
                 .map((use) => (
                   <dd key={shown(use)} className="ml-4 break-words">
                     {shown(use)}

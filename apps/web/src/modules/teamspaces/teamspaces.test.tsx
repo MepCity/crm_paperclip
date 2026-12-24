@@ -12,6 +12,7 @@ const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({
   usePathname: () => "/crm/acme",
   useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("./actions", () => ({
   chooseTeamspace: vi.fn(async () => ({ status: "success" })),

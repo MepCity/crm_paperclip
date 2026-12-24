@@ -73,6 +73,11 @@ export interface RecordSharingService {
   ): Promise<{ share: RecordShare | null; added: ShareMember[] }>;
   /** Takes the record back from everybody. */
   revoke(module: ModuleApiName, id: RecordId): Promise<void>;
+  /**
+   * Ends what was shared with somebody who was removed from the organization, so that coming back
+   * opens nothing again. For the system alone.
+   */
+  leave(userId: string): Promise<void>;
 }
 
 export const shareKey = (module: string, id: string): string => `${module}/${id}`;

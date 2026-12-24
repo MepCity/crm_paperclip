@@ -1,5 +1,5 @@
 import { catalogueNameOf } from "./catalogue";
-import { can } from "./evaluate";
+import { can, isClosedTeamModule } from "./evaluate";
 import type { AccessSnapshot, ClientModulePermissions, ClientPermissions } from "./types";
 
 const list = (value: readonly string[] | undefined, module: string) =>
@@ -7,7 +7,8 @@ const list = (value: readonly string[] | undefined, module: string) =>
 
 /**
  * Browser payload of one snapshot (ADR 0017 §8). No record data, no other users.
- * Administrators get every flag true for every module they are asked about.
+ * Administrators get every flag true for every module they are asked about. A closed team module
+ * is not listed, so the page does not even name it.
  */
 export function toClientPermissions(
   snapshot: AccessSnapshot,
@@ -17,6 +18,7 @@ export function toClientPermissions(
   const admin = snapshot.profileKind === "administrator";
   const modules: Record<string, ClientModulePermissions> = {};
   for (const name of new Set(moduleNames.map(catalogueNameOf))) {
+    if (!admin && isClosedTeamModule(snapshot, name)) continue;
     const view = can(snapshot, name, "view");
     const tool = (toolList: readonly string[]) => admin || (view && list(toolList, name));
     modules[name] = {
@@ -75,10 +77,30 @@ export function toClientPermissions(
       manageMotivator: admin || p.admin.manageMotivator,
       manageIncentives: admin || p.admin.manageIncentives,
       manageTeamspace: admin || p.admin.manageTeamspace,
+      createTeamModule: admin || p.admin.createTeamModule,
       manageSandbox: admin || p.admin.manageSandbox,
       managePartners: admin || p.admin.managePartners,
       manageAbm: admin || p.admin.manageAbm,
     },
     onlyListSubordinates: !admin && p.tools.onlyListSubordinates,
+    teamModules: Object.fromEntries(
+      [...(snapshot.teamModules ?? [])].flatMap(([name, { profile, teamspaceId, actions }]) =>
+        profile
+          ? [
+              [
+                name,
+                {
+                  profile,
+                  teamspaceId,
+                  asks: !admin && profile === "requester" && actions.has("create"),
+                  closedLists: (["notes", "attachments"] as const).filter(
+                    (list) => !actions.has(`${list}View`),
+                  ),
+                },
+              ],
+            ]
+          : [],
+      ),
+    ),
   };
 }

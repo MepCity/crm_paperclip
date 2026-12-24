@@ -146,6 +146,11 @@ const AUTOMATION_ROWS: FlagRowDef[] = [
     group: "admin",
     key: "manageTeamspace",
   },
+  {
+    labelKey: "access.permissions.rows.createTeamModule",
+    group: "admin",
+    key: "createTeamModule",
+  },
   { labelKey: "access.permissions.rows.manageAbm", group: "admin", key: "manageAbm" },
 ];
 const DATA_ROWS: FlagRowDef[] = [

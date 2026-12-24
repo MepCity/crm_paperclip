@@ -1,4 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
+import { closedSetups } from "../access/team-setup";
 import { rowsOf } from "../approvals/shared";
 import type { BlobStore } from "../attachments/blob-store";
 import { releaseContentBlobs } from "../attachments/content-blobs";
@@ -111,10 +112,25 @@ export async function previewErase(
     await seen(ctx, module, id, false),
   );
   return {
-    people: people.map(({ email: _email, others: _others, ...person }) => person),
+    people: await namedFor(
+      ctx,
+      people.map(({ email: _email, others: _others, ...person }) => person),
+    ),
     activities: activitiesOf(store, people),
     canBlock: addressesOf(people).length > 0,
   };
+}
+
+/**
+ * An erasure reaches every record of the person. Those of a team module that the one who erases
+ * does not administer are named by their id alone (ADR 0046).
+ */
+async function namedFor<T extends { module: string; name: string }>(
+  ctx: OrgContext,
+  records: readonly T[],
+): Promise<T[]> {
+  const closed = await closedSetups(ctx);
+  return records.map((one) => (closed.has(one.module) ? { ...one, name: "" } : one));
 }
 
 /** A repeating activity goes on, but its later occurrences no longer name the person. */
@@ -380,7 +396,7 @@ async function eraseEverywhere(
     notes: result.notes,
     attachments: result.attachments,
     unlinked: result.unlinked,
-    mentions: result.mentions,
+    mentions: await namedFor(ctx, result.mentions),
     filesLeft: left.size,
   };
 }

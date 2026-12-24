@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { assertSetupOpen, openSetups } from "../access/team-setup";
 import type { RuleAction } from "../automation/model";
 import {
   ConflictError,
@@ -147,7 +148,7 @@ export class WizardService {
   // Setup
 
   async list(ctx: OrgContext): Promise<WizardRow[]> {
-    const rows = await this.managed(ctx, async (tx) =>
+    const all = await this.managed(ctx, async (tx) =>
       (
         await tx.execute(sql`SELECT w.*, (SELECT count(*) FROM wizard_drafts d
             WHERE d.organization_id = w.organization_id AND d.wizard_id = w.id) AS drafts
@@ -155,6 +156,7 @@ export class WizardService {
           ORDER BY w.updated_at DESC, w.id`)
       ).rows.map((row) => ({ ...wizardOf(row), drafts: Number(row.drafts) })),
     );
+    const rows = await openSetups(ctx, all);
     const forms = new Map<string, WizardForm>();
     for (const module of new Set(rows.map((row) => row.module)))
       forms.set(module, await this.options.form(ctx, module));
@@ -169,7 +171,14 @@ export class WizardService {
   }
 
   get(ctx: OrgContext, id: string): Promise<Wizard> {
-    return this.managed(ctx, (tx) => this.row(tx, ctx, id));
+    return this.managed(ctx, (tx) => this.setupRow(tx, ctx, id));
+  }
+
+  /** The wizard for somebody who may change it. */
+  private async setupRow(tx: Transaction, ctx: OrgContext, id: string): Promise<Wizard> {
+    const wizard = await this.row(tx, ctx, id);
+    await assertSetupOpen(ctx, [wizard.module], missing);
+    return wizard;
   }
 
   profiles(ctx: OrgContext): Promise<WizardProfile[]> {
@@ -189,6 +198,7 @@ export class WizardService {
   ): Promise<Wizard> {
     await this.options.assertManager(ctx);
     const input = parseWizard(raw);
+    await assertSetupOpen(ctx, [input.module], () => new ValidationError({ module: ["invalid"] }));
     assertUsable(input, await this.options.form(ctx, input.module));
     try {
       return await withOrg(ctx, async (tx) => {
@@ -196,7 +206,7 @@ export class WizardService {
         const values = sql`${input.name}, ${input.layoutId}, ${JSON.stringify(input.profiles)}::jsonb,
           ${JSON.stringify(input.definition)}::jsonb`;
         if (existing) {
-          const current = await this.row(tx, ctx, existing.id);
+          const current = await this.setupRow(tx, ctx, existing.id);
           if (current.module !== input.module) throw new ValidationError({ module: ["invalid"] });
           const { rows } = await tx.execute(sql`UPDATE wizards
             SET (name, layout_id, profiles, definition) = (${values}),
@@ -257,7 +267,7 @@ export class WizardService {
   /** Switching off deletes the drafts, since nobody could go on with them. */
   setEnabled(ctx: OrgContext, id: string, enabled: boolean): Promise<Wizard> {
     return this.managed(ctx, async (tx) => {
-      const current = await this.row(tx, ctx, id);
+      const current = await this.setupRow(tx, ctx, id);
       if (current.enabled === enabled) return current;
       if (!enabled)
         await tx.execute(sql`DELETE FROM wizard_drafts
@@ -272,7 +282,7 @@ export class WizardService {
   /** Its drafts and its place as a default go with it; the records stay. */
   remove(ctx: OrgContext, id: string): Promise<Wizard> {
     return this.managed(ctx, async (tx) => {
-      const wizard = await this.row(tx, ctx, id);
+      const wizard = await this.setupRow(tx, ctx, id);
       await tx.execute(sql`DELETE FROM wizards
         WHERE organization_id = ${ctx.orgId} AND id = ${id}`);
       return wizard;
@@ -282,7 +292,7 @@ export class WizardService {
   /** A switched-off copy under a free name, so that it can be changed before anybody uses it. */
   copy(ctx: OrgContext, id: string, wanted: string): Promise<Wizard> {
     return this.managed(ctx, async (tx) => {
-      const wizard = await this.row(tx, ctx, id);
+      const wizard = await this.setupRow(tx, ctx, id);
       await this.assertRoom(tx, ctx, wizard.module);
       const { rows: names } = await tx.execute(sql`SELECT lower(name) AS name FROM wizards
         WHERE organization_id = ${ctx.orgId} AND module = ${wizard.module}`);
@@ -325,6 +335,7 @@ export class WizardService {
     wizardId: string | null,
   ): Promise<Wizard | null> {
     return this.managed(ctx, async (tx) => {
+      await assertSetupOpen(ctx, [module], missing);
       if (!(await this.profileRows(tx, ctx)).some(({ id }) => id === profileId))
         throw new ValidationError({ profiles: ["profile_gone"] });
       if (!wizardId) {

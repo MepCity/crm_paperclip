@@ -1,6 +1,7 @@
 "use server";
 
 import type { OrgContext } from "@crm/core";
+import { assertSetupOpen } from "@crm/core/access";
 import type { AuditAction } from "@crm/core/audit-log";
 import { isAppError } from "@crm/core/errors";
 import type {
@@ -153,6 +154,7 @@ export async function loadPlaceFields(
 ): Promise<Result<PlaceField[]>> {
   return managed(orgSlug, async (ctx) => {
     await requireActionPermission(ctx, RIGHT);
+    await assertSetupOpen(ctx, [module]);
     return (await addressFieldsOf(ctx.orgId, module)).map(({ id, apiName, label }) => ({
       ...{ apiName, label, custom: !id.startsWith("field:") },
     }));

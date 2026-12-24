@@ -248,9 +248,14 @@ export class AbmService {
     return this.choicesOf(await this.allowed("manage"));
   }
 
+  /**
+   * Labels and totals are for everybody with the right to this page, so nothing is counted from a
+   * team module (ADR 0046).
+   */
   private choicesOf(store: FixtureStore): AbmChoices {
     const { orgId } = this.context;
-    const modules = allFields(store, orgId);
+    const isTeams = (module: string) => store.made.get(module)?.team === true;
+    const modules = new Map([...allFields(store, orgId)].filter(([name]) => !isTeams(name)));
     const lookups = (module: string) =>
       (modules.get(module) ?? []).flatMap(({ apiName, dataType, lookup }) =>
         dataType === "lookup" && lookup && lookup.module !== module && modules.has(lookup.module)
@@ -260,7 +265,10 @@ export class AbmService {
     return {
       accounts: segmentChoices(store, orgId)
         // People are not accounts; everything else that is bought for can be one.
-        .filter(({ module }) => module === "Accounts" || module.startsWith("CustomModule"))
+        .filter(
+          ({ module }) =>
+            module === "Accounts" || (module.startsWith("CustomModule") && !isTeams(module)),
+        )
         .map(({ module, sources }) => ({
           module,
           texts: (modules.get(module) ?? [])
@@ -276,19 +284,21 @@ export class AbmService {
                 modules.get(name)?.some(({ dataType }) => dataType === "email"));
             return links.length && isPerson ? [{ module: name, links }] : [];
           }),
-          deals: sources.map((source) => ({
-            ...source,
-            products: [
-              ...(linkRelation(source.module, "Products") && source.module !== "Products"
-                ? [{ module: "Products", link: null }]
-                : []),
-              ...lookups(source.module).filter(
-                (item) =>
-                  item.module === "Products" ||
-                  (item.module.startsWith("CustomModule") && item.module !== module),
-              ),
-            ],
-          })),
+          deals: sources
+            .filter((source) => !isTeams(source.module))
+            .map((source) => ({
+              ...source,
+              products: [
+                ...(linkRelation(source.module, "Products") && source.module !== "Products"
+                  ? [{ module: "Products", link: null }]
+                  : []),
+                ...lookups(source.module).filter(
+                  (item) =>
+                    item.module === "Products" ||
+                    (item.module.startsWith("CustomModule") && item.module !== module),
+                ),
+              ],
+            })),
         })),
     };
   }

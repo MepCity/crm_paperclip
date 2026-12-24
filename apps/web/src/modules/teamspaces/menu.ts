@@ -42,7 +42,11 @@ export const sectionItems = ({ groups, links }: Section): TeamspaceItem[] => [
 export function menuBlocks(
   section: Section,
   space?: Pick<TeamspaceMenu, "id" | "items" | "known">,
+  /** The teamspace each team module stands in; it is in no other. */
+  homes: Readonly<Record<string, { teamspaceId: string }>> = {},
 ): MenuBlock[] {
+  const here = space?.id ?? DEFAULT_TEAMSPACE;
+  const away = ({ id }: NavLink) => homes[id] !== undefined && homes[id].teamspaceId !== here;
   const blocks: MenuBlock[] = [];
   const add = (links: readonly NavLink[]) => {
     if (!links.length) return;
@@ -53,14 +57,14 @@ export function menuBlocks(
   if (!space?.items) {
     for (const { id, label, icon, links } of section.groups)
       if (links.length) blocks.push({ kind: "folder", id, label, icon, links });
-    add(section.links ?? []);
+    add((section.links ?? []).filter((link) => !away(link)));
     return blocks;
   }
   const left = new Map(sectionLinks(section).map((link) => [link.id, link]));
   const take = (id: string): NavLink[] => {
     const link = left.get(id);
     left.delete(id);
-    return link ? [link] : [];
+    return link && !away(link) ? [link] : [];
   };
   for (const item of space.items) {
     if (item.kind === "link") {
@@ -79,10 +83,12 @@ export function menuBlocks(
         links,
       });
   }
+  // A team module whose entry somebody took out of its teamspace stands below everything.
+  add([...left.keys()].filter((id) => homes[id]?.teamspaceId === here).flatMap(take));
   // A module or web tab made after the ready-made menu was changed joins it by itself.
   if (space.id === DEFAULT_TEAMSPACE) {
     const known = new Set(space.known);
-    add([...left.values()].filter(({ id }) => !known.has(id)));
+    add([...left.values()].filter((link) => !known.has(link.id) && !away(link)));
   }
   return blocks;
 }

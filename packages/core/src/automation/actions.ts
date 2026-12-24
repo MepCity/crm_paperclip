@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { mayHearOf } from "../access/team-people";
 import { rowsOf } from "../approvals/shared";
 import type { CircuitStarter } from "../circuits/service";
 import { outgoingFields } from "../compliance/limits";
@@ -330,7 +331,12 @@ export async function runAction(step: Step): Promise<StepResult> {
     case "notification":
     case "email": {
       const { people, names } = await automationTx(ctx.orgId, async (tx) => {
-        const people = await expandPeople(tx, ctx.orgId, recipientsOf(step, action.recipients));
+        const people = await mayHearOf(
+          tx,
+          ctx.orgId,
+          run.module,
+          await expandPeople(tx, ctx.orgId, recipientsOf(step, action.recipients)),
+        );
         return { people, names: [...(await peopleNames(tx, people)).values()].join(", ") };
       });
       if (!people.length) return { state: "skipped", reason: "no_recipient" };

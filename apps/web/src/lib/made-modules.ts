@@ -21,6 +21,7 @@ const MENU_ENTRIES = [
   "social",
   "my-jobs",
   "calendar",
+  "my-requests",
 ] as const;
 
 /** The built-in modules under every name the interface shows them with, in both languages. */

@@ -7,11 +7,10 @@ import { createPostgresDashboardRepository } from "@crm/db/dashboards";
 import { createPostgresDefinitionRepository } from "@crm/db/definitions";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { createInvitationProcessor } from "../calendar/invitation-store";
-import type { CustomizationPort } from "../customization/types";
 import { createDashboardPort, type DashboardDependencies } from "../dashboards/service";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import { createDefinitionPorts } from "./service";
-import type { DefinitionDependencies } from "./types";
+import type { DefinitionDependencies, DefinitionMetadata } from "./types";
 
 type TenantDatabase = Awaited<ReturnType<typeof createTenantDatabase>>;
 let shared: Promise<TenantDatabase> | undefined;
@@ -36,7 +35,7 @@ function tenantDatabase(): Promise<TenantDatabase> {
 }
 
 export async function getPersistentDefinitionPorts(
-  customization: Pick<CustomizationPort, "readEffective"> = fixtureCustomizationPort(),
+  customization: DefinitionMetadata = fixtureCustomizationPort(),
   /** Whether the actor's profile allows writing reports; administrators always may. */
   canManageReports: DefinitionDependencies["canManageReports"] = async () => false,
 ) {

@@ -431,12 +431,12 @@ export function createCustomButtonService(source: ButtonSource) {
   return {
     /** Every button of the module, for the settings. */
     async list(ctx: OrgContext, module: string): Promise<CustomButton[]> {
-      await assertCustomizer(ctx);
+      await assertCustomizer(ctx, module);
       return withOrg(ctx, (tx) => read(tx, ctx.orgId, module));
     },
 
     async create(ctx: OrgContext, module: string, input: CustomButtonInput): Promise<string> {
-      await assertCustomizer(ctx);
+      await assertCustomizer(ctx, module);
       const button = await checked(source, ctx, module, input);
       return withOrg(ctx, async (tx) => {
         await lockModule(tx, "custom_buttons", ctx.orgId, module);
@@ -477,7 +477,7 @@ export function createCustomButtonService(source: ButtonSource) {
       revision: number,
       input: CustomButtonInput,
     ): Promise<void> {
-      await assertCustomizer(ctx);
+      await assertCustomizer(ctx, module);
       const buttonId = parseInput(uuid, id);
       const button = await checked(source, ctx, module, input);
       await withOrg(ctx, async (tx) => {
@@ -510,7 +510,7 @@ export function createCustomButtonService(source: ButtonSource) {
 
     /** Answers the name of the deleted button. */
     async remove(ctx: OrgContext, module: string, id: string): Promise<string> {
-      await assertCustomizer(ctx);
+      await assertCustomizer(ctx, module);
       const buttonId = parseInput(uuid, id);
       return withOrg(ctx, async (tx) => {
         const { rows } = await tx.execute(sql`
@@ -603,7 +603,7 @@ export function createCustomButtonService(source: ButtonSource) {
 
     /** The button beside Edit that opens a kiosk; its settings may show it too. */
     async ofKiosk(ctx: OrgContext, module: string, kioskId: string): Promise<CustomButton | null> {
-      await assertCustomizer(ctx);
+      await assertCustomizer(ctx, module);
       const buttons = await withOrg(ctx, (tx) => read(tx, ctx.orgId, module));
       return (
         buttons.find((button) => button.kioskId === kioskId && button.place === "details") ?? null
