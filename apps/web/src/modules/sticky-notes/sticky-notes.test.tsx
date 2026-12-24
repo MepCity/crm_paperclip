@@ -1,5 +1,5 @@
 import { ConflictError } from "@crm/core/errors";
-import type { StickyNote } from "@crm/core/sticky-notes/model";
+import { type StickyNote, stickyNoteText } from "@crm/core/sticky-notes/model";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -50,7 +50,14 @@ beforeEach(() => {
         ...change
       } = init.body as Record<string, unknown>;
       stored = stored.map((one) =>
-        one.id === id ? { ...one, ...change, revision: one.revision + 1 } : one,
+        one.id === id
+          ? {
+              ...one,
+              ...change,
+              ...(change.body ? { text: stickyNoteText(String(change.body)) } : {}),
+              revision: one.revision + 1,
+            }
+          : one,
       );
       return stored.find((one) => one.id === id);
     }
@@ -146,4 +153,53 @@ test("marks a reminder that was not looked at, and creates notes for the command
   await userEvent.click(screen.getByRole("button", { name: "Sticky Notes" }));
   const create = await screen.findByRole("button", { name: "Create New Sticky Note" });
   await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(true));
+});
+
+test("an answer that was asked for before a change does not take the change back", async () => {
+  render(<StickyNotesTool orgSlug="o" />);
+  const text = await screen.findByRole("textbox", { name: "Text of the note" });
+  // The window gets the focus: the notes are read again, slowly.
+  const old = stored;
+  let answer = (_: unknown) => {};
+  vi.mocked(apiFetch).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  fireEvent.focus(window);
+  text.innerHTML = "<p>Written meanwhile</p>";
+  fireEvent.input(text);
+  await waitFor(() => expect(changes()).toHaveLength(1));
+  act(() => askStickyNotes({ action: "create" }));
+  await screen.findByRole("group", { name: "Sticky note: Empty note" });
+  await act(async () => answer({ notes: old }));
+  expect(screen.getByRole("group", { name: "Sticky note: Written meanwhile" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: "Sticky note: Empty note" })).toBeTruthy();
+});
+
+test("says so and tries again when the other text of a conflict cannot be read", async () => {
+  render(<StickyNotesTool orgSlug="o" />);
+  const text = await screen.findByRole("textbox", { name: "Text of the note" });
+  vi.mocked(apiFetch)
+    .mockRejectedValueOnce(new ConflictError("Changed."))
+    .mockRejectedValueOnce(new Error("offline"));
+  text.innerHTML = "<p>Mine</p>";
+  fireEvent.input(text);
+  expect((await screen.findByRole("alert", {}, { timeout: 3_000 })).textContent).toContain(
+    "Not saved yet",
+  );
+});
+
+test("a note moved in a small window keeps its size for the large one", async () => {
+  stored = [note("a", "Wide", { width: 1_100, height: 700 })];
+  vi.stubGlobal("innerWidth", 375);
+  render(<StickyNotesTool orgSlug="o" />);
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Move note" }), {
+    key: "ArrowDown",
+  });
+  await waitFor(() => expect(changes()).toHaveLength(1));
+  expect(stored[0]).toMatchObject({ width: 1_100, height: 700 });
+  vi.unstubAllGlobals();
 });

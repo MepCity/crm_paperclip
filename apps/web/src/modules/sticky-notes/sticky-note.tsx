@@ -102,7 +102,8 @@ export function StickyNoteCard({
               },
               room,
             );
-      state.change(id, next);
+      // The size it has in a small window is not the one it was given.
+      state.change(id, kind === "move" ? { x: next.x, y: next.y } : next);
     };
     return {
       onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {

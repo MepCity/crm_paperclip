@@ -64,6 +64,14 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
   const sending = useRef(new Map<string, Promise<void>>());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
+  // Counts what happens to the notes here; an answer that was asked for before is older than that.
+  const clock = useRef(0);
+  const touched = useRef(new Map<string, number>());
+  const touch = useCallback((id: string) => {
+    clock.current += 1;
+    touched.current.set(id, clock.current);
+  }, []);
+
   const put = useCallback((next: readonly ShownNote[]) => {
     known.current = next;
     setNotes(next);
@@ -82,23 +90,30 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
   );
 
   const refresh = useCallback(async () => {
+    const asked = clock.current;
+    const isNewer = (id: string) => (touched.current.get(id) ?? 0) > asked;
     try {
       const answer = (await apiFetch(orgSlug, STICKY_NOTES_PATH, { background: true })) as {
         notes?: StickyNote[];
       } | null;
       const read = Array.isArray(answer?.notes) ? answer.notes : [];
-      put(
-        read.map((note) => {
-          const mine = known.current.find(({ id }) => id === note.id);
-          if (!mine) return fresh(note);
-          // What is not saved yet is newer than what the server has.
-          if (busy(note.id)) return mine;
-          const same = mine.revision === note.revision;
-          return same
-            ? { ...fresh(note, mine.loaded), body: mine.body }
-            : fresh(note, mine.loaded + 1);
-        }),
+      const made = known.current.filter(
+        ({ id }) => isNewer(id) && !read.some((note) => note.id === id),
       );
+      put([
+        ...read.flatMap((note) => {
+          const mine = known.current.find(({ id }) => id === note.id);
+          // Deleted here since then.
+          if (!mine) return isNewer(note.id) ? [] : [fresh(note)];
+          // What is not saved yet, or was saved since then, is newer than the answer.
+          if (busy(note.id) || isNewer(note.id)) return [mine];
+          const same = mine.revision === note.revision;
+          return [
+            same ? { ...fresh(note, mine.loaded), body: mine.body } : fresh(note, mine.loaded + 1),
+          ];
+        }),
+        ...made,
+      ]);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -116,12 +131,20 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
       const note = known.current.find((one) => one.id === id);
       if (!change || !note || note.other) return Promise.resolve();
       waiting.current.delete(id);
+      const again = () => {
+        clearTimeout(timers.current.get(id));
+        timers.current.set(
+          id,
+          setTimeout(() => void flush(id), RETRY_MS),
+        );
+      };
       const work = (async () => {
         try {
           const saved = (await apiFetch(orgSlug, `${STICKY_NOTES_PATH}/${id}`, {
             method: "PATCH",
             body: change.body === undefined ? change : { ...change, revision: note.revision },
           })) as StickyNote;
+          touch(id);
           const { revision, text, z } = saved;
           update(id, (one) => ({ ...one, revision, text, z, unsaved: null }));
         } catch (error) {
@@ -137,6 +160,10 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
             )) as { notes?: StickyNote[] } | null;
             const other = answer?.notes?.find((one) => one.id === id);
             if (other) update(id, (one) => ({ ...one, other }));
+            else {
+              update(id, (one) => ({ ...one, unsaved: "" }));
+              again();
+            }
           } else {
             const message = isAppError(error)
               ? (Object.values(
@@ -145,11 +172,7 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
               : "";
             update(id, (one) => ({ ...one, unsaved: message }));
             // A refused text stays refused until it is changed.
-            if (code !== "validation")
-              timers.current.set(
-                id,
-                setTimeout(() => void flush(id), RETRY_MS),
-              );
+            if (code !== "validation") again();
           }
         } finally {
           sending.current.delete(id);
@@ -158,7 +181,7 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
       sending.current.set(id, work);
       return work;
     },
-    [orgSlug, put, update],
+    [orgSlug, put, touch, update],
   );
 
   const change = useCallback(
@@ -237,6 +260,7 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
           body: place,
         })) as StickyNote,
       );
+      touch(made.id);
       put([...known.current, made]);
       return made;
     },
@@ -246,6 +270,7 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
         method: "PATCH",
         body: { remindAt },
       })) as StickyNote;
+      touch(id);
       update(id, (note) => ({
         ...note,
         remindAt: saved.remindAt,
@@ -259,6 +284,7 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
       waiting.current.delete(id);
       await sending.current.get(id);
       await apiFetch(orgSlug, `${STICKY_NOTES_PATH}/${id}`, { method: "DELETE" });
+      touch(id);
       put(known.current.filter((note) => note.id !== id));
     },
     settle(id, keep) {
@@ -272,6 +298,7 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
       }
       const { body: _body, ...rest } = waiting.current.get(id) ?? {};
       waiting.current.delete(id);
+      touch(id);
       update(id, (one) => ({
         ...one,
         body: other.body,
