@@ -20,7 +20,8 @@ test("saved Language switches shell EN/TR, survives reload and another session, 
   await page.getByLabel("Language", { exact: true }).selectOption("tr");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "tr");
-  await expect(page.getByRole("tab", { name: "Kişisel Ayarlar" })).toBeVisible();
+  const personal = page.locator("[data-settings-personal]");
+  await expect(personal.getByRole("link", { name: "Kişisel Ayarlar" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Lokalizasyon Bilgisi" })).toBeVisible();
   await draft.bringToFront();
