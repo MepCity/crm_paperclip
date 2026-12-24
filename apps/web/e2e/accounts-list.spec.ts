@@ -148,9 +148,10 @@ test("Accounts later-module inventory stays inert and mass flows reuse selection
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
 
-  // AL-25: Cadences system filter (P3)
-  const cadences = list.locator('[data-later-module="P3"]', { hasText: "Cadences" }).first();
+  // AL-25: Cadences system filter is live
+  const cadences = list.getByRole("checkbox", { name: "Cadences" });
   await expect(cadences).toBeVisible();
+  await expect(cadences).not.toHaveAttribute("data-later-module");
 
   // AL-62: Handset icon button (M5)
   const handset = list.locator('button[data-later-module="M5"][aria-label="Call"]');

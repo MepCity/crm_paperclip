@@ -269,11 +269,10 @@ test("Cases related-module filter applies with and without Notes", async ({ page
     .locator('[data-part="total-value"]');
   await expect(total).toHaveText("61");
 
-  // Emails stays a later-module row; Notes is live.
-  await expect(list.getByRole("checkbox", { name: "Emails", exact: true })).toHaveAttribute(
-    "data-later-module",
-    "M10",
-  );
+  // Emails and Notes are both live.
+  const emails = list.getByRole("checkbox", { name: "Emails", exact: true });
+  await expect(emails).toBeVisible();
+  await expect(emails).not.toHaveAttribute("data-later-module");
   const notes = list.getByRole("checkbox", { name: "Notes", exact: true });
   await notes.scrollIntoViewIfNeeded();
   await list.getByText("Notes", { exact: true }).last().click();

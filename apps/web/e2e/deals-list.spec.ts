@@ -243,19 +243,19 @@ test("Deals later-module inventory stays inert and mass flows reuse selection di
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
 
-  // DL-25: Cadences system filter (P3)
-  const cadences = list.locator('[data-later-module="P3"]', { hasText: "Cadences" }).first();
+  // DL-25: Cadences system filter is live
+  const cadences = list.getByRole("checkbox", { name: "Cadences" });
   await expect(cadences).toBeVisible();
+  await expect(cadences).not.toHaveAttribute("data-later-module");
 
   // DL-17: Activities system filter (live in M5)
   const activities = list.getByRole("checkbox", { name: "Activities" });
   await expect(activities).toBeVisible();
 
-  // DL-19: Latest Email Status system filter (M10)
-  const latestEmail = list
-    .locator('[data-later-module="M10"]', { hasText: "Latest Email Status" })
-    .first();
+  // DL-19: Latest Email Status system filter is live
+  const latestEmail = list.getByRole("checkbox", { name: "Latest Email Status" });
   await expect(latestEmail).toBeVisible();
+  await expect(latestEmail).not.toHaveAttribute("data-later-module");
 
   // DL-66: Campaign Source field filter is live (Campaigns, M7)
   const campaignSource = list.getByRole("checkbox", { name: "Campaign Source" });
