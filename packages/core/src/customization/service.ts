@@ -22,6 +22,7 @@ import {
   setOptions,
   withoutNone,
 } from "./global-sets";
+import { withFieldPlaced } from "./layout-placement";
 import { CustomizationConflictError, type InMemoryCustomizationAdapter } from "./memory";
 import { refusal, refusalText } from "./refusals";
 import { invalid } from "./resolver";
@@ -385,6 +386,9 @@ export class CustomizationService {
     switch (command.type) {
       case "field.create": {
         const id = randomUUID();
+        const shown = current.layouts[0];
+        if (command.placed && !command.layout && shown)
+          setLayout(withFieldPlaced(shown, command.field.apiName));
         guard = () => this.assertTargets(command.field);
         const { globalSet } = command.field;
         if (globalSet) {

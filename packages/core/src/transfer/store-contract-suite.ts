@@ -43,6 +43,27 @@ export function describeTransferStoreContract(
   });
 
   describe(`transfer store: ${name}`, () => {
+    it("keeps the rows an import refused until its module loses records for good", async () => {
+      const { store, org, userId } = await open();
+      const job = importJob(userId);
+      const refused = { headers: ["Ad"], rows: [{ row: 3, cells: ["Ayşe \u0000"] }] };
+      await store.addImport(org, job, at(60));
+      const done: ImportJob = { ...job, status: "completed_with_errors" };
+      await store.prepareImport(org, done, [], refused);
+      expect(await store.refusedRows(org, job.id, query(1))).toBeUndefined();
+      await store.completeImport(org, job.id);
+      expect((await store.import(org, job.id, query(1)))?.job.refusedKept).toBe(true);
+      expect(await store.refusedRows(org, job.id, query(1))).toEqual(refused);
+      expect(await store.refusedRows(org, job.id, query(1, randomUUID()))).toBeUndefined();
+      expect(await store.refusedRows(org, randomUUID(), query(1))).toBeUndefined();
+
+      await store.loseRefusedRows(org, ["Contacts"]);
+      expect(await store.refusedRows(org, job.id, query(1))).toEqual(refused);
+      await store.loseRefusedRows(org, ["Leads"]);
+      expect(await store.refusedRows(org, job.id, query(1))).toBeUndefined();
+      expect((await store.import(org, job.id, query(1)))?.job).toEqual(done);
+    });
+
     it("gives an import its result only once its records are stored", async () => {
       const { store, org, userId } = await open();
       const job = importJob(userId);

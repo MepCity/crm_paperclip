@@ -42,6 +42,7 @@ vi.mock("@/lib/api/client/hooks", () => ({
   useTransferClient: () => ({
     exportDownloadUrl: (id: string) => `/exports/${id}`,
     sampleCsvUrl: () => "/sample",
+    sampleXlsxUrl: () => "/sample-xlsx",
   }),
   useImportHistory: () => state,
   useExportHistory: () => state,

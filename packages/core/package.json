@@ -11,6 +11,7 @@
     "./customization": "./src/customization/index.ts",
     "./customization/global-sets": "./src/customization/global-sets.ts",
     "./customization/field-types": "./src/customization/field-types.ts",
+    "./customization/layout-placement": "./src/customization/layout-placement.ts",
     "./customization/test-fields": "./src/customization/test-fields.ts",
     "./access": "./src/access/index.ts",
     "./access/catalogue": "./src/access/catalogue.ts",

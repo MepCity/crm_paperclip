@@ -45,6 +45,8 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("field.create"),
     field,
     renumber: z.literal(true).optional(),
+    /** Shows the field in the first section, for a caller that has not read the layout. */
+    placed: z.literal(true).optional(),
     ...layout,
   }),
   z.strictObject({

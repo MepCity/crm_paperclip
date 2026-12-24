@@ -8,6 +8,7 @@ const client: ImportWizardClient = {
     return {
       uploadId: "demo-upload",
       fileName: file.name,
+      kind: "csv" as const,
       charset,
       delimiter: ",",
       headers: ["Last Name", "Email"],
@@ -17,6 +18,8 @@ const client: ImportWizardClient = {
         { column: 0, field: "Last_Name" },
         { column: 1, field: "Email" },
       ],
+      columns: [{ type: "text" as const }, { type: "email" as const }],
+      defaultMatchField: "Email",
       fields: [
         { apiName: "Last_Name", label: "Last Name", required: true, type: "text" },
         { apiName: "Email", label: "Email", required: false, type: "email" },
