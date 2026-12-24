@@ -961,7 +961,7 @@
   "print": {
     "quoteNumber": "Teklif #{number}",
     "invoiceNumber": "Fatura #{number}",
-    "validTill": "Geçerlilik Tarihi",
+    "validTill": "Son Geçerlilik Tarihi",
     "invoiceDate": "Fatura Tarihi",
     "dueDate": "Vade Tarihi",
     "accountName": "Firma Adı",
