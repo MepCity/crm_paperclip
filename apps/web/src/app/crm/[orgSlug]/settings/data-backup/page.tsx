@@ -6,7 +6,7 @@ import { shellPageTitle } from "@/lib/shell-page-title";
 import { BackupScreen } from "@/modules/data-admin/backup-screen";
 import { backups } from "@/server/data-admin/backups";
 
-export const generateMetadata = titleMetadata("shell.data-backup");
+export const generateMetadata = titleMetadata("setup.items.data-backup");
 
 export default async function DataBackupPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;

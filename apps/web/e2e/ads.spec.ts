@@ -31,81 +31,34 @@ test.describe("Ads settings and webform attribution", () => {
     await page.goto(`/crm/${org.slug}/settings/extensions/google`);
     await page.waitForLoadState("networkidle");
 
-    // Verify Ads tab is default/selected, empty state visible
-    await expect(page.getByText("Google Ads")).toBeVisible();
-    await expect(page.getByTestId("create-campaign-button")).toBeVisible();
+    // Four connections, none of them available yet; the own campaign manager is not on this page.
+    for (const name of ["Contacts", "Calendar", "Google Chat", "Google Ads"]) {
+      await page.getByRole("tab", { name }).click();
+      await expect(page.getByText("does not exist yet")).toBeVisible();
+    }
+    await expect(page.getByRole("button", { name: "Get Started" })).toBeDisabled();
+    await expect(page.getByTestId("create-campaign-button")).toHaveCount(0);
     await page.screenshot({
       path: join(evidenceDir, "ads-settings-empty-1180x703.png"),
     });
 
-    // 2. Open New Campaign Dialog
-    await page.getByTestId("create-campaign-button").click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.screenshot({
-      path: join(evidenceDir, "ads-dialog-campaign-1180x703.png"),
+    // 2. A campaign with an ad group, a keyword and a text ad
+    const create = async (path: string, data: object) => {
+      const response = await page.request.post(`/crm/v2.1/settings/ads/${path}`, {
+        headers: jsonHeaders,
+        data,
+      });
+      expect(response.ok()).toBe(true);
+      return response.json();
+    };
+    const { campaign } = await create("campaigns", { name: "Fall Promo 2026" });
+    const { group } = await create("groups", {
+      campaignId: campaign.id,
+      name: "Search High Intent",
     });
-
-    // Fill campaign name & save
-    await page.getByRole("dialog").getByRole("textbox").fill("Fall Promo 2026");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
-
-    // Verify campaign row appeared
-    await expect(page.getByText("Fall Promo 2026")).toBeVisible();
-
-    // 3. Open New Ad Group Dialog
-    const addGroupBtn = page.locator("button[data-testid^='add-group-button-']").first();
-    await expect(addGroupBtn).toBeVisible();
-    await addGroupBtn.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.screenshot({
-      path: join(evidenceDir, "ads-dialog-group-1180x703.png"),
-    });
-
-    await page.getByRole("dialog").getByRole("textbox").fill("Search High Intent");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
-    await expect(page.getByText("Search High Intent")).toBeVisible();
-
-    // 4. Open New Keyword Dialog
-    const addKwBtn = page.locator("button[data-testid^='add-keyword-']").first();
-    await expect(addKwBtn).toBeVisible();
-    await addKwBtn.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.screenshot({
-      path: join(evidenceDir, "ads-dialog-keyword-1180x703.png"),
-    });
-
-    await page.getByRole("dialog").getByRole("textbox").fill("enterprise crm software");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
-    await expect(page.getByText("enterprise crm software")).toBeVisible();
-
-    // 5. Open New Text Ad Dialog
-    const addAdBtn = page.locator("button[data-testid^='add-item-']").first();
-    await expect(addAdBtn).toBeVisible();
-    await addAdBtn.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.screenshot({
-      path: join(evidenceDir, "ads-dialog-ad-1180x703.png"),
-    });
-
-    await page.getByRole("dialog").getByRole("textbox").fill("Best Cloud CRM - Start Free");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
-    await expect(page.getByText("Best Cloud CRM - Start Free")).toBeVisible();
-
-    // Screenshot populated tree
-    await page.screenshot({
-      path: join(evidenceDir, "ads-settings-populated-1180x703.png"),
-    });
-
-    // 6. Test Contacts tab (disabled external connection)
-    await page.getByRole("tab", { name: "Contacts" }).click();
-    await expect(page.getByRole("button", { name: "Authenticate" })).toBeDisabled();
-    await page.screenshot({
-      path: join(evidenceDir, "ads-contacts-disabled-1180x703.png"),
-    });
+    const place = { campaignId: campaign.id, adGroupId: group.id };
+    await create("keywords", { ...place, name: "enterprise crm software" });
+    await create("items", { ...place, name: "Best Cloud CRM - Start Free" });
 
     // 7. Get the campaign ID from Ads tree API
     const treeRes = await page.request.get("/crm/v2.1/settings/ads/tree", {
@@ -371,9 +324,5 @@ test.describe("Ads settings and webform attribution", () => {
     await page.getByLabel("To", { exact: true }).fill("2020-01-31");
     await page.getByTestId("ads-summary-apply").click();
     await expect(page.getByTestId("ads-summary-empty")).toBeVisible();
-
-    await page.goto(`/crm/${org.slug}/settings/extensions/google`);
-    await expect(page.getByTestId("ads-summary-link")).toBeVisible();
-    await page.screenshot({ path: join(evidenceDir, "google-integrations-1180x703.png") });
   });
 });

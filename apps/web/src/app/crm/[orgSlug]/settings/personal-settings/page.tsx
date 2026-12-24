@@ -3,14 +3,17 @@ import {
   getPersonalSettings,
   listMailSignatures,
   type OrgContext,
+  organizationOwner,
 } from "@crm/core";
-import { getOwnAccessNames } from "@crm/core/access";
+import { getAccessSnapshot, getOwnAccessNames } from "@crm/core/access";
 import { PageTitle } from "@/components/shell/page-title";
+import { permissionAllows } from "@/lib/access/route-permission";
 import { loadOrganizationFormat } from "@/lib/format-settings";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { requireOrgContext, requireUser } from "@/lib/session";
 import { shellPageTitle } from "@/lib/shell-page-title";
+import { getTeamspaces } from "@/lib/teamspaces";
 import { loadUsers } from "@/modules/automation-rules/load";
 import { savePreferredTeam } from "@/modules/deal-teams/actions";
 import { PreferredTeam } from "@/modules/deal-teams/preferred-team";
@@ -20,6 +23,7 @@ import { canManageAccess } from "@/server/access/page-gate";
 import {
   deleteSignatureAction,
   savePersonalFormatAction,
+  savePersonalNamesAction,
   savePersonalProfileAction,
   saveSignatureAction,
 } from "./actions";
@@ -51,27 +55,40 @@ export default async function PersonalSettingsPage({
   const { orgSlug } = await params;
   const ctx = await requireOrgContext(orgSlug);
   const user = await requireUser(`/crm/${orgSlug}/settings/personal-settings`);
-  const [access, settings, organizationFormat, managesAccess, signatures, team] = await Promise.all(
-    [
-      getOwnAccessNames(ctx),
-      getPersonalSettings(ctx),
-      getOrganizationTimeZone(ctx.orgId).then((zone) => loadOrganizationFormat(zone)),
-      canManageAccess(orgSlug),
-      listMailSignatures(ctx.userId),
-      preferredTeam(ctx, orgSlug),
-    ],
-  );
+  const [
+    access,
+    settings,
+    organizationFormat,
+    managesAccess,
+    signatures,
+    team,
+    owner,
+    allowed,
+    { spaces },
+  ] = await Promise.all([
+    getOwnAccessNames(ctx),
+    getPersonalSettings(ctx),
+    getOrganizationTimeZone(ctx.orgId).then((zone) => loadOrganizationFormat(zone)),
+    canManageAccess(orgSlug),
+    listMailSignatures(ctx.userId),
+    preferredTeam(ctx, orgSlug),
+    organizationOwner(ctx.orgId).then((id) => id === ctx.userId),
+    getAccessSnapshot(ctx),
+    getTeamspaces().mine(ctx),
+  ]);
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />
       <SettingsPersonalScreen
-        user={{ name: user.name, email: user.email, organization: ctx.orgName, ...access }}
+        user={{ name: user.name, email: user.email, organization: ctx.orgName, owner, ...access }}
         settings={settings}
-        signatures={signatures}
+        teamspaces={spaces.map(({ id, name }) => ({ id, name }))}
+        {...(permissionAllows(allowed, { admin: "emailSettings" }) ? {} : { signatures })}
         preferredTeam={team}
         organizationFormat={organizationFormat}
         actions={{
           saveFormat: savePersonalFormatAction.bind(null, orgSlug),
+          saveNames: savePersonalNamesAction.bind(null, orgSlug),
           saveProfile: savePersonalProfileAction.bind(null, orgSlug),
           signatures: {
             save: saveSignatureAction.bind(null, orgSlug),
@@ -82,6 +99,7 @@ export default async function PersonalSettingsPage({
           ? {
               roleHref: `/crm/${orgSlug}/settings/roles`,
               organizationHref: `/crm/${orgSlug}/settings/company-details`,
+              groupsHref: `/crm/${orgSlug}/settings/groups`,
             }
           : {})}
       />

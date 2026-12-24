@@ -13,14 +13,9 @@ test("Company Details opens from settings with read-only controls and menu desti
   await expect(
     settingsNav.getByRole("link", { name: "Personal Settings", exact: true }),
   ).toHaveAttribute("href", `/crm/${org.slug}/settings/personal-settings`);
-  await expect(settingsNav.getByRole("link", { name: "Currencies", exact: true })).toHaveAttribute(
-    "href",
-    `/crm/${org.slug}/settings/currencies`,
-  );
   for (const [name, path] of [
     ["Personal Settings", "personal-settings"],
-    ["Company Details", "company-details"],
-    ["Currencies", "currencies"],
+    ["Company Settings", "company-details"],
     ["Email", "email-configuration"],
   ]) {
     const card = main
@@ -31,7 +26,7 @@ test("Company Details opens from settings with read-only controls and menu desti
       `/crm/${org.slug}/settings/${path}`,
     );
   }
-  await settingsNav.getByRole("link", { name: "Company Details", exact: true }).click();
+  await settingsNav.getByRole("link", { name: "Company Settings", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/${org.slug}/settings/company-details$`));
   await expect(main.getByRole("heading", { name: org.name })).toBeVisible();
   await expect(main.getByText("Time Zone", { exact: true })).toBeVisible();

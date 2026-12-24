@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { copyFile, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { closeDb, createDb, type Database, schema } from "@crm/db";
@@ -19,8 +19,9 @@ const name = `crm_gate_${randomBytes(6).toString("hex")}`;
 const adminUrl = inject("crmAdminUrl" as never) as string;
 let url: string;
 let newer: string;
+// One more than there is: the code of today needs all real ones, so none of them can be left out.
+const leftOut = "9999_gate.sql";
 let all: string[];
-let leftOut: string;
 let app: Database;
 
 beforeAll(async () => {
@@ -29,16 +30,11 @@ beforeAll(async () => {
   await admin.query(`create database ${name}`);
   await admin.end();
   url = withDatabase(adminUrl, name);
-  // One migration more than there are. None of the real ones is left out: a new organization may
-  // need any of them.
-  const real = (await readdir(defaultMigrationsDir)).filter((file) => file.endsWith(".sql")).sort();
-  leftOut = "9999_newest.sql";
-  all = [...real, leftOut];
-  newer = await mkdtemp(path.join(tmpdir(), "crm-newer-"));
-  for (const file of real)
-    await copyFile(path.join(defaultMigrationsDir, file), path.join(newer, file));
-  await writeFile(path.join(newer, leftOut), "SELECT 1;\n");
   await runMigrations(url);
+  newer = await mkdtemp(path.join(tmpdir(), "crm-newer-"));
+  await cp(defaultMigrationsDir, newer, { recursive: true });
+  await writeFile(path.join(newer, leftOut), "CREATE TABLE gate_probe (id int);\n");
+  all = (await readdir(newer)).filter((file) => file.endsWith(".sql")).sort();
   // Everything of this file works on that database; the role of the application reads the level.
   process.env.DATABASE_URL = url;
   const runtime = new URL(url);

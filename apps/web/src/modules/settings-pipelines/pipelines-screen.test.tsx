@@ -40,7 +40,11 @@ const pipeline = (name: string, extra: Partial<PipelineRow> = {}): PipelineRow =
   ...extra,
 });
 const success = { status: "success" } as const;
-function show(pipelines: PipelineRow[] = [], actions: Partial<PipelineActions> = {}) {
+function show(
+  pipelines: PipelineRow[] = [],
+  actions: Partial<PipelineActions> = {},
+  mapping = false,
+) {
   const all: PipelineActions = {
     saveStages: vi.fn(async () => success),
     savePipeline: vi.fn(async () => success),
@@ -53,6 +57,7 @@ function show(pipelines: PipelineRow[] = [], actions: Partial<PipelineActions> =
       settings={{ revision: "r1", stages, pipelines }}
       categories={{ best_case: "Likely" }}
       actions={all}
+      mapping={mapping}
     />,
   );
   return { actions: all, user: userEvent.setup() };
@@ -60,8 +65,7 @@ function show(pipelines: PipelineRow[] = [], actions: Partial<PipelineActions> =
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 it("changes, adds and orders stages in one save", async () => {
-  const { actions, user } = show();
-  await user.click(button("Stage-Probability Mapping"));
+  const { actions, user } = show([], {}, true);
   const save = button("Save") as HTMLButtonElement;
   expect(save.disabled).toBe(true);
   const probability = screen.getByRole("textbox", { name: "Probability (%): New" });

@@ -99,20 +99,20 @@ const plain = ({ id: recordId, fields: values }: RecordData) => ({ id: recordId,
 async function perform(
   ctx: OrgContext,
   records: FunctionRecords,
-  tools: FunctionTools | undefined,
+  tools: Partial<FunctionTools> | undefined,
   request: Request,
 ): Promise<unknown> {
   switch (request[0]) {
     case "getVariable":
-      return tools?.getVariable(ctx, request[1]);
+      return tools?.getVariable?.(ctx, request[1]);
     case "setVariable":
-      return tools?.setVariable(ctx, request[1], request[2]);
+      return tools?.setVariable?.(ctx, request[1], request[2]);
     case "query":
-      return tools?.query(ctx, request[1], request[2]);
+      return tools?.query?.(ctx, request[1], request[2]);
     case "invokeUrl":
-      return tools?.invokeUrl(ctx, request[1]);
+      return tools?.invokeUrl?.(ctx, request[1]);
     case "raiseSignal":
-      return tools?.raiseSignal(ctx, request[1]);
+      return tools?.raiseSignal?.(ctx, request[1]);
     case "get":
       return plain(await records.get(request[1], request[2]));
     case "create":
@@ -147,7 +147,7 @@ export function recordGate(deps: {
   /** Null once the person may not run this any more. */
   person: () => Promise<OrgContext | null>;
   records: (ctx: OrgContext) => FunctionRecords;
-  tools?: FunctionTools;
+  tools?: Partial<FunctionTools>;
   describeError: (ctx: OrgContext, error: AppError) => Promise<ErrorForCode>;
   limits?: FunctionLimits;
 }): RecordGate {

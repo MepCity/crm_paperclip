@@ -11,7 +11,7 @@ import { loadAuditLogAction } from "@/modules/settings-security/actions";
 import { AuditLogScreen } from "@/modules/settings-security/audit-log-screen";
 import { AUDITED_MODULES, userOptions } from "@/modules/settings-security/options";
 
-export const generateMetadata = titleMetadata("shell.audit-log");
+export const generateMetadata = titleMetadata("setup.items.audit-log");
 
 /** Settings that an app brings; its earlier entries stay in the list. */
 const AREA_APPS: Partial<Record<AuditArea, AppId>> = {

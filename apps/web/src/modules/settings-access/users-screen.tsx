@@ -1,8 +1,17 @@
 "use client";
 
+import type { PersonalSettings, ProfileField } from "@crm/core";
+import {
+  type FormatOptions,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  NAME_ORDERS,
+  type NameOrder,
+} from "@crm/core/format";
 import { foldCase } from "@crm/core/text";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   type CreateInvitationAction,
   type InviteAccessOptions,
@@ -30,10 +39,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Select, SelectItem } from "@/components/ui/select";
+import { timeZoneLabel } from "@/components/ui/time-zone-select";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
 import { accessName } from "@/i18n/access-names";
-import { useUiTranslations } from "@/i18n/client-provider";
+import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
+import type { UiLanguage } from "@/i18n/resolve-language";
 import { type ActionState, initialActionState } from "@/lib/action";
+import { useFormat } from "@/lib/format-context";
+import { LANGUAGE_NAMES } from "@/modules/settings-personal/locale-editor";
+import { teamspaceName } from "@/modules/teamspaces/switcher";
 import { SettingsTabs } from "./settings-tabs";
 
 export type UserRow = {
@@ -46,13 +60,16 @@ export type UserRow = {
 
 export type UserAccessInfo = MemberAccessInfo;
 
-export type UserLocalization = {
-  language?: string;
-  locale: string;
-  datePattern?: string;
-  clock?: 12 | 24;
-  timeZone: string;
+/** One member's own settings, read when the member is opened. */
+export type UserDetails = {
+  settings: PersonalSettings;
+  teamspaces: { id: string; name: string }[];
+  language: UiLanguage;
+  nameOrder: NameOrder;
+  /** Dates, times and numbers as this member sees them. */
+  format: FormatOptions;
 };
+type LoadDetails = (userId: string) => Promise<UserDetails | null>;
 
 export type RemoveUserAction = (
   userId: string,
@@ -81,7 +98,7 @@ export function UsersScreen({
   canManage,
   access,
   groupsByUser,
-  localization,
+  loadDetails,
   inviteAction,
   inviteOptions,
   onChangeRole,
@@ -97,7 +114,7 @@ export function UsersScreen({
   canManage: boolean;
   access?: UserAccessInfo;
   groupsByUser: Readonly<Record<string, readonly string[]>>;
-  localization: UserLocalization;
+  loadDetails: LoadDetails;
   inviteAction?: CreateInvitationAction;
   inviteOptions?: InviteAccessOptions;
   onChangeRole?: ChangeRoleAction;
@@ -304,7 +321,7 @@ export function UsersScreen({
             canManage={mayChange(selected.userId)}
             access={access}
             groups={groupsByUser[selected.userId] ?? []}
-            localization={localization}
+            loadDetails={loadDetails}
             roleName={nameOf(access?.roles ?? [], access?.byUser[selected.userId]?.roleId)}
             profileName={nameOf(access?.profiles ?? [], access?.byUser[selected.userId]?.profileId)}
             others={users}
@@ -380,7 +397,7 @@ function UserDetail({
   canManage,
   access,
   groups,
-  localization,
+  loadDetails,
   roleName,
   profileName,
   onChangeRole,
@@ -398,7 +415,7 @@ function UserDetail({
   canManage: boolean;
   access?: UserAccessInfo;
   groups: readonly string[];
-  localization: UserLocalization;
+  loadDetails: LoadDetails;
   roleName: string;
   profileName: string;
   onChangeRole?: ChangeRoleAction;
@@ -413,6 +430,28 @@ function UserDetail({
   const [expanded, setExpanded] = useState(true);
   const [editing, setEditing] = useState(false);
   const { first, last } = splitName(user.name);
+  const language = useUiLanguage() ?? "en";
+  const format = useFormat();
+  const [details, setDetails] = useState<UserDetails | null>(null);
+  useEffect(() => {
+    let current = true;
+    loadDetails(user.userId)
+      .then((loaded) => current && setDetails(loaded))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [loadDetails, user.userId]);
+  const own = details?.settings;
+  const shown = details?.format;
+  const stamp = (name: string | null | undefined, time: string | null | undefined) =>
+    own && [name, formatDateTime(time, format)].filter(Boolean).join(" - ");
+  const profile = (field: ProfileField) => own?.profile[field] || "-";
+  const names = {
+    salutation: "settings.personal.salutation",
+    first: "settings.labels.firstName",
+    last: "settings.labels.lastName",
+  } as const;
   const editable = canManage && Boolean(onChangeRole && onRemove);
   const managerId = access?.byUser[user.userId]?.reportsTo ?? null;
   const reports = others.filter(({ userId }) => access?.byUser[userId]?.reportsTo === user.userId);
@@ -516,8 +555,8 @@ function UserDetail({
       {expanded ? (
         <div className="flex flex-col" data-testid="user-detail-sections">
           <Section title={t("access.users.sections.userInformation")}>
-            <Row label={t("access.users.fields.firstName")}>{first}</Row>
-            <Row label={t("access.users.fields.lastName")}>{last}</Row>
+            <Row label={t("access.users.fields.firstName")}>{own?.profile.firstName ?? first}</Row>
+            <Row label={t("access.users.fields.lastName")}>{own?.profile.lastName ?? last}</Row>
             <Row label={t("access.common.email")}>
               <a className="text-primary wrap-anywhere" href={`mailto:${user.email}`}>
                 {user.email}
@@ -527,7 +566,7 @@ function UserDetail({
               {roleName || translatedRoleLabel(user.role, t)}
             </Row>
             <Row label={t("access.common.profile")}>{profileName}</Row>
-            {access?.reporting ? (
+            {access && (access.reporting || !access.grantable) ? (
               <>
                 <Row label={t("access.users.reportsTo")}>
                   {others.find(({ userId }) => userId === managerId)?.name ??
@@ -543,38 +582,75 @@ function UserDetail({
                 {t(secondFactor ? "security.remove.on" : "security.remove.off")}
               </Row>
             )}
-            <Row label={t("access.users.fields.alias")} />
-            <Row label={t("access.users.fields.phone")} />
-            <Row label={t("access.users.fields.mobile")} />
-            <Row label={t("access.users.fields.website")} />
-            <Row label={t("access.users.fields.fax")} />
-            <Row label={t("access.users.fields.dateOfBirth")} />
+            <Row label={t("access.users.fields.alias")}>{profile("alias")}</Row>
+            <Row label={t("access.users.fields.phone")}>{profile("phone")}</Row>
+            <Row label={t("access.users.fields.mobile")}>{profile("mobile")}</Row>
+            <Row label={t("access.users.fields.website")}>{profile("website")}</Row>
+            <Row label={t("access.users.fields.fax")}>{profile("fax")}</Row>
+            <Row label={t("access.users.fields.dateOfBirth")}>
+              {formatDate(own?.profile.birthDate || null, format) || "-"}
+            </Row>
           </Section>
           <Section title={t("access.users.sections.addressInformation")}>
-            <Row label={t("access.users.fields.street")} />
-            <Row label={t("access.users.fields.city")} />
-            <Row label={t("access.users.fields.state")} />
-            <Row label={t("access.users.fields.zipCode")} />
-            <Row label={t("access.users.fields.country")} />
+            <Row label={t("access.users.fields.street")}>{profile("street")}</Row>
+            <Row label={t("access.users.fields.city")}>{profile("city")}</Row>
+            <Row label={t("access.users.fields.state")}>{profile("state")}</Row>
+            <Row label={t("access.users.fields.zipCode")}>{profile("zipCode")}</Row>
+            <Row label={t("access.users.fields.country")}>{profile("country")}</Row>
           </Section>
           <Section title={t("access.users.sections.auditInformation")}>
-            <Row label={t("access.users.fields.createdBy")} />
-            <Row label={t("access.users.fields.modifiedBy")} />
-            <Row label={t("access.users.fields.invitedBy")} />
-            <Row label={t("access.users.fields.confirmedTime")}>{user.joinedAt}</Row>
-          </Section>
-          <Section title={t("access.users.sections.localization")}>
-            <Row label={t("access.users.fields.language")}>{localization.language ?? "-"}</Row>
-            <Row label={t("access.users.fields.countryLocale")}>{localization.locale}</Row>
-            <Row label={t("access.users.fields.dateFormat")}>{localization.datePattern ?? "-"}</Row>
-            <Row label={t("access.users.fields.timeFormat")}>
-              {localization.clock ? t("access.users.hours", { clock: localization.clock }) : "-"}
+            <Row label={t("settings.personal.audit.addedBy")}>
+              {stamp(own?.audit.invitedBy ?? user.name, own?.audit.addedAt)}
             </Row>
-            <Row label={t("access.users.fields.timeZone")}>{localization.timeZone}</Row>
+            <Row label={t("settings.personal.audit.modifiedBy")}>
+              {stamp(user.name, own?.audit.updatedAt)}
+            </Row>
+            <Row label={t("settings.labels.invitedBy")}>
+              {own?.audit.invitedBy ? stamp(own.audit.invitedBy, own.audit.addedAt) : "-"}
+            </Row>
+            <Row label={t("settings.labels.confirmedTime")}>
+              {own ? formatDateTime(own.audit.joinedAt, format) : user.joinedAt}
+            </Row>
+            <Row label={t("settings.personal.audit.statusUpdatedBy")}>
+              {stamp(user.name, own?.audit.joinedAt)}
+            </Row>
+          </Section>
+          <Section title={t("settings.labels.teamspaceInformation")}>
+            <Row label={t("settings.personal.teamspaceOf")}>
+              {details?.teamspaces.map((space) => teamspaceName(space, t)).join(", ") || "-"}
+            </Row>
+          </Section>
+          <Section title={t("settings.locale")}>
+            <Row label={t("settings.language")}>{details && LANGUAGE_NAMES[details.language]}</Row>
+            <Row label={t("settings.countryLocale")}>
+              {own?.format.countryLocale
+                ? (new Intl.DisplayNames(language, { type: "region" }).of(
+                    own.format.countryLocale,
+                  ) ?? own.format.countryLocale)
+                : t("settings.personal.noCountry")}
+            </Row>
+            <Row label={t("settings.dateFormat")}>
+              {shown && (shown.datePattern ?? "MM/dd/yyyy").toUpperCase()}
+            </Row>
+            <Row label={t("settings.timeFormat")}>
+              {shown &&
+                t(shown.clock === 24 ? "settings.labels.hours24" : "settings.labels.hours12")}
+            </Row>
+            <Row label={t("settings.timeZone")}>{shown && timeZoneLabel(shown.timeZone)}</Row>
+            <Row label={t("settings.distanceUnit")}>
+              {own &&
+                t(`settings.personal.distance.${own.format.distanceUnit === "km" ? "km" : "mi"}`)}
+            </Row>
+            <Row label={t("settings.numberFormat")}>{shown && formatNumber(123456.789, shown)}</Row>
           </Section>
           <Section title={t("access.users.sections.groups")}>
             <Row label={t("access.users.fields.memberIn")}>
               {groups.length ? groups.join(", ") : "-"}
+            </Row>
+          </Section>
+          <Section title={t("settings.labels.displayNameFormatPreferences")}>
+            <Row label={t("settings.labels.nameFormat")}>
+              {details && NAME_ORDERS[details.nameOrder].map((part) => t(names[part])).join(", ")}
             </Row>
           </Section>
         </div>

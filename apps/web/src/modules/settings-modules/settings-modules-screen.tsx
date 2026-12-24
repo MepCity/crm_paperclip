@@ -22,6 +22,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
+import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { accessName } from "@/i18n/access-names";
 import { english, type MessageKey, translator } from "@/i18n/catalogs";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
@@ -32,17 +35,10 @@ import { useFormat } from "@/lib/format-context";
 import { CreateModuleDialog } from "./create-module-dialog";
 import { TEAM_MODULE_TABS } from "./fields-model";
 import { MadeModuleActions, MadeModuleStatus } from "./made-module-actions";
+import { ModuleTabs } from "./module-tabs";
 import type { ModuleSummary } from "./port";
 import { RenameModuleDialog } from "./rename-module-dialog";
 
-const tabs = ["Modules", "Web Tabs", "Global Sets", "Field Masking", "Deal Management"];
-/** Tabs with a page of their own. */
-const TAB_PAGES: Readonly<Record<string, string>> = {
-  "Web Tabs": "web-tabs",
-  "Global Sets": "global-sets",
-  "Field Masking": "field-masking",
-  "Deal Management": "team-selling",
-};
 const heads = [
   "Displayed In Tabs As",
   "Module Name",
@@ -108,33 +104,8 @@ export function SettingsModulesScreen({
 
   return (
     <div className="rounded-lg border border-border bg-surface shadow-xs" data-settings-modules>
-      <div role="tablist" className="flex gap-8 border-b border-border px-6">
-        {tabs.map((tab, i) =>
-          TAB_PAGES[tab] ? (
-            <Link
-              key={tab}
-              role="tab"
-              aria-selected={false}
-              href={`/crm/${orgSlug}/settings/${TAB_PAGES[tab]}`}
-              className="py-4 text-md text-text-muted hover:text-text"
-            >
-              {copy(tab)}
-            </Link>
-          ) : (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={i === 0}
-              aria-disabled={i === 0 ? undefined : "true"}
-              disabled={i !== 0}
-              title={i === 0 ? undefined : t("settings.notAvailable")}
-              className={`py-4 text-md ${i === 0 ? "border-b-2 border-primary font-semibold text-text" : "text-text-muted"}`}
-            >
-              {copy(tab)}
-            </button>
-          ),
-        )}
+      <div className="px-6">
+        <ModuleTabs orgSlug={orgSlug} current="modules" />
       </div>
       <div className="p-6">
         <div className="mb-4 flex flex-wrap items-center gap-4">
@@ -223,14 +194,20 @@ export function SettingsModulesScreen({
                             >
                               {r.name}
                             </Link>
-                            <button
-                              type="button"
-                              aria-label={t("settings.moduleNames.title", { module: r.name })}
-                              onClick={() => setRenaming(r.apiName)}
-                              className="rounded-md border border-border px-2 py-0.5 text-xs text-text-muted hover:bg-surface-muted"
-                            >
-                              {t("settings.moduleNames.rename")}
-                            </button>
+                            <MenuTrigger>
+                              <Button
+                                variant="icon"
+                                aria-label={t("settings.moduleNames.actions", { module: r.name })}
+                              >
+                                <Icons.ellipsis aria-hidden className="size-4" />
+                              </Button>
+                              <Menu
+                                aria-label={t("settings.moduleNames.actions", { module: r.name })}
+                                onAction={() => setRenaming(r.apiName)}
+                              >
+                                <MenuItem id="rename">{t("settings.moduleNames.rename")}</MenuItem>
+                              </Menu>
+                            </MenuTrigger>
                             {r.made ? (
                               <MadeModuleActions
                                 orgSlug={orgSlug}

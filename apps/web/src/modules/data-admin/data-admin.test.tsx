@@ -99,10 +99,10 @@ it("sample data is removed after a count and a question, in Turkish", async () =
     </LanguageProvider>,
   );
   expect(screen.getByText(/2 örnek kayıt değiştirildiği/)).toBeDefined();
-  await user.click(screen.getByRole("button", { name: "Evet, devam edin" }));
+  await user.click(screen.getByRole("button", { name: "Evet, Devam edin." }));
   expect(actions.removeSamples).not.toHaveBeenCalled();
   const dialog = screen.getByRole("alertdialog", { name: "7 örnek kayıt silinsin mi?" });
-  await user.click(within(dialog).getByRole("button", { name: "Evet, devam edin" }));
+  await user.click(within(dialog).getByRole("button", { name: "Evet, Devam edin." }));
   expect((await screen.findByRole("status")).textContent).toBe("7 örnek kayıt kaldırıldı.");
 });
 

@@ -68,6 +68,6 @@ test("a policy asks for a second step, and a code cannot be used twice", async (
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("api.example.com", { exact: true })).toBeVisible();
   await page.goto(`${settings}/support-access`);
-  await expect(page.getByText("Off. Nobody from outside has access.")).toBeVisible();
+  await expect(page.getByLabel("Select duration")).toBeDisabled();
   await expectNoA11yViolations(page, { include: ['section[aria-label="Support Access"]'] });
 });

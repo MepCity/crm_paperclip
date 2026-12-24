@@ -5,7 +5,7 @@
   "new": "Create Teamspace",
   "edit": "Edit Teamspace",
   "defaultName": "CRM Teamspace",
-  "defaultDescription": "The menu everybody starts with.",
+  "defaultDescription": "The default Teamspace. People with the right to manage it can edit it, but it cannot be deleted.",
   "default": "Default",
   "access": "Accessible by",
   "admin": "Administrator",

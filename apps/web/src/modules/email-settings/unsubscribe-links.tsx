@@ -125,7 +125,7 @@ export function UnsubscribeLinks({ orgSlug, fetcher }: { orgSlug: string; fetche
                         </span>
                       </>
                     ) : (
-                      t("approvals.system")
+                      "-"
                     )}
                   </td>
                   <td className="p-3">

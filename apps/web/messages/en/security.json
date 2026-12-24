@@ -156,8 +156,7 @@
   },
   "domains": {
     "title": "Trusted Domain",
-    "intro": "The addresses outside this CRM that code written by administrators, such as client scripts and queries, may send requests to. A request to any other address fails.",
-    "today": "The list is kept and has no effect yet. Scripts reach no address outside this CRM; a widget reaches the addresses entered in the widget itself. Web tabs, webhooks and e-mail are not limited either.",
+    "intro": "Sets the domains that client scripts may send requests to. A request to a domain that is not listed fails.",
     "new": "New Trusted Domain",
     "edit": "Edit Trusted Domain",
     "empty": "No trusted domains yet.",
@@ -175,16 +174,7 @@
   },
   "support": {
     "title": "Support Access",
-    "state": "State",
-    "off": "Off. Nobody from outside has access.",
-    "why": "In products of a vendor this setting lets the vendor's support team in for a limited time. This CRM is run by yourselves: there is no such team, so nobody could be let in, and there is no hidden account either.",
-    "until": "Access until",
-    "helper": "To let somebody help you",
-    "invite": "Invite the person as a user, with a profile that has only the rights they need.",
-    "watch": "Their sign-ins are in the login history, and their changes in the audit log under their own name.",
-    "end": "Remove the person when the work is done. Their open sessions lose this organization at once; nothing ends by itself.",
-    "users": "Users",
-    "profiles": "Profiles",
-    "audit": "Audit log"
+    "intro": "Gives a support team access to this CRM account for a limited time. You run this CRM yourself, so there is no such team outside, and this setting cannot be used.",
+    "until": "Select duration"
   }
 }

@@ -72,7 +72,7 @@ test("the default signature starts a new message, in Turkish too", async ({ page
     data: { language: "tr" },
   });
   expect(language.ok()).toBe(true);
-  await page.goto(`/crm/${org.slug}/settings/personal-settings`);
+  await page.goto(`/crm/${org.slug}/settings/email-configuration/email-compose-settings`);
   await page.getByRole("button", { name: "Yeni İmza Ekle", exact: true }).click();
   await page.getByRole("textbox", { name: "İmza adı" }).fill("İş");
   await page.getByRole("textbox", { name: "İmza içeriği" }).fill("Saygılarımla");

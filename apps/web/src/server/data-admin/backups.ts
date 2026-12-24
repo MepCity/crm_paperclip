@@ -1,4 +1,4 @@
-import { getOrganizationTimeZone, listMemberIds, userNameMap } from "@crm/core";
+import { getOrganizationTimeZone, listMemberIds, storedNames, userNameMap } from "@crm/core";
 import { LocalDiskBlobStore } from "@crm/core/attachments";
 import { type BackupDeps, createBackupService } from "@crm/core/data-admin";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
@@ -10,7 +10,7 @@ import { jobQueue } from "@/server/automation/queue";
 export const backupSource: BackupDeps["source"] = async (ctx) => {
   const [locale, names, timeZone] = await Promise.all([
     transferLocale(ctx),
-    userNameMap(ctx),
+    userNameMap(storedNames(ctx)),
     getOrganizationTimeZone(ctx.orgId),
   ]);
   return {

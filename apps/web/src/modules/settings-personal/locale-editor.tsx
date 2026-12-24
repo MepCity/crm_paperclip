@@ -4,6 +4,7 @@ import {
   countryFormats,
   countryOptions,
   DATE_PATTERNS,
+  DISTANCE_UNITS,
   type FormatOptions,
   formatNumber,
   NUMBER_FORMAT_IDS,
@@ -185,6 +186,23 @@ export function LocaleEditor({
               zone: timeZoneLabel(organization.timeZone),
             })}
           />,
+        )}
+        {row(
+          "personal-distance-unit",
+          t("settings.distanceUnit"),
+          <select
+            id="personal-distance-unit"
+            className={controlClass}
+            value={draft.distanceUnit ?? DISTANCE_UNITS[0]}
+            disabled={pending}
+            onChange={(event) => setDraft({ ...draft, distanceUnit: event.target.value })}
+          >
+            {DISTANCE_UNITS.map((unit) => (
+              <option key={unit} value={unit}>
+                {t(`settings.personal.distance.${unit}`)}
+              </option>
+            ))}
+          </select>,
         )}
         {row(
           "personal-number-format",

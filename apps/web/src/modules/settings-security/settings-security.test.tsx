@@ -3,8 +3,11 @@ import { AUDIT_AREAS, type AuditEntry, type LoginEntry } from "@crm/core/audit-l
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import { AuditLogScreen } from "./audit-log-screen";
 import { LoginHistoryScreen } from "./login-history-screen";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -52,6 +55,7 @@ describe("AuditLogScreen", () => {
 
   it("offers only the settings it is given", async () => {
     show();
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
     await userEvent.click(screen.getByRole("button", { name: /Entity/ }));
     const names = (await screen.findAllByRole("option")).map((option) => option.textContent);
     expect(names).toContain("Settings: Users");
@@ -63,12 +67,34 @@ describe("AuditLogScreen", () => {
     expect(screen.getByRole("link", { name: "First Lead" }).getAttribute("href")).toBe(
       "/crm/acme/tab/Leads/7",
     );
-    expect(screen.getByRole("cell", { name: "Tags (Leads)" })).toBeTruthy();
+    const said = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(said[0]).toContain("Updated a Lead named First Lead");
+    expect(said[1]).toContain("Added: Tags (Leads) - VIP");
+    expect(screen.getByRole("heading", { name: "Tuesday, Dec 1, 2026" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "VIP" })).toBeNull();
+  });
+
+  it("puts the record before the verb in Turkish", async () => {
+    render(
+      <LanguageProvider language="tr">
+        <AuditLogScreen
+          orgSlug="acme"
+          first={{ entries: [entry({}), entry({ id: "e3", action: "deleted" })], next: null }}
+          users={users}
+          modules={["Leads"]}
+          areas={AUDIT_AREAS}
+          load={vi.fn()}
+        />
+      </LanguageProvider>,
+    );
+    const said = (await screen.findAllByRole("listitem")).map((row) => row.textContent);
+    expect(said[0]).toContain("Müşteri Adayı güncellendi: First Lead");
+    expect(said[1]).toContain("Müşteri Adayı silindi: First Lead");
   });
 
   it("asks again with the chosen filters and shows the answer", async () => {
     const load = show(vi.fn(async () => ({ entries: [setting], next: null })));
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
     await choose("Entity", "Settings: Tags");
     await waitFor(() =>
       expect(load).toHaveBeenLastCalledWith(

@@ -1,51 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { setupCategories } from "@/modules/setup/setup-data";
-import {
-  accessSettingsNav,
-  appNav,
-  isNavLinkActive,
-  isNavLinkAllowed,
-  isSettingsPageAllowed,
-  settingsNav,
-  settingsNavFor,
-  shellNav,
-} from "./nav";
-
-describe("settingsNavFor", () => {
-  it("hides the access links without user management", () => {
-    expect(settingsNavFor(false)).toEqual(settingsNav);
-  });
-
-  it("adds the access links after the General group", () => {
-    const ids = settingsNavFor(true).map((link) => link.id);
-    expect(ids).toHaveLength(settingsNav.length + accessSettingsNav.length);
-    expect(ids.slice(0, 8)).toEqual([
-      "general",
-      "users",
-      "personal-settings",
-      "company-details",
-      "currencies",
-      "taxes",
-      "calendar-booking",
-      "motivator-settings",
-    ]);
-    expect(ids.slice(8, 11)).toEqual(["profiles", "roles", "field-permissions"]);
-    // Groups and Data Sharing Settings are tabs of the Users and Roles pages.
-    const roles = accessSettingsNav.find((link) => link.id === "roles");
-    expect(roles?.label).toBe("Roles and Sharing");
-    expect(roles && isNavLinkActive(roles, "acme", "/crm/acme/settings/data-sharing")).toBe(true);
-    const users = settingsNav.find((link) => link.id === "users");
-    expect(users && isNavLinkActive(users, "acme", "/crm/acme/settings/groups")).toBe(true);
-    expect(users && isNavLinkActive(users, "acme", "/crm/acme/settings/activate-users")).toBe(true);
-    expect(users && isNavLinkActive(users, "acme", "/crm/acme/settings/profiles")).toBe(false);
-    expect(accessSettingsNav.every((link) => link.requiresUserManagement)).toBe(true);
-  });
-});
+import { appNav, isNavLinkAllowed, isSettingsPageAllowed, settingsNav, shellNav } from "./nav";
 
 describe("the pages of data administration", () => {
   const allowed = (kind: string, dataManagement: boolean) =>
     settingsNav
-      .filter(({ group }) => group === "Data Administration")
+      .filter(({ group }) => group === "data-administration")
       .filter((link) =>
         isNavLinkAllowed(link, {
           profile: { kind },

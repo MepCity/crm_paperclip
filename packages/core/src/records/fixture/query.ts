@@ -849,10 +849,13 @@ function compareDecimal(left: string, right: string): number {
 }
 
 type SortKey = string | number | boolean | null;
+/** Another text to go by for the name of a person; undefined keeps the value itself. */
+export type NameKey = (field: string, record: RecordData) => string | undefined;
 /** Checks the order that is asked for; answers how a value is compared, or undefined for the id. */
 function sortKeys(
   sort: SortSpec,
   fields: ReadonlyMap<string, FieldDefinition>,
+  nameKey: NameKey | undefined,
 ): ((record: RecordData) => SortKey) | undefined {
   if (sort.order !== "asc" && sort.order !== "desc")
     throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
@@ -881,7 +884,8 @@ function sortKeys(
       return Date.parse(value);
     return value;
   };
-  return (record) => normalize(plainText(field, record.fields[sort.field]));
+  return (record) =>
+    nameKey?.(sort.field, record) || normalize(plainText(field, record.fields[sort.field]));
 }
 /** Records without a value come last in both directions. */
 function compareKeys(left: SortKey, right: SortKey, direction: number): number {
@@ -902,8 +906,9 @@ export function sortRecords(
   records: readonly RecordData[],
   sort: SortSpec,
   fields: ReadonlyMap<string, FieldDefinition> = fieldByName,
+  nameKey?: NameKey,
 ): RecordData[] {
-  const keyOf = sortKeys(sort, fields);
+  const keyOf = sortKeys(sort, fields, nameKey);
   const direction = sort.order === "asc" ? 1 : -1;
   const copy = [...records];
   if (!keyOf) return copy.sort((a, b) => compareDecimal(a.id, b.id) * direction);
@@ -923,9 +928,10 @@ export function firstRecords(
   sort: SortSpec,
   fields: ReadonlyMap<string, FieldDefinition>,
   count: number,
+  nameKey?: NameKey,
 ): RecordData[] {
-  const keyOf = sortKeys(sort, fields);
-  const all = () => sortRecords(records, sort, fields).slice(0, count);
+  const keyOf = sortKeys(sort, fields, nameKey);
+  const all = () => sortRecords(records, sort, fields, nameKey).slice(0, count);
   if (count > MAX_PICKED || records.length <= count * 4) return all();
   const direction = sort.order === "asc" ? 1 : -1;
   type Row = { record: RecordData; key: SortKey };

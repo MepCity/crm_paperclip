@@ -16,6 +16,7 @@ import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
 import { Problems } from "@/modules/scoring-rules/problems";
+import { ModuleTabs } from "@/modules/settings-modules/module-tabs";
 import { saveTeamSelling, switchTeamSelling } from "./actions";
 
 const panel = "space-y-4 rounded-lg border border-border bg-surface p-6 shadow-xs";
@@ -31,8 +32,20 @@ interface RoleDraft {
   overlay: DecimalValue;
 }
 
-/** The setup of team selling and deal splits, from the first visit on. */
-export function TeamSellingScreen({
+/** The setup of team selling and deal splits, below the tabs of Modules and Fields. */
+export function TeamSellingScreen(props: Parameters<typeof TeamSelling>[0]) {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-border bg-surface px-6 shadow-xs">
+        <ModuleTabs orgSlug={props.orgSlug} current="team-selling" />
+      </div>
+      <TeamSelling {...props} />
+    </div>
+  );
+}
+
+/** From the first visit on. */
+function TeamSelling({
   orgSlug,
   settings,
   layouts,

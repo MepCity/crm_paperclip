@@ -5,7 +5,9 @@ import {
   listMembers,
   requireOrgContext,
   savePersonalFormat,
+  savePersonalNames,
   savePersonalProfile,
+  storedNames,
 } from "./index";
 
 const nothing = {
@@ -14,6 +16,7 @@ const nothing = {
   dateFormat: null,
   timeFormat: null,
   numberFormat: null,
+  distanceUnit: null,
 };
 
 describe("personal settings", () => {
@@ -27,6 +30,7 @@ describe("personal settings", () => {
       dateFormat: "MM/dd/yyyy",
       timeFormat: 24,
       numberFormat: "comma-dot",
+      distanceUnit: "km",
     });
     const mine = await requireOrgContext(member.headers, org.slug);
     expect(mine.timeZone).toBe("America/New_York");
@@ -34,10 +38,20 @@ describe("personal settings", () => {
       datePattern: "MM/dd/yyyy",
       clock: 24,
       numberFormat: "comma-dot",
+      nameOrder: null,
+      nameSort: null,
+      distanceUnit: "km",
     });
     const theirs = await requireOrgContext(other.headers, org.slug);
     expect(theirs.timeZone).toBe("Europe/Istanbul");
-    expect(theirs.format).toEqual({ datePattern: null, clock: null, numberFormat: null });
+    expect(theirs.format).toEqual({
+      datePattern: null,
+      clock: null,
+      numberFormat: null,
+      nameOrder: null,
+      nameSort: null,
+      distanceUnit: null,
+    });
 
     await savePersonalFormat(member.user.id, nothing);
     expect((await requireOrgContext(member.headers, org.slug)).format?.datePattern).toBeNull();
@@ -51,6 +65,7 @@ describe("personal settings", () => {
       { numberFormat: "x" },
       { timeZone: "Mars/Base" },
       { countryLocale: "ZZ" },
+      { distanceUnit: "league" },
     ])
       await expect(savePersonalFormat(ctx.userId, { ...nothing, ...wrong })).rejects.toMatchObject({
         code: "validation",
@@ -76,6 +91,25 @@ describe("personal settings", () => {
       fax: "",
     });
     expect((await listMembers(ctx)).map((member) => member.name)).toContain("Ayşe Nur Yılmaz");
+  });
+
+  it("shows names in the order one person chose, and only to that person", async () => {
+    const { ctx, org } = await createTestOrganization();
+    const member = await addTestMember(ctx, "member");
+    await savePersonalProfile(ctx.userId, { firstName: "Ayşe Nur", lastName: "Yılmaz" });
+    await savePersonalNames(member.user.id, {
+      nameOrder: "last-salutation-first",
+      nameSort: "last-first",
+    });
+    const theirs = await requireOrgContext(member.headers, org.slug);
+    const named = async (reader: typeof ctx) =>
+      (await listMembers(reader)).find(({ userId }) => userId === ctx.userId)?.name;
+    expect(await named(theirs)).toBe("Yılmaz Ayşe Nur");
+    expect(await named(storedNames(theirs))).toBe("Ayşe Nur Yılmaz");
+    expect(await named(ctx)).toBe("Ayşe Nur Yılmaz");
+    await expect(
+      savePersonalNames(member.user.id, { nameOrder: "first", nameSort: null }),
+    ).rejects.toMatchObject({ code: "validation" });
   });
 
   it("asks for a last name and a real past birth date", async () => {

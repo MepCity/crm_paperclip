@@ -8,7 +8,7 @@ import { requireOrgContext } from "@/lib/session";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { TranslationsScreen } from "@/modules/settings-translations/translations-screen";
 
-export const generateMetadata = titleMetadata("shell.translations");
+export const generateMetadata = titleMetadata("setup.items.translations");
 
 export default async function TranslationSettingsPage({
   params,

@@ -61,12 +61,10 @@
     "membership": "Membership",
     "hideDetails": "Hide details",
     "showDetails": "Show details",
-    "hours": "{clock} Hours",
     "sections": {
       "userInformation": "User Information",
       "addressInformation": "Address Information",
       "auditInformation": "Audit Information",
-      "localization": "Localization",
       "groups": "Groups"
     },
     "fields": {
@@ -83,15 +81,6 @@
       "state": "State",
       "zipCode": "Zip Code",
       "country": "Country",
-      "createdBy": "Created By",
-      "modifiedBy": "Modified By",
-      "invitedBy": "Invited By",
-      "confirmedTime": "Confirmed Time",
-      "language": "Language",
-      "countryLocale": "Country Locale",
-      "dateFormat": "Date Format",
-      "timeFormat": "Time Format",
-      "timeZone": "Time Zone",
       "memberIn": "Member in"
     },
     "reportsTo": "Reports To",
@@ -374,7 +363,7 @@
   },
   "auditLog": {
     "title": "Audit Log",
-    "help": "Who changed which setting or record in your organization, and when. Entries cannot be changed or removed.",
+    "help": "What the users of your organization did in the CRM, in order of time.",
     "settingsOnly": "Changes of records are listed for administrators only.",
     "time": "Time",
     "user": "User",
@@ -510,7 +499,14 @@
       "sandbox": "Sandbox",
       "sandbox_deployment": "Sandbox Deployment",
       "copy_customization": "Copy Customization"
-    }
+    },
+    "export": "Export Audit Log",
+    "exportHelp": "Downloads the newest {count} entries that match the filters as a CSV file.",
+    "latest": "RECENT ACTIVITY",
+    "filter": "Filter",
+    "today": "Today",
+    "sentence": "{action} a {entity} named ",
+    "exportInfo": "About the export"
   },
   "loginHistory": {
     "title": "Login History",

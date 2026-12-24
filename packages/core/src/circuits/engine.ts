@@ -13,7 +13,7 @@ import {
 } from "../jobs";
 import { isClosed } from "../masking/model";
 import type { RecordService } from "../records/contract";
-import { listMembers, memberContext, systemOrgContext, withOrg } from "../tenancy";
+import { listMembers, memberContext, storedNames, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { caseHolds, dataSize, readPath, writePath } from "./data";
 import {
@@ -576,7 +576,7 @@ export class CircuitEngine {
       return { id: orgId, name: ctx.orgName, timeZone: ctx.orgTimeZone ?? null };
     if (state.kind === "user") {
       const id = state.userPath === null ? run.userId : readPath(data, state.userPath);
-      const member = (await listMembers(ctx)).find(({ userId }) => userId === id);
+      const member = (await listMembers(storedNames(ctx))).find(({ userId }) => userId === id);
       if (!member) throw new StateFailure("user_gone");
       return { id: member.userId, name: member.name, email: member.email };
     }

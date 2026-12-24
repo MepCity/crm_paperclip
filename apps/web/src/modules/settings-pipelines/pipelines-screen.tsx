@@ -22,16 +22,19 @@ export function PipelinesScreen({
   settings,
   categories,
   actions,
+  mapping = false,
 }: {
   settings: PipelineSettings;
   categories: Readonly<Record<string, string | undefined>>;
   actions: PipelineActions;
+  /** Opens the stages at once, for the link on the layouts of Deals. */
+  mapping?: boolean;
 }) {
   const text = usePipelineText();
   const t = useUiTranslations();
   const router = useRouter();
   const { busy, error, run } = useChange();
-  const [open, setOpen] = useState<Open | null>(null);
+  const [open, setOpen] = useState<Open | null>(mapping ? { dialog: "stages" } : null);
   /** Stages opened from a pipeline that is being written, whose window stays below. */
   const [stagesOnTop, setStagesOnTop] = useState(false);
   const display = useMetadataDisplayAdapter();
@@ -60,12 +63,7 @@ export function PipelinesScreen({
     <div className="rounded-lg border border-border bg-surface p-6 shadow-xs">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold text-text">{text("title")}</h1>
-        <span className="flex gap-3">
-          <Button variant="secondary" onPress={() => setOpen({ dialog: "stages" })}>
-            {text("mapping")}
-          </Button>
-          <Button onPress={() => setOpen({ dialog: "pipeline" })}>{text("create")}</Button>
-        </span>
+        <Button onPress={() => setOpen({ dialog: "pipeline" })}>{text("create")}</Button>
       </div>
       {error ? (
         <p role="alert" className="mb-4 text-sm text-danger">

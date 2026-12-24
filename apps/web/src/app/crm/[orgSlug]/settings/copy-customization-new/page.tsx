@@ -6,7 +6,7 @@ import { shellPageTitle } from "@/lib/shell-page-title";
 import { CopyScreen } from "@/modules/copy-customization/copy-screen";
 import { InsideSandbox } from "@/modules/sandbox/inside-sandbox";
 
-export const generateMetadata = titleMetadata("shell.copy-customization");
+export const generateMetadata = titleMetadata("setup.items.copy-customization");
 
 export default async function CopyCustomizationPage({
   params,

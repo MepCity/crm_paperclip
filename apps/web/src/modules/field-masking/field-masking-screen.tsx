@@ -20,7 +20,6 @@ import { useId, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Link } from "@/components/ui/link";
 import { MultiSelect } from "@/components/ui/multi-select";
 import {
   Table,
@@ -34,6 +33,7 @@ import { accessName } from "@/i18n/access-names";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { ModuleTabs } from "@/modules/settings-modules/module-tabs";
 import { type MaskingAnswer, type MaskingProblem, saveFieldMasking } from "./actions";
 
 type Rules = Readonly<Record<string, MaskRule>>;
@@ -181,17 +181,7 @@ export function FieldMaskingScreen({
       aria-label={text("title")}
       className="space-y-6 rounded-lg border border-border bg-surface p-6 shadow-xs"
     >
-      <nav className="flex gap-8 border-b border-border text-md" aria-label={text("title")}>
-        <Link href={`/crm/${orgSlug}/settings/modules`}>{t("settings.labels.modules")}</Link>
-        <Link href={`/crm/${orgSlug}/settings/web-tabs`}>{t("settings.labels.webTabs")}</Link>
-        <Link href={`/crm/${orgSlug}/settings/global-sets`}>{t("settings.globalSets.title")}</Link>
-        <span
-          aria-current="page"
-          className="border-b-2 border-primary pb-3 font-semibold text-text"
-        >
-          {text("title")}
-        </span>
-      </nav>
+      <ModuleTabs orgSlug={orgSlug} current="field-masking" />
       <p className="max-w-3xl text-md text-text-muted">{text("intro")}</p>
       <Checkbox
         label={text("enabled")}
@@ -199,116 +189,124 @@ export function FieldMaskingScreen({
         onChange={(enabled) => change({ enabled })}
       />
 
-      <div className="space-y-3">
-        <h3 className="font-semibold text-text">{text("fields")}</h3>
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="block text-sm text-text">
-            {text("module")}
-            <select
-              aria-label={text("module")}
-              className={`mt-1 block w-64 ${controlClass}`}
-              value={module}
-              onChange={(event) => setModule(event.target.value)}
-            >
-              {moduleOptions.map(({ name, shown, count }) => (
-                <option key={name} value={name}>
-                  {count ? `${shown} (${count})` : shown}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm text-text">
-            {text("add")}
-            <select
-              aria-label={text("add")}
-              className={`mt-1 block w-64 ${controlClass}`}
-              value=""
-              disabled={full}
-              onChange={(event) =>
-                changeRules({
-                  ...rules,
-                  [event.target.value]: { style: "full", count: null, profiles: [] },
-                })
-              }
-            >
-              <option value="">{text("choose")}</option>
-              {free.map((field) => (
-                <option key={field.apiName} value={field.apiName}>
-                  {field.shown}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <p className="text-sm text-text-muted">
-          {text("limit", { max: MASKING_LIMITS.fieldsPerModule })}
-        </p>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {["field", "mask", "example", "profiles", "actions"].map((column) => (
-                <TableHead key={column}>{text(column)}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody columnCount={5} emptyMessage={text("empty")}>
-            {Object.entries(rules).map(([name, rule]) => (
-              <MaskRow
-                key={`${module}.${name}`}
-                label={fieldName(module, name)}
-                field={chosen?.fields.find(({ apiName }) => apiName === name)}
-                rule={rule}
-                profiles={profileOptions}
-                approved={module === "Deal_Registrations"}
-                copies={(chosen?.copies ?? [])
-                  .filter(({ from }) => from === name)
-                  .map((copy) => `${moduleName(copy.module)}: ${fieldName(copy.module, copy.to)}`)}
-                onMaskCopies={openCopies(name, rule).length ? () => maskCopies(name, rule) : null}
-                problems={(problems?.fields[`${module}.${name}`] ?? []).map((problem) =>
-                  problemText(module, problem),
-                )}
-                onChange={(next) => changeRules({ ...rules, [name]: next })}
-                onRemove={() => {
-                  const { [name]: _, ...others } = rules;
-                  changeRules(others);
-                }}
-              />
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      {draft.enabled && (
+        <>
+          <div className="space-y-3">
+            <h3 className="font-semibold text-text">{text("fields")}</h3>
+            <div className="flex flex-wrap items-end gap-4">
+              <label className="block text-sm text-text">
+                {text("module")}
+                <select
+                  aria-label={text("module")}
+                  className={`mt-1 block w-64 ${controlClass}`}
+                  value={module}
+                  onChange={(event) => setModule(event.target.value)}
+                >
+                  {moduleOptions.map(({ name, shown, count }) => (
+                    <option key={name} value={name}>
+                      {count ? `${shown} (${count})` : shown}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm text-text">
+                {text("add")}
+                <select
+                  aria-label={text("add")}
+                  className={`mt-1 block w-64 ${controlClass}`}
+                  value=""
+                  disabled={full}
+                  onChange={(event) =>
+                    changeRules({
+                      ...rules,
+                      [event.target.value]: { style: "full", count: null, profiles: [] },
+                    })
+                  }
+                >
+                  <option value="">{text("choose")}</option>
+                  {free.map((field) => (
+                    <option key={field.apiName} value={field.apiName}>
+                      {field.shown}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className="text-sm text-text-muted">
+              {text("limit", { max: MASKING_LIMITS.fieldsPerModule })}
+            </p>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {["field", "mask", "example", "profiles", "actions"].map((column) => (
+                    <TableHead key={column}>{text(column)}</TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody columnCount={5} emptyMessage={text("empty")}>
+                {Object.entries(rules).map(([name, rule]) => (
+                  <MaskRow
+                    key={`${module}.${name}`}
+                    label={fieldName(module, name)}
+                    field={chosen?.fields.find(({ apiName }) => apiName === name)}
+                    rule={rule}
+                    profiles={profileOptions}
+                    approved={module === "Deal_Registrations"}
+                    copies={(chosen?.copies ?? [])
+                      .filter(({ from }) => from === name)
+                      .map(
+                        (copy) => `${moduleName(copy.module)}: ${fieldName(copy.module, copy.to)}`,
+                      )}
+                    onMaskCopies={
+                      openCopies(name, rule).length ? () => maskCopies(name, rule) : null
+                    }
+                    problems={(problems?.fields[`${module}.${name}`] ?? []).map((problem) =>
+                      problemText(module, problem),
+                    )}
+                    onChange={(next) => changeRules({ ...rules, [name]: next })}
+                    onRemove={() => {
+                      const { [name]: _, ...others } = rules;
+                      changeRules(others);
+                    }}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
 
-      <div className="space-y-3">
-        <h3 className="font-semibold text-text">{text("exits")}</h3>
-        <p className="max-w-3xl text-sm text-text-muted">{text("exitsIntro")}</p>
-        <div className="grid gap-4 lg:grid-cols-3">
-          {MASK_EXITS.map((exit) => (
-            <ExitChoice
-              key={exit}
-              exit={exit}
-              value={draft.exits[exit]}
-              onChange={(rule) =>
-                change({ exits: { ...draft.exits, [exit]: rule } as MaskingInput["exits"] })
-              }
+          <div className="space-y-3">
+            <h3 className="font-semibold text-text">{text("exits")}</h3>
+            <p className="max-w-3xl text-sm text-text-muted">{text("exitsIntro")}</p>
+            <div className="grid gap-4 lg:grid-cols-3">
+              {MASK_EXITS.map((exit) => (
+                <ExitChoice
+                  key={exit}
+                  exit={exit}
+                  value={draft.exits[exit]}
+                  onChange={(rule) =>
+                    change({ exits: { ...draft.exits, [exit]: rule } as MaskingInput["exits"] })
+                  }
+                />
+              ))}
+            </div>
+            <Checkbox
+              label={text("templates")}
+              isSelected={draft.templates}
+              onChange={(templates) => change({ templates })}
             />
-          ))}
-        </div>
-        <Checkbox
-          label={text("templates")}
-          isSelected={draft.templates}
-          onChange={(templates) => change({ templates })}
-        />
-        <p className="max-w-3xl text-sm text-text-muted">{text("templatesHint")}</p>
-      </div>
+            <p className="max-w-3xl text-sm text-text-muted">{text("templatesHint")}</p>
+          </div>
 
-      <div className="space-y-2 rounded-md border border-border p-4">
-        <h3 className="font-semibold text-text">{text("openEnds.title")}</h3>
-        <ul className="max-w-3xl list-disc space-y-1 ps-5 text-sm text-text-muted">
-          {OPEN_ENDS.map((end) => (
-            <li key={end}>{text(`openEnds.${end}`)}</li>
-          ))}
-        </ul>
-      </div>
+          <div className="space-y-2 rounded-md border border-border p-4">
+            <h3 className="font-semibold text-text">{text("openEnds.title")}</h3>
+            <ul className="max-w-3xl list-disc space-y-1 ps-5 text-sm text-text-muted">
+              {OPEN_ENDS.map((end) => (
+                <li key={end}>{text(`openEnds.${end}`)}</li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
 
       <div className="sticky bottom-0 space-y-3 border-t border-border bg-surface py-4">
         {problems ? (

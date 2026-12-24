@@ -64,7 +64,8 @@
     "crm": "Sayfayı açan kişinin yetkileriyle kayıtlar",
     "log": "Tarayıcının konsoluna yazar",
     "records": "Açık görünüm ve satırları",
-    "place": "Açık olan sayfa; başka yerlerde module ve recordId null olur"
+    "place": "Açık olan sayfa; başka yerlerde module ve recordId null olur",
+    "request": "Yalnızca güvenilir alanlardaki bir adrese istek gönderir; status, headers ve body verir"
   },
   "scripts": {
     "title": "İstemci Komut Dosyası",
@@ -92,7 +93,7 @@
     "codeLabel": "Komut dosyasının kodu",
     "inactive": "Bu komut dosyası kapalı. Kimse için çalışmaz.",
     "readable": "Komut dosyası kimin için çalışıyorsa kodunu okuyabilir. İçine parola veya anahtar yazmayın. Komut dosyası form doldurulurken yardımcı olur; her zaman geçerli olması gereken kurallar doğrulama kurallarına yazılmalıdır.",
-    "helpText": "Komut dosyası yalnızca bu adları ve JavaScript dilini görür: sayfa, ağ ve zamanlayıcı yoktur. await her yerde çalışır.",
+    "helpText": "Komut dosyası yalnızca bu adları ve JavaScript dilini görür: sayfa ve zamanlayıcı yoktur, ağa yalnızca crm.request ile çıkılır. await her yerde çalışır.",
     "limits": "Bir olay {seconds} saniye sürebilir, {changes} değişiklik yapabilir ve {calls} kayıt isteği gönderebilir. Komut dosyası başarısız olsa da kaydetme sürer.",
     "deleteTitle": "Komut dosyası silinsin mi?",
     "deleteText": "\"{name}\", sürümleriyle birlikte silinir. Bu işlem geri alınamaz.",

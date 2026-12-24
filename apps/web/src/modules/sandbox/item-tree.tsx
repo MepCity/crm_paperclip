@@ -10,7 +10,9 @@ import { setupCategories } from "@/modules/setup/setup-data";
 import { usePageName } from "./page-names";
 
 const inSetup = setupCategories.flatMap(({ id, items }) => {
-  const pages = items.map((item) => item.id).filter((page) => ITEM_PAGES.includes(page));
+  const pages = items
+    .flatMap((item) => [item.id, ...(item.pages ?? []).map((page) => page.id)])
+    .filter((page, at, all) => ITEM_PAGES.includes(page) && all.indexOf(page) === at);
   return pages.length ? [{ heading: `setup.categories.${id}` as MessageKey, pages }] : [];
 });
 const listed = new Set(inSetup.flatMap(({ pages }) => pages));
