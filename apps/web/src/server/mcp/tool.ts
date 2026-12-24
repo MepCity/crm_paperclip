@@ -72,6 +72,20 @@ export function answerText(answer: unknown): string {
 }
 
 /**
+ * What a tool that changes something answers. The change is stored by then, so an answer that is too
+ * long is no error: whoever is told of a failure does it again.
+ */
+export function changedText(answer: unknown): string {
+  const text = JSON.stringify(answer);
+  return text.length > ANSWER_LIMIT
+    ? JSON.stringify({
+        done: true,
+        note: "The change is stored. Its answer is too long to show; read the records to see them.",
+      })
+    : text;
+}
+
+/**
  * As many rows as fit, and whether some were left out. `rest` is what stands beside them in the
  * answer.
  */

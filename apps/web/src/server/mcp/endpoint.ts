@@ -18,9 +18,9 @@ import { schemaGate } from "@crm/core/schema-gate";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { maintenanceResponse } from "@/server/maintenance";
 import { instructionsOf, toolsOf } from "./servers";
-import { answerText, type McpTool, refusalText, toolContext } from "./tool";
+import { answerText, changedText, type McpTool, refusalText, toolContext } from "./tool";
 
-/** Bytes of one request. The longest honest one is a query of 10,000 characters. */
+/** Bytes of one request: a hundred records with some two thousand characters each. */
 export const REQUEST_LIMIT = 256 * 1024;
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -175,6 +175,7 @@ function mcpServer(
       },
       async (input: Record<string, unknown>) => {
         const module = tool.module?.(input);
+        const toText = tool.access === "execute" ? changedText : answerText;
         const count = (ok: boolean) =>
           countApiCall(ctx, {
             method: "POST",
@@ -185,9 +186,7 @@ function mcpServer(
         try {
           // The limits for programs and for somebody else's software hold together (ADR 0042).
           const text = await throughChannel("api", () =>
-            throughChannel("external", async () =>
-              answerText(await tool.run(toolContext(ctx), input)),
-            ),
+            throughChannel("external", async () => toText(await tool.run(toolContext(ctx), input))),
           );
           count(true);
           return { content: [{ type: "text" as const, text }] };
