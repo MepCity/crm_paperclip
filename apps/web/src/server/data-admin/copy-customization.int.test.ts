@@ -21,6 +21,23 @@ import { getGlobalSetService } from "@/lib/customization";
 import { getMadeModules, moduleNameGuard } from "@/lib/made-modules";
 import { getRecordService } from "@/lib/records";
 
+/** What somebody else does after a copy has looked at its receiver and before it writes. */
+const meanwhile = vi.hoisted((): { work: (() => Promise<void>) | undefined } => ({
+  work: undefined,
+}));
+vi.mock("../../../../../packages/core/src/inventory-templates/ready-made", async (original) => {
+  const actual =
+    await original<
+      typeof import("../../../../../packages/core/src/inventory-templates/ready-made")
+    >();
+  return {
+    ensureReadyTemplates: async (...input: Parameters<typeof actual.ensureReadyTemplates>) => {
+      await meanwhile.work?.();
+      return actual.ensureReadyTemplates(...input);
+    },
+  };
+});
+
 let db: Database;
 beforeAll(async () => {
   const url = new URL(process.env.DATABASE_URL ?? "");
@@ -321,4 +338,23 @@ it("brings the global sets its fields use and puts the ready-made ones back", as
   expect(field).toMatchObject({ apiName: "Region", picklist: [{ storedValue: "North" }] });
   expect((await own.list()).map(({ id }) => id)).not.toContain(old);
   expect((await own.read("Source__s")).values).toEqual(ready.values);
+});
+
+it("refuses a module that the receiver makes while the copy is starting", async () => {
+  const [source, target] = [
+    (await createTestOrganization()).ctx,
+    (await createTestOrganization()).ctx,
+  ];
+  await sendConfiguration(source, (await createTransferKey(target)).key);
+  const { incoming } = await transferOverview(target);
+  let made = "";
+  meanwhile.work = async () => {
+    meanwhile.work = undefined;
+    const names = { singular: "Late", plural: "Lates", profileIds: [] };
+    made = (await getMadeModules(target).create(names)).apiName;
+  };
+  await expect(receiveConfiguration(target, incoming?.source?.sentAt ?? "")).rejects.toMatchObject({
+    messageKey: "transferModules",
+  });
+  expect((await getMadeModules(target).list()).map(({ apiName }) => apiName)).toEqual([made]);
 });

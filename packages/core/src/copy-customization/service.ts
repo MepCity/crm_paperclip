@@ -82,11 +82,29 @@ async function open(query: Query, orgId: string): Promise<Stored | null> {
   };
 }
 
+/** As the record state is at this moment. */
+function madeOf(orgId: string): { moduleNumbers: number[]; modules: string[] } {
+  const made = loadedStore(orgId)?.made;
+  return {
+    moduleNumbers: [...(made?.values() ?? [])].map(({ number }) => number),
+    modules: madeModulesOf(made).map(([name]) => name),
+  };
+}
+
+function assertNoModules(modules: readonly string[]) {
+  if (modules.length)
+    throw new ConflictError(
+      errorText(
+        "transferModules",
+        "Delete the modules you made before you take over another setup.",
+      ),
+    );
+}
+
 async function receiverOf(
   query: Query,
   ctx: OrgContext,
 ): Promise<Omit<Receiver, "items"> & { modules: string[]; records: number }> {
-  const store = loadedStore(ctx.orgId);
   const access = await query(
     "SELECT profile_id, role_id FROM member_access WHERE organization_id = $1",
     [ctx.orgId],
@@ -97,11 +115,10 @@ async function receiverOf(
     [ctx.orgId],
   );
   return {
+    ...madeOf(ctx.orgId),
     ownerId: (await organizationOwner(ctx.orgId)) ?? ctx.userId,
     profiles: new Set(access.map((row) => String(row.profile_id))),
     roles: new Set(access.map((row) => String(row.role_id))),
-    moduleNumbers: [...(store?.made.values() ?? [])].map(({ number }) => number),
-    modules: madeModulesOf(store?.made).map(([name]) => name),
     records: Number(counted?.records ?? 0),
   };
 }
@@ -330,19 +347,20 @@ export async function receiveConfiguration(
     throw new ConflictError(
       errorText("transferRecords", "An organization with 100,000 records or more cannot receive."),
     );
-  if (receiver.modules.length)
-    throw new ConflictError(
-      errorText(
-        "transferModules",
-        "Delete the modules you made before you take over another setup.",
-      ),
-    );
+  assertNoModules(receiver.modules);
   // Made later, they would stand beside those that arrive.
   await withOrg(ctx, (tx) => ensureReadyTemplates(tx, ctx.orgId));
   const result = await applyConfiguration<TransferResult>(ctx, {
     ...options,
     decide(current) {
-      const { put, remove } = unpack(transfer.items, { ...receiver, items: current });
+      // One made since the look above would lose its definition and its records.
+      const { modules, moduleNumbers } = madeOf(ctx.orgId);
+      assertNoModules(modules);
+      const { put, remove } = unpack(transfer.items, {
+        ...receiver,
+        moduleNumbers,
+        items: current,
+      });
       return {
         put,
         remove,
