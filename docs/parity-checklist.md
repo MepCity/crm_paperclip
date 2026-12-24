@@ -522,7 +522,7 @@ DL-18 is not in the Deals inventory (the Campaigns system filter is absent).
 
 Temporary table rules (not painted in the Deals capture; Accounts table behaviour): row selection, Deal Name alphabet menu, pagination and total, refresh, row menu, Deal Name detail link, Account Name and Contact Name links, Amount drawn like the board card (`TRY 31,800.00`, empty stays empty; Deals only), Closing Date through the shared date cell (`Sep 26, 2026`, while board cards draw `dd.MM.yyyy`; the difference is a temporary rule), Stage as plain text. Selection, alphabet, paging, both links and the Amount filter are covered by `deals-list.spec.ts`.
 
-Later-module controls: DL-13 M6; DL-17 M5; DL-19 M10; DL-25 P3; DL-66 M7; Create Client Script M11; Sheet view P3. View Settings, Manage Tags, Export Deals, Drafts and Deduplicate Deals work; Print View is dimmed because Deals has no list print.
+Later-module controls: DL-13 M6; DL-17 M5; DL-19 M10; DL-25 P3; DL-66 M7; Create Client Script M11; Sheet view P3. View Settings, Manage Tags, Export Deals, Drafts and Deduplicate Deals work; Print View prints the table.
 
 ### Deals record detail — done; QA MEP-453 (MEP-412)
 
@@ -1232,8 +1232,8 @@ our own and is an **interim rule** listed as an open question at the Module 6 ga
 | Item | Status |
 | --- | --- |
 | Record Print Preview (PS-03) — every module: More Options → Print Preview opens `.../tab/<module>/<recordId>/print` in the same tab | Done (interim layout: title + module, Print, Close; sections in detail order, label–value in two columns) |
-| List Print Default view (PS-17/18) — every module but Deals; without a submenu Print View opens the page directly: Actions → Print View → Print Default view opens `.../tab/<module>/print?viewId=` with the current view's records (current filter and sort, one page) as a table | Done (interim layout) |
-| Deals list Print View | Not added (not observed in the reference) |
+| List Print Default view (PS-17/18) — every module (Deals: from its table); without a submenu Print View opens the page directly: Actions → Print View → Print Default view opens `.../tab/<module>/print?viewId=` with the current view's records (current filter and sort, one page) as a table | Done (interim layout) |
+| Deals list Print View | Done from the table; the board has no such row |
 | Print Using Canvas (PS-19), Print Mailing Labels | Unchanged (later-module placeholders) |
 | Tasks, Meetings, Calls, Campaigns Print entries | Unchanged (Module 5 / Campaigns) |
 
