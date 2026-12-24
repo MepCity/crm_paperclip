@@ -635,7 +635,9 @@ it("counts the shares of a deal split, and every deal once in a total", async ()
   });
   // A deal without shares is its owner's, and one without an amount counts without one.
   add(one.userId, 7);
-  add(one.userId, null, { Deal_Team__s: [share(one.userId, 40, null), share(two.userId, 60, null)] });
+  add(one.userId, null, {
+    Deal_Team__s: [share(one.userId, 40, null), share(two.userId, 60, null)],
+  });
   // Overlay shares are no part of a forecast by revenue.
   add(boss.userId, 1, {
     Deal_Team__s: [share(boss.userId, 100, 1), share(one.userId, 500, 5, "overlay")],
