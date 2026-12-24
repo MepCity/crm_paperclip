@@ -79,7 +79,8 @@ async function sendMail(
   if ("skip" in verdict) return refused(verdict.skip);
   try {
     const write = await prepare(recordId, verdict.address, `macro-${run.id}-${position}`);
-    return await macros.settleMail(ctx.orgId, run.id, { position, index }, write);
+    const about = { position, index, address: verdict.address };
+    return await macros.settleMail(ctx.orgId, run.id, about, write);
   } catch (error) {
     if (isRefusedMessage(error)) return refused("refused");
     throw error;

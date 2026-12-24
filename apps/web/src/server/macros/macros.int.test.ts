@@ -251,6 +251,23 @@ describe("running a macro", () => {
     expect(history.events.map(({ kind }) => kind)).toContain("fields_updated");
   });
 
+  it("writes once to an address that several records of the run have", async () => {
+    const { ctx, templateId } = await setup();
+    const id = await make(ctx, [{ kind: "email", templateId }, task("Bir")]);
+    const ids = [
+      await lead(ctx, "Bir", { Email: "ayni@example.test" }),
+      await lead(ctx, "Iki", { Email: "AYNI@example.test" }),
+    ];
+    expect(await outcomes(ctx, await run(ctx, id, ids))).toEqual([
+      ["done", "done"],
+      ["same_address", "done"],
+    ]);
+    expect(left).toHaveLength(1);
+    expect(await massMails.left(ctx)).toBe(MASS_MAIL_DAILY_LIMIT - 1);
+    // Another run goes to the address again.
+    expect((await outcomes(ctx, await run(ctx, id, ids)))[0]).toEqual(["done", "done"]);
+  });
+
   it("goes on after a crash without doing anything twice", async () => {
     const { ctx, templateId } = await setup();
     const id = await make(ctx, [

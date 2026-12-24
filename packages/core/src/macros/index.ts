@@ -10,7 +10,7 @@ import {
   ValidationError,
 } from "../errors";
 import { type JobDefinition, type JobQueue, jobKey } from "../jobs";
-import { countMassMail } from "../mass-mail";
+import { countMassMail, wroteTo } from "../mass-mail";
 import { isRestricted } from "../records/restrictions";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -435,7 +435,7 @@ export function createMacroStore(deps: { jobQueue: JobQueue; now?: () => Date })
     async settleMail(
       orgId: string,
       runId: string,
-      { position, index }: { position: number; index: number },
+      { position, index, address }: { position: number; index: number; address: string },
       write: () => Promise<string>,
     ): Promise<MacroResult | null> {
       const timeZone = await getOrganizationTimeZone(orgId);
@@ -448,6 +448,14 @@ export function createMacroStore(deps: { jobQueue: JobQueue; now?: () => Date })
         if (!row) return null;
         const known = (row.results as Record<string, MacroResult>)[index];
         if (known) return known;
+        const same = await wroteTo(
+          tx,
+          orgId,
+          address,
+          sql`SELECT outbox_id FROM macro_run_records WHERE organization_id = ${orgId}
+            AND run_id::text = ${runId}`,
+        );
+        if (same) return { state: "refused", reason: "same_address" };
         if (!(await countMassMail(tx, orgId, now(), timeZone)))
           return { state: "refused", reason: "limit" };
         const result: MacroResult = { state: "done" };
