@@ -68,6 +68,8 @@ export type TeamspaceMenu = Pick<Teamspace, "id" | "name" | "icon" | "items" | "
 export interface MyTeamspaces {
   spaces: readonly TeamspaceMenu[];
   current: string;
+  /** The person took the introduction of Projects out of the menu (ADR 0059). */
+  projectsHidden?: boolean;
 }
 
 export const initials = (name: string): string =>

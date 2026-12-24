@@ -35,6 +35,8 @@ import {
 import { type FieldRow, typeLabel } from "./fields-model";
 
 export type FieldEditorData = {
+  /** Ids of fields whose app is not installed; no list shows them. */
+  closed?: readonly string[];
   revision: string;
   layout: LayoutDefinition;
   /** Every field in use, with all its properties. */

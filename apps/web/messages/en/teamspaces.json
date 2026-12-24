@@ -45,8 +45,6 @@
   "allAdded": "Every module is already in this teamspace.",
   "switch": "Teamspace: {name}",
   "choose": "Choose a teamspace",
-  "manage": "Manage teamspaces",
-  "editThis": "Edit this teamspace",
   "problem": {
     "name": "Enter a name for the teamspace.",
     "folder": "Give every folder a name.",

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearToasts, ToastProvider } from "@/components/ui/toast";
 import { DocumentsScreen } from "./documents-screen";
 import { createFixtureDocumentsPort } from "./fixture-port";
-import type { DocumentItem, DocumentsPort } from "./port";
+import { DOCUMENT_SEARCH, type DocumentItem, type DocumentsPort } from "./port";
 
 let port: DocumentsPort;
 beforeEach(() => {
@@ -14,6 +14,7 @@ beforeEach(() => {
   port = createFixtureDocumentsPort();
 });
 afterEach(() => {
+  DOCUMENT_SEARCH.shown = false;
   cleanup();
   clearToasts();
 });
@@ -42,6 +43,13 @@ async function rowAction(name: string, action: string) {
 }
 
 describe("DocumentsScreen", () => {
+  it("keeps the search field off the page and the trash on it", async () => {
+    show();
+    expect(await screen.findByRole("button", { name: "Trash" })).toBeTruthy();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Zia" }).disabled).toBe(true);
+  });
+
   it("opens a team folder newest first and sorts by the header and the menu", async () => {
     const user = userEvent.setup();
     show();
@@ -238,6 +246,7 @@ describe("DocumentsScreen", () => {
         size: 5,
         slice: () => ({ arrayBuffer: async () => new TextEncoder().encode(markup).buffer }),
       }) as never;
+    DOCUMENT_SEARCH.shown = true;
     show();
     await user.type(await screen.findByRole("searchbox", { name: "Search" }), "notes");
     await user.click(await screen.findByRole("button", { name: "notes.txt" }));
@@ -256,6 +265,7 @@ describe("DocumentsScreen", () => {
     ]);
     port.readContent = async () =>
       ({ size: bytes.length, slice: () => ({ arrayBuffer: async () => bytes.buffer }) }) as never;
+    DOCUMENT_SEARCH.shown = true;
     show();
     await user.type(await screen.findByRole("searchbox", { name: "Search" }), "liste");
     await user.click(await screen.findByRole("button", { name: "liste.csv" }));

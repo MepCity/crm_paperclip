@@ -1,6 +1,6 @@
 {
   "empty": {
-    "heading": "Satış ve proje yönetimi tek yerde",
+    "heading": "Birleştirilmiş Satış ve Proje Yönetimi",
     "text": "Kazanılan bir satış fırsatıyla iş başlar. İşi burada, ait olduğu müşterinin yanında planlayın.",
     "start": "Başlarken",
     "connect": {
@@ -8,11 +8,11 @@
       "text": "Kazanılan bir satış fırsatından ya da bir firmadan proje oluşturun; müşteri, fırsat ve iş bir arada kalsın."
     },
     "track": {
-      "heading": "İzleyin",
+      "heading": "İzle",
       "text": "Görevleri, kilometre taşlarını ve tarihleri panoda, zaman çizelgesinde ya da listede görün."
     },
     "deliver": {
-      "heading": "Teslim edin",
+      "heading": "Teslim",
       "text": "Zamanında bitirin, harcanan saatleri bütçelenen saatlerle karşılaştırın."
     }
   },
@@ -83,5 +83,9 @@
     "save": "Şablon Olarak Kaydet",
     "saveText": "Kilometre taşları ve görevler ilk güne olan uzaklıklarıyla saklanır. Kişiler, durumlar ve zaman kayıtları alınmaz.",
     "saved": "Şablon kaydedildi."
+  },
+  "intro": {
+    "hide": "Bu sekmeyi bir daha gösterme.",
+    "administrator": "Projeleri kullanıma bir yönetici açabilir."
   }
 }

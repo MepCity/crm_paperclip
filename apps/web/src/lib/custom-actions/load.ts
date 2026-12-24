@@ -1,4 +1,5 @@
 import { type OrgContext, userNameMap } from "@crm/core";
+import { offeredFields } from "@crm/core/apps";
 import { actionProfiles } from "@crm/core/custom-actions";
 import { isFunctionAdmin } from "@crm/core/functions";
 import { enabledKiosks } from "@crm/core/kiosks";
@@ -26,7 +27,7 @@ export async function loadActionSettings(
   module: string,
 ): Promise<ActionSettingsData> {
   const [fields, profiles, names] = await Promise.all([
-    addressFieldsOf(ctx.orgId, module),
+    addressFieldsOf(ctx.orgId, module).then((all) => offeredFields(ctx, module, all)),
     actionProfiles(ctx, module),
     userNameMap(ctx),
   ]);

@@ -23,6 +23,7 @@ import {
   isEmptyResult,
   measureName,
   periodLabel,
+  periodName,
 } from "./labels";
 import { axisTicks } from "./plane";
 import { PlaneView } from "./plane-view";
@@ -418,12 +419,8 @@ function MonitorTable({
   const t = useUiTranslations();
   const format = useFormat();
   const presenter = useComponentPresenter(result);
-  const month = (key: string) =>
-    new Intl.DateTimeFormat(format.language === "tr" ? "tr-TR" : "en-US", {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(`${key}T00:00:00Z`));
+  const display = useMetadataDisplayAdapter();
+  const month = (key: string) => periodName(key, result.unit ?? "month", t, display, format);
   return (
     <div className="h-full overflow-auto">
       <table className="w-full text-xs">
@@ -911,14 +908,16 @@ export function ComponentView({
   const flags = (
     result.state === "ready" ? (result.series?.map(({ bands }) => bands) ?? [result.bands]) : []
   ).flatMap((bands) => bands ?? []);
+  // A number on the lowest card of a home page has no place for more than its comparison.
+  const low = component.type === "kpi" && component.height === 1;
   const notes = [
     filtered ? t("dashboards.filter.note") : null,
-    applied && result.range
+    applied && result.range && !low
       ? typeof applied === "string"
         ? `${periodLabel(applied, t, format)} (${dayRange(result.range, t, format)})`
         : dayRange(result.range, t, format)
       : null,
-    result.currency ? t("dashboards.currency", { code: result.currency }) : null,
+    result.currency && !low ? t("dashboards.currency", { code: result.currency }) : null,
     result.state === "ready" && result.ratio
       ? t("dashboards.ratio", {
           first: ratioName(result.ratio[0]),

@@ -8,8 +8,9 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { type MessageKey, translator } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { usePermissions } from "@/lib/access/permissions";
 import { usePreference } from "@/lib/preferences";
-import { type SetupLinkItem, setupCategories } from "@/modules/setup/setup-data";
+import { openCategories, type SetupLinkItem, setupCategories } from "@/modules/setup/setup-data";
 import { useClosedReason } from "@/modules/setup/use-closed-reason";
 import { isNavLinkActive, settingsNav } from "./nav";
 
@@ -20,6 +21,7 @@ const FREQUENT_LIMIT = 5;
 /** One page of the settings: an entry of the list or a tab of it. */
 interface Page {
   path: string;
+  href: (orgSlug: string) => string;
   name: MessageKey;
   parent: MessageKey;
   item: SetupLinkItem;
@@ -30,15 +32,19 @@ const itemName = (id: string) => `setup.items.${id}` as MessageKey;
 
 function pagesOf(item: SetupLinkItem): Page[] {
   const parent = itemName(item.id);
-  const own = item.href?.("").slice(root("").length) ?? item.id;
+  const href = item.href ?? ((slug: string) => `${root(slug)}${item.id}`);
+  // An entry can live outside the settings; it is counted by its whole address then.
+  const address = href("");
+  const own = address.startsWith(root("")) ? address.slice(root("").length) : address;
   return item.pages
     ? item.pages.map(({ id, path }) => ({
         path,
+        href: (slug) => `${root(slug)}${path}`,
         name: `setup.pages.${id}` as MessageKey,
         parent,
         item,
       }))
-    : [{ path: own, name: parent, parent, item }];
+    : [{ path: own, href, name: parent, parent, item }];
 }
 
 const allPages = setupCategories.flatMap(({ items }) => items.flatMap(pagesOf));
@@ -75,6 +81,7 @@ const texts = [translator("en"), translator("tr")];
 export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
   const closedReason = useClosedReason();
+  const categories = openCategories(setupCategories, usePermissions());
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
   const activeLinkRef = useRef<HTMLAnchorElement>(null);
@@ -117,7 +124,8 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
     [page.name, page.parent].some((key) =>
       [t(key), ...texts.map((text) => text(key))].some((name) => foldCase(name).includes(query)),
     );
-  const frequent = allPages
+  const frequent = categories
+    .flatMap(({ items }) => items.flatMap(pagesOf))
     .filter((page) => (visits[page.path] ?? 0) > 0 && !closedReason(page.item))
     .sort((a, b) => (visits[b.path] ?? 0) - (visits[a.path] ?? 0))
     .slice(0, FREQUENT_LIMIT);
@@ -159,7 +167,7 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
     return (
       <Link
         key={page.path}
-        href={`${root(orgSlug)}${page.path}`}
+        href={page.href(orgSlug)}
         aria-current={page.path === currentPath ? "page" : undefined}
         className={`${itemClasses} flex-col items-start text-text-muted data-hovered:bg-surface-hover`}
       >
@@ -200,7 +208,7 @@ export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
       </div>
     );
   };
-  const groups = setupCategories.flatMap(({ id, icon, items }) => {
+  const groups = categories.flatMap(({ id, icon, items }) => {
     const rows = query
       ? items
           .flatMap((item) => pagesOf(closedReason(item) ? { ...item, pages: undefined } : item))

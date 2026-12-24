@@ -58,3 +58,6 @@ export interface DocumentsPort {
   listShareTargets(): Promise<DocumentShareTargets>;
   readContent(item: DocumentItem, versionId?: string): Promise<Blob>;
 }
+
+/** The search over all folders. The reference has none on this page, so its field is not shown. */
+export const DOCUMENT_SEARCH = { shown: false };

@@ -14,7 +14,7 @@ import {
   fixtureCustomizationPort,
   fixtureMetadataBaselines,
 } from "@crm/core/records/fixture/metadata-projection";
-import { addTestMember, createTestOrganization } from "@crm/core/testing";
+import { addTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as recordsAdapter from "@/lib/records";
 import { getModuleScreens } from "@/modules/registry";
@@ -132,6 +132,7 @@ describe.each(screens.map(({ apiName }) => ({ module: apiName })))(
     beforeAll(async () => {
       a = await createTestOrganization();
       b = await createTestOrganization();
+      for (const { ctx } of [a, b]) await installTestApps(ctx, "prm", "projects");
       const member = await addTestMember(a.ctx, "member");
       actorA = { org: a.org, headers: member.headers };
       actorB = { org: b.org, headers: b.admin.headers };

@@ -82,7 +82,7 @@ it("dismisses the welcome for good and switches queues without a write", async (
   expect(replace).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Refresh queue" }));
   expect(refresh).toHaveBeenCalledOnce();
-  for (const name of ["Filter", "View Settings", "Alphabet filter", "Help", "Select users"]) {
+  for (const name of ["Apply Filter", "View Settings", "Help"]) {
     const btn = screen.getByRole("button", { name });
     expect(describedBy(btn)).toBe("This action is unavailable.");
     expect(document.getElementById(btn.getAttribute("aria-describedby") ?? "")?.hidden).toBe(true);
@@ -93,10 +93,26 @@ it("dismisses the welcome for good and switches queues without a write", async (
   mount();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
-it("resets paging when changing queue", async () => {
+it("offers the choice of users only to people others report to", async () => {
+  const props = {
+    orgSlug: "test",
+    user: { id: "user", name: "Test User", role: "Member" },
+    queues,
+    page: 1,
+  };
+  const view = render(<Workqueue {...props} />);
+  expect(screen.queryByRole("button", { name: "Select users" })).toBeNull();
+  expect(screen.queryByText("Test User")).toBeNull();
+  view.rerender(<Workqueue {...props} managesUsers />);
+  expect(screen.getByText("Test User")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Select users" }));
+  expect(screen.getByRole("status").textContent).toBe("User selection is unavailable.");
+});
+it("resets paging and changes the address before the rows of the new queue are read", async () => {
   mount(2);
   await userEvent.click(screen.getByRole("button", { name: "My Deals 0" }));
-  expect(replace).toHaveBeenCalledWith("/crm/test/workqueue?queue=deals", { scroll: false });
+  expect(window.location.pathname + window.location.search).toBe("/crm/test/workqueue?queue=deals");
+  expect(refresh).toHaveBeenCalledOnce();
 });
 it("opens the queue named by the address", () => {
   render(
@@ -185,7 +201,8 @@ it("reads a queue only when it is chosen and counts every queue on its own", asy
   expect(screen.getByRole("button", { name: "My Deals 7" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "My Active Campaigns 0" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "My Deals 7" }));
-  expect(replace).toHaveBeenCalledWith("/crm/test/workqueue?queue=deals", { scroll: false });
+  expect(window.location.pathname + window.location.search).toBe("/crm/test/workqueue?queue=deals");
+  expect(refresh).toHaveBeenCalledOnce();
   // The tasks rows never stand under the new heading while the deals load.
   expect(screen.queryByText("Synthetic task")).toBeNull();
 });
@@ -292,9 +309,9 @@ it("names the chosen period, keeps it in queue and page links, and picks a speci
     scroll: false,
   });
   await user.click(screen.getByRole("button", { name: "Meetings 0" }));
-  expect(replace).toHaveBeenLastCalledWith("/crm/test/workqueue?queue=meetings&period=next-month", {
-    scroll: false,
-  });
+  expect(window.location.pathname + window.location.search).toBe(
+    "/crm/test/workqueue?queue=meetings&period=next-month",
+  );
   await user.click(screen.getByRole("button", { name: "Activity period: Next Month" }));
   await user.click(screen.getByRole("menuitemradio", { name: "On a Specific Date" }));
   const field = screen.getByLabelText("On a Specific Date");

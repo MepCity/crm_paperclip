@@ -48,11 +48,11 @@ export default async function ModulesSettingsPage({
     ...(allowed || team ? { editor: { module, revision: port.revision(ctx.orgId, module) } } : {}),
   });
   const modules = [
-    ...(everything ? LISTED_MODULES : []).map((label): ModuleSummary => {
+    ...(everything ? LISTED_MODULES : []).flatMap((label): ModuleSummary[] => {
       const module = settingsModuleOf(label);
-      return module
-        ? editable(listedApiName(label), label, module)
-        : { apiName: label, label, lastModifiedAt: null };
+      if (!module) return [{ apiName: label, label, lastModifiedAt: null }];
+      if (!configures(snapshot, module)) return [];
+      return [editable(listedApiName(label), label, module)];
     }),
     ...made.map(({ apiName, plural, hidden, team }) => ({
       ...editable(apiName, plural, apiName, team),

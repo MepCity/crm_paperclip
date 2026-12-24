@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { type MessageKey, type MessageValues, translator } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { type SetupCategory, type SetupLinkItem, setupCategories } from "./setup-data";
+import { usePermissions } from "@/lib/access/permissions";
+import {
+  openCategories,
+  type SetupCategory,
+  type SetupLinkItem,
+  setupCategories,
+} from "./setup-data";
 import { useClosedReason } from "./use-closed-reason";
 
 type Translate = (key: MessageKey, values?: MessageValues) => string;
@@ -25,7 +31,7 @@ function itemKey(item: SetupLinkItem) {
 
 export function SetupScreen({
   orgSlug,
-  categories = setupCategories,
+  categories: all = setupCategories,
 }: {
   orgSlug: string;
   categories?: readonly SetupCategory[];
@@ -33,6 +39,8 @@ export function SetupScreen({
   const t = useUiTranslations();
   const [query, setQuery] = useState("");
   const searchId = useId();
+  const permissions = usePermissions();
+  const categories = useMemo(() => openCategories(all, permissions), [all, permissions]);
 
   const categoryTitle = useCallback((cat: SetupCategory) => t(categoryKey(cat)), [t]);
   const itemLabel = useCallback((item: SetupLinkItem) => t(itemKey(item)), [t]);

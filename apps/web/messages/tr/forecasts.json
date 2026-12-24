@@ -1,13 +1,12 @@
 {
-  "title": "Satışlarınızı Öngörün",
-  "intro": "Şirket, rol ve kişiler için hedef belirleyin; fırsatların nereye geldiğini izleyin.",
+  "title": "Satışlarınızı tahmin edin",
   "cards": {
     "target": "Satış Hedefini Ayarla",
-    "targetText": "Her döneme bir hedef verin, rol ve kişilere bölün.",
+    "targetText": "Kuruluşunuzdaki kullanıcılara hedef vererek onları daha çok satışa yönlendirin.",
     "track": "Başarıyı İzleyin",
-    "trackText": "Hedefe karşı kazanılanı ve hâlâ açık olanı görün.",
-    "analyze": "Öngör ve Analiz Et",
-    "analyzeText": "Dönemleri karşılaştırın, her sayının arkasındaki fırsatları açın."
+    "trackText": "Bir kullanıcının dönem hedefine göre ne kadar kazandığını istediğiniz an görün.",
+    "analyze": "Tahmin Et ve Analiz Et",
+    "analyzeText": "Sonuçları inceleyin ve gelecek dönemlere daha isabetli hedefler koyun."
   },
   "configureNow": "Şimdi Yapılandır",
   "askAdministrator": "Öngörüleri önce bir yönetici yapılandırmalı.",

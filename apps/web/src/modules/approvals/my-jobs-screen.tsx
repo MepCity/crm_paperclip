@@ -142,7 +142,7 @@ export function MyJobsScreen({
     status: statusFilter || undefined,
     ...(onApprovals ? approvalFilters : {}),
     module: (onApprovals ? approvalFilters.module : undefined) ?? (moduleFilter || undefined),
-    scope: scope === "all" ? "all" : undefined,
+    scope: onApprovals && scope === "all" ? "all" : undefined,
     sort: onApprovals && approvalSort !== "submitted_desc" ? approvalSort : undefined,
   });
 
@@ -305,7 +305,7 @@ export function MyJobsScreen({
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="mb-4 flex flex-wrap items-center gap-6 empty:hidden">
-            {isAdmin && (activeTab === "approval" || activeTab === "review") && (
+            {isAdmin && onApprovals && (
               <label className="flex w-fit items-center gap-2 text-md text-text">
                 {t("approvals.jobs.scope")}
                 <select

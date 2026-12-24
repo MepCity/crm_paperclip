@@ -17,6 +17,13 @@ export const HOME_LIMITS = {
 /** The home pages that exist without anybody building one. */
 export const READY_HOME_PAGES = ["start", "classic", "own", "manager"] as const;
 export type ReadyHomePage = (typeof READY_HOME_PAGES)[number];
+/** Where the components of the ready-made manager's page are found. */
+export const MANAGER_HOME_DASHBOARD = "manager-home";
+/**
+ * The setup introduction (`start`) as a home page. The reference CRM has it on no page of its
+ * chooser, so it is off; people whose last page it was see the page they would begin with.
+ */
+export const HOME_INTRODUCTION: boolean = false;
 
 /** A page of this application (`/crm/…`) or an http or https address. */
 export const isHomeLink = (url: string): boolean =>
@@ -88,62 +95,104 @@ export interface HomePage extends HomePageInput {
   updatedAt: string | null;
 }
 
+/** The days whose open activities are listed; what is overdue is listed with each of them. */
+export const HOME_PERIODS = ["today", "this-week", "next-week", "next-7-days"] as const;
+export type HomePeriod = (typeof HOME_PERIODS)[number];
+/** What the list of open activities holds, in the order of its menu of columns. */
+export const HOME_ACTIVITY_KINDS = ["tasks", "meetings", "appointments", "calls"] as const;
+export type HomeActivityKind = (typeof HOME_ACTIVITY_KINDS)[number];
+/** How a person left the list of their open activities. */
+export const homeActivitiesSchema = z.object({
+  period: z.enum(HOME_PERIODS).default("today"),
+  hideOverdue: z.boolean().default(false),
+  overdueLast: z.boolean().default(false),
+  allDayFirst: z.boolean().default(false),
+  /** The fields told about each kind besides its name and time; the standard ones when absent. */
+  columns: z.partialRecord(z.enum(HOME_ACTIVITY_KINDS), z.array(id).max(50)).default({}),
+});
+export type HomeActivities = z.infer<typeof homeActivitiesSchema>;
+export const HOME_ACTIVITIES: HomeActivities = homeActivitiesSchema.parse({});
+
 /** What the page of one person needs. */
 export interface PersonalHome {
   /** In the order of the switcher; pages built by the organization come first. */
   pages: readonly { id: string; name: string | null }[];
   current: { id: string; components: readonly HomeComponent[] };
-  /** Whether the person has chosen a page or was given one; before that the switcher is absent. */
-  offersChoice: boolean;
   /** Of the person's own page. */
   revision: number;
+  activities: HomeActivities;
 }
 
-const dashboard = (componentId: string, width: number, height = 2): HomeComponent => ({
-  id: componentId,
-  kind: "dashboard",
-  title: "",
-  dashboardId: "org-overview",
-  componentId,
-  width,
-  height,
-});
-const view = (viewId: string, module: string, width: number, height: number): HomeComponent => ({
-  id: viewId,
+const list = (id: ReadyList, viewId: string, module: string, width: number): HomeComponent => ({
+  id,
   kind: "view",
   title: "",
   module,
   viewId,
   width,
-  height,
-});
-const pipeline = (width: number): HomeComponent => ({
-  id: "pipeline",
-  kind: "pipeline",
-  title: "",
-  width,
   height: 3,
 });
+const ready = (componentId: string, width: number, height: number): HomeComponent => ({
+  id: componentId,
+  kind: "dashboard",
+  title: "",
+  dashboardId: MANAGER_HOME_DASHBOARD,
+  componentId,
+  width,
+  height,
+});
 
-/** Fixed: nobody can change this page. */
+/** Titles the lists of the ready-made pages have there, whatever their view is called. */
+export const READY_LISTS = [
+  "openTasks",
+  "meetingsToday",
+  "appointmentsToday",
+  "myMeetings",
+  "leadsToday",
+  "dealsClosing",
+] as const;
+export type ReadyList = (typeof READY_LISTS)[number];
+/** Appointments of today have no view of their own; the home page narrows the person's own list. */
+export const APPOINTMENTS_TODAY = "home-appointments-today";
+
+/** Fixed but for its order, which everybody chooses for themselves. */
 export const CLASSIC_COMPONENTS: readonly HomeComponent[] = [
-  view("my-open-tasks", "Tasks", 12, 3),
-  view("my-todays-meetings", "Events", 6, 3),
-  pipeline(6),
+  { id: "activities", kind: "activities", title: "", width: 12, height: 3 },
+  list("openTasks", "my-open-tasks", "Tasks", 12),
+  list("meetingsToday", "my-todays-meetings", "Events", 6),
+  list("appointmentsToday", APPOINTMENTS_TODAY, "Appointments__s", 6),
+  ready("amountByStage", 6, 3),
 ];
 /** The person's own page until they change it. */
 export const OWN_COMPONENTS: readonly HomeComponent[] = [
-  { id: "activities", kind: "activities", title: "", width: 12, height: 3 },
-  pipeline(6),
-  view("my-deals-closing-this-month", "Deals", 6, 3),
+  ready("myOpenDeals", 3, 1),
+  ready("myUntouchedDeals", 3, 1),
+  ready("myCallsToday", 3, 1),
+  ready("myLeads", 3, 1),
+  list("openTasks", "my-open-tasks", "Tasks", 6),
+  list("myMeetings", "my-meetings", "Events", 6),
+  list("leadsToday", "todays-leads", "Leads", 6),
+  list("dealsClosing", "my-deals-closing-this-month", "Deals", 6),
+  ready("myPipelineByStage", 6, 3),
 ];
 /** The manager's page until an administrator changes it. */
-export const MANAGER_COMPONENTS: readonly HomeComponent[] = [
-  dashboard("leadsThisMonth", 3),
-  dashboard("revenueThisMonth", 3),
-  dashboard("dealsInPipeline", 3),
-  dashboard("accountsThisMonth", 3),
-  pipeline(7),
-  dashboard("prolificReps", 5, 3),
-  dashboard("performanceMonitor", 12, 3),
-];
+export const MANAGER_COMPONENTS: readonly HomeComponent[] = (
+  [
+    ["dealsCreatedThisMonth", 3, 1],
+    ["thisMonthRevenue", 3, 1],
+    ["dealsClosingThisMonth", 3, 1],
+    ["overdueTasks", 3, 1],
+    ["lastFourQuarters", 12, 2],
+    ["leadAnomaly", 8, 3],
+    ["leadsBySourceThisMonth", 4, 3],
+    ["dealAnomaly", 8, 3],
+    ["pipelineByStage", 4, 3],
+    ["topOpenDeals", 3, 3],
+    ["topClosedDeals", 3, 3],
+    ["bigDealsLost", 3, 3],
+    ["topAccounts", 3, 3],
+    ["pipelineByRep", 3, 3],
+    ["topRepsByRevenue", 3, 3],
+    ["topRepsByTasks", 3, 3],
+  ] as const
+).map(([componentId, width, height]) => ready(componentId, width, height));

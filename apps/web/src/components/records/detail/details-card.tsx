@@ -68,23 +68,26 @@ export function DetailsCard({
       <hr className="detail-details-divider" data-detail-divider />
       {expanded ? (
         <div className="detail-details-sections" data-detail-sections>
-          {sections.map((section) => (
-            <div
-              key={section.title}
-              className="detail-details-section-block"
-              data-detail-section={section.title}
-            >
-              <h3 className="detail-section-title">{section.title}</h3>
-              {section.node ?? (
-                <SectionFields
-                  fields={section.fields}
-                  ownerNames={ownerNames}
-                  format={format}
-                  onEdit={onEdit}
-                />
-              )}
-            </div>
-          ))}
+          {/* A section whose fields are all closed to the reader has nothing to say. */}
+          {sections
+            .filter(({ fields, node }) => node || fields.length > 0)
+            .map((section) => (
+              <div
+                key={section.title}
+                className="detail-details-section-block"
+                data-detail-section={section.title}
+              >
+                <h3 className="detail-section-title">{section.title}</h3>
+                {section.node ?? (
+                  <SectionFields
+                    fields={section.fields}
+                    ownerNames={ownerNames}
+                    format={format}
+                    onEdit={onEdit}
+                  />
+                )}
+              </div>
+            ))}
         </div>
       ) : null}
     </section>

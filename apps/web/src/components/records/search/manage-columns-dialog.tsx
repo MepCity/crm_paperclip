@@ -14,11 +14,17 @@ export interface ManageColumnsDialogProps {
   isOpen: boolean;
   onClose: () => void;
   moduleLabel: string;
+  /** Replaces the title with the name of the module. */
+  title?: string;
+  /** Replaces "Cancel". */
+  closeLabel?: string;
   allFields: readonly FieldDefinition[];
   selectedColumns: readonly string[];
   onSave: (columns: string[]) => void;
   /** Refuses to save without a column. */
   requireOne?: boolean;
+  /** Always shown: ticked, marked with a star and not to be changed. */
+  required?: readonly string[];
   /** Another choice that belongs to the save. */
   extra?: ReactNode;
 }
@@ -27,10 +33,13 @@ export function ManageColumnsDialog({
   isOpen,
   onClose,
   moduleLabel,
+  title,
+  closeLabel,
   allFields,
   selectedColumns,
   onSave,
   requireOne = false,
+  required = [],
   extra,
 }: ManageColumnsDialogProps) {
   const t = useUiTranslations();
@@ -91,7 +100,7 @@ export function ManageColumnsDialog({
       <Modal className="w-full max-w-md rounded-lg border border-border bg-surface p-6 shadow-xl outline-none">
         <AriaDialog aria-labelledby={titleId} className="flex flex-col gap-4 outline-none">
           <Heading id={titleId} className="text-lg font-semibold text-text">
-            {t("records.list.manageColumnsTitle", { module: moduleLabel })}
+            {title ?? t("records.list.manageColumnsTitle", { module: moduleLabel })}
           </Heading>
 
           <div>
@@ -111,11 +120,12 @@ export function ManageColumnsDialog({
           >
             {filteredFields.map((field) => {
               const isChecked = draft.includes(field.apiName);
-              const isDisabled = !isChecked && atLimit;
+              const isRequired = required.includes(field.apiName);
+              const isDisabled = isRequired || (!isChecked && atLimit);
               return (
                 <div key={field.apiName} className="flex items-center">
                   <Checkbox
-                    label={field.label}
+                    label={isRequired ? `${field.label} *` : field.label}
                     isSelected={isChecked}
                     isDisabled={isDisabled}
                     onChange={(checked) => toggleField(field.apiName, checked)}
@@ -134,7 +144,7 @@ export function ManageColumnsDialog({
 
           <div className="flex justify-end gap-3 pt-2 border-t border-border">
             <Button variant="secondary" onPress={onClose}>
-              {t("common.actions.cancel")}
+              {closeLabel ?? t("common.actions.cancel")}
             </Button>
             <Button
               variant="primary"

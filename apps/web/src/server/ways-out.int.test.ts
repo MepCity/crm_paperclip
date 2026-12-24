@@ -12,7 +12,7 @@ import {
 import { type HealthInput, NO_HEALTH } from "@crm/core/compliance/model";
 import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import { mergeToken } from "@crm/core/mail/merge";
-import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
 import { sql } from "@crm/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getTransferService } from "@/lib/api/transfer-route";
@@ -85,6 +85,7 @@ async function request(
 
 beforeAll(async () => {
   org = await createTestOrganization();
+  await installTestApps(org.ctx, "prm", "incentives", "abm");
   ctx = org.ctx;
   const records = getRecordService(ctx);
   await records.create("Leads", { Last_Name: "Before", Company: "Example" });

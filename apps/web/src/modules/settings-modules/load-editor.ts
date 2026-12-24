@@ -1,4 +1,5 @@
 import { listMembers, type OrgContext } from "@crm/core";
+import { closedFields } from "@crm/core/apps";
 import { healthSettings } from "@crm/core/compliance";
 import { type EffectiveModuleDefinition, schemaRevision } from "@crm/core/customization";
 import { type GlobalSets, STATE_SET, setOptions } from "@crm/core/customization/global-sets";
@@ -67,10 +68,11 @@ export async function loadFieldEditor(
   const effective = await port.readEffective(ctx.orgId, module);
   const layout = effective.layouts[0];
   if (!layout) return { effective };
-  const [related, members, health] = await Promise.all([
+  const [related, members, health, closed] = await Promise.all([
     relatedModules(ctx, module),
     listMembers(ctx),
     healthSettings(ctx),
+    closedFields(ctx, module),
   ]);
   return {
     effective,
@@ -79,6 +81,7 @@ export async function loadFieldEditor(
       layout,
       health: health.enabled,
       fields: active(effective),
+      closed: active(effective).flatMap(({ id, apiName }) => (closed.has(apiName) ? [id] : [])),
       retired: [...port.retiredFields(ctx.orgId, module)],
       sets: setChoices(port.globalSets(ctx.orgId)),
       related: [...ownSubforms(module, effective), ...related],

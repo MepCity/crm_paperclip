@@ -72,8 +72,6 @@
     "failed": "Bu bileşen yüklenemedi."
   },
   "noRecords": "Kayıt bulunamadı.",
-  "shown": "{count} kaydın {shown} tanesi",
-  "openView": "Görünümü aç",
   "openReport": "Raporu aç",
   "openDashboard": "Panoyu aç",
   "refresh": "Yenile: {name}",
@@ -95,15 +93,53 @@
   "switcher": "Ana sayfa: {name}",
   "choose": "Bir ana sayfa seçin",
   "start": "Başlangıç",
-  "own": "Kendi Ana Sayfam",
-  "classic": "Klasik",
+  "own": "{name} Kullanıcısının Giriş Sayfası",
+  "classic": "Klasik görünüm",
   "manager": "Yöneticinin Ana Sayfası",
-  "customize": "Özelleştir",
+  "customize": "Giriş Sayfasını Özelleştir",
   "reset": "Varsayılana dön",
   "resetTitle": "Varsayılan sayfaya dönülsün mü?",
   "resetText": "Kendi ana sayfanız başlangıçtaki bileşenlerine döner.",
-  "welcome": "Hoş geldiniz, {name}",
+  "welcome": "Hoş geldiniz {name}",
   "more": "Diğer seçenekler",
-  "addComponent": "Bileşen ekle",
-  "refreshAll": "Tüm bileşenleri yenile"
+  "addComponent": "Bileşen Ekle",
+  "refreshAll": "Tüm bileşenleri yenile",
+  "reorder": "Yeniden Sırala",
+  "fullScreen": "Tam Ekran Görüntüle",
+  "lists": {
+    "openTasks": "Açık Görevlerim",
+    "meetingsToday": "Toplantılar Bugün",
+    "appointmentsToday": "Bugünkü Randevularım",
+    "myMeetings": "Benim Toplantılarım",
+    "leadsToday": "Bugünün Müşteri Adayları",
+    "dealsClosing": "Bu Ay Kapanacak Satış Fırsatlarım"
+  },
+  "activities": {
+    "periods": {
+      "today": "Bugünkü açık etkinliklerim",
+      "this-week": "Bu haftaki açık etkinliklerim",
+      "next-week": "Önümüzdeki haftaki açık etkinliklerim",
+      "next-7-days": "Önümüzdeki 7 gün içindeki açık etkinliklerim"
+    },
+    "preferences": "Tercihler",
+    "hideOverdue": "Süresi geçmiş etkinlikleri gizle",
+    "overdueLast": "Süresi geçmiş etkinlikleri en altta göster",
+    "allDayFirst": "Yaklaşan tüm günlük etkinliklerini en başta göster",
+    "time": "Tarih Saat",
+    "details": "Etkinlik Bilgileri",
+    "related": "İlişkilisi",
+    "overdue": "Geciken",
+    "upcoming": "Yaklaşan",
+    "cut": "Her türden yalnızca ilk {count} kayıt listelenir.",
+    "unnamed": "Adsız etkinlik"
+  },
+  "rows": {
+    "edit": "Düzenle: {name}",
+    "complete": "Tamamlandı Olarak İşaretle: {name}",
+    "more": "Diğer seçenekler: {name}",
+    "actions": "Satır eylemleri",
+    "unsort": "Sıralamayı kaldır",
+    "previous": "Önceki sayfa: {name}",
+    "next": "Sonraki sayfa: {name}"
+  }
 }

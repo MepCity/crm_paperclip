@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { Link } from "@/components/ui/link";
 import { useModuleNames, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { usePermissions } from "@/lib/access";
+import { isShutModule } from "@/lib/access/module-allows";
 import { moduleListDefaultPath, recycleBinPath } from "@/lib/crm-paths";
 import { resolveModuleScreen } from "@/modules/registry";
 
@@ -13,10 +15,12 @@ import { resolveModuleScreen } from "@/modules/registry";
 function useModuleListLink(): { href: string; plural: string } | null {
   const adapter = useMetadataDisplayAdapter();
   const names = useModuleNames();
+  const permissions = usePermissions();
   const [, crm, orgSlug, tab, moduleTab, ...rest] = (usePathname() ?? "").split("/");
   if (crm !== "crm" || !orgSlug || tab !== "tab" || rest.length === 0) return null;
   const screen = moduleTab ? resolveModuleScreen(moduleTab) : undefined;
   if (!screen || (isMadeModule(screen.apiName) && !names?.[screen.apiName])) return null;
+  if (isShutModule(permissions, screen.apiName)) return null;
   const href = moduleListDefaultPath(decodeURIComponent(orgSlug), screen.tab);
   // The missing page is the list itself.
   if (rest.length === 1 && rest[0] === "list") return null;

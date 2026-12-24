@@ -1,3 +1,4 @@
+import { moduleInstalled } from "../../apps";
 import { isAppError } from "../../errors";
 import { copyTells } from "../../masking/model";
 import { governingMasking } from "../../masking/store";
@@ -80,6 +81,9 @@ export async function createConnected(
   const { orgId, run, index, record, records } = step;
   const place = readStep(run.path.at(-1));
   if (!place) return { state: "failed", reason: "rule_off" };
+  // A module of an app that is not installed is there for no rule either (ADR 0059).
+  if (!(await moduleInstalled(orgId, action.module)))
+    return { state: "skipped", reason: "app_removed", detail: action.module };
   const refusal = await maskedCopy(step, action);
   if (refusal) return refusal;
   const [target, source] = await Promise.all([
@@ -118,6 +122,9 @@ export async function updateConnected(
   const runtime = { userId: run.actorUserId, now, timeZone, fiscalYear };
   const place = readStep(run.path.at(-1));
   if (!place) return { state: "failed", reason: "rule_off" };
+  // A module of an app that is not installed is there for no rule either (ADR 0059).
+  if (!(await moduleInstalled(orgId, action.module)))
+    return { state: "skipped", reason: "app_removed", detail: action.module };
   const refusal = await maskedCopy(step, action);
   if (refusal) return refusal;
   const [target, source] = await Promise.all([

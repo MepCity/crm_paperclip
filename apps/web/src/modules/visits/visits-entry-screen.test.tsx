@@ -17,7 +17,7 @@ describe("Visits entry", () => {
       "true",
     );
     await user.click(screen.getByRole("button", { name: "Previous slide" }));
-    expect(screen.getByRole("heading", { name: "Help Your Team Follow Up" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Close Deals Seamlessly" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Next slide" }));
     expect(screen.getByRole("heading", { name: "Generate More Qualified Leads" })).toBeTruthy();
     for (let i = 1; i <= 6; i++) {

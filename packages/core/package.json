@@ -211,6 +211,8 @@
     "./masking/model": "./src/masking/model.ts",
     "./compliance": "./src/compliance/index.ts",
     "./compliance/model": "./src/compliance/model.ts",
+    "./apps": "./src/apps/index.ts",
+    "./apps/model": "./src/apps/model.ts",
     "./partners": "./src/partners/index.ts",
     "./partners/model": "./src/partners/model.ts",
     "./partners/registration-model": "./src/partners/registration-model.ts",

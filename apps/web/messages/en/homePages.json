@@ -72,8 +72,6 @@
     "failed": "This component could not be loaded."
   },
   "noRecords": "No records found.",
-  "shown": "{shown} of {count} records",
-  "openView": "Open the view",
   "openReport": "Open the report",
   "openDashboard": "Open the dashboard",
   "refresh": "Refresh {name}",
@@ -95,15 +93,53 @@
   "switcher": "Home page: {name}",
   "choose": "Choose a home page",
   "start": "Getting Started",
-  "own": "My Home Page",
-  "classic": "Classic",
+  "own": "{name}'s Home Page",
+  "classic": "Classic View",
   "manager": "Manager's Home",
-  "customize": "Customize",
+  "customize": "Customize Home Page",
   "reset": "Restore the default",
   "resetTitle": "Restore the default page?",
   "resetText": "Your own home page goes back to the components it began with.",
-  "welcome": "Welcome, {name}",
+  "welcome": "Welcome {name}",
   "more": "More options",
-  "addComponent": "Add component",
-  "refreshAll": "Refresh all components"
+  "addComponent": "Add Component",
+  "refreshAll": "Refresh all components",
+  "reorder": "Reorder",
+  "fullScreen": "View in Full Screen",
+  "lists": {
+    "openTasks": "My Open Tasks",
+    "meetingsToday": "Meetings Today",
+    "appointmentsToday": "My Today's Appointments",
+    "myMeetings": "My Meetings",
+    "leadsToday": "Today's Leads",
+    "dealsClosing": "My Deals Closing This Month"
+  },
+  "activities": {
+    "periods": {
+      "today": "My open activities today",
+      "this-week": "My open activities this week",
+      "next-week": "My open activities next week",
+      "next-7-days": "My open activities in the next 7 days"
+    },
+    "preferences": "Preferences",
+    "hideOverdue": "Hide overdue activities",
+    "overdueLast": "Show overdue activities at the bottom",
+    "allDayFirst": "Show upcoming all-day activities at the top",
+    "time": "Date & Time",
+    "details": "Activity Info",
+    "related": "Related To",
+    "overdue": "Overdue",
+    "upcoming": "Upcoming",
+    "cut": "Only the first {count} of each kind are listed.",
+    "unnamed": "Unnamed activity"
+  },
+  "rows": {
+    "edit": "Edit: {name}",
+    "complete": "Mark as Completed: {name}",
+    "more": "More options: {name}",
+    "actions": "Row actions",
+    "unsort": "Clear sorting",
+    "previous": "Previous page: {name}",
+    "next": "Next page: {name}"
+  }
 }

@@ -2,8 +2,8 @@
 
 import {
   AUDIT_ACTIONS,
-  AUDIT_AREAS,
   type AuditAction,
+  type AuditArea,
   type AuditEntry,
   type HistoryPage,
 } from "@crm/core/audit-log/model";
@@ -43,6 +43,7 @@ export function AuditLogScreen({
   first,
   users,
   modules,
+  areas,
   deletedModules,
   load,
 }: {
@@ -51,6 +52,8 @@ export function AuditLogScreen({
   users: readonly SecurityUser[];
   /** Modules whose records are listed; empty for a viewer who sees settings alone. */
   modules: readonly string[];
+  /** The settings offered in the filter. */
+  areas: readonly AuditArea[];
   /** Names of modules that no longer exist, by API name. */
   deletedModules?: Readonly<Record<string, string>>;
   load: LoadPage<AuditFilters, AuditEntry>;
@@ -197,7 +200,7 @@ export function AuditLogScreen({
                 onChange={(entity) => change({ entity })}
                 options={[
                   ...modules.map((id) => ({ id: `record:${id}`, name: moduleName(id, "plural") })),
-                  ...AUDIT_AREAS.map((area) => ({
+                  ...areas.map((area) => ({
                     id: `setting:${area}`,
                     name: `${t("access.auditLog.settings")}: ${t(`access.auditLog.areas.${area}`)}`,
                   })),

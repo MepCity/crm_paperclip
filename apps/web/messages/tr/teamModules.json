@@ -281,7 +281,8 @@
     "newTeamspace": "Yeni Teamspace",
     "createFolder": "Klasör Oluştur",
     "addModule": "Modül Ekle",
-    "manageTeamspaces": "CRM Teamspace'lerini Yönet"
+    "manageTeamspace": "{name} Yönet",
+    "viewTeamspaces": "Ekip Alanının Tamamını Görüntüle"
   },
   "newConfigurations": "Yeni Yapılandırmalar",
   "list": {

@@ -1,26 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setupCategories } from "@/modules/setup/setup-data";
-import {
-  isNavLinkAllowed,
-  isSettingsPageAllowed,
-  type NavConfig,
-  navWithoutLink,
-  settingsNav,
-  shellNav,
-} from "./nav";
-
-describe("navWithoutLink", () => {
-  it("removes the feeds entry everywhere and keeps the rest", () => {
-    const collect = (c: NavConfig) => [
-      ...c.links,
-      ...c.sections.flatMap((s) => [...s.groups.flatMap((g) => g.links), ...(s.links ?? [])]),
-    ];
-    expect(collect(shellNav).some((l) => l.id === "feeds")).toBe(true);
-    const stripped = navWithoutLink(shellNav, "feeds");
-    expect(collect(stripped).some((l) => l.id === "feeds")).toBe(false);
-    expect(collect(stripped)).toHaveLength(collect(shellNav).length - 1);
-  });
-});
+import { appNav, isNavLinkAllowed, isSettingsPageAllowed, settingsNav, shellNav } from "./nav";
 
 describe("the pages of data administration", () => {
   const allowed = (kind: string, dataManagement: boolean) =>
@@ -71,7 +51,7 @@ describe("the Forecasts entry", () => {
 });
 
 it("account-based marketing is for who may see its segments or set it up", () => {
-  const link = shellNav.sections[0]?.links?.find((entry) => entry.id === "abm");
+  const link = appNav.abm.links[0];
   const allowed = (view: boolean, manageAbm: boolean) =>
     link &&
     isNavLinkAllowed(link, {

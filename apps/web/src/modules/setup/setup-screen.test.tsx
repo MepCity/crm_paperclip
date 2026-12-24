@@ -88,6 +88,32 @@ describe("SetupScreen", () => {
     expect(screen.getByRole("link", { name: "Cadence’ler" })).toBeDefined();
   });
 
+  it("has the settings of partner management only while that app is installed", () => {
+    const setup = (closedApps: string[]) =>
+      render(
+        <PermissionsProvider
+          permissions={
+            {
+              ...{ profile: { kind: "administrator" }, modules: {}, tools: {}, features: {} },
+              ...{ admin: { managePartners: true }, closedApps },
+            } as unknown as ClientPermissions
+          }
+        >
+          <SetupScreen orgSlug="demo" />
+        </PermissionsProvider>,
+      );
+    setup(["abm"]);
+    expect(screen.getByRole("heading", { name: "PRM" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Partner Programs" }).getAttribute("href")).toBe(
+      "/crm/demo/settings/partner-programs",
+    );
+    cleanup();
+    setup(["abm", "prm"]);
+    expect(screen.queryByRole("heading", { name: "PRM" })).toBeNull();
+    expect(screen.queryByText("Partner Programs")).toBeNull();
+    expect(screen.getByRole("heading", { name: "General" })).toBeDefined();
+  });
+
   it("does not link pages the viewer may not open, and says why", () => {
     const admin = Object.fromEntries(
       ["userManagement", "emailSettings", "manageAutomation", "manageTemplates"].map((key) => [

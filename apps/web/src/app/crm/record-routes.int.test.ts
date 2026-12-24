@@ -7,7 +7,7 @@ import { complianceSettings, saveComplianceSettings } from "@crm/core/compliance
 import { standardDefinition } from "@crm/core/inventory-templates/ready";
 import { EmailTemplateStore } from "@crm/core/mail";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
 import { createWebformService } from "@crm/core/webforms";
 import { schema } from "@crm/db";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -314,6 +314,7 @@ describe("record routes apply record-level access", () => {
 
   beforeAll(async () => {
     org = await createTestOrganization();
+    await installTestApps(org.ctx, "projects");
     hidden.owner = org.ctx.userId;
     missing.owner = org.ctx.userId;
     const profileId = await powerfulProfile();
