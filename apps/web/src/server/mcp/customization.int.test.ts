@@ -17,6 +17,8 @@ let admin: string;
 let reader: string;
 /** May use the server, but not customize modules; Email of a lead is hidden from them. */
 let ordinary: string;
+/** May customize modules, but does not see the two addresses of a lead. */
+let half: string;
 
 // biome-ignore lint/suspicious/noExplicitAny: every tool answers with another shape
 type Answer = any;
@@ -61,6 +63,22 @@ beforeAll(async () => {
   });
   const added = await addAccessTestMember(ctx, { profile: profile.id });
   ordinary = await connectClient(added.ctx, SERVER, BOTH);
+  const second = await cloneProfile(ctx, { sourceProfileId: profile.id, name: "H" });
+  await updateProfile(ctx, {
+    profileId: second.id,
+    permissions: {
+      ...second.permissions,
+      admin: { ...second.permissions.admin, moduleCustomization: true },
+    },
+  });
+  await putFieldPermissions(ctx, {
+    ...{ profileId: second.id, module: "Leads" },
+    fields: ["Email", "Secondary_Email"].map((field) => ({ field, access: "hidden" as const })),
+  });
+  half = await connectClient(
+    (await addAccessTestMember(ctx, { profile: second.id })).ctx,
+    ...([SERVER, BOTH] as const),
+  );
   admin = await connectClient(ctx, SERVER, BOTH);
   reader = await connectClient(ctx, SERVER, [MCP_SCOPES.read]);
 }, 180_000);
@@ -232,6 +250,50 @@ describe("the customization server", () => {
       label: "Money",
       columns: [["Kind_5", "Budget_Range"]],
     });
+  });
+
+  it("asks nobody for a value that the system gives", async () => {
+    for (const field of ["id", "Created_Time", "Full_Name", "Modified_By"]) {
+      const { refused } = await call("updateField", { module: "Leads", field, required: true });
+      expect(refused, field).toContain("cannot be changed");
+    }
+    const { id } = await getRecordService(ctx).create("Leads", { Last_Name: "New", Company: "X" });
+    expect(id).toBeTruthy();
+  });
+
+  it("saves one of two changes at the same moment and says so of the other", async () => {
+    const answers: Answer[] = await Promise.all(
+      ["One", "Two"].map((label) =>
+        call("updateLayout", { module: "Accounts", changes: [{ do: "add_section", label }] }),
+      ),
+    );
+    const refused = answers.filter((answer) => answer.refused);
+    for (const answer of refused)
+      expect(answer.refused).toContain("nothing of this call was saved");
+    const labels = (await sectionsOf("Accounts")).map(({ label }: Answer) => label);
+    expect(labels.filter((label: string) => ["One", "Two"].includes(label))).toHaveLength(
+      2 - refused.length,
+    );
+  });
+
+  it("keeps what a person may not see out of the names and the reach of a layout", async () => {
+    await call("updateLayout", {
+      module: "Leads",
+      changes: [
+        { do: "add_section", label: "Secret place" },
+        { do: "move_field", field: "Email", section: "Secret place" },
+        { do: "add_section", label: "Mixed" },
+        { do: "move_field", field: "Phone", section: "Mixed" },
+        { do: "move_field", field: "Secondary_Email", section: "Mixed" },
+      ],
+    });
+    const change = (section: string) =>
+      call("updateLayout", { module: "Leads", changes: [{ do: "remove_section", section }] }, half);
+    const { refused } = await change("Secret place");
+    expect(refused).toContain('No section is called "Secret place"');
+    expect(refused.replace('called "Secret place"', "")).not.toContain("Secret place");
+    expect((await change("Mixed")).refused).toContain("fields that this person may not see");
+    expect(await placeOf("Email")).toBe("Secret place");
   });
 
   it("turns a pick list of a module into a global one that another field joins", async () => {

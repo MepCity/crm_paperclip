@@ -5,7 +5,7 @@ import {
   type LayoutDefinition,
   schemaRevision,
 } from "@crm/core/customization";
-import { NotFoundError, ValidationError } from "@crm/core/errors";
+import { ConflictError, isAppError, NotFoundError, ValidationError } from "@crm/core/errors";
 import type { ModuleReadProjection } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { isMadeModule } from "@crm/core/records/made-modules";
@@ -62,7 +62,13 @@ export async function openSetup(tools: ToolContext, name: string) {
       const { orgId } = tools.ctx;
       const body = { expectedRevision: schemaRevision(setup.effective), command };
       const before = await customizedNames(orgId, apiName);
-      await service.execute(apiName, body, [command.type]);
+      await service.execute(apiName, body, [command.type]).catch((error: unknown) => {
+        // By code: the service may come from another copy of the error classes.
+        if (!isAppError(error) || error.code !== "schema_stale") throw error;
+        throw new ConflictError(
+          `Somebody changed ${apiName} at the same moment, and nothing of this call was saved. Read it again and repeat the call if it still fits.`,
+        );
+      });
       const change = customizationChange(body, before, await customizedNames(orgId, apiName));
       if (change)
         await noteSettings(tools.ctx, { area: "modules_fields", module: apiName, ...change });
@@ -84,8 +90,17 @@ export function findField({ shown, effective }: ModuleSetup, name: string): Cust
 
 type Section = LayoutDefinition["sections"][number];
 
-/** A section by its id or its name; two of the same name can only be told apart by id. */
-export function findSection({ sections }: LayoutDefinition, name: string): Section {
+/**
+ * A section by its id or its name; two of the same name can only be told apart by id. One that this
+ * person does not see is not there either.
+ */
+export function findSection(
+  { shown }: Pick<ModuleSetup, "shown">,
+  layout: LayoutDefinition,
+  name: string,
+): Section {
+  const visible = new Set(shownSections({ shown, layout }).map(({ id }) => id));
+  const sections = layout.sections.filter(({ id }) => visible.has(id));
   const byId = sections.find(({ id }) => id === name);
   if (byId) return byId;
   const [section, other] = sections.filter(({ label }) => sameText(label, name));
@@ -97,7 +112,7 @@ export function findSection({ sections }: LayoutDefinition, name: string): Secti
 }
 
 /** The sections as this person sees them: one that holds nothing but hidden fields is left out. */
-export function shownSections({ shown, layout }: ModuleSetup) {
+export function shownSections({ shown, layout }: Pick<ModuleSetup, "shown" | "layout">) {
   const names = new Map(shown.fields.map(({ id, apiName }) => [id, apiName]));
   return (layout?.sections ?? []).flatMap((section) => {
     const columns = section.columns.map((column) => column.flatMap((id) => names.get(id) ?? []));

@@ -176,7 +176,7 @@ function moveField(
   }
   if (!into)
     throw new ValidationError({ changes: [`Say where "${name}" goes: section or before.`] });
-  const section = findSection(layout, into);
+  const section = findSection(setup, layout, into);
   if (!fieldSections(layout).some(({ id }) => id === section.id))
     throw new ValidationError({ changes: [`The section "${section.label}" takes no fields.`] });
   const placed = withFieldPlaced(layout, field.id, section.id);
@@ -184,6 +184,14 @@ function moveField(
   if (column > section.columnCount)
     throw new ValidationError({ changes: [`"${section.label}" has one column only.`] });
   return moveFieldToColumn(placed, section.id, 2 - column, column - 1, field.id);
+}
+
+/** Whether a section holds a field this person does not see and would take off the form unknowingly. */
+function hiddenIn({ shown }: ModuleSetup, { sections }: LayoutDefinition, id: string): boolean {
+  const seen = new Set(shown.fields.map((field) => field.id));
+  return sections.some(
+    (one) => one.id === id && one.columns.flat().some((field) => !seen.has(field)),
+  );
 }
 
 function applied(
@@ -206,7 +214,7 @@ function applied(
       ),
     };
   }
-  const { id } = findSection(layout, change.section);
+  const { id } = findSection(setup, layout, change.section);
   const at = (wanted: string) => layout.sections.findIndex((section) => section.id === wanted);
   switch (change.do) {
     case "rename_section":
@@ -216,11 +224,17 @@ function applied(
     case "remove_section":
       if (layout.sections.length < 2)
         throw new ValidationError({ changes: ["The last section cannot be removed."] });
+      if (hiddenIn(setup, layout, id))
+        throw new ValidationError({
+          changes: [
+            `The section "${change.section}" also holds fields that this person may not see, so it cannot be removed here.`,
+          ],
+        });
       return removeSection(layout, id);
     case "move_section": {
       const from = at(id);
       if (!change.before) return reorderSection(layout, from, layout.sections.length - 1);
-      const to = at(findSection(layout, change.before).id);
+      const to = at(findSection(setup, layout, change.before).id);
       return reorderSection(layout, from, from < to ? to - 1 : to);
     }
   }

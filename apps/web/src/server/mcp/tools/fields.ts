@@ -378,7 +378,7 @@ export const createFields = defineTool({
       ...(needs.formula && !input.formula ? { formula: ["Give the formula."] } : {}),
     };
     if (Object.keys(missing).length) throw new ValidationError(missing);
-    const section = input.section ? findSection(layout, input.section).id : undefined;
+    const section = input.section ? findSection(setup, layout, input.section).id : undefined;
     let draft = withSettings(
       { ...withKind(newDraft("", input.lookup_module ?? ""), input.type), label: input.label },
       input,
