@@ -69,6 +69,8 @@ export function ReportResultScreen({
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   /** The conditions added on this page; refresh and export keep them. */
   const [filter, setFilter] = useState<Criteria | null>(null);
+  /** Asked for on this page, and until it is left. */
+  const [uncovered, setUncovered] = useState(false);
   const presenter = useReportPresenter(result);
   const fields = useReportFields(item.id, initialResult, actions.fields);
   const name = reportTitle(item, t);
@@ -99,11 +101,12 @@ export function ReportResultScreen({
       setBusy(false);
     }
   }
-  const show = (next: Criteria | null) =>
+  const show = (next: Criteria | null, lifted = uncovered) =>
     perform(
-      () => actions.refresh(item.id, next),
+      () => actions.refresh(item.id, next, lifted),
       (value) => {
         setFilter(next);
+        setUncovered(lifted);
         setResult(value);
         setNow(Date.now());
       },
@@ -118,7 +121,7 @@ export function ReportResultScreen({
     perform(
       async () => {
         const saved = await actions.saveChart(item.id, chart);
-        return saved.ok ? actions.refresh(item.id, filter) : saved;
+        return saved.ok ? actions.refresh(item.id, filter, uncovered) : saved;
       },
       (value) => {
         setResult(value);
@@ -263,7 +266,7 @@ export function ReportResultScreen({
           fields={fields}
           busy={busy}
           applied={filter !== null}
-          onApply={show}
+          onApply={(next) => show(next)}
         />
         <p>
           {t(result.relations.length ? "reports.rows" : "reports.records", {
@@ -280,6 +283,20 @@ export function ReportResultScreen({
             })}
           </p>
         ))}
+        {(result.covered || uncovered) && (
+          <Button
+            variant="secondary"
+            isDisabled={busy}
+            onPress={() => void show(filter, !uncovered)}
+          >
+            {uncovered ? (
+              <Icons.eyeOff className="size-4" aria-hidden />
+            ) : (
+              <Icons.eye className="size-4" aria-hidden />
+            )}{" "}
+            {t(`recordUi.masking.${uncovered ? "hideReport" : "showReport"}`)}
+          </Button>
+        )}
         {item.canChart && !result.chart && (
           <Button variant="secondary" isDisabled={busy} onPress={openChart}>
             <Icons.barChart className="size-4" aria-hidden /> {t("reports.chart.create")}

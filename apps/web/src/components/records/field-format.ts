@@ -1,4 +1,5 @@
 import { type FormatOptions, formatRecordAuditDateTime } from "@crm/core/format";
+import { isMaskText } from "@crm/core/masking/model";
 import {
   type FieldDefinition,
   type FieldValue,
@@ -64,6 +65,8 @@ export function formatFieldValue(
   },
 ): FieldFormattedValue {
   if (value === null || value === "") return { kind: "empty" };
+  // Nobody can be written to or called at a mask.
+  if (field.masked && isMaskText(value)) return { kind: "text", text: value };
 
   if (field.dataType === "lookup") {
     if (isFieldValueEmpty(field, value)) return { kind: "empty" };

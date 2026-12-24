@@ -18,10 +18,10 @@ vi.mock("@crm/core/access", async (importOriginal) => {
     getAccessSnapshot: vi.fn(async () => ({ profileKind: "administrator" })),
   };
 });
-vi.mock("@/lib/records", () => ({ getRecordService: vi.fn(() => records) }));
+vi.mock("@/lib/records", () => ({ getPageRecords: vi.fn(() => records) }));
 
 import { getSession } from "@crm/core";
-import { getRecordService } from "@/lib/records";
+import { getPageRecords } from "@/lib/records";
 import { operationRoute } from "./operation-route";
 import { type Operation, operations } from "./wire/operations";
 
@@ -72,7 +72,7 @@ describe("operationRoute", () => {
       });
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject({ code: "not_found", status: "error" });
-      expect(getRecordService).not.toHaveBeenCalled();
+      expect(getPageRecords).not.toHaveBeenCalled();
       expect(run).not.toHaveBeenCalled();
     },
   );

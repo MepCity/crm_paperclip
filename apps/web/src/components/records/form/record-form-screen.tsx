@@ -79,6 +79,7 @@ import {
   suggestedLines,
   validateLineItems,
 } from "../line-items";
+import { isMaskText, RecordMasksProvider } from "../masked-values";
 import { type SeriesScope, SeriesScopeDialog } from "../series/series-scope-dialog";
 import { applyToSeries, fetchSeries, hasSeries } from "../series/use-series";
 import { SubformField } from "../subform/subform-field";
@@ -249,18 +250,24 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
       recordId={props.cloneSourceId ?? props.recordId}
       draftId={draft?.id}
     >
-      <LoadedRecordForm
-        key={wizard ? `${formKey}:${wizard.id}:${draft?.id ?? ""}` : formKey}
-        {...props}
-        intent={intent}
-        refreshMetadata={async () => {
-          const result = await metadata.refetch();
-          if (result.error) throw result.error;
-        }}
-        metadata={metadata.data}
-        sourceRecord={needsRecord ? record.data : undefined}
-        users={users.data.map((user) => ({ id: user.userId, name: user.name, email: user.email }))}
-      />
+      <RecordMasksProvider module={props.config.module} record={record.data}>
+        <LoadedRecordForm
+          key={wizard ? `${formKey}:${wizard.id}:${draft?.id ?? ""}` : formKey}
+          {...props}
+          intent={intent}
+          refreshMetadata={async () => {
+            const result = await metadata.refetch();
+            if (result.error) throw result.error;
+          }}
+          metadata={metadata.data}
+          sourceRecord={needsRecord ? record.data : undefined}
+          users={users.data.map((user) => ({
+            id: user.userId,
+            name: user.name,
+            email: user.email,
+          }))}
+        />
+      </RecordMasksProvider>
     </RecordFilesProvider>
   );
 }
@@ -726,12 +733,15 @@ function LoadedRecordForm({
     }
     const replacing = !opening && Boolean(rules.replacingFills?.includes(name));
     const known = (key: string) => byName.has(key) || LINE_ITEM_EXTRA_FIELDS.includes(key);
-    const offered = Object.entries(fill(picked)).filter(
-      ([key, next]) =>
-        next !== undefined &&
-        known(key) &&
-        !(typeof next === "object" && next && "id" in next && isRestrictedId(next.id)),
-    ) as [string, FieldValue][];
+    const offered = Object.entries(fill(picked))
+      .filter(
+        ([key, next]) =>
+          next !== undefined &&
+          known(key) &&
+          !(typeof next === "object" && next && "id" in next && isRestrictedId(next.id)),
+      )
+      // What somebody sees of a masked value is not that value.
+      .filter(([, next]) => !isMaskText(next)) as [string, FieldValue][];
     // Taxes, discount and adjustment belong to the lines they come with.
     const withLines = offered.some(([key]) => key === itemsField);
     const select = (current: Readonly<Record<string, FieldValue | undefined>>) => {

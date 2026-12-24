@@ -93,6 +93,7 @@ of erased addresses are read from production whenever they are asked (`governing
 made later holds too. The mark of a health field is part of the field and travels with it, into a
 sandbox, a deployment and a copy for another organization. In a sandbox production's marks count
 beside its own, so removing one there opens nothing. The settings cannot be opened or changed inside.
+Field masks (ADR 0053) are read from production in the same way.
 A copy for another organization brings the marks, never the settings.
 
 ### Secrets

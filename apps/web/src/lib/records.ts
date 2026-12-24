@@ -5,6 +5,7 @@ import { uploadedRecordFiles } from "@crm/core/attachments";
 import { audienceChoices } from "@crm/core/audience";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
+import { coveredAccess, coveredRecords } from "@crm/core/masking";
 import { partnerMergeObserver, registrationObserver } from "@crm/core/partners";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
@@ -134,6 +135,10 @@ export function getRecordService(
   });
 }
 
+/** The records a page shows: with the masks that its reader can lift there (ADR 0053). */
+export const getPageRecords = (ctx: OrgContext): ReturnType<typeof getRecordService> =>
+  coveredRecords(getRecordService(ctx), () => channelAccess(ctx));
+
 /** Ends what the teams of deals gave to somebody who was removed from the organization. */
 export async function leaveDealTeams(ctx: OrgContext, userId: string): Promise<void> {
   await createFixtureRecordService(ctx, {
@@ -191,7 +196,7 @@ export function withUserNames(
 export function getRecordHistoryService(ctx: OrgContext): RecordHistoryService {
   const records = createFixtureRecordHistoryService(ctx, {
     schema: getCustomizationCoordinator(),
-    access: () => channelAccess(ctx),
+    access: async () => coveredAccess(await channelAccess(ctx)),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
   });
   const history = withApprovalEvents(ctx, records);

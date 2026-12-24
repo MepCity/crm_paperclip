@@ -1,5 +1,5 @@
 import { type OrgContext, parseEnv } from "@crm/core";
-import { getAccessSnapshot, throughChannel } from "@crm/core/access";
+import { catalogueNameOf, getAccessSnapshot, throughChannel } from "@crm/core/access";
 import { CLIENT_CODE_LIMITS, ClientScripts, StaticResources, Widgets } from "@crm/core/client-code";
 import { CommandWindow } from "@crm/core/command-window";
 import { errorText, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
@@ -94,17 +94,23 @@ export async function keptBack(
   const seen = getRecordService(ctx);
   const { fields } = await seen.getModule(module);
   return throughChannel("external", async () => {
-    const { withheld, held } = await getAccessSnapshot(ctx);
-    const known = withheld?.size
-      ? new Set((await getRecordService(ctx).getModule(module)).fields.map((f) => f.apiName))
-      : null;
+    const { withheld, held, masks } = await getAccessSnapshot(ctx);
+    const masked = masks?.get(catalogueNameOf(module));
+    const known =
+      withheld?.size || masked
+        ? new Set((await getRecordService(ctx).getModule(module)).fields.map((f) => f.apiName))
+        : null;
     const stopped = held?.get(module);
     const records: string[] = [];
     // `seen` was opened before this way out began, so it still knows the records.
     for (const record of stopped ? await seen.scan(module, { ids: stopped }) : [])
       if (record) records.push(record.id);
     return {
-      fields: known ? fields.flatMap((f) => (known.has(f.apiName) ? [] : [f.apiName])) : [],
+      fields: known
+        ? fields.flatMap(({ apiName }) =>
+            known.has(apiName) && !masked?.has(apiName) ? [] : [apiName],
+          )
+        : [],
       records,
     };
   });

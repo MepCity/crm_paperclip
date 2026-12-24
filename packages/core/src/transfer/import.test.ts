@@ -166,6 +166,19 @@ describe("writable", () => {
 });
 
 describe("matchFields", () => {
+  it("offers no field whose value is behind a mask", () => {
+    const leadMeta = makeMetadata("Leads", [makeField({ apiName: "Email", label: "Email" })]);
+    const masked = (open: boolean) => ({
+      ...leadMeta,
+      fields: leadMeta.fields.map((field) =>
+        field.apiName === "Email" ? { ...field, masked: { type: "email" as const, open } } : field,
+      ),
+    });
+    const names = (open: boolean) => matchFields(masked(open), "Leads").map(({ field }) => field);
+    expect(names(true)).toContain("Email");
+    expect(names(false)).toEqual(["id"]);
+  });
+
   it("always starts with id and contains unique fields and module default match field", () => {
     const emailField = makeField({ apiName: "Email", label: "Email", unique: false });
     const lastNameField = makeField({ apiName: "Last_Name", label: "Last Name", unique: false });

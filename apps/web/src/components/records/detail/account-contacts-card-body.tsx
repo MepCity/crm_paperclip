@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
+import { MailAddress } from "@/components/records/masked-values";
 import { PhoneCallButton } from "@/components/records/phone-call-button";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -120,14 +121,7 @@ export function AccountContactsCardBody({
                 if (field.apiName === "Email" && typeof value === "string" && value.length > 0) {
                   return (
                     <td key={field.apiName} className="px-2 py-2">
-                      <Link
-                        href={`mailto:${value}`}
-                        variant="body"
-                        laterModule="M10"
-                        className="text-primary hover:underline"
-                      >
-                        {value}
-                      </Link>
+                      <MailAddress address={value} className="text-primary hover:underline" />
                     </td>
                   );
                 }

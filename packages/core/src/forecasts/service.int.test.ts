@@ -11,6 +11,8 @@ import {
   updateProfile,
 } from "../access";
 import { getDb } from "../database";
+import { saveMaskingSettings } from "../masking";
+import { NO_MASKING } from "../masking/model";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
 import { dealTeamFields } from "../records/fixture/deal-team";
 import { dealsMetadata } from "../records/fixture/deals/metadata";
@@ -296,6 +298,22 @@ it("does not show a forecast whose conditions ask for a field the person may not
   const { forecasts } = await service.overview({ ...one, accessVersion: undefined });
   expect(forecasts.map(({ id }) => id)).toEqual([plain]);
   expect((await service.overview(admin)).forecasts).toHaveLength(2);
+});
+
+it("shows no forecast of an amount to an administrator who only sees its mask", async () => {
+  const { admin, service } = await setup();
+  const id = await service.create(admin, MAY);
+  const reader = { ...admin, accessVersion: undefined };
+  expect((await service.overview(reader)).forecasts).toHaveLength(1);
+  const { revision, ...off } = NO_MASKING;
+  const rule = { style: "full" as const, count: null, profiles: [] };
+  await saveMaskingSettings(
+    reader,
+    { ...off, enabled: true, fields: { Deals: { Amount: rule } } },
+    revision,
+  );
+  expect((await service.overview(reader)).forecasts).toEqual([]);
+  await expect(service.get(reader, id)).rejects.toThrow();
 });
 
 it("adds up what people propose once their superior approves it", async () => {
