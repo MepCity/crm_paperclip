@@ -62,7 +62,9 @@ const report = shell
   .extend({
     columns: z.array(text).min(1).max(100),
     criteria: criteriaShape.nullable(),
-    grouping: z.array(reportGroupShape).max(MAX_REPORT_GROUPS),
+    grouping: z
+      .array(reportGroupShape.extend({ by: z.literal("summary").optional() }))
+      .max(MAX_REPORT_GROUPS),
     aggregates: z
       .array(z.object({ field: text, function: z.enum(REPORT_AGGREGATES) }).strict())
       .max(20)

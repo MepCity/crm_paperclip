@@ -1734,7 +1734,11 @@ spreadsheet export "as shown" or "details only". An open report can be filtered 
 up to five date, checkbox, person or picklist conditions; the filter is never
 stored. One chart per report (`report_charts`) draws the same records as the
 table, filter included. Whoever may edit a report may change its chart;
-administrators may also give ready-made reports one. Known gaps:
+administrators may also give ready-made reports one. A level of groups follows its
+values or the first summary, highest or lowest first. Ready-made reports are part of the
+application: every organization has them, and a person changes a copy. The names of those
+over orders, vendors, accounts and contacts come from the reference list and its public
+help; their columns are our choice. Known gaps:
 
 - Reports are never mailed: "Send Email" and schedules say that no mail account
   is connected.
