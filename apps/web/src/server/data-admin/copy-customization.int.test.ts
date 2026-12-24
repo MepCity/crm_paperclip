@@ -17,6 +17,7 @@ import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { getAutomationRules } from "@/lib/automation";
+import { getGlobalSetService } from "@/lib/customization";
 import { getMadeModules, moduleNameGuard } from "@/lib/made-modules";
 import { getRecordService } from "@/lib/records";
 
@@ -290,4 +291,34 @@ it("is no business of a sandbox", async () => {
   await expect(sendConfiguration(inside, "x")).rejects.toMatchObject({
     messageKey: "sandboxOnly",
   });
+});
+
+it("brings the global sets its fields use and puts the ready-made ones back", async () => {
+  const [source, target] = [
+    (await createTestOrganization()).ctx,
+    (await createTestOrganization()).ctx,
+  ];
+  const [theirs, own] = [getGlobalSetService(source), getGlobalSetService(target)];
+  const region = await theirs.create({ name: "Region", values: [{ label: "North" }] });
+  const old = await own.create({ name: "Old", values: [{ label: "One" }] });
+  const onSet = (name: string, globalSet: string) => ({
+    ...fieldBase,
+    apiName: name,
+    label: name,
+    ...{ dataType: "picklist" as const, globalSet, picklist: [] },
+  });
+  await addTestFields(source, "Leads", [onSet("Region", region)]);
+  await addTestFields(target, "Leads", [onSet("Old", old)]);
+  const ready = await own.read("Source__s");
+  await own.save("Source__s", ready.revision, { name: ready.name, values: [{ label: "Mine" }] });
+
+  const { key } = await createTransferKey(target);
+  await sendConfiguration(source, key);
+  await receive(target);
+  const [field] = (await getRecordService(target).getModule("Leads")).fields.filter(({ apiName }) =>
+    ["Region", "Old"].includes(apiName),
+  );
+  expect(field).toMatchObject({ apiName: "Region", picklist: [{ storedValue: "North" }] });
+  expect((await own.list()).map(({ id }) => id)).not.toContain(old);
+  expect((await own.read("Source__s")).values).toEqual(ready.values);
 });

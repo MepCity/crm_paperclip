@@ -297,12 +297,26 @@ export interface StateKind {
   store: "state";
   kind: string;
   /** The collection of the record state that holds them. */
-  collection: "views" | "taxes" | "locking" | "booking" | "thresholds" | "cpqRules" | "blueprints";
+  collection:
+    | "globalSets"
+    | "views"
+    | "taxes"
+    | "locking"
+    | "booking"
+    | "thresholds"
+    | "cpqRules"
+    | "blueprints";
   page: ItemPage;
   right: ItemRight;
   sandboxOnly?: true;
 }
 export const STATE_KINDS: readonly StateKind[] = [
+  {
+    store: "state",
+    kind: "global_set",
+    collection: "globalSets",
+    ...right("modules-and-fields", "moduleCustomization"),
+  },
   {
     store: "state",
     kind: "view",

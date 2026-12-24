@@ -94,6 +94,11 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
     gone.set(id, minus(before, next));
   }
 
+  // A value that leaves its global set stays in use where a field goes on with it by itself.
+  const offered = [...sandbox.values()].filter((item) =>
+    ["global_set", "field"].includes(item.kind),
+  );
+
   return rows.map(({ id, item, copy, real, conflict }): Change => {
     const needs = new Set<string>();
     const obstacles: Obstacle[] = [];
@@ -108,7 +113,9 @@ export function compare({ baseline, sandbox, production, salt, pages }: Comparis
     for (const other of rows)
       if (other.id !== id && other.item.module === item.module)
         if (isPipelinePart(item) && isPipelinePart(other.item)) needs.add(other.id);
-    const removed = gone.get(id) ?? none;
+    const left = gone.get(id) ?? none;
+    const removed =
+      item.kind === "global_set" && left.length ? minus(left, offered.flatMap(namesOf)) : left;
     if (item.kind === "module" && real && !copy)
       obstacles.push({ reason: "removedModule", items: [] });
     else if (removed.length) {

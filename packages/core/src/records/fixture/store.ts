@@ -2,6 +2,7 @@ import type { AsyncLocalStorage } from "node:async_hooks";
 import type { OrgTransaction } from "@crm/db/tenancy";
 import type { BlueprintMembership, StoredBlueprint } from "../../blueprints/model";
 import type { InMemorySchemaCoordinator } from "../../customization/coordinator";
+import type { GlobalSet } from "../../customization/global-sets";
 import type { StoredCustomization } from "../../customization/memory";
 import { errorText, RecordLockedForApprovalError, RecordsChangedError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
@@ -60,6 +61,8 @@ export interface RecordState extends LockState {
   kanban: Map<string, ModuleKanbanState>;
   /** Fields, layouts, labels and conversion mapping of the organization, by module. */
   customization: ReadonlyMap<string, StoredCustomization>;
+  /** The global sets the organization made or changed, by id. */
+  globalSets: ReadonlyMap<string, GlobalSet>;
   /** Modules the administrators made, by API name; a deleted one stays as a tombstone. */
   made: ReadonlyMap<string, MadeModule>;
   views: ReadonlyMap<string, CustomView>;
@@ -412,6 +415,12 @@ export class FixtureStore {
   }
   set customization(value) {
     this.current.customization = value;
+  }
+  get globalSets() {
+    return this.current.globalSets;
+  }
+  set globalSets(value) {
+    this.current.globalSets = value;
   }
   get made() {
     return this.current.made;

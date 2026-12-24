@@ -249,6 +249,8 @@ export async function makeCopy(tx: Transaction, plan: CopyPlan): Promise<MadeCop
       (entry) =>
         !stateKinds.has(entry.kind) ||
         items.has(itemId(entry)) ||
+        // The definitions of the modules always come along, and their fields cannot do without.
+        entry.kind === "global_set" ||
         // A ready-made process somebody removed stays removed.
         (entry.kind === "blueprint" && (entry.value as JsonObject).removed === true),
     );

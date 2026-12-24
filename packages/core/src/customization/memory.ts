@@ -3,6 +3,7 @@ import { ConflictError, errorText, NotFoundError } from "../errors";
 import { lookupTargetModules } from "../records/contract";
 import type { CustomLookup } from "../records/made-modules";
 import { subformColumns } from "../records/subform";
+import type { GlobalSet, GlobalSets } from "./global-sets";
 import { emptySnapshot, immutable, invalid, resolveEffectiveModule } from "./resolver";
 import { baselineSchema, parse, patchSchema } from "./schema";
 import type {
@@ -13,7 +14,9 @@ import type {
   CustomizationRevision,
   CustomizationSnapshot,
   EffectiveModuleDefinition,
+  FieldDependencyDefinition,
   ModuleBaseline,
+  ReplacedValues,
 } from "./types";
 
 export class CustomizationConflictError extends ConflictError {
@@ -45,13 +48,18 @@ export interface CustomizationStorage {
    * definition, so they come and go with the feature. The same list means the same fields.
    */
   featureFields?(orgId: string, module: string): readonly CustomizationField[] | undefined;
+  /** The sets fields can take their values from; replaced as a whole, like the modules. */
+  globalSets?(orgId: string): GlobalSets;
+  /** Every module the organization has. */
+  moduleNames?(orgId: string): readonly string[];
+  replaceGlobalSet?(orgId: string, id: string, next: GlobalSet | undefined): void;
   /** Adapts the records to a publication, in the same commit; runs after `replace`. */
   published?(
     orgId: string,
     module: string,
     before: EffectiveModuleDefinition,
     after: EffectiveModuleDefinition,
-    renumber: CustomizationPatch["renumber"],
+    patch: Pick<CustomizationPatch, "renumber" | "replaceValues">,
   ): void;
   /** Runs one synchronous publication; the promise resolves once it is durable. */
   transact<T>(orgId: string, work: () => T): T | Promise<T>;
@@ -66,6 +74,52 @@ export interface BaselineSource {
 const isList = (
   value: readonly ModuleBaseline[] | BaselineSource,
 ): value is readonly ModuleBaseline[] => Array.isArray(value);
+
+/** A resolved module and the sets it was resolved with; another set makes it stale. */
+interface Resolved {
+  effective: EffectiveModuleDefinition;
+  sets: readonly (readonly [string, GlobalSet | undefined])[];
+}
+
+export interface SetField {
+  module: string;
+  field: CustomizationField;
+}
+
+/** What a changed global set asks of one module with a field on it. */
+export interface SetPublication {
+  module: string;
+  revision: CustomizationRevision;
+  patch: CustomizationPatch;
+}
+
+/** A deleted field leaves its global set and keeps the values it had, for when it comes back. */
+function retiredField(
+  field: CustomizationField,
+  patched: CustomizationSnapshot["fieldPatches"][string] | undefined,
+  before: EffectiveModuleDefinition,
+): CustomizationField {
+  const { globalSet: _, ...own } = field;
+  const { globalSet: __, ...properties } = patched ?? {};
+  const current = before.fields.find(({ id }) => id === field.id);
+  return {
+    ...{ ...own, ...properties, lifecycle: "retired" },
+    ...(current?.globalSet && current.picklist
+      ? { picklist: current.picklist, defaultValue: current.defaultValue ?? null }
+      : {}),
+  };
+}
+
+function withReplacedChildren(
+  dependency: FieldDependencyDefinition,
+  replaced: Readonly<Record<string, string>> = {},
+): FieldDependencyDefinition {
+  const values = Object.entries(dependency.values).map(
+    ([parent, children]) =>
+      [parent, [...new Set(children.map((child) => replaced[child] ?? child))]] as const,
+  );
+  return { ...dependency, values: Object.fromEntries(values) };
+}
 
 const NOTHING_STORED: ReadonlyMap<string, StoredCustomization> = new Map();
 function memoryStorage(): CustomizationStorage {
@@ -89,6 +143,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     module: string,
     before: EffectiveModuleDefinition,
     after: EffectiveModuleDefinition,
+    replaced: ReplacedValues,
   ) => void;
 
   /** One coordinator owns this adapter for its entire lifetime. */
@@ -105,8 +160,8 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
   private readonly baselines = new Map<string, ModuleBaseline>();
   private readonly initialRevisions = new Map<string, number>();
   /** By stored snapshot, so a reloaded or rolled back state can never meet a stale entry. */
-  private resolved = new WeakMap<CustomizationSnapshot, EffectiveModuleDefinition>();
-  private readonly untouched = new Map<string, EffectiveModuleDefinition>();
+  private resolved = new WeakMap<CustomizationSnapshot, Resolved>();
+  private readonly untouched = new Map<string, Resolved>();
   private readonly organizations = new Set<string>();
 
   auditEntries(orgId: string, module: string): readonly CustomizationAuditEntry[] {
@@ -268,11 +323,32 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     this.organizations.add(orgId);
     const stored = this.storage.modules(orgId).get(module)?.snapshot;
     const cached = stored ? this.resolved.get(stored) : this.untouched.get(module);
-    if (cached) return this.withFeatures(orgId, cached);
-    const effective = resolveEffectiveModule(baseline, this.snapshot(orgId, module));
-    if (stored) this.resolved.set(stored, effective);
-    else this.untouched.set(module, effective);
+    const sets = this.globalSets(orgId);
+    if (cached?.sets.every(([id, set]) => sets?.get(id) === set))
+      return this.withFeatures(orgId, cached.effective);
+    const effective = resolveEffectiveModule(baseline, this.snapshot(orgId, module), sets);
+    const used = new Set(effective.fields.flatMap(({ globalSet }) => globalSet ?? []));
+    const entry = { effective, sets: [...used].map((id) => [id, sets?.get(id)] as const) };
+    if (stored) this.resolved.set(stored, entry);
+    else this.untouched.set(module, entry);
     return this.withFeatures(orgId, effective);
+  }
+
+  /** The global sets of the organization, the ready ones included. */
+  globalSets(orgId: string): GlobalSets | undefined {
+    return this.storage.globalSets?.(orgId);
+  }
+
+  /** The fields that take their values from a global set, by set. */
+  fieldsOnSets(orgId: string): ReadonlyMap<string, readonly SetField[]> {
+    const found = new Map<string, SetField[]>();
+    for (const module of this.storage.moduleNames?.(orgId) ?? this.customizedModules(orgId)) {
+      if (!this.organizationHas(orgId, module)) continue;
+      for (const field of this.readEffectiveSync(orgId, module).fields)
+        if (field.globalSet)
+          found.set(field.globalSet, [...(found.get(field.globalSet) ?? []), { module, field }]);
+    }
+    return found;
   }
 
   private readonly featured = new WeakMap<
@@ -308,13 +384,54 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     });
   }
 
+  /**
+   * Changes a global set, or deletes it, together with every module that has a field on it. The
+   * modules are all checked before the first one is stored.
+   */
+  async publishSet(
+    orgId: string,
+    /** Reads the state of the commit itself; `set` takes the place of the one there is. */
+    change: () => {
+      id: string;
+      set: GlobalSet | undefined;
+      modules: readonly SetPublication[];
+    },
+    audit: Omit<CustomizationAuditEntry, "revision">,
+  ): Promise<void> {
+    if (this.storage.open) await this.storage.open(orgId);
+    return this.storage.transact(orgId, () => {
+      const { id, set, modules } = change();
+      const before = modules.map(({ module }) => this.readEffectiveSync(orgId, module));
+      const previous = this.globalSets(orgId)?.get(id);
+      this.storage.replaceGlobalSet?.(orgId, id, set);
+      try {
+        const publications = modules.map(({ module, revision, patch }, index) =>
+          this.prepare(orgId, module, revision, patch, audit, before[index]),
+        );
+        for (const publish of publications) publish();
+      } catch (error) {
+        this.storage.replaceGlobalSet?.(orgId, id, previous);
+        throw error;
+      }
+    });
+  }
+
   private publish(
+    ...publication: Parameters<InMemoryCustomizationAdapter["prepare"]>
+  ): EffectiveModuleDefinition {
+    return this.prepare(...publication)();
+  }
+
+  /** Checks a publication; nothing changes before the returned function is called. */
+  private prepare(
     orgId: string,
     module: string,
     expectedRevision: CustomizationRevision,
     input: CustomizationPatch,
     audit?: Omit<CustomizationAuditEntry, "revision">,
-  ): EffectiveModuleDefinition {
+    /** The definition so far, where a set that changes with it has been replaced already. */
+    before: EffectiveModuleDefinition = this.readEffectiveSync(orgId, module),
+  ): () => EffectiveModuleDefinition {
     const previous = this.snapshot(orgId, module);
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
       invalid("Invalid expected revision.");
@@ -355,15 +472,13 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       ...(patch.moduleProperties
         ? { moduleProperties: { ...previous.moduleProperties, ...patch.moduleProperties } }
         : {}),
-      fields: [...previous.fields, ...(patch.addFields ?? [])].map((field) => ({
-        ...field,
-        ...(patch.retireFields?.includes(field.id) ? previous.fieldPatches[field.id] : {}),
-        lifecycle: patch.retireFields?.includes(field.id)
-          ? ("retired" as const)
+      fields: [...previous.fields, ...(patch.addFields ?? [])].map((field) =>
+        patch.retireFields?.includes(field.id)
+          ? retiredField(field, previous.fieldPatches[field.id], before)
           : patch.restoreFields?.includes(field.id)
-            ? ("active" as const)
-            : field.lifecycle,
-      })),
+            ? { ...field, lifecycle: "active" as const }
+            : field,
+      ),
       fieldPatches: Object.fromEntries(patches),
       ...(patch.layouts !== undefined ? { layouts: patch.layouts } : {}),
       ...(patch.views !== undefined ? { views: patch.views } : {}),
@@ -377,7 +492,12 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         : {}),
       ...(patch.pipelines !== undefined ? { pipelines: patch.pipelines } : {}),
     };
-    return this.commit(orgId, module, candidate, audit, patch.renumber);
+    const replaced = patch.replaceValues ?? {};
+    if (candidate.fieldDependencies && patch.replaceValues)
+      candidate.fieldDependencies = candidate.fieldDependencies.map((dependency) =>
+        withReplacedChildren(dependency, replaced[dependency.child]),
+      );
+    return this.checked(orgId, module, candidate, audit, before, patch);
   }
 
   /**
@@ -390,10 +510,12 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     module: string,
     definition: Omit<CustomizationSnapshot, "revision" | "baselineVersion">,
     audit: Omit<CustomizationAuditEntry, "revision">,
+    /** The definition so far, where a set it uses has been replaced already. */
+    before: EffectiveModuleDefinition = this.readEffectiveSync(orgId, module),
   ): EffectiveModuleDefinition {
     const { revision, baselineVersion } = this.snapshot(orgId, module);
     const candidate = { ...definition, baselineVersion, revision: revision + 1 };
-    return this.commit(orgId, module, candidate, audit);
+    return this.checked(orgId, module, candidate, audit, before)();
   }
 
   /** What the organization has stored for a module; empty before its first change. */
@@ -401,24 +523,22 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     return this.snapshot(orgId, module);
   }
 
-  private commit(
+  private checked(
     orgId: string,
     module: string,
     candidate: CustomizationSnapshot,
-    audit?: Omit<CustomizationAuditEntry, "revision">,
-    renumber?: CustomizationPatch["renumber"],
-  ): EffectiveModuleDefinition {
+    audit: Omit<CustomizationAuditEntry, "revision"> | undefined,
+    before: EffectiveModuleDefinition,
+    patch: Pick<CustomizationPatch, "renumber" | "replaceValues"> = {},
+  ): () => EffectiveModuleDefinition {
     const effective = this.withFeatures(
       orgId,
-      resolveEffectiveModule(this.baseline(module), candidate),
+      resolveEffectiveModule(this.baseline(module), candidate, this.globalSets(orgId)),
     );
-    for (const id of renumber?.fieldIds ?? [])
+    for (const id of patch.renumber?.fieldIds ?? [])
       if (!effective.fields.some((field) => field.id === id && field.autoNumber))
         invalid("Only auto number fields can be numbered again.");
-    const before = this.readEffectiveSync(orgId, module);
-    this.publicationGuard?.(orgId, module, before, effective);
-    // Only publish a detached, fully validated snapshot. Failure above changes nothing.
-    const next = new Map(this.storage.modules(orgId));
+    this.publicationGuard?.(orgId, module, before, effective, patch.replaceValues ?? {});
     const entries = this.auditEntries(orgId, module);
     const entry =
       audit === undefined
@@ -433,19 +553,16 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
             }),
             { ...audit, revision: candidate.revision },
           );
-    next.set(
-      module,
-      immutable(
-        structuredClone({
-          snapshot: candidate,
-          audit: entry ? [...entries, entry] : entries,
-        }),
-      ),
+    const stored = immutable(
+      structuredClone({ snapshot: candidate, audit: entry ? [...entries, entry] : entries }),
     );
-    this.storage.replace(orgId, next);
-    this.organizations.add(orgId);
-    this.storage.published?.(orgId, module, before, effective, renumber);
-    return effective;
+    // Only publish a detached, fully validated snapshot. Failure above changes nothing.
+    return () => {
+      this.storage.replace(orgId, new Map(this.storage.modules(orgId)).set(module, stored));
+      this.organizations.add(orgId);
+      this.storage.published?.(orgId, module, before, effective, patch);
+      return effective;
+    };
   }
 
   /** Validate every tenant before activating a baseline. Any failure retains all old state. */
@@ -478,12 +595,13 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         baselineVersion: baseline.version,
         revision: snapshot.revision + 1,
       };
-      const effective = resolveEffectiveModule(baseline, candidate);
+      const effective = resolveEffectiveModule(baseline, candidate, this.globalSets(orgId));
       this.publicationGuard?.(
         orgId,
         baseline.apiName,
         this.readEffectiveSync(orgId, baseline.apiName),
         effective,
+        {},
       );
       candidates.set(orgId, immutable(structuredClone(candidate)));
     }

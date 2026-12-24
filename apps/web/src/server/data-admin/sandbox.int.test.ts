@@ -29,6 +29,7 @@ import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { getAutomationRules } from "@/lib/automation";
+import { getGlobalSetService } from "@/lib/customization";
 import { getMadeModules, moduleNameGuard } from "@/lib/made-modules";
 import { getRecordService } from "@/lib/records";
 
@@ -474,4 +475,88 @@ it("fills sample data, allows two sandboxes, and keeps their names and addresses
   await expect(
     createSandbox(ctx, input(org, { name: "Third", address: "third" })),
   ).rejects.toMatchObject({ messageKey: "sandboxLimit" });
+});
+
+it("carries global sets with their fields, never past a value that records hold", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const [sets, records] = [getGlobalSetService(ctx), getRecordService(ctx)];
+  const [used, spare] = [
+    await sets.create({ name: "Region", values: [{ label: "North" }, { label: "South" }] }),
+    await sets.create({ name: "Spare", values: [{ label: "One" }] }),
+  ];
+  const field = { dataType: "picklist" as const, globalSet: used, picklist: [] };
+  await addTestFields(ctx, "Leads", [
+    { ...fieldBase, apiName: "Region", label: "Region", ...field },
+  ]);
+  const held = await records.create("Leads", { ...lead("Holder"), Region: "South" });
+
+  // A field reads its values from the set, so the set comes along whatever was chosen.
+  const narrow = await createSandbox(
+    ctx,
+    input(org, { name: "Narrow", address: "narrow", pages: ["taxes"] }),
+  );
+  const options = async (context: typeof ctx, name = "Region") =>
+    (await getRecordService(context).getModule("Leads")).fields
+      .find(({ apiName }) => apiName === name)
+      ?.picklist?.map(({ storedValue }) => storedValue);
+  expect(await options(await enter(org, narrow.slug))).toEqual(["North", "South"]);
+
+  const sandbox = await createSandbox(ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  const trial = getGlobalSetService(inside);
+  const save = async (labels: readonly string[]) => {
+    const { revision, name, values } = await trial.read(used);
+    await trial.save(used, revision, {
+      name,
+      values: labels.map((label) => {
+        const known = values.find(({ displayValue }) => displayValue === label);
+        return { label, ...(known ? { value: known.storedValue } : {}) };
+      }),
+    });
+  };
+  const deploy = async () => {
+    const { changes } = await sandboxChanges(ctx, sandbox.id);
+    const chosen = changes.map(({ id, state }) => ({ id, state }));
+    await deployChanges(ctx, sandbox.id, { changes: chosen, overwrite: false, note: "" });
+    return changes;
+  };
+  await save(["North", "South", "West"]);
+  const colours = await trial.create({ name: "Colour", values: [{ label: "Red" }] });
+  await addTestFields(inside, "Leads", [
+    {
+      ...fieldBase,
+      apiName: "Colour",
+      label: "Colour",
+      dataType: "picklist",
+      globalSet: colours,
+      picklist: [],
+    },
+  ]);
+  await trial.remove(spare);
+  const criteria = { field: "Region", comparator: "equal", value: "West" };
+  const west = rule("West");
+  await getAutomationRules().saveWorkflow(inside, {
+    ...west,
+    branches: west.branches.map((one) => ({
+      ...one,
+      criteria: { rows: [criteria], pattern: "1" },
+    })),
+  });
+  const changes = await deploy();
+  const needs = (kind: string) => changes.find((one) => one.kind === kind)?.needs;
+  // A field needs its new set, and a rule the set that has the value it asks for.
+  expect(needs("field")).toContain(`global_set/${colours}`);
+  expect(needs("workflow_rule")).toContain(`global_set/${used}`);
+  expect(await options(ctx)).toEqual(["North", "South", "West"]);
+  expect(await options(ctx, "Colour")).toEqual(["Red"]);
+  expect((await sets.list()).map(({ id }) => id)).not.toContain(spare);
+  expect((await sandboxChanges(ctx, sandbox.id)).changes).toEqual([]);
+
+  await save(["North", "West"]);
+  await expect(deploy()).rejects.toThrow("South");
+  expect(await options(ctx)).toEqual(["North", "South", "West"]);
+  await records.update("Leads", held.id, { Region: "North" });
+  await deploy();
+  expect(await options(ctx)).toEqual(["North", "West"]);
 });

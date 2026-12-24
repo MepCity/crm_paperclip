@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { COUNTRY_SET, type GlobalSet, STATE_SET } from "../customization/global-sets";
 import type { StoredCustomization } from "../customization/memory";
 import type { CustomizationSnapshot } from "../customization/types";
 import { isMadeModule, type MadeModule } from "../records/made-modules";
@@ -17,6 +18,8 @@ export interface Item {
   refused?: "files";
   /** Somebody's own: neither copied nor shown to anybody. */
   personal?: true;
+  /** What a field on a global set offers, and for a set the words its values stand with. */
+  offers?: readonly (readonly string[])[];
 }
 export type Items = ReadonlyMap<string, Item>;
 export const itemId = ({ kind, key }: Pick<Item, "kind" | "key">) => `${kind}/${key}`;
@@ -253,9 +256,53 @@ function stateItems({ entries }: RawConfiguration): Item[] {
   return items;
 }
 
+/** The built-in address fields are no items, so their names stand here. */
+const ADDRESS_FIELDS = ["", "Billing_", "Shipping_", "Mailing_", "Other_"];
+const BUILT_IN_USERS: ReadonlyMap<string, readonly (readonly string[])[]> = new Map([
+  [COUNTRY_SET, ADDRESS_FIELDS.map((part) => [`${part}Country`])],
+  [STATE_SET, ADDRESS_FIELDS.map((part) => [`${part}State`])],
+]);
+
+/** Fields on a global set hold no values, so what names a value has to find it through the set. */
+function withOffers(items: readonly Item[]): Item[] {
+  const values = new Map(
+    items.flatMap(({ kind, key, value }) =>
+      kind === "global_set"
+        ? [[key, (value.entry as unknown as GlobalSet).values.map((one) => one.storedValue)]]
+        : [],
+    ),
+  );
+  if (!values.size) return [...items];
+  const users = new Map([...BUILT_IN_USERS].map(([id, words]) => [id, [...words]]));
+  const offered = (words: readonly (readonly string[])[], id: string) =>
+    words.flatMap((one) => (values.get(id) ?? []).map((value) => [...one, value]));
+  const fields = items.map((item) => {
+    if (item.kind !== "field") return item;
+    const { field, patch } = item.value as {
+      field: { globalSet?: string; apiName: string; lifecycle?: string } | null;
+      patch: { globalSet?: string | null; picklist?: unknown } | null;
+    };
+    const own = patch?.picklist ? null : field?.globalSet;
+    const id = patch?.globalSet === undefined ? own : patch.globalSet;
+    if (!id || field?.lifecycle === "retired") return item;
+    const apiName = field?.apiName ?? partOf(item).replace(/^field:/, "");
+    const words = [item.module ?? "", apiName];
+    users.set(id, [...(users.get(id) ?? []), words]);
+    return { ...item, offers: offered([words], id) };
+  });
+  return fields.map((item) =>
+    item.kind === "global_set"
+      ? { ...item, offers: offered(users.get(item.key) ?? [], item.key) }
+      : item,
+  );
+}
+const partOf = ({ key }: Item) => key.slice(key.indexOf(":") + 1);
+
 export function itemsOf(raw: RawConfiguration): Items {
   return new Map(
-    [...stateItems(raw), ...tableItems(raw)].map((item) => [itemId(item), item] as const),
+    withOffers([...stateItems(raw), ...tableItems(raw)]).map(
+      (item) => [itemId(item), item] as const,
+    ),
   );
 }
 
@@ -268,6 +315,7 @@ export const pageOf = (item: Pick<Item, "kind">): ItemPage => kindInfo(item.kind
 export function namesOf(item: Item): readonly (readonly string[])[] {
   const { kind, key, module, value } = item;
   if (kind === "module") return isMadeModule(key) ? [[key]] : [];
+  if (kind === "global_set") return [["globalSet", key], ...(item.offers ?? [])];
   if (kind === "layout") {
     const { layouts } = value as { layouts?: { sections: { id: string }[] }[] };
     return (layouts ?? []).flatMap(({ sections }) => sections.map(({ id }) => [id]));
@@ -278,7 +326,7 @@ export function namesOf(item: Item): readonly (readonly string[])[] {
       patch: { picklist?: { storedValue: string }[] } | null;
     };
     if (field?.lifecycle === "retired") return [];
-    const id = key.slice(key.indexOf(":") + 1);
+    const id = partOf(item);
     const apiName = field?.apiName ?? id.replace(/^field:/, "");
     const options = (patch?.picklist ?? field?.picklist ?? []).map(
       ({ storedValue }) => storedValue,
@@ -286,6 +334,7 @@ export function namesOf(item: Item): readonly (readonly string[])[] {
     return [
       ...(field ? [[id], [module ?? "", apiName]] : []),
       ...options.filter(Boolean).map((option) => [module ?? "", apiName, option]),
+      ...(item.offers ?? []),
     ];
   }
   if (
