@@ -2,23 +2,7 @@ import { getSession } from "@crm/core";
 import { resolveLanguage, supportedLanguage } from "@/i18n/resolve-language";
 import { exemptRoute } from "@/lib/access/route-permission";
 import { persistLanguage, readSavedLanguage } from "@/server/personal-settings/language";
-
-function isValidOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  try {
-    const originUrl = new URL(origin);
-    const requestUrl = new URL(request.url);
-    if (originUrl.origin === requestUrl.origin) return true;
-    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-    if (host && originUrl.host === host) return true;
-    if (process.env.APP_URL && originUrl.origin === new URL(process.env.APP_URL).origin)
-      return true;
-    return false;
-  } catch {
-    return false;
-  }
-}
+import { isValidOrigin } from "@/server/personal-settings/origin";
 
 export const GET = exemptRoute(
   "memberOnly",
