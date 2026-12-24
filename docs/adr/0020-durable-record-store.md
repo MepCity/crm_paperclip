@@ -178,6 +178,9 @@ tags, history, the recycle bin and attachment metadata.
   still puts all records in order, but asks the name and visibility of each account once: with
   20,000 accounts 0.06 s of work each instead of 0.15 s; 50 people wait 3 s in the middle and 5 s at
   most, before 5 s and 9 s.
+- Charts, reports and totals read a few fields of all records. Only those fields are worked out,
+  unless one of them needs the whole record (roll-ups, scores). The 13 components of the home page
+  with 30,000 deals and 20,000 leads took 2.1 s before and 0.4 s after.
 - A merge looks up who names the merged records and writes only those, not every record of the
   organization. Over HTTP with a production build and 100,000 contacts (24 December 2026, one
   laptop, load 4 to 10): 7.3 s before, during which nobody else was answered; 0.09 s after, others

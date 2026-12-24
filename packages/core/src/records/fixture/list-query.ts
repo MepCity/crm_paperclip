@@ -132,6 +132,9 @@ export function partFor(
     const formula = calculated.get(name);
     if (!field || retired.has(name)) return undefined;
     if (name === "Tag") continue;
+    // Stored, or that of the time before there were others; the reader of the part knows it.
+    if ((name === CURRENCY_FIELD || name === EXCHANGE_RATE_FIELD) && !readFields?.includes(name))
+      continue;
     if (formula) for (const used of formula.uses) wanted.add(used);
     else if (
       (field.dataType === "lookup" || isMultiLookup(field)) &&
@@ -407,6 +410,10 @@ export class FoundRecords {
         await eachRow(this.rows, pause, (stored) => ({ ...part(stored), stored })),
       );
     else this.shown = await eachRow(this.rows, pause, (record) => this.read?.(record) ?? record);
+  }
+  /** What `part` gives of each record; the whole records when they are read already. */
+  async parted(part: (stored: RecordData) => RecordData, pause: Pause): Promise<RecordData[]> {
+    return this.shown ?? eachRow(this.rows, pause, part);
   }
   /** Whether `page` still has to read every record for an order by this field. */
   unread(field: string): boolean {

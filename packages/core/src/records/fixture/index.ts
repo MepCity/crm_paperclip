@@ -2932,14 +2932,17 @@ export function createFixtureRecordService(
     const { links, formulas } = part;
     const linking = referenceFieldNames(links);
     const tagged = moduleStore(module);
-    const added = new Set(bundle.added.map((field) => field.apiName));
+    const missing: Record<string, FieldValue> = {
+      ...Object.fromEntries(bundle.added.map((field) => [field.apiName, null])),
+      ...currencyBefore(bundle),
+    };
     const skip = reader?.hiddenFields(module);
     const calculation = { now: now.getTime(), timeZone: orgTimeZone, ...(skip ? { skip } : {}) };
     return ({ id, fields: stored }: RecordData): RecordData => {
       const fields: Record<string, FieldValue> = {};
       for (const name of part.names)
         if (Object.hasOwn(stored, name)) fields[name] = stored[name] as FieldValue;
-        else if (added.has(name)) fields[name] = null;
+        else if (Object.hasOwn(missing, name)) fields[name] = missing[name] as FieldValue;
       let record: RecordData = { id, fields };
       if (part.tags) record = projectTags(tagged, record);
       if (links.length)
@@ -3261,6 +3264,23 @@ export function createFixtureRecordService(
   /** Shared between callers: the result and its records are read, never changed. */
   const matching = async (...input: Parameters<typeof listReader>): Promise<RecordData[]> =>
     allOf(await findRecords(...input));
+  /**
+   * The records that fit with at least the fields `names`: charts and totals look at a few fields
+   * of very many records, and working out the others takes most of the time.
+   */
+  const matchingParts = async (
+    names: Iterable<string>,
+    ...input: Parameters<typeof listReader>
+  ): Promise<RecordData[]> => {
+    const [module, query, applyView = true, now = clock(), found] = input;
+    const records = await findRecords(module, query, applyView, now, found);
+    const acc = await accessFor();
+    const part = partFor(bundleFor(module), module, names);
+    if (!part) return allOf(records);
+    const read = partReader(module, part, now);
+    const shown = acc ? (stored: RecordData) => acc.project(module, read(stored)) : read;
+    return throughAll(records.size, (pause) => records.parted(shown, pause));
+  };
   /** Whether the stored value of a field orders records like the value that the reader gets. */
   const sortsAsStored = (module: string, name: string, acc: RecordAccessChecker | undefined) =>
     name === "id" ||
@@ -5835,26 +5855,23 @@ export function createFixtureRecordService(
       const absent = acc?.absentFields(module);
       const shown = query.fields.filter((name) => !absent?.has(name));
       const defaultView = views.find((view) => view.isDefault) ?? views[0];
-      const order = defaultView?.sort ?? DEFAULT_LIST_SORT;
+      const usual = defaultView?.sort ?? DEFAULT_LIST_SORT;
+      const order = hidden?.has(usual.field) ? DEFAULT_LIST_SORT : usual;
       const rows = (
-        await matching(
+        await matchingParts(
+          [...shown, order.field].filter((name) => name !== "id"),
           module,
           { viewId: "", ...(query.filters ? { filters: query.filters } : {}) },
           false,
         )
       ).filter((record) => options?.canReadRecord?.(module, record.id) !== false);
       return copy(
-        sortRecords(rows, hidden?.has(order.field) ? DEFAULT_LIST_SORT : order, known).map(
-          (record) => ({
-            id: record.id,
-            fields: Object.fromEntries(
-              shown.map((name) => [
-                name,
-                name === "id" ? record.id : (record.fields[name] ?? null),
-              ]),
-            ),
-          }),
-        ),
+        sortRecords(rows, order, known).map((record) => ({
+          id: record.id,
+          fields: Object.fromEntries(
+            shown.map((name) => [name, name === "id" ? record.id : (record.fields[name] ?? null)]),
+          ),
+        })),
       );
     },
     async count(module, query) {
@@ -5885,7 +5902,11 @@ export function createFixtureRecordService(
         groups.set(option.storedValue, []);
       const fixed = groupField.dataType === "picklist";
       const empty: RecordData[] = [];
-      for (const row of await matching(module, query)) {
+      const names = withCurrency(bundleFor(module), [
+        query.groupBy,
+        ...(sumField ? [sumField.apiName] : []),
+      ]);
+      for (const row of await matchingParts(names, module, query)) {
         const key = summaryGroupKey(groupField, row.fields[query.groupBy], interval, timeZone);
         if (key === null) empty.push(row);
         else if (groups.has(key)) groups.get(key)?.push(row);

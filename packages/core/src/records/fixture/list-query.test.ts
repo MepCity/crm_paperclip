@@ -130,6 +130,34 @@ describe("the rows of a list", () => {
   });
 });
 
+describe("some fields of all records", () => {
+  it("are the same as when every field is read, for every viewer", async () => {
+    const org = await listOrganization(orgId, createFixtureRecordService, { size: 40, seed: 3 });
+    let compared = 0;
+    for (const viewer of VIEWERS)
+      for (const module of MODULES) {
+        const service = org.as(viewer);
+        // A team module does not exist for the others.
+        const metadata = await service.getModule(module).catch(() => undefined);
+        if (!metadata) continue;
+        compared++;
+        const fields = metadata.fields.map(({ apiName }) => apiName);
+        const whole = await service.readAll(module, { fields });
+        // Each field alone, and all that charts most often take together.
+        for (const names of [...fields.map((name) => [name]), fields.slice(0, 8)]) {
+          const rows = await org.as(viewer).readAll(module, { fields: names });
+          expect(rows, `${viewer} ${module} ${names}`).toEqual(
+            whole.map(({ id, fields }) => ({
+              id,
+              fields: Object.fromEntries(names.map((name) => [name, fields[name]])),
+            })),
+          );
+        }
+      }
+    expect(compared).toBeGreaterThan((VIEWERS.length * MODULES.length) / 2);
+  });
+});
+
 /** `count` contacts that note when somebody looks into them or reads them as a whole. */
 async function watched(count: number) {
   const ctx = { orgId, orgSlug: "s", orgName: "S", userId: "alice", role: "admin" as const };
@@ -164,15 +192,21 @@ async function watched(count: number) {
   const contacts = store.modules.get("Contacts");
   if (!contacts) throw new Error("No contacts.");
   store.modules = new Map(store.modules).set("Contacts", { ...contacts, records });
-  const work = async (query: Partial<ListQuery>, kind: "list" | "count" = "list") => {
+  type Service = ReturnType<typeof make>;
+  const work = async (
+    query: Partial<ListQuery>,
+    kind: "list" | "count" | ((service: Service, query: ListQuery) => Promise<number>) = "list",
+  ) => {
     looked.clear();
     read.clear();
     const asked = { viewId, page: 1, perPage: PAGE, ...query };
     const service = make();
     const answer =
-      kind === "list"
-        ? (await service.list("Contacts", asked)).records.length
-        : await service.count("Contacts", asked);
+      typeof kind === "function"
+        ? await kind(service, asked)
+        : kind === "list"
+          ? (await service.list("Contacts", asked)).records.length
+          : await service.count("Contacts", asked);
     return { answer, looked: looked.size, read: read.size };
   };
   return { work, make, viewId, ids: [...records.keys()] };
@@ -236,6 +270,18 @@ describe("the work of a list", () => {
     ])
       expect(await work(query)).toMatchObject({ answer: PAGE, read: PAGE });
     expect(await work({ filters: contains }, "count")).toMatchObject({ read: 0 });
+  });
+
+  it("works nothing out for a chart that it does not show", async () => {
+    const { work, make } = await watched(3_000);
+    await work({});
+    const { read } = await work({}, async (service, query) => {
+      await service.readAll("Contacts", { fields: ["Last_Name", "Phone"] });
+      await service.summarize("Contacts", { ...query, groupBy: "Lead_Source" });
+      return 0;
+    });
+    expect(read).toBe(0);
+    expect(await make().readAll("Contacts", { fields: ["Last_Name"] })).toHaveLength(3_000);
   });
 
   it("names a linked record once for all that link to it when they are sorted by it", async () => {
