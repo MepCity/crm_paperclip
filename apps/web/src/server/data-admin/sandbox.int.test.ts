@@ -656,6 +656,29 @@ it("does not deploy what names something production has deleted since", async ()
   });
 });
 
+it("deploys the business card of a module", async () => {
+  const org = await organization();
+  const sandbox = await createSandbox(org.ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  const card = async (of: typeof org.ctx) =>
+    (await fixtureCustomizationPort().readEffective(of.orgId, "Leads")).businessCard;
+  const { fields, revision } = await getRecordService(inside).getModuleProjection("Leads");
+  const { layouts } = await fixtureCustomizationPort().readEffective(inside.orgId, "Leads");
+  const chosen = fields.filter(({ apiName }) => apiName === "Company").map(({ id }) => id);
+  const command = {
+    type: "businessCard.save" as const,
+    card: { layoutId: layouts[0]?.id ?? "", shown: true, fields: chosen },
+  };
+  await new CustomizationService(inside, fixtureCustomizationPort(), true).execute(
+    "Leads",
+    { expectedRevision: revision, command },
+    [command.type],
+  );
+  expect(await everything(org, sandbox.id)).toMatchObject([{ kind: "business_card" }]);
+  expect(await card(org.ctx)).toMatchObject({ fields: chosen });
+  expect((await sandboxChanges(org.ctx, sandbox.id)).changes).toEqual([]);
+});
+
 it("never takes a module of the sandbox for another one that production made since", async () => {
   const org = await organization();
   const sandbox = await createSandbox(org.ctx, input(org));
@@ -674,6 +697,36 @@ it("never takes a module of the sandbox for another one that production made sin
     "Mines",
     "Theirs",
   ]);
+});
+
+it("lets one of two deployments at the same time win, as a whole", async () => {
+  const org = await organization();
+  const sandbox = await createSandbox(org.ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  await addTestFields(inside, "Leads", [plainField("Channel")]);
+  await getAutomationRules().saveWorkflow(inside, onField("By channel", "Channel"));
+  const done = await Promise.allSettled([1, 2, 3].map(() => everything(org, sandbox.id)));
+  expect(done.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+  expect(await deploymentHistory(org.ctx)).toHaveLength(1);
+  expect((await sandboxChanges(org.ctx, sandbox.id)).changes).toEqual([]);
+  expect(await getAutomationRules().listWorkflows(org.ctx)).toHaveLength(1);
+});
+
+it("gives an administrator of a sandbox no power over the accounts of production", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const chief = await addAccessTestMember(ctx, { profile: "administrator" });
+  const helper = await addAccessTestMember(ctx, { profile: "standard" });
+  const [target, guest] = [chief.ctx.userId, helper.ctx.userId];
+  const sandbox = await createSandbox(ctx, input(org, { userIds: [ctx.userId, target, guest] }));
+  const inside = await enter(org, sandbox.slug);
+  const profileId = (await listProfiles(inside)).find(({ kind }) => kind === "administrator")?.id;
+  await setMemberAccess(inside, { userId: guest, profileId });
+  const raised = await enter(helper, sandbox.slug);
+  expect(raised.role).toBe("admin");
+  await expect(createAdminResetToken(raised, { userId: target })).rejects.toMatchObject({
+    messageKey: "passwordResetElsewhere",
+  });
 });
 
 it("keeps security policies and trusted domains out of a sandbox", async () => {
