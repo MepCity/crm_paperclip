@@ -46,24 +46,13 @@ export const GET = exemptRoute(
       );
     }
     const p = result.principal;
-    const details = await withOrg(systemOrgContext(p.orgId), async (tx) => {
+    const { name, stored } = await withOrg(systemOrgContext(p.orgId), async (tx) => {
       const [portal] = await tx
-        .select({
-          id: schema.portals.id,
-          name: schema.portals.name,
-          slug: schema.portals.slug,
-          status: schema.portals.status,
-          defaultLanguage: schema.portals.defaultLanguage,
-        })
+        .select({ name: schema.portals.name })
         .from(schema.portals)
         .where(and(eq(schema.portals.organizationId, p.orgId), eq(schema.portals.id, p.portalId)));
       const [userType] = await tx
-        .select({
-          id: schema.portalUserTypes.id,
-          name: schema.portalUserTypes.name,
-          modules: schema.portalUserTypes.modules,
-          settings: schema.portalUserTypes.settings,
-        })
+        .select({ modules: schema.portalUserTypes.modules })
         .from(schema.portalUserTypes)
         .where(
           and(
@@ -71,23 +60,29 @@ export const GET = exemptRoute(
             eq(schema.portalUserTypes.id, p.userTypeId),
           ),
         );
-      return { portal, userType };
+      return { name: portal?.name ?? "", stored: userType?.modules ?? {} };
     });
+    const modules = readPortalModules(stored, p.recordModule);
 
+    // Only what the pages show: the group's name and settings are for the organization.
     return portalJson({
-      valueNames: await valueNames(
-        p.orgId,
-        readPortalModules(details?.userType?.modules ?? {}, p.recordModule),
-      ),
+      valueNames: await valueNames(p.orgId, modules),
       user: {
         email: p.email,
         name: p.displayName,
-        userTypeId: p.userTypeId,
         recordId: p.recordId,
         recordModule: p.recordModule,
       },
-      portal: details?.portal ?? null,
-      userType: details?.userType ?? null,
+      portal: { name },
+      userType: {
+        modules: Object.fromEntries(
+          Object.entries(modules).flatMap(([module, config]) =>
+            config?.enabled
+              ? [[module, { enabled: true, actions: config.actions, fields: config.fields }]]
+              : [],
+          ),
+        ),
+      },
     });
   }),
 );
