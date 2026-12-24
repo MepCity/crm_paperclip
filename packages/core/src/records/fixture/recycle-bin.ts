@@ -334,6 +334,9 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
           if (ids) ids.push(ref.id);
           else restoredIds.set(ref.module, [ref.id]);
         }
+      /** The name of a field for the refusal, unless it is hidden from the person. */
+      const seen = (module: string, name: string) =>
+        checker?.absentFields(module).has(name) ? "id" : name;
       const operation = { module: current[0]?.entry.module ?? "", mechanism: "restore" };
       const sets = [...restoredIds].map(([module, ids]) => ({ module, ids }));
       await deps.restoring(operation, sets, () => {
@@ -357,7 +360,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
             const target = deps.modules().get(parent.module);
             if (target?.deletedRecords?.has(parent.id) && !target.records.has(parent.id))
               throw new ValidationError({
-                [parent.field]: [
+                [seen(module, parent.field)]: [
                   errorText("restoreParentFirst", "Restore the parent record first."),
                 ],
               });
@@ -370,7 +373,9 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
             try {
               assertUniqueFieldValues([field], store.records.values());
             } catch {
-              throw new ValidationError({ [field.apiName]: ["This value is already in use."] });
+              throw new ValidationError({
+                [seen(module, field.apiName)]: ["This value is already in use."],
+              });
             }
           }
           // Relationship pairs have an additional invariant beyond metadata uniqueness.

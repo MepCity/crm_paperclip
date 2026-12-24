@@ -28,7 +28,8 @@
       "boolean": "{label} must be true or false.",
       "tooLong": "{label} value is too long.",
       "invalid": "{label} is invalid.",
-      "unexpected": "''{label}'' is not an expected field."
+      "unexpected": "''{label}'' is not an expected field.",
+      "unseen": "This form cannot be accepted at the moment. Please contact its owner."
     }
   },
   "portal": {

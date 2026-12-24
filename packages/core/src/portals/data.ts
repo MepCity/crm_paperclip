@@ -16,6 +16,7 @@ import type {
 } from "../records/contract";
 import { createFixtureRecordService, openRecordStore } from "../records/fixture";
 import { fixtureModules } from "../records/fixture/registry";
+import { concealed } from "../records/fixture/unseen-errors";
 import {
   DEAL_REGISTRATIONS,
   linkedId,
@@ -525,23 +526,26 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
     } catch (error) {
       if (error instanceof PortalInvalid) return invalid(error.errors);
       if (!isAppError(error)) throw error;
-      if (error.code === "validation") {
-        const refused = error as ValidationError;
-        return invalid(refused.fieldErrors, refused);
+      // The visitor hears of the fields the portal shows them, and of no other.
+      const shown = new Set(portalColumns(module, config, view.audience));
+      const refusal = concealed(error, (name) => shown.has(name)) as AppError;
+      if (refusal.code === "validation") {
+        const refused = refusal as ValidationError;
+        if (Object.keys(refused.fieldErrors).length) return invalid(refused.fieldErrors, refused);
       }
       // Own-record write refusals (either lock, unique value) stay inside the 422 family.
-      if (OWN_REFUSALS.has(error.code)) {
+      if (refusal.code === "validation" || OWN_REFUSALS.has(refusal.code)) {
         const refused = new ValidationError({
           record: [
-            error.messageKey
-              ? errorText(error.messageKey, error.message, { ...error.messageValues })
-              : error.message,
+            refusal.messageKey
+              ? errorText(refusal.messageKey, refusal.message, { ...refusal.messageValues })
+              : refusal.message,
           ],
         });
         return invalid(refused.fieldErrors, refused);
       }
       // A refused operation never becomes a 403 (existence must not leak).
-      if (NOTHING_THERE.has(error.code)) return NOT_FOUND;
+      if (NOTHING_THERE.has(refusal.code)) return NOT_FOUND;
       throw error;
     }
   };

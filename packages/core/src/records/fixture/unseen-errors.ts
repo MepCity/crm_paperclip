@@ -1,4 +1,5 @@
 import {
+  ConflictError,
   type ErrorText,
   errorText,
   type FieldErrorInput,
@@ -11,25 +12,28 @@ import type { RecordInput, RecordService } from "../contract";
 /** Of an error by field: `Subform[0].Column` belongs to `Subform`. */
 const fieldOf = (name: string) => name.split(/[[.]/)[0] ?? name;
 
+const refused = () =>
+  errorText(
+    "unseenFieldRefused",
+    "A field that you may not see does not allow this. Ask somebody who manages the CRM for help.",
+  );
+
 /**
  * A refusal without the names of fields that are hidden from the person: the rules of an
  * organization can ask for such a field, and its name alone tells that it is there. The person
- * reads that a field they may not see stands in the way. A name they sent tells nothing new.
+ * reads that a field they may not see stands in the way.
  */
-function withoutUnseen(
-  error: unknown,
-  access: Pick<RecordAccessChecker, "absentFields">,
-  modules: readonly string[],
-  sent: readonly RecordInput[],
-): unknown {
-  if (!isAppError(error) || error.code !== "validation") return error;
+export function concealed(error: unknown, known: (name: string) => boolean): unknown {
+  if (!isAppError(error)) return error;
+  if (error.code === "conflict") {
+    const { field } = error as ConflictError;
+    return field === undefined || known(field) ? error : new ConflictError(refused());
+  }
+  if (error.code !== "validation") return error;
   const { fieldErrors, fieldErrorTexts, message, messageKey, messageValues, reason } =
     error as ValidationError;
-  const known = (name: string) =>
-    sent.some((input) => Object.hasOwn(input, name) || Object.hasOwn(input, fieldOf(name))) ||
-    !modules.some((module) => access.absentFields(module).has(fieldOf(name)));
   const names = Object.keys(fieldErrors);
-  const seen = names.filter(known);
+  const seen = names.filter((name) => known(name) || known(fieldOf(name)));
   if (seen.length === names.length) return error;
   const fields: FieldErrorInput = Object.fromEntries(
     seen.map((name) => [
@@ -50,10 +54,7 @@ function withoutUnseen(
             "unseenFieldMissing",
             "A required field that you may not see is empty. Ask somebody who manages the CRM for help.",
           )
-        : errorText(
-            "unseenFieldRefused",
-            "A field that you may not see does not allow this. Ask somebody who manages the CRM for help.",
-          ),
+        : refused(),
     reason,
   );
 }
@@ -77,14 +78,12 @@ export function concealingUnseen<T extends Writes>(
       return await work();
     } catch (error) {
       const access = await accessFor();
-      throw access
-        ? withoutUnseen(
-            error,
-            access,
-            modules,
-            sent.filter((input) => input !== undefined),
-          )
-        : error;
+      if (!access) throw error;
+      // A name they sent tells nothing new.
+      const known = (name: string) =>
+        sent.some((input) => input && Object.hasOwn(input, name)) ||
+        !modules.some((module) => access.absentFields(module).has(name));
+      throw concealed(error, known);
     }
   };
   const { convertLead, convertDocument } = service;

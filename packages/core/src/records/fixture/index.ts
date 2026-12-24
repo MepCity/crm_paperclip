@@ -6134,7 +6134,13 @@ export function createFixtureRecordService(
       const members = await membersFor(createOpts);
       const writer = await accessFor();
       assertTeamWrite(writer, module, "create", normalized);
-      writer?.assertWrite(module, normalized);
+      // A default is the organization's choice, also for a field that the person may not fill in.
+      writer?.assertWrite(
+        module,
+        Object.fromEntries(
+          Object.entries(normalized).filter(([name]) => Object.hasOwn(given, name)),
+        ),
+      );
       let replayed = false;
       const created = await observedAtomic(
         { module, mechanism: "create", ...submissionPayload(createOpts) },

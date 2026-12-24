@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { POST } from "@/app/crm/v2.2/[module]/route";
 import { getCustomizationService } from "@/lib/customization";
 import { getRecordService } from "@/lib/records";
+import { getRecycleBinService } from "@/lib/recycle-bin";
 import { localizedErrorMessage } from "./error-language";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
@@ -32,6 +33,12 @@ describe("a rule about a field that is hidden from the person", () => {
       { ...required, apiName: "Secret_Grade", label: "Secret", dataType: "text", maxLength: 20 },
       { ...required, apiName: "Open_Grade", label: "Open", dataType: "text", maxLength: 20 },
     ]);
+    await addTestFields(org.ctx, "Leads", [
+      {
+        ...{ ...fieldBase, massUpdate: false, unique: true, maxLength: 20, defaultValue: "7" },
+        ...{ apiName: "Secret_Number", label: "Secret number", dataType: "text" },
+      },
+    ]);
     const service = getCustomizationService(org.ctx);
     const save = async (command: CustomizationCommand) => {
       const expectedRevision = fixtureCustomizationPort().revision(org.ctx.orgId, "Leads");
@@ -49,12 +56,13 @@ describe("a rule about a field that is hidden from the person", () => {
     const profile = await cloneProfile(org.ctx, {
       ...{ sourceProfileId: standard?.id as string, name: "Narrow" },
     });
-    for (const [module, field] of [
+    for (const [module, ...fields] of [
       ["Accounts", "Secret_Grade"],
-      ["Leads", "Phone"],
+      ["Leads", "Phone", "Secret_Number"],
     ] as const)
       await putFieldPermissions(org.ctx, {
-        ...{ profileId: profile.id, module, fields: [{ field, access: "hidden" }] },
+        ...{ profileId: profile.id, module },
+        fields: fields.map((field) => ({ field, access: "hidden" as const })),
       });
     person = await addAccessTestMember(org.ctx, { profile: profile.id });
   });
@@ -94,7 +102,11 @@ describe("a rule about a field that is hidden from the person", () => {
 
   it("is not named by a validation rule or a conversion", async () => {
     const lead = { Last_Name: "A", Company: "B" };
-    const { id } = await records().create("Leads", lead);
+    const { id, fields } = await records().create("Leads", lead);
+    // Its default value was filled in, and stays unsaid.
+    expect(fields).not.toHaveProperty("Secret_Number");
+    const stored = await getRecordService(org.ctx).get("Leads", id);
+    expect(stored.fields.Secret_Number).toBe("7");
     // The words of a rule are written for the person.
     const rule = await refusal(records().create("Leads", { ...lead, City: "Kapalı" }));
     expect(rule).toMatchObject({ reason: "rule", fieldErrors: {}, message: "Bu şehir kapalı" });
@@ -108,5 +120,24 @@ describe("a rule about a field that is hidden from the person", () => {
     expect(localizedErrorMessage(conversion, "tr")).toBe(
       "Görme yetkiniz olmayan zorunlu bir alan boş. CRM'i yöneten birinden yardım isteyin.",
     );
+  });
+
+  it("is not named when its value is taken, nor by the recycle bin", async () => {
+    const input = (Last_Name: string) => ({ Last_Name, Company: "B", Secret_Number: "7" });
+    const all = getRecordService(org.ctx);
+    const before = await all.list("Leads", { viewId: "all-leads", page: 1, perPage: 50 });
+    for (const { id, fields } of before.records)
+      if (fields.Secret_Number === "7") await all.delete("Leads", [id]);
+    const own = await all.create("Leads", { ...input("A"), Owner: person.ctx.userId });
+    await records().delete("Leads", [own.id]);
+    await all.create("Leads", input("C"));
+    const taken = await refusal(all.create("Leads", input("D")));
+    expect(taken.message).toBe("Secret number is already in use.");
+    // The default value of a field that they do not see is taken.
+    const hidden = await refusal(records().create("Leads", { Last_Name: "E", Company: "B" }));
+    expect(hidden).toMatchObject({ code: "conflict", messageKey: "unseenFieldRefused" });
+    const [entry] = (await getRecycleBinService(person.ctx).list()).entries;
+    const back = await refusal(getRecycleBinService(person.ctx).restore([entry?.id ?? ""]));
+    expect(Object.keys(back.fieldErrors)).toEqual(["id"]);
   });
 });

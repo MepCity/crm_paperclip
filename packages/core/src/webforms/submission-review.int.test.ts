@@ -3,7 +3,14 @@ import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getAccessSnapshot, profileChoices } from "../access";
+import {
+  cloneProfile,
+  getAccessSnapshot,
+  listProfiles,
+  profileChoices,
+  putFieldPermissions,
+} from "../access";
+import { addTestFields, fieldBase } from "../customization/test-fields";
 import { getDb } from "../database";
 import { ConflictError, NotFoundError } from "../errors";
 import { saveMaskingSettings } from "../masking";
@@ -189,6 +196,33 @@ describe("submissions waiting for a decision", () => {
     expect(await forms.getRecordWebformUsage(ctx, "Leads", recordId ?? "")).toMatchObject([
       { outcome: "approved" },
     ]);
+  });
+
+  it("names no hidden field to the member whose approval is refused", async () => {
+    const { ctx } = await createTestOrganization();
+    const form = await publishedForm(ctx, { approval: "all" });
+    await form.send(ayse);
+    await addTestFields(ctx, "Leads", [
+      {
+        ...{ ...fieldBase, massUpdate: false, required: true, maxLength: 20 },
+        ...{ apiName: "Secret_Grade", label: "Secret", dataType: "text" },
+      },
+    ]);
+    const admin = (await listProfiles(ctx)).find(({ kind }) => kind === "administrator");
+    const profile = await cloneProfile(ctx, { sourceProfileId: admin?.id ?? "", name: "Forms" });
+    await putFieldPermissions(ctx, {
+      ...{ profileId: profile.id, module: "Leads" },
+      fields: [{ field: "Secret_Grade", access: "hidden" }],
+    });
+    const { ctx: member } = await addAccessTestMember(ctx, { profile: profile.id });
+    const id = (await review.list(ctx)).submissions[0]?.id ?? "";
+    const refusal = (who: OrgContext) =>
+      review.decide(who, id, { action: "approve" }).then(
+        () => ({}),
+        ({ fieldErrors, messageKey }) => ({ names: Object.keys(fieldErrors), messageKey }),
+      );
+    expect(await refusal(member)).toEqual({ names: [], messageKey: "unseenFieldMissing" });
+    expect(await refusal(ctx)).toEqual({ names: ["Secret_Grade"], messageKey: "checkFields" });
   });
 
   it("gives two members deciding at once a single result", async () => {
