@@ -33,7 +33,8 @@ export function RemoveMemberButton({
 }) {
   const router = useRouter();
   const t = useUiTranslations();
-  const [next, setNext] = useState(manager ?? "");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const next = chosen ?? manager ?? "";
 
   return (
     <DialogTrigger>
@@ -60,7 +61,7 @@ export function RemoveMemberButton({
                 <select
                   className={controlClass}
                   value={next}
-                  onChange={(event) => setNext(event.target.value)}
+                  onChange={(event) => setChosen(event.target.value)}
                 >
                   <option value="">{t("access.users.nobody")}</option>
                   {managers.map(({ id, name }) => (
