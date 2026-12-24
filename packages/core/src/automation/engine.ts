@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
 import { isUuid, rowsOf } from "../approvals/shared";
+import { moduleInstalled } from "../apps";
 import type { CircuitStarter } from "../circuits/service";
 import { isDatabaseFailure } from "../database-failure";
 import { isAppError } from "../errors";
@@ -803,7 +804,8 @@ export class AutomationEngine {
     if (nextDateRun(rule.trigger, value, due, await this.zone(orgId), workDays) === due) {
       const { fields } = await records.getModule(rule.module);
       const branch = await this.matchingBranch(orgId, rule, record, fields, rule.updatedBy);
-      if (branch !== -1) {
+      // Rules over an app that is not installed rest; their next date is planned all the same.
+      if (branch !== -1 && (await moduleInstalled(orgId, rule.module))) {
         const runs = await this.store(orgId, rule, branch, {
           key: `date:${recordId}:${new Date(due).toISOString()}`,
           module: rule.module,

@@ -4,7 +4,7 @@ import { rowsOf } from "../approvals/shared";
 import { ForbiddenError, NotFoundError } from "../errors";
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { APPS, type AppId, type InstalledApp, isApp } from "./model";
+import { APP_PARTS, APPS, type AppId, type InstalledApp, isApp } from "./model";
 import { installedAppsIn } from "./store";
 
 export * from "./model";
@@ -34,6 +34,12 @@ export async function installedApps(ctx: OrgContext): Promise<InstalledApp[]> {
 /** For work without a signed-in person. */
 export const appInstalled = (orgId: string, app: AppId): Promise<boolean> =>
   withOrg(systemOrgContext(orgId), async (tx) => (await installedAppsIn(tx, orgId)).has(app));
+
+/** Whether work without a signed-in person may go on in this module. */
+export async function moduleInstalled(orgId: string, module: string): Promise<boolean> {
+  const app = APPS.find((id) => APP_PARTS[id].modules.includes(module));
+  return !app || appInstalled(orgId, app);
+}
 
 function appOf(ctx: OrgContext, app: string): AppId {
   if (ctx.role !== "admin") throw new ForbiddenError(undefined, "permission_denied");

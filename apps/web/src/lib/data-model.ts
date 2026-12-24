@@ -30,7 +30,7 @@ export async function readDataModel(ctx: OrgContext): Promise<ModelModule[]> {
   const port = fixtureCustomizationPort();
   return Promise.all(
     [
-      ...Object.values(SETTINGS_MODULES),
+      ...Object.values(SETTINGS_MODULES).filter((module) => !closed.has(module)),
       ...made.map(({ apiName }) => apiName),
       ...HELPER_MODULES,
     ].map(async (apiName) => {

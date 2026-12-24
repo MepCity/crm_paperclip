@@ -1,3 +1,4 @@
+import { closedModules } from "@crm/core/access";
 import { readApiUsage, USAGE_DAYS } from "@crm/core/api-usage";
 import { REPORT_MODULES } from "@crm/core/definitions/report-relations";
 import { madeModuleNames } from "@crm/core/records/made";
@@ -24,7 +25,10 @@ export default async function ApiPage({
 }) {
   const [{ orgSlug }, asked] = await Promise.all([params, searchParams]);
   const ctx = await requireFunctionOrg(orgSlug);
-  const modules = [...REPORT_MODULES, ...(await madeModuleNames(ctx))] as string[];
+  const closed = await closedModules(ctx);
+  const modules = ([...REPORT_MODULES, ...(await madeModuleNames(ctx))] as string[]).filter(
+    (name) => !closed.has(name),
+  );
   const tab = apiTabs.find((id) => id === one(asked.tab)) ?? "usage";
   const span = one(asked.span) === "week" ? "week" : "day";
   const module = modules.find((name) => name === one(asked.module)) ?? modules[0] ?? "Leads";
