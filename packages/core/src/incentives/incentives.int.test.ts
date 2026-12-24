@@ -455,7 +455,6 @@ describe("following sales", () => {
   it("asks for one run however many records are written, and is quick with 5,000", async () => {
     const { service, one, plan, start, follow, jobs, all, admin } = await setup();
     await start(plan());
-    jobs.length = 0;
     const lines = (prefix: string) =>
       Array.from({ length: 5_000 }, (_, index) => [
         `${prefix} ${index}`,
@@ -492,10 +491,13 @@ describe("following sales", () => {
       return performance.now() - begin;
     };
     const without = await time("Quiet");
+    const asked = jobs.length;
+    const heardFrom = Date.now();
     const observed = await time("Heard", service.observer(admin));
     console.info(`import without ${without.toFixed(0)} ms, observed ${observed.toFixed(0)} ms`);
-    expect(jobs.length).toBeLessThan(5 + observed / 3_000);
-    expect(jobs.length).toBeGreaterThan(0);
+    expect(jobs.length - asked).toBeLessThan(5 + observed / 3_000);
+    // A run that the start of the plan asked for may still lie ahead and then serves the import too.
+    expect(jobs.at(-1)?.runAt).toBeGreaterThan(heardFrom);
     const begin = performance.now();
     await follow();
     console.info(`10,000 incentives in ${(performance.now() - begin).toFixed(0)} ms`);
