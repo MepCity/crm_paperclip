@@ -857,13 +857,12 @@ export function createAdsService() {
       items: AdItem[];
     }> {
       return withOrg(ctx, async (tx) => {
-        const [settings, campaigns, groups, keywords, items] = await Promise.all([
-          getAdsSettings(tx, ctx.orgId),
-          listCampaigns(tx, ctx.orgId),
-          listAdGroups(tx, ctx.orgId),
-          listAdKeywords(tx, ctx.orgId),
-          listAdItems(tx, ctx.orgId),
-        ]);
+        // One after the other: a transaction has one connection, which runs one query at a time.
+        const settings = await getAdsSettings(tx, ctx.orgId);
+        const campaigns = await listCampaigns(tx, ctx.orgId);
+        const groups = await listAdGroups(tx, ctx.orgId);
+        const keywords = await listAdKeywords(tx, ctx.orgId);
+        const items = await listAdItems(tx, ctx.orgId);
         return { settings, campaigns, groups, keywords, items };
       });
     },
