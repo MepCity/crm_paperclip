@@ -42,6 +42,7 @@ membership. A switch raises it, so each server process works with the new tree f
 | Sharing rules and groups for "role and subordinates" | `roleAndBelow` |
 | Record sharing (ADR 0054), deal teams | who may share or give access comes from the snapshot; what was given is personal, stays, and does not climb to that person's manager. Related records close when the person who shared loses them through a switch |
 | What a user manager may hand out (`rank.ts`) | compares what everybody sees before and after a change, by the chosen tree |
+| Whose rights, membership and password a user manager may change | as before a role within reach, and nobody who leads people the user manager does not see |
 | Approvals to the manager of the owner, groups as approvers | `managers`; administrators for people without one |
 | Workflow recipients that are groups | the approver directory |
 | Blueprints: performers that are groups, superiors who may act for the owner | the tree and the snapshot |

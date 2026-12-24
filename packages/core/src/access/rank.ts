@@ -13,7 +13,7 @@ import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type ProfilePermissions, parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot, can, maxLevel, recordLevel } from "./evaluate";
-import { descendantRoleIds, wouldCircle } from "./hierarchy";
+import { descendantRoleIds, peopleTree, wouldCircle } from "./hierarchy";
 import { loadPeople, loadTerritories } from "./store";
 import {
   ACCESS_LEVELS,
@@ -353,7 +353,22 @@ export function personWithin(actor: Actor, state: AccessState, userId: string): 
   const person = state.people.find((row) => row.userId === userId);
   const profile = person && state.profiles.get(person.profileId);
   if (!person || !profile) return false;
-  return profileWithin(actor, profile) && ownRoles(actor, state.roles).has(person.roleId);
+  return (
+    profileWithin(actor, profile) &&
+    ownRoles(actor, state.roles).has(person.roleId) &&
+    leadsNobodyElse(actor, state, userId)
+  );
+}
+
+/**
+ * Whether the actor sees everybody the person sees through the hierarchy. By roles that follows
+ * from the role; by managers somebody with a lower role can lead others, even the actor.
+ */
+function leadsNobodyElse(actor: Actor, state: AccessState, userId: string): boolean {
+  if (state.hierarchy?.kind !== "reporting") return true;
+  const { hierarchy, roles, people: members } = state;
+  const own = actor.snapshot.subordinateUserIds;
+  return [...peopleTree({ hierarchy, roles, members }).below(userId)].every((id) => own.has(id));
 }
 
 /** People with more rights are not changed from below: not their rights, membership or password. */

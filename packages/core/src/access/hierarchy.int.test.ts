@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { accessApproverDirectory } from "../approvals/directory";
+import { createAdminResetToken } from "../auth/admin-reset";
 import { getDb } from "../database";
 import { rulesInTransaction } from "../security/effective";
 import { saveSecurityPolicy } from "../security/policies";
@@ -12,6 +13,7 @@ import {
   createGroup,
   createRole,
   createSharingRule,
+  getGrantableAccess,
   getHierarchyPreference,
   listMemberAccess,
   listProfiles,
@@ -181,6 +183,44 @@ describe("managers", () => {
     expect(await leave(id("boss"))).toBe("managerOutsideOwn");
     expect(await leave(id("side"))).toBe("allowed");
     expect((await managers(ctx)).get(id("one"))).toBe(id("side"));
+  });
+
+  it("are not changed from below by a user manager with a higher role", async () => {
+    const { ctx, id, people, reports } = await setup();
+    const standard = (await listProfiles(ctx)).find(({ kind }) => kind === "standard")?.id ?? "";
+    const { id: profileId, permissions } = await cloneProfile(ctx, {
+      sourceProfileId: standard,
+      name: "User manager",
+    });
+    permissions.admin.userManagement = true;
+    await updateProfile(ctx, { profileId, permissions });
+    await setMemberAccess(ctx, { userId: id("boss"), profileId });
+    const delegate = async () => requireOrgContext(people.boss.headers, ctx.orgSlug);
+    const may = async (who: keyof typeof people) => {
+      const by = await delegate();
+      return [
+        await answer(createAdminResetToken(by, { userId: id(who) })),
+        (await getGrantableAccess(by))?.userIds.includes(id(who)),
+      ];
+    };
+    // By roles everybody below is within reach.
+    expect(await may("two")).toEqual(["allowed", true]);
+    // two leads one, and boss reports to two, whose role is the lower one.
+    await reports(id("boss"), id("two"));
+    await choose(ctx, REPORTING);
+    expect(await may("two")).toEqual(["passwordResetHigher", false]);
+    expect(await answer(setMemberAccess(await delegate(), { userId: id("two"), profileId }))).toBe(
+      "personHasMoreRights",
+    );
+    expect(await answer(removeMember(await delegate(), { userId: id("two") }))).toBe(
+      "personHasMoreRights",
+    );
+    // Somebody who leads nobody sees nothing that the delegate could take over.
+    expect(await may("one")).toEqual(["allowed", true]);
+    // The own people stay within reach with everybody below them.
+    await reports(id("boss"), null);
+    await reports(id("two"), id("boss"));
+    expect(await may("two")).toEqual(["allowed", true]);
   });
 
   it("leave their people to somebody, or to nobody", async () => {
