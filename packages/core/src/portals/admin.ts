@@ -1,7 +1,7 @@
 import { schema } from "@crm/db";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
-import { getAccessSnapshot } from "../access/context";
+import { getAccessSnapshot, keptRecords } from "../access/context";
 import { defaultLanguage } from "../default-language";
 import {
   ConflictError,
@@ -540,6 +540,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
 
     async listIdentities(ctx: OrgContext): Promise<PortalIdentity[]> {
       await requireManager(ctx);
+      const kept = new Set((await keptRecords(ctx)).map(({ id }) => id));
       return withOrg(ctx, async (tx) => {
         const portal = await requirePortal(tx, ctx.orgId);
         const rows = await tx
@@ -553,7 +554,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
             ),
           )
           .orderBy(asc(schema.portalIdentities.createdAt));
-        return rows.map(mapIdentity);
+        return rows.filter((row) => !kept.has(row.recordId)).map(mapIdentity);
       });
     },
 
@@ -562,6 +563,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
       contactId: string,
     ): Promise<PortalIdentity | null> {
       await requireManager(ctx);
+      if ((await keptRecords(ctx)).some(({ id }) => id === contactId)) return null;
       return withOrg(ctx, async (tx) => {
         const [row] = await tx
           .select()

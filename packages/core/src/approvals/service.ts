@@ -1,4 +1,6 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
+import { currentChannels } from "../access/channel";
+import { keptRecords } from "../access/context";
 import {
   ConflictError,
   errorText,
@@ -179,6 +181,15 @@ const LIST_COLUMNS = sql`r.id, r.kind, r.process_id, p.name AS process_name, p.s
 const LIST_JOINS = sql`FROM approval_requests r
   JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
   JOIN users su ON su.id = r.submitter_user_id`;
+
+/** Requests of records that may leave the way this work goes; `r` is the request. */
+async function withoutKept(ctx: OrgContext): Promise<SQL> {
+  const kept = await keptRecords(ctx);
+  return kept.length
+    ? sql`AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(${JSON.stringify(kept)}::jsonb) AS k
+        WHERE (r.record_module, r.record_id) = (k->>'module', k->>'id'))`
+    : sql``;
+}
 
 export class ApprovalService {
   readonly processes: ProcessService;
@@ -770,6 +781,7 @@ export class ApprovalService {
     const processLike = contains(params.process);
     const key = byName ? sql`lower(r.record_label)` : sql`r.submitted_at`;
     const direction = descending ? sql`DESC` : sql`ASC`;
+    const mayLeave = await withoutKept(ctx);
     return withOrg(ctx, async (tx) => {
       if (scope === "all" && !(await isAdmin(tx, ctx))) throw new ForbiddenError();
       const mine = sql`EXISTS (SELECT 1 FROM approval_request_approvers a
@@ -778,7 +790,7 @@ export class ApprovalService {
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT ${LIST_COLUMNS} ${LIST_JOINS}
-              WHERE r.organization_id = ${ctx.orgId} AND r.kind = ${params.type}
+              WHERE r.organization_id = ${ctx.orgId} AND r.kind = ${params.type} ${mayLeave}
                 AND ${exact ? sql`r.status = ${status}` : status === "pending" ? sql`r.status IN ${OPEN_SQL}` : sql`(r.status NOT IN ${OPEN_SQL} OR ${scope === "mine" ? sql`true` : sql`false`})`}
                 AND ${scope === "mine" ? mine : sql`true`}
                 ${params.module ? sql`AND r.record_module = ${params.module}` : sql``}
@@ -872,10 +884,13 @@ export class ApprovalService {
   }
 
   async detail(ctx: OrgContext, id: string): Promise<ApprovalDetail> {
+    const kept = await keptRecords(ctx);
     const loaded = await withOrg(ctx, async (tx) => {
       const request = await this.loadRequest(tx, ctx, id);
       const relation = await this.relation(tx, ctx, request);
       if (!relation) throw new NotFoundError();
+      if (kept.some((ref) => ref.module === request.module && ref.id === request.recordId))
+        throw new NotFoundError();
       const header = rowsOf(
         await tx.execute(
           sql`SELECT ${LIST_COLUMNS}, p.steps AS process_steps ${LIST_JOINS}
@@ -960,8 +975,19 @@ export class ApprovalService {
         const projection = await records.getModuleProjection?.(request.module);
         names = projection ? cardFields(projection) : Object.keys(record.fields).slice(0, 8);
       }
+      // The read is the system's, so what may not leave this way is taken out here (ADR 0042).
+      const channels = currentChannels();
+      const known = channels.size
+        ? await (await import("../compliance/limits")).outgoingFields(
+            ctx,
+            request.module,
+            record,
+            ...channels,
+          )
+        : record.fields;
+      if (!known) return null;
       const fields: Record<string, unknown> = {};
-      for (const name of names) if (name in record.fields) fields[name] = record.fields[name];
+      for (const name of names) if (name in known) fields[name] = known[name];
       return { module: request.module, id: request.recordId, label: request.label, fields };
     } catch (error) {
       if (error instanceof NotFoundError) return null;
@@ -1200,6 +1226,7 @@ export class ApprovalService {
   ): Promise<Page<ApprovalHistoryItem>> {
     const limit = Math.min(Math.max(params.limit ?? APPROVAL_PAGE_SIZE, 1), 50);
     const after = params.cursor ? decodeCursor(params.cursor) : null;
+    const mayLeave = await withoutKept(ctx);
     return withOrg(ctx, async (tx) => {
       const where = this.historyFilters(ctx, await isAdmin(tx, ctx), params);
       const rows = rowsOf(
@@ -1212,7 +1239,7 @@ export class ApprovalService {
               JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
               LEFT JOIN users au ON au.id = x.actor_user_id
               LEFT JOIN users tu ON tu.id = x.target_user_id
-              WHERE x.organization_id = ${ctx.orgId} AND ${where}
+              WHERE x.organization_id = ${ctx.orgId} AND ${where} ${mayLeave}
                 ${after ? sql`AND (x.acted_at, x.id) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
               ORDER BY x.acted_at DESC, x.id DESC LIMIT ${limit + 1}`,
         ),
