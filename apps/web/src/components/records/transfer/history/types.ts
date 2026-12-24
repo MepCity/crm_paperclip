@@ -1,4 +1,4 @@
-import type { ExportJob, ImportJob, TransferModule } from "@crm/core";
+import type { ExportJob, ImportJob, RefusedRows, TransferModule } from "@crm/core";
 import type { MessageKey } from "@/i18n/catalogs";
 
 export type {
@@ -18,6 +18,8 @@ export interface ImportHistoryProps {
   loading?: boolean;
   onUndo(job: ImportJob): Promise<void>;
   canUndo(job: ImportJob): boolean;
+  /** The skipped and failed rows as they stood in the file. */
+  loadRefused?(job: ImportJob): Promise<RefusedRows>;
   moduleLabel(m: TransferModule): string;
 }
 export interface ExportHistoryProps {

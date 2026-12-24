@@ -15,11 +15,19 @@
     "too_many_columns": "The file has too many columns.",
     "too_many_rows": "The file has too many rows.",
     "malformed_csv": "The file is not a valid CSV file.",
+    "malformed_xlsx": "The file is not a valid XLSX file.",
+    "old_spreadsheet": "Old .xls files and files with a password cannot be read. Save the file as .xlsx without a password.",
+    "unpacked_too_large": "The file holds too much data once unpacked.",
+    "sheet_not_found": "The file has no sheet with this name. Choose the file again.",
+    "malformed_vcf": "The file is not a valid VCF file.",
+    "unsupported_file": "This type of file cannot be imported into this module.",
     "empty_file": "The file is empty.",
     "no_header": "The file has no header row.",
     "duplicate_header": "The file has duplicate column headers.",
     "bad_encoding": "The file encoding could not be read.",
     "upload_expired": "Upload again to continue.",
+    "database_unavailable": "The database could not be reached. Nothing was changed. Try again in a moment.",
+    "import_unconfirmed": "The connection was lost while the records were being stored. Look at the import history in a minute before you import the file again.",
     "mapping_duplicate_field": "A field is mapped more than once.",
     "mapping_missing_required": "Map every mandatory field.",
     "mapping_system_field": "Choose writable fields.",
@@ -741,6 +749,7 @@
     "motivatorInUse": "Still in use: {names}.",
     "motivatorStarted": "The game has started or is over, so this is not possible any more.",
     "motivatorNotRunning": "The game is not running.",
-    "exportFileGone": "The file of this export is not kept any more."
+    "exportFileGone": "The file of this export is not kept any more.",
+    "importRowsGone": "The rows of this import are not kept any more."
   }
 }

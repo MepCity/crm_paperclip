@@ -7,7 +7,7 @@ import {
   type TransferQuery,
   type TransferStore,
 } from "./store";
-import type { ExportJob, ImportJob } from "./types";
+import type { ExportJob, ImportJob, RefusedRows } from "./types";
 
 type Row = Record<string, unknown>;
 type Org = { orgId: string };
@@ -50,6 +50,7 @@ const importOf = (row: Row, query: TransferQuery): TransferEntry<ImportJob> => {
         ? (row.counts as ImportJob["counts"])
         : { created: 0, updated: 0, skipped: 0, errors: 0 },
       undoable: done && row.undoable === true && !working,
+      ...(done && row.refused_kept === true ? { refusedKept: true } : {}),
       rows: done ? (row.results as ImportJob["rows"]) : [],
     },
     silent:
@@ -69,6 +70,11 @@ const exportOf = (row: Row, query: TransferQuery): TransferEntry<ExportJob> => (
   },
   silent: row.status === "running" && !busy(row, query),
 });
+/** Everything but the refused rows, which can be large and are read on their own. */
+const IMPORT = sql.raw(
+  `id, module, file_name, created_by, created_at, busy_until, status, code, result, settled,
+   counts, results, undoable, refused IS NOT NULL AS refused_kept`,
+);
 const NEWEST = sql`ORDER BY created_at DESC, added_at DESC`;
 
 /** The history of transfers in `transfer_imports` and `transfer_exports` (ADR 0020). */
@@ -89,12 +95,13 @@ export function createPostgresTransferStore(): TransferStore {
             ${job.createdAt}, ${until.toISOString()})`),
       );
     },
-    async prepareImport(org, job, createdIds) {
+    async prepareImport(org, job, createdIds, refused) {
       await reserved(org, (tx) =>
         tx.execute(sql`
           UPDATE transfer_imports SET result = ${job.status}, counts = ${json(job.counts)},
             results = ${json(job.rows)}, created_ids = ${json(createdIds)},
-            undoable = ${job.undoable}
+            undoable = ${job.undoable},
+            refused = ${refused ? JSON.stringify(refused) : null}
           WHERE organization_id = ${org.orgId} AND id = ${job.id}`),
       );
     },
@@ -117,16 +124,36 @@ export function createPostgresTransferStore(): TransferStore {
     },
     async imports(org, query) {
       const { rows } = await db(org, (tx) =>
-        tx.execute(sql`SELECT * FROM transfer_imports WHERE ${visible(org, query)} ${NEWEST}`),
+        tx.execute(
+          sql`SELECT ${IMPORT} FROM transfer_imports WHERE ${visible(org, query)} ${NEWEST}`,
+        ),
       );
       return (rows as Row[]).map((row) => importOf(row, query));
     },
     async import(org, id, query) {
       if (!UUID.test(id)) return undefined;
       const { rows } = await db(org, (tx) =>
-        tx.execute(sql`SELECT * FROM transfer_imports WHERE ${visible(org, query)} AND id = ${id}`),
+        tx.execute(
+          sql`SELECT ${IMPORT} FROM transfer_imports WHERE ${visible(org, query)} AND id = ${id}`,
+        ),
       );
       return rows[0] && importOf(rows[0] as Row, query);
+    },
+    async refusedRows(org, id, query) {
+      if (!UUID.test(id)) return undefined;
+      const { rows } = await db(org, (tx) =>
+        tx.execute(sql`SELECT refused FROM transfer_imports
+          WHERE ${visible(org, query)} AND id = ${id} AND settled`),
+      );
+      const refused = (rows as Row[])[0]?.refused;
+      return typeof refused === "string" ? (JSON.parse(refused) as RefusedRows) : undefined;
+    },
+    async loseRefusedRows(org, modules) {
+      await db(org, (tx) =>
+        tx.execute(sql`UPDATE transfer_imports SET refused = NULL
+          WHERE organization_id = ${org.orgId} AND refused IS NOT NULL AND module IN
+            (SELECT jsonb_array_elements_text(${JSON.stringify(modules)}::jsonb))`),
+      );
     },
     async claimUndo(org, id, now, until) {
       const { rows } = await db(org, (tx) =>
@@ -245,7 +272,8 @@ export function createPostgresTransferStore(): TransferStore {
 
 /**
  * Takes an erased person out of the history (ADR 0042). A file of any module can name them, so every
- * export file of the organization goes; its bytes are removed by the next `clean`.
+ * export file of the organization goes; its bytes are removed by the next `clean`. So do the rows
+ * that imports did not take.
  */
 export async function forgetInTransfers(
   tx: Transaction,
@@ -267,7 +295,7 @@ export async function forgetInTransfers(
       file = CASE file WHEN 'none' THEN file ELSE 'erased' END
     WHERE organization_id = ${orgId}`);
   await tx.execute(sql`
-    UPDATE transfer_imports SET created_ids = ${without(sql`created_ids`)},
+    UPDATE transfer_imports SET refused = NULL, created_ids = ${without(sql`created_ids`)},
       file_name = CASE WHEN EXISTS (SELECT 1
         FROM jsonb_array_elements_text(${JSON.stringify(words)}::jsonb) AS w(word)
         WHERE word <> '' AND strpos(lower(file_name), lower(word)) > 0)
