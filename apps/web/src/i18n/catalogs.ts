@@ -10,6 +10,7 @@ import canvasEn from "../../messages/en/canvas.json" with { type: "json" };
 import chatEn from "../../messages/en/chat.json" with { type: "json" };
 import circuitsEn from "../../messages/en/circuits.json" with { type: "json" };
 import clientCodeEn from "../../messages/en/clientCode.json" with { type: "json" };
+import commandsEn from "../../messages/en/commands.json" with { type: "json" };
 import commerceEn from "../../messages/en/commerce.json" with { type: "json" };
 import commonEn from "../../messages/en/common.json" with { type: "json" };
 import complianceEn from "../../messages/en/compliance.json" with { type: "json" };
@@ -31,6 +32,7 @@ import incentivesEn from "../../messages/en/incentives.json" with { type: "json"
 import inventoryTemplatesEn from "../../messages/en/inventoryTemplates.json" with { type: "json" };
 import kiosksEn from "../../messages/en/kiosks.json" with { type: "json" };
 import loadErrorsEn from "../../messages/en/loadErrors.json" with { type: "json" };
+import macrosEn from "../../messages/en/macros.json" with { type: "json" };
 import massMailEn from "../../messages/en/massMail.json" with { type: "json" };
 import metadataEn from "../../messages/en/metadata.json" with { type: "json" };
 import modulesEn from "../../messages/en/modules.json" with { type: "json" };
@@ -50,6 +52,7 @@ import settingsEn from "../../messages/en/settings.json" with { type: "json" };
 import setupEn from "../../messages/en/setup.json" with { type: "json" };
 import shellEn from "../../messages/en/shell.json" with { type: "json" };
 import signalsEn from "../../messages/en/signals.json" with { type: "json" };
+import stickyNotesEn from "../../messages/en/stickyNotes.json" with { type: "json" };
 import teamModulesEn from "../../messages/en/teamModules.json" with { type: "json" };
 import teamspacesEn from "../../messages/en/teamspaces.json" with { type: "json" };
 import territoriesEn from "../../messages/en/territories.json" with { type: "json" };
@@ -69,6 +72,7 @@ import canvasTr from "../../messages/tr/canvas.json" with { type: "json" };
 import chatTr from "../../messages/tr/chat.json" with { type: "json" };
 import circuitsTr from "../../messages/tr/circuits.json" with { type: "json" };
 import clientCodeTr from "../../messages/tr/clientCode.json" with { type: "json" };
+import commandsTr from "../../messages/tr/commands.json" with { type: "json" };
 import commerceTr from "../../messages/tr/commerce.json" with { type: "json" };
 import commonTr from "../../messages/tr/common.json" with { type: "json" };
 import complianceTr from "../../messages/tr/compliance.json" with { type: "json" };
@@ -90,6 +94,7 @@ import incentivesTr from "../../messages/tr/incentives.json" with { type: "json"
 import inventoryTemplatesTr from "../../messages/tr/inventoryTemplates.json" with { type: "json" };
 import kiosksTr from "../../messages/tr/kiosks.json" with { type: "json" };
 import loadErrorsTr from "../../messages/tr/loadErrors.json" with { type: "json" };
+import macrosTr from "../../messages/tr/macros.json" with { type: "json" };
 import massMailTr from "../../messages/tr/massMail.json" with { type: "json" };
 import metadataTr from "../../messages/tr/metadata.json" with { type: "json" };
 import modulesTr from "../../messages/tr/modules.json" with { type: "json" };
@@ -109,6 +114,7 @@ import settingsTr from "../../messages/tr/settings.json" with { type: "json" };
 import setupTr from "../../messages/tr/setup.json" with { type: "json" };
 import shellTr from "../../messages/tr/shell.json" with { type: "json" };
 import signalsTr from "../../messages/tr/signals.json" with { type: "json" };
+import stickyNotesTr from "../../messages/tr/stickyNotes.json" with { type: "json" };
 import teamModulesTr from "../../messages/tr/teamModules.json" with { type: "json" };
 import teamspacesTr from "../../messages/tr/teamspaces.json" with { type: "json" };
 import territoriesTr from "../../messages/tr/territories.json" with { type: "json" };
@@ -130,6 +136,7 @@ export const english = {
   compliance: complianceEn,
   incentives: incentivesEn,
   motivator: motivatorEn,
+  macros: macrosEn,
   massMail: massMailEn,
   metadata: metadataEn,
   records: recordsEn,
@@ -154,6 +161,7 @@ export const english = {
   partners: partnersEn,
   publicPages: publicPagesEn,
   crm: crmEn,
+  commands: commandsEn,
   commerce: commerceEn,
   app: appEn,
   wizards: wizardsEn,
@@ -173,6 +181,7 @@ export const english = {
   segmentation: segmentationEn,
   abm: abmEn,
   territories: territoriesEn,
+  stickyNotes: stickyNotesEn,
   teamModules: teamModulesEn,
   teamspaces: teamspacesEn,
   uiBuilder: uiBuilderEn,
@@ -191,6 +200,7 @@ export const turkish = {
   compliance: complianceTr,
   incentives: incentivesTr,
   motivator: motivatorTr,
+  macros: macrosTr,
   massMail: massMailTr,
   metadata: metadataTr,
   records: recordsTr,
@@ -215,6 +225,7 @@ export const turkish = {
   partners: partnersTr,
   publicPages: publicPagesTr,
   crm: crmTr,
+  commands: commandsTr,
   commerce: commerceTr,
   app: appTr,
   wizards: wizardsTr,
@@ -234,6 +245,7 @@ export const turkish = {
   segmentation: segmentationTr,
   abm: abmTr,
   territories: territoriesTr,
+  stickyNotes: stickyNotesTr,
   teamModules: teamModulesTr,
   teamspaces: teamspacesTr,
   uiBuilder: uiBuilderTr,

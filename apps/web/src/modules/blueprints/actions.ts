@@ -209,13 +209,19 @@ export async function loadBlueprintUsage(
   orgSlug: string,
   period: string,
 ): Promise<BlueprintResult<BlueprintUsage[]>> {
-  return managed(orgSlug, (ctx) => getBlueprintSetup().usage(ctx, usagePeriod(period)));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getBlueprintSetup().usage(ctx, usagePeriod(period));
+  });
 }
 
 export async function loadBlueprintModules(
   orgSlug: string,
 ): Promise<BlueprintResult<BlueprintModuleUsage[]>> {
-  return managed(orgSlug, (ctx) => getBlueprintSetup().usageModules(ctx));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getBlueprintSetup().usageModules(ctx);
+  });
 }
 
 export async function loadBlueprintRecordUsage(
@@ -223,5 +229,8 @@ export async function loadBlueprintRecordUsage(
   id: string,
   period: string,
 ): Promise<BlueprintResult<BlueprintRecordUsage>> {
-  return managed(orgSlug, (ctx) => getBlueprintSetup().usageRecords(ctx, id, usagePeriod(period)));
+  return managed(orgSlug, async (ctx) => {
+    await requireActionPermission(ctx, { admin: "manageAutomation" });
+    return getBlueprintSetup().usageRecords(ctx, id, usagePeriod(period));
+  });
 }

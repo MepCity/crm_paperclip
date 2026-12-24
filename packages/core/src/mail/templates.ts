@@ -56,7 +56,7 @@ export interface EmailTemplate {
   lastUsedAt: string | null;
   isFavorite: boolean;
   isMine: boolean;
-  /** An email of a cadence or a workflow rule uses it. */
+  /** An email of a cadence, a workflow rule or a macro uses it. */
   isAssociated: boolean;
 }
 
@@ -175,6 +175,9 @@ export class EmailTemplateStore {
         where n.organization_id = ${orgId} and jsonb_path_exists(
           jsonb_build_array(n.published, n.draft), '$.**.templateId ? (@ == $id)',
           jsonb_build_object('id', t.id::text))
+      ) or exists (select 1 from macros o
+        where o.organization_id = ${orgId}
+          and o.actions @> jsonb_build_array(jsonb_build_object('templateId', t.id::text))
       ) as associated
       from email_templates t
       where t.organization_id = ${orgId} and ${this.visible()} and ${where}

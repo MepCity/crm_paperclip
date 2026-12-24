@@ -163,6 +163,14 @@ export const massMailTableContracts: readonly TableContract[] = [
   "mass_mail_days",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
+/** Macros and what became of each run (ADR 0055). */
+export const macroTableContracts: readonly TableContract[] = [
+  "macros",
+  "macro_shares",
+  "macro_runs",
+  "macro_run_records",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 /** Workflow and assignment rules with their execution log (ADR 0013). */
 export const automationTableContracts: readonly TableContract[] = [
   { name: "workflow_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
@@ -194,6 +202,17 @@ export const canvasTableContracts: readonly TableContract[] = [
 /** What each user opened last (bottom bar "Recent Items"). */
 export const recentItemTableContracts: readonly TableContract[] = [
   { name: "recent_items", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+/** Personal notes over the pages (migration 0321). */
+export const stickyNoteTableContracts: readonly TableContract[] = [
+  { name: "sticky_notes", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+/** What each person keeps for the command window (migration 0322). */
+export const commandWindowTableContracts: readonly TableContract[] = [
+  { name: "command_window_state", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "command_shortcuts", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 /** Queues people make for the work queue page, and what each person chose there. */
@@ -476,6 +495,8 @@ export async function assertRuntimeCatalog(
     ...automationTableContracts,
     ...customViewTableContracts,
     ...recentItemTableContracts,
+    ...stickyNoteTableContracts,
+    ...commandWindowTableContracts,
     ...canvasTableContracts,
     ...workQueueTableContracts,
     ...splitViewTableContracts,
@@ -510,6 +531,7 @@ export async function assertRuntimeCatalog(
     ...inventoryTemplateTableContracts,
     ...mailboxTableContracts,
     ...massMailTableContracts,
+    ...macroTableContracts,
     ...calendarTableContracts,
   ];
   tables = [...installed.filter((base) => !tables.some((t) => t.name === base.name)), ...tables];

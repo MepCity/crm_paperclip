@@ -37,7 +37,8 @@
     "edit": "Edit Page",
     "clone": "Clone Page",
     "detail": "Detail Page",
-    "list": "List Page"
+    "list": "List Page",
+    "command": "Command"
   },
   "eventHint": {
     "load": "Runs once when the page has opened.",
@@ -45,7 +46,8 @@
     "save": "Runs before the record is saved. The script can stop the save.",
     "field": "Runs after a person changes this field.",
     "before_update": "Runs before a change on the record page is saved. The script can stop it.",
-    "before_view_change": "Runs before another view opens. The script can stop it."
+    "before_view_change": "Runs before another view opens. The script can stop it.",
+    "run": "Runs when somebody starts it in the command window or with keys, on whatever page is open."
   },
   "help": {
     "field": "One field the person sees; null when there is none",
@@ -61,7 +63,8 @@
     "event": "What happened",
     "crm": "Records, with the rights of the person who looks",
     "log": "Writes to the console of the browser",
-    "records": "The open view and its rows"
+    "records": "The open view and its rows",
+    "place": "The page that is open; module and recordId are null elsewhere"
   },
   "scripts": {
     "title": "Client Script",

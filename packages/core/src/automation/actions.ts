@@ -52,13 +52,21 @@ interface Step {
   beforeSend: () => Promise<void>;
 }
 
+/** What the actions that only write records need. */
+interface RecordActionStep extends Pick<Step, "ctx" | "record" | "deleted" | "timeZone" | "now"> {
+  run: Pick<StoredRun, "module" | "actorUserId">;
+  records: Pick<Step["records"], "getModule" | "create" | "update">;
+  /** The same task is made once for it. */
+  key: string;
+}
+
 const ownerOf = (record: RecordData): string | null => {
   const owner = record.fields.Owner;
   return typeof owner === "string" && owner ? owner : null;
 };
 
 async function update(
-  step: Step,
+  step: Pick<RecordActionStep, "records" | "run" | "record">,
   input: Record<string, FieldValue>,
   options?: RecordWriteOptions,
 ): Promise<StepResult> {
@@ -83,7 +91,7 @@ function recipientsOf(step: Step, recipients: readonly RuleRecipient[]): Assignm
 }
 
 /** The text with the record's values as people read them: names, not ids or stored codes. */
-async function filled(step: Step, text: string): Promise<string> {
+async function filled(step: Omit<RecordActionStep, "key">, text: string): Promise<string> {
   if (!text.includes("${")) return text;
   const { ctx, records, run, record, timeZone } = step;
   const { fields } = await records.getModule(run.module);
@@ -98,7 +106,7 @@ async function filled(step: Step, text: string): Promise<string> {
 }
 
 async function createTask(
-  step: Step,
+  step: RecordActionStep,
   action: Extract<RuleAction, { kind: "create_task" }>,
 ): Promise<StepResult> {
   const { records, run, record, deleted, timeZone, now } = step;
@@ -118,7 +126,7 @@ async function createTask(
       ...(action.description ? { Description: await filled(step, action.description) } : {}),
       ...(parentField ? { [parentField]: { module: run.module, id: record.id } } : {}),
     },
-    { idempotencyKey: `automation:${run.id}:${step.index}` },
+    { idempotencyKey: step.key },
   );
   return { state: "done" };
 }
@@ -301,6 +309,29 @@ async function startCircuit(
   };
 }
 
+/**
+ * A field update or a task outside of a rule, with the rights of whoever `records` belongs to:
+ * macros (ADR 0055). `key` names it, so the same task is made once.
+ */
+export function performRecordAction(
+  ctx: OrgContext,
+  action: Extract<RuleAction, { kind: "field_update" | "create_task" }>,
+  about: {
+    module: string;
+    record: RecordData;
+    records: RecordActionStep["records"];
+    key: string;
+    timeZone: string;
+    now: Date;
+  },
+): Promise<StepResult> {
+  const { module, key, ...rest } = about;
+  const step = { ...rest, ctx, deleted: false, run: { module, actorUserId: ctx.userId }, key };
+  return action.kind === "field_update"
+    ? update(step, { [action.field]: action.value })
+    : createTask(step, action);
+}
+
 /** Does one action. What it throws is logged on the run; the record itself is never undone. */
 export async function runAction(step: Step): Promise<StepResult> {
   const { action, ctx, run, record } = step;
@@ -310,7 +341,7 @@ export async function runAction(step: Step): Promise<StepResult> {
     case "assign_owner":
       return assignOwner(step, action.to);
     case "create_task":
-      return createTask(step, action);
+      return createTask({ ...step, key: `automation:${run.id}:${step.index}` }, action);
     case "add_tags":
       return addTags(step, action.tags);
     case "webhook":

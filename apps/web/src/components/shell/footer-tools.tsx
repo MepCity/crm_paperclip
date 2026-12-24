@@ -124,15 +124,16 @@ const KEYS = [
   ["Enter", "shell.helpKeyEnter"],
   ["↑ ↓ ← →", "shell.helpKeyArrows"],
   ["Esc", "shell.helpKeyEscape"],
+  ["C C", "commands.helpKey"],
 ] as const;
 
 export function HelpButton() {
   const t = useUiTranslations();
   return (
     <DialogTrigger>
-      <Button variant="primary" size="compact">
+      <Button variant="primary" size="compact" aria-label={t("shell.help")}>
         <Icons.help aria-hidden className="size-4" />
-        {t("shell.help")}
+        <span className="hidden sm:inline">{t("shell.help")}</span>
       </Button>
       <DialogFrame title={t("shell.helpTitle")} testId="help-dialog">
         <h3 className="mt-4 text-sm font-semibold text-text">{t("shell.helpKeyboard")}</h3>

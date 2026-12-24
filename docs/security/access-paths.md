@@ -125,12 +125,18 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `v2.2/settings/unsubscribe_links/**` other | manage and preview unsubscribe links | `emailSettings` |
 | `v2.2/mass_emails?module=` GET, POST; `mass_emails/audience` POST | list, create, count beforehand | profile's Mass Email list + view of the module; records through the record service, unseen ones counted like missing ones; own mailbox |
 | `v2.2/mass_emails/[massMailId]/**` GET, PATCH, DELETE | results; stop, start, time; delete | 404 without the Mass Email right of its module; change: creator; delete: creator or administrator; names of recipients through the record service |
+| `v2.2/macros?module=` GET, `macros/[macroId]` GET | macros of one's own, shared with one or public | view of the module; 404 for others; a hidden field has neither name nor value in the answer |
+| `v2.2/macros?module=` POST, `macros/choices` GET, `macros/[macroId]` PUT, DELETE | make, change, delete | Mass Update + creating tasks + Mass Email (where the module has mail); change: creator; delete: creator, or an administrator once the creator left |
+| `v2.2/macros/[macroId]/run` POST | run on up to 500 records | whoever sees the macro; every record and field with the runner's own rights; the creator lends only the bulk tools and the text of the template (ADR 0055) |
+| `v2.2/macros/runs/**` GET, DELETE | progress and results; stop | the person who started the run; names of records through the record service |
 | `v2.1/settings/webforms/ab_tests/**` | A/B tests of web forms: list, draft, preview, start, pause, stop, publish (ADR 0060) | S + `manageWebforms` |
 | `/api/public/webforms/[publicKey]/seen` POST | visitor of an A/B test opened or began a form | signed token of the page, rate limited; answers the same whether it counted or not |
 | `/unsubscribe/[token]` GET, POST | public opt-out | token sealed by the server, rate limited; GET changes nothing, no answer names a person or record |
 | `v2.2/settings/inventory_templates/print`, `print/pdf` | a record in a template (ADR 0048) | S + "Print View" of the module + record read through the record service, hidden fields left out + visibility in `InventoryTemplateStore` |
 | `v2.2/settings/inventory_templates/images/[imageId]` GET | image of a template, or the logo | S + visibility of its template, one's own unsaved upload; the logo is for every member |
 | `v2.2/settings/inventory_templates/**` other | manage templates, folders, sharing, defaults, preview, upload images | `manageTemplates` + visibility; a template of somebody else also needs to be shared for editing |
+| `v2.2/sticky_notes` GET, POST; `[noteId]` PATCH, DELETE | the signed-in user's own sticky notes and their reminders (ADR 0058) | S only; every statement names the user, notes of others answer 404 | `packages/core/src/sticky-notes` |
+| `v2.2/command_window` GET, PATCH; `[commandId]` GET, PUT | what the signed-in user keeps for the command window; names and code of the commands that are on (ADR 0058) | S only; commands are for everybody in the organization, their requests are checked one by one | `packages/core/src/command-window`, `packages/core/src/client-code/scripts.ts` |
 | `v2.2/document_merges` POST, `preview` POST | mail merge of one or several records (ADR 0052) | S + "Print View" of the module, the export permission for more than one record, the attachment permission to attach + records read through the record service in the export channel + visibility of the template |
 | `v2.2/document_merges/[mergeId]` GET, `file` GET | progress and file of a merge | S + the person who started it, for 24 hours |
 
