@@ -19,6 +19,7 @@ import {
 import { CriterionRow } from "@/components/records/criteria/criterion-row";
 import type { ValueUser } from "@/components/records/criteria/value-input";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleAllows } from "@/lib/access/module-allows";
@@ -178,20 +179,32 @@ export function RelatedConditions({
   module,
   users,
   drafts,
+  enabled,
+  onEnabledChange,
   onChange,
 }: {
   module: string;
   users: readonly ValueUser[];
   drafts: readonly RelatedConditionDraft[];
+  enabled: boolean;
+  onEnabledChange: (enabled: boolean) => void;
   onChange: (drafts: readonly RelatedConditionDraft[]) => void;
 }) {
   const t = useUiTranslations();
   if (!relatedFilterRowsOf(module).some(({ relation }) => relation)) return null;
   return (
-    <div className="custom-view-section">
-      <span className="custom-view-section-title">{t("common.customViews.relatedTitle")}</span>
+    <div className="view-editor-card">
+      <div className="flex items-center justify-between">
+        <span className="custom-view-section-title">{t("common.customViews.relatedTitle")}</span>
+        <Switch
+          label={t("common.customViews.relatedTitle")}
+          hideLabel
+          isSelected={enabled}
+          onChange={onEnabledChange}
+        />
+      </div>
       <p className="text-sm text-text-muted">{t("common.customViews.relatedHint")}</p>
-      {drafts.map((draft, index) => (
+      {(enabled ? drafts : []).map((draft, index) => (
         <Block
           key={draft.id}
           parent={module}
@@ -203,7 +216,7 @@ export function RelatedConditions({
           onRemove={() => onChange(drafts.filter((other) => other !== draft))}
         />
       ))}
-      {drafts.length < MAX_RELATED_MODULE_FILTERS ? (
+      {enabled && drafts.length < MAX_RELATED_MODULE_FILTERS ? (
         <div>
           <Button
             variant="ghost"

@@ -10,6 +10,7 @@ import { ListPrintScreen } from "@/components/records/print/list-print-screen";
 import { RecordPrintScreen } from "@/components/records/print/record-print-screen";
 import { SubmissionsPage } from "@/components/records/submissions/submissions-page";
 import { ManageTagsClient } from "@/components/records/tags/manage-tags-client";
+import { CustomViewPage, ManageViewsPage } from "@/components/records/views/custom-view-page";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { usePermissions } from "@/lib/access";
 import { moduleListDefaultPath, moduleRecordPath } from "@/lib/crm-paths";
@@ -32,6 +33,10 @@ export type ModuleRouteKind =
   | "merge"
   | "convert"
   | "deduplicate"
+  | "view-create"
+  | "view-edit"
+  | "view-clone"
+  | "views-manage"
   | "tags"
   | "drafts"
   | "submissions"
@@ -51,12 +56,20 @@ const routePermission: Record<
   convert: "convert",
   merge: "merge",
   deduplicate: "merge",
+  "view-create": "view",
+  "view-edit": "view",
+  "view-clone": "view",
+  "views-manage": "view",
   tags: "view",
   drafts: "create",
   submissions: "view",
   print: "print",
   "print-list": "print",
 };
+
+/** Pages for whose use the profile needs the right to manage views. */
+const makesViews: ReadonlySet<ModuleRouteKind> = new Set(["view-create", "view-clone"]);
+const viewModes = { "view-create": "create", "view-edit": "edit", "view-clone": "clone" } as const;
 
 interface ModuleRouteProps {
   moduleTab: string;
@@ -112,9 +125,15 @@ function ModuleRoute({
     moduleFlags &&
     (!moduleFlags.view ||
       !moduleFlags[routePermission[kind]] ||
-      (kind === "tags" && !permissions.tools.tags))
+      (kind === "tags" && !permissions.tools.tags) ||
+      (makesViews.has(kind) && !permissions.tools.manageViews))
   )
     return <AccessDenied />;
+  const page = { orgSlug, module: definition.apiName, plural: definition.list.pluralLabel };
+  if (kind === "view-create" || kind === "view-edit" || kind === "view-clone")
+    return <CustomViewPage {...page} mode={viewModes[kind]} viewId={viewId} />;
+  if (kind === "views-manage")
+    return <ManageViewsPage {...page} mayManage={permissions?.tools.manageViews ?? true} />;
   if (kind === "tags") {
     const listHref = moduleListDefaultPath(orgSlug, definition.tab);
     return (

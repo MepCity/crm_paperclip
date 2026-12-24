@@ -16,7 +16,7 @@ import { useUserNames } from "@/lib/api/client/hooks";
 import { useSplitFailureText } from "./split-failure";
 import { SplitViewDialog } from "./split-view-dialog";
 import { useSplitViews } from "./use-split-views";
-import "@/components/records/views/custom-view-dialog.css";
+import "@/components/records/views/view-editor.css";
 
 const CREATE = "__create__";
 const MANAGE = "__manage__";

@@ -169,7 +169,7 @@ import { rememberSettingsReturn } from "@/lib/settings-return";
 import { RecordTable } from "./record-table";
 import { ViewSettingsMenu } from "./view-settings-menu";
 import { ViewTabStrip } from "./view-tab-strip";
-import { viewTabs } from "./view-tabs";
+import { lastUsedViews, viewTabs } from "./view-tabs";
 
 export interface ModuleListPaths {
   defaultList: (orgSlug: string, module: ModuleApiName) => string;
@@ -283,8 +283,6 @@ export interface ModuleListScreenConfig {
 
 const MAX_EXPORT_SELECTION = 500;
 
-/** A ready-made view whose columns were asked for from its tab while another view was open. */
-let columnsAskedFor: string | null = null;
 /** Reading the same view again within this time is not written down again. */
 const USED_AGAIN_MS = 60 * 60 * 1000;
 
@@ -323,13 +321,6 @@ function ListNotFound() {
       <NotFoundMessage />
     </div>
   );
-}
-
-/** The views a person has opened, the latest first. */
-function lastUsedViews(views: readonly ViewSummary[]): ViewSummary[] {
-  return views
-    .filter((view) => view.lastUsedAt)
-    .sort((a, b) => String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)));
 }
 
 /** The user's own default, else the view used last, else the module's ready-made default. */
@@ -553,10 +544,6 @@ function ModuleListScreenLoaded({
     router.push(withSearchParams(config.paths.customList(orgSlug, config.module, id), params));
   };
   const [columnsOpen, setColumnsOpen] = useState(false);
-  useEffect(() => {
-    if (columnsAskedFor === viewId) setColumnsOpen(true);
-    columnsAskedFor = null;
-  }, [viewId]);
   /** The one record a row menu acts on; null: the ticked ones. */
   const [rowTarget, setRowTarget] = useState<string | null>(null);
   // The person's own column choice for this view, as comma-separated field names.
@@ -570,21 +557,11 @@ function ModuleListScreenLoaded({
     orgSlug,
     viewId,
     views: shownViews,
-    fields: moduleQuery.data?.fields,
     manage: permissions?.tools.manageViews ?? true,
     tabs,
     onTab: (id, tab) => changeViewState?.(id, { tab }),
     editable: presentation === "table",
     onOpen: openView,
-    onColumns: (id) => {
-      if (id === viewId) return setColumnsOpen(true);
-      columnsAskedFor = id;
-      void openView(id);
-    },
-    // The new definition decides the columns again.
-    onSaved: (id) => {
-      if (id === viewId) setSavedColumns("");
-    },
   });
   const columnApiNames = useMemo(
     () => (savedColumns && !viewFixed ? savedColumns.split(",") : (view?.columns ?? [])),
@@ -1695,6 +1672,15 @@ function ModuleListScreenLoaded({
         onViewChange={openView}
         hideViewManagement={!allow.manageViews}
         viewId={viewId}
+        asDropdown={viewSummary?.asDropdown}
+        onAsDropdown={
+          changeModuleViews
+            ? (asDropdown) =>
+                void changeModuleViews({ asDropdown }).catch(() =>
+                  toast({ variant: "danger", title: t("recordUi.common.updateFailed") }),
+                )
+            : undefined
+        }
         {...viewActions.actions}
       />
       {scripts.notices}
@@ -2008,7 +1994,7 @@ function ModuleListScreenLoaded({
           onConfirm={confirmDelete}
         />
       ) : null}
-      {viewActions.dialogs}
+      {viewActions.dialog}
       {columnsOpen && moduleQuery.data ? (
         <ManageColumnsDialog
           isOpen

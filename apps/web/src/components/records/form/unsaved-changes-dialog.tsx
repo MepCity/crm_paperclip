@@ -7,18 +7,26 @@ export interface UnsavedChangesDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onLeave: () => void;
+  /** The words of a settings page, whose question is about the changes and not the page. */
+  wording?: "leave" | "discard";
 }
 
-export function UnsavedChangesDialog({ isOpen, onOpenChange, onLeave }: UnsavedChangesDialogProps) {
+export function UnsavedChangesDialog({
+  isOpen,
+  onOpenChange,
+  onLeave,
+  wording = "leave",
+}: UnsavedChangesDialogProps) {
   const t = useUiTranslations();
+  const discards = wording === "discard";
   return (
     <ConfirmDialog
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      title={t("records.form.unsavedTitle")}
-      message={t("records.form.unsavedMessage")}
-      cancelLabel={t("records.form.unsavedStay")}
-      confirmLabel={t("records.form.unsavedLeave")}
+      title={t(discards ? "records.form.discardTitle" : "records.form.unsavedTitle")}
+      message={t(discards ? "records.form.discardMessage" : "records.form.unsavedMessage")}
+      cancelLabel={t(discards ? "records.form.discardNo" : "records.form.unsavedStay")}
+      confirmLabel={t(discards ? "records.form.discardYes" : "records.form.unsavedLeave")}
       onConfirm={onLeave}
       cancelVariant="unsavedDialogStay"
       confirmVariant="unsavedDialogLeave"

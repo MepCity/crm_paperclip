@@ -131,7 +131,11 @@
     "invalidField": "{field} için geçersiz değer.",
     "multiselectNone": "-Yok-",
     "help": "Yardım",
-    "searchUsers": "Kullanıcı ara"
+    "searchUsers": "Kullanıcı ara",
+    "discardTitle": "Değişiklikler atılsın mı?",
+    "discardMessage": "Kaydedilmemiş değişiklikler kaybolacaktır.",
+    "discardNo": "Hayır",
+    "discardYes": "Evet"
   },
   "notes": {
     "addNote": "Bir not ekle",
@@ -341,7 +345,8 @@
     "copyUrl": "URL'yi kopyala",
     "urlCopied": "URL kopyalandı",
     "moreActions": "Daha fazla…",
-    "clipText": "Metni Kısalt"
+    "clipText": "Metni Kısalt",
+    "showAsTabs": "Özel görünümleri Sekme olarak göster"
   },
   "calls": {
     "schedule": "Çağrı zamanla",

@@ -30,3 +30,12 @@ export function viewTabs(
     closed: at("closed").reverse().slice(0, MAX_CLOSED),
   };
 }
+
+/** The views a person has opened, the latest first. */
+export function lastUsedViews<View extends Pick<ViewSummary, "lastUsedAt">>(
+  views: readonly View[],
+): View[] {
+  return views
+    .filter((view) => view.lastUsedAt)
+    .sort((a, b) => String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)));
+}

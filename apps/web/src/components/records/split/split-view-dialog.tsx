@@ -39,7 +39,7 @@ import { useUserNames, useUsers } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
 import { useSplitFailureText } from "./split-failure";
 import { NONE_OPTION } from "./split-part";
-import "@/components/records/views/custom-view-dialog.css";
+import "@/components/records/views/view-editor.css";
 
 /** Stands for "no value" among the choices; no option is stored like this. */
 const EMPTY = "\u0000none";

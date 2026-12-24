@@ -131,7 +131,11 @@
     "invalidField": "Invalid value for {field}.",
     "multiselectNone": "-None-",
     "help": "Help",
-    "searchUsers": "Search Users"
+    "searchUsers": "Search Users",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "Unsaved changes will be lost.",
+    "discardNo": "No",
+    "discardYes": "Yes"
   },
   "notes": {
     "addNote": "Add a note",
@@ -341,7 +345,8 @@
     "copyUrl": "Copy URL",
     "urlCopied": "URL copied",
     "moreActions": "More…",
-    "clipText": "Clip Text"
+    "clipText": "Clip Text",
+    "showAsTabs": "Show custom views as Tabs"
   },
   "calls": {
     "schedule": "Schedule a call",

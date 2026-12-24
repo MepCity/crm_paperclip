@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { PageTitleSlotContext } from "@/components/shell/page-title";
 import { render } from "@/test/render";
 import { ViewTabStrip } from "./view-tab-strip";
 
@@ -242,4 +243,46 @@ test("opened views keep a tab after the pinned ones, each with its own commands"
   ]);
   await user.click(screen.getByRole("menuitem", { name: "Close View" }));
   expect(onClose).toHaveBeenCalledWith("mine");
+});
+
+test("stands beside the title as one list, and goes back to tabs", async () => {
+  const user = userEvent.setup();
+  const choose = vi.fn();
+  const change = vi.fn();
+  const slot = document.body.appendChild(document.createElement("div"));
+  render(
+    <PageTitleSlotContext.Provider value={slot}>
+      <ViewTabStrip
+        viewName="All Contacts"
+        viewId="all"
+        views={[
+          { id: "all", name: "All Contacts" },
+          { id: "mine", name: "My Contacts" },
+        ]}
+        closedViews={["mine"]}
+        onViewChange={change}
+        asDropdown
+        onAsDropdown={choose}
+        tabMenu={() => ({ pinned: false, onEdit: () => {}, onClose: () => {} })}
+      />
+    </PageTitleSlotContext.Provider>,
+  );
+  expect(document.querySelector("[data-view-tab-strip]")).toBeNull();
+  const header = within(slot);
+  await user.click(header.getByRole("button", { name: "Options of All Contacts" }));
+  expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
+    "Edit",
+    "Pin",
+    "Clone",
+    "Delete View",
+  ]);
+  await user.keyboard("{Escape}");
+  await user.click(header.getByRole("button", { name: "Custom views: All Contacts" }));
+  expect(screen.queryByRole("menuitem", { name: "Recently Closed" })).toBeNull();
+  await user.click(screen.getByRole("menuitem", { name: "My Contacts" }));
+  expect(change).toHaveBeenCalledWith("mine");
+  await user.click(header.getByRole("button", { name: "Custom views: All Contacts" }));
+  await user.click(screen.getByRole("menuitem", { name: "Show custom views as Tabs" }));
+  expect(choose).toHaveBeenCalledWith(false);
+  slot.remove();
 });

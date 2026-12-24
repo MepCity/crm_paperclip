@@ -46,6 +46,27 @@ export function moduleListCustomPath(
   return moduleTabPath(orgSlug, moduleApiName, "custom-view", viewId, "list");
 }
 
+/** The pages that create, change, copy and list the views of a module. */
+export function moduleViewCreatePath(orgSlug: string, moduleApiName: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "custom-views", "create");
+}
+
+export function moduleViewEditPath(orgSlug: string, moduleApiName: string, viewId: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "custom-views", viewId, "edit");
+}
+
+export function moduleViewClonePath(
+  orgSlug: string,
+  moduleApiName: string,
+  viewId: string,
+): string {
+  return moduleTabPath(orgSlug, moduleApiName, "custom-views", viewId, "clone");
+}
+
+export function moduleViewsManagePath(orgSlug: string, moduleApiName: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "custom-views", "manage");
+}
+
 export function moduleRecordPath(orgSlug: string, moduleApiName: string, recordId: string): string {
   return moduleTabPath(orgSlug, moduleApiName, recordId);
 }

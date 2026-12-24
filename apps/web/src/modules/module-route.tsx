@@ -214,6 +214,11 @@ export const moduleClonePage = (props: RouteProps) => renderModuleRoute(props, "
 export const moduleConvertPage = (props: RouteProps) => renderModuleRoute(props, "convert");
 export const moduleMergePage = (props: RouteProps) => renderModuleRoute(props, "merge");
 export const moduleDeduplicatePage = (props: RouteProps) => renderModuleRoute(props, "deduplicate");
+export const moduleViewCreatePage = (props: RouteProps) => renderModuleRoute(props, "view-create");
+export const moduleViewEditPage = (props: RouteProps) => renderModuleRoute(props, "view-edit");
+export const moduleViewClonePage = (props: RouteProps) => renderModuleRoute(props, "view-clone");
+export const moduleViewsManagePage = (props: RouteProps) =>
+  renderModuleRoute(props, "views-manage");
 export const moduleTagsPage = (props: RouteProps) => renderModuleRoute(props, "tags");
 export const moduleDraftsPage = (props: RouteProps) => renderModuleRoute(props, "drafts");
 export const moduleSubmissionsPage = (props: RouteProps) => renderModuleRoute(props, "submissions");
