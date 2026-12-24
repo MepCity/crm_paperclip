@@ -1,3 +1,4 @@
+import { campaignMemberStatuses } from "../campaigns";
 import type { FieldValue, RecordData } from "../contract";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 
@@ -82,7 +83,22 @@ export function mergeTags(store: FixtureModuleStore, ids: readonly string[], mas
   if (tags.size !== (own?.size ?? 0)) store.tagLinks = new Map(store.tagLinks).set(masterId, tags);
 }
 
-/** The places of the duplicates in campaigns go to the master, which is in each of them once. */
+/** Whoever was out of the mailings on one of the records stays out, whatever value was chosen. */
+export function keepOptOut(fields: Record<string, FieldValue>, group: readonly RecordData[]): void {
+  const out = group.find((record) => record.fields.Email_Opt_Out === true);
+  if (!out) return;
+  for (const name of ["Email_Opt_Out", "Unsubscribed_Mode", "Unsubscribed_Time"])
+    if (Object.hasOwn(out.fields, name)) fields[name] = out.fields[name] ?? null;
+}
+
+/** How far somebody got in a campaign; who opted out of it comes last. */
+const stepOf = ({ fields }: RecordData) =>
+  (campaignMemberStatuses as readonly unknown[]).indexOf(fields.Member_Status);
+
+/**
+ * The places of the duplicates in campaigns go to the master, which is in each of them once: with
+ * the status of the one that got further.
+ */
 export function transferCampaignPlacesToMaster(
   module: "Leads" | "Contacts" | "Campaigns",
   ids: readonly string[],
@@ -99,14 +115,21 @@ export function transferCampaignPlacesToMaster(
       .map((name) => idOf(fields[name]) ?? "")
       .join("/");
   const rows = [...records.values()];
-  const taken = new Set(rows.filter(({ fields }) => idOf(fields[side]) === masterId).map(other));
+  const taken = new Map(
+    rows
+      .filter(({ fields }) => idOf(fields[side]) === masterId)
+      .map((row) => [other(row), row] as const),
+  );
   for (const row of rows) {
     if (!ids.includes(idOf(row.fields[side]) ?? "")) continue;
-    if (taken.has(other(row))) records.delete(row.id);
-    else {
-      taken.add(other(row));
-      const place: FieldValue = { module, id: masterId };
-      records.set(row.id, { id: row.id, fields: { ...row.fields, [side]: place } });
-    }
+    const place: FieldValue = { module, id: masterId };
+    const own = taken.get(other(row));
+    if (own) records.delete(row.id);
+    if (own && stepOf(own) >= stepOf(row)) continue;
+    const kept = own
+      ? { id: own.id, fields: { ...own.fields, Member_Status: row.fields.Member_Status ?? null } }
+      : { id: row.id, fields: { ...row.fields, [side]: place } };
+    taken.set(other(row), kept);
+    records.set(kept.id, kept);
   }
 }

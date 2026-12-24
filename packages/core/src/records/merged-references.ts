@@ -1,8 +1,14 @@
 import { type SQL, sql } from "drizzle-orm";
+import { mergeStandings } from "../compliance/merge";
+import { peopleModules } from "../compliance/settings";
+import { subjectOf } from "../compliance/subject";
+import { addressesOf, isOut, storeOptOut } from "../mail/opt-out";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { withMergedReferences } from "./fixture/merge-transfer";
-import type { RecordWriteObserver } from "./write-observer";
+import { personIn, recordStoreOf } from "./fixture/people";
+import type { FixtureStore } from "./fixture/store";
+import { combineWriteObservers, type RecordWriteObserver } from "./write-observer";
 
 /**
  * What a merge does with everything outside the record itself that names a merged record (ADR 0020).
@@ -19,6 +25,8 @@ const RUN = "a run that was started for that record; the record that stays start
 export const MERGED_TABLES: Readonly<Record<string, Decision>> = {
   activity_series: "moves",
   cadence_enrollments: "moves",
+  // By the address of a person, or by the record when it has none; see `mergeStandings`.
+  compliance_consents: "moves",
   compliance_history: "moves",
   compliance_links: "moves",
   compliance_records: "moves",
@@ -91,12 +99,14 @@ interface Merge {
   /** The record that stays. */
   id: string;
   merged: readonly string[];
+  /** Whom the consents of these records belong to (`subjectOf`); absent for no people. */
+  subjects?: ReadonlyMap<string, string>;
 }
 
 /** Moves everything of `MERGED_TABLES` that has no observer of its own. Told twice, it moves once. */
 export async function moveMergedReferences(
   tx: Transaction,
-  { orgId, userId, module, id, merged }: Merge,
+  { orgId, userId, module, id, merged, subjects }: Merge,
 ): Promise<void> {
   // One after the other, so that two merged records never take the same place of the third.
   for (const from of merged) {
@@ -170,6 +180,14 @@ export async function moveMergedReferences(
         AND NOT EXISTS (SELECT 1 FROM mass_mail_recipients own WHERE own.organization_id = ${orgId}
           AND own.mass_mail_id = t.mass_mail_id AND own.record_id = ${id})`);
 
+    const [subject, gone] = [subjects?.get(id), subjects?.get(from)];
+    if (subject && gone)
+      await mergeStandings(
+        tx,
+        { orgId, userId },
+        { module, id, subject },
+        { id: from, subject: gone },
+      );
     await move("compliance_records", { by: "module", when: free("compliance_records", "module") });
     await move("compliance_history", { by: "module" });
     await move("compliance_links", {
@@ -201,6 +219,56 @@ export async function moveMergedReferences(
   }
 }
 
+/** The record that a merged record went into, or nothing when it is there or was deleted alone. */
+function successorOf(store: FixtureStore, module: string, id: string): string | undefined {
+  if (store.modules.get(module)?.records.has(id)) return;
+  const deletion = [...store.deletions.values()].find(
+    ({ entry }) => entry.module === module && entry.recordId === id,
+  );
+  if (!deletion) return;
+  for (const { kind, mechanism, operationId, stream } of store.history.values())
+    if (
+      kind === "records_merged" &&
+      mechanism === "merge" &&
+      operationId === deletion.operationId &&
+      stream.module === module &&
+      stream.recordId !== id
+    )
+      return stream.recordId;
+}
+
+/**
+ * Tells `observers` about merges. They hear of one after it is stored, and again when something
+ * failed, so the record that stayed may have been merged itself meanwhile: they are told about
+ * the way to the end then, or nothing would be left where anybody looks. A merged record that was
+ * restored before its turn came keeps what it has.
+ */
+export function mergeObserver(
+  ctx: OrgContext,
+  ...observers: readonly RecordWriteObserver[]
+): RecordWriteObserver {
+  const all = combineWriteObservers(...observers);
+  return {
+    async assertEditable() {},
+    async afterWrite(event) {
+      const { module, merged, record } = event;
+      if (!merged?.length) return;
+      const store = await recordStoreOf(ctx);
+      const gone = merged.filter((id) => !store.modules.get(module)?.records.has(id));
+      if (!gone.length) return;
+      await all.afterWrite({ ...event, merged: gone });
+      const seen = new Set([record.id]);
+      for (let from = record.id; ; ) {
+        const id = successorOf(await recordStoreOf(ctx), module, from);
+        if (!id || seen.has(id)) return;
+        seen.add(id);
+        await all.afterWrite({ ...event, record: { ...record, id }, merged: [from] });
+        from = id;
+      }
+    },
+  };
+}
+
 /**
  * Hands over what people and processes attached to merged records. It has to hear of a merge before
  * the observers that end the runs of deleted records, whose portal login would close as well.
@@ -210,10 +278,24 @@ export function mergedReferencesObserver(ctx: OrgContext): RecordWriteObserver {
     async assertEditable() {},
     async afterWrite({ module, record, merged }) {
       if (!merged?.length) return;
+      const store = await recordStoreOf(ctx);
+      const [people] = await peopleModules(ctx, [module]);
+      const subjects = new Map(
+        [record.id, ...merged].flatMap((id) => {
+          const person = people && personIn(store, people, id);
+          return person ? [[id, subjectOf(ctx.orgId, person)] as const] : [];
+        }),
+      );
       const { orgId, userId } = ctx;
       await withOrg(ctx, (tx) =>
-        moveMergedReferences(tx, { orgId, userId, module, id: record.id, merged }),
+        moveMergedReferences(tx, { orgId, userId, module, id: record.id, merged, subjects }),
       );
+      // The mark was the only thing that kept an address out which no record holds any more.
+      for (const id of merged) {
+        const gone = store.modules.get(module)?.deletedRecords?.get(id);
+        if (gone && isOut(gone.fields))
+          for (const address of addressesOf(gone.fields)) await storeOptOut(ctx, address, "manual");
+      }
     },
   };
 }

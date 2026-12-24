@@ -24,7 +24,7 @@ const NO_RECORD = list(`
   calendar_invitation_states calendar_preferences calendar_processed_messages
   calendar_unavailability chat_conversations chat_members chat_messages
   chat_presence chat_stars chat_thread_reads circuit_runs circuit_steps command_shortcuts
-  command_window_state compliance_consents compliance_erasures configuration_transfers
+  command_window_state compliance_erasures configuration_transfers
   content_blobs custom_view_user_state dashboard_user_state data_backup_log data_backup_schedules
   data_backups deleted_function_runs document_nodes document_shares document_versions
   email_template_favorites feed_mentions forecast_targets home_page_users incentive_decisions

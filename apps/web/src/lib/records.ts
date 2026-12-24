@@ -27,7 +27,7 @@ import {
   createFixtureTagService,
 } from "@crm/core/records/fixture";
 import type { RecordLockingService } from "@crm/core/records/locking";
-import { mergedReferencesObserver } from "@crm/core/records/merged-references";
+import { mergedReferencesObserver, mergeObserver } from "@crm/core/records/merged-references";
 import type { RecordSharingService } from "@crm/core/records/record-shares";
 import {
   combineWriteObservers,
@@ -63,17 +63,21 @@ export function recordWriteObserver(
   /** `background` answers bulk writes before the rules they start are done. */
   rules: { background?: boolean } = {},
 ): RecordWriteObserver {
+  const merges = mergeObserver(
+    ctx,
+    mergedReferencesObserver(ctx),
+    partnerMergeObserver(ctx),
+    mergedMailObserver(ctx),
+  );
   if (origin?.kind === QUIET.kind) {
     const { assertEditable } = getApprovals().writeObserver(ctx);
     return combineWriteObservers(
       // An open approval still locks its record.
       { assertEditable, afterWrite: async () => {}, origin: QUIET },
-      mergedReferencesObserver(ctx),
+      merges,
       portalContactDeleteObserver(ctx),
       activityWriteObserver(ctx, activityAutomation),
       signalWriteObserver(ctx, getSignals().raise),
-      partnerMergeObserver(ctx),
-      mergedMailObserver(ctx),
       incentives().observer(ctx),
     );
   }
@@ -83,7 +87,7 @@ export function recordWriteObserver(
   const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
   return combineWriteObservers(
     getApprovals().writeObserver(ctx, decided),
-    mergedReferencesObserver(ctx),
+    merges,
     getJourneys().writeObserver(ctx, origin),
     portalContactDeleteObserver(ctx),
     automation,
@@ -92,8 +96,6 @@ export function recordWriteObserver(
     signalWriteObserver(ctx, getSignals().raise),
     optOutWriteObserver(ctx),
     registrationObserver(ctx),
-    partnerMergeObserver(ctx),
-    mergedMailObserver(ctx),
     incentives().observer(ctx),
   );
 }

@@ -84,16 +84,37 @@ describe("merging records", () => {
     expect(await guests(single)).toEqual([master]);
   });
 
+  it.each([
+    ["Leads", { Last_Name: "Ada", Company: "Port" }],
+    ["Contacts", { Last_Name: "Ada" }],
+  ])("keeps a master of %s out of the mailings when a merged one was", async (module, input) => {
+    const [master, one] = [await add(module, input), await add(module, input)];
+    await system().update(
+      ...([module, one, { Email_Opt_Out: true }, { optOutMode: "Unsubscribe link" }] as const),
+    );
+    const { Unsubscribed_Time } = (await system().get(module, one)).fields;
+    await system().merge(module, {
+      ...{ masterId: master, duplicateIds: [one] },
+      // Not even whoever merges can choose otherwise.
+      values: { Email_Opt_Out: false },
+    });
+    expect((await system().get(module, master)).fields).toMatchObject({
+      ...{ Email_Opt_Out: true, Unsubscribed_Mode: "Unsubscribe link", Unsubscribed_Time },
+    });
+  });
+
   it("puts a person into each campaign once, and a campaign has each person once", async () => {
     const lead = () => add("Leads", { Last_Name: "Ada", Company: "Port" });
     const [master, one, other] = [await lead(), await lead(), await lead()];
     const campaign = (Campaign_Name: string) =>
       add("Campaigns", { Campaign_Name, Type: "Conference" });
     const [fair, tour] = [await campaign("Fair"), await campaign("Tour")];
-    const join = (who: string, where: string) =>
-      add("Campaign_Members", { Campaign: ref("Campaigns", where), Lead: ref("Leads", who) });
-    await join(master, fair);
-    await join(one, fair);
+    const join = (who: string, where: string, Member_Status: string | null = null) =>
+      add("Campaign_Members", {
+        ...{ Campaign: ref("Campaigns", where), Lead: ref("Leads", who), Member_Status },
+      });
+    await join(master, fair, "Sent");
+    await join(one, fair, "Opted Out");
     await join(one, tour);
     await join(other, tour);
     const places = async () =>
@@ -107,6 +128,10 @@ describe("merging records", () => {
     await system().merge("Leads", { masterId: master, values: {}, duplicateIds: [one] });
     expect(await places()).toEqual(
       [`${fair} ${master}`, `${tour} ${master}`, `${tour} ${other}`].sort(),
+    );
+    // The answer that got further stays, whoever of the two gave it.
+    expect((await all("Campaign_Members")).map(({ fields }) => fields.Member_Status)).toContain(
+      "Opted Out",
     );
     await system().merge("Campaigns", { masterId: fair, values: {}, duplicateIds: [tour] });
     expect(await places()).toEqual([`${fair} ${master}`, `${fair} ${other}`].sort());
