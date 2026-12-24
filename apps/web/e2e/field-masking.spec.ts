@@ -21,7 +21,13 @@ function listen(page: Page) {
     if (/json|html|x-component/.test(response.headers()["content-type"] ?? ""))
       answers.push(response.text().catch(() => ""));
   });
-  return async () => (await Promise.all(answers)).some((text) => text.includes("7008919"));
+  // The body of an answer that the next page cut off never arrives, so none is waited for longer.
+  const late = () => new Promise<string>((done) => setTimeout(done, 5_000, ""));
+  return async () => {
+    const texts = await Promise.all(answers.map((answer) => Promise.race([answer, late()])));
+    expect(texts.filter(Boolean).length).toBeGreaterThan(3);
+    return texts.some((text) => text.includes("7008919"));
+  };
 }
 
 // ADR 0053: one person sets the mask and may lift it, the other only ever gets the mask.
