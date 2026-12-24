@@ -9,7 +9,7 @@ import type { RecordService } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection";
 import { type Person, peopleIn, personIn, recordStoreOf } from "../records/fixture/people";
-import { withOrg } from "../tenancy";
+import { assertNotSandbox, isSandbox, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   BASES,
@@ -50,6 +50,7 @@ export const viewerRecords = (ctx: OrgContext): RecordService =>
   });
 
 export async function requireEnabled(ctx: OrgContext, module: string): Promise<ComplianceSettings> {
+  await assertNotSandbox(ctx.orgId);
   const settings = await complianceSettings(ctx);
   if (!settings.enabled || !settings.modules.includes(module))
     throw new ConflictError(
@@ -117,12 +118,13 @@ async function sourceOf(ctx: OrgContext, module: string, id: string): Promise<st
   return null;
 }
 
-/** What the section on the record page shows; null while the area is off for the module. */
+/** What the section on the record page shows; null while the area is off, and in a sandbox. */
 export async function recordPrivacy(
   ctx: OrgContext,
   module: string,
   id: string,
 ): Promise<(RecordPrivacy & { manages: boolean }) | null> {
+  if (await isSandbox(ctx.orgId)) return null;
   const settings = await complianceSettings(ctx);
   if (!settings.enabled || !settings.modules.includes(module)) return null;
   const person = await seen(ctx, module, id, false);

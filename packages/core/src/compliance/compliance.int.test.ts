@@ -13,6 +13,7 @@ import { forgetRecordStoresForTests, readyStore } from "../records/fixture/open-
 import { recordStoreOf } from "../records/fixture/people";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { installRecordRestrictions } from "../records/restrictions";
+import { createSandbox } from "../sandbox";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
@@ -534,6 +535,45 @@ describe("erasing a person", () => {
     });
     expect(await history.completeExport(ctx, running, { rowCount: 1, bytes: 1 }, 100)).toBeNull();
     expect((await history.export(other, foreign, query))?.job.file).toBe("stored");
+  });
+
+  it("erases the person in every sandbox too", async () => {
+    const ctx = await setup();
+    const contact = await records(ctx).create("Contacts", {
+      Last_Name: "Sandvik",
+      Email: "sandvik@example.test",
+    });
+    const base = {
+      description: "",
+      pages: null,
+      recordLimit: 100,
+      userIds: [ctx.userId],
+    };
+    for (const kind of ["partial", "configuration"] as const)
+      await createSandbox(ctx, {
+        ...base,
+        name: kind,
+        address: kind,
+        kind,
+        modules: kind === "partial" ? ["Contacts"] : [],
+      });
+    const { rows } = await withOrg(ctx, (tx) =>
+      tx.execute(sql`SELECT copy_id FROM sandboxes WHERE organization_id = ${ctx.orgId}`),
+    );
+    const [one, two] = rows.map((row) => ({ ...ctx, orgId: String(row.copy_id) }));
+    if (!one || !two) throw new Error("no sandboxes");
+    // Entered in the sandbox itself: another record with the same address.
+    await records(two).create("Leads", {
+      Last_Name: "Other",
+      Company: "C",
+      Email: "sandvik@example.test",
+    });
+    const texts = async () => (await stored(one)) + (await stored(two));
+    expect(await texts()).toContain("Sandvik");
+    expect(await texts()).toContain(contact.id);
+    await erasePerson(ctx, blobs, "Contacts", contact.id, { block: true, expected: 1 });
+    for (const word of ["Sandvik", "sandvik@example.test", contact.id])
+      expect(await texts()).not.toContain(word);
   });
 
   it("takes the person's messages, their text and files out of every mailbox", async () => {

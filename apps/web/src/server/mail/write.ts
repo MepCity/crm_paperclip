@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { OrgContext } from "@crm/core";
+import { assertNotSandbox, type OrgContext } from "@crm/core";
 import {
   AppError,
   errorText,
@@ -89,6 +89,8 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
       record.id,
       "send_email",
     );
+  // Nothing leaves a sandbox, whatever mailbox somebody has in it.
+  if (ctx.sandboxOf) await assertNotSandbox(ctx.orgId);
   const source = await mailWriteSource.create(ctx);
   const target = record &&
     isMailRecordName(record.module) && {

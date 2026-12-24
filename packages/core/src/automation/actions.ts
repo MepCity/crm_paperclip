@@ -9,6 +9,7 @@ import type { Functions } from "../functions/service";
 import { toArgument } from "../functions/values";
 import { getNotificationService } from "../notifications";
 import type { FieldValue, RecordData, RecordWriteOptions } from "../records/contract";
+import { isSandbox } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { pickOwner } from "./assignment";
 import type { CreateRecordAction, UpdateRecordsAction } from "./connected/model";
@@ -181,7 +182,8 @@ async function callWebhook(
         WHERE organization_id = ${ctx.orgId}`),
     ).some((row) => row.webhooks_enabled === true),
   );
-  if (!enabled) return { state: "not_sent", reason: "delivery_off", detail: action.url };
+  if (!enabled || (await isSandbox(ctx.orgId)))
+    return { state: "not_sent", reason: "delivery_off", detail: action.url };
   const values = await outgoingFields(ctx, run.module, record, "external");
   if (!values) return { state: "not_sent", reason: "processing_stopped", detail: action.url };
   await step.beforeSend();

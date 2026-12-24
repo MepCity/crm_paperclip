@@ -28,6 +28,7 @@ import { leaveMail, type MailLeft, waitingMailCounts } from "../mail/leave";
 import { assertEntry } from "../security/entry";
 import { insertOrganization } from "./create-organization";
 import { personalFormatOf } from "./personal-settings";
+import { assertNotSandbox, sandboxDoor } from "./sandbox";
 import type {
   Invitation,
   InvitationPreview,
@@ -62,6 +63,7 @@ export {
   savePersonalFormat,
   savePersonalProfile,
 } from "./personal-settings";
+export { assertNotSandbox, isSandbox, productionOf } from "./sandbox";
 export {
   deleteMailSignature,
   listMailSignatures,
@@ -155,6 +157,7 @@ export async function createOrganization(
   }
 }
 
+/** Without sandboxes: those are reached from their production organization (ADR 0043). */
 export async function listOrganizationsForUser(
   userId: string,
 ): Promise<Array<Organization & { role: OrgRole }>> {
@@ -163,7 +166,7 @@ export async function listOrganizationsForUser(
     .select({ org: schema.organizations, role: schema.memberships.role })
     .from(schema.memberships)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
-    .where(eq(schema.memberships.userId, id))
+    .where(and(eq(schema.memberships.userId, id), isNull(schema.organizations.sandboxOf)))
     .orderBy(schema.organizations.name, schema.organizations.id);
   return rows.map(({ org, role }) => ({ ...org, role: role as OrgRole }));
 }
@@ -172,10 +175,8 @@ export async function requireOrgContext(headers: Headers, orgSlug: string): Prom
   const user = await requireUser(headers);
   if (!slugInput.safeParse(orgSlug).success) throw missingOrg();
   const found = await findContext(eq(schema.organizations.slug, orgSlug), user.id);
-  if (!found) throw missingOrg();
-  const { ctx, secured } = found;
-  if (secured)
-    await assertEntry({ id: ctx.orgId, accessVersion: ctx.accessVersion ?? 0 }, user, headers);
+  const ctx = found && (await admitted(found, user, headers));
+  if (!ctx) throw missingOrg();
   return ctx;
 }
 
@@ -191,8 +192,20 @@ export async function sessionContext(
 ): Promise<OrgContext | null> {
   const user = await sessionUser(sessionId);
   const found = user && (await findContext(eq(schema.organizations.id, orgId), user.id));
-  if (!found) return null;
-  const { ctx, secured } = found;
+  return found ? admitted(found, user, headers) : null;
+}
+
+/** The context, once the organization lets the person in; a sandbox also asks its production. */
+async function admitted(
+  { ctx, secured }: { ctx: OrgContext; secured: boolean },
+  user: SessionUser,
+  headers: Headers,
+): Promise<OrgContext | null> {
+  if (ctx.sandboxOf) {
+    const production = await sandboxDoor(ctx.orgId, user.id);
+    if (!production) return null;
+    if (production.secured) await assertEntry(production, user, headers);
+  }
   if (secured)
     await assertEntry({ id: ctx.orgId, accessVersion: ctx.accessVersion ?? 0 }, user, headers);
   return ctx;
@@ -236,6 +249,7 @@ async function findContext(
     userId,
     role: row.role as OrgRole,
     accessVersion: row.accessVersion ?? null,
+    ...(row.org.sandboxOf ? { sandboxOf: row.org.sandboxOf } : {}),
     timeZone: row.userTimeZone ?? row.org.timeZone,
     ...(row.org.fiscalYear ? { fiscalYear: row.org.fiscalYear } : {}),
     orgTimeZone: row.org.timeZone,
@@ -717,6 +731,7 @@ export async function countWaitingMail(ctx: OrgContext): Promise<Record<string, 
 /** Answers what became of the member's mail; its files are for the caller to release. */
 export async function removeMember(ctx: OrgContext, input: { userId: string }): Promise<MailLeft> {
   const values = parseInput(memberIdInput, input);
+  await assertNotSandbox(ctx.orgId);
   return withOrg(ctx, async (tx) => {
     await lockOrganization(tx, ctx);
     await requireCurrentAdmin(tx, ctx);
@@ -796,6 +811,7 @@ export async function createInvitation(
   input: { email: string; role: OrgRole; profileId?: string; roleId?: string },
 ): Promise<{ invitation: Invitation; token: string }> {
   const values = parseInput(inviteInput, input);
+  await assertNotSandbox(ctx.orgId);
   return withOrg(ctx, async (tx) => {
     await lockOrganization(tx, ctx);
     await requireCurrentAdmin(tx, ctx);

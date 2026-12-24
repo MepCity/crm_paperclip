@@ -10,11 +10,13 @@ import {
 import { motivatorEnabled } from "@crm/core/motivator";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { isMadeModule } from "@crm/core/records/made-modules";
+import { enterableSandboxes, sandboxWayOut } from "@crm/core/sandbox";
 import { idleLimit } from "@crm/core/security";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { IdleSignOut } from "@/components/shell/idle-sign-out";
 import { PermissionRefresh } from "@/components/shell/permission-refresh";
+import { translator } from "@/i18n/catalogs";
 import { ModuleNamesProvider } from "@/i18n/client-provider";
 import { renamedModules } from "@/i18n/module-names";
 import { shownModuleNames } from "@/i18n/name-translations";
@@ -49,6 +51,12 @@ export default async function OrganizationLayout({
   const user = await requireUser(`/crm/${orgSlug}`);
   const idleMinutes = await idleLimit(user.id);
   const organizations = await listOrganizationsForUser(user.id);
+  const t = translator(await requestLanguage());
+  // The one the person is in, or the ones that can be entered from here.
+  const sandboxes = org.sandboxOf
+    ? [{ name: org.orgName, slug: org.orgSlug }]
+    : await enterableSandboxes(org);
+  const wayOut = await sandboxWayOut(org);
   const format = await loadUserFormat(org);
   // Loads the organization, and finishes what a crash left of a module being made or deleted.
   const allMade = await getMadeModules(org).list();
@@ -114,7 +122,20 @@ export default async function OrganizationLayout({
               <TeamspacesProvider value={teamspaces}>
                 <AppShell
                   orgSlug={orgSlug}
-                  organizations={organizations.map((o) => ({ name: o.name, slug: o.slug }))}
+                  organizations={[
+                    ...organizations.map((o) => ({ name: o.name, slug: o.slug })),
+                    ...sandboxes.map(({ name, slug }) => ({
+                      name: t("dataAdmin.sandbox.inSwitcher", { name }),
+                      slug,
+                    })),
+                  ]}
+                  sandbox={
+                    wayOut && {
+                      name: org.orgName,
+                      production: wayOut.slug,
+                      changeSet: wayOut.changeSet,
+                    }
+                  }
                   user={{ id: user.id, name: user.name, email: user.email }}
                   inviteAction={boundInviteAction}
                   canInvite={canInvite}

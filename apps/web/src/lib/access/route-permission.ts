@@ -59,7 +59,8 @@ export type AdminKey =
   | "manageTeamspace"
   | "managePartners"
   | "manageIncentives"
-  | "manageAbm";
+  | "manageAbm"
+  | "manageSandbox";
 export type ToolKey = "manageViews" | "tags" | "recordTimeline" | "manageDealTeam";
 
 /** `"$module"` means: the module named by the request (route param or `module` query). */

@@ -5,7 +5,7 @@ import { ConflictError, errorText, NotFoundError, ValidationError } from "../err
 import { functionsNaming, type NamedBy, namedBy } from "../functions/naming";
 import { parseInput, requireFunctionAdmin, stale } from "../functions/service";
 import { loadSecretBoxFromEnv, type SecretBox } from "../secrets/secret-box";
-import { withOrg } from "../tenancy";
+import { assertNotSandbox, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
   CONNECTION_LIMITS,
@@ -207,6 +207,8 @@ export async function callConnection(
         { place: parsed.error.issues[0]?.path.join(".") ?? "" },
       ),
     );
+  // In front of everything else: a sandbox never opens a secret or an address.
+  await assertNotSandbox(ctx.orgId);
   const [row] = await withOrg(ctx, async (tx) =>
     rowsOf(
       await tx.execute(sql`SELECT ${COLUMNS}, secret FROM connections

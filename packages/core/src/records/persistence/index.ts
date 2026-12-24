@@ -56,14 +56,16 @@ export function createRecordPersistence(options: RecordPersistenceOptions): Reco
       let locked = false;
       const persistence: StorePersistence = {
         units: new AsyncLocalStorage<RecordUnit>(),
-        async commit(before, after, revision) {
+        async commit(before, after, revision, also) {
           const changes = await stateChangesInTurns(before, after);
-          if (!changes.upserts.length && !changes.deletes.length) return revision;
+          if (!changes.upserts.length && !changes.deletes.length && !also) return revision;
           try {
-            return await (await options.repository()).commit(ctx.orgId, revision, changes, locked);
+            const repository = await options.repository();
+            return await repository.commit(ctx.orgId, revision, changes, locked, also);
           } catch (error) {
             if (error instanceof RecordStoreStaleError) throw new RecordsChangedError();
-            console.error("Record change was not stored", error);
+            // The caller knows what its own writes were about.
+            if (!also) console.error("Record change was not stored", error);
             throw error;
           }
         },

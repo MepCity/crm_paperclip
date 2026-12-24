@@ -370,6 +370,15 @@ export const complianceTableContracts: readonly TableContract[] = [
   "compliance_health",
 ].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
 
+/** Copies of the configuration to try changes in, and what was deployed from them (ADR 0043). */
+export const sandboxTableContracts: readonly TableContract[] = [
+  "sandboxes",
+  "sandbox_users",
+  "sandbox_baseline",
+  "sandbox_deployments",
+  "configuration_transfers",
+].map((name) => ({ name, privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] }));
+
 export const motivatorTableContracts: readonly TableContract[] = [
   "motivator_settings",
   "motivator_kpis",
@@ -477,6 +486,7 @@ export async function assertRuntimeCatalog(
     ...transferTableContracts,
     ...complianceTableContracts,
     ...motivatorTableContracts,
+    ...sandboxTableContracts,
     ...partnerTableContracts,
     ...incentiveTableContracts,
     ...securityTableContracts,

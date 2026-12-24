@@ -163,6 +163,11 @@ function keeping(result: unknown, on: <R>(step: () => R) => R): unknown {
   };
 }
 
+/** Drops an organization that no longer exists. */
+export function forgetRecordStore(orgId: string): void {
+  stores.delete(orgId);
+}
+
 /** Drops every loaded organization, as a process restart does. Tests only. */
 export function forgetRecordStoresForTests(): void {
   stores.clear();

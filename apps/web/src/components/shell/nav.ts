@@ -95,6 +95,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "google-extensions": "manageIntegrations",
   storage: "dataManagement",
   "admin-tools": "dataManagement",
+  sandbox: "manageSandbox",
 };
 
 /** Pages that no permission of a profile opens to anybody but administrators. */
@@ -102,6 +103,7 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "functions",
   "schedules",
   "data-backup",
+  "copy-customization",
   "remove-sample-data",
   "variables",
   "ui-builder",
@@ -543,6 +545,22 @@ export const settingsNav: readonly NavLink[] = [
     label: english.shell["admin-tools"],
     icon: Icons.settings,
     href: (slug) => `/crm/${slug}/settings/admintools`,
+    match: "exact",
+    group: "Data Administration",
+  },
+  {
+    id: "sandbox",
+    label: english.shell.sandbox,
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/sandbox`,
+    match: "prefix",
+    group: "Data Administration",
+  },
+  {
+    id: "copy-customization",
+    label: english.shell["copy-customization"],
+    icon: Icons.settings,
+    href: (slug) => `/crm/${slug}/settings/copy-customization-new`,
     match: "exact",
     group: "Data Administration",
   },
