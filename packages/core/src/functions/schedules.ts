@@ -13,6 +13,7 @@ import type { OrgContext, Transaction } from "../tenancy/types";
 import { type StoredSchedule, scheduleInputSchema } from "./model";
 import { nextOccurrence, type Rhythm } from "./recurrence";
 import {
+  categoryOf,
   FUNCTION_RUN_JOB_KIND,
   type Functions,
   isFunctionAdmin,
@@ -271,9 +272,9 @@ export class FunctionSchedules {
       if (!fn) return;
       if (!allowed) {
         // Nobody answers for it any more: it says so once and waits for an administrator.
-        await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, source, status,
+        await tx.execute(sql`INSERT INTO function_runs (organization_id, function_id, category, source, status,
             reason, user_id, schedule_id, due_at, created_at, finished_at)
-          VALUES (${orgId}, ${schedule.functionId}, 'schedule', 'failed', 'no_access',
+          VALUES (${orgId}, ${schedule.functionId}, ${categoryOf(orgId, schedule.functionId)}, 'schedule', 'failed', 'no_access',
             ${schedule.ownerId}, ${id}, ${due.toISOString()}, ${this.now().toISOString()},
             ${this.now().toISOString()}) ON CONFLICT DO NOTHING`);
         await this.set(

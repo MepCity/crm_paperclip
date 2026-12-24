@@ -18,7 +18,7 @@ export function PageTabs({
 }: {
   orgSlug: string;
   page: "functions" | "schedules";
-  current: "list" | "failures";
+  current: "list" | "failures" | "analysis";
 }) {
   const t = useUiTranslations();
   const schedules = page === "schedules";
@@ -27,10 +27,13 @@ export function PageTabs({
       aria-label={t(schedules ? "functions.schedule.tabs" : "functions.tabs")}
       className="flex gap-6 border-b border-border text-md"
     >
-      {(["list", "failures"] as const).map((tab) => (
+      {(schedules
+        ? (["list", "failures"] as const)
+        : (["list", "analysis", "failures"] as const)
+      ).map((tab) => (
         <Link
           key={tab}
-          href={`/crm/${orgSlug}/settings/${page}${tab === "list" ? "" : "/failures"}`}
+          href={`/crm/${orgSlug}/settings/${page}${tab === "list" ? "" : `/${tab}`}`}
           aria-current={tab === current ? "page" : undefined}
           className={
             tab === current
@@ -39,8 +42,10 @@ export function PageTabs({
           }
         >
           {t(
-            tab === "failures"
-              ? "functions.failures"
+            tab !== "list"
+              ? tab === "failures"
+                ? "functions.failures"
+                : "functions.analysis.title"
               : schedules
                 ? "functions.schedule.title"
                 : "functions.title",

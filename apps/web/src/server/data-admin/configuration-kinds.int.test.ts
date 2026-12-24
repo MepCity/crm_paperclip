@@ -55,7 +55,7 @@ const DATA_TABLES = `
   chat_members chat_messages chat_presence chat_stars chat_thread_reads circuit_runs
   circuit_steps compliance_consents compliance_erasures compliance_history compliance_links
   compliance_records compliance_requests configuration_transfers connected_records content_blobs custom_view_user_state
-  dashboard_user_state data_backup_log data_backup_schedules data_backups document_merges document_nodes
+  dashboard_user_state data_backup_log data_backup_schedules data_backups deleted_function_runs document_merges document_nodes
   document_shares document_versions email_template_favorites feed_comments feed_follows
   feed_likes feed_mentions feed_posts forecast_targets forecasts function_runs home_page_users
   incentive_commissions incentive_decisions incentive_entries incentive_history incentive_payments
@@ -68,7 +68,8 @@ const DATA_TABLES = `
   record_files record_store_commits record_store_entries record_store_heads report_schedule_runs
   report_user_state sandbox_baseline sandbox_deployments sandbox_users sandboxes
   signal_preferences signals split_view_defaults teamspace_users transfer_exports
-  transfer_imports webform_daily_stats webform_submissions wizard_drafts wizard_submissions
+  transfer_imports webform_ab_visitors webform_daily_stats webform_submissions wizard_drafts
+  wizard_submissions
   work_queue_preferences
 `
   .trim()

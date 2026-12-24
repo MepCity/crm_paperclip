@@ -289,5 +289,28 @@
       "custom_month": "{count, plural, one {Her ay} other {# ayda bir}}",
       "custom_year": "{count, plural, one {Her yıl} other {# yılda bir}}"
     }
+  },
+  "analysis": {
+    "title": "Analiz",
+    "intro": "İşlevlerin kaç kez çağrıldığını ve nasıl sonuçlandığını gösterir. Çağrılar {days} gün saklanır. Bu sayfa eklenmeden önce silinen işlevlerin çağrıları dahil değildir.",
+    "period": "Dönem",
+    "periods": {
+      "last24": "Son 24 saat",
+      "last7": "Son 7 gün",
+      "last30": "Son 30 gün",
+      "last90": "Son 90 gün"
+    },
+    "total": "Toplam çağrı",
+    "done": "Başarılı",
+    "failed": "Başarısız",
+    "open": "Henüz bitmeyen",
+    "overTime": "Zamana göre çağrılar",
+    "bar": "{time}: {total} çağrı, {failed} başarısız",
+    "chart": "{from} ile {to} arasında {total} çağrı; bir çubuktaki en yüksek sayı {most}.",
+    "table": "Tablo olarak göster",
+    "time": "Zaman",
+    "byCategory": "Kategoriye göre",
+    "bySource": "Kaynağa göre",
+    "none": "Bu dönemde hiçbir işlev çağrılmadı."
   }
 }

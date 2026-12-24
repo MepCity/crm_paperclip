@@ -88,7 +88,7 @@ export const webformVersions = pgTable(
       .where(sql`${table.state} = 'published'`),
     check(
       "webform_versions_state_check",
-      sql`${table.state} in ('draft', 'published', 'superseded')`,
+      sql`${table.state} in ('draft', 'published', 'superseded', 'variant')`,
     ),
   ],
 );
@@ -227,6 +227,78 @@ export const webformAutoResponseRules = pgTable(
       sql`${table.module} in ('Leads', 'Contacts', 'Cases')`,
     ),
   ],
+);
+
+export const webformAbTests = pgTable(
+  "webform_ab_tests",
+  {
+    organizationId: uuid("organization_id").notNull(),
+    id: id(),
+    formId: uuid("form_id").notNull(),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("draft"),
+    samplePercent: integer("sample_percent").notNull().default(100),
+    startOn: date("start_on", { mode: "string" }),
+    ending: jsonb("ending").notNull(),
+    autoLaunch: boolean("auto_launch").notNull().default(false),
+    minConversion: integer("min_conversion"),
+    notify: boolean("notify").notNull().default(true),
+    secret: text("secret").notNull(),
+    startAt: timestamp("start_at", { withTimezone: true }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    startedBy: uuid("started_by"),
+    endAt: timestamp("end_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    endReason: text("end_reason"),
+    pausedByForm: boolean("paused_by_form").notNull().default(false),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    winnerId: uuid("winner_id"),
+    launchedId: uuid("launched_id"),
+    launchedAt: timestamp("launched_at", { withTimezone: true }),
+    problem: text("problem"),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedBy: uuid("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.id] })],
+);
+
+export const webformAbVariants = pgTable(
+  "webform_ab_variants",
+  {
+    organizationId: uuid("organization_id").notNull(),
+    id: id(),
+    testId: uuid("test_id").notNull(),
+    position: integer("position").notNull(),
+    name: text("name").notNull(),
+    share: integer("share").notNull(),
+    fields: jsonb("fields").notNull().default(sql`'[]'::jsonb`),
+    buttonLabel: text("button_label").notNull().default(""),
+    style: jsonb("style").notNull().default(sql`'{}'::jsonb`),
+    versionId: uuid("version_id"),
+    visitors: integer("visitors").notNull().default(0),
+    started: integer("started").notNull().default(0),
+    submissions: integer("submissions").notNull().default(0),
+    complete: integer("complete").notNull().default(0),
+    filled: jsonb("filled").notNull().default(sql`'{}'::jsonb`),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.id] })],
+);
+
+export const webformAbVisitors = pgTable(
+  "webform_ab_visitors",
+  {
+    organizationId: uuid("organization_id").notNull(),
+    testId: uuid("test_id").notNull(),
+    mark: text("mark").notNull(),
+    variantId: uuid("variant_id").notNull(),
+    started: boolean("started").notNull().default(false),
+    submitted: boolean("submitted").notNull().default(false),
+    complete: boolean("complete").notNull().default(false),
+    filled: jsonb("filled").notNull().default(sql`'[]'::jsonb`),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.testId, table.mark] })],
 );
 
 export const publicRateLimits = pgTable(

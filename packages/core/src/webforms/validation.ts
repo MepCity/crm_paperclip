@@ -3,6 +3,7 @@ import { conditionSchema } from "../approvals/types";
 import { ValidationError } from "../errors";
 import {
   type EligibleField,
+  WEBFORM_FONTS,
   WEBFORM_MODULES,
   type WebformField,
   type WebformSettings,
@@ -15,6 +16,13 @@ export const webformFieldSchema = z.object({
   hidden: z.boolean(),
   defaultValue: z.unknown().optional(),
   helpText: z.string().max(1000).optional().default(""),
+});
+
+const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const webformStyleSchema = z.object({
+  font: z.enum(WEBFORM_FONTS).optional(),
+  background: colour.optional(),
+  button: colour.optional(),
 });
 
 export const webformSettingsSchema = z.object({
@@ -40,6 +48,7 @@ export const webformSettingsSchema = z.object({
   captureAttribution: z.boolean().default(true),
   approval: z.enum(["none", "all"]).default("none"),
   doubleOptIn: z.boolean().default(false),
+  style: webformStyleSchema.optional(),
 });
 
 export const createWebformSchema = z.object({
