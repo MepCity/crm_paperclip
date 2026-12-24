@@ -1,25 +1,22 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { useEffect, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
 import { resolveLaterModule } from "@/components/ui/later-module";
+import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useModulePermission } from "@/lib/access/permissions";
 import { useFormat } from "@/lib/format-context";
 import type { RelatedListControlDefinition } from "@/modules/types";
 import { DraftList, useDrafts } from "../compose/draft-list";
 import { RecordCompose } from "../compose/record-compose";
-import type { EmailConversation } from "../inbox/view-model";
-import { EMAIL_CARD_TABS, loadEmailRecordCardFixture } from "./fixtures";
-import type {
-  EmailParentModule,
-  EmailRecordCardLoader,
-  EmailsRecordCardProps,
-  EmailTabKey,
-} from "./types";
+import { ConversationMarks, ConversationView } from "../conversation-view";
+import { EMAIL_CARD_TABS } from "./fixtures";
+import type { EmailsRecordCardProps, EmailTabKey } from "./types";
+import { loadRecordEmails, useRecordEmails } from "./use-record-emails";
 
 function renderSubtabRowEndControl(ctrl: RelatedListControlDefinition) {
   const laterMod = resolveLaterModule(ctrl.moduleKey);
@@ -48,16 +45,6 @@ function renderSubtabRowEndControl(ctrl: RelatedListControlDefinition) {
       <span data-related-action-label>{ctrl.label}</span>
     </Button>
   );
-}
-
-type LoadStatus = "loading" | "ready" | "error";
-
-interface LoadState {
-  loader: EmailRecordCardLoader;
-  parentModule?: EmailParentModule;
-  recordId?: string;
-  status: LoadStatus;
-  conversations: EmailConversation[];
 }
 
 /** Mounted with its tab only: a record page does not ask for drafts nobody is looking at. */
@@ -92,85 +79,24 @@ export function EmailsRecordCard({
   const canSend = useModulePermission(parentModule, "sendEmail");
   /** The open compose window: a new message or a stored draft. */
   const [compose, setCompose] = useState<{ draftId?: string } | null>(null);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState("");
   const [activeTab, setActiveTab] = useState<EmailTabKey>(initialTab);
 
-  const isCustomLoader = loader !== undefined || load !== undefined;
-  const effectiveLoader = loader ?? load ?? loadEmailRecordCardFixture;
-
-  const [state, setState] = useState<LoadState>(() => ({
-    loader: effectiveLoader,
+  const emails = useRecordEmails(
+    loader ?? load ?? loadRecordEmails,
     parentModule,
     recordId,
-    status: isCustomLoader ? "loading" : "ready",
-    conversations: [],
-  }));
-
-  useEffect(() => {
-    let live = true;
-    if (activeTab !== "mails") return;
-
-    if (!isCustomLoader) {
-      setState({
-        loader: effectiveLoader,
-        parentModule,
-        recordId,
-        status: "ready",
-        conversations: [],
-      });
-      return;
-    }
-
-    setState((prev) => ({
-      loader: effectiveLoader,
-      parentModule,
-      recordId,
-      status: "loading",
-      conversations: prev.conversations,
-    }));
-
-    async function fetchEmails() {
-      try {
-        const data = await effectiveLoader(parentModule, recordId);
-        if (live) {
-          setState({
-            loader: effectiveLoader,
-            parentModule,
-            recordId,
-            status: "ready",
-            conversations: data,
-          });
-        }
-      } catch {
-        if (live) {
-          setState({
-            loader: effectiveLoader,
-            parentModule,
-            recordId,
-            status: "error",
-            conversations: [],
-          });
-        }
-      }
-    }
-
-    void fetchEmails();
-    return () => {
-      live = false;
-    };
-  }, [activeTab, effectiveLoader, isCustomLoader, parentModule, recordId]);
+    activeTab === "drafts" ? null : activeTab,
+  );
+  const { status, conversations } = emails;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = conversations.find((conversation) => conversation.id === openId);
+  const titleId = useId();
 
   function handleTabSelect(tabId: EmailTabKey) {
     setActiveTab(tabId);
     onTabChange?.(tabId);
   }
-
-  const isCurrent =
-    state.loader === effectiveLoader &&
-    state.parentModule === parentModule &&
-    state.recordId === recordId;
-  const status = isCustomLoader && !isCurrent ? "loading" : state.status;
-  const conversations = isCurrent ? state.conversations : [];
 
   return (
     <section
@@ -192,7 +118,7 @@ export function EmailsRecordCard({
               size="relatedAction"
               aria-label={t("modules.emails.composeEmail")}
               onPress={() => {
-                setSent(false);
+                setSent("");
                 setCompose({});
               }}
             >
@@ -208,10 +134,34 @@ export function EmailsRecordCard({
           record={parentModule && recordId ? { module: parentModule, id: recordId } : undefined}
           draftId={compose.draftId}
           onClose={() => setCompose(null)}
-          onSent={() => setSent(true)}
+          onSent={({ scheduledAt }) => {
+            setSent(
+              scheduledAt
+                ? t("modules.emails.scheduledFor", { time: formatDateTime(scheduledAt, orgFormat) })
+                : t("modules.emails.sendSuccess"),
+            );
+            void emails.reload();
+          }}
         />
       )}
-      {sent && <p role="status">{t("modules.emails.sendSuccess")}</p>}
+      {sent && <p role="status">{sent}</p>}
+      {opened && (
+        <TopAlignedModal
+          isOpen
+          aria-labelledby={titleId}
+          panelStyle={{ width: "min(760px,95vw)" }}
+          onOpenChange={(open) => !open && setOpenId(null)}
+        >
+          <div className="space-y-4 p-6 text-text">
+            <ConversationView conversation={opened} titleId={titleId} onChange={emails.change} />
+            <div className="flex justify-end">
+              <Button variant="secondary" onPress={() => setOpenId(null)}>
+                {t("common.actions.close")}
+              </Button>
+            </div>
+          </div>
+        </TopAlignedModal>
+      )}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-panel-border pt-2">
           <div role="tablist" aria-label={t("modules.emails.emailFolders")} className="flex gap-4">
@@ -247,20 +197,30 @@ export function EmailsRecordCard({
           ) : null}
         </div>
 
-        {activeTab === "mails" ? (
-          status === "loading" ? (
-            <div role="status">
-              <EmptyState title={t("modules.emails.loadingEmails")} />
-            </div>
-          ) : status === "error" ? (
-            <div role="alert">
-              <EmptyState title={t("modules.emails.unableToLoad")} />
-            </div>
-          ) : conversations.length === 0 ? (
-            <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-              {t("modules.emails.noRecords")}
-            </div>
-          ) : (
+        {activeTab === "drafts" ? (
+          <RecordDrafts
+            module={parentModule}
+            recordId={recordId}
+            emptyText={t("modules.emails.noRecords")}
+            onOpen={(draftId) => {
+              setSent("");
+              setCompose({ draftId });
+            }}
+          />
+        ) : status === "loading" ? (
+          <div role="status">
+            <EmptyState title={t("modules.emails.loadingEmails")} />
+          </div>
+        ) : status === "error" ? (
+          <div role="alert">
+            <EmptyState title={t("modules.emails.unableToLoad")} />
+          </div>
+        ) : conversations.length === 0 ? (
+          <div data-part="empty" className="py-8 text-center text-md text-text-empty">
+            {t("modules.emails.noRecords")}
+          </div>
+        ) : (
+          <>
             <ul
               aria-label={t("modules.emails.recordList")}
               className="divide-y divide-panel-border"
@@ -274,9 +234,7 @@ export function EmailsRecordCard({
                   <li key={conversation.id} data-email-conversation={conversation.id}>
                     <button
                       type="button"
-                      onClick={() => {
-                        // Clicking a row does nothing yet (no navigation)
-                      }}
+                      onClick={() => setOpenId(conversation.id)}
                       className={`w-full flex flex-col items-stretch text-left p-3 hover:bg-surface-hover transition-colors ${
                         conversation.unread ? "font-semibold" : "font-normal"
                       }`}
@@ -284,11 +242,7 @@ export function EmailsRecordCard({
                       <div className="flex items-start justify-between gap-2">
                         <span className="truncate text-sm text-text-strong">{sender}</span>
                         <div className="flex items-center gap-2 shrink-0 font-normal">
-                          {conversation.unread && (
-                            <span className="text-xs text-primary">
-                              {t("modules.emails.unread")}
-                            </span>
-                          )}
+                          <ConversationMarks conversation={conversation} />
                           {latest?.date ? (
                             <time dateTime={latest.date} className="text-xs text-text-muted">
                               {dateLabel}
@@ -297,7 +251,7 @@ export function EmailsRecordCard({
                         </div>
                       </div>
                       <span className="block truncate text-sm text-text">
-                        {conversation.subject}
+                        {conversation.subject || t("modules.emails.noSubject")}
                       </span>
                       <span className="block truncate font-normal text-xs text-text-muted">
                         {conversation.snippet}
@@ -307,21 +261,24 @@ export function EmailsRecordCard({
                 );
               })}
             </ul>
-          )
-        ) : activeTab === "drafts" ? (
-          <RecordDrafts
-            module={parentModule}
-            recordId={recordId}
-            emptyText={t("modules.emails.noRecords")}
-            onOpen={(draftId) => {
-              setSent(false);
-              setCompose({ draftId });
-            }}
-          />
-        ) : (
-          <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-            {t("modules.emails.noRecords")}
-          </div>
+            {emails.next ? (
+              <div className="p-3 text-center">
+                {emails.more === "error" ? (
+                  <p role="alert" className="mb-2 text-sm text-danger">
+                    {t("modules.emails.unableToLoad")}
+                  </p>
+                ) : null}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  isPending={emails.more === "loading"}
+                  onPress={() => void emails.loadMore()}
+                >
+                  {t("modules.emails.loadMore")}
+                </Button>
+              </div>
+            ) : null}
+          </>
         )}
       </div>
     </section>

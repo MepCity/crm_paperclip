@@ -12,13 +12,8 @@ import { recordRecipient } from "../compose/record-compose";
 import type { EmailConversation } from "../inbox/view-model";
 import { emailsCard } from "./emails-card";
 import { EmailsRecordCard } from "./emails-record-card";
-import {
-  EMAIL_CARD_TABS,
-  EMPTY_STATE_TEXT,
-  emptyEmailRecordCardFixture,
-  loadEmailRecordCardFixture,
-} from "./fixtures";
-import type { EmailRecordCardLoader } from "./types";
+import { EMAIL_CARD_TABS, EMPTY_STATE_TEXT, emptyEmailRecordCardFixture } from "./fixtures";
+import type { EmailRecordCardLoader, EmailRecordPage } from "./types";
 
 function deferred<T>() {
   let resolve!: (val: T) => void;
@@ -196,16 +191,16 @@ describe("EmailsRecordCard component", () => {
   });
 
   it("shows loading state while loader is unresolved", async () => {
-    const pending = deferred<EmailConversation[]>();
+    const pending = deferred<EmailRecordPage>();
     const loader = vi.fn<EmailRecordCardLoader>(() => pending.promise);
     render(<EmailsRecordCard parentModule="Contacts" recordId="rec-1" loader={loader} />);
 
-    expect(loader).toHaveBeenCalledWith("Contacts", "rec-1");
+    expect(loader).toHaveBeenCalledWith("Contacts", "rec-1", { waiting: false });
     const statusEl = screen.getByRole("status");
     expect(statusEl.textContent).toBe("Loading emails...");
     expect(screen.queryByText(EMPTY_STATE_TEXT)).toBeNull();
 
-    await act(async () => pending.resolve([]));
+    await act(async () => pending.resolve({ conversations: [] }));
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByText(EMPTY_STATE_TEXT)).toBeTruthy();
   });
@@ -221,7 +216,7 @@ describe("EmailsRecordCard component", () => {
   });
 
   it("shows empty state when loader resolves with empty list", async () => {
-    const loader = vi.fn<EmailRecordCardLoader>().mockResolvedValue([]);
+    const loader = vi.fn<EmailRecordCardLoader>().mockResolvedValue({ conversations: [] });
     render(<EmailsRecordCard parentModule="Contacts" loader={loader} />);
 
     const empty = await screen.findByText(EMPTY_STATE_TEXT);
@@ -231,10 +226,7 @@ describe("EmailsRecordCard component", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("default loader keeps the empty state without loading delay and loadEmailRecordCardFixture returns empty list", async () => {
-    const result = await loadEmailRecordCardFixture("Contacts", "rec-1");
-    expect(result).toEqual([]);
-
+  it("a card without a record asks for nothing and shows the empty state at once", async () => {
     render(<EmailsRecordCard parentModule="Contacts" />);
     const empty = screen.getByText(EMPTY_STATE_TEXT);
     expect(empty).toBeTruthy();
@@ -243,7 +235,9 @@ describe("EmailsRecordCard component", () => {
   });
 
   it("renders conversation list with sender, subject, snippet, date and unread in bold", async () => {
-    const loader = vi.fn<EmailRecordCardLoader>().mockResolvedValue(sampleConversations);
+    const loader = vi
+      .fn<EmailRecordCardLoader>()
+      .mockResolvedValue({ conversations: sampleConversations });
     render(<EmailsRecordCard parentModule="Contacts" loader={loader} />);
 
     const list = await screen.findByRole("list", { name: "Emails list" });
@@ -266,47 +260,102 @@ describe("EmailsRecordCard component", () => {
     expect(readRow.className).toContain("font-normal");
   });
 
-  it("clicking a row does nothing (no navigation)", async () => {
-    const user = userEvent.setup();
-    const loader = vi.fn<EmailRecordCardLoader>().mockResolvedValue(sampleConversations);
-    render(<EmailsRecordCard parentModule="Contacts" loader={loader} />);
+  /** Answers the mail routes of the browser and keeps what was asked. */
+  function stubMail(answer: (url: URL, method: string) => unknown) {
+    const calls: { method: string; path: string; body?: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), "https://crm.test");
+        const method = init?.method ?? "GET";
+        calls.push({
+          method,
+          path: url.pathname.replace("/crm/v2.2/mail", "") + url.search,
+          ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+        });
+        return Response.json(answer(url, method) ?? { data: {} });
+      }),
+    );
+    window.history.pushState({}, "", "/crm/test-org/tab/Contacts/c-1");
+    return calls;
+  }
+  afterEach(() => {
+    window.history.pushState({}, "", "/");
+    vi.unstubAllGlobals();
+  });
+  const [own, second] = sampleConversations as [EmailConversation, EmailConversation];
+  const shared = { ...second, unread: false, owner: { name: "Dana Cole", former: true } };
 
-    const row = await screen.findByRole("button", { name: /Contract discussion/ });
-    const originalHref = window.location.href;
-    await user.click(row);
-    expect(window.location.href).toBe(originalHref);
+  it("lists the record's mail from the service, page by page", async () => {
+    const user = userEvent.setup();
+    const calls = stubMail((url) =>
+      url.searchParams.has("after")
+        ? { connected: true, data: [shared] }
+        : { connected: true, data: [own], next: "p2" },
+    );
+    render(<EmailsRecordCard parentModule="Quotes" recordId="c-1" />);
+    await screen.findByRole("button", { name: /Contract discussion/ });
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    const row = await screen.findByRole("button", { name: /Product roadmap update/ });
+    expect(row.textContent).toContain("Dana Cole");
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+    expect(calls.map(({ path }) => path)).toEqual([
+      "/conversations?module=Quotes&recordId=c-1",
+      "/conversations?module=Quotes&recordId=c-1&after=p2",
+    ]);
   });
 
-  it("drafts and scheduled tabs show empty state even when emails are loaded in mails tab", async () => {
+  it("opens a message, and marks only the reader's own as read", async () => {
     const user = userEvent.setup();
-    const loader = vi.fn<EmailRecordCardLoader>().mockResolvedValue(sampleConversations);
-    render(<EmailsRecordCard parentModule="Contacts" loader={loader} />);
+    const calls = stubMail(() => ({ connected: true, data: [{ ...shared, unread: true }, own] }));
+    render(<EmailsRecordCard parentModule="Contacts" recordId="c-1" />);
+    await user.click(await screen.findByRole("button", { name: /Product roadmap update/ }));
+    let dialog = screen.getByRole("dialog", { name: "Product roadmap update" });
+    expect(dialog.textContent).toContain(
+      "From the mailbox of Dana Cole, who is no longer a member",
+    );
+    expect(within(dialog).queryByRole("button", { name: /Mark as|Star|Share/ })).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(calls.filter(({ method }) => method !== "GET")).toEqual([]);
 
-    await screen.findByRole("list", { name: "Emails list" });
+    await user.click(screen.getByRole("button", { name: /Contract discussion/ }));
+    dialog = screen.getByRole("dialog", { name: "Contract discussion" });
+    expect(await within(dialog).findByRole("button", { name: "Mark as unread" })).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Share on records" }));
+    expect(await within(dialog).findByRole("button", { name: "Stop sharing" })).toBeTruthy();
+    expect(calls.filter(({ method }) => method !== "GET")).toEqual([
+      { method: "PATCH", path: "/messages", body: { ids: ["msg-1"], unread: false } },
+      { method: "PATCH", path: "/messages/msg-1/sharing", body: { shared: true } },
+    ]);
+  });
 
-    // Switch to Drafts
-    const draftsTab = screen.getByRole("tab", { name: "Drafts" });
-    await user.click(draftsTab);
-    expect(screen.queryByRole("list", { name: "Emails list" })).toBeNull();
-    expect(screen.getByText(EMPTY_STATE_TEXT)).toBeTruthy();
-
-    // Switch to Scheduled
-    const scheduledTab = screen.getByRole("tab", { name: "Scheduled" });
-    await user.click(scheduledTab);
-    expect(screen.queryByRole("list", { name: "Emails list" })).toBeNull();
-    expect(screen.getByText(EMPTY_STATE_TEXT)).toBeTruthy();
-
-    // Switch back to Mails
-    const mailsTab = screen.getByRole("tab", { name: "Mails" });
-    await user.click(mailsTab);
-    expect(await screen.findByRole("list", { name: "Emails list" })).toBeTruthy();
+  it("asks for what waits to be sent under Scheduled, and says it was not sent", async () => {
+    const user = userEvent.setup();
+    const calls = stubMail((url) => ({
+      connected: true,
+      data:
+        url.searchParams.get("folder") === "scheduled"
+          ? [{ ...shared, folder: "scheduled", state: "failed" }]
+          : [own],
+    }));
+    render(<EmailsRecordCard parentModule="Contacts" recordId="c-1" />);
+    await screen.findByRole("button", { name: /Contract discussion/ });
+    await user.click(screen.getByRole("tab", { name: "Scheduled" }));
+    const row = await screen.findByRole("button", { name: /Product roadmap update/ });
+    expect(row.textContent).toContain("Not sent");
+    expect(screen.queryByRole("button", { name: /Contract discussion/ })).toBeNull();
+    expect(calls.at(-1)?.path).toBe("/conversations?module=Contacts&recordId=c-1&folder=scheduled");
+    await user.click(screen.getByRole("tab", { name: "Mails" }));
+    expect(await screen.findByRole("button", { name: /Contract discussion/ })).toBeTruthy();
   });
 
   it("supports load prop as an alias for loader", async () => {
-    const load = vi.fn<EmailRecordCardLoader>().mockResolvedValue(sampleConversations);
+    const load = vi
+      .fn<EmailRecordCardLoader>()
+      .mockResolvedValue({ conversations: sampleConversations });
     render(<EmailsRecordCard parentModule="Deals" recordId="deal-99" load={load} />);
 
-    expect(load).toHaveBeenCalledWith("Deals", "deal-99");
+    expect(load).toHaveBeenCalledWith("Deals", "deal-99", { waiting: false });
     expect(await screen.findByRole("list", { name: "Emails list" })).toBeTruthy();
   });
 });
@@ -361,7 +410,7 @@ describe("emailsCard factory", () => {
   });
 
   it("passes custom loader when provided to emailsCard", () => {
-    const customLoader: EmailRecordCardLoader = async () => [];
+    const customLoader: EmailRecordCardLoader = async () => ({ conversations: [] });
     const renderCard = emailsCard("Leads", customLoader);
     const element = renderCard({
       record: { id: "rec-test", fields: {} },

@@ -23,9 +23,13 @@ import { createHttpTemplatesPort } from "@/modules/email-templates/http-port";
 import type { EmailTemplateItem, EmailTemplatesPort } from "@/modules/email-templates/port";
 import { resolveAllowedType } from "../../../../../../packages/core/src/attachments/file-policy";
 import { htmlToPlainText } from "../../../../../../packages/core/src/mail/html-text";
-import { parseRecipientList } from "../../../../../../packages/core/src/mail/recipient-list";
+import {
+  formatRecipientList,
+  parseRecipientList,
+} from "../../../../../../packages/core/src/mail/recipient-list";
 import { createEmailImages } from "../email-images";
 import { RichTextEditor, type RichTextEditorHandle } from "../rich-text-editor";
+import { ScheduleDialog } from "../schedule-dialog";
 import {
   createHttpDraftsPort,
   createMemoryDraftsPort,
@@ -50,7 +54,8 @@ import { useDraft } from "./use-draft";
 const recipientFields = ["To", "Cc", "Bcc"] as const;
 
 export interface MailComposeProps {
-  mailboxes: readonly ComposeMailbox[];
+  /** Null while they are being read. */
+  mailboxes: readonly ComposeMailbox[] | null;
   port?: MailComposePort;
   drafts?: MailDraftsPort;
   templates?: EmailTemplatesPort;
@@ -62,7 +67,7 @@ export interface MailComposeProps {
   /** Reopens a stored draft instead of starting a new message. */
   draftId?: string;
   onClose: () => void;
-  onSent: (result: { id: string }) => void;
+  onSent: (result: { id: string; scheduledAt?: string | null }) => void;
 }
 
 export function MailCompose(props: MailComposeProps) {
@@ -137,8 +142,8 @@ function ComposeWindow({
   const about = draft ? draft.record : (record ?? null);
   const { status, change, flush, store, discard } = useDraft(drafts, id, draft?.updatedAt);
 
-  const [mailboxId, setMailboxId] = useState(mailboxes[0]?.id ?? "");
-  const mailbox = mailboxes.find((item) => item.id === mailboxId) ?? mailboxes[0];
+  const [mailboxId, setMailboxId] = useState(mailboxes?.[0]?.id ?? "");
+  const mailbox = mailboxes?.find((item) => item.id === mailboxId) ?? mailboxes?.[0];
   const [content, setContent] = useState<DraftContent>(() => ({
     to: draft?.to ?? initialTo,
     cc: draft?.cc ?? "",
@@ -157,9 +162,11 @@ function ComposeWindow({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [dialog, setDialog] = useState<
-    "template" | "discard" | "unsaved" | "noSubject" | "noBody" | "empty" | null
+    "template" | "schedule" | "discard" | "unsaved" | "noSubject" | "noBody" | "empty" | null
   >(null);
   const busy = useRef(false);
+  /** When the message is to leave; null sends it now. */
+  const plan = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const editor = useRef<RichTextEditorHandle>(null);
   const images = useMemo(
@@ -228,20 +235,28 @@ function ComposeWindow({
     else setDialog("unsaved");
   }
 
+  /** To, Cc and Bcc; null after saying what is wrong with them. */
+  function recipients() {
+    const { to, cc, bcc } = latest.current;
+    const parsed = [to, cc, bcc].map(parseRecipientList);
+    const count = parsed.reduce((total, field) => total + field.recipients.length, 0);
+    const wrong = parsed.some((field) => field.invalid.length)
+      ? t("modules.emails.invalidRecipients")
+      : !count
+        ? t("modules.emails.requireRecipient")
+        : count > 100
+          ? t("modules.emails.recipientLimit")
+          : "";
+    if (wrong) setError(wrong);
+    return wrong ? null : parsed;
+  }
+
   /** `confirmed`: the user already agreed to send without a subject or text (A5-12). */
   async function send(confirmed = false) {
-    if (busy.current) return;
-    const { to, cc, bcc, subject, bodyHtml } = latest.current;
-    const parsed = [to, cc, bcc].map(parseRecipientList);
-    if (parsed.some((field) => field.invalid.length)) {
-      setError(t("modules.emails.invalidRecipients"));
-      return;
-    }
-    const count = parsed.reduce((total, field) => total + field.recipients.length, 0);
-    if (!count || count > 100) {
-      setError(count ? t("modules.emails.recipientLimit") : t("modules.emails.requireRecipient"));
-      return;
-    }
+    if (busy.current || !mailboxes) return;
+    const { subject, bodyHtml } = latest.current;
+    const parsed = recipients();
+    if (!parsed) return;
     const noSubject = !subject.trim();
     const noBody = !hasEmailContent(bodyHtml) && files.length === 0;
     if (!confirmed && (noSubject || noBody)) {
@@ -269,6 +284,7 @@ function ComposeWindow({
         blobRef: `draft:${id}:${file.id}`,
       })),
       ...(about ? { record: about } : {}),
+      ...(plan.current ? { scheduledAt: plan.current } : {}),
     };
     // Whatever the answer is, the message is in Drafts first.
     const kept = await store(latest.current);
@@ -393,13 +409,14 @@ function ComposeWindow({
             }}
             onSubmit={(event) => {
               event.preventDefault();
+              plan.current = null;
               void send();
             }}
           >
             {mailbox ? (
               <Select
                 label={t("modules.emails.fromField")}
-                items={mailboxes}
+                items={mailboxes ?? []}
                 value={mailbox.id}
                 onChange={(key) => setMailboxId(String(key))}
                 isDisabled={locked}
@@ -410,11 +427,11 @@ function ComposeWindow({
                   </SelectItem>
                 )}
               </Select>
-            ) : (
+            ) : mailboxes ? (
               <p data-no-mailbox className="rounded-md bg-accent-yellow/10 p-3 text-sm">
                 {t("modules.emails.notConnectedNotice")}
               </p>
-            )}
+            ) : null}
             {recipientFields.map((field) => {
               if (field !== "To" && !visible[field]) return null;
               const part = partOf[field];
@@ -452,15 +469,15 @@ function ComposeWindow({
                           onPress={() =>
                             update({
                               [part]: [
-                                ...parsed.recipients
-                                  .filter((item) => item.address !== recipient.address)
-                                  .map((item) =>
-                                    item.name
-                                      ? `"${item.name.replace(/["\\]/g, "\\$&")}" <${item.address}>`
-                                      : item.address,
+                                formatRecipientList(
+                                  parsed.recipients.filter(
+                                    (item) => item.address !== recipient.address,
                                   ),
+                                ),
                                 ...parsed.invalid,
-                              ].join("; "),
+                              ]
+                                .filter(Boolean)
+                                .join("; "),
                             })
                           }
                         >
@@ -618,7 +635,21 @@ function ComposeWindow({
               <Button variant="secondary" isDisabled={locked} onPress={() => void close()}>
                 {t("common.actions.close")}
               </Button>
-              <Button variant="primary" type="submit" isPending={pending} isDisabled={locked}>
+              <Button
+                variant="secondary"
+                isDisabled={locked || !mailboxes}
+                onPress={() => {
+                  if (recipients()) setDialog("schedule");
+                }}
+              >
+                {t("modules.emails.schedule")}
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                isPending={pending}
+                isDisabled={locked || !mailboxes}
+              >
                 {t("modules.emails.send")}
               </Button>
             </div>
@@ -631,6 +662,18 @@ function ComposeWindow({
           module={about?.module}
           onSelect={insertTemplate}
           onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === "schedule" ? (
+        <ScheduleDialog
+          title={t("modules.emails.scheduleTitle")}
+          confirmLabel={t("modules.emails.scheduleConfirm")}
+          onClose={() => setDialog(null)}
+          onSchedule={(at) => {
+            plan.current = at;
+            setDialog(null);
+            void send();
+          }}
         />
       ) : null}
       {dialog === "noSubject" || dialog === "noBody" || dialog === "empty" ? (

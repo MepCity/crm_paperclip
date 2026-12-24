@@ -372,12 +372,20 @@ where they conflict.
   again by itself; whoever dies before it gets a new job, and the message is sent once.
 - Files of a message hold their own reference to the stored bytes, so discarding the draft they were
   written in does not remove them.
+- What a send needs from elsewhere (text, files, credentials) is fetched before `sending` is stored.
+  A failure there, or one the sender is certain of, leaves the message `queued`; a database that is
+  away uses up no attempt, in sending and in synchronization. Only a real doubt is `delivery_unknown`.
+- A waiting message can get another time or be taken back until it is claimed, by the same conditional
+  change. Taken back, it is a draft again, with its files, images and record.
 - Lists are read by page (50 conversations or about 4 MB of text). Only the first page counts.
-- A mailbox goes with its owner's membership and with the organization; the provider keeps the
-  originals. Erasing a person (ADR 0042) deletes messages on their records or with their address.
+- When a member is removed (`leaveMail`, migration 0251), messages linked to a record or shared stay
+  under the person's name for those who could read them before; the rest, the credentials and the
+  synchronization state are deleted. What waited to be sent is cancelled, and the administrator is
+  told how many, before and after. Linked mail that was never shared stays private: nobody reads it
+  until the person is a member again. The organization's deletion takes everything. Erasing a person (ADR 0042) deletes messages on their records or with their address.
 - Not stored: access tokens, send limits and the bounce register, which nothing uses yet.
 - Chosen without reference evidence: that failed messages stay in the Scheduled folder, the names of
-  the states, and that removing a member deletes their mailbox here.
+  the states, what stays of a removed member's mail, and that a cancelled message is a draft again.
 
 ## Alternatives not chosen now
 

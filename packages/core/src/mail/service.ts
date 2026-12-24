@@ -3,6 +3,7 @@ import type { OrgContext } from "../tenancy/types";
 import type {
   ConversationPage,
   ConversationScope,
+  MailMarks,
   MailRecordLink,
   MailRecordModule,
   MailRecordRef,
@@ -98,6 +99,11 @@ export function createMailService(context: OrgContext, options: MailServiceOptio
     async setShared(messageId: string, shared: boolean) {
       await requireMessage(messageId, true);
       await repository.setShared(ctx.orgId, messageId, shared);
+    },
+    /** Read, unread and starred are the owner's: a colleague who opens shared mail changes nothing. */
+    async setMarks(messageIds: readonly string[], marks: Partial<MailMarks>) {
+      for (const id of messageIds) await requireMessage(id, true);
+      await repository.setMarks(ctx.orgId, messageIds, marks);
     },
     async linkParticipants(messageId: string) {
       const { row } = await requireMessage(messageId, true);

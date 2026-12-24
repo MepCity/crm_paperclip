@@ -734,6 +734,8 @@
     "trustedDomainTaken": "Bu alan zaten listede.",
     "processingStopped": "Bu kayıt, uyumluluk ayarları gereği işlenmeye kapalı.",
     "callStopped": "Uyumluluk ayarları bu kişiyle arama yapılmasına izin vermiyor.",
+    "mailLeft": "Bu ileti gönderiliyor veya gönderildi; artık değiştirilemez.",
+    "mailTimePassed": "Gelecekte bir zaman seçin.",
     "mailStopped": "Uyumluluk ayarları bu kişiye e-posta gönderilmesine izin vermiyor.",
     "complianceChanged": "Ayarları bu sırada başkası değiştirdi. Sayfayı yenileyin.",
     "complianceOff": "Uyumluluk bu modül için açık değil.",

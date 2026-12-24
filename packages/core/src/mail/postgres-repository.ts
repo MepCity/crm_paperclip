@@ -13,11 +13,13 @@ import {
   type MailContent,
   type MailConversation,
   type MailMessage,
+  type MailOwner,
   type MailParticipant,
   type MailRecordLink,
   type MailRecordRef,
   type MailRepository,
   type MailThread,
+  MEMBER_REMOVED,
   mailAttachmentMetaSchema,
   mailboxAccountSchema,
   mailboxSyncStateSchema,
@@ -139,7 +141,7 @@ const outboxOf = (row: Row): OutboxItem => ({
 });
 
 const waits = sql`(o.status IN ('queued', 'sending', 'failed')
-  OR (o.status = 'cancelled' AND o.last_error = ${MAILBOX_DISCONNECTED}))`;
+  OR (o.status = 'cancelled' AND o.last_error IN (${MAILBOX_DISCONNECTED}, ${MEMBER_REMOVED})))`;
 const dueAt = sql`coalesce(o.scheduled_at, o.created_at)`;
 const stateIs = (state: OutboxState) =>
   state === "unknown"
@@ -206,6 +208,26 @@ export function createPostgresMailRepository(): MailRepository {
           AND owner_user_id::text = ${ownerUserId} ORDER BY id`,
       );
       return rows.map(mailboxOf);
+    },
+    async owners(organizationId, mailboxIds) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`SELECT b.id, b.owner_user_id, u.name, m.user_id IS NULL AS former
+          FROM mail_mailboxes b JOIN users u ON u.id = b.owner_user_id
+          LEFT JOIN memberships m
+            ON m.organization_id = b.organization_id AND m.user_id = b.owner_user_id
+          WHERE b.organization_id = ${organizationId} AND b.id IN ${texts(mailboxIds)}`,
+      );
+      return new Map(
+        rows.map((row): [string, MailOwner] => [
+          String(row.id),
+          {
+            userId: String(row.owner_user_id),
+            name: orNull(row.name),
+            former: row.former === true,
+          },
+        ]),
+      );
     },
     async getSyncState(organizationId, mailboxId, folder) {
       const [row] = await rowsOf(
@@ -334,7 +356,8 @@ export function createPostgresMailRepository(): MailRepository {
               AND o.message_id = m.id AND m.folder = 'draft'
             WHERE l.organization_id = ${organizationId} AND l.module = ${scope.module}
               AND l.record_id = ${scope.recordId}
-              AND (m.shared_by_owner OR m.mailbox_id IN ${own}) AND (o.id IS NULL OR ${waits})`;
+              AND (m.shared_by_owner OR m.mailbox_id IN ${own})
+              AND ${scope.waiting ? sql`m.folder = 'draft' AND (o.id IS NULL OR ${waits})` : sql`m.folder <> 'draft'`}`;
       const start = after === undefined ? undefined : readPlace(after);
       const rows = await rowsOf(
         organizationId,
@@ -423,13 +446,14 @@ export function createPostgresMailRepository(): MailRepository {
       );
       if (!rows.length) throw new NotFoundError();
     },
-    async setUnread(organizationId, messageId, unread) {
-      const rows = await rowsOf(
-        organizationId,
-        sql`UPDATE mail_messages SET unread = ${unread}
-          WHERE organization_id = ${organizationId} AND id = ${messageId} RETURNING id`,
-      );
-      if (!rows.length) throw new NotFoundError();
+    async setMarks(organizationId, messageIds, { unread, starred }) {
+      await db(organizationId, async (tx) => {
+        const { rows } = await tx.execute(sql`UPDATE mail_messages SET
+            unread = coalesce(${unread ?? null}::boolean, unread),
+            starred = coalesce(${starred ?? null}::boolean, starred)
+          WHERE organization_id = ${organizationId} AND id IN ${texts(messageIds)} RETURNING id`);
+        if (rows.length !== new Set(messageIds).size) throw new NotFoundError();
+      });
     },
     async putBody(organizationId, mailboxId, ref, { body, bodyHtml }) {
       await db(organizationId, async (tx) => {
@@ -457,7 +481,7 @@ export function createPostgresMailRepository(): MailRepository {
     async contents(organizationId, messageIds) {
       const rows = await rowsOf(
         organizationId,
-        sql`SELECT m.id, m.unread, b.body, b.body_html FROM mail_messages m
+        sql`SELECT m.id, m.unread, m.starred, b.body, b.body_html FROM mail_messages m
           LEFT JOIN mail_bodies b ON b.organization_id = m.organization_id
             AND b.mailbox_id = m.mailbox_id AND b.ref = m.body_ref
           WHERE m.organization_id = ${organizationId} AND m.id IN ${texts(messageIds)}`,
@@ -469,6 +493,7 @@ export function createPostgresMailRepository(): MailRepository {
             body: String(row.body ?? ""),
             ...(row.body_html === null ? {} : { bodyHtml: String(row.body_html) }),
             unread: row.unread === true,
+            starred: row.starred === true,
           },
         ]),
       );
@@ -605,17 +630,26 @@ export function createPostgresMailRepository(): MailRepository {
       );
       return row && outboxOf(row);
     },
-    async moveOutboxItem(organizationId, id, from, change) {
+    async moveOutboxItem(organizationId, id, from, change, planned) {
       const set = [
         sql`status = ${change.status}`,
         ...(change.attempts === undefined ? [] : [sql`attempts = ${change.attempts}`]),
         ...(change.lastError === undefined ? [] : [sql`last_error = ${change.lastError}`]),
+        ...(change.scheduledAt === undefined
+          ? []
+          : [sql`scheduled_at = ${change.scheduledAt}::timestamptz`]),
       ];
       const [row] = await rowsOf(
         organizationId,
         sql`UPDATE mail_outbox SET ${sql.join(set, sql`, `)}
           WHERE organization_id = ${organizationId} AND id = ${id}
             AND (${sql.join(from.map(stateIs), sql` OR `)})
+            ${
+              planned === undefined
+                ? sql``
+                : sql`AND date_trunc('milliseconds', scheduled_at)
+                    IS NOT DISTINCT FROM date_trunc('milliseconds', ${planned}::timestamptz)`
+            }
           RETURNING *`,
       );
       return row && outboxOf(row);

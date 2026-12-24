@@ -42,6 +42,10 @@ function conversation(v: unknown): v is EmailConversation {
     string(v.subject) &&
     string(v.snippet) &&
     typeof v.unread === "boolean" &&
+    (v.starred === undefined || typeof v.starred === "boolean") &&
+    (v.shared === undefined || typeof v.shared === "boolean") &&
+    (v.owner === undefined ||
+      (record(v.owner) && string(v.owner.name) && typeof v.owner.former === "boolean")) &&
     (v.state === undefined || emailSendStates.some((state) => state === v.state)) &&
     Array.isArray(v.messages) &&
     v.messages.length > 0 &&
@@ -59,7 +63,7 @@ const browserFetch: ApiFetchFn = (path, options) => {
   return apiFetch(decodeURIComponent(slug), path, options);
 };
 
-export type MailRecordModule = "Leads" | "Contacts" | "Accounts" | "Deals";
+export type MailRecordModule = "Leads" | "Contacts" | "Accounts" | "Deals" | "Quotes" | "Invoices";
 
 function readResponse(body: unknown, folder?: EmailFolder): MailConversationsResponse {
   if (
@@ -86,12 +90,54 @@ export async function fetchRecordConversations(
   recordId: string,
   fetchFn: ApiFetchFn = browserFetch,
   after?: string,
+  /** What waits to be sent, instead of what has been sent and received. */
+  waiting = false,
 ): Promise<MailConversationsResponse> {
-  return readResponse(
-    await fetchFn(
-      `/crm/v2.2/mail/conversations?${new URLSearchParams({ module, recordId, ...(after ? { after } : {}) })}`,
-    ),
-  );
+  const query = new URLSearchParams({
+    module,
+    recordId,
+    ...(waiting ? { folder: "scheduled" } : {}),
+    ...(after ? { after } : {}),
+  });
+  return readResponse(await fetchFn(`/crm/v2.2/mail/conversations?${query}`));
+}
+
+const messagesPath = "/crm/v2.2/mail/messages";
+const messagePath = (id: string) => `${messagesPath}/${encodeURIComponent(id)}`;
+
+/** The owner's own marks, on all messages of a conversation. */
+export async function markMessages(
+  ids: readonly string[],
+  marks: { unread?: boolean; starred?: boolean },
+  fetchFn: ApiFetchFn = browserFetch,
+): Promise<void> {
+  await fetchFn(messagesPath, { method: "PATCH", body: { ids, ...marks } });
+}
+/** Whether others who can open a linked record may read the messages. */
+export async function shareMessages(
+  ids: readonly string[],
+  shared: boolean,
+  fetchFn: ApiFetchFn = browserFetch,
+): Promise<void> {
+  for (const id of ids)
+    await fetchFn(`${messagePath(id)}/sharing`, { method: "PATCH", body: { shared } });
+}
+export async function rescheduleMessage(
+  id: string,
+  scheduledAt: string,
+  fetchFn: ApiFetchFn = browserFetch,
+): Promise<void> {
+  await fetchFn(`${messagePath(id)}/schedule`, { method: "PUT", body: { scheduledAt } });
+}
+/** The message becomes a draft again; answers its id. */
+export async function withdrawMessage(
+  id: string,
+  fetchFn: ApiFetchFn = browserFetch,
+): Promise<string> {
+  const body = await fetchFn(`${messagePath(id)}/schedule`, { method: "DELETE" });
+  const data = record(body) ? body.data : null;
+  if (!record(data) || !string(data.draftId)) throw new Error("Malformed mail response");
+  return data.draftId;
 }
 
 export async function fetchConversations(
