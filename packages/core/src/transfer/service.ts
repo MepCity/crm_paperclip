@@ -633,11 +633,16 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       if (!createdIds) throw refused();
       const records = deps.records(ctx);
       const undo = async () => {
+        // The writes of others came first, and the right may have been taken away meanwhile.
+        await deps.authorize(ctx, job.module, "delete");
         const turn = turnTaker();
         for (const recordId of createdIds) {
           const wait = turn();
-          if (wait) await wait;
-          await deps.authorize(ctx, job.module, "delete");
+          if (wait) {
+            await wait;
+            // The same while others worked, as during an import.
+            await deps.authorize(ctx, job.module, "delete");
+          }
           try {
             await records.get(job.module, recordId);
             await records.delete(job.module, [recordId]);

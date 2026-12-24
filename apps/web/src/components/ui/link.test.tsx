@@ -1,7 +1,20 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { Link } from "./link";
+
+/** What each link told the router about fetching its target ahead. */
+const asked = vi.hoisted(() => [] as [string, unknown][]);
+vi.mock("next/link", async (original) => {
+  const actual = await original<typeof import("next/link")>();
+  return {
+    ...actual,
+    default: (props: Parameters<typeof actual.default>[0]) => {
+      asked.push([String(props.href), props.prefetch]);
+      return <actual.default {...props} />;
+    },
+  };
+});
 
 afterEach(cleanup);
 
@@ -130,4 +143,25 @@ test("Link with laterModule renders active appearance without anchor, takes focu
   // Click does not navigate or trigger onPress
   await user.click(link);
   expect(presses).toBe(0);
+});
+
+test("Link asks for its target ahead only when somebody turns to it, or as it is told", async () => {
+  asked.length = 0;
+  const user = userEvent.setup();
+  render(
+    <>
+      <Link href="/usual">Usual</Link>
+      <Link href="/never" prefetch={false}>
+        Never
+      </Link>
+      <Link href="/always" prefetch>
+        Always
+      </Link>
+    </>,
+  );
+  const last = () => Object.fromEntries(asked);
+  expect(last()).toEqual({ "/usual": false, "/never": false, "/always": true });
+  await user.hover(screen.getByRole("link", { name: "Usual" }));
+  await user.hover(screen.getByRole("link", { name: "Never" }));
+  expect(last()).toEqual({ "/usual": undefined, "/never": false, "/always": true });
 });

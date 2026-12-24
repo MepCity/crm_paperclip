@@ -1,6 +1,6 @@
 import { insideOrgTransaction, type OrgContext, withOrg } from "../tenancy";
 import { currentChannels } from "./channel";
-import { loadAccessSnapshot as load, type SnapshotCache } from "./store";
+import { loadAccessSnapshot as load, readAccessVersion, type SnapshotCache } from "./store";
 import type { AccessSnapshot } from "./types";
 
 /**
@@ -17,6 +17,15 @@ export async function getAccessSnapshot(
   // The limits read records, and records are read with a snapshot: not a static import.
   const { limitedAccess } = await import("../compliance/limits");
   return limitedAccess(ctx, snapshot, ...channels);
+}
+
+/**
+ * The snapshot as the rights are now. `ctx` carries the version of its request, so work that goes
+ * on for a while would be answered with the rights it began with.
+ */
+export async function currentAccessSnapshot(ctx: OrgContext): Promise<AccessSnapshot> {
+  const accessVersion = await withOrg(ctx, (tx) => readAccessVersion(tx, ctx.orgId));
+  return getAccessSnapshot({ ...ctx, accessVersion });
 }
 
 /**

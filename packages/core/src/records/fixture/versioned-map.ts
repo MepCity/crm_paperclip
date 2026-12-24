@@ -396,6 +396,9 @@ export function openRows<K, V>(entries: Iterable<[K, V]>): Map<K, V> {
 export function settleRows(map: ReadonlyMap<unknown, unknown>): void {
   if (plainIndexes.get(map)?.open) plainIndexes.delete(map);
 }
+/** Whether a running write may change rows in place, so that every lookup looks at all of them. */
+export const hasOpenRows = (map: ReadonlyMap<unknown, unknown>): boolean =>
+  plainIndexes.get(map)?.open === true;
 const TRACKED = Symbol.for("mepcity.records.tracked-map");
 interface Tracking {
   /** Weak, or every state would keep the one before it. */
@@ -464,13 +467,8 @@ export function indexedRows<K, V>(
   }
   return rows;
 }
-/** The ids that an index of a plain map names for `key`; their rows may have another by now. */
-function plainKeys<K, V>(
-  map: ReadonlyMap<K, V>,
-  name: string,
-  keysOf: Keys<V>,
-  key: string,
-): ReadonlySet<unknown> {
+/** The index that a plain map has or goes on with, and the ids whose rows it may not know yet. */
+function plainIndex<K, V>(map: ReadonlyMap<K, V>, name: string) {
   const own: PlainIndexes = plainIndexes.get(map) ?? { names: new Map(), size: map.size };
   plainIndexes.set(map, own);
   if (own.size !== undefined && own.size !== map.size) {
@@ -486,6 +484,42 @@ function plainKeys<K, V>(
     index = usable(own.prior.indexes.names.get(name));
     changed = own.prior.touched;
   }
+  return { own, index, changed };
+}
+/**
+ * Makes the index `name` of a stored map, unless it is there, and lets others work meanwhile: the
+ * first question would look at every row without a pause. The map must not change any more.
+ */
+export async function prepareIndex<K, V>(
+  map: ReadonlyMap<K, V>,
+  name: string,
+  keysOf: Keys<V>,
+  pause: () => Promise<void> | undefined,
+): Promise<void> {
+  if (map instanceof VersionedMap || plainIndexes.get(map)?.open) return;
+  const { own, index: known } = plainIndex(map, name);
+  if (known) return;
+  const index: PlainIndex = { keysOf: keysOf as Keys<unknown>, byKey: new Map(), added: 0 };
+  let seen = 0;
+  for (const [id, value] of map) {
+    addKeys(index, id, value);
+    const wait = seen++ % ROWS_PER_LOOK ? undefined : pause();
+    if (wait) await wait;
+  }
+  index.added = 0;
+  // Somebody who could not wait may have made it.
+  if (!own.names.has(name)) own.names.set(name, index);
+}
+/** How many rows are looked at before the clock is. */
+const ROWS_PER_LOOK = 32;
+/** The ids that an index of a plain map names for `key`; their rows may have another by now. */
+function plainKeys<K, V>(
+  map: ReadonlyMap<K, V>,
+  name: string,
+  keysOf: Keys<V>,
+  key: string,
+): ReadonlySet<unknown> {
+  let { own, index, changed } = plainIndex(map, name);
   if (!index) {
     index = { keysOf: keysOf as Keys<unknown>, byKey: new Map(), added: 0 };
     for (const [id, value] of map) addKeys(index, id, value);

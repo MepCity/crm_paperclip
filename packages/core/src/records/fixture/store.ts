@@ -140,9 +140,17 @@ function released(state: RecordState): RecordState {
   const plain = <K, V>(map: Map<K, V>) => (map instanceof VersionedMap ? map.release() : map);
   let { modules } = state;
   for (const [name, store] of state.modules) {
-    if (!(store.records instanceof VersionedMap)) continue;
+    const { records, deletedRecords, deletedTagLinks, tagLinks } = store;
+    const maps = [records, deletedRecords, deletedTagLinks, tagLinks];
+    if (!maps.some((map) => map instanceof VersionedMap)) continue;
     if (modules === state.modules) modules = new Map(modules);
-    modules.set(name, { ...store, records: plain(store.records) });
+    modules.set(name, {
+      ...store,
+      records: plain(records),
+      ...(deletedRecords && { deletedRecords: plain(deletedRecords) }),
+      ...(deletedTagLinks && { deletedTagLinks: plain(deletedTagLinks) }),
+      ...(tagLinks && { tagLinks: plain(tagLinks) }),
+    });
   }
   return {
     ...state,

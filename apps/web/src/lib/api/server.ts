@@ -50,7 +50,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * `null` becomes 204 with no body. Any other return value becomes 200 JSON.
  * An `AppError` uses the shared error codec. Any other throw is 500 with empty
  * `details`; the cause is logged and is not written on the response.
- * Every response is `Cache-Control: no-store`. No CORS header is set.
+ * Every other response is `Cache-Control: no-store`. No CORS header is set.
  */
 export function apiRoute<Params extends Record<string, string>>(
   handler: ApiHandler<Params>,
@@ -100,7 +100,7 @@ export function apiRoute<Params extends Record<string, string>>(
       const answer = () => handler({ ctx, request, params, query });
       const result = await (fromProgram(request) ? throughChannel("api", answer) : answer());
       await noteSetting?.(result);
-      count(!(result instanceof Response) || result.ok, true);
+      count(!(result instanceof Response) || result.status < 400, true);
       if (result instanceof Response) return result;
       if (result === null) return new Response(null, { status: 204, headers: NO_STORE });
       return Response.json(result, { status: 200, headers: NO_STORE });

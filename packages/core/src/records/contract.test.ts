@@ -65,6 +65,7 @@ describe("record port type boundary", () => {
       "TODAY_DEFAULT",
       "VIEW_ACCESS",
       "VIEW_TABS",
+      "WHOLE_READ_PAGE_SIZE",
       "autoNumberText",
       "baselineFieldId",
       "baselineLayoutId",

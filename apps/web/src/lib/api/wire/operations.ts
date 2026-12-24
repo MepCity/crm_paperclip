@@ -106,6 +106,11 @@ export type OperationResult =
 export type Operation = {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
+  /**
+   * A large answer that rarely changes: the browser keeps it and asks each time whether it is
+   * still the same. It is worked out for the reader every time, so nobody sees old rights.
+   */
+  revalidates?: true;
   run(deps: OperationDeps, request: OperationRequest): Promise<OperationResult>;
 };
 const ok = (body: unknown): OperationResult => ({ status: 200, body });
@@ -631,6 +636,7 @@ export const operations = {
   fields: {
     method: "GET",
     path: "/crm/v2.2/settings/fields",
+    revalidates: true,
     async run({ records }, input) {
       const metadata = await records.getModuleProjection(moduleOf(input));
       return metadata.fields.length
@@ -641,6 +647,7 @@ export const operations = {
   layouts: {
     method: "GET",
     path: "/crm/v2.1/settings/layouts",
+    revalidates: true,
     async run({ records }, input) {
       const metadata = await records.getModuleProjection(moduleOf(input));
       return metadata.layout.length

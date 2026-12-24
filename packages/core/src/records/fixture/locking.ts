@@ -39,6 +39,7 @@ import { changedField, criteriaFields } from "../validation-rules";
 import type { FixtureHistoryOperation } from "./history-write";
 import type { FixtureModuleStore } from "./hooks";
 import { type CriteriaRuntime, matches } from "./query";
+import { leftBin } from "./recycle-bin";
 import { changedKeys } from "./versioned-map";
 
 type Modules = ReadonlyMap<string, FixtureModuleStore>;
@@ -397,9 +398,7 @@ export function fixtureRecordLocking(deps: Dependencies): RecordLockingService &
         }
         // A purged record takes its lock along, and so does one whose creation is taken back.
         const gone = [
-          ...(prior?.deletedRecords === current.deletedRecords
-            ? []
-            : (prior?.deletedRecords?.keys() ?? [])),
+          ...leftBin(prior, current),
           ...(mechanism === "rollback" ? (prior?.records.keys() ?? []) : []),
         ];
         for (const id of gone)

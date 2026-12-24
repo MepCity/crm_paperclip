@@ -177,12 +177,17 @@ test("calendar queries satisfy the fixture port contract for every type and both
   );
   const range = { start: "2026-01-01", end: "2026-02-01" };
   const now = Date.parse("2026-01-15T12:00:00Z");
+  const list = vi.spyOn(service, "list");
   const meetings = await loadCalendarItems(service, range, ZONE, {
     mine: false,
     kinds: ["meeting"],
     now,
   });
   expect(meetings).toHaveLength(250);
+  // Every page is a search of its own: a busy month must not become dozens of requests.
+  expect(list).toHaveBeenCalledTimes(1);
+  const page = { viewId: "all-meetings", page: 1, perPage: 500 };
+  await expect(service.list("Events", page)).rejects.toThrow();
   const all = await loadCalendarItems(service, range, ZONE, {
     mine: true,
     kinds: ["meeting", "call", "task"],

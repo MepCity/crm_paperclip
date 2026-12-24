@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildAccessSnapshot, standardPermissions } from "../../access";
 import type { RecordInput } from "../contract";
 import { createFixtureRecordService, createFixtureTagService } from "./index";
 import { mergedGuests, mergedRows } from "./merge-transfer";
@@ -13,7 +14,7 @@ const ctx = () => ({
   role: "admin" as const,
 });
 const system = () =>
-  createFixtureRecordService(ctx(), { system: true, listMemberIds: async () => ["admin"] });
+  createFixtureRecordService(ctx(), { system: true, listMemberIds: async () => ["admin", "bob"] });
 const add = async (module: string, input: RecordInput) => (await system().create(module, input)).id;
 const ref = (module: string, id: string) => ({ module, id });
 const all = async (module: string) =>
@@ -24,7 +25,33 @@ const all = async (module: string) =>
     })
   ).records;
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("merging records", () => {
+  it("asks for the rights after others could work, not only before", async () => {
+    const lead = (Last_Name: string) => add("Leads", { Last_Name, Company: "Port", Owner: "bob" });
+    const [master, one] = [await lead("Ada"), await lead("Ada")];
+    const snapshot = buildAccessSnapshot({
+      ...{ orgId: org, userId: "bob", version: 1, fieldRows: [], groupMembers: [], rules: [] },
+      profile: { id: "p", kind: "standard", permissions: standardPermissions() },
+      roles: [{ id: "r", name: "R", parentRoleId: null, shareWithPeers: false }],
+      members: ["admin", "bob"].map((userId) => ({ userId, roleId: "r", profileId: "p" })),
+      defaults: [{ module: "Leads", level: "public_read_write" }],
+    });
+    const bob = createFixtureRecordService(
+      { ...ctx(), userId: "bob", role: "member" },
+      { access: async () => snapshot, listMemberIds: async () => ["admin", "bob"] },
+    );
+    // Every look at the clock ends a turn.
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (now += 1_000));
+    const merging = bob.merge("Leads", { masterId: master, values: {}, duplicateIds: [one] });
+    const refused = expect(merging).rejects.toMatchObject({ code: "permission_denied" });
+    await system().update("Leads", one, { Owner: "admin" });
+    await refused;
+    expect((await system().get("Leads", one)).fields.Owner).toBe("admin");
+  });
+
   it.each([
     ["Leads", { Last_Name: "Ada", Company: "Port" }],
     ["Contacts", { Last_Name: "Ada" }],
