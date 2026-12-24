@@ -348,7 +348,10 @@ export async function executeCadenceStep(
           // A record can also be open to them by itself, for example because it is shared.
           if (
             !canRead &&
-            !(await readableBy(ctx, snapshot, enrollment.recordModule, enrollment.recordId))
+            !(
+              can(snapshot, enrollment.recordModule, "view") &&
+              (await readableBy(ctx, snapshot, enrollment.recordModule, enrollment.recordId))
+            )
           )
             hasRight = false;
         } else if (currentStep.kind === "task") {
