@@ -1099,5 +1099,17 @@
     "chooseVendor": "Tedarikçi seçin",
     "generate": "Satın Alma Emri Oluştur",
     "tooMany": "Bir satın alma siparişinde en çok {max} ürün olabilir."
+  },
+  "massTools": {
+    "criteria": "Ölçüt",
+    "search": "Ara",
+    "owner": "Seçin Sahip",
+    "from": "Şuradan Aktar",
+    "to": "Şuraya Aktar",
+    "chooseUser": "Kullanıcı seç",
+    "info": "Kayıtları ölçütlerle arayın, sonuç sayfasında istediklerinizi işaretleyin ve işlemi onlara uygulayın.",
+    "results": "Sonuçlar",
+    "selectPage": "Bu sayfadaki tüm kayıtları seç",
+    "loadFailed": "Kayıtlar yüklenemedi."
   }
 }

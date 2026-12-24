@@ -25,6 +25,8 @@ export interface ChangeOwnerDialogProps {
   users: readonly OwnerOption[];
   /** Asks what becomes of the deal teams. */
   asksForTeam?: boolean;
+  /** Chosen when the window opens. */
+  initialOwnerId?: string;
   onSuccess: () => void;
 }
 
@@ -44,12 +46,13 @@ export function ChangeOwnerDialog({
   ownerField,
   users,
   asksForTeam = false,
+  initialOwnerId,
   onSuccess,
 }: ChangeOwnerDialogProps) {
   const t = useUiTranslations();
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const [ownerId, setOwnerId] = useState<string | null>(null);
+  const [ownerId, setOwnerId] = useState<string | null>(initialOwnerId ?? null);
   const [removeTeam, setRemoveTeam] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -58,14 +61,14 @@ export function ChangeOwnerDialog({
 
   useEffect(() => {
     if (!isOpen) return;
-    setOwnerId(null);
+    setOwnerId(initialOwnerId ?? null);
     setRemoveTeam(false);
     setPickerOpen(false);
     setFieldError(null);
     setGeneralError(null);
     const frame = requestAnimationFrame(() => claimOpeningFocus(cancelRef.current));
     return () => cancelAnimationFrame(frame);
-  }, [isOpen]);
+  }, [isOpen, initialOwnerId]);
 
   const busy = changeOwner.isPending;
   const keyboardLocked = busy;

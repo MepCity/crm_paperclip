@@ -150,6 +150,11 @@ export function moduleMassEmailPath(orgSlug: string, moduleApiName: string): str
   return moduleTabPath(orgSlug, moduleApiName, "mass-email");
 }
 
+/** Finds records by conditions and carries a mass action out on them. */
+export function moduleMassToolPath(orgSlug: string, moduleApiName: string, type: string): string {
+  return `${moduleTabPath(orgSlug, moduleApiName, "actions", "mass-tools")}?${new URLSearchParams({ type })}`;
+}
+
 /** Web form submissions of a module that wait for approval. */
 export function moduleSubmissionsPath(orgSlug: string, moduleApiName: string): string {
   return moduleTabPath(orgSlug, moduleApiName, "submissions");

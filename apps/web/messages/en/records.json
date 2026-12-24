@@ -1099,5 +1099,17 @@
     "chooseVendor": "Choose a vendor",
     "generate": "Generate Purchase Order",
     "tooMany": "A purchase order holds at most {max} products."
+  },
+  "massTools": {
+    "criteria": "Criteria",
+    "search": "Search",
+    "owner": "Choose Owner",
+    "from": "Transfer From",
+    "to": "Transfer To",
+    "chooseUser": "Select User",
+    "info": "Search for the records with conditions, tick the ones you want on a page of results, then carry the action out on them.",
+    "results": "Results",
+    "selectPage": "Select all records on this page",
+    "loadFailed": "The records could not be loaded."
   }
 }

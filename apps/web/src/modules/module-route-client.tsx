@@ -5,6 +5,8 @@ import type { FieldValue } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { DedupConflictRoute } from "@/components/records/deduplicate/dedup-conflict-route";
 import { DraftsPage } from "@/components/records/drafts/drafts-page";
+import type { MassTool } from "@/components/records/list/mass-tools";
+import { MassToolsPage } from "@/components/records/mass/mass-tools-page";
 import { MergeDuplicatesScreen } from "@/components/records/merge/merge-duplicates-screen";
 import { ListPrintScreen } from "@/components/records/print/list-print-screen";
 import { RecordPrintScreen } from "@/components/records/print/record-print-screen";
@@ -37,6 +39,7 @@ export type ModuleRouteKind =
   | "view-edit"
   | "view-clone"
   | "views-manage"
+  | "mass-tools"
   | "tags"
   | "drafts"
   | "submissions"
@@ -60,6 +63,7 @@ const routePermission: Record<
   "view-edit": "view",
   "view-clone": "view",
   "views-manage": "view",
+  "mass-tools": "view",
   tags: "view",
   drafts: "create",
   submissions: "view",
@@ -82,6 +86,7 @@ interface ModuleRouteProps {
   wizards?: WizardUse;
   drafts?: readonly WizardDraftItem[];
   hasDrafts?: boolean;
+  massTool?: MassTool;
   /** Given to the list, whose timeline can leave the days off out. */
   workCalendar?: WorkCalendar;
 }
@@ -113,6 +118,7 @@ function ModuleRoute({
   wizards,
   drafts,
   hasDrafts,
+  massTool,
   workCalendar,
 }: ModuleRouteProps) {
   const definition = resolveModuleScreen(moduleTab);
@@ -134,6 +140,17 @@ function ModuleRoute({
     return <CustomViewPage {...page} mode={viewModes[kind]} viewId={viewId} />;
   if (kind === "views-manage")
     return <ManageViewsPage {...page} mayManage={permissions?.tools.manageViews ?? true} />;
+  if (kind === "mass-tools" && massTool)
+    return (
+      <MassToolsPage
+        key={massTool}
+        {...page}
+        type={massTool}
+        singular={definition.list.singularLabel}
+        allView={definition.list.pinnedViews?.[0]}
+        linkField={definition.list.linkField}
+      />
+    );
   if (kind === "tags") {
     const listHref = moduleListDefaultPath(orgSlug, definition.tab);
     return (

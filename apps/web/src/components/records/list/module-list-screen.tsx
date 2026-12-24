@@ -40,7 +40,6 @@ import { KanbanToolbar } from "@/components/records/board/kanban-toolbar";
 import { ModuleBoard } from "@/components/records/board/module-board";
 import { RecordBoard, type RecordBoardProps } from "@/components/records/board/record-board";
 import { DeduplicateJob } from "@/components/records/deduplicate/dedup-job";
-import { DeleteNote } from "@/components/records/delete-note";
 import { writePrintListQuery } from "@/components/records/print/print-list-handoff";
 import { supportsPrint } from "@/components/records/print/print-modules";
 import { WaitingSubmissionsNotice } from "@/components/records/submissions/waiting-submissions-notice";
@@ -48,7 +47,6 @@ import { AssignTerritoriesDialog } from "@/components/records/territories/assign
 import { TerritoryMenu } from "@/components/records/territories/territory-menu";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { MenuAction } from "@/components/ui/menu";
 import { toast } from "@/components/ui/toast";
 import { english, type MessageKey } from "@/i18n/catalogs";
@@ -97,12 +95,14 @@ import { browserListChoices } from "./browser-list-choices";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
 import { useColumnWidths } from "./column-widths";
 import { CreateTasksDialog } from "./create-tasks-dialog";
+import { DeleteRecordsDialog } from "./delete-records-dialog";
 import { effectiveColumns, effectiveFilterGroups } from "./effective-fields";
 import type { FilterGroup } from "./filter-panel";
 import { FilterPanel } from "./filter-panel";
 import { type CreateMenuId, createMenuOf, listMenu } from "./list-menu";
 import { ListToolbar } from "./list-toolbar";
 import { MassConvertDialog } from "./mass-convert-dialog";
+import { type MassTool, massToolAllowed, massToolOf } from "./mass-tools";
 import { MassUpdateDialog } from "./mass-update-dialog";
 import { massUpdateFieldsInLayoutOrder } from "./mass-update-fields";
 import { useViewActions } from "./module-list-custom-view";
@@ -117,7 +117,6 @@ import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
 import {
   useChangeModuleViews,
   useChangeViewState,
-  useDeleteRecords,
   useModule,
   useRecordCount,
   useRecordList,
@@ -134,6 +133,7 @@ import {
   moduleDraftsPath,
   moduleImportPath,
   moduleMassEmailPath,
+  moduleMassToolPath,
   moduleRecordPath,
   moduleSubmissionsPath,
   moduleTabPath,
@@ -458,7 +458,6 @@ function ModuleListScreenLoaded({
   } | null>(null);
   const priorViewId = useRef(viewId);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [massUpdateOpen, setMassUpdateOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -485,7 +484,6 @@ function ModuleListScreenLoaded({
   const [massMailOpen, setMassMailOpen] = useState(false);
   const campaignsModule =
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
-  const deleteRecords = useDeleteRecords(config.module);
 
   const moduleQuery = useModule(config.module);
   // The field exists only while territory management is on and for who may see it.
@@ -1119,28 +1117,13 @@ function ModuleListScreenLoaded({
     open();
   };
 
-  function openDeleteDialog() {
-    setDeleteError(null);
-    setDeleteOpen(true);
-  }
+  const openDeleteDialog = () => setDeleteOpen(true);
 
-  async function confirmDelete() {
-    const ids = [...actionIds];
-    if (ids.length === 0) return;
-    setDeleteError(null);
-    try {
-      await deleteRecords.mutateAsync(ids);
-      setDeleteOpen(false);
-      const deletedAllOnPage = !manyPages && ids.length === records.length;
-      clearSelection();
-      if (deletedAllOnPage && page > 1) {
-        navigate({ ...searchState, page: page - 1 });
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : t("records.detail.deleteFailed");
-      setDeleteError(message);
-      throw error;
-    }
+  function recordsDeleted() {
+    const deletedAllOnPage = !manyPages && actionIds.length === records.length;
+    setDeleteOpen(false);
+    clearSelection();
+    if (deletedAllOnPage && page > 1) navigate({ ...searchState, page: page - 1 });
   }
 
   /** Module 6 interim print page: hands the current query over and opens the print route. */
@@ -1202,43 +1185,17 @@ function ModuleListScreenLoaded({
       router.push(moduleSubmissionsPath(orgSlug, config.module));
       return;
     }
-    openSelectedMassAction(action);
+    const massTool = massToolOf(action);
+    if (massTool) router.push(moduleMassToolPath(orgSlug, config.module, massTool));
+    if (action === "campaigns") {
+      // Campaigns are given to ticked records, whose bar has the action.
+      toast({
+        variant: "info",
+        title: t("records.bulk.selectFirst"),
+        message: t("records.bulk.selectFirstHelp", { action: t("records.chrome.addCampaigns") }),
+      });
+    }
   }
-
-  /**
-   * These rows work on ticked records, but the toolbar is replaced by the selection bar as soon
-   * as a record is ticked. So they tell where to find the action instead of doing nothing.
-   */
-  function openSelectedMassAction(action: string) {
-    const labels: Record<string, string> = {
-      "mass-transfer": t("records.actions.changeOwner"),
-      "mass-update": t("records.list.massUpdate"),
-      "mass-delete": t("common.actions.delete"),
-      "mass-convert": t("records.chrome.massConvert"),
-      campaigns: t("records.chrome.addCampaigns"),
-    };
-    const label = labels[action];
-    if (!label) return;
-    toast({
-      variant: "info",
-      title: t("records.bulk.selectFirst"),
-      message: t("records.bulk.selectFirstHelp", { action: label }),
-    });
-  }
-
-  const deleteTitle =
-    actionIds.length === 1
-      ? t("records.actions.delete", { module: singularLabel })
-      : t("records.actions.delete", { module: pluralLabel });
-  const selectedRecord = records.find((record) => record.id === actionIds[0]);
-  const selectedName = String(selectedRecord?.fields[config.linkField] || actionIds[0]);
-  const deleteMessage =
-    actionIds.length === 1
-      ? t("records.list.deleteSingle", { name: selectedName })
-      : t("records.list.deleteMultiple", {
-          count: actionIds.length,
-          module: pluralLabel,
-        });
 
   const previousState: ListSearchState = { ...searchState, page: Math.max(1, page - 1) };
   const nextState: ListSearchState = { ...searchState, page: page + 1 };
@@ -1316,10 +1273,7 @@ function ModuleListScreenLoaded({
     (id !== "tags" || allow.tags) &&
     (id !== "print" || (allow.print && supportsPrint(config.module))) &&
     (id !== "deduplicate" || allow.merge) &&
-    (id !== "mass-update" || allow.massUpdate) &&
-    (id !== "mass-delete" || (allow.massDelete && allow.delete)) &&
-    (id !== "mass-transfer" || allow.changeOwner) &&
-    (id !== "mass-convert" || allow.convert) &&
+    (!massToolOf(id) || massToolAllowed(massToolOf(id) as MassTool, config.module, flags)) &&
     (id !== "mass-email" || !hasMassMail(config.module) || allow.massEmail) &&
     (id !== "reorder-purchase" ||
       ((permissions?.modules.Products?.view ?? true) &&
@@ -1978,20 +1932,15 @@ function ModuleListScreenLoaded({
         />
       ) : null}
       {deleteOpen ? (
-        <ConfirmDialog
-          isOpen
-          onOpenChange={(open) => {
-            if (!open && !deleteRecords.isPending) setDeleteOpen(false);
-          }}
-          title={deleteTitle}
-          message={deleteMessage}
-          details={<DeleteNote module={config.module} ids={actionIds} />}
-          confirmLabel={t("common.actions.delete")}
-          cancelLabel={t("common.actions.cancel")}
-          tone="danger"
-          busy={deleteRecords.isPending}
-          errorMessage={deleteError}
-          onConfirm={confirmDelete}
+        <DeleteRecordsDialog
+          module={config.module}
+          ids={actionIds}
+          records={records}
+          linkField={config.linkField}
+          singular={singularLabel}
+          plural={pluralLabel}
+          onClose={() => setDeleteOpen(false)}
+          onDone={recordsDeleted}
         />
       ) : null}
       {viewActions.dialog}

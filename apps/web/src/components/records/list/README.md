@@ -424,6 +424,7 @@ Visual layout (View Settings popover; Data and trailing column widths), Actions
 
 ## View tab and toolbar
 
+- Views are made, changed and listed on pages of their own (`../views/custom-view-page.tsx`).
 - `ViewTabStrip({ viewName })`: renders the selected view label in the measured pill.
   It is a static label: no selector, tab options or additional tabs are rendered.
 - `ListToolbar({ filterOpen, onFilterChange, onRefresh, fields, sort, onSortApply,
@@ -735,7 +736,8 @@ so the gap under the card stays 13 px whatever the shell height.
   is clickable without an effect.
 - `Create Task` creates one task per selected record. `Mass Convert` (Leads only) converts each lead
   and reuses an account that already has the lead's company name.
-- A mass action chosen from Actions without a selection shows a "Select records first" message.
+- The mass rows of Actions open pages of their own (`../mass/mass-tools-page.tsx`), which find the
+  records by conditions and use the dialogs of the list. Only Add to Campaigns asks for ticked records.
 - Columns chosen in Manage Columns are kept per view in the user's browser storage.
 - The view opened last, the tabs, the closed views and the order given to a view live with the
   account (`custom_view_user_state`) and arrive with the list of views. What an older version kept

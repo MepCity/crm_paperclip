@@ -300,12 +300,14 @@ export function useRecordCount(
     | "systemFilters"
     | "relatedModules"
   >,
+  options?: { enabled?: boolean },
 ) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   return useQuery({
     queryKey: apiKeys.count(orgSlug, module, query),
     queryFn: () => service.count(module, query),
+    ...options,
   });
 }
 

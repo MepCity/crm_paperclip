@@ -4,6 +4,7 @@ import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-pro
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { listMenuOf } from "@/components/records/list/list-menu";
+import { isMassTool } from "@/components/records/list/mass-tools";
 import { supportsPrint } from "@/components/records/print/print-modules";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { RecordDeletedMessage } from "@/components/shell/not-found-message";
@@ -168,6 +169,8 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
         )
       : undefined;
   const query = (await props.searchParams) ?? {};
+  const massTool = kind === "mass-tools" && isMassTool(query.type) ? query.type : undefined;
+  if (kind === "mass-tools" && !massTool) notFound();
   const wizards =
     kind === "create" || kind === "edit"
       ? await loadWizardUse(context, definition.apiName, recordId, query)
@@ -182,6 +185,7 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
       {...route}
       viewId={typeof printViewId === "string" ? printViewId : route.viewId}
       kind={kind}
+      massTool={massTool}
       currentUserId={context.userId}
       createPrefill={createPrefill}
       wizards={wizards}
@@ -219,6 +223,7 @@ export const moduleViewEditPage = (props: RouteProps) => renderModuleRoute(props
 export const moduleViewClonePage = (props: RouteProps) => renderModuleRoute(props, "view-clone");
 export const moduleViewsManagePage = (props: RouteProps) =>
   renderModuleRoute(props, "views-manage");
+export const moduleMassToolsPage = (props: RouteProps) => renderModuleRoute(props, "mass-tools");
 export const moduleTagsPage = (props: RouteProps) => renderModuleRoute(props, "tags");
 export const moduleDraftsPage = (props: RouteProps) => renderModuleRoute(props, "drafts");
 export const moduleSubmissionsPage = (props: RouteProps) => renderModuleRoute(props, "submissions");

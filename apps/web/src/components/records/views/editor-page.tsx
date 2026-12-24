@@ -3,6 +3,7 @@
 import { type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
 import "./view-editor.css";
 
@@ -11,6 +12,7 @@ export function EditorPage({
   label,
   heading,
   onBack,
+  note,
   actions,
   children,
 }: {
@@ -18,6 +20,8 @@ export function EditorPage({
   label: string;
   heading?: ReactNode;
   onBack: () => void;
+  /** Said about the page beside its title. */
+  note?: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -38,6 +42,14 @@ export function EditorPage({
           {label}
         </h2>
         {heading}
+        {note ? (
+          <TooltipTrigger>
+            <Button variant="ghost" size="listIcon" aria-label={note}>
+              <Icons.info aria-hidden className="h-4 w-4" />
+            </Button>
+            <Tooltip>{note}</Tooltip>
+          </TooltipTrigger>
+        ) : null}
         {actions ? <div className="ml-auto flex items-center gap-2">{actions}</div> : null}
       </header>
       <div className="view-editor-body">{children}</div>
