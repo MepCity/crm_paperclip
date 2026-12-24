@@ -480,7 +480,7 @@ describe("files of a message", () => {
       },
     ];
     const { compose } = start(accepted());
-    const items = [];
+    const items: { id: string }[] = [];
     for (const key of ["one", "two"])
       items.push(await compose(ctx, box.id, { idempotencyKey: `${draftId}-${key}`, attachments }));
     await drafts.discard(draftId);

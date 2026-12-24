@@ -364,6 +364,13 @@ describe("wire operations", () => {
       status: 207,
       body: { data: [{ code: "DUPLICATE_DATA" }, { action: "insert" }] },
     });
+    // Other modules are recognized by their name.
+    const accounts = { ...input({}, { data: [{ Account_Name: "Upsert Co" }] }) };
+    accounts.params = { module: "Accounts" };
+    for (const action of ["insert", "update"])
+      expect(json(await operations.upsert.run(deps, accounts)).body.data).toMatchObject([
+        { action, duplicate_field: action === "update" ? "Account_Name" : null },
+      ]);
     for (const [operation, bad] of [
       [operations.create, { data: [row, row], clone_from: "1" }],
       [operations.create, { data: [] }],

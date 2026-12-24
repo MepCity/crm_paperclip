@@ -1,6 +1,7 @@
 import { ConflictError, errorText, isAppError, ValidationError } from "@crm/core/errors";
 import { isClosed } from "@crm/core/masking/model";
 import type { FieldValue, ModuleMetadata, RecordViewReader } from "@crm/core/records";
+import { typedNameField } from "@/server/record-name";
 import { invalid } from "./codec";
 import { type ErrorLocalizer, encodeError } from "./errors";
 import { MAX_RECORDS_PER_REQUEST } from "./limits";
@@ -66,7 +67,7 @@ const RECOGNIZED_BY: Readonly<Record<string, string | null>> = {
  */
 export function checkedFields(metadata: ModuleMetadata, wanted: unknown): readonly string[] {
   const own = RECOGNIZED_BY[metadata.apiName];
-  const system = own === undefined ? metadata.displayNameField : own;
+  const system = own === undefined ? typedNameField(metadata.apiName) : own;
   const open = metadata.fields.filter((field) => !isClosed(field));
   const possible = open
     .filter((field) => field.unique || field.apiName === system)
