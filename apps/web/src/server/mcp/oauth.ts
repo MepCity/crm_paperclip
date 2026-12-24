@@ -10,6 +10,7 @@ import {
   tradeCode,
   tradeRefresh,
 } from "@crm/core/mcp";
+import { visitLimit } from "@crm/core/mcp/limits";
 import { appOrigin } from "./endpoint";
 
 /** The parts of OAuth that clients call themselves (ADR 0062). None of them reads a cookie. */
@@ -49,8 +50,23 @@ export function authorizationServer() {
   };
 }
 
+/** The answer to one request too many; null while there is no reason for it. */
+function tooMany(kind: "register" | "token", request: Request): Response | null {
+  const wait = visitLimit(kind, request.headers);
+  if (!wait) return null;
+  const response = oauthError(
+    "temporarily_unavailable",
+    `Too many requests. Try again in ${wait} seconds.`,
+    429,
+  );
+  response.headers.set("Retry-After", String(wait));
+  return response;
+}
+
 /** RFC 7591. Nothing is stored: the id itself holds what the client said. */
 export async function register(request: Request): Promise<Response> {
+  const busy = tooMany("register", request);
+  if (busy) return busy;
   const body = await readBoundedBody(request, BODY_LIMIT);
   let metadata: unknown = null;
   try {
@@ -95,6 +111,8 @@ const FAULTS: Record<TokenFault["error"], string> = {
 };
 
 export async function token(request: Request): Promise<Response> {
+  const busy = tooMany("token", request);
+  if (busy) return busy;
   const given = await form(request);
   if (!given) return oauthError("invalid_request", "Send each parameter once, as a form.");
   const clientId = given.get("client_id");
@@ -137,6 +155,8 @@ export async function token(request: Request): Promise<Response> {
 
 /** RFC 7009: the answer is the same whether there was anything to end. */
 export async function revoke(request: Request): Promise<Response> {
+  const busy = tooMany("token", request);
+  if (busy) return busy;
   const given = await form(request);
   const [value, clientId] = [given?.get("token"), given?.get("client_id")];
   if (!value || !clientId) return oauthError("invalid_request", "Send token and client_id.");

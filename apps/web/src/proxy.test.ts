@@ -1,3 +1,4 @@
+import { MCP_LIMITS } from "@crm/core/mcp/limits";
 import { NextRequest } from "next/server";
 import { expect, it } from "vitest";
 import { config, proxy } from "./proxy";
@@ -25,4 +26,15 @@ it("runs for pages and leaves the data routes and the health address alone", () 
   expect(matcher.test("/api/health")).toBe(false);
   expect(matcher.test("/mcp/alpha/crm-data-insights")).toBe(false);
   expect(matcher.test("/_next/static/a.js")).toBe(false);
+});
+
+it("answers a consent page that is asked for too often with 429", async () => {
+  const ask = (path: string) => proxy(new NextRequest(`http://127.0.0.1:3000${path}`));
+  for (let visit = 0; visit < MCP_LIMITS.authorize.everybody; visit++)
+    expect((await ask("/oauth/authorize?client_id=x")).status).toBe(200);
+  const refused = await ask("/oauth/authorize?client_id=x");
+  expect(refused.status).toBe(429);
+  expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
+  expect(await refused.text()).toContain("Çok fazla istek");
+  expect((await ask("/sign-in")).status).toBe(200);
 });

@@ -7,17 +7,32 @@
 const WINDOW_MS = 15 * 60_000;
 const LIMITS = { ip: 30, account: 12 } as const;
 
-const hits = new Map<string, { count: number; resetAt: number }>();
+// The application's bundles hold this module more than once; what they count is one.
+const HITS = Symbol.for("crm.throttle");
+const shared = globalThis as typeof globalThis & {
+  [HITS]?: Map<string, { count: number; resetAt: number }>;
+};
+shared[HITS] ??= new Map();
+const hits = shared[HITS];
 
-function hit(key: string, limit: number, now: number): boolean {
+/** Counts one attempt; the seconds to wait when it is one too many in its window, else 0. */
+export function hitWithin(
+  key: string,
+  limit: number,
+  windowMs = WINDOW_MS,
+  now = Date.now(),
+): number {
+  sweep(now);
   const entry = hits.get(key);
   if (!entry || entry.resetAt <= now) {
-    hits.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    return true;
+    hits.set(key, { count: 1, resetAt: now + windowMs });
+    return 0;
   }
   entry.count += 1;
-  return entry.count <= limit;
+  return entry.count <= limit ? 0 : Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
 }
+const hit = (key: string, limit: number, now: number): boolean =>
+  hitWithin(key, limit, WINDOW_MS, now) === 0;
 
 function sweep(now: number): void {
   if (hits.size < 5000) return;
@@ -40,7 +55,6 @@ export function checkAuthThrottle(
   email: string,
   now = Date.now(),
 ): boolean {
-  sweep(now);
   const ipOk = ip ? hit(`${kind}:ip:${ip}`, LIMITS.ip, now) : true;
   const accountOk = email ? hit(`${kind}:account:${email}`, LIMITS.account, now) : true;
   return ipOk && accountOk;

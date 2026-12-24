@@ -1,6 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { getSession, type OrgContext } from "@crm/core";
-import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { MCP_LIMITS, visitLimit } from "@crm/core/mcp/limits";
+import {
+  addAccessTestMember,
+  createTestOrganization,
+  resetAuthThrottleForTests,
+} from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GET as resourceMetadata } from "@/app/.well-known/oauth-protected-resource/mcp/[orgSlug]/[server]/route";
 import { answerAuthorization, readAuthorization } from "./authorize";
@@ -76,6 +81,23 @@ describe("what clients learn before anybody signed in", () => {
       expect((await introduce({ client_name: "x", redirect_uris })).status).toBe(400);
     expect((await register(post("{", "application/json"))).status).toBe(400);
     expect((await register(post("x".repeat(20_000), "application/json"))).status).toBe(400);
+  });
+});
+
+describe("a client without end", () => {
+  it.each([
+    ["register", register, () => post("{}", "application/json")],
+    ["token", token, () => form({ grant_type: "x", client_id: "y" })],
+    ["token", revoke, () => form({ token: "x", client_id: "y" })],
+  ] as const)("is told to wait: %s", async (kind, handler, request) => {
+    resetAuthThrottleForTests();
+    for (let made = 0; made < MCP_LIMITS[kind].everybody; made++) visitLimit(kind, new Headers());
+    const refused = await handler(request());
+    resetAuthThrottleForTests();
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect((await refused.json()).error).toBe("temporarily_unavailable");
+    expect((await handler(request())).status).not.toBe(429);
   });
 });
 

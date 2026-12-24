@@ -208,6 +208,7 @@
     "./api-usage": "./src/api-usage/index.ts",
     "./mcp": "./src/mcp/index.ts",
     "./mcp/catalogue": "./src/mcp/catalogue.ts",
+    "./mcp/limits": "./src/mcp/limits.ts",
     "./connections": "./src/connections/index.ts",
     "./connections/model": "./src/connections/model.ts",
     "./connections/fake-service": "./src/connections/fake-service.ts",

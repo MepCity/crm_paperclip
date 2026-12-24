@@ -75,8 +75,25 @@ along. `@modelcontextprotocol/client` serves tests only.
 
 The library checks neither origin nor token. `apps/web/src/server/mcp/endpoint.ts` does, in this order:
 `Origin` (absent or our own), a token being there, size of the body (256 KB), token, membership and
-policies, right and access list, scope. Only then does a tool run. Lists of requests and subscriptions
+policies, number of calls, right and access list, scope. Only then does a tool run. Lists of requests and subscriptions
 are refused: one would hide many calls behind one, the other would outlive a withdrawal.
+
+### How often a client may ask
+
+The throttle of the sign-in counts in the memory of each server process, here by the minute
+(`packages/core/src/mcp/limits.ts`). All numbers are guesses, far above what a client does by itself.
+
+| Request | In a minute |
+| --- | --- |
+| Registration | 30 per address |
+| Consent page | 60 per address |
+| Tokens and their withdrawal | 300 per address: an office may have one address for all of its people |
+| Requests with a token, tool calls among them | 600 per person and organization, all clients together |
+
+Who asks more often gets 429 with `Retry-After`. Without a trusted proxy (`TRUST_PROXY`) nobody knows
+the address, so everybody shares one limit of ten times as much (registration twenty times). It never counts by
+client id: anybody could use up the limit of a client they know. A call that the input schema refuses
+never reaches the tool, but counts for this limit and among the calls of the API.
 
 ## Signing in
 
