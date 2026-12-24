@@ -652,7 +652,7 @@ describe("what a macro of somebody else lends", () => {
     const share = async (level: "read" | "read_write") => {
       const member = { kind: "user" as const, id: runner.ctx.userId, level, related: false };
       const input = { type: "private" as const, revision, members: [member] };
-      revision = (await shareRecord(ctx, "Leads", theirs, input, false)).revision;
+      revision = (await shareRecord(ctx, "Leads", theirs, input, false)).share?.revision ?? null;
     };
     const go = async () => outcomes(runner.ctx, await run(await runner.now(), id, [theirs]));
     await share("read");

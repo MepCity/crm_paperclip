@@ -49,6 +49,7 @@
     "chosen": "Seçilen kişiler, roller ve gruplar",
     "people": "Kişiler",
     "shareHint": "Toplu güncelleme, toplu e-posta ve görev oluşturma izinleri olmasa da makroyu çalıştırabilirler. Makro yalnızca kendilerinin değiştirebildiği kayıtları ve alanları değiştirir.",
+    "dueIn": "Bitiş tarihi: makro çalıştıktan kaç gün sonra",
     "needsName": "Bir ad girin.",
     "needsAction": "En az bir eylem ekleyin.",
     "needsField": "Güncellenecek alanı seçin.",

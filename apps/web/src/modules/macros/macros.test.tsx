@@ -15,7 +15,13 @@ vi.mock("next/navigation", () => ({
 afterEach(cleanup);
 
 const field = (apiName: string, label: string) =>
-  ({ apiName, label, type: "text", readOnly: false, required: false }) as FieldDefinition;
+  ({
+    apiName,
+    label,
+    type: "text",
+    readOnly: false,
+    required: false,
+  }) as unknown as FieldDefinition;
 const macro: ShownMacro = {
   id: "m1",
   module: "Leads",
@@ -179,7 +185,7 @@ it("makes a macro and shares it with everybody, and shows what the server refuse
   expect(screen.getByRole("alert").textContent).toBe("Enter a subject for each task.");
   await user.type(within(one).getByRole("textbox", { name: /Subject/ }), "Call");
   await user.click(screen.getByRole("checkbox", { name: "Allow other users to use this macro." }));
-  port.create.mockRejectedValueOnce(
+  vi.mocked(port.create).mockRejectedValueOnce(
     new ValidationError({ "actions.0": ["Check the owner, the status and the priority."] }),
   );
   await user.click(screen.getByRole("button", { name: "Create" }));

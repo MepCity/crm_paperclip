@@ -190,6 +190,7 @@ export function MacroForm({
                       <ActionFields
                         action={action}
                         choices={editor}
+                        dueLabel={t("macros.form.dueIn")}
                         onChange={(next) => {
                           if (next.kind === "field_update" || next.kind === "create_task")
                             change(key, next);

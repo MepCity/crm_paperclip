@@ -49,6 +49,7 @@
     "chosen": "Chosen people, roles and groups",
     "people": "People",
     "shareHint": "They may run it even without the permissions for mass update, mass e-mail and creating tasks. It changes only records and fields that they may change themselves.",
+    "dueIn": "Due date: days after the macro runs",
     "needsName": "Enter a name.",
     "needsAction": "Add at least one action.",
     "needsField": "Choose the field to update.",

@@ -33,5 +33,7 @@ it("holds one e-mail, three fields and three tasks at most, and never nothing", 
 it("needs a name, and people when it is shared with chosen ones", () => {
   expect(macroInputSchema.safeParse({ name: "  ", actions: [task] }).success).toBe(false);
   expect(takes([task], { visibility: "shared", shares: [] })).toBe(false);
-  expect(takes([task], { visibility: "shared", shares: [{ type: "user", id: "u1" }] })).toBe(true);
+  expect(
+    takes([task], { visibility: "shared", shares: [{ type: "user", id: crypto.randomUUID() }] }),
+  ).toBe(true);
 });
