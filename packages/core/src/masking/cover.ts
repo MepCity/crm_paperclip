@@ -21,6 +21,11 @@ const ANSWERS: Readonly<
     ...page,
     records: page.records.map((record) => cover(module, record)),
   }),
+  scan: (records: Iterable<RecordData | null>, cover, module) => ({
+    *[Symbol.iterator]() {
+      for (const record of records) yield record && cover(module, record);
+    },
+  }),
   search: (groups: readonly SearchGroup[], cover) =>
     groups.map((group) => ({
       ...group,

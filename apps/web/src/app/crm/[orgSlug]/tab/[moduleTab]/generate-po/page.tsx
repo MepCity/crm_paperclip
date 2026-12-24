@@ -4,7 +4,7 @@ import { listMenuOf } from "@/components/records/list/list-menu";
 import { AccessDenied } from "@/components/shell/access-denied";
 import { PageTitle } from "@/components/shell/page-title";
 import { titleMetadata } from "@/lib/page-language";
-import { getRecordService } from "@/lib/records";
+import { getPageRecords } from "@/lib/records";
 import { type ModuleRouteParams, requireModulePage } from "@/modules/module-route";
 import { ReorderScreen } from "@/modules/reorder/reorder-screen";
 import { vendorsToReorderFrom } from "@/modules/reorder/vendors";
@@ -32,7 +32,7 @@ export default async function GeneratePurchaseOrderPage({
       <ReorderScreen
         orgSlug={route.orgSlug}
         module={definition.apiName}
-        vendors={vendorsToReorderFrom(await getRecordService(context).scan("Products"))}
+        vendors={vendorsToReorderFrom(await getPageRecords(context).scan("Products"))}
       />
     </>
   );

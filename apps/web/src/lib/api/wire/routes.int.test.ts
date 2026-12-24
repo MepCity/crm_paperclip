@@ -1239,7 +1239,7 @@ describe("operation routes", () => {
     });
     const views = await call(operations.views, a, { module: "Tasks", viewId: "all-tasks" });
     expect(views.status).toBe(200);
-    expect((await views.json()).custom_views).toHaveLength(17);
+    expect((await views.json()).custom_views).toHaveLength(19);
   });
   it("runs Deals create, list, read, update and delete handlers", async () => {
     const create = await call(operations.create, a, {

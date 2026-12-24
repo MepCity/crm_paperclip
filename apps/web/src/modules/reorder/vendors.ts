@@ -22,7 +22,7 @@ const text = (value: unknown) => (typeof value === "string" ? value : "");
 
 /**
  * The vendors of the products whose stock is below their reorder level. A product without a
- * vendor cannot be ordered, and one whose level the reader may not see is left out.
+ * vendor cannot be ordered, and one whose level or stock the reader may not see is left out.
  */
 export function vendorsToReorderFrom(products: Iterable<RecordData | null>): ReorderVendor[] {
   const vendors = new Map<string, ReorderVendor>();
@@ -30,9 +30,9 @@ export function vendorsToReorderFrom(products: Iterable<RecordData | null>): Reo
     if (!product) continue;
     const { fields } = product;
     const level = number(fields.Reorder_Level);
-    const stock = number(fields.Qty_in_Stock) ?? 0;
+    const stock = fields.Qty_in_Stock == null ? 0 : number(fields.Qty_in_Stock);
     const vendor = fields.Vendor_Name as { id?: string; name?: string } | null | undefined;
-    if (level === null || level <= 0 || stock >= level || !vendor?.id) continue;
+    if (level === null || level <= 0 || stock === null || stock >= level || !vendor?.id) continue;
     const entry = vendors.get(vendor.id) ?? {
       id: vendor.id,
       name: vendor.name ?? "",
