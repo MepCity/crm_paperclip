@@ -16,7 +16,7 @@ import { createTestOrganization } from "../testing";
 import { createDiskExportFiles } from "./disk-export-files";
 import { createPostgresTransferStore, forgetInTransfers } from "./postgres-store";
 import { createTransferService, TRANSFER_LEASE_MS } from "./service";
-import type { TransferStore } from "./store";
+import { ImportTakenOverError, type TransferStore } from "./store";
 import { describeTransferStoreContract } from "./store-contract-suite";
 import type { TransferDependencies } from "./types";
 
@@ -294,29 +294,41 @@ describe("an import in several parts", () => {
     const waits = new Promise<void>((resolve) => {
       reached = resolve;
     });
+    let refusal: unknown;
+    let asked = 0;
     const slow = start(
       {
         async storePart(...args) {
-          await store.storePart(...args);
-          if (args[2].part !== 2) return;
-          reached();
-          await held;
+          await store.storePart(...args).catch((error) => {
+            refusal = error;
+            throw error;
+          });
         },
       },
       undefined,
-      PARTS,
+      {
+        ...PARTS,
+        // Asked at the beginning of each part.
+        async erasedAddresses() {
+          if (++asked === 3) {
+            reached();
+            await held;
+          }
+          return new Set();
+        },
+      },
     );
     const names = people(40);
     const first = runImport(slow, ctx, names);
     const refused = expect(first).rejects.toMatchObject({ code: "import_unconfirmed" });
     await waits;
-    // The commit of the second part is on its way: whoever goes on waits for how it ends.
+    // The third part is under way when somebody else goes on after the second.
     const service = start({}, later, PARTS);
-    const listed = service.listImports(ctx);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const [{ id } = { id: "" }] = await service.listImports(ctx);
+    await vi.waitFor(async () => expect((await row(ctx)).attempt).toBe(1));
     go();
-    const [{ id } = { id: "" }] = await listed;
     await refused;
+    expect(refusal).toBeInstanceOf(ImportTakenOverError);
     const job = await settled(service, ctx, id);
     restore();
     expect(job.counts).toEqual({ created: 40, updated: 0, skipped: 0, errors: 0 });
