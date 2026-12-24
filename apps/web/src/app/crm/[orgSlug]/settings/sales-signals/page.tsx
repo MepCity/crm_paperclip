@@ -12,7 +12,7 @@ export const generateMetadata = titleMetadata("shell.settings");
 export default async function SignalsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageAutomation");
-  const [{ settings, definitions }, users, directory] = await Promise.all([
+  const [{ settings, ours, definitions }, users, directory] = await Promise.all([
     getSignals().settings(ctx),
     loadUsers(ctx),
     getAutomationRules().directory(ctx),
@@ -24,6 +24,7 @@ export default async function SignalsPage({ params }: { params: Promise<{ orgSlu
         key={JSON.stringify(settings)}
         orgSlug={orgSlug}
         settings={settings}
+        ours={ours}
         definitions={definitions}
         people={{ users, ...directory }}
       />

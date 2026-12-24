@@ -55,11 +55,14 @@ const line = "flex min-h-8 items-center gap-2";
 export function SignalsScreen({
   orgSlug,
   settings,
+  ours,
   definitions,
   people,
 }: {
   orgSlug: string;
   settings: readonly SignalSetting[];
+  /** The signals only we have that this organization has had on. */
+  ours: readonly SignalSource[];
   definitions: readonly SignalDefinition[];
   people: People;
 }) {
@@ -94,9 +97,7 @@ export function SignalsScreen({
         id: service.id,
         service: t(`signals.services.${service.id}`),
         signals: service.signals
-          .filter(
-            (source) => !isOurs(source) || settings.some((s) => s.source === source && s.enabled),
-          )
+          .filter((source) => !isOurs(source) || ours.includes(source))
           .map((source: BuiltInSignal) => ({
             source,
             name: source === "call_missed" ? t("signals.missed") : signalName(t, source, null),

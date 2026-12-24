@@ -44,11 +44,12 @@ const settings: SignalSetting[] = [
   })),
   { source: "custom:d1", enabled: true, alsoNotify: [] },
 ];
-const show = (current: SignalSetting[] = settings) =>
+const show = (current: SignalSetting[] = settings, ours: SignalView["source"][] = []) =>
   render(
     <SignalsScreen
       orgSlug="acme"
       settings={current}
+      ours={ours}
       definitions={[shop]}
       people={{
         users: [{ id: "u1", name: "Ayşe" }],
@@ -65,7 +66,7 @@ test("lists the services and says which signals cannot be had here", async () =>
   expect(within(row).getAllByText("Not available")).toHaveLength(3);
   for (const box of within(row).getAllByRole("checkbox"))
     expect((box as HTMLInputElement).disabled).toBe(true);
-  // Signals only we have are listed where they are on.
+  // Signals only we have are listed where the organization has had them on.
   expect(screen.queryByRole("row", { name: /^Portals/ })).toBeNull();
   await userEvent.type(screen.getByRole("searchbox"), "call");
   expect(screen.getByRole("checkbox", { name: "Call: Missed" })).toBeTruthy();
@@ -90,6 +91,23 @@ test("saves what is on and who hears of it, and nothing before a change", async 
   });
 });
 
+test("a signal of our own that was switched off can be switched on again", async () => {
+  const user = userEvent.setup();
+  actions.saveSignalSettings.mockResolvedValue({ ok: true, value: null });
+  show(settings, ["portal_added"]);
+  const row = within(screen.getByRole("row", { name: /^Portals/ }));
+  expect(row.getAllByRole("checkbox")).toHaveLength(1);
+  expect((row.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  await user.click(row.getByRole("checkbox"));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(actions.saveSignalSettings).toHaveBeenCalled());
+  expect(actions.saveSignalSettings.mock.calls[0]?.[1]).toContainEqual({
+    source: "portal_added",
+    enabled: true,
+    alsoNotify: [],
+  });
+});
+
 test("keeps the receivers and the signals of our own that an organization already uses", async () => {
   const user = userEvent.setup();
   actions.saveSignalSettings.mockResolvedValue({ ok: true, value: null });
@@ -99,6 +117,7 @@ test("keeps the receivers and the signals of our own that an organization alread
         ? { ...one, enabled: true, alsoNotify: [{ kind: "role", id: "r1" }] }
         : one,
     ),
+    ["note_added"],
   );
   expect(screen.getByRole("checkbox", { name: "Notes: New note" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Receivers of New note" }));
