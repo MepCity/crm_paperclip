@@ -63,6 +63,7 @@ describe("display settings of a person", () => {
     vi.stubGlobal(
       "BroadcastChannel",
       class {
+        onmessage?: (event: { data: unknown }) => void;
         constructor() {
           open.push(this);
         }
