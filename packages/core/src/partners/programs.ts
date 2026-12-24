@@ -158,16 +158,18 @@ const addEvent = (
   tx: Transaction,
   ctx: OrgContext,
   at: Date,
-  programId: string,
+  program: Program,
   companyId: string,
   kind: MembershipEventKind,
-  { from = "", to = "", text = "" }: { from?: string; to?: string; text?: string } = {},
+  /** `from` and `to` are tiers; their names are kept as they are today. */
+  { from, to, text = "" }: { from?: string; to?: string; text?: string } = {},
 ) =>
-  tx.execute(sql`INSERT INTO partner_membership_events
-      (organization_id, program_id, company_id, kind, from_tier, to_tier, note, actor_id, at)
-    VALUES (${ctx.orgId}, ${programId}, ${companyId}, ${kind}, ${from}, ${to}, ${text},
-      ${ctx.userId}, ${at.toISOString()})`);
-const tierName = (program: Program, id: string) =>
+  tx.execute(sql`INSERT INTO partner_membership_events (organization_id, program_id, company_id,
+      kind, from_tier, to_tier, from_tier_id, to_tier_id, note, actor_id, at)
+    VALUES (${ctx.orgId}, ${program.id}, ${companyId}, ${kind}, ${tierName(program, from)},
+      ${tierName(program, to)}, ${from ?? null}, ${to ?? null}, ${text}, ${ctx.userId},
+      ${at.toISOString()})`);
+const tierName = (program: Program, id: string | undefined) =>
   program.tiers.find((tier) => tier.id === id)?.name ?? "";
 
 /**
@@ -180,6 +182,14 @@ export function partnerMergeObserver(ctx: OrgContext): RecordWriteObserver {
     async afterWrite({ module, record, merged }) {
       if (module !== PARTNER_COMPANIES || !merged?.length) return;
       await withOrg(ctx, async (tx) => {
+        // What the merged companies earned belongs to this one from now on (ADR 0057).
+        for (const company of merged)
+          await tx.execute(sql`INSERT INTO partner_company_merges
+              (organization_id, company_id, into_company_id)
+            VALUES (${ctx.orgId}, ${company}, ${record.id})
+            ON CONFLICT (organization_id, company_id)
+            DO UPDATE SET into_company_id = excluded.into_company_id, at = now()
+            WHERE partner_company_merges.into_company_id <> excluded.into_company_id`);
         const rows = rowsOf(
           await tx.execute(sql`SELECT *, tier_since::text AS since FROM partner_memberships
             WHERE organization_id = ${ctx.orgId} AND company_id = ANY(ARRAY(
@@ -202,10 +212,13 @@ export function partnerMergeObserver(ctx: OrgContext): RecordWriteObserver {
         );
         if (!moved.length || !row) return;
         const program = programOf(row);
-        const tier = tierName(program, place.tierId);
+        const tier = place.tierId;
         const at = new Date();
-        await addEvent(tx, ctx, at, program.id, place.companyId, "removed", { from: tier });
-        await addEvent(tx, ctx, at, program.id, record.id, "added", { to: tier });
+        await addEvent(tx, ctx, at, program, place.companyId, "removed", { from: tier });
+        await addEvent(tx, ctx, at, program, record.id, "added", { to: tier });
+        // An inactive place moves as it is; without this its history would say that it is active.
+        if (place.status === "inactive")
+          await addEvent(tx, ctx, at, program, record.id, "deactivated");
       });
     },
   };
@@ -296,7 +309,7 @@ export function createPartnerPrograms({ now = () => new Date() }: { now?: () => 
     companyId: string,
     kind: MembershipEventKind,
     texts?: { from?: string; to?: string; text?: string },
-  ) => addEvent(tx, ctx, now(), program.id, companyId, kind, texts);
+  ) => addEvent(tx, ctx, now(), program, companyId, kind, texts);
 
   async function change<T>(ctx: OrgContext, work: (tx: Transaction) => Promise<T>): Promise<T> {
     await requirePartnerManager(ctx);
@@ -509,6 +522,18 @@ export function createPartnerPrograms({ now = () => new Date() }: { now?: () => 
     remove: (ctx: OrgContext, id: string): Promise<string> =>
       change(ctx, async (tx) => {
         const program = await load(tx, ctx, id, true);
+        // Its history says who earned what; an ended plan still balances its commissions.
+        const [plan] = rowsOf(
+          await tx.execute(sql`SELECT 1 FROM incentive_plans WHERE organization_id = ${ctx.orgId}
+            AND activated_at IS NOT NULL AND config->'partners'->>'programId' = ${id} LIMIT 1`),
+        );
+        if (plan)
+          throw new ConflictError(
+            errorText(
+              "partnerProgramInPlan",
+              "Commissions were calculated by this program. Set it to inactive instead.",
+            ),
+          );
         await tx.execute(sql`DELETE FROM partner_programs
           WHERE organization_id = ${ctx.orgId} AND id = ${id}`);
         return program.name;
@@ -564,7 +589,7 @@ export function createPartnerPrograms({ now = () => new Date() }: { now?: () => 
             throw new ConflictError(
               errorText("partnerInProgram", "A partner company can be in one program only."),
             );
-          await note(tx, ctx, program, companyId, "added", { to: tierName(program, tierId) });
+          await note(tx, ctx, program, companyId, "added", { to: tierId });
         }
       });
     },
@@ -577,7 +602,7 @@ export function createPartnerPrograms({ now = () => new Date() }: { now?: () => 
         await tx.execute(sql`DELETE FROM partner_memberships
           WHERE organization_id = ${ctx.orgId} AND company_id = ${companyId}`);
         await note(tx, ctx, program, companyId, "removed", {
-          from: tierName(program, member.tierId),
+          from: member.tierId,
         });
       }),
 
@@ -628,7 +653,7 @@ export function createPartnerPrograms({ now = () => new Date() }: { now?: () => 
           program,
           companyId,
           after === before ? "kept" : after > before ? "raised" : "lowered",
-          { from: tierName(program, from), to: tierName(program, to), text: said },
+          { from, to, text: said },
         );
       }),
   };
