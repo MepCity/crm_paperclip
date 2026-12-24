@@ -894,6 +894,9 @@ export class AutomationEngine {
     );
     if (!claimed[0]) return;
     const run = runRow(claimed[0]);
+    // What was planned before the app of the module was removed is not done (ADR 0059).
+    if (!(await moduleInstalled(orgId, run.module)))
+      return this.close(orgId, run, "skipped", "app_removed");
     try {
       // The rule acts for the organization: its zone, not the one of whoever triggered it.
       const timeZone = await this.zone(orgId);

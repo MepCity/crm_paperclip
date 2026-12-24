@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { ApprovalService } from "../approvals";
+import { removeApp } from "../apps";
 import {
   complianceSettings,
   saveComplianceSettings,
@@ -13,10 +14,16 @@ import { EmailTemplateStore } from "../mail/templates";
 import { getNotificationService } from "../notifications";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
+import { PARTNER_COMPANIES } from "../records/partners";
 import { combineWriteObservers } from "../records/write-observer";
 import { listMembers, saveBusinessHours, saveHoliday, setOrganizationTimeZone } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { addAccessTestMember, addTestMember, createTestOrganization } from "../testing";
+import {
+  addAccessTestMember,
+  addTestMember,
+  createTestOrganization,
+  installTestApps,
+} from "../testing";
 import { allView } from "../transfer/import";
 import { pickOwner } from "./assignment";
 import { automationTx, thresholdCalendar } from "./database";
@@ -821,6 +828,37 @@ describe("workflow rules", () => {
       status: "skipped",
       reason: "no_match",
     });
+  });
+
+  it("does nothing planned for a module whose app was removed meanwhile", async () => {
+    const { ctx, rules, records, at, due } = await setup();
+    await installTestApps(ctx, "prm");
+    const later = {
+      ...{ id: "later", amount: 2, unit: "hours", from: "trigger", direction: "after" },
+      actions: [set("Description", "two hours later")],
+    } as const;
+    const saved = await rules.saveWorkflow(
+      ctx,
+      rule({
+        module: PARTNER_COMPANIES,
+        branches: [{ criteria: null, actions: [], scheduled: [later] }],
+      }),
+    );
+    const company = await records().create(PARTNER_COMPANIES, {
+      Partner_Company_Name: "Reseller",
+      Partner_Status: "Qualified",
+      Email: "reseller@example.test",
+      Owner: ctx.userId,
+    });
+    await removeApp(ctx, "prm");
+    at("2026-12-22T11:00:00.000Z");
+    await due();
+    await installTestApps(ctx, "prm");
+    expect(await rules.runs(ctx, saved.id)).toMatchObject([
+      { status: "skipped", reason: "app_removed" },
+    ]);
+    const { fields } = await records().get(PARTNER_COMPANIES, company.id);
+    expect(fields.Description ?? null).toBeNull();
   });
 
   it("follows a date field: moved dates move the run, and each date runs once", async () => {

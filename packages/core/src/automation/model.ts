@@ -362,6 +362,8 @@ export type RunReason =
   | "masked_copy"
   /** The saved action was deleted while something still named it. */
   | "action_gone"
+  /** The module belongs to an app that is not installed (ADR 0059). */
+  | "app_removed"
   | "error";
 export type ActionState = "pending" | "started" | "done" | "failed" | "not_sent" | "skipped";
 export interface RunAction {
