@@ -117,6 +117,7 @@
     "useFieldFiles": "Alanlardaki diğer dosyalar",
     "useDocuments": "Belgeler",
     "useEmailTemplates": "E-posta şablonları",
+    "useInventoryTemplates": "Envanter şablonları",
     "useUnused": "Kullanılmayan dosyalar (bir gün içinde silinir)"
   },
   "samples": {

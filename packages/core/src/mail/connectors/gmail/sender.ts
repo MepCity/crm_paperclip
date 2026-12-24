@@ -1,5 +1,5 @@
 import { composeMime, type MimeAttachment } from "../../mime";
-import type { MailSender, MailSendRequest, MailSendResult } from "../../outbox";
+import type { MailRejected, MailSender, MailSendRequest } from "../../outbox";
 import type { MailParticipant } from "../../types";
 import type { createGmailConnector } from "./gmail-connector";
 import { ConnectorError, type ConnectorMailbox } from "./port";
@@ -31,14 +31,21 @@ function submissionMime(raw: string, bcc: MailParticipant[], fromAddress: string
 }
 
 /** No worker or real network wiring. */
-export function createGmailMailSender(options: GmailMailSenderOptions): MailSender {
-  const rejected = (reason: string, retryable = false): MailSendResult => ({
+export function createGmailMailSender(options: GmailMailSenderOptions): Required<MailSender> {
+  const rejected = (reason: string, retryable = false, cause?: unknown): MailRejected => ({
     status: "rejected",
     reason,
     retryable,
+    ...(cause === undefined ? {} : { cause }),
   });
+  const refused = (error: ConnectorError) =>
+    rejected(
+      error.code === "permanent" ? "provider_rejected" : error.code,
+      error.code === "retryable",
+      error.cause,
+    );
   return {
-    async send(request, signal) {
+    async prepare(request, signal) {
       if (signal?.aborted) return rejected("send_cancelled", true);
       const recipients = [...request.message.to, ...request.message.cc, ...request.message.bcc];
       try {
@@ -53,13 +60,13 @@ export function createGmailMailSender(options: GmailMailSenderOptions): MailSend
         if (mailbox.organizationId !== request.organizationId || mailbox.id !== request.mailboxId) {
           return rejected("mailbox_unavailable");
         }
-      } catch {
-        return rejected("mailbox_unavailable", true);
+      } catch (error) {
+        return rejected("mailbox_unavailable", true, error);
       }
       try {
         content = await options.loadContent(request);
-      } catch {
-        return rejected("content_unavailable", true);
+      } catch (error) {
+        return rejected("content_unavailable", true, error);
       }
       let raw: string;
       try {
@@ -79,15 +86,28 @@ export function createGmailMailSender(options: GmailMailSenderOptions): MailSend
       }
       if (signal?.aborted) return rejected("send_cancelled", true);
       try {
-        const sent = await options.connector.sendRaw(mailbox, raw, signal);
-        return { status: "accepted", providerMessageId: sent.providerMessageKey };
+        await options.connector.authorize(mailbox);
       } catch (error) {
-        if (!(error instanceof ConnectorError)) return { status: "unknown" };
-        return rejected(
-          error.code === "permanent" ? "provider_rejected" : error.code,
-          error.code === "retryable",
-        );
+        return error instanceof ConnectorError
+          ? refused(error)
+          : rejected("mailbox_unavailable", true, error);
       }
+      return {
+        status: "ready",
+        async send() {
+          if (signal?.aborted) return rejected("send_cancelled", true);
+          try {
+            const sent = await options.connector.sendRaw(mailbox, raw, signal);
+            return { status: "accepted", providerMessageId: sent.providerMessageKey };
+          } catch (error) {
+            return error instanceof ConnectorError ? refused(error) : { status: "unknown" };
+          }
+        },
+      };
+    },
+    async send(request, signal) {
+      const prepared = await this.prepare(request, signal);
+      return prepared.status === "ready" ? prepared.send() : prepared;
     },
   };
 }

@@ -55,14 +55,17 @@ export function FormatToolbar({
   editor,
   isDisabled = false,
   isImageDisabled = isDisabled,
+  hasFonts = true,
   onImage,
   children,
 }: {
   editor: RefObject<RichTextEditorHandle | null>;
   isDisabled?: boolean;
   isImageDisabled?: boolean;
+  /** Off where only one font can be used. */
+  hasFonts?: boolean;
   /** Asks for an image: a new one, or changes to the one clicked in the text. */
-  onImage: (chosen: ChosenImage | null) => void;
+  onImage?: (chosen: ChosenImage | null) => void;
   children?: ReactNode;
 }) {
   const t = useUiTranslations();
@@ -96,24 +99,26 @@ export function FormatToolbar({
     <div
       role="toolbar"
       aria-label={t("modules.observedFlows.templateFormatting")}
-      className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border border-border bg-surface-muted p-2"
+      className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border border-border bg-bg p-2"
     >
-      <MenuTrigger>
-        <Button variant="ghost" size="compact" isDisabled={isDisabled}>
-          {t("modules.templates.tools.font")}
-          <Icons.chevronDown className="ml-1 size-3" aria-hidden />
-        </Button>
-        <Menu
-          aria-label={t("modules.templates.tools.font")}
-          onAction={(key) => editor.current?.command("fontName", String(key))}
-        >
-          {FONTS.map((font) => (
-            <MenuItem key={font} id={font}>
-              {font}
-            </MenuItem>
-          ))}
-        </Menu>
-      </MenuTrigger>
+      {hasFonts ? (
+        <MenuTrigger>
+          <Button variant="ghost" size="compact" isDisabled={isDisabled}>
+            {t("modules.templates.tools.font")}
+            <Icons.chevronDown className="ml-1 size-3" aria-hidden />
+          </Button>
+          <Menu
+            aria-label={t("modules.templates.tools.font")}
+            onAction={(key) => editor.current?.command("fontName", String(key))}
+          >
+            {FONTS.map((font) => (
+              <MenuItem key={font} id={font}>
+                {font}
+              </MenuItem>
+            ))}
+          </Menu>
+        </MenuTrigger>
+      ) : null}
       <MenuTrigger>
         <Button variant="ghost" size="compact" isDisabled={isDisabled}>
           {t("modules.templates.tools.fontSize")}
@@ -152,15 +157,17 @@ export function FormatToolbar({
           />
         )}
       </PopoverTool>
-      <Button
-        variant="ghost"
-        size="compact"
-        aria-label={t("modules.observedFlows.image")}
-        isDisabled={isImageDisabled}
-        onPress={() => onImage(editor.current?.chosenImage() ?? null)}
-      >
-        <Image className="size-4" aria-hidden />
-      </Button>
+      {onImage ? (
+        <Button
+          variant="ghost"
+          size="compact"
+          aria-label={t("modules.observedFlows.image")}
+          isDisabled={isImageDisabled}
+          onPress={() => onImage(editor.current?.chosenImage() ?? null)}
+        >
+          <Image className="size-4" aria-hidden />
+        </Button>
+      ) : null}
       <PopoverTool label={t("modules.observedFlows.table")} icon={Table} isDisabled={isDisabled}>
         {(close) =>
           editor.current?.isInTable() ? (

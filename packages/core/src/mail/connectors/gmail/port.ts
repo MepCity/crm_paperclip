@@ -6,8 +6,9 @@ export type ConnectorErrorCode = "auth_revoked" | "retryable" | "permanent" | "d
 export class ConnectorError extends Error {
   readonly code: ConnectorErrorCode;
   readonly retryAfterSeconds: number | null;
-  constructor(code: ConnectorErrorCode, retryAfterSeconds: number | null = null) {
-    super(`Mail connector error: ${code}`);
+  /** `cause` is for the job that runs: it tells whether the database was at fault. */
+  constructor(code: ConnectorErrorCode, retryAfterSeconds: number | null = null, cause?: unknown) {
+    super(`Mail connector error: ${code}`, { cause });
     this.name = "ConnectorError";
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;

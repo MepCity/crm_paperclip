@@ -1,28 +1,39 @@
 /** Data port for email templates: the settings screen and the picker in the compose window. */
 
 export type TemplateVisibility = "private" | "shared" | "public";
-export type TemplateSharee = { type: "user" | "role"; id: string };
+export type TemplateSharee = {
+  type: "user" | "role" | "group";
+  id: string;
+  /** Only where sharing says who may change a template. */
+  canEdit?: boolean;
+};
 
-export interface EmailTemplateFolder {
+/** What the list shows of any kind of template. */
+export interface TemplateRow {
   id: string;
   name: string;
-  isMine: boolean;
-}
-
-export interface EmailTemplateItem {
-  id: string;
-  name: string;
-  subject: string;
   module: string;
-  status: "draft" | "active";
   visibility: TemplateVisibility;
   folderId: string | null;
-  createdBy: string;
   modifiedBy: string;
   modifiedAt: string;
   lastUsedAt: string | null;
   isFavorite: boolean;
   isMine: boolean;
+}
+
+export interface TemplateFolder {
+  id: string;
+  name: string;
+  isMine: boolean;
+}
+
+export type EmailTemplateFolder = TemplateFolder;
+
+export interface EmailTemplateItem extends TemplateRow {
+  subject: string;
+  status: "draft" | "active";
+  createdBy: string;
   /** An email of a cadence or a workflow rule uses it. */
   isAssociated: boolean;
 }
@@ -51,10 +62,12 @@ export interface EmailTemplateInput {
 
 export interface TemplateSharing {
   visibility: TemplateVisibility;
+  publicEdit?: boolean;
   shares: readonly (TemplateSharee & { name: string })[];
   targets: {
     users: readonly { id: string; name: string }[];
     roles: readonly { id: string; name: string }[];
+    groups?: readonly { id: string; name: string }[];
   };
 }
 
@@ -71,25 +84,32 @@ export interface TemplatePreview {
   records: readonly { id: string; name: string }[];
 }
 
-export interface EmailTemplatesPort {
-  list(): Promise<{
-    templates: readonly EmailTemplateItem[];
-    folders: readonly EmailTemplateFolder[];
-  }>;
-  get(id: string): Promise<EmailTemplateContent>;
-  create(input: EmailTemplateInput & { module: string }): Promise<EmailTemplateContent>;
-  update(id: string, input: Partial<EmailTemplateInput>): Promise<EmailTemplateContent>;
-  clone(id: string, name: string): Promise<EmailTemplateContent>;
+/** What the list, its dialogs and its folders need of any kind of template. */
+export interface TemplateListPort<Item extends TemplateRow> {
+  list(): Promise<{ templates: readonly Item[]; folders: readonly TemplateFolder[] }>;
+  update(id: string, input: { folderId: string | null }): Promise<unknown>;
+  clone(id: string, name: string): Promise<unknown>;
   remove(id: string): Promise<void>;
   setFavorite(id: string, favorite: boolean): Promise<void>;
   getSharing(id: string): Promise<TemplateSharing>;
   setSharing(
     id: string,
-    sharing: { visibility: TemplateVisibility; shares: readonly TemplateSharee[] },
+    sharing: {
+      visibility: TemplateVisibility;
+      publicEdit?: boolean;
+      shares: readonly TemplateSharee[];
+    },
   ): Promise<void>;
-  createFolder(name: string): Promise<EmailTemplateFolder>;
+  createFolder(name: string): Promise<TemplateFolder>;
   renameFolder(id: string, name: string): Promise<void>;
   removeFolder(id: string): Promise<void>;
+}
+
+export interface EmailTemplatesPort extends TemplateListPort<EmailTemplateItem> {
+  get(id: string): Promise<EmailTemplateContent>;
+  create(input: EmailTemplateInput & { module: string }): Promise<EmailTemplateContent>;
+  update(id: string, input: Partial<EmailTemplateInput>): Promise<EmailTemplateContent>;
+  clone(id: string, name: string): Promise<EmailTemplateContent>;
   listMergeFields(module: string): Promise<readonly MergeField[]>;
   preview(input: {
     module: string;

@@ -19,7 +19,6 @@ let db: Awaited<ReturnType<typeof createTenantDatabase>>;
 beforeAll(async () => {
   admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
-  await admin.query("alter role crm_app password 'test-runtime'");
   await admin.query(`grant usage, create on schema public to crm_owner;
     set role crm_owner;
     create table tenant_probe (organization_id uuid not null, id uuid not null, value text,

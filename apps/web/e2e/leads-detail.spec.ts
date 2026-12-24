@@ -103,6 +103,7 @@ function isActivityCardRequest(request: CrmRequest): boolean {
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/approval$/.test(request.pathname) ||
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/blueprint$/.test(request.pathname) ||
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/locking_information$/.test(request.pathname) ||
+    (request.method === "GET" && request.pathname === "/crm/v2.2/mail/conversations") ||
     /^\/crm\/v[\d.]+\/Leads\/[^/]+\/ad_attribution$/.test(request.pathname) ||
     // Puts the opened record on the user's "Recent items"; the page does not wait for it.
     (request.method === "POST" && request.pathname === "/crm/v2.2/recent_items")

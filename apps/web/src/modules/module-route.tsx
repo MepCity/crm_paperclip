@@ -177,7 +177,6 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
       viewId={typeof printViewId === "string" ? printViewId : route.viewId}
       kind={kind}
       currentUserId={context.userId}
-      orgName={context.orgName}
       createPrefill={createPrefill}
       wizards={wizards}
       drafts={kind === "drafts" ? await loadWizardDrafts(context, definition.apiName) : undefined}

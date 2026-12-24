@@ -11,7 +11,9 @@ export type ComposeMailInput = Omit<ComposeMail, "bodyRef"> & {
 /** Without a connected account there is no mailbox to name; the server then refuses. */
 export type UnconnectedMailInput = Omit<ComposeMailInput, "mailboxId" | "from">;
 export interface MailComposePort {
-  send(input: ComposeMailInput | UnconnectedMailInput): Promise<{ id: string }>;
+  send(
+    input: ComposeMailInput | UnconnectedMailInput,
+  ): Promise<{ id: string; scheduledAt?: string | null }>;
 }
 export type ComposeMailbox = { id: string; address: string; name?: string };
 
@@ -21,7 +23,7 @@ export const fixtureComposeMailboxes: readonly ComposeMailbox[] = [
 ];
 export const fixtureComposePort: MailComposePort = {
   async send(input) {
-    return { id: input.idempotencyKey };
+    return { id: input.idempotencyKey, scheduledAt: input.scheduledAt };
   },
 };
 

@@ -3,7 +3,7 @@ import { translator } from "@/i18n/catalogs";
 import { getUiTranslations } from "@/i18n/request";
 import { apiRoute } from "@/lib/api/server";
 import { emailFolders } from "@/modules/emails/inbox/view-model";
-import { listMailConversations, type MailRecordName } from "@/server/mail/service";
+import { isMailRecordName, listMailConversations } from "@/server/mail/service";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +14,8 @@ export const GET = apiRoute(
   async ({ ctx, query }) => {
     if (query.module !== undefined || query.recordId !== undefined) {
       if (
-        query.folder !== undefined ||
-        !["Leads", "Contacts", "Accounts", "Deals"].includes(query.module ?? "") ||
+        (query.folder !== undefined && query.folder !== "scheduled") ||
+        !isMailRecordName(query.module) ||
         !query.recordId?.trim() ||
         query.recordId.length > 256
       ) {
@@ -27,7 +27,11 @@ export const GET = apiRoute(
       }
       return listMailConversations(
         ctx,
-        { module: query.module as MailRecordName, recordId: query.recordId },
+        {
+          module: query.module,
+          recordId: query.recordId,
+          waiting: query.folder === "scheduled",
+        },
         query.after,
       );
     }

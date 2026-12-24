@@ -38,7 +38,7 @@ export function DialogFrame({
         className={`${wide ? "w-full max-w-5xl" : "w-full max-w-lg"} rounded-(--radius-create-menu) bg-surface p-6 shadow-lg outline-none`}
       >
         <AriaDialog className="flex max-h-[85vh] flex-col gap-4 outline-none">
-          <Heading slot="title" className="truncate text-xl font-bold text-text-strong">
+          <Heading slot="title" className="shrink-0 truncate text-xl font-bold text-text-strong">
             {title}
           </Heading>
           {children}

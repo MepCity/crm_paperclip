@@ -7,14 +7,15 @@ import { fetchComposeMailboxes } from "./http-port";
 import { MailCompose, type MailComposeProps } from "./mail-compose";
 import type { ComposeMailbox } from "./port";
 
-/** The connected accounts; an empty list also while loading, since the server decides on Send. */
-export function useComposeMailboxes(): readonly ComposeMailbox[] {
-  const [mailboxes, setMailboxes] = useState<readonly ComposeMailbox[]>([]);
+/** The connected accounts; null until they are known, and nothing can be sent before that. */
+export function useComposeMailboxes(): readonly ComposeMailbox[] | null {
+  const [mailboxes, setMailboxes] = useState<readonly ComposeMailbox[] | null>(null);
   useEffect(() => {
     let live = true;
     fetchComposeMailboxes().then(
       (rows) => live && setMailboxes(rows),
-      () => {},
+      // The server decides on Send.
+      () => live && setMailboxes([]),
     );
     return () => {
       live = false;
@@ -40,7 +41,10 @@ export function recordRecipient(fields: Readonly<Record<string, unknown>>): Reco
   return null;
 }
 
-type Props = Pick<MailComposeProps, "record" | "draftId" | "onClose" | "onSent"> & {
+type Props = Pick<
+  MailComposeProps,
+  "record" | "draftId" | "initialFiles" | "onClose" | "onSent"
+> & {
   recipient?: RecordRecipient;
 };
 
