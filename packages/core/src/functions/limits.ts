@@ -19,3 +19,6 @@ export const FUNCTION_LIMITS = {
   perPage: 100,
 } as const;
 export type FunctionLimits = { readonly [K in keyof typeof FUNCTION_LIMITS]: number };
+
+/** Days a call stays in the history and in the analysis. */
+export const FUNCTION_KEEP_DAYS = 90;

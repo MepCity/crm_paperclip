@@ -936,6 +936,13 @@
     "abFormUnpublished": "Publish the form before you test variants of it.",
     "abOneTest": "“{name}” is already testing this form.",
     "abStopFirst": "Stop the test before you delete it.",
-    "abTestRuns": "The A/B test “{name}” of this form is still running. Stop it before you publish changes."
+    "abTestRuns": "The A/B test “{name}” of this form is still running. Stop it before you publish changes.",
+    "rejectReasonList": "Check the names of the reasons and try again.",
+    "rejectReasonsChanged": "Somebody else changed the reasons. Load the page again.",
+    "rejectReasonName": "Give every reason a name.",
+    "rejectReasonKept": "A reason can be closed, but not removed.",
+    "rejectReasonTwice": "Two reasons have the same name.",
+    "rejectReasonMax": "At most {max} reasons can be open at the same time.",
+    "rejectReasonClosed": "One of the reasons was closed in the meantime. Open the record again."
   }
 }

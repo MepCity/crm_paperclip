@@ -51,6 +51,7 @@ export const approvalTableContracts: readonly TableContract[] = [
   { name: "approval_requests", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "approval_request_approvers", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "approval_actions", privileges: ["SELECT", "INSERT"] },
+  { name: "review_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "notifications", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
 
@@ -218,6 +219,7 @@ export const functionTableContracts: readonly TableContract[] = [
   { name: "functions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "function_versions", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "function_runs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "deleted_function_runs", privileges: ["SELECT", "INSERT", "DELETE"] },
   { name: "function_schedules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 

@@ -432,6 +432,8 @@ export const ENVIRONMENT_TABLES: readonly string[] = [
   "translation_settings",
   "translation_languages",
   "client_code_settings",
+  // Only the reasons for a rejection; the decisions that name them stay where they were made.
+  "review_settings",
 ];
 export const ENVIRONMENT_ENTRIES: readonly string[] = [
   "abm",
