@@ -15,9 +15,44 @@ function pageStyles(): string {
     .join("\n");
 }
 
-/** Draws one card as it looks on the page, with all of a table that scrolls and without buttons. */
+const dataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+/** A picture may load nothing, so the letters of the page travel inside it. */
+async function pageLetters(): Promise<string> {
+  const faces = [...document.styleSheets].flatMap((sheet) => {
+    try {
+      return [...sheet.cssRules]
+        .filter((rule) => rule instanceof CSSFontFaceRule)
+        .map((rule) => ({ text: rule.cssText, base: sheet.href ?? document.baseURI }));
+    } catch {
+      return [];
+    }
+  });
+  const written = await Promise.all(
+    faces.map(async ({ text, base }) => {
+      const address = /url\(["']?([^"')]+)["']?\)/.exec(text);
+      if (!address?.[1]) return "";
+      const file = await fetch(new URL(address[1], base));
+      if (!file.ok) return "";
+      const inside = await dataUrl(await file.blob());
+      return text.replace(address[0], () => `url("${inside}")`);
+    }),
+  );
+  return written.join("\n");
+}
+
+/**
+ * Draws one card as it looks on the page, with all of a table that scrolls and without buttons. The
+ * card is copied before this function first waits, so the page may change right after the call.
+ */
 export async function drawCard(card: HTMLElement): Promise<HTMLCanvasElement> {
-  const { width } = card.getBoundingClientRect();
+  let { width } = card.getBoundingClientRect();
   const body = getComputedStyle(document.body);
   const copy = card.cloneNode(true) as HTMLElement;
   for (const hidden of copy.querySelectorAll('[class*="print:hidden"]')) hidden.remove();
@@ -29,15 +64,21 @@ export async function drawCard(card: HTMLElement): Promise<HTMLCanvasElement> {
     top: "0",
     width: `${width}px`,
     font: body.font,
-    color: body.color,
+    color: "var(--color-text)",
   });
   holder.inert = true;
   holder.append(copy);
   document.body.append(holder);
-  // What scrolled is shown in full, down to the last row.
-  for (const part of copy.querySelectorAll<HTMLElement>("*"))
-    if (/auto|scroll/.test(getComputedStyle(part).overflowY))
-      Object.assign(part.style, { overflow: "visible", maxHeight: "none" });
+  // What scrolled is shown in full, down to the last row and across to the last column.
+  let hidden = 0;
+  for (const part of copy.querySelectorAll<HTMLElement>("*")) {
+    const { overflowX, overflowY } = getComputedStyle(part);
+    if (!/auto|scroll/.test(`${overflowX} ${overflowY}`)) continue;
+    hidden = Math.max(hidden, part.scrollWidth - part.clientWidth);
+    Object.assign(part.style, { overflow: "visible", maxHeight: "none" });
+  }
+  width += hidden;
+  for (const part of [holder, copy]) part.style.width = `${width}px`;
   const height = Math.ceil(holder.getBoundingClientRect().height);
   holder.remove();
   for (const name of ["position", "left", "top"]) holder.style.removeProperty(name);
@@ -50,7 +91,7 @@ export async function drawCard(card: HTMLElement): Promise<HTMLCanvasElement> {
   drawing.setAttribute("height", String(height));
   drawing.style.fontSize = getComputedStyle(document.documentElement).fontSize;
   const styles = document.createElementNS(SVG, "style");
-  styles.textContent = pageStyles();
+  styles.textContent = `${pageStyles()}\n${await pageLetters()}`;
   const frame = document.createElementNS(SVG, "foreignObject");
   frame.setAttribute("width", "100%");
   frame.setAttribute("height", "100%");

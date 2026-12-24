@@ -20,6 +20,11 @@ const holder = vi.hoisted(() => ({
   /** Team modules the signed-in person is not in. */
   closed: [] as string[],
   addedToHome: [] as unknown[],
+  /** What stood on the cards that were drawn, and the names of the files. */
+  drawn: [] as string[],
+  files: [] as string[],
+  /** Every field is masked for what leaves the CRM. */
+  masked: false,
 }));
 const backend = () => holder.backend as ReportBackend;
 const push = vi.hoisted(() => vi.fn());
@@ -27,6 +32,15 @@ vi.mock("next/navigation", () => {
   const router = { push, refresh: vi.fn() };
   return { useRouter: () => router };
 });
+vi.mock("./component-picture", () => ({
+  cardFile: async (card: HTMLElement) => {
+    holder.drawn.push(card.textContent ?? "");
+    return new Blob();
+  },
+}));
+vi.mock("@/lib/save-blob", () => ({
+  saveBlob: (_: Blob, name: string) => holder.files.push(name),
+}));
 vi.mock("@/i18n/request", async () => {
   const { translator } = await import("@/i18n/catalogs");
   return { getUiTranslations: async () => translator("en") };
@@ -58,6 +72,16 @@ vi.mock("@crm/core", async (original) => ({
 }));
 vi.mock("@crm/core/access", async (original) => ({
   ...(await original<object>()),
+  throughChannel: async (
+    _: string,
+    work: () => Promise<{ ok: true; value: { results: { id: string }[] } }>,
+  ) => {
+    const answer = await work();
+    if (!holder.masked) return answer;
+    const closed = { state: "unavailable", reason: "restricted" };
+    const results = answer.value.results.map(({ id }) => ({ id, ...closed }));
+    return { ok: true, value: { ...answer.value, results } };
+  },
   getAccessSnapshot: async () => ({
     ...(await backend().snapshot()),
     teamModules: new Map(holder.closed.map((name) => [name, { requests: false, profile: null }])),
@@ -75,6 +99,9 @@ vi.mock("@/lib/home-pages", () => ({
 beforeEach(() => {
   holder.closed = [];
   holder.addedToHome = [];
+  holder.drawn = [];
+  holder.files = [];
+  holder.masked = false;
   holder.backend = createReportBackend();
   holder.repository = createMemoryDashboardRepository();
   push.mockReset();
@@ -136,6 +163,31 @@ async function choose(user: User, button: string, item: string) {
 }
 
 describe("dashboards", () => {
+  it("draws only what may leave the CRM, not what the screen shows", async () => {
+    const user = (await open("org-overview", "tr")) as User;
+    const card = () => screen.getByRole("region", { name: "MÜŞTERİ ADAYLARI BU AY" });
+    const shown = card().textContent;
+    expect(shown).toMatch(/\d/);
+    const save = async (kind: string) => {
+      await user.click(
+        screen.getByRole("button", { name: "Bileşen işlemleri: MÜŞTERİ ADAYLARI BU AY" }),
+      );
+      await user.click(await screen.findByRole("menuitem", { name: "İndir" }));
+      await user.click(await screen.findByRole("menuitem", { name: kind }));
+    };
+    await save("Görüntü");
+    await waitFor(() => expect(holder.files).toEqual(["MÜŞTERİ ADAYLARI BU AY.png"]));
+    expect(holder.drawn).toEqual([shown]);
+
+    // A masked field stays readable on the screen and is closed on the way out.
+    holder.masked = true;
+    await save("PDF");
+    await waitFor(() => expect(holder.files).toHaveLength(2));
+    expect(holder.drawn[1]).toContain("Bu bileşen, göremediğiniz bir alanı kullanıyor.");
+    expect(holder.drawn[1]).not.toMatch(/\d/);
+    expect(card().textContent).toBe(shown);
+  });
+
   it("shows the ready-made dashboard with numbers from records", async () => {
     await open("org-overview", "tr");
     const leads = await backend()

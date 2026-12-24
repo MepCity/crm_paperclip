@@ -5,6 +5,7 @@ import type { DefinitionResult } from "@crm/core/definitions";
 import type { Criteria } from "@crm/core/records";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icons } from "@/components/ui/icon";
@@ -178,13 +179,16 @@ export function AnalyticsScreen({
     if (view.components.length) void loadAll();
   }, []);
 
-  async function perform<T>(work: () => Promise<DefinitionResult<T>>, done: (value: T) => void) {
+  async function perform<T>(
+    work: () => Promise<DefinitionResult<T>>,
+    done: (value: T) => void | Promise<void>,
+  ) {
     if (busy) return;
     setBusy(true);
     setErrorCode(null);
     try {
       const outcome = await work();
-      if (outcome.ok) done(outcome.value);
+      if (outcome.ok) await done(outcome.value);
       else setErrorCode(outcome.error.code);
     } catch {
       setErrorCode("unavailable");
@@ -260,20 +264,30 @@ export function AnalyticsScreen({
         ),
     );
 
-  async function savePicture(component: DashboardComponent, kind: "png" | "pdf") {
-    const card = document.querySelector<HTMLElement>(
-      `[data-component="${CSS.escape(component.id)}"]`,
+  /** The file shows what may leave the CRM, which can be less than what the screen shows. */
+  const savePicture = (component: DashboardComponent, kind: "png" | "pdf") =>
+    perform(
+      () => actions.export(view.id, undefined, component.id, filters, wide),
+      async (run) => {
+        const card = document.querySelector<HTMLElement>(
+          `[data-component="${CSS.escape(component.id)}"]`,
+        );
+        const result = run.results.find(({ id }) => id === component.id);
+        if (!card || !result) return;
+        try {
+          flushSync(() => setResults((shown) => ({ ...shown, [component.id]: result })));
+          const file = cardFile(card, kind);
+          const before = results[component.id];
+          if (before) setResults((shown) => ({ ...shown, [component.id]: before }));
+          const name = componentTitle(component.title, t)
+            .replace(/[\\/:*?"<>|]/g, " ")
+            .trim();
+          saveBlob(await file, `${name || component.id}.${kind}`);
+        } catch {
+          setErrorCode("picture");
+        }
+      },
     );
-    if (!card) return;
-    try {
-      const name = componentTitle(component.title, t)
-        .replace(/[\\/:*?"<>|]/g, " ")
-        .trim();
-      saveBlob(await cardFile(card, kind), `${name || component.id}.${kind}`);
-    } catch {
-      setErrorCode("picture");
-    }
-  }
 
   if (mode !== "view")
     return (
