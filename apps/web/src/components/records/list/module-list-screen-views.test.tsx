@@ -510,6 +510,19 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(within(again).queryByRole("columnheader", { name: /Company/ })).toBeNull();
   });
 
+  it("leaves out a chosen column that is gone, and shows the view's own when none is left", async () => {
+    kept["my-leads"] = { settings: { columns: ["Gone_Field", "Company"] } };
+    screenOf({ viewId: "my-leads" });
+    let table = await screen.findByRole("table", { name: "Records" });
+    expect(within(table).getByRole("columnheader", { name: /Company/ })).toBeTruthy();
+    expect(within(table).queryByRole("columnheader", { name: /Email/ })).toBeNull();
+    cleanup();
+    kept["my-leads"] = { settings: { columns: ["Gone_Field"] } };
+    screenOf({ viewId: "my-leads" });
+    table = await screen.findByRole("table", { name: "Records" });
+    expect(within(table).getByRole("columnheader", { name: /Email/ })).toBeTruthy();
+  });
+
   it("saves the applied filter under a name, opens, changes, renames and deletes it", async () => {
     const user = userEvent.setup();
     const { records, changeViewState, rerender } = screenOf({ viewId: "my-leads" });

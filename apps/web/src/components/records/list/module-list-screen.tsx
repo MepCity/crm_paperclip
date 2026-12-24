@@ -580,10 +580,16 @@ function ModuleListScreenLoaded({
     editable: presentation === "table",
     onOpen: openView,
   });
-  const columnApiNames = useMemo(
-    () => (savedColumns && !viewFixed ? savedColumns : (view?.columns ?? [])),
-    [savedColumns, view?.columns, viewFixed],
-  );
+  const columnApiNames = useMemo(() => {
+    const ofView = view?.columns ?? [];
+    if (!savedColumns || viewFixed) return ofView;
+    const fields = moduleQuery.data?.fields;
+    if (!fields) return [];
+    // A field that is gone, or closed to the person by now, would make the server refuse the list.
+    const known = new Set(fields.map(({ apiName }) => apiName));
+    const left = savedColumns.filter((name) => known.has(name));
+    return left.length ? left : ofView;
+  }, [savedColumns, view?.columns, viewFixed, moduleQuery.data?.fields]);
   const sortFields = useMemo(() => {
     const fields = moduleQuery.data?.fields ?? [];
     const shown = new Map(fields.map((field) => [field.apiName, field]));
