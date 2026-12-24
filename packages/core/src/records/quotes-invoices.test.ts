@@ -205,6 +205,20 @@ describe("Quotes and Invoices", () => {
     expect(rows[0]?.Product_Name.name).toBe(stored.fields.Product_Name);
     expect(typeof rows[0]?.Product_Name.name).toBe("string");
   });
+  it("accepts a product named by its id alone, but not one of another module", async () => {
+    const service = make();
+    const line = (Product_Name: { id: string; module?: string }) => ({
+      Account_Name: { module: "Accounts", id: "500000000000000000" },
+      Subject: "By id",
+      Quoted_Items: [{ Product_Name, Quantity: 1, List_Price: 5 }],
+    });
+    const created = await service.create("Quotes", line({ id: product.id }));
+    const rows = created.fields.Quoted_Items as unknown as { Product_Name: object }[];
+    expect(rows[0]?.Product_Name).toMatchObject({ module: "Products", id: product.id });
+    await expect(
+      service.create("Quotes", line({ module: "Leads", id: product.id })),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
   it("rejects missing lines, unknown products and unknown taxes", async () => {
     const service = make();
     await expect(

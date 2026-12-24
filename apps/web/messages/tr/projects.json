@@ -76,6 +76,8 @@
     "one": "Şablon",
     "none": "Şablonsuz",
     "holds": "{milestones, plural, one {1 kilometre taşı} other {# kilometre taşı}}, {tasks, plural, one {1 görev} other {# görev}}, {days, plural, one {1 gün} other {# gün}}",
+    "rename": "Bu şablonu yeniden adlandır",
+    "renameSave": "Yeniden Adlandır",
     "delete": "Bu şablonu sil",
     "deleteText": "“{name}” silinsin mi? Bu şablondan oluşturulan projeler olduğu gibi kalır.",
     "save": "Şablon Olarak Kaydet",

@@ -117,6 +117,24 @@ function encodeValue(
   }
   return structuredClone(value);
 }
+/** A lookup cell of a subform row may be sent by ID alone, as a lookup field may. */
+function withTargetModules(field: FieldDefinition, rows: readonly unknown[]): unknown[] {
+  const lookups = (field.subform?.columns ?? []).flatMap((column) =>
+    column.dataType === "lookup" && column.lookup
+      ? [[column.apiName, column.lookup.module] as const]
+      : [],
+  );
+  return rows.map((row) => {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) return row;
+    const cells: Record<string, unknown> = { ...row };
+    for (const [name, module] of lookups) {
+      const cell = cells[name];
+      if (typeof cell === "object" && cell !== null && !("module" in cell))
+        cells[name] = { ...cell, module };
+    }
+    return cells;
+  });
+}
 function decodeValue(field: FieldDefinition, value: unknown): FieldValue {
   if (value === null) return null;
   if (field.dataType === "ownerlookup" && !field.acceptsJsonArray) {
@@ -139,7 +157,8 @@ function decodeValue(field: FieldDefinition, value: unknown): FieldValue {
   }
   if (field.acceptsJsonArray) {
     if (!isJsonArray(value)) invalid(field.apiName);
-    return structuredClone(value);
+    const sent = structuredClone(value);
+    return field.dataType === "subform" ? (withTargetModules(field, sent) as FieldValue) : sent;
   }
   if (field.dataType === "ALARM" || field.dataType === "RRULE") {
     if (!isJsonObject(value)) invalid(field.apiName);
