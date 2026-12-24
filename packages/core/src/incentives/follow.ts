@@ -11,6 +11,12 @@ import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection
 import { recordStoreOf } from "../records/fixture/people";
 import { matches } from "../records/fixture/query";
 import { isJsonObject } from "../records/json";
+import {
+  DEAL_REGISTRATIONS,
+  linkedId,
+  PARTNER_COMPANIES,
+  PARTNER_FIELD,
+} from "../records/partners";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { notifyApprovers } from "./approvers";
@@ -18,6 +24,7 @@ import { earningOf } from "./calculate";
 import { Ledger, newCommission } from "./ledger";
 import { planState } from "./model";
 import { eventMoment } from "./moment";
+import { type Earners, partnerDirectory, partnerEarners, userEarners } from "./partner-directory";
 import { Ratio } from "./ratio";
 import {
   type Balanced,
@@ -38,8 +45,11 @@ import {
 export const systemRecords = (ctx: OrgContext) =>
   createFixtureRecordService(ctx, { system: true, schema: fixtureSchemaCoordinator() });
 
-/** The only kind of recipient so far. A sale names one, and the plan says who may be one. */
+/** The kinds of recipients. A sale names one, and the plan says who may be one. */
 export const USER = "user";
+export const PARTNER = "partner";
+/** Modules besides its own that a plan for partners has to hear of. */
+export const PARTNER_SOURCES: readonly string[] = ["Deals", PARTNER_COMPANIES, DEAL_REGISTRATIONS];
 
 interface Sale {
   id: string;
@@ -116,7 +126,13 @@ export const planFields = (plan: StoredPlan): string[] => [
 const moments = new WeakMap<object, Map<string, string | null>>();
 
 /** The records that meet the conditions of a plan now, and what of them a clawback names. */
-async function readSales(ctx: OrgContext, plan: StoredPlan, clock: Clock, now: Date) {
+async function readSales(
+  ctx: OrgContext,
+  plan: StoredPlan,
+  earners: Earners,
+  clock: Clock,
+  now: Date,
+) {
   const service = systemRecords(ctx);
   const { event } = plan;
   const store = await recordStoreOf(ctx);
@@ -126,9 +142,33 @@ async function readSales(ctx: OrgContext, plan: StoredPlan, clock: Clock, now: D
   const definitions = new Map<string, FieldDefinition>(fields.map((one) => [one.apiName, one]));
   // A field that is gone would let every record through; the plan rests until it is repaired.
   if (planFields(plan).some((name) => !definitions.has(name.split(".")[0] ?? ""))) return null;
+  const [recipientField = "", through] = event.recipientField.split(".");
+  if (through) {
+    const { fields: deals } = await service.getModule("Deals");
+    if (!deals.some(({ apiName }) => apiName === through)) return null;
+  }
+  const deals = store.modules.get("Deals");
+  /** Who registered a deal, for deals that name no partner themselves. */
+  const registered = new Map<string, string>();
+  if (plan.partners && (through ?? (event.module === "Deals" && recipientField)) === PARTNER_FIELD)
+    for (const { fields } of store.modules.get(DEAL_REGISTRATIONS)?.records.values() ?? []) {
+      const deal = linkedId(fields.Registered_Deal, "Deals");
+      const company = linkedId(fields[PARTNER_FIELD], PARTNER_COMPANIES);
+      if (deal && company && fields.Status === "Approved") registered.set(deal, company);
+    }
+  const recipientOf = (row: RecordData): string | null => {
+    const value = row.fields[recipientField];
+    if (!plan.partners) return idOf(value);
+    const deal = through ? (idOf(value) ?? "") : row.id;
+    const link = through
+      ? (deals?.records.get(deal) ?? deals?.deletedRecords?.get(deal))?.fields[through]
+      : value;
+    const company = linkedId(link, PARTNER_COMPANIES) ?? registered.get(deal);
+    return company ? earners.whoIs(company) : null;
+  };
   const wanted = [
     ...new Set([
-      event.recipientField,
+      recipientField,
       ...[event.dateField, event.amountField].filter((name) => name !== null),
       ...(plan.basis === "items" && event.itemsField ? [event.itemsField] : []),
       ...["Created_Time", "Modified_Time", CURRENCY_FIELD, EXCHANGE_RATE_FIELD].filter((name) =>
@@ -182,7 +222,7 @@ async function readSales(ctx: OrgContext, plan: StoredPlan, clock: Clock, now: D
     const day = typeof value === "string" && value ? zoned(value, clock.timeZone) : null;
     sales.set(row.id, {
       id: row.id,
-      recipient: idOf(row.fields[event.recipientField]),
+      recipient: recipientOf(row),
       day: day && inside(day) ? day : null,
       outside:
         event.dateField !== null &&
@@ -190,7 +230,7 @@ async function readSales(ctx: OrgContext, plan: StoredPlan, clock: Clock, now: D
       sets: amountsOf(plan, row),
     });
   }
-  return { sales, taken, exists: (id: string) => stored.has(id), rows: stored };
+  return { sales, taken, exists: (id: string) => stored.has(id) };
 }
 const zoned = (value: string, timeZone: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : zonedDay(new Date(value), timeZone);
@@ -243,7 +283,7 @@ function followSales(
   plan: StoredPlan,
   found: NonNullable<Awaited<ReturnType<typeof readSales>>>,
   commissions: Balanced[],
-  recipients: ReadonlySet<string>,
+  earners: Earners,
   ledger: Ledger,
   today: string,
 ) {
@@ -253,14 +293,36 @@ function followSales(
   for (const one of commissions)
     known.set(one.recordId ?? "", [...(known.get(one.recordId ?? "") ?? []), one]);
   const settled = (one: Balanced) =>
-    !windowOpen(plan, one, today) || !recipients.has(one.recipientId);
+    !windowOpen(plan, one, today) || !earners.followed(one.recipientId);
+  /**
+   * After a merge of partners one recipient can have two commissions of a sale. The one that is
+   * settled, or else the recipient's own, carries it, and the other goes to zero.
+   */
+  const carries = (commission: Balanced, sale: Sale) => {
+    const same = (known.get(sale.id) ?? []).filter(
+      (one) => earners.whoIs(one.recipientId) === sale.recipient,
+    );
+    const [first] = same.sort(
+      (a, b) =>
+        Number(settled(b) && b.standing !== 0) - Number(settled(a) && a.standing !== 0) ||
+        Number(b.recipientId === sale.recipient) - Number(a.recipientId === sale.recipient) ||
+        (a.id < b.id ? -1 : 1),
+    );
+    return first === commission;
+  };
   for (const commission of commissions) {
     if (settled(commission)) continue;
     const id = commission.recordId ?? "";
     const sale = sales.get(id);
     const nothing = { base: 0, earned: 0, detail: { sets: [] }, due: true };
     // Once it earned, a sale stays in the plan unless its date moves out of the calendar.
-    if (sale && sale.recipient === commission.recipientId && !sale.outside)
+    if (
+      sale?.recipient &&
+      sale.recipient === earners.whoIs(commission.recipientId) &&
+      earners.earns(sale.recipient, sale.day ?? commission.eventDay) &&
+      carries(commission, sale) &&
+      !sale.outside
+    )
       ledger.post(commission, { ...earningsOf(plan, sale.sets), kind: "adjustment", due: true });
     else if (sale) ledger.post(commission, { ...nothing, kind: "adjustment" });
     else if (
@@ -270,9 +332,10 @@ function followSales(
       ledger.post(commission, { ...nothing, kind: "clawback" });
   }
   for (const sale of sales.values()) {
-    if (!sale.day || !sale.recipient || !recipients.has(sale.recipient)) continue;
+    if (!earners.open || !sale.day || !sale.recipient) continue;
+    if (!earners.earns(sale.recipient, sale.day)) continue;
     const others = known.get(sale.id) ?? [];
-    if (others.some((one) => one.recipientId === sale.recipient)) continue;
+    if (others.some((one) => earners.whoIs(one.recipientId) === sale.recipient)) continue;
     // Somebody else keeps the incentive of this sale, so it is not paid a second time.
     if (others.some((one) => settled(one) && one.standing !== 0)) continue;
     const outcome = earningsOf(plan, sale.sets);
@@ -280,7 +343,7 @@ function followSales(
     ledger.post(
       newCommission({
         planId: plan.id,
-        recipientKind: USER,
+        recipientKind: earners.kind,
         recipientId: sale.recipient,
         sourceKey: `record:${sale.id}`,
         module: plan.event.module,
@@ -317,7 +380,7 @@ async function followQuota(
   plan: StoredPlan,
   found: NonNullable<Awaited<ReturnType<typeof readSales>>>,
   commissions: Balanced[],
-  recipients: ReadonlySet<string>,
+  earners: Earners,
   ledger: Ledger,
   { today, fiscalYear }: Clock,
 ) {
@@ -330,8 +393,20 @@ async function followQuota(
     return { from, to };
   };
   const keyOf = (recipient: string, from: string) => `${recipient} ${from}`;
-  const known = new Map(
-    commissions.map((one) => [keyOf(one.recipientId, one.periodFrom ?? ""), one]),
+  const keyFor = (one: Balanced) => keyOf(earners.whoIs(one.recipientId), one.periodFrom ?? "");
+  const known = new Map<string, Balanced>();
+  /** After a merge of partners: a second one of the same period, whose sales the first one counts. */
+  const doubles: Balanced[] = [];
+  for (const one of [...commissions].sort(
+    (a, b) =>
+      Number(earners.whoIs(b.recipientId) === b.recipientId) -
+      Number(earners.whoIs(a.recipientId) === a.recipientId),
+  )) {
+    if (known.has(keyFor(one))) doubles.push(one);
+    else known.set(keyFor(one), one);
+  }
+  const counting = new Set(
+    commissions.flatMap((one) => Object.keys(one.detail.quota?.records ?? {})),
   );
   type Records = Record<string, [number, number]>;
   const counted = new Map<string, { span: { from: string; to: string }; records: Records }>();
@@ -342,7 +417,8 @@ async function followQuota(
     return place;
   };
   for (const sale of found.sales.values()) {
-    if (!sale.day || !sale.recipient || !recipients.has(sale.recipient)) continue;
+    if (!sale.day || !sale.recipient || !earners.earns(sale.recipient, sale.day)) continue;
+    if (!earners.open && !counting.has(sale.id)) continue;
     const { amount = 0, units = 0 } = sale.sets[0] ?? {};
     if (amount || units)
       placeOf(sale.recipient, spanOf(sale.day)).records[sale.id] = [amount, units];
@@ -350,7 +426,10 @@ async function followQuota(
   const { clawback } = plan.adjustment;
   const lost = new Set<string>();
   for (const one of commissions) {
-    const place = placeOf(one.recipientId, { from: one.periodFrom ?? "", to: one.periodTo ?? "" });
+    const place = placeOf(earners.whoIs(one.recipientId), {
+      from: one.periodFrom ?? "",
+      to: one.periodTo ?? "",
+    });
     for (const [id, value] of Object.entries(one.detail.quota?.records ?? {})) {
       if (found.sales.has(id) || place.records[id]) continue;
       const kept =
@@ -364,7 +443,14 @@ async function followQuota(
   for (const [key, { span, records }] of counted) {
     const recipient = key.slice(0, key.indexOf(" "));
     const before = known.get(key);
-    if (!recipients.has(recipient) || (before && !windowOpen(plan, before, today))) continue;
+    if (!earners.followed(recipient) || (before && !windowOpen(plan, before, today))) continue;
+    const twice = doubles.filter((one) => keyFor(one) === key);
+    if (twice.some((one) => !windowOpen(plan, one, today))) continue;
+    for (const one of twice)
+      ledger.post(one, {
+        ...{ base: 0, earned: 0, detail: { sets: [] }, due: true },
+        kind: "adjustment",
+      });
     let target: number | null = null;
     if (quota.target.kind === "fixed") target = quota.target.amount;
     else {
@@ -393,7 +479,7 @@ async function followQuota(
       before ??
         newCommission({
           planId: plan.id,
-          recipientKind: USER,
+          recipientKind: earners.kind,
           recipientId: recipient,
           sourceKey: `period:${span.from}`,
           module: plan.event.module,
@@ -416,7 +502,7 @@ async function followQuota(
 }
 
 /** What a finished run was made from; the same again is left out. */
-const done = new Map<string, { rows: object; state: string }>();
+const done = new Map<string, { rows: readonly unknown[]; state: string }>();
 
 /** Brings the incentives of one plan up to date. */
 export async function followPlan(ctx: OrgContext, planId: string, now: Date): Promise<void> {
@@ -428,27 +514,32 @@ export async function followPlan(ctx: OrgContext, planId: string, now: Date): Pr
     if (!plan || plan.draft) return null;
     const clock = await clockOf(tx, ctx.orgId, now);
     if (plan.from > clock.today) return null;
-    const recipients = new Set(await expandPeople(tx, ctx.orgId, plan.recipients));
+    const earners = plan.partners
+      ? partnerEarners(PARTNER, plan.partners, await partnerDirectory(tx, ctx, clock.timeZone))
+      : userEarners(USER, new Set(await expandPeople(tx, ctx.orgId, plan.recipients)));
     const state = JSON.stringify([
       plan.version,
       clock,
-      [...recipients].sort(),
+      earners.state,
       plan.quota?.target.kind === "forecast" ? now.getTime() : null,
     ]);
     const before = done.get(planId);
     const store = await recordStoreOf(ctx);
-    const rows = store.modules.get(plan.event.module)?.records;
-    if (before && before.rows === rows && before.state === state) return null;
-    const found = await readSales(ctx, plan, clock, now);
+    const rows = [plan.event.module, ...(plan.partners ? PARTNER_SOURCES : [])].map(
+      (module) => store.modules.get(module)?.records,
+    );
+    if (before?.state === state && before.rows.every((one, index) => one === rows[index]))
+      return null;
+    const found = await readSales(ctx, plan, earners, clock, now);
     if (!found) return null;
     const commissions = await commissionsIn(tx, ctx.orgId, { planId });
     const ledger = new Ledger(plan, clock.today);
     if (plan.type === "quota")
-      await followQuota(tx, ctx, plan, found, commissions, recipients, ledger, clock);
-    else followSales(plan, found, commissions, recipients, ledger, clock.today);
+      await followQuota(tx, ctx, plan, found, commissions, earners, ledger, clock);
+    else followSales(plan, found, commissions, earners, ledger, clock.today);
     await ledger.store(tx, ctx.orgId);
     await notifyApprovers(tx, ctx.orgId, plan, ledger.waiting);
-    return { rows: found.rows, state };
+    return { rows, state };
   });
   // Only what is stored counts as done.
   if (result) done.set(planId, result);

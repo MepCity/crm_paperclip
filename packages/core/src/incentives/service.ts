@@ -18,6 +18,7 @@ import {
 } from "../errors";
 import { recordLabel } from "../feeds/service";
 import { type JobDefinition, JobExecutionError, type JobHandler, type JobQueue } from "../jobs";
+import { coveringMasks, withMasks } from "../masking/access";
 import type { Criteria, FieldDefinition } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { readCurrencies } from "../records/fixture/currency-service";
@@ -25,6 +26,13 @@ import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection
 import { recordStoreOf } from "../records/fixture/people";
 import { validateCriteria } from "../records/fixture/query";
 import { isMadeModule } from "../records/made-modules";
+import {
+  DEAL_REGISTRATIONS,
+  linkedId,
+  PARTNER_COMPANIES,
+  PARTNER_CONTACTS,
+  PARTNER_FIELD,
+} from "../records/partners";
 import type { RecordWriteObserver } from "../records/write-observer";
 import {
   afterOrgTransaction,
@@ -36,9 +44,11 @@ import {
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type Approvers, approversOf, notifyHolders, viewOf } from "./approvers";
 import type { Seat } from "./calculate";
-import { followPlan, planFields, systemRecords, USER } from "./follow";
+import { followPlan, PARTNER, PARTNER_SOURCES, planFields, systemRecords, USER } from "./follow";
 import { Ledger } from "./ledger";
 import {
+  type Audience,
+  audienceOf,
   type CommissionState,
   type EntryKind,
   type EntryState,
@@ -46,14 +56,18 @@ import {
   INCENTIVE_LIMITS,
   ITEM_FIELDS,
   isEarnerField,
+  type PartnerScope,
   type PaymentState,
   type PlanInput,
   type PlanState,
   type PlanStep,
+  partnerPaths,
   planInputSchema,
   planProblems,
   planState,
 } from "./model";
+import { type PartnerDirectory, partnerDirectory } from "./partner-directory";
+import { Ratio } from "./ratio";
 import {
   addHistory,
   type Balanced,
@@ -93,6 +107,8 @@ export interface PlanLine {
   from: string;
   to: string;
   recipients: number;
+  /** The partner program that earns, with its tiers. */
+  program?: string;
   /** Its module or a field of it is gone; nothing is worked out until it is back. */
   broken: boolean;
 }
@@ -111,6 +127,8 @@ export interface PlanChoices {
   roles: Named[];
   groups: Named[];
   products: Named[];
+  /** Offered when partner companies earn. */
+  partners?: { programs: (Named & { tiers: Named[] })[]; companies: Named[] };
   currency: string;
   today: string;
 }
@@ -194,7 +212,7 @@ export interface IncentiveHome {
   userId: string;
 }
 export interface CommissionFilter {
-  who: "me" | "team";
+  who: "me" | "team" | "partners";
   planId?: string | undefined;
   person?: string | undefined;
   state?: CommissionState | undefined;
@@ -204,6 +222,25 @@ export interface CommissionFilter {
   /** Every row, for a file. */
   all?: boolean | undefined;
 }
+
+/** What a partner sees in the portal of one commission. */
+export interface PartnerCommission {
+  id: string;
+  day: string;
+  period: { from: string; to: string } | null;
+  /** Records it is about, for the caller to name as far as the portal shows them. */
+  sources: { module: string; id: string }[];
+  amount: number;
+  state: Exclude<CommissionState, "collecting">;
+  payouts: { id: string; amount: number; state: PaymentState; paidOn: string | null }[];
+}
+export interface PartnerOverview extends Omit<Sums, "earned"> {
+  currency: string;
+  count: number;
+  perPage: number;
+  rows: PartnerCommission[];
+}
+const PARTNER_PAGE = 20;
 
 const denied = () => new ForbiddenError(undefined, "permission_denied");
 const requireId = (id: string) => {
@@ -231,6 +268,7 @@ const inputOf = (plan: StoredPlan): PlanInput => ({
   quota: plan.quota,
   sets: plan.sets,
   recipients: plan.recipients,
+  ...(plan.partners ? { partners: plan.partners } : {}),
   approval: plan.approval,
   from: plan.from,
   to: plan.to,
@@ -252,12 +290,26 @@ const STANDARD_MODULES = [
   "Vendors",
 ];
 
+const KIND_OF: Readonly<Record<Audience, string>> = { users: USER, partners: PARTNER };
+const audienceFor = ({ who }: Pick<CommissionFilter, "who">): Audience =>
+  who === "partners" ? "partners" : "users";
+const added = (a: Sums, b: Sums): Sums => {
+  const sum = (key: keyof Sums) => Ratio.sum([a[key], b[key]]).round(6);
+  return {
+    earned: sum("earned"),
+    pending: sum("pending"),
+    approved: sum("approved"),
+    paid: sum("paid"),
+    open: sum("open"),
+  };
+};
+
 export interface IncentiveDeps {
   jobQueue?: JobQueue;
   now?: () => Date;
 }
 
-/** Plans, incentives, their approval and their payments (ADR 0045). */
+/** Plans, incentives, their approval and their payments (ADR 0045, ADR 0057). */
 export class Incentives {
   private readonly now: () => Date;
   /** The last run that is on the queue, by organization, so that a burst asks only once. */
@@ -291,11 +343,14 @@ export class Incentives {
     if (known && known.until > Date.now()) return known.modules;
     const rows = await withOrg(systemOrgContext(orgId), async (tx) =>
       rowsOf(
-        await tx.execute(sql`SELECT DISTINCT config->'event'->>'module' AS module
+        await tx.execute(sql`SELECT DISTINCT config->'event'->>'module' AS module,
+            config ? 'partners' AS partners
           FROM incentive_plans WHERE organization_id = ${orgId} AND activated_at IS NOT NULL`),
       ),
     );
-    const modules = new Set(rows.map((row) => String(row.module)));
+    const modules = new Set(
+      rows.flatMap((row) => [String(row.module), ...(row.partners ? PARTNER_SOURCES : [])]),
+    );
     this.watched.set(orgId, { until: Date.now() + WATCH_MS, modules });
     return modules;
   }
@@ -356,27 +411,36 @@ export class Incentives {
 
   // ---- Who sees what
 
-  private manages(ctx: OrgContext): Promise<boolean> {
-    return adminPermitted(ctx, "manageIncentives", getAccessSnapshot);
+  /** Commissions of partners belong to who manages partners, and incentives of people do not. */
+  private manages(ctx: OrgContext, audience: Audience): Promise<boolean> {
+    return adminPermitted(
+      ctx,
+      audience === "partners" ? "managePartners" : "manageIncentives",
+      getAccessSnapshot,
+    );
   }
-  private async requireManager(ctx: OrgContext): Promise<void> {
-    if (!(await this.manages(ctx))) throw denied();
+  private async requireManager(ctx: OrgContext, audience: Audience): Promise<void> {
+    if (!(await this.manages(ctx, audience))) throw denied();
   }
-  /** The people whose incentives the viewer sees; null stands for everybody. */
-  private async visible(ctx: OrgContext): Promise<string[] | null> {
-    if (await this.manages(ctx)) return null;
+  /** The recipients whose incentives the viewer sees; null stands for everybody. */
+  private async visible(ctx: OrgContext, audience: Audience): Promise<string[] | null> {
+    if (await this.manages(ctx, audience)) return null;
+    // A partner is nobody's subordinate; an approver opens what waits for them one by one.
+    if (audience === "partners") return [];
     const access = await getAccessSnapshot(ctx);
     return [ctx.userId, ...access.subordinateUserIds];
   }
 
   /** Whether the area has anything for the viewer; decides the entry of the menu. */
-  async opens(ctx: OrgContext): Promise<boolean> {
-    if (await this.manages(ctx)) return true;
+  async opens(ctx: OrgContext, audience: Audience = "users"): Promise<boolean> {
+    if (await this.manages(ctx, audience)) return true;
     return withOrg(ctx, async (tx) => {
-      const plans = (await plansIn(tx, ctx.orgId)).filter((plan) => !plan.draft);
+      const plans = (await plansIn(tx, ctx.orgId)).filter(
+        (plan) => !plan.draft && audienceOf(plan) === audience,
+      );
       if (!plans.length) return false;
       const { subordinateUserIds } = await getAccessSnapshot(ctx);
-      const own = [ctx.userId, ...subordinateUserIds];
+      const own = audience === "partners" ? [] : [ctx.userId, ...subordinateUserIds];
       const [found] = rowsOf(
         await tx.execute(sql`SELECT 1 FROM incentive_commissions
           WHERE organization_id = ${ctx.orgId} AND recipient_kind = ${USER}
@@ -384,8 +448,11 @@ export class Incentives {
       );
       if (found) return true;
       const [handed] = rowsOf(
-        await tx.execute(sql`SELECT 1 FROM incentive_decisions WHERE organization_id = ${ctx.orgId}
-          AND (delegate_to = ${ctx.userId}::uuid OR actor = ${ctx.userId}::uuid) LIMIT 1`),
+        await tx.execute(sql`SELECT 1 FROM incentive_decisions d
+          JOIN incentive_commissions c ON c.organization_id = d.organization_id
+            AND c.id = d.commission_id
+          WHERE d.organization_id = ${ctx.orgId} AND c.recipient_kind = ${KIND_OF[audience]}
+            AND (d.delegate_to = ${ctx.userId}::uuid OR d.actor = ${ctx.userId}::uuid) LIMIT 1`),
       );
       if (handed) return true;
       for (const plan of plans) {
@@ -398,17 +465,17 @@ export class Incentives {
     });
   }
 
-  async home(ctx: OrgContext): Promise<IncentiveHome> {
+  async home(ctx: OrgContext, audience: Audience = "users"): Promise<IncentiveHome> {
     const [manages, access, currency, waiting, clock] = await Promise.all([
-      this.manages(ctx),
+      this.manages(ctx, audience),
       getAccessSnapshot(ctx),
       systemRecords(ctx).getHomeCurrency(),
-      this.waitingFor(ctx),
+      this.waitingFor(ctx, audience),
       withOrg(ctx, (tx) => clockOf(tx, ctx.orgId, this.now())),
     ]);
     return {
       manages,
-      team: manages || access.subordinateUserIds.size > 0,
+      team: audience === "users" && (manages || access.subordinateUserIds.size > 0),
       approvals: waiting.length,
       currency: currency.isoCode,
       today: clock.today,
@@ -421,6 +488,28 @@ export class Incentives {
   private async names(ctx: OrgContext) {
     const names = await userNameMap(ctx);
     return (id: string) => names.get(id) ?? "";
+  }
+  private directory(ctx: OrgContext, tx: Transaction): Promise<PartnerDirectory> {
+    return clockOf(tx, ctx.orgId, this.now()).then(({ timeZone }) =>
+      partnerDirectory(tx, ctx, timeZone),
+    );
+  }
+  /** Names recipients of a kind; a merged partner goes by the company it belongs to now. */
+  private async recipients(ctx: OrgContext, kind: unknown): Promise<(id: string) => Named> {
+    if (kind !== PARTNER) {
+      const nameOf = await this.names(ctx);
+      return (id) => ({ id, name: nameOf(id) });
+    }
+    await recordStoreOf(ctx);
+    const partners = await withOrg(ctx, (tx) => this.directory(ctx, tx));
+    // These lists have no way to lift a mask, so everybody gets it here.
+    const masks = coveringMasks(await getAccessSnapshot(ctx), PARTNER_COMPANIES, true);
+    return (id) => {
+      const root = partners.rootOf(id);
+      const Partner_Company_Name = partners.nameOf(root) || partners.nameOf(id);
+      const shown = withMasks({ Partner_Company_Name }, masks);
+      return { id: root, name: String(shown.Partner_Company_Name ?? "") };
+    };
   }
 
   /** Names of sales as the viewer may see them now, and whether they may see their amounts. */
@@ -450,6 +539,7 @@ export class Incentives {
   }
   private seesAmounts(access: AccessSnapshot, plan: StoredPlan | undefined): boolean {
     if (!plan) return false;
+    // Who manages the plans of partners sees what they are worked out from, as for programs.
     const module = catalogueNameOf(plan.event.module);
     const field = plan.basis === "items" ? plan.event.itemsField : plan.event.amountField;
     return (
@@ -457,6 +547,19 @@ export class Incentives {
     );
   }
 
+  /** What a list is about, limited to what the viewer sees. */
+  private async scope(ctx: OrgContext, filter: CommissionFilter): Promise<SQL> {
+    const audience = audienceFor(filter);
+    const visible = await this.visible(ctx, audience);
+    if (audience === "users" || !filter.person) return this.where(ctx, visible, filter);
+    // A partner includes the companies that were merged into it.
+    const { person } = filter;
+    await recordStoreOf(ctx);
+    const family = await withOrg(ctx, async (tx) =>
+      (await this.directory(ctx, tx)).familyOf(person),
+    );
+    return this.where(ctx, visible === null ? family : [], { ...filter, person: undefined });
+  }
   private where(ctx: OrgContext, visible: readonly string[] | null, filter: CommissionFilter): SQL {
     const people =
       filter.who === "me"
@@ -465,7 +568,8 @@ export class Incentives {
           ? [filter.person].filter((id) => !visible || visible.includes(id))
           : visible;
     return sql`c.organization_id = ${ctx.orgId}
-      ${people ? sql`AND c.recipient_kind = ${USER} AND c.recipient_id = ANY(${sql.param([...people])}::text[])` : sql``}
+      AND c.recipient_kind = ${KIND_OF[audienceFor(filter)]}
+      ${people ? sql`AND c.recipient_id = ANY(${sql.param([...people])}::text[])` : sql``}
       ${filter.planId ? sql`AND c.plan_id = ${requireId(filter.planId)}::uuid` : sql``}
       ${filter.state ? sql`AND c.state = ${filter.state}` : sql``}
       ${isDay(filter.from) ? sql`AND c.event_day >= ${filter.from}::date` : sql``}
@@ -476,8 +580,7 @@ export class Incentives {
     ctx: OrgContext,
     filter: CommissionFilter,
   ): Promise<{ rows: CommissionLine[]; count: number }> {
-    const visible = await this.visible(ctx);
-    const where = this.where(ctx, visible, filter);
+    const where = await this.scope(ctx, filter);
     const page = Math.max(1, Math.trunc(filter.page ?? 1));
     const { ids, count } = await withOrg(ctx, async (tx) => {
       const found = rowsOf(
@@ -490,7 +593,7 @@ export class Incentives {
         count: Number(found[0]?.total ?? 0),
       };
     });
-    const waiting = new Set((await this.waitingFor(ctx)).map(({ id }) => id));
+    const waiting = new Set((await this.waitingFor(ctx, audienceFor(filter))).map(({ id }) => id));
     return { rows: await this.lines(ctx, ids, waiting), count };
   }
 
@@ -503,7 +606,7 @@ export class Incentives {
     if (!ids.length) return [];
     const { rows, plans } = await withOrg(ctx, async (tx) => ({
       rows: rowsOf(
-        await tx.execute(sql`SELECT c.id, c.plan_id, c.recipient_id, c.module, c.record_id,
+        await tx.execute(sql`SELECT c.id, c.plan_id, c.recipient_kind, c.recipient_id, c.module, c.record_id,
             c.period_from::text AS first_day, c.period_to::text AS last_day,
             c.event_day::text AS event, c.base, c.earned, c.state, c.round,
             coalesce(e.pending, 0) AS pending, coalesce(e.approved, 0) AS approved,
@@ -520,7 +623,8 @@ export class Incentives {
       ),
       plans: new Map((await plansIn(tx, ctx.orgId)).map((plan) => [plan.id, plan])),
     }));
-    const nameOf = await this.names(ctx);
+    // A list is about one kind of recipient.
+    const recipientOf = await this.recipients(ctx, rows[0]?.recipient_kind);
     const { access, names } = await this.sight(
       ctx,
       rows.flatMap((row) =>
@@ -537,7 +641,7 @@ export class Incentives {
           {
             id,
             plan: { id: String(row.plan_id), name: plan?.name ?? "", code: plan?.code ?? "" },
-            recipient: { id: String(row.recipient_id), name: nameOf(String(row.recipient_id)) },
+            recipient: recipientOf(String(row.recipient_id)),
             module,
             record: recordId
               ? { id: recordId, name: names.get(`${module}:${recordId}`) ?? null }
@@ -562,7 +666,8 @@ export class Incentives {
   }
 
   async summary(ctx: OrgContext, filter: CommissionFilter): Promise<Summary> {
-    const where = this.where(ctx, await this.visible(ctx), filter);
+    const where = await this.scope(ctx, filter);
+    const kind = KIND_OF[audienceFor(filter)];
     const { groups, plans } = await withOrg(ctx, async (tx) => ({
       groups: rowsOf(
         await tx.execute(sql`WITH sums AS (
@@ -586,7 +691,7 @@ export class Incentives {
       ),
       plans: new Map((await plansIn(tx, ctx.orgId)).map((plan) => [plan.id, plan.name])),
     }));
-    const nameOf = await this.names(ctx);
+    const recipientOf = await this.recipients(ctx, kind);
     // Added up by the database, which works with exact decimals.
     const sums = (row: Record<string, unknown> | undefined): Sums => {
       const [pending, approved] = [Number(row?.pending ?? 0), Number(row?.approved ?? 0)];
@@ -601,15 +706,16 @@ export class Incentives {
     const of = (level: number) => groups.filter((row) => Number(row.level) === level);
     const byName = (a: { earned: number; name: string }, b: { earned: number; name: string }) =>
       b.earned - a.earned || a.name.localeCompare(b.name, "tr");
+    // Companies that were merged are one line.
+    const people = new Map<string, Sums & Named>();
+    for (const row of of(3)) {
+      const line = { ...recipientOf(String(row.recipient_id)), ...sums(row) };
+      const same = people.get(line.id);
+      people.set(line.id, same ? { ...same, ...added(same, line) } : line);
+    }
     return {
       ...sums(of(7)[0]),
-      byPerson: of(3)
-        .map((row) => ({
-          id: String(row.recipient_id),
-          name: nameOf(String(row.recipient_id)),
-          ...sums(row),
-        }))
-        .sort(byName),
+      byPerson: [...people.values()].sort(byName),
       byPlan: of(5)
         .map((row) => ({
           id: String(row.plan_id),
@@ -626,7 +732,6 @@ export class Incentives {
   /** One incentive with how it came to be, for whoever may see it or has to decide on it. */
   async commission(ctx: OrgContext, id: string): Promise<CommissionView> {
     requireId(id);
-    const visible = await this.visible(ctx);
     const found = await withOrg(ctx, async (tx) => {
       const [commission] = await commissionsIn(tx, ctx.orgId, { id });
       if (!commission) throw new NotFoundError();
@@ -639,6 +744,7 @@ export class Incentives {
         commission,
         decisions,
       );
+      const visible = await this.visible(ctx, audienceOf(plan));
       const involved =
         seats.some(({ holder, state }) => holder === ctx.userId && state !== "waiting") ||
         decisions.some(({ actor }) => actor === ctx.userId);
@@ -656,9 +762,9 @@ export class Incentives {
         await tx.execute(sql`SELECT * FROM incentive_history WHERE organization_id = ${ctx.orgId}
           AND commission_id = ${id}::uuid ORDER BY id DESC LIMIT ${HISTORY}`),
       );
-      return { commission, plan, seats, status, entries, history };
+      return { commission, plan, seats, status, entries, history, visible };
     });
-    const { commission, plan, seats, entries, history } = found;
+    const { commission, plan, seats, entries, history, visible } = found;
     const running = commission.state === "pending" && found.status === "open";
     const mine =
       running && seats.some(({ holder, state }) => holder === ctx.userId && state === "open");
@@ -684,7 +790,11 @@ export class Incentives {
       seats: (["pending", "approved", "rejected"].includes(commission.state) ? seats : []).map(
         (seat) => ({ ...seat, seatName: nameOf(seat.seat), holderName: nameOf(seat.holder) }),
       ),
-      payments: await this.paymentRows(ctx, sql`AND p.commission_id = ${id}::uuid`),
+      payments: await this.paymentRows(
+        ctx,
+        audienceOf(plan),
+        sql`AND p.commission_id = ${id}::uuid`,
+      ),
       history: history.map((row) => {
         const data = { ...(row.data as Record<string, unknown>) };
         if (line.base === null) delete data.base;
@@ -714,11 +824,12 @@ export class Incentives {
   // ---- Approval
 
   /** Incentives that wait for a decision of the signed-in person, the oldest first. */
-  private async waitingFor(ctx: OrgContext): Promise<{ id: string }[]> {
+  private async waitingFor(ctx: OrgContext, audience: Audience): Promise<{ id: string }[]> {
     return withOrg(ctx, async (tx) => {
       const rows = rowsOf(
         await tx.execute(sql`SELECT id, plan_id, recipient_kind, recipient_id, round
           FROM incentive_commissions WHERE organization_id = ${ctx.orgId} AND state = 'pending'
+            AND recipient_kind = ${KIND_OF[audience]}
           ORDER BY updated_at, id`),
       );
       if (!rows.length) return [];
@@ -765,8 +876,11 @@ export class Incentives {
     });
   }
 
-  async approvals(ctx: OrgContext): Promise<{ rows: CommissionLine[]; count: number }> {
-    const waiting = await this.waitingFor(ctx);
+  async approvals(
+    ctx: OrgContext,
+    audience: Audience = "users",
+  ): Promise<{ rows: CommissionLine[]; count: number }> {
+    const waiting = await this.waitingFor(ctx, audience);
     const ids = waiting.map(({ id }) => id);
     return {
       rows: await this.lines(ctx, ids.slice(0, MOST_APPROVALS), new Set(ids)),
@@ -858,7 +972,7 @@ export class Incentives {
       await notifyHolders(
         tx,
         ctx.orgId,
-        plan.id,
+        plan,
         new Map([...open(after.seats)].filter((user) => !had.has(user)).map((user) => [user, 1])),
         ctx.userId,
       );
@@ -867,8 +981,8 @@ export class Incentives {
 
   /** Asks again for what was refused, from the first step of the approval. */
   async resubmit(ctx: OrgContext, id: string): Promise<void> {
-    await this.requireManager(ctx);
     await this.change(ctx, id, async (tx, plan, commission, ledger) => {
+      await this.requireManager(ctx, audienceOf(plan));
       if (commission.state !== "rejected") throw changedMeanwhile();
       ledger.note(commission, { kind: "resubmitted" });
       const { base, earned, detail } = commission;
@@ -886,7 +1000,7 @@ export class Incentives {
         await notifyHolders(
           tx,
           ctx.orgId,
-          plan.id,
+          plan,
           new Map(
             viewOf(plan, approvers, waiting, []).seats.flatMap(({ state, holder }) =>
               state === "open" ? [[holder, 1] as const] : [],
@@ -899,12 +1013,17 @@ export class Incentives {
 
   // ---- Payments
 
-  private async paymentRows(ctx: OrgContext, filter: SQL): Promise<PaymentLine[]> {
-    const nameOf = await this.names(ctx);
+  private async paymentRows(
+    ctx: OrgContext,
+    audience: Audience,
+    filter: SQL,
+  ): Promise<PaymentLine[]> {
+    const recipientOf = await this.recipients(ctx, KIND_OF[audience]);
     return withOrg(ctx, async (tx) =>
       rowsOf(
         await tx.execute(sql`SELECT p.id, p.commission_id, p.amount, p.state,
-            p.paid_on::text AS paid_day, p.note, p.created_at, c.recipient_id, n.id AS plan_id,
+            p.paid_on::text AS paid_day, p.note, p.created_at, c.recipient_id,
+            n.id AS plan_id,
             n.name, n.code
           FROM incentive_payments p
           JOIN incentive_commissions c ON c.organization_id = p.organization_id
@@ -915,7 +1034,7 @@ export class Incentives {
         id: String(row.id),
         commissionId: String(row.commission_id),
         plan: { id: String(row.plan_id), name: String(row.name), code: String(row.code) },
-        recipient: { id: String(row.recipient_id), name: nameOf(String(row.recipient_id)) },
+        recipient: recipientOf(String(row.recipient_id)),
         amount: Number(row.amount),
         state: row.state as PaymentState,
         paidOn: row.paid_day === null ? null : String(row.paid_day),
@@ -925,13 +1044,19 @@ export class Incentives {
     );
   }
 
-  /** The newest payments of the people the viewer sees. */
-  async payments(ctx: OrgContext, state?: PaymentState): Promise<PaymentLine[]> {
-    const visible = await this.visible(ctx);
+  /** The newest payments of the recipients the viewer sees. */
+  async payments(
+    ctx: OrgContext,
+    state?: PaymentState,
+    audience: Audience = "users",
+  ): Promise<PaymentLine[]> {
+    const visible = await this.visible(ctx, audience);
     return (
       await this.paymentRows(
         ctx,
-        sql`${visible ? sql`AND c.recipient_kind = ${USER} AND c.recipient_id = ANY(${sql.param(visible)}::text[])` : sql``}
+        audience,
+        sql`AND c.recipient_kind = ${KIND_OF[audience]}
+          ${visible ? sql`AND c.recipient_id = ANY(${sql.param(visible)}::text[])` : sql``}
           ${state ? sql`AND p.state = ${state}` : sql``}`,
       )
     ).slice(0, 1000);
@@ -943,7 +1068,10 @@ export class Incentives {
     ids: readonly string[],
     input: { paid: boolean; paidOn?: string; note?: string },
   ): Promise<void> {
-    await this.requireManager(ctx);
+    const managed = new Set<string>();
+    for (const audience of ["users", "partners"] as const)
+      if (await this.manages(ctx, audience)) managed.add(KIND_OF[audience]);
+    if (!managed.size) throw denied();
     for (const id of ids) requireId(id);
     if (!ids.length || ids.length > 1000) throw problem("payments", "required");
     const note = (input.note ?? "").trim().slice(0, 500);
@@ -962,6 +1090,7 @@ export class Incentives {
           FOR UPDATE OF p`),
       );
       if (rows.length !== new Set(ids).size) throw new NotFoundError();
+      if (rows.some((row) => !managed.has(String(row.recipient_kind)))) throw denied();
       if (rows.some((row) => row.state !== (input.paid ? "open" : "paid")))
         throw changedMeanwhile();
       if (
@@ -994,14 +1123,121 @@ export class Incentives {
     });
   }
 
+  // ---- What a partner sees of its own
+
+  /**
+   * The commissions and payouts of the company of a partner contact, for the portal (ADR 0057).
+   * Nothing else leaves here: no plan, rate or base, no approver, comment or note. A quota that
+   * still runs would tell the plan, so it is left out until something is earned.
+   */
+  async ofPartner(orgId: string, contactId: string, page = 1): Promise<PartnerOverview> {
+    const ctx = systemOrgContext(orgId);
+    const store = await recordStoreOf(ctx);
+    const company = linkedId(
+      store.modules.get(PARTNER_CONTACTS)?.records.get(contactId)?.fields[PARTNER_FIELD],
+      PARTNER_COMPANIES,
+    );
+    if (!company || !store.modules.get(PARTNER_COMPANIES)?.records.has(company))
+      throw new NotFoundError();
+    const { isoCode } = await systemRecords(ctx).getHomeCurrency();
+    return withOrg(ctx, async (tx) => {
+      const family = (await this.directory(ctx, tx)).familyOf(company);
+      const own = sql`c.organization_id = ${orgId} AND c.recipient_kind = ${PARTNER}
+        AND c.recipient_id = ANY(${sql.param(family)}::text[]) AND c.state <> 'collecting'`;
+      const [sums] = rowsOf(
+        await tx.execute(sql`SELECT count(*) AS total,
+            coalesce(sum(e.pending), 0) AS pending, coalesce(sum(e.approved), 0) AS approved,
+            coalesce(sum(p.paid), 0) AS paid, coalesce(sum(p.open), 0) AS open
+          FROM incentive_commissions c
+          LEFT JOIN LATERAL (SELECT sum(amount) FILTER (WHERE state = 'pending') AS pending,
+              sum(amount) FILTER (WHERE state = 'approved') AS approved
+            FROM incentive_entries WHERE organization_id = c.organization_id
+              AND commission_id = c.id) e ON true
+          LEFT JOIN LATERAL (SELECT sum(amount) FILTER (WHERE state = 'paid') AS paid,
+              sum(amount) FILTER (WHERE state = 'open') AS open
+            FROM incentive_payments WHERE organization_id = c.organization_id
+              AND commission_id = c.id) p ON true
+          WHERE ${own}`),
+      );
+      const rows = rowsOf(
+        await tx.execute(sql`SELECT c.id, c.module, c.record_id, c.period_from::text AS first_day,
+            c.period_to::text AS last_day, c.event_day::text AS event, c.state, pl.link,
+            coalesce(e.amount, 0) AS amount,
+            coalesce((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'amount', p.amount::text,
+                'state', p.state, 'paidOn', p.paid_on) ORDER BY p.created_at, p.id)
+              FROM incentive_payments p WHERE p.organization_id = c.organization_id
+                AND p.commission_id = c.id), '[]'::jsonb) AS payouts
+          FROM incentive_commissions c
+          JOIN LATERAL (SELECT config->'event'->>'recipientField' AS link FROM incentive_plans
+            WHERE organization_id = c.organization_id AND id = c.plan_id) pl ON true
+          LEFT JOIN LATERAL (SELECT sum(amount) AS amount FROM incentive_entries
+            WHERE organization_id = c.organization_id AND commission_id = c.id
+              AND state IN ('pending', 'approved')) e ON true
+          WHERE ${own} ORDER BY c.event_day DESC, c.id DESC
+          LIMIT ${PARTNER_PAGE} OFFSET ${(Math.max(1, Math.trunc(page)) - 1) * PARTNER_PAGE}`),
+      );
+      const registrations = [...(store.modules.get(DEAL_REGISTRATIONS)?.records.values() ?? [])];
+      return {
+        currency: isoCode,
+        count: Number(sums?.total ?? 0),
+        perPage: PARTNER_PAGE,
+        pending: Number(sums?.pending ?? 0),
+        approved: Number(sums?.approved ?? 0),
+        paid: Number(sums?.paid ?? 0),
+        open: Number(sums?.open ?? 0),
+        rows: rows.map((row): PartnerCommission => {
+          const module = String(row.module);
+          const id = row.record_id ? String(row.record_id) : null;
+          const [link = "", through] = String(row.link).split(".");
+          const record = id ? store.modules.get(module)?.records.get(id) : undefined;
+          // A document stands for its deal, the only one of the two a partner can know.
+          const deal =
+            module === "Deals" ? id : through ? linkedId(record?.fields[link], "Deals") : null;
+          const registration = deal
+            ? registrations.find((one) => linkedId(one.fields.Registered_Deal, "Deals") === deal)
+            : undefined;
+          return {
+            id: String(row.id),
+            day: String(row.event),
+            period: row.first_day
+              ? { from: String(row.first_day), to: String(row.last_day) }
+              : null,
+            sources: [
+              ...(deal ? [{ module: "Deals", id: deal }] : []),
+              ...(registration ? [{ module: DEAL_REGISTRATIONS, id: registration.id }] : []),
+              ...(id && !deal && module === "Leads" ? [{ module, id }] : []),
+            ],
+            amount: Number(row.amount),
+            state: row.state as PartnerCommission["state"],
+            payouts: (row.payouts as Record<string, unknown>[]).map((one) => ({
+              id: String(one.id),
+              amount: Number(one.amount),
+              state: one.state as PaymentState,
+              paidOn: one.paidOn ? String(one.paidOn) : null,
+            })),
+          };
+        }),
+      };
+    });
+  }
+
   // ---- Plans
 
-  /** A plan reads its module as the system, so one over a team module is for who sets that up. */
+  /**
+   * Whether the viewer manages this kind of plan. A plan reads its module as the system, so one
+   * over a team module is for who sets that up.
+   */
   private async assertPlanOpen(ctx: OrgContext, id: string): Promise<void> {
-    const closed = await closedSetups(ctx);
-    if (!closed.size) return;
+    const managed = {
+      users: await this.manages(ctx, "users"),
+      partners: await this.manages(ctx, "partners"),
+    };
+    if (!managed.users && !managed.partners) throw denied();
     const [plan] = await withOrg(ctx, (tx) => plansIn(tx, ctx.orgId, requireId(id)));
-    if (plan && closed.has(plan.event.module)) throw new NotFoundError();
+    if (!plan) return;
+    // A plan of the other kind is not named to somebody who manages one kind only.
+    if (!managed[audienceOf(plan)] || (await closedSetups(ctx)).has(plan.event.module))
+      throw new NotFoundError();
   }
 
   private async fieldsOf(ctx: OrgContext, module: string): Promise<readonly FieldDefinition[]> {
@@ -1010,14 +1246,17 @@ export class Incentives {
     return (await systemRecords(ctx).getModule(module)).fields;
   }
 
-  async plans(ctx: OrgContext): Promise<PlanLine[]> {
-    await this.requireManager(ctx);
+  async plans(ctx: OrgContext, audience: Audience = "users"): Promise<PlanLine[]> {
+    await this.requireManager(ctx, audience);
     const { plans, today } = await withOrg(ctx, async (tx) => ({
       plans: await plansIn(tx, ctx.orgId),
       ...(await clockOf(tx, ctx.orgId, this.now())),
     }));
     const closed = await closedSetups(ctx);
-    const open = plans.filter((plan) => !closed.has(plan.event.module));
+    const open = plans.filter(
+      (plan) => audienceOf(plan) === audience && !closed.has(plan.event.module),
+    );
+    const programs = audience === "partners" ? await this.programs(ctx) : [];
     return Promise.all(
       open.map(async (plan) => {
         const known = new Set((await this.fieldsOf(ctx, plan.event.module)).map((f) => f.apiName));
@@ -1031,23 +1270,33 @@ export class Incentives {
           module: plan.event.module,
           from: plan.from,
           to: plan.endedOn ?? plan.to,
-          recipients: plan.recipients.length,
-          broken: planFields(plan).some((name) => name && !known.has(name.split(".")[0] ?? "")),
+          recipients:
+            plan.partners?.kind === "companies"
+              ? plan.partners.companies.length
+              : plan.recipients.length,
+          ...(plan.partners?.kind === "program" ? { program: programText(programs, plan) } : {}),
+          broken:
+            planFields(plan).some((name) => name && !known.has(name.split(".")[0] ?? "")) ||
+            (plan.partners?.kind === "program" && !programText(programs, plan)),
         };
       }),
     );
   }
 
-  /** Plans and people the viewer sees incentives of, to filter by. */
-  async filters(ctx: OrgContext): Promise<Record<"plans" | "people", Named[]>> {
-    const visible = await this.visible(ctx);
-    const nameOf = await this.names(ctx);
+  /** Plans and recipients the viewer sees incentives of, to filter by. */
+  async filters(
+    ctx: OrgContext,
+    audience: Audience = "users",
+  ): Promise<Record<"plans" | "people", Named[]>> {
+    const visible = await this.visible(ctx, audience);
+    const kind = KIND_OF[audience];
+    const recipientOf = await this.recipients(ctx, kind);
     return withOrg(ctx, async (tx) => {
       const found = rowsOf(
         await tx.execute(sql`SELECT DISTINCT c.plan_id, p.name, c.recipient_id
           FROM incentive_commissions c JOIN incentive_plans p
             ON p.organization_id = c.organization_id AND p.id = c.plan_id
-          WHERE c.organization_id = ${ctx.orgId}
+          WHERE c.organization_id = ${ctx.orgId} AND c.recipient_kind = ${kind}
             ${visible ? sql`AND c.recipient_id = ANY(${sql.param(visible)}::text[])` : sql``}`),
       );
       const sorted = (entries: [string, string][]): Named[] =>
@@ -1057,14 +1306,16 @@ export class Incentives {
       return {
         plans: sorted(found.map((row) => [String(row.plan_id), String(row.name)])),
         people: sorted(
-          found.map((row) => [String(row.recipient_id), nameOf(String(row.recipient_id))]),
+          found.map((row) => {
+            const { id, name } = recipientOf(String(row.recipient_id));
+            return [id, name];
+          }),
         ),
       };
     });
   }
 
   async plan(ctx: OrgContext, id: string): Promise<PlanView & { history: HistoryLine[] }> {
-    await this.requireManager(ctx);
     requireId(id);
     await this.assertPlanOpen(ctx, id);
     const nameOf = await this.names(ctx);
@@ -1092,9 +1343,27 @@ export class Incentives {
     });
   }
 
+  /** Partner programs with their tiers. */
+  private async programs(ctx: OrgContext): Promise<(Named & { tiers: Named[] })[]> {
+    const rows = await withOrg(ctx, async (tx) =>
+      rowsOf(
+        await tx.execute(sql`SELECT id, name, kind, tiers FROM partner_programs
+          WHERE organization_id = ${ctx.orgId} ORDER BY lower(name), id`),
+      ),
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      tiers:
+        row.kind === "tiered"
+          ? (row.tiers as Named[]).map(({ id, name }) => ({ id: String(id), name: String(name) }))
+          : [],
+    }));
+  }
+
   /** What the wizard offers. */
-  async choices(ctx: OrgContext): Promise<PlanChoices> {
-    await this.requireManager(ctx);
+  async choices(ctx: OrgContext, audience: Audience = "users"): Promise<PlanChoices> {
+    await this.requireManager(ctx, audience);
     const access = await getAccessSnapshot(ctx);
     const store = await recordStoreOf(ctx);
     const closed = await closedSetups(ctx);
@@ -1106,7 +1375,8 @@ export class Incentives {
       const fields = (await this.fieldsOf(ctx, module)).filter(
         (field) => fieldAccess(access, catalogue, field.apiName) !== "hidden",
       );
-      if (fields.some(isEarnerField)) modules.push({ module, fields });
+      if (audience === "partners" ? partnerPaths(fields).length : fields.some(isEarnerField))
+        modules.push({ module, fields });
     }
     modules.sort(
       (a, b) => rank(STANDARD_MODULES.indexOf(a.module)) - rank(STANDARD_MODULES.indexOf(b.module)),
@@ -1142,6 +1412,16 @@ export class Incentives {
       products: products
         .map(({ id, fields }) => ({ id, name: String(fields.Product_Name ?? "") }))
         .sort((a, b) => a.name.localeCompare(b.name, "tr")),
+      ...(audience === "partners"
+        ? {
+            partners: {
+              programs: await this.programs(ctx),
+              companies: [...(store.modules.get(PARTNER_COMPANIES)?.records.values() ?? [])]
+                .map(({ id, fields }) => ({ id, name: String(fields.Partner_Company_Name ?? "") }))
+                .sort((a, b) => a.name.localeCompare(b.name, "tr")),
+            },
+          }
+        : {}),
       currency: currency.isoCode,
       today: people.today,
     };
@@ -1165,7 +1445,12 @@ export class Incentives {
       const field = name ? fields.get(name) : undefined;
       return !name || (field !== undefined && test(field));
     };
-    if (!fits(event.recipientField, isEarnerField)) found.event = ["recipient_field"];
+    if (
+      plan.partners
+        ? event.recipientField && !partnerPaths([...fields.values()]).includes(event.recipientField)
+        : !fits(event.recipientField, isEarnerField)
+    )
+      found.event = ["recipient_field"];
     if (!fits(event.amountField, ({ dataType }) => dataType === "currency"))
       found.event = ["amount_field"];
     if (!fits(event.dateField, ({ dataType }) => dataType === "date" || dataType === "datetime"))
@@ -1188,6 +1473,25 @@ export class Incentives {
     return found;
   }
 
+  /** Whether the partners that a plan names are there. */
+  private async partnerProblems(
+    ctx: OrgContext,
+    scope: PartnerScope | undefined,
+  ): Promise<Partial<Record<PlanStep, string[]>>> {
+    if (scope?.kind === "program" && scope.programId) {
+      const program = (await this.programs(ctx)).find(({ id }) => id === scope.programId);
+      if (!program) return { recipients: ["program"] };
+      if (scope.tiers.some((tier) => !program.tiers.some(({ id }) => id === tier)))
+        return { recipients: ["tier_gone"] };
+    }
+    if (scope?.kind === "companies") {
+      const store = (await recordStoreOf(ctx)).modules.get(PARTNER_COMPANIES);
+      if (scope.companies.some((id) => !store?.records.has(id)))
+        return { recipients: ["company_gone"] };
+    }
+    return {};
+  }
+
   /** Stores a plan: anything of a draft, and of one that runs only what promises nothing. */
   async savePlan(
     ctx: OrgContext,
@@ -1195,16 +1499,21 @@ export class Incentives {
     raw: PlanInput,
     version?: number,
   ): Promise<string> {
-    await this.requireManager(ctx);
     const input: PlanInput = parseInput(planInputSchema, raw);
+    const audience = audienceOf(input);
+    await this.requireManager(ctx, audience);
+    // One kind of recipient earns by a plan, never both.
+    if (input.partners) input.recipients = [];
     if (id) await this.assertPlanOpen(ctx, id);
     refuse(await this.fieldProblems(ctx, input));
+    const gone = await this.partnerProblems(ctx, input.partners);
     const saved = await this.unique(() =>
       withOrg(ctx, async (tx) => {
         await tx.execute(
           sql`SELECT pg_advisory_xact_lock(hashtextextended(${`incentive-plans:${ctx.orgId}`}, 0))`,
         );
         if (!id) {
+          refuse(gone);
           const count = (await plansIn(tx, ctx.orgId)).length;
           if (count >= INCENTIVE_LIMITS.plans) throw problem("details", "limit");
           const [row] = rowsOf(
@@ -1224,10 +1533,13 @@ export class Incentives {
         const [plan] = await plansIn(tx, ctx.orgId, id);
         if (!plan) throw new NotFoundError();
         if (version !== undefined && version !== plan.version) throw changedMeanwhile();
+        if (audienceOf(plan) !== audience) throw problem("recipients", "invalid");
         const before = inputOf(plan);
         const changed = (Object.keys(before) as (keyof PlanInput)[]).filter(
           (key) => canonical(before[key]) !== canonical(input[key]),
         );
+        // A company that is gone since does not keep the rest of the plan from being changed.
+        if (changed.includes("partners")) refuse(gone);
         if (!changed.length) return id;
         if (!plan.draft) {
           const { today } = await clockOf(tx, ctx.orgId, this.now());
@@ -1239,6 +1551,10 @@ export class Incentives {
             "recipients",
             "approval",
             "to",
+            // Chosen companies come and go like people; a program is part of what was promised.
+            ...(before.partners?.kind === "companies" && input.partners?.kind === "companies"
+              ? (["partners"] as const)
+              : []),
           ];
           if (changed.some((key) => !open.includes(key)))
             throw new ConflictError(
@@ -1288,7 +1604,6 @@ export class Incentives {
     id: string,
     { overlap = false }: { overlap?: boolean } = {},
   ): Promise<{ overlaps: string[] }> {
-    await this.requireManager(ctx);
     requireId(id);
     await this.assertPlanOpen(ctx, id);
     const { home } = await readCurrencies(ctx);
@@ -1296,6 +1611,7 @@ export class Incentives {
     if (!draft) throw new NotFoundError();
     refuse(planProblems(inputOf(draft)));
     refuse(await this.fieldProblems(ctx, inputOf(draft)));
+    refuse(await this.partnerProblems(ctx, draft.partners));
     const overlaps = await withOrg(ctx, async (tx) => {
       await lockPlan(tx, id);
       const plans = await plansIn(tx, ctx.orgId);
@@ -1304,11 +1620,17 @@ export class Incentives {
       const { today } = await clockOf(tx, ctx.orgId, this.now());
       if (plan.to < today) throw problem("calendar", "past");
       const people = new Set(await expandPeople(tx, ctx.orgId, plan.recipients));
+      const partners = plan.partners ? await this.directory(ctx, tx) : null;
       const same: string[] = [];
       for (const other of plans) {
         if (other.id === id || planState(other, today) === "ended" || other.draft) continue;
         if (other.type !== plan.type || other.event.module !== plan.event.module) continue;
         if (other.from > plan.to || other.to < plan.from || !sharesProducts(plan, other)) continue;
+        if (audienceOf(other) !== audienceOf(plan)) continue;
+        if (plan.partners && other.partners && partners) {
+          if (sharesPartners(plan.partners, other.partners, partners, today)) same.push(other.name);
+          continue;
+        }
         const theirs = await expandPeople(tx, ctx.orgId, other.recipients);
         if (theirs.some((user) => people.has(user))) same.push(other.name);
       }
@@ -1327,7 +1649,6 @@ export class Incentives {
 
   /** Ends a plan today. What it brought stays, and changed sales are still balanced. */
   async endPlan(ctx: OrgContext, id: string): Promise<void> {
-    await this.requireManager(ctx);
     requireId(id);
     await this.assertPlanOpen(ctx, id);
     await withOrg(ctx, async (tx) => {
@@ -1346,7 +1667,6 @@ export class Incentives {
 
   /** Only a draft goes away: a plan that ran explains what people earned. */
   async removePlan(ctx: OrgContext, id: string): Promise<string> {
-    await this.requireManager(ctx);
     requireId(id);
     await this.assertPlanOpen(ctx, id);
     return withOrg(ctx, async (tx) => {
@@ -1375,6 +1695,42 @@ function sharesProducts(a: StoredPlan, b: StoredPlan): boolean {
   const ids = new Set(a.sets.flatMap(({ products }) => products?.map(({ id }) => id) ?? []));
   return b.sets.some(({ products }) => products?.some(({ id }) => ids.has(id)));
 }
+
+/** Whether two plans can pay the same partner, as the partners stand today. */
+function sharesPartners(
+  a: PartnerScope,
+  b: PartnerScope,
+  { rootOf, placeOn }: PartnerDirectory,
+  today: string,
+): boolean {
+  if (a.kind === "program" && b.kind === "program")
+    return (
+      a.programId === b.programId &&
+      (!a.tiers.length || !b.tiers.length || a.tiers.some((tier) => b.tiers.includes(tier)))
+    );
+  if (a.kind === "companies" && b.kind === "companies") {
+    const own = new Set(a.companies.map(rootOf));
+    return b.companies.some((id) => own.has(rootOf(id)));
+  }
+  const [program, chosen] = a.kind === "program" ? [a, b] : [b, a];
+  if (program.kind !== "program" || chosen.kind !== "companies") return false;
+  return chosen.companies.some((id) => {
+    const place = placeOn(rootOf(id), today);
+    return (
+      place !== null &&
+      place !== "inactive" &&
+      place.programId === program.programId &&
+      (!program.tiers.length || program.tiers.includes(place.tierId ?? ""))
+    );
+  });
+}
+const programText = (programs: readonly (Named & { tiers: Named[] })[], plan: StoredPlan) => {
+  const scope = plan.partners;
+  if (scope?.kind !== "program") return "";
+  const program = programs.find(({ id }) => id === scope.programId);
+  const tiers = program?.tiers.filter(({ id }) => scope.tiers.includes(id)) ?? [];
+  return [program?.name ?? "", tiers.map(({ name }) => name).join(", ")].filter(Boolean).join(": ");
+};
 
 function refuse(problems: Partial<Record<PlanStep, string[]>>): void {
   const found = Object.entries(problems).filter(([, codes]) => codes?.length);

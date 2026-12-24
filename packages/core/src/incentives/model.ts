@@ -1,7 +1,11 @@
 import { z } from "zod";
 import type { Criteria, FieldDefinition } from "../records/contract";
+import { PARTNER_COMPANIES, PARTNER_FIELD } from "../records/partners";
 
-/** Incentive plans and what comes out of them (ADR 0045). Client-safe. */
+/** Incentive plans and what comes out of them (ADR 0045, ADR 0057). Client-safe. */
+
+/** Who earns: people of the organization, or partner companies. */
+export type Audience = "users" | "partners";
 
 export const INCENTIVE_LIMITS = {
   plans: 100,
@@ -63,6 +67,15 @@ export interface Approval {
   /** Whether people may approve their own incentive. */
   allowSelf: boolean;
 }
+/** Partner companies that earn by a plan: those of a program, or chosen ones (ADR 0057). */
+export type PartnerScope =
+  | {
+      kind: "program";
+      programId: string;
+      /** Tiers of the program; none stands for all of them. */
+      tiers: string[];
+    }
+  | { kind: "companies"; companies: string[] };
 export interface PlanInput {
   name: string;
   code: string;
@@ -100,6 +113,8 @@ export interface PlanInput {
   /** One for plans on the whole amount, one or more for plans on products. */
   sets: PlanSet[];
   recipients: PlanPerson[];
+  /** Set when partner companies earn and not people; `recipients` is empty then. */
+  partners?: PartnerScope | undefined;
   approval: Approval;
   from: string;
   to: string;
@@ -169,6 +184,19 @@ export const planInputSchema = z.strictObject({
     .min(1)
     .max(INCENTIVE_LIMITS.sets),
   recipients: z.array(z.strictObject(person)).max(INCENTIVE_LIMITS.recipients),
+  partners: z
+    .discriminatedUnion("kind", [
+      z.strictObject({
+        kind: z.literal("program"),
+        programId: z.union([z.guid(), z.literal("")]),
+        tiers: z.array(z.guid()).max(10),
+      }),
+      z.strictObject({
+        kind: z.literal("companies"),
+        companies: z.array(z.string().min(1).max(64)).max(INCENTIVE_LIMITS.recipients),
+      }),
+    ])
+    .optional(),
   approval: z.strictObject({
     steps: z
       .array(z.strictObject({ ...person, mode: z.enum(["any", "all"]) }))
@@ -259,6 +287,9 @@ export function planProblems(plan: PlanInput): Partial<Record<PlanStep, string[]
       !["period", "quarter"].includes(plan.quota.period)
     )
       say("structure", "forecast_period");
+    // Forecasts have targets of people only.
+    if (plan.partners && plan.quota?.target.kind === "forecast")
+      say("structure", "forecast_partner");
     if (plan.sets.length > 1) say("structure", "one_set");
   }
   const quantity = plan.type === "quota" && plan.quota?.measure === "quantity";
@@ -273,7 +304,11 @@ export function planProblems(plan: PlanInput): Partial<Record<PlanStep, string[]
     if (named.length > INCENTIVE_LIMITS.products) say("structure", "products_limit");
     if (plan.sets.filter(({ products }) => !products).length > 1) say("structure", "rest_twice");
   } else if (plan.sets.length > 1) say("structure", "one_set");
-  if (!plan.recipients.length) say("recipients", "recipients");
+  const { partners } = plan;
+  if (partners?.kind === "program") {
+    if (!partners.programId) say("recipients", "program");
+  } else if (partners ? !partners.companies.length : !plan.recipients.length)
+    say("recipients", partners ? "companies" : "recipients");
   if (!plan.approval.steps.length) say("approval", "approvers");
   if (plan.to < plan.from) say("calendar", "order");
   else if (plan.to > afterYears(plan.from, INCENTIVE_LIMITS.years)) say("calendar", "too_long");
@@ -323,3 +358,21 @@ export const isEarnerField = ({
   acceptsJsonArray,
 }: Pick<FieldDefinition, "dataType" | "acceptsJsonArray">): boolean =>
   dataType === "ownerlookup" && !acceptsJsonArray;
+
+type Linking = Pick<FieldDefinition, "apiName" | "dataType" | "lookup">;
+/**
+ * Ways from a record to its partner company: a field that names it, or the deal of a document, as
+ * `Deal_Name.Partner_Company`.
+ */
+export const partnerPaths = (fields: readonly Linking[]): string[] =>
+  fields.flatMap(({ apiName, dataType, lookup }) =>
+    dataType !== "lookup"
+      ? []
+      : lookup?.module === PARTNER_COMPANIES
+        ? [apiName]
+        : lookup?.module === "Deals"
+          ? [`${apiName}.${PARTNER_FIELD}`]
+          : [],
+  );
+export const audienceOf = (plan: Pick<PlanInput, "partners">): Audience =>
+  plan.partners ? "partners" : "users";
