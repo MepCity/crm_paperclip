@@ -88,5 +88,4 @@ Measured with 20,000 accounts and as many deals on PostgreSQL: 2.8 s for the fir
 
 ## Menu
 
-The page stands in the side menu after Forecasts. For people with the right the menu at the top left also
-switches between CRM and this page. The reference has more applications there; none of them exists here.
+The page is an app of its own, installed and opened from the menu at the top left (ADR 0059).

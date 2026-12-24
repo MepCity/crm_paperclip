@@ -56,7 +56,8 @@ accounts are its recipients. The rest is marked "guess" or "own addition".
   people. Neither opens the other; a plan of the other kind is "not found".
 - An approver sees and decides what waits for them and has no list of the rest. They see the name of
   the partner, under the masks of ADR 0053.
-- The area is `/partner-commissions`, in the menu for who manages partners or approves.
+- The area is `/partner-commissions`, in the menu of the app PRM (ADR 0059) for who manages partners
+  or approves.
 
 ## The portal
 
