@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { errorText, NotFoundError, ValidationError } from "../errors";
-import { type PictureType, pictureType } from "../picture-type";
+import { cleanPicture } from "../picture-clean";
+import type { PictureType } from "../picture-type";
 import { requireCurrentAdmin, withOrg } from "./index";
 import { LOGO_BYTES } from "./logo-limit";
 import type { OrgContext } from "./types";
@@ -32,13 +33,13 @@ export async function getOrganizationLogo(
 /** Stores the logo in place of an earlier one; administrators only. */
 export async function setOrganizationLogo(ctx: OrgContext, bytes: Uint8Array): Promise<void> {
   if (!bytes.length || bytes.length > LOGO_BYTES) throw new ValidationError({ file: ["size"] });
-  const type = pictureType(bytes);
-  if (!type) throw new ValidationError({ file: ["picture"] });
+  const picture = cleanPicture(bytes);
+  if (typeof picture === "string") throw new ValidationError({ file: [picture] });
   await withOrg(ctx, async (tx) => {
     await requireCurrentAdmin(tx, ctx);
     await tx.execute(sql`INSERT INTO organization_logos
         (organization_id, type, content, updated_by)
-      VALUES (${ctx.orgId}, ${type}, ${Buffer.from(bytes)}, ${ctx.userId})
+      VALUES (${ctx.orgId}, ${picture.type}, ${picture.bytes}, ${ctx.userId})
       ON CONFLICT (organization_id) DO UPDATE SET type = excluded.type,
         content = excluded.content, updated_by = excluded.updated_by,
         updated_at = clock_timestamp()`);

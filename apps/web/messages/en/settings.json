@@ -1240,7 +1240,8 @@
     "removeText": "The company logo will be removed from the home page of everybody.",
     "confirm": "Remove",
     "picture": "Choose a PNG, JPEG, GIF or WebP picture.",
-    "size": "The logo may have at most 1 MB."
+    "size": "The logo may have at most 1 MB.",
+    "pixels": "The logo may have at most 4096 × 4096 pixels."
   },
   "modulePages": {
     "taxes": "Taxes"

@@ -45,9 +45,11 @@ export function CompanyLogo({
     setProblem(
       result.fields.file?.includes("size")
         ? t("settings.companyLogo.size")
-        : result.fields.file
-          ? t("settings.companyLogo.picture")
-          : (result.message ?? t("settings.saveError")),
+        : result.fields.file?.includes("pixels")
+          ? t("settings.companyLogo.pixels")
+          : result.fields.file
+            ? t("settings.companyLogo.picture")
+            : (result.message ?? t("settings.saveError")),
     );
   }
   async function remove() {

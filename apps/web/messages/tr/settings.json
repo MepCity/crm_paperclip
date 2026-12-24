@@ -1240,7 +1240,8 @@
     "removeText": "Şirket logosu herkesin ana sayfasından kaldırılacak.",
     "confirm": "Kaldır",
     "picture": "PNG, JPEG, GIF veya WebP biçiminde bir resim seçin.",
-    "size": "Logo en fazla 1 MB olabilir."
+    "size": "Logo en fazla 1 MB olabilir.",
+    "pixels": "Logo en fazla 4096 × 4096 piksel olabilir."
   },
   "modulePages": {
     "taxes": "Vergiler"

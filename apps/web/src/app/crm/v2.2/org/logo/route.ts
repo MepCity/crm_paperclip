@@ -1,6 +1,7 @@
 import { ValidationError } from "@crm/core/errors";
 import {
   getOrganizationLogo,
+  getOrganizationLogoVersion,
   removeOrganizationLogo,
   setOrganizationLogo,
 } from "@crm/core/tenancy/logo";
@@ -13,14 +14,19 @@ export const dynamic = "force-dynamic";
 
 /** The logo of the company; an image element cannot send the header with the organization. */
 export const GET = apiRoute(
-  async ({ ctx }) => {
+  async ({ ctx, request }) => {
+    // Kept by the browser but asked for every time: nobody sees it after signing out.
+    const tag = `"${await getOrganizationLogoVersion(ctx)}"`;
+    const kept = { ETag: tag, "Cache-Control": "private, no-cache" };
+    if (request.headers.get("If-None-Match") === tag)
+      return new Response(null, { status: 304, headers: kept });
     const { type, bytes } = await getOrganizationLogo(ctx);
     return new Response(new Uint8Array(bytes), {
       headers: {
+        ...kept,
         "Content-Type": type,
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; sandbox",
-        "Cache-Control": "private, max-age=300",
       },
     });
   },

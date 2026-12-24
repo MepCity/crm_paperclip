@@ -54,6 +54,13 @@ describe("the company logo in the settings", () => {
         "PNG, JPEG, GIF veya WebP biçiminde bir resim seçin.",
       ),
     );
+    mocks.apiFetch.mockResolvedValue({ refused: { file: ["pixels"] } });
+    await user.upload(input, png());
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Logo en fazla 4096 × 4096 piksel olabilir.",
+      ),
+    );
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
