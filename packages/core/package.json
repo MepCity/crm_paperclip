@@ -206,6 +206,8 @@
     "./queries/language": "./src/queries/language.ts",
     "./queries/model": "./src/queries/model.ts",
     "./api-usage": "./src/api-usage/index.ts",
+    "./mcp": "./src/mcp/index.ts",
+    "./mcp/catalogue": "./src/mcp/catalogue.ts",
     "./connections": "./src/connections/index.ts",
     "./connections/model": "./src/connections/model.ts",
     "./connections/fake-service": "./src/connections/fake-service.ts",

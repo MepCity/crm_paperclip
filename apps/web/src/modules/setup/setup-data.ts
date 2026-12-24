@@ -358,7 +358,7 @@ export const setupCategories: readonly SetupCategory[] = [
     id: "developer-hub",
     icon: Code2,
     items: [
-      { id: "ai-agents", disabled: true, badge: "sparkles" },
+      { id: "ai-agents", href: (slug) => `/crm/${slug}/settings/mcp`, badge: "sparkles" },
       { id: "apis-sdks", href: (slug) => `/crm/${slug}/settings/api` },
       { id: "connections", href: (slug) => `/crm/${slug}/settings/connections` },
       { id: "variables", href: (slug) => `/crm/${slug}/settings/crmvariables` },

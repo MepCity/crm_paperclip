@@ -45,7 +45,8 @@ export type FeatureKey =
   | "forecasts"
   | "priceRules"
   | "productRules"
-  | "abm";
+  | "abm"
+  | "mcp";
 export type AdminKey =
   | "userManagement"
   | "moduleCustomization"

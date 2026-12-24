@@ -1,0 +1,197 @@
+{
+  "title": "MCP for AI Agents",
+  "serversTitle": "MCP Servers",
+  "intro": "Connect your AI tool to the CRM through MCP: let it work with CRM data, see the tools it can use, and manage who can reach them.",
+  "help": "How does MCP work?",
+  "helpText": "Your tool connects to the address of a server and sends you here to sign in. The connection works with your own rights: it sees only the records you can see. Three things are needed together: the profile right \"API Access for MCP\", a place on the access list of the server, and the ordinary rights of your profile to records. Personal Settings shows the tools you connected; you withdraw them there.",
+  "install": "Install",
+  "details": "View Details",
+  "copyLink": "Copy address",
+  "copied": "Copied",
+  "copyFailed": "Could not copy. Select the address and copy it yourself.",
+  "later": "Not available yet",
+  "notAllowed": "You cannot connect to this server now: your profile needs the right \"API Access for MCP\", and you need a place on the access list of the server.",
+  "url": "URL",
+  "about": "About",
+  "tagsTitle": "Tags",
+  "toolsTitle": "Tools",
+  "toolsText": "This server has {count} tools:",
+  "changes": "Makes changes",
+  "chooseClient": "Choose your IDE",
+  "manual": "Manual configuration",
+  "servers": {
+    "insights": {
+      "name": "Data Insights",
+      "text": "Reads and counts your CRM data; it changes nothing.",
+      "about": "Read-only. It filters, sorts, groups and pages records, answers the query language, counts records and what belongs to a record, and shows custom views and the fields of modules."
+    },
+    "operations": {
+      "name": "Data Operations",
+      "text": "Creates, reads and updates records."
+    },
+    "customization": {
+      "name": "Module Customization",
+      "text": "Inspects and changes modules, fields and layouts."
+    },
+    "automation": {
+      "name": "Workflow and Process Automation",
+      "text": "Sets up and manages workflow rules and their actions."
+    }
+  },
+  "tags": {
+    "metrics": "Data Metrics",
+    "forecasting": "Sales Forecasting",
+    "processAnalysis": "Process Analysis",
+    "operationalReviews": "Operational Reviews",
+    "churnAnalysis": "Churn Analysis",
+    "leadCapture": "Lead Capture/Conversion",
+    "dataAnalysis": "Data Analysis",
+    "recordCreation": "Record Creation",
+    "recordUpdate": "Record Update",
+    "moduleConfiguration": "Module Configuration",
+    "fieldManagement": "Field Management",
+    "layoutCustomization": "Layout Customization",
+    "moduleDiscovery": "Module Discovery",
+    "dataModeling": "Data Modeling",
+    "workflowManagement": "Workflow Management",
+    "processAutomation": "Process Automation",
+    "emailNotification": "Email Notification",
+    "webhooks": "Webhooks"
+  },
+  "tools": {
+    "getModules": "Lists the modules you can see",
+    "getFields": "Describes the fields of a module",
+    "executeCOQLQuery": "Answers a question in the query language, with sums, averages and groups",
+    "getRecords": "Filters and sorts records and gives them page by page",
+    "getRecord": "Gives one record with all of its fields",
+    "searchRecords": "Searches all modules for a text",
+    "getRecordCount": "Counts the records that meet conditions",
+    "getRelatedRecordsCount": "Counts what belongs to a record, list by list",
+    "getRelatedRecords": "Lists the records that belong to a record",
+    "getCustomViews": "Lists the custom views of a module"
+  },
+  "access": {
+    "title": "Who can access",
+    "everybody": "Everyone with the MCP right",
+    "chosen": "Only those chosen",
+    "none": "Choose at least one user, group, role or profile.",
+    "save": "Save",
+    "saved": "The access list was saved.",
+    "text": "Those on the list also need the profile right \"API Access for MCP\"."
+  },
+  "menu": {
+    "workbench": "VS Code",
+    "editor": "Cursor",
+    "others": "Other IDEs"
+  },
+  "clients": {
+    "desktop": {
+      "name": "Claude Desktop",
+      "steps": {
+        "one": {
+          "title": "Open the Claude Desktop MCP Configuration",
+          "text": "In Claude Desktop, open Settings → Connectors.",
+          "note": "On Team and Enterprise plans an owner adds the connector under Organization settings → Connectors."
+        },
+        "two": {
+          "title": "Add Your MCP Server as a Connector",
+          "text": "Choose \"Add custom connector\", give it a name and paste the URL above."
+        },
+        "three": {
+          "title": "Connect to MCP",
+          "text": "Press \"Connect\". Sign in on the page that opens in your browser and allow access."
+        },
+        "four": {
+          "title": "Finish the configuration",
+          "text": "Start a new chat, turn the connector on and ask something about your CRM."
+        }
+      }
+    },
+    "editor": {
+      "name": "Cursor",
+      "link": "cursor://anysphere.cursor-deeplink/mcp/install?name={name}&config={encoded}",
+      "steps": {
+        "one": {
+          "title": "Open the Cursor MCP configuration",
+          "text": "Open the file .cursor/mcp.json in your home folder for all projects, or in a project for that one."
+        },
+        "two": {
+          "title": "Add the MCP server",
+          "text": "Add the configuration below to the file and save it."
+        },
+        "three": {
+          "title": "Connect to MCP",
+          "text": "Open the MCP section of the Cursor settings and start the sign-in beside the server. Allow access on the page that opens in your browser."
+        },
+        "four": {
+          "title": "Finish the configuration",
+          "text": "Once the tools of the server are listed, ask something about your CRM in the chat."
+        }
+      }
+    },
+    "workbench": {
+      "name": "VS Code",
+      "link": "vscode:mcp/install?{config}",
+      "steps": {
+        "one": {
+          "title": "Open the Command Palette",
+          "text": "Run \"MCP: Add Server\" and choose HTTP."
+        },
+        "two": {
+          "title": "Add the MCP server",
+          "text": "Paste the URL above, give the server a name and choose whether it is for all workspaces or for this one."
+        },
+        "three": {
+          "title": "Connect to MCP",
+          "text": "VS Code asks whether it may sign in. Agree, and allow access on the page that opens in your browser."
+        },
+        "four": {
+          "title": "Finish the configuration",
+          "text": "Open the chat in agent mode, choose the server in the list of tools and ask something about your CRM."
+        }
+      }
+    }
+  },
+  "consent": {
+    "title": "Allow access?",
+    "ask": "{client} wants to connect to your CRM in the organization {organization}.",
+    "account": "You are signed in as {name} ({email}).",
+    "server": "Server",
+    "may": "It will be able to",
+    "read": "Read, search and count the records you can see",
+    "execute": "Make the changes you can make, in your name",
+    "limits": "It cannot see anything your profile does not show. You can withdraw the access at any time in Personal Settings.",
+    "verified": "Its name was verified at {host}.",
+    "unverified": "The application gave this name itself; it could not be verified. Allow access only if you started connecting just now.",
+    "goes": "After you allow it you return to {host}.",
+    "goesLocal": "After you allow it you return to the application on this computer.",
+    "allow": "Allow",
+    "deny": "Deny",
+    "done": "Your answer was sent to the application. You can close this tab.",
+    "problemTitle": "Could not connect",
+    "problems": {
+      "client": "The application that wants to connect was not recognized. Remove the server in the application and add it again.",
+      "redirect": "The application gave a return address that is not registered. For your safety you were not sent there.",
+      "request": "The request of the application is incomplete or wrong.",
+      "server": "The application asked for an MCP server that this CRM does not have. Copy the address from the MCP page again.",
+      "organization": "You cannot open this organization. You may be signed in with another account.",
+      "notAllowed": "You may not use this MCP server. Ask your administrator for the profile right \"API Access for MCP\" and a place on the access list of the server."
+    },
+    "back": "Back to the application"
+  },
+  "connections": {
+    "title": "Connected AI tools",
+    "text": "Applications that reach this CRM in your name through MCP.",
+    "none": "No application is connected.",
+    "client": "Application",
+    "server": "Server",
+    "connected": "Connected",
+    "used": "Last used",
+    "never": "Not used",
+    "actions": "Actions",
+    "withdraw": "Withdraw",
+    "withdrawNamed": "Withdraw the access of {client}",
+    "confirmTitle": "Withdraw the access of {client}?",
+    "confirmText": "The application loses its access at once. To use it again you have to connect it anew."
+  }
+}

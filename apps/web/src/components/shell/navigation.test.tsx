@@ -116,7 +116,7 @@ test("the search narrows the menu below it and leaves the rows above alone", asy
   const search = screen.getByRole("textbox", { name: "Search in the menu" });
   await user.type(search, "deal");
   const names = () => screen.getAllByRole("link").map((link) => link.textContent);
-  expect(names()).toEqual(["Home", "Workqueue", "Reports", "Analytics", "Deals"]);
+  expect(names()).toEqual(["Home", "Workqueue", "Reports", "Analytics", "MCP", "Deals"]);
   expect(screen.queryByRole("button", { name: "Activities" })).toBeNull();
   await user.clear(search);
   await user.type(search, "zzz");
@@ -144,6 +144,7 @@ test("the folded menu keeps the rows above and opens the teamspace beside it", a
     "Workqueue",
     "Reports",
     "Analytics",
+    "MCP",
   ]);
   await user.click(screen.getByRole("button", { name: /Teamspace/ }));
   const menu = within(screen.getByRole("dialog", { name: "Teamspace" }));

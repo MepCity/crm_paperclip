@@ -67,6 +67,7 @@ export function SettingsPersonalScreen({
   organizationHref,
   groupsHref,
   preferredTeam,
+  connectedClients,
 }: {
   user: PersonalSettingsUser;
   settings: PersonalSettings;
@@ -83,6 +84,8 @@ export function SettingsPersonalScreen({
   groupsHref?: string;
   /** The preferred deal team, while the organization uses them and the person may. */
   preferredTeam?: ReactNode;
+  /** The AI clients of the person, while they may connect some or still have one. */
+  connectedClients?: ReactNode;
 }) {
   const copy = useSettingsLabel();
   const t = useUiTranslations();
@@ -276,6 +279,9 @@ export function SettingsPersonalScreen({
               {t("security.account.link")}
             </Link>
           </Section>
+          {connectedClients && (
+            <Section title={t("mcp.connections.title")}>{connectedClients}</Section>
+          )}
           <Section
             title={t("settings.locale")}
             action={

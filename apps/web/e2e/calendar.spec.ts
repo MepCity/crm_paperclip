@@ -99,7 +99,10 @@ test("calendar body inventory C controls, Day schedule, safe interactions and GE
   const analyticsLink = mainNav.getByRole("link", { name: "Analytics", exact: true });
   await expect(analyticsLink).toBeVisible();
 
-  // Note: C-008 (Agents), C-009 (MCP), C-010 (Teamspace shortcut) are not implemented in the rail
+  // C-009: MCP navigation link
+  await expect(mainNav.getByRole("link", { name: "MCP", exact: true })).toBeVisible();
+
+  // Note: C-008 (Agents), C-010 (Teamspace shortcut) are not implemented in the rail
 
   // --- Shared Shell / M10 / M11: Top bar inventory (C-061 – C-069) ---
   // C-061: Search records button

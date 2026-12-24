@@ -273,7 +273,8 @@
       "forecasts": "Forecasts",
       "priceRules": "Price Rules",
       "productRules": "Product Configurator",
-      "abm": "Account-Based Marketing Segments"
+      "abm": "Account-Based Marketing Segments",
+      "mcp": "API Access for MCP"
     },
     "actions": {
       "view": "View",
@@ -289,7 +290,9 @@
       "post": "Post",
       "complete": "Complete",
       "reschedule": "Reschedule",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "getData": "Get Data",
+      "executeActions": "Execute Actions"
     }
   },
   "dataSharing": {
@@ -494,6 +497,8 @@
       "motivator": "Motivator",
       "partner_programs": "Partner Programs",
       "incentives": "Incentives",
+      "mcp_servers": "MCP Servers",
+      "mcp_connections": "MCP Connections",
       "ui_components": "SlyteUI",
       "signals": "Signals",
       "field_masking": "Field Masking",
