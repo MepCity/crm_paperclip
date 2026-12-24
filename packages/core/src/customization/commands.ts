@@ -53,6 +53,8 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("field.patch"),
     fieldId: id,
     properties: propertyPatch,
+    /** The option of the set that takes the place of one of the field's own, by stored value. */
+    replaceValues: z.record(id, id).optional(),
     /** Gives every existing record a new number in the order they were created. */
     renumber: z.literal(true).optional(),
     ...layout,

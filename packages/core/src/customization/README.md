@@ -103,6 +103,28 @@ the whole chain. Automation and web forms are never refused: the value that does
 out. An unmapped parent value offers everything, and a stored pair from before a mapping stays
 until one of the two fields changes. A child has one parent, and circles are refused.
 
+## Global sets
+
+A global set (`global-sets.ts`) is a list of values that pick lists of several modules share. A field
+on one keeps its id in `globalSet` and no copy of the values: `resolveEffectiveModule` puts the
+options of the set into `picklist`, so everything that reads a field sees an ordinary pick list. Of
+its own the field keeps only "no value". A list in alphabetical order also carries `alphabetical`,
+because the order depends on the language the names are read in; the web app sorts again there.
+
+- Every organization starts with the sources, the industries, the countries and the states. The
+  built-in address fields use the last two; one that was given values of its own before keeps them.
+- `GlobalSetService` changes a set. `publishSet` checks every module with a field on it and then
+  stores the set, the modules and the changed records in one commit, with a line in the audit of each
+  module. The revisions of the modules move along, so an open form notices.
+- An option keeps its stored value when it is renamed. One that is taken away needs another one in
+  its place while records hold it (`replaceValues`): the records, those of the recycle bin included,
+  default values and mappings of dependent fields follow. It is no edit of the records. What else
+  names the value, such as a rule or a process, has to be changed first (`fieldUses` with `values`).
+- A field that joins a set takes the option of the same name for each of its own; for others that
+  records hold somebody chooses one. Off the set it keeps the values it had, and so does a deleted
+  field.
+- Stages, lead statuses, currencies and taxes have lists of their own; columns of subforms too.
+
 ## Stages and pipelines
 
 The options of the Stage field of deals hold the probability, the record category and the forecast

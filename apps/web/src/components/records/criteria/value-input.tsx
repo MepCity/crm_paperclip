@@ -52,7 +52,7 @@ export function ValueInput({
       : field.dataType === "picklist"
         ? (field.picklist ?? []).map((option) => ({
             id: option.storedValue,
-            label: display.getPicklistOptionLabel(module, field.apiName, option),
+            label: display.getPicklistOptionLabel(module, field.apiName, option, field.globalSet),
           }))
         : field.dataType === "ownerlookup"
           ? [

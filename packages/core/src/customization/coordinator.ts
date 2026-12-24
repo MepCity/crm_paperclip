@@ -11,7 +11,7 @@ import type { OrgContext } from "../tenancy/types";
 import type { InMemoryCustomizationAdapter } from "./memory";
 import { type RefusalKey, refusal } from "./refusals";
 import { invalid } from "./resolver";
-import type { EffectiveModuleDefinition } from "./types";
+import type { EffectiveModuleDefinition, ReplacedValues } from "./types";
 
 /** Opaque wire token, including the baseline version; clients compare only for equality. */
 export function schemaRevision(schema: EffectiveModuleDefinition): string {
@@ -42,6 +42,8 @@ function assertStoredValuesFit(
   before: { fields: readonly StoredField[] },
   after: { fields: readonly StoredField[] },
   rows: readonly RecordData[],
+  /** Options whose records move to another one in the same commit. */
+  replaced: ReplacedValues = {},
 ): void {
   for (const field of after.fields) {
     const previous = before.fields.find((candidate) => candidate.apiName === field.apiName);
@@ -87,6 +89,11 @@ function assertStoredValuesFit(
               .flatMap(valuesOf)
               .filter((v): v is string => typeof v === "string" && !offered.has(v)),
       );
+      for (const [value, next] of Object.entries(replaced[field.id ?? ""] ?? {})) {
+        if (!offered.has(next))
+          refuse(`Unknown replacement of "${value}".`, "globalSetReplacement", { option: value });
+        dropped.delete(value);
+      }
       const used = rows.flatMap(valuesOf).find((v) => typeof v === "string" && dropped.has(v));
       if (used !== undefined)
         refuse(`Records still use the option "${used}".`, "optionInUse", {
@@ -128,7 +135,7 @@ export class InMemorySchemaCoordinator {
     readonly metadata: InMemoryCustomizationAdapter,
     private readonly sourceOf?: (orgId: string, module: string) => SchemaRecordSource | undefined,
   ) {
-    metadata.setPublicationGuard((orgId, module, before, after) => {
+    metadata.setPublicationGuard((orgId, module, before, after, replaced) => {
       if (this.committing) invalid("Cannot publish metadata during a record commit.");
       const source = this.sources.get(orgId)?.get(module) ?? this.sourceOf?.(orgId, module);
       if (!source) invalid("Record compatibility source is not registered.");
@@ -159,7 +166,7 @@ export class InMemorySchemaCoordinator {
         }
       }
       this.assertRollups(orgId, module, after);
-      assertStoredValuesFit(before, after, source.records());
+      assertStoredValuesFit(before, after, source.records(), replaced);
     });
   }
 
