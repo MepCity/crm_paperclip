@@ -97,7 +97,10 @@ tags, history, the recycle bin and attachment metadata.
      one has no decision. Tags, campaign places, guests and links move in the commit of the merge;
      e-mails, feeds, signals, form submissions, cadences, journeys, portal logins and compliance data
      follow through observers. Shares and territories given by hand stay with the merged record: they
-     open one record, and nobody chose to open the other. Migration 0344 moves e-mails that earlier
+     open one record, and nobody chose to open the other. The stricter answer wins: a refusal of
+     mail, a withdrawn consent or an address that was unsubscribed on one of the records holds for
+     the master too. When the master was merged itself before the observers ran, they follow it to
+     the record that is left. Migration 0344 moves e-mails that earlier
      merges had left behind.
 
 ## Limits
@@ -122,8 +125,9 @@ tags, history, the recycle bin and attachment metadata.
   service keeps its last scans until the next commit, so walking the pages of a list within one
   request is one scan; separate requests scan again. The search over all modules looks at every record.
 - One writer at a time per organization. An import takes its rows in parts, each a commit of its
-  own that ends after a second, or after a quarter of one when another save waits; a short import
-  in a quiet organization stays one commit. The saves that waited come before the next part. Undo
+  own that ends after a second. When another save waits it ends sooner: after as long as the import
+  itself waited for its turn, but not before a quarter of a second, so that many people who save do
+  not hold it up without end. A short import in a quiet organization stays one commit. The saves that waited come before the next part. Undo
   is still one commit, and other saves wait for it. Reads are answered meanwhile and show the state before:
   the work gives way to other requests every 10 ms, also while it writes its commit. Within such a
   unit the maps of the store are versions of one map (`versioned-map.ts`), so a row costs what it
@@ -161,11 +165,12 @@ tags, history, the recycle bin and attachment metadata.
   hands out is therefore recognized by a registered symbol, never by the class of one bundle.
 - A list, count, sum or search gives way to other requests and keeps the state it began on. Those
   that have to work something out of more than 500 records take turns (`heavy-reads.ts`): two at
-  once in a process, the others in the order they came. Before, such reads ran one after another
+  once in a process; of the others each organization has its turn, within one in the order they came. Before, such reads ran one after another
   without a pause; every transaction needs several turns of the one thread, so transactions held
   their connections for seconds and other requests found none within 5 s and ended with a 500.
   Who waits for a turn holds no connection. After 15 s a person's request is answered with 503 `busy`
-  and `Retry-After`; so is one that still finds no connection. Work of the system waits on.
+  and `Retry-After`; so is one that still finds no connection. The browser asks once more after 10 to 15 s before it
+  shows that. Work of the system waits on.
   Over HTTP with a production build, 100,000 contacts and 50 people who ask again at once (24
   December 2026, one busy laptop, load 9 to 20), a filter by the name of the account: before, 59
   of 100 requests failed and the others took 12.8 s in the middle; after, none of 600 failed and
