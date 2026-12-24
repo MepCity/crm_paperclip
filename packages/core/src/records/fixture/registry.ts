@@ -164,7 +164,8 @@ const recordManaged = new Set([...contactsManaged].filter((field) => field !== "
 function parentMergeHook(module: string): NonNullable<FixtureModuleHooks["transferMergedRecords"]> {
   return (ids, masterId, ctx) => {
     transferNotesToMaster(module, ids, masterId, ctx);
-    if (module === "Contacts") transferContactRolesToMaster(ids, masterId, ctx);
+    if (module === "Contacts") transferContactRolesToMaster("Contact", ids, masterId, ctx);
+    if (module === "Deals") transferContactRolesToMaster("Deal", ids, masterId, ctx);
   };
 }
 

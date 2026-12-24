@@ -83,6 +83,34 @@ function criterionValue(field: FieldDefinition | undefined, text: string, format
   }
 }
 
+const stageOf = (fields: readonly FieldDefinition[]) =>
+  fields.find((field) => field.apiName === "Stage")?.picklist ?? [];
+
+/** Whether the record sits in a stage that ends it; such a record is merged with no other. */
+export function isInClosedStage(fields: readonly FieldDefinition[], record: RecordData): boolean {
+  const category = stageOf(fields).find((option) => option.storedValue === record.fields.Stage)
+    ?.stage?.category;
+  return category !== undefined && category !== "Open";
+}
+
+/** The search without the records in a closed stage. */
+export function withOpenStages(
+  criteria: Criteria | undefined,
+  fields: readonly FieldDefinition[],
+): Criteria | undefined {
+  const closed = stageOf(fields)
+    .filter((option) => option.stage && option.stage.category !== "Open")
+    .map(
+      (option): Criteria => ({
+        field: "Stage",
+        comparator: "not_equal",
+        value: option.storedValue,
+      }),
+    );
+  const group = [...(criteria ? [criteria] : []), ...closed];
+  return group.length > 1 ? { groupOperator: "and", group } : group[0];
+}
+
 export function buildMergeSearchCriteria(
   rows: readonly MergeCriterionRow[],
   groupOperator: MergeGroupOperator,

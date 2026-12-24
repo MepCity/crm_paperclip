@@ -62,7 +62,7 @@ describe("Attachments record contract", () => {
     expect(
       attachmentsMetadata.fields.find((field) => field.apiName === "Parent_Id")?.lookup?.modules,
     ).toBe(ATTACHMENT_PARENT_MODULES);
-    expect(attachmentParentModules).not.toContain("Calls");
+    expect(attachmentParentModules).not.toContain("DealHistory");
     expect(ATTACHMENT_CARD_MODULES).toEqual([
       "Leads",
       "Contacts",
@@ -86,6 +86,7 @@ describe("Attachments record contract", () => {
       "Products",
       "Tasks",
       "Events",
+      "Calls",
     ]);
     expect(attachmentParentModules).toEqual(
       expect.arrayContaining(["Tasks", "Events", "Campaigns", "Cases", "Solutions"]),
@@ -160,7 +161,7 @@ describe("Attachments record contract", () => {
       });
     },
   );
-  it("rejects attachments on Notes whose ultimate parent is a Call", async () => {
+  it("keeps attachments of a Call and of its Notes", async () => {
     const { service } = make();
     const view = requireValue((await service.listViews("Calls"))[0]);
     const parent = requireValue(
@@ -170,10 +171,9 @@ describe("Attachments record contract", () => {
       Parent_Id: { module: "Calls", id: parent.id },
     });
     expect((await service.get("Notes", note.id)).id).toBe(note.id);
-    await expect(service.create("Attachments", link("Notes", note.id))).rejects.toMatchObject({
-      fieldErrors: { Parent_Id: ["Choose a supported ultimate parent record."] },
-    });
-    expect((await service.list("Attachments", listQuery)).records).toEqual([]);
+    await service.create("Attachments", link("Notes", note.id));
+    await service.create("Attachments", link("Calls", parent.id));
+    expect((await service.list("Attachments", listQuery)).records).toHaveLength(2);
   });
   it.each(["Tasks", "Events", "Campaigns", "Cases", "Solutions"])(
     "publishes, reads and deletes %s files within their tenant",
@@ -233,8 +233,7 @@ describe("Attachments record contract", () => {
   it.each([
     ["Tasks", ["deleted", "note", "direct", "nested"]],
     ["Events", ["deleted", "note", "direct", "nested"]],
-    // A call has notes but no files of its own.
-    ["Calls", ["deleted", "note", "nested"]],
+    ["Calls", ["deleted", "note", "direct", "nested"]],
   ])("cascades %s notes without deleting other activities", (module, expected) => {
     // Rows of modules whose API does not accept such a parent.
     const stores = new Map<string, FixtureModuleStore>();
@@ -558,7 +557,10 @@ describe("Attachments record contract", () => {
       const [view] = await service.listViews(module);
       const rows = (await service.list(module, { ...listQuery, viewId: requireValue(view).id }))
         .records;
-      const [master, duplicate] = rows;
+      // Closed deals cannot be merged.
+      const [master, duplicate] = rows.filter(
+        (row) => !String(row.fields.Stage ?? "").startsWith("Closed"),
+      );
       const note = await service.create("Notes", {
         Parent_Id: { module, id: requireValue(duplicate).id },
       });

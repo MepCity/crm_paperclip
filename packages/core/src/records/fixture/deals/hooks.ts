@@ -1,3 +1,6 @@
+import { errorText, ValidationError } from "../../../errors";
+import type { FieldValue } from "../../contract";
+import { PIPELINE_FIELD } from "../../pipelines";
 import type { FixtureModuleHooks } from "../hooks";
 import { pointsAt, rowsByParent } from "../rollups";
 import { VersionedMap } from "../versioned-map";
@@ -52,6 +55,24 @@ export const dealsHooks: FixtureModuleHooks = {
       };
     const row = historyRow(record, String(history.nextId++));
     history.records.set(row.id, row);
+  },
+  // A closed deal is done: its result would be lost in another one.
+  mergeRefusal(deal, ctx) {
+    const stage = ctx
+      .fieldOptions?.("Deals", "Stage")
+      ?.find((option) => option.storedValue === deal.fields.Stage)?.stage;
+    return stage && stage.category !== "Open"
+      ? new ValidationError({
+          duplicateIds: [errorText("mergeClosedDeal", "Only open deals can be merged.")],
+        })
+      : null;
+  },
+  mergeFixedFields: ["Stage", "Closing_Date", "Probability", "Expected_Revenue"],
+  // The stage belongs to its pipeline, so it comes along; the probability stays the master's.
+  mergeValues(master, source): Record<string, FieldValue> {
+    const taken = source(PIPELINE_FIELD);
+    if (!taken || taken.Stage === master.Stage) return {};
+    return { Stage: taken.Stage ?? null, Probability: master.Probability ?? null };
   },
   mergeRelatedRecords: [{ module: "DealHistory", field: "Potential_Name" }],
 };

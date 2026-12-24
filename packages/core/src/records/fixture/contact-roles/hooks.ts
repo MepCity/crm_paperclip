@@ -43,31 +43,33 @@ export const contactRolesHooks: FixtureModuleHooks = {
   },
 };
 
-/** Not wired yet: move duplicate contacts' rows to the master; repeated deals drop. */
+/** The roles of the duplicates go to the master; a contact is on a deal only once. */
 export function transferContactRolesToMaster(
+  side: "Contact" | "Deal",
   duplicateIds: readonly string[],
   masterId: string,
   ctx: FixtureHookContext,
 ): void {
+  const other = side === "Contact" ? "Deal" : "Contact";
   const store = ctx.moduleStore(MODULE);
   const rows = [...store.records.values()];
-  const masterDeals = new Set(
+  const kept = new Set(
     rows
-      .filter((row) => referenceId(row.fields.Contact) === masterId)
-      .map((row) => referenceId(row.fields.Deal)),
+      .filter((row) => referenceId(row.fields[side]) === masterId)
+      .map((row) => referenceId(row.fields[other])),
   );
   for (const row of rows) {
-    const contact = referenceId(row.fields.Contact);
-    if (!contact || !duplicateIds.includes(contact)) continue;
-    const deal = referenceId(row.fields.Deal);
-    if (masterDeals.has(deal)) {
+    const from = referenceId(row.fields[side]);
+    if (!from || !duplicateIds.includes(from)) continue;
+    const partner = referenceId(row.fields[other]);
+    if (kept.has(partner)) {
       store.records.delete(row.id);
       continue;
     }
-    masterDeals.add(deal);
+    kept.add(partner);
     const moved: RecordData = {
       id: row.id,
-      fields: { ...row.fields, Contact: { module: "Contacts", id: masterId } },
+      fields: { ...row.fields, [side]: { module: `${side}s`, id: masterId } },
     };
     store.records.set(row.id, moved);
   }

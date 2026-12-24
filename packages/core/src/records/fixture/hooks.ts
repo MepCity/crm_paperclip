@@ -1,3 +1,4 @@
+import type { ValidationError } from "../../errors";
 import type { BookingCalendar, BookingPreferences } from "../booking";
 import type {
   FieldValue,
@@ -105,6 +106,15 @@ export interface FixtureModuleHooks {
   ) => void;
   afterSeed?: (ctx: FixtureHookContext) => void;
   orderRows?: (rows: RecordData[]) => void;
+  /** Why this record can be in no merge; such records are no duplicates either. */
+  mergeRefusal?: (record: RecordData, ctx: FixtureHookContext) => ValidationError | null;
+  /** Fields that are never taken from a duplicate. */
+  mergeFixedFields?: readonly string[];
+  /** Values that go with those taken from a record of the group. */
+  mergeValues?: (
+    master: Readonly<Record<string, FieldValue>>,
+    source: (field: string) => Readonly<Record<string, FieldValue>> | undefined,
+  ) => Record<string, FieldValue>;
   /** Delete these related rows when their parent is removed by a merge. */
   mergeRelatedRecords?: readonly { module: string; field: string }[];
 }
