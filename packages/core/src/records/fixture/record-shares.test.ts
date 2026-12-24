@@ -28,7 +28,7 @@ function organization() {
     const permissions = standardPermissions();
     permissions.tools.share = state.noShare.has(userId)
       ? []
-      : ["Leads", "Accounts", "Contacts", "Deals", "Products", "Cases", "Campaigns"];
+      : ["Leads", "Accounts", "Contacts", "Deals", "Products", "Cases", "Campaigns", "Projects"];
     permissions.tools.changeOwner = ["Leads", "Accounts"];
     permissions.tools.massUpdate = ["Leads", "Deals"];
     permissions.tools.findAndMerge = ["Accounts"];
@@ -534,6 +534,13 @@ describe("what outlives a share", () => {
     await refused(mate.update("Projects", project, { Members: ["mate"] } as never));
     await owner.update("Projects", project, { Members: ["other"] } as never);
     expect(await reads("other", task, "Tasks")).toBe("read");
+
+    // The box of the project itself is the one step to them.
+    for (const related of [false, true]) {
+      await org.share(project, [{ id: "viewer", related }], { module: "Projects" });
+      expect(await reads("viewer", project, "Projects")).toBe("read");
+      expect(await reads("viewer", task, "Tasks")).toBe(related ? "read" : "none");
+    }
 
     const shared = (await owner.create("Tasks", { Subject: "Paint", What_Id: link })).id;
     expect(await reads("mate", shared, "Tasks")).toBe(FULL);
