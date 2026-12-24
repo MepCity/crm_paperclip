@@ -245,9 +245,9 @@ request, but its history does not depend on the process any more:
   as `<organization>/<export>.csv.gz`; a file gets that name only once it is complete.
   The budget of 256 MB and the seven days are unchanged. A download checks the
   permission and the fields again.
-- The history says why a file is gone: dropped for newer ones, missing on the server,
-  or erased after a permanent deletion (ADR 0033). It then offers a new export instead
-  of a download.
+- The line of an export stays for 180 days. It says why its file is gone: expired after
+  seven days, dropped for newer ones, missing on the server, or erased after a permanent
+  deletion (ADR 0033). It then offers a new export instead of a download.
 - The automation runtime removes expired jobs and files every minute, and files of
   organizations that no longer exist about every ten.
 
