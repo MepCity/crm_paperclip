@@ -23,7 +23,7 @@ export function PortalLanding({ onGetStarted }: PortalLandingProps) {
         </h2>
         <Link
           href="#help"
-          className="text-sm text-primary hover:underline inline-flex items-center gap-1"
+          className="text-sm text-primary-hover! hover:underline inline-flex items-center gap-1"
           data-testid="portal-help-link"
         >
           <Icons.help className="size-4" aria-hidden="true" />
