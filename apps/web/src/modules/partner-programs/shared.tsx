@@ -18,6 +18,7 @@ const CODES = [
   "gone",
   "limit",
   "current_user",
+  "masked",
 ] as const;
 
 /** What the server refused; `place` names the part of the form a path is about. */

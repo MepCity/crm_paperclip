@@ -26,7 +26,10 @@ export function fixtureTerritoryRecords(deps: {
   record: (module: string, id: string) => RecordData;
   assertReadable: (module: string, id: string) => Promise<void>;
   assertEditable: (module: string, ids: readonly string[]) => Promise<void>;
+  /** Everything but the level of the record itself: no lock and no approval. */
   writable: (module: string, record: RecordData) => boolean;
+  /** Whether the caller may edit the record without what others shared with them. */
+  editsAlone: (module: string, record: RecordData) => boolean;
   write: (
     module: string,
     ids: readonly string[],
@@ -59,11 +62,7 @@ export function fixtureTerritoryRecords(deps: {
       if (acc?.hiddenFields(module).has(engine.fieldOf(module))) return null;
       const record = deps.record(module, id);
       const open =
-        mayWrite(acc, module) &&
-        ["read_write", "read_write_delete"].includes(
-          acc?.level(module, record.fields) ?? "read_write",
-        ) &&
-        deps.writable(module, record);
+        mayWrite(acc, module) && deps.editsAlone(module, record) && deps.writable(module, record);
       const assigned = engine.describe(module, record).map((item) => ({
         ...item,
         removable: open && item.assigned === "manually" && (!acc || acc.managesTerritory(item.id)),

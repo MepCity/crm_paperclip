@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeView, encodeCriteria, encodeModule } from "./codec";
 import { customizationOperations } from "./customization";
 import { encodeError } from "./errors";
-import { type OperationDeps, type OperationRequest, operationPath, operations } from "./operations";
+import {
+  type Operation,
+  type OperationDeps,
+  type OperationRequest,
+  operationPath,
+  operations,
+} from "./operations";
 
 const input = (query: Record<string, string> = {}, body?: unknown): OperationRequest => ({
   params: { module: "Leads", viewId: "all-leads", recordId: "missing" },
@@ -334,7 +340,7 @@ describe("wire operations", () => {
       undefined,
       {},
       { data: [] },
-      { data: [{}, {}] },
+      { data: Array(101).fill({}) },
       { data: [{ Owner: "bad-shape" }] },
     ])
       await expect(operations.create.run(deps, input({}, body))).rejects.toBeInstanceOf(
@@ -343,6 +349,42 @@ describe("wire operations", () => {
     await expect(
       operations.delete.run(deps, { ...input(), params: { module: "Leads" } }),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+  it("writes each of several records like a request of its own", async () => {
+    const run = async (operation: Operation, body: unknown) =>
+      json(await operation.run(deps, input({}, body)));
+    const row = { Company: "Example", Last_Name: "One", Email: "one@example.test" };
+    const { status, body } = await run(operations.create, { data: [row, row] });
+    expect(status).toBe(200);
+    expect(body.data).toMatchObject([{ code: "SUCCESS" }, { code: "SUCCESS" }]);
+    // Which of the two is meant is not guessed.
+    expect(
+      await run(operations.upsert, { data: [row, { ...row, Email: "x@example.test" }] }),
+    ).toMatchObject({
+      status: 207,
+      body: { data: [{ code: "DUPLICATE_DATA" }, { action: "insert" }] },
+    });
+    // Other modules are recognized by their name.
+    const accounts = { ...input({}, { data: [{ Account_Name: "Upsert Co" }] }) };
+    accounts.params = { module: "Accounts" };
+    for (const action of ["insert", "update"])
+      expect(json(await operations.upsert.run(deps, accounts)).body.data).toMatchObject([
+        { action, duplicate_field: action === "update" ? "Account_Name" : null },
+      ]);
+    for (const [operation, bad] of [
+      [operations.create, { data: [row, row], clone_from: "1" }],
+      [operations.create, { data: [] }],
+      [operations.updateSeveral, { data: {} }],
+      [operations.upsert, { data: [row], duplicate_check_fields: ["Company"] }],
+      [operations.upsert, { data: [row], duplicate_check_fields: "Email" }],
+    ] as const)
+      await expect(run(operation, bad)).rejects.toBeInstanceOf(ValidationError);
+    // An error of the server spoils one result and not the others.
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    vi.spyOn(deps.records, "create").mockRejectedValueOnce(new Error("secret"));
+    const broken = await run(operations.create, { data: [row, row] });
+    expect(broken).toMatchObject({ status: 207, body: { data: [{ code: "INTERNAL_ERROR" }, {}] } });
+    expect(JSON.stringify(broken)).not.toContain("secret");
   });
   it("denies customization mutations before decoding when no command service is bound", async () => {
     for (const op of Object.values(customizationOperations))
@@ -353,6 +395,8 @@ describe("wire operations", () => {
     const taken = new Map<unknown, object | undefined>([
       [operations.create, { data }],
       [operations.update, { data }],
+      [operations.updateSeveral, { data }],
+      [operations.upsert, { data }],
       [operations.massUpdate, { data, ids: ["missing"] }],
       [operations.massDelete, { ids: ["missing"] }],
       [operations.deletePreview, { ids: ["missing"] }],

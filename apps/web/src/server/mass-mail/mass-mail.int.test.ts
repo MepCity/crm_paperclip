@@ -1,9 +1,15 @@
-import { listMembers, type OrgContext, requireOrgContext, withOrg } from "@crm/core";
+import {
+  listMembers,
+  type OrgContext,
+  requireOrgContext,
+  setOrganizationTimeZone,
+  withOrg,
+} from "@crm/core";
 import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
 import type { JobHandler } from "@crm/core/jobs";
 import { mergeToken } from "@crm/core/mail/merge";
 import type { MailSendRequest } from "@crm/core/mail/outbox";
-import { MASS_MAIL_DAILY_LIMIT } from "@crm/core/mass-mail";
+import { createMassMailStore, MASS_MAIL_DAILY_LIMIT } from "@crm/core/mass-mail";
 import {
   addAccessTestMember,
   addTestMember,
@@ -203,9 +209,8 @@ describe("a mass e-mail to chosen records", () => {
     const first = await createMassMail(ctx, "Leads", { audience: { ids }, templateId });
     const second = await createMassMail(ctx, "Leads", { audience: { ids }, templateId });
     await withOrg(ctx, (tx) =>
-      tx.execute(sql`INSERT INTO mass_mail_days (organization_id, day, used)
-        SELECT ${ctx.orgId}, day::date, ${MASS_MAIL_DAILY_LIMIT - 5}
-        FROM generate_series(now() - interval '2 days', now() + interval '2 days', '1 day') AS day`),
+      tx.execute(sql`INSERT INTO mass_mail_days (organization_id, ends_at, used)
+        VALUES (${ctx.orgId}, now() + interval '2 hours', ${MASS_MAIL_DAILY_LIMIT - 5})`),
     );
     const handler = massMailHandler();
     const jobs = await jobQueue.claim({
@@ -231,6 +236,96 @@ describe("a mass e-mail to chosen records", () => {
     expect(all.filter((reason) => reason === "queued")).toHaveLength(5);
     expect(all.filter((reason) => reason === "limit")).toHaveLength(3);
     expect(await massMails.left(ctx)).toBe(0);
+  });
+});
+
+describe("records with the same address", () => {
+  it("get one message together, whatever the case and the spaces, also after a stop", async () => {
+    const { ctx, templateId } = await setup();
+    const ids = [
+      await lead(ctx, "Bir", "ayni@example.test"),
+      await lead(ctx, "Iki", "AYNI@Example.test"),
+      await lead(ctx, "Uc", "baska@example.test"),
+      await lead(ctx, "Dort", "ayni@example.test"),
+    ];
+    expect(await previewAudience(ctx, "Leads", { ids })).toMatchObject({
+      total: 4,
+      ready: 2,
+      skipped: { same_address: 2 },
+    });
+    const { id } = await createMassMail(ctx, "Leads", { audience: { ids }, templateId });
+    const handler = massMailHandler();
+    let steps = 0;
+    const crash: JobHandler = {
+      ...handler,
+      run: (context) =>
+        handler.run({
+          ...context,
+          checkpoint: async () => {
+            if (++steps === 2) throw new Error("killed");
+          },
+        }),
+    };
+    await work(ctx, [crash, mailHandler()]);
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`UPDATE mass_mails SET scheduled_at = now() - interval '1 hour'
+        WHERE id::text = ${id}`),
+    );
+    await massMails.recover(ctx.orgId);
+    await work(ctx);
+    expect(addresses()).toEqual(["ayni@example.test", "baska@example.test"]);
+    expect(await reasons(ctx, id)).toEqual(["sent", "same_address", "sent", "same_address"]);
+    expect(await massMails.left(ctx)).toBe(MASS_MAIL_DAILY_LIMIT - 2);
+    // Another mass e-mail goes to the address again.
+    await createMassMail(ctx, "Leads", { audience: { ids }, templateId });
+    await work(ctx);
+    expect(left).toHaveLength(4);
+  });
+});
+
+describe("the daily limit", () => {
+  it("starts again once a day, however often the time zone of the organization changes", async () => {
+    const { ctx, templateId } = await setup();
+    let clock = "2030-05-10T20:30:00Z";
+    const store = createMassMailStore({ jobQueue, now: () => new Date(clock) });
+    const id = await store.create(ctx, {
+      ...{ module: "Leads", templateId, templateName: "x", mailboxId: "box", scheduledAt: null },
+      audience: { ids: ["1", "2", "3", "4", "5", "6"] },
+    });
+    await store.begin(await store.get(ctx, id), ctx.orgId, null);
+    const mail = await store.get(ctx, id);
+    const write = (position: number) =>
+      store.settle(mail, ctx.orgId, position, {
+        address: `${position}@example.test`,
+        write: async () => `out-${position}`,
+      });
+    const at = async (time: string, zone: string) => {
+      clock = time;
+      await setOrganizationTimeZone(ctx, { timeZone: zone });
+      return store.left(ctx);
+    };
+    const useUp = async (position: number) => {
+      expect(await write(position)).toBe("done");
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`UPDATE mass_mail_days SET used = ${MASS_MAIL_DAILY_LIMIT}`),
+      );
+    };
+    // Half past eleven at night in Istanbul; it is the next day in Tokyo, and midnight there is
+    // eighteen hours away.
+    expect(await at(clock, "Europe/Istanbul")).toBe(MASS_MAIL_DAILY_LIMIT);
+    await useUp(1);
+    expect(await at(clock, "Asia/Tokyo")).toBe(0);
+    expect(await at(clock, "Pacific/Honolulu")).toBe(0);
+    // The day it was used in is over.
+    expect(await at("2030-05-10T21:00:00Z", "Pacific/Honolulu")).toBe(MASS_MAIL_DAILY_LIMIT);
+    await useUp(2);
+    // Midnight in Honolulu comes thirteen hours later, which is no full day.
+    expect(await at("2030-05-11T10:01:00Z", "Pacific/Honolulu")).toBe(0);
+    expect(await at("2030-05-12T10:01:00Z", "Pacific/Honolulu")).toBe(MASS_MAIL_DAILY_LIMIT);
+    await useUp(3);
+    // Without a change, every midnight counts.
+    expect(await at("2030-05-13T09:59:00Z", "Pacific/Honolulu")).toBe(0);
+    expect(await at("2030-05-13T10:00:00Z", "Pacific/Honolulu")).toBe(MASS_MAIL_DAILY_LIMIT);
   });
 });
 

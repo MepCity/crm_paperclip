@@ -56,11 +56,18 @@ describe("unsubscribe links of a message", () => {
     expect(content.html).toContain(`href="${url}"`);
   });
 
-  it("gives no header to a message for several people, and changes none without a link", () => {
+  it("leaves the links out of a message for several people, and changes none without a link", () => {
     const people = [{ address: "ada@example.test" }, { address: "bob@example.test" }];
-    const several = withUnsubscribeLinks(orgId, people, { html: link(null) });
-    expect(several.url).toBeUndefined();
-    expect(readUnsubscribeToken(tokenIn(several.content.html))?.address).toBe("ada@example.test");
+    const content = { html: `${link(null)}${link(linkId)}`, text: `Hi Leave us` };
+    expect(withUnsubscribeLinks(orgId, people, content)).toEqual({
+      content: { html: "<p>Hi </p><p>Hi </p>", text: "Hi" },
+    });
+    expect(withUnsubscribeLinks(orgId, people, { text: unsubscribeToken(null) })).toEqual({
+      content: { text: "" },
+    });
+    // One person who is named twice is still one person.
+    const twice = [{ address: "ada@example.test" }, { address: "Ada@Example.test" }];
+    expect(withUnsubscribeLinks(orgId, twice, content).url).toContain("/unsubscribe/");
     const plain = { html: "<p>x</p>", text: "x" };
     expect(withUnsubscribeLinks(orgId, people.slice(0, 1), plain)).toEqual({ content: plain });
   });

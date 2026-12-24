@@ -1,3 +1,4 @@
+import { glob, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { OrgContext } from "@crm/core";
 import { cloneProfile, listProfiles, putModuleDefaults, throughChannel } from "@crm/core/access";
@@ -367,6 +368,19 @@ describe("a value behind a mask", () => {
   });
 });
 
+it("pages read records with their masks on, also for somebody who may lift them", async () => {
+  // These read no fields of a record: settings, a currency, and the figures of whole segments.
+  const plain = /\/(settings|abm)\/|motivator\/\[gameId\]\/page/;
+  const found: string[] = [];
+  for await (const file of glob("**/page.tsx", { cwd: APP }))
+    if (
+      !plain.test(`/${file}`) &&
+      (await readFile(path.join(APP, file), "utf8")).includes("getRecordService(")
+    )
+      found.push(file);
+  expect(found).toEqual([]);
+});
+
 describe("lifting a mask", () => {
   const lift = (who: Person, fields: string[], more: { program?: boolean } = {}) =>
     request(who, "v2.2/[module]/actions/unmask", leads, { body: { ids: [id], fields }, ...more });
@@ -382,6 +396,19 @@ describe("lifting a mask", () => {
     expect(entry).toContain(trusted.ctx.userId);
     expect(entry).toContain("Maskelioğlu · ");
     expect(found(entry)).toEqual([]);
+  });
+
+  it("keeps the note when the record is deleted", async () => {
+    const { id } = await getRecordService(owner.ctx).create("Leads", {
+      ...{ Last_Name: "Silinecek", Company: "K", Phone: PHONE },
+    });
+    const body = { ids: [id], fields: ["Phone"] };
+    const lift = "v2.2/[module]/actions/unmask";
+    const answer = await request(trusted, lift, { module: "Leads" }, { body });
+    expect(answer.text).toContain(PHONE);
+    await getRecordService(owner.ctx).delete("Leads", [id]);
+    const log = await listAudit(owner.ctx, { entity: "setting:field_masking" });
+    expect(JSON.stringify(log)).toContain("Silinecek");
   });
 
   it("refuses everybody else, and fields without a mask", async () => {

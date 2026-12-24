@@ -2,7 +2,8 @@ import { getAccessSnapshot } from "@crm/core/access";
 import { ForbiddenError, NotFoundError } from "@crm/core/errors";
 import type { OrgContext } from "@crm/core/records";
 import { assertRecordEditable } from "@crm/core/records/record-guard";
-import { RESTRICTED_ID, RESTRICTED_NAME } from "@crm/core/records/restricted";
+import { RESTRICTED_ID } from "@crm/core/records/restricted";
+import { restrictedName } from "@crm/core/records/restricted-name";
 import { getRecordService } from "@/lib/records";
 
 /**
@@ -78,7 +79,7 @@ export async function maskUnreadableLookups(
         return [name, value] as const;
       } catch (error) {
         if (!(error instanceof NotFoundError) && !(error instanceof ForbiddenError)) throw error;
-        const hidden = { module: ref.module, id: RESTRICTED_ID, name: RESTRICTED_NAME };
+        const hidden = { module: ref.module, id: RESTRICTED_ID, name: await restrictedName(ctx) };
         return [name, hidden] as const;
       }
     }),

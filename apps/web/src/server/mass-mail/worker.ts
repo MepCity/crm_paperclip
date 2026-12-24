@@ -125,6 +125,7 @@ async function send(orgId: string, mail: MassMail, checkpoint: () => Promise<voi
           const body = htmlToPlainText(bodyHtml);
           const key = `mass-${mail.id}-${position}`;
           result = await settle({
+            address: verdict.address,
             write: async () =>
               (
                 await outbox.compose(

@@ -1,6 +1,6 @@
 import { getDb } from "@crm/core";
 import { eq, schema } from "@crm/db";
-import { supportedLanguage, type UiLanguage } from "@/i18n/resolve-language";
+import { resolveLanguage, supportedLanguage, type UiLanguage } from "@/i18n/resolve-language";
 
 /** Identity tables remain behind the existing authentication persistence boundary. */
 export async function readSavedLanguage(userId: string): Promise<UiLanguage | undefined> {
@@ -9,6 +9,11 @@ export async function readSavedLanguage(userId: string): Promise<UiLanguage | un
     .from(schema.users)
     .where(eq(schema.users.id, userId));
   return supportedLanguage(user?.language);
+}
+
+/** For work without a request, which must not fail over the language it speaks. */
+export async function personLanguage(userId: string): Promise<UiLanguage> {
+  return resolveLanguage(await readSavedLanguage(userId).catch(() => undefined));
 }
 
 export async function persistLanguage(userId: string, language: UiLanguage) {

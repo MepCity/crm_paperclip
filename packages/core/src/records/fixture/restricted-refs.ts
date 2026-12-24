@@ -1,5 +1,5 @@
 import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../contract";
-import { isRestrictedId, RESTRICTED_ID, RESTRICTED_NAME, RESTRICTED_PREFIX } from "../restricted";
+import { isRestrictedId, RESTRICTED_ID, RESTRICTED_PREFIX } from "../restricted";
 
 type Ref = { module: string; id: string };
 /** Whether the caller must not see that `field` points at this record. */
@@ -79,6 +79,8 @@ export function maskRestrictedRefs(
   record: RecordData,
   names: ReadonlySet<string>,
   hidden: Hidden,
+  /** What a hidden record is called. */
+  label: string,
 ): RecordData {
   const mask = (value: unknown, field: string, row?: number): unknown => {
     if (Array.isArray(value)) {
@@ -90,8 +92,8 @@ export function maskRestrictedRefs(
     if (ref && hidden(ref.module, ref.id, field)) {
       const id = row === undefined ? RESTRICTED_ID : `${RESTRICTED_PREFIX}${row}`;
       return typeof value.module === "string"
-        ? { module: ref.module, id, name: RESTRICTED_NAME }
-        : { type: value.type, id, name: RESTRICTED_NAME, email: null };
+        ? { module: ref.module, id, name: label }
+        : { type: value.type, id, name: label, email: null };
     }
     let changed = false;
     const entries = Object.entries(value).map(([name, item]) => {

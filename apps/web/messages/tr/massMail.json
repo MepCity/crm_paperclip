@@ -76,6 +76,7 @@
     "not_visible": "Kayıt artık yok ya da gönderen göremiyor",
     "locked": "Kayıt kilitli",
     "test_only": "Reddedildi: yalnızca deneme adresine yazılabilir",
+    "same_address": "Başka bir kayıtla aynı adres",
     "limit": "Günlük sınıra ulaşıldı",
     "refused": "İleti yazılırken reddedildi",
     "not_connected": "Bağlı bir e-posta hizmeti yok",

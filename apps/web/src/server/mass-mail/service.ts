@@ -86,7 +86,10 @@ export async function sortOut(
     if (record) found.push(record);
   const addresses = new Map<string, string>();
   for (const { id, fields } of found) {
-    const parsed = mailParticipantSchema.shape.address.safeParse(fields[field]);
+    const value = fields[field];
+    const parsed = mailParticipantSchema.shape.address.safeParse(
+      typeof value === "string" ? value.trim() : value,
+    );
     if (parsed.success) addresses.set(id, parsed.data);
     else verdicts.set(id, { skip: "no_address" });
   }
@@ -159,14 +162,17 @@ export async function previewAudience(ctx: OrgContext, module: ModuleApiName, in
   const ids =
     "ids" in audience ? [...new Set(audience.ids)] : await recordsOf(ctx, module, audience.viewId);
   const skipped: Partial<Record<MassMailSkip, number>> = {};
-  let ready = 0;
-  for (const verdict of (await sortOut(ctx, module, ids)).values())
-    if ("skip" in verdict) skipped[verdict.skip] = (skipped[verdict.skip] ?? 0) + 1;
-    else ready++;
+  const addresses = new Set<string>();
+  for (const verdict of (await sortOut(ctx, module, ids)).values()) {
+    const address = "address" in verdict ? verdict.address.toLowerCase() : null;
+    const skip = "skip" in verdict ? verdict.skip : "same_address";
+    if (address === null || addresses.has(address)) skipped[skip] = (skipped[skip] ?? 0) + 1;
+    else addresses.add(address);
+  }
   const sender = await senderOf(ctx);
   return {
     total: ids.length,
-    ready,
+    ready: addresses.size,
     skipped,
     left: await massMails.left(ctx),
     sender: sender && {
