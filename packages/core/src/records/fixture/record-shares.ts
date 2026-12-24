@@ -320,7 +320,7 @@ export function fixtureRecordSharing(deps: {
         type: share?.type ?? null,
         ownerFixed:
           access?.all.level(module, fields) === "read_write" &&
-          !access.own.level(module, fields).startsWith("read_write"),
+          !access.own.mayHandOver(module, fields),
         refusal,
         share: refusal ? null : (share ?? null),
       });

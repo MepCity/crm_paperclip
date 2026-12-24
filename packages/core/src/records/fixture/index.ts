@@ -1426,7 +1426,7 @@ export function createFixtureRecordService(
       if (!fields || ownerIdOf(fields.Owner) === ownerIdOf(owner)) continue;
       if (
         acc.level(module, fields) !== "read_write_delete" &&
-        !viewer.own.level(module, fields).startsWith("read_write")
+        !viewer.own.mayHandOver(module, fields)
       )
         throw new ForbiddenError(
           errorText(
