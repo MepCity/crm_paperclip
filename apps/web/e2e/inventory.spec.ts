@@ -92,6 +92,42 @@ test("a sales order takes over its quote; print preview shows it", async ({ page
   await expect(grand(page)).toHaveText(money(2545));
   await page.getByRole("link", { name: "Print Preview" }).first().click();
   await expect(page.locator(".print-page")).toContainText(subject);
+
+  // A template of one's own is offered beside the ready one, and the server writes the PDF.
+  const printPage = page.url();
+  await page.goto(`/crm/${org.slug}/settings/templates?type=inventory`);
+  await expect(page.getByText("Sales Order Template")).toBeVisible();
+  const made = await page.request.post("/crm/v2.2/settings/inventory_templates", {
+    headers: { "X-CRM-ORG": org.slug, Origin: new URL(page.url()).origin },
+    data: {
+      module: "Sales_Orders",
+      name: "Short order",
+      folderId: null,
+      definition: {
+        kind: "text",
+        page: {
+          paper: "A4",
+          landscape: false,
+          margins: { top: 15, right: 15, bottom: 15, left: 15 },
+          textSize: 13,
+          color: "#222222",
+        },
+        text: `Order of \${Sales_Orders.Subject}\n\${Products.Product_Name}`,
+        numbers: true,
+      },
+    },
+  });
+  expect(made.status(), await made.text()).toBe(200);
+  await page.goto(printPage);
+  await expect(page.locator(".print-page")).toContainText(subject);
+  await page.getByRole("button", { name: /Template/ }).click();
+  await page.getByRole("option", { name: "Short order" }).click();
+  await expect(page.locator(".print-page")).toContainText(`Order of ${subject}`);
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const chunks: Buffer[] = [];
+  for await (const chunk of await (await downloading).createReadStream()) chunks.push(chunk);
+  expect(Buffer.concat(chunks).subarray(0, 5).toString()).toBe("%PDF-");
 });
 
 test("a price book prices a purchase order line by quantity", async ({ page }) => {

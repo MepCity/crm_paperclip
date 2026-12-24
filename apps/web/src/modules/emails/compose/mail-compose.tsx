@@ -57,6 +57,8 @@ export interface MailComposeProps {
   /** Reads the writer's signatures; organization routes use the HTTP default. */
   signatures?: () => Promise<readonly ComposeSignature[]>;
   initialTo?: string;
+  /** Attached as soon as the window opens; the message then is a draft. */
+  initialFiles?: readonly File[];
   /** The record the message is about: its values fill templates and its card lists the draft. */
   record?: RecordRef;
   /** Reopens a stored draft instead of starting a new message. */
@@ -119,6 +121,7 @@ function ComposeWindow({
   templates,
   signatures: readSignatures,
   initialTo = "",
+  initialFiles,
   record,
   draft,
   onClose,
@@ -334,6 +337,14 @@ function ComposeWindow({
       setUploading(null);
     }
   }
+
+  const attached = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the files a window starts with, once.
+  useEffect(() => {
+    if (attached.current || !initialFiles?.length) return;
+    attached.current = true;
+    void attach(initialFiles);
+  }, []);
 
   async function detach(file: DraftAttachment) {
     setError("");

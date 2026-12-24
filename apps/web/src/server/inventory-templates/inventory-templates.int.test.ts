@@ -1,4 +1,5 @@
 import path from "node:path";
+import { requireOrgContext } from "@crm/core";
 import {
   cloneProfile,
   listProfiles,
@@ -15,9 +16,13 @@ import type { PrintDocument } from "@crm/core/inventory-templates/print";
 import { standardDefinition } from "@crm/core/inventory-templates/ready";
 import { testPng } from "@crm/core/inventory-templates/testing";
 import { mergeToken } from "@crm/core/mail/merge";
+import { CurrencyService } from "@crm/core/records/currency-service";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
+
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
+import { persistLanguage } from "@/server/personal-settings/language";
+import { fillTemplate } from "./fill";
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 const routes = path.resolve(__dirname, "../../app/crm/v2.2/settings/inventory_templates");
@@ -219,6 +224,65 @@ describe("a printed document", () => {
       expect.stringMatching(/^Çelik &lt;Boru&gt; x 1[.,]5$/),
       "son",
     ]);
+  });
+});
+
+describe("language and money", () => {
+  it("prints in the reader's language and the home currency, with the discount before the tax", async () => {
+    const own = await createTestOrganization();
+    await persistLanguage(own.ctx.userId, "tr");
+    await new CurrencyService(own.ctx).confirmHome({
+      isoCode: "EUR",
+      symbol: "€",
+      prefixSymbol: true,
+      decimalPlaces: 2,
+    });
+    const ctx = await requireOrgContext(own.admin.headers, own.ctx.orgSlug);
+    const records = createFixtureRecordService(ctx);
+    const product = await records.create("Products", { Product_Name: "Boru" });
+    const { id } = await records.create("Sales_Orders", {
+      Subject: "Sipariş",
+      Account_Name: await records
+        .create("Accounts", { Account_Name: "Şahin" })
+        .then((account) => ({ module: "Accounts", id: account.id })),
+      Ordered_Items: [
+        {
+          Product_Name: { module: "Products", id: product.id },
+          Quantity: 1,
+          List_Price: 1000,
+          Line_Tax: [],
+        },
+      ],
+      Discount: 10,
+    });
+    const definition = standardDefinition("Sales_Orders");
+    const document = await fillTemplate(ctx, {
+      module: "Sales_Orders",
+      definition: {
+        ...definition,
+        body: definition.body.map((block) =>
+          block.type === "totals" ? { ...block, keepZero: true } : block,
+        ),
+      },
+      record: await records.get("Sales_Orders", id),
+      hasLogo: false,
+    });
+    const blocks = flat(document);
+    expect(document.language).toBe("tr");
+    expect(blocks.flatMap((block) => (block.type === "address" ? [block.empty] : []))).toEqual([
+      "Fatura adresi girilmemiş",
+      "Teslimat adresi girilmemiş",
+    ]);
+    const totals = blocks.find((block) => block.type === "totals");
+    expect(totals?.rows.map(({ label }) => label)).toEqual([
+      "Ara Toplam",
+      "İndirim",
+      "Vergi",
+      "Düzeltme",
+      "Genel Toplam",
+    ]);
+    for (const { value } of totals?.rows ?? []) expect(value).toContain("€");
+    expect(totals?.rows.at(-1)?.value).toContain("990,00");
   });
 });
 
