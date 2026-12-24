@@ -144,7 +144,12 @@ describe("ActivityRelationPanel", () => {
   });
 
   it("opens the conversations of the person in place of the information", () => {
-    render(<ActivityRelationPanel {...props({ conversations: <p>Letters</p> })} />);
+    // The tab is closed until the person is read.
+    const view = render(<ActivityRelationPanel {...props()} />);
+    view.rerender(<ActivityRelationPanel {...props({ conversations: <p>Letters</p> })} />);
+    const tab = screen.getByRole("tab", { name: "Conversations" });
+    expect(tab.getAttribute("aria-disabled")).toBeNull();
+    expect(tab.getAttribute("title")).toBeNull();
     expect(screen.queryByText("Letters")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Conversations" }));
     expect(screen.getByText("Letters")).toBeTruthy();
