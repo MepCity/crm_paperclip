@@ -47,6 +47,7 @@
   "bellUnavailable": "This item is no longer available",
   "bellReminder": "Reminder: {title}",
   "bellReminderNoTitle": "Reminder",
+  "bellStickyNote": "Reminder: a sticky note",
   "bellEmailNotSent": "The email was not sent: no mail account is connected",
   "bellJourney": "Journey: {title}",
   "bellJourneyNoTitle": "A journey sent you a notification",

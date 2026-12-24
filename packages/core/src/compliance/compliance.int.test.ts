@@ -368,6 +368,12 @@ describe("erasing a person", () => {
     );
     await rows(
       ctx,
+      sql`INSERT INTO sticky_notes (organization_id, user_id, body, plain, color, x, y, width, height)
+        SELECT ${ctx.orgId}, ${ctx.userId}, t, t, 'yellow', 0, 0, 260, 220
+        FROM unnest(ARRAY[${`Ask ${secret}`}, ${`Write to ${email}`}, 'Buy milk']) AS t`,
+    );
+    await rows(
+      ctx,
       sql`INSERT INTO audit_log (organization_id, occurred_at, actor_id, area, action, module, target_id, target_name)
         VALUES (${ctx.orgId}, now(), 'x', 'record', 'created', 'Tasks', ${task.id}, ${`Call ${secret}`})`,
     );
@@ -437,9 +443,10 @@ describe("erasing a person", () => {
     );
     const { rows: runs } = await withOrg(ctx, (tx) =>
       tx.execute(sql`SELECT dedupe_key AS k FROM signals WHERE organization_id = ${ctx.orgId}
-        UNION ALL SELECT name FROM circuit_runs WHERE organization_id = ${ctx.orgId}`),
+        UNION ALL SELECT name FROM circuit_runs WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT plain FROM sticky_notes WHERE organization_id = ${ctx.orgId}`),
     );
-    expect(runs.map((row) => row.k)).toEqual(["other", "other"]);
+    expect(runs.map((row) => row.k)).toEqual(["other", "other", "Buy milk"]);
     expect(tables).toHaveLength(3);
     expect(JSON.stringify(tables)).not.toMatch(/zeynep|silinecek/i);
     expect(await publicPage(token, "v")).toBeNull();

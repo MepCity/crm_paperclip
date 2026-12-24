@@ -20,7 +20,7 @@ const ERASED = list(`
   journey_transition_runs kiosk_runs macro_run_records mail_attachments mail_bodies mail_body_images
   mail_draft_attachments mail_drafts mail_links mail_messages mail_outbox mass_mail_recipients
   notifications portal_auth_events portal_identities portal_sessions portal_tokens
-  public_endpoint_keys recent_items record_attributions record_files record_store_entries signals
+  public_endpoint_keys recent_items record_attributions record_files record_store_entries signals sticky_notes
   transfer_exports transfer_imports webform_submissions wizard_drafts wizard_submissions
 `);
 /** These hold members, counts, times and ids that lead nowhere once the record is gone. */
@@ -28,7 +28,7 @@ const NOBODY = list(`
   access_versions activity_occurrences activity_reminders ad_campaigns ad_groups ad_items
   ad_keywords admin_tool_deletions api_usage approval_request_approvers assignment_turns
   calendar_preferences calendar_processed_messages calendar_unavailability
-  chat_conversations chat_members chat_presence chat_stars chat_thread_reads
+  command_shortcuts command_window_state chat_conversations chat_members chat_presence chat_stars chat_thread_reads
   configuration_transfers custom_view_user_state dashboard_user_state data_backup_log
   data_backup_schedules deleted_function_runs document_shares email_template_favorites forecast_targets home_page_users
   incentive_commissions incentive_entries incentive_history incentive_payments
