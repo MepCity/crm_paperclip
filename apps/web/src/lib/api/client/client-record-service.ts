@@ -1,4 +1,8 @@
 import type { ModuleApiName, RecordService } from "@crm/core/records";
+import {
+  createProjectFromTemplate,
+  saveProjectAsTemplate,
+} from "@crm/core/records/project-templates";
 import { retireService } from "@crm/core/records/retire-service";
 import type { ClientRecordService, ViewSummary } from "./http-record-service";
 
@@ -15,6 +19,8 @@ export function createClientRecordService(
     merge: (module, input) => records.merge(module, input),
     deduplicate: (module, fields) => records.deduplicate(module, fields),
     getHomeCurrency: () => records.getHomeCurrency(),
+    projectFromTemplate: (id, input) => createProjectFromTemplate(records, id, input),
+    saveProjectAsTemplate: (id, input) => saveProjectAsTemplate(records, id, input),
     retireService: (id, input) => retireService(records, id, input),
     ...extensions,
     async listViewSummaries(module: ModuleApiName): Promise<readonly ViewSummary[]> {

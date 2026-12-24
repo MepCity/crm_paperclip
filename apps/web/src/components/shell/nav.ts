@@ -187,6 +187,7 @@ export const flatNavOrder: readonly string[] = [
   "my-jobs",
   "services",
   "appointments",
+  "projects",
 ];
 
 function moduleNavLinks(group: "sales" | "activities" | "flat"): NavLink[] {

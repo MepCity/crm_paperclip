@@ -275,6 +275,12 @@ export interface ModuleScreenDefinition {
         findRecords?: import("./quotes/quote-invoices").FindRecords;
       },
     ) => readonly RecordCommand[];
+    /** Commands beside the default ones that depend on the record. */
+    recordCommands?: (
+      record: RecordData,
+      module: ModuleMetadata,
+      dialog: (content: (close: () => void) => ReactNode) => void,
+    ) => readonly RecordCommand[];
     /** Extra card rendered between the business card and the details card. */
     BetweenCards?: ComponentType<{ record: RecordData }>;
     /** Right-hand panel of the activities variant (300 px, white). */

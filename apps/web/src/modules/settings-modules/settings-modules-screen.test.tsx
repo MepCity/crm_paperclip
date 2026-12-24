@@ -138,17 +138,17 @@ describe("SettingsModulesScreen", () => {
   it("offers status, order and delete for made modules only", () => {
     const made: ModuleSummary = {
       apiName: "CustomModule1",
-      label: "Projects",
+      label: "Buildings",
       lastModifiedAt: null,
       made: { hidden: true, profiles: ["Standard"] },
       editor: { module: "CustomModule1", revision: "v1:1" },
     };
     render(<SettingsModulesScreen orgSlug="acme" modules={[...modules, made]} />);
-    const status = screen.getByRole("switch", { name: "Show Projects in the menu" });
+    const status = screen.getByRole("switch", { name: "Show Buildings in the menu" });
     expect(status.getAttribute("aria-checked")).toBe("false");
     expect(status).toHaveProperty("disabled", false);
     expect(screen.getAllByRole("button", { name: /^Delete / })).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Projects" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Buildings" }).getAttribute("href")).toBe(
       "/crm/acme/settings/modules/CustomModule1/fields",
     );
   });

@@ -187,5 +187,7 @@
   "sandbox": "Sandbox",
   "copy-customization": "Copy Customization",
   "compliance": "Compliance Settings",
-  "motivator": "Motivator"
+  "motivator": "Motivator",
+  "projects": "Projects",
+  "project": "Project"
 }

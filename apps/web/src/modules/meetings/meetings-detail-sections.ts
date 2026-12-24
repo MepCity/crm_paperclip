@@ -46,6 +46,7 @@ const KNOWN_MODULE_SINGULAR_LABELS: Readonly<Record<string, string>> = {
   Price_Books: "Price Book",
   Services__s: "Service",
   Appointments__s: "Appointment",
+  Projects: "Project",
   Quotes: "Quote",
   Sales_Orders: "Sales Order",
   Purchase_Orders: "Purchase Order",

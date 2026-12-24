@@ -21,6 +21,7 @@ export function notesCardBody(
     | "Price_Books"
     | "Services__s"
     | "Appointments__s"
+    | "Projects"
     | "Products"
     | "Tasks"
     | "Events"

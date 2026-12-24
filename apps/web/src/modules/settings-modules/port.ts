@@ -30,6 +30,7 @@ export const LISTED_MODULES = [
   "Vendors",
   "Services",
   "Appointments",
+  "Projects",
   "Campaigns",
   "Cases",
   "Solutions",
