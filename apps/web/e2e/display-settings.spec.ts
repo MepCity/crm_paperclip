@@ -176,9 +176,12 @@ test("accessibility settings change forms, the keyboard and the screen", async (
   await page.keyboard.press("/");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator("body").press("z");
-  await page.keyboard.press("t");
-  await expect(page).toHaveURL(/\/tab\/Tasks\/list/);
+  // A key pressed before the page listens is lost, so the two are pressed until they work.
+  await expect(async () => {
+    await page.locator("body").press("z");
+    await page.keyboard.press("t");
+    await expect(page).toHaveURL(/\/tab\/Tasks\/list/, { timeout: 2_000 });
+  }).toPass();
 });
 
 test("notes and commands are readable at night, and their keys live beside the shortcuts", async ({
