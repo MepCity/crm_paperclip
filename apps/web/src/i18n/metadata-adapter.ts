@@ -39,6 +39,8 @@ export interface MetadataDisplayAdapter {
     moduleApiName: string,
     fieldApiName: string,
     option: PicklistOption,
+    /** The global set of the field, whose options have names of their own. */
+    globalSet?: string,
   ): string;
   adaptField(moduleApiName: string, field: FieldDefinition): FieldDefinition;
   adaptModule(module: ModuleMetadata): ModuleMetadata;
@@ -207,8 +209,9 @@ export function createMetadataDisplayAdapter(
     moduleApiName: string,
     fieldApiName: string,
     option: PicklistOption,
+    globalSet?: string,
   ): string {
-    const textFor = optionTexts(translations, language, moduleApiName, fieldApiName);
+    const textFor = optionTexts(translations, language, moduleApiName, fieldApiName, globalSet);
     return textFor?.(option) ?? option.displayValue;
   }
 

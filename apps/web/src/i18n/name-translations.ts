@@ -1,3 +1,4 @@
+import { byName, COUNTRY_SET, INDUSTRY_SET, SOURCE_SET } from "@crm/core/customization/global-sets";
 import type { FieldDefinition } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { PIPELINE_FIELD, STANDARD_PIPELINE } from "@crm/core/records/pipelines";
@@ -65,12 +66,25 @@ const TAX_RATE = / - ([\d.]+) %$/;
 const withRate = (text: string, rate: string) =>
   text.includes("0.0") ? text.replace("0.0", rate) : text.replace("0", rate.replace(/\.0$/, ""));
 
+/** What a field says about the global set it takes its options from. */
+export type SetOptions = Pick<FieldDefinition, "globalSet" | "alphabetical">;
+/** The ready-made sets hold the options of these fields. */
+const SET_FIELDS: Readonly<Record<string, string>> = {
+  [SOURCE_SET]: "Lead_Source",
+  [INDUSTRY_SET]: "Industry",
+};
+
 const COUNTRY_FIELD = /^((Billing|Shipping|Mailing|Other)_)?Country$/;
 /** The wording the product has for the options of a field; the address fields share the countries. */
 export function shippedOptions(
   module: string,
   field: string,
+  globalSet?: string,
 ): { sources: Options; texts: Options } | undefined {
+  if (globalSet === COUNTRY_SET)
+    return { sources: english.metadata.countries, texts: turkish.metadata.countries };
+  const ready = globalSet && own(SET_FIELDS, globalSet);
+  if (ready) return shippedOptions("Leads", ready);
   const sources = own(ofModule(shippedSources, module), field);
   const texts = own(ofModule(shippedTexts, module), field);
   if (sources && texts) return { sources, texts };
@@ -96,11 +110,12 @@ export function optionTexts(
   language: UiLanguage,
   module: string,
   field: string,
+  globalSet?: string,
 ): ((option: Option) => string | undefined) | undefined {
   const translated = own(ofModule(names?.picklists, module), field);
   const isShipped = language === "tr" && names !== ORIGINAL_NAMES;
   if (!translated && !isShipped) return undefined;
-  const shipped = isShipped ? shippedOptions(module, field) : undefined;
+  const shipped = isShipped ? shippedOptions(module, field, globalSet) : undefined;
   return ({ storedValue, displayValue }) => {
     const text = textOf(own(translated, storedValue), displayValue);
     if (text !== undefined || !isShipped) return text;
@@ -122,13 +137,17 @@ export function namedOptions<Choice extends Option>(
   module: string,
   field: string,
   options: readonly Choice[] | undefined,
+  { globalSet, alphabetical }: SetOptions = {},
 ): readonly Choice[] | undefined {
-  const textFor = options && optionTexts(names, language, module, field);
-  if (!textFor) return options;
-  return options.map((option) => {
-    const displayValue = textFor(option);
-    return displayValue === undefined ? option : { ...option, displayValue };
-  });
+  const textFor = options && optionTexts(names, language, module, field, globalSet);
+  const named = textFor
+    ? options.map((option) => {
+        const displayValue = textFor(option);
+        return displayValue === undefined ? option : { ...option, displayValue };
+      })
+    : options;
+  // In the order of the names that are read.
+  return named && alphabetical ? byName(named, language) : named;
 }
 
 /** The field with its options in the language. */
@@ -138,7 +157,7 @@ export function withTranslatedOptions<Field extends FieldDefinition>(
   module: string,
   field: Field,
 ): Field {
-  const picklist = namedOptions(names, language, module, field.apiName, field.picklist);
+  const picklist = namedOptions(names, language, module, field.apiName, field.picklist, field);
   return picklist === field.picklist ? field : { ...field, picklist };
 }
 

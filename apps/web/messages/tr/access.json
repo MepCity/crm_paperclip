@@ -436,6 +436,7 @@
       "translations": "Çeviriler",
       "map_dependency": "İlişkili Alanları Tanımlama",
       "pipelines": "İşlem Hatları",
+      "global_sets": "Genel Ayarlar",
       "tags": "Etiketler",
       "email_templates": "E-posta Şablonları",
       "inventory_templates": "Envanter Şablonları",

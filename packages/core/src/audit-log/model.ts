@@ -30,6 +30,7 @@ export const AUDIT_AREAS = [
   "translations",
   "map_dependency",
   "pipelines",
+  "global_sets",
   "tags",
   "email_templates",
   "inventory_templates",

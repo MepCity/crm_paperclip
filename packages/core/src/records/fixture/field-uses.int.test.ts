@@ -22,7 +22,8 @@ async function organization(module = "Leads") {
   await addTestFields(ctx, module, [zone]);
   const { fields } = await fixtureCustomizationPort().readEffective(ctx.orgId, module);
   const id = fields.find(({ apiName }) => apiName === "Zone")?.id ?? "";
-  return { ctx, uses: () => fieldUses(ctx, module, id) };
+  const valueUses = (...values: string[]) => fieldUses(ctx, module, id, { values });
+  return { ctx, uses: () => fieldUses(ctx, module, id), valueUses };
 }
 
 /** Rows of one definition that names `field`, straight into its tables. */
@@ -222,5 +223,67 @@ describe("uses of a field", () => {
       },
     ]);
     expect(await uses()).toEqual([{ kind: "formula", name: "Zone Text" }]);
+  });
+});
+
+describe("uses of a value", () => {
+  it.each([
+    ...["splitView", "workQueue", "dashboard", "workflow", "assignmentRule"],
+    ...["cadence", "journey", "autoResponse"],
+  ])("finds it in a %s, and no other value of the field", async (kind) => {
+    const { ctx, valueUses } = await organization();
+    await withOrg(ctx, async (tx) => {
+      for (const row of DEFINITIONS[kind]?.(ctx, "Zone") ?? []) await tx.execute(row);
+    });
+    expect(await valueUses("south")).toEqual([]);
+    expect(await valueUses("south", "north")).toEqual([{ kind, name: "It" }]);
+  });
+
+  it("finds it where a process has a state for it or a condition of a report asks for it", async () => {
+    const { ctx, valueUses } = await organization();
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`INSERT INTO report_definitions (organization_id, name, description, module,
+          columns, criteria, idempotency_key, created_by, updated_by)
+        VALUES (${ctx.orgId}, 'It', '', 'Leads', ${json(["Company"])}, ${json(is("Zone"))}, 'k',
+          ${ctx.userId}, ${ctx.userId})`),
+    );
+    const store = loadedStore(ctx.orgId);
+    if (!store) throw new Error("The record state is not open.");
+    const states = [{ value: "north", x: 0, y: 0 }];
+    store.blueprints = new Map([
+      [
+        "b",
+        {
+          ...{ id: "b", name: "Path", module: "Leads", field: "Zone" },
+          ...{ draft: { states, transitions: [] }, published: null },
+        } as never,
+      ],
+    ]);
+    expect(await valueUses("south")).toEqual([]);
+    expect(await valueUses("north")).toEqual([
+      { kind: "report", name: "It" },
+      { kind: "blueprint", name: "Path" },
+    ]);
+  });
+
+  it("does not take the same word for another field for a use", async () => {
+    const { ctx, valueUses } = await organization();
+    await withOrg(ctx, async (tx) => {
+      for (const row of DEFINITIONS.workflow?.(ctx, "Company") ?? []) await tx.execute(row);
+    });
+    expect(await valueUses("north")).toEqual([]);
+  });
+
+  it("finds it in quotes in a formula of the field", async () => {
+    const { ctx, valueUses } = await organization();
+    await addTestFields(ctx, "Leads", [
+      {
+        ...{ ...fieldBase, readOnly: true, massUpdate: false },
+        ...{ apiName: "Zone_Text", label: "Zone Text", dataType: "text" },
+        formula: { expression: `If(\${Zone} == 'north', 'Up', 'Down')`, blank: "empty" },
+      },
+    ]);
+    expect(await valueUses("north")).toEqual([{ kind: "formula", name: "Zone Text" }]);
+    expect(await valueUses("east")).toEqual([]);
   });
 });

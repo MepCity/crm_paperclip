@@ -34,7 +34,14 @@ export async function publicFormFields(
     }),
     eligibleFields: eligible.map((field) => ({
       ...field,
-      picklistOptions: namedOptions(names, language, module, field.apiName, field.picklistOptions),
+      picklistOptions: namedOptions(
+        names,
+        language,
+        module,
+        field.apiName,
+        field.picklistOptions,
+        field,
+      ),
     })),
   };
 }
