@@ -116,7 +116,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const MOST_SHORTCUTS = 60;
 /** One to three keys, each with the modifiers it is pressed with. */
-const KEYS = /^(?:(?:(?:ctrl|alt|shift|meta)\+)*[^\s+]{1,12}(?: (?=\S)|$)){1,3}$/;
+const KEYS = /^(?:(?:(?:ctrl|alt|shift|meta)\+){0,4}[^\s+\p{Cc}]{1,12}(?: (?=\S)|$)){1,3}$/u;
 const ACTION = /^[a-z][A-Za-z]{1,30}$|^tab:[A-Za-z0-9_]{1,60}$/;
 
 function isValid(key: string, value: unknown): boolean {

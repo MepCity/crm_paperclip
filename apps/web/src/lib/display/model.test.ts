@@ -40,6 +40,8 @@ describe("display settings", () => {
       { landmarkColors: { aside: "red" } },
       { shortcutKeys: { search: 3 } },
       { shortcutKeys: { search: "a b c d" } },
+      { shortcutKeys: { search: "\u0000" } },
+      { shortcutKeys: { search: `${"ctrl+".repeat(2000)}s` } },
       { shortcutKeys: { "tab:<b>": "z b" } },
     ])
       expect(parseDisplayPatch(body)).toBeNull();
