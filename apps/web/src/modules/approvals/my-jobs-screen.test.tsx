@@ -258,6 +258,9 @@ describe("MyJobsScreen", () => {
     const { rerender } = render(<MyJobsScreen orgSlug="test-org" />);
     expect(screen.queryByLabelText("Show")).toBeNull();
     rerender(<MyJobsScreen orgSlug="test-org" isAdmin />);
+    // Reviews have no row of filters above their table.
+    expect(screen.queryByLabelText("Show")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: /Approvals/ }));
     await user.selectOptions(screen.getByLabelText("Show"), "all");
     expect(api.fetchQueue).toHaveBeenLastCalledWith(
       "test-org",

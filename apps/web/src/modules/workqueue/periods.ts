@@ -27,6 +27,9 @@ export const PERIOD_LABELS = {
 /** A named choice, or one day picked through "On a Specific Date" (`YYYY-MM-DD`). */
 export type WorkqueuePeriod = NamedWorkqueuePeriod | { date: string };
 
+/** The home page also lists the coming seven days. */
+export type QueuePeriod = WorkqueuePeriod | "next-7-days";
+
 export const DEFAULT_WORKQUEUE_PERIOD: NamedWorkqueuePeriod = "today-overdue";
 
 const isDay = (value: string) =>
@@ -50,7 +53,7 @@ export function workqueuePeriodParam(period: WorkqueuePeriod): string {
  * day belongs to it too (the overdue part). Weeks start on Monday, as the reference's calendar.
  */
 export function periodDays(
-  period: WorkqueuePeriod,
+  period: QueuePeriod,
   today: string,
 ): { from: string | null; before: string } {
   if (typeof period !== "string") return { from: period.date, before: addDays(period.date, 1) };
@@ -75,6 +78,8 @@ export function periodDays(
       return { from: week, before: addDays(week, 7) };
     case "next-week":
       return { from: addDays(week, 7), before: addDays(week, 14) };
+    case "next-7-days":
+      return { from: today, before: addDays(today, 7) };
     case "this-month":
       return { from: month, before: nextMonth(month) };
     case "next-month":
@@ -84,7 +89,7 @@ export function periodDays(
 
 /** The same period as instants: `[from, before)`, with `from` -Infinity for an open start. */
 export function periodInstants(
-  period: WorkqueuePeriod,
+  period: QueuePeriod,
   now: Date,
   timeZone: string,
 ): { from: number; before: number; today: string } {

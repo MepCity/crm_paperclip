@@ -6,10 +6,14 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useFormat } from "@/lib/format-context";
 import type { WorkWeek } from "./calendar-model";
 
+/** The short names the reference uses in Turkish, Sunday first. */
+const TURKISH_DAYS = ["Pzr", "Pts", "Sal", "Çrş", "Prş", "Cum", "Cts"] as const;
+
 /** Short weekday names in the reader's language, Sunday first. */
 export function useWeekdayNames(): readonly string[] {
   const { language, locale } = useFormat();
   return useMemo(() => {
+    if ((language ?? locale).startsWith("tr")) return TURKISH_DAYS;
     const format = new Intl.DateTimeFormat(language ?? locale, {
       weekday: "short",
       timeZone: "UTC",

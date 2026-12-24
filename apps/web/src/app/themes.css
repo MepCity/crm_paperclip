@@ -91,6 +91,7 @@ html[data-mode]
   --color-rail-surface-raised: light-dark(#374d7f, #252d40);
   --color-rail-border: light-dark(#505d81, #3a4560);
   --color-rail-text: light-dark(#c2cbde, #c2cbde);
+  --color-rail-danger: light-dark(#ffa3a3, #ffa3a3);
   --color-rail-icon: light-dark(#7d8aa7, #8b97b1);
   --color-rail-placeholder: light-dark(#7a859b, #8f99ae);
   --color-rail-scrollbar: light-dark(#aaaaaa, #566178);
@@ -314,6 +315,7 @@ html[data-menu="lite"] {
   --color-rail-surface-raised: light-dark(#e6eaf4, #252d40);
   --color-rail-border: light-dark(#ced0e1, #3a4560);
   --color-rail-text: light-dark(#313949, #c2cbde);
+  --color-rail-danger: light-dark(#a81b1b, #ffa3a3);
   --color-rail-icon: light-dark(#616e88, #8b97b1);
   --color-rail-placeholder: light-dark(#616e88, #8f99ae);
   --color-rail-item-active: light-dark(#dfe4f5, #2b344a);
@@ -628,20 +630,95 @@ html[data-mandatory-mark="label"]
 }
 
 /* Error messages. Every choice reaches 4.5:1 on the surface by day and by night. */
-html[data-error-color="red"] {
+html:not([data-mode]) [data-error-color-swatch] {
+  color-scheme: light;
+}
+[data-error-color-swatch="standard"] {
+  --color-form-error: light-dark(#ff5d5a, #ff8f8f);
+}
+html[data-error-color="red"],
+[data-error-color-swatch="red"] {
   --color-form-error: light-dark(#b91c1c, #ff9b9b);
 }
-html[data-error-color="orange"] {
+html[data-error-color="orange"],
+[data-error-color-swatch="orange"] {
   --color-form-error: light-dark(#9a3412, #ffb27a);
 }
-html[data-error-color="purple"] {
+html[data-error-color="purple"],
+[data-error-color-swatch="purple"] {
   --color-form-error: light-dark(#7e22ce, #d3a6ff);
 }
-html[data-error-color="blue"] {
+html[data-error-color="blue"],
+[data-error-color-swatch="blue"] {
   --color-form-error: light-dark(#1d4ed8, #9dbbff);
 }
-html[data-error-color="black"] {
+html[data-error-color="black"],
+[data-error-color-swatch="black"] {
   --color-form-error: light-dark(#1a1a1a, #f3f5fa);
+}
+html[data-error-color="darkRed"],
+[data-error-color-swatch="darkRed"] {
+  --color-form-error: light-dark(#7f1d1d, #ffb4ab);
+}
+html[data-error-color="brown"],
+[data-error-color-swatch="brown"] {
+  --color-form-error: light-dark(#6b3f1d, #e0b48f);
+}
+html[data-error-color="gold"],
+[data-error-color-swatch="gold"] {
+  --color-form-error: light-dark(#7a5b00, #f0c94a);
+}
+html[data-error-color="olive"],
+[data-error-color-swatch="olive"] {
+  --color-form-error: light-dark(#55620a, #cbd86b);
+}
+html[data-error-color="green"],
+[data-error-color-swatch="green"] {
+  --color-form-error: light-dark(#166534, #7ddb95);
+}
+html[data-error-color="darkGreen"],
+[data-error-color-swatch="darkGreen"] {
+  --color-form-error: light-dark(#14462a, #a3e0b5);
+}
+html[data-error-color="teal"],
+[data-error-color-swatch="teal"] {
+  --color-form-error: light-dark(#0f5f59, #6fd8cd);
+}
+html[data-error-color="cyan"],
+[data-error-color-swatch="cyan"] {
+  --color-form-error: light-dark(#0e5f7a, #7fd3f0);
+}
+html[data-error-color="navy"],
+[data-error-color-swatch="navy"] {
+  --color-form-error: light-dark(#1e2a78, #b3beff);
+}
+html[data-error-color="indigo"],
+[data-error-color-swatch="indigo"] {
+  --color-form-error: light-dark(#4338ca, #b0adff);
+}
+html[data-error-color="violet"],
+[data-error-color-swatch="violet"] {
+  --color-form-error: light-dark(#6d28d9, #c9b0ff);
+}
+html[data-error-color="magenta"],
+[data-error-color-swatch="magenta"] {
+  --color-form-error: light-dark(#a21caf, #f3a0fa);
+}
+html[data-error-color="pink"],
+[data-error-color-swatch="pink"] {
+  --color-form-error: light-dark(#be185d, #ff9dc4);
+}
+html[data-error-color="rose"],
+[data-error-color-swatch="rose"] {
+  --color-form-error: light-dark(#9f1239, #ffa8b8);
+}
+html[data-error-color="gray"],
+[data-error-color-swatch="gray"] {
+  --color-form-error: light-dark(#4b5563, #c3cad6);
+}
+html[data-error-color="slate"],
+[data-error-color-swatch="slate"] {
+  --color-form-error: light-dark(#334155, #b9c6da);
 }
 html[data-error-icon] :is(.record-form-validation-error, .record-form-error-banner)::before {
   content: "";

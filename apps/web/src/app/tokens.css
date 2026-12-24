@@ -55,6 +55,7 @@
   --color-rail-surface-raised: #374d7f;
   --color-rail-border: #505d81;
   --color-rail-text: #c2cbde;
+  --color-rail-danger: #ffa3a3; /* weekends in the small calendar; ours */
   --color-rail-icon: #7d8aa7;
   --color-rail-placeholder: #7a859b;
   --color-rail-scrollbar: #aaaaaa;

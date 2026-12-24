@@ -70,6 +70,7 @@ export function Workqueue({
   accessDenied = false,
   orgSlug,
   user,
+  managesUsers = false,
   queues,
   counts = {},
   blueprintCount = 0,
@@ -86,6 +87,8 @@ export function Workqueue({
   accessDenied?: boolean;
   orgSlug: string;
   user: { id: string; name: string; role: string };
+  /** The row that chooses whose queues to see is only for people others report to. */
+  managesUsers?: boolean;
   /** The loaded queues; the page loads only the chosen one. */
   queues: readonly QueueData[];
   /** Counts of every queue, loaded separately; null when the reader may not open that queue. */
@@ -186,6 +189,14 @@ export function Workqueue({
       router.replace(href(selected, { sort: { field, order } }), { scroll: false }),
     );
   }
+  /**
+   * The address changes at once and not when its rows arrive, so that a reload right after the
+   * choice opens what was chosen.
+   */
+  function go(address: string) {
+    window.history.replaceState(null, "", address);
+    startTransition(() => router.refresh());
+  }
   /** Opens a queue view, on the named queue or its first one. */
   function openView(id: string, queue?: string) {
     const target = layout.views.find((item) => item.id === id);
@@ -193,42 +204,42 @@ export function Workqueue({
     const next = queue ?? first ?? "tasks";
     rememberQueue(orgSlug, id, next);
     const address = workqueueHref(base, { view: id, queue: next, period: periodParam });
-    startTransition(() => {
-      router.replace(address, { scroll: false });
-      // The same address again: what it shows has changed.
-      if (address === `${window.location.pathname}${window.location.search}`) router.refresh();
-    });
+    go(address);
   }
   function select(id: string) {
     setSelected(id);
     rememberQueue(orgSlug, view.id, id);
     const address = href(id);
-    // A queue already loaded on page 1 only changes the address, at once, so that a reload right
-    // after the choice opens it; any other queue is read when chosen.
+    // A queue already loaded on page 1 only changes the address.
     if (page === 1 && queues.some((loaded) => loaded.id === id))
       window.history.replaceState(null, "", address);
-    else startTransition(() => router.replace(address, { scroll: false }));
+    else go(address);
   }
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg text-text">
-      <div className="flex items-stretch border-b border-border bg-surface">
-        <div className="workqueue-user-panel flex items-center gap-3 border-b-2 border-primary px-4 py-3">
-          <Icons.userRound aria-hidden className="size-9 rounded-full bg-bg p-1 text-text-muted" />
-          <div>
-            <div className="font-semibold">{user.name}</div>
-            <div className="text-sm text-text-muted">{user.role}</div>
+      {managesUsers ? (
+        <div className="flex items-stretch border-b border-border bg-surface">
+          <div className="workqueue-user-panel flex items-center gap-3 border-b-2 border-primary px-4 py-3">
+            <Icons.userRound
+              aria-hidden
+              className="size-9 rounded-full bg-bg p-1 text-text-muted"
+            />
+            <div>
+              <div className="font-semibold">{user.name}</div>
+              <div className="text-sm text-text-muted">{user.role}</div>
+            </div>
           </div>
+          <Button
+            variant="ghost"
+            aria-label={t("modules.workqueue.selectUsers")}
+            aria-describedby={unavailableDescId}
+            className="border-x border-border px-4"
+            onPress={() => unavailable(t("modules.workqueue.userSelection"))}
+          >
+            <Icons.plus aria-hidden className="size-5" />
+          </Button>
         </div>
-        <Button
-          variant="ghost"
-          aria-label={t("modules.workqueue.selectUsers")}
-          aria-describedby={unavailableDescId}
-          className="border-x border-border px-4"
-          onPress={() => unavailable(t("modules.workqueue.userSelection"))}
-        >
-          <Icons.plus aria-hidden className="size-5" />
-        </Button>
-      </div>
+      ) : null}
       <span id={unavailableDescId} hidden>
         {t("modules.workqueue.unavailableSrOnly")}
       </span>
@@ -434,7 +445,7 @@ export function Workqueue({
               )}
               <div className="min-h-0 flex-1 overflow-auto">
                 <table
-                  className={`w-full border-collapse text-left text-md ${madeQueue ? "workqueue-made" : ""}`}
+                  className="w-full border-collapse text-left text-md"
                   // Every column of a wide list view stays readable; the table scrolls sideways.
                   style={columns.length > 6 ? { minWidth: `${columns.length * 10}rem` } : undefined}
                 >
@@ -464,17 +475,6 @@ export function Workqueue({
                           ) : (
                             field.label
                           )}
-                          {field.apiName === definition.linkField && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={t("modules.workqueue.alphabetFilter")}
-                              aria-describedby={unavailableDescId}
-                              onPress={() => unavailable(t("modules.workqueue.alphabetFilter"))}
-                            >
-                              {t("modules.workqueue.all")}
-                            </Button>
-                          )}
                         </th>
                       ))}
                       <th scope="col" className="border-b-2 border-panel-border">
@@ -494,34 +494,38 @@ export function Workqueue({
                   <tbody>
                     {data?.result.records.map((record) => (
                       <tr key={record.id}>
-                        {columns.map((field) => (
-                          <td
-                            key={field.apiName}
-                            className="min-w-40 border-b border-row-separator px-5 py-2 align-top"
-                          >
-                            {selected === "tasks" &&
-                            field.apiName === "Due_Date" &&
-                            overdueLabel(record.fields[field.apiName], today, t) ? (
-                              <span className="text-danger">
-                                {overdueLabel(record.fields[field.apiName], today, t)}
-                              </span>
-                            ) : (
-                              <CellValue
-                                field={field}
-                                value={record.fields[field.apiName] ?? null}
-                                href={
-                                  field.apiName === linkField
-                                    ? moduleRecordPath(orgSlug, definition.module, record.id)
-                                    : undefined
-                                }
-                                orgSlug={orgSlug}
-                                ownerNames={ownerNames}
-                                format={recordFormat(orgFormat, record.fields)}
-                                dateOnly={isAllDayValue(record, field.apiName)}
-                              />
-                            )}
-                          </td>
-                        ))}
+                        {columns.map((field) => {
+                          const due =
+                            selected === "tasks" && field.apiName === "Due_Date"
+                              ? dueLabel(record.fields.Due_Date, today, t)
+                              : null;
+                          return (
+                            <td
+                              key={field.apiName}
+                              className="min-w-40 border-b border-row-separator px-5 py-2 align-top"
+                            >
+                              {due ? (
+                                <span className={due.late ? "text-danger" : undefined}>
+                                  {due.label}
+                                </span>
+                              ) : (
+                                <CellValue
+                                  field={field}
+                                  value={record.fields[field.apiName] ?? null}
+                                  href={
+                                    field.apiName === linkField
+                                      ? moduleRecordPath(orgSlug, definition.module, record.id)
+                                      : undefined
+                                  }
+                                  orgSlug={orgSlug}
+                                  ownerNames={ownerNames}
+                                  format={recordFormat(orgFormat, record.fields)}
+                                  dateOnly={isAllDayValue(record, field.apiName)}
+                                />
+                              )}
+                            </td>
+                          );
+                        })}
                         <td className="border-b border-row-separator" />
                       </tr>
                     ))}
@@ -612,6 +616,17 @@ export function Workqueue({
       </TopAlignedModal>
     </div>
   );
+}
+
+/** How a task's due date is told: its day in words today and after it, else null for the date. */
+function dueLabel(
+  value: unknown,
+  today: string,
+  t: (key: MessageKey, values?: MessageValues) => string,
+): { label: string; late: boolean } | null {
+  if (value === today) return { label: t("modules.workqueue.periods.today"), late: false };
+  const label = overdueLabel(value, today, t);
+  return label ? { label, late: true } : null;
 }
 
 /** `today` is the reader's day (`YYYY-MM-DD`). Calendar-day arithmetic avoids daylight-saving changes in relative lateness. */

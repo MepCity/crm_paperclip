@@ -1,18 +1,22 @@
-import type { HomeComponent, ReadyHomePage } from "@crm/core/home-pages/model";
-import { READY_HOME_PAGES } from "@crm/core/home-pages/model";
+import type { HomeComponent, ReadyHomePage, ReadyList } from "@crm/core/home-pages/model";
+import { READY_HOME_PAGES, READY_LISTS } from "@crm/core/home-pages/model";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { componentTitle } from "@/modules/analytics/labels";
-import { ORG_OVERVIEW_ID } from "@/modules/analytics/ready-made";
+import { isReadyDashboard } from "@/modules/analytics/ready-made";
 import { reportTitle } from "@/modules/reports/report-paths";
 import type { HomeResult } from "./port";
 
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 
 /** Built pages keep the name they were given; ready-made ones speak the interface language. */
-export const homePageName = (page: { id: string; name: string | null }, t: Translate): string =>
+export const homePageName = (
+  page: { id: string; name: string | null },
+  t: Translate,
+  userName = "",
+): string =>
   READY_HOME_PAGES.some((id) => id === page.id)
-    ? t(`homePages.${page.id as ReadyHomePage}`)
+    ? t(`homePages.${page.id as ReadyHomePage}`, { name: userName })
     : (page.name ?? "");
 
 /** The title a person gave the component, else the name of what it shows. */
@@ -23,10 +27,12 @@ export function homeComponentTitle(
   display: MetadataDisplayAdapter,
 ): string {
   if (component.title) return component.title;
-  if (component.kind === "dashboard" && component.dashboardId === ORG_OVERVIEW_ID)
+  if (component.kind === "dashboard" && isReadyDashboard(component.dashboardId))
     return componentTitle(component.componentId, true, t);
   if (component.kind === "dashboard" && result?.state === "dashboard")
     return componentTitle(result.component.title, result.readyMade, t);
+  if (component.kind === "view" && READY_LISTS.some((id) => id === component.id))
+    return t(`homePages.lists.${component.id as ReadyList}`);
   if (result?.state === "records") return display.getNamedLabel(result.name, !result.systemDefined);
   if (result?.state === "kiosk") return result.title;
   if (component.kind === "report" && result?.state === "report")
