@@ -474,6 +474,7 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "email_template_files",
   "forecast_settings",
   "function_schedules",
+  "incentive_plans",
   "inventory_template_files",
   "journeys",
   "journey_versions",

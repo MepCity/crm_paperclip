@@ -33,6 +33,7 @@ export function AppShell({
   feedsAccess = { view: true, post: true },
   motivator = false,
   sandbox = null,
+  incentives = false,
 }: {
   orgSlug: string;
   organizations: readonly ShellOrganization[];
@@ -48,9 +49,12 @@ export function AppShell({
   motivator?: boolean;
   /** Set inside a sandbox: its strip stands above every page. */
   sandbox?: SandboxStripProps | null;
+  /** Whether incentives have anything for the viewer. */
+  incentives?: boolean;
 }) {
   const withFeeds = feedsAccess.view ? shellNav : navWithoutLink(shellNav, "feeds");
-  const navConfig = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
+  const withMotivator = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
+  const navConfig = incentives ? withMotivator : navWithoutLink(withMotivator, "incentives");
   const t = useUiTranslations();
   const pathname = usePathname();
   const isCalendar = pathname === `/crm/${orgSlug}/calendar`;
@@ -148,7 +152,9 @@ export function AppShell({
                             ? "shell.reports"
                             : link.id === "motivator"
                               ? "shell.motivator"
-                              : "shell.analytics",
+                              : link.id === "incentives"
+                                ? "shell.incentives"
+                                : "shell.analytics",
                     )}
                   </span>
                 </Link>

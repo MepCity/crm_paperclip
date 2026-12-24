@@ -32,6 +32,7 @@ import {
 import { signalWriteObserver } from "@crm/core/signals";
 import { withApprovalEvents } from "@/server/approval-timeline";
 import { activityAutomation } from "@/server/automation/records";
+import { incentives } from "@/server/incentives";
 import { channelAccess } from "./access/channel";
 import { getApprovals } from "./approvals";
 import { getAutomation } from "./automation";
@@ -61,10 +62,12 @@ export function recordWriteObserver(
       portalContactDeleteObserver(ctx),
       activityWriteObserver(ctx, activityAutomation),
       signalWriteObserver(ctx, getSignals().raise),
+      incentives().observer(ctx),
     );
   }
   const automation = getAutomation().observer(ctx, { ...rules, ...(origin ? { origin } : {}) });
-  if (origin?.kind === "rules") return automation;
+  if (origin?.kind === "rules")
+    return combineWriteObservers(automation, incentives().observer(ctx));
   const decided = Array.isArray(origin?.path) ? decidedIn(origin.path) : [];
   return combineWriteObservers(
     getApprovals().writeObserver(ctx, decided),
@@ -74,6 +77,7 @@ export function recordWriteObserver(
     getCadences().writeObserver(ctx),
     activityWriteObserver(ctx, activityAutomation),
     signalWriteObserver(ctx, getSignals().raise),
+    incentives().observer(ctx),
   );
 }
 

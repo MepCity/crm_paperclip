@@ -73,6 +73,7 @@ export const AUDIT_AREAS = [
   "admin_tools",
   "compliance",
   "motivator",
+  "incentives",
 ] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 

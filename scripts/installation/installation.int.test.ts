@@ -179,6 +179,31 @@ beforeAll(async () => {
         VALUES ($1, 'hash', $2, now() + interval '1 day')`,
       [org, first.ctx.userId],
     );
+    const plan = await db.query(
+      `INSERT INTO incentive_plans (organization_id, name, code, config, from_day, to_day,
+          activated_at, currency, places, created_by, updated_by)
+        VALUES ($1, 'Deals', 'D', '{}', '2026-01-01', '2026-12-31', now(), 'TRY', 2, $2, $2)
+        RETURNING id`,
+      [org, first.ctx.userId],
+    );
+    const commission = await db.query(
+      `INSERT INTO incentive_commissions (organization_id, plan_id, recipient_kind, recipient_id,
+          source_key, module, event_day, base, earned, detail, state, round)
+        VALUES ($1, $2, 'user', $3, 'record:1', 'Deals', '2026-05-01', 1000, 50.25, '{}', 'approved', 1)
+        RETURNING id`,
+      [org, plan.rows[0].id, first.ctx.userId],
+    );
+    const payment = await db.query(
+      `INSERT INTO incentive_payments (organization_id, commission_id, round, amount)
+        VALUES ($1, $2, 1, 50.25) RETURNING id`,
+      [org, commission.rows[0].id],
+    );
+    await db.query(
+      `INSERT INTO incentive_entries (organization_id, commission_id, number, kind, amount, base,
+          earned, state, payment_id)
+        VALUES ($1, $2, 1, 'earning', 50.25, 1000, 50.25, 'approved', $3)`,
+      [org, commission.rows[0].id, payment.rows[0].id],
+    );
     await db.query(
       `INSERT INTO motivator_channels (organization_id, name, slides, viewers, updated_by)
         VALUES ($1, 'Hall', '[]', '[]', 'x')`,
@@ -311,6 +336,19 @@ it("restores the frozen moment into an empty installation", async () => {
   ).toEqual([{ id: org() }]);
   await query(target.url, "DELETE FROM motivator_kpis");
   expect((await query(target.url, "SELECT 1 FROM motivator_targets")).rowCount).toBe(0);
+
+  // An incentive comes back with its payment, and its amount stays fixed.
+  expect(
+    (
+      await query(
+        target.url,
+        "SELECT p.amount FROM incentive_entries e JOIN incentive_payments p ON p.id = e.payment_id",
+      )
+    ).rows,
+  ).toEqual([{ amount: "50.250000" }]);
+  await expect(query(target.url, "UPDATE incentive_entries SET amount = 1")).rejects.toThrow(
+    "cannot be changed",
+  );
 
   // The bytes and the sealed secret open through the application's own code.
   const body = await openContentBlob(

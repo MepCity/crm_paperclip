@@ -35,6 +35,7 @@ import { getModuleScreens } from "@/modules/registry";
 import { TeamspacesProvider } from "@/modules/teamspaces/context";
 import { ComponentWindow } from "@/modules/ui-builder/open-component";
 import { WebTabsProvider } from "@/modules/web-tabs/links-context";
+import { incentives } from "@/server/incentives";
 import { readableTranslations, shownTranslations } from "@/server/translations/names";
 import { createInvitationAction } from "./settings/members/actions";
 
@@ -139,6 +140,7 @@ export default async function OrganizationLayout({
                   inviteAction={boundInviteAction}
                   canInvite={canInvite}
                   motivator={await motivatorEnabled(org)}
+                  incentives={await incentives().opens(org)}
                   feedsAccess={{
                     view: admin || feedsFeature.view,
                     post: admin || feedsFeature.post,

@@ -58,6 +58,7 @@ const DATA_TABLES = `
   dashboard_user_state data_backup_log data_backup_schedules data_backups document_nodes
   document_shares document_versions email_template_favorites feed_comments feed_follows
   feed_likes feed_mentions feed_posts forecast_targets forecasts function_runs home_page_users
+  incentive_commissions incentive_decisions incentive_entries incentive_history incentive_payments
   inventory_template_favorites
   invitations jobs journey_due_actions journey_instances journey_transition_runs kiosk_runs
   login_history mail_attachments mail_bodies mail_body_images mail_credentials mail_links
