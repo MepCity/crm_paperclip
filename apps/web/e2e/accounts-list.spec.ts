@@ -44,6 +44,8 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
   // Ellipsis menu (AL-02)
   await list.getByRole("button", { name: "Custom views" }).click();
   await expectViewMenu(page, [
+    "Accounts Shared by Me",
+    "Accounts Shared to Me",
     "All Accounts",
     "All Locked Accounts",
     "My Accounts",

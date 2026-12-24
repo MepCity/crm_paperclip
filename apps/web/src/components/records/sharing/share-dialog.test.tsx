@@ -2,6 +2,7 @@ import type { RecordShare } from "@crm/core/records/record-shares";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
 import type { SharingAnswer } from "@/lib/record-sharing";
 import { render } from "@/test/render";
 import { ShareRecordDialog } from "./share-dialog";

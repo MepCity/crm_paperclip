@@ -68,6 +68,8 @@ test("Deals shell, pinned tab, views, switcher and sorting", async ({ page }) =>
     "All Locked Deals",
     "Closing Next Month",
     "Closing This Month",
+    "Deals Shared by Me",
+    "Deals Shared to Me",
     "My Deals",
     "My Deals Closing This Month",
     "New Last Week",

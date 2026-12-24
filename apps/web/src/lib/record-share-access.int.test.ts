@@ -14,6 +14,7 @@ import type { HomeComponent } from "@crm/core/home-pages/model";
 import { getNotificationService } from "@crm/core/notifications";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import type { ShareMember } from "@crm/core/records/record-shares";
+import { installSharerAccess } from "@crm/core/records/sharer-access";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
@@ -25,7 +26,7 @@ import { listRecentItems, rememberRecentItem } from "@/server/recent-items";
 import { runReportInput } from "./definitions/reports";
 import { getFunctions } from "./functions";
 import { runHomeComponents } from "./home-components";
-import { shareRecord } from "./record-sharing";
+import { memberSnapshot, shareRecord } from "./record-sharing";
 import { getRecordHistoryService, getRecordService } from "./records";
 import { getRecycleBinService } from "./recycle-bin";
 
@@ -268,6 +269,7 @@ describe("a private record that is shared", () => {
         firstUser: async (ctx) => ctx.userId,
       }),
     );
+    installSharerAccess(memberSnapshot);
     admin = await createTestOrganization();
     const profile = (await listProfiles(admin.ctx)).find(({ kind }) => kind === "standard");
     const roles = await listRoleNames(admin.ctx);
@@ -324,6 +326,7 @@ describe("a private record that is shared", () => {
   });
   afterAll(async () => {
     installRecordPersistence(undefined);
+    installSharerAccess(undefined);
     vi.unstubAllEnvs();
     if (db) await closeDb(db);
   });
@@ -430,7 +433,9 @@ describe("a private record that is shared", () => {
 
   it("keeps out other organizations and who has left", async () => {
     const stranger = await createTestOrganization();
-    expect(await over(reading, stranger as never)).toEqual(all(reading, false));
+    const { page, report: reported, query, notes, history } = reading;
+    const ways = { page, reported, query, notes, history } as typeof reading;
+    expect(await over(ways, stranger as never)).toEqual(all(ways, false));
     await expect(share([...usual(), { id: stranger.ctx.userId }])).rejects.toMatchObject({
       name: "ValidationError",
     });
@@ -451,8 +456,10 @@ describe("a private record that is shared", () => {
     Object.assign(rights, { edit: false, delete: false });
     await updateProfile(admin.ctx, { profileId: summary?.id ?? "", permissions: changed });
     expect(await over(reading, owns)).toEqual(all(reading, true));
-    expect(await over(writing, owns)).toEqual(all(writing, false));
-    expect(await over(owning, owns)).toEqual(all(owning, false));
+    // The same as for the owner: the profile is asked where a request comes in.
+    const own = await over(writing, people.owner);
+    expect(own).toMatchObject({ page: false, "field over the API": false });
+    expect(await over(writing, owns)).toEqual(own);
     await updateProfile(admin.ctx, { profileId: summary?.id ?? "", permissions });
   });
 

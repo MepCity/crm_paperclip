@@ -25,6 +25,8 @@ test("Contacts shell, views, sorting, filters, alphabet, paging and record route
   await expectViewMenu(page, [
     "All Contacts",
     "All Locked Contacts",
+    "Contacts Shared by Me",
+    "Contacts Shared to Me",
     "Mailing Labels",
     "My Contacts",
     "New Last Week",
