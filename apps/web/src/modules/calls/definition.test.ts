@@ -56,3 +56,13 @@ test("calls detail buildHeaderCommands includes Reschedule Call split button whe
   );
   expect(nonScheduledCommands).toEqual([]);
 });
+
+test("a call whose time has passed offers Mark as Completed first", () => {
+  const [command] =
+    callsScreenDefinition.detail.buildHeaderCommands?.(
+      { id: "c1", fields: { Outgoing_Call_Status: "Overdue" } },
+      { editHref: "/edit", save: () => Promise.resolve(), navigate: () => {}, confirm: () => {} },
+    ) ?? [];
+  expect(command).toMatchObject({ label: "Mark as Completed", href: "/edit?intent=complete" });
+  expect(command?.splitMenu?.map(({ label }) => label)).toEqual(["Reschedule Call", "Cancel Call"]);
+});

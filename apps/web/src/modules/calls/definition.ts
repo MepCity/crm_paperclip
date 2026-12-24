@@ -14,7 +14,7 @@ import {
   callsFormRules,
 } from "./calls-form-rules";
 import { callsRecordHeaderIdentity } from "./calls-record-header";
-import { isCallScheduled } from "./calls-reschedule";
+import { isCallOverdue, isCallScheduled } from "./calls-reschedule";
 import {
   CALLS_TIMELINE_MODULE_OPTIONS,
   CALLS_TIMELINE_SOURCE_OPTIONS,
@@ -51,37 +51,49 @@ export const callsScreenDefinition: ModuleScreenDefinition = {
     header: callsRecordHeaderIdentity,
     hasPortrait: false,
     recordNavigation: true,
-    // Scheduled calls: Reschedule Call split button and Edit in More; other states keep Edit.
-    buildHeaderCommands: (record, { editHref, save, navigate, confirm }) =>
-      isCallScheduled(record)
-        ? [
+    // A call to come: Reschedule Call with the other two in its arrow. Once its time has passed,
+    // Mark as Completed takes that place. Other states have no such button; Edit is in More.
+    buildHeaderCommands: (record, { editHref, save, navigate, confirm }) => {
+      if (!isCallScheduled(record)) return [];
+      const move = {
+        id: "reschedule-call",
+        text: "work.calls.reschedule",
+        intent: "reschedule",
+      } as const;
+      const done = {
+        id: "mark-as-completed",
+        text: "work.calls.markCompleted",
+        intent: "complete",
+      } as const;
+      const [first, second] = isCallOverdue(record) ? [done, move] : [move, done];
+      return [
+        {
+          id: first.id,
+          label: documentLanguageText(first.text),
+          variant: "primary" as const,
+          href: `${editHref}?intent=${first.intent}`,
+          splitLabel: documentLanguageText("work.calls.rescheduleOptions"),
+          splitMenu: [
             {
-              id: "reschedule-call",
-              label: documentLanguageText("work.calls.reschedule"),
-              variant: "primary" as const,
-              href: `${editHref}?intent=reschedule`,
-              splitLabel: documentLanguageText("work.calls.rescheduleOptions"),
-              splitMenu: [
-                {
-                  id: "mark-as-completed",
-                  label: documentLanguageText("work.calls.markCompleted"),
-                  onAction: () => navigate(`${editHref}?intent=complete`),
-                },
-                {
-                  id: "cancel-call",
-                  label: documentLanguageText("work.calls.cancel"),
-                  onAction: () =>
-                    confirm({
-                      title: documentLanguageText("work.calls.cancel"),
-                      message: documentLanguageText("work.calls.cancelConfirmMessage"),
-                      confirmLabel: documentLanguageText("work.calls.cancel"),
-                      onConfirm: () => save({ Outgoing_Call_Status: CALLS_FORM_CANCELLED_STATUS }),
-                    }),
-                },
-              ],
+              id: second.id,
+              label: documentLanguageText(second.text),
+              onAction: () => navigate(`${editHref}?intent=${second.intent}`),
             },
-          ]
-        : [],
+            {
+              id: "cancel-call",
+              label: documentLanguageText("work.calls.cancel"),
+              onAction: () =>
+                confirm({
+                  title: documentLanguageText("work.calls.cancel"),
+                  message: documentLanguageText("work.calls.cancelConfirmMessage"),
+                  confirmLabel: documentLanguageText("work.calls.cancel"),
+                  onConfirm: () => save({ Outgoing_Call_Status: CALLS_FORM_CANCELLED_STATUS }),
+                }),
+            },
+          ],
+        },
+      ];
+    },
     businessCard: buildCallsBusinessCardFields,
     sections: buildCallsDetailSections,
     inlineEditable: isAccountInlineEditable,

@@ -202,7 +202,7 @@ export const RECORD_PAGES: Readonly<Record<string, RecordPage>> = {
   },
   Calls: {
     menu: [["edit", "share", "delete"], ["print-preview", "send-email"], ACTIVITY_SETUP],
-    buttons: ["reschedule-call"],
+    buttons: ["reschedule-call", "mark-as-completed"],
     lists: ACTIVITY_LISTS,
   },
   Campaigns: {
