@@ -13,14 +13,14 @@ people send. The rules come from the reference's public help pages; what they le
 | Subject | Rule |
 | --- | --- |
 | Versions | The published form (original) and at most 10 variants (guess); one running, paused or planned test per form |
-| A variant changes | Fields, their labels, help texts, order and duty; the button; font and colours. Hidden fields, consent boxes that must be ticked and every other setting are those of the form |
+| A variant changes | Fields, their labels, help texts, order and duty; the button; font and colours. Hidden fields, consent boxes that must be ticked (with their wording) and every other setting are those of the form |
 | Who | A percentage of all visitors, split by whole shares that add up to 100; only where the form is embedded |
 | Start and end | At once or on a day; ends after a time, on a day or with a number of visitors, three months later at most |
 | States | Draft, scheduled, running, paused, completed, published. Only a draft can be changed |
 | Pause | Everybody sees the original; the end does not move (guess) |
 | Stop | A running test can be ended early (guess); deleting asks for that first |
 | Winner | Highest conversion (unique submissions of visitors), then fewest given up, then most filled in completely, then the original, then the order of the variants. Nobody when nobody sent the form |
-| Publishing | By hand any version; by itself the winner, on request only from a minimum conversion |
+| Publishing | By hand any version; by itself the winner, on request only from a minimum conversion, and never over a form that was published again after the end. Not while another test of the form runs |
 | The form meanwhile | Its draft may be edited, publishing it is refused; switched off, it pauses the test and brings it back; deleted, it takes the test along |
 
 ## One clock

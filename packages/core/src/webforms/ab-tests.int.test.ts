@@ -391,6 +391,84 @@ describe("the end", () => {
   });
 });
 
+describe("a form that changed after the end of its test", () => {
+  const published = async () => (await forms.getForm(ctx, form.id)).publishedVersion;
+  const decidedAt = () => new Date(Date.now() + AB_GRACE_MS + 1000);
+  const won = async (changes: Partial<SaveAbTest> = {}) => {
+    const view = await started({ autoLaunch: true, ...changes });
+    await send(await visit(view.id, 1, "one"));
+    return tests.stop(ctx, view.id);
+  };
+  const publishPhone = async () => {
+    await forms.updateDraft(ctx, form.id, { fields: [...FIELDS, field("Phone")] });
+    await forms.publish(ctx, form.id);
+  };
+
+  it("keeps what somebody published before the winner was named", async () => {
+    const view = await won();
+    await publishPhone();
+    expect(await tests.get(ctx, view.id, decidedAt())).toMatchObject({
+      status: "completed",
+      problem: "launch",
+      winnerId: view.variants[1]?.id,
+    });
+    expect((await published())?.fields).toHaveLength(5);
+  });
+
+  it("is not published by an old test while the next one runs", async () => {
+    const view = await won();
+    const next = await tests.create(ctx, {
+      name: `Next ${number}`,
+      formId: form.id,
+      originalName: "Original",
+      variantName: "B",
+    });
+    await tests.save(ctx, next.id, input(next));
+    await tests.start(ctx, next.id);
+    const before = (await published())?.id;
+    expect(await tests.get(ctx, view.id, decidedAt())).toMatchObject({
+      status: "completed",
+      problem: "launch",
+    });
+    await expect(
+      tests.launch(ctx, view.id, view.variants[1]?.id ?? "", decidedAt()),
+    ).rejects.toEqual(code("Stop it before"));
+    expect((await published())?.id).toBe(before);
+  });
+
+  it("gets the original of the test back when that is published", async () => {
+    const view = await won({ autoLaunch: false });
+    await publishPhone();
+    const original = view.variants[0]?.id ?? "";
+    expect(await tests.launch(ctx, view.id, original, decidedAt())).toMatchObject({
+      status: "launched",
+      launchedId: original,
+    });
+    expect((await published())?.fields).toHaveLength(4);
+  });
+});
+
+it("keeps the wording and the empty tick of a consent box", async () => {
+  const consent = field("Email_Opt_Out", { required: true, label: "I agree" });
+  await forms.updateDraft(ctx, form.id, { fields: [...FIELDS, consent] });
+  await forms.publish(ctx, form.id);
+  for (const change of [{ label: "Go on" }, { defaultValue: "true" }, { helpText: "Not needed" }]) {
+    const view = await tests.create(ctx, {
+      name: `Consent ${number} ${Object.keys(change)}`,
+      formId: form.id,
+      originalName: "Original",
+      variantName: "B",
+    });
+    const fields = [...FIELDS, { ...consent, ...change }];
+    await tests.save(
+      ctx,
+      view.id,
+      input(view, { variants: [{ name: "B", share: 50, fields, buttonLabel: "B", style: {} }] }),
+    );
+    await expect(tests.start(ctx, view.id)).rejects.toEqual(code("consent boxes"));
+  }
+});
+
 describe("the form during a test", () => {
   it("cannot be published, but its draft may be edited", async () => {
     const view = await started();

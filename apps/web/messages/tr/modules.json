@@ -1936,7 +1936,7 @@
       "moveDown": "{name} alanını aşağı taşı",
       "removeField": "{name} alanını kaldır",
       "hiddenKept": "Gizli alan formdaki haliyle kalır.",
-      "consentKept": "Ziyaretçinin bu kutuyu işaretlemesi gerekir; her varyantta kalır.",
+      "consentKept": "Ziyaretçinin bu kutuyu işaretlemesi gerekir; her varyantta olduğu gibi kalır.",
       "label": "Etiket",
       "required": "Zorunlu",
       "addField": "Alan ekle",

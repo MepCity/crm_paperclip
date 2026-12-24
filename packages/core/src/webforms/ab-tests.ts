@@ -205,7 +205,10 @@ async function checkDesigns(
         !kept ||
         kept.required !== field.required ||
         kept.hidden !== field.hidden ||
-        (field.hidden && String(kept.defaultValue ?? "") !== String(field.defaultValue ?? ""))
+        String(kept.defaultValue ?? "") !== String(field.defaultValue ?? "") ||
+        // What a visitor agrees to is worded the same in every version.
+        (!field.hidden &&
+          (kept.label !== field.label || (kept.helpText ?? "") !== (field.helpText ?? "")))
       )
         invalid(
           "abVariantFixed",
@@ -366,10 +369,12 @@ async function launch(
   userId: string | null,
   now: Date,
 ): Promise<TestRow> {
-  // The original is what the form shows already.
-  if (variant.position > 0) {
-    const published = await publishedVersion(tx, form);
-    if (!published) return refuse("abFormInactive", "The form has to be published and active.");
+  // Another test may have begun since this one ended.
+  await assertNoAbTestRuns(tx, form.organizationId, form.id);
+  const published = await publishedVersion(tx, form);
+  if (!published) return refuse("abFormInactive", "The form has to be published and active.");
+  // The original is what the form shows already, unless it was published again since.
+  if (published.id !== variant.versionId) {
     const design = variantDesign(variant);
     await checkDesigns(tx, form, published, [{ ...design, name: variant.name }]);
     await tx
@@ -420,6 +425,9 @@ async function decide(tx: Transaction, form: FormRow, test: TestRow, now: Date):
   if (test.autoLaunch) {
     if (winner.submissions * 100 < (test.minConversion ?? 0) * winner.visitors)
       decided = await change(tx, decided, { problem: "below_minimum" });
+    // Somebody published the form after the end; only a person may replace that.
+    else if (form.publishedVersionId !== rows.find((row) => row.position === 0)?.versionId)
+      decided = await change(tx, decided, { problem: "launch" });
     else
       try {
         decided = await tx.transaction((nested) =>

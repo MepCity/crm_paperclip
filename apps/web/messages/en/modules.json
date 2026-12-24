@@ -1936,7 +1936,7 @@
       "moveDown": "Move {name} down",
       "removeField": "Remove {name}",
       "hiddenKept": "A hidden field stays as the form has it.",
-      "consentKept": "Visitors have to tick this box; it stays in every variant.",
+      "consentKept": "Visitors have to tick this box; it stays as it is in every variant.",
       "label": "Label",
       "required": "Mandatory",
       "addField": "Add a field",

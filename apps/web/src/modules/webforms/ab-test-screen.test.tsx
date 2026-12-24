@@ -110,6 +110,13 @@ describe("a draft", () => {
     await waitFor(() => expect(screen.getByText(/Visitors have to tick/)).toBeTruthy());
     expect(screen.queryByRole("button", { name: "Remove Consent" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove Last Name" })).toBeNull();
+    // What visitors agree to is worded the same for all of them.
+    const labels = screen.getAllByRole("textbox", { name: /^Label/ });
+    expect(labels.map((input) => (input as HTMLInputElement).disabled)).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 
   it("splits the traffic anew with every variant and saves it", async () => {

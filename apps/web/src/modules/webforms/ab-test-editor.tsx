@@ -627,12 +627,14 @@ function VariantEditor({
                     value={labelOf(name, field.label)}
                     onChange={(label) => change(name, { label })}
                     maxLength={120}
+                    isDisabled={fixed}
                   />
                   <TextField
                     label={t("modules.webforms.builder.helpText")}
                     value={field.helpText ?? ""}
                     onChange={(helpText) => change(name, { helpText })}
                     maxLength={1000}
+                    isDisabled={fixed}
                   />
                   <Checkbox
                     label={t("modules.webforms.abTests.required")}
