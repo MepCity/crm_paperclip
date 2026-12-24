@@ -1,6 +1,7 @@
 "use server";
 
 import type { OrgContext } from "@crm/core";
+import { throughChannel } from "@crm/core/access";
 import type { AuditAction } from "@crm/core/audit-log";
 import type { CommissionFilter, CommissionLine, CommissionView } from "@crm/core/incentives";
 import type { PlanInput } from "@crm/core/incentives/model";
@@ -22,9 +23,12 @@ export async function exportCommissions(
   filter: CommissionFilter,
 ): Promise<Result<CommissionLine[]>> {
   declareActionExempt("memberOnly", MINE);
-  return answered(
-    orgSlug,
-    async (ctx) => (await incentives().commissions(ctx, { ...filter, all: true })).rows,
+  // The rows become a file, so the limits of exports hold for the names of the sales.
+  return answered(orgSlug, (ctx) =>
+    throughChannel(
+      "export",
+      async () => (await incentives().commissions(ctx, { ...filter, all: true })).rows,
+    ),
   );
 }
 
