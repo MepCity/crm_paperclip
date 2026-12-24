@@ -2,6 +2,7 @@ import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { requireOwnModule } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { titleMetadata } from "@/lib/page-language";
@@ -24,6 +25,7 @@ export default async function WizardPage({
       if (isAppError(error) && error.code === "not_found") notFound();
       throw error;
     });
+  await requireOwnModule(ctx, wizard.module);
   const [choices, t] = await Promise.all([
     loadWizardChoices(ctx, wizard.module),
     getUiTranslations(),

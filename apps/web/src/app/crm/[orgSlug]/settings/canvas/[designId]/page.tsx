@@ -2,6 +2,7 @@ import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { requireOwnModule } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { getCanvas } from "@/lib/canvas";
@@ -31,6 +32,7 @@ export default async function CanvasDesignPage({
     getUiTranslations(),
   ]);
   if (design.orphaned) notFound();
+  await requireOwnModule(ctx, design.module);
   return (
     <>
       <PageTitle title={t("canvas.title")} />

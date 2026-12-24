@@ -2,6 +2,7 @@ import { isAppError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireFunctionOrg } from "@/lib/access/function-gate";
+import { requireOwnModule } from "@/lib/access/own-module";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
 import { segmentations } from "@/lib/segmentations";
@@ -28,6 +29,8 @@ export default async function SegmentationPage({
         });
   const [choices, users] = await Promise.all([service.choices(), loadUsers(ctx)]);
   if (!segmentation && !choices.length) notFound();
+  for (const module of segmentation ? [segmentation.module, segmentation.source] : [])
+    await requireOwnModule(ctx, module);
   // Of an existing one only its own modules, unless they were deleted since.
   const names = new Set(
     choices.flatMap(({ module, sources }) => [module, ...sources.map((source) => source.module)]),

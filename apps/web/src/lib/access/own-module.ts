@@ -14,3 +14,15 @@ export async function requireOwnModule(ctx: OrgContext, module: string): Promise
   if (isAppModule(module) && closesModule((await getAccessSnapshot(ctx)).closedApps, module))
     notFound();
 }
+
+/**
+ * What a settings list shows: rules and designs of the modules of an app that is not installed
+ * keep, but have no row until it is installed (ADR 0059).
+ */
+export async function ofOpenModules<T extends { module: string | null }>(
+  ctx: OrgContext,
+  rows: Promise<readonly T[]>,
+): Promise<T[]> {
+  const { closedApps } = await getAccessSnapshot(ctx);
+  return (await rows).filter(({ module }) => !module || !closesModule(closedApps, module));
+}
