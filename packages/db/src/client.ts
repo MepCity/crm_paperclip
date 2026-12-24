@@ -60,6 +60,9 @@ export function createDb(
   pool.on("error", () => {
     // Idle clients can fail when the server stops; the next query reports the error.
   });
+  // The pool listens only while a connection is idle. One that is lost between two queries of a
+  // transaction would end the whole process; here too the next query reports the error.
+  pool.on("connect", (client) => client.on("error", () => {}));
   return drizzle(pool, { schema });
 }
 
