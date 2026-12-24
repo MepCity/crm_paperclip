@@ -1,5 +1,6 @@
 import { listMembers } from "@crm/core";
 import { PageTitle } from "@/components/shell/page-title";
+import { ofOpenModules } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getKioskSetup } from "@/lib/kiosks";
 import { titleMetadata } from "@/lib/page-language";
@@ -17,7 +18,10 @@ export default async function KiosksPage({
 }) {
   const [{ orgSlug }, { create, module }] = await Promise.all([params, searchParams]);
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
-  const [kiosks, members] = await Promise.all([getKioskSetup().list(ctx), listMembers(ctx)]);
+  const [kiosks, members] = await Promise.all([
+    ofOpenModules(ctx, getKioskSetup().list(ctx)),
+    listMembers(ctx),
+  ]);
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />

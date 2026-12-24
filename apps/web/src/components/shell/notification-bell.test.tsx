@@ -103,7 +103,7 @@ afterEach(cleanup);
 
 test("a reminder names the activity and its day and says that no email was sent", async () => {
   render(<NotificationBell orgSlug="org" />);
-  await userEvent.setup().click(screen.getByRole("button", { name: "Notifications" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Signals" }));
   const item = await screen.findByRole("button", { name: /Reminder: Write offer/ });
   expect(item.textContent).toContain("2026");
   expect(item.textContent).toContain("The email was not sent");
@@ -111,7 +111,7 @@ test("a reminder names the activity and its day and says that no email was sent"
 
 test("approval and review notifications are sentences, never their internal kind", async () => {
   render(<NotificationBell orgSlug="org" />);
-  await userEvent.setup().click(screen.getByRole("button", { name: "Notifications" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Signals" }));
   expect(
     await screen.findByRole("button", { name: /Rep sent a record for your approval/ }),
   ).toBeTruthy();
@@ -127,7 +127,7 @@ test("approval and review notifications are sentences, never their internal kind
 test("a signal names the record, and the tab asks for signals only", async () => {
   const user = userEvent.setup();
   render(<NotificationBell orgSlug="org" />);
-  await user.click(screen.getByRole("button", { name: "Notifications" }));
+  await user.click(screen.getByRole("button", { name: "Signals" }));
   const item = await screen.findByRole("button", { name: /Missed call/ });
   expect(item.textContent).toContain("Ada Yılmaz · Call back");
   await user.click(screen.getByRole("button", { name: "Signals" }));

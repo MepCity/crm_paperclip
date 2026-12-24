@@ -7,6 +7,7 @@ import {
   createSeriesHandler,
   reconcileActivities,
 } from "@crm/core/activity-automation";
+import { appInstalled } from "@crm/core/apps";
 import { AUTOMATION_RUN_JOB_KIND, createAutomationHandlers } from "@crm/core/automation";
 import {
   type CadenceWorkerDeps,
@@ -165,8 +166,8 @@ async function reconcile(orgId: string, deep: boolean): Promise<void> {
   void segmentations(ctx)
     .resume()
     .catch((error: unknown) => console.error("automation: segmentation stopped", error));
-  void abm(ctx)
-    .resume()
+  void appInstalled(orgId, "abm")
+    .then((installed) => (installed ? abm(ctx).resume() : undefined))
     .catch((error: unknown) => console.error("automation: account-based marketing stopped", error));
   void territories(ctx)
     .resume()

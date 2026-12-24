@@ -75,7 +75,7 @@ test("the menu changes the look, stays open meanwhile and leads to the person's 
   expect(screen.getByRole("menuitemradio", { name: "Day" }).ariaChecked).toBe("true");
   await user.click(screen.getByRole("menuitemradio", { name: "Night" }));
   await user.click(screen.getByRole("menuitemradio", { name: "Teal" }));
-  await user.click(screen.getByRole("menuitemradio", { name: "Light" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "Lite" }));
   expect(document.documentElement.dataset).toMatchObject({
     mode: "night",
     themeColor: "teal",
@@ -135,4 +135,26 @@ test("signing out when onSignOut throws displays a generic error message and doe
   expect(alert.textContent).toContain("Sign out failed. Please try again.");
   expect(router.replace).not.toHaveBeenCalled();
   expect(router.refresh).not.toHaveBeenCalled();
+});
+
+test("changes to another organization and opens the settings of this one", async () => {
+  const user = userEvent.setup();
+  const organizations = [
+    { name: "Acme Corp", slug: "acme" },
+    { name: "Create team", slug: "create" },
+  ];
+  render(<UserMenu user={defaultUser} orgSlug="acme" organizations={organizations} />);
+  const open = async () => {
+    await user.click(screen.getByRole("button", { name: "User menu" }));
+    await user.click(screen.getByRole("menuitem", { name: "Organization: Acme Corp" }));
+  };
+  await open();
+  const row = (name: string) => screen.getByRole("menuitemradio", { name: new RegExp(`^${name}`) });
+  expect(row("Acme Corp").getAttribute("aria-checked")).toBe("true");
+  expect(row("Create team").getAttribute("aria-checked")).toBe("false");
+  await user.click(row("Create team"));
+  expect(router.push).toHaveBeenLastCalledWith("/crm/create");
+  await open();
+  await user.click(screen.getByRole("menuitem", { name: "Manage Organization" }));
+  expect(router.push).toHaveBeenLastCalledWith("/crm/acme/settings/company-details");
 });

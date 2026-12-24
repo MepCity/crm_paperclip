@@ -1,5 +1,6 @@
 import { PageTitle } from "@/components/shell/page-title";
 import { requireFunctionOrg } from "@/lib/access/function-gate";
+import { ofOpenModules } from "@/lib/access/own-module";
 import { titleMetadata } from "@/lib/page-language";
 import { segmentations } from "@/lib/segmentations";
 import { shellPageTitle } from "@/lib/shell-page-title";
@@ -14,8 +15,12 @@ export default async function SegmentationsPage({
   params: Promise<{ orgSlug: string }>;
 }) {
   const { orgSlug } = await params;
-  const service = segmentations(await requireFunctionOrg(orgSlug));
-  const [items, choices] = await Promise.all([service.list(), service.choices()]);
+  const ctx = await requireFunctionOrg(orgSlug);
+  const service = segmentations(ctx);
+  const [items, choices] = await Promise.all([
+    ofOpenModules(ctx, service.list()),
+    service.choices(),
+  ]);
   return (
     <>
       <PageTitle title={shellPageTitle.settings} />

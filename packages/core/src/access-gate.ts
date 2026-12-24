@@ -1,4 +1,5 @@
 import type { AccessSnapshot } from "./access/types";
+import { closesModule, closesRight, isAppRight } from "./apps/model";
 import type { OrgContext } from "./tenancy/types";
 
 /** Boolean administrator keys of a profile (`admin.*`, ADR 0017 §3). */
@@ -30,15 +31,17 @@ export type AccessLoader = (ctx: OrgContext) => Promise<AccessSnapshot>;
  * Profile gate for administrator-level services (ADR 0017 §7.3). The membership role is kept
  * in sync with the Administrator profile, so `admin` passes without a lookup; any other member
  * passes only when `load` resolves a profile that grants `key`. Without a loader it fails closed.
+ * A right of an app that is not installed is nobody's (ADR 0059), so that one is always looked up.
  */
 export async function adminPermitted(
   ctx: OrgContext,
   key: AdminPermissionKey,
   load?: AccessLoader,
 ): Promise<boolean> {
-  if (ctx.role === "admin") return true;
+  if (ctx.role === "admin" && !isAppRight(key)) return true;
   if (!load) return false;
   const snapshot = await load(ctx);
+  if (closesRight(snapshot.closedApps, key)) return false;
   return snapshot.profileKind === "administrator" || snapshot.permissions.admin[key] === true;
 }
 
@@ -51,6 +54,7 @@ export function configures(
   module: string,
   key: AdminPermissionKey = "moduleCustomization",
 ): boolean {
+  if (closesModule(snapshot.closedApps, module)) return false;
   if (snapshot.profileKind === "administrator") return true;
   const team = snapshot.teamModules?.get(module);
   return team ? team.profile === "administrator" : snapshot.permissions.admin[key] === true;

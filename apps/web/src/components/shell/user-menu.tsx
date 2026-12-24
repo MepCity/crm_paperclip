@@ -7,7 +7,15 @@ import { LookSection } from "@/components/display/look-section";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { Menu, MenuItem, MenuSection, MenuTrigger } from "@/components/ui/menu";
+import {
+  Menu,
+  MenuDivider,
+  MenuItem,
+  MenuSection,
+  MenuTrigger,
+  Submenu,
+  SubmenuTrigger,
+} from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { type AuthResult, signOut } from "@/lib/auth-client";
 
@@ -17,28 +25,38 @@ export interface ShellUser {
   email: string;
 }
 
+export interface ShellOrganization {
+  name: string;
+  slug: string;
+}
+
+const initialsOf = (name: string): string =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase() || "?";
+
 export function UserMenu({
   user,
   orgSlug,
+  organizations = [],
   onSignOut = signOut,
 }: {
   user: ShellUser;
   /** Where the links to the person's own settings lead; without it there are none. */
   orgSlug?: string;
+  /** The organizations and sandboxes the person can change to. */
+  organizations?: readonly ShellOrganization[];
   onSignOut?: (t: Translate) => Promise<AuthResult>;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
-  const initials =
-    user.name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0])
-      .join("")
-      .toUpperCase() || "?";
+  const organization = organizations.find(({ slug }) => slug === orgSlug);
   async function logout() {
     setPending(true);
     setError(undefined);
@@ -64,7 +82,7 @@ export function UserMenu({
           isPending={pending}
           className="size-(--size-topbar-avatar) shrink-0"
         >
-          {initials}
+          {initialsOf(user.name)}
         </Button>
         <Menu
           appearance="measured"
@@ -78,6 +96,68 @@ export function UserMenu({
             </>
           }
         >
+          {organization ? (
+            <MenuSection aria-label={t("shell.organizations")}>
+              <SubmenuTrigger>
+                <MenuItem
+                  appearance="measured"
+                  id="organization"
+                  textValue={t("shell.organizationNamed", { name: organization.name })}
+                  aria-label={t("shell.organizationNamed", { name: organization.name })}
+                >
+                  <Icons.building className="size-(--size-menu-icon) shrink-0" aria-hidden />
+                  <span className="flex-1 truncate">{organization.name}</span>
+                  <Icons.chevronDown className="size-(--size-menu-icon) shrink-0" aria-hidden />
+                </MenuItem>
+                <Submenu
+                  ariaLabel={t("shell.organizations")}
+                  placement="bottom start"
+                  onAction={(key) =>
+                    router.push(
+                      key === ":manage"
+                        ? `/crm/${orgSlug}/settings/company-details`
+                        : `/crm/${String(key)}`,
+                    )
+                  }
+                >
+                  <MenuSection
+                    aria-label={t("shell.organizations")}
+                    selectionMode="single"
+                    selectedKeys={[organization.slug]}
+                  >
+                    {organizations.map(({ name, slug }) => (
+                      <MenuItem appearance="measured" id={slug} key={slug} textValue={name}>
+                        {({ isSelected }) => (
+                          <>
+                            <Icons.check
+                              className={`size-(--size-menu-icon) shrink-0 ${isSelected ? "" : "invisible"}`}
+                              aria-hidden
+                            />
+                            <span
+                              aria-hidden
+                              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-hover text-xs font-semibold"
+                            >
+                              {initialsOf(name)}
+                            </span>
+                            <span className="flex min-w-0 flex-col py-1">
+                              <span className="truncate">{name}</span>
+                              <span className="text-xs text-text-muted">
+                                {t("shell.organizationId", { id: slug })}
+                              </span>
+                            </span>
+                          </>
+                        )}
+                      </MenuItem>
+                    ))}
+                  </MenuSection>
+                  <MenuDivider />
+                  <MenuItem appearance="measured" id=":manage">
+                    {t("shell.manageOrganization")}
+                  </MenuItem>
+                </Submenu>
+              </SubmenuTrigger>
+            </MenuSection>
+          ) : null}
           <LookSection setting="mode" />
           <LookSection setting="menu" />
           <LookSection setting="color" />

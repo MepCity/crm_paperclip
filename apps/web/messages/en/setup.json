@@ -24,7 +24,8 @@
     "marketplace": "Marketplace",
     "developer-hub": "Developer Hub",
     "smart-ai": "Smart AI",
-    "cpq": "CPQ"
+    "cpq": "CPQ",
+    "prm": "PRM"
   },
   "items": {
     "personal-settings": "Personal Settings",
@@ -122,7 +123,8 @@
     "product-configurator": "Product Configurator",
     "price-rules": "Price Rules",
     "guided-selling": "Guided Selling",
-    "taxes": "Taxes"
+    "taxes": "Taxes",
+    "partner-commissions": "Partner Commissions"
   },
   "journeys": {
     "editor": {

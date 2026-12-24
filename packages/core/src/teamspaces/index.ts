@@ -329,7 +329,7 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
       const [spaces, [row]] = await withOrg(ctx, async (tx) => [
         await read(tx, ctx),
         rowsOf(
-          await tx.execute(sql`SELECT current FROM teamspace_users
+          await tx.execute(sql`SELECT current, projects_hidden FROM teamspace_users
             WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}`),
         ),
       ]);
@@ -350,6 +350,7 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
         current: open.some(({ id }) => id === row?.current)
           ? String(row?.current)
           : DEFAULT_TEAMSPACE,
+        ...(row?.projects_hidden === true ? { projectsHidden: true } : {}),
       };
     },
     async choose(ctx: OrgContext, id: string): Promise<void> {
@@ -359,6 +360,14 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
         tx.execute(sql`INSERT INTO teamspace_users (organization_id, user_id, current)
           VALUES (${ctx.orgId}, ${ctx.userId}, ${id})
           ON CONFLICT (organization_id, user_id) DO UPDATE SET current = excluded.current`),
+      );
+    },
+    /** Takes the introduction of Projects out of this person's menu until the app is installed. */
+    async hideProjects(ctx: OrgContext): Promise<void> {
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`INSERT INTO teamspace_users (organization_id, user_id, current, projects_hidden)
+          VALUES (${ctx.orgId}, ${ctx.userId}, ${DEFAULT_TEAMSPACE}, true)
+          ON CONFLICT (organization_id, user_id) DO UPDATE SET projects_hidden = true`),
       );
     },
   };

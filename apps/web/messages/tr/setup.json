@@ -24,7 +24,8 @@
     "marketplace": "Marketplace",
     "developer-hub": "Geliştirici Merkezi",
     "smart-ai": "Akıllı Yapay Zeka",
-    "cpq": "CPQ"
+    "cpq": "CPQ",
+    "prm": "PRM"
   },
   "items": {
     "personal-settings": "Kişisel Ayarlar",
@@ -122,7 +123,8 @@
     "product-configurator": "Ürün Yapılandırıcısı",
     "price-rules": "Fiyat Kuralları",
     "guided-selling": "Yönlendirmeli Satış",
-    "taxes": "Vergiler"
+    "taxes": "Vergiler",
+    "partner-commissions": "İş Ortağı Komisyonları"
   },
   "journeys": {
     "editor": {

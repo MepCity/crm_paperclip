@@ -2,10 +2,11 @@
 
 import { DEFAULT_TEAMSPACE, initials, type TeamspaceMenu } from "@crm/core/teamspaces/model";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Link } from "@/components/ui/link";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ActionState } from "@/lib/action";
@@ -16,7 +17,7 @@ export function TeamspaceIcon({ icon, name }: { icon: string; name: string }) {
   return (
     <span
       aria-hidden
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-text"
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-success text-xs font-semibold text-success-text"
     >
       {icon || initials(name)}
     </span>
@@ -29,16 +30,16 @@ export const teamspaceName = (
   t: ReturnType<typeof useUiTranslations>,
 ): string => name || (id === DEFAULT_TEAMSPACE ? t("teamspaces.defaultName") : "");
 
-/** Chooses the teamspace of the menu; it stands in the place of the plain heading. */
+/** Chooses the teamspace of the menu; the pencil of a row changes that teamspace. */
 export function TeamspaceSwitcher({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { spaces, current } = useTeamspaces();
+  const [isOpen, setOpen] = useState(false);
   const open = spaces.find(({ id }) => id === current) ?? spaces[0];
   if (!open) return null;
   const name = teamspaceName(open, t);
-  const settings = `/crm/${orgSlug}/settings/teamspace`;
 
   const choose = (id: string) =>
     startTransition(async () => {
@@ -50,7 +51,7 @@ export function TeamspaceSwitcher({ orgSlug }: { orgSlug: string }) {
     });
 
   return (
-    <MenuTrigger>
+    <PopoverTrigger isOpen={isOpen} onOpenChange={setOpen}>
       <Button
         variant="rail"
         isDisabled={pending}
@@ -59,43 +60,50 @@ export function TeamspaceSwitcher({ orgSlug }: { orgSlug: string }) {
       >
         <TeamspaceIcon icon={open.icon} name={name} />
         <span className="truncate">{name}</span>
-        <Icons.chevronDown aria-hidden className="size-3 shrink-0" />
+        <Icons.productCaretDown
+          aria-hidden
+          className="h-[calc(var(--size-rail-product-caret)/2)] w-(--size-rail-product-caret) shrink-0 text-rail-text"
+        />
       </Button>
-      <Menu
-        aria-label={t("teamspaces.choose")}
-        onAction={(key) => {
-          const id = String(key);
-          if (id === "edit") router.push(`${settings}/${open.id}`);
-          else if (id === "manage") router.push(settings);
-          else if (id !== `space ${open.id}`) choose(id.slice("space ".length));
-        }}
+      <Popover
+        title={t("teamspaces.choose")}
+        hideTitle
+        placement="bottom start"
+        contentClassName="w-72 !p-1"
       >
-        {[
-          ...spaces.map((space) => (
-            <MenuItem key={space.id} id={`space ${space.id}`} textValue={teamspaceName(space, t)}>
-              <span className="flex items-center gap-2">
-                <TeamspaceIcon icon={space.icon} name={teamspaceName(space, t)} />
-                <span className="grow">{teamspaceName(space, t)}</span>
-                {space.id === open.id && <Icons.check aria-hidden className="size-4" />}
-              </span>
-            </MenuItem>
-          )),
-          ...(open.canEdit
-            ? [
-                <MenuItem key="edit" id="edit">
-                  {t("teamspaces.editThis")}
-                </MenuItem>,
-              ]
-            : []),
-          ...(spaces.some(({ canEdit }) => canEdit)
-            ? [
-                <MenuItem key="manage" id="manage">
-                  {t("teamspaces.manage")}
-                </MenuItem>,
-              ]
-            : []),
-        ]}
-      </Menu>
-    </MenuTrigger>
+        <ul>
+          {spaces.map((space) => {
+            const label = teamspaceName(space, t);
+            return (
+              <li key={space.id} className="flex items-center">
+                <Button
+                  variant="ghost"
+                  aria-current={space.id === open.id ? "true" : undefined}
+                  className="min-w-0 flex-1 justify-start gap-2 px-2 font-normal"
+                  onPress={() => {
+                    setOpen(false);
+                    if (space.id !== open.id) choose(space.id);
+                  }}
+                >
+                  <TeamspaceIcon icon={space.icon} name={label} />
+                  <span className="truncate">{label}</span>
+                </Button>
+                {space.canEdit && (
+                  <Link
+                    variant="icon"
+                    aria-label={t("teamspaces.editNamed", { name: label })}
+                    href={`/crm/${orgSlug}/settings/teamspace/${space.id}`}
+                    onPress={() => setOpen(false)}
+                    className="size-8 shrink-0"
+                  >
+                    <Icons.timelinePencil aria-hidden className="size-4" />
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Popover>
+    </PopoverTrigger>
   );
 }

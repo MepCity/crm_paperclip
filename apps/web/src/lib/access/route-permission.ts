@@ -11,6 +11,7 @@ import {
   profileModuleOf,
   RECORD_STORE_PARENT_MODULES,
 } from "@crm/core/access";
+import { closesFeature, closesModule, closesRight } from "@crm/core/apps/model";
 import { ForbiddenError } from "@crm/core/errors";
 import { canonicalMadeModule } from "@crm/core/records/made-modules";
 import { PROJECT_TEMPLATES } from "@crm/core/records/projects";
@@ -20,7 +21,8 @@ import { PROJECT_TEMPLATES } from "@crm/core/records/projects";
  *
  * An entry point is a route handler binding or a server action. Each declares
  * exactly one of the shapes below; `registry` tests fail for any entry point
- * without a declaration. Administrators pass every profile check.
+ * without a declaration. Administrators pass every profile check, except for apps that are
+ * not installed (ADR 0059).
  */
 export type ModuleListKey =
   | "importModules"
@@ -144,6 +146,25 @@ function listAllows(snapshot: AccessSnapshot, key: ModuleListKey, module: string
   return list.includes(module);
 }
 
+/** Whether the declaration is about an app that is not installed, which is there for nobody. */
+function isClosed(
+  { closedApps }: AccessSnapshot,
+  permission: RoutePermission,
+  request: PermissionRequest,
+): boolean {
+  if ("admin" in permission) return closesRight(closedApps, permission.admin);
+  if ("feature" in permission) return closesFeature(closedApps, permission.feature);
+  const module =
+    "module" in permission
+      ? permission.module
+      : "configure" in permission
+        ? permission.configure
+        : null;
+  return (
+    module !== null && closesModule(closedApps, canonicalModule(requestModule(module, request)))
+  );
+}
+
 /** Pure evaluation of one declaration against a snapshot. */
 export function permissionAllows(
   snapshot: AccessSnapshot,
@@ -156,6 +177,7 @@ export function permissionAllows(
     return permission.anyOf.some((p) => permissionAllows(snapshot, p, request));
   if ("allOf" in permission)
     return permission.allOf.every((p) => permissionAllows(snapshot, p, request));
+  if (isClosed(snapshot, permission, request)) return false;
   if (admin) return true;
   const perms: ProfilePermissions = snapshot.permissions;
   if ("admin" in permission) return perms.admin[permission.admin] === true;

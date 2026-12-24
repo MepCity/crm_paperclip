@@ -27,7 +27,7 @@ import {
 import { isCalculated, type RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
-import { createTestOrganization } from "@crm/core/testing";
+import { createTestOrganization, installTestApps } from "@crm/core/testing";
 import { eq, schema } from "@crm/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getApprovals } from "@/lib/approvals";
@@ -82,6 +82,7 @@ const SECOND = PARTNER_PORTAL_MODULES.filter((module) => module !== "Leads");
 
 async function setup() {
   const { ctx } = await createTestOrganization();
+  await installTestApps(ctx, "prm", "incentives");
   const system = createFixtureRecordService(ctx, { system: true });
   const link = (module: string, id: string) => ({ module, id });
   /** A partner, or nobody, with one record in every module; `word` is in each of their texts. */

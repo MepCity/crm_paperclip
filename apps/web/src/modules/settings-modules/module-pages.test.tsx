@@ -14,6 +14,10 @@ vi.mock("@crm/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@crm/core")>()),
   listMembers: vi.fn(async () => []),
 }));
+vi.mock("@crm/core/apps", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@crm/core/apps")>()),
+  closedFields: vi.fn(async () => new Set()),
+}));
 vi.mock("@crm/core/compliance", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@crm/core/compliance")>()),
   healthSettings: vi.fn(async () => ({ enabled: false })),

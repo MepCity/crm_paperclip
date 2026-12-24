@@ -24,18 +24,15 @@ test("chat bottom bar, panel destinations, empty states, quick actions and invit
   expect(pinned.ok()).toBe(true);
   await page.reload();
 
-  // Verify all 5 footer buttons are visible
+  // The bar has the three entries of the reference; channels stand among the chats
   const pinsFooter = page.getByTestId("chat-footer-pins");
   const chatsFooter = page.getByTestId("chat-footer-chats");
-  const channelsFooter = page.getByTestId("chat-footer-channels");
-  const threadsFooter = page.getByTestId("chat-footer-threads");
   const contactsFooter = page.getByTestId("chat-footer-contacts");
 
   await expect(pinsFooter).toBeVisible();
   await expect(chatsFooter).toBeVisible();
-  await expect(channelsFooter).toBeVisible();
-  await expect(threadsFooter).toBeVisible();
   await expect(contactsFooter).toBeVisible();
+  await expect(page.locator('[data-testid^="chat-footer-"]')).toHaveCount(3);
 
   // 0. Screenshot closed shell footer
   await page.screenshot({ path: join(screenshotDir, "chat-shell.png") });
@@ -75,15 +72,7 @@ test("chat bottom bar, panel destinations, empty states, quick actions and invit
   await expect(page.getByTestId("chat-add-chats")).toBeVisible();
   await page.screenshot({ path: join(screenshotDir, "chat-pins.png") });
 
-  // 3. Switch to Channels
-  await channelsFooter.click();
-  await expect(page.getByTestId("chat-channels-empty")).toBeVisible();
-
-  // 4. Switch to Threads
-  await threadsFooter.click();
-  await expect(page.getByTestId("chat-threads-empty")).toBeVisible();
-
-  // 5. Switch to Contacts
+  // 3. Switch to Contacts
   await contactsFooter.click();
   await expect(page.getByTestId("chat-contacts-empty")).toBeVisible();
   await page.screenshot({ path: join(screenshotDir, "chat-contacts.png") });
@@ -276,9 +265,9 @@ test("two members of one organization chat live: send, unread, read, edit, delet
     });
 
     // 1. Channel scenario: User A creates a public channel; User B browses, joins and posts a message; User A sees it.
-    await page.getByTestId("chat-footer-channels").click();
-    await expect(page.getByTestId("chat-channels-empty")).toBeVisible();
-    await page.getByTestId("chat-create-channel-btn").click();
+    await page.getByTestId("chat-footer-chats").click();
+    await page.getByTestId("chat-quick-actions-fab").click();
+    await page.getByTestId("chat-qa-channel").click();
     const createChannelDialog = page.getByTestId("chat-create-channel-dialog");
     await expect(createChannelDialog).toBeVisible();
 
@@ -291,9 +280,9 @@ test("two members of one organization chat live: send, unread, read, edit, delet
     await expect(page.getByTestId("chat-conversation")).toBeVisible();
     await expect(page.getByTestId("chat-conversation-title")).toContainText("general-public");
 
-    // Bea opens Channels -> Browse channels, sees general-public and joins
-    await bea.getByTestId("chat-footer-channels").click();
-    await bea.getByTestId("chat-tab-browse-channels").click();
+    // Bea finds general-public by the search in the chats and joins
+    await bea.getByTestId("chat-conversation-back").click();
+    await bea.getByTestId("chat-search").fill("general-pub");
     const browseChannelRow = bea
       .getByTestId("chat-browse-channel-list")
       .locator("li")
@@ -416,13 +405,11 @@ test("channels, threads, pins, mentions, starred and advanced search dialogs wor
 
   const panel = page.getByTestId("chat-panel");
 
-  // 1. Open channels destination
-  await page.getByTestId("chat-footer-channels").click();
+  // 1. Create a channel from the quick actions of the chats
+  await page.getByTestId("chat-footer-chats").click();
   await expect(panel).toBeVisible();
-  await expect(page.getByTestId("chat-channels-empty")).toBeVisible();
-
-  // Create channel from empty state button
-  await page.getByTestId("chat-create-channel-btn").click();
+  await page.getByTestId("chat-quick-actions-fab").click();
+  await page.getByTestId("chat-qa-channel").click();
   const createChannelDialog = page.getByTestId("chat-create-channel-dialog");
   await expect(createChannelDialog).toBeVisible();
 
@@ -475,10 +462,13 @@ test("channels, threads, pins, mentions, starred and advanced search dialogs wor
   ).toBeVisible();
   await expect(page.getByTestId("chat-conversation-unpin")).toBeVisible();
 
-  // Switch to Threads destination: the thread is listed
-  await page.getByTestId("chat-footer-threads").click();
-  await expect(page.getByTestId("chat-threads-list")).toBeVisible();
-  await expect(page.getByText("Root channel announcement")).toBeVisible();
+  // The channel stands among the chats, and its thread opens again from the message
+  await page.getByTestId("chat-footer-chats").click();
+  await page.getByTestId("chat-conversation-row").filter({ hasText: "general-discussion" }).click();
+  await rootMsg.getByTestId("chat-thread-trigger").click();
+  await expect(threadPane.getByText("First thread reply")).toBeVisible();
+  await threadPane.getByTestId("chat-thread-close").click();
+  await page.getByTestId("chat-conversation-back").click();
 
   // Open Mentions dialog
   await page.getByTestId("chat-mentions-btn").click();

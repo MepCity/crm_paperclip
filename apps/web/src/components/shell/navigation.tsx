@@ -1,16 +1,22 @@
 "use client";
 
+import type { TeamspaceMenu } from "@crm/core/teamspaces/model";
+import { foldCase } from "@crm/core/text";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
+import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
 import { useTeamspaces } from "@/modules/teamspaces/context";
-import { menuBlocks } from "@/modules/teamspaces/menu";
+import { type MenuBlock, menuBlocks } from "@/modules/teamspaces/menu";
 import { useReadyMenu } from "@/modules/teamspaces/ready-menu";
-import { TeamspaceSwitcher, teamspaceName } from "@/modules/teamspaces/switcher";
+import { TeamspaceIcon, TeamspaceSwitcher, teamspaceName } from "@/modules/teamspaces/switcher";
 import {
   isNavLinkActive,
   isNavLinkAllowed,
@@ -74,12 +80,191 @@ function NavigationLink({
   );
 }
 
+/** The rows of a teamspace under their search. A folder whose name fits stays whole. */
+function SearchedBlocks({
+  blocks,
+  space,
+  orgSlug,
+  pathname,
+}: {
+  blocks: readonly MenuBlock[];
+  space: TeamspaceMenu | undefined;
+  orgSlug: string;
+  pathname: string;
+}) {
+  const label = useShellLabel();
+  const t = useUiTranslations();
+  const [query, setQuery] = useState("");
+  const needle = foldCase(query.trim());
+  const matches = (name: string) => foldCase(name).includes(needle);
+  const found = blocks
+    .map((block) =>
+      block.kind === "folder" && matches(block.name ?? label(block.id, block.label))
+        ? block
+        : { ...block, links: block.links.filter((link) => matches(label(link.id, link.label))) },
+    )
+    .filter(({ links }) => links.length > 0);
+  return (
+    <>
+      <div className="relative shrink-0 px-(--size-rail-inset) py-2">
+        <TextField
+          label={t("shell.searchInMenu")}
+          placeholder={t("shell.searchMenu")}
+          variant="filter-search"
+          size="fill"
+          filterSearchWrapperClassName="record-filter-search-wrap record-filter-search-wrap--fill [&_input]:border-rail-border! [&_input]:bg-transparent! [&_input]:text-rail-item-active-text! [&_input]:placeholder:text-rail-text! [&_svg]:text-rail-text!"
+          value={query}
+          onChange={setQuery}
+        />
+        {query && (
+          <Button
+            variant="railIcon"
+            size="compact"
+            aria-label={t("shell.clearMenuSearch")}
+            onPress={() => setQuery("")}
+            className="absolute inset-y-0 right-4 my-auto size-6"
+          >
+            <Icons.close className="size-4" aria-hidden />
+          </Button>
+        )}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-(--size-rail-inset) pb-2">
+        {needle && found.length === 0 && (
+          <p role="status" className="px-(--size-rail-inset) text-sm text-rail-text">
+            {t("shell.menuNoMatch")}
+          </p>
+        )}
+        {found.map((block) =>
+          block.kind === "folder" ? (
+            <div key={block.id} className="group relative">
+              {space && (
+                <span className="absolute top-1 right-8 z-10">
+                  <TeamspaceMenuButton
+                    orgSlug={orgSlug}
+                    space={space}
+                    name={block.name ?? label(block.id, block.label)}
+                    folder={block.id}
+                    canManage={false}
+                  />
+                </span>
+              )}
+              <Disclosure
+                // What is found stands open; without a search the folder is as it was at first.
+                key={needle ? "found" : "all"}
+                label={block.name ?? label(block.id, block.label)}
+                icon={block.icon}
+                variant="rail"
+                defaultExpanded
+              >
+                <div className="flex flex-col gap-(--size-rail-nested-row-gap) pt-(--size-rail-nested-row-gap)">
+                  {block.links.map((link) => (
+                    <NavigationLink
+                      key={link.id}
+                      link={link}
+                      orgSlug={orgSlug}
+                      pathname={pathname}
+                      nested
+                    />
+                  ))}
+                </div>
+              </Disclosure>
+            </div>
+          ) : (
+            <div
+              key={block.id}
+              className="mt-(--size-rail-nested-row-gap) flex flex-col gap-(--size-rail-nested-row-gap)"
+            >
+              {block.links.map((link) => (
+                <NavigationLink
+                  key={link.id}
+                  link={link}
+                  orgSlug={orgSlug}
+                  pathname={pathname}
+                  flat
+                />
+              ))}
+            </div>
+          ),
+        )}
+      </div>
+    </>
+  );
+}
+
+/** A row of the folded menu: its icon over its name. */
+const foldedClass = (active: boolean) =>
+  `flex h-14! w-full shrink-0 flex-col! items-center! justify-center! gap-1! rounded-none! px-1! text-xs! ${active ? "bg-rail-item-active" : ""}`;
+
+function FoldedLink({
+  link,
+  orgSlug,
+  pathname,
+}: {
+  link: NavLink;
+  orgSlug: string;
+  pathname: string;
+}) {
+  const label = useShellLabel();
+  const active = isNavLinkActive(link, orgSlug, pathname);
+  return (
+    <Link
+      href={link.href(orgSlug)}
+      variant="rail"
+      aria-current={active ? "page" : undefined}
+      className={foldedClass(active)}
+    >
+      <link.icon aria-hidden className={navLinkIconClassName(link, { nested: false, active })} />
+      <span className="max-w-full truncate">{label(link.id, link.label)}</span>
+    </Link>
+  );
+}
+
+/** The teamspace in the folded menu; its rows open beside it and close once one is chosen. */
+function FoldedSection({
+  name,
+  icon,
+  isActive,
+  pathname,
+  children,
+}: {
+  name: string;
+  icon: string;
+  isActive: boolean;
+  pathname: string;
+  children: ReactNode;
+}) {
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  return (
+    <PopoverTrigger
+      isOpen={openedAt === pathname}
+      onOpenChange={(open) => setOpenedAt(open ? pathname : null)}
+    >
+      <Button variant="rail" className={foldedClass(isActive)}>
+        <TeamspaceIcon icon={icon} name={name} />
+        <span className="max-w-full truncate">{name}</span>
+      </Button>
+      <Popover
+        title={name}
+        hideTitle
+        placement="right bottom"
+        className="border-rail-border! bg-rail-surface!"
+        contentClassName="flex max-h-[80dvh] w-(--size-rail-width) flex-col p-0!"
+      >
+        {children}
+      </Popover>
+    </PopoverTrigger>
+  );
+}
+
 export function Navigation({
   orgSlug,
   config = shellNav,
+  folded = false,
 }: {
   orgSlug: string;
   config?: NavConfig;
+  /** Icons alone, with the teamspace behind a button. */
+  folded?: boolean;
 }) {
   const label = useShellLabel();
   const t = useUiTranslations();
@@ -89,19 +274,45 @@ export function Navigation({
   const { spaces, current } = useTeamspaces();
   const space = spaces.find(({ id }) => id === current);
   const topLinks = config.links.filter((link) => isNavLinkAllowed(link, permissions));
-  // A single teamspace offers no choice, but an empty one must not take the way out with it.
-  const canSwitch = spaces.length > 1;
   const sections = config.sections
     .map((section) => ({
       ...section,
       blocks: menuBlocks(ready(section), space, permissions?.teamModules),
     }))
-    .filter(({ blocks }) => blocks.length > 0 || canSwitch);
-  return (
-    <nav aria-label={t("shell.navigation")} className="flex-1 overflow-y-auto">
-      <div
-        className={`${sections.length ? "min-h-(--size-rail-pinned-region)" : ""} flex flex-col gap-(--size-rail-row-gap) px-(--size-rail-inset) pt-(--size-rail-nav-start)`}
+    // An empty teamspace must not take the way out of it with it.
+    .filter(({ blocks }) => blocks.length > 0 || spaces.length > 0);
+  if (folded)
+    return (
+      <nav
+        aria-label={t("shell.navigation")}
+        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-2"
       >
+        {topLinks.map((link) => (
+          <FoldedLink key={link.id} link={link} orgSlug={orgSlug} pathname={pathname} />
+        ))}
+        {sections.map((section) => (
+          <FoldedSection
+            key={section.id}
+            name={space ? teamspaceName(space, t) : label(section.id, section.label)}
+            icon={space?.icon ?? ""}
+            isActive={section.blocks.some(({ links }) =>
+              links.some((link) => isNavLinkActive(link, orgSlug, pathname)),
+            )}
+            pathname={pathname}
+          >
+            <SearchedBlocks
+              blocks={section.blocks}
+              space={space}
+              orgSlug={orgSlug}
+              pathname={pathname}
+            />
+          </FoldedSection>
+        ))}
+      </nav>
+    );
+  return (
+    <nav aria-label={t("shell.navigation")} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-col gap-(--size-rail-row-gap) px-(--size-rail-inset) pt-(--size-rail-nav-start) pb-(--size-rail-teamspace-top)">
         {topLinks.map((link) => (
           <NavigationLink key={link.id} link={link} orgSlug={orgSlug} pathname={pathname} />
         ))}
@@ -110,13 +321,13 @@ export function Navigation({
         <section
           key={section.id}
           aria-label={label(section.id, section.label)}
-          className="border-t border-rail-border pt-(--size-rail-teamspace-top)"
+          className="flex min-h-0 flex-1 flex-col border-t border-rail-border pt-(--size-rail-teamspace-top)"
         >
-          <div className="ml-(--size-rail-selector-inset) flex h-(--size-rail-selector-height) items-center text-base font-semibold text-rail-text">
-            {canSwitch ? (
+          <div className="mx-(--size-rail-selector-inset) flex h-(--size-rail-selector-height) shrink-0 items-center justify-between text-base font-semibold text-rail-text">
+            {spaces.length > 0 ? (
               <TeamspaceSwitcher orgSlug={orgSlug} />
             ) : (
-              space?.name || label(section.id, section.label)
+              label(section.id, section.label)
             )}
             {space && (
               <TeamspaceMenuButton
@@ -127,58 +338,12 @@ export function Navigation({
               />
             )}
           </div>
-          <div className="mt-(--size-rail-teamspace-group-gap) px-(--size-rail-inset)">
-            {section.blocks.map((block) =>
-              block.kind === "folder" ? (
-                <div key={block.id} className="group relative">
-                  {space && (
-                    <span className="absolute top-1 right-8 z-10">
-                      <TeamspaceMenuButton
-                        orgSlug={orgSlug}
-                        space={space}
-                        name={block.name ?? label(block.id, block.label)}
-                        folder={block.id}
-                        canManage={false}
-                      />
-                    </span>
-                  )}
-                  <Disclosure
-                    label={block.name ?? label(block.id, block.label)}
-                    icon={block.icon}
-                    variant="rail"
-                    defaultExpanded
-                  >
-                    <div className="flex flex-col gap-(--size-rail-nested-row-gap) pt-(--size-rail-nested-row-gap)">
-                      {block.links.map((link) => (
-                        <NavigationLink
-                          key={link.id}
-                          link={link}
-                          orgSlug={orgSlug}
-                          pathname={pathname}
-                          nested
-                        />
-                      ))}
-                    </div>
-                  </Disclosure>
-                </div>
-              ) : (
-                <div
-                  key={block.id}
-                  className="mt-(--size-rail-nested-row-gap) flex flex-col gap-(--size-rail-nested-row-gap)"
-                >
-                  {block.links.map((link) => (
-                    <NavigationLink
-                      key={link.id}
-                      link={link}
-                      orgSlug={orgSlug}
-                      pathname={pathname}
-                      flat
-                    />
-                  ))}
-                </div>
-              ),
-            )}
-          </div>
+          <SearchedBlocks
+            blocks={section.blocks}
+            space={space}
+            orgSlug={orgSlug}
+            pathname={pathname}
+          />
         </section>
       ))}
     </nav>

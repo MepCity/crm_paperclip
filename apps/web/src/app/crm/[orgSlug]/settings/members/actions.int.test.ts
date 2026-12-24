@@ -7,7 +7,13 @@ import {
   requireOrgContext,
 } from "@crm/core";
 import { listRoles } from "@crm/core/access";
-import { addAccessTestMember, addTestMember, createTestOrganization } from "@crm/core/testing";
+import { removeApp } from "@crm/core/apps";
+import {
+  addAccessTestMember,
+  addTestMember,
+  createTestOrganization,
+  installTestApps,
+} from "@crm/core/testing";
 import { eq, schema } from "@crm/db";
 import { describe, expect, it, vi } from "vitest";
 import { getRecordService } from "@/lib/records";
@@ -143,6 +149,7 @@ describe("members actions", () => {
 
   it("ends the memberships of projects, also deleted ones, for somebody who is invited again", async () => {
     const { org, ctx, admin } = await createTestOrganization();
+    await installTestApps(ctx, "projects");
     const { user, headers } = await addAccessTestMember(ctx, { role: "Manager" });
     const records = getRecordService(ctx);
     const project = await records.create("Projects", {
@@ -168,6 +175,8 @@ describe("members actions", () => {
     };
     expect(await reads()).toEqual([true, true]);
     await records.delete("Projects", [binned.id]);
+    // Also while the organization has the app removed, whose records stay (ADR 0059).
+    await removeApp(ctx, "projects");
 
     requestHeaders.current = new Headers(admin.headers);
     await expect(
@@ -176,6 +185,7 @@ describe("members actions", () => {
     const roleId = (await listRoles(ctx)).find(({ name }) => name === "Manager")?.id;
     const { token } = await createInvitation(ctx, { email: user.email, role: "member", roleId });
     await acceptInvitation(user, { token });
+    await installTestApps(ctx, "projects");
     const bin = getRecycleBinService(ctx);
     await bin.restore((await bin.list()).entries.map(({ id }) => id));
     expect(await reads()).toEqual([false, false]);

@@ -14,7 +14,7 @@ import { accessName } from "@/i18n/access-names";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
-import { useMadeModules } from "@/lib/made-modules-context";
+import { useMadeModules, useOpenModules } from "@/lib/made-modules-context";
 import { settingsModuleOf } from "@/modules/settings-modules/fields-model";
 import { createAccessClient } from "./api";
 import { errorText, HelpText, Screen, useLoad, useModuleName } from "./shared";
@@ -43,7 +43,10 @@ export function FieldPermissionsScreen({
   const adapter = useMetadataDisplayAdapter();
   const api = useMemo(() => createAccessClient(orgSlug), [orgSlug]);
   const [state] = useLoad(api.listProfiles);
-  const modules: string[] = [...OWNED_MODULES, ...useMadeModules().map(({ apiName }) => apiName)];
+  const modules: string[] = [
+    ...useOpenModules(OWNED_MODULES),
+    ...useMadeModules().map(({ apiName }) => apiName),
+  ];
   const [module, setModule] = useState<string>(
     modules.find((name) => name === initialModule) ?? OWNED_MODULES[0],
   );

@@ -1,5 +1,6 @@
 import type { OrgContext } from "@crm/core";
 import { closedModules } from "@crm/core/access";
+import { offeredFields } from "@crm/core/apps";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { getMadeModules } from "@/lib/made-modules";
 import { type ModelModule, modelField } from "@/modules/data-model/model";
@@ -30,14 +31,14 @@ export async function readDataModel(ctx: OrgContext): Promise<ModelModule[]> {
   const port = fixtureCustomizationPort();
   return Promise.all(
     [
-      ...Object.values(SETTINGS_MODULES),
+      ...Object.values(SETTINGS_MODULES).filter((module) => !closed.has(module)),
       ...made.map(({ apiName }) => apiName),
-      ...HELPER_MODULES,
+      ...HELPER_MODULES.filter((module) => !closed.has(module)),
     ].map(async (apiName) => {
       const { fields } = await port.readEffective(ctx.orgId, apiName);
       return {
         apiName,
-        fields: fields
+        fields: (await offeredFields(ctx, apiName, fields))
           .filter(({ lifecycle }) => lifecycle === "active")
           .map((field) => modelField({ ...field, custom: !field.id.startsWith("field:") })),
         ...(hidden.has(apiName) ? { hidden: true as const } : {}),

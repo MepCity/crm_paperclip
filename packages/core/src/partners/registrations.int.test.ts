@@ -8,12 +8,13 @@ import { createFixtureRecordService } from "../records/fixture";
 import { CurrencyService } from "../records/fixture/currency-service";
 import { listMemberIds, removeMember } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { addAccessTestMember, createTestOrganization } from "../testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
 import { DEFAULT_REGISTRATION_SETTINGS } from "./registration-model";
 import { createPartnerRegistrations, registrationObserver } from "./registrations";
 
 async function setup() {
   const { ctx: admin } = await createTestOrganization();
+  await installTestApps(admin, "prm");
   const system = (ctx: OrgContext) =>
     createFixtureRecordService(ctx, {
       system: true,

@@ -1,3 +1,4 @@
+import type { AppId } from "@crm/core/apps/model";
 import {
   Bot,
   Calculator,
@@ -5,6 +6,7 @@ import {
   Cpu,
   Database,
   GitBranch,
+  Handshake,
   LayoutGrid,
   MessageSquare,
   Shield,
@@ -24,6 +26,8 @@ export interface SetupLinkItem {
 
 export interface SetupCategory {
   id: string;
+  /** The app it belongs to; hidden while that is not installed. */
+  app?: AppId;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   items: SetupLinkItem[];
 }
@@ -124,10 +128,6 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "portals",
         href: (slug) => `/crm/${slug}/settings/portals`,
-      },
-      {
-        id: "partner-programs",
-        href: (slug) => `/crm/${slug}/settings/partner-programs`,
       },
     ],
   },
@@ -327,6 +327,21 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "guided-selling",
         href: (slug) => `/crm/${slug}/settings/guided-selling`,
+      },
+    ],
+  },
+  {
+    id: "prm",
+    app: "prm",
+    icon: Handshake,
+    items: [
+      {
+        id: "partner-programs",
+        href: (slug) => `/crm/${slug}/settings/partner-programs`,
+      },
+      {
+        id: "partner-commissions",
+        href: (slug) => `/crm/${slug}/partner-commissions`,
       },
     ],
   },

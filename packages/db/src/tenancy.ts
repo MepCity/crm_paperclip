@@ -27,6 +27,7 @@ export const accessTableContracts: readonly TableContract[] = [
   { name: "access_sharing_rules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "member_access", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "access_versions", privileges: ["SELECT", "INSERT", "UPDATE"] },
+  { name: "installed_apps", privileges: ["SELECT", "INSERT", "DELETE"] },
 ];
 
 export const chatTableContracts: readonly TableContract[] = [

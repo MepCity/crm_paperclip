@@ -2,6 +2,7 @@ import { listProfiles } from "@crm/core/access";
 import type { ModuleApiName } from "@crm/core/records";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { ofOpenModules } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getCanvas } from "@/lib/canvas";
 import { designLayouts, designPeople } from "@/lib/canvas-page";
@@ -22,7 +23,7 @@ export default async function CanvasPage({
   const [{ orgSlug }, { tab }] = await Promise.all([params, searchParams]);
   const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
   const [designs, rules, layouts, profiles, people, t] = await Promise.all([
-    getCanvas().list(ctx),
+    ofOpenModules(ctx, getCanvas().list(ctx)),
     getCanvas().rules(ctx),
     designLayouts(ctx),
     listProfiles(ctx),
@@ -51,12 +52,14 @@ export default async function CanvasPage({
       <CanvasHome
         orgSlug={orgSlug}
         designs={designs}
-        rules={rules.map((rule) => ({
-          ...rule,
-          fields: rule.fields.map(
-            (name) => labels.get(modules.get(rule.designId) ?? "")?.get(name) ?? name,
-          ),
-        }))}
+        rules={rules
+          .filter((rule) => modules.has(rule.designId))
+          .map((rule) => ({
+            ...rule,
+            fields: rule.fields.map(
+              (name) => labels.get(modules.get(rule.designId) ?? "")?.get(name) ?? name,
+            ),
+          }))}
         layouts={layouts}
         profiles={profiles.map(({ id, name }) => ({ id, name }))}
         people={people}

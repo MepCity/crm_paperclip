@@ -17,7 +17,7 @@ import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
-import { addAccessTestMember, createTestOrganization } from "../testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
 import { serializeCsv } from "../transfer/csv";
 import { createTransferService } from "../transfer/service";
 import type { PlanInput, Structure } from "./model";
@@ -62,6 +62,7 @@ const TIERS: Structure = {
 /** An administrator, a manager and two people below the manager. */
 async function setup() {
   const { ctx: admin } = await createTestOrganization();
+  await installTestApps(admin, "incentives");
   const manager = (await listRoles(admin)).find((role) => role.name === "Manager");
   if (!manager) throw new Error("No manager role");
   const rep = await createRole(admin, { name: "Rep", parentRoleId: manager.id });
