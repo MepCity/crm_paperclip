@@ -98,3 +98,13 @@ test("words the views a person shared by module", () => {
     "Kişiler Tarafımdan Paylaşılan",
   );
 });
+
+test("a ready view follows the name an organization gave the module", () => {
+  const view = { name: "My Tasks", systemDefined: true, isDefault: false };
+  expect(builtInViewLabel(view, "Tasks", "İşler", translator("tr"))).toBe("Bana Ait İşler");
+  expect(builtInViewLabel(view, "Tasks", "Jobs", translator("en"))).toBe("My Jobs");
+  const overdue = { ...view, name: "Overdue Tasks" };
+  expect(builtInViewLabel(overdue, "Tasks", "İşler", translator("tr"))).toBe(
+    "Son Tarihi Geçmiş Görevler",
+  );
+});

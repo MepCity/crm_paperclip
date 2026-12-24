@@ -119,9 +119,16 @@ export function builtInViewLabel(
     return t(`records.chrome.${MADE_VIEW_NAMES[views as keyof typeof MADE_VIEW_NAMES]}`, {
       module: translatedPlural,
     });
-  // A view with a wording of its own comes before the pattern its name follows.
   const own = Object.entries(english.metadata.views).find(([, name]) => name === view.name);
-  if (own) return t(`metadata.views.${own[0]}` as MessageKey);
+  const ownName = own && t(`metadata.views.${own[0]}` as MessageKey);
+  const module = Object.entries(english.metadata.modules).find(
+    ([, name]) => name.plural === plural,
+  );
+  const renamed =
+    module && t(`metadata.modules.${module[0]}.plural` as MessageKey) !== translatedPlural;
+  // A wording of its own comes before the pattern, but only the pattern can say the name that an
+  // organization gave the module.
+  if (ownName && !renamed) return ownName;
   const names = {
     [`All ${plural}`]: "records.chrome.allRecords",
     [`My ${plural}`]: "records.chrome.myRecords",
@@ -136,5 +143,5 @@ export function builtInViewLabel(
     [`Today's ${plural}`]: "records.chrome.todayRecords",
   } as const;
   const key = names[view.name];
-  return key ? t(key, { module: translatedPlural }) : view.name;
+  return key ? t(key, { module: translatedPlural }) : (ownName ?? view.name);
 }
