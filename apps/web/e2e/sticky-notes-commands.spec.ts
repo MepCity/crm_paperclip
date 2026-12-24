@@ -55,9 +55,13 @@ test("a sticky note keeps its place and text for its owner, everywhere", async (
   const same = second.getByRole("group", { name: "Sticky note: Call Şükrü" });
   await expect(same).toHaveAttribute("data-color", "green");
   expect(await same.boundingBox()).toEqual(box);
+  // Closing the browser would take a save with it that is still under way.
+  const minimised = second.waitForResponse(
+    (response) => response.request().method() === "PATCH" && /sticky_notes/.test(response.url()),
+  );
   await same.getByRole("button", { name: "Minimise note" }).click();
   await expect(same).toHaveCount(0);
-  await second.waitForLoadState("networkidle");
+  expect((await minimised).ok()).toBe(true);
   await other.close();
   await page.reload();
   await page.getByRole("button", { name: "Sticky Notes" }).click();
