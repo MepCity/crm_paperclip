@@ -156,7 +156,7 @@
   },
   "domains": {
     "title": "Güvenilir Alan",
-    "intro": "İstemci komut dosyalarından ve sorgulardan istek gönderilebilecek etki alanlarını belirler. Listede olmayan bir alana gönderilen istek hata verir.",
+    "intro": "İstemci komut dosyalarından istek gönderilebilecek etki alanlarını belirler. Listede olmayan bir alana gönderilen istek hata verir.",
     "new": "Yeni Güvenilir Alan",
     "edit": "Güvenilir Alanı Düzenle",
     "empty": "Henüz güvenilir alan yok.",

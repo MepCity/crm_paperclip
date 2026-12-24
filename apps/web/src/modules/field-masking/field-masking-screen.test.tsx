@@ -97,7 +97,7 @@ describe("the settings of field masks", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Leads, Annual Revenue: A layout rule uses it.");
-    await user.click(screen.getByRole("button", { name: "Undo changes" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alert")).toBeNull();
     await user.click(screen.getByRole("checkbox", { name: "Mask the fields below" }));
     expect((screen.getByLabelText("API") as HTMLSelectElement).value).toBe("permission");

@@ -58,7 +58,7 @@ function show(language: "en" | "tr" = "en", refuse?: () => Error | undefined) {
 it("lists the ready link, which can be used but not changed", async () => {
   const { user } = show("tr");
   const row = await screen.findByRole("row", { name: /Varsayılan/ });
-  within(row).getByText("Standart sayfa");
+  within(row).getByText("Standart Sayfa");
   within(row).getByText("İletiyi görüntüle");
   expect(within(row).getAllByRole("button")).toHaveLength(1);
   await user.click(within(row).getByRole("button", { name: "Varsayılan kodu" }));

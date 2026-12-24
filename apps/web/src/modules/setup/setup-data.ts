@@ -44,10 +44,6 @@ export interface SetupCategory {
   items: SetupLinkItem[];
 }
 
-/**
- * The one list of settings: the settings home, the side menu, the command window and the sandbox
- * all read it, so an entry is added, named, moved or removed here only.
- */
 /** The groups of the settings without those of apps that are not installed. */
 export const openCategories = (
   categories: readonly SetupCategory[],
@@ -55,6 +51,10 @@ export const openCategories = (
 ): readonly SetupCategory[] =>
   categories.filter(({ app }) => !app || !permissions?.closedApps?.includes(app));
 
+/**
+ * The one list of settings: the settings home, the side menu, the command window and the sandbox
+ * all read it, so an entry is added, named, moved or removed here only.
+ */
 export const setupCategories: readonly SetupCategory[] = [
   {
     id: "general",
@@ -301,6 +301,7 @@ export const setupCategories: readonly SetupCategory[] = [
       { id: "signals", href: (slug) => `/crm/${slug}/settings/sales-signals` },
       {
         id: "commandcenter",
+        // `/settings/commandcenter` itself once it has a page of its own; today it leads here.
         href: (slug) => `/crm/${slug}/settings/commandcenter/journey-builder`,
         also: ["commandcenter", "journeys"],
       },

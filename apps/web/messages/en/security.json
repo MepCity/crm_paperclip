@@ -156,7 +156,7 @@
   },
   "domains": {
     "title": "Trusted Domain",
-    "intro": "Sets the domains that client scripts and queries may send requests to. A request to a domain that is not listed fails.",
+    "intro": "Sets the domains that client scripts may send requests to. A request to a domain that is not listed fails.",
     "new": "New Trusted Domain",
     "edit": "Edit Trusted Domain",
     "empty": "No trusted domains yet.",

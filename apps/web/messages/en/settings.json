@@ -1228,7 +1228,7 @@
       "criteria": "Workflows, approvals and other processes may decide by a masked value; their result can be seen.",
       "subforms": "Columns of subforms cannot be masked."
     },
-    "undo": "Undo changes",
+    "undo": "Cancel",
     "saved": "Saved.",
     "maskCopies": "Mask there too",
     "maskCopiesOf": "Mask the copies of {field} too"

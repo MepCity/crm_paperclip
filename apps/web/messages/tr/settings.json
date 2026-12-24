@@ -1228,7 +1228,7 @@
       "criteria": "İş akışları, onaylar ve diğer süreçler maskeli bir değere göre karar verebilir; sonuçları görülebilir.",
       "subforms": "Alt form sütunları maskelenemez."
     },
-    "undo": "Değişiklikleri geri al",
+    "undo": "İptal",
     "saved": "Kaydedildi.",
     "maskCopies": "Orada da maskele",
     "maskCopiesOf": "{field} kopyalarını da maskele"

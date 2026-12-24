@@ -28,8 +28,8 @@ is one database and no central identity service.
 6. **No administrator approves the first setup.** See "Lost ways in" in
    [security-policies.md](../security/security-policies.md).
 7. **Trusted domains** are the only addresses a client script can reach, with a request that the
-   server sends (`requestTrusted`). Widgets do: those a
-   widget itself lists, or the site it comes from ([ADR 0034](0034-code-in-the-browser.md)).
+   server sends (`requestTrusted`). Widgets do not use
+   the list: they reach what they list themselves, or the site they come from ([ADR 0034](0034-code-in-the-browser.md)).
 8. **Support access stays switched off.** See [support-access.md](../security/support-access.md).
 
 ## Rejected
