@@ -57,7 +57,7 @@ test.describe("Module 6 print page (interim layout)", () => {
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 15_000 });
     const rowCount = await page.locator("table tbody tr").count();
 
-    await page.getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Print View" }).hover();
     await page.getByRole("menuitem", { name: "Print Default view" }).click();
     await expect(page).toHaveURL(/\/tab\/Leads\/print\?viewId=/);

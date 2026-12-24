@@ -116,7 +116,7 @@ test("buttons run a function and open a kiosk, and keep both from being deleted"
 
 async function openNewLead(page: Page, slug: string) {
   await page.goto(`/crm/${slug}/tab/Leads/create`);
-  await page.getByRole("textbox", { name: "Company" }).fill("Before Ltd");
+  await page.getByRole("textbox", { name: "Company", exact: true }).fill("Before Ltd");
   await page.getByRole("textbox", { name: "Last Name" }).fill("Kaya");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/tab\/Leads\/\d+/);

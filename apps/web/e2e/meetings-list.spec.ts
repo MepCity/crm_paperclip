@@ -14,7 +14,7 @@ test("Meetings shell entry, single tab, view menu with search, columns and sorti
 
   // SH-19, SH-21: Meetings is an entry of the Activities group in the main navigation
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByRole("button", { name: "Activities" })).toHaveAttribute(
+  await expect(nav.getByRole("button", { name: "Activities", exact: true })).toHaveAttribute(
     "aria-expanded",
     "true",
   );

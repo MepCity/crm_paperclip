@@ -999,7 +999,7 @@ test.describe("Leads list page", () => {
     await expect(page.getByText("2 Records Selected.")).toBeVisible();
     await expectNoA11yViolations(page);
     await expect(page.getByRole("button", { name: "Filter", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await expectNoA11yViolations(page);
@@ -1014,7 +1014,7 @@ test.describe("Leads list page", () => {
       deletedIds.push(...(body?.ids ?? []));
       return response.ok();
     });
-    await page.getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await deleteDone;
@@ -1709,7 +1709,7 @@ test.describe("Leads list page", () => {
     expectEdge(barBox.y, toolbarBox.y);
     expectEdge(barBox.height, toolbarHeight);
 
-    await page.getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible();
@@ -1902,7 +1902,7 @@ test.describe("Leads list page", () => {
     await expect.poll(() => rowColumnValue(secondRow, leadSourceIndex)).toBe("Advertisement");
     await rows.nth(1).check({ force: true });
     await rows.nth(2).check({ force: true });
-    await page.getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Change Owner" }).click();
     const ownerDialog = page.locator("[data-change-owner-dialog]");
     await expect(ownerDialog).toBeVisible();
@@ -2070,7 +2070,7 @@ test.describe("Leads list page", () => {
     await expect(cancel).toHaveCSS("border-radius", `${actionCornerRadius}px`);
     await expect(update).toHaveCSS("border-radius", `${actionCornerRadius}px`);
     await cancel.click();
-    await page.getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Change Owner" }).click();
     const ownerDialog = page.locator("[data-change-owner-dialog]");
     const ownerPanel = ownerDialog.locator("xpath=..");
@@ -2187,7 +2187,9 @@ test.describe("Leads list page", () => {
     const massUpdate = requireBox(
       await bar.getByRole("button", { name: "Mass Update" }).boundingBox(),
     );
-    const actionsBtn = requireBox(await bar.getByRole("button", { name: "Actions" }).boundingBox());
+    const actionsBtn = requireBox(
+      await bar.getByRole("button", { name: "Actions", exact: true }).boundingBox(),
+    );
     expect(Math.abs(sendEmail.width - 101)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(tags.width - 73)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(massUpdate.width - 113)).toBeLessThanOrEqual(0.5);
@@ -2202,7 +2204,7 @@ test.describe("Leads list page", () => {
     );
 
     // Selection Actions menu: the 11 operations in screen order, rows 32 px high.
-    await bar.getByRole("button", { name: "Actions" }).click();
+    await bar.getByRole("button", { name: "Actions", exact: true }).click();
     const items = (await page.getByRole("menuitem").allInnerTexts()).map((text) => text.trim());
     expect(items).toEqual([
       "Run Macro",
@@ -2232,7 +2234,7 @@ test.describe("Leads list page", () => {
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
 
     // Open Actions menu and navigate to Manage Tags
-    await page.getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Manage Tags" }).click();
 
     await expect(page).toHaveURL(moduleTagsPath(org.slug, LEADS_MODULE));
@@ -2245,7 +2247,7 @@ test.describe("Leads list page", () => {
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
 
     // Open Actions menu and navigate to Drafts
-    await page.getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Drafts" }).click();
 
     await expect(page).toHaveURL(moduleDraftsPath(org.slug, LEADS_MODULE));
