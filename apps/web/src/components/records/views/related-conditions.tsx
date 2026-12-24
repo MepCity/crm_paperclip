@@ -21,6 +21,8 @@ import type { ValueUser } from "@/components/records/criteria/value-input";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { moduleAllows } from "@/lib/access/module-allows";
+import { usePermissions } from "@/lib/access/permissions";
 import { useModule } from "@/lib/api/client/hooks";
 
 export interface RelatedConditionDraft {
@@ -72,6 +74,7 @@ function Block({
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
+  const permissions = usePermissions();
   const relation = draft.module ? relatedFilterRelations[draft.module] : undefined;
   const child = relation?.module ?? "";
   const metadata = useModule(child, { enabled: relation !== undefined && !relation.outside });
@@ -109,7 +112,10 @@ function Block({
         >
           <option value="">{t("common.customViews.chooseRelated")}</option>
           {relatedFilterRowsOf(parent).flatMap(({ label, relation: id }) =>
-            id && !taken.has(id)
+            id &&
+            !taken.has(id) &&
+            (id === draft.module ||
+              moduleAllows(permissions, relatedFilterRelations[id].module, "view"))
               ? [
                   <option key={id} value={id}>
                     {display.getNamedLabel(label)}
