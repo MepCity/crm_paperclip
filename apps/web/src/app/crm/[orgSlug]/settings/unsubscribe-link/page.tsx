@@ -6,7 +6,11 @@ import { EmailSettingsScreen } from "@/modules/email-settings/email-settings-scr
 
 export const generateMetadata = titleMetadata("shell.settings");
 
-export default async function UnsubscribeLinkPage({ params }: { params: Promise<{ orgSlug: string }> }) {
+export default async function UnsubscribeLinkPage({
+  params,
+}: {
+  params: Promise<{ orgSlug: string }>;
+}) {
   const { orgSlug } = await params;
   await requireSettingsOrg(orgSlug, "emailSettings");
   const t = await getUiTranslations();
