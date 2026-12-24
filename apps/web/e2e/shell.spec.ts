@@ -146,6 +146,7 @@ test("an app opens a workspace of its own once an administrator installs it", as
     .click();
   await expect(apps.getByText("No App Available")).toBeVisible();
   expect((await page.goto(partners))?.status()).toBe(404);
+  ignoreFailedResponses(pageErrors, [404]);
 });
 
 test("hiding and restoring the rail keeps an accessible focused control", async ({ page }) => {
