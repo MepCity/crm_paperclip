@@ -155,7 +155,7 @@ import {
 } from "../projects";
 import type { RecordLinkService } from "../record-links";
 import {
-  isShareableModule,
+  hasShareViews,
   type RecordSharingService,
   SHARE_VIEWS,
   type ShareView,
@@ -297,11 +297,11 @@ import {
 } from "./query";
 import {
   fixtureRecordSharing,
-  isInShareView,
   isOpenModule,
   relatedLinks,
   settleShares,
   shareGrants,
+  shareViewTest,
 } from "./record-shares";
 import { deletionOf, fixtureRecycleBinService, retainDeletions } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
@@ -1238,11 +1238,11 @@ export function createFixtureRecordService(
     readOnly: acc.readOnlyFields(module),
     masks: acc.shownMasks(module),
   });
-  /** The ready views, with the two of shared records where records are shared one by one. */
+  /** The ready views, with the two of shared records where records are shared. */
   const systemViews = (module: string, acc: RecordAccessChecker | undefined) => {
     const { views, metadata } = bundleFor(module);
     const usual = views.find((view) => view.isDefault) ?? views[0];
-    if (!usual || !acc || !viewer || !isShareableModule(module)) return views;
+    if (!usual || !acc || !viewer || !hasShareViews(module)) return views;
     if (isOpenModule(viewer.snapshot, module)) return views;
     return [
       ...views,
@@ -3031,6 +3031,19 @@ export function createFixtureRecordService(
             // What was asked outside is not in the basis of a scan; its answer is.
             [...answers].map(([asked, { id }]) => [asked, id]),
           ]);
+    const inShareView =
+      shareView && viewer
+        ? shareViewTest({
+            shares: state.recordShares,
+            view: shareView,
+            viewer: viewer.snapshot,
+            module,
+            fields: bundle.metadata.fields,
+            isOpen: (fields) =>
+              !Object.hasOwn(activityRules, module) ||
+              activityState(module, { id: "", fields }, clock(), timeZone) === "open",
+          })
+        : undefined;
     const plain = storedAsShown(bundle);
     const ofView = splitCriteria(viewFilter, plain, fieldMap);
     const ofQuery = splitCriteria(query.filters, plain, fieldMap);
@@ -3040,13 +3053,7 @@ export function createFixtureRecordService(
     /** Everything that is known without reading the record, which costs far more. */
     const fitsStored = (stored: RecordData) =>
       !(
-        (shareView &&
-          viewer &&
-          !isInShareView(
-            state.recordShares.get(shareKey(module, stored.id)),
-            shareView,
-            viewer.snapshot,
-          )) ||
+        (inShareView && !inShareView(stored)) ||
         (acc && !acc.visible(module, stored.fields)) ||
         (module === "Notes" && !noteParentVisible(stored.fields)) ||
         (module === "Attachments" && stored.fields.$state !== "ready") ||

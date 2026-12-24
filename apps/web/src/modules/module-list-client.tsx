@@ -14,6 +14,7 @@ import {
 import { useFormat } from "@/lib/format-context";
 import { homeCurrencyCode } from "@/lib/records/record-format";
 import { type TagCatalogClient, TagCatalogProvider } from "@/lib/records/tags";
+import { withSystemRows } from "./system-filter-rows";
 import type { ModuleScreenDefinition } from "./types";
 
 export function ModuleListClient({
@@ -22,12 +23,16 @@ export function ModuleListClient({
   definition,
   currentUserId,
   workCalendar,
+  begin,
+  hasDrafts,
 }: {
   orgSlug: string;
   viewId?: string;
   definition: ModuleScreenDefinition;
   currentUserId?: string;
   workCalendar?: WorkCalendar;
+  begin?: boolean;
+  hasDrafts?: boolean;
 }) {
   const tagClient = useMemo<TagCatalogClient>(
     () => ({
@@ -58,12 +63,15 @@ export function ModuleListClient({
           moduleRecordPath(slug, definition.tab, id),
         create: (slug: string) => moduleCreatePath(slug, definition.tab),
       },
-      filterGroups: definition.buildFilterGroups({
-        fields,
-        users: users.data,
-        linkField: listConfig.linkField,
-        currencyCode: homeCurrencyCode(orgFormat),
-      }),
+      filterGroups: withSystemRows(
+        definition.apiName,
+        definition.buildFilterGroups({
+          fields,
+          users: users.data,
+          linkField: listConfig.linkField,
+          currencyCode: homeCurrencyCode(orgFormat),
+        }),
+      ),
     };
   }, [module.data?.fields, users.data, definition, listConfig, orgFormat]);
 
@@ -86,6 +94,8 @@ export function ModuleListClient({
         viewId={viewId}
         currentUserId={currentUserId}
         workCalendar={workCalendar}
+        begin={begin}
+        hasDrafts={hasDrafts}
       />
     </TagCatalogProvider>
   );

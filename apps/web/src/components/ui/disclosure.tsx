@@ -16,6 +16,8 @@ export interface DisclosureProps extends Omit<AriaDisclosureProps, "children"> {
   icon?: Icon;
   children: ReactNode;
   variant?: "default" | "rail" | "filter";
+  /** Shown after the label of the filter variant. */
+  count?: number;
 }
 
 export function Disclosure({
@@ -24,6 +26,7 @@ export function Disclosure({
   children,
   defaultExpanded = false,
   variant = "default",
+  count,
   ...props
 }: DisclosureProps) {
   return (
@@ -57,6 +60,11 @@ export function Disclosure({
                 >
                   {label}
                 </span>
+                {count === undefined ? null : (
+                  <span className="ml-1 shrink-0 rounded border border-border px-1 text-xs font-normal">
+                    {count}
+                  </span>
+                )}
               </AriaButton>
             </Heading>
           ) : (

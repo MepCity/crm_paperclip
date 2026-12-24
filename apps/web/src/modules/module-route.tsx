@@ -3,6 +3,7 @@ import { ForbiddenError, NotFoundError, RecordDeletedError } from "@crm/core/err
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { listMenuOf } from "@/components/records/list/list-menu";
 import { supportsPrint } from "@/components/records/print/print-modules";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { RecordDeletedMessage } from "@/components/shell/not-found-message";
@@ -125,11 +126,11 @@ export async function moduleIndexPage(props: RouteProps): Promise<never> {
   );
 }
 
-/** The begin page is the default list with its empty state; it leaves once records exist. */
+/** The landing page of a module without records; it leaves once records exist. */
 export async function moduleBeginPage(props: RouteProps) {
   const { orgSlug, tab, viewId, empty } = await readModuleEntry(props);
   if (viewId && !empty) redirect(moduleListCustomPath(orgSlug, tab, viewId));
-  return renderModuleRoute(props, "list");
+  return renderModuleRoute(props, "begin");
 }
 
 async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
@@ -171,6 +172,11 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
     kind === "create" || kind === "edit"
       ? await loadWizardUse(context, definition.apiName, recordId, query)
       : undefined;
+  // The menu of these lists has no Drafts row; one appears while the person has a draft.
+  const hasDrafts =
+    kind === "list" && !listMenuOf(definition.apiName).includes("drafts")
+      ? Boolean((await loadWizardDrafts(context, definition.apiName))?.length)
+      : false;
   const client = (
     <ModuleRouteClient
       {...route}
@@ -179,14 +185,17 @@ async function renderModuleRoute(props: RouteProps, kind: ModuleRouteKind) {
       currentUserId={context.userId}
       createPrefill={createPrefill}
       wizards={wizards}
+      hasDrafts={hasDrafts}
       drafts={kind === "drafts" ? await loadWizardDrafts(context, definition.apiName) : undefined}
-      workCalendar={kind === "list" ? await getWorkCalendar(context.orgId) : undefined}
+      workCalendar={
+        kind === "list" || kind === "begin" ? await getWorkCalendar(context.orgId) : undefined
+      }
     />
   );
   return (
     <>
       <PageTitle title={definition.pageTitle} />
-      {kind === "list" || kind === "deduplicate" || kind === "print-list" ? (
+      {kind === "list" || kind === "begin" || kind === "deduplicate" || kind === "print-list" ? (
         <Suspense fallback={<div className="module-list-page min-h-full" aria-hidden="true" />}>
           {client}
         </Suspense>

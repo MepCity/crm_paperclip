@@ -111,7 +111,7 @@ test.describe("Leads list View Settings", () => {
     await expect(rows).toHaveCount(20);
   });
 
-  test("Wrap Text off keeps one line and stays off after a reload", async ({ page }) => {
+  test("Clip Text keeps one line and stays off after a reload", async ({ page }) => {
     await page.route("**/crm/v2.2/Leads/bulk**", async (handler) => {
       const requestUrl = new URL(handler.request().url());
       const perPage = Number(requestUrl.searchParams.get("per_page") ?? "30");
@@ -154,9 +154,11 @@ test.describe("Leads list View Settings", () => {
     await expect(companyCell).toHaveCSS("white-space", "normal");
 
     const viewMode = await openSubmenu(page, "View Mode");
-    const wrap = viewMode.getByRole("menuitemcheckbox", { name: "Wrap Text" });
-    await expect(wrap).toHaveAttribute("aria-checked", "true");
-    await wrap.click();
+    await expect(viewMode.getByRole("menuitemradio", { name: "Wrap Text" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await viewMode.getByRole("menuitemradio", { name: "Clip Text" }).click();
     await expect(page.getByRole("menu", { name: "View Settings" })).toHaveCount(0);
 
     // Style first: these retry while React applies the new preference, then the box is stable.
@@ -182,7 +184,7 @@ test.describe("Leads list View Settings", () => {
     expectEdge(afterReload.height, 36);
 
     const reopened = await openSubmenu(page, "View Mode");
-    await expect(reopened.getByRole("menuitemcheckbox", { name: "Wrap Text" })).toHaveAttribute(
+    await expect(reopened.getByRole("menuitemradio", { name: "Wrap Text" })).toHaveAttribute(
       "aria-checked",
       "false",
     );

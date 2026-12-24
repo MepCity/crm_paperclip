@@ -26,6 +26,8 @@ export interface AppliedListFilter {
   letter: string | null;
   /** The choice of the toolbar: a territory and those below it. */
   territories: string[] | null;
+  /** The saved filter this one was opened from. */
+  savedId?: string | undefined;
 }
 
 export const NO_LIST_FILTER: AppliedListFilter = {

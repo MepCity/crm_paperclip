@@ -61,6 +61,8 @@ test("Tasks shell entry, single tab, view menu with search, columns and sorting"
     "Next 7 Days + Overdue Tasks",
     "Open Tasks",
     "Overdue Tasks",
+    "Tasks Shared by Me",
+    "Tasks Shared to Me",
     "Today + Overdue Tasks",
     "Today's Tasks",
     "Tomorrow's Tasks",
@@ -170,6 +172,7 @@ test("Tasks import and export open while later-module controls stay inert", asyn
     "Mass Delete",
     "Mass Update",
     "Manage Tags",
+    "Create Client Script",
     "Export Tasks",
     "Print View",
   ]);

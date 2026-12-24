@@ -22,7 +22,6 @@ export const priceBooksScreenDefinition = (): ModuleScreenDefinition =>
       "Price Book Owner",
       "Pricing Model",
     ],
-    massActions: true,
     empty: english.commerce.priceBooks,
     form: {
       fallbackColumns: {

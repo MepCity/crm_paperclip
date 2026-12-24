@@ -134,12 +134,12 @@ test("draws the capture's row content: leading glyph, label, value, submenu chev
   expect(rows[1]?.querySelector("path")?.getAttribute("d")).toContain("12.5C5.5 8.75");
 });
 
-test("drops the View Mode value while Wrap Text is off", async () => {
+test("the View Mode row says Clip Text while the text is cut", async () => {
   const user = userEvent.setup();
   setup({ wrapText: false });
   await openMenu(user);
-  const row = screen.getByRole("menuitem", { name: "View Mode" });
-  expect(row.textContent).toBe("View Mode");
+  const row = screen.getByRole("menuitem", { name: "View Mode Clip Text" });
+  expect(row.textContent).toBe("View ModeClip Text");
   expect(screen.queryByRole("menuitem", { name: "View Mode Wrap Text" })).toBeNull();
 });
 
@@ -198,23 +198,21 @@ test("marks the stored page size when the address has none", async () => {
   );
 });
 
-test("Wrap Text is a checkbox item that reports both directions", async () => {
+test("offers Wrap Text and Clip Text as one choice", async () => {
   const user = userEvent.setup();
   const props = setup({ wrapText: true });
   await openMenu(user);
   const viewMode = await openSubmenu(user, "View Mode Wrap Text");
-
-  const item = viewMode.getByRole("menuitemcheckbox", { name: "Wrap Text" });
-  expect(item.getAttribute("aria-checked")).toBe("true");
-  await user.click(item);
+  const checked = (name: string) =>
+    viewMode.getByRole("menuitemradio", { name }).getAttribute("aria-checked");
+  expect([checked("Wrap Text"), checked("Clip Text")]).toEqual(["true", "false"]);
+  await user.click(viewMode.getByRole("menuitemradio", { name: "Clip Text" }));
   expect(props.onWrapTextChange).toHaveBeenCalledWith(false);
 
   cleanup();
   const next = setup({ wrapText: false });
   await openMenu(user);
-  const off = await openSubmenu(user, "View Mode");
-  const unchecked = off.getByRole("menuitemcheckbox", { name: "Wrap Text" });
-  expect(unchecked.getAttribute("aria-checked")).toBe("false");
-  await user.click(unchecked);
+  const clipped = await openSubmenu(user, "View Mode Clip Text");
+  await user.click(clipped.getByRole("menuitemradio", { name: "Wrap Text" }));
   expect(next.onWrapTextChange).toHaveBeenCalledWith(true);
 });

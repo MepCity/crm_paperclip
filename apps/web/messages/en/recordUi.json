@@ -277,7 +277,11 @@
     "openActivityAt": "Open {kind}, {date}",
     "openActivity": "Open {kind}",
     "recordActions": "Record actions",
-    "userName": "User Name"
+    "userName": "User Name",
+    "pinColumn": "Pin Column",
+    "unpinColumn": "Unpin Column",
+    "filterBy": "Filter by",
+    "hideColumn": "Hide Column"
   },
   "common": {
     "call": "Call",

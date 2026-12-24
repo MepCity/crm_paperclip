@@ -63,13 +63,9 @@ export function withModuleNames(
       : (menuModules.get(key) ?? []);
     const own = module && form ? names[module]?.[form] : undefined;
     if (own) return own;
-    const transfer = /^records\.transfer\.(import|export)Item\.(\w+)$/.exec(key);
-    const moved = transfer?.[2] ? names[transfer[2]] : undefined;
-    if (moved?.plural)
-      return translate(
-        transfer?.[1] === "import" ? "records.transfer.title" : "records.transfer.exportTitle",
-        { module: moved.plural },
-      );
+    const moved = /^records\.transfer\.importItem\.(\w+)$/.exec(key)?.[1];
+    const plural = moved ? names[moved]?.plural : undefined;
+    if (plural) return translate("records.transfer.title", { module: plural });
     return translate(key, values);
   };
 }

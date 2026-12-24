@@ -48,32 +48,7 @@ export const campaignsListPageConfig: ModuleListScreenConfig = {
   sortFieldLabels: CAMPAIGNS_SORT_FIELD_LABELS,
   pinnedViews: ["All Campaigns"],
   badgeColumn: false,
-  inventory: {
-    actions: [
-      { id: "mass-transfer", label: english.records.chrome.massTransfer },
-      { id: "mass-delete", label: english.records.actions.massDelete },
-      { id: "mass-update", label: english.records.actions.massUpdate },
-      { id: "tags", label: english.records.actions.manageTags },
-      { id: "drafts", label: english.records.chrome.drafts },
-      { id: "client-script", label: english.records.chrome.clientScript, laterModule: "M11" },
-      { id: "export", label: english.records.transfer.exportItem.Campaigns },
-      { id: "sheet", label: english.records.chrome.sheetView },
-      {
-        id: "print",
-        label: english.records.chrome.printView,
-        submenuIndicator: true,
-        submenu: [
-          { id: "print-default", label: english.records.chrome.printDefault, laterModule: "M6" },
-          {
-            id: "print-canvas",
-            label: english.records.chrome.printCanvas,
-            laterModule: "M6",
-            accent: true,
-          },
-        ],
-      },
-    ],
-  },
+  emptyState: english.commerce.campaigns,
   paths: {
     defaultList: moduleListDefaultPath,
     customList: moduleListCustomPath,

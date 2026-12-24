@@ -1,4 +1,9 @@
-import type { ListView, ViewUserStateChange } from "@crm/core/records";
+import {
+  type ListView,
+  MAX_SAVED_FILTER_NAME,
+  type SavedListFilter,
+  type ViewUserStateChange,
+} from "@crm/core/records";
 import { decodeViewInput, encodeView, invalid } from "./codec";
 import type { Operation, OperationDeps } from "./operations";
 import { bodyOf } from "./request-body";
@@ -20,6 +25,7 @@ export async function withUserStates(
       favorite: state?.favorite ?? false,
       userDefault: state?.isDefault ?? false,
       lastUsedAt: state?.lastUsedAt ?? null,
+      savedFilters: state?.filters ?? [],
     };
   });
 }
@@ -42,16 +48,35 @@ const saved = (view: ListView) => ({
   body: { custom_views: [encodeView(view)] },
 });
 
+function savedFilter(item: Partial<SavedListFilter> | null): SavedListFilter {
+  const name = typeof item?.name === "string" ? item.name.trim() : "";
+  if (
+    typeof item?.id !== "string" ||
+    !/^[\w-]{1,64}$/.test(item.id) ||
+    !name ||
+    name.length > MAX_SAVED_FILTER_NAME ||
+    typeof item.value !== "object" ||
+    item.value === null ||
+    Array.isArray(item.value)
+  )
+    return invalid("save_filter");
+  return { id: item.id, name, value: item.value };
+}
+
 const STATE_KEYS = { favorite: "favorite", default: "isDefault", used: "used" } as const;
 function stateChange(body: unknown): ViewUserStateChange {
   const entries = Object.entries((body as object | undefined) ?? {});
   if (!entries.length) invalid("data");
   return Object.fromEntries(
-    entries.map(([key, value]) =>
-      key in STATE_KEYS && typeof value === "boolean"
+    entries.map(([key, value]) => {
+      if (key === "save_filter")
+        return ["saveFilter", savedFilter(value as Partial<SavedListFilter> | null)];
+      if (key === "delete_filter")
+        return ["deleteFilter", typeof value === "string" && value ? value : invalid(key)];
+      return key in STATE_KEYS && typeof value === "boolean"
         ? [STATE_KEYS[key as keyof typeof STATE_KEYS], value]
-        : invalid(key),
-    ),
+        : invalid(key);
+    }),
   );
 }
 

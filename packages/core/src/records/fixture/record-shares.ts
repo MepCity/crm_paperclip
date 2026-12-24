@@ -143,16 +143,39 @@ export function shareGrants(deps: {
   };
 }
 
-/** Whether a record belongs into one of the two lists of shared records of this member. */
-export function isInShareView(
-  share: RecordShare | undefined,
-  view: ShareView,
-  viewer: Viewer,
-): boolean {
-  if (!share) return false;
-  return view === "shared-by-me"
-    ? share.entries.some(({ by }) => by === viewer.userId)
-    : share.entries.some((entry) => entry.by !== viewer.userId && names(entry, viewer));
+/**
+ * Whether a record belongs into one of the two lists of shared records of this member. An open
+ * activity belongs there with a record it hangs on that was shared with its related records.
+ */
+export function shareViewTest(deps: {
+  shares: Shares;
+  view: ShareView;
+  viewer: Viewer & Pick<AccessSnapshot, "defaults">;
+  module: string;
+  fields: readonly FieldDefinition[];
+  isOpen(fields: Fields): boolean;
+}): (record: Pick<RecordData, "id" | "fields">) => boolean {
+  const { shares, view, viewer, module } = deps;
+  const fits = (entry: ShareEntry) =>
+    view === "shared-by-me"
+      ? entry.by === viewer.userId
+      : entry.by !== viewer.userId && names(entry, viewer);
+  if (isShareableModule(module))
+    return ({ id }) => shares.get(shareKey(module, id))?.entries.some(fits) === true;
+  const links = relatedLinks(module, deps.fields);
+  return ({ fields }) =>
+    deps.isOpen(fields) &&
+    links.some((name) => {
+      const parent = attachmentParent(fields[name]);
+      return (
+        parent !== null &&
+        parent !== undefined &&
+        !isOpenModule(viewer, parent.module) &&
+        shares
+          .get(shareKey(parent.module, parent.id))
+          ?.entries.some((entry) => entry.related && fits(entry)) === true
+      );
+    });
 }
 
 /** A change of what a record is shared with, for its timeline. */

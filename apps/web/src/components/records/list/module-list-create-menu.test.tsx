@@ -80,9 +80,20 @@ describe("Create button chevron menu", () => {
   );
 
   it.each([
-    ["Leads", leadsListPageConfig, ["Import Leads", "Import Notes"]],
+    [
+      "Leads",
+      leadsListPageConfig,
+      [
+        "Create from Image",
+        "Import Leads",
+        "Import Notes",
+        "Facebook Ads Sync",
+        "LinkedIn Ads Sync",
+        "TikTok Ads Sync",
+      ],
+    ],
     ["Accounts", accountsListPageConfig, ["Create from Image", "Import Accounts", "Import Notes"]],
-    ["Calls", callsListPageConfig, ["Create from Image", "Import Calls", "Import Notes"]],
+    ["Calls", callsListPageConfig, ["Import Calls", "Import Notes"]],
   ])("lists the reference's rows for %s", async (_name, config, labels) => {
     const user = userEvent.setup();
     renderScreen(config as typeof leadsListPageConfig);

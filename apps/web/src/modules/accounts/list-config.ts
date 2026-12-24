@@ -7,7 +7,6 @@ import {
   moduleRecordPath,
   moduleTagsPath,
 } from "@/lib/crm-paths";
-import { englishCrm } from "../leads/crm-i18n";
 import { accountsFilterGroups } from "./list-filters";
 
 export const ACCOUNTS_LIST_CURRENCY_CODE = "TRY";
@@ -74,37 +73,6 @@ export const accountsListPageConfig: ModuleListScreenConfig = {
   phoneCall: true,
   linkWebsite: true,
   badgeColumn: false,
-  inventory: {
-    actions: [
-      { id: "mass-transfer", label: englishCrm("records.chrome.massTransfer") },
-      { id: "mass-delete", label: englishCrm("records.actions.massDelete") },
-      { id: "mass-update", label: englishCrm("records.actions.massUpdate") },
-      { id: "tags", label: englishCrm("records.actions.manageTags") },
-      { id: "drafts", label: englishCrm("records.chrome.drafts") },
-      { id: "deduplicate", label: englishCrm("crm.list.deduplicateAccounts") },
-      { id: "client-script", label: englishCrm("records.chrome.clientScript"), laterModule: "M11" },
-      { id: "export", label: englishCrm("records.transfer.exportItem.Accounts") },
-      { id: "sheet", label: englishCrm("records.chrome.sheetView") },
-      {
-        id: "print",
-        label: englishCrm("records.chrome.printView"),
-        submenuIndicator: true,
-        submenu: [
-          {
-            id: "print-default",
-            label: englishCrm("records.chrome.printDefault"),
-            laterModule: "M6",
-          },
-          {
-            id: "print-canvas",
-            label: englishCrm("records.chrome.printCanvas"),
-            laterModule: "M6",
-            accent: true,
-          },
-        ],
-      },
-    ],
-  },
   paths: {
     defaultList: moduleListDefaultPath,
     customList: moduleListCustomPath,

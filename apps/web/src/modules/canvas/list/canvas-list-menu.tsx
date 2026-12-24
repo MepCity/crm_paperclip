@@ -14,7 +14,10 @@ import { ListCanvasContext } from "./use-list-canvas";
 
 const ICONS = { custom: Rows3, tile: LayoutGrid, table: Table } as const;
 
-/** The arrow behind the presentations: every list design that is switched on, by type. */
+/**
+ * The arrow behind the presentations: the three kinds of list design, each with the designs that
+ * are switched on. A kind leads to where designs are made, for whoever may make them.
+ */
 export function CanvasListMenu({ className }: { className: string }) {
   const t = useUiTranslations();
   const canvas = useContext(ListCanvasContext);
@@ -26,7 +29,8 @@ export function CanvasListMenu({ className }: { className: string }) {
     forget("");
   }, [forget, t]);
   if (!canvas) return null;
-  const { designs, active, choose, loading, settingsHref } = canvas;
+  const { designs, active, choose, settingsHref } = canvas;
+  const manages = permissions?.admin.moduleCustomization === true;
   const label = t("recordUi.viewTypes.more");
   return (
     <MenuTrigger>
@@ -37,11 +41,23 @@ export function CanvasListMenu({ className }: { className: string }) {
         />
       </TriggerButton>
       <Menu aria-label={t("canvas.menu.title")}>
-        {LIST_STYLES.flatMap((style) => {
+        {LIST_STYLES.map((style) => {
           const own = designs.filter((design) => design.listStyle === style);
           const Icon = ICONS[style];
-          return own.length ? (
-            <MenuGroup key={style} aria-label={t(`canvas.styles.${style}`)}>
+          const title = t(`canvas.styles.${style}`);
+          return (
+            <MenuGroup key={style} aria-label={title}>
+              <MenuItem
+                id={`style-${style}`}
+                textValue={title}
+                isDisabled={!manages}
+                href={manages ? settingsHref : undefined}
+              >
+                <span className="flex items-center gap-2">
+                  <Icon aria-hidden className="size-4 shrink-0 text-text-muted" />
+                  {title}
+                </span>
+              </MenuItem>
               {own.map((design) => (
                 <MenuItem
                   key={design.id}
@@ -49,32 +65,15 @@ export function CanvasListMenu({ className }: { className: string }) {
                   textValue={designName(t, design)}
                   onAction={() => choose(design.id)}
                 >
-                  <span className="flex items-center gap-2">
-                    <Icon aria-hidden className="size-4 shrink-0 text-text-muted" />
+                  <span className="flex items-center gap-2 ps-6">
                     <span className="max-w-64 truncate">{designName(t, design)}</span>
                     {design.id === active?.id ? " ✓" : ""}
                   </span>
                 </MenuItem>
               ))}
             </MenuGroup>
-          ) : (
-            []
           );
         })}
-        {designs.length ? null : (
-          <MenuGroup aria-label={t("canvas.menu.title")}>
-            <MenuItem id="none" isDisabled>
-              {t(loading ? "common.loading" : "canvas.menu.empty")}
-            </MenuItem>
-          </MenuGroup>
-        )}
-        {permissions?.admin.moduleCustomization ? (
-          <MenuGroup aria-label={t("canvas.menu.manage")}>
-            <MenuItem id="manage" href={settingsHref}>
-              {t("canvas.menu.manage")}
-            </MenuItem>
-          </MenuGroup>
-        ) : null}
       </Menu>
     </MenuTrigger>
   );

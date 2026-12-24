@@ -61,12 +61,17 @@ const connect = (ctx: OrgContext) =>
     lastSyncAt: null,
     lastError: null,
   });
+const NAME_FIELD: Partial<Record<string, string>> = {
+  Cases: "Subject",
+  Deals: "Deal_Name",
+  Vendors: "Vendor_Name",
+};
 const template = async (ctx: OrgContext, module = "Leads", bodyHtml = "") =>
   (
     await getTemplateStore(ctx).create({
       module,
       name: `Haber ${module}`,
-      subject: `Merhaba ${mergeToken(module, module === "Cases" ? "Subject" : "Last_Name")}`,
+      subject: `Merhaba ${mergeToken(module, NAME_FIELD[module] ?? "Last_Name")}`,
       bodyHtml: bodyHtml || "<p>Haberler</p>",
       status: "active",
       folderId: null,
@@ -315,6 +320,52 @@ describe("the daily limit", () => {
   });
 });
 
+describe("a mass e-mail to modules beside leads", () => {
+  it("goes to the contact of a deal, and to a vendor directly", async () => {
+    const { ctx } = await setup();
+    const records = getRecordService(ctx);
+    const account = await records.create("Accounts", { Account_Name: "Kaya Boru" });
+    const contact = await records.create("Contacts", {
+      Last_Name: "Kaya",
+      Email: "kaya@example.test",
+    });
+    const deal = async (name: string, contactId?: string) =>
+      (
+        await records.create("Deals", {
+          Deal_Name: name,
+          Stage: "Qualification",
+          Closing_Date: "2030-01-31",
+          Account_Name: { module: "Accounts", id: account.id, name: "" },
+          ...(contactId ? { Contact_Name: { module: "Contacts", id: contactId, name: "" } } : {}),
+        })
+      ).id;
+    const ids = [await deal("Boru", contact.id), await deal("Kimsesiz")];
+    expect(await previewAudience(ctx, "Deals", { ids })).toMatchObject({
+      total: 2,
+      ready: 1,
+      skipped: { no_address: 1 },
+    });
+    await createMassMail(ctx, "Deals", {
+      audience: { ids },
+      templateId: await template(ctx, "Deals"),
+    });
+    const vendor = await records.create("Vendors", {
+      Vendor_Name: "Depo",
+      Email: "depo@example.test",
+    });
+    await createMassMail(ctx, "Vendors", {
+      audience: { ids: [vendor.id] },
+      templateId: await template(ctx, "Vendors"),
+    });
+    expect((await work(ctx)).failures).toEqual([]);
+    expect(addresses()).toEqual(["depo@example.test", "kaya@example.test"]);
+    expect(left.map(({ message }) => message.subject).sort()).toEqual([
+      "Merhaba Boru",
+      "Merhaba Depo",
+    ]);
+  });
+});
+
 describe("a mass e-mail to a list", () => {
   it("reads the list when it starts, not when it is planned", async () => {
     const { ctx } = await setup();
@@ -483,7 +534,7 @@ describe("who may send and change a mass e-mail", () => {
     ).rejects.toMatchObject({ code: "mail_not_connected" });
     const other = await createTestOrganization();
     await expect(getMassMail(other.ctx, id)).rejects.toMatchObject({ code: "not_found" });
-    await expect(previewAudience(ctx, "Deals", { ids })).rejects.toMatchObject({
+    await expect(previewAudience(ctx, "Accounts", { ids })).rejects.toMatchObject({
       code: "not_found",
     });
   });

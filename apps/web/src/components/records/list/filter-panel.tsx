@@ -10,7 +10,7 @@ import type {
   SystemFiltersValue,
 } from "@crm/core/records";
 import { MAX_RELATED_MODULE_FILTERS } from "@crm/core/records/related-module-filters";
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -101,6 +101,8 @@ export interface FilterPanelProps {
   onClear?: () => void;
   /** Shown above the footer actions when a server-side filter validation fails. */
   applyErrorMessage?: string | null;
+  /** The person's saved filters, above the title. */
+  savedFilters?: ReactNode;
 }
 
 function isSystemItem(item: FilterItem): boolean {
@@ -135,6 +137,7 @@ export function FilterPanel({
   onApply,
   onClear,
   applyErrorMessage,
+  savedFilters,
 }: FilterPanelProps) {
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
@@ -149,16 +152,27 @@ export function FilterPanel({
     .flatMap((group) => group.items)
     .find((item) => selectedIds.includes(item.id) && item.editor?.tagModule)?.editor?.tagModule;
   const tags = useModuleTags(tagModule);
+  const nameOf = (item: FilterItem) => adapter.getNamedLabel(item.label, item.custom);
+  const byShownName = (a: FilterItem, b: FilterItem) =>
+    nameOf(a).localeCompare(nameOf(b), adapter.language);
+  // The reference compares letter codes here and keeps cadences at the end.
+  const bySystemOrder = (a: FilterItem, b: FilterItem) =>
+    Number(a.label === "Cadences") - Number(b.label === "Cadences") ||
+    (nameOf(a) < nameOf(b) ? -1 : 1);
   const resolvedGroups = groups.map((group) => ({
     ...group,
-    items: group.items.map((item) =>
+    items: [...group.items].sort(group.id === "system" ? bySystemOrder : byShownName).map((item) =>
       item.editor?.tagModule
         ? {
             ...item,
             editor: {
               ...item.editor,
               tagStatus: tags.status,
-              options: tags.tags.map((tag) => ({ id: tag.id, label: tag.name, color: tag.color })),
+              options: tags.tags.map((tag) => ({
+                id: tag.id,
+                label: tag.name,
+                color: tag.color,
+              })),
             },
           }
         : item,
@@ -279,6 +293,7 @@ export function FilterPanel({
       aria-labelledby={titleId}
       className="filter-panel box-border w-(--size-list-filter-width) shrink-0 rounded-md border border-panel-border bg-surface pl-(--size-list-filter-padding) pr-(--size-list-filter-search-end-inset)"
     >
+      {savedFilters}
       <h2
         id={titleId}
         className="m-0 pt-(--size-list-filter-title-inset-top) mb-(--size-list-filter-heading-to-search) text-md font-bold text-text"

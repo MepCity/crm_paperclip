@@ -29,7 +29,6 @@ export const vendorsScreenDefinition = (): ModuleScreenDefinition =>
       "Vendor Owner",
       "Website",
     ],
-    massActions: true,
     empty: english.commerce.vendors,
     form: {
       fallbackColumns: {
