@@ -19,8 +19,8 @@ address `/mcp/{organization}/{server}`: outside `/crm`, because it is no page an
 | --- | --- | --- |
 | `crm-data-insights` | read | here |
 | `crm-data-operations` | read, change | later; its card says so and has no button |
-| `crm-module-customization` | read, change | later |
-| `crm-automation` | read, change | later |
+| `crm-module-customization` | read, change | here |
+| `crm-automation` | read, change | here |
 
 Our tools carry the names of the reference's list of tools, letter for letter: camelCase, beginning with
 a verb. It does not say which of them its ready-made servers hold, so which tool stands in which server
@@ -32,6 +32,36 @@ of the same form and is marked "guess" here; so far there is none.
 | `getModules`, `getFields`, `getCustomViews` | what there is: modules, fields of a module, custom views |
 | `getRecords`, `getRecord`, `searchRecords`, `executeCOQLQuery` | records |
 | `getRecordCount`, `getRelatedRecordsCount`, `getRelatedRecords` | how many, and what belongs to a record |
+
+| Tool of `crm-module-customization` (guess) | Does |
+| --- | --- |
+| `getModules`, `getModuleByApiName`, `getFields`, `getFieldsWithID` | what there is; the last one gives a field with all its settings, by name or id |
+| `createFields`, `updateField` | one field per call, with the defaults and checks of the settings page; options by adding, changing and removing |
+| `getLayouts`, `getLayoutById`, `updateLayout` | sections and places; an ordered list of changes that is saved as a whole or not at all |
+| `getBulkGlobalPicklists`, `getSingleGlobalPicklists`, `createGlobalPicklist`, `updateGlobalPicklistById` | global sets, also made from the pick list of a module |
+
+| Tool of `crm-automation` (guess) | Does |
+| --- | --- |
+| `getModules`, `getFields`, `getWorkflowConfigurations` | what a rule can be made of, with names and ids |
+| `getWorkflowRules`, `getWorkflowRuleById`, `postWorkflowRule`, `updateWorkflowRuleById`, `reorderWorkflowRules`, `deleteWorkflowRuleById`, `getWorkflowRuleUsage` | workflow rules |
+| `getFieldUpdates`, `createFieldUpdates`, `updateFieldUpdateById` | saved field updates |
+| `getEmailNotifications`, `postEmailNotifications`, `updateEmailNotification` | saved email notifications |
+| `getWorkflowTasks`, `createWorkflowTasks`, `getWebhooks`, `createWebhooks` | saved tasks and webhooks |
+| `getDataSharing`, `getSharingRules` | default access of the modules and sharing rules, read only |
+
+### What holds for the tools of the settings
+
+- They ask for the right of the settings page they stand for: module customization, manage automation or,
+  for sharing, user management. The refusal names it. The services ask again, and the audit log gets the
+  entries of the settings page.
+- What a person does not see is not in a layout or a field they read either.
+- No tool deletes a field or a module.
+- Addresses of webhooks and the values sent with them often hold a key. An answer has the server and
+  "set", also in the log of a rule. A webhook, function or circuit written into a rule is shown as `kept`
+  with its place, and an update hands it back by that place. New webhooks are saved actions, and an
+  address inside our own network is refused when it is made as well as when it is called.
+- A rule is active at once like one from the page, and the answer says whether it is.
+- Updates of rules and actions name the revision that was read, so nobody's change is lost.
 
 ## Transport
 
@@ -110,7 +140,8 @@ an access list; neither holds the content of a record.
   description, `access: "read" | "execute"`, strict zod input, `run(tools, input)`), its place in the file
   of its server under `servers/`, and one line for people in the messages `mcp.tools`. It uses the
   services of the pages and never the database. One that changes something says `access: "execute"`;
-  scope and right are then checked before it runs.
+  scope and right are then checked before it runs. Its `effect` says whether it can take something away and
+  whether the same call twice is one; clients get that as the hints `destructiveHint` and `idempotentHint`.
 - A server: its file under `servers/` is there and empty. Fill `about` and `tools`, set `available` in
   the catalogue and write the text `mcp.servers.<key>.about`.
 
@@ -121,4 +152,7 @@ these files, and a test compares them all.
 
 - Subscriptions to record changes: the application has none yet (webhooks belong to workflow rules).
 - The banner to the console of tools: it leads to another product. The details of a server list its tools.
+- Of the settings: subform and rollup fields, functions and circuits as actions, headers of webhooks (ours have
+  none), changing a saved webhook or task, writing sharing rules, and the visibility of caller ids, which the
+  CRM does not have.
 - Prompts, resources, confidential clients, device sign-in.

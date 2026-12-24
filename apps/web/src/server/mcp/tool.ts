@@ -23,6 +23,13 @@ export interface McpTool<Input extends z.ZodObject = z.ZodObject> {
   description: string;
   /** `execute` for a tool that changes anything; scope and right are asked for it alone. */
   access: McpAccess;
+  /** For a tool that changes something, what clients may tell the person before they allow a call. */
+  effect?: {
+    /** It can overwrite or take away what is there. */
+    destructive: boolean;
+    /** The same call once more changes nothing further. */
+    idempotent: boolean;
+  };
   input: Input;
   run(tools: ToolContext, input: z.output<Input>): Promise<unknown>;
   /** The module a call is about, for the page of the API usage. */

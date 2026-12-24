@@ -159,6 +159,9 @@ function mcpServer(
         annotations: {
           title: tool.title,
           readOnlyHint: tool.access === "read",
+          ...(tool.effect
+            ? { destructiveHint: tool.effect.destructive, idempotentHint: tool.effect.idempotent }
+            : {}),
           openWorldHint: false,
         },
       },

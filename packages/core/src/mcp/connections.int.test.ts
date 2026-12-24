@@ -311,7 +311,7 @@ describe("who may use a server", () => {
     await expect(saveServerAudience(member, SERVER, list)).rejects.toMatchObject({
       code: "permission_denied",
     });
-    await expect(saveServerAudience(ctx, "crm-automation", list)).rejects.toMatchObject({
+    await expect(saveServerAudience(ctx, "crm-nothing", list)).rejects.toMatchObject({
       code: "not_found",
     });
     await saveServerAudience(ctx, SERVER, [...list, { kind: "user", id: "gone" }]);

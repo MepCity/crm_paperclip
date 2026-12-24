@@ -35,7 +35,7 @@ export const MCP_SERVERS = [
   {
     name: "crm-module-customization",
     key: "customization",
-    available: false,
+    available: true,
     access: ["read", "execute"],
     tags: [
       "moduleConfiguration",
@@ -48,7 +48,7 @@ export const MCP_SERVERS = [
   {
     name: "crm-automation",
     key: "automation",
-    available: false,
+    available: true,
     access: ["read", "execute"],
     tags: ["workflowManagement", "processAutomation", "emailNotification", "webhooks"],
   },

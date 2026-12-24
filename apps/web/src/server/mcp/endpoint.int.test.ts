@@ -158,7 +158,8 @@ describe("the door of an MCP server", () => {
     const other = await createTestOrganization();
     expect((await send(admin, list, { orgSlug: other.ctx.orgSlug })).status).toBe(401);
     expect((await send(await connect(other.ctx), list, at())).status).toBe(401);
-    expect((await send(admin, list, { ...at(), server: "crm-automation" })).status).toBe(404);
+    expect((await send(admin, list, { ...at(), server: "crm-automation" })).status).toBe(401);
+    expect((await send(admin, list, { ...at(), server: "crm-nothing" })).status).toBe(404);
   });
 
   it("refuses other origins, methods, sizes and lists of requests", async () => {

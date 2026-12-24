@@ -21,13 +21,14 @@ vi.mock("./actions", () => ({
 vi.mock("./consent-actions", () => ({ answerClient: vi.fn() }));
 
 const url = "https://crm.example/mcp/acme/crm-data-insights";
+/** One server that can be used and three that cannot yet, whatever the catalogue has by now. */
 const data = (changes: Partial<McpPageData> = {}): McpPageData => ({
   orgSlug: "acme",
   choices: null,
-  servers: MCP_SERVERS.map(({ name, key, tags, available }) => ({
-    ...{ name, key, tags, allowed: available, audience: null },
-    url: available ? url : null,
-    tools: available ? [{ name: "getModules", access: "read" as const }] : [],
+  servers: MCP_SERVERS.map(({ name, key, tags }) => ({
+    ...{ name, key, tags, allowed: key === "insights", audience: null },
+    url: key === "insights" ? url : null,
+    tools: key === "insights" ? [{ name: "getModules", access: "read" as const }] : [],
   })),
   ...changes,
 });
@@ -48,7 +49,7 @@ describe("the page of the MCP servers", () => {
       expect(card?.getByText(server.name)).toBeTruthy();
       expect(card?.getAllByRole("listitem")).toHaveLength(server.tags.length);
       // Nothing that does nothing: no button at all until the server has tools.
-      expect(card?.queryAllByRole("button").length ?? 0).toBe(server.available ? 3 : 0);
+      expect(card?.queryAllByRole("button").length ?? 0).toBe(server.key === "insights" ? 3 : 0);
     });
     expect(screen.getAllByText("Not available yet")).toHaveLength(3);
   });

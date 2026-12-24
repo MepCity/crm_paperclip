@@ -70,7 +70,7 @@ export const getModules = defineTool({
 
 const MAX_OPTIONS = 100;
 
-function describeField(field: FieldDefinition) {
+export function describeField(field: FieldDefinition) {
   const targets = field.lookup?.modules ?? (field.lookup ? [field.lookup.module] : []);
   const options = field.picklist ?? [];
   return {
