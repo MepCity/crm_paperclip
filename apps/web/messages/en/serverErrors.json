@@ -828,6 +828,7 @@
     "configurationChanged": "The setup was changed in the meantime. Look at the list again.",
     "configurationNameTaken": "“{name}” cannot be taken over: something with this name or place already exists.",
     "configurationItemRefused": "“{name}” cannot be taken over because something else still depends on it or is missing.",
+    "configurationInUse": "“{name}” cannot be taken over. It is still used by: {uses}. Remove it there first.",
     "configurationItemInvalid": "“{name}” cannot be taken over: {reason}",
     "transferLimit": "This organization has already received three configurations.",
     "transferPending": "A configuration is already waiting here. Finish or refuse it.",

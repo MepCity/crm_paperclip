@@ -3,13 +3,14 @@ import { pgCode } from "../approvals/shared";
 import { ConflictError, errorText, isAppError } from "../errors";
 import { loadedStore, openRecordStore } from "../records/fixture/open-store";
 import type { ModuleNamePair } from "../records/made-modules";
-import { withReservedOrg } from "../tenancy";
+import { withOrg, withReservedOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { applyState } from "./apply-state";
 import { applyTables, ItemWriteError } from "./apply-tables";
 import { fingerprint, type Item, type Items, itemsOf } from "./items";
 import { TABLE_KINDS } from "./kinds";
 import type { JsonObject } from "./marks";
+import { assertNoOutsideUses } from "./outside-uses";
 import { drizzleQuery, identifier, type Query, readRaw } from "./read";
 
 export interface Decision<T> {
@@ -104,6 +105,11 @@ export async function applyConfiguration<T>(
   for (let attempt = 0; ; attempt++) {
     await openRecordStore(ctx);
     const store = loadedStore(ctx.orgId);
+    // Asked before the unit, which the answer would wait for, as when a field is deleted by hand.
+    const present = await withOrg(ctx, async (tx) =>
+      itemsOf(await readRaw(drizzleQuery(tx), ctx.orgId)),
+    );
+    await assertNoOutsideUses(ctx, present, decide(present));
     const running = store?.startUnit(async () => {
       const current = await withReservedOrg(ctx, async (tx) =>
         itemsOf(await readRaw(drizzleQuery(tx), ctx.orgId)),

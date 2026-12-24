@@ -828,6 +828,7 @@
     "configurationChanged": "Kurulum bu sırada değiştirildi. Listeye yeniden bakın.",
     "configurationNameTaken": "“{name}” aktarılamıyor: bu adda veya yerde bir öğe zaten var.",
     "configurationItemRefused": "“{name}” aktarılamıyor: ona bağlı bir öğe var ya da gerekli bir öğe eksik.",
+    "configurationInUse": "“{name}” aktarılamıyor. Hâlâ kullanıldığı yerler: {uses}. Önce oralardan kaldırın.",
     "configurationItemInvalid": "“{name}” aktarılamıyor: {reason}",
     "transferLimit": "Bu kuruluş zaten üç kez kurulum aldı.",
     "transferPending": "Burada zaten bekleyen bir kurulum var. Alın veya reddedin.",

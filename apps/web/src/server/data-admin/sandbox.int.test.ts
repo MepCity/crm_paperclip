@@ -620,6 +620,25 @@ it("opens no public door: neither a portal nor a web form", async () => {
   expect(await door(org.ctx.orgId, `${slug}-out`)).toMatchObject({ orgId: org.ctx.orgId });
 });
 
+it("does not delete a field that a web form of production still asks for", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  await addTestFields(ctx, "Leads", [plainField("Channel")]);
+  const forms = createWebformService();
+  const form = await forms.createForm(ctx, { name: "Contact us", module: "Leads" });
+  const asked = ["Last_Name", "Company", "Channel"].map((fieldApiName) => ({
+    ...{ fieldApiName, label: fieldApiName, hidden: false },
+    required: fieldApiName !== "Channel",
+  }));
+  await forms.updateDraft(ctx, form.id, { fields: asked });
+  await forms.publish(ctx, form.id);
+  const sandbox = await createSandbox(ctx, input(org));
+  await retireTestField(await enter(org, sandbox.slug), "Leads", "Channel");
+  await expect(everything(org, sandbox.id)).rejects.toThrow("Contact us");
+  const { fields } = await getRecordService(ctx).getModule("Leads");
+  expect(fields.map(({ apiName }) => apiName)).toContain("Channel");
+});
+
 it("never takes a module of the sandbox for another one that production made since", async () => {
   const org = await organization();
   const sandbox = await createSandbox(org.ctx, input(org));
