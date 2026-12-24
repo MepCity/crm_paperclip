@@ -36,7 +36,7 @@ const styles = {
   dateInput: "flex flex-1 items-center px-3 py-2 text-text outline-none",
   segment:
     "rounded-sm px-0.5 text-text outline-none data-disabled:opacity-50 data-focused:bg-primary " +
-    "data-focused:text-primary-text data-invalid:text-danger data-placeholder:text-text-muted",
+    "data-invalid:text-danger data-placeholder:text-text-muted data-focused:text-primary-text!",
   trigger:
     "flex cursor-default items-center justify-center rounded-md px-2 py-2 outline-none " +
     "data-disabled:opacity-50 data-focus-visible:ring-2 data-focus-visible:ring-focus-ring " +

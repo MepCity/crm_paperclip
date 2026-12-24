@@ -19,11 +19,28 @@ html[data-mode] :is([data-paper], .print-sheet, .print-page, .canvas-sheet) {
   color: var(--color-text);
 }
 /* Written text whose author chose colours: they were chosen on white. */
-html[data-mode] [data-written]:has([style*="color"], [color]) {
+html[data-mode]
+[data-written]:has(
+  [style^="color:"],
+  [style*=" color:"],
+  [style*=";color:"],
+  [style*="background"],
+  [color]
+) {
   color-scheme: light;
   color: var(--color-text);
 }
-html[data-mode] :is([data-paper], [data-written]:has([style*="color"], [color])) {
+html[data-mode]
+  :is(
+    [data-paper],
+    [data-written]:has(
+      [style^="color:"],
+      [style*=" color:"],
+      [style*=";color:"],
+      [style*="background"],
+      [color]
+    )
+  ) {
   background-color: var(--color-surface);
 }
 @media print {
@@ -34,7 +51,14 @@ html[data-mode] :is([data-paper], [data-written]:has([style*="color"], [color]))
 
 html[data-mode],
 html[data-mode] :is([data-paper], .print-sheet, .print-page, .canvas-sheet),
-html[data-mode] [data-written]:has([style*="color"], [color]) {
+html[data-mode]
+  [data-written]:has(
+    [style^="color:"],
+    [style*=" color:"],
+    [style*=";color:"],
+    [style*="background"],
+    [color]
+  ) {
   --color-bg: light-dark(#eef1f9, #12161f);
   --color-surface: light-dark(#ffffff, #1b202c);
   --color-text: light-dark(#313949, #e3e7ef);
@@ -453,6 +477,15 @@ html:is([data-text-size], [data-spacing])
 :is(.record-form-strip__action, [data-list-module] [data-split-button] > :first-child) {
   width: auto;
   padding-inline: 0.75rem;
+}
+/* On a phone the larger buttons of the bottom bar need the space between them. */
+@media (width < 40rem) {
+  html:is([data-text-size="large"], [data-text-size="largest"]) [data-shell-utilities] {
+    padding-inline: 0.25rem;
+  }
+  html:is([data-text-size="large"], [data-text-size="largest"]) [data-shell-utilities] > div {
+    gap: 0.125rem;
+  }
 }
 /* Form controls do not inherit the spacing of the page by themselves. */
 html[data-spacing] :is(button, input, select, textarea) {
