@@ -173,6 +173,7 @@
     "inactive": "Inactive",
     "toggle": "Change the status of {name}",
     "reorder": "Reorder",
+    "search": "Search",
     "reorderTitle": "Reorder Processes",
     "reorderText": "A record uses the first active process that fits, from top to bottom:",
     "moveUp": "Move {name} up",

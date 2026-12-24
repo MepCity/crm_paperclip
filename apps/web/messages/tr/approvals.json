@@ -173,6 +173,7 @@
     "inactive": "Aktif Değil",
     "toggle": "{name} durumunu değiştir",
     "reorder": "Yeniden Düzenle",
+    "search": "Ara",
     "reorderTitle": "İşlemleri Yeniden Düzenle",
     "reorderText": "Kayıt, yukarıdan aşağıya uyan ilk aktif süreci kullanır:",
     "moveUp": "{name} sürecini yukarı taşı",

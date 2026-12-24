@@ -49,6 +49,18 @@ describe("process list", () => {
     );
   });
 
+  it("finds an approval process by its name", async () => {
+    const user = userEvent.setup();
+    serve([testProcess(), testProcess({ id: "b", name: "İndirim onayı" })]);
+    render(<ApprovalProcessListScreen orgSlug="test-org" />);
+    await screen.findByRole("link", { name: "Big deals" });
+    await user.type(screen.getByRole("searchbox", { name: "Search" }), "indirim");
+    expect(screen.queryByRole("link", { name: "Big deals" })).toBeNull();
+    expect(screen.getByRole("link", { name: "İndirim onayı" })).toBeTruthy();
+    await user.type(screen.getByRole("searchbox", { name: "Search" }), " yok");
+    expect(screen.queryAllByRole("link", { name: "İndirim onayı" })).toHaveLength(0);
+  });
+
   it("saves the new order and shows the order the server stored", async () => {
     const user = userEvent.setup();
     const first = testProcess({ id: "a", name: "First" });

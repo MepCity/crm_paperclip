@@ -1,5 +1,6 @@
 "use client";
 
+import { searchKey } from "@crm/core/text";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -10,6 +11,7 @@ import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { controlClass } from "@/modules/automation-rules/controls";
 import { RowMenu } from "@/modules/automation-rules/list-parts";
 import { deleteProcess, fetchProcesses, reorderProcesses, saveProcess } from "./api";
 import { errorText } from "./error-text";
@@ -38,6 +40,7 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
   const [processes, setProcesses] = useState<ApprovalProcess[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const [filters, setFilters] = useState(NO_FILTERS);
   const [openFilter, setOpenFilter] = useState<FilterName | null>(null);
   const [order, setOrder] = useState<ApprovalProcess[] | null>(null);
@@ -106,8 +109,10 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
       return next;
     });
 
+  const wanted = searchKey(query.trim());
   const visible = processes.filter(
     (process) =>
+      (!wanted || searchKey(process.name).includes(wanted)) &&
       (!filters.module || process.module === filters.module) &&
       (!filters.trigger || process.trigger === filters.trigger) &&
       (!filters.status || (filters.status === "active") === process.active),
@@ -162,6 +167,16 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
           <p className="mt-1 text-sm text-text-muted">{word("subtitle")}</p>
         </div>
         <div className="mt-4 flex items-center gap-3 sm:mt-0">
+          {kind === "approval" && (
+            <input
+              type="search"
+              aria-label={t("approvals.setup.search")}
+              placeholder={t("approvals.setup.search")}
+              className={controlClass}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          )}
           {/* The first process that fits is used, so an order matters once there are two. */}
           {processes.length > 1 && (
             <Button variant="secondary" onPress={() => setOrder([...processes])}>
