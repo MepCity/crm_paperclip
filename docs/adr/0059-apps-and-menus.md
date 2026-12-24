@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-24
-- Depends on: [ADR 0045](0045-incentives.md), [ADR 0047](0047-partners.md),
+- Depends on: [ADR 0044](0044-projects.md), [ADR 0045](0045-incentives.md), [ADR 0047](0047-partners.md),
   [ADR 0050](0050-account-based-marketing.md), [ADR 0057](0057-partner-commissions.md)
 
 The menus have the names, the order and the places of the reference, as seen in its Turkish
@@ -24,6 +24,17 @@ seen, because no app is installed in the reference we can read and nothing was i
 - Only administrators see "Ready to install" and "Manage Apps" (guess). A question comes before both
   steps (its text is a guess).
 - VoC needs analysis by artificial intelligence and is shown as not available.
+
+## Projects
+
+- In the reference, Projects is no module but an entry that introduces a separate product. Our
+  module is therefore an app too, closed at first: its records, reports, related lists, the "create
+  project" command and the plan fields of tasks show once it is installed.
+- It is not in the app menu, because the reference does not have it there. The entry opens the
+  introduction, where an administrator starts it ("Get Started"). It then stays in the menu of the
+  CRM, and "Manage Apps" removes it (guess).
+- "Don't show this tab again" takes the entry out of the person's own menu. Installing brings it
+  back (guess).
 
 ## Workspaces
 

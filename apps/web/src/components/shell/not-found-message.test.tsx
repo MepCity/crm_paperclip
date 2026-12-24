@@ -1,6 +1,7 @@
 import { NotFoundError, RecordDeletedError } from "@crm/core/errors";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { render } from "@/test/render";
 import { NotFoundMessage, RecordNotFoundMessage } from "./not-found-message";
 
@@ -39,6 +40,23 @@ test.each(["/crm/demo/tab/Unknown/1", "/crm/demo/nowhere", "/crm/demo/tab/Accoun
     expect(screen.queryByRole("link")).toBeNull();
   },
 );
+
+test("a module of an app that is not installed has no list to go back to", () => {
+  navigation.pathname = "/crm/demo/tab/Projects/999";
+  const open = (closedApps: string[]) =>
+    render(
+      <PermissionsProvider
+        permissions={{ modules: {}, closedApps } as unknown as ClientPermissions}
+      >
+        <NotFoundMessage />
+      </PermissionsProvider>,
+    );
+  open([]);
+  expect(screen.getByRole("link", { name: "Go to Projects" })).toBeTruthy();
+  cleanup();
+  open(["projects"]);
+  expect(screen.queryByRole("link")).toBeNull();
+});
 
 test("a deleted record leads to the Recycle Bin", () => {
   navigation.pathname = "/crm/demo/tab/Accounts/999";

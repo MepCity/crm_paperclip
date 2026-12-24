@@ -1,6 +1,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
+import { TeamspacesProvider } from "@/modules/teamspaces/context";
 import { render } from "@/test/render";
 import { AppShell } from "./app-shell";
 
@@ -118,6 +119,30 @@ test("without the app the menu of the CRM stays and names nothing of it", () => 
   expect(screen.getByRole("button", { name: "App menu: MepCity CRM" })).toBeTruthy();
   expect(rows()).toContain("Leads");
   expect(rows().join()).not.toMatch(/Partner|Deal Registrations|Incentives|Account-Based/);
+});
+
+test("the entry Projects introduces them until they are installed or the person hides it", () => {
+  const menu = (closedApps: string[], projectsHidden?: boolean) => {
+    cleanup();
+    render(
+      <TeamspacesProvider
+        value={{ spaces: [], current: "default", ...(projectsHidden ? { projectsHidden } : {}) }}
+      >
+        <PermissionsProvider permissions={administrator({ closedApps } as never)}>
+          <AppShell orgSlug="acme" organizations={organizations} user={user}>
+            <p>Page body</p>
+          </AppShell>
+        </PermissionsProvider>
+      </TeamspacesProvider>,
+    );
+    return within(screen.getByRole("navigation", { name: "Main navigation" }))
+      .queryByRole("link", { name: "Projects" })
+      ?.getAttribute("href");
+  };
+  page.path = "/crm/acme/tab/Home/begin";
+  expect(menu(["projects"])).toBe("/crm/acme/tab/Projects");
+  expect(menu(["projects"], true)).toBeUndefined();
+  expect(menu([], true)).toBe("/crm/acme/tab/Projects/list");
 });
 
 test("the bottom bar has the entries of the reference in its order", () => {

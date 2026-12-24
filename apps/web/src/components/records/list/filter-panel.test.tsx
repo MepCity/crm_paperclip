@@ -2,6 +2,9 @@ import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
+import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
+import { relatedModuleGroup } from "@/modules/related-module-group";
 import { render } from "@/test/render";
 import { FilterPanel, type FilterPanelProps } from "./filter-panel";
 
@@ -42,6 +45,30 @@ const props: FilterPanelProps = {
   selectedIds: [],
   onSelectionChange: () => {},
 };
+
+test("related modules of an app that is not installed are offered only where already chosen", () => {
+  const groups = [relatedModuleGroup("Deals")];
+  const projects = groups[0]?.items.find(({ label }) => label === "Projects")?.id ?? "";
+  const related = (selectedIds: string[]) =>
+    render(
+      <ApiProvider
+        orgSlug="acme"
+        service={{ getModule: () => new Promise(() => {}) } as unknown as ClientRecordService}
+      >
+        <PermissionsProvider
+          permissions={{ modules: {}, closedApps: ["projects"] } as unknown as ClientPermissions}
+        >
+          <FilterPanel {...props} selectedIds={selectedIds} groups={groups} />
+        </PermissionsProvider>
+      </ApiProvider>,
+    );
+  related([]);
+  expect(screen.getByRole("checkbox", { name: "Quotes" })).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "Projects" })).toBeNull();
+  cleanup();
+  related([projects]);
+  expect(screen.getByRole("checkbox", { name: "Projects" })).toBeTruthy();
+});
 
 test("groups start expanded and toggle with pointer, Enter and Space", async () => {
   const user = userEvent.setup();

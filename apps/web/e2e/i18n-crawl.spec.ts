@@ -41,6 +41,7 @@ const PAGES = [
   "partner-commissions",
   "tab/PartnerCompanies/list",
   "settings/partner-programs",
+  "tab/Projects",
   "settings",
   "settings/users",
   "settings/roles",

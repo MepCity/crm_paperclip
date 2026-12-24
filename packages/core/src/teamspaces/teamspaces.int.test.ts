@@ -42,6 +42,16 @@ describe("teamspaces", () => {
     });
   });
 
+  it("takes the entry that introduces Projects out of one person's menu", async () => {
+    await teamspaces.hideProjects(member);
+    await teamspaces.hideProjects(member);
+    expect(await teamspaces.mine(member)).toMatchObject({
+      projectsHidden: true,
+      current: "default",
+    });
+    expect(await teamspaces.mine(other)).not.toHaveProperty("projectsHidden");
+  });
+
   it("is open to its people only, who switch to it for themselves", async () => {
     const space = await teamspaces.create(
       ctx,

@@ -89,7 +89,7 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
   const form = page.getByRole("dialog", { name: "Create Report" });
   await expect(form.getByRole("button", { name: "Continue" })).toBeDisabled();
   await form.getByRole("button", { name: /Select Primary Module/ }).click();
-  await expect(page.getByRole("option")).toHaveCount(24);
+  await expect(page.getByRole("option")).toHaveCount(20);
   await page.getByRole("option", { name: "Deals", exact: true }).click();
   await form.getByRole("button", { name: "Continue" }).click();
 

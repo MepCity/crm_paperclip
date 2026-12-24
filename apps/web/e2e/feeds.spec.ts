@@ -25,7 +25,7 @@ test("wall: post, comment, like, filters and empty states", async ({ page }) => 
   const org = await createOrganization(page, "Feed Corp");
   await page.goto(`/crm/${org.slug}/tab/Feeds`);
 
-  const composer = page.getByRole("textbox").first();
+  const composer = page.getByRole("main").getByRole("textbox").first();
   const postButton = page.getByRole("button", { name: "Post", exact: true });
   // A fill before hydration can be reset by React; retry until the controlled value sticks.
   await expect(async () => {
