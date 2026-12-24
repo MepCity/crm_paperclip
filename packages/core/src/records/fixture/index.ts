@@ -3564,9 +3564,10 @@ export function createFixtureRecordService(
       const partner = inheritedPartner(lead.fields, bundle.metadata, hookContext);
       for (const [to, from] of Object.entries(mapping)) {
         if (!from) continue;
-        if ((to === PARTNER_FIELD || to === PARTNER_CONTACT_FIELD) && from === to) {
+        if (from === to && (to === PARTNER_FIELD || to === PARTNER_CONTACT_FIELD)) {
           if (partner[to] != null) defaults[to] = partner[to];
-          continue;
+          // Under these names an organization can have older fields of its own.
+          if (Object.hasOwn(partner, to) || isJsonObject(lead.fields[from])) continue;
         }
         const value = liveLinks("Leads", lead.fields)[from];
         if (value != null && bundle.metadata.fields.some((field) => field.apiName === to))

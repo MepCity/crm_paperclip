@@ -571,8 +571,8 @@ describe("a partner that tries harder", () => {
     }
   });
 
-  it("learns nothing about other customers from a field that has to be unique", async () => {
-    const { ctx, cookies, rows, create, system, words } = all;
+  it("learns not whose value it is when a field has to be unique", async () => {
+    const { ctx, cookies, rows, create, system } = all;
     const port = fixtureCustomizationPort();
     const expectedRevision = (await system.getModuleProjection("Deal_Registrations")).revision;
     await new CustomizationService(ctx, port, true).execute(
@@ -594,9 +594,9 @@ describe("a partner that tries harder", () => {
       ...fresh,
       Phone: "+90 212 000 00 01",
     });
+    // That the value is taken cannot be hidden from who has to choose another; whose it is can.
+    expect(asked.status).toBe(422);
     silent(asked.text);
-    expect(words.south).toBeTruthy();
-    console.info("UNIQUE", asked.status, asked.text);
   });
 
   it("keeps the session of one portal out of another, and customers out of partner modules", async () => {

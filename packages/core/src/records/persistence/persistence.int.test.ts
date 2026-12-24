@@ -824,17 +824,20 @@ describe("several writes as one", () => {
 
   it("keeps a module usable whose own field has the name of a later built-in one", async () => {
     const ctx = context();
+    // How an organization was stored before partners came: the field under its usual name.
+    const rename = async (one: OrgContext) => {
+      await admin.query(
+        `update record_store_entries set data = replace(regexp_replace(data::text,
+            '"(field:Partner_(Company|Contact)"|Partner_(Company|Contact)": null)(, )?', '', 'g'), 'Partner_Before', 'Partner_Company')::jsonb
+          where organization_id = $1 and data::text like '%Partner_Before%'`,
+        [one.orgId],
+      );
+      restart();
+    };
     const text = { ...fieldBase, label: "Partner Company", dataType: "text" as const };
     await addTestFields(ctx, "Leads", [{ ...text, apiName: "Partner_Before" }]);
     const { id } = await service(ctx).create("Leads", lead("Old", { Partner_Before: "Acme" }));
-    // How the organization was stored before partners came: the same field under its usual name.
-    await admin.query(
-      `update record_store_entries set data = replace(regexp_replace(data::text,
-          '"(field:Partner_(Company|Contact)"|Partner_(Company|Contact)": null)(, )?', '', 'g'), 'Partner_Before', 'Partner_Company')::jsonb
-        where organization_id = $1 and data::text like '%Partner_Before%'`,
-      [ctx.orgId],
-    );
-    restart();
+    await rename(ctx);
     const records = service(ctx, { system: true });
     expect((await records.get("Leads", id)).fields.Partner_Company).toBe("Acme");
     const named = (await records.getModule("Leads")).fields.filter(
@@ -856,6 +859,21 @@ describe("several writes as one", () => {
     expect((await records.get("Accounts", String(converted.accountId))).fields).toMatchObject({
       Partner_Company: null,
     });
+    // The same where the account has such a field too: then the text is the organization's to copy.
+    const other = context();
+    for (const module of ["Leads", "Accounts"])
+      await addTestFields(other, module, [{ ...text, apiName: "Partner_Before" }]);
+    const { id: second } = await service(other).create(
+      "Leads",
+      lead("Old", { Partner_Before: "Acme" }),
+    );
+    await rename(other);
+    const { accountId } = await service(other, { system: true }).convertLead(second, {
+      account: { create: { Account_Name: "Acme" } },
+      contact: { create: { Last_Name: "Old" } },
+    } as never);
+    const account = await service(other, { system: true }).get("Accounts", String(accountId));
+    expect(account.fields.Partner_Company).toBe("Acme");
   });
 
   it("keeps global sets and what they replaced across a restart, or nothing of it", async () => {

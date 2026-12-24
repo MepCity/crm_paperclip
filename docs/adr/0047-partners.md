@@ -17,6 +17,10 @@ public help describes them. What it does not say is marked "guess" or "own addit
   contact has to be one of the company; choosing only a contact fills in its company.
 - The state of a registration and what was decided are written by the decision alone. A decided
   registration no longer changes, apart from its owner and tags (guess).
+- An organization that already has a field of its own named `Partner_Company` or `Partner_Contact` in
+  one of these modules keeps it; the two new fields stay out of that module.
+- A record keeps its contact when the contact moves to another company. A deal or an account made
+  from it takes over the company only.
 - Migration 0286 gives every existing profile the rights on the new modules.
 
 ## Programs
@@ -75,7 +79,8 @@ and with the same sign-in, tokens and sessions as customers.
 - A decision names the last change the reviewer saw. If the partner changed the registration since,
   it is refused; of two reviewers at once one is.
 - The partner sees the state in the portal. An e-mail with a link, without any content of the
-  record, waits in the outbox like the other mails of the portal.
+  record, waits in the outbox like the other mails of the portal. Only who can still open the
+  registration in the portal gets one.
 
 ## Privacy
 

@@ -1,6 +1,7 @@
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
+import { type SQL, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
@@ -217,5 +218,21 @@ describe("partner programs", () => {
     for (const call of calls(stranger)) await expect(call()).rejects.toThrow();
     expect(await programs.list(stranger)).toEqual([]);
     expect(await programs.list(admin)).toHaveLength(1);
+    // Below the services the database itself keeps the organizations apart.
+    await programs.addPartners(admin, id, BRONZE, [north]);
+    const asApp = (ctx: OrgContext, query: SQL) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.org_id', ${ctx.orgId}, true)`);
+        return (await tx.execute(query)).rows;
+      });
+    for (const table of ["partner_programs", "partner_memberships", "partner_membership_events"]) {
+      const rows = (ctx: OrgContext) => asApp(ctx, sql`SELECT 1 FROM ${sql.identifier(table)}`);
+      expect([(await rows(admin)).length, (await rows(stranger)).length], table).toEqual([1, 0]);
+    }
+    const settings = sql`INSERT INTO partner_settings (organization_id, registration, updated_by)
+      VALUES (${admin.orgId}, '{}'::jsonb, 'x')`;
+    await expect(asApp(stranger, settings)).rejects.toThrow();
+    await asApp(admin, settings);
+    expect(await asApp(stranger, sql`SELECT 1 FROM partner_settings`)).toEqual([]);
   });
 });
