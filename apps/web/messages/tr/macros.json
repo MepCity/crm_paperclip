@@ -122,7 +122,7 @@
     "template_gone": "Şablon silinmiş ya da size açık değil",
     "owner_gone": "Görevin verileceği kişi ayrılmış",
     "no_mailbox": "Bağlı bir e-posta hesabınız yok",
-    "sandbox": "Deneme ortamından e-posta gönderilmez",
+    "sandbox": "Korumalı Alandan e-posta gönderilmez",
     "refused": "Modülün bir kuralı bu değere izin vermiyor",
     "error": "Bir hata oluştu"
   }

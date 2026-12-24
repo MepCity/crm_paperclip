@@ -11,6 +11,7 @@ import {
 } from "@crm/core/access";
 import { ForbiddenError } from "@crm/core/errors";
 import { canonicalMadeModule } from "@crm/core/records/made-modules";
+import { PROJECT_TEMPLATES } from "@crm/core/records/projects";
 
 /**
  * Permission declaration for every server entry point (ADR 0017 §7.1).
@@ -187,7 +188,10 @@ export function permissionAllows(
   // Stage history, contact roles and campaign members follow their parent module (ADR 0017 §4.1).
   const gate = profileModuleOf(module);
   if (!isCatalogueModule(gate)) return false;
-  return can(snapshot, gate, permission.action);
+  // Renaming a project template asks for the same right as deleting it.
+  const action =
+    module === PROJECT_TEMPLATES && permission.action === "edit" ? "delete" : permission.action;
+  return can(snapshot, gate, action);
 }
 
 export function resolveSpec(spec: PermissionSpec, request: PermissionRequest): RoutePermission {

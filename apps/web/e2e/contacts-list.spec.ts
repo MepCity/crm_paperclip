@@ -33,6 +33,8 @@ test("Contacts shell, views, sorting, filters, alphabet, paging and record route
     "Recently Modified Contacts",
     "Unread Contacts",
     "Unsubscribed Contacts",
+    "Contacts Shared by Me",
+    "Contacts Shared to Me",
   ]);
   await page.getByRole("menuitem", { name: "My Contacts", exact: true }).click();
   await expect(list.locator("[data-view-pill]")).toHaveText("My Contacts");

@@ -17,6 +17,7 @@ import { createSandbox } from "@crm/core/sandbox";
 import { addAccessTestMember, createTestOrganization, runDueJobs } from "@crm/core/testing";
 import { sql } from "@crm/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { shareRecord } from "@/lib/record-sharing";
 import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { jobCatalog, jobQueue } from "@/server/automation/queue";
 import { optOut } from "@/server/mail/opt-out";
@@ -112,10 +113,11 @@ const task = (subject: string, more: object = {}): MacroAction => ({
 const make = async (ctx: OrgContext, actions: MacroAction[], more: object = {}) =>
   (await createMacro(ctx, "Leads", { name: "Takip", actions, ...more })).id;
 const everybody = { visibility: "public" as const };
+/** The tasks beside those of the sample data. */
 async function tasksOf(ctx: OrgContext) {
   const tasks: RecordData["fields"][] = [];
   for (const record of await getRecordService(ctx).scan("Tasks"))
-    if (record) tasks.push(record.fields);
+    if (record && !/^Task \d+$/.test(String(record.fields.Subject))) tasks.push(record.fields);
   return tasks;
 }
 const title = async (ctx: OrgContext, id: string) =>
@@ -639,6 +641,24 @@ describe("what a macro of somebody else lends", () => {
       problem: "no_field",
     });
     await putFieldPermissions(ctx, { profileId, module: "Leads", fields: [] });
+    expect((await go())[0]?.[1]).toBe("done");
+    expect(await title(ctx, theirs)).toBe("Ankara");
+  });
+
+  it("changes a record shared with the runner only when the share lets them write", async () => {
+    const { ctx, runner, id } = await lent();
+    const theirs = await lead(ctx, "Paylasilan", { Designation: "Izmir" });
+    let revision: string | null = null;
+    const share = async (level: "read" | "read_write") => {
+      const member = { kind: "user" as const, id: runner.ctx.userId, level, related: false };
+      const input = { type: "private" as const, revision, members: [member] };
+      revision = (await shareRecord(ctx, "Leads", theirs, input, false)).revision;
+    };
+    const go = async () => outcomes(runner.ctx, await run(await runner.now(), id, [theirs]));
+    await share("read");
+    expect((await go())[0]?.[1]).toBe("no_edit");
+    expect(await title(ctx, theirs)).toBe("Izmir");
+    await share("read_write");
     expect((await go())[0]?.[1]).toBe("done");
     expect(await title(ctx, theirs)).toBe("Ankara");
   });

@@ -1816,6 +1816,7 @@ function ModuleListScreenLoaded({
                 Object.keys(listPage.activitySummaries ?? {}).length > 0
               }
               activitySummaries={listPage.activitySummaries}
+              shared={listPage.shared}
               activityHref={(activity) =>
                 moduleRecordPath(orgSlug, activityModule(activity.kind), activity.activityId)
               }

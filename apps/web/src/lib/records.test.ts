@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 
 vi.mock("@crm/core/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@crm/core/access")>()),
-  getAccessSnapshot: vi.fn(async () => ({ profileKind: "administrator" })),
+  getAccessSnapshot: vi.fn(async () => ({ profileKind: "administrator", defaults: new Map() })),
 }));
 
 // No database here: the approval observer fails closed without one (MEP-1518).

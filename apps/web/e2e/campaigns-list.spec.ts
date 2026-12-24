@@ -34,6 +34,8 @@ test("Campaigns shell entry, views, columns and sorting", async ({ page }) => {
   await expectViewMenu(page, [
     "All Active Campaigns",
     "All Campaigns",
+    "Campaigns Shared by Me",
+    "Campaigns Shared to Me",
     "My Active Campaigns",
     "Unread Campaigns",
   ]);

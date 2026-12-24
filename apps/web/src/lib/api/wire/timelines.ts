@@ -300,6 +300,8 @@ const ACTION_BY_KIND: Record<HistoryEventKind, string> = {
   record_restored: "restored",
   record_locked: "locked",
   record_unlocked: "unlocked",
+  record_shared: "shared",
+  record_share_revoked: "share_revoked",
   approval_action: "approval",
   blueprint_action: "blueprint",
 };
@@ -314,6 +316,8 @@ const KIND_BY_ACTION: Record<string, HistoryEventKind> = {
   restored: "record_restored",
   locked: "record_locked",
   unlocked: "record_unlocked",
+  shared: "record_shared",
+  share_revoked: "record_share_revoked",
 };
 
 function actionOf(event: RecordHistoryEvent): string {

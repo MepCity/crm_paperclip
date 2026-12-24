@@ -117,5 +117,48 @@
     "by": "Bağlanma Biçimi",
     "byHand": "Elle eklendi",
     "byWorkflow": "İş akışı: {name}"
+  },
+  "sharing": {
+    "title": "{module} Paylaş",
+    "manage": "Paylaşımı Yönet: {module}",
+    "loadFailed": "Bu kaydın paylaşımı yüklenemedi. Yeniden deneyin.",
+    "type": "Kayıt erişim türü",
+    "private": "Özel: kaydın sahibi ve eklediğiniz kişiler",
+    "public": "Genel: kuruluştaki herkes",
+    "publicHint": "Profili bu modülü açabilen herkes kaydı görür. İlgili kayıtlar açılmaz.",
+    "addMember": "Üye ekle",
+    "member": "Üye",
+    "access": "Erişim",
+    "accessOf": "{name} için erişim",
+    "related": "İlgili listelerle",
+    "relatedOf": "{name} için ilgili listeler",
+    "relatedHint": "İlgili listelerle paylaşılan kişi, sizin açabildiğiniz ilgili kayıtları da açar. Ürünler, kampanyalar ve bitmiş etkinlikler kapalı kalır.",
+    "limits": "En çok {users} kullanıcı, {roles} rol ve {groups} grup.",
+    "kind": {
+      "user": "Kullanıcı",
+      "role": "Rol",
+      "group": "Grup"
+    },
+    "sharedBy": "paylaşan: {name}, {time}",
+    "remove": "{name} üyesini kaldır",
+    "notify": "Yeni üyelere bildirim gönder",
+    "level": {
+      "read_write_delete": "Tam Erişim",
+      "read_write": "Okuma/Yazma",
+      "read": "Salt Okunur"
+    },
+    "saved": "Paylaşım kaydedildi",
+    "revoke": "Paylaşımı Geri Al",
+    "revokeTitle": "Bu kaydın paylaşımı geri alınsın mı?",
+    "revokeMessage": "Artık kimse kaydı paylaşım yoluyla açamaz. Kişilerin başka yoldan sahip olduğu haklar değişmez.",
+    "revoked": "Paylaşım geri alındı",
+    "markPrivate": "Bazı kişilerle paylaşıldı",
+    "markPublic": "Herkesle paylaşıldı",
+    "refusal": {
+      "module": "Bu modülün kayıtları tek tek paylaşılamaz.",
+      "open": "Bu modülün kayıtlarını zaten herkes değiştirebilir; bu yüzden tek tek paylaşılmaz.",
+      "permission": "Profiliniz bu modülün kayıtlarını paylaşmanıza izin vermiyor.",
+      "level": "Bir kaydı yalnız kendi tam erişimi olanlar paylaşabilir. Sizinle paylaşılan bir kaydı başkasına paylaşamazsınız."
+    }
   }
 }

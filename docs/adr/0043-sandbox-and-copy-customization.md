@@ -49,6 +49,9 @@ query instead.
   credentials are never copied.
 - Nobody comes in from outside: a portal cannot be made and a web form cannot be published in a
   sandbox, and an address of one that exists all the same leads nowhere.
+- A mass e-mail can be neither sent nor planned in a sandbox. Its unsubscribe links open nothing and
+  take nobody out of the mailings, here or in production. Who asked production for no more mail is
+  asked there, not copied (ADR 0051).
 
 ### Data
 
@@ -95,7 +98,7 @@ A copy for another organization brings the marks, never the settings.
 ### Secrets
 
 Reading replaces every secret by a random-looking mark: addresses and parameters of webhooks, address parameters with
-the name of a secret, and variables that are not meant for templates. Only the marked form is copied,
+the name of a secret or named `code`, also in the links of an e-mail template, and variables that are not meant for templates. Only the marked form is copied,
 hashed or packed for another organization. A deployment puts production's own value back where a
 mark is met; a mark without a known value leaves the item switched off. Connections are never copied.
 The value comes only from the same item in production: a mark that was moved into another item reveals
@@ -106,9 +109,9 @@ Literal secrets that somebody wrote into the code of a function cannot be recogn
 
 | | |
 | --- | --- |
-| Deployed | modules, fields, global sets, layouts, business cards, rules of fields, pipelines, list views, profiles, roles, groups, sharing, approval and review processes, workflow and assignment rules, actions, connected workflows, circuits, blueprints, functions, client scripts, static resources, widgets, buttons, links, web tabs, templates of e-mails and documents without files, reports, dashboards, home pages, teamspaces, kiosks, wizards, canvas, components, queries, variables, locking, thresholds, taxes, booking, price and product rules |
+| Deployed | modules, fields, global sets, layouts, business cards, rules of fields, pipelines, list views, profiles, roles, groups, sharing, approval and review processes, workflow and assignment rules, actions, connected workflows, circuits, blueprints, functions, client scripts, static resources, widgets, buttons, links, web tabs, unsubscribe links, templates of e-mails, documents and letters without files, reports, dashboards, home pages, teamspaces, kiosks, wizards, canvas, components, queries, variables, locking, thresholds, taxes, booking, price and product rules |
 | Copied, not deployed | currencies, time zone, fiscal year, hours, company details, scoring rules, segmentations, account-based marketing, team selling, territories, board settings, translations |
-| Not copied | connections, schedules of functions and reports, web forms, portals, partner programs with their settings, cadences, journeys, signals, forecasts, motivator with its channels, incentives, mailboxes, compliance, security policies, trusted domains, sender addresses, personal settings, documents and files |
+| Not copied | connections, schedules of functions and reports, web forms, portals, partner programs with their settings, cadences, journeys, signals, forecasts, motivator with its channels, incentives, mailboxes, compliance, security policies, trusted domains, sender addresses, mass e-mails and opt-outs, files of mail merges, personal settings, documents and files |
 
 Scoring rules, segmentations, account-based marketing and territories start long runs over all records, and schedules would
 start by themselves: carrying them half would be worse than leaving them. The screens say so.

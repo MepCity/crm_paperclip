@@ -124,6 +124,10 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `v2.2/settings/unsubscribe_links/**` other | manage and preview unsubscribe links | `emailSettings` |
 | `v2.2/mass_emails?module=` GET, POST; `mass_emails/audience` POST | list, create, count beforehand | profile's Mass Email list + view of the module; records through the record service, unseen ones counted like missing ones; own mailbox |
 | `v2.2/mass_emails/[massMailId]/**` GET, PATCH, DELETE | results; stop, start, time; delete | 404 without the Mass Email right of its module; change: creator; delete: creator or administrator; names of recipients through the record service |
+| `v2.2/macros?module=` GET, `macros/[macroId]` GET | macros of one's own, shared with one or public | view of the module; 404 for others; a hidden field has neither name nor value in the answer |
+| `v2.2/macros?module=` POST, `macros/choices` GET, `macros/[macroId]` PUT, DELETE | make, change, delete | Mass Update + creating tasks + Mass Email (where the module has mail); change: creator; delete: creator, or an administrator once the creator left |
+| `v2.2/macros/[macroId]/run` POST | run on up to 500 records | whoever sees the macro; every record and field with the runner's own rights; the creator lends only the bulk tools and the text of the template (ADR 0055) |
+| `v2.2/macros/runs/**` GET, DELETE | progress and results; stop | the person who started the run; names of records through the record service |
 | `/unsubscribe/[token]` GET, POST | public opt-out | token sealed by the server, rate limited; GET changes nothing, no answer names a person or record |
 | `v2.2/settings/inventory_templates/print`, `print/pdf` | a record in a template (ADR 0048) | S + "Print View" of the module + record read through the record service, hidden fields left out + visibility in `InventoryTemplateStore` |
 | `v2.2/settings/inventory_templates/images/[imageId]` GET | image of a template, or the logo | S + visibility of its template, one's own unsaved upload; the logo is for every member |
