@@ -14,6 +14,7 @@ import { english, type MessageKey, translator } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { shellLabelKeys, useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath } from "@/lib/crm-paths";
 import { useMadeModules } from "@/lib/made-modules-context";
 import { setupCategories } from "@/modules/setup/setup-data";
@@ -134,10 +135,10 @@ export function useCommandEntries({
           href: moduleCreatePath(orgSlug, apiName),
         })),
     ]
-      .filter(({ id }) => {
-        const rights = permissions?.modules[id];
-        return !rights || (rights.create !== false && rights.view !== false);
-      })
+      .filter(
+        ({ id }) =>
+          moduleAllows(permissions, id, "view") && moduleAllows(permissions, id, "create"),
+      )
       .map(
         ({ id, name, href }): CommandEntry => ({
           id: `create:${id}`,

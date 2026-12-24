@@ -11,6 +11,10 @@
     "invoice": "Invoice Reports",
     "salesMetrics": "Sales Metrics Reports",
     "project": "Project Reports",
+    "accountContact": "Account and Contact Reports",
+    "vendor": "Vendor Reports",
+    "salesOrder": "Sales Order Reports",
+    "purchaseOrder": "Purchase Order Reports",
     "other": "No folder"
   },
   "noMatches": "No report fits this choice.",
@@ -94,6 +98,8 @@
     "addGroup": "+ Add group level",
     "asc": "Ascending",
     "desc": "Descending",
+    "highestFirst": "Highest summary first",
+    "lowestFirst": "Lowest summary first",
     "none": "None",
     "summaries": "Summaries",
     "summariesHint": "The record count is always shown.",
@@ -165,7 +171,17 @@
     "sample-report-45": "Budgeted and logged hours by owner",
     "sample-report-46": "Project time by person",
     "sample-report-47": "Deals by team member",
-    "sample-report-48": "Revenue split by team member"
+    "sample-report-48": "Revenue split by team member",
+    "sample-report-49": "Sales orders by owner",
+    "sample-report-50": "Sales orders by status",
+    "sample-report-51": "Sales orders by account",
+    "sample-report-52": "Purchase orders by status",
+    "sample-report-53": "Contacts and their purchases",
+    "sample-report-54": "Vendors and their purchases",
+    "sample-report-55": "Vendors by amount",
+    "sample-report-56": "Accounts by industry",
+    "sample-report-57": "Key accounts",
+    "sample-report-58": "Contact mailing list"
   },
   "descriptions": {
     "outreach": "Review outreach activity.",
@@ -178,7 +194,11 @@
     "quote": "Review quoted amounts.",
     "invoice": "Review invoiced amounts.",
     "salesMetrics": "Review how many days sales and conversions take.",
-    "project": "Review projects, their budgets and the time spent on them."
+    "project": "Review projects, their budgets and the time spent on them.",
+    "accountContact": "Review accounts by industry and won sales, and the addresses of contacts.",
+    "vendor": "Review what is bought from which vendor.",
+    "salesOrder": "Review the amounts of sales orders.",
+    "purchaseOrder": "Review the amounts of purchase orders."
   },
   "metrics": {
     "Bounced": "Bounced",

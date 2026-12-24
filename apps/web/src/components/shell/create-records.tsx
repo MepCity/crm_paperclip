@@ -9,7 +9,8 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
-import { usePermissions } from "@/lib/access";
+import { type ClientPermissions, usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath } from "@/lib/crm-paths";
 import { useMadeModules } from "@/lib/made-modules-context";
 import { type CreateRecordEntry, createRecordsNav } from "./nav";
@@ -20,6 +21,15 @@ function matchesEntry(entry: CreateRecordEntry, query: string): boolean {
   const needle = foldCase(query.trim());
   return needle === "" || foldCase(entry.label).includes(needle);
 }
+
+/** Without permissions at hand nothing is offered that a page would then refuse. */
+const useCanCreateModules = () => {
+  const admin: ClientPermissions["admin"] | undefined = usePermissions()?.admin;
+  return {
+    organization: admin?.moduleCustomization ?? false,
+    team: admin?.createTeamModule ?? false,
+  };
+};
 
 export function CreateRecordsMenu({
   orgSlug,
@@ -32,7 +42,7 @@ export function CreateRecordsMenu({
   const label = useShellLabel();
   const permissions = usePermissions();
   const made = useMadeModules()
-    .filter(({ apiName, hidden }) => !hidden && permissions?.modules[apiName]?.create !== false)
+    .filter(({ apiName, hidden }) => !hidden && moduleAllows(permissions, apiName, "create"))
     .map(({ apiName, singular }) => ({
       id: apiName,
       label: singular,
@@ -45,6 +55,13 @@ export function CreateRecordsMenu({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLDivElement | null>(null);
+  const isAllowed = useCanCreateModules();
+  const configurations = [
+    ...(isAllowed.organization
+      ? [{ id: "organization", label: t("teamModules.newOrganization"), type: "custom" }]
+      : []),
+    ...(isAllowed.team ? [{ id: "team", label: t("teamModules.new"), type: "team" }] : []),
+  ];
   const visible = translated.filter((entry) => matchesEntry(entry, query));
   useEffect(() => {
     if (!open) return;
@@ -101,6 +118,27 @@ export function CreateRecordsMenu({
             </Link>
           ))}
         </div>
+        {configurations.length > 0 && (
+          <section
+            className="create-records-configurations"
+            aria-labelledby="create-records-configurations"
+          >
+            <h3 id="create-records-configurations">{t("teamModules.newConfigurations")}</h3>
+            {configurations.map(({ id, label: name, type }) => (
+              <Link
+                key={id}
+                variant="body"
+                className="create-records-row"
+                href={`/crm/${orgSlug}/settings/modules/create?moduleType=${type}`}
+                prefetch={false}
+                onPress={() => setOpen(false)}
+              >
+                <Icons.createRecordPlus className="create-records-row-icon" aria-hidden />
+                <span>{name}</span>
+              </Link>
+            ))}
+          </section>
+        )}
       </Popover>
     </PopoverTrigger>
   );

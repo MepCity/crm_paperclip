@@ -63,8 +63,7 @@ section.create-records-content {
 }
 
 /* Module list. Rows repeat on the measured pitch and scroll inside the left column; the
-   configuration sections measured right of the divider at x 868.5 are later modules, so the
-   column keeps its measured width and the rest of the panel stays empty. */
+   configuration section stands right of the measured divider. */
 .create-records-list {
   position: absolute;
   top: calc(var(--size-create-menu-list-top) - 1px);
@@ -72,6 +71,25 @@ section.create-records-content {
   width: var(--size-create-menu-column-width);
   height: var(--size-create-menu-list-height);
   overflow-y: auto;
+}
+
+.create-records-configurations {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--size-create-menu-column-width);
+  right: 0;
+  border-left: 1px solid var(--color-border);
+  padding-top: calc(var(--size-create-menu-heading-top) - 1px);
+}
+
+.create-records-configurations h3 {
+  margin: 0 0 var(--size-create-menu-heading-top);
+  padding-left: calc(var(--size-create-menu-inset-inline) - 1px);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  color: var(--color-text);
 }
 
 .create-records-row {

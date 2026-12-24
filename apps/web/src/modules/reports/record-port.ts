@@ -123,7 +123,9 @@ export async function executeReport(
   const use = (name: string): FieldDefinition | null => (readable.has(name) ? see(name) : see(""));
   const grouping = input.grouping.flatMap((group) => {
     const field = use(group.field);
-    return field ? [{ field, unit: group.unit ?? null, direction: group.direction }] : [];
+    return field
+      ? [{ field, unit: group.unit ?? null, direction: group.direction, by: group.by }]
+      : [];
   });
   const aggregates = input.aggregates.flatMap((item) => {
     const field = use(item.field);

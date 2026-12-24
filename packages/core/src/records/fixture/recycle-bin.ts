@@ -161,8 +161,30 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
     checker = await deps.access?.();
     if (checker) manager = checker.admin("dataManagement");
   };
+  /**
+   * What was deleted in a team module is only for its people: everything for those who may delete
+   * every record there, their own deletions for the others (ADR 0046).
+   */
+  const inReach = ({ entry, graph }: DeletionManifest): boolean => {
+    if (!checker) return true;
+    const root = graph[0];
+    const row = root && deps.modules().get(root.module)?.deletedRecords?.get(root.id);
+    const parent = ["Notes", "Attachments"].includes(entry.module)
+      ? attachmentParent(row?.fields.Parent_Id)
+      : undefined;
+    const module = parent?.module ?? entry.module;
+    if (!checker.isTeamModule(module)) return true;
+    if (!checker.canView(module)) return false;
+    return (
+      entry.deletedBy === ctx.userId ||
+      (row !== undefined &&
+        module === entry.module &&
+        checker.level(module, row.fields) === "read_write_delete")
+    );
+  };
   const visible = (manifest: DeletionManifest) =>
     (manager || manifest.entry.deletedBy === ctx.userId) &&
+    inReach(manifest) &&
     Date.parse(manifest.entry.expiresAt) > now().getTime();
   const selection = (ids: readonly string[]) =>
     [...new Set(ids)].map((id) => {

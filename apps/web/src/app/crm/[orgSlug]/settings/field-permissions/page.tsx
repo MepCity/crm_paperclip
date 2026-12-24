@@ -1,6 +1,6 @@
 import { OWNED_MODULES } from "@crm/core/access/catalogue";
 import { readFixtureModuleProjection } from "@crm/core/records/fixture/metadata-projection";
-import { madeModuleNames } from "@crm/core/records/made";
+import { sharedMadeModules } from "@crm/core/records/made";
 import { PageTitle } from "@/components/shell/page-title";
 import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
@@ -26,7 +26,7 @@ export default async function FieldPermissionsPage({
   const org = await requireOrgContext(orgSlug);
   const fieldsByModule: Record<string, FieldInfo[]> = {};
   if (await canManageAccess(orgSlug)) {
-    for (const module of [...OWNED_MODULES, ...(await madeModuleNames(org))]) {
+    for (const module of [...OWNED_MODULES, ...(await sharedMadeModules(org))]) {
       try {
         const projection = await readFixtureModuleProjection(
           org.orgId,

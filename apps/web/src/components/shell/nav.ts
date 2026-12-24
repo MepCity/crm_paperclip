@@ -2,6 +2,7 @@ import type { ClientPermissions } from "@crm/core/access";
 import type { MadeModuleSummary } from "@crm/core/records/made-modules";
 import { type Icon, Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleListDefaultPath, moduleTabPath } from "@/lib/crm-paths";
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { getModuleScreens } from "@/modules/registry";
@@ -123,6 +124,10 @@ const ADMINISTRATOR_PAGES: readonly string[] = [
   "trusted-domain",
 ];
 
+const setsUpTeamModules = ({ admin, teamModules }: ClientPermissions): boolean =>
+  admin.createTeamModule ||
+  Object.values(teamModules ?? {}).some(({ profile }) => profile === "administrator");
+
 /** Whether a page of the settings home opens for this viewer; its server gate asks the same. */
 export function isSettingsPageAllowed(id: string, permissions: ClientPermissions | null): boolean {
   if (!permissions) return true;
@@ -132,15 +137,22 @@ export function isSettingsPageAllowed(id: string, permissions: ClientPermissions
   if (id === "product-configurator") return permissions.features.productRules?.view ?? false;
   if (id === "price-rules") return permissions.features.priceRules?.view ?? false;
   if (id === "translations") return permissions.profile.kind === "administrator";
+  // Team modules are set up by their own administrators and by whoever makes one.
+  if (id === "modules-and-fields" && setsUpTeamModules(permissions)) return true;
   const adminKey = settingsAdminKey[id];
   return !adminKey || permissions.admin[adminKey];
 }
 
 /** Hidden, not disabled: a link without permission is not rendered. No payload = everything shown. */
 export function isNavLinkAllowed(link: NavLink, permissions: ClientPermissions | null): boolean {
+  // Only for somebody who makes requests in a module of another team.
+  if (link.id === "my-requests")
+    return Object.values(permissions?.teamModules ?? {}).some(
+      ({ profile }) => profile === "requester",
+    );
   if (!permissions) return true;
   if (ADMINISTRATOR_PAGES.includes(link.id)) return permissions.profile.kind === "administrator";
-  if (link.module && permissions.modules[link.module]?.view === false) return false;
+  if (link.module && !moduleAllows(permissions, link.module, "view")) return false;
   if (link.group && link.id === "translations") return isSettingsPageAllowed(link.id, permissions);
   const adminKey = settingsAdminKey[link.id];
   if (adminKey && link.group && !permissions.admin[adminKey]) return false;
@@ -344,6 +356,14 @@ export const shellNav: NavConfig = {
       href: (slug) => moduleTabPath(slug, "Dashboards"),
       match: "prefix",
       iconAccentToken: "--color-accent-purple",
+    },
+    {
+      id: "my-requests",
+      label: english.shell["my-requests"],
+      icon: Icons.file,
+      href: (slug) => `/crm/${slug}/my-requests`,
+      match: "prefix",
+      iconAccentToken: "--color-accent-blue",
     },
     // Shown while the organization has it switched on.
     {

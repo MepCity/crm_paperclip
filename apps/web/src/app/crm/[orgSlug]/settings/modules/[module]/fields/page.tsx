@@ -1,5 +1,5 @@
 import { PageTitle } from "@/components/shell/page-title";
-import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { requireModuleConfiguration } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
 import { titleMetadata } from "@/lib/page-language";
 import { getRecordService } from "@/lib/records";
@@ -24,7 +24,7 @@ export default async function ModuleFieldsPage({
   searchParams: Promise<{ field?: string | string[] }>;
 }) {
   const { orgSlug, module } = await params;
-  const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
+  const ctx = await requireModuleConfiguration(orgSlug, decodeURIComponent(module));
   const name = await requireSettingsModule(ctx, module);
   const meta = await getRecordService(ctx).getModule(name);
   let editor: FieldEditorData | undefined;

@@ -1,5 +1,5 @@
 import { createTransferService, listMembers, type TransferService, userNameMap } from "@crm/core";
-import { can, getAccessSnapshot } from "@crm/core/access";
+import { can, configures, getAccessSnapshot, isClosedTeamModule } from "@crm/core/access";
 import { thresholdCalendar } from "@crm/core/automation";
 import { erasedAddresses } from "@crm/core/compliance";
 import { ForbiddenError } from "@crm/core/errors";
@@ -72,6 +72,13 @@ export function getTransferService(): TransferService {
     canManageAll: async (ctx) => {
       const snapshot = await getAccessSnapshot(ctx);
       return snapshot.profileKind === "administrator" || snapshot.permissions.admin.dataManagement;
+    },
+    seesJobs: async (ctx) => {
+      const snapshot = await getAccessSnapshot(ctx);
+      return (module, createdBy) =>
+        !snapshot.teamModules?.has(module) ||
+        (!isClosedTeamModule(snapshot, module) &&
+          (createdBy === ctx.userId || configures(snapshot, module)));
     },
     locale: transferLocale,
     timeZone: (ctx) => ctx.timeZone ?? DEFAULT_TIME_ZONE,
