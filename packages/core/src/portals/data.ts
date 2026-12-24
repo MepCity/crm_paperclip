@@ -183,6 +183,9 @@ export interface PortalListField extends VisitorChoices {
   /** Several options can be chosen. */
   several: boolean;
   defaultValue: FieldValue;
+  /** Of the options: the global set they come from and whether they go by name. */
+  globalSet?: string;
+  alphabetical?: true;
 }
 
 /** A field a partner fills in, as its form needs it. */
@@ -672,6 +675,8 @@ export function createPortalDataService(deps: PortalDataDeps = {}) {
           apiName: field.apiName,
           several: field.dataType === "multiselectpicklist",
           defaultValue: edited ? null : (start[field.apiName] ?? null),
+          ...(field.globalSet ? { globalSet: field.globalSet } : {}),
+          ...(field.alphabetical ? { alphabetical: field.alphabetical } : {}),
           ...visitorChoices(
             field,
             fieldDependencies?.find(({ child }) => child === field.apiName),
