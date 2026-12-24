@@ -122,7 +122,10 @@ export function ActionFields({
   choices,
   onChange,
   full = false,
+  dueLabel,
 }: {
+  /** What the days until a task is due count from, where that is not a rule. */
+  dueLabel?: string;
   /** The page of saved actions also offers what a rule's own webhook goes without. */
   full?: boolean;
   action: RuleAction;
@@ -186,7 +189,7 @@ export function ActionFields({
             />
           </Labeled>
           <WholeNumber
-            label={t("automation.dueIn")}
+            label={dueLabel ?? t("automation.dueIn")}
             value={action.dueInDays}
             onChange={(dueInDays) => onChange({ ...action, dueInDays })}
           />

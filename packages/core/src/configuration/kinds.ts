@@ -432,6 +432,8 @@ export const ENVIRONMENT_TABLES: readonly string[] = [
   "translation_settings",
   "translation_languages",
   "client_code_settings",
+  // Only the reasons for a rejection; the decisions that name them stay where they were made.
+  "review_settings",
 ];
 export const ENVIRONMENT_ENTRIES: readonly string[] = [
   "abm",
@@ -494,6 +496,9 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "inventory_template_files",
   "journeys",
   "journey_versions",
+  // Personal: what somebody runs by hand, with templates and people of production.
+  "macros",
+  "macro_shares",
   "motivator_channels",
   "motivator_games",
   "motivator_kpis",
@@ -517,6 +522,8 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "team_modules",
   "translation_imports",
   "trusted_domains",
+  "webform_ab_tests",
+  "webform_ab_variants",
   "webform_auto_response_rules",
   "webform_locations",
   "webform_versions",

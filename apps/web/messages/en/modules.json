@@ -1511,7 +1511,8 @@
     "description": "Build embeddable online forms to capture records directly into Leads, Contacts, and Cases.",
     "tabs": {
       "webforms": "Webforms",
-      "rules": "Auto-response Rules"
+      "rules": "Auto-response Rules",
+      "abTests": "A/B Testing"
     },
     "list": {
       "emptyHeading": "Convert your website visitors into customers",
@@ -1538,7 +1539,7 @@
       },
       "deleteDialog": {
         "title": "Delete Webform",
-        "message": "Are you sure you want to delete \"{name}\"? All associated draft and published versions and endpoint keys will be removed.",
+        "message": "Are you sure you want to delete \"{name}\"? All associated draft and published versions, A/B tests and endpoint keys will be removed.",
         "confirm": "Delete",
         "cancel": "Cancel"
       }
@@ -1768,7 +1769,7 @@
       "sec4Point2": "Accepted, invalid, spam, and rate-limited submission breakdown.",
       "sec4Point3": "Conversion rates and origin location performance.",
       "sec5Title": "5. A/B Testing",
-      "sec5Desc": "Experiment with field order, labels, and call-to-action button copy to optimize submission conversion rates."
+      "sec5Desc": "Show part of the visitors of an embedded form other versions of it and compare how many people send each one. A test has the original and up to ten variants, runs for three months at most and ends on a day, after a time or after a number of visitors. A visitor always sees the same version. The version with the highest conversion wins; on a tie the one fewer people gave up on, then the one filled in more completely, then the original. You publish the winner by hand or let it be published automatically. Allowed locations, limits, the security challenge, approval and consent boxes apply to every variant. No personal data is kept for the test."
     },
     "submissions": {
       "tab": "Submissions",
@@ -1822,6 +1823,200 @@
       "kindAll": "All",
       "kindUnique": "Unique",
       "kindDuplicate": "Duplicate"
+    },
+    "abTests": {
+      "original": "Original",
+      "variantName": "Variant {number}",
+      "create": "Create A/B test",
+      "loadFailed": "The A/B tests could not be loaded.",
+      "actionFailed": "That did not work. Try again.",
+      "previewFailed": "The preview could not be shown.",
+      "emptyTitle": "Improve your forms by experiment",
+      "emptyText": "Show part of your visitors another version of a form and see which one more people send.",
+      "noForm": "Publish a web form first; then you can test variants of it.",
+      "embedOnly": "Tests run on forms that are embedded in a page (script or iframe). Whoever opens the direct link always sees the original.",
+      "name": "Test name",
+      "form": "Form",
+      "statusLabel": "Status",
+      "variants": "Variants",
+      "started": "Started",
+      "startsPlanned": "Starts",
+      "ended": "Ended",
+      "end": "End of the test",
+      "latestEnd": "Ends at the latest",
+      "result": "Result",
+      "originalForm": "Original form",
+      "chooseForm": "Choose a published form",
+      "next": "Next",
+      "back": "Back to A/B tests",
+      "deleteNamed": "Delete {name}",
+      "deleteTitle": "Delete A/B test",
+      "deleteMessage": "“{name}” and its results are deleted. The form stays as it is.",
+      "version": "Version",
+      "share": "Traffic share",
+      "shareOf": "Share of {name} in percent",
+      "visitors": "Visitors",
+      "submissions": "Unique submissions",
+      "conversion": "Conversion",
+      "improvement": "Improvement",
+      "abandon": "Abandoned",
+      "complete": "Fully completed",
+      "leading": "Leading",
+      "winner": "Winner",
+      "preview": "Preview",
+      "previewOf": "Preview of {name}",
+      "publish": "Publish",
+      "publishOf": "Publish {name}",
+      "fieldRates": "Fields that were filled in",
+      "fieldRatesText": "Share of the submissions of each version that filled in the field.",
+      "field": "Field",
+      "details": "Details of the test",
+      "sample": "Visitors taking part",
+      "startedBy": "Started by",
+      "reason": "Why it ended",
+      "reasons": {
+        "time": "Its time was over",
+        "visitors": "The number of visitors was reached",
+        "stopped": "Stopped by hand"
+      },
+      "launching": "Publishing the winner",
+      "byHand": "By hand",
+      "automatic": "Automatically",
+      "automaticFrom": "Automatically from a conversion of {rate}",
+      "start": "Start test",
+      "schedule": "Schedule test",
+      "pause": "Pause",
+      "resume": "Resume",
+      "stop": "Stop",
+      "backToDraft": "Back to draft",
+      "pausedText": "While the test is paused everybody sees the original. The end of the test does not move.",
+      "pausedByForm": "The form is inactive, so the test is paused. It goes on by itself when the form is activated.",
+      "scheduledText": "The test starts by itself on {date}.",
+      "counting": "The test is over and everybody sees the original. The winner is named ten minutes after the end, so that forms already open can still be sent.",
+      "chooseLaunch": "The winner is known. Everybody sees the original until you publish a version.",
+      "noWinner": "Nobody sent the form, so there is no winner. You can publish any version.",
+      "launchedText": "“{name}” was published on {date}.",
+      "saved": "The draft was saved.",
+      "ofForm": "for the form {form}",
+      "setup": "Test setup",
+      "samplePercent": "Visitors taking part (%)",
+      "sampleText": "The others see the original and are not counted.",
+      "firstDay": "First day",
+      "firstDayText": "Leave empty to start at once.",
+      "lastDay": "Last day",
+      "duration": "Duration",
+      "unit": "Unit",
+      "units": {
+        "day": "days",
+        "week": "weeks",
+        "month": "months"
+      },
+      "endKinds": {
+        "duration": "After a time",
+        "date": "On a day",
+        "visitors": "After a number of visitors"
+      },
+      "longest": "Three months at most.",
+      "endsOn": "At the end of {date}",
+      "endsAfterVisitors": "{count, plural, one {After # visitor} other {After {number} visitors}}",
+      "endsAfter": {
+        "day": "{count, plural, one {After # day} other {After # days}}",
+        "week": "{count, plural, one {After # week} other {After # weeks}}",
+        "month": "{count, plural, one {After # month} other {After # months}}"
+      },
+      "autoLaunch": "Publish the winner automatically",
+      "minConversion": "Only from a minimum conversion",
+      "minConversionRate": "Minimum conversion (%)",
+      "notify": "Tell me when there is a winner",
+      "variantsAndShares": "Variants and traffic",
+      "splitEvenly": "Split evenly",
+      "addVariant": "Add variant",
+      "clone": "Clone",
+      "cloneOf": "Clone {name}",
+      "total": "Together {total}; it has to be {all}.",
+      "variantLabel": "Name of the variant",
+      "fields": "Fields",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "removeField": "Remove {name}",
+      "hiddenKept": "A hidden field stays as the form has it.",
+      "consentKept": "Visitors have to tick this box; it stays as it is in every variant.",
+      "label": "Label",
+      "required": "Mandatory",
+      "addField": "Add a field",
+      "chooseField": "Choose a field",
+      "look": "Button, font and colours",
+      "changes": "Changes from the original",
+      "noChanges": "Nothing yet. Change something before you start the test.",
+      "revert": "Undo",
+      "revertOf": "Undo: {change}",
+      "change": {
+        "added": "{field} added",
+        "removed": "{field} removed",
+        "label": "{field} is called “{to}”",
+        "required": "{field} is mandatory",
+        "optional": "{field} is optional",
+        "helpText": "Help text of {field}: “{to}”",
+        "defaultValue": "Default of {field}: “{to}”",
+        "order": "Fields in another order",
+        "buttonLabel": "Button: “{to}”",
+        "font": "Another font",
+        "background": "Another background colour",
+        "button": "Another button colour"
+      },
+      "status": {
+        "draft": "Draft",
+        "scheduled": "Scheduled",
+        "running": "Running",
+        "paused": "Paused",
+        "completed": "Completed",
+        "launched": "Published"
+      },
+      "problems": {
+        "start": "The test could not start on its day: the form or a variant no longer fits. Check them and start it again.",
+        "missed": "The form was inactive for the whole time of the test, so it never started. Choose other days.",
+        "launch": "The winner could not be published automatically. Look at the form and publish it here.",
+        "below_minimum": "The winner did not reach the minimum conversion, so it was not published automatically."
+      },
+      "ask": {
+        "start": {
+          "title": "Start the test?",
+          "text": "After the start neither the test nor its variants can be changed, and changes of the form cannot be published until the test is over."
+        },
+        "pause": {
+          "title": "Pause the test?",
+          "text": "Everybody sees the original of “{name}” until you resume the test. Its end does not move.",
+          "confirm": "Pause"
+        },
+        "stop": {
+          "title": "Stop the test?",
+          "text": "“{name}” ends now and cannot be started again. The winner is named ten minutes later.",
+          "confirm": "Stop"
+        },
+        "delete": {
+          "title": "Delete A/B test",
+          "text": "“{name}” and its results are deleted. The form stays as it is.",
+          "confirm": "Delete"
+        },
+        "publish": {
+          "title": "Publish this version?",
+          "text": "“{name}” becomes the form that all visitors see. This ends the test.",
+          "confirm": "Publish"
+        }
+      }
+    },
+    "style": {
+      "font": "Font",
+      "background": "Background colour",
+      "button": "Button colour",
+      "reset": "Reset",
+      "title": "Look of the page",
+      "fonts": {
+        "system": "Standard",
+        "sans": "Arial",
+        "serif": "Georgia",
+        "mono": "Courier"
+      }
     }
   },
   "cadences": {

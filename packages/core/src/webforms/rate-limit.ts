@@ -74,6 +74,8 @@ export async function checkRateLimit(
     formId: string;
     clientHash: string;
     isRender?: boolean;
+    /** What a page tells about its visitor during an A/B test; two notes for each page. */
+    isNote?: boolean;
     now?: Date;
   },
 ): Promise<RateLimitCheckResult> {
@@ -82,9 +84,10 @@ export async function checkRateLimit(
   const windowStartMin = new Date(Math.floor(nowMs / 60000) * 60000);
   const windowStartHour = new Date(Math.floor(nowMs / 3600000) * 3600000);
 
-  if (params.isRender) {
-    const bucket = `render:${params.formId}:${params.clientHash}`;
-    const limit = 120;
+  if (params.isRender || params.isNote) {
+    const kind = params.isNote ? "seen" : "render";
+    const bucket = `${kind}:${params.formId}:${params.clientHash}`;
+    const limit = params.isNote ? 240 : 120;
     const count = await incrementRateLimit(tx, params.orgId, bucket, windowStartMin);
     if (count > limit) {
       return { allowed: false, bucket, count, limit };

@@ -66,5 +66,6 @@
   "bellRecordShared": "{actor} shared a record with you{module, select, none {} other { ({module})}}",
   "bellRegistration": "A deal registration is waiting for your review",
   "bellMergeReady": "Your document {title} is ready to download.",
-  "bellMergeFailed": "The mail merge could not be finished."
+  "bellMergeFailed": "The mail merge could not be finished.",
+  "bellWebformAbTest": "The A/B test “{title}” has a winner"
 }

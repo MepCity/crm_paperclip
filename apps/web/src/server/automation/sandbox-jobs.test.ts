@@ -29,5 +29,6 @@ it("lets only these kinds of work run in a sandbox", async () => {
     "circuit_run",
     "document_merge",
     "function_run",
+    "macro_run",
   ]);
 });

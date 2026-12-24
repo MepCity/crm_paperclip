@@ -157,7 +157,16 @@
     "avatar": "Avatar",
     "role": "Role",
     "email": "Email",
-    "profile": "Profile"
+    "profile": "Profile",
+    "rejectFields": "Fields that are wrong",
+    "rejectReasons": "What is wrong with them",
+    "rejectedFields": "Wrong: {fields}",
+    "reasonList": "Reason: {reasons}",
+    "reason": {
+      "invalid_entry": "Invalid entry",
+      "data_insufficient": "Data insufficient",
+      "data_mismatch": "Data does not match"
+    }
   },
   "setup": {
     "active": "Active",
@@ -256,5 +265,65 @@
     "locked": "Only the approvers and administrators can change it until the decision."
   },
   "noApproverStep": "No approver could be found for step {step}.",
-  "approverFailed": "The approvers could not be determined."
+  "approverFailed": "The approvers could not be determined.",
+  "analysis": {
+    "title": "Review Analysis",
+    "tab": "Analysis",
+    "tabs": "Review process pages",
+    "intro": "What the review processes did with the records so far.",
+    "allProcesses": "All processes",
+    "process": "Review process",
+    "deletedName": "{name} (deleted)",
+    "records": "Records",
+    "none": "No record has been reviewed yet.",
+    "states": "Review Status History",
+    "statesHint": "Each record counts once per process, with its latest review.",
+    "state": {
+      "waiting": "Waiting for review",
+      "in_progress": "Review in progress",
+      "rejected": "Rejected, waits for a correction",
+      "waiting_again": "Waiting for re-review",
+      "reviewed": "Reviewed",
+      "closed": "Ended without a decision"
+    },
+    "closedHint": "Recalled, or the record was deleted or converted before the decision.",
+    "fields": "Field Status History",
+    "fieldsHint": "In how many records a field was approved or rejected at least once. A field nobody marked when the record was rejected is not counted.",
+    "field": "Field",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "noFields": "No decision about a field has been recorded yet.",
+    "older": "{count, plural, one {# earlier decision is} other {# earlier decisions are}} not included: the result of single fields is only recorded since this page was added.",
+    "reasons": "Record Rejection Reasons",
+    "reasonsHint": "How many records were rejected for each reason, the most frequent first. A record can have several reasons.",
+    "reasonHead": "Reason",
+    "noReason": "No reason chosen, only a comment",
+    "noRejections": "No record has been rejected yet.",
+    "waits": "Average Waiting Time by Review Process",
+    "waitsHint": "From handing a record in to the decision; every round counts, also after a rejection. Time a record spent in the recycle bin is left out.",
+    "rounds": "Decided rounds",
+    "average": "Average wait",
+    "longest": "Longest wait",
+    "open": "Waiting now",
+    "longestOpen": "Longest so far",
+    "closedReason": "{name} (closed)",
+    "earlier": "Earlier name: {names}"
+  },
+  "reasons": {
+    "title": "Rejection Reasons",
+    "intro": "What a reviewer can choose from when a record is sent back. The order here is the order in that window.",
+    "rule": "At most {max} reasons can be open at the same time. A closed reason is no longer offered, but reports and earlier decisions keep showing it. Earlier decisions also keep the name a reason had then.",
+    "name": "Name of reason {count}",
+    "add": "Add reason",
+    "up": "Move {name} up",
+    "down": "Move {name} down",
+    "active": "{name} is open",
+    "open": "Open",
+    "closed": "Closed",
+    "new": "new reason",
+    "save": "Save",
+    "saved": "The reasons were saved.",
+    "full": "{max} reasons are open. Close one to add another.",
+    "twice": "Two reasons have the same name."
+  }
 }

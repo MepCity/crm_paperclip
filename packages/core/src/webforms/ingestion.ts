@@ -22,6 +22,7 @@ import type { ChosenOwner } from "../records/thresholds";
 import type { RecordWriteObserver } from "../records/write-observer";
 import { getOrganizationTimeZone, isSandbox, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
+import { countAbVisitor } from "./ab-tests";
 import {
   ATTRIBUTION_KEYS,
   assignSubmissionOwner,
@@ -32,6 +33,7 @@ import {
 } from "./accept-submission";
 import { defaultModuleView, duplicateCriteria } from "./duplicate-match";
 import { checkRateLimit, consumeRenderToken, type RateLimitCheckResult } from "./rate-limit";
+import type { RenderTokenPayload } from "./tokens";
 import { computeClientHash, verifyChallenge, verifyRenderToken } from "./tokens";
 import type {
   Webform,
@@ -479,12 +481,28 @@ export function submittedValue(
 }
 
 export async function submitWebform(input: SubmissionInput): Promise<SubmissionResult> {
-  return withDeferredAutomation((defer) => ingest(input, defer));
+  const seen: { orgId?: string; ab?: RenderTokenPayload["ab"] } = {};
+  const result = await withDeferredAutomation((defer) => ingest(input, defer, seen));
+  if (seen.orgId && seen.ab && SENT.has(result.outcome))
+    // The submission is stored already; a number that is off by one does not undo it.
+    await countAbVisitor(seen.orgId, seen.ab, { step: "sent", data: input.data }, input.now).catch(
+      (error) => console.error("A/B test did not count a submission", error),
+    );
+  return result;
 }
+
+/** Outcomes that count as a conversion in an A/B test. */
+const SENT: ReadonlySet<SubmissionOutcome> = new Set([
+  "accepted",
+  "pending_approval",
+  "pending_double_opt_in",
+  "duplicate_pending_approval",
+]);
 
 async function ingest(
   input: SubmissionInput,
   defer: (work: () => Promise<void>) => void,
+  seen: { orgId?: string; ab?: RenderTokenPayload["ab"] },
 ): Promise<SubmissionResult> {
   const now = input.now ?? new Date();
   const clientHash = computeClientHash(input.ip);
@@ -614,8 +632,10 @@ async function ingest(
       return { outcome: "invalid", error: "Invalid form token" };
     }
 
+    Object.assign(seen, { orgId, ab: tokenRes.payload.ab });
+
     // Version in token check (§3.2):
-    // Accepted if version is published or was superseded < 2 h ago
+    // Accepted if version is published, was superseded < 2 h ago or belongs to an A/B test
     let activeVersion = publishedVersion;
     if (tokenRes.payload.versionId !== publishedVersion.id) {
       const [vRow] = await tx
@@ -628,7 +648,7 @@ async function ingest(
           ),
         );
 
-      if (vRow?.state !== "superseded") {
+      if (vRow?.state !== "superseded" && vRow?.state !== "variant") {
         await incrementStats("invalid", submissionLocation);
         return { outcome: "invalid", error: "Version expired or not found" };
       }

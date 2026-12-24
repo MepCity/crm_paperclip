@@ -666,19 +666,31 @@ describe("erasing a person", () => {
         SELECT ${ctx.orgId}, m.id, x.position, x.id, 'waiting' FROM m,
           (VALUES (1, ${person.id}), (2, 'other')) AS x(position, id) RETURNING position`,
     );
+    await rows(
+      ctx,
+      sql`WITH m AS (INSERT INTO macro_runs (organization_id, macro_name, module, actions, run_by,
+            lent_by, status)
+          VALUES (${ctx.orgId}, 'Call', 'Leads', '[]', ${ctx.userId}, ${ctx.userId}, 'done')
+          RETURNING id)
+        INSERT INTO macro_run_records (organization_id, run_id, position, record_id)
+        SELECT ${ctx.orgId}, m.id, x.position, x.id FROM m,
+          (VALUES (1, ${person.id}), (2, 'other')) AS x(position, id) RETURNING position`,
+    );
 
     await erasePerson(ctx, blobs, "Leads", person.id, { block: false, expected: 1 });
     // The place in the results stays, the person does not.
-    expect(
-      await rows(
-        ctx,
-        sql`SELECT position, record_id FROM mass_mail_recipients
-          WHERE organization_id = ${ctx.orgId} ORDER BY position`,
-      ),
-    ).toEqual([
-      { position: 1, record_id: null },
-      { position: 2, record_id: "other" },
-    ]);
+    for (const table of ["mass_mail_recipients", "macro_run_records"])
+      expect(
+        await rows(
+          ctx,
+          sql`SELECT position, record_id FROM ${sql.identifier(table)}
+            WHERE organization_id = ${ctx.orgId} ORDER BY position`,
+        ),
+        table,
+      ).toEqual([
+        { position: 1, record_id: null },
+        { position: 2, record_id: "other" },
+      ]);
     const left = await rows(
       ctx,
       sql`SELECT 'message ' || id AS name FROM mail_messages WHERE organization_id = ${ctx.orgId}

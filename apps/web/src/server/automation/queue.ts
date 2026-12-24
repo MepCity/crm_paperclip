@@ -8,6 +8,7 @@ import { functionJobDefinitions } from "@crm/core/functions";
 import { incentiveJobDefinitions } from "@crm/core/incentives";
 import { JobCatalog, PostgresJobQueue } from "@crm/core/jobs";
 import { journeyJobDefinitions } from "@crm/core/journeys";
+import { macroJobDefinitions } from "@crm/core/macros";
 import { mailSendJobDefinition } from "@crm/core/mail/outbox";
 import { massMailJobDefinitions } from "@crm/core/mass-mail";
 import { reportScheduleJobDefinitions } from "@crm/core/report-schedules";
@@ -30,6 +31,7 @@ export const jobCatalog = new JobCatalog([
   ...stickyNoteJobDefinitions,
   mailSendJobDefinition,
   ...massMailJobDefinitions,
+  ...macroJobDefinitions,
 ]);
 
 /** The one durable queue; requests write to it and the worker reads from it. */

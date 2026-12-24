@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { isoOrNull, rowsOf } from "../approvals/shared";
 import {
   ConflictError,
@@ -54,6 +54,44 @@ function endOfDay(now: Date, lastEnd: Date, timeZone: string): Date {
 }
 
 const YEAR_MS = 366 * 86_400_000;
+
+/**
+ * Takes one message from the limit of the day, in the transaction that writes it. False when none
+ * is left. The row of the organization is locked by the first of several senders; the others wait.
+ */
+export async function countMassMail(
+  tx: Transaction,
+  orgId: string,
+  at: Date,
+  timeZone: string,
+): Promise<boolean> {
+  await tx.execute(sql`INSERT INTO mass_mail_days (organization_id, used, ends_at)
+    VALUES (${orgId}, 0, to_timestamp(0)) ON CONFLICT (organization_id) DO NOTHING`);
+  const [day] = rowsOf(
+    await tx.execute(sql`SELECT used, ends_at FROM mass_mail_days
+      WHERE organization_id = ${orgId} FOR UPDATE`),
+  );
+  const ends = new Date(day?.ends_at as string);
+  const isOver = ends <= at;
+  if (!isOver && Number(day?.used) >= MASS_MAIL_DAILY_LIMIT) return false;
+  await tx.execute(sql`UPDATE mass_mail_days SET used = ${isOver ? 1 : Number(day?.used) + 1},
+      ends_at = ${(isOver ? endOfDay(at, ends, timeZone) : ends).toISOString()}
+    WHERE organization_id = ${orgId}`);
+  return true;
+}
+/** Whether one of these messages of the outbox goes to the address. */
+export async function wroteTo(
+  tx: Transaction,
+  orgId: string,
+  address: string,
+  outboxIds: SQL,
+): Promise<boolean> {
+  const { rows } = await tx.execute(sql`SELECT 1 FROM mail_outbox o
+    JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
+    WHERE o.organization_id = ${orgId} AND o.id IN (${outboxIds})
+      AND lower(m.to_list->0->>'address') = ${address.toLowerCase()} LIMIT 1`);
+  return rows.length > 0;
+}
 
 /** What became of the message of a written recipient, read from the outbox. */
 const outcome = sql`CASE WHEN r.state <> 'written' THEN r.state
@@ -364,37 +402,23 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
           await mark("skipped", what.skip, null);
           return "done";
         }
-        const [same] = rowsOf(
-          await tx.execute(sql`SELECT 1 FROM mass_mail_recipients r
-            JOIN mail_outbox o ON o.organization_id = r.organization_id AND o.id = r.outbox_id
-            JOIN mail_messages m ON m.organization_id = o.organization_id AND m.id = o.message_id
-            WHERE r.organization_id = ${orgId} AND r.mass_mail_id::text = ${mail.id}
-              AND r.state = 'written' AND lower(m.to_list->0->>'address') = ${what.address.toLowerCase()}
-            LIMIT 1`),
+        const same = await wroteTo(
+          tx,
+          orgId,
+          what.address,
+          sql`SELECT outbox_id FROM mass_mail_recipients WHERE organization_id = ${orgId}
+            AND mass_mail_id::text = ${mail.id} AND state = 'written'`,
         );
         if (same) {
           await mark("skipped", "same_address", null);
           return "done";
         }
-        // The row of the organization is locked by the first of several senders; the others wait.
-        await tx.execute(sql`INSERT INTO mass_mail_days (organization_id, used, ends_at)
-          VALUES (${orgId}, 0, to_timestamp(0)) ON CONFLICT (organization_id) DO NOTHING`);
-        const [day] = rowsOf(
-          await tx.execute(sql`SELECT used, ends_at FROM mass_mail_days
-            WHERE organization_id = ${orgId} FOR UPDATE`),
-        );
-        const at = now();
-        const ends = new Date(day?.ends_at as string);
-        const isOver = ends <= at;
-        if (!isOver && Number(day?.used) >= MASS_MAIL_DAILY_LIMIT) {
+        if (!(await countMassMail(tx, orgId, now(), timeZone))) {
           await tx.execute(sql`UPDATE mass_mail_recipients SET state = 'skipped', reason = 'limit'
             WHERE organization_id = ${orgId} AND mass_mail_id::text = ${mail.id}
               AND state = 'waiting'`);
           return "limit";
         }
-        await tx.execute(sql`UPDATE mass_mail_days SET used = ${isOver ? 1 : Number(day?.used) + 1},
-            ends_at = ${(isOver ? endOfDay(at, ends, timeZone) : ends).toISOString()}
-          WHERE organization_id = ${orgId}`);
         await mark("written", null, await what.write());
         return "done";
       });
