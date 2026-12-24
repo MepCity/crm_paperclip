@@ -236,8 +236,18 @@ describe("what is stored", () => {
       await add("ada@example.com.csv", null),
       await add("Leads.csv", "Open leads"),
     ];
+    // As people write file names, and as a Mac stores them.
+    const written = [
+      await add("sukru_isik-2026.csv", null),
+      await add("ŞÜKRÜ IŞIK.csv", null),
+      await add("Şükrü Işık.csv".normalize("NFD"), "Şükrü  IŞIK"),
+    ];
     await withOrg(ctx, (tx) =>
-      forgetInTransfers(tx, ctx.orgId, [{ id: "1" }], ["ada@example.com", "Ada Lovelace"]),
+      forgetInTransfers(tx, ctx.orgId, [{ id: "1" }], [
+        "ada@example.com",
+        "Ada Lovelace",
+        "Şükrü Işık",
+      ]),
     );
     const { rows } = await admin.query(
       `select id, file_name, scope->>'name' as view, scope->>'kind' as kind, request, row_count, file
@@ -250,6 +260,8 @@ describe("what is stored", () => {
     expect(line(file)).toMatchObject({ ...kept, file_name: "—", view: null, kind: "selected" });
     expect(line(file)?.request).toEqual({ ids: ["2"], fields: "all" });
     expect(line(other)).toMatchObject({ ...kept, file_name: "Leads.csv", view: "Open leads" });
+    for (const id of written) expect(line(id)?.file_name).toBe("—");
+    expect(line(written[2] ?? "")?.view).toBe("—");
   });
 
   it("is closed to a session of another organization, by row level security", async () => {

@@ -1,6 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import { systemOrgContext, withOrg, withReservedOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
+import { searchKey } from "../text";
 import {
   filesOverBudget,
   type TransferEntry,
@@ -273,6 +274,12 @@ export function createPostgresTransferStore(): TransferStore {
   };
 }
 
+/** File names are often written without spaces, capitals or accents: `sukru_isik.csv`. */
+const nameKey = (text: string) =>
+  searchKey(text)
+    .replace(/[^\p{L}\p{N}@]+/gu, " ")
+    .trim();
+
 /**
  * Takes an erased person out of the history (ADR 0042). A file of any module can name them, so every
  * export file of the organization goes; its bytes are removed by the next `clean`. So do the rows
@@ -288,9 +295,16 @@ export async function forgetInTransfers(
   const without = (value: SQL) => sql`(SELECT coalesce(jsonb_agg(x), '[]'::jsonb)
     FROM jsonb_array_elements_text(${value}) AS x
     WHERE x NOT IN (SELECT jsonb_array_elements_text(${ids}::jsonb)))`;
-  const nameless = (name: SQL) => sql`CASE WHEN EXISTS (SELECT 1
-    FROM jsonb_array_elements_text(${JSON.stringify(words)}::jsonb) AS w(word)
-    WHERE word <> '' AND strpos(lower(${name}), lower(word)) > 0) THEN '—' ELSE ${name} END`;
+  const wanted = words.map(nameKey).filter(Boolean);
+  const names = (text: unknown) =>
+    typeof text === "string" && wanted.some((word) => nameKey(text).includes(word));
+  const { rows } = await tx.execute(sql`
+    SELECT id, file_name, scope->>'name' AS view FROM transfer_exports
+      WHERE organization_id = ${orgId}
+    UNION ALL SELECT id, file_name, NULL FROM transfer_imports WHERE organization_id = ${orgId}`);
+  const naming = (column: "file_name" | "view") =>
+    list((rows as Row[]).filter((row) => names(row[column])).map(({ id }) => String(id)));
+  const fileName = sql`CASE WHEN id IN ${naming("file_name")} THEN '—' ELSE file_name END`;
   await tx.execute(sql`
     UPDATE transfer_exports SET
       request = CASE WHEN request ? 'ids'
@@ -298,13 +312,13 @@ export async function forgetInTransfers(
       status = CASE status WHEN 'running' THEN 'failed' ELSE status END,
       code = CASE status WHEN 'running' THEN 'erased' ELSE code END,
       busy_until = NULL,
-      file_name = ${nameless(sql`file_name`)},
-      scope = CASE WHEN scope ? 'name'
-        THEN jsonb_set(scope, '{name}', to_jsonb(${nameless(sql`scope->>'name'`)})) ELSE scope END,
+      file_name = ${fileName},
+      scope = CASE WHEN id IN ${naming("view")}
+        THEN jsonb_set(scope, '{name}', '"—"') ELSE scope END,
       file = CASE file WHEN 'none' THEN file ELSE 'erased' END
     WHERE organization_id = ${orgId}`);
   await tx.execute(sql`
     UPDATE transfer_imports SET refused = NULL, created_ids = ${without(sql`created_ids`)},
-      file_name = ${nameless(sql`file_name`)}
+      file_name = ${fileName}
     WHERE organization_id = ${orgId}`);
 }
