@@ -22,6 +22,8 @@ it("does not offer a related module that is closed to the person", () => {
           module="Contacts"
           users={[]}
           drafts={[{ id: 1, module: "", presence: "with", rows: [], complete: false }]}
+          enabled
+          onEnabledChange={() => {}}
           onChange={() => {}}
         />
       </PermissionsProvider>

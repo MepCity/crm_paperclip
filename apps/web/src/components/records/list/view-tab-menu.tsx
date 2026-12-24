@@ -15,7 +15,7 @@ export interface TabMenuActions {
   onDelete?: () => void;
 }
 
-/** The arrow on the tab of a view: always the same five commands, muted where not allowed. */
+/** The commands of a view, on the arrow of its tab or beside the title; muted where not allowed. */
 export function ViewTabMenu({
   viewName,
   pinned,
@@ -25,7 +25,12 @@ export function ViewTabMenu({
   onClone,
   onClose,
   onDelete,
-}: TabMenuActions & { viewName: string }) {
+  inline = false,
+}: TabMenuActions & {
+  viewName: string;
+  /** Stands beside the name in the header, where no tab can be closed. */
+  inline?: boolean;
+}) {
   const t = useUiTranslations();
   const items = [
     { id: "edit", text: "common.customViews.tab.edit", run: onEdit },
@@ -40,16 +45,24 @@ export function ViewTabMenu({
         variant="ghost"
         size="listIcon"
         aria-label={t("common.customViews.tab.options", { name: viewName })}
-        className="absolute inset-y-0 right-0 opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover/tab:opacity-100"
+        className={
+          inline
+            ? undefined
+            : "absolute inset-y-0 right-0 opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover/tab:opacity-100"
+        }
       >
-        <Icons.chevronDown aria-hidden className="h-4 w-4" />
+        {inline ? (
+          <Icons.ellipsis aria-hidden className="h-4 w-4" />
+        ) : (
+          <Icons.chevronDown aria-hidden className="h-4 w-4" />
+        )}
       </Button>
       <Menu
         aria-label={t("common.customViews.tab.options", { name: viewName })}
         placement="bottom start"
       >
         {items
-          .filter(({ id }) => id !== "edit" || !hideEdit)
+          .filter(({ id }) => (id !== "edit" || !hideEdit) && (id !== "close" || !inline))
           .map(({ id, text, run }) => (
             <MenuItem key={id} id={id} isDisabled={!run} onAction={run}>
               {t(text)}

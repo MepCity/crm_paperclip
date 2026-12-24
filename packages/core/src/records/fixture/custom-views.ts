@@ -30,7 +30,7 @@ import { validateCriteria, withLineItemFilterFields } from "./query";
 import type { FixtureStore } from "./store";
 
 /** A saved view of the organization; fields are API names, which never change. */
-export interface CustomView extends ViewDetails {
+export interface CustomView extends Omit<ViewDetails, "locked"> {
   id: string;
   module: string;
   name: string;
@@ -39,6 +39,8 @@ export interface CustomView extends ViewDetails {
   /** Absent in views without any, and in those saved before there were such conditions. */
   relatedModules?: readonly RelatedModuleFilter[];
   sort: SortSpec | null;
+  /** Absent in views saved before views could be locked. */
+  locked?: boolean;
 }
 
 export interface ViewViewer {
@@ -174,6 +176,7 @@ export function createFixtureCustomViews(
         createdTime: view.createdTime,
         modifiedBy: view.modifiedBy,
         modifiedTime: view.modifiedTime,
+        locked: view.locked ?? false,
       },
     };
   };
@@ -294,6 +297,7 @@ export function createFixtureCustomViews(
       relatedModules: relatedModules?.length ? relatedModules : undefined,
       sort,
       sharing,
+      locked: sharing.access !== "only_me" && (input.locked ?? current?.locked ?? false),
     });
   };
 

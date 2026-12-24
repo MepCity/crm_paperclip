@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
+import { UnsavedChangesDialog, type UnsavedChangesDialogProps } from "./unsaved-changes-dialog";
 import { type LeaveRequest, useLeaveGuard } from "./use-leave-guard";
 
 interface OpenForm {
@@ -28,7 +28,10 @@ export function leaveOpenForms(go: () => void): void {
  * `dialog`. After a save that closes the form or opens another page, await `settle()` first: it
  * takes the guard away without asking.
  */
-export function useUnsavedChanges(dirty: boolean): {
+export function useUnsavedChanges(
+  dirty: boolean,
+  wording?: UnsavedChangesDialogProps["wording"],
+): {
   dialog: ReactNode;
   settle: () => Promise<void>;
 } {
@@ -75,6 +78,7 @@ export function useUnsavedChanges(dirty: boolean): {
     dialog: open ? (
       <UnsavedChangesDialog
         isOpen
+        wording={wording}
         onOpenChange={(next) => {
           if (!next) answer()?.stay();
         }}

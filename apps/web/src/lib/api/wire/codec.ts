@@ -937,12 +937,16 @@ export function encodeViewSummary(view: ListViewSummary): WireViewSummary {
           created_time: details.createdTime,
           modified_by: { id: details.modifiedBy },
           modified_time: details.modifiedTime,
+          locked: details.locked,
         }
       : {}),
     ...(view.favorite === undefined ? {} : { favorite: view.favorite }),
     ...(view.userDefault === undefined ? {} : { user_default: view.userDefault }),
     ...(view.lastUsedAt === undefined ? {} : { last_accessed_time: view.lastUsedAt }),
     ...(view.savedFilters === undefined ? {} : { saved_filters: view.savedFilters }),
+    ...(view.tab === undefined ? {} : { tab: view.tab, tab_time: view.tabAt ?? null }),
+    ...(view.userSort === undefined ? {} : { user_sort: view.userSort }),
+    ...(view.asDropdown === undefined ? {} : { tabs_as_dropdown: view.asDropdown }),
   };
 }
 export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
@@ -968,6 +972,7 @@ export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
             createdTime: view.created_time ?? "",
             modifiedBy: view.modified_by?.id ?? "",
             modifiedTime: view.modified_time ?? "",
+            locked: view.locked ?? false,
           },
         }
       : {}),
@@ -975,6 +980,9 @@ export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
     ...(view.user_default === undefined ? {} : { userDefault: view.user_default }),
     ...(view.last_accessed_time === undefined ? {} : { lastUsedAt: view.last_accessed_time }),
     ...(view.saved_filters === undefined ? {} : { savedFilters: view.saved_filters }),
+    ...(view.tab === undefined ? {} : { tab: view.tab, tabAt: view.tab_time ?? null }),
+    ...(view.user_sort === undefined ? {} : { userSort: view.user_sort }),
+    ...(view.tabs_as_dropdown === undefined ? {} : { asDropdown: view.tabs_as_dropdown }),
   };
 }
 export function encodeViewInput(view: CustomViewInput): Record<string, unknown> {
@@ -993,12 +1001,13 @@ export function encodeViewInput(view: CustomViewInput): Record<string, unknown> 
       ...view.sharing.userIds.map((id) => ({ type: "users", id })),
       ...view.sharing.roleIds.map((id) => ({ type: "roles", id })),
     ],
+    ...(view.locked === undefined ? {} : { locked: view.locked }),
   };
 }
 export function decodeViewInput(value: unknown): CustomViewInput {
   const view = onlyKeys(object(value, "custom_views"), [
     ...["name", "fields", "criteria", "related_modules"],
-    ...["sort_by", "sort_order", "access_type", "shared_to"],
+    ...["sort_by", "sort_order", "access_type", "shared_to", "locked"],
   ]);
   if (typeof view.name !== "string") invalid("name", "Enter a name.");
   if (!Array.isArray(view.fields)) invalid("columns", "Choose at least one column.");
@@ -1028,6 +1037,7 @@ export function decodeViewInput(value: unknown): CustomViewInput {
       ? { type, id }
       : invalid("sharing");
   });
+  if (view.locked !== undefined && typeof view.locked !== "boolean") invalid("locked");
   const ids = (type: string) => targets.filter((item) => item.type === type).map(({ id }) => id);
   return {
     name: view.name,
@@ -1040,6 +1050,7 @@ export function decodeViewInput(value: unknown): CustomViewInput {
       : { relatedModules: decodeRelatedModules(view.related_modules) }),
     sort,
     sharing: { access: access as ViewAccess, userIds: ids("users"), roleIds: ids("roles") },
+    ...(view.locked === undefined ? {} : { locked: view.locked }),
   };
 }
 export function encodeView(view: ListView): WireView {

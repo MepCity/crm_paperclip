@@ -1,7 +1,14 @@
+import { ForbiddenError } from "@crm/core/errors";
 import {
+  ALL_VIEWS,
   type ListView,
+  MAX_CARRIED_VIEWS,
   MAX_SAVED_FILTER_NAME,
+  type ModuleViewsChange,
   type SavedListFilter,
+  type SortSpec,
+  VIEW_TABS,
+  type ViewTab,
   type ViewUserStateChange,
 } from "@crm/core/records";
 import { decodeViewInput, encodeView, invalid } from "./codec";
@@ -18,6 +25,7 @@ export async function withUserStates(
 ): Promise<readonly ListView[]> {
   if (!states) return views;
   const byId = new Map((await states.list(module)).map((state) => [state.viewId, state]));
+  const asDropdown = byId.get(ALL_VIEWS)?.asDropdown ?? false;
   return views.map((view) => {
     const state = byId.get(view.id);
     return {
@@ -26,6 +34,10 @@ export async function withUserStates(
       userDefault: state?.isDefault ?? false,
       lastUsedAt: state?.lastUsedAt ?? null,
       savedFilters: state?.filters ?? [],
+      tab: state?.tab ?? null,
+      tabAt: state?.tabAt ?? null,
+      userSort: fixedFor(view) ? null : (state?.sort ?? null),
+      asDropdown,
     };
   });
 }
@@ -63,6 +75,47 @@ function savedFilter(item: Partial<SavedListFilter> | null): SavedListFilter {
   return { id: item.id, name, value: item.value };
 }
 
+function sortChoice(value: unknown): SortSpec {
+  const sort = (value ?? {}) as Partial<SortSpec>;
+  return typeof sort.field === "string" &&
+    /^\w{1,140}$/.test(sort.field) &&
+    (sort.order === "asc" || sort.order === "desc")
+    ? { field: sort.field, order: sort.order }
+    : invalid("sort");
+}
+const tabChoice = (value: unknown): ViewTab =>
+  (VIEW_TABS as readonly unknown[]).includes(value) ? (value as ViewTab) : invalid("tab");
+
+function moduleChange(body: unknown): ModuleViewsChange {
+  const { as_dropdown, carried, ...rest } = ((body as object | undefined) ?? {}) as Record<
+    string,
+    unknown
+  >;
+  if (Object.keys(rest).length || (as_dropdown === undefined && carried === undefined))
+    invalid("data");
+  if (as_dropdown !== undefined && typeof as_dropdown !== "boolean") invalid("as_dropdown");
+  if (carried !== undefined && (!Array.isArray(carried) || carried.length > MAX_CARRIED_VIEWS))
+    invalid("carried");
+  return {
+    ...(as_dropdown === undefined ? {} : { asDropdown: as_dropdown as boolean }),
+    ...(carried === undefined
+      ? {}
+      : {
+          carried: (carried as readonly unknown[]).map((item) => {
+            const { id, tab, sort } = (item ?? {}) as Record<string, unknown>;
+            return {
+              viewId: typeof id === "string" ? id : invalid("carried"),
+              ...(tab === undefined ? {} : { tab: tabChoice(tab) }),
+              ...(sort === undefined ? {} : { sort: sortChoice(sort) }),
+            };
+          }),
+        }),
+  };
+}
+
+/** A locked view shows its columns and order to those it is shared with. */
+const fixedFor = (view: ListView) => Boolean(view.details?.locked && !view.editable);
+
 const STATE_KEYS = { favorite: "favorite", default: "isDefault", used: "used" } as const;
 function stateChange(body: unknown): ViewUserStateChange {
   const entries = Object.entries((body as object | undefined) ?? {});
@@ -73,6 +126,8 @@ function stateChange(body: unknown): ViewUserStateChange {
         return ["saveFilter", savedFilter(value as Partial<SavedListFilter> | null)];
       if (key === "delete_filter")
         return ["deleteFilter", typeof value === "string" && value ? value : invalid(key)];
+      if (key === "tab") return ["tab", tabChoice(value)];
+      if (key === "sort") return ["sort", value === null ? null : sortChoice(value)];
       return key in STATE_KEYS && typeof value === "boolean"
         ? [STATE_KEYS[key as keyof typeof STATE_KEYS], value]
         : invalid(key);
@@ -114,9 +169,34 @@ export const customViewOperations = {
     async run({ records, viewStates }, input) {
       const { module, viewId } = target(input);
       // Nobody can probe for or keep state on a view that is not theirs to see.
-      await records.getView(module, viewId);
-      await viewStates?.change(module, viewId, stateChange(await bodyOf(input)));
+      const view = await records.getView(module, viewId);
+      const change = stateChange(await bodyOf(input));
+      if (change.sort && fixedFor(view)) throw new ForbiddenError(undefined, "permission_denied");
+      await viewStates?.change(module, viewId, change);
       return { status: 200, body: { custom_views: [{ id: viewId }] } };
+    },
+  },
+  viewStates: {
+    method: "PUT",
+    path: `${PATH}/state`,
+    async run({ records, viewStates }, input) {
+      const module = moduleOf(input);
+      const views = new Map((await records.listViews(module)).map((view) => [view.id, view]));
+      const { carried, ...change } = moduleChange(await bodyOf(input));
+      await viewStates?.changeModule(module, {
+        ...change,
+        ...(carried
+          ? {
+              // A view that is gone, or was never theirs to see, is left behind.
+              carried: carried.flatMap(({ sort, ...item }) => {
+                const view = views.get(item.viewId);
+                if (!view) return [];
+                return [sort && !fixedFor(view) ? { ...item, sort } : item];
+              }),
+            }
+          : {}),
+      });
+      return { status: 200, body: { custom_views: [] } };
     },
   },
   viewShareSubjects: {

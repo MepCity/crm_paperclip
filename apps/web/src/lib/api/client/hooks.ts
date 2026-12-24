@@ -15,6 +15,7 @@ import type {
   ModuleMetadata,
   ModuleReadProjection,
   ModuleRecordReference,
+  ModuleViewsChange,
   RecordData,
   RecordId,
   RecordInput,
@@ -149,6 +150,8 @@ export function useChangeViewState(module: ModuleApiName) {
                     ? { savedFilters: filtersAfter(view.savedFilters ?? [], change) }
                     : {}),
                   ...(change.used ? { lastUsedAt: new Date().toISOString() } : {}),
+                  ...(change.tab ? { tab: change.tab, tabAt: new Date().toISOString() } : {}),
+                  ...(change.sort === undefined ? {} : { userSort: change.sort }),
                 };
               }),
             );
@@ -165,6 +168,48 @@ export function useChangeViewState(module: ModuleApiName) {
           }
         : undefined,
     [changeViewState, module, orgSlug, queryClient],
+  );
+}
+
+/**
+ * Saves what the user chose for the views of the module together and shows it at once; undefined
+ * where it cannot be kept. The promise fails when it was not saved.
+ */
+export function useChangeModuleViews(module: ModuleApiName) {
+  const orgSlug = useOrgSlug();
+  const { changeModuleViews } = useClientRecordService();
+  const queryClient = useQueryClient();
+  return useMemo(
+    () =>
+      changeModuleViews
+        ? async ({ asDropdown, carried }: ModuleViewsChange) => {
+            const key = apiKeys.views(orgSlug, module);
+            const at = (index: number) =>
+              new Date(Date.now() - 86_400_000 + index * 1000).toISOString();
+            queryClient.setQueryData<readonly ViewSummary[]>(key, (views) =>
+              views?.map((view) => {
+                const index = carried?.findIndex((item) => item.viewId === view.id) ?? -1;
+                const { tab, sort } = carried?.[index] ?? {};
+                return {
+                  ...view,
+                  ...(asDropdown === undefined ? {} : { asDropdown }),
+                  ...(tab && !view.tab ? { tab, tabAt: at(index) } : {}),
+                  ...(sort && !view.userSort ? { userSort: sort } : {}),
+                };
+              }),
+            );
+            try {
+              await changeModuleViews(module, {
+                ...(asDropdown === undefined ? {} : { asDropdown }),
+                ...(carried ? { carried } : {}),
+              });
+            } catch (error) {
+              void queryClient.invalidateQueries({ queryKey: key });
+              throw error;
+            }
+          }
+        : undefined,
+    [changeModuleViews, module, orgSlug, queryClient],
   );
 }
 
@@ -255,12 +300,14 @@ export function useRecordCount(
     | "systemFilters"
     | "relatedModules"
   >,
+  options?: { enabled?: boolean },
 ) {
   const orgSlug = useOrgSlug();
   const service = useClientRecordService();
   return useQuery({
     queryKey: apiKeys.count(orgSlug, module, query),
     queryFn: () => service.count(module, query),
+    ...options,
   });
 }
 

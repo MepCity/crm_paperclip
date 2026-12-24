@@ -75,6 +75,12 @@ const LIST_OPEN_DATA_REQUESTS: readonly ListDataRequestSpec[] = [
   { method: "GET", path: /^\/crm\/v2\.2\/settings\/custom_buttons$/, queryNames: ["module"] },
   // The list designs that the arrow behind the presentations offers.
   { method: "GET", path: /^\/crm\/v2\.2\/canvas\/lists\/Leads$/, queryNames: [] },
+  // The first visit gives the view its tab, which is kept with the account.
+  {
+    method: "PUT",
+    path: /^\/crm\/v9\/settings\/custom_views\/[^/]+\/state$/,
+    queryNames: ["module"],
+  },
 ] as const;
 
 function requireBox(box: ElementBox | null, label = "element"): ElementBox {
@@ -1167,6 +1173,12 @@ test.describe("Leads list page", () => {
     await page.goto(moduleListDefaultPath(org.slug, LEADS_MODULE));
     await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
     assertListDataRequests(seen);
+    // The tab is there now: opening the list again writes nothing.
+    seen.length = 0;
+    await page.reload();
+    await expect(page.getByRole("table", { name: "Records" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(seen.filter(({ method }) => method === "PUT")).toEqual([]);
     const next = page.getByLabel("Next");
     await expect(next).toBeEnabled();
     // Navigation updates the URL before the asynchronous bulk request completes.
@@ -2206,12 +2218,13 @@ test.describe("Leads list page", () => {
       /rgb\(253, 253, 254\).*rgb\(243, 242, 248\)/,
     );
 
-    // Selection Actions menu: the 11 operations in screen order, rows 32 px high.
+    // Selection Actions menu: the 12 operations in screen order, rows 32 px high.
     await bar.getByRole("button", { name: "Actions", exact: true }).click();
     const items = (await page.getByRole("menuitem").allInnerTexts()).map((text) => text.trim());
     expect(items).toEqual([
       "Run Macro",
       "Create Task",
+      "Set Reminder",
       "Change Owner",
       "Cadences",
       "Add to Campaigns",

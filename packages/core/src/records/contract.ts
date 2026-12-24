@@ -16,7 +16,13 @@ import type {
   LineChange,
   LineSuggestion,
 } from "./cpq/model";
-import type { CustomViewInput, SavedListFilter, ViewCategory, ViewDetails } from "./custom-views";
+import type {
+  CustomViewInput,
+  SavedListFilter,
+  ViewCategory,
+  ViewDetails,
+  ViewTab,
+} from "./custom-views";
 import type { DealTeamService } from "./deal-team";
 import type { FieldDependency } from "./field-dependencies";
 import type { UploadFormat } from "./files";
@@ -418,6 +424,13 @@ export interface ListView {
   lastUsedAt?: string | null;
   /** The filters the viewer saved on this view. */
   savedFilters?: readonly SavedListFilter[];
+  /** Whether the view has a tab in the viewer's list, and since when. */
+  tab?: ViewTab | null;
+  tabAt?: string | null;
+  /** The order the viewer gave the rows, instead of the view's own. */
+  userSort?: SortSpec | null;
+  /** The viewer chose a dropdown instead of tabs; the same for every view of a module. */
+  asDropdown?: boolean;
   /** Whether the viewer may change, share and delete the view. */
   editable?: boolean;
   /** The view filters by a field the viewer may not read; `criteria` is null here. */

@@ -78,7 +78,7 @@ test("an added pick list is used on the form, the record page and a view", async
   await page.goto(`/crm/${org.slug}/tab/Leads/list`);
   await page.getByRole("button", { name: "Custom views" }).click();
   await page.getByRole("menuitem", { name: "New Custom View" }).click();
-  const dialog = page.getByRole("dialog", { name: "New Custom View" });
+  const dialog = page.getByRole("region", { name: "New Custom View" });
   await dialog.getByLabel("Enter Custom View Name").fill("Southern");
   await dialog.getByRole("button", { name: /Add condition/ }).click();
   await dialog.getByLabel("Field 1").selectOption({ label: "Region" });

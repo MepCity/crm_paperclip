@@ -12,20 +12,36 @@ const PATH = "/crm/v2.2/split_views";
 /** The open split view in the address of the list. */
 export const SPLIT_PARAM = "split";
 
+const splitViewsKey = (orgSlug: string, module: string) => [
+  ...apiKeys.module(orgSlug, module),
+  "splitViews",
+];
+const readSplitViews = async (orgSlug: string, module: string) =>
+  (
+    (await apiFetch(orgSlug, `${PATH}?module=${encodeURIComponent(module)}`)) as {
+      data: SplitViewList;
+    }
+  ).data;
+
+/** Whether the person sees a split view of the module; asked only when they turn to them. */
+export function useHasSplitViews(module: string): () => Promise<boolean> {
+  const orgSlug = useOrgSlug();
+  const queryClient = useQueryClient();
+  return async () => {
+    const { views } = await queryClient.fetchQuery({
+      queryKey: splitViewsKey(orgSlug, module),
+      queryFn: () => readSplitViews(orgSlug, module),
+    });
+    return views.length > 0;
+  };
+}
+
 /** The saved split views of a module and the one on screen. */
 export function useSplitViews(module: string) {
   const orgSlug = useOrgSlug();
   const queryClient = useQueryClient();
-  const queryKey = [...apiKeys.module(orgSlug, module), "splitViews"];
-  const query = useQuery({
-    queryKey,
-    queryFn: async () =>
-      (
-        (await apiFetch(orgSlug, `${PATH}?module=${encodeURIComponent(module)}`)) as {
-          data: SplitViewList;
-        }
-      ).data,
-  });
+  const queryKey = splitViewsKey(orgSlug, module);
+  const query = useQuery({ queryKey, queryFn: () => readSplitViews(orgSlug, module) });
   const requested = useSearchParams().get(SPLIT_PARAM);
   const [last, setLast] = usePreference(`split.view.${module}`, "");
   const views = query.data?.views ?? [];
@@ -63,6 +79,8 @@ export function useSplitViews(module: string) {
     loaded: query.data !== undefined,
     error: query.error,
     select,
+    /** Opens this one the next time the list shows split views. */
+    remember: setLast,
     save,
     async remove(ids: readonly string[]) {
       try {

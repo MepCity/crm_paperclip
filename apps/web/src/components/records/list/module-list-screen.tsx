@@ -23,6 +23,7 @@ import type {
   SavedListFilter,
   SortSpec,
   SystemFiltersValue,
+  ViewUserStateChange,
 } from "@crm/core/records";
 import { MAX_SAVED_FILTERS } from "@crm/core/records";
 import { activityRules, isActivityParent } from "@crm/core/records/activities";
@@ -33,12 +34,12 @@ import { isNoteParent } from "@crm/core/records/note-parents";
 import { territoryFieldIn } from "@crm/core/records/territories";
 import { isTransferModule } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { readSelectionTagsAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { KanbanToolbar } from "@/components/records/board/kanban-toolbar";
 import { ModuleBoard } from "@/components/records/board/module-board";
 import { RecordBoard, type RecordBoardProps } from "@/components/records/board/record-board";
 import { DeduplicateJob } from "@/components/records/deduplicate/dedup-job";
-import { DeleteNote } from "@/components/records/delete-note";
 import { writePrintListQuery } from "@/components/records/print/print-list-handoff";
 import { supportsPrint } from "@/components/records/print/print-modules";
 import { WaitingSubmissionsNotice } from "@/components/records/submissions/waiting-submissions-notice";
@@ -46,7 +47,6 @@ import { AssignTerritoriesDialog } from "@/components/records/territories/assign
 import { TerritoryMenu } from "@/components/records/territories/territory-menu";
 import { isWebformUsageSupported } from "@/components/records/webforms/webform-modules";
 import { NotFoundMessage } from "@/components/shell/not-found-message";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { MenuAction } from "@/components/ui/menu";
 import { toast } from "@/components/ui/toast";
 import { english, type MessageKey } from "@/i18n/catalogs";
@@ -89,31 +89,34 @@ import { RowMenuProvider } from "../row-menu";
 import { ManageColumnsDialog } from "../search/manage-columns-dialog";
 import { SplitToolbar } from "../split/split-toolbar";
 import { SplitView } from "../split/split-view";
-import { SPLIT_PARAM } from "../split/use-split-views";
+import { SPLIT_PARAM, useHasSplitViews } from "../split/use-split-views";
 import { ExportLauncher } from "../transfer/export-launcher";
+import { browserListChoices } from "./browser-list-choices";
 import { ChangeOwnerDialog } from "./change-owner-dialog";
 import { useColumnWidths } from "./column-widths";
 import { CreateTasksDialog } from "./create-tasks-dialog";
+import { DeleteRecordsDialog } from "./delete-records-dialog";
 import { effectiveColumns, effectiveFilterGroups } from "./effective-fields";
 import type { FilterGroup } from "./filter-panel";
 import { FilterPanel } from "./filter-panel";
 import { type CreateMenuId, createMenuOf, listMenu } from "./list-menu";
 import { ListToolbar } from "./list-toolbar";
 import { MassConvertDialog } from "./mass-convert-dialog";
+import { type MassTool, massToolAllowed, massToolOf } from "./mass-tools";
 import { MassUpdateDialog } from "./mass-update-dialog";
 import { massUpdateFieldsInLayoutOrder } from "./mass-update-fields";
-import { useViewActions, type ViewTabs } from "./module-list-custom-view";
+import { useViewActions } from "./module-list-custom-view";
 import { ModuleListEmptyState, type ModuleListEmptyStateProps } from "./module-list-empty-state";
 import type { RelatedModuleDraft } from "./related-module-filter-editor";
 import { SavedFilterList, SaveFilterControl } from "./saved-filters";
 import { SelectionBar } from "./selection-bar";
-import { SelectionTagsDialog } from "./selection-tags-dialog";
+import { RemoveTagsDialog, SelectionTagsDialog } from "./selection-tags-dialog";
 import type { SystemFilterDraft } from "./system-filter-editor";
 import "./module-list-page.css";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
 import {
+  useChangeModuleViews,
   useChangeViewState,
-  useDeleteRecords,
   useModule,
   useRecordCount,
   useRecordList,
@@ -130,7 +133,9 @@ import {
   moduleDraftsPath,
   moduleImportPath,
   moduleMassEmailPath,
+  moduleMassToolPath,
   moduleRecordPath,
+  moduleSplitViewCreatePath,
   moduleSubmissionsPath,
   moduleTabPath,
   moduleTagsPath,
@@ -138,7 +143,7 @@ import {
   withSearchParams,
 } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
-import { usePreference } from "@/lib/preferences";
+import { forgetStoredPreferences, useCurrentUserId, usePreference } from "@/lib/preferences";
 import {
   type AppliedListFilter,
   hasPanelFilter,
@@ -165,6 +170,7 @@ import { rememberSettingsReturn } from "@/lib/settings-return";
 import { RecordTable } from "./record-table";
 import { ViewSettingsMenu } from "./view-settings-menu";
 import { ViewTabStrip } from "./view-tab-strip";
+import { lastUsedViews, viewTabs } from "./view-tabs";
 
 export interface ModuleListPaths {
   defaultList: (orgSlug: string, module: ModuleApiName) => string;
@@ -203,7 +209,16 @@ export interface ModuleListBoardProps {
 const activityModule = (kind: ActivityKind): ModuleApiName =>
   Object.keys(activityRules).find((module) => activityRules[module]?.kind === kind) ?? "Tasks";
 
+export interface ListOverviewProps {
+  /** The fields under the names the reader knows. */
+  fields: readonly FieldDefinition[];
+  /** English name of the ready-made view with every record. */
+  allView: string | undefined;
+}
+
 export interface ModuleListScreenConfig {
+  /** Figures about the module that stand above the tabs of its views. */
+  overview?: ComponentType<ListOverviewProps>;
   module: ModuleApiName;
   defaultPresentation?: ListPresentation;
   board?: (input: {
@@ -277,10 +292,7 @@ export interface ModuleListScreenConfig {
 }
 
 const MAX_EXPORT_SELECTION = 500;
-const idsOf = (stored: string) => (stored ? stored.split(",") : []);
 
-/** A ready-made view whose columns were asked for from its tab while another view was open. */
-let columnsAskedFor: string | null = null;
 /** Reading the same view again within this time is not written down again. */
 const USED_AGAIN_MS = 60 * 60 * 1000;
 
@@ -319,13 +331,6 @@ function ListNotFound() {
       <NotFoundMessage />
     </div>
   );
-}
-
-/** The views a person has opened, the latest first. */
-function lastUsedViews(views: readonly ViewSummary[]): ViewSummary[] {
-  return views
-    .filter((view) => view.lastUsedAt)
-    .sort((a, b) => String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)));
 }
 
 /** The user's own default, else the view used last, else the module's ready-made default. */
@@ -380,6 +385,7 @@ function ModuleListScreenLoaded({
   hasDrafts,
 }: ModuleListScreenProps & { routeViewId?: string; viewId: string }) {
   const permissions = usePermissions();
+  const Overview = config.overview;
   const t = useUiTranslations();
   const catalogText = useCatalogText();
   const adapter = useMetadataDisplayAdapter();
@@ -402,8 +408,18 @@ function ModuleListScreenLoaded({
   useEffect(() => {
     setLeftAddress((left) => (left?.params === searchParams.toString() ? left : null));
   }, [searchParams]);
+  const viewsQuery = useViews(config.module);
+  const changeViewState = useChangeViewState(config.module);
+  const changeModuleViews = useChangeModuleViews(config.module);
+  const viewSummary = viewsQuery.data?.find((item) => item.id === viewId);
+  // Whoever a locked view is shared with sees it as it is.
+  const viewFixed = Boolean(viewSummary?.details?.locked && !viewSummary.editable);
   // The order a person chose stays with the view until they take it off.
-  const [savedSort, setSavedSort] = usePreference(`list.sort.${viewId}`, "");
+  const userSort = viewFixed ? null : viewSummary?.userSort;
+  const savedSort = userSort ? `${userSort.field}:${userSort.order}` : "";
+  const keepSort = (sort: SortSpec | null) => {
+    if (!viewFixed) changeViewState?.(viewId, { sort });
+  };
   const searchState = useMemo(
     () => withSavedSort(parseListSearchParams(searchParams, shownPerPage), savedSort),
     [searchParams, shownPerPage, savedSort],
@@ -420,6 +436,7 @@ function ModuleListScreenLoaded({
     offered: config.presentations ?? LIST_PRESENTATIONS,
   });
   const listCanvas = useListCanvas(orgSlug, config.module, presentation === "table");
+  const hasSplitViews = useHasSplitViews(config.module);
   const openSplit = presentation === "split" ? searchParams.get(SPLIT_PARAM) : null;
   const [filterOpen, setFilterOpen] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -453,13 +470,17 @@ function ModuleListScreenLoaded({
   } | null>(null);
   const priorViewId = useRef(viewId);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [massUpdateOpen, setMassUpdateOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [changeOwnerOpen, setChangeOwnerOpen] = useState(false);
   const [territoriesOpen, setTerritoriesOpen] = useState(false);
   const [selectionTagsOpen, setSelectionTagsOpen] = useState(false);
+  const [removeTagsOpen, setRemoveTagsOpen] = useState(false);
+  const [carriedTags, setCarriedTags] = useState<{
+    key: string;
+    tags: Awaited<ReturnType<typeof readSelectionTagsAction>>;
+  } | null>(null);
   const [dedupOpen, setDedupOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportSelected, setExportSelected] = useState<string[] | undefined>(undefined);
@@ -475,9 +496,7 @@ function ModuleListScreenLoaded({
   const [massMailOpen, setMassMailOpen] = useState(false);
   const campaignsModule =
     config.module === "Leads" || config.module === "Contacts" ? config.module : null;
-  const deleteRecords = useDeleteRecords(config.module);
 
-  const viewsQuery = useViews(config.module);
   const moduleQuery = useModule(config.module);
   // The field exists only while territory management is on and for who may see it.
   const territoryField = territoryFieldIn(moduleQuery.data?.fields ?? []);
@@ -492,16 +511,41 @@ function ModuleListScreenLoaded({
   const viewQuery = useView(config.module, viewId);
   const users = useUsers();
   const view = viewQuery.data;
-  const changeViewState = useChangeViewState(config.module);
+  const tabs = viewTabs(viewsQuery.data ?? [], config.pinnedViews);
+  const browserUserId = useCurrentUserId();
   // The view a person last had open is the one the module opens with next time.
   // biome-ignore lint/correctness/useExhaustiveDependencies: marked once, when the list opens
   useEffect(() => {
-    if (!routeViewId) return;
-    const last = lastUsedViews(viewsQuery.data ?? [])[0];
+    const views = viewsQuery.data ?? [];
+    const opened = tabs.pinned.includes(viewId) || tabs.open.includes(viewId);
+    const scope = browserUserId ? { orgSlug, userId: browserUserId } : null;
+    const old = scope && browserListChoices(scope, config.module, views, config.pinnedViews);
+    const carries = scope && old && changeModuleViews;
+    if (carries) {
+      const has = old.carried.some((item) => item.viewId === viewId && item.tab && item.tab !== "closed");
+      changeModuleViews({
+        carried:
+          opened || has
+            ? old.carried
+            : [
+                ...old.carried.filter((item) => item.viewId !== viewId),
+                { ...old.carried.find((item) => item.viewId === viewId), viewId, tab: "open" },
+              ],
+      }).then(
+        () => forgetStoredPreferences(scope, old.keys),
+        // They stay in the browser for the next time.
+        () => {},
+      );
+    }
+    const last = lastUsedViews(views)[0];
     const known =
-      last?.id === routeViewId && Date.now() - Date.parse(String(last.lastUsedAt)) < USED_AGAIN_MS;
-    if (!known) changeViewState?.(routeViewId, { used: true });
-  }, [routeViewId, config.module]);
+      last?.id === routeViewId && Date.now() - Date.parse(String(last?.lastUsedAt)) < USED_AGAIN_MS;
+    const change: ViewUserStateChange = {
+      ...(routeViewId && !known ? { used: true } : {}),
+      ...(opened || carries ? {} : { tab: "open" as const }),
+    };
+    if (Object.keys(change).length) changeViewState?.(viewId, change);
+  }, [viewId, config.module]);
   const openView = async (id: string) => {
     const name = shownViews.find((item) => item.id === id)?.name ?? "";
     if (!(await scripts.mayOpen({ id, name }))) return;
@@ -510,10 +554,6 @@ function ModuleListScreenLoaded({
     router.push(withSearchParams(config.paths.customList(orgSlug, config.module, id), params));
   };
   const [columnsOpen, setColumnsOpen] = useState(false);
-  useEffect(() => {
-    if (columnsAskedFor === viewId) setColumnsOpen(true);
-    columnsAskedFor = null;
-  }, [viewId]);
   /** The one record a row menu acts on; null: the ticked ones. */
   const [rowTarget, setRowTarget] = useState<string | null>(null);
   // The person's own column choice for this view, as comma-separated field names.
@@ -522,63 +562,20 @@ function ModuleListScreenLoaded({
   const shownViews = (viewsQuery.data ?? [])
     .map((item) => ({ ...item, name: builtInViewLabel(item, config.pluralLabel, pluralLabel, t) }))
     .sort((a, b) => a.name.localeCompare(b.name, adapter.language));
-  const [pinnedIds, setPinnedIds] = usePreference(
-    `list.pinned.${config.module}`,
-    (config.pinnedViews ?? [])
-      .flatMap((name) => viewsQuery.data?.find((view) => view.name === name)?.id ?? [])
-      .join(","),
-  );
-  const pinned = idsOf(pinnedIds);
-  const [openIds, setOpenIds] = usePreference(`list.open-tabs.${config.module}`, "");
-  const openTabs = idsOf(openIds);
-  const [closedIds, setClosedIds] = usePreference(`list.closed-tabs.${config.module}`, "");
-  const closedTabs = idsOf(closedIds);
-  // Stored choices are read one render after the page wakes up; adding a tab before would drop them.
-  const [awake, setAwake] = useState(false);
-  useEffect(() => setAwake(true), []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a closed tab must not come back
-  useEffect(() => {
-    if (awake && !pinned.includes(viewId) && !openTabs.includes(viewId))
-      setOpenIds((stored) => [...new Set([...idsOf(stored), viewId])].join(","));
-  }, [awake, config.module, viewId]);
   const viewActions = useViewActions({
     config,
     orgSlug,
     viewId,
     views: shownViews,
-    fields: moduleQuery.data?.fields,
     manage: permissions?.tools.manageViews ?? true,
-    tabs: { pinned, open: openTabs, closed: closedTabs },
-    onTabsChange: (change) => {
-      let next: ViewTabs = { pinned, open: openTabs, closed: closedTabs };
-      // Each choice is read again where it is stored, then all three are written.
-      const read = (key: keyof ViewTabs) => (stored: string) => {
-        next = { ...next, [key]: idsOf(stored) };
-        return stored;
-      };
-      setPinnedIds(read("pinned"));
-      setOpenIds(read("open"));
-      setClosedIds(read("closed"));
-      next = change(next);
-      setPinnedIds(next.pinned.join(","));
-      setOpenIds(next.open.join(","));
-      setClosedIds(next.closed.join(","));
-    },
+    tabs,
+    onTab: (id, tab) => changeViewState?.(id, { tab }),
     editable: presentation === "table",
     onOpen: openView,
-    onColumns: (id) => {
-      if (id === viewId) return setColumnsOpen(true);
-      columnsAskedFor = id;
-      void openView(id);
-    },
-    // The new definition decides the columns again.
-    onSaved: (id) => {
-      if (id === viewId) setSavedColumns("");
-    },
   });
   const columnApiNames = useMemo(
-    () => (savedColumns ? savedColumns.split(",") : (view?.columns ?? [])),
-    [savedColumns, view?.columns],
+    () => (savedColumns && !viewFixed ? savedColumns.split(",") : (view?.columns ?? [])),
+    [savedColumns, view?.columns, viewFixed],
   );
   const sortFields = useMemo(() => {
     const fields = moduleQuery.data?.fields ?? [];
@@ -906,7 +903,7 @@ function ModuleListScreenLoaded({
    * the new sort on page 1. The Sort popover keeps the open page (MEP-77 behaviour).
    */
   function applyColumnSort(next: SortSpec) {
-    setSavedSort(`${next.field}:${next.order}`);
+    keepSort(next);
     navigate({
       ...addressState(),
       page: LIST_PAGE_DEFAULT,
@@ -1044,6 +1041,13 @@ function ModuleListScreenLoaded({
     setRowTarget(null);
   }
 
+  async function choosePresentation(next: ListPresentation) {
+    // The first split view of a module is made on a page of its own; until then nothing changes.
+    if (next === "split" && allow.manageViews && !(await hasSplitViews().catch(() => true)))
+      router.push(moduleSplitViewCreatePath(orgSlug, config.module));
+    else changePresentation(next);
+  }
+
   function changePresentation(next: ListPresentation, canvasId = "") {
     const params = searchParamsFromListState(searchState);
     params.set("presentation", next);
@@ -1114,6 +1118,15 @@ function ModuleListScreenLoaded({
 
   // A row's own menu acts on that row alone and leaves the ticked rows as they are.
   const actionIds = rowTarget === null ? pageSelectedIds : [rowTarget];
+  const tickedKey = pageSelectedIds.join(",");
+  const tagsToRemove = carriedTags?.key === tickedKey ? carriedTags.tags : [];
+  /** Asked for when the Tags menu opens; ticking rows alone reads nothing. */
+  function readCarriedTags() {
+    readSelectionTagsAction(orgSlug, config.module, pageSelectedIds).then(
+      (tags) => setCarriedTags({ key: tickedKey, tags }),
+      () => setCarriedTags(null),
+    );
+  }
   const onRow = (record: RecordData, open: () => void) => () => {
     setRowTarget(record.id);
     open();
@@ -1123,28 +1136,13 @@ function ModuleListScreenLoaded({
     open();
   };
 
-  function openDeleteDialog() {
-    setDeleteError(null);
-    setDeleteOpen(true);
-  }
+  const openDeleteDialog = () => setDeleteOpen(true);
 
-  async function confirmDelete() {
-    const ids = [...actionIds];
-    if (ids.length === 0) return;
-    setDeleteError(null);
-    try {
-      await deleteRecords.mutateAsync(ids);
-      setDeleteOpen(false);
-      const deletedAllOnPage = !manyPages && ids.length === records.length;
-      clearSelection();
-      if (deletedAllOnPage && page > 1) {
-        navigate({ ...searchState, page: page - 1 });
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : t("records.detail.deleteFailed");
-      setDeleteError(message);
-      throw error;
-    }
+  function recordsDeleted() {
+    const deletedAllOnPage = !manyPages && actionIds.length === records.length;
+    setDeleteOpen(false);
+    clearSelection();
+    if (deletedAllOnPage && page > 1) navigate({ ...searchState, page: page - 1 });
   }
 
   /** Module 6 interim print page: hands the current query over and opens the print route. */
@@ -1206,43 +1204,17 @@ function ModuleListScreenLoaded({
       router.push(moduleSubmissionsPath(orgSlug, config.module));
       return;
     }
-    openSelectedMassAction(action);
+    const massTool = massToolOf(action);
+    if (massTool) router.push(moduleMassToolPath(orgSlug, config.module, massTool));
+    if (action === "campaigns") {
+      // Campaigns are given to ticked records, whose bar has the action.
+      toast({
+        variant: "info",
+        title: t("records.bulk.selectFirst"),
+        message: t("records.bulk.selectFirstHelp", { action: t("records.chrome.addCampaigns") }),
+      });
+    }
   }
-
-  /**
-   * These rows work on ticked records, but the toolbar is replaced by the selection bar as soon
-   * as a record is ticked. So they tell where to find the action instead of doing nothing.
-   */
-  function openSelectedMassAction(action: string) {
-    const labels: Record<string, string> = {
-      "mass-transfer": t("records.actions.changeOwner"),
-      "mass-update": t("records.list.massUpdate"),
-      "mass-delete": t("common.actions.delete"),
-      "mass-convert": t("records.chrome.massConvert"),
-      campaigns: t("records.chrome.addCampaigns"),
-    };
-    const label = labels[action];
-    if (!label) return;
-    toast({
-      variant: "info",
-      title: t("records.bulk.selectFirst"),
-      message: t("records.bulk.selectFirstHelp", { action: label }),
-    });
-  }
-
-  const deleteTitle =
-    actionIds.length === 1
-      ? t("records.actions.delete", { module: singularLabel })
-      : t("records.actions.delete", { module: pluralLabel });
-  const selectedRecord = records.find((record) => record.id === actionIds[0]);
-  const selectedName = String(selectedRecord?.fields[config.linkField] || actionIds[0]);
-  const deleteMessage =
-    actionIds.length === 1
-      ? t("records.list.deleteSingle", { name: selectedName })
-      : t("records.list.deleteMultiple", {
-          count: actionIds.length,
-          module: pluralLabel,
-        });
 
   const previousState: ListSearchState = { ...searchState, page: Math.max(1, page - 1) };
   const nextState: ListSearchState = { ...searchState, page: page + 1 };
@@ -1320,10 +1292,7 @@ function ModuleListScreenLoaded({
     (id !== "tags" || allow.tags) &&
     (id !== "print" || (allow.print && supportsPrint(config.module))) &&
     (id !== "deduplicate" || allow.merge) &&
-    (id !== "mass-update" || allow.massUpdate) &&
-    (id !== "mass-delete" || (allow.massDelete && allow.delete)) &&
-    (id !== "mass-transfer" || allow.changeOwner) &&
-    (id !== "mass-convert" || allow.convert) &&
+    (!massToolOf(id) || massToolAllowed(massToolOf(id) as MassTool, config.module, flags)) &&
     (id !== "mass-email" || !hasMassMail(config.module) || allow.massEmail) &&
     (id !== "reorder-purchase" ||
       ((permissions?.modules.Products?.view ?? true) &&
@@ -1350,7 +1319,7 @@ function ModuleListScreenLoaded({
     : config.createLabel;
   const viewSettings = (
     <ViewSettingsMenu
-      onManageColumns={() => setColumnsOpen(true)}
+      onManageColumns={viewFixed ? undefined : () => setColumnsOpen(true)}
       onResetColumnSize={columnWidths.reset}
       perPage={searchState.perPage}
       onPerPageChange={changePerPage}
@@ -1465,6 +1434,7 @@ function ModuleListScreenLoaded({
         label: t("records.bulk.createTask"),
         onAction: () => setCreateTasksOpen(true),
       },
+    !isActivity && notAvailable("set-reminder", t("records.bulk.setReminder")),
     ownerField &&
       allow.changeOwner && {
         id: "change-owner",
@@ -1666,21 +1636,41 @@ function ModuleListScreenLoaded({
       data-list-variant={config.listVariant}
       data-list-module={config.listVariant ? config.module : undefined}
     >
+      {Overview ? <Overview fields={adaptedFields} allView={config.pinnedViews?.[0]} /> : null}
       <ViewTabStrip
         viewName={builtInViewLabel(view, config.pluralLabel, pluralLabel, t)}
         views={shownViews}
-        pinnedViews={pinned}
-        openViews={openTabs}
-        closedViews={closedTabs}
+        pinnedViews={tabs.pinned}
+        openViews={tabs.open}
+        closedViews={tabs.closed}
         onViewChange={openView}
         hideViewManagement={!allow.manageViews}
         viewId={viewId}
+        asDropdown={viewSummary?.asDropdown}
+        onAsDropdown={
+          changeModuleViews
+            ? (asDropdown) =>
+                void changeModuleViews({ asDropdown }).catch(() =>
+                  toast({ variant: "danger", title: t("recordUi.common.updateFailed") }),
+                )
+            : undefined
+        }
         {...viewActions.actions}
       />
       {scripts.notices}
       {selectionActive && ["table", "board", "split", "sheet"].includes(presentation) ? (
         <SelectionBar
-          onTags={allow.tags ? onSelection(() => setSelectionTagsOpen(true)) : undefined}
+          tags={
+            allow.tags
+              ? {
+                  onAdd: onSelection(() => setSelectionTagsOpen(true)),
+                  onRemove: tagsToRemove.length
+                    ? onSelection(() => setRemoveTagsOpen(true))
+                    : undefined,
+                  onOpen: readCarriedTags,
+                }
+              : undefined
+          }
           selectedCount={pageSelectedIds.length}
           onClear={clearSelection}
           onSendEmail={allow.massEmail ? onSelection(() => setMassMailOpen(true)) : undefined}
@@ -1712,7 +1702,7 @@ function ModuleListScreenLoaded({
           presentations={config.presentations}
           actionsMenuWidth={config.actionsMenuWidth}
           presentation={presentation}
-          onPresentationChange={changePresentation}
+          onPresentationChange={(next) => void choosePresentation(next)}
           filterOpen={filterOpen}
           onFilterChange={(open) => {
             setFilterSelection(appliedItemIds());
@@ -1733,7 +1723,7 @@ function ModuleListScreenLoaded({
           sortDisabled={presentation === "chart"}
           sort={appliedSort}
           onSortApply={(next: SortSpec | null) => {
-            setSavedSort(next ? `${next.field}:${next.order}` : "");
+            keepSort(next);
             navigate({
               ...addressState(),
               sortBy: next?.field ?? null,
@@ -1785,7 +1775,6 @@ function ModuleListScreenLoaded({
           <SplitToolbar
             module={config.module}
             fields={adaptedFields}
-            initialColumns={columnApiNames}
           />
         </div>
       ) : null}
@@ -1818,6 +1807,19 @@ function ModuleListScreenLoaded({
           recordIds={actionIds}
           onOpenChange={setSelectionTagsOpen}
           onSuccess={clearSelection}
+        />
+      ) : null}
+      {removeTagsOpen ? (
+        <RemoveTagsDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          recordIds={actionIds}
+          tags={tagsToRemove}
+          onOpenChange={setRemoveTagsOpen}
+          onSuccess={() => {
+            setCarriedTags(null);
+            clearSelection();
+          }}
         />
       ) : null}
       {changeOwnerOpen && ownerField ? (
@@ -1949,23 +1951,18 @@ function ModuleListScreenLoaded({
         />
       ) : null}
       {deleteOpen ? (
-        <ConfirmDialog
-          isOpen
-          onOpenChange={(open) => {
-            if (!open && !deleteRecords.isPending) setDeleteOpen(false);
-          }}
-          title={deleteTitle}
-          message={deleteMessage}
-          details={<DeleteNote module={config.module} ids={actionIds} />}
-          confirmLabel={t("common.actions.delete")}
-          cancelLabel={t("common.actions.cancel")}
-          tone="danger"
-          busy={deleteRecords.isPending}
-          errorMessage={deleteError}
-          onConfirm={confirmDelete}
+        <DeleteRecordsDialog
+          module={config.module}
+          ids={actionIds}
+          records={records}
+          linkField={config.linkField}
+          singular={singularLabel}
+          plural={pluralLabel}
+          onClose={() => setDeleteOpen(false)}
+          onDone={recordsDeleted}
         />
       ) : null}
-      {viewActions.dialogs}
+      {viewActions.dialog}
       {columnsOpen && moduleQuery.data ? (
         <ManageColumnsDialog
           isOpen
@@ -2083,7 +2080,6 @@ function ModuleListScreenLoaded({
             <SplitView
               {...scopedProps}
               metadata={{ ...moduleQuery.data, fields: adaptedFields }}
-              columns={columnApiNames}
               selection={{ ids: selectedIds, onChange: setSelectedIds }}
             />
           ) : listCanvas.active && moduleQuery.data ? (
@@ -2114,12 +2110,15 @@ function ModuleListScreenLoaded({
                   ).join(","),
                 )
               }
-              onHideColumn={(name) =>
-                setSavedColumns(
-                  columns
-                    .flatMap((field) => (field.apiName === name ? [] : field.apiName))
-                    .join(","),
-                )
+              onHideColumn={
+                viewFixed
+                  ? undefined
+                  : (name) =>
+                      setSavedColumns(
+                        columns
+                          .flatMap((field) => (field.apiName === name ? [] : field.apiName))
+                          .join(","),
+                      )
               }
               filterableFields={filterableFields}
               onFilterColumn={(name) => {

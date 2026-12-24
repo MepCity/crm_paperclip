@@ -27,6 +27,8 @@ export interface ViewDetails {
   createdTime: string;
   modifiedBy: string;
   modifiedTime: string;
+  /** Those it is shared with take it as it is: their own columns and order do not apply. */
+  locked: boolean;
 }
 
 export interface CustomViewInput {
@@ -38,6 +40,8 @@ export interface CustomViewInput {
   relatedModules?: readonly RelatedModuleFilter[];
   sort: SortSpec | null;
   sharing: ViewSharing;
+  /** Omitted on an update: stays as it is. A view nobody else sees is never locked. */
+  locked?: boolean;
 }
 
 export const MAX_SAVED_FILTERS = 50;
@@ -52,6 +56,13 @@ export interface SavedListFilter {
   value: Readonly<Record<string, unknown>>;
 }
 
+/** A view keeps a tab, has one while it is open, or lost it when the person closed it. */
+export const VIEW_TABS = ["pinned", "open", "closed"] as const;
+export type ViewTab = (typeof VIEW_TABS)[number];
+
+/** Stands in the place of a view id for what a person chose for a module as a whole. */
+export const ALL_VIEWS = "*";
+
 /** What one user chose for a view of a module. */
 export interface ViewUserState {
   viewId: string;
@@ -59,6 +70,12 @@ export interface ViewUserState {
   isDefault: boolean;
   lastUsedAt: string | null;
   filters: readonly SavedListFilter[];
+  tab: ViewTab | null;
+  /** When the tab got to where it is; tabs stand in this order. */
+  tabAt: string | null;
+  sort: SortSpec | null;
+  /** Only of `ALL_VIEWS`. */
+  asDropdown: boolean;
 }
 
 export interface ViewUserStateChange {
@@ -70,6 +87,22 @@ export interface ViewUserStateChange {
   saveFilter?: SavedListFilter;
   /** Id of the filter to remove. */
   deleteFilter?: string;
+  tab?: ViewTab;
+  /** Null takes the person's own order off again. */
+  sort?: SortSpec | null;
+}
+
+export const MAX_CARRIED_VIEWS = 500;
+
+/** What a person chose for the views of a module together. */
+export interface ModuleViewsChange {
+  /** The views are offered in a dropdown instead of tabs. */
+  asDropdown?: boolean;
+  /**
+   * Choices an older version kept in the browser, tabs in their order. They only fill what the
+   * account does not know yet.
+   */
+  carried?: readonly { viewId: string; tab?: ViewTab; sort?: SortSpec }[];
 }
 
 export interface ViewUserStateRepository {
@@ -80,4 +113,5 @@ export interface ViewUserStateRepository {
     viewId: string,
     change: ViewUserStateChange,
   ): Promise<void>;
+  changeModule(ctx: OrgContext, module: string, change: ModuleViewsChange): Promise<void>;
 }

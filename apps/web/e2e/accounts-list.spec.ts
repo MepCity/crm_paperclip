@@ -74,7 +74,7 @@ test("Accounts shell, pinned tabs, views and sorting", async ({ page }) => {
   await expect(page).toHaveURL(/sort_by=Account_Name/);
 });
 
-test("Accounts view menu: show custom views as Dropdown stays inert (AL-02.10)", async ({
+test("Accounts view menu: custom views stand beside the title as a dropdown (AL-02.10)", async ({
   page,
 }) => {
   await signUpNewUser(page);
@@ -84,14 +84,13 @@ test("Accounts view menu: show custom views as Dropdown stays inert (AL-02.10)",
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
   const url = page.url();
   await list.getByRole("button", { name: "Custom views" }).click();
-  // Shown as not available, like every entry that is not built yet.
-  const dropdown = page.getByRole("menuitem", { name: "Show custom views as Dropdown" });
-  await expect(dropdown).toHaveAttribute("aria-disabled", "true");
-  await dropdown.click({ force: true });
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Show custom views as Dropdown" }).click();
+  const dropdown = page.getByRole("button", { name: "Custom views: All Accounts" });
+  await expect(dropdown).toBeVisible();
+  await expect(list.locator("[data-view-pill]")).toHaveCount(0);
   await expect(page).toHaveURL(url);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await dropdown.click();
+  await page.getByRole("menuitem", { name: "Show custom views as Tabs" }).click();
   await expect(list.locator("[data-view-pill]")).toHaveText("All Accounts");
   await expect(
     list.getByRole("button", { name: "All Locked Accounts", exact: true }),
@@ -244,19 +243,15 @@ test("Accounts later-module inventory stays inert and mass flows reuse selection
   await expect(page.getByRole("menu")).toHaveCount(0);
   expect(page.url()).toBe(before);
 
-  // Mass actions without selection do not open dialogs
+  // Mass actions find their records on a page of their own
   for (const action of ["Mass Transfer", "Mass Delete", "Mass Update"]) {
     await list.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("menuitem", { name: action, exact: true }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    await expect(list.locator("[data-selection-bar]")).toHaveCount(0);
-    await expect(
-      list
-        .locator("tbody")
-        .getByRole("checkbox", { name: /Select / })
-        .first(),
-    ).not.toBeChecked();
+    const tool = page.getByRole("region", { name: action, exact: true });
+    await expect(tool.getByLabel("Field 1")).toBeVisible();
+    await expect(tool.getByRole("table")).toHaveCount(0);
+    await tool.getByRole("button", { name: "Back" }).click();
+    await expect(list.locator("tbody tr").first()).toBeVisible();
   }
 
   // Row selection (AL-34, AL-40)

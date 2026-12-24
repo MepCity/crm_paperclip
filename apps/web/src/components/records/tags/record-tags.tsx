@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type RecordTagResult,
   readRecordTagsAction,
-  removeRecordTagAction,
+  removeRecordTagsAction,
   saveRecordTagsAction,
 } from "@/app/crm/[orgSlug]/tags/actions";
 import { Button } from "@/components/ui/button";
@@ -204,7 +204,10 @@ export function RecordTags({
                 aria-label={t("recordUi.tags.remove", { name: tag.name })}
                 isDisabled={busy}
                 onPress={() =>
-                  void mutate(() => removeRecordTagAction(orgSlug, module, recordId, tag.id), false)
+                  void mutate(
+                    () => removeRecordTagsAction(orgSlug, module, recordId, [tag.id]),
+                    false,
+                  )
                 }
               >
                 ×

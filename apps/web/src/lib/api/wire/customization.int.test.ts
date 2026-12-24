@@ -29,6 +29,7 @@ const viewRoutes = [
   [operations.updateView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
   [operations.deleteView, () => import("@/app/crm/v9/settings/custom_views/[viewId]/route")],
   [operations.viewState, () => import("@/app/crm/v9/settings/custom_views/[viewId]/state/route")],
+  [operations.viewStates, () => import("@/app/crm/v9/settings/custom_views/state/route")],
   [
     operations.viewShareSubjects,
     () => import("@/app/crm/v9/settings/custom_views/share_subjects/route"),
@@ -340,6 +341,116 @@ describe("customization HTTP authorization and publication", () => {
     expect((await call(operations.createView, input(), { headers: new Headers() })).status).toBe(
       401,
     );
+  });
+
+  it("keeps tabs, orders and the dropdown with the person, and what a locked view fixes", async () => {
+    const mine = { headers: member.headers, module: "Contacts" };
+    const listed = async (options: object = { module: "Contacts" }) =>
+      (await (await call(operations.views, undefined, options)).json()).custom_views as {
+        id: string;
+        tab: string | null;
+        tab_time: string | null;
+        user_sort: unknown;
+        tabs_as_dropdown: boolean;
+        locked?: boolean;
+      }[];
+    const [one, two, three] = (await listed(mine)).map(({ id }) => id) as [string, string, string];
+    const state = (viewId: string, body: unknown, options: object = mine) =>
+      call(operations.viewState, body, { ...options, viewId });
+    const all = (body: unknown, options: object = mine) =>
+      call(operations.viewStates, body, options);
+    const of = async (id: string, options: object = mine) =>
+      (await listed(options)).find((item) => item.id === id);
+
+    const sort = { field: "Email", order: "desc" };
+    expect((await state(one, { tab: "open", used: true, sort })).status).toBe(200);
+    expect((await state(one, { favorite: true })).status).toBe(200);
+    expect(await of(one)).toMatchObject({
+      tab: "open",
+      tab_time: expect.any(String),
+      user_sort: sort,
+      tabs_as_dropdown: false,
+    });
+    // Nobody else's list changes.
+    expect(await of(one, { module: "Contacts" })).toMatchObject({ tab: null, user_sort: null });
+    await state(one, { tab: "pinned", sort: null });
+    expect(await of(one)).toMatchObject({ tab: "pinned", user_sort: null });
+
+    // What a browser held fills only what the account does not know: an order taken off stays off.
+    const carried = [
+      { id: three, tab: "open" },
+      { id: two, tab: "closed" },
+      { id: two, tab: "open", sort },
+      { id: one, tab: "closed", sort },
+      { id: "gone", tab: "open" },
+    ];
+    expect((await all({ carried })).status).toBe(200);
+    expect(await of(one)).toMatchObject({ tab: "pinned", user_sort: null });
+    const [second, third] = [await of(two), await of(three)];
+    expect(second).toMatchObject({ tab: "open", user_sort: sort });
+    expect(String(third?.tab_time) < String(second?.tab_time)).toBe(true);
+
+    expect((await all({ as_dropdown: true })).status).toBe(200);
+    expect((await listed(mine)).every((item) => item.tabs_as_dropdown)).toBe(true);
+    expect((await listed()).some((item) => item.tabs_as_dropdown)).toBe(false);
+    expect((await listed({ headers: member.headers })).some((v) => v.tabs_as_dropdown)).toBe(false);
+    for (const wrong of [
+      {},
+      { as_dropdown: 1 },
+      { carried: "all" },
+      { carried: [{ tab: "open" }] },
+      { carried: [{ id: one, tab: "gone" }] },
+      { as_dropdown: true, other: 1 },
+    ])
+      expect((await all(wrong)).status).toBe(400);
+    for (const wrong of [
+      { tab: "gone" },
+      { sort: "Email" },
+      { sort: { field: "a b", order: "asc" } },
+    ])
+      expect((await state(one, wrong)).status).toBe(400);
+    expect((await all({ as_dropdown: true }, { headers: new Headers() })).status).toBe(401);
+    expect((await all({ as_dropdown: true }, { headers: b.admin.headers })).status).toBe(404);
+
+    const input = (extra: object) => ({
+      custom_views: [
+        {
+          name: "Locked one",
+          fields: [{ api_name: "Full_Name" }, { api_name: "Email" }],
+          access_type: "everyone",
+          ...extra,
+        },
+      ],
+    });
+    const contacts = { module: "Contacts" };
+    const created = await call(operations.createView, input({ locked: true }), contacts);
+    const [locked] = (await created.json()).custom_views;
+    expect(locked).toMatchObject({ locked: true, editable: true });
+    // The people it is shared with can neither change nor reorder it; its owner still can.
+    expect(await of(locked.id)).toMatchObject({ locked: true, editable: false });
+    const change = input({ locked: false });
+    expect((await call(operations.updateView, change, { ...mine, viewId: locked.id })).status).toBe(
+      403,
+    );
+    expect((await state(locked.id, { sort })).status).toBe(403);
+    expect((await state(locked.id, { tab: "open", favorite: true })).status).toBe(200);
+    await all({ carried: [{ id: locked.id, sort }] });
+    expect(await of(locked.id)).toMatchObject({ user_sort: null });
+    expect((await state(locked.id, { sort }, contacts)).status).toBe(200);
+    // A caller that does not know about locks leaves it alone; a private view has none.
+    const update = async (extra: object) =>
+      (
+        await (
+          await call(operations.updateView, input(extra), { ...contacts, viewId: locked.id })
+        ).json()
+      ).custom_views[0];
+    expect(await update({})).toMatchObject({ locked: true });
+    expect(await update({ access_type: "only_me", locked: true })).toMatchObject({ locked: false });
+    expect(
+      (await call(operations.updateView, input({ locked: 1 }), { ...contacts, viewId: locked.id }))
+        .status,
+    ).toBe(400);
+    await call(operations.deleteView, {}, { ...contacts, viewId: locked.id });
   });
 
   it("applies a validation rule to the records of its own organization only", async () => {

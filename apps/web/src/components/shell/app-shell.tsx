@@ -23,7 +23,7 @@ import { GlobalSearch } from "./global-search";
 import { appNav, isNavLinkAllowed, navLinkIconClassName, shellNav, workspaceAt } from "./nav";
 import { Navigation } from "./navigation";
 import { NotificationBell } from "./notification-bell";
-import { PageTitleContext } from "./page-title";
+import { PageTitleContext, PageTitleSlotContext } from "./page-title";
 import { RecentItemsButton } from "./recent-items";
 import { RemindersWindow } from "./reminders-window";
 import { SandboxStrip, type SandboxStripProps } from "./sandbox-strip";
@@ -105,6 +105,7 @@ export function AppShell({
     pathname === `/crm/${orgSlug}/settings` || pathname === `/crm/${orgSlug}/settings/`;
   // No title yet: the screen sets it; until then the interface-language "Loading" shows.
   const [title, setTitle] = useState<string | null>(null);
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const [railVisible, setRailVisible] = useState<boolean | null>(null);
   const [isWide, setWide] = useState(false);
   // A hidden menu leaves its icons behind where the page has room for them.
@@ -139,271 +140,274 @@ export function AppShell({
   }
   return (
     <PageTitleContext.Provider value={setTitle}>
-      {/* The shell owns the viewport: only regions inside it scroll, never the document.
+      <PageTitleSlotContext.Provider value={titleSlot}>
+        {/* The shell owns the viewport: only regions inside it scroll, never the document.
           `clip` (unlike `hidden`) also stops focus from scrolling the shell away. */}
-      <div className="relative flex h-dvh overflow-clip bg-surface pb-(--size-utility-strip-height)">
-        <Link
-          href="#main-content"
-          onClick={(event) => {
-            event.preventDefault();
-            mainContent.current?.focus();
-          }}
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3 focus:text-text"
-        >
-          {t("shell.skip")}
-        </Link>
-        <aside
-          aria-label={t("shell.rail")}
-          id="navigation-rail"
-          className={`${isSettings ? "hidden" : railVisible === null ? "hidden md:flex" : railVisible || isFolded ? "flex" : "hidden"} absolute inset-y-0 bottom-(--size-utility-strip-height) left-0 z-30 ${isCalendar ? "w-20" : isFolded ? "w-16" : "w-(--size-rail-width)"} max-w-full shrink-0 flex-col bg-rail-surface md:static`}
-        >
-          {isFolded && (
-            <div className="flex h-(--size-topbar-height) shrink-0 items-center justify-center">
+        <div className="relative flex h-dvh overflow-clip bg-surface pb-(--size-utility-strip-height)">
+          <Link
+            href="#main-content"
+            onClick={(event) => {
+              event.preventDefault();
+              mainContent.current?.focus();
+            }}
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3 focus:text-text"
+          >
+            {t("shell.skip")}
+          </Link>
+          <aside
+            aria-label={t("shell.rail")}
+            id="navigation-rail"
+            className={`${isSettings ? "hidden" : railVisible === null ? "hidden md:flex" : railVisible || isFolded ? "flex" : "hidden"} absolute inset-y-0 bottom-(--size-utility-strip-height) left-0 z-30 ${isCalendar ? "w-20" : isFolded ? "w-16" : "w-(--size-rail-width)"} max-w-full shrink-0 flex-col bg-rail-surface md:static`}
+          >
+            {isFolded && (
+              <div className="flex h-(--size-topbar-height) shrink-0 items-center justify-center">
+                <Button
+                  ref={showControl}
+                  variant="railIcon"
+                  size="compact"
+                  aria-label={t("shell.showMenu")}
+                  aria-controls="navigation-rail"
+                  aria-expanded={false}
+                  onPress={() => toggleRail(true)}
+                  className="size-(--size-rail-product-selector-height)"
+                >
+                  <Icons.showMenu className="size-(--size-topbar-icon)" aria-hidden />
+                </Button>
+              </div>
+            )}
+            <div
+              className={`${isCalendar || isFolded ? "hidden" : "flex"} relative h-(--size-topbar-height) shrink-0 items-start gap-2 pl-(--size-rail-header-inset) pr-(--size-rail-inset) pt-(--size-rail-header-top)`}
+            >
+              <div className="min-w-0 flex-1">
+                <AppMenu
+                  orgSlug={orgSlug}
+                  current={workspace}
+                  apps={apps}
+                  installed={installed}
+                  isAdministrator={isAdministrator}
+                />
+              </div>
               <Button
-                ref={showControl}
+                ref={hideControl}
                 variant="railIcon"
                 size="compact"
-                aria-label={t("shell.showMenu")}
+                aria-label={t("shell.hideMenu")}
                 aria-controls="navigation-rail"
-                aria-expanded={false}
-                onPress={() => toggleRail(true)}
-                className="size-(--size-rail-product-selector-height)"
+                aria-expanded={true}
+                onPress={() => toggleRail(false)}
+                className="size-(--size-rail-product-selector-height) shrink-0"
               >
-                <Icons.showMenu className="size-(--size-topbar-icon)" aria-hidden />
+                <Icons.hideMenu className="size-(--size-topbar-icon)" aria-hidden />
               </Button>
             </div>
-          )}
-          <div
-            className={`${isCalendar || isFolded ? "hidden" : "flex"} relative h-(--size-topbar-height) shrink-0 items-start gap-2 pl-(--size-rail-header-inset) pr-(--size-rail-inset) pt-(--size-rail-header-top)`}
-          >
-            <div className="min-w-0 flex-1">
-              <AppMenu
-                orgSlug={orgSlug}
-                current={workspace}
-                apps={apps}
-                installed={installed}
-                isAdministrator={isAdministrator}
-              />
-            </div>
-            <Button
-              ref={hideControl}
-              variant="railIcon"
-              size="compact"
-              aria-label={t("shell.hideMenu")}
-              aria-controls="navigation-rail"
-              aria-expanded={true}
-              onPress={() => toggleRail(false)}
-              className="size-(--size-rail-product-selector-height) shrink-0"
-            >
-              <Icons.hideMenu className="size-(--size-topbar-icon)" aria-hidden />
-            </Button>
-          </div>
-          {isCalendar ? (
-            <nav aria-label={t("shell.navigation")} className="flex flex-col gap-3 py-4">
-              {navConfig.links
-                .filter((link) => isNavLinkAllowed(link, permissions))
-                .map((link) => (
+            {isCalendar ? (
+              <nav aria-label={t("shell.navigation")} className="flex flex-col gap-3 py-4">
+                {navConfig.links
+                  .filter((link) => isNavLinkAllowed(link, permissions))
+                  .map((link) => (
+                    <Link
+                      key={link.id}
+                      href={link.href(orgSlug)}
+                      variant="rail"
+                      className="h-20 flex-col justify-center gap-2 px-1 text-xs"
+                    >
+                      <link.icon
+                        aria-hidden
+                        className={navLinkIconClassName(link, { nested: false, active: false })}
+                      />
+                      <span>{label(link.id, link.label)}</span>
+                    </Link>
+                  ))}
+              </nav>
+            ) : (
+              <Navigation orgSlug={orgSlug} config={navConfig} folded={isFolded} />
+            )}
+          </aside>
+          <div className="flex min-w-0 flex-1 flex-col">
+            {sandbox && <SandboxStrip {...sandbox} />}
+            <header className="relative flex h-(--size-topbar-height) shrink-0 items-center justify-between gap-2 border-b border-topbar-border bg-topbar-surface px-(--size-topbar-title-inset)">
+              <div className="flex min-w-0 items-center gap-2">
+                {isSettings ? (
                   <Link
-                    key={link.id}
-                    href={link.href(orgSlug)}
-                    variant="rail"
-                    className="h-20 flex-col justify-center gap-2 px-1 text-xs"
+                    variant="icon"
+                    aria-label={isSettingsHome ? t("shell.backCrm") : t("shell.backSetup")}
+                    href={isSettingsHome ? `/crm/${orgSlug}` : `/crm/${orgSlug}/settings`}
+                    className="size-(--size-topbar-control-pitch) flex shrink-0 items-center justify-center rounded-full hover:bg-surface-hover"
                   >
-                    <link.icon
-                      aria-hidden
-                      className={navLinkIconClassName(link, { nested: false, active: false })}
-                    />
-                    <span>{label(link.id, link.label)}</span>
+                    <Icons.arrowLeft className="size-(--size-topbar-icon)" aria-hidden />
                   </Link>
-                ))}
-            </nav>
-          ) : (
-            <Navigation orgSlug={orgSlug} config={navConfig} folded={isFolded} />
-          )}
-        </aside>
-        <div className="flex min-w-0 flex-1 flex-col">
-          {sandbox && <SandboxStrip {...sandbox} />}
-          <header className="relative flex h-(--size-topbar-height) shrink-0 items-center justify-between gap-2 border-b border-topbar-border bg-topbar-surface px-(--size-topbar-title-inset)">
-            <div className="flex min-w-0 items-center gap-2">
-              {isSettings ? (
-                <Link
-                  variant="icon"
-                  aria-label={isSettingsHome ? t("shell.backCrm") : t("shell.backSetup")}
-                  href={isSettingsHome ? `/crm/${orgSlug}` : `/crm/${orgSlug}/settings`}
-                  className="size-(--size-topbar-control-pitch) flex shrink-0 items-center justify-center rounded-full hover:bg-surface-hover"
-                >
-                  <Icons.arrowLeft className="size-(--size-topbar-icon)" aria-hidden />
-                </Link>
-              ) : (
-                railVisible !== true &&
-                !isFolded && (
+                ) : (
+                  railVisible !== true &&
+                  !isFolded && (
+                    <Button
+                      ref={showControl}
+                      variant="icon"
+                      size="compact"
+                      aria-label={t("shell.showMenu")}
+                      aria-controls="navigation-rail"
+                      aria-expanded={false}
+                      onPress={() => toggleRail(true)}
+                      className={`${railVisible === null ? "md:hidden" : ""} size-(--size-topbar-avatar) shrink-0`}
+                    >
+                      <Icons.showMenu className="size-(--size-topbar-icon)" aria-hidden />
+                    </Button>
+                  )
+                )}
+                <h1 className="truncate text-xl font-semibold text-text">
+                  {title ?? t("shell.loading")}
+                </h1>
+                <div ref={setTitleSlot} className="flex min-w-0 items-center gap-1 empty:hidden" />
+              </div>
+              <div className="flex shrink-0 items-center gap-(--size-topbar-control-gap)">
+                <GlobalSearch key={`${orgSlug}:${user.id}`} orgSlug={orgSlug} userId={user.id} />
+                <Hint text={t("shell.createNew")}>
+                  <CreateRecordsMenu orgSlug={orgSlug} />
+                </Hint>
+                <Hint text={t("shell.assistant")}>
                   <Button
-                    ref={showControl}
                     variant="icon"
                     size="compact"
-                    aria-label={t("shell.showMenu")}
-                    aria-controls="navigation-rail"
-                    aria-expanded={false}
-                    onPress={() => toggleRail(true)}
-                    className={`${railVisible === null ? "md:hidden" : ""} size-(--size-topbar-avatar) shrink-0`}
+                    aria-label={t("shell.assistant")}
+                    laterModule="P3"
+                    className="size-(--size-topbar-control-pitch)"
                   >
-                    <Icons.showMenu className="size-(--size-topbar-icon)" aria-hidden />
+                    <Icons.sparkles className="size-(--size-topbar-icon)" aria-hidden />
                   </Button>
-                )
-              )}
-              <h1 className="truncate text-xl font-semibold text-text">
-                {title ?? t("shell.loading")}
-              </h1>
-            </div>
-            <div className="flex shrink-0 items-center gap-(--size-topbar-control-gap)">
-              <GlobalSearch key={`${orgSlug}:${user.id}`} orgSlug={orgSlug} userId={user.id} />
-              <Hint text={t("shell.createNew")}>
-                <CreateRecordsMenu orgSlug={orgSlug} />
-              </Hint>
-              <Hint text={t("shell.assistant")}>
-                <Button
-                  variant="icon"
-                  size="compact"
-                  aria-label={t("shell.assistant")}
-                  laterModule="P3"
-                  className="size-(--size-topbar-control-pitch)"
-                >
-                  <Icons.sparkles className="size-(--size-topbar-icon)" aria-hidden />
-                </Button>
-              </Hint>
-              <Hint text={t("shell.notifications")}>
-                <NotificationBell orgSlug={orgSlug} />
-              </Hint>
-              <Hint text={t("shell.calendar")}>
-                <Link
-                  variant="icon"
-                  aria-label={t("shell.calendar")}
-                  href={`/crm/${orgSlug}/calendar`}
-                  className="size-(--size-topbar-control-pitch)"
-                >
-                  <Icons.calendar className="size-(--size-topbar-icon)" aria-hidden />
-                </Link>
-              </Hint>
-              <Hint text={t("shell.extensions")}>
-                <Button
-                  variant="icon"
-                  size="compact"
-                  aria-label={t("shell.extensions")}
-                  laterModule="P3"
-                  className="size-(--size-topbar-control-pitch)"
-                >
-                  <Icons.store className="size-(--size-topbar-icon)" aria-hidden />
-                </Button>
-              </Hint>
-              <Hint text={t("shell.settings")}>
-                <Link
-                  variant="icon"
-                  aria-label={t("shell.settings")}
-                  href={`/crm/${orgSlug}/settings`}
-                  className={`size-(--size-topbar-control-pitch) ${isSettings ? "rounded-md bg-surface-hover font-semibold text-text" : ""}`}
-                >
-                  <Icons.settings className="size-(--size-topbar-icon)" aria-hidden />
-                </Link>
-              </Hint>
-              <Hint text={t("shell.userMenu")}>
-                <UserMenu user={user} orgSlug={orgSlug} organizations={organizations} />
-              </Hint>
-              <Hint text={t("shell.applications")}>
-                <Button
-                  variant="icon"
-                  size="compact"
-                  aria-label={t("shell.applications")}
-                  laterModule="P3"
-                  className="size-(--size-topbar-control-pitch)"
-                >
-                  <Icons.applications className="size-(--size-topbar-icon)" aria-hidden />
-                </Button>
-              </Hint>
-            </div>
-          </header>
-          <main
-            ref={mainContent}
-            id="main-content"
-            tabIndex={-1}
-            className={`relative min-h-0 flex-1 overflow-auto outline-none ${isSettings ? "bg-bg" : "bg-surface"}`}
+                </Hint>
+                <Hint text={t("shell.notifications")}>
+                  <NotificationBell orgSlug={orgSlug} />
+                </Hint>
+                <Hint text={t("shell.calendar")}>
+                  <Link
+                    variant="icon"
+                    aria-label={t("shell.calendar")}
+                    href={`/crm/${orgSlug}/calendar`}
+                    className="size-(--size-topbar-control-pitch)"
+                  >
+                    <Icons.calendar className="size-(--size-topbar-icon)" aria-hidden />
+                  </Link>
+                </Hint>
+                <Hint text={t("shell.extensions")}>
+                  <Button
+                    variant="icon"
+                    size="compact"
+                    aria-label={t("shell.extensions")}
+                    laterModule="P3"
+                    className="size-(--size-topbar-control-pitch)"
+                  >
+                    <Icons.store className="size-(--size-topbar-icon)" aria-hidden />
+                  </Button>
+                </Hint>
+                <Hint text={t("shell.settings")}>
+                  <Link
+                    variant="icon"
+                    aria-label={t("shell.settings")}
+                    href={`/crm/${orgSlug}/settings`}
+                    className={`size-(--size-topbar-control-pitch) ${isSettings ? "rounded-md bg-surface-hover font-semibold text-text" : ""}`}
+                  >
+                    <Icons.settings className="size-(--size-topbar-icon)" aria-hidden />
+                  </Link>
+                </Hint>
+                <Hint text={t("shell.userMenu")}>
+                  <UserMenu user={user} orgSlug={orgSlug} organizations={organizations} />
+                </Hint>
+                <Hint text={t("shell.applications")}>
+                  <Button
+                    variant="icon"
+                    size="compact"
+                    aria-label={t("shell.applications")}
+                    laterModule="P3"
+                    className="size-(--size-topbar-control-pitch)"
+                  >
+                    <Icons.applications className="size-(--size-topbar-icon)" aria-hidden />
+                  </Button>
+                </Hint>
+              </div>
+            </header>
+            <main
+              ref={mainContent}
+              id="main-content"
+              tabIndex={-1}
+              className={`relative min-h-0 flex-1 overflow-auto outline-none ${isSettings ? "bg-bg" : "bg-surface"}`}
+            >
+              <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
+                <FeedsAccessProvider value={feedsAccess}>{children}</FeedsAccessProvider>
+              </PreferenceProvider>
+            </main>
+          </div>
+          <footer
+            role="contentinfo"
+            aria-label={t("shell.utilities")}
+            data-page-chrome=""
+            className="fixed inset-x-0 bottom-0 z-40 flex h-(--size-utility-strip-height) items-center justify-between border-t border-border bg-surface px-3 text-text-muted shadow-sm"
+            data-shell-utilities
           >
-            <PreferenceProvider orgSlug={orgSlug} userId={user.id}>
-              <FeedsAccessProvider value={feedsAccess}>{children}</FeedsAccessProvider>
-            </PreferenceProvider>
-          </main>
-        </div>
-        <footer
-          role="contentinfo"
-          aria-label={t("shell.utilities")}
-          data-page-chrome=""
-          className="fixed inset-x-0 bottom-0 z-40 flex h-(--size-utility-strip-height) items-center justify-between border-t border-border bg-surface px-3 text-text-muted shadow-sm"
-          data-shell-utilities
-        >
-          <div className="flex h-full items-center gap-2 sm:gap-6">
-            <LiveChatBottomBar
-              orgSlug={orgSlug}
-              user={{ id: user.id, name: user.name, initials }}
-              inviteAction={inviteAction}
-              canInvite={canInvite}
-            />
-          </div>
-          <div className="flex h-full items-center gap-2 sm:gap-3">
-            <Hint text={t("commands.title")}>
-              <CommandWindowTool
-                key={`commands:${orgSlug}`}
+            <div className="flex h-full items-center gap-2 sm:gap-6">
+              <LiveChatBottomBar
                 orgSlug={orgSlug}
-                userId={user.id}
-                config={everywhere}
-                onReminders={() => setRemindersRequest((count) => count + 1)}
+                user={{ id: user.id, name: user.name, initials }}
+                inviteAction={inviteAction}
+                canInvite={canInvite}
               />
-            </Hint>
-            <Hint text={t("shell.announcements")}>
-              <Button
-                variant="icon"
-                size="compact"
-                laterModule="P3"
-                unavailableReason={t("shell.announcementsUnavailable")}
-                aria-label={t("shell.announcements")}
-              >
-                <Icons.megaphone aria-hidden className="size-4" />
-              </Button>
-            </Hint>
-            {(motivator || managesMotivator) && (
-              <Hint text={t("shell.motivator")}>
-                <Link
-                  variant="icon"
-                  aria-label={t("shell.motivator")}
-                  href={`/crm/${orgSlug}/${motivator ? "" : "settings/"}motivator`}
-                >
-                  <Icons.target aria-hidden className="size-4" />
-                </Link>
+            </div>
+            <div className="flex h-full items-center gap-2 sm:gap-3">
+              <Hint text={t("commands.title")}>
+                <CommandWindowTool
+                  key={`commands:${orgSlug}`}
+                  orgSlug={orgSlug}
+                  userId={user.id}
+                  config={everywhere}
+                  onReminders={() => setRemindersRequest((count) => count + 1)}
+                />
               </Hint>
-            )}
-            <Hint text={t("stickyNotes.title")}>
-              <StickyNotesTool key={orgSlug} orgSlug={orgSlug} />
-            </Hint>
-            <Hint text={t("shell.reminders")}>
-              <Button
-                variant="icon"
-                size="compact"
-                aria-label={t("shell.reminders")}
-                onPress={() => setRemindersRequest((count) => count + 1)}
-              >
-                <Icons.clock aria-hidden className="size-4" />
-              </Button>
-            </Hint>
-            <Hint text={t("shell.recentItems")}>
-              <RecentItemsButton orgSlug={orgSlug} />
-            </Hint>
-            <Hint text={t("shell.accessibility")}>
-              <AccessibilityButton orgSlug={orgSlug} />
-            </Hint>
-            <HelpButton />
-          </div>
-        </footer>
-        <KeyboardShortcuts orgSlug={orgSlug} />
-        <RemindersWindow orgSlug={orgSlug} openRequest={remindersRequest} />
-      </div>
+              <Hint text={t("shell.announcements")}>
+                <Button
+                  variant="icon"
+                  size="compact"
+                  laterModule="P3"
+                  unavailableReason={t("shell.announcementsUnavailable")}
+                  aria-label={t("shell.announcements")}
+                >
+                  <Icons.megaphone aria-hidden className="size-4" />
+                </Button>
+              </Hint>
+              {(motivator || managesMotivator) && (
+                <Hint text={t("shell.motivator")}>
+                  <Link
+                    variant="icon"
+                    aria-label={t("shell.motivator")}
+                    href={`/crm/${orgSlug}/${motivator ? "" : "settings/"}motivator`}
+                  >
+                    <Icons.target aria-hidden className="size-4" />
+                  </Link>
+                </Hint>
+              )}
+              <Hint text={t("stickyNotes.title")}>
+                <StickyNotesTool key={orgSlug} orgSlug={orgSlug} />
+              </Hint>
+              <Hint text={t("shell.reminders")}>
+                <Button
+                  variant="icon"
+                  size="compact"
+                  aria-label={t("shell.reminders")}
+                  onPress={() => setRemindersRequest((count) => count + 1)}
+                >
+                  <Icons.clock aria-hidden className="size-4" />
+                </Button>
+              </Hint>
+              <Hint text={t("shell.recentItems")}>
+                <RecentItemsButton orgSlug={orgSlug} />
+              </Hint>
+              <Hint text={t("shell.accessibility")}>
+                <AccessibilityButton orgSlug={orgSlug} />
+              </Hint>
+              <HelpButton />
+            </div>
+          </footer>
+          <KeyboardShortcuts orgSlug={orgSlug} />
+          <RemindersWindow orgSlug={orgSlug} openRequest={remindersRequest} />
+        </div>
+      </PageTitleSlotContext.Provider>
     </PageTitleContext.Provider>
   );
 }

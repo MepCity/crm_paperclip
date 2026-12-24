@@ -30,10 +30,11 @@ test("a list keeps its presentation through a reload and the way back from a rec
   await expect(page.getByRole("region", { name: "Campaigns timeline" })).toBeVisible();
 
   await tile("Split").click();
-  const form = page.getByRole("dialog", { name: "Create Split View" });
+  const form = page.getByRole("region", { name: "Create Split View" });
   await form.getByRole("textbox", { name: "Name" }).fill("By status");
-  await form.getByRole("combobox", { name: "Split By" }).selectOption({ label: "Status" });
-  await form.getByRole("button", { name: "Divisions" }).click();
+  await form.getByRole("button", { name: /Split By/ }).click();
+  await page.getByRole("option", { name: "Status", exact: true }).click();
+  await form.getByRole("button", { name: "Splits" }).click();
   await page.locator("[role=option]").nth(0).click();
   await page.locator("[role=option]").nth(1).click();
   await page.keyboard.press("Escape");

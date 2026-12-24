@@ -2123,7 +2123,7 @@ it("keeps the chosen columns of a view after a reload", async () => {
   expect(await screen.findByRole("columnheader", { name: /^Fax/ })).toBeTruthy();
 });
 
-it("tells to select records when a mass action is chosen without a selection", async () => {
+it("opens the pages of the mass actions; campaigns ask for ticked records first", async () => {
   const user = userEvent.setup();
   const service = createClientRecordService(createFixtureRecordService(ctx), {
     listUsers: async () => [],
@@ -2135,11 +2135,22 @@ it("tells to select records when a mass action is chosen without a selection", a
     { wrapper: wrapper(service) },
   );
   await screen.findByRole("table", { name: "Records" });
-  for (const name of ["Mass Transfer", "Mass Delete", "Mass Update", "Add to Campaigns"]) {
+  const choose = async (name: string) => {
     await user.click(screen.getByRole("button", { name: "Actions" }));
     await user.click(screen.getByRole("menuitem", { name }));
+  };
+  for (const [name, type] of [
+    ["Mass Transfer", "mass_transfer"],
+    ["Mass Delete", "mass_delete"],
+    ["Mass Update", "mass_update"],
+  ] as const) {
+    await choose(name);
+    expect(navigation.push).toHaveBeenLastCalledWith(
+      `/crm/${ctx.orgSlug}/tab/Contacts/actions/mass-tools?type=${type}`,
+    );
   }
-  expect(await screen.findAllByText("Select records first")).toHaveLength(4);
+  await choose("Add to Campaigns");
+  expect(await screen.findAllByText("Select records first")).toHaveLength(1);
 });
 
 it("opens View Settings and the column dialog on a screen with the inventory chrome", async () => {
@@ -2158,6 +2169,36 @@ it("opens View Settings and the column dialog on a screen with the inventory chr
 });
 
 describe("presentations of a list", () => {
+  it("turns to the page of the first split view and changes nothing until it is saved", async () => {
+    const user = userEvent.setup();
+    let views: object[] = [];
+    vi.stubGlobal("fetch", async () => Response.json({ data: { views, defaultId: null } }));
+    try {
+      const service = createClientRecordService(createFixtureRecordService(ctx), {
+        listUsers: async () => [],
+      });
+      render(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />, {
+        wrapper: wrapper(service),
+      });
+      const split = await screen.findByRole("button", { name: "Split presentation" });
+      await user.click(split);
+      await waitFor(() =>
+        expect(navigation.push).toHaveBeenLastCalledWith(
+          `/crm/${ctx.orgSlug}/tab/Leads/split-views/create`,
+        ),
+      );
+      views = [{ id: "one", name: "One", basis: "criteria", parts: [] }];
+      await user.click(split);
+      await waitFor(() =>
+        expect(navigation.push).toHaveBeenLastCalledWith(
+          expect.stringContaining("presentation=split"),
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("opens each one with the page, order and filter of the list", async () => {
     navigation.params = new URLSearchParams("per_page=10&page=2&sort_by=Company&sort_order=desc");
     const records = createFixtureRecordService(ctx);

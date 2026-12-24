@@ -1,0 +1,52 @@
+.quotes-overview {
+  position: relative;
+  border-bottom: 1px solid var(--color-panel-border);
+}
+
+.quotes-overview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--color-overlay) 50%, transparent);
+}
+
+.quotes-overview-panel {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 31;
+  max-height: 80dvh;
+  overflow: auto;
+  background: var(--color-surface);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+}
+
+.quotes-overview-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+}
+
+.quotes-overview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 12rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg);
+}
+
+.quotes-overview-refresh {
+  opacity: 0;
+}
+
+.quotes-overview-card:hover .quotes-overview-refresh,
+.quotes-overview-refresh:focus-visible {
+  opacity: 1;
+}
+
+/* A card is narrow: the ring leaves room for the names beside it. */
+.quotes-overview-chart svg {
+  height: 8rem;
+}

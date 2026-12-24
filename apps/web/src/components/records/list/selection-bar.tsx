@@ -15,7 +15,14 @@ export interface SelectionBarProps {
   onSendEmail?: () => void;
   /** The profile has no mass e-mail for the module. */
   hideSendEmail?: boolean;
-  onTags?: () => void;
+  /** The menu of the Tags button. */
+  tags?: {
+    onAdd: () => void;
+    /** Absent while no ticked record is known to carry a tag. */
+    onRemove?: () => void;
+    /** The menu opens: time to find out which tags the records carry. */
+    onOpen?: () => void;
+  };
   onMassUpdate?: () => void;
 }
 
@@ -41,10 +48,21 @@ export function SelectionBar({
   actions = [],
   onSendEmail,
   hideSendEmail = false,
-  onTags,
+  tags,
   onMassUpdate,
 }: SelectionBarProps) {
   const t = useUiTranslations();
+  const tagRows: readonly MenuAction[] = tags
+    ? [
+        { id: "add-tags", label: t("records.actions.addTags"), onAction: tags.onAdd },
+        {
+          id: "remove-tags",
+          label: t("records.actions.removeTags"),
+          isDisabled: !tags.onRemove,
+          onAction: () => tags.onRemove?.(),
+        },
+      ]
+    : [];
   const buttons = [
     !hideSendEmail && {
       id: "bar-send-email",
@@ -52,13 +70,15 @@ export function SelectionBar({
       width: "min-w-(--size-list-selection-send-email-width)",
       laterModule: onSendEmail ? undefined : ("M10" as const),
       onPress: onSendEmail,
+      rows: undefined,
     },
-    onTags && {
+    tags && {
       id: "bar-tags",
       label: t("records.list.tags"),
       width: "min-w-(--size-list-selection-tags-width)",
       laterModule: undefined,
-      onPress: onTags,
+      onPress: undefined,
+      rows: tagRows,
     },
     onMassUpdate && {
       id: "bar-mass-update",
@@ -66,6 +86,7 @@ export function SelectionBar({
       width: "min-w-(--size-list-mass-update-button-width)",
       laterModule: undefined,
       onPress: onMassUpdate,
+      rows: undefined,
     },
   ].filter((button) => !!button);
   const row = useRef<HTMLDivElement>(null);
@@ -99,12 +120,12 @@ export function SelectionBar({
   }, [shown, names, hasMenu]);
   if (!shown) return null;
   const menuItems: readonly MenuAction[] = [
-    ...buttons.slice(fitting).map(({ id, label, laterModule, onPress }) => ({
-      id,
-      label,
-      laterModule,
-      onAction: () => onPress?.(),
-    })),
+    ...buttons
+      .slice(fitting)
+      .flatMap(
+        ({ id, label, laterModule, onPress, rows }) =>
+          rows ?? [{ id, label, laterModule, onAction: () => onPress?.() }],
+      ),
     ...actions,
   ];
 
@@ -134,23 +155,38 @@ export function SelectionBar({
         className="relative flex min-w-0 flex-1 items-center gap-(--size-list-selection-button-gap)"
         data-part="record-actions"
       >
-        {buttons.map(({ id, label, width, laterModule, onPress }, index) => (
-          <Button
-            key={id}
-            variant="selection"
-            size="listSelection"
-            className={`${width} shrink-0 whitespace-nowrap ${
-              index < fitting ? "" : "invisible absolute left-0"
-            }`}
-            data-bar-button
-            laterModule={laterModule}
-            onPress={onPress}
-          >
-            {label}
-          </Button>
-        ))}
+        {buttons.map(({ id, label, width, laterModule, onPress, rows }, index) => {
+          const button = (
+            <Button
+              key={id}
+              variant="selection"
+              size="listSelection"
+              className={`${width} shrink-0 whitespace-nowrap ${
+                index < fitting ? "" : "invisible absolute left-0"
+              }`}
+              data-bar-button
+              laterModule={laterModule}
+              onPress={onPress}
+            >
+              {label}
+              {rows ? <Icons.chevronDown aria-hidden className="ml-1 h-3 w-3 shrink-0" /> : null}
+            </Button>
+          );
+          return rows ? (
+            <MenuTrigger key={id} onOpenChange={(open) => open && tags?.onOpen?.()}>
+              {button}
+              <BarMenu items={rows} />
+            </MenuTrigger>
+          ) : (
+            button
+          );
+        })}
         {menuItems.length > 0 ? (
-          <MenuTrigger>
+          <MenuTrigger
+            onOpenChange={(open) => {
+              if (open && buttons.slice(fitting).some(({ rows }) => rows)) tags?.onOpen?.();
+            }}
+          >
             <Button
               variant="selection"
               size="listSelection"
@@ -159,31 +195,35 @@ export function SelectionBar({
             >
               <Icons.ellipsis aria-hidden="true" className="h-4 w-4 shrink-0" />
             </Button>
-            <Menu
-              width="actions"
-              items={menuItems}
-              onAction={(key) =>
-                menuItems.find((item) => item.id === key && !item.laterModule)?.onAction()
-              }
-            >
-              {(item) => (
-                <MenuItem
-                  id={item.id}
-                  laterModule={item.laterModule}
-                  appearance="measured"
-                  isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
-                  textValue={item.label}
-                  className="h-(--size-list-selection-menu-row-height)"
-                >
-                  <span className="min-w-0 flex-1" title={item.unavailableReason}>
-                    {item.label}
-                  </span>
-                </MenuItem>
-              )}
-            </Menu>
+            <BarMenu items={menuItems} />
           </MenuTrigger>
         ) : null}
       </div>
     </div>
+  );
+}
+
+function BarMenu({ items }: { items: readonly MenuAction[] }) {
+  return (
+    <Menu
+      width="actions"
+      items={items}
+      onAction={(key) => items.find((item) => item.id === key && !item.laterModule)?.onAction()}
+    >
+      {(item) => (
+        <MenuItem
+          id={item.id}
+          laterModule={item.laterModule}
+          appearance="measured"
+          isDisabled={item.isDisabled || Boolean(item.unavailableReason)}
+          textValue={item.label}
+          className="h-(--size-list-selection-menu-row-height)"
+        >
+          <span className="min-w-0 flex-1" title={item.unavailableReason}>
+            {item.label}
+          </span>
+        </MenuItem>
+      )}
+    </Menu>
   );
 }

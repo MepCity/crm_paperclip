@@ -26,7 +26,8 @@
     "addNote": "Not Ekle",
     "save": "Kaydet",
     "cancel": "İptal",
-    "saveAndNew": "Kaydet ve Yeni"
+    "saveAndNew": "Kaydet ve Yeni",
+    "removeTags": "Etiketleri Kaldır"
   },
   "list": {
     "filter": "Filtre Uygula",
@@ -130,7 +131,11 @@
     "invalidField": "{field} için geçersiz değer.",
     "multiselectNone": "-Yok-",
     "help": "Yardım",
-    "searchUsers": "Kullanıcı ara"
+    "searchUsers": "Kullanıcı ara",
+    "discardTitle": "Değişiklikler atılsın mı?",
+    "discardMessage": "Kaydedilmemiş değişiklikler kaybolacaktır.",
+    "discardNo": "Hayır",
+    "discardYes": "Evet"
   },
   "notes": {
     "addNote": "Bir not ekle",
@@ -172,7 +177,8 @@
     "convertDeal": "Her müşteri adayı için yeni bir Satış Fırsatı oluştur",
     "converted": "{count} müşteri adayı dönüştürüldü.",
     "progress": "{count} / {total} tamamlandı",
-    "failed": "{total} kayıttan {count} tanesi başarısız oldu. Diğerleri kaydedildi."
+    "failed": "{total} kayıttan {count} tanesi başarısız oldu. Diğerleri kaydedildi.",
+    "setReminder": "Anımsatıcı Ayarla"
   },
   "convert": {
     "title": "Müşteri Adayı Dönüştür",
@@ -339,7 +345,8 @@
     "copyUrl": "URL'yi kopyala",
     "urlCopied": "URL kopyalandı",
     "moreActions": "Daha fazla…",
-    "clipText": "Metni Kısalt"
+    "clipText": "Metni Kısalt",
+    "showAsTabs": "Özel görünümleri Sekme olarak göster"
   },
   "calls": {
     "schedule": "Çağrı zamanla",
@@ -1063,26 +1070,24 @@
   },
   "split": {
     "views": "Bölünmüş görünümler",
-    "create": "Bölünmüş Görünüm Oluştur",
+    "create": "Oluştur Bölünmüş Görünüm",
     "editTitle": "Bölünmüş görünümü düzenle - {name}",
     "manage": "Bölünmüş Görünümleri Yönet",
     "actions": "Bölünmüş görünüm işlemleri",
-    "name": "Ad",
-    "basis": "Bölme temeli",
+    "name": "Adı",
+    "basis": "Görünüm dayanağı",
     "basisField": "Seçim Listesi/Kullanıcı",
     "basisCriteria": "Ölçütler",
     "field": "Bölme Ölçütü",
-    "chooseField": "Alan seçin",
-    "values": "Bölümler",
+    "chooseField": "Alan Seç",
+    "values": "Bölmeler",
     "chooseValues": "Değer seçin",
-    "limits": "{min} ile {max} arasında bölüm seçin.",
-    "division": "Bölüm {count}",
-    "divisionName": "Bölüm adı",
-    "removeDivision": "{count}. bölümü kaldır",
-    "addDivision": "Bölüm ekle",
-    "columns": "Sütunlar",
-    "chooseColumns": "Sütun seçin",
-    "perPart": "Bölüm başına kayıt",
+    "limits": "Bölünmüş görünümde {min} ile {max} arasında bölme bulunur.",
+    "division": "Bölme {count}",
+    "divisionName": "Adı",
+    "removeDivision": "Bölmeyi kaldır: {name}",
+    "addDivision": "Yeni Böl",
+    "columns": "Sütunlar Seç",
     "noValue": "Değer yok",
     "default": "Varsayılan",
     "defaultOf": "Varsayılan olarak aç: {name}",
@@ -1092,20 +1097,39 @@
     "deleteMessage": "{names} paylaşıldığı herkes için silinir. Kayıtlar kalır.",
     "chart": "Grafik: {name}",
     "manageColumns": "Sütunları yönet: {name}",
-    "applyToAll": "Tüm bölümlere uygula",
+    "applyToAll": "Tüm bölmelere uygula",
     "selectPart": "Tüm satırları seç: {name}",
     "range": "{from} - {to}",
     "previous": "Önceki sayfa: {name}",
     "next": "Sonraki sayfa: {name}",
-    "concealed": "Bu bölüm sizden gizlenen bir alanı kullanıyor.",
+    "concealed": "Bu bölme sizden gizlenen bir alanı kullanıyor.",
     "noViews": "Sizinle paylaşılan bölünmüş görünüm yok. Görünümleri yönetebilen birinden oluşturmasını isteyin.",
     "loadFailed": "Kayıtlar yüklenemedi.",
-    "saveFailed": "Bölünmüş görünüm kaydedilemedi. Yeniden deneyin."
+    "saveFailed": "Bölünmüş görünüm kaydedilemedi. Yeniden deneyin.",
+    "namePlaceholder": "Bölünmüş Görünüm Adını Girin",
+    "divisionPlaceholder": "Böl Adını Girin",
+    "editDivision": "Bölmeyi düzenle: {name}",
+    "createDivision": "Oluştur Böl",
+    "done": "Bitti",
+    "share": "Şununla paylaş"
   },
   "reorder": {
     "empty": "Stoku yeniden sipariş düzeyinin altında olan Ürünler için hiçbir Tedarikçi bulunamadı.",
     "chooseVendor": "Tedarikçi seçin",
     "generate": "Satın Alma Emri Oluştur",
     "tooMany": "Bir satın alma siparişinde en çok {max} ürün olabilir."
+  },
+  "massTools": {
+    "criteria": "Ölçüt",
+    "search": "Ara",
+    "owner": "Seçin Sahip",
+    "from": "Şuradan Aktar",
+    "to": "Şuraya Aktar",
+    "chooseUser": "Kullanıcı seç",
+    "info": "Kayıtları ölçütlerle arayın, sonuç sayfasında istediklerinizi işaretleyin ve işlemi onlara uygulayın.",
+    "results": "Sonuçlar",
+    "selectPage": "Bu sayfadaki tüm kayıtları seç",
+    "loadFailed": "Kayıtlar yüklenemedi.",
+    "mapping": "Dönüştürme Eşleştirme"
   }
 }

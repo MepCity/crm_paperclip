@@ -3,14 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   readRecordTagsAction,
-  removeRecordTagAction,
+  removeRecordTagsAction,
   saveRecordTagsAction,
 } from "@/app/crm/[orgSlug]/tags/actions";
 import { RecordTags } from "./record-tags";
 
 vi.mock("@/app/crm/[orgSlug]/tags/actions", () => ({
   readRecordTagsAction: vi.fn(),
-  removeRecordTagAction: vi.fn(),
+  removeRecordTagsAction: vi.fn(),
   saveRecordTagsAction: vi.fn(),
 }));
 const tag = {
@@ -64,7 +64,7 @@ it("creates pending chips with Enter/comma, saves and removes a record chip", as
     tags: [tag],
     catalogue: [tag],
   });
-  vi.mocked(removeRecordTagAction).mockResolvedValue({
+  vi.mocked(removeRecordTagsAction).mockResolvedValue({
     status: "success",
     tags: [],
     catalogue: [tag],
@@ -81,7 +81,7 @@ it("creates pending chips with Enter/comma, saves and removes a record chip", as
   ]);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await user.click(screen.getByRole("button", { name: "Remove tag Alpha" }));
-  expect(removeRecordTagAction).toHaveBeenCalledWith("synthetic", "Leads", "record-a", "tag-a");
+  expect(removeRecordTagsAction).toHaveBeenCalledWith("synthetic", "Leads", "record-a", ["tag-a"]);
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: "Remove tag Alpha" })).toBeNull(),
   );
@@ -110,7 +110,7 @@ it("keeps the chip and shows the service error when removal fails", async () => 
     tags: [tag],
     catalogue: [tag],
   });
-  vi.mocked(removeRecordTagAction).mockResolvedValue({
+  vi.mocked(removeRecordTagsAction).mockResolvedValue({
     status: "error",
     message: "Record is locked.",
   });

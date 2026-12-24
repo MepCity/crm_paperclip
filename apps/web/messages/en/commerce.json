@@ -152,5 +152,31 @@
   "solutions": {
     "heading": "Provide Case Solutions",
     "text": "Solutions keep the answers to frequent problems, so that a new case can be closed sooner."
+  },
+  "quotesOverview": {
+    "title": "Quotes - Overview",
+    "show": "Show",
+    "refresh": "Refresh {name}",
+    "settings": "Settings of {name}",
+    "unit": "{count, plural, one {Quote} other {Quotes}}",
+    "days": "Days",
+    "none": "No data available",
+    "failed": "The numbers could not be loaded.",
+    "stalled": {
+      "title": "Stalled Quotes",
+      "note": "Quotes stalled for {days, plural, one {# Day} other {# Days}}",
+      "ask": "Quotes stalled for"
+    },
+    "closing": {
+      "title": "Quotes closing soon",
+      "note": "Quotes closing in {days, plural, one {# Day} other {# Days}}",
+      "ask": "Quotes closing in"
+    },
+    "modified": {
+      "title": "Recently modified Quotes",
+      "note": "Quotes modified in the last {days, plural, one {# Day} other {# Days}}",
+      "ask": "Quotes modified in the last"
+    },
+    "compare": "Quotes by {field}"
   }
 }

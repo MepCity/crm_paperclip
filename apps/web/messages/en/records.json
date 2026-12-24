@@ -26,7 +26,8 @@
     "addNote": "Add Note",
     "save": "Save",
     "cancel": "Cancel",
-    "saveAndNew": "Save and New"
+    "saveAndNew": "Save and New",
+    "removeTags": "Remove Tags"
   },
   "list": {
     "filter": "Filter",
@@ -130,7 +131,11 @@
     "invalidField": "Invalid value for {field}.",
     "multiselectNone": "-None-",
     "help": "Help",
-    "searchUsers": "Search Users"
+    "searchUsers": "Search Users",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "Unsaved changes will be lost.",
+    "discardNo": "No",
+    "discardYes": "Yes"
   },
   "notes": {
     "addNote": "Add a note",
@@ -172,7 +177,8 @@
     "convertDeal": "Create a new Deal for each lead",
     "converted": "{count, plural, one {# lead converted.} other {# leads converted.}}",
     "progress": "{count} of {total} done",
-    "failed": "{count} of {total} records failed. The others were saved."
+    "failed": "{count} of {total} records failed. The others were saved.",
+    "setReminder": "Set Reminder"
   },
   "convert": {
     "title": "Convert Lead",
@@ -339,7 +345,8 @@
     "copyUrl": "Copy URL",
     "urlCopied": "URL copied",
     "moreActions": "More…",
-    "clipText": "Clip Text"
+    "clipText": "Clip Text",
+    "showAsTabs": "Show custom views as Tabs"
   },
   "calls": {
     "schedule": "Schedule a call",
@@ -1068,21 +1075,19 @@
     "manage": "Manage Split Views",
     "actions": "Split view actions",
     "name": "Name",
-    "basis": "Split based on",
+    "basis": "View based on",
     "basisField": "Picklist/User",
     "basisCriteria": "Criteria",
     "field": "Split By",
-    "chooseField": "Choose a field",
-    "values": "Divisions",
+    "chooseField": "Select Field",
+    "values": "Splits",
     "chooseValues": "Choose values",
-    "limits": "Choose {min} to {max} divisions.",
-    "division": "Division {count}",
-    "divisionName": "Division name",
-    "removeDivision": "Remove division {count}",
-    "addDivision": "Add division",
-    "columns": "Columns",
-    "chooseColumns": "Choose columns",
-    "perPart": "Records per division",
+    "limits": "A split view has {min} to {max} splits.",
+    "division": "Split {count}",
+    "divisionName": "Name",
+    "removeDivision": "Remove split {name}",
+    "addDivision": "New Split",
+    "columns": "Select Columns",
     "noValue": "No value",
     "default": "Default",
     "defaultOf": "Open {name} by default",
@@ -1092,20 +1097,39 @@
     "deleteMessage": "{names} is deleted for everybody it is shared with. Records stay.",
     "chart": "Chart of {name}",
     "manageColumns": "Manage columns of {name}",
-    "applyToAll": "Apply to all divisions",
+    "applyToAll": "Apply to all splits",
     "selectPart": "Select all rows of {name}",
     "range": "{from} - {to}",
     "previous": "Previous page of {name}",
     "next": "Next page of {name}",
-    "concealed": "This division uses a field that is hidden from you.",
+    "concealed": "This split uses a field that is hidden from you.",
     "noViews": "No split view is shared with you. Ask someone who may manage views to create one.",
     "loadFailed": "The records could not be loaded.",
-    "saveFailed": "The split view could not be saved. Try again."
+    "saveFailed": "The split view could not be saved. Try again.",
+    "namePlaceholder": "Enter Split View Name",
+    "divisionPlaceholder": "Enter Split Name",
+    "editDivision": "Edit split {name}",
+    "createDivision": "Create Split",
+    "done": "Done",
+    "share": "Share with"
   },
   "reorder": {
     "empty": "No Vendor has Products below their reorder level.",
     "chooseVendor": "Choose a vendor",
     "generate": "Generate Purchase Order",
     "tooMany": "A purchase order holds at most {max} products."
+  },
+  "massTools": {
+    "criteria": "Criteria",
+    "search": "Search",
+    "owner": "Choose Owner",
+    "from": "Transfer From",
+    "to": "Transfer To",
+    "chooseUser": "Select User",
+    "info": "Search for the records with conditions, tick the ones you want on a page of results, then carry the action out on them.",
+    "results": "Results",
+    "selectPage": "Select all records on this page",
+    "loadFailed": "The records could not be loaded.",
+    "mapping": "Lead Conversion Mapping"
   }
 }

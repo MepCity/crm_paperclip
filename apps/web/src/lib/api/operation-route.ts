@@ -30,6 +30,8 @@ export function operationRoute(operation: Operation) {
             list: (module) => viewUserStates.list(input.ctx, module),
             change: (module, viewId, change) =>
               viewUserStates.change(input.ctx, module, viewId, change),
+            changeModule: (module, change) =>
+              viewUserStates.changeModule(input.ctx, module, change),
           },
           shareSubjects: () => shareSubjects(input.ctx),
           customization: () => getCustomizationService(input.ctx),

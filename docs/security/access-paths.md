@@ -150,7 +150,7 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `.../settings/members/actions.ts` `changeMemberRoleAction`, `removeMemberAction`, `createInvitationAction`, `revokeInvitationAction`, `createPasswordResetLinkAction`, `removeSecondFactorAction` | member admin | S + **A** (core) |
 | `apps/web/src/modules/security-policies/actions.ts` | security policies | S + Administrator profile (core) |
 | `.../settings/recycle-bin/actions.ts` `listRecycleBinAction`, `mutateRecycleBinAction` | bin list / restore / purge / empty | S only |
-| `.../tags/actions.ts` `readRecordTagsAction`, `saveRecordTagsAction`, `removeRecordTagAction`, `readTagCatalogueAction`, `mutateTagCatalogueAction` | tags | S only (comment at :98 notes "no administrator-only grant is inferred") |
+| `.../tags/actions.ts` `readRecordTagsAction`, `saveRecordTagsAction`, `removeRecordTagsAction`, `readTagCatalogueAction`, `mutateTagCatalogueAction` | tags | S only (comment at :98 notes "no administrator-only grant is inferred") |
 | `apps/web/src/lib/dashboards/actions.ts` `runDashboard`, `exportDashboard`, `previewComponents`, `dashboardFields`, `saveDashboard`, `deleteDashboard`, `cloneDashboard`, `favoriteDashboard`, `setDefaultDashboard` | dashboards | S + `features.analytics` view, export or manage; stored dashboards also by owner and sharing; numbers through the access-wrapped record service of the person who looks |
 | `.../tab/Reports/[reportId]/page.tsx` (inline action) | report run | S only |
 | `apps/web/src/components/ui/form-demo-action.ts` | demo | none (demo only; confirm unreachable in prod) |

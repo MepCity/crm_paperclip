@@ -1,5 +1,11 @@
 import { buildAccessSnapshot, standardPermissions } from "@crm/core/access";
-import type { ModuleApiName, SavedListFilter, ViewUserStateChange } from "@crm/core/records";
+import type {
+  ListViewSummary,
+  ModuleApiName,
+  ModuleViewsChange,
+  SavedListFilter,
+  ViewUserStateChange,
+} from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -52,6 +58,9 @@ function wrapper(service: ReturnType<typeof createClientRecordService>) {
 }
 
 let orgId = "";
+/** What the server keeps of a person's tabs and orders, across the screens of one test. */
+let kept: Record<string, Partial<ListViewSummary>> = {};
+let clock = 0;
 function accessOf(userId: string, hidden: string[]) {
   return buildAccessSnapshot({
     orgId,
@@ -70,6 +79,7 @@ function accessOf(userId: string, hidden: string[]) {
 describe("ModuleListScreen Custom View Dialog Integration", () => {
   beforeEach(() => {
     orgId = crypto.randomUUID();
+    kept = {};
     resetPreferenceStoreForTests();
     localStorage.clear();
     navigation.params = new URLSearchParams();
@@ -96,7 +106,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(screen.queryByRole("menuitem", { name: "Created By Me" })).toBeNull();
     expect(screen.getByRole("menuitem", { name: "All Leads" })).toBeTruthy();
     await user.click(screen.getByRole("menuitem", { name: "New Custom View" }));
-    expect(await screen.findByRole("dialog", { name: "New Custom View" })).toBeTruthy();
+    expect(navigation.push).toHaveBeenLastCalledWith("/crm/org-1/tab/Leads/custom-views/create");
   });
 
   it("names the fields to sort by and to update together in the reader's language", async () => {
@@ -125,40 +135,6 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(await screen.findByRole("option", { name: "Şirket" })).toBeTruthy();
   });
 
-  it("opens New Custom View dialog from ViewTabStrip custom views menu", async () => {
-    const user = userEvent.setup();
-    const records = createFixtureRecordService(ctx);
-    const service = createClientRecordService(records, {
-      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
-    });
-
-    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={contactsListPageConfig} />, {
-      wrapper: wrapper(service),
-    });
-
-    await screen.findByRole("table", { name: "Records" });
-
-    // Click Custom views ellipsis button
-    const viewsBtn = screen.getByRole("button", { name: "Custom views" });
-    await user.click(viewsBtn);
-
-    // Click "New Custom View"
-    const newViewItem = await screen.findByRole("menuitem", { name: "New Custom View" });
-    await user.click(newViewItem);
-
-    // Verify dialog opens
-    const dialog = await screen.findByRole("dialog", { name: "New Custom View" });
-    expect(dialog).toBeTruthy();
-    expect(within(dialog).getByRole("heading", { name: "New Custom View" })).toBeTruthy();
-    expect(within(dialog).getByLabelText("Enter Custom View Name")).toBeTruthy();
-    expect(within(dialog).getByTestId("sharing-section")).toBeTruthy(); // Admin sees sharing
-    const names = within(within(dialog).getByRole("list", { name: "Available columns" }))
-      .getAllByRole("listitem")
-      .map((row) => row.textContent ?? "");
-    expect(names.length).toBeGreaterThan(5);
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
-  });
-
   it("lists the views of a group by name", async () => {
     const user = userEvent.setup();
     const service = createClientRecordService(createFixtureRecordService(ctx), {
@@ -177,44 +153,6 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     );
     expect(shown.length).toBeGreaterThan(8);
     expect(shown).toEqual([...shown].sort((a, b) => a.localeCompare(b, "en")));
-  });
-
-  it("saves conditions on related records and shows them again", async () => {
-    const user = userEvent.setup();
-    const own = { ...ctx, orgId };
-    const records = createFixtureRecordService(own);
-    const service = createClientRecordService(records, {
-      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
-    });
-    const { unmount } = render(
-      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />,
-      { wrapper: wrapper(service) },
-    );
-    await screen.findByRole("table", { name: "Records" });
-    await user.click(screen.getByRole("button", { name: "Custom views" }));
-    await user.click(await screen.findByRole("menuitem", { name: "New Custom View" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "New Custom View" }));
-    await user.type(dialog.getByLabelText("Enter Custom View Name"), "Without notes");
-    await user.click(dialog.getByRole("button", { name: "+ Add related module" }));
-    await user.click(dialog.getByRole("button", { name: "Save" }));
-    // A block without a module is not finished.
-    expect(dialog.getByRole("alert")).toBeTruthy();
-    await user.selectOptions(dialog.getByLabelText("Related module 1"), "Notes");
-    await user.selectOptions(dialog.getByLabelText("Presence 1"), "has none");
-    await user.click(dialog.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(navigation.push).toHaveBeenCalled());
-    const saved = (await records.listViews("Leads")).find(({ name }) => name === "Without notes");
-    expect(saved?.relatedModules).toEqual([{ module: "Notes", presence: "without", criteria: [] }]);
-    unmount();
-    render(
-      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId={saved?.id} />,
-      { wrapper: wrapper(service) },
-    );
-    await screen.findByRole("table", { name: "Records" });
-    await openTab(user, "Edit");
-    const again = within(await screen.findByRole("dialog", { name: /Without notes/ }));
-    expect((again.getByLabelText("Related module 1") as HTMLSelectElement).value).toBe("Notes");
-    expect((again.getByLabelText("Presence 1") as HTMLSelectElement).value).toBe("without");
   });
 
   it("member can view and select shared custom views created on the server", async () => {
@@ -276,9 +214,18 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     );
     // Keeps the saved filters as the server does.
     let filters: SavedListFilter[] = [];
+    const keep = (viewId: string, { tab, sort }: ViewUserStateChange) => {
+      clock += 1000;
+      kept[viewId] = {
+        ...kept[viewId],
+        ...(tab ? { tab, tabAt: new Date(clock).toISOString() } : {}),
+        ...(sort === undefined ? {} : { userSort: sort }),
+      };
+    };
     const changeViewState = vi.fn(
-      async (_module: string, _viewId: string, change: ViewUserStateChange) => {
+      async (_module: string, viewId: string, change: ViewUserStateChange) => {
         const { saveFilter, deleteFilter } = change;
+        keep(viewId, change);
         if (!saveFilter && !deleteFilter) return;
         const id = saveFilter?.id ?? deleteFilter;
         filters = [
@@ -287,9 +234,14 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
         ];
       },
     );
+    const changeModuleViews = vi.fn(async (_module: string, change: ModuleViewsChange) => {
+      for (const { viewId, ...choice } of change.carried ?? []) keep(viewId, choice);
+      if (change.asDropdown !== undefined) kept["*"] = { asDropdown: change.asDropdown };
+    });
     const base = createClientRecordService(records, {
       listUsers: async () => [{ userId: ctx.userId, name: "Ayşe", email: "a@example.test" }],
       changeViewState,
+      changeModuleViews,
       listViewShareSubjects: async () => ({
         users: [{ id: "rep", name: "Barış" }],
         roles: [{ id: "sales", name: "Satış" }],
@@ -298,15 +250,18 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     const service: typeof base = {
       ...base,
       listViewSummaries: async (module) =>
-        (await base.listViewSummaries(module)).map((view) =>
-          view.id === options.viewId ? { ...view, savedFilters: filters } : view,
-        ),
+        (await base.listViewSummaries(module)).map((view) => ({
+          ...view,
+          ...kept["*"],
+          ...kept[view.id],
+          ...(view.id === options.viewId ? { savedFilters: filters } : {}),
+        })),
     };
     const screenProps = { orgSlug: ctx.orgSlug, config: leadsListPageConfig };
     const shown = render(<ModuleListScreen {...screenProps} viewId={options.viewId} />, {
       wrapper: wrapper(service),
     });
-    return { records, changeViewState, ...shown };
+    return { records, changeModuleViews, changeViewState, ...shown };
   }
   const openMenu = async (user: ReturnType<typeof userEvent.setup>, item: string) => {
     await screen.findByRole("table", { name: "Records" });
@@ -325,124 +280,13 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     await user.click(await screen.findByRole("menuitem", { name: item }));
   };
 
-  it("creates a view with a pattern, columns, order and sharing, then edits and deletes it", async () => {
+  it("opens the pages that change and copy a view, and deletes one", async () => {
     const user = userEvent.setup();
-    const { records } = screenOf();
-    await openMenu(user, "New Custom View");
-    const dialog = within(await screen.findByRole("dialog", { name: "New Custom View" }));
-    const save = dialog.getByRole("button", { name: "Save" });
-    await user.click(save);
-    expect(dialog.getByRole("alert").textContent).toBe("Enter a custom view name.");
-    await user.type(dialog.getByLabelText(/Enter Custom View Name/), "Istanbul leads");
-
-    const add = async (number: number, field: string, value: string) => {
-      await user.click(dialog.getByRole("button", { name: "+ Add condition" }));
-      await user.selectOptions(dialog.getByLabelText(`Field ${number}`), field);
-      if (value) await user.type(dialog.getByLabelText(`Value ${number}`), value);
-    };
-    await add(1, "City", "Istanbul");
-    await add(2, "Company", "Istanbul");
-    await add(3, "Annual_Revenue", "");
-    await user.click(save);
-    expect(dialog.getByRole("alert").textContent).toBe("Complete every condition, or remove it.");
-    await user.type(dialog.getByLabelText("Value 3"), "1000");
-    await user.tab();
-
-    await user.click(dialog.getByRole("button", { name: "Change pattern" }));
-    const pattern = dialog.getByLabelText("Criteria pattern");
-    // Conditions and Save wait until the pattern is settled.
-    expect(save.hasAttribute("disabled")).toBe(true);
-    expect(dialog.getByRole("button", { name: "+ Add condition" }).hasAttribute("disabled")).toBe(
-      true,
-    );
-    await user.clear(pattern);
-    await user.type(pattern, "(1 or 2) and 4");
-    await user.click(dialog.getByRole("button", { name: "Apply pattern" }));
-    expect(dialog.getByText(/not in the list/)).toBeTruthy();
-    await user.clear(pattern);
-    await user.type(pattern, "(1 or 2) and 3");
-    await user.click(dialog.getByRole("button", { name: "Apply pattern" }));
-
-    const columns = within(dialog.getByRole("list", { name: "Selected columns" }));
-    await user.click(columns.getAllByRole("button", { name: /^Remove column/ })[0] as HTMLElement);
-    await user.click(
-      within(dialog.getByRole("list", { name: "Available columns" })).getByRole("button", {
-        name: "Address - City",
-      }),
-    );
-    await user.click(columns.getByRole("button", { name: "Move Address - City up" }));
-    await user.selectOptions(dialog.getByLabelText("Sort by"), "City");
-    await user.selectOptions(dialog.getByLabelText("Sort order"), "desc");
-    await user.click(dialog.getByRole("radio", { name: "Selected users and roles" }));
-    await user.click(save);
-    expect(dialog.getByRole("alert").textContent).toBe("Choose at least one user or role.");
-    await user.click(dialog.getByRole("button", { name: "Roles" }));
-    await user.click(await screen.findByRole("option", { name: "Satış" }));
-    await user.keyboard("{Escape}");
-    await user.click(save);
-
-    await waitFor(() => expect(navigation.push).toHaveBeenCalled());
-    const stored = (await records.listViews("Leads")).find((view) => view.details);
-    expect(stored).toMatchObject({
-      name: "Istanbul leads",
-      criteria: {
-        groupOperator: "and",
-        group: [
-          {
-            groupOperator: "or",
-            group: [
-              { field: "City", comparator: "equal", value: "Istanbul" },
-              { field: "Company", comparator: "equal", value: "Istanbul" },
-            ],
-          },
-          { field: "Annual_Revenue", comparator: "equal", value: 1000 },
-        ],
-      },
-      sort: { field: "City", order: "desc" },
-      details: { sharing: { access: "selected", userIds: [], roleIds: ["sales"] } },
-    });
-    expect(stored?.columns.at(-2)).toBe("City");
-    expect(navigation.push).toHaveBeenCalledWith(
-      expect.stringContaining(`custom-view/${stored?.id}`),
-    );
-    cleanup();
-
-    screenOf({ viewId: stored?.id });
-    await screen.findAllByText("Istanbul leads");
-    await openTab(user, "Edit");
-    const edit = within(await screen.findByRole("dialog", { name: /^Edit Custom View/ }));
-    // A renamed view keeps its conditions, whatever their nesting.
-    await user.click(edit.getByRole("button", { name: "Remove condition 1" }));
-    await user.clear(edit.getByLabelText(/Enter Custom View Name/));
-    await user.type(edit.getByLabelText(/Enter Custom View Name/), "All leads");
-    await user.click(edit.getByRole("button", { name: "Save" }));
-    expect((await edit.findByRole("alert")).textContent).toBe(
-      "A view with this name already exists.",
-    );
-    await user.type(edit.getByLabelText(/Enter Custom View Name/), " in the state");
-    await user.click(edit.getByRole("button", { name: "Save" }));
-    await waitFor(async () =>
-      expect(await records.getView("Leads", stored?.id ?? "")).toMatchObject({
-        name: "All leads in the state",
-        criteria: { groupOperator: "and", group: [{ field: "Company" }, { value: 1000 }] },
-      }),
-    );
-    navigation.push.mockClear();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await openTab(user, "Delete View");
-    const confirm = within(await screen.findByRole("alertdialog"));
-    await user.click(confirm.getByRole("button", { name: "Delete View" }));
-    await waitFor(() => expect(navigation.push).toHaveBeenCalledTimes(1));
-    await expect(records.getView("Leads", stored?.id ?? "")).rejects.toThrow();
-  });
-
-  it("clones a view with its conditions, and offers only the columns of a ready-made one", async () => {
-    const user = userEvent.setup();
-    const criteria = { field: "Company", comparator: "contains", value: "a" } as const;
     const { records } = screenOf({ viewId: "recently-created-leads" });
     await openTab(user, "Edit");
-    expect(await screen.findByRole("dialog", { name: "Manage Columns Leads" })).toBeTruthy();
-    await user.keyboard("{Escape}");
+    expect(navigation.push).toHaveBeenLastCalledWith(
+      "/crm/org-1/tab/Leads/custom-views/recently-created-leads/edit",
+    );
     await user.click(tabOptions());
     for (const name of ["Clone", "Delete View"])
       expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBe("true");
@@ -450,17 +294,48 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     const { id } = await records.createView("Leads", {
       name: "Rich",
       columns: ["Company"],
-      criteria,
+      criteria: null,
       sort: null,
       sharing: { access: "only_me", userIds: [], roleIds: [] },
     });
     screenOf({ viewId: id });
     await openTab(user, "Clone");
-    const dialog = within(await screen.findByRole("dialog", { name: "Clone Custom View" }));
-    await user.click(dialog.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(navigation.push).toHaveBeenCalled());
-    const copy = (await records.listViews("Leads")).find((view) => view.name === "Rich (copy)");
-    expect(copy?.criteria).toEqual(criteria);
+    expect(navigation.push).toHaveBeenLastCalledWith(
+      `/crm/org-1/tab/Leads/custom-views/${id}/clone`,
+    );
+    await openTab(user, "Delete View");
+    const confirm = within(await screen.findByRole("alertdialog"));
+    await user.click(confirm.getByRole("button", { name: "Delete View" }));
+    await waitFor(() =>
+      expect(navigation.push).toHaveBeenLastCalledWith("/crm/org-1/tab/Leads/list"),
+    );
+    await expect(records.getView("Leads", id)).rejects.toThrow();
+  });
+
+  it("shows a locked view of somebody else as its owner made it", async () => {
+    const owner = createFixtureRecordService(
+      { ...ctx, orgId, userId: "rep" },
+      { access: async () => accessOf("rep", []) },
+    );
+    const input = {
+      name: "Fixed",
+      columns: ["Full_Name", "Email"],
+      criteria: null,
+      sort: null,
+      sharing: { access: "everyone", userIds: [], roleIds: [] },
+    } as const;
+    const { id } = await owner.createView("Leads", { ...input, locked: true });
+    localStorage.setItem(`crm:pref:org-1:user-1:list.columns.${id}`, JSON.stringify("Company"));
+    kept[id] = { userSort: { field: "Company", order: "asc" } };
+    const user = userEvent.setup();
+    screenOf({ userId: "other", viewId: id });
+    const table = await screen.findByRole("table", { name: "Records" });
+    expect(within(table).getByRole("columnheader", { name: /Email/ })).toBeTruthy();
+    expect(within(table).queryByRole("columnheader", { name: /Company/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove sort" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Email column options/ }));
+    await screen.findByRole("menuitem", { name: "Asc" });
+    expect(screen.queryByRole("menuitem", { name: "Hide Column" })).toBeNull();
   });
 
   it("keeps a tab for a pinned view and closes an unpinned one", async () => {
@@ -477,33 +352,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(navigation.push).toHaveBeenLastCalledWith(expect.stringContaining("all-leads"));
   });
 
-  it("lets the owner change a view that filters by a field they may no longer read", async () => {
-    const user = userEvent.setup();
-    const owner = createFixtureRecordService(
-      { ...ctx, orgId, userId: "rep" },
-      { access: async () => accessOf("rep", []) },
-    );
-    const criteria = { field: "Annual_Revenue", comparator: "greater_than", value: 10 } as const;
-    const { id } = await owner.createView("Leads", {
-      name: "Rich",
-      columns: ["Full_Name"],
-      criteria,
-      sort: null,
-      sharing: { access: "only_me", userIds: [], roleIds: [] },
-    });
-    screenOf({ userId: "rep", hidden: ["Annual_Revenue"], viewId: id });
-    await openTab(user, "Edit");
-    const dialog = within(await screen.findByRole("dialog", { name: /^Edit Custom View/ }));
-    expect(dialog.getByText(/a field you are not allowed to see/)).toBeTruthy();
-    expect(dialog.queryByText(/Annual Revenue/)).toBeNull();
-    await user.type(dialog.getByLabelText(/Enter Custom View Name/), " ones");
-    await user.click(dialog.getByRole("button", { name: "Save" }));
-    await waitFor(async () =>
-      expect(await owner.getView("Leads", id)).toMatchObject({ name: "Rich ones", criteria }),
-    );
-  });
-
-  it("remembers the view whose list opened, and a person's own default", async () => {
+  it("remembers the view whose list opened", async () => {
     const user = userEvent.setup();
     const { changeViewState, rerender } = screenOf();
     await openMenu(user, "My Leads");
@@ -513,23 +362,21 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     // The list on screen is still All Leads; sorting it replaces the pending move.
     await user.click(screen.getByRole("button", { name: "Lead Name column options" }));
     await user.click(await screen.findByRole("menuitem", { name: "Asc" }));
-    expect(changeViewState).not.toHaveBeenCalled();
+    expect(changeViewState).not.toHaveBeenCalledWith("Leads", expect.anything(), { used: true });
     rerender(
       <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="my-leads" />,
     );
     await waitFor(() =>
-      expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { used: true }),
+      expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", {
+        used: true,
+        tab: "open",
+      }),
     );
     // Its tab stays when another view is on screen.
     rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />);
     expect(await screen.findByRole("button", { name: "Options of My Leads" })).toBeTruthy();
     await openMenu(user, "Manage Custom View");
-    const dialog = within(await screen.findByRole("dialog", { name: "Manage Custom Views" }));
-    expect(dialog.queryByRole("button", { name: "Edit All Leads" })).toBeNull();
-    await user.click(dialog.getByRole("checkbox", { name: "Opens by default: My Leads" }));
-    expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { isDefault: true });
-    // The list being read does not change underneath.
-    expect(document.querySelector("[data-view-pill]")?.textContent).toBe("All Leads");
+    expect(navigation.push).toHaveBeenLastCalledWith("/crm/org-1/tab/Leads/custom-views/manage");
   });
 
   it("keeps the order of a view until it is taken off", async () => {
@@ -560,9 +407,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(navigation.push).toHaveBeenLastCalledWith(
       expect.stringContaining("custom-view/all-leads"),
     );
-    await waitFor(() =>
-      expect(localStorage.getItem("crm:pref:org-1:user-1:list.open-tabs.Leads")).toBe('""'),
-    );
+    await waitFor(() => expect(kept["my-leads"]?.tab).toBe("closed"));
     rerender(
       <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="all-leads" />,
     );
@@ -574,19 +419,41 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(screen.getAllByRole("menuitem")[0]?.textContent).toBe("Recently Closed");
   });
 
-  it("keeps the tab that another browser tab opened meanwhile", async () => {
-    const key = "crm:pref:org-1:user-1:list.open-tabs.Leads";
-    const { rerender } = screenOf({ viewId: "my-leads" });
+  it("hands the tabs and orders of an older version over to the account, once", async () => {
+    const stored = {
+      "list.pinned.Leads": "all-locked-leads",
+      "list.open-tabs.Leads": "todays-leads,gone",
+      "list.closed-tabs.Leads": "recently-created-leads",
+      "list.sort.my-leads": "Company:desc",
+      // No field name; the account would refuse everything for it.
+      "list.sort.todays-leads": "Last, first:asc",
+    };
+    for (const [key, value] of Object.entries(stored))
+      localStorage.setItem(`crm:pref:org-1:user-1:${key}`, JSON.stringify(value));
+    const { changeModuleViews, changeViewState } = screenOf({ viewId: "my-leads" });
     await screen.findByRole("table", { name: "Records" });
-    localStorage.setItem(key, JSON.stringify("my-leads,all-locked-leads"));
-    rerender(
-      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="todays-leads" />,
-    );
+    await waitFor(() => expect(changeModuleViews).toHaveBeenCalledTimes(1));
+    const carried = changeModuleViews.mock.calls[0]?.[1].carried ?? [];
+    expect(carried.filter(({ viewId }) => viewId !== "all-leads")).toEqual([
+      { viewId: "recently-created-leads", tab: "closed" },
+      { viewId: "todays-leads", tab: "open" },
+      { viewId: "all-locked-leads", tab: "pinned" },
+      { viewId: "my-leads", tab: "open", sort: { field: "Company", order: "desc" } },
+    ]);
+    expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { used: true });
+    expect(
+      screen.getAllByRole("button", { name: /^Options of/ }).map((tab) => tab.ariaLabel),
+    ).toEqual(["Options of All Locked Leads", "Options of Today's Leads", "Options of My Leads"]);
+    expect(await screen.findByRole("button", { name: "Remove sort" })).toBeTruthy();
     await waitFor(() =>
-      expect(JSON.parse(localStorage.getItem(key) ?? '""')).toBe(
-        "my-leads,all-locked-leads,todays-leads",
-      ),
+      expect(
+        Object.keys(stored).map((key) => localStorage.getItem(`crm:pref:org-1:user-1:${key}`)),
+      ).toEqual([null, null, null, null, null]),
     );
+    cleanup();
+    const again = screenOf({ viewId: "my-leads" });
+    await screen.findByRole("button", { name: "Options of Today's Leads" });
+    expect(again.changeModuleViews).not.toHaveBeenCalled();
   });
 
   it("saves the applied filter under a name, opens, changes, renames and deletes it", async () => {

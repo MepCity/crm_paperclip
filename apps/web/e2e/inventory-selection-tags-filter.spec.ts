@@ -63,6 +63,7 @@ for (const module of modules) {
     await expect(row).toBeVisible();
     await row.getByRole("checkbox").check({ force: true });
     await list.getByRole("button", { name: "Tags", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Add Tags", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Add Tags" });
     await dialog.getByRole("combobox").fill("Selection tag");
     await dialog.getByRole("combobox").press("Enter");

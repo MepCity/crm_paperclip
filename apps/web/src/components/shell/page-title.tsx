@@ -1,13 +1,24 @@
 "use client";
 
 import { isMadeModule } from "@crm/core/records/made-modules";
-import { createContext, useContext, useEffect, useLayoutEffect } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import { APP_NAME } from "@/app-info";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 
 export const PageTitleContext = createContext<((title: string) => void) | null>(null);
+
+/** Where the header leaves room beside the title; undefined outside the shell. */
+export const PageTitleSlotContext = createContext<HTMLElement | null | undefined>(undefined);
+
+/** Draws controls of a page beside its title in the header. */
+export function BesidePageTitle({ children }: { children: ReactNode }) {
+  const slot = useContext(PageTitleSlotContext);
+  if (slot === undefined) return children;
+  return slot ? createPortal(children, slot) : null;
+}
 
 /** Declare once per page, including error and loading fallbacks. */
 export function PageTitle({ title }: { title: string }) {

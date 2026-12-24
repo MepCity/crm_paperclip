@@ -46,6 +46,27 @@ export function moduleListCustomPath(
   return moduleTabPath(orgSlug, moduleApiName, "custom-view", viewId, "list");
 }
 
+/** The pages that create, change, copy and list the views of a module. */
+export function moduleViewCreatePath(orgSlug: string, moduleApiName: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "custom-views", "create");
+}
+
+export function moduleViewEditPath(orgSlug: string, moduleApiName: string, viewId: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "custom-views", viewId, "edit");
+}
+
+export function moduleViewClonePath(
+  orgSlug: string,
+  moduleApiName: string,
+  viewId: string,
+): string {
+  return moduleTabPath(orgSlug, moduleApiName, "custom-views", viewId, "clone");
+}
+
+export function moduleViewsManagePath(orgSlug: string, moduleApiName: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "custom-views", "manage");
+}
+
 export function moduleRecordPath(orgSlug: string, moduleApiName: string, recordId: string): string {
   return moduleTabPath(orgSlug, moduleApiName, recordId);
 }
@@ -127,6 +148,23 @@ export function moduleDraftsPath(orgSlug: string, moduleApiName: string): string
 /** The mass e-mails of a module. */
 export function moduleMassEmailPath(orgSlug: string, moduleApiName: string): string {
   return moduleTabPath(orgSlug, moduleApiName, "mass-email");
+}
+
+export function moduleSplitViewCreatePath(orgSlug: string, moduleApiName: string): string {
+  return moduleTabPath(orgSlug, moduleApiName, "split-views", "create");
+}
+
+export function moduleSplitViewEditPath(
+  orgSlug: string,
+  moduleApiName: string,
+  splitId: string,
+): string {
+  return moduleTabPath(orgSlug, moduleApiName, "split-views", splitId, "edit");
+}
+
+/** Finds records by conditions and carries a mass action out on them. */
+export function moduleMassToolPath(orgSlug: string, moduleApiName: string, type: string): string {
+  return `${moduleTabPath(orgSlug, moduleApiName, "actions", "mass-tools")}?${new URLSearchParams({ type })}`;
 }
 
 /** Web form submissions of a module that wait for approval. */

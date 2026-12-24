@@ -1,13 +1,14 @@
 "use client";
-import type { ListView, ViewCategory } from "@crm/core/records";
+import type { ListView } from "@crm/core/records";
 import { foldCase } from "@crm/core/text";
 import { useState } from "react";
+import { BesidePageTitle } from "@/components/shell/page-title";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuDivider, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { TextField } from "@/components/ui/text-field";
-import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { VIEW_GROUPS, viewCategoryOf } from "./view-groups";
 import { type TabMenuActions, ViewTabMenu } from "./view-tab-menu";
 
 type StripView = Pick<ListView, "id" | "name"> & Partial<ListView>;
@@ -28,18 +29,13 @@ export interface ViewTabStripProps {
   hideViewManagement?: boolean;
   onNew?: () => void;
   onManage?: () => void;
+  /** The views stand in one list beside the title of the page instead of in tabs. */
+  asDropdown?: boolean;
+  /** Changes between the two; the row is muted where the choice cannot be kept. */
+  onAsDropdown?: (asDropdown: boolean) => void;
   /** Commands of the tab of a view; an entry without a handler is drawn muted. */
   tabMenu?: (viewId: string) => TabMenuActions;
 }
-
-const GROUPS = [
-  { id: "created", category: "created_by_me", heading: "records.chrome.createdByMe" },
-  { id: "shared", category: "shared_with_me", heading: "records.chrome.sharedWithMe" },
-  { id: "public", category: "public_views", heading: "records.chrome.publicViews" },
-  { id: "others", category: "other_users_views", heading: "records.chrome.otherUsersViews" },
-] as const satisfies readonly { id: string; category: ViewCategory; heading: MessageKey }[];
-
-const categoryOf = (view: StripView): ViewCategory => view.category ?? "public_views";
 
 export function ViewTabStrip({
   viewName,
@@ -52,6 +48,8 @@ export function ViewTabStrip({
   hideViewManagement,
   onNew,
   onManage,
+  asDropdown = false,
+  onAsDropdown,
   tabMenu,
 }: ViewTabStripProps) {
   const t = useUiTranslations();
@@ -69,7 +67,8 @@ export function ViewTabStrip({
     {
       id: "closed",
       heading: "records.chrome.recentlyClosed" as const,
-      rows: (closedViews ?? []).flatMap((id) =>
+      // Only tabs are closed.
+      rows: (asDropdown ? [] : (closedViews ?? [])).flatMap((id) =>
         tabs.some((tab) => tab.id === id) ? [] : visible.filter((view) => view.id === id),
       ),
       always: false,
@@ -80,10 +79,10 @@ export function ViewTabStrip({
       rows: visible.filter((view) => view.favorite),
       always: false,
     },
-    ...GROUPS.map(({ id, category, heading }) => ({
+    ...VIEW_GROUPS.map(({ id, category, heading }) => ({
       id,
       heading,
-      rows: visible.filter((view) => categoryOf(view) === category),
+      rows: visible.filter((view) => viewCategoryOf(view) === category),
       always: id === "public",
     })),
   ].filter((section) => section.always || section.rows.length > 0);
@@ -92,6 +91,99 @@ export function ViewTabStrip({
     if (!next.delete(id)) next.add(id);
     setClosed(next);
   };
+  const menu = views ? (
+    <MenuTrigger>
+      {asDropdown ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`${t("records.chrome.customViews")}: ${viewName}`}
+          data-view-dropdown
+        >
+          <span className="truncate font-semibold">{viewName}</span>
+          <Icons.chevronDown aria-hidden className="h-4 w-4 shrink-0" />
+        </Button>
+      ) : (
+        <Button variant="ghost" size="listIcon" aria-label={t("records.chrome.customViews")}>
+          <Icons.ellipsis aria-hidden className="h-4 w-4" />
+        </Button>
+      )}
+      <Menu
+        aria-label={t("records.chrome.customViews")}
+        placement="bottom start"
+        appearance="measured"
+        tall
+        widthPx={320}
+        header={
+          <TextField
+            label={t("records.chrome.searchViews")}
+            placeholder={t("records.chrome.search")}
+            variant="filter-search"
+            value={query}
+            onChange={setQuery}
+          />
+        }
+      >
+        {sections.flatMap((section) => [
+          <MenuItem
+            key={section.id}
+            id={section.id}
+            shouldCloseOnSelect={false}
+            onAction={() => toggle(section.id)}
+          >
+            <span className="flex items-center gap-2">
+              <Icons.chevronDown aria-hidden className="h-4 w-4 shrink-0" />
+              {t(section.heading)}
+            </span>
+          </MenuItem>,
+          ...(closed.has(section.id)
+            ? []
+            : section.rows.map((view) => (
+                <MenuItem
+                  key={`${section.id}:${view.id}`}
+                  id={`${section.id}:${view.id}`}
+                  onAction={() => onViewChange?.(view.id)}
+                >
+                  <span className="flex items-center gap-2">
+                    {isCurrent(view) ? (
+                      <Icons.check aria-hidden className="h-4 w-4 shrink-0" />
+                    ) : null}
+                    {view.name}
+                  </span>
+                </MenuItem>
+              ))),
+        ])}
+        <MenuDivider />
+        <MenuItem
+          id="dropdown"
+          {...(onAsDropdown ? { onAction: () => onAsDropdown(!asDropdown) } : later)}
+        >
+          <span className="flex items-center gap-2">
+            <Icons.eye aria-hidden className="h-4 w-4 shrink-0" />
+            {t(asDropdown ? "records.chrome.showAsTabs" : "records.chrome.showAsDropdown")}
+          </span>
+        </MenuItem>
+        {hideViewManagement ? null : <MenuDivider />}
+        {hideViewManagement ? null : (
+          <MenuItem id="new" {...(onNew ? { onAction: onNew } : later)}>
+            {t("records.chrome.newView")}
+          </MenuItem>
+        )}
+        {hideViewManagement ? null : (
+          <MenuItem id="manage" {...(onManage ? { onAction: onManage } : later)}>
+            {t("records.chrome.manageViews")}
+          </MenuItem>
+        )}
+      </Menu>
+    </MenuTrigger>
+  ) : null;
+  if (asDropdown)
+    return (
+      <BesidePageTitle>
+        {menu}
+        {tabMenu && viewId ? <ViewTabMenu viewName={viewName} {...tabMenu(viewId)} inline /> : null}
+      </BesidePageTitle>
+    );
   return (
     <div
       className="flex h-(--size-list-tab-height) items-center gap-3 border-b border-(--color-panel-border)"
@@ -118,71 +210,7 @@ export function ViewTabStrip({
           {tabMenu ? <ViewTabMenu viewName={tab.name} {...tabMenu(tab.id)} /> : null}
         </span>
       ))}
-      {views ? (
-        <MenuTrigger>
-          <Button variant="ghost" size="listIcon" aria-label={t("records.chrome.customViews")}>
-            <Icons.ellipsis aria-hidden className="h-4 w-4" />
-          </Button>
-          <Menu
-            aria-label={t("records.chrome.customViews")}
-            placement="bottom start"
-            appearance="measured"
-            tall
-            widthPx={320}
-            header={
-              <TextField
-                label={t("records.chrome.searchViews")}
-                placeholder={t("records.chrome.search")}
-                variant="filter-search"
-                value={query}
-                onChange={setQuery}
-              />
-            }
-          >
-            {sections.flatMap((section) => [
-              <MenuItem
-                key={section.id}
-                id={section.id}
-                shouldCloseOnSelect={false}
-                onAction={() => toggle(section.id)}
-              >
-                <Icons.chevronDown aria-hidden className="h-4 w-4" />
-                {t(section.heading)}
-              </MenuItem>,
-              ...(closed.has(section.id)
-                ? []
-                : section.rows.map((view) => (
-                    <MenuItem
-                      key={`${section.id}:${view.id}`}
-                      id={`${section.id}:${view.id}`}
-                      onAction={() => onViewChange?.(view.id)}
-                    >
-                      {isCurrent(view) ? <Icons.check aria-hidden className="h-4 w-4" /> : null}
-                      {view.name}
-                    </MenuItem>
-                  ))),
-            ])}
-            <MenuDivider />
-            <MenuItem id="dropdown" {...later}>
-              <span className="flex items-center gap-2">
-                <Icons.eye aria-hidden className="h-4 w-4 shrink-0" />
-                {t("records.chrome.showAsDropdown")}
-              </span>
-            </MenuItem>
-            {hideViewManagement ? null : <MenuDivider />}
-            {hideViewManagement ? null : (
-              <MenuItem id="new" {...(onNew ? { onAction: onNew } : later)}>
-                {t("records.chrome.newView")}
-              </MenuItem>
-            )}
-            {hideViewManagement ? null : (
-              <MenuItem id="manage" {...(onManage ? { onAction: onManage } : later)}>
-                {t("records.chrome.manageViews")}
-              </MenuItem>
-            )}
-          </Menu>
-        </MenuTrigger>
-      ) : null}
+      {menu}
     </div>
   );
 }
