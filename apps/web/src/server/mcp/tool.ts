@@ -1,0 +1,80 @@
+import { type OrgContext, userNameMap } from "@crm/core";
+import { AppError, isAppError } from "@crm/core/errors";
+import type { McpAccess } from "@crm/core/mcp/catalogue";
+import type { z } from "zod";
+import { encodeError } from "@/lib/api/wire/errors";
+import { getRecordService } from "@/lib/records";
+
+/** Characters of one answer. A model pays for each of them, and clients cut longer answers off. */
+export const ANSWER_LIMIT = 60_000;
+
+/** What a tool works with. Everything in it has the rights of the person and nothing more. */
+export interface ToolContext {
+  ctx: OrgContext;
+  records: ReturnType<typeof getRecordService>;
+  /** Names of the people of the organization, read once per call. */
+  names(): Promise<ReadonlyMap<string, string>>;
+}
+
+export interface McpTool<Input extends z.ZodObject = z.ZodObject> {
+  name: string;
+  title: string;
+  /** For the model: what it answers and when to take another tool. */
+  description: string;
+  /** `execute` for a tool that changes anything; scope and right are asked for it alone. */
+  access: McpAccess;
+  input: Input;
+  run(tools: ToolContext, input: z.output<Input>): Promise<unknown>;
+  /** The module a call is about, for the page of the API usage. */
+  module?(input: z.output<Input>): string | undefined;
+}
+
+/** Keeps the type of the input between schema and `run`; the lists of a server do not need it. */
+export const defineTool = <Input extends z.ZodObject>(tool: McpTool<Input>): McpTool =>
+  tool as unknown as McpTool;
+
+export function toolContext(ctx: OrgContext): ToolContext {
+  let names: Promise<ReadonlyMap<string, string>> | undefined;
+  return {
+    ctx,
+    records: getRecordService(ctx),
+    names: () => {
+      names ??= userNameMap(ctx);
+      return names;
+    },
+  };
+}
+
+/** The answer as text. One that is too long is refused with a way out, never cut in the middle. */
+export function answerText(answer: unknown): string {
+  const text = JSON.stringify(answer);
+  if (text.length > ANSWER_LIMIT)
+    throw new AppError(
+      "validation",
+      `The answer has ${text.length} characters, ${ANSWER_LIMIT} are allowed. Ask for fewer fields or fewer records.`,
+    );
+  return text;
+}
+
+/**
+ * As many rows as fit, and whether some were left out. `rest` is what stands beside them in the
+ * answer.
+ */
+export function fittingRows<T>(rows: readonly T[], reserved = 2_000): { rows: T[]; cut: boolean } {
+  let size = reserved;
+  const fitting: T[] = [];
+  for (const row of rows) {
+    size += JSON.stringify(row).length + 1;
+    if (size > ANSWER_LIMIT) break;
+    fitting.push(row);
+  }
+  return { rows: fitting, cut: fitting.length < rows.length };
+}
+
+/** A refusal in words that say what to change; null for a fault of ours, which stays in the log. */
+export function refusalText(error: unknown): string | null {
+  const { status, body } = encodeError(error);
+  if (status === 500) return null;
+  const fields = isAppError(error) ? Object.entries(body.details.fields ?? {}) : [];
+  return [body.message, ...fields.map(([name, texts]) => `${name}: ${texts.join(" ")}`)].join("\n");
+}

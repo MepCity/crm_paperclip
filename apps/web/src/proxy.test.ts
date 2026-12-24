@@ -23,5 +23,6 @@ it("runs for pages and leaves the data routes and the health address alone", () 
   for (const path of ["/", "/portal/a", "/api/auth/sign-in/email", "/api/public/webforms/k"])
     expect(matcher.test(path), path).toBe(true);
   expect(matcher.test("/api/health")).toBe(false);
+  expect(matcher.test("/mcp/alpha/crm-data-insights")).toBe(false);
   expect(matcher.test("/_next/static/a.js")).toBe(false);
 });
