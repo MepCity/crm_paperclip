@@ -461,7 +461,8 @@ function TargetBar({
               backgroundColor: `color-mix(in srgb, ${colorAt(1)} 65%, transparent)`,
             }}
           >
-            {text(amount)}
+            {/* Readable on every color of the bar, by day and by night. */}
+            <span className="rounded-sm bg-surface px-1 text-text">{text(amount)}</span>
           </Element>
           <span
             aria-hidden

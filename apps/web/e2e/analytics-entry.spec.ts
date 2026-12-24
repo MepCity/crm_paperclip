@@ -97,9 +97,9 @@ test("a dashboard built by clicking is still there after a reload", async ({ pag
   await expect(page).toHaveURL(/\/tab\/Dashboards\/[0-9a-f-]{36}$/);
 
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Overview selector" })).toContainText(
-    "Team overview",
-  );
+  await expect(
+    page.getByRole("button", { name: "Overview selector: Team overview" }),
+  ).toBeVisible();
   const sources = card(page, "Sources");
   await expect(sources.getByRole("link", { name: "Trade Show: 1" })).toBeVisible();
   await sources.getByRole("link", { name: "Partner: 2" }).click();
