@@ -3,8 +3,9 @@ import { english } from "@/i18n/catalogs";
 import { isAccountInlineEditable } from "../accounts/accounts-inline-edit";
 import { formatAccountsLastUpdateLabel } from "../accounts/accounts-last-update";
 import { ActivitySidePanel } from "../activity-detail";
-import { activityRelatedLists } from "../activity-related-lists";
+import { activityRail, activityRelatedLists } from "../activity-related-lists";
 import { documentLanguageText } from "../document-language-text";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import { buildCallsBusinessCardFields, buildCallsDetailSections } from "./calls-detail-sections";
 import {
@@ -14,11 +15,6 @@ import {
   callsFormRules,
 } from "./calls-form-rules";
 import { callsRecordHeaderIdentity } from "./calls-record-header";
-import {
-  buildCallsRecordMoreMenuGroups,
-  CALLS_DELETE_CONFIRM_MESSAGE,
-  CALLS_DELETE_CONFIRM_TITLE,
-} from "./calls-record-more-options";
 import { isCallScheduled } from "./calls-reschedule";
 import {
   CALLS_TIMELINE_MODULE_OPTIONS,
@@ -92,16 +88,12 @@ export const callsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isAccountInlineEditable,
     lastUpdate: formatAccountsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) =>
-      buildCallsRecordMoreMenuGroups({
-        onEdit: handlers.onEdit ?? (() => {}),
-        onDelete: handlers.onDelete,
-        onPrintPreview: handlers.onPrintPreview,
-      }),
-    deleteTitle: CALLS_DELETE_CONFIRM_TITLE,
-    deleteMessage: CALLS_DELETE_CONFIRM_MESSAGE,
+    moreOptions: (handlers) => recordMoreMenu("Calls", handlers),
+    deleteTitle: "Delete Call",
+    deleteMessage: "Are you sure you want to delete this Call?",
     SidePanel: ActivitySidePanel,
     relatedLists: activityRelatedLists("Calls"),
+    relatedListRail: activityRail("Call"),
     timeline: {
       subtabs: CALLS_TIMELINE_SUBTABS,
       modules: CALLS_TIMELINE_MODULE_OPTIONS,

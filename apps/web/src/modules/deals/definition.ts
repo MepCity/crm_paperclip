@@ -9,12 +9,24 @@ import { DEALS_FORM_INFORMATION_COLUMNS, dealsFormRules } from "./deals-form-rul
 import { isDealInlineEditable } from "./deals-inline-edit";
 import { formatDealsLastUpdateLabel } from "./deals-last-update";
 import { dealsRecordHeaderIdentity } from "./deals-record-header";
-import {
-  DEALS_DELETE_CONFIRM_MESSAGE,
-  DEALS_DELETE_CONFIRM_TITLE,
-} from "./deals-record-more-options";
 import { DEALS_LIST_CURRENCY_CODE, dealsListPageConfig } from "./list-config";
 import { buildDealsFilterGroups } from "./list-filters";
+
+export const dealsMergeDefinition = {
+  criterionFields: ["Deal_Name", "Account_Name", "Contact_Name", "Amount"],
+  matchingColumns: [
+    "Deal_Name",
+    "Account_Name",
+    "Contact_Name",
+    "Amount",
+    "Stage",
+    "Closing_Date",
+    "Owner",
+  ],
+  // The stage comes with the pipeline, the expected revenue with the amount.
+  fixedFields: ["Stage", "Closing_Date", "Probability", "Expected_Revenue", "Reason_For_Loss__s"],
+  openStagesOnly: true,
+} as const;
 
 export const dealsScreenDefinition: ModuleScreenDefinition = {
   apiName: "Deals",
@@ -34,6 +46,7 @@ export const dealsScreenDefinition: ModuleScreenDefinition = {
     "Contact_Name",
     "Owner",
   ],
+  merge: dealsMergeDefinition,
   buildFilterGroups: buildDealsFilterGroups,
   form: {
     rules: dealsFormRules,
@@ -54,8 +67,8 @@ export const dealsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isDealInlineEditable,
     lastUpdate: formatDealsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    deleteTitle: DEALS_DELETE_CONFIRM_TITLE,
-    deleteMessage: DEALS_DELETE_CONFIRM_MESSAGE,
+    deleteTitle: "Delete Deal",
+    deleteMessage: "Are you sure you want to delete this Deal?",
     loadingAttributes: { "data-deal-record-loading": true },
   },
 };

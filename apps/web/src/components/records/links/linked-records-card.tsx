@@ -61,6 +61,10 @@ export function LinkedRecordsCard({
   // A list made by a field keeps the title the administrator typed.
   const title = adapter.getNamedLabel(rawTitle, list !== related);
   const ownerNames = useUserNames();
+  const addLabel =
+    related === "Products" && list === related
+      ? t("records.links.addProducts")
+      : t("records.links.add", { title });
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
@@ -136,7 +140,7 @@ export function LinkedRecordsCard({
                 setAdding(true);
               }}
             >
-              {t("records.links.add", { title })}
+              {addLabel}
             </Button>
           ) : null}
         </div>
@@ -240,7 +244,7 @@ export function LinkedRecordsCard({
             nameField={columnNames[0]}
             excludedIds={rows.map((row) => row.id)}
             selection="multiple"
-            title={t("records.links.add", { title })}
+            title={addLabel}
             doneLabel={t("records.links.addConfirm")}
             ownerNames={ownerNames}
             isSubmitting={change.isPending}

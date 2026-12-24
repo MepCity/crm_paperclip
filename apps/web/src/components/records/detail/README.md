@@ -11,7 +11,7 @@ and page placement live in MEP-144.
 | Screen | `leads/lead-record-screen.tsx` — `LeadRecordScreen` with `orgSlug`, `recordId`, `paths`, optional `now` for the age label |
 | Paths | Caller supplies `defaultList`, `record`, and `edit` builders (same pattern as the list screen `config.paths`) |
 | List context | `lib/records/record-list-context.ts` — session storage for back URL and in-page previous/next; the list page writes, detail reads |
-| More Options (Leads) | `modules/leads/leads-record-more-options.ts` — full spec-ordered inventory (`LEADS_RECORD_MORE_OPTIONS_SPEC_GROUPS`); `buildLeadsRecordMoreMenuGroups` renders only handler-backed items (MEP-163: `Delete`; MEP-164: `Clone`). Unimplemented labels: `LEADS_RECORD_MORE_OPTIONS_DEVIATIONS`. |
+| Menu, header buttons and lists | `modules/record-page-table.ts` — one row per module, checked by its test; `recordMoreMenu` draws the menu and `arrangeLists` orders the lists |
 | Leads-only rules | `modules/leads/leads-detail.constants.ts` (Interim): field API names, section labels, `Lead Name` label, composite address order, same-page neighbor scope |
 | Back href | `modules/leads/leads-detail-back-href.ts` — list context href or default list path |
 | Section builders | `modules/leads/leads-detail-sections.ts`, `modules/leads/leads-address.ts` |

@@ -100,6 +100,7 @@ import {
 } from "@/modules/approvals/record-approval-notice";
 import { BlueprintStrip, useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import { EnrollCadenceDialog } from "@/modules/cadences/enroll-cadence-dialog";
+import { downloadIcs } from "@/modules/calendar/ics";
 import { DesignedCards, DesignedRecordFrame } from "@/modules/canvas/record/designed-record";
 import { useRecordCanvas } from "@/modules/canvas/record/use-record-canvas";
 import { RecordWidgetButtons, useWidgetLists } from "@/modules/client-code/offered-widgets";
@@ -119,6 +120,7 @@ import { RecordKiosks } from "@/modules/kiosks/offered-kiosks";
 import { linkedFieldList } from "@/modules/linked-records-list";
 import { MacroDialog } from "@/modules/macros/macro-dialog";
 import { RegistrationReview } from "@/modules/partner-programs/registration-review";
+import { arrangeLists } from "@/modules/record-page-table";
 import { resolveModuleLaterKey, resolveModuleScreenByApiName } from "@/modules/registry";
 import { RecordInteractions } from "@/modules/signals/record-interactions";
 import type {
@@ -237,9 +239,8 @@ export function RecordDetailScreen({
   const [selectedTabId, setSelectedTabId] = useState("overview");
   const [timelineTab, setTimelineTab] = useState("history");
   const [statusOverride, setStatusOverride] = useState<string | null | undefined>(undefined);
-  const [railPreference, setRailVisible] = usePreference(RECORD_DETAIL_RAIL_VISIBLE_KEY, true);
+  const [railVisible, setRailVisible] = usePreference(RECORD_DETAIL_RAIL_VISIBLE_KEY, true);
   const activityLayout = rules.layout === "activity";
-  const railVisible = activityLayout ? false : railPreference;
   const [selectedRelatedId, setSelectedRelatedId] = useState<string | undefined>(
     rules.relatedLists?.[0]?.id,
   );
@@ -351,7 +352,7 @@ export function RecordDetailScreen({
       recordQuery.data && buildRelatedLists
         ? buildRelatedLists(recordQuery.data)
         : (rules.relatedLists ?? []);
-    const own = activityLayout ? lists : [...lists, ...customLists];
+    const own = [...arrangeLists(moduleApiName, lists), ...customLists];
     const linked = moduleQuery.data?.linkedLists ?? [];
     return [
       ...own,
@@ -366,7 +367,6 @@ export function RecordDetailScreen({
       ...widgetLists,
     ];
   }, [
-    activityLayout,
     buildRelatedLists,
     customLists,
     moduleApiName,
@@ -746,6 +746,7 @@ export function RecordDetailScreen({
     module: moduleApiName,
     recordPath: (targetModule: ModuleApiName, id: RecordId) =>
       paths.record(orgSlug, targetModule, id),
+    navigate: (path: string) => router.push(path),
   };
   const designed = Boolean(canvas.design) && !canvas.standard;
   // A page without the list of related lists, designed ones too, shows the links as a card.
@@ -867,7 +868,7 @@ export function RecordDetailScreen({
                       activity={activityLayout}
                     />
                     {ruleScores}
-                    {hasRelatedLists && !activityLayout ? null : linksCard}
+                    {hasRelatedLists ? null : linksCard}
                     {hasRelatedLists ? (
                       <RelatedCardsContainer
                         relatedLists={shownRelatedLists}
@@ -1161,7 +1162,6 @@ export function RecordDetailScreen({
             commands={(rules.buildHeaderCommands
               ? rules.buildHeaderCommands(displayRecord, {
                   editHref: paths.edit(orgSlug, definition.tab, recordId),
-                  printHref: moduleRecordPrintPath(orgSlug, definition.tab, recordId),
                   orgSlug,
                   save: persistRecord,
                   navigate: (href) => router.push(href),
@@ -1237,6 +1237,9 @@ export function RecordDetailScreen({
                   ...(item.id === "mail-merge" && isMergeModule(moduleApiName)
                     ? { laterModule: undefined, onAction: () => setMergeOpen(true) }
                     : {}),
+                  ...(item.id === "export-meeting"
+                    ? { onAction: () => downloadIcs([record], "meeting.ics") }
+                    : {}),
                   ...(item.id === "run-macro"
                     ? { laterModule: undefined, onAction: () => setMacrosOpen(true) }
                     : {}),
@@ -1298,11 +1301,9 @@ export function RecordDetailScreen({
               ]
             : []),
         ]}
-        relatedRailVisible={railVisible && !activityLayout}
+        relatedRailVisible={railVisible}
         railControl={
-          activityLayout ? undefined : (
-            <RecordRailToggle railVisible={railVisible} onRailVisibleChange={setRailVisible} />
-          )
+          <RecordRailToggle railVisible={railVisible} onRailVisibleChange={setRailVisible} />
         }
         sidePanel={
           rules.SidePanel ? <rules.SidePanel record={displayRecord} orgSlug={orgSlug} /> : undefined

@@ -4,8 +4,8 @@ import {
   buildLeadsTimelineSourceOptions,
   buildTimelineSubtabs,
 } from "../leads/leads-timeline";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
-import { buildAccountsRecordMoreMenuGroups } from "./accounts-record-more-options";
 import type { AccountsRelatedListRailDefinition } from "./accounts-related-lists";
 import { normalizeAccountsEventKind } from "./accounts-timeline";
 
@@ -19,7 +19,7 @@ export function accountsDetailTexts(
     headerCommands: [
       { id: "send-email", label: t("records.actions.sendEmail"), variant: "primary" },
     ],
-    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Account", t),
+    moreOptions: (handlers) => recordMoreMenu("Accounts", handlers, t),
     relatedListRail: buildAccountsRelatedListRail(t),
     timeline: {
       subtabs: buildTimelineSubtabs(t),

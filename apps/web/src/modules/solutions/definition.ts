@@ -1,12 +1,12 @@
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
-import { buildAccountsRecordMoreMenuGroups } from "../accounts/accounts-record-more-options";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import { SOLUTIONS_LIST_CURRENCY_CODE, solutionsListPageConfig } from "./list-config";
 import { buildSolutionsFilterGroups } from "./list-filters";
@@ -53,7 +53,7 @@ export const solutionsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isSolutionInlineEditable,
     lastUpdate: formatSolutionsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) => buildAccountsRecordMoreMenuGroups(handlers, "Solution"),
+    moreOptions: (handlers) => recordMoreMenu("Solutions", handlers),
     deleteTitle: SOLUTIONS_DELETE_CONFIRM_TITLE,
     deleteMessage: SOLUTIONS_DELETE_CONFIRM_MESSAGE,
     relatedLists: solutionsRelatedLists,

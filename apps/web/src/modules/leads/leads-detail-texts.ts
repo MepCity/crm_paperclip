@@ -1,6 +1,6 @@
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import type { CrmTranslate } from "./crm-i18n";
-import { buildLeadsRecordMoreMenuGroups } from "./leads-record-more-options";
 import {
   buildLeadsTimelineModuleOptions,
   buildLeadsTimelineSourceOptions,
@@ -44,7 +44,7 @@ export function leadsDetailTexts(
         addLink: { id: "add-link", label: t("metadata.relatedLists.addLink"), moduleKey: "M11" },
       },
     },
-    moreOptions: (handlers) => buildLeadsRecordMoreMenuGroups(handlers, t),
+    moreOptions: (handlers) => recordMoreMenu("Leads", handlers, t),
     timeline: {
       subtabs: buildTimelineSubtabs(t, true),
       modules: buildLeadsTimelineModuleOptions(t),

@@ -4,8 +4,8 @@ import {
   buildLeadsTimelineSourceOptions,
   buildTimelineSubtabs,
 } from "../leads/leads-timeline";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
-import { buildContactsRecordMoreMenuGroups } from "./contacts-record-more-options";
 import { normalizeContactsEventKind } from "./contacts-timeline";
 
 type DetailRules = ModuleScreenDefinition["detail"];
@@ -18,7 +18,7 @@ export function contactsDetailTexts(
     headerCommands: [
       { id: "send-email", label: t("records.actions.sendEmail"), variant: "primary" },
     ],
-    moreOptions: (handlers) => buildContactsRecordMoreMenuGroups(handlers, t),
+    moreOptions: (handlers) => recordMoreMenu("Contacts", handlers, t),
     relatedListRail: {
       organizeAriaLabel: t("crm.related.organizeContactsDetails"),
       linksGroup: {

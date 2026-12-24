@@ -75,7 +75,7 @@ import {
   wallInstant,
   wallTime,
 } from "./calendar-model";
-import { meetingsToIcs } from "./ics";
+import { downloadIcs } from "./ics";
 import { minuteOfTime } from "./preferences";
 import {
   UnavailabilityDetails,
@@ -171,17 +171,7 @@ export function CalendarScreen({
   async function exportCalendar() {
     setOptionsOpen(false);
     try {
-      const file = meetingsToIcs(
-        await ownMeetingsForFile(orgSlug),
-        new Date(),
-        window.location.hostname,
-      );
-      const url = URL.createObjectURL(new Blob([file], { type: "text/calendar;charset=utf-8" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "calendar.ics";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadIcs(await ownMeetingsForFile(orgSlug), "calendar.ics");
     } catch {
       toast({ variant: "danger", title: t("modules.calendar.exportFailed") });
     }

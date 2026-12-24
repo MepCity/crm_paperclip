@@ -4,6 +4,7 @@ import { RelatedCasesCardBody } from "@/components/records/detail/related-cases-
 import { english } from "@/i18n/catalogs";
 import { attachmentsCard } from "../attachments-card";
 import { connectedRecordsCard } from "../connected-records-card";
+import { emailsCard } from "../emails/record-card";
 import { notesCardBody, openNotesComposer } from "../notes-card";
 import { parentActivitiesBody } from "../parent-activity-cards";
 import type {
@@ -145,6 +146,10 @@ export const connectedRecordsList = (
   emptyStateText: noRecords,
 });
 
+/** Modules here whose records mail can belong to; the card of the others stays empty. */
+const WITH_MAIL = ["Sales_Orders", "Purchase_Orders", "Vendors"] as const;
+const withMail = (module: string) => WITH_MAIL.find((known) => known === module);
+
 /** Open activities, closed activities and e-mails, as on Quotes and Invoices. */
 export const activityLists = (
   module: Exclude<
@@ -152,6 +157,7 @@ export const activityLists = (
     "Price_Books" | "Services__s" | "Appointments__s" | "Partner_Contacts" | "Deal_Registrations"
   >,
   order: number,
+  mail = withMail(module),
 ): RelatedListDefinition[] => [
   {
     id: "open-activities",
@@ -160,6 +166,7 @@ export const activityLists = (
     moduleKey: "M5",
     order,
     targetId: "related-list-open-activities",
+    upperControls: [{ id: "add-new", label: english.records.chrome.addNew, type: "split-button" }],
     emptyStateText: noRecords,
   },
   {
@@ -173,6 +180,7 @@ export const activityLists = (
   },
   {
     id: "emails",
+    ...(mail ? { renderCard: emailsCard(mail) } : {}),
     title: lists.emails,
     moduleKey: "M10",
     order: order + 2,
