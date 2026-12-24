@@ -942,6 +942,7 @@ export function encodeViewSummary(view: ListViewSummary): WireViewSummary {
     ...(view.favorite === undefined ? {} : { favorite: view.favorite }),
     ...(view.userDefault === undefined ? {} : { user_default: view.userDefault }),
     ...(view.lastUsedAt === undefined ? {} : { last_accessed_time: view.lastUsedAt }),
+    ...(view.savedFilters === undefined ? {} : { saved_filters: view.savedFilters }),
   };
 }
 export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
@@ -973,6 +974,7 @@ export function decodeViewSummary(view: WireViewSummary): ListViewSummary {
     ...(view.favorite === undefined ? {} : { favorite: view.favorite }),
     ...(view.user_default === undefined ? {} : { userDefault: view.user_default }),
     ...(view.last_accessed_time === undefined ? {} : { lastUsedAt: view.last_accessed_time }),
+    ...(view.saved_filters === undefined ? {} : { savedFilters: view.saved_filters }),
   };
 }
 export function encodeViewInput(view: CustomViewInput): Record<string, unknown> {

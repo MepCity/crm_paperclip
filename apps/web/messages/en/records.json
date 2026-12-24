@@ -61,7 +61,8 @@
     "searchUsers": "Search Users",
     "empty": "No records found",
     "emptyModule": "No {plural} found.",
-    "columns": "Columns"
+    "columns": "Columns",
+    "clearSort": "Remove sort"
   },
   "filter": {
     "filterBy": "Filter {plural} by",
@@ -70,7 +71,17 @@
     "byRelated": "Filter By Related Modules",
     "apply": "Apply Filter",
     "clear": "Clear",
-    "searchChoices": "Search"
+    "searchChoices": "Search",
+    "save": "Save Filter",
+    "saveAsNew": "Save as New",
+    "saved": "Saved Filters",
+    "savedName": "Filter Name",
+    "rename": "Rename",
+    "renameTitle": "Rename Filter",
+    "deleteTitle": "Are you sure you want to delete this filter?",
+    "deleteNote": "Note: This action cannot be undone.",
+    "deleteConfirm": "Yes, Delete it",
+    "clearApplied": "Remove filter"
   },
   "detail": {
     "overview": "Overview",

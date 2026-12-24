@@ -10,7 +10,7 @@ import type {
   SystemFiltersValue,
 } from "@crm/core/records";
 import { MAX_RELATED_MODULE_FILTERS } from "@crm/core/records/related-module-filters";
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -99,6 +99,8 @@ export interface FilterPanelProps {
   onClear?: () => void;
   /** Shown above the footer actions when a server-side filter validation fails. */
   applyErrorMessage?: string | null;
+  /** The person's saved filters, above the title. */
+  savedFilters?: ReactNode;
 }
 
 function isSystemItem(item: FilterItem): boolean {
@@ -133,6 +135,7 @@ export function FilterPanel({
   onApply,
   onClear,
   applyErrorMessage,
+  savedFilters,
 }: FilterPanelProps) {
   const t = useUiTranslations();
   const adapter = useMetadataDisplayAdapter();
@@ -278,6 +281,7 @@ export function FilterPanel({
       aria-labelledby={titleId}
       className="filter-panel box-border w-(--size-list-filter-width) shrink-0 rounded-md border border-panel-border bg-surface pl-(--size-list-filter-padding) pr-(--size-list-filter-search-end-inset)"
     >
+      {savedFilters}
       <h2
         id={titleId}
         className="m-0 pt-(--size-list-filter-title-inset-top) mb-(--size-list-filter-heading-to-search) text-md font-bold text-text"

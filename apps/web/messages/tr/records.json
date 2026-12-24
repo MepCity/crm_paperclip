@@ -61,7 +61,8 @@
     "searchUsers": "Kullanıcı Ara",
     "empty": "Kayıt bulunamadı",
     "emptyModule": "Hiçbir {plural} bulunamadı.",
-    "columns": "Sütunlar"
+    "columns": "Sütunlar",
+    "clearSort": "Sıralamayı kaldır"
   },
   "filter": {
     "filterBy": "Filtreleme {plural} ölçütü:",
@@ -70,7 +71,17 @@
     "byRelated": "İlgili Modüllere Göre Filtrele",
     "apply": "Filtre Uygula",
     "clear": "Temizle",
-    "searchChoices": "Ara"
+    "searchChoices": "Ara",
+    "save": "Filtreyi kaydet",
+    "saveAsNew": "Yeni olarak Kaydet",
+    "saved": "Kaydedilen Filtreler",
+    "savedName": "Filtre Adı",
+    "rename": "İsim Değiştir",
+    "renameTitle": "Filtreyi Yeniden Adlandır",
+    "deleteTitle": "Bu filtreyi silmek istediğinizden emin misiniz?",
+    "deleteNote": "Not: Bu eylem geri alınamaz.",
+    "deleteConfirm": "Evet, bunu Sil",
+    "clearApplied": "Filtreyi kaldır"
   },
   "detail": {
     "overview": "Genel Bakış",

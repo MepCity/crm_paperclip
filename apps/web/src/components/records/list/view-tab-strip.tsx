@@ -20,12 +20,14 @@ export interface ViewTabStripProps {
   onViewChange?: (id: string) => void;
   /** Ids of the views that keep a tab of their own. */
   pinnedViews?: readonly string[];
+  /** Ids of the views that were opened and not closed; their tabs follow the pinned ones. */
+  openViews?: readonly string[];
   /** Manage-views permission is off: the New/Manage entries are not rendered (ADR 0017 §8). */
   hideViewManagement?: boolean;
   onNew?: () => void;
   onManage?: () => void;
-  /** Commands of the view on screen; an entry without a handler is drawn muted. */
-  tabMenu?: TabMenuActions;
+  /** Commands of the tab of a view; an entry without a handler is drawn muted. */
+  tabMenu?: (viewId: string) => TabMenuActions;
 }
 
 const GROUPS = [
@@ -43,6 +45,7 @@ export function ViewTabStrip({
   views,
   onViewChange,
   pinnedViews,
+  openViews,
   hideViewManagement,
   onNew,
   onManage,
@@ -53,11 +56,10 @@ export function ViewTabStrip({
   const [query, setQuery] = useState("");
   const later = { laterModule: "M11" as const };
   const isCurrent = (view: StripView) => (viewId ? view.id === viewId : view.name === viewName);
-  const pinned = (pinnedViews ?? []).flatMap((id) => views?.find((view) => view.id === id) ?? []);
-  // The open view has a tab too, after the pinned ones, until another view is chosen.
-  const tabs = pinned.some(isCurrent)
-    ? pinned
-    : [...pinned, { id: viewId ?? viewName, name: viewName }];
+  const kept = [...new Set([...(pinnedViews ?? []), ...(openViews ?? [])])].flatMap(
+    (id) => views?.find((view) => view.id === id) ?? [],
+  );
+  const tabs = kept.some(isCurrent) ? kept : [...kept, { id: viewId ?? viewName, name: viewName }];
   const needle = foldCase(query.trim());
   const visible = (views ?? []).filter((view) => foldCase(view.name).includes(needle));
   const sections = [
@@ -84,28 +86,27 @@ export function ViewTabStrip({
       className="flex h-(--size-list-tab-height) items-center gap-3 border-b border-(--color-panel-border)"
       data-view-tab-strip
     >
-      {tabs.map((tab) =>
-        isCurrent(tab) ? (
-          <span key={tab.id} className="group/tab relative inline-flex">
+      {tabs.map((tab) => (
+        <span key={tab.id} className="group/tab relative inline-flex">
+          {isCurrent(tab) ? (
             <span
               className="inline-flex h-(--size-list-pill-height) min-w-(--size-list-pill-width) items-center justify-center rounded-md bg-(--color-surface-selected) px-2 text-sm font-bold text-text"
               data-view-pill
             >
               {viewName}
             </span>
-            {tabMenu ? <ViewTabMenu viewName={viewName} {...tabMenu} /> : null}
-          </span>
-        ) : (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => onViewChange?.(tab.id)}
-            className="inline-flex h-(--size-list-pill-height) min-w-(--size-list-pill-width) items-center justify-center rounded-md px-2 text-sm font-normal text-text hover:bg-surface-hover cursor-pointer"
-          >
-            {tab.name}
-          </button>
-        ),
-      )}
+          ) : (
+            <button
+              type="button"
+              onClick={() => onViewChange?.(tab.id)}
+              className="inline-flex h-(--size-list-pill-height) min-w-(--size-list-pill-width) items-center justify-center rounded-md px-2 text-sm font-normal text-text hover:bg-surface-hover cursor-pointer"
+            >
+              {tab.name}
+            </button>
+          )}
+          {tabMenu ? <ViewTabMenu viewName={tab.name} {...tabMenu(tab.id)} /> : null}
+        </span>
+      ))}
       {views ? (
         <MenuTrigger>
           <Button variant="ghost" size="listIcon" aria-label={t("records.chrome.customViews")}>

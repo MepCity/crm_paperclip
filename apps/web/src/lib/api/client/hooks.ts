@@ -134,6 +134,7 @@ export function useChangeViewState(module: ModuleApiName) {
                   ...view,
                   ...(change.favorite === undefined ? {} : { favorite: change.favorite }),
                   ...(change.isDefault === undefined ? {} : { userDefault: change.isDefault }),
+                  ...(change.filters === undefined ? {} : { savedFilters: change.filters }),
                   ...(change.used ? { lastUsedAt: new Date().toISOString() } : {}),
                 };
               }),

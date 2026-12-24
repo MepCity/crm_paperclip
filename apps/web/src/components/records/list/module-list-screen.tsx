@@ -20,6 +20,7 @@ import type {
   ModuleMetadata,
   RecordData,
   RelatedModuleFilter,
+  SavedListFilter,
   SortSpec,
   SystemFiltersValue,
 } from "@crm/core/records";
@@ -103,6 +104,7 @@ import { massUpdateFieldsInLayoutOrder } from "./mass-update-fields";
 import { useViewActions } from "./module-list-custom-view";
 import { ModuleListEmptyState, type ModuleListEmptyStateProps } from "./module-list-empty-state";
 import type { RelatedModuleDraft } from "./related-module-filter-editor";
+import { SavedFilterList, SaveFilterControl } from "./saved-filters";
 import { SelectionBar } from "./selection-bar";
 import { SelectionTagsDialog } from "./selection-tags-dialog";
 import type { SystemFilterDraft } from "./system-filter-editor";
@@ -152,9 +154,11 @@ import {
   listQueryFromSearchState,
   parseListSearchParams,
   searchParamsFromListState,
+  withSavedSort,
 } from "@/lib/records/list-search-params";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import { writeRecordListContext } from "@/lib/records/record-list-context";
+import { appliedFromSaved, sameSavedValue, savedValueOf } from "@/lib/records/saved-filters";
 import { resolveSortFieldLabels } from "@/lib/records/sort-fields";
 import { rememberSettingsReturn } from "@/lib/settings-return";
 import { RecordTable } from "./record-table";
@@ -273,12 +277,10 @@ export interface ModuleListScreenConfig {
 
 const MAX_EXPORT_SELECTION = 500;
 
-/**
- * The view a person chose and whose list has not opened yet. It becomes their last used view
- * only when that list opens: a sort or page change made before then cancels the move, and a
- * view stored as used anyway would open in place of the list they kept reading after a reload.
- */
-let chosenView: { module: string; id: string } | null = null;
+/** A ready-made view whose columns were asked for from its tab while another view was open. */
+let columnsAskedFor: string | null = null;
+/** Reading the same view again within this time is not written down again. */
+const USED_AGAIN_MS = 60 * 60 * 1000;
 
 /** Panel rows that are ticked for an applied filter. */
 function activeFilterItemIds(applied: AppliedListFilter, groups: readonly FilterGroup[]): string[] {
@@ -317,14 +319,18 @@ function ListNotFound() {
   );
 }
 
-/** The user's own default, else the view used last, else the module's ready-made default. */
-function landingViewId(views: readonly ViewSummary[]): string | null {
-  const used = views
+/** The views a person has opened, the latest first. */
+function lastUsedViews(views: readonly ViewSummary[]): ViewSummary[] {
+  return views
     .filter((view) => view.lastUsedAt)
     .sort((a, b) => String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)));
+}
+
+/** The user's own default, else the view used last, else the module's ready-made default. */
+function landingViewId(views: readonly ViewSummary[]): string | null {
   const view =
     views.find((candidate) => candidate.userDefault) ??
-    used[0] ??
+    lastUsedViews(views)[0] ??
     views.find((candidate) => candidate.isDefault);
   return view?.id ?? null;
 }
@@ -394,9 +400,11 @@ function ModuleListScreenLoaded({
   useEffect(() => {
     setLeftAddress((left) => (left?.params === searchParams.toString() ? left : null));
   }, [searchParams]);
+  // The order a person chose stays with the view until they take it off.
+  const [savedSort, setSavedSort] = usePreference(`list.sort.${viewId}`, "");
   const searchState = useMemo(
-    () => parseListSearchParams(searchParams, shownPerPage),
-    [searchParams, shownPerPage],
+    () => withSavedSort(parseListSearchParams(searchParams, shownPerPage), savedSort),
+    [searchParams, shownPerPage, savedSort],
   );
   const requestedPresentation = searchParams.get("presentation");
   const [savedPresentation, savePresentation] = usePreference(
@@ -483,22 +491,27 @@ function ModuleListScreenLoaded({
   const users = useUsers();
   const view = viewQuery.data;
   const changeViewState = useChangeViewState(config.module);
-  // Only a view somebody chose becomes their last used one; opening a page stores nothing.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: marked once, when the chosen list opens
+  // The view a person last had open is the one the module opens with next time.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: marked once, when the list opens
   useEffect(() => {
-    if (chosenView?.module !== config.module || chosenView.id !== routeViewId) return;
-    chosenView = null;
-    changeViewState?.(routeViewId, { used: true });
-  }, [routeViewId]);
+    if (!routeViewId) return;
+    const last = lastUsedViews(viewsQuery.data ?? [])[0];
+    const known =
+      last?.id === routeViewId && Date.now() - Date.parse(String(last.lastUsedAt)) < USED_AGAIN_MS;
+    if (!known) changeViewState?.(routeViewId, { used: true });
+  }, [routeViewId, config.module]);
   const openView = async (id: string) => {
     const name = shownViews.find((item) => item.id === id)?.name ?? "";
     if (!(await scripts.mayOpen({ id, name }))) return;
-    chosenView = { module: config.module, id };
     const params = new URLSearchParams();
     if (requestedPresentation) params.set("presentation", presentation);
     router.push(withSearchParams(config.paths.customList(orgSlug, config.module, id), params));
   };
   const [columnsOpen, setColumnsOpen] = useState(false);
+  useEffect(() => {
+    if (columnsAskedFor === viewId) setColumnsOpen(true);
+    columnsAskedFor = null;
+  }, [viewId]);
   /** The one record a row menu acts on; null: the ticked ones. */
   const [rowTarget, setRowTarget] = useState<string | null>(null);
   // The person's own column choice for this view, as comma-separated field names.
@@ -514,6 +527,16 @@ function ModuleListScreenLoaded({
       .join(","),
   );
   const pinned = pinnedIds ? pinnedIds.split(",") : [];
+  const [openIds, setOpenIds] = usePreference(`list.open-tabs.${config.module}`, "");
+  const openTabs = openIds ? openIds.split(",") : [];
+  // Stored choices are read one render after the page wakes up; adding a tab before would drop them.
+  const [awake, setAwake] = useState(false);
+  useEffect(() => setAwake(true), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a closed tab must not come back
+  useEffect(() => {
+    if (awake && !pinned.includes(viewId) && !openTabs.includes(viewId))
+      setOpenIds([...openTabs, viewId].join(","));
+  }, [awake, config.module, viewId]);
   const viewActions = useViewActions({
     config,
     orgSlug,
@@ -521,10 +544,18 @@ function ModuleListScreenLoaded({
     views: shownViews,
     fields: moduleQuery.data?.fields,
     manage: permissions?.tools.manageViews ?? true,
-    pinned,
-    onPinnedChange: (ids) => setPinnedIds(ids.join(",")),
+    tabs: { pinned, open: openTabs },
+    onTabsChange: (tabs) => {
+      setPinnedIds(tabs.pinned.join(","));
+      setOpenIds(tabs.open.join(","));
+    },
+    editable: presentation === "table",
     onOpen: openView,
-    onColumns: () => setColumnsOpen(true),
+    onColumns: (id) => {
+      if (id === viewId) return setColumnsOpen(true);
+      columnsAskedFor = id;
+      void openView(id);
+    },
     // The new definition decides the columns again.
     onSaved: (id) => {
       if (id === viewId) setSavedColumns("");
@@ -810,7 +841,10 @@ function ModuleListScreenLoaded({
    */
   function addressState(): ListSearchState {
     return window.location.pathname === listBasePath
-      ? parseListSearchParams(new URLSearchParams(window.location.search), storedPerPage)
+      ? withSavedSort(
+          parseListSearchParams(new URLSearchParams(window.location.search), storedPerPage),
+          savedSort,
+        )
       : searchState;
   }
 
@@ -820,7 +854,6 @@ function ModuleListScreenLoaded({
 
   function navigate(next: ListSearchState) {
     if (!listBasePath) return;
-    chosenView = null;
     const params = searchParamsFromListState(next);
     if (requestedPresentation) params.set("presentation", presentation);
     if (openSplit) params.set(SPLIT_PARAM, openSplit);
@@ -858,6 +891,7 @@ function ModuleListScreenLoaded({
    * the new sort on page 1. The Sort popover keeps the open page (MEP-77 behaviour).
    */
   function applyColumnSort(next: SortSpec) {
+    setSavedSort(`${next.field}:${next.order}`);
     navigate({
       ...addressState(),
       page: LIST_PAGE_DEFAULT,
@@ -902,12 +936,57 @@ function ModuleListScreenLoaded({
       relatedDrafts: relatedDrafts ?? {},
       letter: addressFilter().letter,
       territories: addressFilter().territories,
+      savedId: addressFilter().savedId,
     });
   }
 
   function clearPanelFilters() {
     const { letter, territories } = addressFilter();
     applyListFilter({ ...NO_LIST_FILTER, letter, territories });
+  }
+
+  const savedFilters = viewsQuery.data?.find((item) => item.id === viewId)?.savedFilters ?? [];
+  const activeSaved = savedFilters.find((item) => item.id === applied.savedId);
+  const savedAsIs = activeSaved !== undefined && sameSavedValue(activeSaved.value, savedValueOf(applied));
+
+  function savedToApplied(filter: SavedListFilter): AppliedListFilter {
+    const kindOf = (itemId: string) => {
+      const kind = config.filterGroups
+        .flatMap((group) => group.items)
+        .find((item) => item.id === itemId)?.systemEditor;
+      return kind === "activities" || kind === "campaigns" ? undefined : kind;
+    };
+    return appliedFromSaved(filter.value, kindOf, new Date(), orgFormat.timeZone);
+  }
+
+  function chooseSavedFilter(filter: SavedListFilter) {
+    const { letter, territories } = addressFilter();
+    const next = { ...savedToApplied(filter), letter, territories, savedId: filter.id };
+    applyListFilter(next);
+    setFilterSelection(activeFilterItemIds(next, config.filterGroups));
+    setPanelSeed((seed) => seed + 1);
+  }
+
+  function changeSavedFilters(next: readonly SavedListFilter[]) {
+    changeViewState?.(viewId, { filters: next });
+    // Deleting the filter that is applied takes it off the list too.
+    if (applied.savedId && !next.some((item) => item.id === applied.savedId)) clearPanelFilters();
+  }
+
+  function saveFilterAs(name: string) {
+    const id = crypto.randomUUID();
+    const current = addressFilter();
+    changeViewState?.(viewId, {
+      filters: [...savedFilters, { id, name, value: savedValueOf(current) }],
+    });
+    applyListFilter({ ...current, savedId: id });
+  }
+
+  function updateSavedFilter() {
+    const value = savedValueOf(addressFilter());
+    changeSavedFilters(
+      savedFilters.map((item) => (item.id === applied.savedId ? { ...item, value } : item)),
+    );
   }
 
   function handleFilterSelectionChange(next: string[]) {
@@ -1566,6 +1645,7 @@ function ModuleListScreenLoaded({
         viewName={builtInViewLabel(view, config.pluralLabel, pluralLabel, t)}
         views={shownViews}
         pinnedViews={pinned}
+        openViews={openTabs}
         onViewChange={openView}
         hideViewManagement={!allow.manageViews}
         viewId={viewId}
@@ -1612,11 +1692,22 @@ function ModuleListScreenLoaded({
             setFilterSelection(appliedItemIds());
             setFilterOpen(open);
           }}
+          onFilterClear={hasPanelFilter(applied) ? clearPanelFilters : undefined}
+          saveFilter={
+            hasPanelFilter(applied) && !savedAsIs && changeViewState ? (
+              <SaveFilterControl
+                changesSaved={activeSaved !== undefined}
+                onUpdate={updateSavedFilter}
+                onCreate={saveFilterAs}
+              />
+            ) : null
+          }
           onRefresh={presentation === "board" ? undefined : refreshView}
           fields={sortFields}
           sortDisabled={presentation === "chart"}
           sort={appliedSort}
           onSortApply={(next: SortSpec | null) => {
+            setSavedSort(next ? `${next.field}:${next.order}` : "");
             navigate({
               ...addressState(),
               sortBy: next?.field ?? null,
@@ -1885,6 +1976,17 @@ function ModuleListScreenLoaded({
             selectedIds={filterSelection}
             onSelectionChange={handleFilterSelectionChange}
             applyErrorMessage={filterApplyError}
+            savedFilters={
+              <SavedFilterList
+                module={config.module}
+                viewId={viewId}
+                filters={savedFilters}
+                activeId={activeSaved?.id ?? null}
+                toApplied={savedToApplied}
+                onChoose={chooseSavedFilter}
+                onChange={changeSavedFilters}
+              />
+            }
             onApply={applyPanelFilters}
             onClear={handleFilterClear}
           />

@@ -11,6 +11,7 @@ import { ApiProvider } from "@/lib/api/client/provider";
 import { resetPreferenceStoreForTests } from "@/lib/preferences";
 import { contactsListPageConfig } from "@/modules/contacts/list-config";
 import { leadsListPageConfig } from "@/modules/leads/list-config";
+import { buildLeadsFilterGroups } from "@/modules/leads/list-filters";
 import { ModuleListScreen } from "./module-list-screen";
 
 const ctx = {
@@ -290,9 +291,14 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     await user.click(await screen.findByRole("menuitem", { name: item }));
   };
 
+  /** The arrow on the tab of the view on screen; the other tabs have one too. */
+  const tabOptions = () => {
+    const shown = document.querySelector("[data-view-pill]")?.textContent;
+    return screen.getByRole("button", { name: `Options of ${shown}` });
+  };
   const openTab = async (user: ReturnType<typeof userEvent.setup>, item: string) => {
     await screen.findByRole("table", { name: "Records" });
-    await user.click(screen.getByRole("button", { name: /^Options of/ }));
+    await user.click(tabOptions());
     await user.click(await screen.findByRole("menuitem", { name: item }));
   };
 
@@ -414,7 +420,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     await openTab(user, "Edit");
     expect(await screen.findByRole("dialog", { name: "Manage Columns Leads" })).toBeTruthy();
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: /^Options of/ }));
+    await user.click(tabOptions());
     for (const name of ["Clone", "Delete View"])
       expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBe("true");
     cleanup();
@@ -445,7 +451,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     cleanup();
     screenOf({ viewId: "all-locked-leads" });
     await openTab(user, "Close View");
-    expect(navigation.push).toHaveBeenLastCalledWith(expect.stringContaining("my-leads"));
+    expect(navigation.push).toHaveBeenLastCalledWith(expect.stringContaining("all-leads"));
   });
 
   it("lets the owner change a view that filters by a field they may no longer read", async () => {
@@ -474,31 +480,16 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     );
   });
 
-  it("does not remember a chosen view when a sort is made before its list opens", async () => {
+  it("remembers the view whose list opened, and a person's own default", async () => {
     const user = userEvent.setup();
     const { changeViewState, rerender } = screenOf();
-    await openMenu(user, "My Leads");
-    // The list on screen is still All Leads; sorting it replaces the pending move.
-    await user.click(screen.getByRole("button", { name: "Lead Name column options" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Asc" }));
-    rerender(
-      <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="my-leads" />,
-    );
-    await screen.findByRole("table", { name: "Records" });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(changeViewState).not.toHaveBeenCalledWith("Leads", "my-leads", { used: true });
-  });
-
-  it("remembers the view a person chose and their own default", async () => {
-    const user = userEvent.setup();
-    const { changeViewState, rerender } = screenOf();
-    await screen.findByRole("table", { name: "Records" });
-    // Reading a page stores nothing; choosing a view does, once its list opens.
-    expect(changeViewState).not.toHaveBeenCalled();
     await openMenu(user, "My Leads");
     expect(navigation.push).toHaveBeenLastCalledWith(
       expect.stringContaining("custom-view/my-leads"),
     );
+    // The list on screen is still All Leads; sorting it replaces the pending move.
+    await user.click(screen.getByRole("button", { name: "Lead Name column options" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Asc" }));
     expect(changeViewState).not.toHaveBeenCalled();
     rerender(
       <ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} viewId="my-leads" />,
@@ -506,7 +497,9 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     await waitFor(() =>
       expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { used: true }),
     );
+    // Its tab stays when another view is on screen.
     rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={leadsListPageConfig} />);
+    expect(await screen.findByRole("button", { name: "Options of My Leads" })).toBeTruthy();
     await openMenu(user, "Manage Custom View");
     const dialog = within(await screen.findByRole("dialog", { name: "Manage Custom Views" }));
     expect(dialog.queryByRole("button", { name: "Edit All Leads" })).toBeNull();
@@ -514,5 +507,121 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(changeViewState).toHaveBeenCalledWith("Leads", "my-leads", { isDefault: true });
     // The list being read does not change underneath.
     expect(document.querySelector("[data-view-pill]")?.textContent).toBe("All Leads");
+  });
+
+  it("keeps the order of a view until it is taken off", async () => {
+    const user = userEvent.setup();
+    screenOf({ viewId: "my-leads" });
+    await screen.findByRole("table", { name: "Records" });
+    await user.click(screen.getByRole("button", { name: "Lead Name column options" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Asc" }));
+    cleanup();
+    navigation.params = new URLSearchParams();
+    screenOf({ viewId: "all-leads" });
+    await screen.findByRole("table", { name: "Records" });
+    expect(screen.queryByRole("button", { name: "Remove sort" })).toBeNull();
+    cleanup();
+    screenOf({ viewId: "my-leads" });
+    await user.click(await screen.findByRole("button", { name: "Remove sort" }));
+    cleanup();
+    navigation.params = new URLSearchParams();
+    screenOf({ viewId: "my-leads" });
+    await screen.findByRole("table", { name: "Records" });
+    expect(screen.queryByRole("button", { name: "Remove sort" })).toBeNull();
+  });
+
+  it("closes the tab on screen and goes to the one before it", async () => {
+    const user = userEvent.setup();
+    screenOf({ viewId: "my-leads" });
+    await openTab(user, "Close View");
+    expect(navigation.push).toHaveBeenLastCalledWith(
+      expect.stringContaining("custom-view/all-leads"),
+    );
+    await waitFor(() =>
+      expect(
+        localStorage.getItem("crm:pref:org-1:user-1:list.open-tabs.Leads") ?? "",
+      ).not.toContain("my-leads"),
+    );
+  });
+
+  it("saves the applied filter under a name, opens, changes, renames and deletes it", async () => {
+    const user = userEvent.setup();
+    const { records, changeViewState, rerender } = screenOf({ viewId: "my-leads" });
+    const config = {
+      ...leadsListPageConfig,
+      filterGroups: buildLeadsFilterGroups({
+        fields: (await records.getModule("Leads")).fields,
+        users: [],
+        linkField: leadsListPageConfig.linkField,
+        currencyCode: "TRY",
+      }),
+    };
+    const refresh = () =>
+      rerender(<ModuleListScreen orgSlug={ctx.orgSlug} config={config} viewId="my-leads" />);
+    refresh();
+    type Saved = { filters: { id: string; name: string; value: { filters: unknown[] } }[] };
+    const lastSaved = () =>
+      (changeViewState.mock.calls as unknown as [string, string, Partial<Saved>][])
+        .map(([, , change]) => change.filters)
+        .filter(Boolean)
+        .at(-1);
+    await user.click(await screen.findByRole("checkbox", { name: "Company" }));
+    await user.type(screen.getByRole("textbox", { name: "Company value" }), "Example");
+    expect(screen.queryByRole("button", { name: "Save Filter" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+    refresh();
+    await user.click(await screen.findByRole("button", { name: "Save Filter" }));
+    const naming = within(await screen.findByRole("dialog", { name: "Save Filter" }));
+    expect(naming.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+    await user.type(naming.getByLabelText("Filter Name"), "Examples");
+    await user.click(naming.getByRole("button", { name: "Save" }));
+    refresh();
+    expect(lastSaved()).toMatchObject([
+      { name: "Examples", value: { filters: [{ itemId: "Company", value: "Example" }] } },
+    ]);
+    const list = await screen.findByRole("list", { name: "Saved Filters" });
+    const row = () => within(list).getByRole("button", { name: /^Examples/, pressed: true });
+    expect(row()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save Filter" })).toBeNull();
+
+    // A change can go into the same filter.
+    await user.type(screen.getByRole("textbox", { name: "Company value" }), " Ltd");
+    await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+    refresh();
+    await user.click(await screen.findByRole("button", { name: "Save Filter" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Save",
+      "Save as New",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: "Save" }));
+    expect(lastSaved()).toMatchObject([{ value: { filters: [{ value: "Example Ltd" }] } }]);
+
+    // Taken off, it can be opened again.
+    await user.click(screen.getByRole("button", { name: "Remove filter" }));
+    refresh();
+    await user.click(
+      await within(list).findByRole("button", { name: /^Examples/, pressed: false }),
+    );
+    refresh();
+    expect(await screen.findByRole("textbox", { name: "Company value" })).toHaveProperty(
+      "value",
+      "Example Ltd",
+    );
+
+    const command = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: "Examples options" }));
+      await user.click(await screen.findByRole("menuitem", { name }));
+    };
+    await command("Rename");
+    const renaming = within(await screen.findByRole("dialog", { name: "Rename Filter" }));
+    await user.type(renaming.getByLabelText("Filter Name"), " 2");
+    await user.click(renaming.getByRole("button", { name: "Cancel" }));
+    expect(lastSaved()).toMatchObject([{ name: "Examples" }]);
+    await command("Delete");
+    await user.click(await screen.findByRole("button", { name: "Yes, Delete it" }));
+    expect(lastSaved()).toEqual([]);
+    refresh();
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Saved Filters" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "Remove filter" })).toBeNull();
   });
 });

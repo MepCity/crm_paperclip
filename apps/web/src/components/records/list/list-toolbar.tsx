@@ -15,7 +15,7 @@ import {
 import { SplitButton, type SplitButtonProps } from "@/components/ui/split-button";
 import { useUiTranslations } from "@/i18n/client-provider";
 import type { ListPresentation } from "../presentations/presentation";
-import { SortPopover, type SortPopoverProps } from "./sort-popover";
+import { AppliedDot, SortPopover, type SortPopoverProps } from "./sort-popover";
 import { ViewTypeSwitcher } from "./view-type-switcher";
 
 export interface ListToolbarProps {
@@ -23,6 +23,9 @@ export interface ListToolbarProps {
   onPresentationChange?: (presentation: ListPresentation) => void;
   filterOpen: boolean;
   onFilterChange: (open: boolean) => void;
+  /** The panel restricts the list: the filter button is marked and this takes the filter off. */
+  onFilterClear?: () => void;
+  saveFilter?: ReactNode;
   /** Omitted: the refresh button is not drawn (stage board presentation). */
   onRefresh?: () => void;
   fields: SortPopoverProps["fields"];
@@ -48,6 +51,8 @@ export function ListToolbar({
   onPresentationChange,
   filterOpen,
   onFilterChange,
+  onFilterClear,
+  saveFilter,
   onRefresh,
   fields,
   sort,
@@ -81,8 +86,16 @@ export function ListToolbar({
             className="h-(--size-list-filter-toggle-icon-height) w-(--size-list-filter-toggle-icon-width) shrink-0 text-(--color-list-filter-toggle-icon)"
           />
           {t("records.list.filter")}
+          {onFilterClear ? <AppliedDot /> : null}
         </Button>
+        {onFilterClear ? (
+          <ClearButton label={t("records.filter.clearApplied")} onPress={onFilterClear} />
+        ) : null}
+        {saveFilter}
         <SortPopover fields={fields} sort={sort} onApply={onSortApply} isDisabled={sortDisabled} />
+        {sort && !sortDisabled ? (
+          <ClearButton label={t("records.list.clearSort")} onPress={() => onSortApply(null)} />
+        ) : null}
         <span className="ml-(--size-list-view-switcher-offset)">
           <ViewTypeSwitcher
             presentation={presentation}
@@ -180,6 +193,14 @@ export function ListToolbar({
         )}
       </div>
     </div>
+  );
+}
+
+function ClearButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Button variant="ghost" size="listIcon" aria-label={label} onPress={onPress}>
+      <Icons.close aria-hidden="true" className="h-4 w-4 shrink-0" />
+    </Button>
   );
 }
 

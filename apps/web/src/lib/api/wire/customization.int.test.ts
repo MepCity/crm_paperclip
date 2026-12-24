@@ -270,6 +270,28 @@ describe("customization HTTP authorization and publication", () => {
     });
     await call(operations.viewState, { default: true }, { ...mine, viewId: "all-leads" });
     expect(await listed(mine)).toMatchObject({ favorite: true, user_default: false });
+
+    // Saved filters are the person's own too, and one change does not touch the others.
+    const filters = [{ id: "f1", name: "Hot ones", value: { filters: [{ itemId: "City" }] } }];
+    const keep = (next: unknown) =>
+      call(operations.viewState, { filters: next }, { ...mine, viewId: view.id });
+    expect((await keep(filters)).status).toBe(200);
+    await call(operations.viewState, { used: true }, { ...mine, viewId: view.id });
+    expect(await listed(mine)).toMatchObject({ favorite: true, saved_filters: filters });
+    expect(await listed()).toMatchObject({ saved_filters: [] });
+    const [first] = filters;
+    for (const wrong of [
+      "f1",
+      [{ ...first, name: " " }],
+      [{ ...first, name: "x".repeat(101) }],
+      [{ ...first, value: null }],
+      [first, first],
+      [{ ...first, value: { text: "x".repeat(100_000) } }],
+      Array.from({ length: 51 }, (_, index) => ({ ...first, id: `f${index}` })),
+    ])
+      expect((await keep(wrong)).status).toBe(400);
+    expect((await keep([])).status).toBe(200);
+    expect(await listed(mine)).toMatchObject({ saved_filters: [] });
     for (const change of [{}, { favorite: 1 }, { other: true }])
       expect((await call(operations.viewState, change, { ...mine, viewId: view.id })).status).toBe(
         400,

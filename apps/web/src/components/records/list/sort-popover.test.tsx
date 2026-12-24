@@ -174,12 +174,11 @@ test("the applied field is marked in the list and picking one keeps the Sort dia
   expect(apply.mock.calls).toEqual([[{ field: "Full_Name", order: "asc" }]]);
 });
 
-test("shows an active criterion count and direction, clearing them for None", () => {
+test("marks an applied sort", () => {
   const { container, rerender } = render(
     <SortPopover fields={fields} sort={{ field: "Company", order: "desc" }} onApply={vi.fn()} />,
   );
-  expect(container.querySelector("[data-sort-count]")?.textContent).toBe("1");
-  expect(container.querySelector("[data-sort-direction]")?.textContent).toBe("↓");
+  expect(container.querySelector("[data-applied]")).toBeTruthy();
   rerender(<SortPopover fields={fields} sort={null} onApply={vi.fn()} />);
-  expect(container.querySelector("[data-sort-count]")).toBeNull();
+  expect(container.querySelector("[data-applied]")).toBeNull();
 });
