@@ -774,6 +774,7 @@
     "callStopped": "Uyumluluk ayarları bu kişiyle arama yapılmasına izin vermiyor.",
     "mailLeft": "Bu ileti gönderiliyor veya gönderildi; artık değiştirilemez.",
     "mailTimePassed": "Gelecekte bir zaman seçin.",
+    "unsubscribeSeveral": "Abonelikten çıkma bağlantısı tek bir kişiye aittir. Bağlantıyı kaldırın ya da her alıcıya ayrı ileti gönderin.",
     "mailStopped": "Uyumluluk ayarları bu kişiye e-posta gönderilmesine izin vermiyor.",
     "complianceChanged": "Ayarları bu sırada başkası değiştirdi. Sayfayı yenileyin.",
     "complianceOff": "Uyumluluk bu modül için açık değil.",

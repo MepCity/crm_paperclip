@@ -7,7 +7,7 @@
 ## Decision
 
 1. **The opt-out belongs to an address, not to one record.** `mail_opt_outs` keeps a hash of the address. The mark "Email Opt Out" is set on every record that has the address, with its mode and time; setting or clearing the mark by hand does the same for all of them. The outbox refuses such an address when a message is written and again just before it is sent, on every way of sending. Addresses of the organization's own members are exempt, so notices still arrive.
-2. **The link carries everything.** Its token is sealed with a key of the application (AES-GCM) and holds the organization, the link and the address. Nothing is stored per message, it cannot be guessed or read, and it does not expire. It is written into the message at the moment of sending, because it belongs to one recipient; a message to several people carries the link of the first one in "To".
+2. **The link carries everything.** Its token is sealed with a key of the application (AES-GCM) and holds the organization, the link and the address. Nothing is stored per message, it cannot be guessed or read, and it does not expire. It is written into the message at the moment of sending, because it belongs to one recipient. **A message to several people (To, Cc and Bcc together) carries no link and no one-click header**: whoever used them would opt somebody else out. The compose window says so before it sends or schedules and offers to remove the link or to send one message to each recipient, all of them or none; the API refuses until the request says `separately`. What reaches the sender without that question, such as a message scheduled earlier or one that automation wrote from a template, loses its link there; that is simpler than splitting a message that a rule wrote.
 3. **Opening a link changes nothing.** Mail scanners open links. The page asks, and only its button (POST) opts out. The header `List-Unsubscribe-Post` gives mail programs their one click. The page shows neither address nor record, answers alike for every invalid token, and is rate limited. A page of the organization's own gets the token as `?unsubscribe=` and posts it back with the offered form; pages and redirect targets must be complete web addresses, without a user name and of no other kind (`javascript:` and the like).
 4. **A deleted link still works.** Messages out there keep naming it; they get the ready page.
 5. **A mass e-mail is one row, its recipients are rows, its messages are ordinary outbox messages.** The worker settles one recipient per transaction: lock the mass e-mail, check that the recipient still waits, count the message for the day, write it to the outbox, mark the recipient. A crash leaves all of that or none, so it goes on where it stopped and never writes twice. The outbox already guarantees that a message is handed over at most once.
@@ -18,7 +18,7 @@
 
 ## Guesses
 
-The public documentation of the reference leaves these open: whether a mass e-mail without a link is refused (here one is added), what happens beyond the daily limit (here the rest is left out), and whose link a message to several people carries.
+The public documentation of the reference leaves these open: whether a mass e-mail without a link is refused (here one is added), what happens beyond the daily limit (here the rest is left out), and what a message to several people does with the link (here it has none).
 
 ## Consequences
 

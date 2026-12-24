@@ -25,6 +25,11 @@ import { UnsubscribeLinkButton } from "@/modules/email-templates/unsubscribe-lin
 import { resolveAllowedType } from "../../../../../../packages/core/src/attachments/file-policy";
 import { htmlToPlainText } from "../../../../../../packages/core/src/mail/html-text";
 import {
+  hasUnsubscribeLink,
+  severalRecipients,
+  withoutUnsubscribe,
+} from "../../../../../../packages/core/src/mail/merge";
+import {
   formatRecipientList,
   parseRecipientList,
 } from "../../../../../../packages/core/src/mail/recipient-list";
@@ -166,11 +171,21 @@ function ComposeWindow({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [dialog, setDialog] = useState<
-    "template" | "schedule" | "discard" | "unsaved" | "noSubject" | "noBody" | "empty" | null
+    | "template"
+    | "schedule"
+    | "discard"
+    | "unsaved"
+    | "noSubject"
+    | "noBody"
+    | "empty"
+    | "unsubscribe"
+    | null
   >(null);
   const busy = useRef(false);
   /** When the message is to leave; null sends it now. */
   const plan = useRef<string | null>(null);
+  /** The user chose one message to each recipient, so that each can carry their own link. */
+  const separately = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const editor = useRef<RichTextEditorHandle>(null);
   const images = useMemo(
@@ -261,6 +276,11 @@ function ComposeWindow({
     const { subject, bodyHtml } = latest.current;
     const parsed = recipients();
     if (!parsed) return;
+    const people = parsed.flatMap((field) => field.recipients);
+    if (!separately.current && hasUnsubscribeLink(bodyHtml) && severalRecipients(people)) {
+      setDialog("unsubscribe");
+      return;
+    }
     const noSubject = !subject.trim();
     const noBody = !hasEmailContent(bodyHtml) && files.length === 0;
     if (!confirmed && (noSubject || noBody)) {
@@ -289,6 +309,7 @@ function ComposeWindow({
       })),
       ...(about ? { record: about } : {}),
       ...(plan.current ? { scheduledAt: plan.current } : {}),
+      ...(separately.current ? { separately: true } : {}),
     };
     // Whatever the answer is, the message is in Drafts first.
     const kept = await store(latest.current);
@@ -422,6 +443,7 @@ function ComposeWindow({
             onSubmit={(event) => {
               event.preventDefault();
               plan.current = null;
+              separately.current = false;
               void send();
             }}
           >
@@ -688,6 +710,7 @@ function ComposeWindow({
           onClose={() => setDialog(null)}
           onSchedule={(at) => {
             plan.current = at;
+            separately.current = false;
             setDialog(null);
             void send();
           }}
@@ -710,6 +733,37 @@ function ComposeWindow({
           onConfirm={() => {
             setDialog(null);
             void send(true);
+          }}
+        />
+      ) : null}
+      {dialog === "unsubscribe" ? (
+        <ConfirmDialog
+          isOpen
+          // Sending may have opened the next question already.
+          onOpenChange={(open) => !open && setDialog((now) => (now === "unsubscribe" ? null : now))}
+          title={t("modules.emails.unsubscribeTitle")}
+          message={t("modules.emails.unsubscribeMessage")}
+          details={
+            <div className="mb-4">
+              <Button
+                variant="secondary"
+                size="record"
+                onPress={() => {
+                  setDialog(null);
+                  editor.current?.replace(withoutUnsubscribe(latest.current.bodyHtml));
+                  void send();
+                }}
+              >
+                {t("modules.emails.unsubscribeRemove")}
+              </Button>
+            </div>
+          }
+          confirmLabel={t("modules.emails.sendSeparately")}
+          cancelLabel={t("modules.emails.keepEditing")}
+          onConfirm={() => {
+            setDialog(null);
+            separately.current = true;
+            void send();
           }}
         />
       ) : null}

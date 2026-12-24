@@ -10,7 +10,12 @@ import {
 } from "@crm/core/errors";
 import { emailBodySchema } from "@crm/core/mail";
 import { sanitizeEmailHtml } from "@crm/core/mail/email-html";
-import { composeMailSchema, createMailOutbox } from "@crm/core/mail/outbox";
+import { severalRecipients, usesUnsubscribe } from "@crm/core/mail/merge";
+import {
+  composeMailSchema,
+  createMailOutbox,
+  MAX_OUTBOUND_RECIPIENTS,
+} from "@crm/core/mail/outbox";
 import { parseRecipientList } from "@crm/core/mail/recipient-list";
 import { createMailService } from "@crm/core/mail/service";
 import { mailRecordModuleSchema } from "@crm/core/mail/types";
@@ -30,6 +35,8 @@ const composeRequest = composeMailSchema.omit({ bodyRef: true }).extend({
   }),
   /** The same message with its design; `body` is its text. */
   bodyHtml: emailBodySchema.optional(),
+  /** One message to each recipient instead of one to all of them. */
+  separately: z.boolean().default(false),
   to: recipients.default([]),
   cc: recipients.default([]),
   bcc: recipients.default([]),
@@ -135,18 +142,52 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
       return { ...recipient, address: normalized.address };
     });
   };
-  const { body, bodyHtml: design, ...fields } = parsed;
+  const { body, bodyHtml: design, separately, ...fields } = parsed;
   const bodyHtml = design && sanitizeEmailHtml(design);
   const compose = { ...fields, to: normalize("to"), cc: normalize("cc"), bcc: normalize("bcc") };
+  const people = [...compose.to, ...compose.cc, ...compose.bcc];
+  // Whoever of them used the link would opt somebody else out (ADR 0051).
+  if (!separately && severalRecipients(people) && usesUnsubscribe(`${body}\n${bodyHtml ?? ""}`))
+    throw new ValidationError({
+      body: [
+        errorText(
+          "unsubscribeSeveral",
+          "An unsubscribe link belongs to one person. Remove it or send one message to each recipient.",
+        ),
+      ],
+    });
   // Names the content, so a replay of the same request is recognized as the same message.
   const bodyRef = createHash("sha256")
     .update(bodyHtml ? `${body}\n${bodyHtml}` : body)
     .digest("hex");
-  const item = await createMailOutbox(ctx, { ...source, ...mailProvider }).compose(
-    { ...compose, bodyRef },
-    { body, ...(bodyHtml ? { bodyHtml } : {}) },
-    about,
-  );
+  const outbox = createMailOutbox(ctx, { ...source, ...mailProvider });
+  const write = (message: typeof compose) =>
+    outbox.compose({ ...message, bodyRef }, { body, ...(bodyHtml ? { bodyHtml } : {}) }, about);
+  const each = separately
+    ? [...new Map(people.map((person) => [person.address, person])).values()]
+    : [];
+  if (each.length > MAX_OUTBOUND_RECIPIENTS)
+    throw new ValidationError({ to: ["Too many recipients."] }, "Too many recipients.", "limit");
+  const item =
+    each.length > 1
+      ? // All of them or none.
+        await source.repository.transaction(
+          ctx.orgId,
+          `${compose.idempotencyKey}:each`,
+          async () => {
+            const items = [];
+            for (const person of each) {
+              const idempotencyKey = createHash("sha256")
+                .update(`${compose.idempotencyKey}:${person.address}`)
+                .digest("hex");
+              items.push(
+                await write({ ...compose, idempotencyKey, to: [person], cc: [], bcc: [] }),
+              );
+            }
+            return items[0] as (typeof items)[number];
+          },
+        )
+      : await write(compose);
   return { data: { id: item.messageId, status: item.status, scheduledAt: item.scheduledAt } };
 }
 

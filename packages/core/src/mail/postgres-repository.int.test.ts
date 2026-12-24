@@ -462,6 +462,41 @@ describe("files of a message", () => {
     await sweepAbandonedBlobs(ctx, blobs, -1);
     expect(files.has(blob)).toBe(false);
   });
+
+  it("reach everybody when one draft becomes a message to each recipient", async () => {
+    const { ctx, box, repository } = await mailbox();
+    const drafts = new MailDraftStore(ctx, { blobs, assertRecord: async () => {} });
+    const draftId = randomUUID();
+    await drafts.save(draftId, { subject: "S" });
+    const file = await drafts.addAttachment(draftId, {
+      body: new Response("abc").body as never,
+      fileName: "a.txt",
+      mediaType: "text/plain",
+    });
+    const attachments = [
+      {
+        ...{ id: file.id, name: "a.txt", size: 3, contentType: "text/plain" },
+        blobRef: `draft:${draftId}:${file.id}`,
+      },
+    ];
+    const { compose } = start(accepted());
+    const items = [];
+    for (const key of ["one", "two"])
+      items.push(await compose(ctx, box.id, { idempotencyKey: `${draftId}-${key}`, attachments }));
+    await drafts.discard(draftId);
+    const worker = start(accepted()).worker();
+    worker.start();
+    await vi.waitFor(async () => {
+      for (const { id } of items)
+        expect((await repository.findOutboxItem(ctx.orgId, id))?.status).toBe("sent");
+    }, 8000);
+    await worker.stop();
+    const { rows } = await admin.query(
+      "select count(*)::int as files, count(blob_id)::int as stored from mail_attachments where organization_id = $1",
+      [ctx.orgId],
+    );
+    expect(rows).toEqual([{ files: 4, stored: 4 }]);
+  }, 15_000);
 });
 
 describe("taking a message back", () => {
