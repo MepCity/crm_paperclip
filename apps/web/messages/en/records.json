@@ -26,7 +26,8 @@
     "addNote": "Add Note",
     "save": "Save",
     "cancel": "Cancel",
-    "saveAndNew": "Save and New"
+    "saveAndNew": "Save and New",
+    "removeTags": "Remove Tags"
   },
   "list": {
     "filter": "Filter",
@@ -172,7 +173,8 @@
     "convertDeal": "Create a new Deal for each lead",
     "converted": "{count, plural, one {# lead converted.} other {# leads converted.}}",
     "progress": "{count} of {total} done",
-    "failed": "{count} of {total} records failed. The others were saved."
+    "failed": "{count} of {total} records failed. The others were saved.",
+    "setReminder": "Set Reminder"
   },
   "convert": {
     "title": "Convert Lead",

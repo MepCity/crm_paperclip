@@ -28,7 +28,7 @@ export default function SelectionBarDemo() {
         selectedCount={3}
         onClear={() => setMessage("Cleared three")}
         onSendEmail={() => setMessage("Send Email")}
-        onTags={() => setMessage("Tags")}
+        tags={{ onAdd: () => setMessage("Add Tags") }}
         onMassUpdate={() => setMessage("Mass Update")}
         actions={sampleActions}
       />

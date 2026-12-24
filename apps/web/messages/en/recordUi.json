@@ -68,7 +68,11 @@
     "rename": "Rename tag {name}",
     "delete": "Delete tag {name}",
     "nameHint": "Enter 1 to 50 characters.",
-    "deleteMessage": "Delete “{name}” and remove it from all records?"
+    "deleteMessage": "Delete “{name}” and remove it from all records?",
+    "overwrite": "Overwrite existing Tags with the above Tags in the selected records.",
+    "separate": "Use commas to separate tags",
+    "enterOne": "Enter at least one tag.",
+    "chooseOne": "Choose at least one tag."
   },
   "recycleBin": {
     "loadFailed": "Unable to load the Recycle Bin. Try again.",

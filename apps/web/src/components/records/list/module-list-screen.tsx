@@ -34,6 +34,7 @@ import { territoryFieldIn } from "@crm/core/records/territories";
 import { isTransferModule } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { readSelectionTagsAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { KanbanToolbar } from "@/components/records/board/kanban-toolbar";
 import { ModuleBoard } from "@/components/records/board/module-board";
 import { RecordBoard, type RecordBoardProps } from "@/components/records/board/record-board";
@@ -107,7 +108,7 @@ import { ModuleListEmptyState, type ModuleListEmptyStateProps } from "./module-l
 import type { RelatedModuleDraft } from "./related-module-filter-editor";
 import { SavedFilterList, SaveFilterControl } from "./saved-filters";
 import { SelectionBar } from "./selection-bar";
-import { SelectionTagsDialog } from "./selection-tags-dialog";
+import { RemoveTagsDialog, SelectionTagsDialog } from "./selection-tags-dialog";
 import type { SystemFilterDraft } from "./system-filter-editor";
 import "./module-list-page.css";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
@@ -460,6 +461,11 @@ function ModuleListScreenLoaded({
   const [changeOwnerOpen, setChangeOwnerOpen] = useState(false);
   const [territoriesOpen, setTerritoriesOpen] = useState(false);
   const [selectionTagsOpen, setSelectionTagsOpen] = useState(false);
+  const [removeTagsOpen, setRemoveTagsOpen] = useState(false);
+  const [carriedTags, setCarriedTags] = useState<{
+    key: string;
+    tags: Awaited<ReturnType<typeof readSelectionTagsAction>>;
+  } | null>(null);
   const [dedupOpen, setDedupOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportSelected, setExportSelected] = useState<string[] | undefined>(undefined);
@@ -1114,6 +1120,15 @@ function ModuleListScreenLoaded({
 
   // A row's own menu acts on that row alone and leaves the ticked rows as they are.
   const actionIds = rowTarget === null ? pageSelectedIds : [rowTarget];
+  const tickedKey = pageSelectedIds.join(",");
+  const tagsToRemove = carriedTags?.key === tickedKey ? carriedTags.tags : [];
+  /** Asked for when the Tags menu opens; ticking rows alone reads nothing. */
+  function readCarriedTags() {
+    readSelectionTagsAction(orgSlug, config.module, pageSelectedIds).then(
+      (tags) => setCarriedTags({ key: tickedKey, tags }),
+      () => setCarriedTags(null),
+    );
+  }
   const onRow = (record: RecordData, open: () => void) => () => {
     setRowTarget(record.id);
     open();
@@ -1465,6 +1480,7 @@ function ModuleListScreenLoaded({
         label: t("records.bulk.createTask"),
         onAction: () => setCreateTasksOpen(true),
       },
+    !isActivity && notAvailable("set-reminder", t("records.bulk.setReminder")),
     ownerField &&
       allow.changeOwner && {
         id: "change-owner",
@@ -1680,7 +1696,17 @@ function ModuleListScreenLoaded({
       {scripts.notices}
       {selectionActive && ["table", "board", "split", "sheet"].includes(presentation) ? (
         <SelectionBar
-          onTags={allow.tags ? onSelection(() => setSelectionTagsOpen(true)) : undefined}
+          tags={
+            allow.tags
+              ? {
+                  onAdd: onSelection(() => setSelectionTagsOpen(true)),
+                  onRemove: tagsToRemove.length
+                    ? onSelection(() => setRemoveTagsOpen(true))
+                    : undefined,
+                  onOpen: readCarriedTags,
+                }
+              : undefined
+          }
           selectedCount={pageSelectedIds.length}
           onClear={clearSelection}
           onSendEmail={allow.massEmail ? onSelection(() => setMassMailOpen(true)) : undefined}
@@ -1818,6 +1844,19 @@ function ModuleListScreenLoaded({
           recordIds={actionIds}
           onOpenChange={setSelectionTagsOpen}
           onSuccess={clearSelection}
+        />
+      ) : null}
+      {removeTagsOpen ? (
+        <RemoveTagsDialog
+          orgSlug={orgSlug}
+          module={config.module}
+          recordIds={actionIds}
+          tags={tagsToRemove}
+          onOpenChange={setRemoveTagsOpen}
+          onSuccess={() => {
+            setCarriedTags(null);
+            clearSelection();
+          }}
         />
       ) : null}
       {changeOwnerOpen && ownerField ? (

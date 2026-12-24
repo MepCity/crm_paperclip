@@ -26,7 +26,8 @@
     "addNote": "Not Ekle",
     "save": "Kaydet",
     "cancel": "İptal",
-    "saveAndNew": "Kaydet ve Yeni"
+    "saveAndNew": "Kaydet ve Yeni",
+    "removeTags": "Etiketleri Kaldır"
   },
   "list": {
     "filter": "Filtre Uygula",
@@ -172,7 +173,8 @@
     "convertDeal": "Her müşteri adayı için yeni bir Satış Fırsatı oluştur",
     "converted": "{count} müşteri adayı dönüştürüldü.",
     "progress": "{count} / {total} tamamlandı",
-    "failed": "{total} kayıttan {count} tanesi başarısız oldu. Diğerleri kaydedildi."
+    "failed": "{total} kayıttan {count} tanesi başarısız oldu. Diğerleri kaydedildi.",
+    "setReminder": "Anımsatıcı Ayarla"
   },
   "convert": {
     "title": "Müşteri Adayı Dönüştür",

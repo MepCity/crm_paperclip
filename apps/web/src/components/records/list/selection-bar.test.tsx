@@ -22,14 +22,15 @@ test("Clear and the record-action buttons call their handlers", async () => {
   const user = userEvent.setup();
   const onClear = vi.fn();
   const onSendEmail = vi.fn();
-  const onTags = vi.fn();
+  const onAdd = vi.fn();
+  const onOpen = vi.fn();
   const onMassUpdate = vi.fn();
   render(
     <SelectionBar
       selectedCount={2}
       onClear={onClear}
       onSendEmail={onSendEmail}
-      onTags={onTags}
+      tags={{ onAdd, onOpen }}
       onMassUpdate={onMassUpdate}
     />,
   );
@@ -39,7 +40,17 @@ test("Clear and the record-action buttons call their handlers", async () => {
   await user.click(screen.getByRole("button", { name: "Send Email" }));
   expect(onSendEmail).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "Tags" }));
-  expect(onTags).toHaveBeenCalledTimes(1);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+    "Add Tags",
+    "Remove Tags",
+  ]);
+  // No ticked record is known to carry a tag.
+  expect(screen.getByRole("menuitem", { name: "Remove Tags" }).getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+  await user.click(screen.getByRole("menuitem", { name: "Add Tags" }));
+  expect(onAdd).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "Mass Update" }));
   expect(onMassUpdate).toHaveBeenCalledTimes(1);
 });
@@ -117,6 +128,7 @@ test("decides how many buttons the row holds beside the menu", () => {
 test("buttons are as wide as their text and those without room move into the menu", async () => {
   const user = userEvent.setup();
   const onMassUpdate = vi.fn();
+  const onRemove = vi.fn();
   const width = (name: "clientWidth" | "offsetWidth", value: number) =>
     vi.spyOn(HTMLElement.prototype, name, "get").mockReturnValue(value);
   width("clientWidth", 150);
@@ -126,7 +138,7 @@ test("buttons are as wide as their text and those without room move into the men
       selectedCount={1}
       onClear={() => {}}
       onSendEmail={() => {}}
-      onTags={() => {}}
+      tags={{ onAdd: () => {}, onRemove }}
       onMassUpdate={onMassUpdate}
       actions={[{ id: "delete", label: "Delete", onAction: () => {} }]}
     />,
@@ -138,10 +150,14 @@ test("buttons are as wide as their text and those without room move into the men
   expect(moved?.className).toContain("invisible");
   await user.click(screen.getByRole("button", { name: "Actions" }));
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-    "Tags",
+    "Add Tags",
+    "Remove Tags",
     "Mass Update",
     "Delete",
   ]);
+  await user.click(screen.getByRole("menuitem", { name: "Remove Tags" }));
+  expect(onRemove).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(screen.getByRole("menuitem", { name: "Mass Update" }));
   expect(onMassUpdate).toHaveBeenCalledTimes(1);
   vi.restoreAllMocks();

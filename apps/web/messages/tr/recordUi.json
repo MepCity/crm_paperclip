@@ -68,7 +68,11 @@
     "rename": "{name} etiketini yeniden adlandır",
     "delete": "{name} etiketini sil",
     "nameHint": "1 ile 50 karakter arasında girin.",
-    "deleteMessage": "“{name}” silinsin ve tüm kayıtlardan kaldırılsın mı?"
+    "deleteMessage": "“{name}” silinsin ve tüm kayıtlardan kaldırılsın mı?",
+    "overwrite": "Seçili kayıtlarda yukarıdaki Etiketlerle varolan Etiketlerin üzerine yazın.",
+    "separate": "Etiketleri virgüller kullanarak ayırın",
+    "enterOne": "En az bir etiket girin.",
+    "chooseOne": "En az bir etiket seçin."
   },
   "recycleBin": {
     "loadFailed": "Geri Dönüşüm Kutusu yüklenemedi. Yeniden deneyin.",

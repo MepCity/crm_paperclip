@@ -37,6 +37,8 @@ export async function saveRecordTagsAction(
   module: string,
   recordId: string,
   names: readonly string[],
+  /** Takes every other tag off the record. */
+  overwrite = false,
 ): Promise<RecordTagResult> {
   const ctx = await requireOrgContext(orgSlug);
   try {
@@ -55,8 +57,39 @@ export async function saveRecordTagsAction(
       ids.push(tag.id);
     }
     await service.addTags(module, recordId, ids);
+    if (overwrite) {
+      const others = (await service.listRecordTags(module, recordId)).flatMap(({ id }) =>
+        ids.includes(id) ? [] : [id],
+      );
+      if (others.length) await service.removeTags(module, recordId, others);
+    }
     revalidatePath(`/crm/${orgSlug}/tab/${module}/${recordId}`);
     return { status: "success", tags: await service.listRecordTags(module, recordId), catalogue };
+  } catch (error) {
+    const state = await actionErrorState(error);
+    if (state.status !== "error") throw error;
+    return state;
+  }
+}
+
+/** Takes these tags off a record; those it does not carry are left alone. */
+export async function removeRecordTagsAction(
+  orgSlug: string,
+  module: string,
+  recordId: string,
+  tagIds: readonly string[],
+): Promise<RecordTagResult> {
+  const ctx = await requireOrgContext(orgSlug);
+  try {
+    await requireActionPermission(ctx, { allOf: [{ tool: "tags" }, { module, action: "edit" }] });
+    const service = getTagService(ctx);
+    await service.removeTags(module, recordId, tagIds);
+    revalidatePath(`/crm/${orgSlug}/tab/${module}/${recordId}`);
+    return {
+      status: "success",
+      tags: await service.listRecordTags(module, recordId),
+      catalogue: await service.listTags(module),
+    };
   } catch (error) {
     const state = await actionErrorState(error);
     if (state.status !== "error") throw error;
@@ -70,22 +103,27 @@ export async function removeRecordTagAction(
   recordId: string,
   tagId: string,
 ): Promise<RecordTagResult> {
+  return removeRecordTagsAction(orgSlug, module, recordId, [tagId]);
+}
+
+/** A list marks at most this many records at once. */
+const MAX_SELECTION = 1000;
+
+/** The tags carried by at least one of the records, by name. */
+export async function readSelectionTagsAction(
+  orgSlug: string,
+  module: string,
+  recordIds: readonly string[],
+): Promise<readonly Pick<Tag, "id" | "name">[]> {
   const ctx = await requireOrgContext(orgSlug);
-  try {
-    await requireActionPermission(ctx, { allOf: [{ tool: "tags" }, { module, action: "edit" }] });
-    const service = getTagService(ctx);
-    await service.removeTags(module, recordId, [tagId]);
-    revalidatePath(`/crm/${orgSlug}/tab/${module}/${recordId}`);
-    return {
-      status: "success",
-      tags: await service.listRecordTags(module, recordId),
-      catalogue: await service.listTags(module),
-    };
-  } catch (error) {
-    const state = await actionErrorState(error);
-    if (state.status !== "error") throw error;
-    return state;
-  }
+  await requireActionPermission(ctx, { allOf: [{ tool: "tags" }, { module, action: "view" }] });
+  const service = getTagService(ctx);
+  const found = new Map<string, string>();
+  for (const id of recordIds.slice(0, MAX_SELECTION))
+    for (const tag of await service.listRecordTags(module, id)) found.set(tag.id, tag.name);
+  return [...found]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export type TagCatalogueResult =

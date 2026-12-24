@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { beforeEach, expect, it, vi } from "vitest";
-import { readRecordTagsAction, removeRecordTagAction, saveRecordTagsAction } from "./actions";
+import {
+  readRecordTagsAction,
+  readSelectionTagsAction,
+  removeRecordTagAction,
+  removeRecordTagsAction,
+  saveRecordTagsAction,
+} from "./actions";
 
 const session = vi.hoisted(() => ({
   ctx: {
@@ -55,6 +61,30 @@ it.each(["Leads", "Contacts", "Accounts", "Deals", "Cases"])(
     ).toMatchObject({ status: "success", tags: [saved.tags[1]] });
   },
 );
+
+it("overwrites, lists and removes the tags of a selection", async () => {
+  const service = createFixtureRecordService(session.ctx);
+  const view = required((await service.listViews("Contacts"))[0]);
+  const { records } = await service.list("Contacts", { viewId: view.id, page: 1, perPage: 10 });
+  const ids = records.slice(0, 2).map(({ id }) => id);
+  const [first, second] = [required(ids[0]), required(ids[1])];
+  await saveRecordTagsAction("synthetic", "Contacts", first, ["Old", "Kept"]);
+  await saveRecordTagsAction("synthetic", "Contacts", second, ["Other"]);
+  const names = async () =>
+    (await readSelectionTagsAction("synthetic", "Contacts", ids)).map(({ name }) => name);
+  expect(await names()).toEqual(["Kept", "Old", "Other"]);
+  expect(
+    await saveRecordTagsAction("synthetic", "Contacts", first, ["Kept", "New"], true),
+  ).toMatchObject({ status: "success", tags: [{ name: "Kept" }, { name: "New" }] });
+  expect(await names()).toEqual(["Kept", "New", "Other"]);
+  const all = (await readSelectionTagsAction("synthetic", "Contacts", ids)).map(({ id }) => id);
+  // A tag the record does not carry is no reason to refuse the others.
+  expect(await removeRecordTagsAction("synthetic", "Contacts", second, all)).toMatchObject({
+    status: "success",
+    tags: [],
+  });
+  expect(await names()).toEqual(["Kept", "New"]);
+});
 
 it("returns service field validation and checks a missing record before creating tags", async () => {
   const service = createFixtureRecordService(session.ctx);
