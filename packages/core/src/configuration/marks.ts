@@ -19,9 +19,15 @@ const markOf = (salt: string, secret: string) =>
 
 const SECRET_NAME =
   /(^|[^a-z])(key|token|secret|password|passwd|pass|pwd|auth|signature|sig|sas|credential|bearer|jwt)s?([^a-z]|$)|api_?key|access_?token|client_?secret/i;
-/** `apiKey`, `api-key` and `API_KEY` alike. */
+/** `apiKey`, `api-key`, `API_KEY` and `api%5Fkey` alike. */
 const isSecretName = (name: string) =>
-  SECRET_NAME.test(name.replace(/([a-z0-9])([A-Z])/g, "$1_$2"));
+  SECRET_NAME.test(
+    name
+      .replace(/%([0-7][0-9a-f])/gi, (_, code: string) =>
+        String.fromCharCode(Number.parseInt(code, 16)),
+      )
+      .replace(/([a-z0-9])([A-Z])/g, "$1_$2"),
+  );
 
 type Swap = (secret: string) => string;
 

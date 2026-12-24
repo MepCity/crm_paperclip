@@ -23,6 +23,9 @@ describe("marks in place of secrets", () => {
     expect(safe).toMatch(/apiKey=hidden-value-[0-9a-f]{32}&lang=tr/);
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a merge field of the application
     expect(safe).toContain("token=${Leads.Email}");
+    // Nor does writing the name in another way hide it.
+    expect(marked({ url: "https://a.example/?api%5Fkey=abc" }, SALT).url).not.toContain("abc");
+    expect(marked({ url: "https://a.example/?%74oken=abc&x%=1" }, SALT).url).not.toContain("abc");
     expect(marked({ name: "access_token", value: "abc" }, SALT).value).toMatch(/^hidden-value-/);
     expect(marked({ name: "Monkey", value: "abc" }, SALT).value).toBe("abc");
   });
