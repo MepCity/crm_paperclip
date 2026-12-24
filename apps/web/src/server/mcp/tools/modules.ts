@@ -8,6 +8,7 @@ import {
   type ModuleMetadata,
   subformColumns,
 } from "@crm/core/records";
+import { systemManagedFields } from "@crm/core/records/fixture/metadata-projection";
 import { madeModuleNames } from "@crm/core/records/made";
 import { z } from "zod";
 import { permissionAllows } from "@/lib/access/route-permission";
@@ -17,7 +18,7 @@ export const moduleInput = z
   .string()
   .min(1)
   .max(60)
-  .describe('API name of a module as getModules gives it, for example "Leads" or "Deals".');
+  .describe('API name from getModules, such as "Leads".');
 
 /** The record service leaves the rights on modules to whoever calls it. */
 async function mayView(ctx: OrgContext): Promise<(module: string) => boolean> {
@@ -139,12 +140,18 @@ export const getFields = defineTool({
   module: ({ module }) => module,
   async run(tools, input) {
     const { apiName, singularLabel, pluralLabel, fields } = await readModule(tools, input.module);
+    // The metadata does not call these read-only, although no value for them is taken.
+    const managed = systemManagedFields(apiName);
     const wanted = input.fields && new Set(input.fields);
     return {
       module: apiName,
       singular: singularLabel,
       plural: pluralLabel,
-      fields: fields.filter((field) => !wanted || wanted.has(field.apiName)).map(describeField),
+      fields: fields
+        .filter((field) => !wanted || wanted.has(field.apiName))
+        .map((field) =>
+          describeField(managed.has(field.apiName) ? { ...field, readOnly: true } : field),
+        ),
     };
   },
 });
