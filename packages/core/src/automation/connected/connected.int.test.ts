@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { RecordLockedForApprovalError } from "../../errors";
+import { maskingSettings, saveMaskingSettings } from "../../masking";
+import { NO_MASKING } from "../../masking/model";
 import type { RecordInput } from "../../records/contract";
 import { createFixtureRecordService } from "../../records/fixture";
 import { listMembers, withOrg } from "../../tenancy";
@@ -195,6 +197,41 @@ describe("connected workflows", () => {
     expect((await records.get("Deals", parent.id)).fields.Next_Step ?? null).toBeNull();
     await records.update("Cases", b.id, { Status: "Closed" });
     expect((await records.get("Deals", parent.id)).fields.Next_Step).toBe("B");
+  });
+
+  it("does not copy a masked value into a field more people can read", async () => {
+    const { ctx, connected, publish, records } = await setup();
+    const copy = (field: string) => ({
+      ...{ kind: "update_records" as const, module: "Accounts", target: "current" as const },
+      ...{
+        criteria: null,
+        values: [{ field, from: { kind: "field" as const, field: "Account_Site" } }],
+      },
+    });
+    const { id } = await publish(
+      flow(["Accounts", [trigger({ actions: [copy("Ticker_Symbol")] })]]),
+      "Accounts",
+    );
+    const { revision, ...none } = NO_MASKING;
+    const rule = { style: "full" as const, count: null, profiles: [] };
+    const save = async (fields: Record<string, typeof rule>) =>
+      saveMaskingSettings(
+        ctx,
+        { ...none, enabled: true, fields: { Accounts: fields } },
+        (await maskingSettings(ctx)).revision,
+      );
+    expect(revision).toBe(0);
+    await save({ Account_Site: rule });
+    const kept = await records.create("Accounts", { Account_Name: "A", Account_Site: "Gizli" });
+    expect((await records.get("Accounts", kept.id)).fields.Ticker_Symbol ?? null).toBeNull();
+    expect((await connected.runs(ctx, id))[0]).toMatchObject({
+      status: "failed",
+      actions: [{ state: "failed", reason: "masked_copy" }],
+    });
+    // Masked for the same people, the copy tells nobody anything.
+    await save({ Account_Site: rule, Ticker_Symbol: rule });
+    const copied = await records.create("Accounts", { Account_Name: "B", Account_Site: "Gizli" });
+    expect((await records.get("Accounts", copied.id)).fields.Ticker_Symbol).toBe("Gizli");
   });
 
   it("follows only primary records made after it was published, and nothing while it is off", async () => {

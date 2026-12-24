@@ -189,10 +189,14 @@ export async function saveProjectAsTemplate(
         };
       }),
     };
+    // A template has no masks, so masked hours stay behind like a value the person cannot see.
+    const hours = (await records.getModule(PROJECTS)).fields.find(
+      ({ apiName }) => apiName === "Budgeted_Hours",
+    );
     return records.create(PROJECT_TEMPLATES, {
       Template_Name: name,
       Description: description?.trim() || null,
-      Budgeted_Hours: project.fields.Budgeted_Hours ?? null,
+      Budgeted_Hours: hours?.masked ? null : (project.fields.Budgeted_Hours ?? null),
       ...(plan as unknown as RecordInput),
     });
   });
@@ -208,6 +212,7 @@ export function projectFrom(module: string, record: RecordData): RecordInput {
     Project_Name: text(fields.Deal_Name),
     Deal_Name: { module: "Deals", id },
     Account_Name: account ? { module: "Accounts", id: account } : null,
-    Budget: fields.Amount ?? null,
+    // The page of a deal may hold a mask in its place.
+    Budget: typeof fields.Amount === "number" ? fields.Amount : null,
   };
 }

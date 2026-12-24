@@ -30,6 +30,8 @@ export type MassMailSkip =
   | "restricted"
   | "locked"
   | "test_only"
+  /** An earlier record of the same mass e-mail has the address. */
+  | "same_address"
   | "limit"
   | "refused";
 

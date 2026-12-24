@@ -198,6 +198,8 @@ export function applyPriceRules(
     products: ReadonlyMap<string, RecordData>;
     places: number;
     context: CpqContext | undefined;
+    /** The writer may not see what products cost. */
+    priceHidden?: boolean;
   },
 ): LineItemInput[] {
   const { module, document, previous, kept, products, places, context } = options;
@@ -232,7 +234,9 @@ export function applyPriceRules(
     const usual = line.Product_Rule?.free ? 0 : listed;
     // The browser may say that a value came from a rule: all that does is to take it away.
     let plain: LineItemInput = line;
-    if (hint && !hint.typed) plain = withoutRule(plain, hint.field, usual);
+    if (hint && !hint.typed)
+      // Going back to the price of the product would tell it to whoever claims a rule.
+      plain = withoutRule(plain, hint.field, options.priceHidden ? line.List_Price : usual);
     else if (
       stored &&
       old &&
