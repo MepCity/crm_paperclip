@@ -219,3 +219,35 @@ test("notes and commands are readable at night, and their keys live beside the s
     await expectNoA11yViolations(page, { include: ["[data-testid=sticky-notes]"] });
   }
 });
+
+test("the largest letters leave buttons whole and the name of a record readable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const lead = await createRecord(page, org.slug, "Leads", {
+    Last_Name: "Longfellowship",
+    Company: "Owl",
+  });
+  const headers = { Origin: new URL(page.url()).origin };
+  await page.request.put("/api/personal-settings/display", {
+    headers,
+    data: { textSize: "largest" },
+  });
+  // Turkish words are the longer ones.
+  await page.request.put("/api/personal-settings/language", { headers, data: { language: "tr" } });
+  await page.goto(`/crm/${org.slug}/tab/Leads/create`);
+  const cancel = page.getByRole("button", { name: "İptal", exact: true });
+  await expect(cancel).toBeVisible();
+  const whole = await cancel.evaluate((one) => {
+    const box = one.getBoundingClientRect();
+    const at = (y: number) => one.contains(document.elementFromPoint(box.x + box.width / 2, y));
+    return at(box.top + 3) && at(box.bottom - 3);
+  });
+  expect(whole).toBe(true);
+  await page.goto(`/crm/${org.slug}/tab/Leads/${lead}`);
+  const name = page.getByRole("heading", { name: /Longfellowship/ }).first();
+  await expect(name).toBeVisible();
+  expect(await name.evaluate((one) => one.scrollWidth <= one.clientWidth)).toBe(true);
+});

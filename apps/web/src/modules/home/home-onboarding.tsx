@@ -88,7 +88,7 @@ export function HomeOnboarding({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelected(key)}
-                    className={`flex h-16 w-full items-center justify-between rounded-md bg-surface px-5 text-left ${
+                    className={`flex min-h-16 w-full items-center justify-between rounded-md bg-surface px-5 text-left ${
                       active ? "border-2 border-primary font-semibold" : "border border-border"
                     }`}
                   >

@@ -478,6 +478,28 @@ html:is([data-text-size], [data-spacing])
   width: auto;
   padding-inline: 0.75rem;
 }
+/* The bar over a form takes a second line instead of hiding half a button. */
+html:is([data-text-size], [data-spacing]) .record-form-strip {
+  height: auto;
+  min-height: var(--size-form-strip-height);
+  padding-block: 0.5rem;
+}
+/* So does the head of a record, before its buttons leave no place for the name. */
+html:is([data-text-size], [data-spacing]) [data-record-header] {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--size-record-header-height);
+  padding-block: 0.5rem;
+  row-gap: 0.5rem;
+}
+html:is([data-text-size], [data-spacing]) [data-record-header] > :has(> h1) {
+  flex-basis: 14rem;
+}
+html:is([data-text-size], [data-spacing]) [data-record-commands] {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  margin-inline-start: auto;
+}
 /* The heading of the list filters takes a second line when its letters grow. */
 html:is([data-text-size], [data-spacing]) {
   --size-list-filter-title-line: 1.3em;
