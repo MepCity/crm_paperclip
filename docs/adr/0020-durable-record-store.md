@@ -175,7 +175,9 @@ tags, history, the recycle bin and attachment metadata.
   December 2026, one busy laptop, load 9 to 20), a filter by the name of the account: before, 59
   of 100 requests failed and the others took 12.8 s in the middle; after, none of 600 failed and
   they took 1.7 s. One person alone: 0.6 s before, 0.05 s after. A list by the name of the account
-  still puts all records in order, 0.15 s each, and 50 people wait 9 s for it.
+  still puts all records in order, but asks the name and visibility of each account once: with
+  20,000 accounts 0.06 s of work each instead of 0.15 s; 50 people wait 3 s in the middle and 5 s at
+  most, before 5 s and 9 s.
 - A merge looks up who names the merged records and writes only those, not every record of the
   organization. Over HTTP with a production build and 100,000 contacts (24 December 2026, one
   laptop, load 4 to 10): 7.3 s before, during which nobody else was answered; 0.09 s after, others

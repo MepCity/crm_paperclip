@@ -266,6 +266,7 @@ import {
   comparedFields,
   eachRow,
   FoundRecords,
+  onceForLink,
   onceForSame,
   type Pause,
   partFor,
@@ -2983,8 +2984,11 @@ export function createFixtureRecordService(
       : partFor(bundleFor(module), module, [sort.field]);
     const part = needed && partReader(module, needed, now);
     const shown = part && acc ? (stored: RecordData) => acc.project(module, part(stored)) : part;
+    // Thousands of contacts name the same few accounts, whose name and visibility are asked once.
+    const alone = needed?.links.length === 1 && needed.names.size === 1 && !needed.tags;
+    const once = shown && alone ? onceForLink(sort.field, shown) : shown;
     return throughAll(found.size, async (pause) => {
-      await found.prepare(sort.field, shown, pause);
+      await found.prepare(sort.field, once, pause);
       return turn();
     });
   };

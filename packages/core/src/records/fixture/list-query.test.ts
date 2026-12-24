@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Criteria, ListQuery, RecordData } from "../contract";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Criteria, FieldValue, ListQuery, RecordData } from "../contract";
 import { installSharerAccess } from "../sharer-access";
 import { createFixtureRecordService } from "./index";
+import { onceForLink } from "./list-query";
 import { listOrganization, MODULES, VIEWERS } from "./list-query-cases";
 import { loadedStore, readyStore } from "./open-store";
 
@@ -174,7 +175,7 @@ async function watched(count: number) {
         : await service.count("Contacts", asked);
     return { answer, looked: looked.size, read: read.size };
   };
-  return { work, make, ids: [...records.keys()] };
+  return { work, make, viewId, ids: [...records.keys()] };
 }
 
 describe("the work of a list", () => {
@@ -236,4 +237,32 @@ describe("the work of a list", () => {
       expect(await work(query)).toMatchObject({ answer: PAGE, read: PAGE });
     expect(await work({ filters: contains }, "count")).toMatchObject({ read: 0 });
   });
+
+  it("names a linked record once for all that link to it when they are sorted by it", async () => {
+    const { make, viewId } = await watched(3_000);
+    const accounts = loadedStore(orgId)?.modules.get("Accounts")?.records;
+    if (!accounts) throw new Error("No accounts.");
+    const asked = vi.spyOn(accounts, "get");
+    const sort = { field: "Account_Name", order: "asc" as const };
+    const list = await make().list("Contacts", { viewId, page: 1, perPage: PAGE, sort });
+    expect(list.records).toHaveLength(PAGE);
+    // A few for the link itself and for the rows of the page, none for the other thousands.
+    expect(asked.mock.calls.length).toBeLessThan(100);
+  });
+});
+
+it("a link is read once for all records that hold it, and other values each time", () => {
+  const read = vi.fn((stored: RecordData) => ({ id: stored.id, fields: { ...stored.fields } }));
+  const once = onceForLink("Of", read);
+  const of = (id: string, value: FieldValue): RecordData => ({ id, fields: { Of: value } });
+  const link = (module: string, id: string) => ({ module, id });
+  const rows = [
+    of("1", link("Accounts", "7")),
+    of("2", link("Accounts", "7")),
+    of("3", link("Contacts", "7")),
+    of("4", null),
+    of("5", null),
+  ];
+  expect(rows.map(once)).toEqual(rows);
+  expect(read.mock.calls.map(([{ id }]) => id)).toEqual(["1", "3", "4", "5"]);
 });

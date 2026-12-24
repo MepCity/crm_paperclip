@@ -200,6 +200,36 @@ export function onceForSame(
     return ask(answers, key, stored);
   };
 }
+/**
+ * `read` asked once for all records with the same link in `field`, the only field it reads: what
+ * the link shows, to this reader, does not depend on the record that holds it. Only while what
+ * the links lead to stays as it is.
+ */
+export function onceForLink(
+  field: string,
+  read: (stored: RecordData) => RecordData,
+): (stored: RecordData) => RecordData {
+  /** By module, by id: the fields as they are shown. */
+  const linked = new Map<string, Map<string, RecordData["fields"]>>();
+  return (stored) => {
+    const value = stored.fields[field];
+    if (typeof value !== "object" || value === null || !("id" in value) || !("module" in value))
+      return read(stored);
+    const { id, module } = value;
+    if (typeof id !== "string" || typeof module !== "string") return read(stored);
+    let own = linked.get(module);
+    if (!own) {
+      own = new Map();
+      linked.set(module, own);
+    }
+    let fields = own.get(id);
+    if (!fields) {
+      fields = read(stored).fields;
+      own.set(id, fields);
+    }
+    return { id: stored.id, fields };
+  };
+}
 /** The fields that criteria compare; undefined when a condition looks at more than its field. */
 export function comparedFields(
   criteria: readonly Criteria[],
