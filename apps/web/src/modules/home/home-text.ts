@@ -1,5 +1,5 @@
-import type { HomeComponent, ReadyHomePage } from "@crm/core/home-pages/model";
-import { READY_HOME_PAGES } from "@crm/core/home-pages/model";
+import type { HomeComponent, ReadyHomePage, ReadyList } from "@crm/core/home-pages/model";
+import { READY_HOME_PAGES, READY_LISTS } from "@crm/core/home-pages/model";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { componentTitle } from "@/modules/analytics/labels";
@@ -31,6 +31,8 @@ export function homeComponentTitle(
     return componentTitle(component.componentId, true, t);
   if (component.kind === "dashboard" && result?.state === "dashboard")
     return componentTitle(result.component.title, result.readyMade, t);
+  if (component.kind === "view" && READY_LISTS.some((id) => id === component.id))
+    return t(`homePages.lists.${component.id as ReadyList}`);
   if (result?.state === "records") return display.getNamedLabel(result.name, !result.systemDefined);
   if (result?.state === "kiosk") return result.title;
   if (component.kind === "report" && result?.state === "report")

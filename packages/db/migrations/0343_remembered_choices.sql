@@ -11,3 +11,9 @@ ALTER TABLE calendar_preferences
   ADD CONSTRAINT calendar_preferences_week_whole CHECK (
     num_nulls(week_starts_on, work_days, work_start, work_end) IN (0, 4)
   );
+
+-- The classic home page keeps its components and takes the order a person gives them; the list of
+-- open activities opens the way it was left.
+ALTER TABLE home_page_users
+  ADD COLUMN classic_order text[] CHECK (cardinality(classic_order) <= 20),
+  ADD COLUMN activities jsonb CHECK (jsonb_typeof(activities) = 'object');

@@ -1,7 +1,11 @@
 "use client";
 
 import { formatNumber } from "@crm/core/format";
-import { type HomeComponent, MANAGER_HOME_DASHBOARD } from "@crm/core/home-pages/model";
+import {
+  type HomeActivities,
+  type HomeComponent,
+  MANAGER_HOME_DASHBOARD,
+} from "@crm/core/home-pages/model";
 import type { ReactNode } from "react";
 import { EMPTY_FIELD_DISPLAY } from "@/components/records/field-format";
 import { NoteContent } from "@/components/records/notes/note-content";
@@ -20,11 +24,7 @@ import type { ReportResult } from "@/modules/reports/port";
 import { ChartDrawing } from "@/modules/reports/report-chart";
 import { reportPath } from "@/modules/reports/report-paths";
 import { ReportTable, useReportPresenter } from "@/modules/reports/report-table";
-import {
-  type NamedWorkqueuePeriod,
-  PERIOD_LABELS,
-  WORKQUEUE_PERIODS,
-} from "@/modules/workqueue/periods";
+import { Activities } from "./activities";
 import type { HomeResult } from "./port";
 
 const LINK = "text-sm text-primary hover:underline";
@@ -107,44 +107,6 @@ function RecordRows({
   );
 }
 
-function Activities({
-  orgSlug,
-  result,
-  period,
-  onPeriod,
-}: {
-  orgSlug: string;
-  result: Extract<HomeResult, { state: "activities" }>;
-  period: NamedWorkqueuePeriod;
-  onPeriod(period: NamedWorkqueuePeriod): void;
-}) {
-  const t = useUiTranslations();
-  return (
-    <>
-      <select
-        aria-label={t("modules.home.activityPeriod")}
-        className="mb-2 h-8 w-fit rounded-md border border-border bg-surface px-2 text-sm"
-        value={period}
-        onChange={(event) => onPeriod(event.target.value as NamedWorkqueuePeriod)}
-      >
-        {WORKQUEUE_PERIODS.map((id) => (
-          <option key={id} value={id}>
-            {t(PERIOD_LABELS[id])}
-          </option>
-        ))}
-      </select>
-      <div className="grid min-h-0 flex-1 gap-4 overflow-auto lg:grid-flow-col lg:auto-cols-fr">
-        {result.lists.map(({ id, table }) => (
-          <section key={id} className="flex min-h-0 min-w-0 flex-col">
-            <h3 className="pb-1 text-sm font-semibold">{t(`modules.home.${id}`)}</h3>
-            <RecordRows orgSlug={orgSlug} result={table} label={t(`modules.home.${id}`)} />
-          </section>
-        ))}
-      </div>
-    </>
-  );
-}
-
 function KioskCard({
   orgSlug,
   placeId,
@@ -187,8 +149,8 @@ export function HomeComponentBody({
   result,
   failed,
   title,
-  period,
-  onPeriod,
+  activities,
+  onActivities,
 }: {
   orgSlug: string;
   component: HomeComponent;
@@ -197,8 +159,8 @@ export function HomeComponentBody({
   /** The whole request failed. */
   failed: boolean;
   title: string;
-  period: NamedWorkqueuePeriod;
-  onPeriod(period: NamedWorkqueuePeriod): void;
+  activities: HomeActivities;
+  onActivities(activities: HomeActivities): void;
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
@@ -300,7 +262,9 @@ export function HomeComponentBody({
         </>
       );
     case "activities":
-      return <Activities orgSlug={orgSlug} result={result} period={period} onPeriod={onPeriod} />;
+      return (
+        <Activities orgSlug={orgSlug} result={result} chosen={activities} onChoose={onActivities} />
+      );
     case "kiosk":
       return (
         <KioskCard

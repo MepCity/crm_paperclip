@@ -311,7 +311,13 @@
     "pipelineByRep": "Bu Çeyrek Temsilcilerine Göre Potansiyel Satışlar",
     "topRepsByRevenue": "Bu Çeyrek Gelire Göre En İyi 10 Temsilci",
     "topRepsByTasks": "Görevler Bu Aya Göre En İyi 10 Temsilci",
-    "revenue": "GELİR"
+    "revenue": "GELİR",
+    "myOpenDeals": "Açık Satış Fırsatlarım",
+    "myUntouchedDeals": "Dokunulmamış Satış Fırsatları",
+    "myCallsToday": "Aramalar Bugün",
+    "myLeads": "Bana Ait Müşteri Adayları",
+    "myPipelineByStage": "Aşamaya Göre Potansiyel Satışlarım",
+    "amountByStage": "AŞAMAYA GÖRE MİKTAR"
   },
   "anomalyText": {
     "high": "{text}. Olağan dışı yüksek, beklenen {low} ile {high} arası",

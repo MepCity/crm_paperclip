@@ -6,7 +6,12 @@ import {
   putFieldPermissions,
   updateProfile,
 } from "@crm/core/access";
-import { type HomeComponent, MANAGER_COMPONENTS } from "@crm/core/home-pages/model";
+import {
+  CLASSIC_COMPONENTS,
+  type HomeComponent,
+  MANAGER_COMPONENTS,
+  OWN_COMPONENTS,
+} from "@crm/core/home-pages/model";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { closeDb, createDb, type Database } from "@crm/db";
@@ -140,6 +145,23 @@ describe("components of a home page", () => {
     });
   });
 
+  it("draws every component of the classic and of a person's own page", async () => {
+    const results = {
+      ...(await runHomeComponents(admin, CLASSIC_COMPONENTS)),
+      ...(await runHomeComponents(admin, OWN_COMPONENTS)),
+    };
+    for (const { id } of [...CLASSIC_COMPONENTS, ...OWN_COMPONENTS]) {
+      const result = results[id];
+      expect(result?.state, `${id}: ${JSON.stringify(result)}`).toMatch(
+        /^(activities|records|dashboard)$/,
+      );
+      if (result?.state === "dashboard" && result.result.state === "unavailable")
+        throw new Error(`${id}: ${result.result.reason}`);
+    }
+    // Only one's own records are counted there.
+    expect(results.myLeads).toMatchObject({ result: { amount: 1 } });
+  });
+
   const rows = (result: HomeResult | undefined) =>
     result?.state === "records" ? result.table.rowCount : result;
   const columns = (result: HomeResult | undefined) =>
@@ -191,7 +213,14 @@ describe("components of a home page", () => {
     expect(results.k).toEqual({ state: "unavailable", reason: "missing" });
     expect(results.a).toMatchObject({
       state: "activities",
-      lists: [{ id: "tasks", table: { rowCount: 1 } }, { id: "meetings" }, { id: "calls" }],
+      lists: [
+        { id: "tasks", table: { rowCount: 1 } },
+        { id: "meetings" },
+        { id: "appointments" },
+        { id: "calls" },
+      ],
+      items: [{ kind: "tasks", late: false, allDay: true }],
+      cut: false,
     });
     expect(results.p).toMatchObject({ state: "dashboard", dashboardId: null });
     expect(results.t).toBeUndefined();

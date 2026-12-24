@@ -5,6 +5,16 @@ import type { ReportResult } from "@/modules/reports/port";
 /** Shown at once in a component; the rest is behind its link. */
 export const HOME_ROWS = 10;
 
+export type HomeActivityKind = "tasks" | "meetings" | "appointments" | "calls";
+export interface HomeActivity {
+  kind: HomeActivityKind;
+  id: string;
+  /** The start as an instant; of a task its day. */
+  at: number;
+  late: boolean;
+  allDay: boolean;
+}
+
 /** What one component shows to the person who looks. */
 export type HomeResult =
   | {
@@ -26,7 +36,11 @@ export type HomeResult =
   | { state: "report"; table: ReportResult }
   | {
       state: "activities";
-      lists: readonly { id: "tasks" | "meetings" | "calls"; table: ReportResult }[];
+      lists: readonly { id: HomeActivityKind; table: ReportResult }[];
+      /** All of them by their time. */
+      items: readonly HomeActivity[];
+      /** There are more than the first ones of a kind that are listed. */
+      cut: boolean;
     }
   | { state: "kiosk"; title: string; description: string }
   | { state: "unavailable"; reason: "forbidden" | "missing" | "failed" };

@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import type { PersonalHome as Home, HomeComponent, HomePage } from "@crm/core/home-pages/model";
+import {
+  HOME_ACTIVITIES,
+  type PersonalHome as Home,
+  type HomeComponent,
+  type HomePage,
+} from "@crm/core/home-pages/model";
+import type { FieldDefinition } from "@crm/core/records";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   chooseHomePage: vi.fn(),
   saveOwnHomePage: vi.fn(),
+  orderClassicHome: vi.fn(),
+  rememberHomeActivities: vi.fn(),
   reorderHomePage: vi.fn(),
   saveHomePage: vi.fn(),
   setHomePageEnabled: vi.fn(),
@@ -32,6 +40,8 @@ vi.mock("@/lib/api/client/fetch", async (original) => ({
 vi.mock("./actions", () => ({
   chooseHomePage: mocks.chooseHomePage,
   saveOwnHomePage: mocks.saveOwnHomePage,
+  orderClassicHome: mocks.orderClassicHome,
+  rememberHomeActivities: mocks.rememberHomeActivities,
 }));
 vi.mock("@/modules/home-pages/actions", () => ({
   saveHomePage: mocks.saveHomePage,
@@ -98,6 +108,7 @@ const home = (patch: Partial<Home>): Home => ({
   ],
   current: { id: "built", components: [text, links] },
   revision: 2,
+  activities: HOME_ACTIVITIES,
   ...patch,
 });
 const may = (customizeHome: boolean) =>
@@ -160,7 +171,126 @@ describe("the home page of a person", () => {
   });
 });
 
+describe("the open activities of a person", () => {
+  const field = (apiName: string, dataType: string) =>
+    ({ apiName, label: apiName, dataType }) as unknown as FieldDefinition;
+  const activity = (id: string, day: string, late: boolean, allDay = true) => ({
+    kind: "tasks" as const,
+    id,
+    at: Date.parse(day),
+    late,
+    allDay,
+  });
+  const list: HomeComponent = {
+    id: "a",
+    kind: "activities",
+    title: "",
+    width: 12,
+    height: 3,
+  };
+
+  it("sets the overdue ones apart, tells their details and remembers the choices", async () => {
+    mocks.rememberHomeActivities.mockResolvedValue({ status: "success" });
+    const row = (id: string, name: string) => ({
+      id,
+      values: [name, "2026-12-20", "High"],
+      currencies: [],
+    });
+    results = {
+      a: {
+        state: "activities",
+        lists: [
+          {
+            id: "tasks",
+            table: {
+              id: "",
+              name: "",
+              description: "",
+              module: "Tasks",
+              relations: [],
+              systemReport: true,
+              columns: [
+                { label: "Subject", field: field("Subject", "text") },
+                { label: "Due Date", field: field("Due_Date", "date") },
+                { label: "Priority", field: field("Priority", "text") },
+              ],
+              grouping: [],
+              aggregates: [],
+              rows: [row("1", "Late one"), row("2", "Timed one"), row("3", "Whole day")],
+              rowCount: 3,
+              groups: [],
+              totals: [],
+              ownerNames: {},
+              currency: null,
+              timeZone: "UTC",
+              notes: [],
+              chart: null,
+              updatedAt: "2026-12-24T00:00:00Z",
+            },
+          },
+        ],
+        items: [
+          activity("1", "2026-12-20T12:00:00Z", true),
+          activity("2", "2026-12-25T09:00:00Z", false, false),
+          activity("3", "2026-12-26T12:00:00Z", false),
+        ],
+        cut: true,
+      },
+    };
+    show(home({ current: { id: "classic", components: [list] } }));
+    const lines = async () => {
+      await screen.findByRole("table");
+      return screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((line) => line.querySelector("a")?.textContent ?? line.textContent);
+    };
+    expect(await lines()).toEqual(["Overdue", "Late one", "Upcoming", "Timed one", "Whole day"]);
+    expect(screen.getAllByText("High")).toHaveLength(3);
+    expect(screen.getByText("Only the first 10 of each kind are listed.")).toBeTruthy();
+    const prefer = async (name: string) => {
+      await userEvent.click(screen.getByRole("button", { name: "Preferences" }));
+      await userEvent.click(await screen.findByRole("menuitemcheckbox", { name }));
+      await userEvent.keyboard("{Escape}");
+    };
+    await prefer("Show upcoming all-day activities at the top");
+    await prefer("Show overdue activities at the bottom");
+    expect(await lines()).toEqual(["Upcoming", "Whole day", "Timed one", "Overdue", "Late one"]);
+    await prefer("Hide overdue activities");
+    expect(await lines()).toEqual(["Upcoming", "Whole day", "Timed one"]);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Activity period" }),
+      "My open activities this week",
+    );
+    expect(mocks.rememberHomeActivities).toHaveBeenLastCalledWith("acme", {
+      period: "this-week",
+      hideOverdue: true,
+      overdueLast: true,
+      allDayFirst: true,
+    });
+    await waitFor(() =>
+      expect(mocks.apiFetch).toHaveBeenLastCalledWith(
+        "acme",
+        "/crm/v2.2/home_components",
+        expect.objectContaining({ body: { components: [list], period: "this-week" } }),
+      ),
+    );
+  });
+});
+
 describe("the menu of the home page", () => {
+  it("puts the classic page in order for the person alone", async () => {
+    mocks.orderClassicHome.mockResolvedValue({ status: "success" });
+    show(home({ current: { id: "classic", components: [text, links] } }));
+    await open("Reorder");
+    const dialog = within(await screen.findByRole("dialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Move Handy up" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Save order" }));
+    await waitFor(() =>
+      expect(mocks.orderClassicHome).toHaveBeenCalledWith("acme", ["links", "note"]),
+    );
+  });
+
   const open = async (item: string) => {
     await userEvent.click(screen.getByRole("button", { name: "More options" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: item }));

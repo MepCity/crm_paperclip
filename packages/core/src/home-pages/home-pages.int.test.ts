@@ -7,6 +7,7 @@ import { addAccessTestMember, createTestOrganization } from "../testing";
 import {
   CLASSIC_COMPONENTS,
   createHomePages,
+  HOME_ACTIVITIES,
   HOME_LIMITS,
   type HomeComponent,
   type HomePageInput,
@@ -193,5 +194,24 @@ describe("home pages", () => {
     await expect(
       home.saveOwn(member, revision + 2, [{ ...text("x"), width: 40 }]),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("remembers the order of the classic page and the list of activities for one person", async () => {
+    await home.choose(member, "classic");
+    const ids = CLASSIC_COMPONENTS.map(({ id }) => id).reverse();
+    await home.orderClassic(member, ids);
+    const left = { period: "next-week", hideOverdue: true, overdueLast: false, allDayFirst: true };
+    await home.rememberActivities(member, left);
+    const seen = await home.personal(member);
+    expect(seen.current.components.map(({ id }) => id)).toEqual(ids);
+    expect(seen.activities).toEqual(left);
+    expect((await home.personal(ctx)).activities).toEqual(HOME_ACTIVITIES);
+    await expect(home.orderClassic(member, ids.slice(1))).rejects.toBeInstanceOf(ConflictError);
+    await expect(home.orderClassic(member, ids.fill("activities"))).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    await expect(home.rememberActivities(member, { period: "ever" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 });

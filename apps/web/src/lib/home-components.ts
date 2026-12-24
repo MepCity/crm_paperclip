@@ -2,12 +2,26 @@ import { type OrgContext, userNameMap } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import type { DashboardComponent, DashboardPeriod } from "@crm/core/dashboards";
 import { ForbiddenError, NotFoundError } from "@crm/core/errors";
-import type { HomeComponent } from "@crm/core/home-pages/model";
-import { CURRENCY_FIELD, type FieldDefinition, type RecordData } from "@crm/core/records";
+import { startOfZonedDay } from "@crm/core/format";
+import {
+  APPOINTMENTS_TODAY,
+  type HomeComponent,
+  type HomePeriod,
+} from "@crm/core/home-pages/model";
+import {
+  type Criteria,
+  CURRENCY_FIELD,
+  type FieldDefinition,
+  type RecordData,
+} from "@crm/core/records";
 import { isReadyDashboard, PIPELINE } from "@/modules/analytics/ready-made";
-import { HOME_ROWS, type HomeResult, type HomeResults } from "@/modules/home/port";
+import {
+  HOME_ROWS,
+  type HomeActivity,
+  type HomeResult,
+  type HomeResults,
+} from "@/modules/home/port";
 import type { ReportResult } from "@/modules/reports/port";
-import { DEFAULT_WORKQUEUE_PERIOD, type WorkqueuePeriod } from "@/modules/workqueue/periods";
 import { loadQueue } from "@/modules/workqueue/queues";
 import { permissionAllows } from "./access/route-permission";
 import { findDashboard, runComponents } from "./dashboards/dashboards";
@@ -18,11 +32,22 @@ import { getPageRecords, getRecordHistoryService } from "./records";
 
 const MISSING: HomeResult = { state: "unavailable", reason: "missing" };
 const FORBIDDEN: HomeResult = { state: "unavailable", reason: "forbidden" };
+/** Of each kind its name, its time and what is told about it; the related records come last. */
 const ACTIVITIES = [
-  ["tasks", "Tasks"],
-  ["meetings", "Events"],
-  ["calls", "Calls"],
+  ["tasks", "Tasks", ["Subject", "Due_Date", "Status", "Priority", "Who_Id", "What_Id"]],
+  ["meetings", "Events", ["Event_Title", "Start_DateTime", "End_DateTime", "Who_Id", "What_Id"]],
+  [
+    "appointments",
+    "Appointments__s",
+    ["Appointment_Name", "Appointment_Start_Time", "Status", "Service_Name", "Appointment_For"],
+  ],
+  ["calls", "Calls", ["Subject", "Call_Start_Time", "Call_Type", "Who_Id", "What_Id"]],
 ] as const;
+const TODAYS_APPOINTMENTS: Criteria = {
+  field: "Appointment_Start_Time",
+  comparator: "equal",
+  value: { token: "TODAY" },
+};
 
 type Part<K extends HomeComponent["kind"]> = Extract<HomeComponent, { kind: K }>;
 
@@ -33,7 +58,7 @@ type Part<K extends HomeComponent["kind"]> = Extract<HomeComponent, { kind: K }>
 export async function runHomeComponents(
   ctx: OrgContext,
   components: readonly HomeComponent[],
-  period: WorkqueuePeriod = DEFAULT_WORKQUEUE_PERIOD,
+  period: HomePeriod = "today",
 ): Promise<HomeResults> {
   const snapshot = await getAccessSnapshot(ctx);
   const service = getPageRecords(ctx);
@@ -87,9 +112,15 @@ export async function runHomeComponents(
       service.listViews(module),
     ]);
     // Another person's private view is not in the list, so it reads as missing.
-    const found = views.find(({ id }) => id === viewId);
+    const today = viewId === APPOINTMENTS_TODAY;
+    const found = views.find(({ id }) => id === (today ? "my-appointments" : viewId));
     if (!found) return MISSING;
-    const query = { viewId, page: 1, perPage: HOME_ROWS };
+    const query = {
+      viewId: found.id,
+      page: 1,
+      perPage: HOME_ROWS,
+      ...(today ? { filters: TODAYS_APPOINTMENTS } : {}),
+    };
     const [{ records }, count] = await Promise.all([
       service.list(module, query),
       service.count(module, query),
@@ -97,7 +128,7 @@ export async function runHomeComponents(
     const columns = found.columns.flatMap((name) => fields.find((f) => f.apiName === name) ?? []);
     return {
       state: "records",
-      viewId,
+      viewId: found.id,
       name: found.name,
       systemDefined: found.systemDefined,
       table: await table(module, columns, records, count),
@@ -113,18 +144,57 @@ export async function runHomeComponents(
   async function activities(): Promise<HomeResult> {
     const history = getRecordHistoryService(ctx);
     const { timeZone } = await loadUserFormat(ctx);
-    const options = { period, timeZone };
-    const lists = await Promise.all(
-      ACTIVITIES.map(async ([id, module]) => {
-        if (!maySee(module)) return [];
-        const queue = await loadQueue(service, history, id, 1, new Date(), options);
-        const { columns, result, count } = queue;
-        return [{ id, table: await table(module, columns, result.records, count) }];
+    const now = new Date();
+    const kinds = await Promise.all(
+      ACTIVITIES.map(async ([id, module, names]) => {
+        if (!maySee(module)) return null;
+        const read = (part: "overdue" | HomePeriod) =>
+          loadQueue(service, history, id, 1, now, { period: part, timeZone });
+        const [{ fields }, late, coming] = await Promise.all([
+          service.getModule(module),
+          read("overdue"),
+          read(period),
+        ]);
+        const overdue = new Set(late.result.records.map((record) => record.id));
+        // Earlier today or this week is overdue and of the period at once: it is listed once.
+        const records = [
+          ...late.result.records,
+          ...coming.result.records.filter((record) => !overdue.has(record.id)),
+        ];
+        const at = (record: RecordData) => {
+          const value = String(record.fields[names[1]] ?? "");
+          return value.length === 10 ? startOfZonedDay(value, timeZone) : Date.parse(value);
+        };
+        return {
+          cut: late.result.moreRecords || coming.result.moreRecords,
+          list: {
+            id,
+            table: await table(
+              module,
+              names.flatMap((name) => fields.find(({ apiName }) => apiName === name) ?? []),
+              records,
+              records.length,
+            ),
+          },
+          items: records.map((record) => ({
+            kind: id,
+            id: record.id,
+            at: at(record),
+            late: overdue.has(record.id),
+            allDay: id === "tasks" || record.fields.All_day === true,
+          })),
+        };
       }),
     );
-    return lists.some(({ length }) => length)
-      ? { state: "activities", lists: lists.flat() }
-      : FORBIDDEN;
+    const open = kinds.filter((kind) => kind !== null);
+    if (!open.length) return FORBIDDEN;
+    const items: HomeActivity[] = open.flatMap((kind) => kind.items).sort((a, b) => a.at - b.at);
+    return {
+      state: "activities",
+      lists: open.map(({ list }) => list),
+      items,
+      cut: open.some(({ cut }) => cut),
+    };
   }
 
   let kiosks: ReturnType<ReturnType<typeof getKioskRunner>["offered"]> | undefined;

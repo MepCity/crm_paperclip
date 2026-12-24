@@ -311,7 +311,13 @@
     "pipelineByRep": "Pipeline by Rep This Quarter",
     "topRepsByRevenue": "Top 10 Reps by Revenue This Quarter",
     "topRepsByTasks": "Top 10 Reps by Tasks This Month",
-    "revenue": "REVENUE"
+    "revenue": "REVENUE",
+    "myOpenDeals": "My Open Deals",
+    "myUntouchedDeals": "My Untouched Deals",
+    "myCallsToday": "My Calls Today",
+    "myLeads": "My Leads",
+    "myPipelineByStage": "My Pipeline Deals By Stage",
+    "amountByStage": "AMOUNT BY STAGE"
   },
   "anomalyText": {
     "high": "{text}. Unusually high, expected {low} to {high}",

@@ -107,5 +107,31 @@
   "addComponent": "Bileşen Ekle",
   "refreshAll": "Tüm bileşenleri yenile",
   "reorder": "Yeniden Sırala",
-  "fullScreen": "Tam Ekran Görüntüle"
+  "fullScreen": "Tam Ekran Görüntüle",
+  "lists": {
+    "openTasks": "Açık Görevlerim",
+    "meetingsToday": "Toplantılar Bugün",
+    "appointmentsToday": "Bugünkü Randevularım",
+    "myMeetings": "Benim Toplantılarım",
+    "leadsToday": "Bugünün Müşteri Adayları",
+    "dealsClosing": "Bu Ay Kapanacak Satış Fırsatlarım"
+  },
+  "activities": {
+    "periods": {
+      "today": "Bugünkü açık etkinliklerim",
+      "this-week": "Bu haftaki açık etkinliklerim",
+      "next-week": "Önümüzdeki haftaki açık etkinliklerim",
+      "next-7-days": "Önümüzdeki 7 gün içindeki açık etkinliklerim"
+    },
+    "preferences": "Tercihler",
+    "hideOverdue": "Süresi geçmiş etkinlikleri gizle",
+    "overdueLast": "Süresi geçmiş etkinlikleri en altta göster",
+    "allDayFirst": "Yaklaşan tüm günlük etkinliklerini en başta göster",
+    "time": "Tarih Saat",
+    "details": "Etkinlik Bilgileri",
+    "related": "İlişkilisi",
+    "overdue": "Geciken",
+    "upcoming": "Yaklaşan",
+    "cut": "Her türden yalnızca ilk {count} kayıt listelenir."
+  }
 }

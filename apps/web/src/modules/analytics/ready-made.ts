@@ -134,8 +134,19 @@ const open: DashboardQuery = { ...deals, criteria: stage("Open"), dateField: "Cl
 const openAmount: DashboardQuery = { ...open, measure: amount };
 const wonAmount: DashboardQuery = { ...won, measure: amount };
 
+const owner: Criteria = { field: "Owner", comparator: "equal", value: { token: "CURRENTUSER" } };
+/** Only the records of the person who looks. */
+const mine = (query: DashboardQuery, ...more: Criteria[]): DashboardQuery => ({
+  ...query,
+  criteria: {
+    groupOperator: "and",
+    group: [owner, ...(query.criteria ? [query.criteria] : []), ...more],
+  },
+});
+const calls: DashboardQuery = { ...leads, module: "Calls", dateField: "Call_Start_Time" };
+
 /**
- * The components of the manager's home page. They are on no dashboard anybody can open; the home
+ * The components of the ready-made home pages. They are on no dashboard anybody can open; the home
  * page and the lists behind its numbers read them by this id.
  */
 export function managerHome(
@@ -148,6 +159,33 @@ export function managerHome(
     ...ORG_OVERVIEW,
     name: MANAGER_HOME_DASHBOARD,
     components: [
+      component("myOpenDeals", "kpi", mine(open), low),
+      component(
+        "myUntouchedDeals",
+        "kpi",
+        mine(open, { field: "Last_Activity_Time", comparator: "is_empty", value: null }),
+        low,
+      ),
+      component(
+        "myCallsToday",
+        "kpi",
+        mine(calls, {
+          field: "Call_Start_Time",
+          comparator: "equal",
+          value: { token: "TODAY" },
+        }),
+        low,
+      ),
+      component("myLeads", "kpi", mine(leads), low),
+      component("myPipelineByStage", "funnel", mine(open), {
+        grouping: { field: "Stage", direction: "asc" },
+      }),
+      component(
+        "amountByStage",
+        "column",
+        { ...deals, measure: amount },
+        { grouping: { field: "Stage", direction: "asc" } },
+      ),
       component("dealsCreatedThisMonth", "kpi", deals, {
         ...low,
         period: "this_month",

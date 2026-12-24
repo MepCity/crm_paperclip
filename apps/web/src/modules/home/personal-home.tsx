@@ -18,7 +18,7 @@ import { FULL_SCREEN_CLASS, useFullScreen } from "@/lib/use-full-screen";
 import { HomeWidgets } from "@/modules/client-code/offered-widgets";
 import { reorderHomePage } from "@/modules/home-pages/actions";
 import { HomeKiosks } from "@/modules/kiosks/offered-kiosks";
-import { chooseHomePage, saveOwnHomePage } from "./actions";
+import { chooseHomePage, orderClassicHome, saveOwnHomePage } from "./actions";
 import { HomeBuilder } from "./home-builder";
 import { HomeCanvas, HomeReorder } from "./home-canvas";
 import { HomeOnboarding } from "./home-onboarding";
@@ -88,7 +88,7 @@ function OwnEditor({ orgSlug, home, onClose }: { orgSlug: string; home: Home; on
 
 /**
  * What can be done with the page that is shown. One's own is changed here; a shared one is changed
- * for everybody, by people who may customize home pages. The classic page is fixed.
+ * for everybody, by people who may customize home pages. The classic page only takes an order.
  */
 function HomeMenu({
   orgSlug,
@@ -113,18 +113,18 @@ function HomeMenu({
   const [problem, setProblem] = useState<string | null>(null);
   const { id, components } = home.current;
   const own = id === "own";
-  const changes = own || (customizes && id !== "classic");
+  const classic = id === "classic";
+  const changes = own || (customizes && !classic);
 
   async function save(next: readonly HomeComponent[]) {
     setBusy(true);
     setProblem(null);
+    const ids = next.map((component) => component.id);
     const saved = own
       ? saveOwnHomePage(orgSlug, home.revision, next)
-      : reorderHomePage(
-          orgSlug,
-          id,
-          next.map((component) => component.id),
-        );
+      : classic
+        ? orderClassicHome(orgSlug, ids)
+        : reorderHomePage(orgSlug, id, ids);
     const result = await saved.catch(
       (): ActionState => ({ status: "error", message: t("common.error") }),
     );
@@ -162,7 +162,7 @@ function HomeMenu({
               {t("homePages.addComponent")}
             </MenuItem>
           )}
-          {changes && components.length > 1 && (
+          {(changes || classic) && components.length > 1 && (
             <MenuItem onAction={() => setReordering(true)}>{t("homePages.reorder")}</MenuItem>
           )}
           {onFullScreen && <MenuItem onAction={onFullScreen}>{t("homePages.fullScreen")}</MenuItem>}
@@ -286,7 +286,12 @@ export function PersonalHome({
           <OwnEditor orgSlug={orgSlug} home={home} onClose={() => setEditing(false)} />
         ) : current.components.length ? (
           <section aria-label={name} className="px-8 py-6">
-            <HomeCanvas key={current.id} orgSlug={orgSlug} components={current.components} />
+            <HomeCanvas
+              key={current.id}
+              orgSlug={orgSlug}
+              components={current.components}
+              activities={home.activities}
+            />
           </section>
         ) : (
           <p className="py-24 text-center text-text-muted">{t("homePages.emptyOwn")}</p>

@@ -26,7 +26,9 @@ dropped when the page or teamspace is saved.
 - The page opened last is the default. Before that it is the first page shared with the person, else
   the manager's page for people with roles below them, else their own page.
 - The setup introduction is in front of no page: `HOME_INTRODUCTION` in `home-pages/model.ts` is off.
-- The components of the manager's page are `managerHome` in `modules/analytics/ready-made.ts`; no
+- Everybody orders the classic page for themselves (`classic_order`) and finds the list of open
+  activities as they left it (`activities`); both are columns of `home_page_users`.
+- The numbers and charts of the ready-made pages are `managerHome` in `modules/analytics/ready-made.ts`; no
   dashboard shows them. Adding to a shared page opens its editor in the settings; its order can be
   changed on the page itself by people who may customize home pages.
 

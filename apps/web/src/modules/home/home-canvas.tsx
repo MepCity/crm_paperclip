@@ -1,6 +1,10 @@
 "use client";
 
-import type { HomeComponent } from "@crm/core/home-pages/model";
+import {
+  HOME_ACTIVITIES,
+  type HomeActivities,
+  type HomeComponent,
+} from "@crm/core/home-pages/model";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +14,7 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { type GridEditing, GridFrame } from "@/modules/analytics/grid-frame";
 import { ReorderDialog } from "@/modules/analytics/reorder-dialog";
-import { DEFAULT_WORKQUEUE_PERIOD, type NamedWorkqueuePeriod } from "@/modules/workqueue/periods";
+import { rememberHomeActivities } from "./actions";
 import { HomeComponentBody } from "./home-component";
 import { homeComponentTitle } from "./home-text";
 import type { HomeResults } from "./port";
@@ -33,7 +37,7 @@ export function HomeReorder({
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
-  const { data } = useHomeResults(orgSlug, components, DEFAULT_WORKQUEUE_PERIOD);
+  const { data } = useHomeResults(orgSlug, components, HOME_ACTIVITIES.period);
   return (
     <ReorderDialog
       {...dialog}
@@ -46,7 +50,7 @@ export function HomeReorder({
 function useHomeResults(
   orgSlug: string,
   components: readonly HomeComponent[],
-  period: NamedWorkqueuePeriod,
+  period: HomeActivities["period"],
 ) {
   const read = components.filter(({ kind }) => kind !== "text" && kind !== "links");
   const key = ["home", orgSlug, period, read.map(contentOf).sort()];
@@ -70,17 +74,25 @@ function useHomeResults(
 export function HomeCanvas({
   orgSlug,
   components,
+  activities: remembered = HOME_ACTIVITIES,
   editing = null,
 }: {
   orgSlug: string;
   components: readonly HomeComponent[];
+  /** How the person left the list of their open activities. */
+  activities?: HomeActivities;
   editing?: GridEditing<HomeComponent> | null;
 }) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const client = useQueryClient();
-  const [period, setPeriod] = useState<NamedWorkqueuePeriod>(DEFAULT_WORKQUEUE_PERIOD);
-  const { key, data, isError } = useHomeResults(orgSlug, components, period);
+  const [activities, setActivities] = useState(remembered);
+  const { key, data, isError } = useHomeResults(orgSlug, components, activities.period);
+  function choose(next: HomeActivities) {
+    setActivities(next);
+    // The list already shows the choice; that it is not remembered is no reason to interrupt.
+    void rememberHomeActivities(orgSlug, next).catch(() => undefined);
+  }
   return (
     <GridFrame
       items={components}
@@ -107,8 +119,8 @@ export function HomeCanvas({
           result={data?.[component.id]}
           failed={isError}
           title={homeComponentTitle(component, data?.[component.id], t, display)}
-          period={period}
-          onPeriod={setPeriod}
+          activities={activities}
+          onActivities={choose}
         />
       )}
     </GridFrame>

@@ -11,18 +11,13 @@ import type {
   SortSpec,
 } from "@crm/core/records";
 import { english } from "@/i18n/catalogs";
-import {
-  DEFAULT_WORKQUEUE_PERIOD,
-  periodDays,
-  periodInstants,
-  type WorkqueuePeriod,
-} from "./periods";
+import { DEFAULT_WORKQUEUE_PERIOD, periodDays, periodInstants, type QueuePeriod } from "./periods";
 import { queueSort } from "./sort";
 
 export const PAGE_SIZE = 10;
 
 export interface LoadQueueOptions {
-  period?: WorkqueuePeriod;
+  period?: QueuePeriod;
   /** The reader's zone: their own, else the organization's. */
   timeZone?: string;
   /** Replaces the order of the queue's view; ignored unless it is one of the columns. */
@@ -222,7 +217,7 @@ async function loadActivityQueue(
   viewId: string,
   page: number,
   owner: Criteria,
-  period: WorkqueuePeriod,
+  period: QueuePeriod,
   now: Date,
   timeZone: string,
   sort: { sort?: SortSpec },
