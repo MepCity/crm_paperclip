@@ -29,9 +29,19 @@ export function useReadyMenu(): (section: NavSection) => NavSection {
         ...WEB_TAB_FOLDERS.flatMap((folder) => (folder === group.id ? webTabs(folder) : [])),
       ],
     })),
-    // The organization's own modules follow the built-in ones, and its web tabs come last.
+    // The organization's own modules follow the built-in ones, then come Projects as in the
+    // reference, and its web tabs last.
     ...(section.links
-      ? { links: [...allowed([...section.links, ...made]), ...webTabs("root")] }
+      ? {
+          links: [
+            ...allowed([
+              ...section.links.filter(({ id }) => id !== "projects"),
+              ...made,
+              ...section.links.filter(({ id }) => id === "projects"),
+            ]),
+            ...webTabs("root"),
+          ],
+        }
       : {}),
   });
 }

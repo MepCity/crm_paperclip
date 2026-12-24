@@ -1,9 +1,11 @@
 "use client";
 
+import { foldCase } from "@crm/core/text";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Link } from "@/components/ui/link";
+import { TextField } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
@@ -89,19 +91,25 @@ export function Navigation({
   const { spaces, current } = useTeamspaces();
   const space = spaces.find(({ id }) => id === current);
   const topLinks = config.links.filter((link) => isNavLinkAllowed(link, permissions));
-  // A single teamspace offers no choice, but an empty one must not take the way out with it.
-  const canSwitch = spaces.length > 1;
+  const [query, setQuery] = useState("");
+  const needle = foldCase(query.trim());
+  const matches = (link: NavLink) => foldCase(label(link.id, link.label)).includes(needle);
   const sections = config.sections
     .map((section) => ({
       ...section,
       blocks: menuBlocks(ready(section), space, permissions?.teamModules),
     }))
-    .filter(({ blocks }) => blocks.length > 0 || canSwitch);
+    // An empty teamspace must not take the way out of it with it.
+    .filter(({ blocks }) => blocks.length > 0 || spaces.length > 0)
+    .map((section) => ({
+      ...section,
+      blocks: section.blocks
+        .map((block) => ({ ...block, links: block.links.filter(matches) }))
+        .filter(({ links }) => links.length > 0),
+    }));
   return (
-    <nav aria-label={t("shell.navigation")} className="flex-1 overflow-y-auto">
-      <div
-        className={`${sections.length ? "min-h-(--size-rail-pinned-region)" : ""} flex flex-col gap-(--size-rail-row-gap) px-(--size-rail-inset) pt-(--size-rail-nav-start)`}
-      >
+    <nav aria-label={t("shell.navigation")} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-col gap-(--size-rail-row-gap) px-(--size-rail-inset) pt-(--size-rail-nav-start) pb-(--size-rail-teamspace-top)">
         {topLinks.map((link) => (
           <NavigationLink key={link.id} link={link} orgSlug={orgSlug} pathname={pathname} />
         ))}
@@ -110,13 +118,13 @@ export function Navigation({
         <section
           key={section.id}
           aria-label={label(section.id, section.label)}
-          className="border-t border-rail-border pt-(--size-rail-teamspace-top)"
+          className="flex min-h-0 flex-1 flex-col border-t border-rail-border pt-(--size-rail-teamspace-top)"
         >
-          <div className="ml-(--size-rail-selector-inset) flex h-(--size-rail-selector-height) items-center text-base font-semibold text-rail-text">
-            {canSwitch ? (
+          <div className="mx-(--size-rail-selector-inset) flex h-(--size-rail-selector-height) shrink-0 items-center justify-between text-base font-semibold text-rail-text">
+            {spaces.length > 0 ? (
               <TeamspaceSwitcher orgSlug={orgSlug} />
             ) : (
-              space?.name || label(section.id, section.label)
+              label(section.id, section.label)
             )}
             {space && (
               <TeamspaceMenuButton
@@ -127,7 +135,22 @@ export function Navigation({
               />
             )}
           </div>
-          <div className="mt-(--size-rail-teamspace-group-gap) px-(--size-rail-inset)">
+          <div className="shrink-0 px-(--size-rail-inset) py-2">
+            <TextField
+              label={t("shell.searchMenu")}
+              placeholder={t("shell.searchMenu")}
+              variant="filter-search"
+              size="fill"
+              value={query}
+              onChange={setQuery}
+            />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-(--size-rail-inset) pb-2">
+            {needle && section.blocks.length === 0 && (
+              <p role="status" className="px-(--size-rail-inset) text-sm text-rail-text">
+                {t("shell.menuNoMatch")}
+              </p>
+            )}
             {section.blocks.map((block) =>
               block.kind === "folder" ? (
                 <div key={block.id} className="group relative">
@@ -143,6 +166,8 @@ export function Navigation({
                     </span>
                   )}
                   <Disclosure
+                    // What is found stands open; without a search the folder is as it was at first.
+                    key={needle ? "found" : "all"}
                     label={block.name ?? label(block.id, block.label)}
                     icon={block.icon}
                     variant="rail"

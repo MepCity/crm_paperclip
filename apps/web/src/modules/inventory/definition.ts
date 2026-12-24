@@ -2,7 +2,6 @@ import type { FieldDefinition, ModuleMetadata, RecordData } from "@crm/core/reco
 import { isMadeModule, type MadeModuleName, madePluralLabel } from "@crm/core/records/made-modules";
 import type { DetailSection } from "@/components/records/detail/details-card";
 import type { FormRules } from "@/components/records/form/form-model";
-import type { Icon } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import {
   moduleCreatePath,
@@ -70,7 +69,7 @@ const CURRENCY = "TRY";
 
 export interface InventoryScreen {
   apiName: InventoryModule;
-  navigation: { id: string; icon: Icon };
+  navigation: ModuleScreenDefinition["navigation"];
   /** The field that names a record, and its label. */
   title: { field: string; label: string };
   searchColumns: readonly string[];
@@ -106,7 +105,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
     singularLabel: singular,
     pluralLabel: plural,
     pageTitle: plural,
-    navigation: { ...screen.navigation, group: "flat" },
+    navigation: { group: "flat", ...screen.navigation },
     list: {
       module: apiName,
       linkField: title.field,

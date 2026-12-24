@@ -189,7 +189,7 @@ export interface ModuleScreenDefinition {
   singularLabel: string;
   pluralLabel: string;
   pageTitle: string;
-  navigation: { id: string; icon: Icon; group?: "sales" | "activities" | "flat" };
+  navigation: { id: string; icon: Icon; group?: "sales" | "activities" | "flat" | "prm" };
   search?: { secondaryFields: readonly string[] };
   list: ModuleListScreenConfig;
   listCurrencyCode: string;

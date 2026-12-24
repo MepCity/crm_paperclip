@@ -1,4 +1,5 @@
 import type { ClientPermissions } from "@crm/core/access";
+import { APPS, type AppId } from "@crm/core/apps/model";
 import type { MadeModuleSummary } from "@crm/core/records/made-modules";
 import { type Icon, Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
@@ -7,6 +8,7 @@ import { moduleCreatePath, moduleListDefaultPath, moduleTabPath } from "@/lib/cr
 import { shellPageTitle } from "@/lib/shell-page-title";
 import { getModuleScreens } from "@/modules/registry";
 import { accessSettingsNav } from "@/modules/settings-access/nav";
+import type { ModuleScreenDefinition } from "@/modules/types";
 
 /** Pinned-link icon accent tokens from the design system (`tokens.css`). */
 export type NavLinkIconAccentToken =
@@ -93,6 +95,7 @@ const settingsAdminKey: Readonly<Record<string, keyof ClientPermissions["admin"]
   "motivator-settings": "manageMotivator",
   motivator: "manageMotivator",
   "partner-programs": "managePartners",
+  "partner-commissions": "managePartners",
   email: "emailSettings",
   webforms: "manageWebforms",
   signals: "manageAutomation",
@@ -187,9 +190,13 @@ export interface NavConfig {
   sections: readonly NavSection[];
 }
 
+/** The workspace the rail shows: the CRM, or one of the apps installed beside it (ADR 0059). */
+export type Workspace = "crm" | AppId;
+
 /**
  * Full reference order of the ungrouped rows (cases.md KL-41–KL-51, solutions.md SL-41–SL-51).
  * A module joins by setting `navigation.group: "flat"` with one of these ids; unlisted ids follow.
+ * The organization's own modules come between these and Projects (`useReadyMenu`).
  */
 export const flatNavOrder: readonly string[] = [
   "price-books",
@@ -199,9 +206,7 @@ export const flatNavOrder: readonly string[] = [
   "sales-orders",
   "solutions",
   "social",
-  "feeds",
   "forecasts",
-  "abm",
   "purchase-orders",
   "vendors",
   "salesinbox",
@@ -209,13 +214,12 @@ export const flatNavOrder: readonly string[] = [
   "my-jobs",
   "services",
   "appointments",
-  "partner-companies",
-  "partner-contacts",
-  "deal-registrations",
   "projects",
 ];
 
-function moduleNavLinks(group: "sales" | "activities" | "flat"): NavLink[] {
+function moduleNavLinks(
+  group: NonNullable<ModuleScreenDefinition["navigation"]["group"]>,
+): NavLink[] {
   return getModuleScreens()
     .filter((definition) => (definition.navigation.group ?? "sales") === group)
     .map((definition) => ({
@@ -252,14 +256,6 @@ function flatNavLinks(): NavLink[] {
       activePrefix: (slug) => moduleTabPath(slug, "Approvals"),
       match: "prefix",
     },
-    {
-      id: "feeds",
-      label: english.shell.feeds,
-      icon: Icons.newspaper,
-      href: (slug) => moduleTabPath(slug, "Feeds"),
-      activePrefix: (slug) => moduleTabPath(slug, "Feeds"),
-      match: "prefix",
-    },
   ];
   entries.push({
     id: "forecasts",
@@ -268,14 +264,6 @@ function flatNavLinks(): NavLink[] {
     label: english.shell.forecasts,
     icon: Icons.barChart,
     href: (slug) => moduleTabPath(slug, "Forecasts"),
-    match: "prefix",
-  });
-  entries.push({
-    id: "abm",
-    feature: "abm",
-    label: english.shell.abm,
-    icon: Icons.recordTag,
-    href: (slug) => `/crm/${slug}/abm`,
     match: "prefix",
   });
   return entries.sort((a, b) => rank(a.id) - rank(b.id));
@@ -343,7 +331,7 @@ export const shellNav: NavConfig = {
       id: "reports",
       feature: "reports",
       label: english.shell.reports,
-      icon: Icons.file,
+      icon: Icons.reports,
       href: (slug) => moduleTabPath(slug, "Reports"),
       match: "prefix",
       iconAccentToken: "--color-accent-red",
@@ -352,7 +340,7 @@ export const shellNav: NavConfig = {
       id: "analytics",
       feature: "analytics",
       label: english.shell.analytics,
-      icon: Icons.barChart,
+      icon: Icons.viewTypeChart,
       href: (slug) => moduleTabPath(slug, "Dashboards"),
       match: "prefix",
       iconAccentToken: "--color-accent-purple",
@@ -364,33 +352,6 @@ export const shellNav: NavConfig = {
       href: (slug) => `/crm/${slug}/my-requests`,
       match: "prefix",
       iconAccentToken: "--color-accent-blue",
-    },
-    // Shown while the organization has it switched on.
-    {
-      id: "motivator",
-      label: english.shell.motivator,
-      icon: Icons.target,
-      href: (slug) => `/crm/${slug}/motivator`,
-      match: "prefix",
-      iconAccentToken: "--color-accent-orange",
-    },
-    // Shown to people who manage, earn or approve incentives.
-    {
-      id: "incentives",
-      label: english.shell.incentives,
-      icon: Icons.wallet,
-      href: (slug) => `/crm/${slug}/incentives`,
-      match: "prefix",
-      iconAccentToken: "--color-accent-blue",
-    },
-    // Shown to people who manage partners or approve their commissions.
-    {
-      id: "partner-commissions",
-      label: english.shell["partner-commissions"],
-      icon: Icons.wallet,
-      href: (slug) => `/crm/${slug}/partner-commissions`,
-      match: "prefix",
-      iconAccentToken: "--color-accent-orange",
     },
   ],
   sections: [
@@ -420,6 +381,44 @@ export const shellNav: NavConfig = {
     },
   ],
 };
+
+const appLink = (
+  id: "abm" | "incentives" | "partner-commissions",
+  icon: Icon,
+  iconAccentToken: NavLinkIconAccentToken,
+): NavLink => ({
+  id,
+  label: english.shell[id],
+  icon,
+  href: (slug) => `/crm/${slug}/${id}`,
+  match: "prefix",
+  iconAccentToken,
+});
+
+/** The rows of each app's own workspace. An app that is not installed opens none. */
+export const appNav: Readonly<Record<AppId, NavConfig>> = {
+  abm: {
+    links: [{ ...appLink("abm", Icons.recordTag, "--color-accent-red"), feature: "abm" }],
+    sections: [],
+  },
+  incentives: {
+    links: [appLink("incentives", Icons.wallet, "--color-accent-blue")],
+    sections: [],
+  },
+  prm: {
+    links: [
+      ...moduleNavLinks("prm"),
+      // Shown to people who manage partners or approve their commissions.
+      appLink("partner-commissions", Icons.wallet, "--color-accent-orange"),
+    ],
+    sections: [],
+  },
+};
+
+/** The workspace a page belongs to; every page that no app claims is the CRM's. */
+export const workspaceAt = (orgSlug: string, pathname: string): Workspace =>
+  APPS.find((app) => appNav[app].links.some((link) => isNavLinkActive(link, orgSlug, pathname))) ??
+  "crm";
 
 export const settingsNav: readonly NavLink[] = [
   {
@@ -536,7 +535,7 @@ export const settingsNav: readonly NavLink[] = [
     href: (slug) => `/crm/${slug}/settings/partner-programs`,
     activePrefix: (slug) => `/crm/${slug}/settings/partner-programs`,
     match: "prefix",
-    group: "Channels",
+    group: "PRM",
   },
   {
     id: "import-history",
@@ -796,13 +795,43 @@ export interface CreateRecordEntry {
   path: (orgSlug: string) => string;
 }
 
-export const createRecordsNav: readonly CreateRecordEntry[] = getModuleScreens().map(
-  (definition) => ({
-    id: definition.apiName,
+/** The order of the menu in the reference; what is not named here comes after it. */
+const CREATE_ORDER = [
+  "Leads",
+  "Contacts",
+  "Accounts",
+  "Deals",
+  "Campaigns",
+  "Tasks",
+  "Meetings",
+  "Events",
+  "Calls",
+  "Price_Books",
+  "Products",
+  "Quotes",
+  "Invoices",
+  "Sales_Orders",
+  "Solutions",
+  "Purchase_Orders",
+  "Vendors",
+  "Cases",
+  "Services__s",
+  "Appointments__s",
+];
+
+export const createRecordsNav: readonly CreateRecordEntry[] = getModuleScreens()
+  .map((definition) => ({
+    id: definition.apiName as string,
     label: definition.singularLabel,
-    path: (slug) => moduleCreatePath(slug, definition.tab),
-  }),
-);
+    path: (slug: string) => moduleCreatePath(slug, definition.tab),
+  }))
+  .sort((a, b) => {
+    const [first, second] = [a, b].map(({ id }) => {
+      const at = CREATE_ORDER.indexOf(id);
+      return at === -1 ? CREATE_ORDER.length : at;
+    }) as [number, number];
+    return first - second;
+  });
 
 export function isNavLinkActive(link: NavLink, orgSlug: string, pathname: string): boolean {
   const href = link.href(orgSlug);
@@ -813,17 +842,4 @@ export function isNavLinkActive(link: NavLink, orgSlug: string, pathname: string
     (link.match === "prefix" && under(prefixRoot)) ||
     (link.alsoActive?.(orgSlug).some(under) ?? false)
   );
-}
-
-/** A copy of the navigation without the link `id` (permission gating of rail entries). */
-export function navWithoutLink(config: NavConfig, id: string): NavConfig {
-  const keep = (links: readonly NavLink[]) => links.filter((link) => link.id !== id);
-  return {
-    links: keep(config.links),
-    sections: config.sections.map((section) => ({
-      ...section,
-      groups: section.groups.map((group) => ({ ...group, links: keep(group.links) })),
-      ...(section.links ? { links: keep(section.links) } : {}),
-    })),
-  };
 }
