@@ -283,7 +283,13 @@ import {
   validateCriteria,
   withLineItemFilterFields,
 } from "./query";
-import { fixtureRecordSharing, isInShareView, settleShares, shareGrants } from "./record-shares";
+import {
+  fixtureRecordSharing,
+  isInShareView,
+  isOpenModule,
+  settleShares,
+  shareGrants,
+} from "./record-shares";
 import { deletionOf, fixtureRecycleBinService, retainDeletions } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import type { FixtureModuleBundle } from "./registry";
@@ -977,7 +983,7 @@ const FIXTURE_SERVICE_SHAPE = {
     ],
   ],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
-  sharing: ["info", "save", "revoke"],
+  sharing: ["info", "save", "revoke", "leave"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
 
 /** What a team module switches on or off for each profile besides its records. */
@@ -1208,9 +1214,8 @@ export function createFixtureRecordService(
   const systemViews = (module: string, acc: RecordAccessChecker | undefined) => {
     const { views, metadata } = bundleFor(module);
     const usual = views.find((view) => view.isDefault) ?? views[0];
-    const access = acc && viewer && (viewer.snapshot.defaults.get(module) ?? "none");
-    if (!usual || !access || !isShareableModule(module) || access.startsWith("read_write"))
-      return views;
+    if (!usual || !acc || !viewer || !isShareableModule(module)) return views;
+    if (isOpenModule(viewer.snapshot, module)) return views;
     return [
       ...views,
       ...Object.entries(SHARE_VIEWS).map(
@@ -3427,6 +3432,7 @@ export function createFixtureRecordService(
   });
   const sharing = fixtureRecordSharing({
     ctx,
+    system: options?.system === true,
     now: clock,
     state,
     record: recordFor,
@@ -4961,6 +4967,10 @@ export function createFixtureRecordService(
       revoke(module, id) {
         assertWebformCanMutate();
         return sharing.revoke(module, id);
+      },
+      leave(userId) {
+        assertWebformCanMutate();
+        return sharing.leave(userId);
       },
     },
     async bookingSettings() {

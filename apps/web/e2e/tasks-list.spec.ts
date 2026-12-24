@@ -14,7 +14,7 @@ test("Tasks shell entry, single tab, view menu with search, columns and sorting"
   await page.goto(moduleListDefaultPath(org.slug, "Leads"));
   // SH-19, SH-20: Tasks is the first entry of the Activities group in the main navigation
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByRole("button", { name: "Activities" })).toHaveAttribute(
+  await expect(nav.getByRole("button", { name: "Activities", exact: true })).toHaveAttribute(
     "aria-expanded",
     "true",
   );

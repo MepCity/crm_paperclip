@@ -165,6 +165,27 @@ it("shows what another process changed, created and deleted to the next read", a
   expect(caughtUp).toEqual(memory());
 }, 60_000);
 
+it("shares a record with what another process has shared in mind", async () => {
+  const { id } = await here().create("Leads", lead("Shared"));
+  const other = await neighbour();
+  const input = (person: string, revision: string | null) => ({
+    ...{ type: "private" as const, revision },
+    members: [{ kind: "user" as const, id: person, level: "read" as const, related: false }],
+  });
+  const answers = await Promise.allSettled([
+    here().sharing.save("Leads", id, input("ada", null)),
+    other.call("sharing.save", "Leads", id, input("bob", null)),
+  ]);
+  expect(answers.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+  const { share } = await here().sharing.info("Leads", id);
+  expect((await other.call("sharing.info", "Leads", id)).share).toEqual(share);
+
+  await other.call("sharing.revoke", "Leads", id);
+  expect((await here().sharing.info("Leads", id)).type).toBeNull();
+  const stale = here().sharing.save("Leads", id, input("ada", share?.revision ?? null));
+  await expect(stale).rejects.toThrow("Somebody else changed the sharing");
+}, 60_000);
+
 it("shows settings, fields and views another process saved", async () => {
   const { id } = await here().create("Leads", lead("Kept"));
   const long = here();
