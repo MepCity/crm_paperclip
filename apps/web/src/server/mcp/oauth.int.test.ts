@@ -64,7 +64,7 @@ describe("what clients learn before anybody signed in", () => {
       authorization_servers: [appOrigin()],
       scopes_supported: ["mcp:read"],
     });
-    expect((await at("crm-automation")).status).toBe(404);
+    expect((await at("crm-nothing")).status).toBe(404);
     expect(authorizationServer()).toMatchObject({
       ...{ issuer: appOrigin(), code_challenge_methods_supported: ["S256"] },
       authorization_response_iss_parameter_supported: true,
@@ -98,7 +98,7 @@ describe("the request on the consent page", () => {
       [{ code_challenge: undefined }, "request", "invalid_request"],
       [{ response_type: "token" }, "request", "invalid_request"],
       [{ resource: undefined }, "server", "invalid_target"],
-      [server(`${ctx.orgSlug}/crm-automation`), "server", "invalid_target"],
+      [server(`${ctx.orgSlug}/crm-nothing`), "server", "invalid_target"],
       [{ resource: `https://evil.example/mcp/a/crm-data-insights` }, "server", "invalid_target"],
       [server(`${other.ctx.orgSlug}/crm-data-insights`), "organization", "access_denied"],
     ] as const) {

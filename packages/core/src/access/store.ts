@@ -135,6 +135,15 @@ export async function loadPeople(
   return { hierarchy: organization ?? ROLE_HIERARCHY, roles, members };
 }
 
+/** The version of the access settings now; every change of them counts it up. */
+export async function readAccessVersion(tx: Transaction, orgId: string): Promise<number | null> {
+  const [row] = await tx
+    .select({ version: schema.accessVersions.version })
+    .from(schema.accessVersions)
+    .where(eq(schema.accessVersions.organizationId, orgId));
+  return row?.version ?? null;
+}
+
 /** Reads every row the engine needs for one user (13 small queries, one transaction). */
 export async function loadAccessData(
   tx: Transaction,

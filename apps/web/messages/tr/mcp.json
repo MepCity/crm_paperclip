@@ -32,11 +32,13 @@
     },
     "customization": {
       "name": "Modül Özelleştirmesi",
-      "text": "Modülleri, alanları ve düzenleri inceler ve düzenler."
+      "text": "Modülleri, alanları ve düzenleri inceler ve düzenler.",
+      "about": "Modüllerin yapısını gösterir ve değiştirir: özel alan ekler, alanların ayarlarını ve seçeneklerini değiştirir, düzendeki bölümleri yerleştirir, genel ayarları (ortak seçim listelerini) yönetir. Alan ya da modül silmez. Değişiklikleri yalnızca modül özelleştirme izni olanlar yapabilir."
     },
     "automation": {
       "name": "İş Akışı ve Proses Otomasyonu",
-      "text": "İş akışı kurallarını ve eylemlerini kurar ve yönetir."
+      "text": "İş akışı kurallarını ve eylemlerini kurar ve yönetir.",
+      "about": "İş akışı kurallarını ve kullandıkları eylemleri oluşturur, değiştirir ve listeler: alan güncellemeleri, e-posta bildirimleri, görevler ve webhook'lar. Kuralların ne sıklıkta çalıştığını ve kayıtların nasıl paylaşıldığını da gösterir. Ayar sayfalarındaki izinleri ister; webhook adreslerini ve değerlerini hiçbir zaman göstermez."
     }
   },
   "tags": {
@@ -83,7 +85,38 @@
     "postAddTags": "Kayıtlara var olan etiketleri ekler",
     "postRemoveTags": "Kayıtlardan etiketleri kaldırır",
     "getRecycleBinRecords": "Geri dönüşüm kutusundaki kayıtları listeler",
-    "restoreRecycleBinRecords": "Silinen kayıtları geri dönüşüm kutusundan kurtarır"
+    "restoreRecycleBinRecords": "Silinen kayıtları geri dönüşüm kutusundan kurtarır",
+    "getModuleByApiName": "Bir modülü alan, düzen ve kural sayılarıyla tanıtır",
+    "getFieldsWithID": "Bir alanı tüm ayarlarıyla gösterir",
+    "createFields": "Modüle özel alan ekler ve forma yerleştirir",
+    "updateField": "Bir alanın ayarlarını ve seçeneklerini değiştirir",
+    "getLayouts": "Bir modülün düzenini ve bölümlerini listeler",
+    "getLayoutById": "Düzende hangi alanın nerede durduğunu gösterir",
+    "updateLayout": "Düzendeki bölümleri ve alanları yeniden yerleştirir",
+    "getBulkGlobalPicklists": "Genel ayarları ve bunları kullanan alanları listeler",
+    "getSingleGlobalPicklists": "Bir genel ayarın değerlerini gösterir",
+    "createGlobalPicklist": "Genel ayar oluşturur; modüldeki bir seçim listesini de dönüştürebilir",
+    "updateGlobalPicklistById": "Bir genel ayarın değerlerini değiştirir",
+    "getWorkflowConfigurations": "Bir iş akışı kuralında nelerin seçilebileceğini gösterir",
+    "getWorkflowRules": "İş akışı kurallarını listeler",
+    "getWorkflowRuleById": "Bir kuralın tetikleyicisini, koşullarını ve eylemlerini gösterir",
+    "postWorkflowRule": "İş akışı kuralı oluşturur",
+    "updateWorkflowRuleById": "İş akışı kuralını değiştirir, açar veya kapatır",
+    "reorderWorkflowRules": "Bir modüldeki kuralların çalışma sırasını belirler",
+    "deleteWorkflowRuleById": "İş akışı kuralını siler",
+    "getWorkflowRuleUsage": "Kuralların ne sıklıkta çalıştığını ve nelerin ters gittiğini gösterir",
+    "getFieldUpdates": "Kayıtlı alan güncellemelerini listeler",
+    "createFieldUpdates": "Kuralların kullanacağı bir alan güncellemesi kaydeder",
+    "updateFieldUpdateById": "Kayıtlı bir alan güncellemesini değiştirir",
+    "getEmailNotifications": "Kayıtlı e-posta bildirimlerini listeler",
+    "postEmailNotifications": "Kuralların kullanacağı bir e-posta bildirimi kaydeder",
+    "updateEmailNotification": "Kayıtlı bir e-posta bildirimini değiştirir",
+    "getWorkflowTasks": "Görev oluşturan kayıtlı eylemleri listeler",
+    "createWorkflowTasks": "Görev oluşturan bir eylem kaydeder",
+    "getWebhooks": "Webhook'ları adres ve değer göstermeden listeler",
+    "createWebhooks": "Kuralların kullanacağı bir webhook kaydeder",
+    "getDataSharing": "Her modülün varsayılan erişimini gösterir",
+    "getSharingRules": "Veri paylaşım kurallarını listeler"
   },
   "access": {
     "title": "Kimler erişebilir",

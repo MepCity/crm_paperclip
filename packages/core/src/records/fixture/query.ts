@@ -80,8 +80,16 @@ const HOUR_MS = 3_600_000;
 const WINDOW_MS = { hours: HOUR_MS, days: DAY_MS, weeks: 7 * DAY_MS } as const;
 const fieldByName = new Map(leadsMetadata.fields.map((field) => [field.apiName, field]));
 
+/** A list compares thousands of records with the same few days. */
+const dayStarts = new Map<string, number>();
 function dateOnlyStart(value: string): number {
-  return Date.parse(`${value}T00:00:00.000Z`);
+  let start = dayStarts.get(value);
+  if (start === undefined) {
+    start = Date.parse(`${value}T00:00:00.000Z`);
+    if (dayStarts.size >= 1_000) dayStarts.clear();
+    dayStarts.set(value, start);
+  }
+  return start;
 }
 
 function addCalendarMonths(instant: Date, months: number): number {
@@ -195,6 +203,34 @@ export interface CriteriaRuntime {
   timeZone?: string;
   /** Decides the fiscal years and quarters; the calendar year when omitted. */
   fiscalYear?: FiscalYearSettings | undefined;
+}
+
+type Bounds = readonly [number, number] | null;
+/** What follows from a runtime alone; one runtime serves all records that a query looks at. */
+interface RuntimeDays {
+  /** `now` as a day and as a clock reading of the zone, both encoded as UTC. */
+  day?: CriteriaRuntime;
+  clock?: CriteriaRuntime;
+  bounds: Map<CriteriaToken, Bounds>;
+}
+const runtimeDays = new WeakMap<CriteriaRuntime, RuntimeDays>();
+function daysOf(runtime: CriteriaRuntime): RuntimeDays {
+  let days = runtimeDays.get(runtime);
+  if (!days) {
+    days = { bounds: new Map() };
+    runtimeDays.set(runtime, days);
+  }
+  return days;
+}
+/** The days a token stands for, worked out once per token and runtime. */
+function boundsOnce(token: CriteriaToken, runtime: CriteriaRuntime, make: () => Bounds): Bounds {
+  const { bounds } = daysOf(runtime);
+  let known = bounds.get(token);
+  if (known === undefined) {
+    known = make();
+    bounds.set(token, known);
+  }
+  return known;
 }
 
 export const DEFAULT_LIST_SORT: SortSpec = { field: "id", order: "desc" };
@@ -514,14 +550,17 @@ function matchesEqual(
       expected.token === "NEXT7DAYS" ||
       expected.token === "TODAYANDOVERDUE"
     ) {
-      const bounds = periodBounds(expected, runtime);
+      const bounds = boundsOnce(expected, runtime, () => periodBounds(expected, runtime));
       const parsed = typeof value === "string" ? Date.parse(value) : NaN;
       return bounds !== null && parsed >= bounds[0] && parsed < bounds[1];
     }
     if (expected.token === "RELATIVE") {
-      const bounds = relativeBounds(expected.direction, expected.count, expected.unit, runtime.now);
+      const { direction, count, unit } = expected;
+      const bounds = boundsOnce(expected, runtime, () =>
+        relativeBounds(direction, count, unit, runtime.now),
+      );
       const parsed = typeof value === "string" ? Date.parse(value) : NaN;
-      return Number.isFinite(parsed) && parsed >= bounds[0] && parsed < bounds[1];
+      return bounds !== null && parsed >= bounds[0] && parsed < bounds[1];
     }
     if (expected.token === "CATEGORY") {
       const { name } = expected;
@@ -560,7 +599,7 @@ function matchesAge(value: FieldValue, expected: CriteriaValue, runtime: Criteri
     isCriteriaToken(expected) &&
     (expected.token === "NEXT7DAYS" || expected.token === "TODAYANDOVERDUE")
   ) {
-    const bounds = periodBounds(expected, runtime);
+    const bounds = boundsOnce(expected, runtime, () => periodBounds(expected, runtime));
     const parsed = typeof value === "string" ? Date.parse(value) : NaN;
     return bounds !== null && parsed >= bounds[0] && parsed < bounds[1];
   }
@@ -736,16 +775,20 @@ export function matches(
   }
   let value = plain;
   let dayRuntime = runtime;
-  if (dataType === "date")
-    dayRuntime = {
+  if (dataType === "date") {
+    const days = daysOf(runtime);
+    days.day ??= {
       ...runtime,
       now: new Date(dateOnlyStart(zonedDay(runtime.now, timeZone))),
     };
-  else if (dataType === "datetime" && !elapsed) {
-    dayRuntime = {
+    dayRuntime = days.day;
+  } else if (dataType === "datetime" && !elapsed) {
+    const days = daysOf(runtime);
+    days.clock ??= {
       ...runtime,
       now: new Date(wallClockAsUtc(runtime.now.getTime(), timeZone)),
     };
+    dayRuntime = days.clock;
     const at = typeof plain === "string" ? Date.parse(plain) : Number.NaN;
     if (Number.isFinite(at) && !isAllDayValue(record, criteria.field))
       value = new Date(wallClockAsUtc(at, timeZone)).toISOString();

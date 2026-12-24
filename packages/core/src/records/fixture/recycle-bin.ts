@@ -26,6 +26,7 @@ import type { FixtureModuleStore } from "./hooks";
 import { purgeLinks, type RecordLinks } from "./links";
 import type { FixtureModuleBundle } from "./registry";
 import { assertUniqueFieldValues } from "./unique";
+import { changedKeys } from "./versioned-map";
 
 export interface DeletionManifest {
   entry: RecycleBinEntry;
@@ -40,6 +41,8 @@ interface Dependencies {
   manifests: () => Map<string, DeletionManifest>;
   links: { get(): RecordLinks; set(links: RecordLinks): void };
   moduleStore: (module: string) => FixtureModuleStore;
+  /** A copy for this write; the bin may be large and an undone import deletes one by one. */
+  fork: <K, V>(map: Map<K, V>) => Map<K, V>;
   bundle: (module: string) => FixtureModuleBundle;
   atomic: <T>(operation: FixtureHistoryOperation, write: () => T) => T | Promise<T>;
   validate: (module: string, record: RecordData) => void;
@@ -57,19 +60,29 @@ interface Dependencies {
 }
 
 /** Gives the deleted partition of a module its own copies, once per write. */
-function stageDeleted(moduleStore: Dependencies["moduleStore"]) {
+function stageDeleted({ moduleStore, fork }: Pick<Dependencies, "moduleStore" | "fork">) {
   const staged = new Set<string>();
   return (module: string) => {
     const store = moduleStore(module);
     if (!staged.has(module)) {
       staged.add(module);
-      store.deletedRecords = new Map(store.deletedRecords);
-      store.deletedTagLinks = new Map(store.deletedTagLinks);
-      store.tagLinks = new Map(store.tagLinks);
+      store.deletedRecords = fork(store.deletedRecords ?? new Map());
+      store.deletedTagLinks = fork(store.deletedTagLinks ?? new Map());
+      store.tagLinks = fork(store.tagLinks ?? new Map());
     }
     return store as typeof store &
       Required<Pick<typeof store, "deletedRecords" | "deletedTagLinks" | "tagLinks">>;
   };
+}
+
+/** The records that a write took out of the recycle bin of a module. */
+export function leftBin(
+  prior: Pick<FixtureModuleStore, "deletedRecords"> | undefined,
+  current: Pick<FixtureModuleStore, "deletedRecords">,
+): string[] {
+  const [old, next] = [prior?.deletedRecords, current.deletedRecords];
+  if (!old || old === next) return [];
+  return [...(changedKeys(old, next) ?? old.keys())].filter((id) => old.has(id) && !next?.has(id));
 }
 
 /**
@@ -77,11 +90,11 @@ function stageDeleted(moduleStore: Dependencies["moduleStore"]) {
  * references only and is named after its first row. Bytes of files stay until the purge.
  */
 export function retainDeletions(
-  deps: Pick<Dependencies, "manifests" | "moduleStore" | "bundle" | "context" | "now">,
+  deps: Pick<Dependencies, "manifests" | "moduleStore" | "fork" | "bundle" | "context" | "now">,
   trees: readonly (readonly CascadeRow[])[],
   operationId: string,
 ): void {
-  const staged = stageDeleted(deps.moduleStore);
+  const staged = stageDeleted(deps);
   const deletedAt = deps.now().toISOString();
   for (const tree of trees) {
     const root = tree[0];
@@ -202,7 +215,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
     if (!selected.length) return;
     return atomic({ module: selected[0]?.entry.module ?? "", mechanism: "purge" }, () => {
       const files: RecordData[] = [];
-      const staged = stageDeleted(moduleStore);
+      const staged = stageDeleted(deps);
       for (const manifest of selected) {
         for (const ref of manifest.graph) {
           const store = staged(ref.module);
@@ -377,7 +390,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
             }
           }
         }
-        const staged = stageDeleted(moduleStore);
+        const staged = stageDeleted(deps);
         for (const { module, record } of restored) {
           const store = staged(module);
           store.deletedRecords.delete(record.id);

@@ -32,11 +32,13 @@
     },
     "customization": {
       "name": "Module Customization",
-      "text": "Inspects and changes modules, fields and layouts."
+      "text": "Inspects and changes modules, fields and layouts.",
+      "about": "It shows and changes how modules are set up: it adds custom fields, changes their settings and options, arranges the sections of a layout and keeps global sets. It deletes no field and no module. Only people who may customize modules can make changes."
     },
     "automation": {
       "name": "Workflow and Process Automation",
-      "text": "Sets up and manages workflow rules and their actions."
+      "text": "Sets up and manages workflow rules and their actions.",
+      "about": "It creates, changes and lists workflow rules and the actions they use: field updates, email notifications, tasks and webhooks. It also shows how often rules run and how records are shared. It needs the rights of the settings pages, and never shows addresses and values of webhooks."
     }
   },
   "tags": {
@@ -83,7 +85,38 @@
     "postAddTags": "Adds existing tags to records",
     "postRemoveTags": "Removes tags from records",
     "getRecycleBinRecords": "Lists the records in the recycle bin",
-    "restoreRecycleBinRecords": "Restores deleted records from the recycle bin"
+    "restoreRecycleBinRecords": "Restores deleted records from the recycle bin",
+    "getModuleByApiName": "Describes a module: its fields, layout and rules in numbers",
+    "getFieldsWithID": "Shows one field with all of its settings",
+    "createFields": "Adds a custom field to a module and puts it on the form",
+    "updateField": "Changes the settings and the options of a field",
+    "getLayouts": "Lists the layout of a module and its sections",
+    "getLayoutById": "Shows which field stands where in a layout",
+    "updateLayout": "Rearranges the sections and the fields of a layout",
+    "getBulkGlobalPicklists": "Lists the global sets and the fields that use them",
+    "getSingleGlobalPicklists": "Shows the values of a global set",
+    "createGlobalPicklist": "Makes a global set, also from the pick list of a module",
+    "updateGlobalPicklistById": "Changes the values of a global set",
+    "getWorkflowConfigurations": "Shows what a workflow rule can choose from",
+    "getWorkflowRules": "Lists the workflow rules",
+    "getWorkflowRuleById": "Shows the trigger, conditions and actions of a rule",
+    "postWorkflowRule": "Creates a workflow rule",
+    "updateWorkflowRuleById": "Changes a workflow rule, or switches it on and off",
+    "reorderWorkflowRules": "Sets the order in which the rules of a module run",
+    "deleteWorkflowRuleById": "Deletes a workflow rule",
+    "getWorkflowRuleUsage": "Shows how often rules ran and what went wrong",
+    "getFieldUpdates": "Lists the saved field updates",
+    "createFieldUpdates": "Saves a field update for rules to use",
+    "updateFieldUpdateById": "Changes a saved field update",
+    "getEmailNotifications": "Lists the saved email notifications",
+    "postEmailNotifications": "Saves an email notification for rules to use",
+    "updateEmailNotification": "Changes a saved email notification",
+    "getWorkflowTasks": "Lists the saved actions that make a task",
+    "createWorkflowTasks": "Saves an action that makes a task",
+    "getWebhooks": "Lists the webhooks, without addresses and values",
+    "createWebhooks": "Saves a webhook for rules to use",
+    "getDataSharing": "Shows the default access to each module",
+    "getSharingRules": "Lists the data sharing rules"
   },
   "access": {
     "title": "Who can access",

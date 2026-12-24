@@ -1,7 +1,7 @@
 import { ConflictError } from "../../errors";
 import { foldCase } from "../../text";
 import type { FieldDefinition, FieldValue, RecordData } from "../contract";
-import { indexedRowsOf } from "./versioned-map";
+import { indexedRowsOf, prepareIndex } from "./versioned-map";
 
 const uniqueComparableKey = (field: FieldDefinition, value: FieldValue): string | null => {
   if (value == null) return null;
@@ -34,6 +34,23 @@ export function assertUniqueFieldValues(
   }
 }
 
+const uniqueIndex = ({ apiName, dataType }: FieldDefinition) => `unique ${apiName} ${dataType}`;
+const uniqueKeys =
+  (field: FieldDefinition) =>
+  ({ fields }: RecordData): string[] => {
+    const key = uniqueComparableKey(field, fields[field.apiName] ?? null);
+    return key === null ? [] : [key];
+  };
+/** Makes the indexes that `assertUniqueOverrides` asks before a write needs them. */
+export async function prepareUnique(
+  fields: readonly FieldDefinition[],
+  records: ReadonlyMap<string, RecordData>,
+  pause: () => Promise<void> | undefined,
+): Promise<void> {
+  for (const field of fields)
+    if (field.unique) await prepareIndex(records, uniqueIndex(field), uniqueKeys(field), pause);
+}
+
 /** The same for a write of the rows in `overrides`; looks up only the rows they meet. */
 export function assertUniqueOverrides(
   fields: readonly FieldDefinition[],
@@ -43,17 +60,13 @@ export function assertUniqueOverrides(
   const uniqueFields = fields.filter((field) => field.unique);
   if (!uniqueFields.length) return;
   for (const field of uniqueFields) {
-    const { apiName, dataType } = field;
     const written = [...overrides].map(([id, values]) => ({
       id,
       fields: { ...records.get(id)?.fields, ...values },
     }));
-    const keysOf = (record: RecordData) => {
-      const key = uniqueComparableKey(field, record.fields[apiName] ?? null);
-      return key === null ? [] : [key];
-    };
+    const keysOf = uniqueKeys(field);
     const keys = new Set(written.flatMap(keysOf));
-    const met = indexedRowsOf(records, `unique ${apiName} ${dataType}`, keysOf, keys);
+    const met = indexedRowsOf(records, uniqueIndex(field), keysOf, keys);
     assertUniqueFieldValues(
       [field],
       [...written, ...met.filter((record) => !overrides.has(record.id))],

@@ -753,7 +753,9 @@ describe("operation routes", () => {
   ] as const)("serves $envelope without context params", async ({ op, envelope }) => {
     const response = await call(op, a);
     expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("cache-control")).toBe(
+      "revalidates" in op ? "private, no-cache" : "no-store",
+    );
     const body = await response.json();
     expect(body[envelope].length).toBeGreaterThan(0);
     if (op === operations.fields)

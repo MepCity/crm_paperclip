@@ -47,12 +47,12 @@ The record service port (MEP-68) is independent of storage, so this decision doe
 
 - The session cookie authenticates. Without a session the handler answers `401` with an error body and no redirect; the browser layer sends the user to sign-in after a read. It stays on the page after a write, a background poll, or while typed work is shown, and the form says the session ended.
 - The organization slug travels in the request header `X-CRM-ORG`. The handler passes it to `requireOrgContext`. It is explicit per request, like the URL segment in ADR 0001 §3, and never session state. A missing header is `400`; an unknown organization or a non-member is `404`.
-- Every request that is not `GET` must carry an `Origin` equal to the app's own origin, otherwise `403`. Together with the required header this stops cross-site requests. No CORS headers are sent. Responses are `Cache-Control: no-store`.
+- Every request that is not `GET` must carry an `Origin` equal to the app's own origin, otherwise `403`. Together with the required header this stops cross-site requests. No CORS headers are sent. Responses are `Cache-Control: no-store`. The two large descriptions of a module (`settings/fields`, `settings/layouts`) are `private, no-cache` with an `ETag` instead: the browser asks before every use, the server works the answer out for the reader as always, and sends 304 when it is the one the browser holds.
 
 ### 4. Wire format
 
 1. Key names and nesting come from the evidence: the Data needs tables and, for metadata resources, the metadata export (it is the output of these endpoints). Field API names are used verbatim. Where an observed key exists, no other name is invented. A key of our own is listed in the codec's README.
-2. Paging uses `page` and `per_page`; the page body carries `info` as observed, with `count` the number of items in this page. The total is the separate count request.
+2. Paging uses `page` and `per_page`; the page body carries `info` as observed, with `count` the number of items in this page. The total is the separate count request. A list page holds 10 to 100 records; a read that goes on to the last page (the calendar) may ask for 500 at a time when it names its fields.
 3. An empty collection is `204` with no body.
 4. The browser sends the reference's parameter names for what our service acts on. Parameters that mean nothing in our system are not sent (deviation 2). Handlers ignore unknown query parameters.
 
