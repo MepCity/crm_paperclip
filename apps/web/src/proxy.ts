@@ -20,6 +20,6 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 
-// Not the data routes under /crm/v…: the proxy would cut their uploads off at 10 MB, so
-// `apiRoute` asks the gate itself. The health address reports the state on its own.
-export const config = { matcher: ["/((?!_next/|favicon.ico|api/health|crm/v[0-9]+[./]).*)"] };
+// Not the MCP servers and the data routes under /crm/v…: the proxy would cut their uploads off at
+// 10 MB, so they ask the gate themselves. The health address reports the state on its own.
+export const config = { matcher: ["/((?!_next/|favicon.ico|api/health|mcp/|crm/v[0-9]+[./]).*)"] };

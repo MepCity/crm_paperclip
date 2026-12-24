@@ -66,6 +66,7 @@ describe("shellNav", () => {
       "workqueue",
       "reports",
       "analytics",
+      "mcp",
       "my-requests",
     ]);
     const workqueueLink = shellNav.links[1];

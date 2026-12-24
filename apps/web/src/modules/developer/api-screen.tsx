@@ -100,7 +100,11 @@ interface Line {
   label: string;
   used: number;
 }
-const versionOf = (route: string) => route.split("/")[2] ?? "";
+/** "v2.2" of a data route, and "mcp" for the tools of the MCP servers, which have no version. */
+const versionOf = (route: string) => {
+  const [, root, version] = route.split("/");
+  return (root === "mcp" ? root : version) ?? "";
+};
 /** Every finished call costs one credit, as in the function credits. */
 function linesOf<Item extends { done: number; failed: number }>(
   items: readonly Item[],

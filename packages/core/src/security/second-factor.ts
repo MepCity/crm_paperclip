@@ -1,6 +1,6 @@
 import { createHash, hkdfSync, randomBytes } from "node:crypto";
 import { schema } from "@crm/db";
-import { and, count, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "../database";
 import { parseEnv } from "../env";
 import { ConflictError, errorText } from "../errors";
@@ -221,6 +221,7 @@ export function confirmSecondFactor(
         .where(eq(schema.sessions.userId, userId));
       for (const { id } of others)
         if (id !== sessionId) await tx.delete(schema.sessions).where(eq(schema.sessions.id, id));
+      await endConnections(tx, userId);
       return replaceRecoveryCodes(tx, userId);
     },
     now,
@@ -237,6 +238,14 @@ export function renewRecoveryCodes(
 
 export function disableSecondFactor(userId: string, code: string, now = new Date()): Promise<void> {
   return withCode(userId, code, "confirmed", (tx) => deleteSecondFactor(tx, userId), now);
+}
+
+/** Ends every connection of an AI client, in all organizations of the person (ADR 0062). */
+export async function endConnections(tx: Transaction, userId: string): Promise<void> {
+  await tx
+    .update(schema.users)
+    .set({ connectionsEndedAt: sql`clock_timestamp()` })
+    .where(eq(schema.users.id, userId));
 }
 
 export async function deleteSecondFactor(tx: Transaction, userId: string): Promise<void> {

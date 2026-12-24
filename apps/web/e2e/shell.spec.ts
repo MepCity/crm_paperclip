@@ -224,6 +224,8 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await expect(page.getByRole("link", { name: "Reports", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Analytics", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "MCP", exact: true })).toBeFocused();
   await next();
   await expect(page.getByRole("button", { name: "Teamspace: CRM Teamspace" })).toBeFocused();
   await next();

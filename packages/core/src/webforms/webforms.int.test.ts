@@ -1,6 +1,6 @@
 import { schema } from "@crm/db";
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   addTestFields,
   everyField,
@@ -854,6 +854,60 @@ describe("webforms backend integration", () => {
       .where(eq(schema.webformDailyStats.formId, form.id));
     expect(days.map((row) => row.day)).toContain("2026-06-01");
     expect(days.map((row) => row.day)).not.toContain("2026-06-02");
+  });
+
+  it("chooses the automatic answer by the day in the zone of the organization", async () => {
+    // [zone, moment, the day there]: half past midnight in Istanbul, and an evening further west.
+    for (const [timeZone, now, today, other] of [
+      ["Europe/Istanbul", "2026-11-10T21:30:00Z", "2026-11-11", "2026-11-10"],
+      ["America/Los_Angeles", "2026-11-11T03:30:00Z", "2026-11-10", "2026-11-11"],
+    ] as const) {
+      const { ctx } = await createTestOrganization();
+      await setOrganizationTimeZone(ctx, { timeZone });
+      const service = createWebformService();
+      const form = await service.createForm(ctx, { name: "Day", module: "Leads" });
+      await service.updateDraft(ctx, form.id, {
+        fields: (["Last_Name", "Company", "Email"] as const).map((fieldApiName) => ({
+          ...{ fieldApiName, label: fieldApiName, required: true, hidden: false },
+        })),
+      });
+      const versionId = (await service.publish(ctx, form.id)).publishedVersion?.id ?? "";
+      const { publicKey } = await service.regeneratePublicKey(ctx, form.id);
+      const rules: string[] = [];
+      for (const value of [other, today])
+        rules.push(
+          (
+            await service.createAutoResponseRule(ctx, {
+              ...{ module: "Leads", name: value },
+              criteria: {
+                kind: "criteria",
+                criteria: { field: "Created_Time", comparator: "equal", value },
+              },
+            })
+          ).id,
+        );
+      const queued: unknown[] = [];
+      const queue = {
+        enqueue: async (_scope: unknown, job: { payload: { ruleId?: string } }) =>
+          void queued.push(job.payload.ruleId),
+      } as never;
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+      try {
+        const issuedAt = Date.now() - 5000;
+        const result = await submitWebform({
+          publicKey,
+          data: {
+            _token: createRenderToken({ orgId: ctx.orgId, formId: form.id, versionId, issuedAt }),
+            ...{ _hp: "", Last_Name: "Night", Company: "Example", Email: "night@example.test" },
+          },
+          ...{ origin: "https://example.com", ip: "192.168.1.10", now: new Date(now), queue },
+        });
+        expect(result.outcome).toBe("accepted");
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(queued, timeZone).toEqual([rules[1]]);
+    }
   });
 
   it("asks for and stores the fields an organization added, until they are deleted", async () => {

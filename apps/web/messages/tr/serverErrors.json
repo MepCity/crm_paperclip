@@ -765,6 +765,7 @@
     "secondFactorWrong": "Kod yanlış veya daha önce kullanılmış.",
     "secondFactorKept": "Kuruluşunuz iki adımlı oturum açma istediği için açık kalır.",
     "secondFactorOwn": "Kendi iki adımlı oturum açmanızı hesap güvenliği sayfanızdan kapatın.",
+    "mcpNotAllowed": "Bu MCP sunucusunu kullanamazsınız. Profilinizde \"MCP için API Erişimi\" hakkı ve sunucunun erişim listesinde yer almanız gerekir.",
     "secondFactorOwner": "Kuruluş sahibinin iki adımlı oturum açmasını başka kimse kapatamaz.",
     "secondFactorElsewhere": "Bu hesap bu kuruluş dışında da kullanıldığından iki adımlı oturum açması buradan kapatılamaz.",
     "secondFactorNone": "Bu kişi iki adımlı oturum açma kullanmıyor.",

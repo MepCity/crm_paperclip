@@ -3,6 +3,7 @@
 import type { ProfileDetail, ProfileSummary } from "@crm/core/access";
 import { OWNED_MODULES, type ProfilePermissions } from "@crm/core/access/catalogue";
 import { type AppId, closesFeature, closesModule, closesRight } from "@crm/core/apps/model";
+import { hasExecuteTools } from "@crm/core/mcp/catalogue";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
@@ -182,6 +183,7 @@ const FEATURE_KEYS: Record<keyof Perms["features"], MessageKey> = {
   priceRules: "access.permissions.features.priceRules",
   productRules: "access.permissions.features.productRules",
   abm: "access.permissions.features.abm",
+  mcp: "access.permissions.features.mcp",
 };
 
 const ACTION_KEYS: Record<string, MessageKey> = {
@@ -199,6 +201,8 @@ const ACTION_KEYS: Record<string, MessageKey> = {
   associateTeamFolder: "access.permissions.actions.associateTeamFolder",
   editTeamFolder: "access.permissions.actions.editTeamFolder",
   post: "access.permissions.actions.post",
+  getData: "access.permissions.actions.getData",
+  executeActions: "access.permissions.actions.executeActions",
 };
 
 /** Permission action label; keys added later fall back to the humanized key. */
@@ -452,6 +456,10 @@ function PermissionsEditor({
             .filter((feature) => !closesFeature(closedApps, feature))
             .map((feature) => {
               const actions = perms.features[feature] as Record<string, boolean>;
+              // A right that no tool asks for yet would be a switch that does nothing.
+              const keys = Object.keys(actions).filter(
+                (key) => key !== "executeActions" || hasExecuteTools(),
+              );
               const featureKey = FEATURE_KEYS[feature];
               const label = featureKey ? t(featureKey) : humanize(feature);
               return (
@@ -459,15 +467,15 @@ function PermissionsEditor({
                   key={feature}
                   id={feature}
                   label={label}
-                  on={Object.values(actions).some(Boolean)}
+                  on={keys.some((key) => actions[key])}
                   disabled={!basic}
                   onToggle={(next) =>
                     set((d) => {
                       const target = d.features[feature] as Record<string, boolean>;
-                      for (const key of Object.keys(target)) target[key] = next;
+                      for (const key of keys) target[key] = next;
                     })
                   }
-                  options={Object.keys(actions).map((key) => ({
+                  options={keys.map((key) => ({
                     key,
                     label: actionLabel(key, t),
                     checked: actions[key] as boolean,

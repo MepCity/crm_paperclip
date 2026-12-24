@@ -201,6 +201,20 @@ export async function sessionContext(
   return found ? admitted(found, user, headers) : null;
 }
 
+/**
+ * The context behind a token of an AI client, by the same rules as a session. The caller has
+ * checked the token; `slug` is the organization that the request names.
+ */
+export async function connectionContext(
+  headers: Headers,
+  user: SessionUser,
+  orgId: string,
+  slug: string,
+): Promise<OrgContext | null> {
+  const found = await findContext(eq(schema.organizations.id, orgId), user.id);
+  return found?.ctx.orgSlug === slug ? admitted(found, user, headers) : null;
+}
+
 /** The context, once the organization lets the person in; a sandbox also asks its production. */
 async function admitted(
   { ctx, secured }: { ctx: OrgContext; secured: boolean },

@@ -1649,6 +1649,7 @@ reference CRM (MEP-1353).
 | M11-PS-01 | Personal Settings selected, Accessibility present. No static "Personal Settings." title | Done. The static title was removed in MEP-1352 | PL-48–49; MEP-1352 item 12 |
 | M11-PS-05 | Day, night and automatic look, light or dark side menu and thirteen theme colours in the profile panel | Done. Names and shades of the colours are a guess | Public help pages; ADR 0061 |
 | M11-PS-06 | Accessibility page beside Personal Settings: vision, keyboard and interaction, with search and reset; a short panel in the footer | Done but the voice assistant | Public help pages; ADR 0061 |
+| M11-PS-07 | MCP servers: the page in the menu and under Developer Hub, details with address, setup steps and access list, consent, connected AI tools in Personal Settings | Data Insights done; Data Operations, Module Customization and Automation later. Steps of two clients, place of the connected tools and all defaults are guesses | Reference page read on 2026-12-24; ADR 0062 |
 | M11-PS-02 | Profile card: name, Administrator, role and organization, email, pencil, and an about-80px circular silhouette | Done. Closing QA still showed a 40px initial | PL-50–53; MEP-1352 item 10 |
 | M11-PS-03 | User Information: Hide Details with an up chevron; First Name through Date of Birth; labels right-aligned | Done. The chevron and alignment were fixed in MEP-1352 | PL-54–65; MEP-1352 items 11 and 12 |
 | M11-PS-04 | Address Information with street and city rows | Done | PL-66 |
