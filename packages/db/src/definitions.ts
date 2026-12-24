@@ -18,7 +18,7 @@ const tables = new Set<DefinitionFamily>([
   "assignment_shells",
   "organization_email_addresses",
 ]);
-const reject = (definitionCode: "conflict" | "not_found" | "unavailable"): never => {
+const reject = (definitionCode: "conflict" | "not_found" | "unavailable" | "validation"): never => {
   throw { definitionCode };
 };
 function table(family: DefinitionFamily): string {
