@@ -209,6 +209,9 @@
     "deal": "Deal",
     "campaign": "Campaign",
     "projects": "Projects",
+    "partnerCompanies": "Partner Companies",
+    "partnerContacts": "Partner Contacts",
+    "dealRegistrations": "Deal Registrations",
     "fieldMasking": "Field Masking"
   },
   "homeCurrencyQuestion": "Do you want to set {currency} as your home currency? Once you confirm your home currency, you cannot change it later.",

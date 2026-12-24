@@ -209,6 +209,9 @@
     "deal": "Satış Fırsatı",
     "campaign": "Kampanya",
     "projects": "Projeler",
+    "partnerCompanies": "İş Ortağı Firmaları",
+    "partnerContacts": "İş Ortağı Kişileri",
+    "dealRegistrations": "Fırsat Kayıtları",
     "fieldMasking": "Alan Maskeleme"
   },
   "homeCurrencyQuestion": "Yerel para biriminizi {currency} olarak ayarlamak istiyor musunuz? Yerel para biriminizi onayladıktan sonra değiştiremezsiniz.",
