@@ -4055,6 +4055,16 @@ export function createFixtureRecordService(
     return copy(resolveRead(module, record, clock(), false));
   };
 
+  /**
+   * The first merge after a start looks through all records and the whole history. It does so here,
+   * where others can go on, and not in the write. What it may write is checked after that.
+   */
+  const prepareMerge = async (module: string) => {
+    const pause = turnTaker(HEAVY_TURN_MS);
+    await prepareHistory(state.history, pause);
+    await prepareUnique(bundleFor(module).metadata.fields, moduleStore(module).records, pause);
+    for (const { records } of [...state.modules.values()]) await prepareNaming(records, pause);
+  };
   const merge = async (module: string, input: MergeInput): Promise<RecordData> => {
     assertWebformCanMutate();
     if (isCadenceActor || isJourneyActor)
@@ -4065,6 +4075,7 @@ export function createFixtureRecordService(
         "permission_denied",
       );
     assertModuleWritable(module);
+    await prepareMerge(module);
     const bundle = bundleFor(module);
     if (bundle.childModule) throw new ForbiddenError("Child modules do not support merge.");
     const ids = [...input.duplicateIds];
@@ -4085,12 +4096,6 @@ export function createFixtureRecordService(
       throw new ValidationError({
         duplicateIds: ["Choose one or two distinct duplicates, excluding the master."],
       });
-    // The first merge after a start looks through all records and the whole history. It does so
-    // here, where others can go on, and not in the write.
-    const pause = turnTaker(HEAVY_TURN_MS);
-    await prepareHistory(state.history, pause);
-    await prepareUnique(bundle.metadata.fields, moduleStore(module).records, pause);
-    for (const { records } of [...state.modules.values()]) await prepareNaming(records, pause);
     // Values taken over from a merged record are copied here, so the client never has to send
     // (or know) a link it cannot see.
     const group = [input.masterId, ...ids];
