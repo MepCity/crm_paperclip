@@ -115,7 +115,7 @@ export function EmailSettingsScreen({
                   key={item.id}
                   id={item.id}
                   isDisabled={"disabled" in item && item.disabled}
-                  className="whitespace-nowrap rounded-full border-transparent px-5 text-md data-selected:border-primary data-selected:bg-primary-subtle"
+                  className="whitespace-nowrap rounded-full border-transparent px-5 text-md data-selected:border-primary data-selected:bg-primary-subtle data-selected:text-primary-hover!"
                 >
                   <span
                     title={

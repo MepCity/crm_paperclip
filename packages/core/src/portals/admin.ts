@@ -435,7 +435,9 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
             ),
           )
           .orderBy(asc(schema.portalUserTypes.createdAt));
-        return Promise.all(rows.map((r) => userTypeView(tx, ctx.orgId, r)));
+        const views: PortalUserType[] = [];
+        for (const row of rows) views.push(await userTypeView(tx, ctx.orgId, row));
+        return views;
       });
     },
 

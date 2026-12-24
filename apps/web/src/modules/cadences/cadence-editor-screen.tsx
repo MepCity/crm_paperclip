@@ -488,7 +488,7 @@ export function CadenceEditorScreen({ orgSlug, cadenceId }: CadenceEditorScreenP
       )}
 
       {successMessage && (
-        <div className="p-3 mb-4 text-sm text-success bg-success/10 rounded-md">
+        <div className="p-3 mb-4 text-sm text-success-hover bg-success/10 rounded-md">
           {successMessage}
         </div>
       )}

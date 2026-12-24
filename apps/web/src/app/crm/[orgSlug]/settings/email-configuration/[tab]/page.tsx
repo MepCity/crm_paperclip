@@ -7,7 +7,6 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { addOrganizationAddress } from "@/lib/definitions/actions";
 import { titleMetadata } from "@/lib/page-language";
 import { requireUser } from "@/lib/session";
-import { shellPageTitle } from "@/lib/shell-page-title";
 import { EmailSettingsScreen } from "@/modules/email-settings/email-settings-screen";
 import { configurationTabs } from "@/modules/email-settings/port";
 import { listConnectedMailboxes } from "@/server/mail/mailboxes";

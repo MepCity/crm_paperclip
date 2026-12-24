@@ -579,7 +579,7 @@ export function JourneyCanvasEditorScreen({ orgSlug, journeyId }: JourneyCanvasE
       )}
 
       {successMessage && (
-        <div className="mx-6 mt-3 p-3 bg-success/10 border border-success/20 rounded-md text-xs text-success flex items-center justify-between shrink-0">
+        <div className="mx-6 mt-3 p-3 bg-success/10 border border-success/20 rounded-md text-xs text-success-hover flex items-center justify-between shrink-0">
           <span className="font-semibold">{successMessage}</span>
           <button
             type="button"

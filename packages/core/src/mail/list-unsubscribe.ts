@@ -34,7 +34,7 @@ function parseMailto(uri: string): ListUnsubscribeMailto | undefined {
   const queryAt = rest.indexOf("?");
   const rawAddress = queryAt === -1 ? rest : rest.slice(0, queryAt);
   const address = decode(rawAddress)?.trim();
-  if (!address || !address.includes("@")) return undefined;
+  if (!address?.includes("@")) return undefined;
   const result: ListUnsubscribeMailto = { address };
   if (queryAt !== -1) {
     for (const pair of rest.slice(queryAt + 1).split("&")) {

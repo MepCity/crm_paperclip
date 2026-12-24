@@ -44,19 +44,21 @@ export function FeedsScreen({ orgSlug, userId }: { orgSlug: string; userId: stri
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col" data-feeds-screen>
       <h1 className="p-4 text-lg font-semibold text-text">{t("feeds.title")}</h1>
-      <div className="flex items-center gap-2 border-b border-border px-4 pb-2" role="tablist">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="tab"
-            aria-selected={f.id === active.id}
-            className={`rounded-md px-3 py-1 text-md ${f.id === active.id ? "bg-surface-hover font-semibold" : ""}`}
-            onClick={() => update({ filter: f.id })}
-          >
-            {t(f.labelKey)}
-          </button>
-        ))}
+      <div className="flex items-center gap-2 border-b border-border px-4 pb-2">
+        <div className="flex items-center gap-2" role="tablist" aria-label={t("feeds.title")}>
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={f.id === active.id}
+              className={`rounded-md px-3 py-1 text-md ${f.id === active.id ? "bg-surface-hover font-semibold" : ""}`}
+              onClick={() => update({ filter: f.id })}
+            >
+              {t(f.labelKey)}
+            </button>
+          ))}
+        </div>
         <select
           aria-label={t("feeds.allModules")}
           className="ml-auto rounded-md border border-border bg-surface p-1 text-md"

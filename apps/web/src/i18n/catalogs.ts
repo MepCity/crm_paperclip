@@ -293,15 +293,34 @@ export function mergeCatalog(base: Tree, selected: Tree, prefix = "") {
   return { messages, fallbacks };
 }
 
+/** Merging walks through every text of the application, so each language is merged once. */
+const catalogs = new Map<UiLanguage, ReturnType<typeof mergeCatalog>>();
 export function catalog(language: UiLanguage) {
-  return mergeCatalog(english, language === "tr" ? turkish : english);
+  let merged = catalogs.get(language);
+  if (!merged) {
+    merged = mergeCatalog(english, language === "tr" ? turkish : english);
+    catalogs.set(language, merged);
+  }
+  return merged;
 }
 
-export function translator(
+type Translate = (key: string, values?: MessageValues) => string;
+const translators = new Map<UiLanguage, Translate>();
+/** Every component that shows text asks for this: one translator per language serves them all. */
+export function translator(language: UiLanguage, selected?: Tree): Translate {
+  if (selected) return createTranslation(language, mergeCatalog(english, selected));
+  let shared = translators.get(language);
+  if (!shared) {
+    shared = createTranslation(language, catalog(language));
+    translators.set(language, shared);
+  }
+  return shared;
+}
+
+function createTranslation(
   language: UiLanguage,
-  selected: Tree = language === "tr" ? turkish : english,
-) {
-  const merged = mergeCatalog(english, selected);
+  merged: ReturnType<typeof mergeCatalog>,
+): Translate {
   const options = {
     timeZone: "UTC",
     onError: () => {

@@ -4,7 +4,7 @@ import type { ListView } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { shareViewOf } from "@crm/core/records/record-shares";
 import { useMemo } from "react";
-import { english, type MessageKey, type MessageValues } from "./catalogs";
+import { english, type MessageKey, type MessageValues, turkish } from "./catalogs";
 import { useUiTranslations } from "./client-provider";
 
 /** Flat label groups other namespaces publish for record chrome, searched in order. */
@@ -119,9 +119,15 @@ export function builtInViewLabel(
     return t(`records.chrome.${MADE_VIEW_NAMES[views as keyof typeof MADE_VIEW_NAMES]}`, {
       module: translatedPlural,
     });
-  // A view with a wording of its own comes before the pattern its name follows.
   const own = Object.entries(english.metadata.views).find(([, name]) => name === view.name);
-  if (own) return t(`metadata.views.${own[0]}` as MessageKey);
+  const ownName = own && t(`metadata.views.${own[0]}` as MessageKey);
+  // The catalogs themselves, for `t` answers with the name an organization chose.
+  const renamed = ![english, turkish].some(({ metadata }) =>
+    Object.values(metadata.modules).some((name) => name.plural === translatedPlural),
+  );
+  // A wording of its own comes before the pattern, but only the pattern can say the name that an
+  // organization gave the module.
+  if (ownName && !renamed) return ownName;
   const names = {
     [`All ${plural}`]: "records.chrome.allRecords",
     [`My ${plural}`]: "records.chrome.myRecords",
@@ -136,5 +142,5 @@ export function builtInViewLabel(
     [`Today's ${plural}`]: "records.chrome.todayRecords",
   } as const;
   const key = names[view.name];
-  return key ? t(key, { module: translatedPlural }) : view.name;
+  return key ? t(key, { module: translatedPlural }) : (ownName ?? view.name);
 }
