@@ -362,6 +362,12 @@ import { assertSourceTimes, validateInput, validateValueRules } from "./validati
 import { changedKeys, indexedRows, openRows, settleRows, VersionedMap } from "./versioned-map";
 
 const copy = <T>(value: T): T => structuredClone(value);
+/** The same for one value of a field; nearly all are plain, which a list of many records feels. */
+const copyValue = (value: FieldValue): FieldValue => {
+  if (typeof value !== "object" || value === null) return value;
+  const flat = Object.values(value).every((one) => typeof one !== "object" || one === null);
+  return flat && !Array.isArray(value) ? { ...value } : copy(value);
+};
 
 const stringFieldNames = (bundle: FixtureModuleBundle) => stringNames(bundle.metadata.fields);
 const stringNames = (fields: readonly FieldDefinition[]) =>
@@ -5865,14 +5871,15 @@ export function createFixtureRecordService(
           false,
         )
       ).filter((record) => options?.canReadRecord?.(module, record.id) !== false);
-      return copy(
-        sortRecords(rows, order, known).map((record) => ({
-          id: record.id,
-          fields: Object.fromEntries(
-            shown.map((name) => [name, name === "id" ? record.id : (record.fields[name] ?? null)]),
-          ),
-        })),
-      );
+      return sortRecords(rows, order, known).map((record) => ({
+        id: record.id,
+        fields: Object.fromEntries(
+          shown.map((name) => [
+            name,
+            name === "id" ? record.id : copyValue(record.fields[name] ?? null),
+          ]),
+        ),
+      }));
     },
     async count(module, query) {
       assertWebformCanRead();
