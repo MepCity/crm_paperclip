@@ -7,7 +7,12 @@ import { mergeToken } from "@crm/core/mail/merge";
 import { maskingSettings, saveMaskingSettings } from "@crm/core/masking";
 import { NO_MASKING } from "@crm/core/masking/model";
 import { installSharerAccess } from "@crm/core/records/sharer-access";
-import { addAccessTestMember, createTestOrganization, runDueJobs } from "@crm/core/testing";
+import {
+  addAccessTestMember,
+  createTestOrganization,
+  installTestApps,
+  runDueJobs,
+} from "@crm/core/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getTransferService } from "@/lib/api/transfer-route";
 import { getAutomationRules } from "@/lib/automation";
@@ -89,6 +94,7 @@ const code = (work: Promise<unknown>) =>
 
 beforeAll(async () => {
   admin = await createTestOrganization();
+  await installTestApps(admin.ctx, "prm", "incentives", "abm");
   installSharerAccess(memberSnapshot);
   owner = await addAccessTestMember(admin.ctx);
   mate = await addAccessTestMember(admin.ctx);

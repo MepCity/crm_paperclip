@@ -1,3 +1,5 @@
+import type { ClosedApps } from "../apps/access";
+import type { AppId } from "../apps/model";
 import type { AudienceSubject } from "../audience/model";
 import type { FieldMask, MaskingSettings } from "../masking/model";
 import type { ProfilePermissions } from "./catalogue";
@@ -104,6 +106,8 @@ export type AccessData = {
   territories?: readonly AccessTerritoryRow[];
   /** Every team module of the organisation, also those the viewer has no part in. */
   teamModules?: readonly AccessTeamModuleRow[];
+  /** Apps the organisation did not install, with their fields in other modules (ADR 0059). */
+  closedApps?: ClosedApps;
   /** Absent while the organisation masks no field. */
   masking?: MaskingSettings;
   /** The production organisation of a sandbox, whose masks hold here (ADR 0043). */
@@ -149,6 +153,8 @@ export type AccessSnapshot = {
   managedTerritoryIds?: ReadonlySet<string>;
   /** The team modules of the organisation; in them only this decides (ADR 0046). */
   teamModules?: ReadonlyMap<string, TeamModuleAccess>;
+  /** Apps that are not installed; what they bring is there for nobody (ADR 0059). */
+  closedApps?: ReadonlySet<AppId>;
 };
 
 /** The permission payload sent to the browser (ADR 0017 §8). No record data. */
@@ -201,6 +207,8 @@ export type ClientPermissions = {
     manageAbm: boolean;
   };
   onlyListSubordinates: boolean;
+  /** Apps that are not installed (ADR 0059); their modules are in no list and no choice. */
+  closedApps?: AppId[];
   /** The viewer's profile in each team module they have a part in, and where the module is. */
   teamModules?: Record<
     string,

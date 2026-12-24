@@ -1,0 +1,68 @@
+import { sql } from "drizzle-orm";
+import { bumpAccessVersion } from "../access/seed";
+import { rowsOf } from "../approvals/shared";
+import { ForbiddenError, NotFoundError } from "../errors";
+import { systemOrgContext, withOrg } from "../tenancy";
+import type { OrgContext } from "../tenancy/types";
+import { APPS, type AppId, type InstalledApp, isApp } from "./model";
+import { installedAppsIn } from "./store";
+
+export * from "./model";
+
+/** The installed apps, in the order of the menu. */
+export async function installedApps(ctx: OrgContext): Promise<InstalledApp[]> {
+  const rows = await withOrg(ctx, async (tx) =>
+    rowsOf(
+      await tx.execute(sql`SELECT app, installed_by, installed_at FROM installed_apps
+        WHERE organization_id = ${ctx.orgId}`),
+    ),
+  );
+  return APPS.flatMap((id) => {
+    const row = rows.find(({ app }) => app === id);
+    return row
+      ? [
+          {
+            id,
+            installedBy: String(row.installed_by),
+            installedAt: new Date(String(row.installed_at)).toISOString(),
+          },
+        ]
+      : [];
+  });
+}
+
+/** For work without a signed-in person. */
+export const appInstalled = (orgId: string, app: AppId): Promise<boolean> =>
+  withOrg(systemOrgContext(orgId), async (tx) => (await installedAppsIn(tx, orgId)).has(app));
+
+function appOf(ctx: OrgContext, app: string): AppId {
+  if (ctx.role !== "admin") throw new ForbiddenError(undefined, "permission_denied");
+  if (!isApp(app)) throw new NotFoundError();
+  return app;
+}
+
+/** Answers whether anything changed. What the app held before is there again. */
+export async function installApp(ctx: OrgContext, app: string): Promise<boolean> {
+  const id = appOf(ctx, app);
+  return withOrg(ctx, async (tx) => {
+    const added = rowsOf(
+      await tx.execute(sql`INSERT INTO installed_apps (organization_id, app, installed_by)
+        VALUES (${ctx.orgId}, ${id}, ${ctx.userId}) ON CONFLICT DO NOTHING RETURNING app`),
+    );
+    if (added.length) await bumpAccessVersion(tx, ctx.orgId);
+    return added.length > 0;
+  });
+}
+
+/** Closes the app for everybody. No record and no setting is deleted. */
+export async function removeApp(ctx: OrgContext, app: string): Promise<boolean> {
+  const id = appOf(ctx, app);
+  return withOrg(ctx, async (tx) => {
+    const removed = rowsOf(
+      await tx.execute(sql`DELETE FROM installed_apps
+        WHERE organization_id = ${ctx.orgId} AND app = ${id} RETURNING app`),
+    );
+    if (removed.length) await bumpAccessVersion(tx, ctx.orgId);
+    return removed.length > 0;
+  });
+}

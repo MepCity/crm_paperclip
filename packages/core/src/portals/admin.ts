@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getAccessSnapshot, keptRecords } from "../access/context";
+import { adminPermitted } from "../access-gate";
 import { defaultLanguage } from "../default-language";
 import {
   ConflictError,
@@ -174,11 +175,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
   async function requireManager(ctx: OrgContext): Promise<void> {
     const allowed = deps.canManage
       ? await deps.canManage(ctx)
-      : await getAccessSnapshot(ctx).then(
-          (s) =>
-            s.profileKind === "administrator" ||
-            s.permissions.admin[partners ? "managePartners" : "managePortals"] === true,
-        );
+      : await adminPermitted(ctx, partners ? "managePartners" : "managePortals", getAccessSnapshot);
     if (!allowed) throw new ForbiddenError(undefined, "permission_denied");
   }
 

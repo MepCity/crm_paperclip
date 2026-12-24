@@ -19,7 +19,7 @@ import type { MaskingInput } from "@crm/core/masking/model";
 import { createPartnerPrograms } from "@crm/core/partners";
 import { createRecordAccessChecker } from "@crm/core/records/access-policy";
 import { linkIds, type TeamspaceInput } from "@crm/core/teamspaces";
-import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mutateTagCatalogueAction } from "@/app/crm/[orgSlug]/tags/actions";
 import { abm } from "@/lib/abm";
@@ -71,6 +71,7 @@ describe("a team module that is closed to somebody who sets up the organization"
     url.password = "test-runtime";
     vi.stubEnv("CRM_DATABASE_URL", url.toString());
     org = await createTestOrganization();
+    await installTestApps(org.ctx, "prm", "incentives", "abm");
     const standard = (await listProfiles(org.ctx)).find(({ kind }) => kind === "standard");
     const source = standard?.id ?? "";
     const { permissions } = await getProfile(org.ctx, source);

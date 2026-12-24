@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import type { AccessLoader } from "../../access-gate";
+import { closesFeature } from "../../apps/model";
 import { criteriaProblem } from "../../automation/validate";
 import {
   ConflictError,
@@ -209,6 +210,8 @@ export class AbmService {
 
   async rights(): Promise<AbmRights> {
     const access = await this.options.access?.(this.context);
+    if (closesFeature(access?.closedApps, "abm"))
+      return { view: false, create: false, edit: false, delete: false, manage: false };
     if (this.context.role === "admin" || access?.profileKind === "administrator")
       return { view: true, create: true, edit: true, delete: true, manage: true };
     const segments = access?.permissions.features.abm;

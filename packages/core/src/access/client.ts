@@ -1,3 +1,4 @@
+import { closesModule, closesRight } from "../apps/model";
 import { catalogueNameOf } from "./catalogue";
 import { can, isClosedTeamModule } from "./evaluate";
 import type { AccessSnapshot, ClientModulePermissions, ClientPermissions } from "./types";
@@ -8,7 +9,8 @@ const list = (value: readonly string[] | undefined, module: string) =>
 /**
  * Browser payload of one snapshot (ADR 0017 §8). No record data, no other users.
  * Administrators get every flag true for every module they are asked about. A closed team module
- * is not listed, so the page does not even name it.
+ * is not listed, so the page does not even name it. Nor is a module of an app that is not
+ * installed; pages find its name in `closedApps` (ADR 0059).
  */
 export function toClientPermissions(
   snapshot: AccessSnapshot,
@@ -16,8 +18,11 @@ export function toClientPermissions(
 ): ClientPermissions {
   const p = snapshot.permissions;
   const admin = snapshot.profileKind === "administrator";
+  const right = (key: "manageIncentives" | "managePartners" | "manageAbm") =>
+    !closesRight(snapshot.closedApps, key) && (admin || p.admin[key]);
   const modules: Record<string, ClientModulePermissions> = {};
   for (const name of new Set(moduleNames.map(catalogueNameOf))) {
+    if (closesModule(snapshot.closedApps, name)) continue;
     if (!admin && isClosedTeamModule(snapshot, name)) continue;
     const view = can(snapshot, name, "view");
     const tool = (toolList: readonly string[]) => admin || (view && list(toolList, name));
@@ -53,6 +58,7 @@ export function toClientPermissions(
       kind: snapshot.profileKind,
     },
     modules,
+    closedApps: [...(snapshot.closedApps ?? [])],
     features: p.features,
     tools: {
       manageViews: admin || p.tools.manageViews,
@@ -75,12 +81,12 @@ export function toClientPermissions(
       managePortals: admin || p.admin.managePortals,
       manageCompliance: admin || p.admin.manageCompliance,
       manageMotivator: admin || p.admin.manageMotivator,
-      manageIncentives: admin || p.admin.manageIncentives,
+      manageIncentives: right("manageIncentives"),
       manageTeamspace: admin || p.admin.manageTeamspace,
       createTeamModule: admin || p.admin.createTeamModule,
       manageSandbox: admin || p.admin.manageSandbox,
-      managePartners: admin || p.admin.managePartners,
-      manageAbm: admin || p.admin.manageAbm,
+      managePartners: right("managePartners"),
+      manageAbm: right("manageAbm"),
     },
     onlyListSubordinates: !admin && p.tools.onlyListSubordinates,
     teamModules: Object.fromEntries(

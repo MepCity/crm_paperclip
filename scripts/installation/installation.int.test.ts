@@ -204,6 +204,10 @@ beforeAll(async () => {
       [org],
     );
     await db.query(
+      "INSERT INTO installed_apps (organization_id, app, installed_by) VALUES ($1, 'prm', $2)",
+      [org, first.ctx.userId],
+    );
+    await db.query(
       "INSERT INTO partner_settings (organization_id, registration, updated_by) VALUES ($1, '{}', 'x')",
       [org],
     );
@@ -364,6 +368,11 @@ it("restores the frozen moment into an empty installation", async () => {
   ).toEqual([{ id: org() }]);
   await query(target.url, "DELETE FROM motivator_kpis");
   expect((await query(target.url, "SELECT 1 FROM motivator_targets")).rowCount).toBe(0);
+
+  // The installed apps come back, or their records would be there and nobody could open them.
+  expect((await query(target.url, "SELECT app FROM installed_apps")).rows).toEqual([
+    { app: "prm" },
+  ]);
 
   // An incentive comes back with its payment, and its amount stays fixed.
   expect(
