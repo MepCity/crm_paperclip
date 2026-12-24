@@ -289,16 +289,22 @@ export function RecordPageFrame({
     setUncontrolledSelectedId(entry.id);
     onRelatedSelectionChange?.(entry.id);
   }
+  // Three columns do not fit a narrow window: the record then keeps the room of the rail. On a
+  // phone the side panel goes under the record.
+  const narrowHidden = sidePanel ? "@max-[900px]:hidden" : "";
   return (
-    <section data-record-frame className="relative flex h-full min-h-0 flex-col overflow-hidden">
+    <section
+      data-record-frame
+      className={`relative flex h-full min-h-0 flex-col overflow-hidden ${sidePanel ? "@container" : ""}`}
+    >
       {header}
-      <div className="flex flex-1 min-h-0">
+      <div className={`flex flex-1 min-h-0 ${sidePanel ? "@max-[600px]:flex-col" : ""}`}>
         {relatedRailVisible ? (
           <nav
             id="record-related-rail"
             aria-label={relatedListLabel}
             data-record-rail
-            className="shrink-0 w-(--size-record-rail-width) overflow-y-auto bg-surface px-3"
+            className={`shrink-0 w-(--size-record-rail-width) overflow-y-auto bg-surface px-3 ${narrowHidden}`}
           >
             <div className="flex items-center justify-between h-(--size-record-rail-heading-height) pl-(--size-record-rail-text-inset) pr-1">
               <h2 className="text-lg font-bold text-text-strong">{relatedListLabel}</h2>
@@ -390,7 +396,10 @@ export function RecordPageFrame({
             className="flex shrink-0 flex-wrap items-start gap-x-3 min-h-(--size-record-tab-row-height) px-3 pt-(--size-record-tab-top)"
           >
             {railControl ? (
-              <div data-record-rail-control className="shrink-0 size-(--size-record-toggle-slot)">
+              <div
+                data-record-rail-control
+                className={`shrink-0 size-(--size-record-toggle-slot) ${narrowHidden}`}
+              >
                 {railControl}
               </div>
             ) : null}
@@ -428,7 +437,7 @@ export function RecordPageFrame({
         {sidePanel ? (
           <div
             data-record-side-panel
-            className="w-(--size-record-side-panel-width) shrink-0 overflow-y-auto bg-surface"
+            className="w-(--size-record-side-panel-width) shrink-0 overflow-y-auto bg-surface @max-[600px]:max-h-2/5 @max-[600px]:w-full"
           >
             {sidePanel}
           </div>

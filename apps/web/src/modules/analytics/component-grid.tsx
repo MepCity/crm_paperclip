@@ -1,7 +1,8 @@
 "use client";
 
-import type { DashboardComponent, DashboardPeriod } from "@crm/core/dashboards/types";
+import type { DashboardComponent } from "@crm/core/dashboards/types";
 import type { Criteria } from "@crm/core/records";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -15,18 +16,16 @@ import type { ComponentResult, RecordsRequest } from "./port";
 export function ComponentGrid({
   components,
   results,
-  period,
-  readyMade = false,
   recordsHref,
   onRefresh,
   filtering,
   wide,
   editing,
+  entries,
+  alone,
 }: {
   components: readonly DashboardComponent[];
   results: Readonly<Record<string, ComponentResult>>;
-  period: DashboardPeriod | null;
-  readyMade?: boolean;
   recordsHref: ((request: RecordsRequest) => string) | null;
   onRefresh(id: string): void;
   /** Undefined while a dashboard is only being built. */
@@ -34,14 +33,19 @@ export function ComponentGrid({
   /** What the whole dashboard is narrowed by, and the components it does not reach. */
   wide?: { criteria: Criteria; unfiltered: readonly string[] } | undefined;
   editing: GridEditing<DashboardComponent> | null;
+  entries?(component: DashboardComponent): ReactNode;
+  /** The only component on paper. */
+  alone?: string | null;
 }) {
   const t = useUiTranslations();
   return (
     <GridFrame
       items={components}
-      titleOf={({ title }) => componentTitle(title, readyMade, t)}
+      titleOf={({ title }) => componentTitle(title, t)}
       deleteMessage={(name) => t("dashboards.deleteComponentText", { name })}
       editing={editing}
+      entries={entries}
+      alone={alone ?? null}
       tools={(component, title) => (
         <>
           {wide?.unfiltered.includes(component.id) && (
@@ -79,8 +83,6 @@ export function ComponentGrid({
           <ComponentView
             component={component}
             result={results[component.id]}
-            readyMade={readyMade}
-            period={period}
             own={own}
             link={
               recordsHref &&
@@ -88,7 +90,6 @@ export function ComponentGrid({
                 recordsHref({
                   ...request,
                   component: component.id,
-                  period,
                   ...(own ? { filter: own } : {}),
                   ...(wide ? { wide: wide.criteria } : {}),
                 }))

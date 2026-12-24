@@ -261,13 +261,15 @@ export function ReportResultScreen({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-3 py-3">
-        <ReportFilter
-          module={result.module}
-          fields={fields}
-          busy={busy}
-          applied={filter !== null}
-          onApply={(next) => show(next)}
-        />
+        {!result.fixed && (
+          <ReportFilter
+            module={result.module}
+            fields={fields}
+            busy={busy}
+            applied={filter !== null}
+            onApply={(next) => show(next)}
+          />
+        )}
         <p>
           {t(result.relations.length ? "reports.rows" : "reports.records", {
             count: formatNumber(result.rowCount, format),

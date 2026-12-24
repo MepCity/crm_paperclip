@@ -11,10 +11,6 @@ import { CONTACTS_FORM_INFORMATION_COLUMNS, contactsFormRules } from "./contacts
 import { isContactInlineEditable } from "./contacts-inline-edit";
 import { formatContactsLastUpdateLabel } from "./contacts-last-update";
 import { contactsRecordHeaderIdentity } from "./contacts-record-header";
-import {
-  CONTACTS_DELETE_CONFIRM_MESSAGE,
-  CONTACTS_DELETE_CONFIRM_TITLE,
-} from "./contacts-record-more-options";
 import { CONTACTS_LIST_CURRENCY_CODE, contactsListPageConfig } from "./list-config";
 import { buildContactsFilterGroups } from "./list-filters";
 
@@ -60,8 +56,8 @@ export const contactsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isContactInlineEditable,
     lastUpdate: formatContactsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    deleteTitle: CONTACTS_DELETE_CONFIRM_TITLE,
-    deleteMessage: CONTACTS_DELETE_CONFIRM_MESSAGE,
+    deleteTitle: "Delete Contact",
+    deleteMessage: "Are you sure you want to delete this Contact?",
     loadingAttributes: { "data-contact-record-loading": true },
   },
 };

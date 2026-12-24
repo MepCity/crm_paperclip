@@ -52,7 +52,7 @@ export async function homeChoices(ctx: OrgContext): Promise<HomeChoices> {
     ),
     modules: modules.filter(({ views }) => views.length),
     reports: reports
-      .filter(({ deleted }) => !deleted)
+      .filter(({ deleted, offList }) => !deleted && !offList)
       .map(({ id, name, systemFolder }) => ({ id, name, readyMade: systemFolder !== null })),
     kiosks: kiosks.map(({ id, title }) => ({ id, title })),
   };

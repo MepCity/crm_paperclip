@@ -3933,6 +3933,11 @@ export function createFixtureRecordService(
     if (mergeAccess) await assertRecordLevel(module, group, "edit");
     await assertHandOver(module, group);
     if (options?.access) await accessFor();
+    for (const name of bundle.mergeFixedFields ?? [])
+      if (Object.hasOwn(input.sources ?? {}, name))
+        throw new ValidationError({
+          [name]: [errorText("mergeFixedField", "This value always comes from the master record.")],
+        });
     const sourced: Record<string, FieldValue> = {};
     for (const [name, sourceId] of Object.entries(input.sources ?? {})) {
       const field = bundle.metadata.fields.find((candidate) => candidate.apiName === name);
@@ -3971,6 +3976,16 @@ export function createFixtureRecordService(
       await assertOwnerFree(module, [input.masterId], normalized.Owner ?? null);
     // The same field-level check as an update of the master: unwritable fields keep its value.
     mergeAccess?.assertWrite(module, normalized, recordFor(module, input.masterId).fields);
+    // Nobody chose these: they follow from a value that was checked above.
+    Object.assign(
+      normalized,
+      copy(
+        bundle.mergeValues?.(recordFor(module, input.masterId).fields, (field) => {
+          const id = input.sources?.[field];
+          return id && id !== input.masterId ? recordFor(module, id).fields : undefined;
+        }) ?? {},
+      ),
+    );
     await loadBooking(module, normalized, group);
     // The approval lock covers the master (edited) and the duplicates (deleted) (MEP-1518).
     await assertUnlocked(module, [input.masterId], "update");
@@ -3993,6 +4008,8 @@ export function createFixtureRecordService(
         const group = [master, ...ids.map((id) => recordFor(module, id))];
         for (const record of group) {
           assertWritable(module, record, "merge");
+          const refusal = bundle.mergeRefusal?.(record, hookContext);
+          if (refusal) throw refusal;
         }
         duplicates = deletedSet(module, group.slice(1));
         const oldest = [...group].sort((a, b) =>
@@ -4120,7 +4137,8 @@ export function createFixtureRecordService(
     const groups = duplicateGroups(
       // Converted leads are closed: they cannot be merged, so they are no duplicates either.
       (await matching(module, { viewId: "" }, false)).filter(
-        (record) => record.fields.Converted__s !== true,
+        (record) =>
+          record.fields.Converted__s !== true && !bundle.mergeRefusal?.(record, hookContext),
       ),
       fields,
       bundle.metadata.fields,
@@ -5322,6 +5340,7 @@ export function createFixtureRecordService(
           for (const field of bundleFor(module).metadata.fields) {
             if (field.readOnly || bundleFor(module).managedFields.has(field.apiName)) continue;
             if (readOnly?.has(field.apiName)) continue;
+            if (bundleFor(module).mergeFixedFields?.includes(field.apiName)) continue;
             if (fieldValueKey(master.fields[field.apiName], field) !== null) continue;
             const from = group.records.find((record) => {
               const candidate = record.fields[field.apiName];

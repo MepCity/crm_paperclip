@@ -202,18 +202,18 @@ describe("ready-made reports", () => {
   const LINK = (field: string) => `f->'${field}'->>'id'`;
 
   const ORDERS = [
-    ["Sales orders by owner", "Sales_Orders", "coalesce(f->'Owner'->>'id', f->>'Owner')"],
-    ["Sales orders by status", "Sales_Orders", "f->>'Status'"],
-    ["Sales orders by account", "Sales_Orders", LINK("Account_Name")],
-    ["Purchase orders by status", "Purchase_Orders", "f->>'Status'"],
-    ["Contacts and their purchases", "Purchase_Orders", LINK("Contact_Name")],
-    ["Vendors and their purchases", "Purchase_Orders", LINK("Vendor_Name")],
-    ["Vendors by amount", "Purchase_Orders", LINK("Vendor_Name")],
+    ["Sales Orders by Owner", "Sales_Orders", "coalesce(f->'Owner'->>'id', f->>'Owner')"],
+    ["Sales Orders by Status", "Sales_Orders", "f->>'Status'"],
+    ["Sales Orders by Accounts", "Sales_Orders", LINK("Account_Name")],
+    ["Purchase Orders by Status", "Purchase_Orders", "f->>'Status'"],
+    ["Contacts vs Purchases", "Purchase_Orders", LINK("Contact_Name")],
+    ["Vendors vs Purchases", "Purchase_Orders", LINK("Vendor_Name")],
+    ["Amount by Vendors", "Purchase_Orders", LINK("Vendor_Name")],
   ] as const;
 
   it.each(ORDERS)("%s: counts and totals are those of the database", async (name, module, key) => {
     const where = name.startsWith("Contacts") ? `${key} IS NOT NULL` : "true";
-    const amount = name.startsWith("Vendors and") ? null : "Grand_Total";
+    const amount = name.startsWith("Vendors vs") ? null : "Grand_Total";
     const all = await run(admin, name);
     const expected = await bySql(admin, module, key, amount, where);
     expect(expected.size).toBeGreaterThan(1);
@@ -238,55 +238,47 @@ describe("ready-made reports", () => {
   });
 
   it("puts the vendor with the largest total first", async () => {
-    const { groups } = await run(admin, "Vendors by amount");
+    const { groups } = await run(admin, "Amount by Vendors");
     const sums = groups.map(({ aggregates }) => aggregates[0] ?? 0);
     expect(sums).toEqual([700, 53.5]);
   });
 
-  it("Key accounts: won deals only, the account with the highest total first", async () => {
-    const all = await run(admin, "Key accounts");
-    const won = await bySql(
-      ...([admin, "Deals", LINK("Account_Name"), "Amount", "f->>'Stage' = 'Closed Won'"] as const),
-    );
-    expect(grouped(all)).toEqual(won);
-    expect(all.groups.map(({ key, aggregates }) => [key, aggregates[0]])).toEqual([
-      [`Accounts:${made.small}`, 5000],
-      [`Accounts:${made.big}`, 900],
-      // Won without an amount: nothing entered is not zero, and it comes last.
-      [`Accounts:${made.twin}`, null],
-    ]);
-    const own = await run(seller, "Key accounts");
-    const theirs = await bySql(
-      ...([seller, "Deals", LINK("Account_Name"), "Amount", "f->>'Stage' = 'Closed Won'"] as const),
-    );
+  it("Key Accounts: the account with the most deals first", async () => {
+    const all = await run(admin, "Key Accounts");
+    const deals = await bySql(admin, "Deals", LINK("Account_Name"), null);
+    expect(grouped(all)).toEqual(deals);
+    expect(all.groups[0]).toMatchObject({ key: `Accounts:${made.big}`, count: 4 });
+    const counts = all.groups.map(({ count }) => count);
+    expect(counts).toEqual([...counts].sort((x, y) => y - x));
+    const own = await run(seller, "Key Accounts");
+    const theirs = await bySql(seller, "Deals", LINK("Account_Name"), null);
     expect(own.rowCount).toBe([...theirs.values()].reduce((sum, [count]) => sum + count, 0));
-    expect(own.totals).toEqual([5900]);
-    expect(own.groups.at(-1)).toMatchObject({ key: "Accounts:restricted:hidden", count: 1 });
+    expect(own.groups.at(-1)?.key).toBe("Accounts:restricted:hidden");
   });
 
-  it("Accounts by industry: every account once, those without one last", async () => {
-    const all = await run(admin, "Accounts by industry");
+  it("Accounts by Industry: every account once, those without one last", async () => {
+    const all = await run(admin, "Accounts by Industry");
     expect(grouped(all)).toEqual(await bySql(admin, "Accounts", "f->>'Industry'", null));
     expect(all.groups.at(-1)).toMatchObject({ key: null, count: 1 });
-    const own = await run(seller, "Accounts by industry");
+    const own = await run(seller, "Accounts by Industry");
     expect(grouped(own)).toEqual(await bySql(seller, "Accounts", "f->>'Industry'", null));
   });
 
-  it("Contact mailing list: one line per contact in reading order", async () => {
-    const all = await run(admin, "Contact mailing list");
+  it("Contact Mailing List: one line per contact in reading order", async () => {
+    const all = await run(admin, "Contact Mailing List");
     expect(all.rows.map(({ values }) => [values[0], values[4], values.at(-1)])).toEqual([
       ["Ak", null, null],
       ["Öz", "İzmir", "oz@example.test"],
     ]);
-    expect((await run(seller, "Contact mailing list")).rows).toHaveLength(1);
+    expect((await run(seller, "Contact Mailing List")).rows).toHaveLength(1);
   });
 
   it("keeps days as they were entered in every time zone, across the turn of the year", async () => {
     for (const timeZone of ["Pacific/Kiritimati", "Etc/GMT+12"]) {
       const there = { ...admin, timeZone };
-      const orders = await run(there, "Sales orders by status");
+      const orders = await run(there, "Sales Orders by Status");
       expect(orders.rows.flatMap(({ values }) => values)).toContain("2026-12-31");
-      const purchases = await run(there, "Purchase orders by status");
+      const purchases = await run(there, "Purchase Orders by Status");
       expect(purchases.rows.flatMap(({ values }) => values)).toContain("2027-01-01");
       // A filter on the moment of creation uses the day of the reader.
       const { rows } = await pool.query(
@@ -297,7 +289,7 @@ describe("ready-made reports", () => {
       );
       expect(rows).toHaveLength(1);
       const on = (value: string) =>
-        runStoredReport(there, idOf("Sales orders by status"), {
+        runStoredReport(there, idOf("Sales Orders by Status"), {
           filter: { field: "Created_Time", comparator: "equal", value },
         });
       expect((await on(rows[0].day))?.rowCount).toBe(orders.rowCount);

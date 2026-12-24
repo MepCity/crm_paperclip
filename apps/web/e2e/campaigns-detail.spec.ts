@@ -33,7 +33,7 @@ test.describe("Campaigns record detail (provisional rules, MEP-812)", () => {
     await header.getByRole("button", { name: "More Options" }).click();
     await expect(page.getByRole("menuitem", { name: "Clone" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Mail Merge" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Mail Merge" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await header.getByRole("link", { name: "Edit" }).click();
     await expect(page).toHaveURL(/\/edit/);
@@ -57,8 +57,8 @@ test.describe("Campaigns record detail (provisional rules, MEP-812)", () => {
       .locator("[data-related-card]")
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-related-card")));
     expect(cards).toEqual([
-      "connected-records",
       "notes",
+      "connected-records",
       "child-campaigns",
       "open-activities",
       "attachments",

@@ -1,10 +1,6 @@
 import { expect, test } from "vitest";
 import { moduleScreens, resolveModuleScreen } from "../registry";
 import { callsFormRules } from "./calls-form-rules";
-import {
-  CALLS_DELETE_CONFIRM_MESSAGE,
-  CALLS_DELETE_CONFIRM_TITLE,
-} from "./calls-record-more-options";
 import { callsScreenDefinition } from "./definition";
 import { callsListPageConfig } from "./list-config";
 import { buildCallsFilterGroups } from "./list-filters";
@@ -25,10 +21,12 @@ test("exports a complete Calls module screen definition satisfying ModuleScreenD
 
   // Calls form rules; detail is Calls-specific
   expect(callsScreenDefinition.form.rules).toBe(callsFormRules);
-  expect(callsScreenDefinition.detail.deleteTitle).toBe(CALLS_DELETE_CONFIRM_TITLE);
-  expect(callsScreenDefinition.detail.deleteMessage).toBe(CALLS_DELETE_CONFIRM_MESSAGE);
+  expect(callsScreenDefinition.detail.deleteTitle).toBe("Delete Call");
+  expect(callsScreenDefinition.detail.deleteMessage).toBe(
+    "Are you sure you want to delete this Call?",
+  );
   expect(callsScreenDefinition.detail.layout).toBe("activity");
-  expect(callsScreenDefinition.detail.relatedListRail).toBeUndefined();
+  expect(callsScreenDefinition.detail.relatedListRail).toBeDefined();
   expect(callsScreenDefinition.detail.timeline.subtabs).toBeDefined();
   expect(callsScreenDefinition.detail.timeline.normalizeEventKind).toBeDefined();
 
@@ -57,4 +55,14 @@ test("calls detail buildHeaderCommands includes Reschedule Call split button whe
     { editHref: "/edit", save: () => Promise.resolve(), navigate: () => {}, confirm: () => {} },
   );
   expect(nonScheduledCommands).toEqual([]);
+});
+
+test("a call whose time has passed offers Mark as Completed first", () => {
+  const [command] =
+    callsScreenDefinition.detail.buildHeaderCommands?.(
+      { id: "c1", fields: { Outgoing_Call_Status: "Overdue" } },
+      { editHref: "/edit", save: () => Promise.resolve(), navigate: () => {}, confirm: () => {} },
+    ) ?? [];
+  expect(command).toMatchObject({ label: "Mark as Completed", href: "/edit?intent=complete" });
+  expect(command?.splitMenu?.map(({ label }) => label)).toEqual(["Reschedule Call", "Cancel Call"]);
 });

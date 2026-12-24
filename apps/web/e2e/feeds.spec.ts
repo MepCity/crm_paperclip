@@ -53,7 +53,9 @@ test("wall: post, comment, like, filters and empty states", async ({ page }) => 
   await expect(page).toHaveURL(/filter=followed/);
 });
 
-test("record feed on a deal shows a field change and follow toggles", async ({ page }) => {
+test("a change of a followed deal is in the feed, and its page has no feed of its own", async ({
+  page,
+}) => {
   await signUpNewUser(page, { name: "Deal Owner" });
   const org = await createOrganization(page, "Deal Feed Corp");
   const account = await api(page, org.slug, "POST", "/crm/v2.2/Accounts", {
@@ -76,11 +78,11 @@ test("record feed on a deal shows a field change and follow toggles", async ({ p
   });
 
   await page.goto(`/crm/${org.slug}/tab/Deals/${dealId}`);
-  await page.getByRole("tab", { name: "Feeds" }).click();
-  await expect(page.getByText(/Stage: Qualification → Negotiation\/Review/)).toBeVisible();
+  const tabs = page.locator("[data-record-frame]").getByRole("tab");
+  await expect(tabs.first()).toHaveText("Overview");
+  await expect(page.getByRole("tab", { name: "Feeds" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "More options" }).click();
-  await page.getByRole("menuitem", { name: "Unfollow" }).click();
-  await page.getByRole("button", { name: "More options" }).click();
-  await expect(page.getByRole("menuitem", { name: "Follow", exact: true })).toBeVisible();
+  await page.goto(`/crm/${org.slug}/tab/Feeds`);
+  await page.getByRole("tab", { name: "Following" }).click();
+  await expect(page.getByText(/Stage: Qualification → Negotiation\/Review/)).toBeVisible();
 });

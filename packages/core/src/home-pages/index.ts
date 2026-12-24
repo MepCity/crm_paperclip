@@ -318,6 +318,12 @@ export function createHomePages(deps: HomePageDependencies) {
           ON CONFLICT (organization_id, user_id) DO UPDATE SET selected = excluded.selected`),
       );
     },
+    /** Adds a component to the end of the person's own page and opens that page from now on. */
+    async addToOwn(ctx: OrgContext, component: HomeComponent): Promise<void> {
+      const { row } = await personal(ctx);
+      const components = (row?.components as HomeComponent[] | null | undefined) ?? OWN_COMPONENTS;
+      await this.saveOwn(ctx, Number(row?.revision ?? 0), [...components, component]);
+    },
     /** The order of the classic page for this person. */
     async orderClassic(ctx: OrgContext, ids: readonly string[]): Promise<void> {
       const known = new Set(CLASSIC_COMPONENTS.map(({ id }) => id));

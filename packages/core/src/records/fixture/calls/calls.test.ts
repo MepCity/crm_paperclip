@@ -220,6 +220,19 @@ describe("Calls activity foundation", () => {
     );
   });
 
+  it("reads an overdue call as scheduled again once it has a later time", async () => {
+    const service = make();
+    const { Call_Duration: _, ...bare } = input();
+    const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+    const planned = { ...bare, Call_Type: "Outbound", Outgoing_Call_Status: "Scheduled" };
+    const { id } = await service.create("Calls", { ...planned, Call_Start_Time: at(-3000) });
+    const status = async () => (await service.get("Calls", id)).fields.Outgoing_Call_Status;
+    expect(await status()).toBe("Overdue");
+    const change = { Outgoing_Call_Status: "Overdue", Call_Start_Time: at(3000) };
+    await service.update("Calls", id, change);
+    expect(await status()).toBe("Scheduled");
+  });
+
   it("returns at least one seed record for every exported view", async () => {
     const service = make();
     const empty: string[] = [];

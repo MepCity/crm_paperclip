@@ -30,7 +30,7 @@ test.describe("Calls record detail", () => {
     ignoreFailedResponses(pageErrors, [400]);
   });
 
-  test("scheduled call has static phone icon, Reschedule Call, and no header Edit", async ({
+  test("overdue call has static phone icon, Mark as Completed, and no header Edit", async ({
     page,
     pageErrors,
   }) => {
@@ -44,12 +44,8 @@ test.describe("Calls record detail", () => {
     await expect(header.locator("[data-record-portrait]")).toHaveCount(1);
     await expect(header.getByRole("button", { name: "Add Tags" })).toBeVisible();
 
-    // CD-05 & CD-05.1: Reschedule Call and Down arrow are present on scheduled calls
-    await expect(
-      header
-        .getByRole("button", { name: "Reschedule Call" })
-        .or(header.getByRole("link", { name: "Reschedule Call" })),
-    ).toBeVisible();
+    // CD-05 & CD-05.1: the call is overdue, so Mark as Completed leads; Reschedule Call is in the arrow
+    await expect(header.getByRole("link", { name: "Mark as Completed" })).toBeVisible();
     await expect(
       header
         .getByRole("button", { name: "Down arrow" })
@@ -64,12 +60,12 @@ test.describe("Calls record detail", () => {
       );
     expect(headerButtons).not.toContain("Edit");
 
-    // Command order: Reschedule Call, Down arrow / Reschedule options, More Options, Previous Record, Next Record
+    // Command order: Mark as Completed, Down arrow / Reschedule options, More Options, Previous Record, Next Record
     const splitLabel = headerButtons.includes("Reschedule options")
       ? "Reschedule options"
       : "Down arrow";
     const wanted = [
-      "Reschedule Call",
+      "Mark as Completed",
       splitLabel,
       "More Options",
       "Previous Record",
@@ -97,8 +93,15 @@ test.describe("Calls record detail", () => {
 
     // Details sections
     await expect(page.getByText("Call Information")).toBeVisible();
-    // No related list rail on activity records
-    await expect(page.locator("[data-record-rail]")).toHaveCount(0);
+    // Notes and attachments in the side column
+    await expect(page.locator("[data-record-rail]")).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-related-card]")
+          .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-related-card"))),
+      )
+      .toEqual(["notes", "attachments"]);
     ignoreFailedResponses(pageErrors, [400]);
   });
 
@@ -113,6 +116,7 @@ test.describe("Calls record detail", () => {
 
     const header = page.locator("[data-record-header]");
     await expect(header.getByRole("button", { name: "Reschedule Call" })).toHaveCount(0);
+    await expect(header.getByRole("link", { name: "Mark as Completed" })).toHaveCount(0);
     await expect(header.getByRole("button", { name: "Reschedule options" })).toHaveCount(0);
     // Header Edit button remains suppressed
     const headerButtons = await header
@@ -143,6 +147,11 @@ test.describe("Calls record detail", () => {
       "Delete",
       "Print Preview",
       "Send Email",
+      "Customize Business Card",
+      "Organize Call Details",
+      "Add Related List",
+      "Create Button",
+      "Create Client Script",
     ]);
     ignoreFailedResponses(pageErrors, [400]);
   });

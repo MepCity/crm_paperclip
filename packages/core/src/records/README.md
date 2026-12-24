@@ -654,7 +654,9 @@ end before start returns ValidationError on End_DateTime. Provisionally,
 All_day normalizes the respective UTC dates to 00:00:00 and 23:59:59.
 
 Scheduled Calls with a past Call_Start_Time read as Overdue without changing
-storage; list/count filters see the same derived status. Completed calls
+storage; list/count filters see the same derived status. Overdue sent with a
+start time is stored as Scheduled, so a call with a later time is open again.
+Completed calls
 require Call_Duration in mm:ss format (two or more minute digits, seconds
 00–59); Call_Duration_in_seconds is derived on write. Cancelled remains a
 status and retains the record.

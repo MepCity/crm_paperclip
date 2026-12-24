@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { MailAddress } from "@/components/records/masked-values";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export interface ActivityRelationDeal {
   summaryText: string;
 }
 
-export type ActivityRelationKind = "tasks" | "meetings" | "calls";
+export type ActivityRelationKind = "tasks" | "meetings" | "calls" | "appointments";
 
 export interface ActivityRelationItem {
   id: string;
@@ -50,10 +50,15 @@ export interface ActivityRelationPanelProps {
   selectedPersonId: string | null;
   onSelectPerson: (personId: string) => void;
   deals: ActivityRelationDeal[];
-  openActivities: Record<ActivityRelationKind, ActivityRelationGroup>;
+  /** Appointments are missing for a person who can have none and for a reader who may not see them. */
+  openActivities: Record<Exclude<ActivityRelationKind, "appointments">, ActivityRelationGroup> & {
+    appointments?: ActivityRelationGroup;
+  };
   contactRecordPath: (contactId: string) => string;
   accountRecordPath: (accountId: string) => string;
   dealRecordPath: (dealId: string) => string;
+  /** What was written to and by the person; without it that tab is closed. */
+  conversations?: ReactNode;
   onCall?: (phone: string) => void;
   onNewDeal?: () => void;
   onNewActivity?: () => void;
@@ -61,10 +66,19 @@ export interface ActivityRelationPanelProps {
   onSendEmail?: (person: ActivityRelationPerson) => void;
 }
 
-const ACTIVITY_ROWS: { kind: ActivityRelationKind; label: string }[] = [
-  { kind: "tasks", label: english.metadata.modules.Tasks.plural },
-  { kind: "meetings", label: english.metadata.modules.Meetings.plural },
-  { kind: "calls", label: english.metadata.modules.Calls.plural },
+const ACTIVITY_ROWS: { kind: ActivityRelationKind; module: string; label: string }[] = [
+  { kind: "tasks", module: "Tasks", label: english.metadata.modules.Tasks.plural },
+  {
+    kind: "meetings",
+    module: "Events",
+    label: english.metadata.modules.Meetings.plural,
+  },
+  { kind: "calls", module: "Calls", label: english.metadata.modules.Calls.plural },
+  {
+    kind: "appointments",
+    module: "Appointments__s",
+    label: english.metadata.modules.Appointments__s.plural,
+  },
 ];
 
 function SectionHeader({
@@ -79,10 +93,12 @@ function SectionHeader({
   return (
     <div className="flex items-center justify-between">
       <h3 className="text-md font-semibold text-text-strong">{title}</h3>
-      <Button variant="ghost" size="sm" className="text-primary" onPress={onAction}>
-        <Icons.plus className="size-3" aria-hidden />
-        {actionLabel}
-      </Button>
+      {onAction ? (
+        <Button variant="ghost" size="sm" className="text-primary" onPress={onAction}>
+          <Icons.plus className="size-3" aria-hidden />
+          {actionLabel}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -123,6 +139,7 @@ export function ActivityRelationPanel({
   contactRecordPath,
   accountRecordPath,
   dealRecordPath,
+  conversations,
   onCall,
   onNewDeal,
   onNewActivity,
@@ -131,6 +148,7 @@ export function ActivityRelationPanel({
   const t = useUiTranslations();
   const recordLabel = useRecordLabel();
   const adapter = useMetadataDisplayAdapter();
+  const [tab, setTab] = useState("info");
   const [expanded, setExpanded] = useState<Set<ActivityRelationKind>>(new Set());
   const person = persons.find((p) => p.id === selectedPersonId) ?? null;
 
@@ -164,13 +182,16 @@ export function ActivityRelationPanel({
         )}
       </Select>
 
-      <Tabs selectedKey="info">
+      <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
         <TabList aria-label={t("recordUi.detail.panelTabs")}>
           <Tab id="info">{t("records.chrome.info")}</Tab>
-          <Tab id="conversations" laterModule="M10">
+          <Tab id="conversations" laterModule={conversations ? undefined : "M10"}>
             {t("records.chrome.conversations")}
           </Tab>
         </TabList>
+        <TabPanel id="conversations" className="flex flex-col gap-4">
+          {conversations}
+        </TabPanel>
         <TabPanel id="info" className="flex flex-col gap-4">
           {person ? (
             <>
@@ -295,8 +316,9 @@ export function ActivityRelationPanel({
               onAction={onNewActivity}
             />
             <ul className="flex flex-col gap-2">
-              {ACTIVITY_ROWS.map(({ kind, label }) => {
+              {ACTIVITY_ROWS.map(({ kind, module, label }) => {
                 const group = openActivities[kind];
+                if (!group) return null;
                 const isOpen = expanded.has(kind);
                 const items = group.items ?? [];
                 return (
@@ -306,12 +328,7 @@ export function ActivityRelationPanel({
                       onPress={() => toggle(kind)}
                       className="flex items-center gap-2 rounded-md border border-panel-border px-3 py-1.5 text-md text-text outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                     >
-                      <span>
-                        {adapter.getModulePlural(
-                          kind === "meetings" ? "Events" : kind === "tasks" ? "Tasks" : "Calls",
-                          label,
-                        )}
-                      </span>
+                      <span>{adapter.getModulePlural(module, label)}</span>
                       <span
                         data-count-badge
                         className="rounded-full bg-bg px-2 text-xs text-text-muted"

@@ -38,6 +38,7 @@ import { signalWriteObserver } from "@crm/core/signals";
 import { withApprovalEvents } from "@/server/approval-timeline";
 import { activityAutomation } from "@/server/automation/records";
 import { incentives } from "@/server/incentives";
+import { mergedMailObserver } from "@/server/mail/merged-mail";
 import { optOutWriteObserver } from "@/server/mail/opt-out";
 import { outsideRecordFilters } from "@/server/record-filters";
 import { channelAccess } from "./access/channel";
@@ -71,6 +72,7 @@ export function recordWriteObserver(
       activityWriteObserver(ctx, activityAutomation),
       signalWriteObserver(ctx, getSignals().raise),
       partnerMergeObserver(ctx),
+      mergedMailObserver(ctx),
       incentives().observer(ctx),
     );
   }
@@ -89,6 +91,7 @@ export function recordWriteObserver(
     optOutWriteObserver(ctx),
     registrationObserver(ctx),
     partnerMergeObserver(ctx),
+    mergedMailObserver(ctx),
     incentives().observer(ctx),
   );
 }

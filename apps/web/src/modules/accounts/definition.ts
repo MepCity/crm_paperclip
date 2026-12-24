@@ -11,10 +11,6 @@ import { ACCOUNTS_FORM_INFORMATION_COLUMNS, accountsFormRules } from "./accounts
 import { isAccountInlineEditable } from "./accounts-inline-edit";
 import { formatAccountsLastUpdateLabel } from "./accounts-last-update";
 import { AccountBuildingPlaceholder, accountsRecordHeaderIdentity } from "./accounts-record-header";
-import {
-  ACCOUNTS_DELETE_CONFIRM_MESSAGE,
-  ACCOUNTS_DELETE_CONFIRM_TITLE,
-} from "./accounts-record-more-options";
 import { ACCOUNTS_LIST_CURRENCY_CODE, accountsListPageConfig } from "./list-config";
 import { buildAccountsFilterGroups } from "./list-filters";
 
@@ -62,8 +58,8 @@ export const accountsScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isAccountInlineEditable,
     lastUpdate: formatAccountsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    deleteTitle: ACCOUNTS_DELETE_CONFIRM_TITLE,
-    deleteMessage: ACCOUNTS_DELETE_CONFIRM_MESSAGE,
+    deleteTitle: "Delete Account",
+    deleteMessage: "Are you sure you want to delete this Account?",
     loadingAttributes: { "data-account-record-loading": true },
     linkedContactSummary: true,
   },

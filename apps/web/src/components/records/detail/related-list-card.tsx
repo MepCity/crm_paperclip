@@ -3,7 +3,7 @@
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { APPOINTMENT_PARENTS, APPOINTMENTS } from "@crm/core/records/booking";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import {
@@ -14,10 +14,13 @@ import {
 import { Link } from "@/components/ui/link";
 import { SplitButton } from "@/components/ui/split-button";
 import type { MessageKey } from "@/i18n/catalogs";
+import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { type RecordAccess, recordAllows, useModulePermission, usePermissions } from "@/lib/access";
+import { moduleCreatePath, moduleTab } from "@/lib/crm-paths";
+import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
 import {
   ACTIVITY_ADD_NEW_ENTRIES,
   type ActivityModule,
@@ -25,6 +28,8 @@ import {
   openActivityCreate,
 } from "@/modules/activity-add-new";
 import { ButtonRow, usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
+import { LIST_LINKS } from "@/modules/record-page-table";
+import { resolveModuleScreenByApiName } from "@/modules/registry";
 import type {
   RelatedListBodyContext,
   RelatedListControlDefinition,
@@ -32,6 +37,12 @@ import type {
 } from "@/modules/types";
 import { ActivityCardControls } from "./activity-card-view";
 import { createsActivities } from "./record-call-context";
+
+// Loaded on use: the window reads the module registry, whose definitions hold these cards.
+const AssignRecordsDialog = lazy(async () => ({
+  default: (await import("./assign-records-dialog")).AssignRecordsDialog,
+}));
+
 export interface RelatedListCardProps {
   definition: RelatedListDefinition;
   context?: RelatedListBodyContext;
@@ -101,6 +112,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
   const permissions = usePermissions();
   const adapter = useMetadataDisplayAdapter();
   const placed = usePlacedButtons();
+  const [assigning, setAssigning] = useState(false);
   const laterReason = useLaterModuleReason();
   const recordLabel = (label: string) => {
     const key = Object.hasOwn(CONTROL_LABELS, label) ? CONTROL_LABELS[label] : undefined;
@@ -111,7 +123,7 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
     title,
     moduleKey,
     targetId,
-    upperControls = [],
+    upperControls: ownControls = [],
     emptyStateText,
     loadingText,
     activityColumns,
@@ -150,6 +162,48 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
     definition.renderBody && context?.record && context.module
       ? ACTIVITY_CARDS[id as keyof typeof ACTIVITY_CARDS]
       : undefined;
+  const [linkedModule, linkField] = LIST_LINKS[context?.module ?? ""]?.[id] ?? [];
+  const parent =
+    linkedModule && context?.record && context.module && context.navigate
+      ? {
+          module: context.module,
+          id: context.record.id,
+          name: String(
+            context.record.fields[
+              resolveModuleScreenByApiName(context.module)?.list.linkField ?? ""
+            ] ?? "",
+          ),
+        }
+      : null;
+  const linkedFlags = linkedModule ? permissions?.modules[linkedModule] : undefined;
+  const upperControls = parent
+    ? (ownControls.length
+        ? ownControls
+        : [
+            { id: `assign-${id}`, label: english.records.chrome.assign, type: "button" as const },
+            { id: `new-${id}`, label: english.records.chrome.new, type: "button" as const },
+          ]
+      ).flatMap((control): RelatedListControlDefinition[] => {
+        if (control.id.startsWith("assign-")) {
+          if (linkedFlags?.edit === false) return [];
+          return [control.onAction ? control : { ...control, onAction: () => setAssigning(true) }];
+        }
+        if (control.id.startsWith("new-")) {
+          if (linkedFlags?.create === false) return [];
+          return [control.onAction ? control : { ...control, onAction: createLinked }];
+        }
+        return [control];
+      })
+    : ownControls;
+
+  function createLinked() {
+    if (!parent || !linkedModule || !linkField || !context) return;
+    writeRecordCreatePrefill(context.orgSlug, {
+      module: linkedModule,
+      fields: { [linkField]: parent },
+    });
+    context.navigate?.(moduleCreatePath(context.orgSlug, moduleTab(linkedModule)));
+  }
   const visibleControls = upperControls.filter(
     (c) => (canAdd || !c.id.startsWith("add")) && !(activities && ACTIVITY_CONTROL.test(c.id)),
   );
@@ -508,6 +562,16 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
           {emptyStateText ? recordLabel(emptyStateText) : emptyStateText}
         </div>
       )}
+      {assigning && parent && linkedModule && linkField ? (
+        <Suspense>
+          <AssignRecordsDialog
+            module={linkedModule}
+            field={linkField}
+            parent={parent}
+            onClose={() => setAssigning(false)}
+          />
+        </Suspense>
+      ) : null}
     </section>
   );
 }

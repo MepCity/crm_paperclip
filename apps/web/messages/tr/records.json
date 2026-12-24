@@ -10,7 +10,7 @@
     "moreOptions": "Diğer Seçenekler",
     "findMergeDuplicates": "Yinelenenleri Bul ve Birleştir",
     "printPreview": "Baskı Önizleme",
-    "exportToPdf": "PDF'e Aktar",
+    "exportToPdf": "PDF’e aktar",
     "massDelete": "Toplu Sil",
     "massUpdate": "Toplu Güncelleştir",
     "changeOwner": "Kayıt Sahibini Değiştir",
@@ -87,7 +87,7 @@
     "deleteCounts": "Şu anda silinecekler: {records}.",
     "deleteCountsNone": "Şu anda ilişkili kayıt yok.",
     "deleteFailed": "Silme işlemi başarısız oldu.",
-    "addRelatedList": "İlgili Liste Ekle",
+    "addRelatedList": "İlgili Listeyi Ekle",
     "organizeTitle": "İlgili Listeleri Düzenle",
     "organizeHint": "Bu modülün kayıtlarında hangi ilgili listeleri hangi sırada göreceğinizi seçin. Bu değişikliği yalnız siz görürsünüz.",
     "moveUp": "{name} yukarı taşı",
@@ -120,7 +120,7 @@
     "searchUsers": "Kullanıcı ara"
   },
   "notes": {
-    "addNote": "Bir not ekleyin",
+    "addNote": "Bir not ekle",
     "title": "Ünvan",
     "placeholder": "Bu not ne hakkında?",
     "noteContent": "Not içeriği",
@@ -255,7 +255,7 @@
     "newDeal": "Yeni Satış Fırsatı",
     "info": "Bilgi",
     "moreInfo": "Daha Fazla Bilgi",
-    "conversations": "Konuşmalar",
+    "conversations": "Görüşmeler",
     "dealSummary": "Satış Fırsatı Özeti",
     "new": "Yeni",
     "noDeals": "Satış Fırsatı bulunamadı",
@@ -304,8 +304,8 @@
     "assign": "Ata",
     "addNew": "Yeni Ekle",
     "columnView": "Sütun Görünümü",
-    "recordViews": "Kayıt detay sayfası görünümleri :",
-    "customRecordPage": "Özel kayıt sayfası oluştur",
+    "recordViews": "Kayıt ayrıntı sayfası görünümleri:",
+    "customRecordPage": "Bir özel kayıt sayfası oluştur",
     "openTasks": "Açık Görevler",
     "closedTasks": "Kapalı Görevler",
     "openMeetings": "Açık Toplantılar",
@@ -412,7 +412,7 @@
     "accounts": "Yalnızca Firmalar"
   },
   "utilities": {
-    "addANote": "Bir not ekleyin",
+    "addANote": "Bir not ekle",
     "recentLast": "En Son Sonra",
     "recentFirst": "En Son Önce",
     "sortNotes": "Notları sırala",
@@ -937,6 +937,8 @@
   },
   "links": {
     "add": "{title} Ekle",
+    "addProducts": "Ürünler ile İlişkilendir",
+    "assign": "{title} Ata",
     "addConfirm": "Ekle",
     "search": "{title} ara",
     "remove": "Kaldır",
@@ -989,7 +991,7 @@
     "pdfHint": "Dosyayı almak için yazdırma penceresinde hedef olarak “PDF olarak kaydet” seçin."
   },
   "salesSummary": {
-    "leadConversionTime": "Müşteri Adayı Dönüştürme Süresi: {value}",
+    "leadConversionTime": "Lead Dönüştürme Süresi: {value}",
     "salesCycleDuration": "Satış Döngüsü Süresi: {value}",
     "overallSalesDuration": "Toplam Satış Süresi: {value}",
     "days": "{count} gün",

@@ -84,7 +84,7 @@ describe("interface language and catalogs", () => {
       ...["Audit Information", "Invited By", "Confirmed Time"],
       // The names of the apps, and the row of the menu the reference keeps in English.
       ...["ABM", "VoC", "Incentives", "PRM", "Projects"],
-      ...["API", "Kiosk", "CRM", "CRM Teamspace", "Teamspace: {name}", "Segment"],
+      ...["API", "Excel", "CSV", "Kiosk", "CRM", "CRM Teamspace", "Teamspace: {name}", "Segment"],
       ...["Id", "ss", "i, ii, iii", "En az bir Gönderen adresini ilişkilendirin."],
     ]);
     const en = leaves(english);

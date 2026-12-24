@@ -19,13 +19,13 @@ async function openReports(page: Page) {
 test("report list: columns, search, categories, folders and favourites", async ({ page }) => {
   const org = await openReports(page);
   const table = page.getByRole("table");
-  await expect(table.getByRole("row")).toHaveCount(54);
+  await expect(table.getByRole("row")).toHaveCount(64);
   for (const name of ["Report Name", "Description", "Folder", "Last Accessed Date", "Created By"])
     await expect(table.getByRole("columnheader", { name })).toBeVisible();
   // Ready-made reports have no creator, and nobody opened one yet.
   await expect(table.getByRole("row").nth(3).getByRole("cell").nth(4)).toHaveText("-");
 
-  await page.getByRole("textbox", { name: "Search All Reports" }).fill("coverage");
+  await page.getByRole("textbox", { name: "Search All Reports" }).fill("locality");
   await expect(table.getByRole("row")).toHaveCount(3);
   await page.getByRole("textbox", { name: "Search All Reports" }).fill("");
 
@@ -40,19 +40,19 @@ test("report list: columns, search, categories, folders and favourites", async (
     "Scheduled Reports",
     "Recently Deleted",
     "Account and Contact Reports",
+    "Deal Reports",
+    "Lead Reports",
     "Campaign Reports",
     "Case and Solution Reports",
-    "Deal Reports",
-    "Invoice Reports",
-    "Lead Reports",
-    "Meeting Reports",
-    "Outreach Reports",
     "Product Reports",
-    "Purchase Order Reports",
-    "Quote Reports",
-    "Sales Metrics Reports",
-    "Sales Order Reports",
     "Vendor Reports",
+    "Quote Reports",
+    "Sales Order Reports",
+    "Purchase Order Reports",
+    "Invoice Reports",
+    "Sales Metrics Reports",
+    "Email Reports",
+    "Meeting Reports",
   ]);
   await dialog.getByRole("textbox", { name: "Search Folder" }).fill("meeting");
   await dialog.getByRole("option", { name: "Meeting Reports", exact: true }).click();
@@ -60,13 +60,18 @@ test("report list: columns, search, categories, folders and favourites", async (
   await expect(table.getByRole("row")).toHaveCount(7);
 
   await page
-    .getByRole("button", { name: "Add Meeting attendance overview to favorites", exact: true })
+    .getByRole("button", {
+      name: "Add Number of Check-Ins by Salesperson to favorites",
+      exact: true,
+    })
     .click();
   await expect(
-    page.getByRole("button", { name: "Remove Meeting attendance overview from favorites" }),
+    page.getByRole("button", { name: "Remove Number of Check-Ins by Salesperson from favorites" }),
   ).toBeVisible();
-  await table.getByRole("link", { name: "Meeting attendance overview", exact: true }).click();
-  await expect(page).toHaveURL(`/crm/${org.slug}/tab/Reports/sample-report-8`);
+  await table
+    .getByRole("link", { name: "Number of Check-Ins by Salesperson", exact: true })
+    .click();
+  await expect(page).toHaveURL(`/crm/${org.slug}/tab/Reports/sample-report-67`);
   await expect(page.getByRole("region", { name: "Report detail" })).toBeVisible();
   await page.goto(`/crm/${org.slug}/tab/Reports`);
   for (const [from, to] of [
@@ -76,7 +81,7 @@ test("report list: columns, search, categories, folders and favourites", async (
     await page.getByRole("button", { name: from, exact: true }).click();
     await page.getByRole("option", { name: to, exact: true }).click();
     await expect(table.getByRole("row")).toHaveCount(2);
-    await expect(table.getByRole("row").nth(1)).toContainText("Meeting attendance overview");
+    await expect(table.getByRole("row").nth(1)).toContainText("Number of Check-Ins by Salesperson");
   }
 });
 
@@ -85,7 +90,7 @@ test("a grouped report is created, saved, exported, cloned, deleted and restored
 }) => {
   const org = await openReports(page);
   await page.getByRole("button", { name: "Create Report", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create Report" });
+  const form = page.getByRole("dialog", { name: /^Create.* Report$/ });
   await expect(form.getByRole("button", { name: "Continue" })).toBeDisabled();
   await form.getByRole("button", { name: /Select Primary Module/ }).click();
   await expect(page.getByRole("option")).toHaveCount(20);

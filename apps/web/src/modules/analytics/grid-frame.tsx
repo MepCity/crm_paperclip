@@ -35,6 +35,8 @@ export interface GridEditing<T> {
   onChange(items: T[]): void;
   onEdit(item: T): void;
   onClone?(item: T): void;
+  /** Offers moving and resizing in the menu too, not only with the handle and by dragging. */
+  arrange?: boolean;
 }
 
 /** Cards in twelve columns. With `editing` they can be moved, resized, changed and deleted. */
@@ -42,6 +44,8 @@ export function GridFrame<T extends GridItem>({
   items,
   titleOf,
   tools,
+  entries,
+  alone = null,
   deleteMessage,
   editing,
   children,
@@ -50,6 +54,10 @@ export function GridFrame<T extends GridItem>({
   titleOf(item: T): string;
   /** Buttons before the menu of a card. */
   tools?(item: T, title: string): ReactNode;
+  /** Further entries of the menu of a card, which people who only look get too. */
+  entries?: ((item: T, title: string) => ReactNode) | undefined;
+  /** The only card on paper. */
+  alone?: string | null;
   deleteMessage(title: string): string;
   editing: GridEditing<T> | null;
   children(item: T): ReactNode;
@@ -100,6 +108,7 @@ export function GridFrame<T extends GridItem>({
       {items.map((item, index) => {
         const shown = sizing?.id === item.id ? sizing : item;
         const title = titleOf(item);
+        const move = (to: number) => editing?.onChange(moveItem(items, index, to));
         const resize = (width: number, height: number) => replace(resized(item, width, height));
         return (
           <section
@@ -112,7 +121,7 @@ export function GridFrame<T extends GridItem>({
                 height: shown.height * ROW_HEIGHT + (shown.height - 1) * GAP,
               } as CSSProperties
             }
-            className={`relative col-span-12 flex min-w-0 flex-col rounded-xl border bg-surface p-4 shadow-xs lg:[grid-column:span_var(--columns)] ${dragged && dragged !== item.id ? "border-dashed border-primary" : "border-border"} ${dragged === item.id ? "opacity-50" : ""}`}
+            className={`relative col-span-12 flex min-w-0 flex-col rounded-xl border bg-surface p-4 shadow-xs lg:[grid-column:span_var(--columns)] ${dragged && dragged !== item.id ? "border-dashed border-primary" : "border-border"} ${dragged === item.id ? "opacity-50" : ""} ${alone !== null && alone !== item.id ? "print:hidden" : ""}`}
             onDragOver={(event) => dragged && event.preventDefault()}
             onDrop={(event) => {
               const from = items.findIndex(
@@ -142,7 +151,7 @@ export function GridFrame<T extends GridItem>({
               </h2>
               <span className="flex shrink-0 items-center print:hidden">
                 {tools?.(item, title)}
-                {editing && (
+                {(editing || entries) && (
                   <MenuTrigger>
                     <Button
                       variant="icon"
@@ -163,23 +172,32 @@ export function GridFrame<T extends GridItem>({
                     >
                       {(
                         [
-                          ["edit", () => editing.onEdit(item)],
-                          ...(editing.onClone
+                          ...(editing?.onClone
                             ? [["clone", () => editing.onClone?.(item)] as const]
                             : []),
-                          ["delete", () => setDeleting(item)],
-                          ["earlier", () => editing.onChange(moveItem(items, index, index - 1))],
-                          ["later", () => editing.onChange(moveItem(items, index, index + 1))],
-                          ["wider", () => resize(item.width + 1, item.height)],
-                          ["narrower", () => resize(item.width - 1, item.height)],
-                          ["taller", () => resize(item.width, item.height + 1)],
-                          ["shorter", () => resize(item.width, item.height - 1)],
+                          ...(editing
+                            ? ([
+                                ["edit", () => editing.onEdit(item)],
+                                ["delete", () => setDeleting(item)],
+                              ] as const)
+                            : []),
+                          ...(editing?.arrange
+                            ? ([
+                                ["earlier", () => move(index - 1)],
+                                ["later", () => move(index + 1)],
+                                ["wider", () => resize(item.width + 1, item.height)],
+                                ["narrower", () => resize(item.width - 1, item.height)],
+                                ["taller", () => resize(item.width, item.height + 1)],
+                                ["shorter", () => resize(item.width, item.height - 1)],
+                              ] as const)
+                            : []),
                         ] as const
                       ).map(([name, run]) => (
                         <MenuItem key={name} id={name} onAction={run}>
                           {t(`dashboards.card.${name}`)}
                         </MenuItem>
                       ))}
+                      {entries?.(item, title)}
                     </Menu>
                   </MenuTrigger>
                 )}

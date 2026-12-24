@@ -28,6 +28,7 @@ export const ATTACHMENT_CARD_MODULES = [
   "Products",
   "Tasks",
   "Events",
+  "Calls",
 ] as const;
 
 /** API parents also include Notes (composer), which has no card of its own. */

@@ -183,10 +183,9 @@ export function useLaterModule<E extends HTMLElement = HTMLElement>(
       }
 
       if (node && laterModule) {
-        node.setAttribute("aria-disabled", "true");
-        node.setAttribute("data-later-module", laterModule);
-        node.setAttribute("title", reason);
-        node.setAttribute("aria-description", reason);
+        const marks = Object.entries(laterModuleProps(laterModule, reason));
+        const before = marks.map(([name]) => [name, node.getAttribute(name)] as const);
+        for (const [name, value] of marks) node.setAttribute(name, value);
 
         const shouldBlockMenuArrows =
           Boolean(options?.blockMenuArrows) || node.tagName === "BUTTON";
@@ -203,6 +202,11 @@ export function useLaterModule<E extends HTMLElement = HTMLElement>(
         cleanupRef.current = () => {
           for (const eventType of BLOCKED_EVENT_TYPES) {
             node.removeEventListener(eventType, listener, { capture: true });
+          }
+          // A control can become available while it is on the page.
+          for (const [name, value] of before) {
+            if (value === null) node.removeAttribute(name);
+            else node.setAttribute(name, value);
           }
         };
       }

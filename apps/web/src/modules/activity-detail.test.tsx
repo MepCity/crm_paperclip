@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { ActivitySidePanel } from "./activity-detail";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const empty = { data: undefined, isLoading: false, isError: false };
 vi.mock("@/lib/api/client/hooks", () => ({
   useRecord: () => ({ data: { id: "c1", fields: { Full_Name: "Ada" } } }),

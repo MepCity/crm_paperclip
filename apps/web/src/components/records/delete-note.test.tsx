@@ -35,7 +35,7 @@ test.each([
     "Contacts",
     "Note: related records will also be deleted: Activities, Notes, Attachments, Campaign Members, Contact Roles.",
   ],
-  ["en", "Calls", "Note: related records will also be deleted: Notes."],
+  ["en", "Calls", "Note: related records will also be deleted: Notes, Attachments."],
 ] as const)("%s: %s names what is deleted with it", (language, module, text) => {
   state.language = language;
   render(<DeleteNote module={module} ids={["1"]} />);
