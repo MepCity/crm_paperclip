@@ -1,3 +1,5 @@
+import { withoutClosedApps } from "../apps/access";
+import { closesModule, modulesOfClosed } from "../apps/model";
 import { isInAudience } from "../audience/model";
 import { ForbiddenError } from "../errors";
 import { masksFor } from "../masking/access";
@@ -54,6 +56,7 @@ export function levelAllows(have: AccessLevel, operation: RecordOperation): bool
 
 /** 4.1 Profile gate. Module actions other than view also require view. */
 export function can(snapshot: AccessSnapshot, module: string, action: ModuleAction): boolean {
+  if (closesModule(snapshot.closedApps, module)) return false;
   if (snapshot.profileKind === "administrator") return true;
   const entry = (snapshot.permissions.modules as Record<string, Record<ModuleAction, boolean>>)[
     module
@@ -117,20 +120,26 @@ export function ownerLevels(
   return snapshot.ownerLevels.get(module) ?? new Map();
 }
 
-/** A team module the person does not open: not even their own records are reached through it. */
+/**
+ * A module that is not there for the person: a team module they do not open, or one of an app that
+ * is not installed. Not even their own records are reached through it.
+ */
 export function isClosedTeamModule(
-  snapshot: Pick<AccessSnapshot, "profileKind" | "teamModules">,
+  snapshot: Pick<AccessSnapshot, "profileKind" | "teamModules" | "closedApps">,
   module: string,
 ): boolean {
+  if (closesModule(snapshot.closedApps, module)) return true;
   const team = snapshot.teamModules?.get(module);
   return team !== undefined && !team.requests && !opensModule(team.profile);
 }
 
-/** The team modules a person does not open, for lists that keep a module name with each row. */
-export const closedTeamModules = (snapshot: AccessSnapshot): string[] =>
-  [...(snapshot.teamModules?.keys() ?? [])].filter((module) =>
+/** The modules that are closed like this, for lists that keep a module name with each row. */
+export const closedTeamModules = (snapshot: AccessSnapshot): string[] => [
+  ...modulesOfClosed(snapshot.closedApps),
+  ...[...(snapshot.teamModules?.keys() ?? [])].filter((module) =>
     isClosedTeamModule(snapshot, module),
-  );
+  ),
+];
 
 /**
  * 4.3 Record access level: the maximum of view-all/modify-all, ownership, hierarchy/peers/rules
@@ -145,8 +154,8 @@ export function recordLevel(
   /** What the record itself gives the viewer, such as a place in the team of a deal (ADR 0049). */
   granted: AccessLevel = "none",
 ): AccessLevel {
-  if (snapshot.profileKind === "administrator") return "read_write_delete";
   if (isClosedTeamModule(snapshot, module)) return "none";
+  if (snapshot.profileKind === "administrator") return "read_write_delete";
   const admin = snapshot.permissions.admin;
   const m = module as ModuleApiName;
   if (admin.modifyAllRecords.includes(m)) return "read_write_delete";
@@ -194,8 +203,8 @@ export function visibleOwnerIds(
   module: string,
   operation: RecordOperation = "read",
 ): { all: true } | { all: false; owners: string[] } {
-  if (snapshot.profileKind === "administrator") return { all: true };
   if (isClosedTeamModule(snapshot, module)) return { all: false, owners: [] };
+  if (snapshot.profileKind === "administrator") return { all: true };
   const admin = snapshot.permissions.admin;
   const m = module as ModuleApiName;
   if (admin.modifyAllRecords.includes(m)) return { all: true };
@@ -306,7 +315,7 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
 
   const territories = territoryRights(data);
 
-  const snapshot = withTeamModules(data, {
+  const person = withTeamModules(data, {
     orgId: data.orgId,
     userId: data.userId,
     version: data.version,
@@ -331,6 +340,7 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
     ...territories,
     ...(data.sandboxOf ? { sandboxOf: data.sandboxOf } : {}),
   });
+  const snapshot = data.closedApps ? withoutClosedApps(person, data.closedApps) : person;
   // Over the rights in team modules, whose own fields can be hidden as well.
   return data.masking
     ? { ...snapshot, masking: data.masking, ...masksFor(snapshot, data.masking) }

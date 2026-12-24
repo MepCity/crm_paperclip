@@ -87,3 +87,15 @@ export async function chooseTeamspace(orgSlug: string, id: string): Promise<Acti
     return actionErrorState(error);
   }
 }
+
+/** "Do not show this tab again" on the introduction of Projects. */
+export async function hideProjectsTab(orgSlug: string): Promise<ActionState> {
+  declareActionExempt("memberOnly", "changes the person's own menu");
+  const ctx = await requireOrgContext(orgSlug);
+  try {
+    await getTeamspaces().hideProjects(ctx);
+    return { status: "success" };
+  } catch (error) {
+    return actionErrorState(error);
+  }
+}

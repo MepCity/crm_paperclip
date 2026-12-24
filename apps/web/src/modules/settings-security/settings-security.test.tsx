@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AuditEntry, LoginEntry } from "@crm/core/audit-log/model";
+import { AUDIT_AREAS, type AuditEntry, type LoginEntry } from "@crm/core/audit-log/model";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -43,11 +43,20 @@ describe("AuditLogScreen", () => {
         first={{ entries: [entry({}), setting], next }}
         users={users}
         modules={modules}
+        areas={AUDIT_AREAS.filter((area) => area !== "abm")}
         load={load}
       />,
     );
     return load;
   };
+
+  it("offers only the settings it is given", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /Entity/ }));
+    const names = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    expect(names).toContain("Settings: Users");
+    expect(names).not.toContain("Settings: Account-Based Marketing");
+  });
 
   it("names the setting or record of each change and links a record that still exists", () => {
     show();

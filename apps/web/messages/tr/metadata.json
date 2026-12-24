@@ -114,7 +114,7 @@
     },
     "Projects": {
       "singular": "Proje",
-      "plural": "Projeler"
+      "plural": "Projects"
     },
     "Project_Milestones": {
       "singular": "Kilometre Taşı",
@@ -672,7 +672,7 @@
     "partnerContacts": "İş Ortağı Kişileri",
     "dealRegistrations": "Fırsat Kayıtları",
     "leads": "Müşteri Adayları",
-    "projects": "Projeler",
+    "projects": "Projects",
     "projectPlan": "Proje Planı",
     "timeRecords": "Zaman Kayıtları"
   },

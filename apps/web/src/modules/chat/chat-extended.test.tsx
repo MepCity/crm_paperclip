@@ -145,6 +145,38 @@ describe("MEP-1421: Channels destination & flows", () => {
     expect(joinSpy).toHaveBeenCalledWith("conv-pub");
   });
 
+  test("lists joined channels among the chats and finds public ones to join by a search", async () => {
+    const channel = (id: string, title: string, isMember: boolean) => ({
+      ...{ id, title, isMember, kind: "channel" as const, visibility: "public" as const },
+      ...{ pinned: false, memberCount: 3, unreadCount: 0 },
+      lastActivityAt: "2026-11-04T00:00:00.000Z",
+    });
+    const ds = createMockDataSource({
+      conversations: [
+        channel("conv-in", "Watch list", true),
+        channel("conv-pub", "Watercooler", false),
+      ],
+    });
+    const joinSpy = vi.spyOn(ds, "joinChannel").mockResolvedValue(undefined);
+    const userEv = userEvent.setup();
+    render(
+      <ChatPanel
+        destination="chats"
+        user={user}
+        dataSource={ds}
+        onClose={vi.fn()}
+        onDestinationChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Watch list")).toBeTruthy();
+    expect(screen.queryByText("Watercooler")).toBeNull();
+    await userEv.type(screen.getByTestId("chat-search"), "wat");
+    expect(screen.getByText("Watch list")).toBeTruthy();
+    expect(screen.getByText("Watercooler")).toBeTruthy();
+    await userEv.click(screen.getByTestId("chat-channel-join"));
+    expect(joinSpy).toHaveBeenCalledWith("conv-pub");
+  });
+
   test("opens Create Channel dialog from Quick Actions and creates channel", async () => {
     const ds = createMockDataSource({
       directory: [{ id: "u-2", name: "Bob", email: "bob@example.com", presence: "available" }],

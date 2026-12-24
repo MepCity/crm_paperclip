@@ -3,6 +3,7 @@ import { isFunctionAdmin } from "@crm/core/functions";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { ofOpenModules } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { getActionLibrary, getAutomationRules } from "@/lib/automation";
 import { getCircuits } from "@/lib/circuits";
@@ -37,14 +38,14 @@ export default async function ActionsPage({
     webhooks,
     t,
   ] = await Promise.all([
-    library.list(ctx),
-    tab === "rules" ? library.inline(ctx) : [],
+    ofOpenModules(ctx, library.list(ctx)),
+    tab === "rules" ? ofOpenModules(ctx, library.inline(ctx)) : [],
     tab === "failures" || tab === "webhooks" ? library.failures(ctx) : [],
     loadUsers(ctx),
     getTemplateStore(ctx).list(),
     isFunctionAdmin(ctx).then((admin) => (admin ? getFunctions().choices(ctx, "automation") : [])),
     getCircuits().choices(ctx),
-    getAutomationRules().listAssignments(ctx),
+    ofOpenModules(ctx, getAutomationRules().listAssignments(ctx)),
     // Sending data to other systems is for administrators to switch.
     tab === "webhooks"
       ? getAccessSnapshot(ctx).then(async ({ profileKind }) =>

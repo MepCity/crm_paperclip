@@ -7,8 +7,8 @@ import type { TeamspaceMenu } from "@crm/core/teamspaces/model";
 import { WEBFORM_MODULES } from "@crm/core/webforms/types";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Icons } from "@/components/ui/icon";
-import { Menu, MenuItem, MenuSection, MenuTrigger } from "@/components/ui/menu";
+import { type Icon, Icons } from "@/components/ui/icon";
+import { Menu, MenuDivider, MenuItem, MenuSection, MenuTrigger } from "@/components/ui/menu";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { configuresModule, useAdminPermission, usePermissions } from "@/lib/access";
@@ -139,6 +139,13 @@ export function ModuleSetupMenu({
   );
 }
 
+interface SpaceEntry {
+  id: string;
+  icon: Icon;
+  label: string;
+  path: string;
+}
+
 /** What can be done with the open teamspace, or with one of its folders. */
 export function TeamspaceMenuButton({
   orgSlug,
@@ -166,45 +173,65 @@ export function TeamspaceMenuButton({
     teamspace: space.id,
     ...(folder && known ? { folder } : {}),
   });
-  const create = {
+  const create: SpaceEntry = {
     id: "new",
+    icon: Icons.plus,
     label: t("teamModules.new"),
     path: `${base}/modules/create?${place}`,
   };
-  const change = (id: string) => ({
+  const change = (id: "createFolder" | "addModule"): SpaceEntry => ({
     id,
+    icon: id === "createFolder" ? Icons.folderPlus : Icons.gridPlus,
     label: t(`teamModules.menu.${id}` as MessageKey),
     path: `${base}/teamspace/${space.id}${id === "createFolder" ? "?folder=new" : ""}`,
   });
   // The folders of the untouched menu are not stored, so nothing can be made in one of them.
   const offersNew = makesModules && (folder === undefined || known);
-  const entries = folder
-    ? [...(space.canEdit ? [change("addModule")] : []), ...(offersNew ? [create] : [])]
-    : [
-        ...(makesSpaces
-          ? [
-              {
-                id: "newTeamspace",
-                label: t("teamModules.menu.newTeamspace"),
-                path: `${base}/teamspace/create`,
-              },
-            ]
-          : []),
-        ...(space.canEdit ? [change("createFolder"), change("addModule")] : []),
-        ...(offersNew ? [create] : []),
-        ...(canManage
-          ? [
-              {
-                id: "manageTeamspaces",
-                label: t("teamModules.menu.manageTeamspaces"),
-                path: `${base}/teamspace`,
-              },
-            ]
-          : []),
-      ];
+  const groups: SpaceEntry[][] = (
+    folder
+      ? [[...(space.canEdit ? [change("addModule")] : []), ...(offersNew ? [create] : [])]]
+      : [
+          [
+            ...(makesSpaces
+              ? [
+                  {
+                    id: "newTeamspace",
+                    icon: Icons.plus,
+                    label: t("teamModules.menu.newTeamspace"),
+                    path: `${base}/teamspace/create`,
+                  },
+                ]
+              : []),
+            ...(space.canEdit ? [change("createFolder"), change("addModule")] : []),
+          ],
+          [
+            ...(space.canEdit
+              ? [
+                  {
+                    id: "manageTeamspace",
+                    icon: Icons.settings,
+                    label: t("teamModules.menu.manageTeamspace", { name }),
+                    path: `${base}/teamspace/${space.id}`,
+                  },
+                ]
+              : []),
+            ...(canManage
+              ? [
+                  {
+                    id: "viewTeamspaces",
+                    icon: Icons.eye,
+                    label: t("teamModules.menu.viewTeamspaces"),
+                    path: `${base}/teamspace`,
+                  },
+                ]
+              : []),
+          ],
+        ]
+  ).filter((group) => group.length > 0);
+  const entries = groups.flat();
   if (!entries.length) return null;
   const label = t(folder ? "teamModules.menu.folder" : "teamModules.menu.teamspace", { name });
-  const Glyph = folder ? Icons.plus : Icons.ellipsis;
+  const Trigger = folder ? Icons.plus : Icons.ellipsis;
   return (
     <MenuTrigger>
       <Button
@@ -213,20 +240,25 @@ export function TeamspaceMenuButton({
         aria-label={label}
         className={folder ? quiet : "size-6 shrink-0 text-rail-text"}
       >
-        <Glyph className="size-4" aria-hidden />
+        <Trigger className="size-4" aria-hidden />
       </Button>
       <Menu
         aria-label={label}
+        widthPx={260}
         onAction={(id) => {
           const entry = entries.find((one) => one.id === id);
           if (entry) router.push(entry.path);
         }}
       >
-        {entries.map(({ id, label: entry }) => (
-          <MenuItem key={id} id={id}>
-            {entry}
-          </MenuItem>
-        ))}
+        {groups.flatMap((group, at) => [
+          ...(at ? [<MenuDivider key="divider" />] : []),
+          ...group.map(({ id, label: entry, icon: Glyph }) => (
+            <MenuItem key={id} id={id} textValue={entry} className="flex items-center gap-2">
+              <Glyph className="size-4 shrink-0" aria-hidden />
+              {entry}
+            </MenuItem>
+          )),
+        ])}
       </Menu>
     </MenuTrigger>
   );

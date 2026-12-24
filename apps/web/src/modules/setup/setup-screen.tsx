@@ -26,7 +26,7 @@ function itemKey(item: SetupLinkItem) {
 
 export function SetupScreen({
   orgSlug,
-  categories = setupCategories,
+  categories: all = setupCategories,
 }: {
   orgSlug: string;
   categories?: readonly SetupCategory[];
@@ -34,6 +34,11 @@ export function SetupScreen({
   const t = useUiTranslations();
   const [query, setQuery] = useState("");
   const searchId = useId();
+  const permissions = usePermissions();
+  const categories = useMemo(
+    () => all.filter(({ app }) => !app || !permissions?.closedApps?.includes(app)),
+    [all, permissions],
+  );
 
   const categoryTitle = useCallback((cat: SetupCategory) => t(categoryKey(cat)), [t]);
   const itemLabel = useCallback((item: SetupLinkItem) => t(itemKey(item)), [t]);

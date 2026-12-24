@@ -1,7 +1,9 @@
 import { configures, getAccessSnapshot } from "@crm/core/access";
+import type { AppId } from "@crm/core/apps/model";
+import type { OrgContext } from "@crm/core/records";
 import { notFound } from "next/navigation";
 import { requireOrgContext } from "@/lib/session";
-import type { AdminKey, FeatureKey } from "./route-permission";
+import { type AdminKey, type FeatureKey, permissionAllows } from "./route-permission";
 
 /**
  * Server-side gate of a settings section (ADR 0017 §7.3): the same `admin.*` key that hides the
@@ -11,8 +13,13 @@ import type { AdminKey, FeatureKey } from "./route-permission";
 export async function requireSettingsOrg(orgSlug: string, key: AdminKey) {
   const ctx = await requireOrgContext(orgSlug);
   const snapshot = await getAccessSnapshot(ctx);
-  if (snapshot.profileKind !== "administrator" && !snapshot.permissions.admin[key]) notFound();
+  if (!permissionAllows(snapshot, { admin: key })) notFound();
   return ctx;
+}
+
+/** A page of an app is not there while the app is not installed (ADR 0059). */
+export async function requireApp(ctx: OrgContext, app: AppId): Promise<void> {
+  if ((await getAccessSnapshot(ctx)).closedApps?.has(app)) notFound();
 }
 
 /** Gate of the settings of one module, which in a team module its own administrators open, too. */

@@ -56,7 +56,7 @@ test("a signal raised over the API reaches the bell and the record of its contac
     await page.reload();
     await expect(page.getByTestId("notification-badge")).toHaveText("1", { timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Notifications" }).click();
+  await page.getByRole("button", { name: "Signals" }).click();
   const bell = page.getByRole("dialog");
   await bell.getByRole("button", { name: "Signals", exact: true }).click();
   await expect(bell.getByRole("link", { name: "Open order" })).toBeVisible();

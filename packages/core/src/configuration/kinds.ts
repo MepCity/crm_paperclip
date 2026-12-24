@@ -432,6 +432,8 @@ export const ENVIRONMENT_TABLES: readonly string[] = [
   "translation_settings",
   "translation_languages",
   "client_code_settings",
+  // A module of an app is there in the sandbox when it is in production (ADR 0059).
+  "installed_apps",
   // Only the reasons for a rejection; the decisions that name them stay where they were made.
   "review_settings",
 ];

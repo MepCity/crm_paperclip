@@ -4,6 +4,7 @@ import { isAppError } from "@crm/core/errors";
 import { emptyKiosk, kioskModules } from "@crm/core/kiosks/model";
 import { notFound } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
+import { requireOwnModule } from "@/lib/access/own-module";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { getKioskSetup } from "@/lib/kiosks";
@@ -29,6 +30,7 @@ export default async function KioskPage({
   });
   const records = getRecordService(ctx);
   const modules = kioskModules(kiosk.draft ?? kiosk.published ?? emptyKiosk(), kiosk.module);
+  for (const module of modules) await requireOwnModule(ctx, module);
   const [places, members, profiles, fields] = await Promise.all([
     kioskPlaces(ctx, kiosk),
     listMembers(ctx),

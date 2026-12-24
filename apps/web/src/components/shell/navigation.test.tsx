@@ -2,6 +2,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { TeamspacesProvider } from "@/modules/teamspaces/context";
 import { render } from "@/test/render";
 import { shellNav } from "./nav";
 import { Navigation } from "./navigation";
@@ -107,4 +108,71 @@ test("shows the commerce module names in Turkish", () => {
     expect(within(nav).getByRole("link", { name })).toBeTruthy();
   }
   expect(within(nav).queryByRole("link", { name: "Quotes" })).toBeNull();
+});
+
+test("the search narrows the menu below it and leaves the rows above alone", async () => {
+  const user = userEvent.setup();
+  render(<Navigation orgSlug="acme" />);
+  const search = screen.getByRole("textbox", { name: "Search in the menu" });
+  await user.type(search, "deal");
+  const names = () => screen.getAllByRole("link").map((link) => link.textContent);
+  expect(names()).toEqual(["Home", "Workqueue", "Reports", "Analytics", "Deals"]);
+  expect(screen.queryByRole("button", { name: "Activities" })).toBeNull();
+  await user.clear(search);
+  await user.type(search, "zzz");
+  expect(screen.getByRole("status").textContent).toBe("No Module(s) Found");
+  await user.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(screen.queryByRole("status")).toBeNull();
+  await user.clear(search);
+  expect(screen.getByRole("button", { name: "Activities" })).toBeTruthy();
+});
+
+test("a search that fits a folder shows all of it", async () => {
+  const user = userEvent.setup();
+  render(<Navigation orgSlug="acme" />);
+  await user.type(screen.getByRole("textbox", { name: "Search in the menu" }), "sales");
+  const names = screen.getAllByRole("link").map((link) => link.textContent);
+  expect(names).toEqual(expect.arrayContaining(["Leads", "Contacts", "Accounts", "Sales Orders"]));
+  expect(names).not.toContain("Tasks");
+});
+
+test("the folded menu keeps the rows above and opens the teamspace beside it", async () => {
+  const user = userEvent.setup();
+  render(<Navigation orgSlug="acme" folded />);
+  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+    "Home",
+    "Workqueue",
+    "Reports",
+    "Analytics",
+  ]);
+  await user.click(screen.getByRole("button", { name: /Teamspace/ }));
+  const menu = within(screen.getByRole("dialog", { name: "Teamspace" }));
+  expect(menu.getByRole("textbox", { name: "Search in the menu" })).toBeTruthy();
+  expect(menu.getByRole("link", { name: "Leads" })).toBeTruthy();
+});
+
+test("a teamspace is always chosen above the menu, and its pencil changes it", async () => {
+  const user = userEvent.setup();
+  const space = (id: string, name: string, canEdit: boolean) => ({
+    ...{ id, name, icon: "", items: null, known: [], canEdit },
+  });
+  render(
+    <TeamspacesProvider
+      value={{
+        spaces: [space("default", "", true), space("b", "Service", false)],
+        current: "default",
+      }}
+    >
+      <Navigation orgSlug="acme" />
+    </TeamspacesProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Teamspace: CRM Teamspace" }));
+  const list = within(screen.getByRole("dialog", { name: "Choose a teamspace" }));
+  expect(list.getAllByRole("button").map((button) => button.textContent)).toEqual([
+    "CTCRM Teamspace",
+    "SService",
+  ]);
+  expect(list.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+    "/crm/acme/settings/teamspace/default",
+  ]);
 });

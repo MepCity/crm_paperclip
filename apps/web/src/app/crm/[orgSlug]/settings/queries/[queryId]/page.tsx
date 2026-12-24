@@ -1,3 +1,4 @@
+import { closedModules } from "@crm/core/access";
 import { REPORT_MODULES } from "@crm/core/definitions/report-relations";
 import { isAppError } from "@crm/core/errors";
 import { getQuery } from "@crm/core/queries";
@@ -23,7 +24,7 @@ export default async function QueryPage({
   const text = (value?: string | string[]) => (typeof value === "string" ? value : "");
   const { orgSlug, queryId } = await params;
   const ctx = await requireFunctionOrg(orgSlug);
-  const [stored, users, made] = await Promise.all([
+  const [stored, users, made, closed] = await Promise.all([
     queryId === "new"
       ? null
       : getQuery(ctx, queryId).catch((error) => {
@@ -32,6 +33,7 @@ export default async function QueryPage({
         }),
     loadUsers(ctx),
     madeModuleNames(ctx),
+    closedModules(ctx),
   ]);
   return (
     <>
@@ -42,7 +44,7 @@ export default async function QueryPage({
         stored={stored}
         names={{ name: text(asked.name), apiName: text(asked.apiName) }}
         users={users}
-        modules={[...REPORT_MODULES, ...made]}
+        modules={[...REPORT_MODULES, ...made].filter((module) => !closed.has(module))}
       />
     </>
   );

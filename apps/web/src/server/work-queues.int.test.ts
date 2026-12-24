@@ -11,7 +11,7 @@ import {
 } from "@crm/core/access";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import type { ViewSharing } from "@crm/core/records";
-import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
 import {
   HOME_QUEUE_VIEW,
   MAX_QUEUES,
@@ -50,6 +50,7 @@ describe("work queues", () => {
 
   beforeAll(async () => {
     org = await createTestOrganization();
+    await installTestApps(org.ctx, "prm", "projects");
     const roles = await listRoles(org.ctx);
     managerRole = roles.find((role) => role.name === "Manager")?.id ?? "";
     const standard = (await listProfiles(org.ctx)).find((profile) => profile.kind === "standard");

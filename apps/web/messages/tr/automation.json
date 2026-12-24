@@ -217,6 +217,7 @@
     "function_waiting": "işlev sırasını bekliyor veya çalışıyor",
     "function_failed": "işlev hata verdi; ayrıntılar işlevin geçmişinde",
     "function_gone": "işlev artık yok veya iş akışları için değil",
+    "app_removed": "bu modülün uygulaması yüklü değil",
     "action_gone": "kayıtlı eylem artık yok",
     "circuit_gone": "devre artık yok veya etkin değil",
     "too_many_runs": "aynı anda çok fazla devre çalışıyordu; başlatılmadı"

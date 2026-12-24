@@ -42,7 +42,9 @@ export default async function ModuleFieldsPage({
         custom: !f.id.startsWith("field:"),
         placed: placed.has(f.id),
       });
-      editorRows = effective.fields.filter((f) => f.lifecycle === "active").map(row);
+      editorRows = effective.fields
+        .filter((f) => f.lifecycle === "active" && !loaded.closed?.includes(f.id))
+        .map(row);
       editor = loaded;
     }
   }

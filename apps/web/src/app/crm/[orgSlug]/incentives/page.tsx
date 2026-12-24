@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { PageTitle } from "@/components/shell/page-title";
 import { getUiTranslations } from "@/i18n/request";
+import { requireApp } from "@/lib/access/settings-gate";
 import { titleMetadata } from "@/lib/page-language";
 import { requireOrgContext } from "@/lib/session";
 import { ApprovalsView } from "@/modules/incentives/commission-table";
@@ -22,6 +23,7 @@ export default async function IncentivesPage({
 }) {
   const [{ orgSlug }, query] = await Promise.all([params, searchParams]);
   const ctx = await requireOrgContext(orgSlug);
+  await requireApp(ctx, "incentives");
   const service = incentives();
   const home = await service.home(ctx);
   const tabs = INCENTIVE_TABS.filter(

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
 import { bumpAccessVersion } from "./access/seed";
+import { type AppId, installApp } from "./apps";
 import { getSession, handleAuthRequest, type SessionUser } from "./auth";
 import { getDb } from "./database";
 import {
@@ -52,6 +53,16 @@ export async function addTestMember(ctx: OrgContext, role: "admin" | "member") {
   const { token } = await createInvitation(ctx, { email: user.email, role });
   await acceptInvitation(user, { token });
   return { user, headers, ctx: await requireOrgContext(headers, ctx.orgSlug) };
+}
+
+/** Installs apps for a test; the context answers with the rights that follow from it. */
+export async function installTestApps(ctx: OrgContext, ...apps: AppId[]): Promise<OrgContext> {
+  for (const app of apps) await installApp(ctx, app);
+  const [row] = await getDb()
+    .select({ version: schema.accessVersions.version })
+    .from(schema.accessVersions)
+    .where(eq(schema.accessVersions.organizationId, ctx.orgId));
+  return Object.assign(ctx, { accessVersion: row?.version });
 }
 
 /**

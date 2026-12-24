@@ -7,7 +7,7 @@ import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import type { OrgContext } from "../tenancy/types";
-import { addAccessTestMember, createTestOrganization } from "../testing";
+import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
 import type { ProgramInput, Requirement } from "./model";
 import { createPartnerPrograms, partnerMergeObserver } from "./programs";
 
@@ -67,6 +67,7 @@ const resellers = (extra: Partial<ProgramInput> = {}): ProgramInput => ({
 
 async function setup() {
   const { ctx: admin } = await createTestOrganization();
+  await installTestApps(admin, "prm");
   const records = createFixtureRecordService(admin, {
     system: true,
     writeObserver: partnerMergeObserver(admin),

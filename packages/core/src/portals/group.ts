@@ -17,7 +17,7 @@ interface Login {
  * The group a login belongs to at this moment; null means that it may not use the portal. A
  * customer has the group it was invited to. A partner has the group of the program its company is
  * in, or of its tier there, as long as the contact, the company, its place in the program and the
- * program itself are live and active (ADR 0047).
+ * program itself are live and active (ADR 0047), and partner management is installed (ADR 0059).
  */
 export async function portalGroupOf(
   tx: Transaction,
@@ -65,7 +65,9 @@ async function partnerGroup(
         AND groups.tier_id IS NOT DISTINCT FROM
           CASE WHEN programs.portal_by_tier THEN members.tier_id END
       WHERE members.organization_id = ${orgId} AND members.company_id = ${companyId}
-        AND members.status = 'active'`),
+        AND members.status = 'active'
+        AND EXISTS (SELECT 1 FROM installed_apps apps
+          WHERE apps.organization_id = members.organization_id AND apps.app = 'prm')`),
   );
   return row ? String(row.id) : null;
 }

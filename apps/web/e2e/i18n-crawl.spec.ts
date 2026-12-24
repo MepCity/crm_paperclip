@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { installApp } from "./support/apps";
 import { signUpNewUser } from "./support/auth";
 import { createOrganization } from "./support/org";
 import { expect, ignoreFailedResponses, test } from "./support/test";
@@ -36,6 +37,11 @@ const PAGES = [
   "tab/Reports",
   "abm",
   "abm/setup",
+  "incentives",
+  "partner-commissions",
+  "tab/PartnerCompanies/list",
+  "settings/partner-programs",
+  "tab/Projects",
   "settings",
   "settings/users",
   "settings/roles",
@@ -270,6 +276,7 @@ for (const language of ["en", "tr"] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpNewUser(page);
     const org = await createOrganization(page);
+    for (const app of ["ABM", "Incentives", "PRM"] as const) await installApp(page, app);
     const origin = new URL(page.url()).origin;
     const saved = await page.request.put("/api/personal-settings/language", {
       headers: { Origin: origin },

@@ -81,7 +81,7 @@ test("a theme colour works by day, with a light menu", async ({ page }) => {
   const before = await help.evaluate((one) => getComputedStyle(one).backgroundImage);
   await page.getByRole("button", { name: "User menu" }).click();
   await page.getByRole("menuitemradio", { name: "Green" }).click();
-  await page.getByRole("menuitemradio", { name: "Light" }).click();
+  await page.getByRole("menuitemradio", { name: "Lite" }).click();
   await page.keyboard.press("Escape");
   const after = await help.evaluate((one) => getComputedStyle(one).backgroundImage);
   expect(after).toContain("gradient");
@@ -95,7 +95,7 @@ test("automatic mode follows the device", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   const day = await ground(page);
   await page.getByRole("button", { name: "User menu" }).click();
-  await page.getByRole("menuitemradio", { name: "Automatic" }).click();
+  await page.getByRole("menuitemradio", { name: "Auto" }).click();
   expect(await ground(page)).toBe(day);
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await ground(page)).not.toBe(day);

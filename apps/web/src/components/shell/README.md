@@ -26,8 +26,8 @@ The shell applies no main-content inset; a page owns its panels and padding.
 Add fixed links or sections/groups only in `nav.ts`. Each link defines its icon,
 label, URL function, and exact or path-segment-prefix match rule. Empty groups and
 sections are omitted. Populated groups start expanded and use the shared
-Disclosure primitive. Later pinned rows and local Search are omitted, with the
-measured teamspace offsets preserved when a section becomes available.
+Disclosure primitive. The rows of an app that an administrator installs belong to
+`appNav`, never to the menu of the CRM (ADR 0059).
 
 ## Create Records menu
 
@@ -59,10 +59,10 @@ MEP-145, so the address currently resolves to the organization's not-found scree
   measured y 63.5–75.
 - **Right column.** `New Configurations` offers a module of the organization and a team module to
   those who may make one. The panel keeps its measured width for everybody else, so that area stays
-  empty. `New Collaboration Items` belongs to later modules.
+  empty. `New Collaboration Items` has Projects; its document kinds belong to later modules.
 
-The bottom 28 px remains reserved for the later utility strip without rendering
-its controls. Below the existing `md` breakpoint the rail starts hidden; opening
+The bottom strip holds the chat entries at the left and the tools at the right, in the
+order of the reference. Below the existing `md` breakpoint the rail starts hidden; opening
 it overlays the content, and closing it returns focus to Show Menu. At desktop
 width it sits beside the content. Hide Menu hides the whole rail (the reference
 collapsed state is unknown). Unknown subroutes use a catch-all to invoke the

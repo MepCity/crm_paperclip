@@ -312,7 +312,7 @@ describe("ready-made reports", () => {
     expect(new Set(items.map((item) => item.systemFolder))).toEqual(
       new Set([
         ...["outreach", "meeting", "deal", "lead", "campaign", "caseSolution", "product", "quote"],
-        ...["invoice", "salesMetrics", "project", "accountContact", "vendor", "salesOrder"],
+        ...["invoice", "salesMetrics", "accountContact", "vendor", "salesOrder"],
         "purchaseOrder",
       ]),
     );

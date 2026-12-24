@@ -9,7 +9,6 @@ import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferen
 import { AppShell } from "./app-shell";
 import { isNavLinkActive, type NavConfig, navLinkIconClassName, shellNav } from "./nav";
 import { Navigation } from "./navigation";
-import { OrganizationSwitcher } from "./organization-switcher";
 import { PageHeader } from "./page-header";
 import { PageTitle } from "./page-title";
 import { SettingsNavigation } from "./settings-navigation";
@@ -142,18 +141,7 @@ test("Navigation groups collapse and expand with mouse and keyboard", async () =
 
 test("Default navigation renders Leads, Contacts, Accounts, Deals, Tasks, Meetings and Calls (under Activities) and omits empty groups", () => {
   render(<Navigation orgSlug="example" />);
-  expect(screen.getAllByRole("link")).toHaveLength(37);
-  // Shown to people who manage, earn or approve.
-  expect(screen.getByRole("link", { name: "Incentives" }).getAttribute("href")).toBe(
-    "/crm/example/incentives",
-  );
-  expect(screen.getByRole("link", { name: "Partner Commissions" }).getAttribute("href")).toBe(
-    "/crm/example/partner-commissions",
-  );
-  // Shown when the organization has it switched on.
-  expect(screen.getByRole("link", { name: "Motivator" }).getAttribute("href")).toBe(
-    "/crm/example/motivator",
-  );
+  expect(screen.getAllByRole("link")).toHaveLength(29);
   expect(screen.getByRole("link", { name: "Forecasts" }).getAttribute("href")).toBe(
     "/crm/example/tab/Forecasts",
   );
@@ -203,37 +191,6 @@ test("Default navigation renders Leads, Contacts, Accounts, Deals, Tasks, Meetin
   expect(screen.getByRole("link", { name: "Deals" }).compareDocumentPosition(activities)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
-});
-
-test("Organization switcher exposes the current organization in its accessible name", () => {
-  render(<OrganizationSwitcher currentSlug="example" organizations={organizations} />);
-  expect(screen.getByRole("button", { name: "Organization switcher: Example team" })).toBeTruthy();
-});
-
-test("Organization switcher lists organizations, marks the current one and selects using the keyboard", async () => {
-  const keyboard = userEvent.setup();
-  render(<OrganizationSwitcher currentSlug="example" organizations={organizations} />);
-  await keyboard.tab();
-  await keyboard.keyboard("{Enter}");
-  const current = screen.getByRole("menuitemradio", { name: "Example team" });
-  expect(current.getAttribute("aria-checked")).toBe("true");
-  expect(
-    screen.getByRole("menuitemradio", { name: "Second team" }).getAttribute("aria-checked"),
-  ).toBe("false");
-  await keyboard.keyboard("{Home}{ArrowDown}{Enter}");
-  expect(navigation.push).toHaveBeenCalledWith("/crm/second");
-});
-
-test("Organization switcher creates organizations and does not confuse a slug named create", async () => {
-  const keyboard = userEvent.setup();
-  render(<OrganizationSwitcher currentSlug="example" organizations={organizations} />);
-  const trigger = screen.getByRole("button", { name: "Organization switcher: Example team" });
-  await keyboard.click(trigger);
-  await keyboard.click(screen.getByRole("menuitemradio", { name: "Create team" }));
-  expect(navigation.push).toHaveBeenLastCalledWith("/crm/create");
-  await keyboard.click(trigger);
-  await keyboard.keyboard("{End}{Enter}");
-  expect(navigation.push).toHaveBeenLastCalledWith("/orgs/new");
 });
 
 test("User menu shows identity and initials and signs out", async () => {
@@ -296,12 +253,16 @@ test("Rail hiding and reopening transfer focus to the available control", async 
   );
   const hide = screen.getByRole("button", { name: "Hide Menu" });
   await keyboard.click(hide);
-  expect(screen.getByLabelText("Navigation rail").className).toContain("hidden");
+  // On a wide page the icons stay.
+  expect(screen.getByLabelText("Navigation rail").className).toContain("w-16");
+  expect(screen.getByRole("link", { name: "Workqueue" })).toBeTruthy();
   const show = screen.getByRole("button", { name: "Show Menu" });
   await waitFor(() => expect(document.activeElement).toBe(show));
   await keyboard.keyboard("{Enter}");
-  expect(screen.getByLabelText("Navigation rail").className).not.toContain("hidden");
-  await waitFor(() => expect(document.activeElement).toBe(hide));
+  expect(screen.getByLabelText("Navigation rail").className).not.toContain("w-16");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Hide Menu" })),
+  );
 });
 
 test("Mobile rail starts hidden and changes with viewport width", () => {
