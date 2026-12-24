@@ -151,6 +151,8 @@
     "./data-admin/unused": "./src/data-admin/unused.ts",
     "./data-admin/schedule": "./src/data-admin/backup-schedule.ts",
     "./documents": "./src/documents/index.ts",
+    "./document-merges": "./src/document-merges/index.ts",
+    "./document-merges/model": "./src/document-merges/model.ts",
     "./inventory-templates": "./src/inventory-templates/index.ts",
     "./inventory-templates/model": "./src/inventory-templates/model.ts",
     "./inventory-templates/html": "./src/inventory-templates/html.ts",
