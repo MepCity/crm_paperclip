@@ -154,6 +154,26 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
   });
 
+  it("lists the views of a group by name", async () => {
+    const user = userEvent.setup();
+    const service = createClientRecordService(createFixtureRecordService(ctx), {
+      listUsers: async () => [{ userId: ctx.userId, name: "User", email: "u@example.test" }],
+    });
+    render(<ModuleListScreen orgSlug={ctx.orgSlug} config={contactsListPageConfig} />, {
+      wrapper: wrapper(service),
+    });
+    await screen.findByRole("table", { name: "Records" });
+    await user.click(screen.getByRole("button", { name: "Custom views" }));
+    await screen.findByRole("menuitem", { name: "Mailing Labels" });
+    const rows = screen.getAllByRole("menuitem").map((row) => row.textContent ?? "");
+    const shown = rows.slice(
+      rows.indexOf("Public Views") + 1,
+      rows.indexOf("Unsubscribed Contacts") + 1,
+    );
+    expect(shown.length).toBeGreaterThan(8);
+    expect(shown).toEqual([...shown].sort((a, b) => a.localeCompare(b, "en")));
+  });
+
   it("saves conditions on related records and shows them again", async () => {
     const user = userEvent.setup();
     const own = { ...ctx, orgId };
