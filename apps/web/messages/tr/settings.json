@@ -120,7 +120,7 @@
     "dateOfBirth": "Doğum Tarihi",
     "street": "Adres",
     "city": "Şehir",
-    "state": "Eyalet",
+    "state": "İlçe",
     "zipCode": "Posta Kodu",
     "country": "Ülke",
     "addedBy": "Ekleyen",
@@ -221,8 +221,8 @@
     "Connected_To__s": "Bağlandı",
     "Modified_By": "Düzenleyen",
     "Email_Opt_Out": "E-posta Gönderilmesin",
-    "Record_Image": "Müşteri Adayı Resim",
-    "Lead_Image": "Müşteri Adayı Resim"
+    "Record_Image": "Müşteri Adayı Resmi",
+    "Lead_Image": "Müşteri Adayı Resmi"
   },
   "leadFieldTypes": {
     "Description": "Çoklu Satır (Büyük)",
@@ -240,8 +240,8 @@
     "Fax": "Faks",
     "Annual_Revenue": "Para",
     "No_of_Employees": "Numara",
-    "Record_Image": "Müşteri Adayı Resim",
-    "Lead_Image": "Müşteri Adayı Resim"
+    "Record_Image": "Müşteri Adayı Resmi",
+    "Lead_Image": "Müşteri Adayı Resmi"
   },
   "fieldEditor": {
     "new": "Yeni Özel Alan",

@@ -14,10 +14,15 @@ export type FieldRow = {
   placed?: boolean;
 };
 
+/** Totals the product adds up from the line items; settings name them formulas. */
+const COMPUTED_TOTALS: ReadonlySet<string> = new Set(["Sub_Total", "Grand_Total"]);
+
 export function typeLabel(
-  field: Pick<FieldDefinition, "dataType" | "percent" | "radio" | "formula" | "rollup">,
+  field: Pick<FieldDefinition, "dataType" | "percent" | "radio" | "formula" | "rollup"> &
+    Partial<Pick<FieldDefinition, "apiName" | "custom">>,
 ): string {
-  if (field.formula) return "Formula";
+  if (field.formula || (!field.custom && COMPUTED_TOTALS.has(field.apiName ?? "")))
+    return "Formula";
   if (field.rollup) return "Rollup Summary";
   if (field.radio) return "Radio";
   return field.percent ? "Percent" : (TYPE_LABELS[field.dataType] ?? field.dataType);

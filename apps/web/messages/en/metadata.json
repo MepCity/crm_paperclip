@@ -148,6 +148,7 @@
     "Full_Name": "Full Name",
     "Lead_Name": "Lead Name",
     "Contact_Name": "Contact Name",
+    "Activity_Contact_Name": "Contact Name",
     "Account_Name": "Account Name",
     "Deal_Name": "Deal Name",
     "Designation": "Title",
@@ -755,7 +756,11 @@
     "notQualifiedLeads": "Not Qualified Leads",
     "openLeads": "Open Leads",
     "activeProjects": "Active Projects",
-    "completedProjects": "Completed Projects"
+    "completedProjects": "Completed Projects",
+    "myTasks": "My Tasks",
+    "myMeetings": "My Meetings",
+    "myCalls": "My Calls",
+    "unreadLeads": "Unread Leads"
   },
   "picklistValues": {
     "Tasks": {

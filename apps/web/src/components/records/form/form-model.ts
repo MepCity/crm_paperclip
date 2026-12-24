@@ -192,6 +192,24 @@ export function defaultFormValues(
   );
 }
 
+/** The values without choices that their list no longer offers. */
+export function offeredValues(
+  fields: readonly FieldDefinition[],
+  values: RecordInput = {},
+): RecordInput {
+  const lists = new Map(
+    fields.flatMap(({ apiName, dataType, picklist }) =>
+      dataType === "picklist" && picklist ? [[apiName, picklist] as const] : [],
+    ),
+  );
+  return Object.fromEntries(
+    Object.entries(values).filter(
+      ([name, value]) =>
+        lists.get(name)?.some((option) => option.storedValue === value) ?? !lists.has(name),
+    ),
+  );
+}
+
 function sameValue(left: FieldValue, right: FieldValue): boolean {
   if (left === right) return true;
   // ALARM / RRULE carry opaque plain objects, compared by content.
