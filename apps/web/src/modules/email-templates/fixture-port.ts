@@ -1,4 +1,9 @@
-import type { EmailTemplateContent, EmailTemplateFolder, EmailTemplatesPort } from "./port";
+import type {
+  EmailTemplateContent,
+  EmailTemplateFolder,
+  EmailTemplatesPort,
+  TemplateSharee,
+} from "./port";
 
 const DAY = Date.parse("2026-10-20T09:00:00Z");
 
@@ -27,7 +32,7 @@ export function createFixtureTemplatesPort(
     ...input,
   });
   const templates = new Map(seed.map(make).map((row) => [row.id, row]));
-  const shares = new Map<string, { type: "user" | "role"; id: string; name: string }[]>();
+  const shares = new Map<string, (TemplateSharee & { name: string })[]>();
   const files = new Map<string, File>();
   const store = (file: File) => {
     const id = crypto.randomUUID();

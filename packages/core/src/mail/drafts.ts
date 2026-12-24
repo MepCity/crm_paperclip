@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { BlobStore } from "../attachments/blob-store";
@@ -10,7 +11,9 @@ import { NotFoundError, parseInput, ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { emailImageIds, sanitizeEmailHtml } from "./email-html";
+import { formatRecipientList } from "./recipient-list";
 import { EmailTemplateStore, emailBodySchema } from "./templates";
+import type { MailMessage } from "./types";
 
 export const DRAFT_ATTACHMENTS_MAX = 50;
 export const DRAFT_ATTACHMENTS_MAX_BYTES = 20 * 1024 * 1024;
@@ -193,6 +196,41 @@ export class MailDraftStore {
     const row = result.rows[0] as { updated_at: string } | undefined;
     if (!row) throw new NotFoundError();
     return { id, updatedAt: new Date(row.updated_at).toISOString() };
+  }
+
+  /**
+   * A message that was not sent becomes a draft again, with its text, files and record. The caller
+   * has checked that it is the member's own. A new id: the old one has been used for sending.
+   */
+  async restore(message: MailMessage): Promise<string> {
+    const id = randomUUID();
+    const of = sql`organization_id = ${this.ctx.orgId}`;
+    await withOrg(this.ctx, async (tx) => {
+      await tx.execute(sql`
+        insert into mail_drafts (organization_id, id, owner_user_id, to_text, cc_text, bcc_text,
+          subject, body_html, record_module, record_id)
+        select ${this.ctx.orgId}, ${id}, ${this.ctx.userId}, ${formatRecipientList(message.to)},
+          ${formatRecipientList(message.cc)}, ${formatRecipientList(message.bcc)},
+          ${message.subject},
+          coalesce((select coalesce(b.body_html, '<div>' || replace(replace(replace(replace(b.body,
+              '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), chr(10), '<br>') || '</div>')
+            from mail_bodies b where ${of} and mailbox_id = ${message.mailboxId}
+              and ref = ${message.bodyRef}), ''), l.module, l.record_id
+        from (select 1) one left join lateral (select initcap(module) as module, record_id
+          from mail_links where ${of} and message_id = ${message.id}
+          order by module, record_id limit 1) l on true`);
+      await tx.execute(sql`
+        insert into mail_draft_attachments
+          (organization_id, draft_id, blob_id, name, inline, created_at)
+        select ${this.ctx.orgId}::uuid, ${id}::uuid, blob_id, name, false,
+          now() + position * interval '1 microsecond'
+        from mail_attachments
+        where ${of} and message_id = ${message.id} and blob_id is not null
+        union all
+        select ${this.ctx.orgId}::uuid, ${id}::uuid, blob_id, name, true, now() from mail_body_images
+        where ${of} and mailbox_id = ${message.mailboxId} and ref = ${message.bodyRef}`);
+    });
+    return id;
   }
 
   async discard(id: string): Promise<void> {

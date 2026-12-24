@@ -10,7 +10,6 @@ it("migrates as the non-superuser owner and refuses runtime/admin URLs", async (
   await admin.connect();
   const name = `crm_owner_${randomBytes(6).toString("hex")}`;
   try {
-    await admin.query("alter role crm_owner password 'test-owner'");
     await admin.query(`create database ${admin.escapeIdentifier(name)} owner crm_owner`);
     const owner = new URL(withDatabase(adminUrl, name));
     owner.username = "crm_owner";
@@ -24,7 +23,6 @@ it("migrates as the non-superuser owner and refuses runtime/admin URLs", async (
     const runtime = new URL(owner);
     runtime.username = "crm_auth";
     runtime.password = "test-auth";
-    await admin.query("alter role crm_auth password 'test-auth'");
     await expect(runOwnerMigrations(runtime.toString())).rejects.toThrow("restricted crm_owner");
   } finally {
     await admin.end();

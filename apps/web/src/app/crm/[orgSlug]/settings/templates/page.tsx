@@ -4,6 +4,7 @@ import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { titleMetadata } from "@/lib/page-language";
 import { EmailTemplatesScreen } from "@/modules/email-templates/email-templates-screen";
+import { InventoryTemplatesScreen } from "@/modules/inventory-templates/inventory-templates-screen";
 
 export const generateMetadata = titleMetadata("shell.settings");
 
@@ -16,14 +17,18 @@ export default async function TemplatesSettingsPage({
 }) {
   const { orgSlug } = await params;
   await requireSettingsOrg(orgSlug, "manageTemplates");
-  const { type = "email" } = await searchParams;
+  const { type } = await searchParams;
 
   const t = await getUiTranslations();
   return (
     <>
       <PageTitle title={t("shell.settings")} />
       <ApiProvider orgSlug={orgSlug}>
-        <EmailTemplatesScreen initialType={type} orgSlug={orgSlug} />
+        {type === "inventory" ? (
+          <InventoryTemplatesScreen orgSlug={orgSlug} />
+        ) : (
+          <EmailTemplatesScreen orgSlug={orgSlug} />
+        )}
       </ApiProvider>
     </>
   );

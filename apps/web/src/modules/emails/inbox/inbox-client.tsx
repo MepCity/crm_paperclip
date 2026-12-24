@@ -4,6 +4,7 @@ import { isAppError } from "@crm/core/errors";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { UnexpectedApiError } from "@/lib/api/wire/errors";
+import type { ConversationChange } from "../conversation-view";
 import { loadInboxHttp } from "./http-loader";
 import { InboxScreen } from "./inbox-screen";
 import { type EmailFolder, emailFolders, type InboxViewModel } from "./view-model";
@@ -52,6 +53,35 @@ export function InboxClient({ load = loadInboxHttp }: { load?: InboxLoader }) {
     };
   }, [folder, load]);
 
+  /** The folder again, without the loading state: what is shown stays until the answer is there. */
+  async function refresh() {
+    if (state?.status !== "ready") return;
+    const shown = state;
+    const model = await load(shown.folder).catch(() => null);
+    if (model)
+      setState((now) =>
+        now?.folder === shown.folder && now.load === load && now.status === "ready"
+          ? { ...now, model, more: undefined }
+          : now,
+      );
+  }
+
+  function change(id: string, what: ConversationChange) {
+    if (what === "moved") return void refresh();
+    setState(
+      (now) =>
+        now && {
+          ...now,
+          model: {
+            ...now.model,
+            conversations: now.model.conversations.map((row) =>
+              row.id === id ? { ...row, ...what } : row,
+            ),
+          },
+        },
+    );
+  }
+
   async function loadMore() {
     if (!state || state.more === "loading" || !state.model.next) return;
     const shown = state;
@@ -90,6 +120,8 @@ export function InboxClient({ load = loadInboxHttp }: { load?: InboxLoader }) {
       loadState={status === "ready" ? undefined : status}
       more={state?.more}
       onLoadMore={() => void loadMore()}
+      onChange={change}
+      onSent={() => void refresh()}
       folderParam={params.get("folder")}
       messageParam={params.get("message")}
       onNavigate={(folder, messageId) => {

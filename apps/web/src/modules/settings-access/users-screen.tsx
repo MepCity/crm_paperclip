@@ -88,6 +88,7 @@ export function UsersScreen({
   onRemove,
   onResetPassword,
   secondFactors,
+  waitingMail,
   onRemoveSecondFactor,
 }: {
   orgSlug: string;
@@ -104,6 +105,8 @@ export function UsersScreen({
   onResetPassword?: CreateResetLinkAction;
   /** Who uses two-step sign-in; absent when the viewer does not manage users. */
   secondFactors?: readonly string[];
+  /** E-mails waiting to be sent, by user. */
+  waitingMail?: Readonly<Record<string, number>>;
   onRemoveSecondFactor?: RemoveSecondFactorAction;
 }) {
   const router = useRouter();
@@ -308,6 +311,7 @@ export function UsersScreen({
             onRemove={onRemove}
             onResetPassword={mayHelp(selected.userId) ? onResetPassword : undefined}
             secondFactor={secondFactors?.includes(selected.userId)}
+            waitingMail={waitingMail?.[selected.userId]}
             onRemoveSecondFactor={
               mayHelp(selected.userId) && secondFactors?.includes(selected.userId)
                 ? onRemoveSecondFactor
@@ -384,6 +388,7 @@ function UserDetail({
   secondFactor,
   onRemoveSecondFactor,
   report,
+  waitingMail,
 }: {
   user: UserRow;
   isOwner: boolean;
@@ -399,6 +404,7 @@ function UserDetail({
   secondFactor?: boolean;
   onRemoveSecondFactor?: RemoveSecondFactorAction;
   report: (message: string | null) => void;
+  waitingMail?: number;
 }) {
   const t = useUiTranslations();
   const [expanded, setExpanded] = useState(true);
@@ -469,6 +475,7 @@ function UserDetail({
           ) : null}
           <RemoveMemberButton
             name={user.name}
+            waitingMail={waitingMail}
             report={report}
             onRemove={() => onRemove(user.userId, initialActionState, new FormData())}
           />

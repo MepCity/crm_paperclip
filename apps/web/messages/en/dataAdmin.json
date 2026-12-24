@@ -117,6 +117,7 @@
     "useFieldFiles": "Other files in fields",
     "useDocuments": "Documents",
     "useEmailTemplates": "E-mail templates",
+    "useInventoryTemplates": "Inventory templates",
     "useUnused": "Unused files, deleted within a day"
   },
   "samples": {

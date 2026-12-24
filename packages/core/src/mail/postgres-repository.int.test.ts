@@ -5,10 +5,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BlobKey, BlobStore } from "../attachments/blob-store";
 import { sweepAbandonedBlobs } from "../attachments/content-blobs";
 import { readStorage } from "../data-admin/storage";
-import { ValidationError } from "../errors";
-import { HandlerRegistry, PostgresJobQueue, Worker } from "../jobs";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { HandlerRegistry, jobFailure, PostgresJobQueue, Worker } from "../jobs";
 import { createAesGcmSecretBox } from "../secrets/secret-box";
-import { removeMember } from "../tenancy";
+import { countWaitingMail, removeMember } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addTestMember, createTestOrganization } from "../testing";
 import { MailDraftStore } from "./drafts";
@@ -17,6 +17,7 @@ import {
   createMailOutbox,
   createMailSendHandler,
   type MailSender,
+  type OutboxOptions,
 } from "./outbox";
 import { createPostgresCredentialStore } from "./postgres-credentials";
 import { createPostgresMailRepository } from "./postgres-repository";
@@ -118,10 +119,11 @@ let clock = 0;
 /** What one process of the application has. */
 function start(send: MailSender["send"], change = {}) {
   const queue = new PostgresJobQueue(createMailJobCatalog(), () => Date.now() + clock);
-  const options = {
+  const options: OutboxOptions = {
     repository: { ...createPostgresMailRepository(), ...change },
     queue,
     sender: { send },
+    now: () => new Date(Date.now() + clock),
     canReadRecord: () => true,
     recordAddressLookup: { findByAddress: async () => [] },
   };
@@ -136,6 +138,7 @@ function start(send: MailSender["send"], change = {}) {
       drainMs,
     });
   return {
+    options,
     handler,
     worker,
     compose: (ctx: OrgContext, mailboxId: string, more = {}) =>
@@ -239,6 +242,7 @@ describe("sending from PostgreSQL", () => {
     expect((await repository.contents(ctx.orgId, [`${first}-sent`])).get(`${first}-sent`)).toEqual({
       body: "Text",
       unread: false,
+      starred: false,
     });
   });
 
@@ -289,6 +293,91 @@ describe("sending from PostgreSQL", () => {
     await other.stop();
     expect(never).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends at the new time when a message is given another one, and only once", async () => {
+    const { ctx, box, repository } = await mailbox();
+    const send = accepted();
+    const process = start(send);
+    const soon = () => new Date(Date.now() + clock + 700).toISOString();
+    const later = await process.compose(ctx, box.id, { scheduledAt: soon() });
+    const sooner = await process.compose(ctx, box.id, { scheduledAt: "2099-01-01T00:00:00Z" });
+    const outbox = createMailOutbox(ctx, process.options);
+    await outbox.reschedule(later.messageId, "2099-01-01T00:00:00.000Z");
+    // Twice the same time is two jobs, and one message.
+    const at = soon();
+    await outbox.reschedule(sooner.messageId, at);
+    await outbox.reschedule(sooner.messageId, at);
+    const workers = [process.worker(), start(send).worker()];
+    for (const worker of workers) worker.start();
+    await vi.waitFor(async () => {
+      expect((await repository.findOutboxItem(ctx.orgId, sooner.id))?.status).toBe("sent");
+      const { rows } = await admin.query(
+        `select count(*)::int as n from jobs where organization_id = $1 and status in ('queued', 'running')
+          and run_at < now() + interval '1 day'`,
+        [ctx.orgId],
+      );
+      expect(rows).toEqual([{ n: 0 }]);
+    }, 10_000);
+    await Promise.all(workers.map((worker) => worker.stop()));
+    expect(send.mock.calls.map(([message]) => message.idempotencyKey)).toEqual([sooner.id]);
+    expect(await repository.findOutboxItem(ctx.orgId, later.id)).toMatchObject({
+      status: "queued",
+      scheduledAt: "2099-01-01T00:00:00.000Z",
+    });
+    await expect(
+      outbox.reschedule(sooner.messageId, "2099-01-01T00:00:00Z"),
+    ).rejects.toBeInstanceOf(ConflictError);
+    await expect(outbox.reschedule(later.messageId, "2020-01-01T00:00:00Z")).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    const { ctx: other } = await addTestMember(ctx, "admin");
+    await expect(
+      createMailOutbox(other, process.options).reschedule(later.messageId, "2099-01-01T00:00:00Z"),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("keeps a message waiting while the database fails before the provider is asked", async () => {
+    const { ctx, box, repository } = await mailbox();
+    const send = accepted();
+    const away = Object.assign(new Error("away"), { code: "57P01" });
+    const { compose, handler, options } = start(send);
+    let failing = true;
+    options.sender = {
+      send,
+      async prepare(request) {
+        if (failing) throw away;
+        return { status: "ready", send: () => send(request) };
+      },
+    };
+    const item = await compose(ctx, box.id);
+    const run = () =>
+      handler.run({
+        organizationId: ctx.orgId,
+        job: { id: "job", payload: { outboxId: item.id }, attempts: 5, maxAttempts: 5 },
+        signal: new AbortController().signal,
+        checkpoint: async () => {},
+      } as never);
+    const error = await run().catch((caught: unknown) => caught);
+    expect(jobFailure(error)).toMatchObject({ code: "database_unavailable" });
+    expect(await repository.findOutboxItem(ctx.orgId, item.id)).toMatchObject({
+      status: "queued",
+      attempts: 0,
+    });
+    // A sender that is certain, although it was asked to send already, leaves no doubt either.
+    failing = false;
+    send.mockResolvedValueOnce({
+      status: "rejected",
+      reason: "retryable",
+      retryable: true,
+      cause: away,
+    });
+    expect(jobFailure(await run().catch((caught: unknown) => caught))).toMatchObject({
+      code: "database_unavailable",
+    });
+    expect((await repository.findOutboxItem(ctx.orgId, item.id))?.status).toBe("queued");
+    await run();
+    expect((await repository.findOutboxItem(ctx.orgId, item.id))?.status).toBe("sent");
   });
 
   it("stores a message and its job together or not at all, once for its key", async () => {
@@ -375,6 +464,67 @@ describe("files of a message", () => {
   });
 });
 
+describe("taking a message back", () => {
+  it("makes it a draft again, with its text, file, image and record, and sends nothing", async () => {
+    const { ctx, box, repository } = await mailbox();
+    const drafts = new MailDraftStore(ctx, { blobs, assertRecord: async () => {} });
+    const draftId = randomUUID();
+    await drafts.save(draftId, { subject: "S" });
+    const file = await drafts.addAttachment(draftId, {
+      body: new Response("abc").body as never,
+      fileName: "a.txt",
+      mediaType: "text/plain",
+    });
+    const { options } = start(accepted());
+    const outbox = createMailOutbox(ctx, options);
+    const item = await outbox.compose(
+      {
+        idempotencyKey: draftId,
+        mailboxId: box.id,
+        from: { address: "me@example.test" },
+        to: [{ address: "you@example.test", name: 'A "B", C' }, { address: "x@example.test" }],
+        bcc: [{ address: "hidden@example.test" }],
+        subject: "Subject",
+        bodyRef: "ref",
+        scheduledAt: "2099-01-01T00:00:00Z",
+        attachments: [
+          {
+            id: file.id,
+            name: "a.txt",
+            size: 3,
+            contentType: "text/plain",
+            blobRef: `draft:${draftId}:${file.id}`,
+          },
+        ],
+      },
+      { body: "One <two>\nthree" },
+      { module: "quotes", recordId: "quote-1" },
+    );
+    await drafts.discard(draftId);
+    const back = () => outbox.withdraw(item.messageId, (message) => drafts.restore(message));
+    // Two clicks make one draft.
+    const answers = await Promise.allSettled([back(), back()]);
+    expect(answers.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+    const [draft, ...more] = await drafts.list({ module: "Quotes", id: "quote-1" });
+    expect(more).toEqual([]);
+    expect(await drafts.get(draft?.id ?? "")).toMatchObject({
+      to: '"A \\"B\\", C" <you@example.test>; x@example.test',
+      bcc: "hidden@example.test",
+      subject: "Subject",
+      bodyHtml: "<div>One &lt;two&gt;<br>three</div>",
+      record: { module: "Quotes", id: "quote-1" },
+      attachments: [{ name: "a.txt", size: 3 }],
+    });
+    expect(await repository.findOutboxItem(ctx.orgId, item.id)).toMatchObject({
+      status: "cancelled",
+    });
+    expect((await repository.waiting(ctx.orgId, { ownerUserId: ctx.userId, limit: 5 })).total).toBe(
+      0,
+    );
+    expect(await repository.links(ctx.orgId, [item.messageId])).toEqual([]);
+  });
+});
+
 describe("who can reach a mailbox", () => {
   const fill = async () => {
     const { ctx } = await createTestOrganization();
@@ -428,14 +578,149 @@ describe("who can reach a mailbox", () => {
     }
   });
 
-  it("deletes a mailbox with its owner's membership, and all of them with the organization", async () => {
+  const empty = Object.fromEntries(TABLES.map((table) => [table, 0]));
+
+  it("deletes everything private when its owner leaves, and says what will not be sent", async () => {
     const { ctx, member } = await fill();
     expect(await counts(ctx.orgId)).toMatchObject({ mail_messages: 1, mail_credentials: 1 });
-    await removeMember(ctx, { userId: member.ctx.userId });
-    const empty = Object.fromEntries(TABLES.map((table) => [table, 0]));
+    expect(await countWaitingMail(ctx)).toEqual({ [member.ctx.userId]: 1 });
+    await expect(countWaitingMail(member.ctx)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await removeMember(ctx, { userId: member.ctx.userId })).toEqual({
+      cancelled: 1,
+      files: [],
+    });
     expect(await counts(ctx.orgId)).toMatchObject(empty);
-    const again = await fill();
-    await admin.query("delete from organizations where id = $1", [again.ctx.orgId]);
-    expect(await counts(again.ctx.orgId)).toEqual({ ...empty, jobs: 0 });
+  });
+
+  it("keeps what is on records when its owner leaves, for those who saw it before", async () => {
+    const { ctx, member, repository } = await fill();
+    const lead = { module: "leads" as const, recordId: "lead-1" };
+    const add = async (id: string, linked: boolean, shared: boolean, folder = "inbox") => {
+      await repository.putThread({
+        organizationId: ctx.orgId,
+        id: `thread-${id}`,
+        mailboxId: "box",
+        source: "headers",
+        providerThreadKey: null,
+      });
+      await repository.upsertMessage({
+        organizationId: ctx.orgId,
+        id,
+        mailboxId: "box",
+        threadId: `thread-${id}`,
+        providerMessageKey: id,
+        messageIdHeader: null,
+        inReplyTo: null,
+        references: [],
+        subject: id,
+        from: [{ address: "customer@example.test" }],
+        to: [],
+        cc: [],
+        bcc: [],
+        sentAt: "2026-01-01T00:00:00Z",
+        receivedAt: null,
+        folder: folder as "inbox",
+        summary: "",
+        bodyRef: `body-${id}`,
+      });
+      await repository.putBody(ctx.orgId, "box", `body-${id}`, { body: id });
+      if (linked)
+        await repository.putLink({
+          ...lead,
+          organizationId: ctx.orgId,
+          messageId: id,
+          source: "manual",
+          ambiguous: false,
+        });
+      if (shared) await repository.setShared(ctx.orgId, id, true);
+    };
+    await add("private", false, false);
+    await add("linked", true, false);
+    await add("shared", true, true);
+    await add("unlinked", false, true);
+    // One that waits and is on the record too.
+    const { options } = start(accepted());
+    const waiting = await createMailOutbox(member.ctx, options).compose(
+      {
+        idempotencyKey: randomUUID(),
+        mailboxId: "box",
+        from: { address: "me@example.test" },
+        to: [{ address: "you@example.test" }],
+        subject: "Waiting",
+        bodyRef: "waiting",
+        scheduledAt: "2099-01-01T00:00:00Z",
+      },
+      { body: "Waiting" },
+      lead,
+    );
+    await repository.setShared(ctx.orgId, waiting.messageId, true);
+    const seen = async (viewerId: string, more = {}) =>
+      (
+        await repository.conversations(ctx.orgId, {
+          viewerId,
+          scope: { ...lead, ...more },
+          readable: [],
+          limit: 50,
+        })
+      ).conversations.flatMap(({ messages }) => messages.map(({ id }) => id));
+    const before = await seen(ctx.userId);
+    expect(before).toEqual(["shared"]);
+    expect(await removeMember(ctx, { userId: member.ctx.userId })).toMatchObject({ cancelled: 2 });
+
+    expect(await seen(ctx.userId)).toEqual(before);
+    expect((await repository.contents(ctx.orgId, ["shared"])).get("shared")?.body).toBe("shared");
+    expect(await seen(ctx.userId, { waiting: true })).toEqual([waiting.messageId]);
+    expect(await repository.waitingOf(ctx.orgId, [waiting.messageId])).toMatchObject([
+      { item: { status: "cancelled", lastError: "member_removed" } },
+    ]);
+    expect((await repository.owners(ctx.orgId, ["box"])).get("box")).toEqual({
+      userId: member.ctx.userId,
+      name: member.user.name,
+      former: true,
+    });
+    expect(await repository.findMailbox(ctx.orgId, "box")).toMatchObject({
+      status: "disconnected",
+      credentialRef: null,
+    });
+    // "private" and the first waiting message are gone, with their text and threads.
+    expect(await counts(ctx.orgId)).toMatchObject({
+      mail_messages: 4,
+      mail_bodies: 4,
+      mail_threads: 3,
+      mail_credentials: 0,
+      mail_outbox: 1,
+    });
+    // Neither is ever sent.
+    await admin.query("update mail_outbox set scheduled_at = now() where organization_id = $1", [
+      ctx.orgId,
+    ]);
+    await admin.query("update jobs set run_at = now() where organization_id = $1", [ctx.orgId]);
+    const send = accepted();
+    const worker = start(send).worker();
+    worker.start();
+    await vi.waitFor(async () => {
+      const { rows } = await admin.query(
+        "select distinct status from jobs where organization_id = $1",
+        [ctx.orgId],
+      );
+      expect(rows).toEqual([{ status: "cancelled" }]);
+    }, 5000);
+    await worker.stop();
+    expect(send).not.toHaveBeenCalled();
+    // Back in the organization, the person sees their own again.
+    await admin.query(
+      "insert into memberships (organization_id, user_id, role) values ($1, $2, 'member')",
+      [ctx.orgId, member.ctx.userId],
+    );
+    expect((await seen(member.ctx.userId)).sort()).toEqual(["linked", "shared"]);
+    expect((await repository.owners(ctx.orgId, ["box"])).get("box")?.former).toBe(false);
+    await admin.query("delete from organizations where id = $1", [ctx.orgId]);
+    expect(await counts(ctx.orgId)).toEqual({ ...empty, jobs: 0 });
+  });
+
+  it("goes with the organization", async () => {
+    const { ctx } = await fill();
+    await admin.query("delete from organizations where id = $1", [ctx.orgId]);
+    expect(await counts(ctx.orgId)).toEqual({ ...empty, jobs: 0 });
   });
 });
