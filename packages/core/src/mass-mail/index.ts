@@ -7,7 +7,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
-import { zonedDateTime } from "../format";
+import { addDays, startOfZonedDay, zonedDay } from "../format";
 import { type JobDefinition, type JobQueue, jobKey } from "../jobs";
 import { assertNotSandbox, getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
@@ -39,6 +39,19 @@ export const massMailJobDefinitions: readonly JobDefinition[] = [
     retrySafe: true,
   },
 ];
+
+/** A day of the limit is never much shorter than one; the clock change in spring takes an hour. */
+const SHORTEST_DAY_MS = 23 * 3_600_000;
+/**
+ * When a day that starts to count now ends: at midnight in the zone of the organization. After a
+ * change of the zone that can come soon after the end of the last day; then it is the next one.
+ */
+function endOfDay(now: Date, lastEnd: Date, timeZone: string): Date {
+  const midnight = (days: number) =>
+    startOfZonedDay(addDays(zonedDay(now, timeZone), days), timeZone);
+  const next = midnight(1);
+  return new Date(next - lastEnd.getTime() < SHORTEST_DAY_MS ? midnight(2) : next);
+}
 
 const YEAR_MS = 366 * 86_400_000;
 
@@ -186,11 +199,10 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
 
     /** The messages that may still be written today. */
     async left(ctx: Pick<OrgContext, "orgId">): Promise<number> {
-      const day = zonedDateTime(now(), await getOrganizationTimeZone(ctx.orgId)).date;
       const [row] = await withOrg(systemOrgContext(ctx.orgId), async (tx) =>
         rowsOf(
           await tx.execute(sql`SELECT used FROM mass_mail_days
-            WHERE organization_id = ${ctx.orgId} AND day = ${day}`),
+            WHERE organization_id = ${ctx.orgId} AND ends_at > ${now().toISOString()}`),
         ),
       );
       return Math.max(0, MASS_MAIL_DAILY_LIMIT - Number(row?.used ?? 0));
@@ -330,7 +342,7 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
       position: number,
       what: { skip: MassMailSkip } | { write: () => Promise<string> },
     ): Promise<"done" | "over" | "limit"> {
-      const day = zonedDateTime(now(), await getOrganizationTimeZone(orgId)).date;
+      const timeZone = await getOrganizationTimeZone(orgId);
       return withOrg(systemOrgContext(orgId), async (tx) => {
         const [row] = rowsOf(
           await tx.execute(sql`SELECT status, generation FROM mass_mails
@@ -352,19 +364,25 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
           await mark("skipped", what.skip, null);
           return "done";
         }
-        // The row of the day is locked by the first of several senders; the others wait here.
-        const [counted] = rowsOf(
-          await tx.execute(sql`INSERT INTO mass_mail_days AS d (organization_id, day, used)
-            VALUES (${orgId}, ${day}, 1)
-            ON CONFLICT (organization_id, day) DO UPDATE SET used = d.used + 1
-              WHERE d.used < ${MASS_MAIL_DAILY_LIMIT} RETURNING used`),
+        // The row of the organization is locked by the first of several senders; the others wait.
+        await tx.execute(sql`INSERT INTO mass_mail_days (organization_id, used, ends_at)
+          VALUES (${orgId}, 0, to_timestamp(0)) ON CONFLICT (organization_id) DO NOTHING`);
+        const [day] = rowsOf(
+          await tx.execute(sql`SELECT used, ends_at FROM mass_mail_days
+            WHERE organization_id = ${orgId} FOR UPDATE`),
         );
-        if (!counted) {
+        const at = now();
+        const ends = new Date(day?.ends_at as string);
+        const isOver = ends <= at;
+        if (!isOver && Number(day?.used) >= MASS_MAIL_DAILY_LIMIT) {
           await tx.execute(sql`UPDATE mass_mail_recipients SET state = 'skipped', reason = 'limit'
             WHERE organization_id = ${orgId} AND mass_mail_id::text = ${mail.id}
               AND state = 'waiting'`);
           return "limit";
         }
+        await tx.execute(sql`UPDATE mass_mail_days SET used = ${isOver ? 1 : Number(day?.used) + 1},
+            ends_at = ${(isOver ? endOfDay(at, ends, timeZone) : ends).toISOString()}
+          WHERE organization_id = ${orgId}`);
         await mark("written", null, await what.write());
         return "done";
       });
