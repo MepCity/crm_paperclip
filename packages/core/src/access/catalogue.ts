@@ -360,7 +360,6 @@ export function administratorPermissions(opts?: {
             manageViews: true,
             tags: true,
             recordTimeline: true,
-            manageDealTeam: true,
             onlyListSubordinates: false,
           }
         : {
