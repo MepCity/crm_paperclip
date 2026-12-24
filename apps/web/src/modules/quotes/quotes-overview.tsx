@@ -5,7 +5,7 @@ import { isClosed } from "@crm/core/masking/model";
 import type { Criteria, FieldDefinition } from "@crm/core/records";
 import { canSummarizeBy } from "@crm/core/records/summary-groups";
 import { foldCase } from "@crm/core/text";
-import { type ReactNode, useState } from "react";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 import { controlClass } from "@/components/records/criteria/control-class";
 import type { ListOverviewProps } from "@/components/records/list/module-list-screen";
 import { summaryChart } from "@/components/records/presentations/summary-chart";
@@ -16,8 +16,12 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordCount, useRecordSummary, useUserNames, useViews } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
-import { ComponentView } from "@/modules/analytics/component-view";
 import "./quotes-overview.css";
+
+// Every page reads the list settings of a module; the drawing comes with the opened strip only.
+const ComponentView = lazy(async () => ({
+  default: (await import("@/modules/analytics/component-view")).ComponentView,
+}));
 
 const MODULE = "Quotes";
 const MAX_DAYS = 365;
@@ -393,7 +397,9 @@ function GroupCard({
         <Failed />
       ) : drawn?.count ? (
         <div className="quotes-overview-chart">
-          <ComponentView component={drawn.component} result={drawn.result} />
+          <Suspense>
+            <ComponentView component={drawn.component} result={drawn.result} />
+          </Suspense>
         </div>
       ) : summary.data ? (
         <NoData />

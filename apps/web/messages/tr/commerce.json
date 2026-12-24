@@ -158,7 +158,7 @@
     "show": "Göster",
     "refresh": "Yenile: {name}",
     "settings": "Ayarlar: {name}",
-    "unit": "Teklif",
+    "unit": "{count, plural, other {Teklif}}",
     "days": "Gün",
     "none": "Kullanılabilir veri yok",
     "failed": "Sayılar yüklenemedi.",

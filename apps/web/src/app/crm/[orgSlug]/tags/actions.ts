@@ -97,15 +97,6 @@ export async function removeRecordTagsAction(
   }
 }
 
-export async function removeRecordTagAction(
-  orgSlug: string,
-  module: string,
-  recordId: string,
-  tagId: string,
-): Promise<RecordTagResult> {
-  return removeRecordTagsAction(orgSlug, module, recordId, [tagId]);
-}
-
 /** A list marks at most this many records at once. */
 const MAX_SELECTION = 1000;
 

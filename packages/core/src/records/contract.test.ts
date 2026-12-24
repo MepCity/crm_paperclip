@@ -24,6 +24,7 @@ import * as records from "@crm/core/records";
 describe("record port type boundary", () => {
   it("exports types without loading a runtime service", () => {
     expect(Object.keys(records).sort()).toEqual([
+      "ALL_VIEWS",
       "AUTO_NUMBER_TOKENS",
       "CURRENCY_FIELD",
       "CriteriaPatternError",
@@ -35,6 +36,7 @@ describe("record port type boundary", () => {
       "FormulaError",
       "IMAGE_TYPES",
       "KANBAN_HEADER_STYLES",
+      "MAX_CARRIED_VIEWS",
       "MAX_FIELD_FILE_BYTES",
       "MAX_FIELD_IMAGES",
       "MAX_FIXED_ROWS",
@@ -62,6 +64,7 @@ describe("record port type boundary", () => {
       "SUBFORM_TITLE_TYPES",
       "TODAY_DEFAULT",
       "VIEW_ACCESS",
+      "VIEW_TABS",
       "autoNumberText",
       "baselineFieldId",
       "baselineLayoutId",

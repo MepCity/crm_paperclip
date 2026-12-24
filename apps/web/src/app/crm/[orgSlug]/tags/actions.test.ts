@@ -4,7 +4,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 import {
   readRecordTagsAction,
   readSelectionTagsAction,
-  removeRecordTagAction,
   removeRecordTagsAction,
   saveRecordTagsAction,
 } from "./actions";
@@ -57,7 +56,7 @@ it.each(["Leads", "Contacts", "Accounts", "Deals", "Cases"])(
       tags: saved.tags,
     });
     expect(
-      await removeRecordTagAction("synthetic", module, record.id, required(saved.tags[0]).id),
+      await removeRecordTagsAction("synthetic", module, record.id, [required(saved.tags[0]).id]),
     ).toMatchObject({ status: "success", tags: [saved.tags[1]] });
   },
 );
@@ -135,7 +134,7 @@ it("does not expose or remove another organization's tag", async () => {
     tags: [],
     catalogue: [],
   });
-  expect(await removeRecordTagAction("synthetic", "Leads", record.id, tag.id)).toMatchObject({
+  expect(await removeRecordTagsAction("synthetic", "Leads", record.id, [tag.id])).toMatchObject({
     status: "error",
   });
   expect(await original.tags.listRecordTags("Leads", record.id)).toHaveLength(1);
