@@ -530,11 +530,19 @@ describe("dashboards", () => {
       },
       { id: row.id, expectedRevision: view.revision as number },
     );
-    const user = (await open(row.id)) as User;
     const shown = (name: string) =>
       within(screen.getByRole("region", { name }))
         .getAllByRole("link")
         .map((link) => link.getAttribute("aria-label"));
+    // Everyone sees their own leads here.
+    backend().signInAs("member");
+    for (const Lead_Source of ["Partner", "Cold Call"])
+      await backend().records().create("Leads", { Last_Name: "Own", Company: "Own", Lead_Source });
+    await open(row.id);
+    const ofMember = shown("Sources");
+    expect(ofMember).toHaveLength(2);
+    backend().signInAs("admin");
+    const user = (await open(row.id)) as User;
     const all = shown("Sources");
     const deals = shown("Deals");
     expect(all.length).toBeGreaterThan(1);
@@ -567,6 +575,15 @@ describe("dashboards", () => {
     expect(screen.getByRole("img", { name: mark })).toBeTruthy();
     await screen.findByText(/Saved for you/);
 
+    // The author finds the chosen field when changing the filter.
+    await choose(user, "More actions", "Edit dashboard filter");
+    const edit = within(await screen.findByRole("dialog", { name: "Dashboard filter" }));
+    await waitFor(() =>
+      expect(edit.getByRole("button", { name: "Fields" }).textContent).toContain("Lead Source"),
+    );
+    expect(edit.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
+    await user.click(edit.getByRole("button", { name: "Cancel" }));
+
     // The records behind the number are narrowed alike.
     const href = screen
       .getByRole("region", { name: "Sources" })
@@ -588,7 +605,7 @@ describe("dashboards", () => {
     expect(shown("Sources")).toHaveLength(1);
     backend().signInAs("member");
     await open(row.id);
-    expect(shown("Sources")).toEqual(all);
+    expect(shown("Sources")).toEqual(ofMember);
     expect(screen.queryByRole("button", { name: "Dashboard filter, applied" })).toBeNull();
     expect(await runDashboard("org", row.id, null, undefined, {}, criteria)).toMatchObject({
       ok: true,

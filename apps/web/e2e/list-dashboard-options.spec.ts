@@ -98,6 +98,10 @@ test("a dashboard is narrowed as a whole, put in order and shown alone", async (
   await page.reload();
   await expect(sources.getByRole("link")).toHaveCount(1);
 
+  await choose("Edit dashboard filter");
+  await expect(dialog.getByRole("button", { name: "Fields" })).toContainText("Lead Source");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
   await choose("Reorder components");
   const order = page.getByRole("dialog", { name: "Reorder components" });
   await order.getByRole("button", { name: "Move LEADS THIS MONTH down" }).click();

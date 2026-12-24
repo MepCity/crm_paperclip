@@ -164,6 +164,7 @@ export function WideFilterDialog({
           }))
           .sort((a, b) => compareText(a.label, b.label));
   const chosen = fields.filter((name) => options.some(({ id }) => id === name));
+  const loading = module !== null && known === null;
   return (
     <TopAlignedModal
       isOpen
@@ -197,7 +198,11 @@ export function WideFilterDialog({
         <FormRow label={t("dashboards.wide.fields")}>
           <MultiSelect
             label={t("dashboards.wide.fields")}
-            placeholder={t("dashboards.wide.chooseFields", { count: MAX_WIDE_FILTER_FIELDS })}
+            placeholder={
+              loading
+                ? t("dashboards.card.loading")
+                : t("dashboards.wide.chooseFields", { count: MAX_WIDE_FILTER_FIELDS })
+            }
             options={options}
             value={chosen}
             onChange={(next) => setFields(next.slice(0, MAX_WIDE_FILTER_FIELDS))}
