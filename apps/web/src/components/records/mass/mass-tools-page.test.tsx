@@ -43,6 +43,7 @@ async function show(type: MassTool, permissions: ClientPermissions | null = null
     listUsers: async () => [
       { userId: ctx.userId, name: "Ayşe", email: "a@example.test" },
       { userId: "rep", name: "Barış", email: "b@example.test" },
+      { userId: "left", name: "Cem", email: "c@example.test", inactive: true },
     ],
   });
   const list = vi.spyOn(service, "list");
@@ -62,7 +63,7 @@ async function show(type: MassTool, permissions: ClientPermissions | null = null
       </PermissionsProvider>
     </ApiProvider>,
   );
-  return { records, list, ids };
+  return { records, list, ids, service };
 }
 const setup = () => userEvent.setup();
 type User = ReturnType<typeof setup>;
@@ -143,6 +144,48 @@ it("moves records from one person to another", async () => {
     expect((await records.get("Leads", ids[10] ?? "")).fields.Owner).toBe("rep"),
   );
   expect((await records.get("Leads", ids[1] ?? "")).fields.Owner).toBe("user-1");
+});
+
+it("takes records from somebody who has left, but gives them none", async () => {
+  const user = setup();
+  await show("mass_transfer");
+  await screen.findByRole("region", { name: "Mass Transfer" });
+  const names = (label: string) =>
+    within(screen.getByLabelText(label))
+      .getAllByRole("option")
+      .slice(1)
+      .map(({ textContent }) => textContent);
+  await waitFor(() => expect(names("Transfer From")).toEqual(["Ayşe", "Barış", "Cem"]));
+  expect(names("Transfer To")).toEqual(["Ayşe", "Barış"]);
+  await user.selectOptions(screen.getByLabelText("Transfer From"), "Ayşe");
+  await user.selectOptions(screen.getByLabelText("Transfer To"), "Ayşe");
+  expect(search()).toHaveProperty("disabled", true);
+});
+
+it("keeps counting the chosen leads while the converted ones leave the list", async () => {
+  const user = setup();
+  const { service, ids } = await show("mass_convert");
+  const convert = service.convertLead.bind(service);
+  let refuse = true;
+  service.convertLead = async (id, input) => {
+    if (id === ids[9] && refuse) throw new Error("Not this one");
+    return convert(id, input);
+  };
+  await byCompany(user, "Mass tools");
+  await user.click(search());
+  await user.click(await screen.findByRole("checkbox", { name: /Mass 11/ }));
+  await user.click(screen.getByRole("checkbox", { name: /Mass 10/ }));
+  await user.click(screen.getByRole("button", { name: "Mass Convert" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Mass Convert" }));
+  await user.click(dialog.getByRole("button", { name: "Convert" }));
+  await dialog.findByText("Not this one");
+  await waitFor(() => expect(screen.queryByRole("checkbox", { name: /Mass 11/ })).toBeNull());
+  expect(dialog.getByRole("alert").textContent).toContain("1 of 2");
+  // The second run still knows whom to repeat.
+  refuse = false;
+  await user.click(dialog.getByRole("button", { name: "Convert" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mass Convert" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("checkbox", { name: /Mass 10/ })).toBeNull());
 });
 
 it.each([

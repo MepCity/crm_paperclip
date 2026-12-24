@@ -121,7 +121,8 @@ export function MassToolsPage({
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [ticked, setTicked] = useState<readonly string[]>([]);
-  const [acting, setActing] = useState(false);
+  // The records chosen when the window was opened: a converted one leaves the list during the run.
+  const [acting, setActing] = useState<readonly string[] | null>(null);
 
   const fields = useMemo(
     () => (metadata.data?.fields ?? []).map((field) => adapter.adaptField(module, field)),
@@ -202,10 +203,19 @@ export function MassToolsPage({
     email: user.email,
   }));
   const done = () => {
-    setActing(false);
+    setActing(null);
     setTicked([]);
   };
-  const userPicker = (label: string, value: string, onChange: (id: string) => void) => (
+  // Somebody who has left may still own records, but gets none.
+  const owners = Object.entries(userNames)
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, adapter.language));
+  const userPicker = (
+    label: string,
+    choices: readonly { id: string; name: string }[],
+    value: string,
+    onChange: (id: string) => void,
+  ) => (
     <label className="flex flex-col gap-1 text-md">
       {label}
       <select
@@ -214,7 +224,7 @@ export function MassToolsPage({
         onChange={(event) => onChange(event.target.value)}
       >
         <option value="">{t("records.massTools.chooseUser")}</option>
-        {people.map((user) => (
+        {choices.map((user) => (
           <option key={user.id} value={user.id}>
             {user.name}
           </option>
@@ -249,8 +259,8 @@ export function MassToolsPage({
             <fieldset className="space-y-2">
               <legend className="custom-view-section-title">{t("records.massTools.owner")}</legend>
               <div className="flex flex-wrap gap-4">
-                {userPicker(t("records.massTools.from"), from, setFrom)}
-                {userPicker(t("records.massTools.to"), to, setTo)}
+                {userPicker(t("records.massTools.from"), owners, from, setFrom)}
+                {userPicker(t("records.massTools.to"), people, to, setTo)}
               </div>
             </fieldset>
           ) : null}
@@ -275,7 +285,7 @@ export function MassToolsPage({
             </span>
           ) : (
             <Button
-              isDisabled={patternOpen || unchanged || (transfers && !(from && to))}
+              isDisabled={patternOpen || unchanged || (transfers && !(from && to && from !== to))}
               onPress={find}
             >
               {t("records.massTools.search")}
@@ -302,7 +312,7 @@ export function MassToolsPage({
                 <Button variant="ghost" onPress={() => setTicked([])}>
                   {t("records.list.clear")}
                 </Button>
-                <Button onPress={() => setActing(true)}>{title}</Button>
+                <Button onPress={() => setActing(chosen)}>{title}</Button>
               </>
             ) : null}
             <span className="ml-auto" />
@@ -334,7 +344,7 @@ export function MassToolsPage({
                         hideLabel
                         label={t("records.massTools.selectPage")}
                         isSelected={here.length > 0 && chosen.length === here.length}
-                        isDisabled={here.length === 0}
+                        isDisabled={here.length === 0 || list.isPlaceholderData}
                         onChange={(on) => setTicked(on ? here : [])}
                       />
                     </th>
@@ -360,6 +370,8 @@ export function MassToolsPage({
                             text: nameOf(record.fields[linkField], record.id),
                           })}
                           isSelected={ticked.includes(record.id)}
+                          // Until the answer to a new search is there, these are the old rows.
+                          isDisabled={list.isPlaceholderData}
                           onChange={(on) =>
                             setTicked(
                               on ? [...ticked, record.id] : ticked.filter((id) => id !== record.id),
@@ -411,9 +423,9 @@ export function MassToolsPage({
       {acting && transfers && ownerField ? (
         <ChangeOwnerDialog
           isOpen
-          onOpenChange={setActing}
+          onOpenChange={() => setActing(null)}
           module={module}
-          recordIds={chosen}
+          recordIds={acting}
           ownerField={ownerField}
           users={people}
           initialOwnerId={search?.to}
@@ -427,13 +439,13 @@ export function MassToolsPage({
       {acting && type === "mass_update" ? (
         <MassUpdateDialog
           isOpen
-          onOpenChange={setActing}
+          onOpenChange={() => setActing(null)}
           module={module}
-          recordIds={chosen}
+          recordIds={acting}
           fields={massUpdateFieldsInLayoutOrder(metadata.data).map((field) =>
             adapter.adaptField(module, field),
           )}
-          records={records.filter(({ id }) => chosen.includes(id))}
+          records={records.filter(({ id }) => acting.includes(id))}
           dependencies={metadata.data.fieldDependencies?.filter(({ parent }) =>
             fields.some(({ apiName }) => apiName === parent),
           )}
@@ -442,17 +454,17 @@ export function MassToolsPage({
         />
       ) : null}
       {acting && type === "mass_convert" ? (
-        <MassConvertDialog leadIds={chosen} onClose={() => setActing(false)} onDone={done} />
+        <MassConvertDialog leadIds={acting} onClose={() => setActing(null)} onDone={done} />
       ) : null}
       {acting && type === "mass_delete" ? (
         <DeleteRecordsDialog
           module={module}
-          ids={chosen}
+          ids={acting}
           records={records}
           linkField={linkField}
           singular={adapter.getModuleSingular(module, singular)}
           plural={adapter.getModulePlural(module, plural)}
-          onClose={() => setActing(false)}
+          onClose={() => setActing(null)}
           onDone={done}
         />
       ) : null}
