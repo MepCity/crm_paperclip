@@ -1918,7 +1918,7 @@
       },
       "longest": "En fazla üç ay.",
       "endsOn": "{date} gün sonunda",
-      "endsAfterVisitors": "{number} ziyaretçiden sonra",
+      "endsAfterVisitors": "{count, plural, other {{number} ziyaretçiden sonra}}",
       "endsAfter": {
         "day": "{count} gün sonra",
         "week": "{count} hafta sonra",
