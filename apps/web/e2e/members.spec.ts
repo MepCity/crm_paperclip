@@ -49,7 +49,7 @@ test("two people join through an invitation and manage membership", async ({ pag
     "page",
   );
   await expect(page.getByRole("link", { name: "Activate Users" })).toBeVisible();
-  await expect(page.getByText("You")).toBeVisible();
+  await expect(page.getByText("You", { exact: true })).toBeVisible();
   await expectNoA11yViolations(page);
   await page.getByRole("button", { name: "New User" }).click();
   await expect(page.getByRole("dialog", { name: "Invite member" })).toBeVisible();
@@ -90,7 +90,7 @@ test("two people join through an invitation and manage membership", async ({ pag
 
     await bea.goto(membersUrl);
     await expect(userRow(bea, ada.email)).toBeVisible();
-    await expect(bea.getByText("You")).toBeVisible();
+    await expect(bea.getByText("You", { exact: true })).toBeVisible();
     await expect(bea.getByRole("button", { name: "Edit user" })).toHaveCount(0);
     await expect(bea.getByRole("button", { name: /Role for/ })).toHaveCount(0);
     await expect(bea.getByRole("button", { name: /^Remove / })).toHaveCount(0);
