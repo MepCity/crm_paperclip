@@ -2,7 +2,7 @@ import { schema } from "@crm/db";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { can, canOnRecord } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
-import { ForbiddenError, NotFoundError } from "../errors";
+import { ForbiddenError, isAppError, NotFoundError } from "../errors";
 import {
   type Job,
   JobCatalog,
@@ -17,6 +17,7 @@ import { connectedMailbox, createMailOutbox } from "../mail/outbox";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
 import { recordTerritories } from "../records/access-policy";
+import { createFixtureRecordService } from "../records/fixture";
 import { isRestricted } from "../records/restrictions";
 import { getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -109,6 +110,26 @@ export type StepExecutionResult =
  * Executes a single due step for an enrollment under row locking and job fence.
  * Re-checks user access, evaluates exit rules before step execution, and updates generation.
  */
+/** Whether the record service would show this member the record. */
+async function readableBy(
+  ctx: OrgContext,
+  snapshot: AccessSnapshot,
+  module: string,
+  id: string,
+): Promise<boolean> {
+  const records = createFixtureRecordService(
+    { ...ctx, userId: snapshot.userId, role: "member" },
+    { access: async () => snapshot },
+  );
+  try {
+    await records.get(module, id);
+    return true;
+  } catch (error) {
+    if (isAppError(error)) return false;
+    throw error;
+  }
+}
+
 export async function executeCadenceStep(
   ctx: OrgContext,
   params: ExecuteStepParams,
@@ -320,7 +341,12 @@ export async function executeCadenceStep(
             ownerId,
             record ? recordTerritories(enrollment.recordModule, record.fields) : undefined,
           );
-          if (!canRead) hasRight = false;
+          // A record can also be open to them by itself, for example because it is shared.
+          if (
+            !canRead &&
+            !(await readableBy(ctx, snapshot, enrollment.recordModule, enrollment.recordId))
+          )
+            hasRight = false;
         } else if (currentStep.kind === "task") {
           if (!can(snapshot, "Tasks", "create")) hasRight = false;
         } else if (currentStep.kind === "call") {

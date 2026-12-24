@@ -53,6 +53,7 @@ export function createSeedState(userId: string, now: Date, demo = true): RecordS
     taxes: new Map(),
     locking: new Map(),
     locks: new Map(),
+    recordShares: new Map(),
     booking: new Map(),
     scoringRules: new Map(),
     segmentations: new Map(),

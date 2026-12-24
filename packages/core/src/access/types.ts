@@ -131,6 +131,8 @@ export type ClientModulePermissions = {
   sendEmail: boolean;
   /** Lock single records by hand. */
   lock: boolean;
+  /** Share single records with others. */
+  share: boolean;
 };
 export type ClientPermissions = {
   profile: { id: string; name: string; kind: ProfileKind };

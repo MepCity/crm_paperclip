@@ -30,7 +30,8 @@ export type ModuleTool =
   | "changeOwner"
   | "massUpdate"
   | "massDelete"
-  | "lock";
+  | "lock"
+  | "share";
 
 /** Loads the viewer's access snapshot lazily (the fixture service is built synchronously). */
 export type RecordAccessSource = () => Promise<AccessSnapshot>;
@@ -275,7 +276,10 @@ export function createRecordAccessChecker(
       const hidden = checker.hiddenFields(module);
       const have = level(module, record.fields);
       // Absent `$access` means full access (administrators see exactly what they saw before).
-      const $access = have === "none" || have === "read_write_delete" ? undefined : have;
+      // Full access that the record itself gives is told: the owner and the roles do not show it.
+      const full = have === "read_write_delete";
+      const given = full && granted?.(module, record.fields, level) === have;
+      const $access = have === "none" || (full && !given) ? undefined : have;
       const fields =
         hidden.size === 0
           ? record.fields

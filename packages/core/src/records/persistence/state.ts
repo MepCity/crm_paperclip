@@ -99,6 +99,7 @@ function changedCollections(
     taxes,
     locking,
     locks,
+    recordShares,
     booking,
     scoringRules,
     segmentations,
@@ -141,6 +142,7 @@ function changedCollections(
   add("tax", "", before?.taxes ?? NONE, taxes);
   add("locking", "", before?.locking ?? NONE, locking);
   add("lock", "", before?.locks ?? NONE, locks);
+  add("record_share", "", before?.recordShares ?? NONE, recordShares);
   add("booking", "", before?.booking ?? NONE, booking);
   add("scoring_rule", "", before?.scoringRules ?? NONE, scoringRules);
   add("segmentation", "", before?.segmentations ?? NONE, segmentations);
@@ -270,6 +272,7 @@ const STATE_MAPS: Readonly<Record<string, StateMap | undefined>> = {
   tax: "taxes",
   locking: "locking",
   lock: "locks",
+  record_share: "recordShares",
   booking: "booking",
   scoring_rule: "scoringRules",
   segmentation: "segmentations",
@@ -307,6 +310,7 @@ const emptyState = (): RecordState => ({
   taxes: new Map(),
   locking: new Map(),
   locks: new Map(),
+  recordShares: new Map(),
   booking: new Map(),
   scoringRules: new Map(),
   segmentations: new Map(),

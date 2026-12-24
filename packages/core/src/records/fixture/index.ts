@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { childRecordLevel } from "../../access/evaluate";
+import { childRecordLevel, maxLevel } from "../../access/evaluate";
+import type { AccessLevel, AccessSnapshot } from "../../access/types";
 import { isAttachmentParent } from "../../attachments/modules";
 import { isAutomationModule } from "../../automation/model";
 import {
@@ -132,6 +133,15 @@ import {
   TIME_LOGS,
 } from "../projects";
 import type { RecordLinkService } from "../record-links";
+import {
+  isShareableModule,
+  type RecordSharingService,
+  SHARE_VIEWS,
+  type ShareView,
+  shareKey,
+  shareViewId,
+  shareViewOf,
+} from "../record-shares";
 import type { RecycleBinService } from "../recycle-bin";
 import {
   relatedFilterRelations,
@@ -144,6 +154,7 @@ import { rollupFields, rollupSource, rollupValue } from "../rollup";
 import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import { SEGMENT_FIELDS } from "../segmentation";
+import { sharerAccess } from "../sharer-access";
 import { isSubform, subformColumns, subformRows } from "../subform";
 import {
   canSummarizeAmount,
@@ -237,6 +248,7 @@ import {
   validateCriteria,
   withLineItemFilterFields,
 } from "./query";
+import { fixtureRecordSharing, isInShareView, settleShares, shareGrants } from "./record-shares";
 import { deletionOf, fixtureRecycleBinService, retainDeletions } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import type { FixtureModuleBundle } from "./registry";
@@ -498,6 +510,8 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   listRoleIds?: () => Promise<readonly string[]>;
   /** The organization's profile ids; a lock can exempt only profiles that exist. */
   listProfileIds?: () => Promise<readonly string[]>;
+  /** The organization's group ids; a record is shared only with groups that exist. */
+  listGroupIds?: () => Promise<readonly string[]>;
   /** User id → name (former members included), for the recycle bin's "Deleted By". */
   userNames?: () => Promise<ReadonlyMap<string, string>>;
   /** Opening hours and absences; defaults to the installed application's, then to plain ones. */
@@ -778,6 +792,7 @@ export type FixtureRecordService = RecordService &
     readonly links: RecordLinkService;
     readonly recycleBin: RecycleBinService;
     readonly locking: RecordLockingService;
+    readonly sharing: RecordSharingService;
     readonly territories: RecordTerritoryService & {
       /** Works the rules out for these records again; for the system alone. */
       settle(module: string, ids: readonly string[]): Promise<void>;
@@ -865,6 +880,7 @@ const FIXTURE_SERVICE_SHAPE = {
   recycleBin: ["list", "restore", "purge", "empty"],
   territories: ["of", "choices", "assign", "settle"],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
+  sharing: ["info", "save", "revoke"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
 
 export function createFixtureRecordService(
@@ -1075,9 +1091,29 @@ export function createFixtureRecordService(
           hidden: acc.hiddenFields(module),
         }
       : { userId: ctx.userId, administrator: true, manages: true, hidden: NO_NAMES };
+  /** The ready views, with the two of shared records where records are shared one by one. */
+  const systemViews = (module: string, acc: RecordAccessChecker | undefined) => {
+    const { views, metadata } = bundleFor(module);
+    const usual = views.find((view) => view.isDefault) ?? views[0];
+    const access = acc && viewer && (viewer.snapshot.defaults.get(module) ?? "none");
+    if (!usual || !access || !isShareableModule(module) || access.startsWith("read_write"))
+      return views;
+    return [
+      ...views,
+      ...Object.entries(SHARE_VIEWS).map(
+        ([kind, name]): ListView => ({
+          ...usual,
+          id: shareViewId(kind as ShareView, module),
+          name: `${metadata.pluralLabel} ${name}`,
+          systemDefined: true,
+          isDefault: false,
+        }),
+      ),
+    ];
+  };
   /** The view as its viewer may see it: hidden fields never appear in it. */
   const viewFor = (module: string, id: string, acc: RecordAccessChecker | undefined): ListView => {
-    const system = bundleFor(module).views.find((candidate) => candidate.id === id);
+    const system = systemViews(module, acc).find((candidate) => candidate.id === id);
     if (system) return acc ? projectViewForViewer(system, acc.hiddenFields(module)) : system;
     const view = customViews.get(module, id, viewViewer(module, acc));
     if (!view) throw new NotFoundError(errorText("viewNotFound", "View not found."));
@@ -1085,7 +1121,7 @@ export function createFixtureRecordService(
   };
   /** What the view filters by, which includes criteria the viewer may not read. */
   const viewCriteria = (module: string, id: string, acc: RecordAccessChecker | undefined) => {
-    const system = bundleFor(module).views.find((candidate) => candidate.id === id);
+    const system = systemViews(module, acc).find((candidate) => candidate.id === id);
     return system ? system.criteria : customViews.criteria(module, id, viewViewer(module, acc));
   };
   const noteParentVisible = (fields: RecordData["fields"]) => {
@@ -1166,9 +1202,11 @@ export function createFixtureRecordService(
    * Members of a project may read it. Its tasks are open to whoever the project is open to: they
    * can be changed with the right to edit the project, and deleted only with their own rights.
    */
-  const grantedByProject: RecordAccessGrant = (module, fields, levelOf) => {
-    if (module === PROJECTS)
-      return memberIdsOf(fields.Members).includes(ctx.userId) ? "read" : "none";
+  const grantedByProject = (
+    userId: string,
+    [module, fields, levelOf]: Parameters<RecordAccessGrant>,
+  ): AccessLevel => {
+    if (module === PROJECTS) return memberIdsOf(fields.Members).includes(userId) ? "read" : "none";
     const project = module === "Tasks" ? projectOfTask(fields) : null;
     const record = project ? liveRows(PROJECTS).get(project) : undefined;
     if (!record) return "none";
@@ -1264,18 +1302,48 @@ export function createFixtureRecordService(
       module,
     );
   };
+  /** The rules of the organization for one member, with what else a record may give them. */
+  const checkerOf = (
+    snapshot: AccessSnapshot,
+    shared?: (module: string, fields: RecordData["fields"]) => AccessLevel,
+  ) =>
+    createRecordAccessChecker(
+      snapshot,
+      childLevel,
+      concealed,
+      snapshot.userId === ctx.userId ? sharedByAppointment : undefined,
+      territories.territoriesOf,
+      (...record) =>
+        maxLevel(
+          grantedByProject(snapshot.userId, record),
+          shared?.(record[0], record[1]) ?? "none",
+        ),
+    );
+  /** The viewer's own rights, without what others shared with them. */
+  let viewer: { own: RecordAccessChecker; snapshot: AccessSnapshot } | undefined;
   const accessFor = () =>
     // One snapshot per service instance (one request); undefined = system actor.
     (checkerPromise ??= options?.access
-      ? options.access().then((snapshot) => {
-          reader = createRecordAccessChecker(
-            snapshot,
-            childLevel,
-            concealed,
-            sharedByAppointment,
-            territories.territoriesOf,
-            grantedByProject,
-          );
+      ? options.access().then(async (snapshot) => {
+          const own = checkerOf(snapshot);
+          const sharers = new Map<string, RecordAccessChecker>();
+          const grants = shareGrants({
+            shares: () => state.recordShares,
+            viewer: snapshot,
+            fields: (module) => (registered(module) ? bundleFor(module).metadata.fields : []),
+            isOpen: (module, fields) =>
+              !Object.hasOwn(activityRules, module) ||
+              activityState(module, { id: "", fields }, clock(), timeZone) === "open",
+            sharerLevel: (userId, ...record) => sharers.get(userId)?.level(...record) ?? "none",
+          });
+          if (!own.viewer.administrator)
+            for (const userId of grants.sharers()) {
+              // Somebody who has left can open nothing any more.
+              const theirs = await sharerAccess(ctx, userId);
+              if (theirs) sharers.set(userId, checkerOf(theirs));
+            }
+          viewer = { own, snapshot };
+          reader = own.viewer.administrator ? own : checkerOf(snapshot, grants.level);
           return reader;
         })
       : Promise.resolve(undefined));
@@ -1290,6 +1358,26 @@ export function createFixtureRecordService(
       return inner.list(module, recordId, query);
     },
   });
+  /** Who may change a record only because it is shared keeps its owner; full access is needed. */
+  const assertOwnerFree = async (module: string, ids: readonly string[], owner: FieldValue) => {
+    const acc = await accessFor();
+    if (!acc || !viewer) return;
+    for (const id of ids) {
+      const fields = moduleStore(module).records.get(id)?.fields;
+      if (!fields || ownerIdOf(fields.Owner) === ownerIdOf(owner)) continue;
+      if (
+        acc.level(module, fields) !== "read_write_delete" &&
+        !viewer.own.level(module, fields).startsWith("read_write")
+      )
+        throw new ForbiddenError(
+          errorText(
+            "sharedOwner",
+            "This record is shared with you without the right to change its owner.",
+          ),
+          "permission_denied",
+        );
+    }
+  };
   const assertRecordLevel = async (
     module: string,
     ids: readonly string[],
@@ -1890,6 +1978,7 @@ export function createFixtureRecordService(
     taxes: state.taxes,
     locking: state.locking,
     locks: state.locks,
+    recordShares: state.recordShares,
     booking: state.booking,
     scoringRules: state.scoringRules,
     segmentations: state.segmentations,
@@ -2015,6 +2104,7 @@ export function createFixtureRecordService(
         committed,
       );
       state.locks = locks;
+      state.recordShares = before.recordShares;
       state.tallies = tallies;
       state.links = links;
       state.modules = modules;
@@ -2366,6 +2456,7 @@ export function createFixtureRecordService(
   const SCAN_AGE_MS = 5_000;
   const scanBasis = (module: string): readonly unknown[] => [
     state.modules,
+    state.recordShares,
     state.history,
     state.currencies,
     state.booking,
@@ -2457,6 +2548,7 @@ export function createFixtureRecordService(
         )
       : [];
     const viewFilter = applyView ? viewCriteria(module, query.viewId, acc) : null;
+    const shareView = applyView ? shareViewOf(query.viewId) : undefined;
     const fieldMap = withLineItemFilterFields(
       new Map(bundle.metadata.fields.map((field) => [field.apiName, field])),
     );
@@ -2512,6 +2604,7 @@ export function createFixtureRecordService(
         : JSON.stringify([
             module,
             viewFilter,
+            shareView,
             query.filters,
             query.search,
             query.activityFilter,
@@ -2522,6 +2615,13 @@ export function createFixtureRecordService(
     const read = (stored: RecordData) => {
       // The search runs before the read projection, which costs far more than the prepared keys.
       if (
+        (shareView &&
+          viewer &&
+          !isInShareView(
+            state.recordShares.get(shareKey(module, stored.id)),
+            shareView,
+            viewer.snapshot,
+          )) ||
         (acc && !acc.visible(module, stored.fields)) ||
         (module === "Notes" && !noteParentVisible(stored.fields)) ||
         (module === "Attachments" && stored.fields.$state !== "ready") ||
@@ -2653,6 +2753,7 @@ export function createFixtureRecordService(
     const previousLinks = state.links;
     const previousLocks = state.locks;
     const previousLocking = state.locking;
+    const previousShares = state.recordShares;
     const previousTallies = state.tallies;
     const previousMembers = state.blueprintRecords;
     movedTasks = [];
@@ -2783,8 +2884,12 @@ export function createFixtureRecordService(
         operation.mechanism,
       );
       const lockOrdinal = nextOrdinal();
+      const shareChanges = settleShares(state, {
+        modules: previous,
+        recordShares: previousShares,
+      });
       events.push(
-        ...lockChanges.map(({ module, id, kind, payload }, index) => ({
+        ...[...lockChanges, ...shareChanges].map(({ module, id, kind, payload }, index) => ({
           id: randomUUID(),
           schemaVersion: 1 as const,
           stream: { module, recordId: id },
@@ -2851,6 +2956,7 @@ export function createFixtureRecordService(
       state.links = previousLinks;
       state.locks = previousLocks;
       state.locking = previousLocking;
+      state.recordShares = previousShares;
       state.tallies = previousTallies;
       state.blueprintRecords = previousMembers;
       throw error;
@@ -2917,6 +3023,23 @@ export function createFixtureRecordService(
       (options?.system === true && !isWebformActor && options.source !== "webform"),
     member: followsRules && !options?.system && !isWebformActor && !portalActor,
     profileIds: options?.listProfileIds,
+    atomic,
+  });
+  const sharing = fixtureRecordSharing({
+    ctx,
+    now: clock,
+    state,
+    record: recordFor,
+    access: async () => {
+      const all = await accessFor();
+      return all && viewer ? { all, ...viewer } : undefined;
+    },
+    assertReadable: (module, id) => assertRecordLevel(module, [id], "read"),
+    known: {
+      user: options?.listMemberIds,
+      role: options?.listRoleIds,
+      group: options?.listGroupIds,
+    },
     atomic,
   });
   const takesTransition = (module: string, id: string) =>
@@ -3311,6 +3434,8 @@ export function createFixtureRecordService(
     validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
     validateReferences(module, normalized);
     await validateUsers(module, normalized);
+    if (Object.hasOwn(normalized, "Owner"))
+      await assertOwnerFree(module, [input.masterId], normalized.Owner ?? null);
     // The same field-level check as an update of the master: unwritable fields keep its value.
     mergeAccess?.assertWrite(module, normalized, recordFor(module, input.masterId).fields);
     await loadBooking(module, normalized, group);
@@ -3534,6 +3659,8 @@ export function createFixtureRecordService(
           )
             throw new ForbiddenError(undefined, "permission_denied");
           if (target.update) {
+            if (Object.hasOwn(target.update, "Owner"))
+              await assertOwnerFree(targetModule, [target.reuseId], target.update.Owner ?? null);
             convertAccess.assertWrite(targetModule, target.update, stored?.fields);
           }
         } else {
@@ -4124,6 +4251,20 @@ export function createFixtureRecordService(
       unlock: (module, id) => recordLocking.unlock(module, id),
       assertAllowed: (module, id, action) => recordLocking.assertAllowed(module, id, action),
     },
+    sharing: {
+      info(module, id) {
+        assertWebformCanRead();
+        return sharing.info(module, id);
+      },
+      save(module, id, input) {
+        assertWebformCanMutate();
+        return sharing.save(module, id, input);
+      },
+      revoke(module, id) {
+        assertWebformCanMutate();
+        return sharing.revoke(module, id);
+      },
+    },
     async bookingSettings() {
       assertWebformCanRead();
       const { timeZone, hours, holidays, businessAddress } = await readBookingCalendar(clock());
@@ -4341,6 +4482,8 @@ export function createFixtureRecordService(
               payload: { source: source ?? null, rule: rule ?? null, reason: reason ?? null },
             };
           }
+          if (event.kind === "record_shared" || event.kind === "record_share_revoked")
+            return { payload: event.payload };
           if (event.kind === "blueprint_action") {
             // The states are values of the field, so they are as hidden as it is.
             const field = event.payload?.field;
@@ -4566,7 +4709,7 @@ export function createFixtureRecordService(
     async listViews(module) {
       assertWebformCanRead();
       const acc = await accessFor();
-      const system = bundleFor(module).views.map((view) =>
+      const system = systemViews(module, acc).map((view) =>
         acc ? projectViewForViewer(view, acc.hiddenFields(module)) : view,
       );
       return [...copy(system), ...customViews.list(module, viewViewer(module, acc))];
@@ -4624,8 +4767,15 @@ export function createFixtureRecordService(
           return summary ? [[row.id, summary]] : [];
         }),
       );
+      const shared = Object.fromEntries(
+        rows.slice(start, start + query.perPage).flatMap(({ id }) => {
+          const share = state.recordShares.get(shareKey(module, id));
+          return share ? [[id, share.type]] : [];
+        }),
+      );
       return copy({
         ...(query.includeActivitySummary ? { activitySummaries } : {}),
+        ...(Object.keys(shared).length ? { shared } : {}),
         records: rows.slice(start, start + query.perPage).map((record) =>
           query.fields === undefined
             ? record
@@ -5062,6 +5212,8 @@ export function createFixtureRecordService(
       validateReferences(module, normalized);
       assertNoConvertedLead(module, normalized, recordFor(module, id).fields);
       await validateUsers(module, normalized);
+      if (Object.hasOwn(normalized, "Owner"))
+        await assertOwnerFree(module, [id], normalized.Owner ?? null);
       await assertProjectRow(module, normalized, recordFor(module, id).fields);
       await loadBooking(module, normalized, [id]);
       const writer = await accessFor();
@@ -5194,6 +5346,7 @@ export function createFixtureRecordService(
       const writer = await accessFor();
       if (writer && !writer.tool("massUpdate", module))
         throw new ForbiddenError(undefined, "permission_denied");
+      if (name === "Owner") await assertOwnerFree(module, targets, normalized.Owner ?? null);
       writer?.assertWrite(module, normalized);
       await batchWithObserver(module, targets, normalized, "mass_update");
     },
@@ -5212,6 +5365,7 @@ export function createFixtureRecordService(
       validateIds(targets);
       await assertRecordLevel(module, targets, "edit");
       const input = { Owner: ownerId };
+      await assertOwnerFree(module, targets, ownerId);
       validateInput(input, true, bundle.metadata.fields, bundle.managedFields);
       await validateUsers(module, input);
       const writer = await accessFor();

@@ -12,6 +12,7 @@ import type { StoredCurrency } from "../currencies";
 import type { RecordHistoryEvent } from "../history";
 import type { LockState } from "../locking";
 import type { MadeModule } from "../made-modules";
+import type { RecordShare } from "../record-shares";
 import type { ScoringRule } from "../scoring";
 import type { Segmentation } from "../segmentation";
 import type { TaxDefinition } from "../tax";
@@ -55,6 +56,8 @@ export interface PendingWrites {
 /** Everything a write may change. Commits replace these collections, never edit them in place. */
 export interface RecordState extends LockState {
   modules: Map<string, FixtureModuleStore>;
+  /** What single records are shared with, by `shareKey`; also of records in the recycle bin. */
+  recordShares: ReadonlyMap<string, RecordShare>;
   history: Map<string, RecordHistoryEvent>;
   sequence: number;
   deletions: Map<string, DeletionManifest>;
@@ -456,6 +459,12 @@ export class FixtureStore {
   }
   set locks(value) {
     this.current.locks = value;
+  }
+  get recordShares() {
+    return this.current.recordShares;
+  }
+  set recordShares(value) {
+    this.current.recordShares = value;
   }
   get booking() {
     return this.current.booking;
