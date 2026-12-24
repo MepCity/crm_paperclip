@@ -13,7 +13,7 @@ export const getUsers = defineTool({
   name: "getUsers",
   title: "List users",
   description:
-    "The people of the organization whom this person may choose as the owner of a record, with their ids. Ids of users go into Owner and other user fields.",
+    "The people whom this person may choose as the owner of a record, with the ids for Owner and other user fields.",
   access: "read",
   input: z.strictObject({
     search: z.string().trim().min(1).max(100).optional().describe("Part of a name or an address."),
@@ -47,8 +47,7 @@ export const getUsers = defineTool({
 export const getOrganization = defineTool({
   name: "getOrganization",
   title: "Describe the organization",
-  description:
-    "The organization and what its values are written in: home currency, time zone of the organization and of the person, the time there now.",
+  description: "Home currency, time zone of the organization and of the person, and the time now.",
   access: "read",
   input: z.strictObject({}),
   async run({ ctx, records }) {

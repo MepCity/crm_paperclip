@@ -11,15 +11,13 @@ import { z } from "zod";
 export const valuesInput = z.record(z.string().min(1).max(100), z.unknown());
 
 /** For the descriptions of the tools that write. */
-export const VALUE_FORMATS = `Values by field type (getFields gives the types):
-- text, e-mail, phone, website: text. Letters such as ş, ğ and İ are kept as they are.
-- pick list: exactly one stored value from the options of getFields, not its label. Multi-select: a list of them.
-- integer, currency, double: a JSON number with a point for decimals and no separators or symbols, 1250.5 for 1.250,50 TL. A currency amount is in the currency of the record. bigint: digits as text.
-- boolean: true or false. date: "2026-12-24".
-- datetime: with seconds and the offset or Z, "2026-12-24T14:30:00+03:00". getOrganization gives the time zone of the person.
-- lookup: the id of the record as text. When getFields names several modules in leads_to: {"module": "Contacts", "id": "…"}. Multi-select lookup: a list of ids.
-- owner and other users: the id from getUsers.
-- subform and product lines: the whole list of rows, each an object by the columns of getFields. The list replaces the stored one; keep the id of a row that stays. A product line has at least Product_Name (id of a product), Quantity and List_Price.
+export const VALUE_FORMATS = `Values by field type (getFields gives types, options and columns):
+- text, e-mail, phone, website: text.
+- pick list: one stored value of its options, not the label. Multi-select: a list of them.
+- integer, currency, double: a JSON number, 1250.5 for 1.250,50 TL; an amount is in the currency of the record. bigint: digits as text.
+- boolean: true or false. date: "2026-12-24". datetime: with its offset, "2026-12-24T14:30:00+03:00"; getOrganization gives the time zone.
+- lookup: the id of the record; when leads_to names several modules {"module": "Contacts", "id": "…"}. Multi-select lookup: a list of ids. Owner and other users: the id from getUsers.
+- subform and product lines: all rows, each an object by its columns. They replace the stored rows, so keep the id of a row that stays. A product line needs Product_Name (id of a product), Quantity and List_Price.
 - null empties a field.
 Files, pictures, tags and read-only fields cannot be written here.`;
 

@@ -6,14 +6,21 @@ import { encodeError } from "@/lib/api/wire/errors";
 import { getTagService } from "@/lib/records";
 import { defineTool, type ToolContext } from "../tool";
 import { moduleInput, readModule } from "./modules";
-import { assertAllowed, idsInput, type RowResult, refusalOf, rowsAnswer } from "./writing";
+import {
+  assertAllowed,
+  idsInput,
+  MAX_ROWS,
+  type RowResult,
+  refusalOf,
+  rowsAnswer,
+} from "./writing";
 
 const TAGS_NAMED = 200;
 
 const tagInput = z.strictObject({
   module: moduleInput,
-  ids: idsInput.describe("Ids of the records."),
-  tags: z.array(z.string().trim().min(1).max(100)).min(1).max(10).describe("Names of the tags."),
+  ids: idsInput,
+  tags: z.array(z.string().trim().min(1).max(100)).min(1).max(10),
 });
 
 /** Changes the tags of one record after the other, as the API does it with one record. */
@@ -58,8 +65,7 @@ async function changeTags(
 export const postAddTags = defineTool({
   name: "postAddTags",
   title: "Add tags",
-  description:
-    "Adds tags to up to 100 records of one module. Only tags that the module has already; an unknown name is refused with the list of them. A tag that a record has stays once, so repeating the call is safe. The answer has one result per record.",
+  description: `Adds tags, by name, to up to ${MAX_ROWS} records of one module. Only tags that the module has already; an unknown name is refused with the list of them.`,
   access: "execute",
   effect: { destructive: false, idempotent: true },
   input: tagInput,
@@ -70,8 +76,7 @@ export const postAddTags = defineTool({
 export const postRemoveTags = defineTool({
   name: "postRemoveTags",
   title: "Remove tags",
-  description:
-    "Takes tags off up to 100 records of one module; the tags themselves stay. Repeating the call is safe. The answer has one result per record.",
+  description: `Takes tags, by name, off up to ${MAX_ROWS} records of one module; the tags themselves stay.`,
   access: "execute",
   effect: { destructive: true, idempotent: true },
   input: tagInput,

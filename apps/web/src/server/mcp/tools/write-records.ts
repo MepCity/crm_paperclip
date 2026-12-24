@@ -21,7 +21,7 @@ import {
 export const createRecords = defineTool({
   name: "createRecords",
   title: "Create records",
-  description: `Creates records of one module, each an object of field API names and values. Required fields, validation rules, duplicate checks and workflow rules work as on the pages of the CRM. Look for the record first, or take upsertRecords, when it may be there already. For notes take createNotes.
+  description: `Creates up to ${MAX_ROWS} records of one module, each an object of field API names and values. Required fields, validation, duplicate checks and workflow rules work as on the pages of the CRM. Search first, or take upsertRecords, when a record may be there already. For notes take createNotes.
 ${ROWS_ANSWER}
 ${VALUE_FORMATS}`,
   access: "execute",
@@ -46,7 +46,7 @@ ${VALUE_FORMATS}`,
 export const updateRecords = defineTool({
   name: "updateRecords",
   title: "Update records",
-  description: `Changes records of one module by their ids. Send the id and only the fields that change; the others stay. Another owner is a change of the field Owner. Values as in createRecords. Repeating the call is safe.
+  description: `Changes up to ${MAX_ROWS} records of one module by their ids. Send only the fields that change; the others stay. A new Owner hands the record over. Values as in createRecords.
 ${ROWS_ANSWER}`,
   access: "execute",
   effect: { destructive: true, idempotent: true },
@@ -69,7 +69,7 @@ ${ROWS_ANSWER}`,
 export const upsertRecords = defineTool({
   name: "upsertRecords",
   title: "Update or create records",
-  description: `Changes the record that has the same value in a duplicate-check field, or creates one when there is none. The fields checked are the e-mail address of leads and contacts, the name in most other modules, and every unique field; activities have none, so they are always created. A row that fits several records is refused. Values as in createRecords; without a match a new record needs all required fields.
+  description: `Changes the record that has the same value in a duplicate-check field, or creates one; up to ${MAX_ROWS} rows. Checked are the e-mail address of leads and contacts, the name in most other modules, and every unique field; activities have none and are always created. A row that fits several records is refused. Values as in createRecords; a new record needs all required fields.
 ${ROWS_ANSWER}`,
   access: "execute",
   effect: { destructive: true, idempotent: true },
@@ -82,7 +82,7 @@ ${ROWS_ANSWER}`,
       .max(10)
       .optional()
       .describe(
-        "API names of the fields to look by, in this order. Without it: all that the module offers. Unique fields are always checked.",
+        "API names of the fields to look by, in this order; unique fields are always checked. Without it: all that the module offers.",
       ),
     request_key: requestKeyInput,
   }),
@@ -105,7 +105,7 @@ ${ROWS_ANSWER}`,
 export const deleteRecords = defineTool({
   name: "deleteRecords",
   title: "Delete records",
-  description: `Moves up to ${MAX_ROWS} records of one module to the recycle bin, together with what belongs to them, such as their notes, tasks and files. Ask the person before you delete anything they did not name. All of the records are deleted or none: when one is refused the answer says which. restoreRecycleBinRecords brings them back within 60 days. Nothing is deleted for good here.`,
+  description: `Moves up to ${MAX_ROWS} records of one module to the recycle bin with their notes, tasks and files. Ask the person before you delete anything they did not name. All are deleted or none; the answer says which one was refused. restoreRecycleBinRecords brings them back within 60 days.`,
   access: "execute",
   effect: { destructive: true, idempotent: true },
   input: z.strictObject({ module: moduleInput, ids: idsInput }),

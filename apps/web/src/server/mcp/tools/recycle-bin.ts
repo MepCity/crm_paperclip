@@ -13,16 +13,12 @@ export const getRecycleBinRecords = defineTool({
   name: "getRecycleBinRecords",
   title: "List the recycle bin",
   description:
-    "What was deleted in the last 60 days, newest first: the person's own deletions, or everybody's when the profile manages the data. The id of an entry goes into restoreRecycleBinRecords.",
+    "What the person deleted in the last 60 days, newest first; what everybody deleted, for who manages the data.",
   access: "read",
   input: z.strictObject({
     module: moduleInput.optional(),
-    name: z.string().trim().min(1).max(200).optional().describe("Part of the name of the record."),
-    deleted_on: z
-      .string()
-      .max(10)
-      .optional()
-      .describe("A day as YYYY-MM-DD in the time zone of the person."),
+    name: z.string().trim().min(1).max(200).optional().describe("Part of the name."),
+    deleted_on: z.string().max(10).optional().describe("A day as YYYY-MM-DD."),
     page: pageInput,
     per_page: z.number().int().min(1).max(100).default(20),
   }),
@@ -55,7 +51,7 @@ export const restoreRecycleBinRecords = defineTool({
   name: "restoreRecycleBinRecords",
   title: "Restore from the recycle bin",
   description:
-    "Brings records back from the recycle bin, together with what was deleted with them. Takes the ids of the entries from getRecycleBinRecords, not the ids of the records. All of them come back or none. An entry that is no longer in the bin was restored already or is gone for good.",
+    "Brings records back with what was deleted with them. Takes the id of each entry of getRecycleBinRecords, not its record_id. All come back or none.",
   access: "execute",
   effect: { destructive: false, idempotent: true },
   input: z.strictObject({ ids: idsInput }),

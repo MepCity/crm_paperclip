@@ -54,11 +54,11 @@ export const getNotes = defineTool({
   name: "getNotes",
   title: "List notes",
   description:
-    "The notes of one record, newest first: title, text, who wrote it and when. A long text is shortened; getRecord with the module Notes gives it whole.",
+    "The notes of one record, newest first. A long text is shortened; getRecord with the module Notes gives it whole.",
   access: "read",
   input: z.strictObject({
     module: moduleInput,
-    id: idInput.describe("Id of the record whose notes you want."),
+    id: idInput.describe("Id of the record."),
     page: pageInput,
     per_page: z.literal([10, 20, 50]).default(20),
   }),
@@ -110,7 +110,7 @@ export const getNotes = defineTool({
 export const createNotes = defineTool({
   name: "createNotes",
   title: "Add notes",
-  description: `Adds notes to records of one module. The text is plain: line breaks are kept, and markup shows as typed.
+  description: `Adds up to ${MAX_ROWS} notes to records of one module, as plain text with line breaks.
 ${ROWS_ANSWER}`,
   access: "execute",
   effect: { destructive: false, idempotent: true },
@@ -119,7 +119,7 @@ ${ROWS_ANSWER}`,
     notes: z
       .array(
         z.strictObject({
-          record_id: idInput.describe("Id of the record the note is about."),
+          record_id: idInput,
           title: z.string().max(NOTE_TITLE_MAX).optional(),
           content: z.string().trim().min(1).max(NOTE_CONTENT_MAX),
         }),
