@@ -7,6 +7,8 @@ import { Icons } from "@/components/ui/icon";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useFormat } from "@/lib/format-context";
+import { homeCurrencyCode } from "@/lib/records/record-format";
 import { ComponentView } from "./component-view";
 import { componentTitle } from "./labels";
 import { GALLERY, type ReadyDashboardId } from "./ready-made";
@@ -30,6 +32,7 @@ export function GalleryDialog({
 }) {
   const t = useUiTranslations();
   const titleId = useId();
+  const currency = homeCurrencyCode(useFormat());
   const names = {
     person: (count: number) => t("dashboards.gallery.person", { count }),
     item: (count: number) => t("dashboards.gallery.item", { count }),
@@ -99,7 +102,7 @@ export function GalleryDialog({
                     >
                       <ComponentView
                         component={component}
-                        result={sampleResult(component, names)}
+                        result={sampleResult(component, names, currency)}
                       />
                     </div>
                     <button

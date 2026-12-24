@@ -237,7 +237,8 @@ export function ManageDashboardsScreen({
             label={t("dashboards.search")}
             placeholder={t("dashboards.search")}
             hideLabel
-            variant="search"
+            variant="filter-search"
+            size="fill"
             value={query}
             onChange={setQuery}
           />

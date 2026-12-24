@@ -27,7 +27,13 @@ dropped when the page or teamspace is saved.
   the manager's page for people with roles below them, else their own page.
 - The setup introduction is in front of no page: `HOME_INTRODUCTION` in `home-pages/model.ts` is off.
 - Everybody orders the classic page for themselves (`classic_order`) and finds the list of open
-  activities as they left it (`activities`); both are columns of `home_page_users`.
+  activities as they left it (`activities`); both are columns of `home_page_users`. A third one,
+  `lists`, keeps what the person chose for each list by page and component: columns, their widths,
+  records per page, wrapped or cut text and, for the task list of the classic page, its view.
+- The logo of the company stands before the greeting. It is a PNG, JPEG, GIF or WebP picture of at
+  most 1 MB in `organization_logos`, recognized by its first bytes; SVG is refused because it can
+  hold scripts. People who may manage users change it in the company details; every member reads it
+  at `GET org/logo`.
 - The numbers and charts of the ready-made pages are `managerHome` in `modules/analytics/ready-made.ts`; no
   dashboard shows them. Adding to a shared page opens its editor in the settings; its order can be
   changed on the page itself by people who may customize home pages.

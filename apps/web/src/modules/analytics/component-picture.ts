@@ -37,7 +37,7 @@ export async function drawCard(card: HTMLElement): Promise<HTMLCanvasElement> {
   // What scrolled is shown in full, down to the last row.
   for (const part of copy.querySelectorAll<HTMLElement>("*"))
     if (/auto|scroll/.test(getComputedStyle(part).overflowY))
-      Object.assign(part.style, { overflow: "visible", flex: "none", maxHeight: "none" });
+      Object.assign(part.style, { overflow: "visible", maxHeight: "none" });
   const height = Math.ceil(holder.getBoundingClientRect().height);
   holder.remove();
   for (const name of ["position", "left", "top"]) holder.style.removeProperty(name);

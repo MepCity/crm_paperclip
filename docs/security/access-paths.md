@@ -151,7 +151,7 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `apps/web/src/modules/security-policies/actions.ts` | security policies | S + Administrator profile (core) |
 | `.../settings/recycle-bin/actions.ts` `listRecycleBinAction`, `mutateRecycleBinAction` | bin list / restore / purge / empty | S only |
 | `.../tags/actions.ts` `readRecordTagsAction`, `saveRecordTagsAction`, `removeRecordTagAction`, `readTagCatalogueAction`, `mutateTagCatalogueAction` | tags | S only (comment at :98 notes "no administrator-only grant is inferred") |
-| `apps/web/src/lib/dashboards/actions.ts` `runDashboard`, `exportDashboard`, `previewComponents`, `dashboardFields`, `saveDashboard`, `deleteDashboard`, `cloneDashboard`, `favoriteDashboard`, `setDefaultDashboard` | dashboards | S + `features.analytics` view, export or manage; stored dashboards also by owner and sharing; numbers through the access-wrapped record service of the person who looks |
+| `apps/web/src/lib/dashboards/actions.ts` `runDashboard`, `exportDashboard`, `previewComponents`, `dashboardFields`, `saveDashboard`, `deleteDashboard`, `cloneDashboard`, `favoriteDashboard`, `setDefaultDashboard`, `restoreDashboard`, `restoreComponent`, `purgeDashboard`, `purgeComponent` | dashboards | S + `features.analytics` view, export or manage; stored dashboards also by owner and sharing; deleted ones only for administrators and their owner; numbers through the access-wrapped record service of the person who looks |
 | `.../tab/Reports/[reportId]/page.tsx` (inline action) | report run | S only |
 | `apps/web/src/components/ui/form-demo-action.ts` | demo | none (demo only; confirm unreachable in prod) |
 

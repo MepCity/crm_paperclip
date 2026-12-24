@@ -149,10 +149,10 @@ export function HomeCanvas({
               <Button
                 variant="ghost"
                 size="compact"
-                className="gap-1 px-1 text-xs font-bold tracking-wider text-text-muted"
+                className="gap-1 px-1"
                 aria-label={t("homePages.chooseView", { name: title })}
               >
-                {title}
+                <span className="text-xs font-bold tracking-wider text-text-muted">{title}</span>
                 <Icons.chevronDown aria-hidden className="size-3" />
               </Button>
               <Menu

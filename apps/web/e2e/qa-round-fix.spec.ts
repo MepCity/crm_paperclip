@@ -113,7 +113,7 @@ test("check-round fixes keep Turkish screens and draft entry flows usable", asyn
   await expect(page.getByRole("option", { name: "Müşteri Adayları", exact: true })).toBeVisible();
   await shot("13-report-module-entry");
   await page.goto(`${root}/tab/Dashboards`);
-  await expect(page.getByRole("combobox", { name: /genel bakış/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Genel bakış seçici/ })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "MÜŞTERİ ADAYLARI BU AY", exact: true }),
   ).toBeVisible();

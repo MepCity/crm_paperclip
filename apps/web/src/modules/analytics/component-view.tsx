@@ -454,6 +454,8 @@ function TargetBar({
             label={label}
             className="absolute inset-y-2 flex items-center whitespace-nowrap px-2 font-semibold text-text"
             style={{
+              // The line of a low target would run through a number at the start of the bar.
+              justifyContent: at(target) < 40 && at(amount) > 60 ? "flex-end" : "flex-start",
               left: `${at(Math.min(0, amount))}%`,
               width: `max(${(Math.abs(amount) / span) * 100}%, 2px)`,
               backgroundColor: `color-mix(in srgb, ${colorAt(1)} 65%, transparent)`,

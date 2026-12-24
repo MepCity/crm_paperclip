@@ -12,14 +12,13 @@ export interface SampleNames {
 const VALUES: Readonly<Record<string, readonly string[]>> = {
   Lead_Source: ["Advertisement", "Cold Call", "Trade Show", "Web Download"],
   Stage: ["Qualification", "Needs Analysis", "Value Proposition", "Negotiation/Review"],
-  Industry: ["Communications", "Real Estate", "Technology", "Government/Military"],
+  Industry: ["Large Enterprise", "Storage Equipment", "Data/Telecom OEM", "Government/Military"],
   Lead_Status: ["Attempted to Contact", "Contacted", "Contact in Future", "Not Contacted"],
   Call_Purpose: ["Prospecting", "Administrative", "Negotiation", "Demo"],
   Type: ["Conference", "Webinar", "Trade Show", "Email"],
 };
 const AMOUNTS = [46, 38, 31, 22] as const;
 const MONTHS = ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01"] as const;
-const CURRENCY = "USD";
 
 const field = (apiName: string, dataType: FieldDefinition["dataType"], module: string) =>
   ({
@@ -33,7 +32,7 @@ const field = (apiName: string, dataType: FieldDefinition["dataType"], module: s
     views: { view: true, create: false, edit: false, quickCreate: false },
     ...(VALUES[apiName]
       ? {
-          picklist: VALUES[apiName].map((value) => ({ storedValue: value, displayLabel: value })),
+          picklist: VALUES[apiName].map((value) => ({ storedValue: value, displayValue: value })),
         }
       : {}),
     module,
@@ -45,13 +44,17 @@ const measureOf = (measure: DashboardMeasure, module: string): MeasureInfo =>
     : { function: measure.function, field: field(measure.field, "currency", module) };
 
 /** Numbers that show how a ready component looks; none of them comes from a record. */
-export function sampleResult(component: DashboardComponent, names: SampleNames): ComponentResult {
+export function sampleResult(
+  component: DashboardComponent,
+  names: SampleNames,
+  currency: string,
+): ComponentResult {
   const { id, type, module, measure } = component;
   const people = AMOUNTS.map((_, index) => names.person(index + 1));
   const common = {
     id,
     range: null,
-    currency: CURRENCY,
+    currency,
     ownerNames: Object.fromEntries(people.map((name, index) => [`p${index}`, name])),
   };
   if (component.pending) return { id, state: "unavailable", reason: "notYet" };
@@ -164,12 +167,16 @@ export function sampleResult(component: DashboardComponent, names: SampleNames):
     count: total,
     amount,
     ...(component.compare && grouped
-      ? { before: points.map((point, index) => (point.amount ?? 0) * (index % 2 ? 1.25 : 0.8)) }
+      ? {
+          before: points.map((point, index) =>
+            Math.round((point.amount ?? 0) * (index % 2 ? 1.25 : 0.8)),
+          ),
+        }
       : {}),
     previous: component.compare
       ? {
           range: { from: MONTHS[0], to: MONTHS[1] },
-          amount: amount * 0.8,
+          amount: Math.round(amount * 0.8),
           count: total,
         }
       : null,

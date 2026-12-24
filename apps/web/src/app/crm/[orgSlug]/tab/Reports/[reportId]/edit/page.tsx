@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/shell/access-denied";
+import { PageTitle } from "@/components/shell/page-title";
+import { getUiTranslations } from "@/i18n/request";
 import { reportBuilderActions } from "@/lib/definitions/bound-actions";
 import { listReportItems, storedInput } from "@/lib/definitions/reports";
 import { titleMetadata } from "@/lib/page-language";
@@ -20,12 +22,16 @@ export default async function ReportEditPage({
   if (!stored) notFound();
   const items = await listReportItems(ctx);
   if (!items.find((item) => item.id === reportId)?.canEdit) return <AccessDenied />;
+  const t = await getUiTranslations();
   return (
-    <ReportEditScreen
-      orgSlug={orgSlug}
-      definition={{ ...stored.input, id: reportId, revision: stored.revision }}
-      folders={[...new Set(items.map(storedFolder).filter(Boolean))]}
-      actions={reportBuilderActions(orgSlug)}
-    />
+    <>
+      <PageTitle title={t("app.titles.report")} />
+      <ReportEditScreen
+        orgSlug={orgSlug}
+        definition={{ ...stored.input, id: reportId, revision: stored.revision }}
+        folders={[...new Set(items.map(storedFolder).filter(Boolean))]}
+        actions={reportBuilderActions(orgSlug)}
+      />
+    </>
   );
 }
