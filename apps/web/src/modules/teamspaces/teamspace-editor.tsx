@@ -9,7 +9,7 @@ import {
   type TeamspaceInput,
   type TeamspaceItem,
 } from "@crm/core/teamspaces/model";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useChanged, useUnsavedChanges } from "@/components/records/form/use-unsaved-changes";
 import { shellNav } from "@/components/shell/nav";
@@ -18,6 +18,7 @@ import { Icons } from "@/components/ui/icon";
 import { MultiSelect, type MultiSelectOption } from "@/components/ui/multi-select";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useShellLabel } from "@/i18n/shell-labels";
+import { usePermissions } from "@/lib/access";
 import type { ActionState } from "@/lib/action";
 import { moveItem } from "@/modules/analytics/grid-frame";
 import { AudiencePicker } from "@/modules/audience/audience-picker";
@@ -90,15 +91,37 @@ export function TeamspaceEditor({
   const [section] = shellNav.sections;
   const ready = useReadyMenu();
   const menu = section ? ready(section) : { groups: [] };
+  const homes = usePermissions()?.teamModules ?? {};
+  // A team module is in its own teamspace only.
+  const here = ({ id }: { id: string }) =>
+    homes[id] === undefined || homes[id].teamspaceId === space?.id;
   const names = new Map(
-    sectionLinks(menu).map((link) => [link.id, label(link.id, link.label)] as const),
+    sectionLinks(menu)
+      .filter(here)
+      .map((link) => [link.id, label(link.id, link.label)] as const),
   );
   const isDefault = space?.id === DEFAULT_TEAMSPACE;
+  const startsFolder = useSearchParams()?.get("folder") === "new";
   const [draft, setDraft] = useState<TeamspaceInput>(() => ({
     name: space ? space.name : t("teamspaces.untitled", { number: number ?? 1 }),
     description: space?.description ?? "",
     icon: space?.icon ?? "",
-    items: space ? (space.items ?? sectionItems(menu)) : [],
+    items: [
+      ...(space
+        ? (space.items ?? sectionItems(menu).filter((item) => item.kind === "folder" || here(item)))
+        : []),
+      // Asked for in the menu of the teamspace.
+      ...(startsFolder
+        ? [
+            {
+              kind: "folder" as const,
+              id: crypto.randomUUID(),
+              name: t("teamspaces.newFolder"),
+              links: [],
+            },
+          ]
+        : []),
+    ],
     known: space?.known ?? [],
     adminUserId: space?.adminUserId ?? userId,
     everyone: space?.everyone ?? true,

@@ -19,6 +19,8 @@ it("holds the names of the modules an organization made, until it deletes them",
     steps: {
       assertProfiles: async () => {},
       access: async () => {},
+      assertTeamspace: async () => {},
+      team: async () => {},
       settingsUse: async () => ({
         workflowRules: 0,
         savedActions: 0,

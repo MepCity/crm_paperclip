@@ -57,9 +57,9 @@ MEP-145, so the address currently resolves to the organization's not-found scree
 - **Ink versus box.** The header sits at `line-height: 1`, so its measured ink band, not its line
   box, fixes the inset. `--size-create-menu-heading-top` is the box inset that puts the ink at the
   measured y 63.5–75.
-- **Right column.** The configuration sections (`New Configurations`, `New Collaboration Items`) and
-  the 1 px divider between the columns belong to later modules. The panel keeps its measured width
-  and the left column keeps its measured width, so that area stays empty.
+- **Right column.** `New Configurations` offers a module of the organization and a team module to
+  those who may make one. The panel keeps its measured width for everybody else, so that area stays
+  empty. `New Collaboration Items` belongs to later modules.
 
 The bottom 28 px remains reserved for the later utility strip without rendering
 its controls. Below the existing `md` breakpoint the rail starts hidden; opening

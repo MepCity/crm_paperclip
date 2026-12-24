@@ -1,7 +1,11 @@
 export { type FunctionStarter, performRecordAction } from "./actions";
 export { type AssignmentPick, pickOwner } from "./assignment";
 export { sameGroup } from "./connected/follow";
-export { ConnectedWorkflows, type ListedConnected } from "./connected/service";
+export {
+  ConnectedWorkflows,
+  type ListedConnected,
+  modulesOf as connectedModulesOf,
+} from "./connected/service";
 export { organizationWorkDays, organizationZone, thresholdCalendar } from "./database";
 export {
   AutomationEngine,

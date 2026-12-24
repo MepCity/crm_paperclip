@@ -291,6 +291,11 @@ export interface TransferDependencies {
    * jobs. Omitted means members only see their own jobs.
    */
   canManageAll?: (ctx: OrgContext) => Promise<boolean>;
+  /**
+   * Which jobs the caller may know of besides that: those of a team module go with the person's
+   * place in it (ADR 0046). Omitted means all that `canManageAll` leaves.
+   */
+  seesJobs?: (ctx: OrgContext) => Promise<(module: string, createdBy: string) => boolean>;
   /** Must return only current members of ctx.orgId. Used for attribution and owner resolution. */
   listActors: (ctx: OrgContext) => Promise<readonly Actor[]>;
   /** Resolves the caller's interface language; omitted means English. */

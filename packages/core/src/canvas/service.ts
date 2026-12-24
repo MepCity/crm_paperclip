@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { getAccessSnapshot } from "../access";
+import { assertSetupOpen, closedSetups, openSetups } from "../access/team-setup";
 import {
   ConflictError,
   errorText,
@@ -123,6 +124,8 @@ export function createCanvasService(deps: CanvasDependencies) {
       SELECT ${COLUMNS}, d.definition FROM canvas_designs d
       WHERE d.organization_id = ${ctx.orgId} AND d.id = ${id}`);
     if (!rows[0]) throw missing();
+    // Only the setup reads one design by its id.
+    await assertSetupOpen(ctx, [String(rows[0].module)], missing);
     return rows[0];
   };
   const forEditor = async (ctx: OrgContext, row: Row): Promise<CanvasForEditor> => {
@@ -299,12 +302,14 @@ export function createCanvasService(deps: CanvasDependencies) {
           );
         }
         await store(tx, ctx, id);
+        // Refuses, and takes back, a change to a design of a closed team module.
         return read(tx, ctx, id);
       }),
     );
 
-  const manage = async (ctx: OrgContext) => {
+  const manage = async (ctx: OrgContext, module?: string) => {
     await deps.assertManager(ctx);
+    await assertSetupOpen(ctx, [module], missing);
   };
   const loadVersion = async (tx: Transaction, ctx: OrgContext, id: string, revision: number) => {
     const { rows } = await tx.execute(sql`
@@ -327,7 +332,10 @@ export function createCanvasService(deps: CanvasDependencies) {
       const modules = new Map(
         await Promise.all(names.map(async (name) => [name, await deps.module(ctx, name)] as const)),
       );
-      return rows.map((row) => summary(row, modules));
+      return openSetups(
+        ctx,
+        rows.map((row) => summary(row, modules)),
+      );
     },
 
     async get(ctx: OrgContext, id: string): Promise<CanvasForEditor> {
@@ -344,6 +352,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       const parsed = placeSchema.safeParse(input.place);
       if (!parsed.success) throw new ValidationError({ module: ["Choose a module."] });
       const place = parsed.data;
+      await manage(ctx, place.module);
       const { name } = parseInput(z.object({ name: nameSchema }), { name: input.name });
       const module = await deps.module(ctx, place.module);
       if (!module || (place.layoutId && !module.layoutIds.includes(place.layoutId)))
@@ -475,9 +484,10 @@ export function createCanvasService(deps: CanvasDependencies) {
     /** An old version becomes the newest one; nothing in between is lost. */
     async restore(ctx: OrgContext, id: string, revision: number, old: number) {
       await manage(ctx);
-      const { definition } = await withOrg(ctx, (tx) =>
-        loadVersion(tx, ctx, id, parseInput(revisionSchema, old)),
-      );
+      const { definition } = await withOrg(ctx, async (tx) => {
+        await read(tx, ctx, id);
+        return loadVersion(tx, ctx, id, parseInput(revisionSchema, old));
+      });
       return forEditor(ctx, await change(ctx, id, revision, { definition }));
     },
 
@@ -487,7 +497,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       place: CanvasPlace,
       input: unknown,
     ): Promise<{ definition: EditorDefinition; dropped: number }> {
-      await manage(ctx);
+      await manage(ctx, place.module);
       const parsed = parseEditorDefinition(input, place);
       const module = await deps.module(ctx, place.module);
       const whole = unseal(parsed, null);
@@ -503,7 +513,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       module: string,
       layoutId: string,
     ): Promise<CanvasAssignments> {
-      await manage(ctx);
+      await manage(ctx, module);
       return withOrg(ctx, (tx) => readAssignments(tx, ctx, module, layoutId));
     },
 
@@ -515,7 +525,7 @@ export function createCanvasService(deps: CanvasDependencies) {
       before: unknown,
       after: unknown,
     ): Promise<CanvasAssignments> {
-      await manage(ctx);
+      await manage(ctx, module);
       const [seen, wanted] = [
         parseInput(assignmentSchema, before),
         parseInput(assignmentSchema, after),
@@ -600,8 +610,10 @@ export function createCanvasService(deps: CanvasDependencies) {
           WHERE organization_id = ${ctx.orgId} AND jsonb_array_length(definition->'rules') > 0
           ORDER BY module, lower(name)`),
       );
+      const closed = await closedSetups(ctx);
       const found = [];
       for (const row of rows) {
+        if (closed.has(String(row.module))) continue;
         const module = await deps.module(ctx, String(row.module));
         const stored = (row.definition as CanvasDefinition).rules;
         const shown = definitionForEditor(

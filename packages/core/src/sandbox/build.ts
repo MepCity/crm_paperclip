@@ -4,7 +4,14 @@ import { eq, sql } from "drizzle-orm";
 import { pgCode } from "../approvals/shared";
 import { applyTables } from "../configuration/apply-tables";
 import { SANDBOX_ID_OFFSET } from "../configuration/diff";
-import { fingerprint, type Items, itemId, itemsOf, pageOf } from "../configuration/items";
+import {
+  fingerprint,
+  type Items,
+  itemId,
+  itemsOf,
+  pageOf,
+  teamModulesOf,
+} from "../configuration/items";
 import {
   ENVIRONMENT_ENTRIES,
   ENVIRONMENT_TABLES,
@@ -235,20 +242,23 @@ export async function makeCopy(tx: Transaction, plan: CopyPlan): Promise<MadeCop
     ...STATE_KINDS.map(({ kind }) => kind),
   ];
   const stateKinds = new Set(STATE_KINDS.map(({ kind }) => kind));
-  const stored: Entry[] = (
+  const teams = new Set(teamModulesOf(raw.entries));
+  const all: Entry[] = (
     await query(
       `SELECT kind, module, entry_key AS key, data FROM record_store_entries
        WHERE organization_id = $1 AND kind = ANY ($2::text[])
        ORDER BY created_revision, created_ordinal`,
       [parentId, kinds],
     )
-  )
-    .map(({ kind, module, key, data }) => ({
-      kind: String(kind),
-      module: String(module),
-      key: String(key),
-      value: marked(settled(String(kind), decodeValue(data)) as Json, salt),
-    }))
+  ).map(({ kind, module, key, data }) => ({
+    kind: String(kind),
+    module: String(module),
+    key: String(key),
+    value: marked(settled(String(kind), decodeValue(data)) as Json, salt),
+  }));
+  // Team modules stay in production, and so does what is stored for them (ADR 0046).
+  const stored = all
+    .filter(({ module, key }) => !teams.has(module) && !teams.has(key))
     .filter(
       (entry) =>
         !stateKinds.has(entry.kind) ||
@@ -259,7 +269,7 @@ export async function makeCopy(tx: Transaction, plan: CopyPlan): Promise<MadeCop
         (entry.kind === "blueprint" && (entry.value as JsonObject).removed === true),
     );
   const records = await recordEntries(query, plan, stored);
-  const reserved = reservedModule(stored, plan);
+  const reserved = reservedModule(all, plan);
 
   const { organizations, memberships } = schema;
   const [parent] = await tx.select().from(organizations).where(eq(organizations.id, parentId));

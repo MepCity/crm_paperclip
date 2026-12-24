@@ -64,6 +64,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { type RecordAccess, recordAllows, usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import {
   useConversionTargets,
   useConvertDocument,
@@ -388,9 +389,11 @@ export function RecordDetailScreen({
   const usedKey = [...usedLists].join();
   const relatedLists = useMemo(() => {
     const used = usedKey.split(",");
+    const closed: readonly string[] = permissions?.teamModules?.[moduleApiName]?.closedLists ?? [];
     return rawRelatedLists.flatMap((item) => {
+      if (closed.includes(item.id)) return [];
       if (item.onlyWhenUsed && !used.includes(item.id)) return [];
-      if (item.linkedModule && permissions?.modules[item.linkedModule]?.view === false) return [];
+      if (item.linkedModule && !moduleAllows(permissions, item.linkedModule, "view")) return [];
       const projects = item.id === "projects" ? permissions?.modules.Projects : undefined;
       if (projects?.view === false) return [];
       let upperControls = item.upperControls;
@@ -419,7 +422,7 @@ export function RecordDetailScreen({
         title: item.typedTitle ? item.title : adapter.getRelatedListTitle(item.id, item.title),
       };
     });
-  }, [adapter, connectedCount, linkCounts, permissions, rawRelatedLists, usedKey]);
+  }, [adapter, connectedCount, linkCounts, moduleApiName, permissions, rawRelatedLists, usedKey]);
   const hasRelatedLists = relatedLists.length > 0;
   const [listLayout, setListLayout] = useRelatedListLayout(moduleApiName);
   const [organizeOpen, setOrganizeOpen] = useState(false);

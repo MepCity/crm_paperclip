@@ -3,17 +3,16 @@ import { listProfiles } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
 import { notFound } from "next/navigation";
 import { getRecordService } from "@/lib/records";
-import { type AllowedSettingsModule, isAllowedSettingsModule } from "./fields-model";
 import { loadRulesPage } from "./load-rules";
 import type { LockingPageData } from "./locking-screen";
+import { requireSettingsModule } from "./require-module";
 
 /** What both locking pages show; a module that cannot be locked has neither. */
 export async function loadLockingPage(
   ctx: OrgContext,
   segment: string,
-): Promise<{ module: AllowedSettingsModule; data: LockingPageData }> {
-  const module = decodeURIComponent(segment);
-  if (!isAllowedSettingsModule(module)) notFound();
+): Promise<{ module: string; data: LockingPageData }> {
+  const module = await requireSettingsModule(ctx, segment);
   const [setup, { page }, profiles] = await Promise.all([
     getRecordService(ctx)
       .locking.setup(module)

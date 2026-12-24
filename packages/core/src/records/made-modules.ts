@@ -31,6 +31,8 @@ export const madePluralLabel = (module: string): string => `${module}s`;
 /** A step outside the record state that still has to run, or to run again after a crash. */
 export type MadeModuleStep =
   | { step: "access"; profileIds: readonly string[] }
+  /** A team module (ADR 0046): its people and its place in the menu are still to be stored. */
+  | { step: "team"; teamspaceId: string; folderId: string | null }
   | { step: "cleanup" };
 
 /** One entry of the organization's record state. Its names are in the customization snapshot. */
@@ -38,6 +40,8 @@ export interface MadeModule {
   number: number;
   /** Not in the menu, the create menu and the pickers; its records stay as they are. */
   hidden: boolean;
+  /** Set for a team module, where its own profiles decide instead of the organization's. */
+  team?: true;
   /** Place among the made modules of the menu; the smallest comes first. */
   position: number;
   createdBy: string;
@@ -55,6 +59,7 @@ export interface MadeModuleSummary {
   singular: string;
   plural: string;
   hidden: boolean;
+  team?: true;
 }
 
 /** A lookup field an organization added: the records of `module` belong to one of `targets`. */

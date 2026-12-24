@@ -10,7 +10,7 @@ import {
   rollupDependents,
 } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
-import { madeModulesSync } from "@crm/core/records/made";
+import { madeModuleNames } from "@crm/core/records/made";
 import type { SetChoice } from "../global-sets/set-draft";
 import { columnField, type RelatedModule } from "./field-draft";
 import type { FieldEditorData } from "./fields-editor";
@@ -20,14 +20,14 @@ const active = ({ fields }: EffectiveModuleDefinition) =>
   fields.filter((field) => field.lifecycle === "active");
 
 /** The modules with lookups to `module` and what a rollup can read of them. */
-async function relatedModules(orgId: string, module: string): Promise<RelatedModule[]> {
+async function relatedModules(ctx: OrgContext, module: string): Promise<RelatedModule[]> {
   if (NO_ROLLUP_MODULES.has(module)) return [];
   const port = fixtureCustomizationPort();
   const found = await Promise.all(
-    [...Object.values(SETTINGS_MODULES), ...madeModulesSync(orgId).map(({ apiName }) => apiName)]
+    [...Object.values(SETTINGS_MODULES), ...(await madeModuleNames(ctx))]
       .filter(canRollUp)
       .map(async (name) => {
-        const fields = active(await port.readEffective(orgId, name));
+        const fields = active(await port.readEffective(ctx.orgId, name));
         const dependents = rollupDependents(fields, name);
         return {
           module: name,
@@ -68,7 +68,7 @@ export async function loadFieldEditor(
   const layout = effective.layouts[0];
   if (!layout) return { effective };
   const [related, members, health] = await Promise.all([
-    relatedModules(ctx.orgId, module),
+    relatedModules(ctx, module),
     listMembers(ctx),
     healthSettings(ctx),
   ]);

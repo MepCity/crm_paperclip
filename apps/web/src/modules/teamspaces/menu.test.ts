@@ -56,4 +56,20 @@ describe("menu of a teamspace", () => {
     expect(shape({ id: "default", items, known })).toEqual([["-", "leads", "Made"]]);
     expect(shape({ id: "x", items, known: [] })).toEqual([["-", "leads"]]);
   });
+
+  it("keeps a team module in its own teamspace, even without an entry there", () => {
+    const homes = { Made: { teamspaceId: "x" } };
+    const ids = (space?: Parameters<typeof menuBlocks>[1]) =>
+      menuBlocks(section, space, homes).flatMap(({ links }) => links.map(({ id }) => id));
+    expect(ids()).not.toContain("Made");
+    expect(ids({ id: "default", items: [{ kind: "link", id: "Made" }], known: [] })).not.toContain(
+      "Made",
+    );
+    expect(ids({ id: "x", items: [{ kind: "link", id: "tasks" }], known: [] })).toEqual([
+      "tasks",
+      "Made",
+    ]);
+    const placed = { kind: "folder" as const, id: "a", name: "Team", links: ["Made", "tasks"] };
+    expect(ids({ id: "x", items: [placed], known: [] })).toEqual(["Made", "tasks"]);
+  });
 });

@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider, ModuleNamesProvider } from "@/i18n/client-provider";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { listedApiName, settingsModuleOf } from "./fields-model";
 import { LISTED_MODULES, type ModuleSummary } from "./port";
 import { SettingsModulesScreen } from "./settings-modules-screen";
@@ -124,16 +125,30 @@ describe("SettingsModulesScreen", () => {
     expect(screen.getByRole("button", { name: "Özgün adı kullan" })).toBeTruthy();
   });
 
-  it("opens the new module page for an organization module, not for a team module", async () => {
-    render(list);
-    await userEvent.click(screen.getByRole("button", { name: "Create New Module" }));
-    const dialog = within(screen.getByRole("dialog"));
-    expect(dialog.getByRole("radio", { name: /Team Modules/ })).toHaveProperty("disabled", true);
-    const next = dialog.getByRole("button", { name: "Next" });
-    expect(next).toHaveProperty("disabled", true);
-    await userEvent.click(dialog.getByRole("radio", { name: /Organization Modules/ }));
-    await userEvent.click(next);
-    expect(push).toHaveBeenCalledWith("/crm/acme/settings/modules/create?moduleType=custom");
+  it("opens the new module page for each kind of module the person may create", async () => {
+    const open = async (admin: { moduleCustomization: boolean; createTeamModule: boolean }) => {
+      const permissions = { admin, modules: {}, profile: { kind: "standard" } };
+      render(
+        <PermissionsProvider permissions={permissions as unknown as ClientPermissions}>
+          {list}
+        </PermissionsProvider>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Create New Module" }));
+      return within(screen.getByRole("dialog"));
+    };
+    let dialog = await open({ moduleCustomization: true, createTeamModule: true });
+    expect(dialog.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
+    for (const [name, type] of [
+      [/Organization Modules/, "custom"],
+      [/Team Modules/, "team"],
+    ] as const) {
+      await userEvent.click(dialog.getByRole("radio", { name }));
+      await userEvent.click(dialog.getByRole("button", { name: "Next" }));
+      expect(push).toHaveBeenLastCalledWith(`/crm/acme/settings/modules/create?moduleType=${type}`);
+    }
+    cleanup();
+    dialog = await open({ moduleCustomization: true, createTeamModule: false });
+    expect(dialog.queryByRole("radio", { name: /Team Modules/ })).toBeNull();
   });
 
   it("offers status, order and delete for made modules only", () => {

@@ -30,6 +30,11 @@ export interface ReportGroup {
   /** Set exactly for date and date-time fields. */
   unit?: ReportDateUnit;
 }
+/** A level of a report. */
+export interface ReportLevel extends ReportGroup {
+  /** Orders the groups by the first summary of the report (or their record count), not by value. */
+  by?: "summary";
+}
 export const REPORT_AGGREGATES = ["sum", "average", "min", "max"] as const;
 export type ReportAggregateFunction = (typeof REPORT_AGGREGATES)[number];
 export interface ReportAggregate {
@@ -73,7 +78,7 @@ export interface ReportInput {
   columns: readonly string[];
   criteria: Criteria | null;
   /** Outermost level first; empty for a plain list. */
-  grouping: readonly ReportGroup[];
+  grouping: readonly ReportLevel[];
   /** Summaries of number columns, per group and for the whole report. */
   aggregates: readonly ReportAggregate[];
   sort: ReportSort | null;
@@ -200,9 +205,13 @@ export interface DefinitionRepository {
   reportChart(ctx: OrgContext, reportId: string): Promise<ReportChart | null>;
   setReportChart(ctx: OrgContext, reportId: string, chart: ReportChart | null): Promise<void>;
 }
+export interface DefinitionMetadata extends Pick<CustomizationPort, "readEffective"> {
+  /** Modules that this person is told nothing about: they answer like one that is not there. */
+  closedModules?(ctx: OrgContext): Promise<ReadonlySet<string>>;
+}
 export interface DefinitionDependencies {
   repository: DefinitionRepository;
-  customization: Pick<CustomizationPort, "readEffective">;
+  customization: DefinitionMetadata;
   /** Resolved by server authorization, never from client payloads. */
   canManageReports(ctx: OrgContext): Promise<boolean>;
   /** Profile source for non-administrator members (`admin.manageAutomation`, ADR 0017 §7.3). */

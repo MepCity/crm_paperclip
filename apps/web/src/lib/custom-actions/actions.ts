@@ -13,7 +13,8 @@ import type { ActionResult, StoredAction } from "@/modules/custom-actions/port";
 import { noteSettings } from "@/server/audit-log/record";
 import { customButtons, customLinks } from "@/server/custom-actions/service";
 
-const CUSTOMIZE: RoutePermission = { admin: "moduleCustomization" };
+/** The services ask again, for the module itself. */
+const CUSTOMIZE: RoutePermission = { configure: "$module" };
 
 async function act(
   orgSlug: string,

@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access/context";
+import { bumpAccessVersion } from "../access/seed";
+import { lockTeamspaces } from "../access/team-founding";
+import { closedModules } from "../access/team-setup";
 import { isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
 import { audienceChoices, isInAudience, knownSubjects } from "../audience";
 import { parse } from "../automation/validate";
@@ -21,6 +24,7 @@ import {
   TEAMSPACE_LIMITS,
   type Teamspace,
   type TeamspaceInput,
+  type TeamspaceItem,
   teamspaceInputSchema,
 } from "./model";
 
@@ -64,9 +68,52 @@ const READY: Teamspace = {
   revision: 0,
 };
 
+const withoutLinks = (items: readonly TeamspaceItem[], gone: ReadonlySet<string>) =>
+  items.flatMap((item): TeamspaceItem[] =>
+    item.kind === "folder"
+      ? [{ ...item, links: item.links.filter((link) => !gone.has(link)) }]
+      : gone.has(item.id)
+        ? []
+        : [item],
+  );
+/** The space without the entries of team modules that are closed to the person. */
+const shown = <T extends Pick<Teamspace, "items" | "known">>(
+  space: T,
+  closed: ReadonlySet<string>,
+): T =>
+  closed.size
+    ? {
+        ...space,
+        items: space.items && withoutLinks(space.items, closed),
+        known: space.known.filter((link) => !closed.has(link)),
+      }
+    : space;
+/** Entries the person was not shown stay in their folder, or below everything without it. */
+function withUnseen(
+  items: readonly TeamspaceItem[],
+  stored: readonly TeamspaceItem[],
+  closed: ReadonlySet<string>,
+): TeamspaceItem[] {
+  const folders = new Set(items.flatMap((item) => (item.kind === "folder" ? [item.id] : [])));
+  const kept = (id: string) =>
+    stored.flatMap((item) =>
+      item.kind === "folder" && item.id === id ? item.links.filter((link) => closed.has(link)) : [],
+    );
+  const loose = stored.flatMap((item) =>
+    item.kind === "link" ? [item.id] : folders.has(item.id) ? [] : item.links,
+  );
+  return [
+    ...items.map((item) =>
+      item.kind === "folder" ? { ...item, links: [...item.links, ...kept(item.id)] } : item,
+    ),
+    ...loose.flatMap((id) => (closed.has(id) ? [{ kind: "link" as const, id }] : [])),
+  ];
+}
+
 /**
- * Teamspaces of an organization. They only arrange the menu: whether a module opens is decided by
- * the profile alone, in the menu as everywhere else.
+ * Teamspaces of an organization. They arrange the menu: whether a module opens is decided by the
+ * profile, in the menu as everywhere else. Only a team module opens to nobody outside its
+ * teamspace (ADR 0046), so every change of a teamspace counts as one of the access rights.
  */
 export function createTeamspaces(deps: TeamspaceDependencies) {
   const read = async (tx: Transaction, ctx: OrgContext): Promise<Teamspace[]> => {
@@ -76,12 +123,20 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
     ).map(project);
     return spaces.some(({ id }) => id === DEFAULT_TEAMSPACE) ? spaces : [READY, ...spaces];
   };
+  /** The teamspace of each team module. */
+  const teamModuleHomes = async (ctx: OrgContext): Promise<ReadonlyMap<string, string>> =>
+    new Map(
+      [...((await getAccessSnapshot(ctx)).teamModules ?? [])].map(([module, { teamspaceId }]) => [
+        module,
+        teamspaceId,
+      ]),
+    );
   const inTurn = <T>(ctx: OrgContext, work: (tx: Transaction) => Promise<T>): Promise<T> =>
     withOrg(ctx, async (tx) => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`teamspaces:${ctx.orgId}`}, 0))`,
-      );
-      return work(tx);
+      await lockTeamspaces(tx, ctx.orgId);
+      const result = await work(tx);
+      await bumpAccessVersion(tx, ctx.orgId);
+      return result;
     });
   const assertManager = async (ctx: OrgContext) => {
     if (!(await deps.isManager(ctx))) throw new ForbiddenError(undefined, "permission_denied");
@@ -94,8 +149,10 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
     return found;
   };
 
-  async function checked(ctx: OrgContext, raw: unknown, isDefault: boolean) {
-    const input = parse(teamspaceInputSchema, raw);
+  async function checked(ctx: OrgContext, raw: unknown, id: string | null) {
+    const isDefault = id === DEFAULT_TEAMSPACE;
+    const sent = parse(teamspaceInputSchema, raw);
+    const input = { ...sent, items: withoutLinks(sent.items, await closedModules(ctx)) };
     const problems: Record<string, (string | ErrorText)[]> = {};
     if (!input.name && !isDefault)
       problems.name = [errorText("teamspaceName", "Enter a name for the teamspace.")];
@@ -111,6 +168,11 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
         errorText("teamspaceFolders", "A teamspace can have at most {max} folders.", {
           max: TEAMSPACE_LIMITS.folders,
         }),
+      ];
+    const homes = await teamModuleHomes(ctx);
+    if (links.some((link) => homes.has(link) && homes.get(link) !== id))
+      problems.items = [
+        errorText("teamspaceTeamModule", "A team module can only be in its own teamspace."),
       ];
     const choices = await audienceChoices(ctx);
     if (!choices.user.some(({ id }) => id === input.adminUserId))
@@ -168,19 +230,24 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
   return {
     /** Every teamspace for a manager, else those the person administers. */
     async list(ctx: OrgContext): Promise<{ spaces: Teamspace[]; isManager: boolean }> {
-      const [spaces, isManager] = await Promise.all([
+      const [spaces, isManager, closed] = await Promise.all([
         withOrg(ctx, (tx) => read(tx, ctx)),
         deps.isManager(ctx),
+        closedModules(ctx),
       ]);
       return {
-        spaces: isManager ? spaces : spaces.filter((space) => space.adminUserId === ctx.userId),
+        spaces: spaces
+          .filter((space) => isManager || space.adminUserId === ctx.userId)
+          .map((space) => shown(space, closed)),
         isManager,
       };
     },
-    get: editable,
+    async get(ctx: OrgContext, id: string): Promise<Teamspace> {
+      return shown(await editable(ctx, id), await closedModules(ctx));
+    },
     async create(ctx: OrgContext, raw: unknown): Promise<Teamspace> {
       await assertManager(ctx);
-      const input = await checked(ctx, raw, false);
+      const input = await checked(ctx, raw, null);
       return named(() =>
         inTurn(ctx, async (tx) => {
           if ((await read(tx, ctx)).length >= TEAMSPACE_LIMITS.teamspaces)
@@ -199,13 +266,17 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
     async update(ctx: OrgContext, id: string, revision: number, raw: unknown): Promise<Teamspace> {
       const before = await editable(ctx, id);
       const isDefault = id === DEFAULT_TEAMSPACE;
-      const input = await checked(ctx, raw, isDefault);
+      const [checkedInput, closed] = await Promise.all([checked(ctx, raw, id), closedModules(ctx)]);
       return named(() =>
         inTurn(ctx, async (tx) => {
           const now = (await read(tx, ctx)).find((space) => space.id === id);
           if (!now) throw missing();
           // The rights were read before the lock: they may have moved to somebody else since.
           if (now.revision !== revision || now.adminUserId !== before.adminUserId) throw stale();
+          const input = {
+            ...checkedInput,
+            items: withUnseen(checkedInput.items, now.items ?? [], closed),
+          };
           if (!now.revision) return insert(tx, ctx, input, true);
           const { key, items, known, subjects } = values(input, isDefault, now.known);
           const [row] = rowsOf(
@@ -218,7 +289,7 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
                 AND ${isDefault ? sql`is_default` : sql`id = ${id}`}
               RETURNING *`),
           );
-          return project(row as Row);
+          return shown(project(row as Row), closed);
         }),
       );
     },
@@ -226,10 +297,19 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
     async remove(ctx: OrgContext, id: string): Promise<Teamspace> {
       if (!isUuid(id)) throw missing();
       const space = await editable(ctx, id);
-      await withOrg(ctx, (tx) =>
-        tx.execute(sql`DELETE FROM teamspaces
-          WHERE organization_id = ${ctx.orgId} AND id = ${id} AND NOT is_default`),
-      );
+      await inTurn(ctx, async (tx) => {
+        const { rows } = await tx.execute(sql`SELECT 1 FROM team_modules
+          WHERE organization_id = ${ctx.orgId} AND teamspace_id = ${id} LIMIT 1`);
+        if (rows.length)
+          throw new ConflictError(
+            errorText(
+              "teamspaceHasModules",
+              "This teamspace has team modules. Delete them before the teamspace.",
+            ),
+          );
+        await tx.execute(sql`DELETE FROM teamspaces
+          WHERE organization_id = ${ctx.orgId} AND id = ${id} AND NOT is_default`);
+      });
       return space;
     },
     /** The order of the switcher, for everybody. The ready-made teamspace stays first. */
@@ -253,22 +333,20 @@ export function createTeamspaces(deps: TeamspaceDependencies) {
             WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}`),
         ),
       ]);
-      const [snapshot, isManager] = await Promise.all([
+      const [snapshot, isManager, closed] = await Promise.all([
         getAccessSnapshot(ctx),
         deps.isManager(ctx),
+        closedModules(ctx),
       ]);
       const open = spaces.filter(
         (space) => space.everyone || isInAudience(snapshot, space.subjects),
       );
       return {
-        spaces: open.map(({ id, name, icon, items, known, adminUserId }) => ({
-          id,
-          name,
-          icon,
-          items,
-          known,
-          canEdit: isManager || adminUserId === ctx.userId,
-        })),
+        spaces: open.map((space) => {
+          const { id, name, icon, items, known, adminUserId } = shown(space, closed);
+          const canEdit = isManager || adminUserId === ctx.userId;
+          return { id, name, icon, items, known, canEdit };
+        }),
         current: open.some(({ id }) => id === row?.current)
           ? String(row?.current)
           : DEFAULT_TEAMSPACE,
