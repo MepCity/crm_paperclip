@@ -1,7 +1,7 @@
 import { ConflictError } from "../../errors";
 import { foldCase } from "../../text";
 import type { FieldDefinition, FieldValue, RecordData } from "../contract";
-import { indexedRows } from "./versioned-map";
+import { indexedRowsOf } from "./versioned-map";
 
 const uniqueComparableKey = (field: FieldDefinition, value: FieldValue): string | null => {
   if (value == null) return null;
@@ -34,19 +34,14 @@ export function assertUniqueFieldValues(
   }
 }
 
-/** The same for a write of the rows in `overrides`; `indexed` looks up only the rows they meet. */
+/** The same for a write of the rows in `overrides`; looks up only the rows they meet. */
 export function assertUniqueOverrides(
   fields: readonly FieldDefinition[],
   records: Map<string, RecordData>,
   overrides: ReadonlyMap<string, Record<string, FieldValue>>,
-  indexed: boolean,
 ): void {
   const uniqueFields = fields.filter((field) => field.unique);
   if (!uniqueFields.length) return;
-  if (!indexed) {
-    assertUniqueFieldValues(uniqueFields, projectRecordsWithOverrides(records, overrides));
-    return;
-  }
   for (const field of uniqueFields) {
     const { apiName, dataType } = field;
     const written = [...overrides].map(([id, values]) => ({
@@ -57,29 +52,11 @@ export function assertUniqueOverrides(
       const key = uniqueComparableKey(field, record.fields[apiName] ?? null);
       return key === null ? [] : [key];
     };
-    const met = written.flatMap((record) =>
-      keysOf(record).flatMap((key) =>
-        indexedRows(records, `unique ${apiName} ${dataType}`, keysOf, key),
-      ),
-    );
+    const keys = new Set(written.flatMap(keysOf));
+    const met = indexedRowsOf(records, `unique ${apiName} ${dataType}`, keysOf, keys);
     assertUniqueFieldValues(
       [field],
       [...written, ...met.filter((record) => !overrides.has(record.id))],
     );
   }
-}
-
-export function projectRecordsWithOverrides(
-  records: Map<string, RecordData>,
-  overrides: ReadonlyMap<string, Record<string, FieldValue>>,
-): RecordData[] {
-  const projected = [...records.values()].map((record) => {
-    const patch = overrides.get(record.id);
-    if (!patch) return record;
-    return { id: record.id, fields: { ...record.fields, ...patch } };
-  });
-  for (const [id, fields] of overrides) {
-    if (!records.has(id)) projected.push({ id, fields });
-  }
-  return projected;
 }

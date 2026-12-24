@@ -47,7 +47,7 @@ const query = (page: number, extra: Partial<ListQuery> = {}): ListQuery => ({
   viewId: "all-leads",
   page,
   perPage: 10,
-  filters: { field: "Company", comparator: "equal", value: "Scan Co" },
+  filters: { field: "Company", comparator: "starts_with", value: "Scan Co" },
   sort: { field: "Last_Name", order: "asc" },
   ...extra,
 });
