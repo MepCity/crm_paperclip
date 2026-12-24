@@ -1,15 +1,17 @@
 "use client";
 
+import { isClosed, isMaskText } from "@crm/core/masking/model";
 import type {
   Criteria,
   ModuleApiName,
+  ModuleMetadata,
   ModuleRecordReference,
   RecordData,
   RecordService,
 } from "@crm/core/records";
 import { sameText } from "@crm/core/text";
 import { useMemo } from "react";
-import { useRecordList, useViews } from "@/lib/api/client/hooks";
+import { useModule, useRecordList, useViews } from "@/lib/api/client/hooks";
 
 export interface LeadMatch {
   reference: ModuleRecordReference;
@@ -51,11 +53,15 @@ function leadKeys(lead: RecordData | undefined) {
   const open = lead && lead.fields.Converted__s !== true ? lead.fields : undefined;
   return {
     company: text(open?.Company),
-    email: text(open?.Email),
+    // A mask is nobody's address.
+    email: isMaskText(open?.Email) ? "" : text(open?.Email),
     first: text(open?.First_Name),
     last: text(open?.Last_Name),
   };
 }
+/** Contacts cannot be searched by an address somebody only sees a mask of. */
+const hidesEmail = ({ fields }: Pick<ModuleMetadata, "fields">) =>
+  isClosed(fields.find(({ apiName }) => apiName === "Email"));
 type LeadKeys = ReturnType<typeof leadKeys>;
 
 const accountCriteria = ({ company }: Pick<LeadKeys, "company">): Criteria | null =>
@@ -102,10 +108,11 @@ const CANDIDATES_PER_PAGE = 50;
 
 /** The same matches as `useLeadMatches`, read once; Mass Convert decides with them per lead. */
 export async function readLeadMatches(
-  service: Pick<RecordService, "listViews" | "list">,
+  service: Pick<RecordService, "listViews" | "list" | "getModule">,
   lead: RecordData,
 ): Promise<LeadMatches> {
   const keys = leadKeys(lead);
+  if (keys.email && hidesEmail(await service.getModule("Contacts"))) keys.email = "";
   const read = async (module: ModuleApiName, filters: Criteria | null) => {
     if (!filters) return [];
     const views = await service.listViews(module);
@@ -134,7 +141,9 @@ function useCandidates(module: ModuleApiName, filters: Criteria | null) {
 
 /** Existing records a lead could be converted into: the same company, email or full name. */
 export function useLeadMatches(lead: RecordData | undefined): LeadMatches {
-  const { company, email, first, last } = leadKeys(lead);
+  const { company, email: address, first, last } = leadKeys(lead);
+  const contactModule = useModule("Contacts");
+  const email = contactModule.data && !hidesEmail(contactModule.data) ? address : "";
   const accountFilters = useMemo(() => accountCriteria({ company }), [company]);
   const contactFilters = useMemo(
     () => contactCriteria({ email, first, last }),

@@ -197,7 +197,7 @@ export function fixtureDealTeams(deps: {
       !acc.hiddenByProfile(DEAL_TEAM_MODULE).has(DEAL_TEAM_FIELD) &&
       !acc.readOnlyFields(DEAL_TEAM_MODULE).has(DEAL_TEAM_FIELD));
   const amountHidden = (acc: RecordAccessChecker | undefined) =>
-    acc?.hiddenByProfile(DEAL_TEAM_MODULE).has("Amount") === true;
+    acc?.hiddenFields(DEAL_TEAM_MODULE).has("Amount") === true;
   const ownerHidden = (acc: RecordAccessChecker | undefined) =>
     acc?.hiddenByProfile(DEAL_TEAM_MODULE).has("Owner") === true;
   const customizes = async () => {

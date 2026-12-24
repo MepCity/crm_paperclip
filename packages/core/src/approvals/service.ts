@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { outgoingFields } from "../compliance/limits";
 import {
   ConflictError,
   errorText,
@@ -960,8 +961,10 @@ export class ApprovalService {
         const projection = await records.getModuleProjection?.(request.module);
         names = projection ? cardFields(projection) : Object.keys(record.fields).slice(0, 8);
       }
+      // An approver may have no right to the record itself, so a masked value stays masked here.
+      const shown = (await outgoingFields(ctx, request.module, record)) ?? {};
       const fields: Record<string, unknown> = {};
-      for (const name of names) if (name in record.fields) fields[name] = record.fields[name];
+      for (const name of names) if (name in shown) fields[name] = shown[name];
       return { module: request.module, id: request.recordId, label: request.label, fields };
     } catch (error) {
       if (error instanceof NotFoundError) return null;

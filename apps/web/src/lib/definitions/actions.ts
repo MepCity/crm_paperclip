@@ -183,6 +183,7 @@ async function stored(
   id: string,
   filter: Criteria | null = null,
   limit?: number,
+  uncovered = false,
 ): Promise<DefinitionResult<ReportResult>> {
   const { isFilterFor, runStoredReport } = await import("./reports");
   if (filter && !(await isFilterFor(ctx, id, filter)))
@@ -190,6 +191,7 @@ async function stored(
   // A file has rows only, so an export asks for no chart.
   const value = await runStoredReport(ctx, id, {
     filter,
+    uncovered,
     ...(limit ? { limit, chart: null } : {}),
   });
   return value ? { ok: true, value } : { ok: false, error: { code: "not_found" } };
@@ -199,11 +201,12 @@ export async function refreshReport(
   orgSlug: string,
   id: string,
   filter?: Criteria | null,
+  uncovered = false,
 ): Promise<DefinitionResult<ReportResult>> {
   return reportAction(
     orgSlug,
     (ctx) => requireActionPermission(ctx, { feature: "reports", action: "view" }),
-    (ctx) => stored(ctx, id, filter),
+    (ctx) => stored(ctx, id, filter, undefined, uncovered === true),
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { isAppError, type ValidationError } from "@crm/core/errors";
+import { isClosed } from "@crm/core/masking/model";
 import {
   type CustomViewInput,
   criteriaFromPattern,
@@ -341,6 +342,7 @@ export function CustomViewDialog({
                 >
                   <option value="">{t("common.customViews.noSort")}</option>
                   {columnFields
+                    .filter((field) => !isClosed(field))
                     .filter((field) => !field.acceptsJsonArray)
                     .map((field) => (
                       <option key={field.apiName} value={field.apiName}>

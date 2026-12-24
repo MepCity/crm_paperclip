@@ -195,6 +195,8 @@
     "./connections": "./src/connections/index.ts",
     "./connections/model": "./src/connections/model.ts",
     "./connections/fake-service": "./src/connections/fake-service.ts",
+    "./masking": "./src/masking/index.ts",
+    "./masking/model": "./src/masking/model.ts",
     "./compliance": "./src/compliance/index.ts",
     "./compliance/model": "./src/compliance/model.ts",
     "./partners": "./src/partners/index.ts",

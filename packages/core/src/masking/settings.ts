@@ -1,0 +1,256 @@
+import { sql } from "drizzle-orm";
+import { getAccessSnapshot } from "../access/context";
+import { adminPermitted } from "../access-gate";
+import { rowsOf } from "../approvals/shared";
+import type { CanvasDefinition } from "../canvas/model";
+import {
+  ConflictError,
+  type ErrorText,
+  errorText,
+  ForbiddenError,
+  parseInput,
+  ValidationError,
+} from "../errors";
+import { conversionCopies } from "../records/fixture";
+import { fieldUses } from "../records/fixture/field-uses";
+import { bundleOf, moduleNamesOf } from "../records/fixture/made/store";
+import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
+import { recordStoreOf } from "../records/fixture/people";
+import { criteriaFields } from "../records/validation-rules";
+import { assertNotSandbox, withOrg } from "../tenancy";
+import type { OrgContext } from "../tenancy/types";
+import type { WizardDefinition } from "../wizards/model";
+import {
+  isMaskable,
+  MASKING_LIMITS,
+  type MaskedType,
+  type MaskingInput,
+  type MaskingSettings,
+  maskingInputSchema,
+  type StoredMaskRule,
+  stylesOf,
+} from "./model";
+import { governingMasking, readMasking } from "./store";
+
+export const isMaskingManager = (ctx: OrgContext): Promise<boolean> =>
+  adminPermitted(ctx, "moduleCustomization", getAccessSnapshot);
+
+export async function requireMaskingManager(ctx: OrgContext): Promise<void> {
+  if (!(await isMaskingManager(ctx))) throw new ForbiddenError(undefined, "permission_denied");
+}
+
+export const maskingSettings = (ctx: OrgContext): Promise<MaskingSettings> =>
+  withOrg(ctx, (tx) => readMasking(tx, ctx.orgId));
+
+export interface MaskableField {
+  apiName: string;
+  label: string;
+  type: MaskedType;
+  custom: boolean;
+}
+export interface MaskableModule {
+  module: string;
+  fields: MaskableField[];
+  /** Where converting a record copies the values of these fields. */
+  copies: { from: string; module: string; to: string }[];
+}
+
+/** Modules without a page of their own have no fields to mask. */
+const LEFT_OUT = new Set([
+  "Notes",
+  "Attachments",
+  "DealHistory",
+  "Contact_Roles",
+  "Campaign_Members",
+  "Project_Milestones",
+  "Project_Time_Logs",
+  "Project_Templates",
+]);
+
+/** Every field that can be masked, by module. */
+export async function maskableModules(ctx: OrgContext): Promise<MaskableModule[]> {
+  const { made } = await recordStoreOf(ctx);
+  const port = fixtureCustomizationPort();
+  const found: MaskableModule[] = [];
+  for (const module of moduleNamesOf(made)) {
+    if (LEFT_OUT.has(module) || !port.hasModule(module)) continue;
+    const effective = await port.readEffective(ctx.orgId, module);
+    const nameField = bundleOf(module)?.displayNameField;
+    const fields = effective.fields.flatMap((field) =>
+      isMaskable(module, field, nameField)
+        ? [
+            {
+              apiName: field.apiName,
+              label: field.label,
+              type: field.dataType as MaskedType,
+              custom: !field.id.startsWith("system:") && Boolean(field.custom),
+            },
+          ]
+        : [],
+    );
+    if (!fields.length) continue;
+    const names = new Set(fields.map(({ apiName }) => apiName));
+    found.push({
+      module,
+      fields,
+      copies: conversionCopies(module, effective.conversionMapping).filter(({ from }) =>
+        names.has(from),
+      ),
+    });
+  }
+  return found;
+}
+
+/** Canvas designs and wizards that decide by the value of a field, by `Module.Field`. */
+async function decidedByRules(ctx: OrgContext): Promise<Map<string, string>> {
+  const rows = await withOrg(ctx, async (tx) =>
+    rowsOf(
+      await tx.execute(sql`
+        SELECT 'canvas' AS kind, name, module, definition FROM canvas_designs
+          WHERE organization_id = ${ctx.orgId}
+        UNION ALL SELECT 'wizard', name, module, definition FROM wizards
+          WHERE organization_id = ${ctx.orgId}`),
+    ),
+  );
+  const used = new Map<string, string>();
+  for (const { kind, name, module, definition } of rows) {
+    const fields =
+      kind === "canvas"
+        ? (definition as CanvasDefinition).rules.flatMap(({ criteria }) => criteriaFields(criteria))
+        : wizardRuleFields(definition as WizardDefinition);
+    for (const field of fields) used.set(`${module}.${field}`, String(name));
+  }
+  return used;
+}
+
+/** Fields that a condition of a wizard reads. */
+export const wizardRuleFields = ({ screens }: Pick<WizardDefinition, "screens">): string[] =>
+  screens.flatMap(({ rules, buttons }) =>
+    [
+      ...rules.map(({ criteria }) => criteria),
+      ...buttons.map(({ visibility }) => visibility.criteria),
+    ].flatMap((criteria) => criteria?.rows.map(({ field }) => field) ?? []),
+  );
+
+/**
+ * What is wrong with the masks that are asked for, by `module.field`. A rule that shows or refuses
+ * something by a value would tell it, and a conversion would copy it into the open.
+ */
+async function problemsOf(
+  ctx: OrgContext,
+  fields: MaskingInput["fields"],
+  before: MaskingSettings,
+): Promise<{ problems: Record<string, ErrorText[]>; kept: MaskingSettings["fields"] }> {
+  const modules = new Map((await maskableModules(ctx)).map((entry) => [entry.module, entry]));
+  const problems: Record<string, ErrorText[]> = {};
+  const kept: Record<string, Record<string, StoredMaskRule>> = {};
+  const inRules = await decidedByRules(ctx);
+  for (const [module, rules] of Object.entries(fields)) {
+    const known = modules.get(module);
+    // A module or field that is gone since takes its mask along.
+    if (!known) continue;
+    const byName = new Map(known.fields.map((field) => [field.apiName, field]));
+    const own: Record<string, StoredMaskRule> = {};
+    for (const [name, rule] of Object.entries(rules)) {
+      const field = byName.get(name);
+      if (!field) {
+        if (!before.fields[module]?.[name])
+          problems[`${module}.${name}`] = [
+            errorText("maskingField", "This field cannot be masked."),
+          ];
+        continue;
+      }
+      if (!stylesOf(field.type).includes(rule.style))
+        problems[`${module}.${name}`] = [
+          errorText("maskingStyle", "This kind of field can only be masked completely."),
+        ];
+      own[name] = { ...rule, profiles: [...new Set(rule.profiles)], type: field.type };
+    }
+    if (Object.keys(own).length > MASKING_LIMITS.fieldsPerModule)
+      problems[module] = [
+        errorText(
+          "maskingLimit",
+          `At most ${MASKING_LIMITS.fieldsPerModule} fields of a module can be masked.`,
+          { max: String(MASKING_LIMITS.fieldsPerModule) },
+        ),
+      ];
+    if (Object.keys(own).length) kept[module] = own;
+  }
+  for (const [module, rules] of Object.entries(kept)) {
+    const effective = await fixtureCustomizationPort().readEffective(ctx.orgId, module);
+    for (const [name, rule] of Object.entries(rules)) {
+      const key = `${module}.${name}`;
+      const id = effective.fields.find((field) => field.apiName === name)?.id;
+      const uses = before.fields[module]?.[name]
+        ? []
+        : (await fieldUses(ctx, module, id ?? "")).filter(({ kind }) =>
+            ["validationRule", "layoutRule"].includes(kind),
+          );
+      const names = [...uses.map((use) => use.name), inRules.get(key) ?? ""].filter(Boolean);
+      if (names.length)
+        problems[key] ??= [
+          errorText("maskingRule", `Used by the rules of: ${names.join(", ")}.`, {
+            uses: names.join(", "),
+          }),
+        ];
+      for (const copy of modules.get(module)?.copies ?? []) {
+        if (copy.from !== name) continue;
+        const target = kept[copy.module]?.[copy.to];
+        if (target?.profiles.every((id) => rule.profiles.includes(id))) continue;
+        problems[key] ??= [
+          errorText(
+            "maskingCopy",
+            `Converting copies the value to ${copy.module}.${copy.to}. Mask that field for the same profiles, or take it out of the conversion mapping.`,
+            { module: copy.module, field: copy.to },
+          ),
+        ];
+      }
+    }
+  }
+  return { problems, kept };
+}
+
+const changed = () =>
+  new ConflictError(
+    errorText("maskingChanged", "Somebody else changed these settings. Reload the page."),
+  );
+
+/** Stores the whole page; answers with what an audit entry needs to know. */
+export async function saveMaskingSettings(
+  ctx: OrgContext,
+  raw: unknown,
+  revision: number,
+): Promise<{ settings: MaskingSettings; before: MaskingSettings }> {
+  await requireMaskingManager(ctx);
+  await assertNotSandbox(ctx.orgId);
+  const input: MaskingInput = parseInput(maskingInputSchema, raw);
+  const { problems, kept } = await problemsOf(ctx, input.fields, await maskingSettings(ctx));
+  // Settings that are switched off hide nothing, so they may be put right later.
+  if (input.enabled && Object.keys(problems).length) throw new ValidationError(problems);
+  const json = (value: unknown) => sql`${JSON.stringify(value)}::jsonb`;
+  return withOrg(ctx, async (tx) => {
+    const before = await readMasking(tx, ctx.orgId, sql`FOR UPDATE`);
+    if (before.revision !== revision) throw changed();
+    const { rows } = await tx.execute(sql`
+      INSERT INTO field_masking (organization_id, enabled, fields, exits, templates, updated_by)
+      VALUES (${ctx.orgId}, ${input.enabled}, ${json(kept)}, ${json(input.exits)}, ${input.templates},
+        ${ctx.userId})
+      ON CONFLICT (organization_id) DO UPDATE SET enabled = excluded.enabled,
+        fields = excluded.fields, exits = excluded.exits, templates = excluded.templates,
+        updated_by = excluded.updated_by, updated_at = now(),
+        revision = field_masking.revision + 1
+      WHERE field_masking.revision = ${revision}
+      RETURNING revision`);
+    if (!rows.length) throw changed();
+    return { settings: await readMasking(tx, ctx.orgId), before };
+  });
+}
+
+/** The fields of a module that are masked for anybody; nothing may be decided by their values. */
+export async function maskedFieldsOf(
+  ctx: OrgContext,
+  module: string,
+): Promise<ReadonlyMap<string, StoredMaskRule>> {
+  const settings = await governingMasking(ctx);
+  return new Map(Object.entries(settings?.fields[module] ?? {}));
+}
