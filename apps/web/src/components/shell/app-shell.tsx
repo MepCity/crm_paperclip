@@ -31,6 +31,7 @@ export function AppShell({
   canInvite = false,
   feedsAccess = { view: true, post: true },
   motivator = false,
+  incentives = false,
 }: {
   orgSlug: string;
   organizations: readonly ShellOrganization[];
@@ -44,9 +45,12 @@ export function AppShell({
   feedsAccess?: { view: boolean; post: boolean };
   /** Whether the organization has Motivator switched on. */
   motivator?: boolean;
+  /** Whether incentives have anything for the viewer. */
+  incentives?: boolean;
 }) {
   const withFeeds = feedsAccess.view ? shellNav : navWithoutLink(shellNav, "feeds");
-  const navConfig = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
+  const withMotivator = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
+  const navConfig = incentives ? withMotivator : navWithoutLink(withMotivator, "incentives");
   const t = useUiTranslations();
   const pathname = usePathname();
   const isCalendar = pathname === `/crm/${orgSlug}/calendar`;
@@ -144,7 +148,9 @@ export function AppShell({
                             ? "shell.reports"
                             : link.id === "motivator"
                               ? "shell.motivator"
-                              : "shell.analytics",
+                              : link.id === "incentives"
+                                ? "shell.incentives"
+                                : "shell.analytics",
                     )}
                   </span>
                 </Link>

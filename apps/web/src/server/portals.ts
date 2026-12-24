@@ -30,6 +30,7 @@ import { getCustomizationCoordinator } from "@/lib/customization";
 import { getJourneys } from "@/lib/journeys";
 import { visitorLanguage } from "@/lib/public-language";
 import { getSignals } from "@/lib/signals";
+import { incentives } from "@/server/incentives";
 
 /**
  * Portal composition (ADR 0019a). Portal handlers read only the portal cookie; member
@@ -77,6 +78,7 @@ export function getPortalData(): PortalDataService {
         portalContactDeleteObserver(ctx),
         getAutomation().observer(ctx),
         signalWriteObserver(ctx, getSignals().raise, { portal: true }),
+        incentives().observer(ctx),
       ),
     assignOwner: (orgId, module, ruleId, fields) =>
       assignOwner(systemOrgContext(orgId), module, ruleId, fields),

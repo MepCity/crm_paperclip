@@ -258,6 +258,7 @@
       "dataManagement": "Data Management",
       "manageCompliance": "Manage Compliance Settings",
       "manageMotivator": "Manage Motivator",
+      "manageIncentives": "Manage Incentives",
       "manageTeamspace": "Manage Teamspaces"
     },
     "features": {
@@ -481,6 +482,7 @@
       "connections": "Connections",
       "compliance": "Compliance Settings",
       "motivator": "Motivator",
+      "incentives": "Incentives",
       "ui_components": "UI Builder",
       "signals": "Signals"
     }

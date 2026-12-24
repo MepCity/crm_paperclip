@@ -122,6 +122,7 @@ it("applies tenancy after auth and skips both on a second run", async () => {
       "0260_compliance_health.sql",
       "0261_motivator_channels.sql",
       "0265_projects.sql",
+      "0270_incentives.sql",
       "0291_inventory_templates.sql",
       "0295_forecast_splits.sql",
     ]);

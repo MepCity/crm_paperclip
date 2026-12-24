@@ -20,6 +20,7 @@ import type { WebformAutomation } from "@crm/core/webforms";
 
 import { jobQueue } from "@/server/automation/queue";
 import { activityAutomation } from "@/server/automation/records";
+import { incentives } from "@/server/incentives";
 import { assertUnlockedForRules, getApprovals } from "./approvals";
 import { getCadences } from "./cadences";
 import { getCircuits } from "./circuits";
@@ -48,6 +49,7 @@ const ruleRecords: RuleRecordsFactory = (ctx, rule) => {
             getCadences().writeObserver(ctx),
             activityWriteObserver(ctx, activityAutomation),
             signalWriteObserver(ctx, getSignals().raise),
+            incentives().observer(ctx),
             rule.observer,
           ),
         }
