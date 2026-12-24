@@ -462,7 +462,7 @@ function ExitChoice({
   const hint = useId();
   return (
     <div>
-      <label className="block text-sm font-medium text-text">
+      <label className="block text-sm font-semibold text-text">
         {text(`exit.${exit}`)}
         <select
           aria-label={text(`exit.${exit}`)}

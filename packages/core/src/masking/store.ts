@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { productionOf, withOrg } from "../tenancy";
+import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type MaskingSettings, NO_MASKING } from "./model";
 
@@ -35,27 +35,49 @@ export async function activeMasking(
 }
 
 /**
+ * The masks an organization has itself, or the production organization of a sandbox. Both come
+ * from one transaction, so a caller that is inside one needs no second connection.
+ */
+export async function maskingHere(
+  tx: Transaction,
+  orgId: string,
+): Promise<{ masking?: MaskingSettings; sandboxOf?: string }> {
+  const { rows } = (await tx.execute(
+    sql`SELECT sandbox_of FROM organizations WHERE id = ${orgId}`,
+  )) as unknown as { rows: { sandbox_of: string | null }[] };
+  const sandboxOf = rows[0]?.sandbox_of;
+  if (sandboxOf) return { sandboxOf };
+  const masking = await activeMasking(tx, orgId);
+  return masking ? { masking } : {};
+}
+
+const inProduction = <T>(
+  ctx: OrgContext,
+  home: string,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> => withOrg({ ...ctx, orgId: home }, work);
+
+/**
  * The masks that hold for an organization. A sandbox may hold copies of production's records, so
  * it has none of its own: those of production hold in it as they are at this moment (ADR 0043).
  */
 export async function governingMasking(ctx: OrgContext): Promise<MaskingSettings | undefined> {
-  const home = (await productionOf(ctx.orgId)) || ctx.orgId;
-  return withOrg({ ...ctx, orgId: home }, (tx) => activeMasking(tx, home));
+  const { masking, sandboxOf } = await withOrg(ctx, (tx) => maskingHere(tx, ctx.orgId));
+  return sandboxOf ? inProduction(ctx, sandboxOf, (tx) => activeMasking(tx, sandboxOf)) : masking;
 }
 
 /**
- * The masks a person meets in a sandbox, undefined outside of one. Whether they may see a value is
- * decided by their profile in production: inside they could give themselves another.
+ * The masks a person meets in a sandbox. Whether they may see a value is decided by their profile
+ * in production: inside they could give themselves another.
  */
-export async function sandboxMasking(
-  ctx: Pick<OrgContext, "orgId" | "userId">,
+export const sandboxMasking = (
+  ctx: OrgContext,
+  home: string,
   profileId: string,
-): Promise<{ masking: MaskingSettings | undefined } | undefined> {
-  const home = await productionOf(ctx.orgId);
-  if (!home) return undefined;
-  return withOrg({ ...ctx, orgId: home } as OrgContext, async (tx) => {
+): Promise<MaskingSettings | undefined> =>
+  inProduction(ctx, home, async (tx) => {
     const masking = await activeMasking(tx, home);
-    if (!masking) return { masking };
+    if (!masking) return undefined;
     const { rows } = (await tx.execute(
       sql`SELECT profile_id FROM member_access
           WHERE organization_id = ${home} AND user_id = ${ctx.userId}`,
@@ -72,9 +94,8 @@ export async function sandboxMasking(
         ),
       ]),
     );
-    return { masking: { ...masking, fields } };
+    return { ...masking, fields };
   });
-}
 
 /** Whether templates carry the masks for everybody, also for people who may see the values. */
 export const masksTemplates = async (ctx: OrgContext): Promise<boolean> =>

@@ -282,7 +282,7 @@ describe.each(screens.map(({ apiName }) => ({ module: apiName })))(
     it("binds currencies, fields, custom views and Kanban views to the authenticated organization", async () => {
       // Currency/field/custom-view definitions are currently immutable shared seeds;
       // verify the actual scoped adapter binding as well as rejecting a foreign slug.
-      const adapter = vi.spyOn(recordsAdapter, "getRecordService");
+      const adapter = vi.spyOn(recordsAdapter, "getPageRecords");
       try {
         for (const op of [
           operations.currencies,

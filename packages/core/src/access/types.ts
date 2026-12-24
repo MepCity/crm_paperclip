@@ -84,6 +84,8 @@ export type AccessData = {
   territories?: readonly AccessTerritoryRow[];
   /** Absent while the organisation masks no field. */
   masking?: MaskingSettings;
+  /** The production organisation of a sandbox, whose masks hold here (ADR 0043). */
+  sandboxOf?: string;
 };
 
 /** Everything the engine needs to decide for one user in one organisation (ADR 0017 §5). */
@@ -102,6 +104,8 @@ export type AccessSnapshot = {
   masks?: ReadonlyMap<string, ReadonlyMap<string, FieldMask>>;
   /** What `masks` is made from; only while the organisation masks a field. */
   masking?: MaskingSettings;
+  /** The production organisation of a sandbox. */
+  sandboxOf?: string;
   /** The ways out of the application that `masks` is made for. */
   ways?: readonly WayOut[];
   /** Record module -> records that nobody reads this way, with their notes and files. */

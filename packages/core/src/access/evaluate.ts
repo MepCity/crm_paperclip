@@ -325,6 +325,7 @@ export function buildAccessSnapshot(data: AccessData): AccessSnapshot {
     ),
     managesRoles: subordinateRoles.size > 0,
     ...territories,
+    ...(data.sandboxOf ? { sandboxOf: data.sandboxOf } : {}),
   };
   return data.masking
     ? { ...snapshot, masking: data.masking, ...masksFor(snapshot, data.masking) }

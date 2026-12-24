@@ -77,7 +77,7 @@ test("a masked phone number is shown to one person and kept from another", async
 
     // Saving another field leaves the number alone.
     await user.goto(moduleRecordEditPath(slug, LEADS_MODULE, id));
-    await user.getByRole("textbox", { name: "Company" }).fill("Renamed");
+    await user.getByRole("textbox", { name: "Company", exact: true }).fill("Renamed");
     await user.getByRole("button", { name: "Save", exact: true }).click();
     await expect(user).toHaveURL(new RegExp(`${moduleRecordPath(slug, LEADS_MODULE, id)}$`));
     await expect(user.getByText("Renamed").first()).toBeVisible();

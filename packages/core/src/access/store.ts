@@ -2,7 +2,7 @@ import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
 import { NotFoundError } from "../errors";
 import { maskedAccess } from "../masking/access";
-import { activeMasking, sandboxMasking } from "../masking/store";
+import { maskingHere, sandboxMasking } from "../masking/store";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot } from "./evaluate";
@@ -153,7 +153,7 @@ export async function loadAccessData(
     .from(schema.accessSharingRules)
     .where(eq(schema.accessSharingRules.organizationId, orgId));
   const territories = await loadTerritories(tx, orgId);
-  const masking = await activeMasking(tx, orgId);
+  const { masking, sandboxOf } = await maskingHere(tx, orgId);
   return {
     orgId,
     userId,
@@ -193,6 +193,7 @@ export async function loadAccessData(
     })),
     territories,
     ...(masking ? { masking } : {}),
+    ...(sandboxOf ? { sandboxOf } : {}),
   };
 }
 
@@ -206,10 +207,9 @@ type LoadDeps = {
 
 /** With the masks of production, which are asked every time: a sandbox does not hear of a change. */
 async function inSandbox(ctx: OrgContext, snapshot: AccessSnapshot): Promise<AccessSnapshot> {
-  const governed = await sandboxMasking(ctx, snapshot.profileId);
-  return governed?.masking
-    ? maskedAccess({ ...snapshot, masking: governed.masking }, [])
-    : snapshot;
+  if (!snapshot.sandboxOf) return snapshot;
+  const masking = await sandboxMasking(ctx, snapshot.sandboxOf, snapshot.profileId);
+  return masking ? maskedAccess({ ...snapshot, masking }, []) : snapshot;
 }
 
 /**
