@@ -822,6 +822,42 @@ describe("several writes as one", () => {
     expect(new Set(numbers).size).toBe(numbers.length);
   });
 
+  it("keeps a module usable whose own field has the name of a later built-in one", async () => {
+    const ctx = context();
+    const text = { ...fieldBase, label: "Partner Company", dataType: "text" as const };
+    await addTestFields(ctx, "Leads", [{ ...text, apiName: "Partner_Before" }]);
+    const { id } = await service(ctx).create("Leads", lead("Old", { Partner_Before: "Acme" }));
+    // How the organization was stored before partners came: the same field under its usual name.
+    await admin.query(
+      `update record_store_entries set data = replace(regexp_replace(data::text,
+          '"(field:Partner_(Company|Contact)"|Partner_(Company|Contact)": null)(, )?', '', 'g'), 'Partner_Before', 'Partner_Company')::jsonb
+        where organization_id = $1 and data::text like '%Partner_Before%'`,
+      [ctx.orgId],
+    );
+    restart();
+    const records = service(ctx, { system: true });
+    expect((await records.get("Leads", id)).fields.Partner_Company).toBe("Acme");
+    const named = (await records.getModule("Leads")).fields.filter(
+      (field) => field.apiName === "Partner_Company",
+    );
+    expect(named).toMatchObject([{ dataType: "text" }]);
+    expect((await records.update("Leads", id, { Partner_Company: "New" })).fields).toMatchObject({
+      Partner_Company: "New",
+    });
+    // A second one of that name is refused as before, also where only the built-in one exists.
+    for (const module of ["Leads", "Deals"])
+      await expect(
+        addTestFields(ctx, module, [{ ...text, apiName: "Partner_Company" }]),
+      ).rejects.toMatchObject({ code: "validation" });
+    const converted = await records.convertLead(id, {
+      account: { create: { Account_Name: "Acme" } },
+      contact: { create: { Last_Name: "Old" } },
+    } as never);
+    expect((await records.get("Accounts", String(converted.accountId))).fields).toMatchObject({
+      Partner_Company: null,
+    });
+  });
+
   it("keeps global sets and what they replaced across a restart, or nothing of it", async () => {
     const ctx = context();
     const sets = () => new GlobalSetService(ctx);

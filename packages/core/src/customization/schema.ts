@@ -283,6 +283,7 @@ export const baselineSchema = z.strictObject({
   layouts: z.array(layoutSchema),
   views: z.array(viewSchema),
   reservedApiNames: z.array(id),
+  yieldingFields: z.array(id).optional(),
   externalCriteriaFields: z.array(id),
   customFieldTypes: z.array(dataType),
   supportedColumnCounts: z.array(z.int().positive()).min(1),
