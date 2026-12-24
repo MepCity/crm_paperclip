@@ -73,6 +73,20 @@ describe("admin customization commands", () => {
     expect(t.read().revision).toBe(0);
   });
 
+  it("does not require a value that the system gives, which would stop every new record", async () => {
+    const t = setup();
+    const patch = (apiName: string) =>
+      t.execute({
+        type: "field.patch",
+        fieldId: required(t.read().fields.find((field) => field.apiName === apiName)).id,
+        properties: { required: true },
+      });
+    for (const name of ["id", "Created_Time", "Full_Name", "Created_By"])
+      await expect(patch(name), name).rejects.toBeInstanceOf(ValidationError);
+    await patch("City");
+    expect(t.read().fields.find(({ apiName }) => apiName === "City")?.required).toBe(true);
+  });
+
   it("publishes once with one value-free audit and keeps tenant projections separate", async () => {
     const t = setup();
     const other = { ...t.ctx, orgId: randomUUID() };
