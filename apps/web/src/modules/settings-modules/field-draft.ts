@@ -1,6 +1,7 @@
 import { isMarkableAsHealth } from "@crm/core/compliance/model";
 import type { CustomizationField, FieldProperties } from "@crm/core/customization";
 import { MAX_RADIO_OPTIONS, UNIQUE_TYPES } from "@crm/core/customization/field-types";
+import { canUseSet, noneOf } from "@crm/core/customization/global-sets";
 import type {
   FieldDataType,
   FieldDefinition,
@@ -30,6 +31,7 @@ import {
   sameValue,
   TODAY_DEFAULT,
 } from "@crm/core/records";
+import type { ValueImpact } from "@crm/core/records/global-set-service";
 import {
   type CriteriaDraft,
   criteriaFromDraft,
@@ -40,6 +42,8 @@ import {
 import { normalizeFormValue } from "@/components/records/form/form-model";
 import { validateRecordForm } from "@/components/records/form/form-validation";
 import type { MessageKey } from "@/i18n/catalogs";
+import { isReplaced } from "../global-sets/replaced";
+import type { SetChoice } from "../global-sets/set-draft";
 import { apiNameFromLabel } from "./fields-model";
 
 /** What an administrator can choose to add; a percent is a decimal shown with its sign. */
@@ -138,6 +142,17 @@ export type FieldDraft = {
   decimals: string;
   tooltip: string;
   options: DraftOption[];
+  /** The global set the values come from; empty for a list of the field's own. */
+  globalSet: string;
+  /** What the set offers. */
+  setOptions: readonly PicklistOption[];
+  /**
+   * What the values of a field that joins the set ask for; null while the server is asked, absent
+   * for a field that does not join one.
+   */
+  join?: readonly ValueImpact[] | null;
+  /** The value of the set for each one that records hold. */
+  replace: Record<string, string>;
   target: string;
   /** Title of the list on the pages of the linked records. */
   relatedLabel: string;
@@ -213,6 +228,10 @@ export function settingsOf(kind: FieldKind, field?: CustomizationField) {
     maxLength: LENGTHS[kind],
     decimals: DECIMALS[kind] !== undefined && kind !== "formula" && kind !== "rollup" && !system,
     options: CHOICES.has(kind) && !stage,
+    globalSet:
+      CHOICES.has(kind) &&
+      !stage &&
+      (!field || (!field.id.startsWith("system:") && canUseSet(field))),
     radio: kind === "radio",
     stageOptions: stage,
     target: kind === "lookup" || kind === "multiselectlookup",
@@ -288,6 +307,7 @@ export function newDraft(section: string, target: string, column = false): Field
     decimals: "2",
     tooltip: "",
     options: [newOption(), newOption()],
+    ...{ globalSet: "", setOptions: [], replace: {} },
     target,
     relatedLabel: "",
     prefix: "",
@@ -349,6 +369,9 @@ export function draftOf(field: CustomizationField, section: string, timeZone = "
     decimals: field.decimalPlaces === undefined ? "" : String(field.decimalPlaces),
     tooltip: field.tooltip ?? "",
     options: (field.picklist ?? []).map((option) => newOption(option.displayValue, option)),
+    globalSet: field.globalSet ?? "",
+    setOptions: field.globalSet ? (field.picklist ?? []) : [],
+    replace: {},
     target: field.lookup?.module ?? "",
     relatedLabel: field.relatedLabel ?? "",
     prefix: field.autoNumber?.prefix ?? "",
@@ -378,7 +401,29 @@ export function draftOf(field: CustomizationField, section: string, timeZone = "
   };
 }
 
+/** The draft with its values from a set, or from the field itself again. */
+export function withGlobalSet(draft: FieldDraft, set: SetChoice | undefined): FieldDraft {
+  const { join: _, ...rest } = draft;
+  const back = set !== undefined && set.id === draft.field?.globalSet;
+  const none = noneOf(draft.field?.picklist);
+  const setOptions = back ? (draft.field?.picklist ?? []) : set ? [...none, ...set.options] : [];
+  // The same name is the same default in the other list.
+  const names = new Map(picklistOf(draft).map((o) => [o.storedValue, o.displayValue]));
+  const next: FieldDraft = { ...rest, globalSet: set?.id ?? "", setOptions, replace: {} };
+  const offered = picklistOf(next);
+  const same = (value: unknown) =>
+    offered.find(({ displayValue }) => displayValue === names.get(String(value)))?.storedValue;
+  const { defaultValue } = draft;
+  const kept = Array.isArray(defaultValue)
+    ? defaultValue.flatMap((value) => same(value) ?? [])
+    : defaultValue === null
+      ? null
+      : (same(defaultValue) ?? null);
+  return { ...next, defaultValue: Array.isArray(kept) && !kept.length ? null : kept };
+}
+
 function picklistOf(draft: FieldDraft): PicklistOption[] {
+  if (draft.globalSet) return [...draft.setOptions];
   return draft.options.map(({ label, color, existing }) => {
     const name = label.trim();
     const { color: _, ...kept } = existing ?? { storedValue: name };
@@ -647,7 +692,10 @@ export function draftError(
     !/^\d$/.test(draft.decimals.trim())
   )
     return { key: "settings.fieldEditor.errors.decimals" };
-  if (settings.options) {
+  if (draft.join === null) return { key: "settings.fieldEditor.globalSet.mapLoading" };
+  if (draft.join && !isReplaced(draft.join, draft.replace))
+    return { key: "settings.globalSets.errors.replace" };
+  if (settings.options && !draft.globalSet) {
     if (!draft.options.length) return { key: "settings.fieldEditor.errors.options" };
     if (draft.options.some((option) => !option.label.trim()))
       return { key: "settings.fieldEditor.errors.optionEmpty" };
@@ -658,7 +706,7 @@ export function draftError(
   }
   if (settings.relatedLabel && !draft.relatedLabel.trim())
     return { key: "settings.fieldEditor.errors.relatedLabel" };
-  if (settings.radio && draft.options.length > MAX_RADIO_OPTIONS)
+  if (settings.radio && picklistOf(draft).length > MAX_RADIO_OPTIONS)
     return { key: "settings.fieldEditor.errors.radioLimit", values: { max: MAX_RADIO_OPTIONS } };
   if (settings.formula) return formulaError(draft, others, module);
   if (settings.rollup) return rollupError(draft, related);
@@ -695,6 +743,9 @@ function defaultOf(draft: FieldDraft): FieldProperties["defaultValue"] {
   return value === false ? null : (value as FieldProperties["defaultValue"]);
 }
 
+const valuesOf = (draft: FieldDraft): Pick<CustomizationField, "picklist" | "globalSet"> =>
+  draft.globalSet ? { globalSet: draft.globalSet } : { picklist: picklistOf(draft) };
+
 function propertiesOf(draft: FieldDraft) {
   const settings = settingsOf(draft.kind, draft.field);
   const value = settings.defaultValue ? defaultOf(draft) : null;
@@ -713,7 +764,7 @@ function propertiesOf(draft: FieldDraft) {
     ...(settings.rollup ? { rollup: rollupFormat(draft) } : {}),
     ...(settings.subform ? { subform: subformFormat(draft.subform) } : {}),
     ...(settings.files ? { upload: { maxFiles: Number(draft.maxFiles) } } : {}),
-    ...(settings.options ? { picklist: picklistOf(draft) } : {}),
+    ...(settings.options ? valuesOf(draft) : {}),
     ...(settings.relatedLabel ? { relatedLabel: draft.relatedLabel.trim() } : {}),
     ...(settings.radio ? { radio: { style: draft.radioStyle, show: draft.radioShow } } : {}),
     ...(settings.autoNumber
@@ -745,6 +796,7 @@ export function fieldOf(draft: FieldDraft, taken: Iterable<string>) {
 export function changesOf(draft: FieldDraft, field: CustomizationField): Partial<FieldProperties> {
   const next = {
     ...propertiesOf(draft),
+    ...(field.globalSet && !draft.globalSet ? { globalSet: null } : {}),
     views: { ...field.views, quickCreate: draft.quickCreate },
   };
   return Object.fromEntries(

@@ -83,7 +83,7 @@ export function BlueprintEditor({
             value === ""
               ? t("blueprints.noField")
               : option
-                ? display.getPicklistOptionLabel(module, field.apiName, option)
+                ? display.getPicklistOptionLabel(module, field.apiName, option, field.globalSet)
                 : label,
         };
       })

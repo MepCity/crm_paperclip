@@ -12,7 +12,10 @@ import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useSettingsLabel } from "@/i18n/settings-labels";
 import { useFormat } from "@/lib/format-context";
 import { useMadeModules, useOffered } from "@/lib/made-modules-context";
+import { FieldSource } from "../global-sets/field-source";
+import type { SetChoice } from "../global-sets/set-draft";
 import {
+  changesOf,
   defaultValueField,
   draftError,
   FIELD_KINDS,
@@ -41,11 +44,14 @@ export function FieldDialog({
   fields,
   related: allRelated = [],
   users,
+  sets = [],
   health,
   layout,
   busy,
   failure,
   onSave,
+  onChooseSet,
+  onSaveAsSet,
   onRefresh,
   onClose,
 }: {
@@ -55,12 +61,17 @@ export function FieldDialog({
   fields: readonly CustomizationField[];
   related?: readonly RelatedModule[];
   users?: readonly ValueUser[];
+  /** The global sets a pick list can take its values from. */
+  sets?: readonly SetChoice[];
   /** Offers the mark for personal health data. */
   health?: boolean;
   layout: LayoutDefinition;
   busy: boolean;
   failure: { stale: boolean; message: string } | null;
   onSave: () => void;
+  /** Takes the values from the set, or from the field itself again. */
+  onChooseSet?: (set: SetChoice | undefined) => void;
+  onSaveAsSet?: (name: string) => void;
   onRefresh: () => void;
   onClose: () => void;
 }) {
@@ -293,7 +304,20 @@ export function FieldDialog({
           {settings.stageOptions ? (
             <p className="text-sm text-text-muted">{text("stageOptions")}</p>
           ) : null}
-          {settings.options ? (
+          {settings.globalSet && onChooseSet && onSaveAsSet ? (
+            <FieldSource
+              draft={draft}
+              sets={sets}
+              changedOptions={
+                draft.field !== undefined && "picklist" in changesOf(draft, draft.field)
+              }
+              busy={busy}
+              onChoose={onChooseSet}
+              onReplace={(replace) => set({ replace })}
+              onSaveAsSet={onSaveAsSet}
+            />
+          ) : null}
+          {settings.options && !draft.globalSet ? (
             <OptionsEditor
               options={draft.options}
               onChange={(options) => set({ options })}

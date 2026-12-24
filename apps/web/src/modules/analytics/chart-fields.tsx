@@ -41,7 +41,12 @@ export function useFieldChoices(module: string, fields: readonly FieldDefinition
     valuesOf: (field: FieldDefinition | undefined) =>
       (field?.picklist ?? []).map((option) => ({
         id: option.storedValue,
-        label: display.getPicklistOptionLabel(module, field?.apiName ?? "", option),
+        label: display.getPicklistOptionLabel(
+          module,
+          field?.apiName ?? "",
+          option,
+          field?.globalSet,
+        ),
       })),
     options: (list: readonly FieldDefinition[]) =>
       list.map((field) => (

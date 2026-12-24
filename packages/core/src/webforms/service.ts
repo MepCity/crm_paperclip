@@ -44,6 +44,8 @@ export async function getEligibleFieldsForModule(
     required: Boolean(f.required),
     readOnly: Boolean(f.readOnly),
     picklistOptions: f.picklist,
+    ...(f.globalSet ? { globalSet: f.globalSet } : {}),
+    ...(f.alphabetical ? { alphabetical: f.alphabetical } : {}),
     defaultValue: f.defaultValue,
     dependsOn: fieldDependencies?.find(({ child }) => child === f.apiName),
   }));
