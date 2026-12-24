@@ -33,6 +33,23 @@ describe("transfer locale", () => {
     const starts = field("Sales_Start_Date", "Sales Start Date");
     expect(tr.fieldAliases("Products", starts)).toContain("Satış Başlangıç Tarihi");
   });
+  it("still understands every address and picture name of files exported before", () => {
+    const tr = createTransferLocale("tr");
+    const names: [string, string, string][] = [
+      ["Billing_Latitude", "Billing Address - Latitude", "Fatura Adresi - Enlem"],
+      ["Shipping_Longitude", "Shipping Address - Longitude", "Gönderim Adresi - Boylam"],
+      ["Record_Image", "Product Image", "Ürün Resim"],
+    ];
+    for (const [apiName, label, before] of names)
+      expect(tr.fieldAliases("Quotes", field(apiName, label))).toContain(before);
+  });
+  it("heads the person of an activity with the name the screen shows", () => {
+    const tr = createTransferLocale("tr");
+    const person = field("Who_Id", "Contact Name");
+    expect(tr.fieldLabel("Tasks", person)).toBe("İrtibat Adı");
+    expect(tr.fieldAliases("Tasks", person)).toContain("Kişi Adı");
+    expect(tr.fieldLabel("Quotes", field("Contact_Name", "Contact Name"))).toBe("Kişi Adı");
+  });
   it("keeps the label of a custom field", () => {
     const custom = field("Custom_1", "Örnek Alan");
     expect(createTransferLocale("tr").fieldLabel("Accounts", custom)).toBe("Örnek Alan");

@@ -7,7 +7,12 @@ import { isMadeModule } from "@crm/core/records/made-modules";
 import type { NameTranslations } from "@crm/core/translations/model";
 import { english, type MessageKey, translator, turkish } from "@/i18n/catalogs";
 import { renamedModules } from "@/i18n/module-names";
-import { optionTexts, shownModuleNames, translatedField } from "@/i18n/name-translations";
+import {
+  isActivityContact,
+  optionTexts,
+  shownModuleNames,
+  translatedField,
+} from "@/i18n/name-translations";
 import { resolveLanguage, type UiLanguage } from "@/i18n/resolve-language";
 import { readSavedLanguage } from "@/server/personal-settings/language";
 import { shownTranslations } from "@/server/translations/names";
@@ -16,8 +21,9 @@ const englishFields = english.metadata.fields as Record<string, string>;
 const turkishFields = turkish.metadata.fields as Record<string, string>;
 
 /** Label of a built-in field in one language; custom or renamed fields keep their own label. */
-function builtInLabel(language: UiLanguage, field: FieldDefinition): string {
+function builtInLabel(language: UiLanguage, module: string, field: FieldDefinition): string {
   if (language === "en" || ("custom" in field && field.custom)) return field.label;
+  if (isActivityContact(module, field)) return turkish.metadata.fields.Activity_Contact_Name;
   const byName = englishFields[field.apiName];
   const direct = turkishFields[field.apiName];
   if (byName === field.label && direct) return direct;
@@ -191,12 +197,12 @@ export function createTransferLocale(
   };
   return {
     language,
-    fieldLabel: (module, field) => ownLabel(module, field) ?? builtInLabel(language, field),
+    fieldLabel: (module, field) => ownLabel(module, field) ?? builtInLabel(language, module, field),
     moduleLabel: (module) => t(`metadata.modules.${module}.plural` as MessageKey),
     fieldSynonyms: (module, field) =>
       ("custom" in field && field.custom ? undefined : synonyms[module]?.[field.apiName]) ?? [],
     fieldAliases: (module, field) => {
-      const turkishLabel = builtInLabel("tr", field);
+      const turkishLabel = builtInLabel("tr", module, field);
       const translated = ownLabel(module, field);
       const own = translated === undefined ? [] : [translated];
       if ("custom" in field && field.custom) return own;
@@ -211,6 +217,11 @@ export function createTransferLocale(
       aliases.push(...(scalar[field.apiName] ?? []));
       const former = formerLabels[field.label];
       if (former) aliases.push(former);
+      const formerWording = turkishLabel
+        .replace(/^Faturalama Adresi/, "Fatura Adresi")
+        .replace(/^(İletişim|Teslimat) Adresi/, "Gönderim Adresi")
+        .replace(/ Resmi$/, " Resim");
+      if (formerWording !== turkishLabel) aliases.push(formerWording);
       aliases.push(...(moduleAliases[module]?.[field.apiName] ?? []));
       const address = /^(Billing|Shipping|Mailing|Other)_(.+)$/.exec(field.apiName);
       const part = address?.[2] ?? field.apiName;
