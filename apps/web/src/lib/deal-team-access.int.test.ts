@@ -182,8 +182,6 @@ describe("a deal that only its team opens", () => {
       allowed(getRecordService(ctx).massUpdate("Deals", [deal], { Next_Step: ctx.userId })),
     "field over the API": async (who) =>
       (await put(who, { data: [{ Next_Step: `Mail ${who.ctx.userId}` }] })).status === 200,
-    team: ({ ctx }) =>
-      allowed(teams(ctx).change(deal, member(people.reads, { access: "read", role: engineer }))),
   };
   /** What a place in the team never gives. */
   const owning: Record<string, (who: Person) => Promise<boolean>> = {
@@ -204,6 +202,8 @@ describe("a deal that only its team opens", () => {
       if (!merged) await records.delete("Deals", [id]);
       return merged;
     },
+    team: ({ ctx }) =>
+      allowed(teams(ctx).change(deal, member(people.reads, { access: "read", role: engineer }))),
     delete: ({ ctx }) => allowed(getRecordService(ctx).delete("Deals", [deal])),
   };
 
@@ -329,7 +329,8 @@ describe("a deal that only its team opens", () => {
     const self = member(reader, { access: "read_write" });
     expect(await allowed(teams(reader.ctx).change(deal, self))).toBe(false);
     expect((await put(reader, { data: [{ Deal_Team__s: [] }] })).status).not.toBe(200);
-    await teams(people.writes.ctx).change(deal, self);
+    expect(await allowed(teams(people.writes.ctx).change(deal, self))).toBe(false);
+    await teams(people.owner.ctx).change(deal, self);
     expect(await over(writing, reader)).toMatchObject({ page: true, field: true });
     await teams(people.owner.ctx).change(deal, member(reader, { access: "read" }));
     expect(await over(writing, reader)).toEqual(all(writing, false));

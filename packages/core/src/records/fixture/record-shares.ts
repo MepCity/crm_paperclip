@@ -20,6 +20,7 @@ import {
 } from "../record-shares";
 import { attachmentParent } from "./attachments/hooks";
 import type { FixtureModuleStore } from "./hooks";
+import { minLevel } from "./link-caps";
 import type { FixtureStore, RecordState } from "./store";
 
 type Fields = Readonly<Record<string, FieldValue>>;
@@ -33,7 +34,6 @@ export const isOpenModule = ({ defaults }: Pick<AccessSnapshot, "defaults">, mod
 
 const maxOf = (a: AccessLevel, b: AccessLevel) =>
   ACCESS_LEVELS.indexOf(a) >= ACCESS_LEVELS.indexOf(b) ? a : b;
-const minOf = (a: AccessLevel, b: AccessLevel) => (maxOf(a, b) === a ? b : a);
 
 const names = ({ kind, id }: ShareEntry, { userId, roleId, groupIds }: Viewer): boolean =>
   kind === "everyone" ||
@@ -71,7 +71,10 @@ function sharesFor(
 /** Lists that stay closed when a record is shared together with its related records. */
 const CLOSED_LISTS: ReadonlySet<string> = new Set(["Products", "Campaigns", "Appointments__s"]);
 /** The fields of a module that put its records into a related list of another record. */
-function relatedLinks(module: string, fields: readonly FieldDefinition[]): readonly string[] {
+export function relatedLinks(
+  module: string,
+  fields: readonly FieldDefinition[],
+): readonly string[] {
   if (CLOSED_LISTS.has(module)) return [];
   return fields.flatMap(({ apiName, dataType }) =>
     (dataType === "lookup" || dataType === "multi_module_lookup") &&
@@ -91,6 +94,8 @@ export function shareGrants(deps: {
   fields(module: string): readonly FieldDefinition[];
   /** False for a finished activity, which stays closed. */
   isOpen(module: string, fields: Fields): boolean;
+  /** The most a link of the record gives, after who set it. */
+  cap(module: string, fields: Fields, link: string): AccessLevel;
   /** What somebody who shared a record can do with another one by their own rights. */
   sharerLevel(userId: string, module: string, fields: Fields): AccessLevel;
 }) {
@@ -125,7 +130,13 @@ export function shareGrants(deps: {
         if (!given || !deps.isOpen(module, fields)) continue;
         for (const { level: most, by } of given)
           if (maxOf(level, most) !== level)
-            level = maxOf(level, minOf(most, deps.sharerLevel(by, module, fields)));
+            level = maxOf(
+              level,
+              minLevel(
+                minLevel(most, deps.cap(module, fields, name)),
+                deps.sharerLevel(by, module, fields),
+              ),
+            );
       }
       return level;
     },
@@ -227,7 +238,9 @@ export function fixtureRecordSharing(deps: {
   assertReadable(module: string, id: string): Promise<void>;
   known: KnownSubjects;
   atomic<T>(operation: { module: string; mechanism: string }, write: () => T): T | Promise<T>;
-}): RecordSharingService {
+}): RecordSharingService & {
+  refusal(module: string, id: string): Promise<ShareRefusal | null>;
+} {
   const { state } = deps;
   const refusalOf = async (module: string, id: string): Promise<ShareRefusal | null> => {
     // In a team module its own profiles decide, and nothing else (ADR 0046).
@@ -321,6 +334,7 @@ export function fixtureRecordSharing(deps: {
     state.recordShares = next;
   };
   return {
+    refusal: refusalOf,
     async info(module, id) {
       deps.record(module, id);
       await deps.assertReadable(module, id);

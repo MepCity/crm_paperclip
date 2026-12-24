@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { childRecordLevel, maxLevel } from "../../access/evaluate";
+import { childRecordLevel, levelAllows, maxLevel } from "../../access/evaluate";
 import type { TeamChildAction } from "../../access/team-model";
 import type { AccessLevel, AccessSnapshot } from "../../access/types";
 import { isAttachmentParent } from "../../attachments/modules";
@@ -253,6 +253,7 @@ import { fixtureHistoryStore, noteHistory } from "./history-store";
 import { type FixtureHistoryOperation, historyBatch } from "./history-write";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
+import { LINK_CAPS_KEY, linkCap, minLevel, settleLinkCaps } from "./link-caps";
 import { fixtureLinkService } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
 import { fixtureRecordLocking, LOCK_MECHANISMS, type LockedWrite } from "./locking";
@@ -286,6 +287,7 @@ import {
   fixtureRecordSharing,
   isInShareView,
   isOpenModule,
+  relatedLinks,
   settleShares,
   shareGrants,
 } from "./record-shares";
@@ -624,6 +626,8 @@ const INDEXED_TYPES: ReadonlySet<string> = new Set([
   ...["text", "email", "phone", "website", "autonumber"],
   ...NUMBER_TYPES,
 ]);
+/** The fields of an appointment that name the records it is about. */
+const APPOINTMENT_LINKS = ["Appointment_For", "Contact_Name"];
 /** What the engine keeps in a record for itself. */
 const SERVER_KEYS: ReadonlySet<string> = new Set([
   SCORES_KEY,
@@ -633,6 +637,7 @@ const SERVER_KEYS: ReadonlySet<string> = new Set([
   ABM_KEY,
   TERRITORY_KEY,
   DEAL_TEAM_KEY,
+  LINK_CAPS_KEY,
 ]);
 
 /** Stored records as they are read, while the territories and the team in them are the same lists. */
@@ -1342,9 +1347,11 @@ export function createFixtureRecordService(
         ids: new Set(
           [...appointments.values()].flatMap(({ fields }) => {
             if (fields.Owner !== ctx.userId || fields.Status === "Cancelled") return [];
-            return [fields.Appointment_For, fields.Contact_Name].flatMap((value) => {
-              const ref = attachmentParent(value);
-              return ref ? [`${ref.module}:${ref.id}`] : [];
+            return APPOINTMENT_LINKS.flatMap((link) => {
+              const ref = attachmentParent(fields[link]);
+              return ref && linkCap(state.modules, APPOINTMENTS, fields, link) !== "none"
+                ? [`${ref.module}:${ref.id}`]
+                : [];
             });
           }),
         ),
@@ -1354,17 +1361,19 @@ export function createFixtureRecordService(
   /**
    * Members of a project may read it. Its tasks are open to whoever the project is open to: they
    * can be changed with the right to edit the project, and deleted only with their own rights.
+   * A project that is only shared opens none: `projectLevel` leaves shares out.
    */
   const grantedByProject = (
     userId: string,
     [module, fields, levelOf]: Parameters<RecordAccessGrant>,
+    projectLevel = levelOf,
   ): AccessLevel => {
     if (module === PROJECTS) return memberIdsOf(fields.Members).includes(userId) ? "read" : "none";
     const project = module === "Tasks" ? projectOfTask(fields) : null;
     const record = project ? liveRows(PROJECTS).get(project) : undefined;
     if (!record) return "none";
-    const level = levelOf(PROJECTS, record.fields);
-    return level === "read_write_delete" ? "read_write" : level;
+    const level = minLevel(projectLevel(PROJECTS, record.fields), "read_write");
+    return minLevel(level, linkCap(state.modules, module, fields, "What_Id"));
   };
   const liveRows = (module: string): ReadonlyMap<string, RecordData> =>
     state.modules.get(module)?.records ?? new Map();
@@ -1464,19 +1473,20 @@ export function createFixtureRecordService(
   /** The rules of the organization for one member, with what else a record may give them. */
   const checkerOf = (
     snapshot: AccessSnapshot,
-    shared?: (module: string, fields: RecordData["fields"]) => AccessLevel,
+    shared?: { own: RecordAccessChecker; level: RecordAccessChecker["level"] },
+    throughAppointments = snapshot.userId === ctx.userId,
   ) =>
     createRecordAccessChecker(
       snapshot,
       childLevel,
       concealed,
-      snapshot.userId === ctx.userId ? sharedByAppointment : undefined,
+      throughAppointments ? sharedByAppointment : undefined,
       territories.territoriesOf,
       teamAccess(state, snapshot.userId),
       (...record) =>
         maxLevel(
-          grantedByProject(snapshot.userId, record),
-          shared?.(record[0], record[1]) ?? "none",
+          grantedByProject(snapshot.userId, record, shared?.own.level),
+          shared?.level(record[0], record[1]) ?? "none",
         ),
     );
   /** The viewer's own rights, without what others shared with them. */
@@ -1494,6 +1504,7 @@ export function createFixtureRecordService(
             isOpen: (module, fields) =>
               !Object.hasOwn(activityRules, module) ||
               activityState(module, { id: "", fields }, clock(), timeZone) === "open",
+            cap: (...link) => linkCap(state.modules, ...link),
             sharerLevel: (userId, ...record) => sharers.get(userId)?.level(...record) ?? "none",
           });
           if (!own.viewer.administrator)
@@ -1503,7 +1514,9 @@ export function createFixtureRecordService(
               if (theirs) sharers.set(userId, checkerOf(theirs));
             }
           viewer = { own, snapshot };
-          reader = own.viewer.administrator ? own : checkerOf(snapshot, grants.level);
+          reader = own.viewer.administrator
+            ? own
+            : checkerOf(snapshot, { own, level: grants.level });
           return reader;
         })
       : Promise.resolve(undefined));
@@ -1537,6 +1550,62 @@ export function createFixtureRecordService(
           "permission_denied",
         );
     }
+  };
+  const linksToCap = (module: string): readonly string[] =>
+    module === APPOINTMENTS
+      ? APPOINTMENT_LINKS
+      : registered(module)
+        ? relatedLinks(module, bundleFor(module).metadata.fields)
+        : [];
+  /**
+   * What the writer may do by their own rights with the record that a new link opens: the one that
+   * has the link, or for an appointment the one it is about. A new record is all the writer's own.
+   */
+  const mostThroughLink = (
+    module: string,
+    link: string,
+    before: Readonly<Record<string, FieldValue>> | undefined,
+    after: Readonly<Record<string, FieldValue>>,
+  ): AccessLevel => {
+    if (!options?.access) return "read_write_delete";
+    if (module === APPOINTMENTS) {
+      const target = attachmentParent(after[link]);
+      const record = target && liveRows(target.module).get(target.id);
+      if (!target || !record) return "read_write_delete";
+      // Not through the appointment that is being written.
+      return viewer
+        ? checkerOf(viewer.snapshot, undefined, false).level(target.module, record.fields)
+        : "none";
+    }
+    if (!before) return "read_write_delete";
+    return viewer?.own.level(module, before) ?? "none";
+  };
+  /** The members of a project may read it, so only who may edit it without a share names them. */
+  const assertMembersFree = (previous: ReadonlyMap<string, FixtureModuleStore>) => {
+    const [old, current] = [previous.get(PROJECTS)?.records, state.modules.get(PROJECTS)?.records];
+    if (old === current) return;
+    for (const id of changedKeys(old, current) ?? current?.keys() ?? []) {
+      const [before, after] = [old?.get(id), current?.get(id)];
+      if (!before || !after || before === after) continue;
+      if (sameValue(before.fields.Members ?? null, after.fields.Members ?? null)) continue;
+      if (!editsAlone(PROJECTS, before.fields))
+        throw new ForbiddenError(
+          errorText(
+            "sharedMembers",
+            "This project is shared with you without the right to change its members.",
+          ),
+          "permission_denied",
+        );
+    }
+  };
+  /** Refuses what would outlive a share from somebody who may edit the records only through it. */
+  const editsAlone = (module: string, fields: Readonly<Record<string, FieldValue>>) =>
+    !options?.access || (viewer && levelAllows(viewer.own.level(module, fields), "edit")) === true;
+  const assertOwnEdit = async (module: string, ids: readonly string[]) => {
+    await accessFor();
+    for (const id of ids)
+      if (!editsAlone(module, recordFor(module, id).fields))
+        throw new ForbiddenError(undefined, "permission_denied");
   };
   const assertRecordLevel = async (
     module: string,
@@ -1738,7 +1807,8 @@ export function createFixtureRecordService(
       Object.hasOwn(record.fields, SEGMENT_KEY) ||
       Object.hasOwn(record.fields, ABM_KEY) ||
       Object.hasOwn(record.fields, TERRITORY_KEY) ||
-      Object.hasOwn(record.fields, DEAL_TEAM_KEY);
+      Object.hasOwn(record.fields, DEAL_TEAM_KEY) ||
+      Object.hasOwn(record.fields, LINK_CAPS_KEY);
     const scores = hasScores(bundle);
     const segment = hasSegment(bundle);
     const abm = hasAbm(bundle);
@@ -3034,6 +3104,14 @@ export function createFixtureRecordService(
         writable: (module) => moduleStore(module).records,
         ...(operation.territories ? { again: operation.territories } : {}),
       });
+      settleLinkCaps({
+        before: previous,
+        after: state.modules,
+        links: linksToCap,
+        most: mostThroughLink,
+        writable: (module) => moduleStore(module).records,
+      });
+      assertMembersFree(previous);
       settleOwners(
         ...([previous, state.modules, () => moduleStore(DEAL_TEAM_MODULE).records] as const),
         bundleFor(DEAL_TEAM_MODULE).own?.has(DEAL_TEAM_FIELD),
@@ -3414,10 +3492,12 @@ export function createFixtureRecordService(
         throw new ForbiddenError(undefined, "permission_denied");
       validateIds(ids);
       await assertRecordLevel(module, ids, "edit");
+      await assertOwnEdit(module, ids);
       await assertUnlocked(module, ids, "update");
     },
     write: (module, ids, marks) =>
       writeBatch(module, ids, (record) => ({ [TERRITORY_KEY]: marks(record) }), "territories"),
+    editsAlone: (module, record) => editsAlone(module, record.fields),
     settle: (module, ids) =>
       atomic({ module, mechanism: "territory_rules", territories: { module, ids } }, () => {}),
     writable: (module, record) => {
@@ -3453,6 +3533,8 @@ export function createFixtureRecordService(
     assertReadable: async (id) => {
       await service.get(DEAL_TEAM_MODULE, id);
     },
+    // While everybody may change deals nobody shares one, and a place in a team gives no more.
+    mayShare: async (id) => [null, "open"].includes(await sharing.refusal(DEAL_TEAM_MODULE, id)),
     assertEditable: async (id) => {
       await assertRecordLevel(DEAL_TEAM_MODULE, [id], "edit");
       await assertUnlocked(DEAL_TEAM_MODULE, [id], "update");

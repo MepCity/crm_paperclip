@@ -71,6 +71,7 @@ const TEXTS = {
   dealTeamSplit: "Choose at least one split.",
   dealTeamLimit: "The shares of this split may add up to at most {max}%.",
   dealTeamNoAmount: "The deal has no amount to take a share of. Enter a percentage.",
+  dealTeamOwnAccess: "Only those who could share this deal can change its team.",
   dealTeamPreferredOff: "Preferred teams are not switched on.",
   invalidChange: "This change is not possible.",
 } as const;
@@ -174,6 +175,8 @@ export function fixtureDealTeams(deps: {
   assertReadable: (id: string) => Promise<void>;
   /** Everything an edit of the deal needs: the level, no lock and no approval. */
   assertEditable: (id: string) => Promise<void>;
+  /** Whether the caller could share the deal: only then may they let others in through the team. */
+  mayShare: (id: string) => Promise<boolean>;
   writable: (record: RecordData) => boolean;
   /** Writes the team that `team` makes of the deal as it is stored then, as an edit of the deal. */
   write: (id: string, team: (record: RecordData) => FieldValue) => unknown;
@@ -223,6 +226,8 @@ export function fixtureDealTeams(deps: {
     await deps.assertReadable(id);
     if (!mayManage(await deps.access())) throw denied();
     await deps.assertEditable(id);
+    if (!(await deps.mayShare(id)))
+      throw new ForbiddenError(text("dealTeamOwnAccess"), "permission_denied");
     const next = (record: RecordData) => {
       const settings = settingsNow();
       const members = change(record, settings);
@@ -311,7 +316,8 @@ export function fixtureDealTeams(deps: {
       const manages =
         mayManage(acc) &&
         (level === "read_write" || level === "read_write_delete") &&
-        deps.writable(record);
+        deps.writable(record) &&
+        (await deps.mayShare(id));
       const hidden = amountHidden(acc);
       const members = storedTeam(record.fields);
       // A list without the owner would tell who that is.

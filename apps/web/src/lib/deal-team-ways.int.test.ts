@@ -162,7 +162,7 @@ it("a deal that waits for approval keeps its team until the decision, and after 
   await getApprovals().decide(approver, items[0]?.id ?? "", "approve");
   expect((await fields(id)).Description).toBe("approved");
   expect(await people(id)).toEqual(team);
-  await teams(writes).remove(id, reads.userId);
+  await teams(owner).remove(id, reads.userId);
   expect(await people(id)).toHaveLength(2);
 });
 
