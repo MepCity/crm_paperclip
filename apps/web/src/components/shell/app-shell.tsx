@@ -39,6 +39,7 @@ export function AppShell({
   motivator = false,
   sandbox = null,
   incentives = false,
+  partnerCommissions = false,
 }: {
   orgSlug: string;
   organizations: readonly ShellOrganization[];
@@ -56,10 +57,15 @@ export function AppShell({
   sandbox?: SandboxStripProps | null;
   /** Whether incentives have anything for the viewer. */
   incentives?: boolean;
+  /** Whether commissions of partners have anything for the viewer. */
+  partnerCommissions?: boolean;
 }) {
   const withFeeds = feedsAccess.view ? shellNav : navWithoutLink(shellNav, "feeds");
   const withMotivator = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
-  const navConfig = incentives ? withMotivator : navWithoutLink(withMotivator, "incentives");
+  const withIncentives = incentives ? withMotivator : navWithoutLink(withMotivator, "incentives");
+  const navConfig = partnerCommissions
+    ? withIncentives
+    : navWithoutLink(withIncentives, "partner-commissions");
   const t = useUiTranslations();
   const label = useShellLabel();
   const permissions = usePermissions();
@@ -260,6 +266,7 @@ export function AppShell({
         <footer
           role="contentinfo"
           aria-label={t("shell.utilities")}
+          data-page-chrome=""
           className="fixed inset-x-0 bottom-0 z-40 flex h-(--size-utility-strip-height) items-center justify-between border-t border-border bg-surface px-3 text-text-muted shadow-sm"
           data-shell-utilities
         >

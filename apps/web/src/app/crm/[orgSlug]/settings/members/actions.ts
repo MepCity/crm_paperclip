@@ -77,14 +77,17 @@ export async function removeMemberAction(
   orgSlug: string,
   userId: string,
   _previous: ActionState,
-  _formData: FormData,
+  formData: FormData,
 ): Promise<ActionState> {
   const org = await requireOrgContext(orgSlug);
   let cancelled = 0;
   try {
     await requireActionPermission(org, { admin: "userManagement" });
     const removed = await member(org, userId);
-    const mail = await removeMember(org, { userId });
+    const mail = await removeMember(org, {
+      userId,
+      reportsTo: readField(formData, "reportsTo") || null,
+    });
     cancelled = mail.cancelled;
     await leaveRecords(org, userId);
     await noteSettings(org, { area: "users", action: "deleted", ...removed });

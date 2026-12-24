@@ -1,0 +1,81 @@
+{
+  "scope": {
+    "label": "Kim kazanır?",
+    "program": "Bir programdaki iş ortakları",
+    "companies": "Seçilen iş ortağı firmaları",
+    "programName": "İş ortağı programı",
+    "tiers": "Seviyeler",
+    "tiersHelp": "Seviye seçilmezse bütün seviyeler kazanır. Sonradan değişse de satış günündeki seviye geçerlidir.",
+    "programHelp": "Programa sonradan katılan iş ortakları da kazanır. Ayrılan iş ortağının o güne kadar kazandıkları kalır.",
+    "chosen": "İş ortağı firmaları",
+    "choose": "İş ortağı firması seçin"
+  },
+  "words": {
+    "title": "İş Ortağı Komisyonları",
+    "unknown": "Silinmiş iş ortağı",
+    "sums": {
+      "earned": "Kazanılan"
+    },
+    "columns": {
+      "person": "İş ortağı",
+      "earned": "Komisyon"
+    },
+    "empty": {
+      "approvals": "Onayınızı bekleyen komisyon yok.",
+      "payments": "Ödeme kaydı yok. Onaylanan komisyonlar burada görünür.",
+      "plans": "Henüz komisyon planı yok."
+    },
+    "byPerson": "İş ortaklarına göre",
+    "list": "Komisyon listesi",
+    "filter": {
+      "label": "Komisyonları filtrele",
+      "person": "İş ortağı"
+    },
+    "exportName": "İş Ortağı Komisyonları",
+    "more": "İlk {count} komisyon gösteriliyor.",
+    "commission": {
+      "noCalculation": "Bu satış şu anda komisyon kazandırmıyor.",
+      "result": "Komisyon",
+      "payments": "Ödemeler"
+    },
+    "history": {
+      "clawback": "Komisyon geri alındı, fark {amount}",
+      "payment_created": "{amount} ödeme kaydı oluştu"
+    },
+    "approvals": {
+      "failed": "{count, plural, other {# komisyon onaylanamadı, çünkü bu arada değişti.}}"
+    },
+    "plans": {
+      "endHelp": "Yeni satışlar komisyon kazandırmaz. Kazanılan komisyonlar kalır; değişen satışlar düzeltme süresi içinde dengelenir.",
+      "recipients": "İş ortakları",
+      "broken": "Modülü, bir alanı veya iş ortağı programı artık yok; onarılana kadar hesaplanmaz."
+    },
+    "tabs": {
+      "payments": "Ödemeler"
+    },
+    "steps": {
+      "structure": "Komisyon yapısı",
+      "recipients": "İş ortakları"
+    },
+    "wizard": {
+      "new": "Yeni komisyon planı",
+      "type": "Komisyon ne zaman kazanılır?",
+      "recipientField": "Komisyonu kazanan iş ortağı",
+      "daysHelp": "Bu süre içinde değişen satışın farkı komisyona eklenir veya komisyondan düşülür. Fark ayrıca onaylanır.",
+      "clawback": "Komisyon ne zaman geri alınır?",
+      "targetFixed": "Her iş ortağı için aynı hedef",
+      "fixedAmount": "Komisyon tutarı ({currency})",
+      "perPiece": "Adet başına komisyon ({currency})",
+      "exampleResult": "Komisyon: {amount}",
+      "recipients": "Komisyon kazanabilecek iş ortakları",
+      "recipientsHelp": "Çıkarılan iş ortağının kazandığı komisyonlar kalır; yeni satışları ve düzeltmeleri hesaplanmaz.",
+      "selfHelp": "Bir adımda kimse kalmadıysa yönetici onaylar.",
+      "overlapTitle": "Aynı satışlar iki kez komisyon kazandırabilir",
+      "overlap": "Şu planlar aynı dönemde aynı iş ortaklarına ve satışlara komisyon veriyor: {names}. Yine de başlatılsın mı?"
+    },
+    "problems": {
+      "recipient_field": "İş ortağını gösteren alanı seçin.",
+      "percent_quantity": "Adet hedefinde komisyon yüzde olamaz; tutar seçin."
+    }
+  }
+}

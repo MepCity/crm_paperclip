@@ -139,7 +139,7 @@ function Filters({
   const some = filter.person || filter.planId || filter.state || filter.from || filter.to;
   return (
     <search aria-label={t("incentives.filter.label")} className="flex flex-wrap items-end gap-3">
-      {tab === "team" && (
+      {tab !== "mine" && (
         <Choice
           label={t("incentives.filter.person")}
           value={filter.person ?? ""}
@@ -190,7 +190,7 @@ export function CommissionsView({
   count,
 }: {
   orgSlug: string;
-  tab: "mine" | "team";
+  tab: "mine" | "team" | "partners";
   home: IncentiveHome;
   filter: CommissionFilter;
   filters: Record<"plans" | "people", Named[]>;
@@ -255,7 +255,7 @@ export function CommissionsView({
           </div>
         ))}
       </dl>
-      {tab === "team" && summary.byPerson.length > 0 && (
+      {tab !== "mine" && summary.byPerson.length > 0 && (
         <SumTable
           title={t("incentives.byPerson")}
           head={t("incentives.columns.person")}
@@ -286,7 +286,7 @@ export function CommissionsView({
           home={home}
           rows={rows}
           empty={t(`incentives.empty.${tab}`)}
-          showPerson={tab === "team"}
+          showPerson={tab !== "mine"}
         />
         {count > PAGE && (
           <p className="flex items-center gap-4 text-sm text-text-muted">

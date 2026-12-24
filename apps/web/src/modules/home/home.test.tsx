@@ -154,6 +154,44 @@ describe("the home page of a person", () => {
   });
 });
 
+describe("the menu of the home page", () => {
+  const open = async (item: string) => {
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+  };
+
+  it("puts the own page in order without opening the editor", async () => {
+    show(home({ current: { id: "own", components: [text, links] } }));
+    await open("Reorder components");
+    const dialog = within(await screen.findByRole("dialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Move Handy up" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Save order" }));
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(mocks.saveOwnHomePage).toHaveBeenCalledWith("acme", 2, [links, text]);
+    await open("Add component");
+    expect(screen.getByRole("combobox", { name: "Components" })).toBeTruthy();
+  });
+
+  it("refreshes and fills the screen, and changes no page of somebody else", async () => {
+    results = { kiosk: { state: "unavailable", reason: "missing" } };
+    show(home({ current: { id: "built", components: [kiosk, text] } }));
+    await screen.findByRole("alert");
+    const reads = () =>
+      mocks.apiFetch.mock.calls.filter(([, path]) => path.endsWith("home_components")).length;
+    const before = reads();
+    await userEvent.click(screen.getByRole("button", { name: "Refresh all components" }));
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Full screen",
+    ]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Full screen" }));
+    expect(screen.getByTestId("home-canvas").className).toContain("fixed");
+    await userEvent.click(screen.getByRole("button", { name: "Leave full screen" }));
+    expect(screen.getByTestId("home-canvas").className).not.toContain("fixed");
+  });
+});
+
 describe("home pages in the settings", () => {
   const page = (patch: Partial<HomePage>): HomePage => ({
     id: "built",

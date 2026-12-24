@@ -51,11 +51,10 @@ test("Solutions field rows follow SL-23 - SL-31 then alphabetical remaining", ()
   expect(items.find((i) => i.id === "Tag")?.editor?.fieldType).toBe("tag");
   expect(items.find((i) => i.id === "Status")?.editor?.fieldType).toBe("picklist");
 
-  // Product Name has laterModule="P2" and no text-match editor
+  // Like the other lookups, Product Name is compared by its text
   const productItem = items.find((i) => i.id === "Product_Name");
-  expect(productItem?.laterModule).toBe("P2");
-  expect(productItem?.editor).toBeUndefined();
-  expect(productItem?.disabled).toBe(true);
+  expect(productItem?.editor?.fieldType).toBe("lookup");
+  expect(productItem?.disabled).toBeUndefined();
 });
 
 test("Solutions lists Notes alone under Filter By Related Modules, ready for conditions", () => {

@@ -41,6 +41,7 @@ export const toInput = (view: DashboardInput): DashboardInput => ({
   sharedRoles: view.sharedRoles,
   period: view.period,
   components: view.components,
+  ...(view.filter ? { filter: view.filter } : {}),
 });
 /** What decides the numbers; moving, resizing and renaming do not. */
 const queryOf = ({ title: _t, width: _w, height: _h, ...query }: DashboardComponent) =>

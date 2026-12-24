@@ -6,6 +6,7 @@ export * from "./client";
 export * from "./context";
 export * from "./evaluate";
 export * from "./groups";
+export * from "./hierarchy";
 export { profileChoices } from "./made-modules";
 export { assertTerritoriesWithin, type GrantableAccess, invitedPerson } from "./rank";
 export * from "./seed";

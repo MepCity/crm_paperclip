@@ -1,3 +1,4 @@
+import type { PartnerCommission, PartnerOverview } from "@crm/core/incentives";
 import type { AnyPortalModule as PortalModule, PortalModuleConfig } from "@crm/core/portals";
 
 export type { PortalModule };
@@ -26,6 +27,8 @@ export interface PortalSessionInfo {
   user: PortalUser;
   portal: PortalMeta | null;
   userType: PortalUserTypeConfig | null;
+  /** Set for a partner that has earned commissions. */
+  commissions?: boolean;
   /** List values with a name other than what is stored, by module and field. */
   valueNames?: PortalValueNames;
 }
@@ -49,4 +52,11 @@ export interface PortalListPage {
 
 export interface PortalRecordDetail {
   data: Record<string, unknown>;
+}
+
+export interface PortalCommissions extends Omit<PartnerOverview, "rows"> {
+  rows: (Omit<PartnerCommission, "sources"> & {
+    /** Null when the portal does not show the partner what was sold. */
+    name: string | null;
+  })[];
 }

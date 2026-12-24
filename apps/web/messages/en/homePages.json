@@ -102,5 +102,8 @@
   "reset": "Restore the default",
   "resetTitle": "Restore the default page?",
   "resetText": "Your own home page goes back to the components it began with.",
-  "welcome": "Welcome, {name}"
+  "welcome": "Welcome, {name}",
+  "more": "More options",
+  "addComponent": "Add component",
+  "refreshAll": "Refresh all components"
 }

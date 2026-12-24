@@ -11,7 +11,7 @@ const TABS = [
   { id: "Business hours", path: "business-hours" },
   { id: "Holidays", path: "holidays" },
   { id: "Currencies", path: "currencies" },
-  { id: "Hierarchy Preference" },
+  { id: "Hierarchy Preference", path: "hierarchy" },
 ] as const satisfies readonly { id: string; path?: string }[];
 export type CompanyTab = (typeof TABS)[number]["id"];
 

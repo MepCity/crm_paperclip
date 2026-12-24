@@ -97,6 +97,7 @@ describe("portal route inventory (ADR 0019a §1.6)", () => {
     expect(portal).toEqual(
       [
         "/api/portal/[slug]/accept",
+        "/api/portal/[slug]/commissions",
         "/api/portal/[slug]/forms/[module]",
         "/api/portal/[slug]/login",
         "/api/portal/[slug]/logout",
@@ -133,6 +134,7 @@ describe("portal route inventory (ADR 0019a §1.6)", () => {
       "/api/portal/[slug]/accept POST": 410,
       "/api/portal/[slug]/password-reset/complete POST": 410,
       "/api/portal/[slug]/password-reset POST": 202,
+      "/api/portal/[slug]/commissions GET": 401,
       "/api/portal/[slug]/forms/[module] GET": 401,
       "/api/portal/[slug]/records/[module] GET": 401,
       "/api/portal/[slug]/records/[module] POST": 401,

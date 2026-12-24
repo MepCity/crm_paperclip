@@ -136,7 +136,7 @@ flows, from the public documentation), with `request-shapes.md` and
 | Column header menu entries Pin Column, Hide Column and Filter by | M11 | `list-views.md` › Filters / views / sorting / search |
 | Customize Business Card, Organize Lead Details, Add Related List, custom record page, layout and validation rules, dependent picklist authoring, layout editor and field permission administration; Settings entry | M11 | `leads.md` › Actions; `leads-fields-and-layout.md` › Layout |
 | Assignment Rules; Run Macro works for leads, contacts, deals and custom modules (ADR 0055) | M12 | `leads.md` › Actions |
-| Filter panel: system defined filters and filters by related module | with the module that owns the data (activities M5, notes M6, campaigns M7, email M10, cadences P3) | `list-views.md` › Filters / views / sorting / search |
+| Filter panel: system defined filters and filters by related module | Done, also as conditions of a custom view (related modules only). Open: rows of connected records, and e-mail statuses that need tracking (opened, clicked, bounced) | `list-views.md` › Filters / views / sorting / search |
 | Filter panel: email operators for blocked addresses | M10 | `list-views.md` › Filter operators by field type |
 | Home components (onboarding and setup steps) | M14 | `app-shell.md` › Home components currently shown |
 | Social card; ad-platform lead sync entries | M15 | `record-detail.md` › Related-list structure and use; `list-views.md` › Actions |
@@ -228,8 +228,7 @@ Connected To is omitted on create (metadata-enabled but not shown in reference c
 | L-33–L-40, L-42–L-53; L-04.1–L-04.4; L-36.1–L-36.18 | Shared table, alphabet, row selection, pagination and detail link; row controls, Account Name link to Account detail (L-43, MEP-343) and email later-module handling | Shared table tests; Contacts and unchanged Leads e2e passed |
 | L-41 | M5: rendered when activity data arrives; no badge is drawn now. Contact Name aligns with rows without activity. | CTO decision; activity-summary contract deferred to M5 |
 
-Later-module controls: create arrow M6; view customization M11; Activities M5,
-Campaigns M7, Latest Email Status M10, Cadences P3;
+Later-module controls: create arrow M6; view customization M11;
 View Settings M11; email M10, notes M6, row pulse P3. Actions preserve the
 reference order; Manage Tags/Export M6, Mass Email M10 (done for leads, contacts, cases and custom modules, ADR 0051), campaigns M7,
 client script M11 and the unresolved Sheet view P3 remain inert.
@@ -431,7 +430,7 @@ Save and New reset, the whole Edit Account form and the clone rule.
 | AL-05–AL-11 | Seven shared view type icons: List, Kanban, Sheet, Chart, Timeline, Two horizontal bars, Down chevron | Shared component tests. AL-06 – AL-10 open their presentation; AL-11 stays inert (contents unknown) |
 | AL-12, AL-13 | Create Account primary button; attached arrow dropdown (M6, inert) | `accounts-list.spec.ts` |
 | AL-14.1–AL-14.10 | 10 Actions menu items in reference order; Mass Update and Deduplicate Accounts dialogs open from Actions | `accounts-list.spec.ts`. Drafts opens the drafts page, Print View its submenu; same as Contacts |
-| AL-15, AL-16, AL-20–AL-25 | System defined filter rows including Locked, Record Action, Related Records Action, Touched Records, Untouched Records, and Cadences (P3); no Activities/Campaigns/Latest Email Status (L-17–L-19 absent) | `list-filters.test.ts`, `accounts-list.spec.ts`. AL-20 – AL-24: rows drawn disabled; open filter behaviour not observed (same as Contacts) |
+| AL-15, AL-16, AL-20–AL-25 | System defined filter rows including Locked, Record Action, Related Records Action, Touched Records, Untouched Records, and Cadences; no Activities/Campaigns/Latest Email Status (L-17–L-19 absent) | `list-filters.test.ts`, `accounts-list.spec.ts`. AL-20 – AL-24: rows drawn disabled; open filter behaviour not observed (same as Contacts) |
 | AL-26, AL-27, AL-53–AL-59 | Field filters with search and visible field rows (Account Name, Account Number, Account Owner, Account Site, Account Type, Annual Revenue, Billing Address, Billing Address - City; L-28–L-31 absent); no "Filter By Related Modules" | `list-filters.test.ts`, `accounts-list.spec.ts` |
 | AL-33 | View Settings gear button (M11, inert) | `accounts-list.spec.ts` |
 | AL-34, AL-40 | Header and row-level selection checkboxes; selection bar integration | `accounts-list.spec.ts` |
@@ -517,7 +516,7 @@ DL-18 is not in the Deals inventory (the Campaigns system filter is absent).
 | DL-13 | Create arrow, M6, inert | `deals-list.spec.ts` |
 | DL-14 | Actions menu: on the board the eight observed rows (ends after Export Deals); the table adds client script, sheet and print as Accounts does | `list-config.test.ts`, `deals-list.spec.ts` |
 | DL-15–DL-16 | Filter search and System Defined Filters toggle | `deals-list.spec.ts` |
-| DL-17, DL-19–DL-25 | System rows in capture order. Activities M5, Latest Email Status M10, Cadences P3 are inert. Locked, Record Action, Related Records Action, Touched Records and Untouched Records stay disabled like Accounts | `list-filters.test.ts`, `deals-list.spec.ts` |
+| DL-17, DL-19–DL-25 | System rows in capture order; all of them work | `list-filters.test.ts`, `deals-list.spec.ts` |
 | DL-26, DL-27, DL-65–DL-69 | Field rows: Account Name, Amount, Campaign Source (M7, inert), Closing Date, Connected To, Contact Name, then remaining metadata fields | `list-filters.test.ts`, `deals-list.spec.ts` |
 
 Temporary table rules (not painted in the Deals capture; Accounts table behaviour): row selection, Deal Name alphabet menu, pagination and total, refresh, row menu, Deal Name detail link, Account Name and Contact Name links, Amount drawn like the board card (`TRY 31,800.00`, empty stays empty; Deals only), Closing Date through the shared date cell (`Sep 26, 2026`, while board cards draw `dd.MM.yyyy`; the difference is a temporary rule), Stage as plain text. Selection, alphabet, paging, both links and the Amount filter are covered by `deals-list.spec.ts`.
@@ -1635,6 +1634,7 @@ reference CRM (MEP-1353).
 | # | Surface | Closing QA result | Verification |
 | --- | --- | --- | --- |
 | M11-CD-01 | Tab strip: Company Details, Fiscal Year, Domain Mapping, Business hours, Holidays, Currencies, Hierarchy Preference. No static "Company Details." title | Done. The static title was removed in MEP-1352 | CD-48–54; MEP-1352 item 9 |
+| P2-HP-01 | Hierarchy Preference: role or reporting hierarchy, people without a manager, "Reports To" per user | Done, see [ADR 0056](adr/0056-reporting-hierarchy.md) | `hierarchy-screen.test.tsx`, `reporting-hierarchy-access.int.test.ts`, `e2e/settings-hierarchy.spec.ts` |
 | M11-CD-02 | Identity card: organization name, edit pencil, org id, email, phone, mobile, fax, website and address icons | Done | CD-55 |
 | M11-CD-03 | Access URL heading, edit pencil, URL value and copy control | Done | CD-56–57 |
 | M11-CD-04 | Locale Information with the Time Zone row and edit pencil | Done | CD-58 |
@@ -1750,7 +1750,10 @@ help; their columns are our choice. Known gaps:
   home currency only.
 - Dashboards offer Anomaly Detector, Cohort, Quadrant, Zone, Comparator and Stage with
   the styles, fields and defaults seen in the reference forms, shortened numbers (not for
-  the anomaly detector) and component filters. A dashboard holds 20 components and a set
+  the anomaly detector) and component filters. The author can let people narrow the whole
+  dashboard by up to five fields of one module, or by owner, created and modified time of
+  every module; a component the filter does not reach says so, and each person can keep a
+  filter. Tags are not offered. The limit of five is a guess. A dashboard holds 20 components and a set
   of conditions 10; stored components beyond that stay. Still guessed: an unusual period
   is outside two standard deviations and 10 % of up to six earlier periods; the zone of a
   group is the worse one of its two values; comparator changes refer to the column before
@@ -1996,6 +1999,7 @@ Observed: the settings pages. The rest follows the public help; guesses are list
 | P2-HP-01 | Customize Home Page: list, switch, share, delete; at most 5 pages a role or profile | Done | `home-pages.int.test.ts`, `e2e/home-teamspace-segmentation.spec.ts` |
 | P2-HP-02 | Builder with dashboard components, views, reports, kiosks, open activities, pipeline, text and links | Done. Widgets and agents show an empty tab: this CRM has none | `modules/home/home.test.tsx` |
 | P2-HP-03 | Choice of page, own page with its components, return to the default | Done | `modules/home/home.test.tsx` |
+| P2-HP-05 | Menu of the page: add component, reorder, full screen; refresh of all components | Done | `modules/home/home.test.tsx`, `e2e/list-dashboard-options.spec.ts` |
 | P2-HP-04 | Numbers and lists follow the rights of the reader | Done | `lib/home-components.int.test.ts` |
 | P2-TS-01 | Teamspace: create, folders, order, icon letters, administrator, accessible to everybody or chosen people | Done | `teamspaces.int.test.ts`, `teamspaces.test.tsx` |
 | P2-TS-02 | Switcher in the side bar; the menu changes, rights do not | Done | `menu.test.ts`, `e2e/home-teamspace-segmentation.spec.ts` |
@@ -2029,7 +2033,7 @@ The screens were not seen. The rows follow the public help; ADR 0047 names the g
 | P2-PR-04 | Partner portal: a group for a program or a tier, five modules, fields hidden, readable or writable, invitations | Done, in the portal customers use. No made modules or fields | `partner-portal.int.test.ts`, `partner-programs.test.tsx` |
 | P2-PR-05 | A partner sees records of its own company only | Done, decided in `portal-select.ts` | `partner-portal.int.test.ts` |
 | P2-PR-06 | Deal registration: conflicts, reviewers, field mapping, approval into a deal, rejection with a reason | Done. Maps to Accounts and Deals only | `registrations.int.test.ts`, `registration-model.test.ts` |
-| P2-PR-07 | Commissions | Not started | — |
+| P2-PR-07 | Commissions by program, tier or company: plans, approval, payouts, clawback, totals per partner, and the own ones in the portal | Done with the engine of incentives. ADR 0057 names the guesses | `incentives/partners.int.test.ts`, `partner-portal.int.test.ts`, `partner-commissions.test.tsx`, `e2e/partner-commissions.spec.ts` |
 
 ## Phase 2 — Account-based marketing
 

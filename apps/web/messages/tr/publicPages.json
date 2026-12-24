@@ -186,6 +186,37 @@
       "failed": "Fırsat kaydedilemedi",
       "submit": "İncelemeye gönder",
       "submitting": "Gönderiliyor..."
+    },
+    "commissions": {
+      "title": "Komisyonlar",
+      "subtitle": "Şirketinizin bizimle kazandıkları ve ödenenler.",
+      "open": "Komisyonları Görüntüle →",
+      "empty": "Şirketinizin henüz kazandığı bir komisyon yok.",
+      "period": "{from} – {to}",
+      "paidOn": "{amount}, {day} tarihinde ödendi",
+      "toBePaid": "{amount}, ödenecek",
+      "newer": "Daha yeni",
+      "older": "Daha eski",
+      "page": "Sayfa {page} / {pages}",
+      "sums": {
+        "pending": "Onay bekleyen",
+        "approved": "Onaylanan",
+        "open": "Ödenecek",
+        "paid": "Ödenen"
+      },
+      "columns": {
+        "day": "Tarih",
+        "sale": "Satış",
+        "amount": "Komisyon",
+        "state": "Durum",
+        "payouts": "Ödemeler"
+      },
+      "states": {
+        "pending": "Onay bekliyor",
+        "approved": "Onaylandı",
+        "rejected": "Reddedildi",
+        "offset": "Kapandı"
+      }
     }
   },
   "portalSettings": {

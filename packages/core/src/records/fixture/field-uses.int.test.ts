@@ -296,6 +296,16 @@ describe("uses of a value", () => {
     expect(await valueUses("north")).toEqual([]);
   });
 
+  it("finds it in what a whole dashboard can be narrowed by", async () => {
+    const { ctx, uses } = await organization();
+    await withOrg(ctx, async (tx) => {
+      for (const row of DEFINITIONS.dashboard?.(ctx, "Company") ?? []) await tx.execute(row);
+      await tx.execute(sql`UPDATE dashboards SET filter = ${json({ module: "Leads", fields: ["Zone"] })}
+        WHERE organization_id = ${ctx.orgId}`);
+    });
+    expect(await uses()).toEqual([{ kind: "dashboard", name: "It" }]);
+  });
+
   it("finds it in quotes in a formula of the field", async () => {
     const { ctx, valueUses } = await organization();
     await addTestFields(ctx, "Leads", [

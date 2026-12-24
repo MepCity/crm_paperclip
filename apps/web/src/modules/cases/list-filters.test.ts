@@ -72,14 +72,13 @@ test("Cases field rows follow KL-24 - KL-31 then DOM-only catalogue, then alphab
   expect(items.find((i) => i.id === "Tag")?.editor?.fieldType).toBe("tag");
   expect(items.find((i) => i.id === "Status")?.editor?.fieldType).toBe("picklist");
 
-  // Product Name has laterModule="P2" and no text-match editor
+  // Like the other lookups, Product Name is compared by its text
   const productItem = items.find((i) => i.id === "Product_Name");
-  expect(productItem?.laterModule).toBe("P2");
-  expect(productItem?.editor).toBeUndefined();
-  expect(productItem?.disabled).toBe(true);
+  expect(productItem?.editor?.fieldType).toBe("lookup");
+  expect(productItem?.disabled).toBeUndefined();
 });
 
-test("Cases Filter By Related Modules has Calls, Emails, Meetings, Notes, Tasks with laterModule", () => {
+test("Cases Filter By Related Modules has every row, without Emails that no case can have", () => {
   const relatedGroup = casesFilterGroups[2];
   expect(relatedGroup?.id).toBe("related");
   expect(relatedGroup?.label).toBe("Filter By Related Modules");
@@ -90,9 +89,9 @@ test("Cases Filter By Related Modules has Calls, Emails, Meetings, Notes, Tasks 
     "Notes",
     "Tasks",
   ]);
-  expect(relatedGroup?.items.map((i) => i.laterModule)).toEqual([
+  expect(relatedGroup?.items.map((i) => i.disabled)).toEqual([
     undefined,
-    "M10",
+    true,
     undefined,
     undefined,
     undefined,

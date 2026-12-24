@@ -424,6 +424,16 @@ describe("cadences backend integration", () => {
     expect(exited.generation).toBe(4);
     expect(exited.nextStepId).toBeNull();
 
+    const other = await createTestOrganization();
+    const recordId = enrollment.recordId;
+    const isIn = async (standing: "in_progress" | "completed" | "left", ids?: string[]) =>
+      (await service.recordsIn(ctx, enrollment.recordModule, standing, ids)).has(recordId);
+    expect(await isIn("left")).toBe(true);
+    expect(await isIn("left", [enrollment.cadenceId])).toBe(true);
+    expect(await isIn("left", ["no-id"])).toBe(false);
+    expect(await isIn("in_progress")).toBe(false);
+    expect(await service.recordsIn(other.ctx, enrollment.recordModule, "left")).toEqual(new Set());
+
     // 6. After unenroll (final state), re-enrollment is permitted (creates a new row)
     const reEnrolled = await service.enrollRecord(ctx, {
       cadenceId: cadence.id,
@@ -1035,6 +1045,20 @@ describe("cadences backend integration", () => {
 
     const sweepResult2 = await sweepAudienceCustomViews(ctx, makeCadenceDeps(records));
     expect(sweepResult2.enrolledCount).toBe(0);
+
+    // 3. A view whose conditions are refused here (no source of e-mails) holds up no other cadence
+    const refused = await records.createView?.("Leads", {
+      ...{ name: "Mailed", columns: ["Last_Name"], criteria: null, sort: null },
+      relatedModules: [{ module: "Emails", presence: "with", criteria: [] }],
+      sharing: { access: "only_me", userIds: [], roleIds: [] },
+    });
+    await service.updateCadenceDraft(ctx, invalidCadence.id, {
+      audience: { kind: "custom_view", viewId: refused?.id ?? "", enrollNewMatches: true },
+    });
+    await service.publish(ctx, invalidCadence.id);
+    await records.create("Leads", { Last_Name: "Later", Company: "SweepCo" });
+    const sweepResult3 = await sweepAudienceCustomViews(ctx, makeCadenceDeps(records));
+    expect(sweepResult3.enrolledCount).toBe(1);
   });
 
   it("enforces cadence actor module boundary and action isolation", async () => {

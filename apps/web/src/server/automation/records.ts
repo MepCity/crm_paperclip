@@ -7,6 +7,7 @@ import { combineWriteObservers, type WriteOrigin } from "@crm/core/records/write
 import { getAutomation } from "@/lib/automation";
 import { getCustomizationCoordinator } from "@/lib/customization";
 import { incentives } from "@/server/incentives";
+import { outsideRecordFilters } from "@/server/record-filters";
 import { jobQueue } from "./queue";
 
 /**
@@ -26,6 +27,7 @@ export function automationRecords(
     source: author.source,
     schema: getCustomizationCoordinator(),
     listMemberIds: () => listMemberIds(ctx.orgId),
+    outside: outsideRecordFilters(ctx),
     writeObserver: combineWriteObservers(
       getAutomation().observer(ctx, {
         defer: afterOrgTransaction(),

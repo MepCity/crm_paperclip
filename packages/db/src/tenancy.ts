@@ -425,6 +425,7 @@ export const partnerTableContracts: readonly TableContract[] = [
   { name: "partner_programs", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "partner_memberships", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "partner_membership_events", privileges: ["SELECT", "INSERT"] },
+  { name: "partner_company_merges", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "partner_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 /** The history and the decisions of incentives can be added to and never changed (ADR 0045). */

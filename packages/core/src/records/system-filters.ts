@@ -1,13 +1,33 @@
 import { ValidationError } from "../errors";
 import type { RecordData, SystemFiltersValue } from "./contract";
 import type { HistoryEventKind, RecordHistoryEvent } from "./history";
+import {
+  CADENCE_FILTER_MODULES,
+  CADENCE_STANDINGS,
+  EMAIL_FILTER_MODULES,
+  LATEST_EMAIL_STATUSES,
+  MAX_FILTER_CADENCES,
+} from "./outside-filters";
 
 export interface SystemFilterContext {
   module: string;
   memberIds: readonly string[];
   relatedModules: readonly string[];
 }
-const keys = ["locked", "recordAction", "relatedRecordsAction", "touched", "untouched"];
+const fieldsOf: Readonly<Record<keyof SystemFiltersValue, readonly string[]>> = {
+  locked: ["locked"],
+  recordAction: ["action", "actorIds", "period"],
+  relatedRecordsAction: ["action", "module", "actorIds", "period"],
+  touched: ["actorIds", "period"],
+  untouched: ["actorIds", "period"],
+  latestEmail: ["status", "period"],
+  cadences: ["standing", "cadenceIds"],
+};
+/** The filters that ask what happened to a record. */
+export const asksHistory = (filters: SystemFiltersValue): boolean =>
+  Boolean(
+    filters.recordAction || filters.relatedRecordsAction || filters.touched || filters.untouched,
+  );
 const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 function isInstant(value: unknown): value is string {
   if (typeof value !== "string" || !iso.test(value) || !Number.isFinite(Date.parse(value)))
@@ -31,22 +51,33 @@ export function validateSystemFilters(
   };
   if (!object(value)) fail("filters");
   for (const [key, filter] of Object.entries(value as Record<string, unknown>)) {
-    if (!keys.includes(key) || !object(filter)) fail(key);
+    if (!Object.hasOwn(fieldsOf, key) || !object(filter)) fail(key);
     const entry = filter as Record<string, unknown>;
-    const allowed =
-      key === "locked"
-        ? ["locked"]
-        : [
-            "actorIds",
-            "period",
-            ...(key === "recordAction" ? ["action"] : []),
-            ...(key === "relatedRecordsAction" ? ["action", "module"] : []),
-          ];
+    const allowed = fieldsOf[key as keyof SystemFiltersValue];
     if (Object.keys(entry).some((name) => !allowed.includes(name))) fail(key);
     if (key === "locked") {
       if (typeof entry.locked !== "boolean") fail(key);
       continue;
     }
+    if (key === "cadences") {
+      const { standing, cadenceIds } = entry;
+      if (
+        !(CADENCE_STANDINGS as readonly unknown[]).includes(standing) ||
+        (context && !CADENCE_FILTER_MODULES.includes(context.module)) ||
+        (cadenceIds !== undefined &&
+          (!Array.isArray(cadenceIds) ||
+            cadenceIds.length > MAX_FILTER_CADENCES ||
+            cadenceIds.some((id) => typeof id !== "string" || !id)))
+      )
+        fail(key);
+      continue;
+    }
+    if (
+      key === "latestEmail" &&
+      (!(LATEST_EMAIL_STATUSES as readonly unknown[]).includes(entry.status) ||
+        (context && !EMAIL_FILTER_MODULES.includes(context.module)))
+    )
+      fail(key);
     if (
       key === "recordAction" &&
       (!["created", "updated", "converted", "merged"].includes(String(entry.action)) ||
@@ -94,7 +125,10 @@ const relatedKinds: Record<string, readonly HistoryEventKind[]> = {
   deleted: ["attachment_deleted", "record_deleted", "related_record_removed"],
 };
 
-/** Events supplied here must come exclusively from the caller's tenant store. */
+/**
+ * Events supplied here must come exclusively from the caller's tenant store. The two filters on
+ * what is kept outside it are not looked at.
+ */
 export function matchesSystemFilters(
   module: string,
   record: RecordData,

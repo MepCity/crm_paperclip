@@ -199,6 +199,11 @@ beforeAll(async () => {
       [org, program.rows[0].id],
     );
     await db.query(
+      `INSERT INTO partner_company_merges (organization_id, company_id, into_company_id)
+        VALUES ($1, '8', '7')`,
+      [org],
+    );
+    await db.query(
       "INSERT INTO partner_settings (organization_id, registration, updated_by) VALUES ($1, '{}', 'x')",
       [org],
     );

@@ -25,6 +25,7 @@ import type { KanbanView, KanbanViewInput } from "./kanban-views";
 import type { LayoutRule } from "./layout-rules";
 import type { LineItemTotals } from "./line-items";
 import type { LinkedList } from "./multi-lookup";
+import type { CadenceFilter, LatestEmailFilter } from "./outside-filters";
 import type { RegistrationVerdict } from "./partners";
 import type { ProductPriceBooks } from "./price-books";
 import type { RollupFormat } from "./rollup";
@@ -419,11 +420,13 @@ export interface ListView {
   editable?: boolean;
   /** The view filters by a field the viewer may not read; `criteria` is null here. */
   criteriaHidden?: true;
+  /** Conditions on related records, all of which hold besides `criteria`. */
+  relatedModules?: readonly RelatedModuleFilter[];
   details?: ViewDetails;
 }
 
 /** A view without what it filters, sorts and shows. */
-export type ListViewSummary = Omit<ListView, "columns" | "criteria" | "sort">;
+export type ListViewSummary = Omit<ListView, "columns" | "criteria" | "sort" | "relatedModules">;
 
 export type ActivityKind = "task" | "meeting" | "call" | "appointment";
 export type ActivityDueRange = "today" | "tomorrow" | "next_7_days" | "today_overdue";
@@ -458,6 +461,8 @@ export interface SystemFiltersValue {
   };
   touched?: { actorIds?: readonly string[]; period: FilterPeriod };
   untouched?: { actorIds?: readonly string[]; period: FilterPeriod };
+  latestEmail?: LatestEmailFilter;
+  cadences?: CadenceFilter;
 }
 
 /** A single field condition (a leaf of `Criteria`), evaluated on a child module's fields. */
@@ -473,6 +478,7 @@ export type RelatedFilterModule =
   | "Converted_Leads"
   | "Deal_Registrations"
   | "Deals"
+  | "Emails"
   | "Invited_Meetings"
   | "Invoices"
   | "Meetings"

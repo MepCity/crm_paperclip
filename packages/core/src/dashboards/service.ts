@@ -15,6 +15,7 @@ import {
   REPORT_DATE_UNITS,
   type ReportGroup,
 } from "../definitions/types";
+import { isAppError } from "../errors";
 import { isRecordDay } from "../format";
 import { type Criteria, criteriaRows } from "../records";
 import type { OrgContext } from "../tenancy/types";
@@ -33,11 +34,15 @@ import {
   type DashboardQuery,
   type DashboardRepository,
   type DashboardStyle,
+  type DashboardWideFilter,
   isFilterField,
   isSingleValue,
+  isWideFilterField,
   MAX_COMPONENT_CRITERIA,
   MAX_DASHBOARD_COMPONENTS,
   MAX_FILTER_FIELDS,
+  MAX_WIDE_FILTER_FIELDS,
+  SHARED_FILTER_FIELDS,
   SHORT_UNITS,
   stylesOf,
 } from "./types";
@@ -248,6 +253,21 @@ const components = z
   .max(MAX_DASHBOARD_COMPONENTS)
   .refine((list) => new Set(list.map(({ id }) => id)).size === list.length);
 const subjects = z.array(z.string().min(1).max(100)).max(500);
+const wideFilter = z
+  .object({
+    module: text.nullable(),
+    fields: z
+      .array(text)
+      .min(1)
+      .max(MAX_WIDE_FILTER_FIELDS)
+      .refine((list) => new Set(list).size === list.length),
+  })
+  .strict()
+  .refine(
+    ({ module, fields }) =>
+      module !== null ||
+      fields.every((name) => (SHARED_FILTER_FIELDS as readonly string[]).includes(name)),
+  );
 const dashboard = z
   .object({
     name: text,
@@ -258,6 +278,7 @@ const dashboard = z
     sharedRoles: subjects,
     period: period.nullable(),
     components,
+    filter: wideFilter.optional(),
   })
   .strict();
 const key = z.string().min(1).max(200);
@@ -429,8 +450,25 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
       }),
     );
   }
+  async function checkFilter(ctx: OrgContext, { module, fields }: DashboardWideFilter) {
+    if (module === null) return;
+    const { customization } = deps;
+    // A module that is closed to this person answers like one that is not there.
+    if ((await customization.closedModules?.(ctx))?.has(module)) reject("validation");
+    const known = await customization.readEffective(ctx.orgId, module).catch((error: unknown) => {
+      if (isAppError(error) && error.code === "not_found") return reject("validation");
+      throw error;
+    });
+    const offered = known.fields.filter(
+      (field) => field.lifecycle === "active" && isWideFilterField(field),
+    );
+    if (!fields.every((name) => offered.some((field) => field.apiName === name)))
+      reject("validation");
+  }
   async function check(ctx: OrgContext, raw: unknown, stored?: Dashboard): Promise<DashboardInput> {
     const input = parse(dashboard, raw) as DashboardInput;
+    if (input.filter && !isDeepStrictEqual(input.filter, stored?.filter))
+      await checkFilter(ctx, input.filter);
     const selected = input.access === "selected";
     return {
       ...input,
@@ -440,7 +478,7 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
     };
   }
 
-  return {
+  const port: DashboardPort = {
     list: (ctx) =>
       safe(async () => {
         const [rows, roleId] = await Promise.all([repo.list(ctx), deps.roleOf(ctx)]);
@@ -472,7 +510,37 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
       }),
     validateComponents: (ctx, raw) =>
       safe(async () => checkComponents(ctx, parse(components, raw) as DashboardComponent[])),
+    validateFilter: (ctx, filter, raw) =>
+      safe(async () => {
+        const { criteria } = await checkQuery(ctx, {
+          // The shared fields are the same in every module.
+          module: filter.module ?? "Leads",
+          criteria: parse(z.json(), raw) as Criteria,
+          measure: { function: "count" },
+          dateField: "Created_Time",
+        });
+        const rows = criteriaRows(criteria);
+        if (
+          !criteria ||
+          rows.length > MAX_COMPONENT_CRITERIA ||
+          rows.some((row) => !filter.fields.includes(row.field))
+        )
+          return reject("validation");
+        return criteria;
+      }),
     states: (ctx) => safe(() => repo.states(ctx)),
+    setFilter: (ctx, id, raw) =>
+      safe(async () => {
+        const filter = raw === null ? null : (await readable(ctx, id)).filter;
+        if (filter === undefined) return reject("validation");
+        if (filter === null) await repo.setState(ctx, parse(stateKey, id), { filter: null });
+        else {
+          const checked = await port.validateFilter(ctx, filter, raw);
+          if (!checked.ok) return reject("validation");
+          await repo.setState(ctx, parse(stateKey, id), { filter: checked.value });
+        }
+        return null;
+      }),
     setFavorite: (ctx, id, favorite) =>
       safe(async () => {
         await repo.setState(ctx, parse(stateKey, id), {
@@ -488,4 +556,5 @@ export function createDashboardPort(deps: DashboardDependencies): DashboardPort 
         return null;
       }),
   };
+  return port;
 }

@@ -222,7 +222,15 @@
     "locked": "Locked",
     "notLocked": "Not locked",
     "by": "{label} By",
-    "anyUser": "Any user"
+    "anyUser": "Any user",
+    "emailSent": "Sent",
+    "emailReceived": "Received",
+    "emailReplied": "Replied",
+    "cadenceInProgress": "In progress",
+    "cadenceCompleted": "Completed",
+    "cadenceLeft": "Ended early",
+    "cadenceNotIn": "Not in a cadence",
+    "anyCadence": "Any cadence"
   },
   "relatedFilter": {
     "with": "with",

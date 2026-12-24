@@ -1,6 +1,11 @@
 import type { PortalInput, PortalListField } from "@crm/core/portals";
 import type { UiLanguage } from "@/i18n/resolve-language";
-import type { PortalListPage, PortalRecordDetail, PortalSessionInfo } from "./types";
+import type {
+  PortalCommissions,
+  PortalListPage,
+  PortalRecordDetail,
+  PortalSessionInfo,
+} from "./types";
 
 export class PortalApiError extends Error {
   constructor(
@@ -48,6 +53,16 @@ export async function getPortalMe(slug: string): Promise<PortalSessionInfo | nul
     return null;
   }
   return handleResponse<PortalSessionInfo>(res);
+}
+
+export async function fetchPortalCommissions(
+  slug: string,
+  page: number,
+): Promise<PortalCommissions> {
+  const res = await fetch(`/api/portal/${encodeURIComponent(slug)}/commissions?page=${page}`, {
+    cache: "no-store",
+  });
+  return handleResponse<PortalCommissions>(res);
 }
 
 export async function loginPortal(

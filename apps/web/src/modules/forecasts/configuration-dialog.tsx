@@ -38,6 +38,8 @@ export interface ConfigurationProps {
   fiscal: { settings: FiscalYearSettings; updatedBy: string | null };
   /** Whether there are territories to forecast by. */
   byTerritory: boolean;
+  /** Whether managers instead of roles decide who is below whom. */
+  byManager?: boolean;
   /** The deal splits that are on. */
   splits: readonly SplitKind[];
   actions: Pick<ForecastActions, "previewSettings" | "saveSettings">;
@@ -51,6 +53,7 @@ export function ConfigurationDialog({
   stages,
   fiscal,
   byTerritory,
+  byManager = false,
   splits,
   actions,
   onClose,
@@ -164,7 +167,7 @@ export function ConfigurationDialog({
               update({ hierarchy: hierarchy === "territories" ? "territories" : "roles" })
             }
             options={[
-              { value: "roles", label: t("forecasts.roles") },
+              { value: "roles", label: t(byManager ? "forecasts.managers" : "forecasts.roles") },
               {
                 value: "territories",
                 label: t("forecasts.territory"),

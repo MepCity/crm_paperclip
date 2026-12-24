@@ -119,3 +119,27 @@ test("Remove reports error message and does not refresh when onRemove fails", as
   expect(calls).toEqual(["report:null", "onRemove", "report:Cannot remove member."]);
   expect(router.refresh).not.toHaveBeenCalled();
 });
+
+test("asks for a new manager only when somebody reports to the member", async () => {
+  const user = userEvent.setup();
+  const onRemove = vi.fn(async (_form: FormData): Promise<ActionState> => ({ status: "success" }));
+  render(
+    <RemoveMemberButton
+      name="Ada"
+      reports={2}
+      managers={[
+        { id: "g", name: "Grace" },
+        { id: "l", name: "Linus" },
+      ]}
+      manager="g"
+      onRemove={onRemove}
+      report={vi.fn()}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Remove Ada" }));
+  const next = screen.getByRole("combobox", { name: /2 people report to this user/ });
+  expect(next).toHaveProperty("value", "g");
+  await user.selectOptions(next, "l");
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(onRemove.mock.calls[0]?.[0].get("reportsTo")).toBe("l"));
+});

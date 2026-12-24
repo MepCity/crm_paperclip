@@ -33,6 +33,11 @@ const groups: FilterPanelProps["groups"] = [
       { id: "r0", label: "Notes", relatedModule: config("Notes") },
       { id: "r1", label: "Tasks", relatedModule: config("Tasks") },
       { id: "r2", label: "Calls", relatedModule: { ...config("Notes"), module: "Calls" } },
+      {
+        id: "emails",
+        label: "Emails",
+        relatedModule: { module: "Emails", fieldModule: "Emails", parentLabel: "Samples" },
+      },
       { id: "r3", label: "Meetings", relatedModule: { ...config("Notes"), module: "Meetings" } },
     ],
   },
@@ -141,4 +146,28 @@ test("a sixth criterion cannot be added", async () => {
   expect((screen.getByRole("button", { name: "+ Add Field" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
+});
+
+test("Emails offers what an e-mail knows without asking for a module", async () => {
+  const user = userEvent.setup();
+  const onApply = vi.fn();
+  render(<Harness onApply={onApply} />);
+  await user.click(screen.getByRole("checkbox", { name: "Emails" }));
+  await user.click(screen.getByRole("button", { name: "+ Add Field" }));
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+    "Sent By",
+    "Sent Time",
+    "Sent To",
+    "Subject",
+  ]);
+  await user.click(screen.getByRole("option", { name: "Subject" }));
+  await user.type(screen.getByPlaceholderText("Type here"), "Offer");
+  await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+  expect(onApply.mock.calls[0]?.[5]).toEqual([
+    {
+      module: "Emails",
+      presence: "with",
+      criteria: [{ field: "Subject", comparator: "contains", value: "Offer" }],
+    },
+  ]);
 });

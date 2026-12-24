@@ -76,7 +76,8 @@ const OBSERVED_FIELDS: Partial<Record<RelatedFilterModule, readonly string[]>> =
 
 /**
  * "Filter By Related Modules" of one module, from the shared relation definition the record
- * service evaluates. Emails waits for mail; a relation the records do not have stays disabled.
+ * service evaluates. A relation the records do not have stays disabled, such as Emails where no
+ * message can be linked to a record.
  */
 export function relatedModuleGroup(parentModule: string): FilterGroup {
   const parentLabel = (english.metadata.modules as Record<string, { plural: string }>)[parentModule]
@@ -99,9 +100,7 @@ export function relatedModuleGroup(parentModule: string): FilterGroup {
                 ...(fieldLabels ? { fieldLabels } : {}),
               },
             }
-          : label === "Emails"
-            ? { laterModule: "M10" as const }
-            : { disabled: true }),
+          : { disabled: true }),
       };
     }),
   };

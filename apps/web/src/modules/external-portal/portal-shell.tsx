@@ -8,6 +8,9 @@ import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { usePortal } from "./portal-context";
 import { PORTAL_PAGES, portalModuleLabel } from "./portal-messages";
 
+/** The one page that is no list of a module. */
+const COMMISSIONS = "commissions";
+
 /** Pages for a visitor without a session bring their own frame. */
 const SIGNED_OUT_PAGE = /^\/portal\/[^/]+\/(login|accept|reset)$/;
 
@@ -69,7 +72,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 >
                   {t("publicPages.portal.home")}
                 </Link>
-                {enabledModules.map((mod) => {
+                {[...enabledModules, ...(session.commissions ? [COMMISSIONS] : [])].map((mod) => {
                   const href = `/portal/${encodeURIComponent(slug)}/${encodeURIComponent(mod)}`;
                   const isActive = pathname.startsWith(href);
                   return (
@@ -83,7 +86,9 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                       }`}
                       data-testid={`portal-nav-${mod}`}
                     >
-                      {portalModuleLabel(mod, t)}
+                      {mod === COMMISSIONS
+                        ? t("publicPages.portal.commissions.title")
+                        : portalModuleLabel(mod, t)}
                     </Link>
                   );
                 })}

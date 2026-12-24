@@ -75,7 +75,7 @@ records, never names of customers, so the erasure of a person has nothing to do 
 notes are free text of the staff.
 
 The core names the kind of recipient (`recipient_kind`) and does not assume a user in the calculation, the ledger or
-the tables, so that another kind can earn by the same rules later.
+the tables. Partner companies earn by the same rules since [ADR 0057](0057-partner-commissions.md).
 
 ## Not built
 

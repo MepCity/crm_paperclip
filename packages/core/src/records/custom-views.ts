@@ -1,5 +1,5 @@
 import type { OrgContext } from "../tenancy/types";
-import type { Criteria, SortSpec } from "./contract";
+import type { Criteria, RelatedModuleFilter, SortSpec } from "./contract";
 
 export const MAX_VIEW_CRITERIA = 25;
 export const VIEW_ACCESS = ["only_me", "everyone", "selected"] as const;
@@ -34,6 +34,8 @@ export interface CustomViewInput {
   columns: readonly string[];
   /** Omitted on an update: the stored criteria stay, as for a viewer who may not read them. */
   criteria?: Criteria | null;
+  /** Omitted: likewise the stored ones. */
+  relatedModules?: readonly RelatedModuleFilter[];
   sort: SortSpec | null;
   sharing: ViewSharing;
 }

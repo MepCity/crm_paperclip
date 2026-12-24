@@ -1,7 +1,6 @@
 import type { FieldDefinition } from "@crm/core/records";
 import type { FilterEditorDefinition } from "@/components/records/list/filter-editor";
 import type { FilterGroup } from "@/components/records/list/filter-panel";
-import type { ModuleKey } from "@/components/ui/later-module";
 import { type FilterFieldType, filterOperators } from "@/lib/records/filter-operators";
 import { englishCrm } from "../leads/crm-i18n";
 import { relatedModuleGroup } from "../related-module-group";
@@ -11,14 +10,14 @@ import type { ModuleScreenDefinition } from "../types";
 type Input = Parameters<ModuleScreenDefinition["buildFilterGroups"]>[0];
 
 /** System Defined Filters rows AL-20 - AL-25; Activities is enabled in M5; Campaigns, Latest Email Status are absent. */
-const systemRows: readonly [string, ModuleKey?][] = [
-  ["Activities"],
-  ["Locked"],
-  ["Record Action"],
-  ["Related Records Action"],
-  ["Touched Records"],
-  ["Untouched Records"],
-  ["Cadences", "P3"],
+const systemRows = [
+  "Activities",
+  "Locked",
+  "Record Action",
+  "Related Records Action",
+  "Touched Records",
+  "Untouched Records",
+  "Cadences",
 ];
 
 /** Visible field filter rows in the reference CRM capture (AL-27, AL-53 - AL-59). */
@@ -82,7 +81,7 @@ export function buildAccountsFilterGroups(input: Input): readonly FilterGroup[] 
     {
       id: "system",
       label: englishCrm("records.filter.systemDefined"),
-      items: systemRows.map(([label, laterModule], index) => {
+      items: systemRows.map((label, index) => {
         if (label === "Activities") {
           return {
             id: "Activities",
@@ -93,9 +92,7 @@ export function buildAccountsFilterGroups(input: Input): readonly FilterGroup[] 
         return {
           id: `system-${index}`,
           label,
-          ...(laterModule
-            ? { laterModule }
-            : (systemFilterProps(label, "Accounts") ?? { disabled: true })),
+          ...(systemFilterProps(label, "Accounts") ?? { disabled: true }),
         };
       }),
     },

@@ -187,6 +187,8 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   await next();
   await expect(page.getByRole("link", { name: "Incentives", exact: true })).toBeFocused();
   await next();
+  await expect(page.getByRole("link", { name: "Partner Commissions", exact: true })).toBeFocused();
+  await next();
   await expect(page.getByRole("button", { name: "Sales", exact: true })).toBeFocused();
   await next();
   await expect(page.getByRole("link", { name: "Leads" })).toBeFocused();

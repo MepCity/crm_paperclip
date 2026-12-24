@@ -672,6 +672,76 @@ describe("a partner that tries harder", () => {
     expect((await incentives().choices(ctx)).users.map((one) => one.id)).toEqual([ctx.userId]);
   });
 
+  it("sees its own commissions and payouts, and nothing of plans or of others", async () => {
+    const { ctx, cookies, rows, system, call, program, words } = all;
+    const service = incentives();
+    const [one, two] = [rows.north, rows.south];
+    expect((await call(cookies.north, "commissions", {})).json).toMatchObject({ rows: [] });
+    const day = new Date().toISOString().slice(0, 10);
+    const id = await service.savePlan(ctx, null, {
+      ...{ name: "Secret plan", code: "SECRET-1", description: "Secret terms" },
+      ...{ type: "transaction", basis: "total" },
+      event: {
+        ...{ module: "Deals", when: "both", dateField: "Closing_Date" },
+        criteria: { field: "Stage", comparator: "equal", value: "Closed Won" } as never,
+        ...{ recipientField: "Partner_Company", amountField: "Amount" },
+        ...{ itemsField: null, itemAmount: "Net_Total" },
+      },
+      adjustment: { days: 30, from: "event", clawback: { kind: "unmet" }, clawbackApproval: true },
+      quota: null,
+      sets: [
+        {
+          ...{ name: "", products: null },
+          structure: { kind: "fixed", value: "percent", amount: 10, tiers: [] },
+        },
+      ],
+      recipients: [],
+      partners: { kind: "program", programId: program, tiers: [] },
+      approval: {
+        steps: [{ kind: "user", id: ctx.userId, mode: "any" }],
+        ...{ method: "all", order: "sequential", allowSelf: false },
+      },
+      ...{ from: day, to: day },
+    });
+    await service.activate(ctx, id);
+    const win = (of: typeof one, Amount: number) =>
+      system.update("Deals", of.Deals, { Stage: "Closed Won", Closing_Date: day, Amount });
+    await win(one, 43_210);
+    await win(two, 98_760);
+    await service.follow(ctx.orgId);
+    for (const { id, round } of (await service.approvals(ctx, "partners")).rows)
+      await service.decide(ctx, id, { round, decision: "approve", comment: "Secret comment" });
+    const payment = (await service.payments(ctx, undefined, "partners")).find(
+      ({ recipient }) => recipient.id === one.Partner_Companies,
+    );
+    await service.setPaid(ctx, [payment?.id ?? ""], { paid: true, note: "Secret note" });
+
+    const mine = await call(cookies.north, "commissions", {});
+    expect(mine.status, mine.text).toBe(200);
+    expect(mine.json).toMatchObject({ count: 1, approved: 4_321, paid: 4_321, open: 0 });
+    expect(mine.json.rows).toMatchObject([
+      {
+        ...{ amount: 4_321, state: "approved", name: expect.stringContaining("deal") },
+        payouts: [{ amount: 4_321, state: "paid", paidOn: day }],
+      },
+    ]);
+    expect(Object.keys(mine.json.rows[0]).sort()).toEqual(
+      ["amount", "day", "id", "name", "payouts", "period", "state"].sort(),
+    );
+    silent(mine.text);
+    expect(mine.text).not.toMatch(/secret|43210|98760|9876|percent|sources/i);
+    expect(mine.text).not.toContain(ctx.userId);
+    const theirs = await call(cookies.south, "commissions", {});
+    expect(theirs.json).toMatchObject({ count: 1, approved: 9_876, paid: 0, open: 9_876 });
+    expect(theirs.json.rows[0].name).toContain(words.south);
+    expect((await call(cookies.north, "commissions", {}, { query: "?page=2" })).json.rows).toEqual(
+      [],
+    );
+    expect((await call(cookies.north, "me", {})).json.commissions).toBe(true);
+    // The place in the program was taken away, and the login with it.
+    expect((await call(cookies.idle, "commissions", {})).status).not.toBe(200);
+  });
+
   it("comes in once with an invitation, and only in time", async () => {
     const { ctx, system, rows, admin, mailer, slug } = all;
     const auth = createPortalAuthService({ mailer, appUrl: APP_URL });

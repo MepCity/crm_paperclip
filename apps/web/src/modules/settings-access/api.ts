@@ -181,11 +181,15 @@ export function createAccessClient(orgSlug: string) {
     deleteSharingRule: (id: string) => call<null>("DELETE", `/sharing_rules/${id}`),
     listMembers: async () =>
       (await call<{ members: MemberAccessRow[] }>("GET", "/member_access")).members,
-    setMemberAccess: async (userId: string, input: { profileId?: string; roleId?: string }) =>
+    setMemberAccess: async (
+      userId: string,
+      input: { profileId?: string; roleId?: string; reportsTo?: string | null },
+    ) =>
       (
         await call<{ member: MemberAccessRow }>("PUT", `/member_access/${userId}`, {
           profile_id: input.profileId,
           role_id: input.roleId,
+          reports_to: input.reportsTo,
         })
       ).member,
   };

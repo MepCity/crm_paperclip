@@ -109,6 +109,7 @@ export function RemindersWindow({
     <section
       aria-label={t("shell.remindersWindow.title")}
       data-testid="reminders-window"
+      data-page-chrome=""
       // Minimised it lies in the utility strip: above it, it would cover the buttons of page footers.
       className={`fixed z-50 flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden ${
         minimised

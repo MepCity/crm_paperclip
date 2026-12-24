@@ -93,7 +93,11 @@
       "timeFormat": "Saat Biçimi",
       "timeZone": "Zaman Dilimi",
       "memberIn": "Üye"
-    }
+    },
+    "reportsTo": "Bağlı Olduğu Kişi",
+    "reportsToOf": "{name} kişisinin bağlı olduğu kişi",
+    "nobody": "Hiç kimse",
+    "reports": "Kendisine Bağlı Olanlar"
   },
   "members": {
     "roles": {
@@ -104,6 +108,7 @@
     "removeMessage": "{name} bu organizasyona erişimini kaybedecek.",
     "removeMail": "E-posta: kayıtlara bağlı veya paylaşılmış iletiler bu kişinin adıyla kalır ve şu an görebilen kişilere açık kalır. Diğer iletiler ve posta hesabı bağlantısı silinir.",
     "removeWaiting": "{count, plural, other {Gönderilmeyi bekleyen # ileti iptal edilir ve gönderilmez.}}",
+    "removeReports": "{count, plural, other {Bu kişiye # kişi bağlı. Yeni yöneticileri:}}",
     "mailCancelled": "{count, plural, other {Kaldırılan üyenin zamanlanmış # iletisi iptal edildi ve gönderilmedi.}}",
     "profileOf": "{name} profili",
     "accessRoleOf": "{name} erişim rolü",
@@ -154,7 +159,8 @@
     "associatedUsers": "İlişkili Kullanıcılar",
     "emailAddress": "E-Posta Adresi",
     "userStatus": "Kullanıcı Durumu",
-    "noUsers": "Bu role sahip kullanıcı yok."
+    "noUsers": "Bu role sahip kullanıcı yok.",
+    "reporting": "Raporlama hiyerarşisi açık: kimin kayıtlarını kimin göreceğini roller değil, kişilerin yöneticileri belirliyor. Aynı seviyedekilerle paylaşımın etkisi yok."
   },
   "profiles": {
     "systemDescription": {
@@ -428,6 +434,7 @@
       "data_sharing": "Veri Paylaşım Ayarları",
       "company_details": "Şirket Ayrıntıları",
       "fiscal_year": "Mali Yıl",
+      "hierarchy": "Hiyerarşi Tercihi",
       "forecasts": "Öngörüler",
       "business_hours": "Çalışma Saatleri",
       "holidays": "Tatiller",

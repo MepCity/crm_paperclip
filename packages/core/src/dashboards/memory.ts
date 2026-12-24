@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Criteria } from "../records/contract";
 import type { Dashboard, DashboardRepository, DashboardUserState } from "./types";
 
 /** Unit-test twin only. Never compose this repository into a product store. */
@@ -55,8 +56,9 @@ export function createMemoryDashboardRepository(): DashboardRepository {
         nameTaken(ctx.orgId, entry.row.createdBy, input.name, input.id)
       )
         return reject("conflict");
+      const { filter: _, ...before } = entry.row;
       entry.row = {
-        ...entry.row,
+        ...before,
         ...structuredClone(input),
         revision: revision + 1,
         updatedBy: ctx.userId,
@@ -74,10 +76,11 @@ export function createMemoryDashboardRepository(): DashboardRepository {
       const own = statesOf(ctx);
       if ("isDefault" in change && change.isDefault)
         for (const [id, state] of own) own.set(id, { ...state, isDefault: false });
-      own.set(dashboardId, {
+      const { filter, ...state } = {
         ...(own.get(dashboardId) ?? { dashboardId, favorite: false, isDefault: false }),
-        ...change,
-      });
+        ...structuredClone(change),
+      } as Omit<DashboardUserState, "filter"> & { filter?: Criteria | null };
+      own.set(dashboardId, { ...state, ...(filter ? { filter } : {}) });
     },
   };
 }

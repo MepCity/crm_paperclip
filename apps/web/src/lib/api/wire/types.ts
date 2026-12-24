@@ -162,6 +162,7 @@ export type WireView = {
   default: boolean;
   fields: readonly { api_name: string }[];
   criteria: WireCriteria | null;
+  related_modules?: readonly WireRelatedModule[];
   sort_by: string | null;
   sort_order: "asc" | "desc" | null;
   /** Only for views of the organization, not for the ready-made ones. */
@@ -204,7 +205,10 @@ export type WireWriteResult = {
   }[];
 };
 
-export type WireViewSummary = Omit<WireView, "fields" | "criteria" | "sort_by" | "sort_order">;
+export type WireViewSummary = Omit<
+  WireView,
+  "fields" | "criteria" | "related_modules" | "sort_by" | "sort_order"
+>;
 export type WirePageInfo = Pick<WireInfo, "per_page" | "count" | "page" | "more_records">;
 export type WireModuleResponse = {
   revision: string;
@@ -248,6 +252,11 @@ export interface WireSystemFilters {
   };
   touched?: { actor_ids?: readonly string[]; period: import("@crm/core/records").FilterPeriod };
   untouched?: { actor_ids?: readonly string[]; period: import("@crm/core/records").FilterPeriod };
+  latest_email?: import("@crm/core/records/outside-filters").LatestEmailFilter;
+  cadences?: {
+    standing: import("@crm/core/records/outside-filters").CadenceStanding;
+    cadence_ids?: readonly string[];
+  };
 }
 export interface WireRelatedModule {
   module: import("@crm/core/records").RelatedFilterModule;

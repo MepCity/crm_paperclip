@@ -555,7 +555,10 @@
     "Note": "Not",
     "Template_Name": "Şablon Adı",
     "Milestones": "Kilometre Taşları",
-    "Tasks": "Görevler"
+    "Tasks": "Görevler",
+    "Sent_By": "Gönderen",
+    "Sent_Time": "Gönderim Zamanı",
+    "Sent_To": "Alıcılar"
   },
   "sections": {
     "Lead Information": "Müşteri Adayı Bilgisi",

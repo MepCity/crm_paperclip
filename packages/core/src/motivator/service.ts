@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access";
 import { catalogueNameOf } from "../access/catalogue";
 import { can, fieldAccess, visibleOwnerIds } from "../access/evaluate";
+import { type PeopleTree, peopleTree } from "../access/hierarchy";
+import { loadPeople } from "../access/store";
 import type { AccessSnapshot } from "../access/types";
 import { adminPermitted } from "../access-gate";
 import { rowsOf } from "../approvals/shared";
@@ -258,7 +260,8 @@ interface State {
   games: Game[];
   channels: Channel[];
   people: { id: string; name: string; roleId: string }[];
-  roles: { id: string; name: string; parentId: string | null }[];
+  roles: { id: string; name: string }[];
+  tree: PeopleTree;
 }
 
 async function read(tx: Transaction, orgId: string, now: Date): Promise<State> {
@@ -291,7 +294,7 @@ async function read(tx: Transaction, orgId: string, now: Date): Promise<State> {
       WHERE a.organization_id = ${orgId} ORDER BY lower(u.name), u.id`,
   );
   const roles = await all(
-    sql`SELECT id, name, parent_role_id FROM access_roles
+    sql`SELECT id, name FROM access_roles
       WHERE organization_id = ${orgId} ORDER BY lower(name), id`,
   );
   return {
@@ -364,8 +367,8 @@ async function read(tx: Transaction, orgId: string, now: Date): Promise<State> {
     roles: roles.map((row) => ({
       id: String(row.id),
       name: String(row.name),
-      parentId: row.parent_role_id === null ? null : String(row.parent_role_id),
     })),
+    tree: peopleTree(await loadPeople(tx, orgId)),
   };
 }
 
@@ -394,13 +397,8 @@ function membersOf(state: State, node: string): string[] {
   if (kind === "user") return [id];
   if (kind === "team") return state.teams.get(id)?.members ?? [];
   if (kind === "company") return state.people.map((person) => person.id);
-  const roles = new Set([id]);
-  for (let size = 0; size !== roles.size; ) {
-    size = roles.size;
-    for (const role of state.roles)
-      if (role.parentId && roles.has(role.parentId)) roles.add(role.id);
-  }
-  return state.people.filter((person) => roles.has(person.roleId)).map((person) => person.id);
+  const members = state.tree.roleAndBelow(id);
+  return state.people.filter((person) => members.has(person.id)).map((person) => person.id);
 }
 const nameOf = (state: State, names: ReadonlyMap<string, string>, node: string): string => {
   const [kind, id = ""] = node.split(":");

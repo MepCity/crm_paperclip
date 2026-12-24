@@ -330,7 +330,7 @@ export function recordSource(
     // Columns and sorting live without a deleted field; a filter would silently match more.
     usedBy: (apiName) => [
       ...[...store.views.values()]
-        .filter((view) => view.module === module && viewUsesField(view, apiName))
+        .filter((view) => viewUsesField(view, module, apiName))
         .map((view) => view.name),
       ...(store.kanban.get(module)?.views ?? [])
         .filter((view) => view.categorizeBy === apiName || view.aggregateBy === apiName)

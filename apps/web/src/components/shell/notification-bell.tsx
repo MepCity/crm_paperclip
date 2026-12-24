@@ -77,7 +77,8 @@ function targetHref(orgSlug: string, item: NotificationItem): string | null {
   if (item.kind === "data_backup") return `/crm/${orgSlug}/settings/data-backup`;
   if (item.kind === "document_merge" && typeof item.subject.mergeModule === "string")
     return moduleListDefaultPath(orgSlug, item.subject.mergeModule);
-  if (item.kind === "incentive_approval") return `/crm/${orgSlug}/incentives?tab=approvals`;
+  if (item.kind === "incentive_approval")
+    return `/crm/${orgSlug}/${item.subject.partners ? "partner-commissions" : "incentives"}?tab=approvals`;
   if (item.kind === "webform_ab_test" && typeof item.subject.testId === "string")
     return `/crm/${orgSlug}/settings/webforms/ab-tests/${item.subject.testId}`;
   if (item.subject.postId) return `/crm/${orgSlug}/tab/Feeds`;
@@ -255,9 +256,11 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
               const kind = item.kind as keyof typeof KIND_KEYS;
               const title = item.subject[kind === "journey_notification" ? "message" : "title"];
               const key = known
-                ? title
-                  ? KIND_KEYS[kind]
-                  : (UNTITLED_KEYS[kind] ?? KIND_KEYS[kind])
+                ? kind === "incentive_approval" && item.subject.partners
+                  ? "feeds.bellPartnerCommission"
+                  : title
+                    ? KIND_KEYS[kind]
+                    : (UNTITLED_KEYS[kind] ?? KIND_KEYS[kind])
                 : decidedKey(item);
               const startsAt = item.subject.startsAt;
               return (
