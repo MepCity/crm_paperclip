@@ -283,7 +283,7 @@ it("asks the server for the address of what is on the screen", async () => {
   vi.mocked(api.fetchButtons).mockResolvedValue([offered("1", { place: "create" })]);
   vi.mocked(api.fetchButtonAddress).mockResolvedValue("https://example.com");
   function Page() {
-    const [buttons, dialog] = useCustomButtons("acme", "Leads");
+    const [buttons] = useCustomButtons("acme", "Leads");
     return (
       <ButtonRow
         buttons={buttons.at("create")}
@@ -325,7 +325,7 @@ it("opens a web tab beside the page, and asks for another when it was deleted", 
     offered("1", { place: "create", action: "webTab", webTabId: "w1" }),
   ]);
   function Page() {
-    const [buttons, dialog] = useCustomButtons("acme", "Leads");
+    const [buttons] = useCustomButtons("acme", "Leads");
     return (
       <ButtonRow
         buttons={buttons.at("create")}
@@ -428,7 +428,7 @@ it("shows what a function gave back, why it stopped, and a refusal", async () =>
     offered("1", { place: "mass", action: "function" }),
   ]);
   function Page() {
-    const [buttons, dialog] = useCustomButtons("acme", "Leads");
+    const [buttons] = useCustomButtons("acme", "Leads");
     return (
       <>
         <ButtonRow
