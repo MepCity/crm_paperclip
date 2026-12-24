@@ -97,7 +97,7 @@ test("Attachments: attach a link, reload and show its Timeline event", async ({ 
   await expect(card.getByText("No Attachment")).toBeVisible();
   await card.getByRole("button", { name: "Attach", exact: true }).click();
   await page.getByRole("menuitem", { name: "Link (URL)" }).click();
-  await page.getByRole("textbox").fill("https://example.com/support-guide");
+  await page.getByRole("textbox", { name: "Enter URL" }).fill("https://example.com/support-guide");
   await page.getByRole("button", { name: "Attach", exact: true }).last().click();
   await expect(card.getByRole("link", { name: "https://example.com/support-guide" })).toBeVisible();
   await page.reload();

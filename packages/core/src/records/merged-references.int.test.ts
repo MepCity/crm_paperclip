@@ -26,7 +26,7 @@ const NO_RECORD = list(`
   chat_presence chat_stars chat_thread_reads circuit_runs circuit_steps command_shortcuts
   command_window_state compliance_erasures configuration_transfers
   content_blobs custom_view_user_state dashboard_user_state data_backup_log data_backup_schedules
-  data_backups deleted_function_runs document_nodes document_shares document_versions
+  data_backups deleted_dashboard_components deleted_function_runs document_nodes document_shares document_versions
   email_template_favorites feed_mentions forecast_targets home_page_users incentive_decisions
   incentive_entries incentive_payments inventory_template_favorites invitations
   journey_due_actions journey_transition_runs login_history macro_runs mail_attachments mail_bodies

@@ -78,7 +78,7 @@ test.describe("Record attachments card", () => {
     const { card } = await open(page, "Accounts");
     await card.getByRole("button", { name: "Attach" }).click();
     await page.getByRole("menuitem", { name: "Link (URL)" }).click();
-    await page.getByRole("textbox").fill("https://example.com/doc");
+    await page.getByRole("textbox", { name: "Enter URL" }).fill("https://example.com/doc");
     await page.getByRole("button", { name: "Attach", exact: true }).last().click();
     await expect(card.getByRole("link", { name: "https://example.com/doc" })).toBeVisible();
   });
