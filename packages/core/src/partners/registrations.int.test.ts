@@ -4,6 +4,7 @@ import type { PortalMail } from "../portals/mail";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { CurrencyService } from "../records/fixture/currency-service";
+import { listMemberIds, removeMember } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization } from "../testing";
 import { DEFAULT_REGISTRATION_SETTINGS } from "./registration-model";
@@ -12,7 +13,11 @@ import { createPartnerRegistrations, registrationObserver } from "./registration
 async function setup() {
   const { ctx: admin } = await createTestOrganization();
   const system = (ctx: OrgContext) =>
-    createFixtureRecordService(ctx, { system: true, writeObserver: registrationObserver(ctx) });
+    createFixtureRecordService(ctx, {
+      system: true,
+      listMemberIds: () => listMemberIds(ctx.orgId),
+      writeObserver: registrationObserver(ctx),
+    });
   const records = system(admin);
   const mails: PortalMail[] = [];
   const registrations = createPartnerRegistrations({
@@ -41,8 +46,8 @@ async function setup() {
       Email: "person@example.test",
     })
   ).id;
-  const register = (extra: RecordInput = {}) =>
-    records.create("Deal_Registrations", {
+  const register = (extra: RecordInput = {}, by: Pick<typeof records, "create"> = records) =>
+    by.create("Deal_Registrations", {
       Registration_Name: "Big deal",
       Partner_Company: { module: "Partner_Companies", id: company },
       Partner_Contact: { module: "Partner_Contacts", id: contact },
@@ -171,6 +176,94 @@ describe("registered deals", () => {
     );
     expect(both.map((one) => one.status).sort()).toEqual(["fulfilled", "rejected"]);
     expect(await deals()).toBe(before + 1);
+  });
+
+  it("follows the first of an approval and a rejection at once, and does nothing for the other", async () => {
+    const { admin, records, registrations, register, get } = await setup();
+    const rival = (await addAccessTestMember(admin)).ctx;
+    await registrations.saveSettings(admin, {
+      ...DEFAULT_REGISTRATION_SETTINGS,
+      reviewers: [rival.userId],
+    });
+    const count = async (module: string) =>
+      (await records.readAll(module, { fields: ["Owner"] })).length;
+    for (const approvesFirst of [true, false]) {
+      const { id } = await register();
+      const seen = (await registrations.review(admin, id))?.seen ?? "";
+      const [deals, accounts] = [await count("Deals"), await count("Accounts")];
+      const approve = () =>
+        registrations.decide(admin, id, { approve: true, accountId: null, comment: "", seen });
+      const reject = () =>
+        registrations.decide(rival, id, { approve: false, reason: "Other", comment: "", seen });
+      const both = await Promise.allSettled(
+        (approvesFirst ? [approve, reject] : [reject, approve]).map((one) => one()),
+      );
+      expect(both.map((one) => one.status).sort()).toEqual(["fulfilled", "rejected"]);
+      const lost = both.find((one) => one.status === "rejected") as PromiseRejectedResult;
+      expect(lost.reason).toMatchObject({ code: "conflict" });
+      const { Status, Registered_Deal, Reject_Reason } = await get("Deal_Registrations", id);
+      const approved = Status === "Approved";
+      expect([Boolean(Registered_Deal), Reject_Reason]).toEqual([
+        approved,
+        approved ? null : "Other",
+      ]);
+      const more = approved ? 1 : 0;
+      expect([await count("Deals"), await count("Accounts")]).toEqual([
+        deals + more,
+        accounts + more,
+      ]);
+    }
+  });
+
+  it("goes on without reviewers and owners who have left", async () => {
+    const { admin, records, registrations, register, get, company } = await setup();
+    const [reviewer, seller, manager] = [
+      (await addAccessTestMember(admin)).ctx.userId,
+      (await addAccessTestMember(admin)).ctx.userId,
+      (await addAccessTestMember(admin)).ctx.userId,
+    ];
+    await registrations.saveSettings(admin, {
+      ...DEFAULT_REGISTRATION_SETTINGS,
+      reviewers: [reviewer],
+    });
+    await records.update("Partner_Companies", company, { Owner: manager });
+    const first = await register({ Owner: seller });
+    const second = await register({ Owner: seller, Registration_Name: "Second" });
+    await removeMember(admin, { userId: reviewer });
+    await removeMember(admin, { userId: seller });
+
+    const portal = createFixtureRecordService(admin, {
+      system: true,
+      writeObserver: registrationObserver(admin, { portal: true }),
+    });
+    const { id } = await register({ Registration_Name: "Third" }, portal);
+    const told = (await new NotificationService().list(admin)).items.filter(
+      (one) => one.kind === "deal_registration" && one.subject.recordId === id,
+    );
+    expect(told, "those who may always decide hear of it").toHaveLength(1);
+    // The form opens without who left, so it can be saved again.
+    const { settings } = await registrations.settings(admin);
+    expect(settings.reviewers).toEqual([]);
+    await registrations.saveSettings(admin, settings);
+
+    const owners = async (registration: string) => {
+      const seen = (await registrations.review(admin, registration))?.seen ?? "";
+      await registrations.decide(admin, registration, {
+        approve: true,
+        accountId: null,
+        comment: "",
+        seen,
+      });
+      const { Registered_Deal, Registered_Account } = await get("Deal_Registrations", registration);
+      return [
+        (await get("Deals", (Registered_Deal as { id: string }).id)).Owner,
+        (await get("Accounts", (Registered_Account as { id: string }).id)).Owner,
+      ];
+    };
+    // The owner of the partner looks after it now; without that one, who decides.
+    expect(await owners(first.id)).toEqual([manager, manager]);
+    await removeMember(admin, { userId: manager });
+    expect(await owners(second.id)).toEqual([admin.userId, admin.userId]);
   });
 
   it("is decided by the chosen reviewers, who alone are told about it", async () => {
