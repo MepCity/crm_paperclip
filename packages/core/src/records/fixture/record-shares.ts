@@ -219,7 +219,8 @@ export function fixtureRecordSharing(deps: {
 }): RecordSharingService {
   const { state } = deps;
   const refusalOf = async (module: string, id: string): Promise<ShareRefusal | null> => {
-    if (!isShareableModule(module)) return "module";
+    // In a team module its own profiles decide, and nothing else (ADR 0046).
+    if (!isShareableModule(module) || state.made.get(module)?.team) return "module";
     const access = await deps.access();
     if (!access) return null;
     const { snapshot, own } = access;

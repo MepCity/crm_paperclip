@@ -125,7 +125,7 @@ export async function mutateTagCatalogueAction(
 ): Promise<TagCatalogueResult> {
   const ctx = await requireOrgContext(orgSlug);
   try {
-    await requireActionPermission(ctx, { admin: "moduleCustomization" });
+    await requireActionPermission(ctx, { configure: "$module" }, { params: { module } });
     const service = getTagService(ctx);
     // A deleted tag is named from the catalogue as it was.
     const before = mutation.kind === "delete" ? await service.listTags(module) : [];

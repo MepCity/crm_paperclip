@@ -1,5 +1,6 @@
 "use client";
 
+import { isMaskText } from "@crm/core/masking/model";
 import { useEffect, useState } from "react";
 import { useRecord } from "@/lib/api/client/hooks";
 import type { RecordRef } from "./drafts-port";
@@ -28,9 +29,10 @@ export function useComposeMailboxes(): readonly ComposeMailbox[] | null {
 export type RecordRecipient = { address: string } | { person: RecordRef } | null;
 
 export function recordRecipient(fields: Readonly<Record<string, unknown>>): RecordRecipient {
-  if (typeof fields.Email === "string" && fields.Email.trim()) {
-    return { address: fields.Email.trim() };
-  }
+  const { Email: email } = fields;
+  // Nobody can be written to at a mask.
+  if (isMaskText(email)) return null;
+  if (typeof email === "string" && email.trim()) return { address: email.trim() };
   for (const name of ["Contact_Name", "Who_Id"]) {
     const link = fields[name];
     if (typeof link !== "object" || link === null || !("id" in link)) continue;
@@ -62,7 +64,12 @@ function PersonCompose({ person, ...props }: { person: RecordRef } & Omit<Props,
   // A person the user cannot open gives an empty To field, not an error.
   if (!data && !isError) return null;
   const email = data?.fields.Email;
-  return <ConnectedCompose initialTo={typeof email === "string" ? email : ""} {...props} />;
+  return (
+    <ConnectedCompose
+      initialTo={typeof email === "string" && !isMaskText(email) ? email : ""}
+      {...props}
+    />
+  );
 }
 
 function ConnectedCompose(props: Omit<MailComposeProps, "mailboxes">) {

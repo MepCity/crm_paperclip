@@ -309,6 +309,8 @@ export const homePageTableContracts: readonly TableContract[] = [
 export const teamspaceTableContracts: readonly TableContract[] = [
   { name: "teamspaces", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "teamspace_users", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "team_modules", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+  { name: "team_module_members", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 export const kioskTableContracts: readonly TableContract[] = [
@@ -356,6 +358,11 @@ export const dataAdminTableContracts: readonly TableContract[] = [
 export const transferTableContracts: readonly TableContract[] = [
   { name: "transfer_imports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "transfer_exports", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
+];
+
+/** Which fields are masked, for whom, and what leaves the application instead (ADR 0053). */
+export const maskingTableContracts: readonly TableContract[] = [
+  { name: "field_masking", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
 ];
 
 /** Personal data, consents and the requests of the people concerned (ADR 0042). */
@@ -485,6 +492,7 @@ export async function assertRuntimeCatalog(
     ...dataAdminTableContracts,
     ...transferTableContracts,
     ...complianceTableContracts,
+    ...maskingTableContracts,
     ...motivatorTableContracts,
     ...sandboxTableContracts,
     ...partnerTableContracts,

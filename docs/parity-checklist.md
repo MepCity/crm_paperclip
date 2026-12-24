@@ -1611,7 +1611,7 @@ reference CRM (MEP-1353).
 | # | Surface | Closing QA result | Verification |
 | --- | --- | --- | --- |
 | M11-MF-01 | Tab strip: Modules, Web Tabs, Global Sets, Deal Management; Modules selected | Done | `m11r1-modules-base` MF-36–39; MEP-1349 |
-| M11-MF-02 | Toolbar: module search, Custom Module, Team Module, assistant action, Create New Module | Done. The assistant control is a framed button with its own icon, carries no vendor or product name, and stays inert. Create New Module makes an organization module (ADR 0025); Team Modules are shown and disabled | MF-40–42; MEP-1352 item 4 |
+| M11-MF-02 | Toolbar: module search, Custom Module, Team Module, assistant action, Create New Module | Done. The assistant control is a framed button with its own icon, carries no vendor or product name, and stays inert. Create New Module makes an organization module (ADR 0025) or a team module (ADR 0046) | MF-40–42; MEP-1352 item 4 |
 | M11-MF-03 | Table columns: Displayed In Tabs As, Module Name, Teamspace, Shared To, Last Modified, Status | Done | MF-43–73 |
 | M11-MF-04 | Module rows, including Workqueue between Home and Leads, with `1 Teamspaces` and a green status switch | Done. Workqueue was missing at closing QA and was added in MEP-1352 | MEP-1352 item 1 |
 | M11-MF-05 | Green status switch; information icon only beside the Leads and Contacts switches | Done. The icon was absent at closing QA | MEP-1352 item 2 |
@@ -1736,7 +1736,11 @@ spreadsheet export "as shown" or "details only". An open report can be filtered 
 up to five date, checkbox, person or picklist conditions; the filter is never
 stored. One chart per report (`report_charts`) draws the same records as the
 table, filter included. Whoever may edit a report may change its chart;
-administrators may also give ready-made reports one. Known gaps:
+administrators may also give ready-made reports one. A level of groups follows its
+values or the first summary, highest or lowest first. Ready-made reports are part of the
+application: every organization has them, and a person changes a copy. The names of those
+over orders, vendors, accounts and contacts come from the reference list and its public
+help; their columns are our choice. Known gaps:
 
 - Reports are never mailed: "Send Email" and schedules say that no mail account
   is connected.
@@ -1961,6 +1965,7 @@ help; rows marked "guess" were neither seen nor documented.
 | P2-CO-02 | Bases of processing, consent with link, public answer page and history, basis for many records at once | Done except sending the mail: no provider, the page gives the link to copy. Without consent editing, mail, calls, the API and exports can be stopped | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts`, `app/privacy/privacy-page.int.test.ts` |
 | P2-CO-03 | Requests of a person: see, correct, hand over, delete, stop processing; lock; section on the record | Done. ADR 0042 lists what stays after an erasure | `compliance/compliance.int.test.ts`, `modules/compliance/compliance.test.tsx` |
 | P2-CO-04 | Health data: main switch, four restrictions, marks in the layout editor | Done. The restriction for other applications of the product has no effect: there is none | `compliance/compliance.int.test.ts`, `server/ways-out.int.test.ts` |
+| P2-CO-05 | Field masking: fields, characters, profiles, exits, templates, eye with a note in the audit log | Done except columns of subforms. ADR 0053 lists every path and where a value can still be read | `server/masked-paths.int.test.ts`, `core/records/masked-fields.test.ts`, `field-masking-screen.test.tsx` |
 
 ## Phase 2 — Motivator
 

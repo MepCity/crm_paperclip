@@ -23,6 +23,8 @@ import { deletedModuleNames, MadeModuleService } from "./service";
 const steps = {
   assertProfiles: vi.fn(async () => {}),
   access: vi.fn(async () => {}),
+  assertTeamspace: vi.fn(async () => {}),
+  team: vi.fn(async () => {}),
   settingsUse: vi.fn(async () => ({
     workflowRules: 0,
     savedActions: 0,

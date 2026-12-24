@@ -1,17 +1,20 @@
 import { schema } from "@crm/db";
 import { and, eq } from "drizzle-orm";
 import { errorText, NotFoundError, ValidationError } from "../errors";
-import { madeModuleNames } from "../records/fixture/made/service";
+import { sharedMadeModules } from "../records/fixture/made/service";
 import { isMadeModule } from "../records/made-modules";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import { type ModuleApiName, type ProfilePermissions, parseStoredPermissions } from "./catalogue";
 import { bumpAccessVersion } from "./seed";
 
-/** Refuses the name of a made module the organization does not have. */
+/**
+ * Refuses the name of a made module the organization does not have, or of a team module, whose
+ * rights its own profiles decide.
+ */
 export async function assertOwnModules(ctx: OrgContext, modules: readonly string[]): Promise<void> {
   if (!modules.some(isMadeModule)) return;
-  const own = new Set<string>(await madeModuleNames(ctx));
+  const own = new Set<string>(await sharedMadeModules(ctx));
   if (modules.some((module) => isMadeModule(module) && !own.has(module)))
     throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
 }

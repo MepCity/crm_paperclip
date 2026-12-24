@@ -1,12 +1,14 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { listMembers } from "@crm/core";
+import { listMembers, withOrg } from "@crm/core";
 import {
   cloneProfile,
   listProfiles,
   putFieldPermissions,
   putModuleDefaults,
+  removeTeamMember,
+  setTeamMembers,
   updateProfile,
 } from "@crm/core/access";
 import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
@@ -24,6 +26,7 @@ import { mergeToken } from "@crm/core/mail/merge";
 import { getNotificationService } from "@crm/core/notifications";
 import { addAccessTestMember, createTestOrganization, runDueJobs } from "@crm/core/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { getMadeModules } from "@/lib/made-modules";
 import { getRecordService } from "@/lib/records";
 import { jobCatalog } from "@/server/automation/queue";
 import { documentMerges } from "./service";
@@ -531,5 +534,47 @@ describe("the runs of the service", () => {
     await expect(merges.get(org.ctx, last.id)).rejects.toMatchObject({ code: "not_found" });
     await merges.clean(org.ctx.orgId);
     expect(await files()).toEqual([]);
+  });
+
+  it("takes the letters of a team module away with the place in it", async () => {
+    const { apiName: module } = await getMadeModules(org.ctx).createTeam({
+      ...{ singular: "Leave", plural: "Leaves", teamspaceId: "default", folderId: null },
+    });
+    const mate = await person((permissions) => {
+      permissions.admin.manageTemplates = true;
+    });
+    const template = { use: "merge", module, name: "Team letter", definition: letter(LETTER) };
+    const create = () => call("POST", TEMPLATES, { json: template, as: mate.headers });
+    expect((await create()).status).toBe(404);
+    await setTeamMembers(org.ctx, module, [mate.ctx.userId], "manager");
+    const { accessVersion: _old, ...now } = mate.ctx;
+    const { id } = await getRecordService(now).create(module, { Name: "Secret" });
+    const made = await create();
+    expect(made.status, JSON.stringify(made.body)).toBe(200);
+    const own = made.body.data.id;
+    const started = await start([id], { module, templateId: own }, mate.headers);
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+    const merge = started.body.data.id;
+    await withOrg(org.ctx, (tx) =>
+      getNotificationService().notify(tx, org.ctx.orgId, {
+        ...{ recipients: [mate.ctx.userId], kind: "document_merge", actorUserId: null },
+        subject: { outcome: "ready", mergeId: merge, mergeModule: module, title: "Secret.pdf" },
+      }),
+    );
+    const reached = async () => {
+      const told = await getNotificationService().list(now, { kind: "document_merge" });
+      const listed = await call("GET", TEMPLATES, { query: "?use=merge", as: mate.headers });
+      const get = { params: { templateId: own }, as: mate.headers };
+      return [
+        (await fileOf(merge, mate.headers)).status,
+        (await call("GET", `${TEMPLATES}/[templateId]`, get)).status,
+        JSON.stringify(listed.body).includes("Team letter"),
+        told.items.length,
+      ];
+    };
+    expect(await reached()).toEqual([200, 200, true, 1]);
+    await removeTeamMember(org.ctx, module, mate.ctx.userId);
+    expect(await reached()).toEqual([404, 404, false, 0]);
+    expect((await start([id], { module, templateId: own }, mate.headers)).status).not.toBe(200);
   });
 });

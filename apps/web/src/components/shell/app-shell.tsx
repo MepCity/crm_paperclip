@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useShellLabel } from "@/i18n/shell-labels";
 import { usePermissions } from "@/lib/access";
 import { PreferenceProvider } from "@/lib/preferences";
 import { FeedsAccessProvider } from "@/modules/feeds/feeds-access";
@@ -15,7 +16,7 @@ import { LiveChatBottomBar } from "./chat-bottom-bar";
 import { CreateRecordsMenu } from "./create-records";
 import { AccessibilityButton, HelpButton } from "./footer-tools";
 import { GlobalSearch } from "./global-search";
-import { navLinkIconClassName, navWithoutLink, shellNav } from "./nav";
+import { isNavLinkAllowed, navLinkIconClassName, navWithoutLink, shellNav } from "./nav";
 import { Navigation } from "./navigation";
 import { NotificationBell } from "./notification-bell";
 import { OrganizationSwitcher, type ShellOrganization } from "./organization-switcher";
@@ -58,6 +59,7 @@ export function AppShell({
   const withMotivator = motivator ? withFeeds : navWithoutLink(withFeeds, "motivator");
   const navConfig = incentives ? withMotivator : navWithoutLink(withMotivator, "incentives");
   const t = useUiTranslations();
+  const label = useShellLabel();
   const permissions = usePermissions();
   const pathname = usePathname();
   const isCalendar = pathname === `/crm/${orgSlug}/calendar`;
@@ -138,34 +140,22 @@ export function AppShell({
           </div>
           {isCalendar ? (
             <nav aria-label={t("shell.navigation")} className="flex flex-col gap-3 py-4">
-              {navConfig.links.map((link) => (
-                <Link
-                  key={link.id}
-                  href={link.href(orgSlug)}
-                  variant="rail"
-                  className="h-20 flex-col justify-center gap-2 px-1 text-xs"
-                >
-                  <link.icon
-                    aria-hidden
-                    className={navLinkIconClassName(link, { nested: false, active: false })}
-                  />
-                  <span>
-                    {t(
-                      link.id === "home"
-                        ? "shell.home"
-                        : link.id === "workqueue"
-                          ? "shell.workqueue"
-                          : link.id === "reports"
-                            ? "shell.reports"
-                            : link.id === "motivator"
-                              ? "shell.motivator"
-                              : link.id === "incentives"
-                                ? "shell.incentives"
-                                : "shell.analytics",
-                    )}
-                  </span>
-                </Link>
-              ))}
+              {navConfig.links
+                .filter((link) => isNavLinkAllowed(link, permissions))
+                .map((link) => (
+                  <Link
+                    key={link.id}
+                    href={link.href(orgSlug)}
+                    variant="rail"
+                    className="h-20 flex-col justify-center gap-2 px-1 text-xs"
+                  >
+                    <link.icon
+                      aria-hidden
+                      className={navLinkIconClassName(link, { nested: false, active: false })}
+                    />
+                    <span>{label(link.id, link.label)}</span>
+                  </Link>
+                ))}
             </nav>
           ) : (
             <Navigation orgSlug={orgSlug} config={navConfig} />

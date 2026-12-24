@@ -83,12 +83,12 @@ export function createCustomLinkService(source: ActionSource) {
   return {
     /** Every link of the module, for the settings. */
     async list(ctx: OrgContext, module: string): Promise<CustomLink[]> {
-      await assertCustomizer(ctx);
+      await assertCustomizer(ctx, module);
       return withOrg(ctx, (tx) => read(tx, ctx.orgId, module));
     },
 
     async create(ctx: OrgContext, module: string, input: CustomLinkInput): Promise<string> {
-      await assertCustomizer(ctx);
+      await assertCustomizer(ctx, module);
       const link = parseInput(linkInput, input);
       await checkAddress(source, ctx, module, link.url);
       return withOrg(ctx, async (tx) => {
@@ -124,7 +124,7 @@ export function createCustomLinkService(source: ActionSource) {
       revision: number,
       input: CustomLinkInput,
     ): Promise<void> {
-      await assertCustomizer(ctx);
+      await assertCustomizer(ctx, module);
       const linkId = parseInput(uuid, id);
       const link = parseInput(linkInput, input);
       await checkAddress(source, ctx, module, link.url);
@@ -147,7 +147,7 @@ export function createCustomLinkService(source: ActionSource) {
 
     /** Answers the name of the deleted link. */
     async remove(ctx: OrgContext, module: string, id: string): Promise<string> {
-      await assertCustomizer(ctx);
+      await assertCustomizer(ctx, module);
       const linkId = parseInput(uuid, id);
       return withOrg(ctx, async (tx) => {
         const { rows } = await tx.execute(sql`

@@ -183,3 +183,79 @@ it.each([
   expect(codeMessage("owner_defaulted", translator(language))).toBe(expected);
   expect(reasonMessage("value_cleared", translator(language))).not.toBe(expected);
 });
+
+const everyday = [
+  "Ad",
+  "Soyad",
+  "Şehir",
+  "İlçe",
+  "Ülke",
+  "Posta Kodu",
+  "Cep",
+  "Web Sitesi",
+  "Firma",
+];
+
+describe("everyday column names", () => {
+  const mapped = async (module: string, headers: string[], language: "tr" | "en" = "tr") => {
+    const locale = createTransferLocale(language);
+    const records = createFixtureRecordService({
+      orgId: randomUUID(),
+      orgSlug: "example",
+      orgName: "Example",
+      userId: randomUUID(),
+      role: "admin",
+    });
+    const meta = await records.getModule(module);
+    const fields = meta.fields.filter(importable).map((item) => ({
+      apiName: item.apiName,
+      label: locale.fieldLabel(module, item),
+      type: item.dataType,
+      aliases: [item.label, ...locale.fieldAliases(module, item)],
+      synonyms: locale.fieldSynonyms?.(module, item) ?? [],
+    }));
+    return suggestMapping(headers, fields).map((column) => column.field);
+  };
+
+  it("maps Turkish and English names of a lead file", async () => {
+    const fields = [
+      "First_Name",
+      "Last_Name",
+      "City",
+      "State",
+      "Country",
+      "Zip_Code",
+      "Mobile",
+      "Website",
+      "Company",
+    ];
+    for (const language of ["tr", "en"] as const) {
+      expect(await mapped("Leads", everyday, language)).toEqual(fields);
+      const english = ["Given Name", "Surname", "Town", "Province", "Country", "Postcode"];
+      expect(
+        await mapped("Leads", [...english, "Cell Phone", "Website", "Company Name"], language),
+      ).toEqual(fields);
+    }
+  });
+
+  it("gives a field one column, the exact name before an everyday one", async () => {
+    expect(await mapped("Leads", ["Ad", "Adı"])).toEqual([null, "First_Name"]);
+    expect(await mapped("Leads", ["Cep", "Mobile"])).toEqual([null, "Mobile"]);
+    expect(await mapped("Leads", ["İlçe", "İl"])).toEqual([null, "State"]);
+  });
+
+  it("leaves an address of a contact or account to the person", async () => {
+    expect(await mapped("Contacts", ["Ad", "Soyad", "Firma", "Cep", "Şehir"])).toEqual([
+      "First_Name",
+      "Last_Name",
+      "Account_Name",
+      "Mobile",
+      null,
+    ]);
+    expect(await mapped("Accounts", ["Firma", "Web", "City"])).toEqual([
+      "Account_Name",
+      null,
+      null,
+    ]);
+  });
+});

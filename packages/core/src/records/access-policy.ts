@@ -1,7 +1,18 @@
 import { catalogueNameOf, isCatalogueModule, profileModuleOf } from "../access/catalogue";
-import { can, fieldAccess, levelAllows, maxLevel, recordLevel } from "../access/evaluate";
+import {
+  can,
+  isClosedTeamModule,
+  levelAllows,
+  maxLevel,
+  permittedAccess,
+  recordLevel,
+} from "../access/evaluate";
+import type { TeamChildAction } from "../access/team-model";
 import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from "../access/types";
+import { configures } from "../access-gate";
 import { errorText, ForbiddenError, NotFoundError, RecordLockedError } from "../errors";
+import { coveringMasks, withMasks } from "../masking/access";
+import type { FieldMask } from "../masking/model";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
 import { listedAccess } from "./deal-team";
 import { PROCESSING_STOPPED } from "./restrictions";
@@ -24,7 +35,9 @@ export type AdminKey =
   | "manageCompliance"
   | "manageMotivator"
   | "managePartners"
-  | "manageIncentives";
+  | "manageIncentives"
+  | "manageTeamspace"
+  | "createTeamModule";
 export type AppointmentAction = "complete" | "reschedule" | "cancel";
 export type ModuleTool =
   | "convert"
@@ -57,6 +70,14 @@ export interface RecordAccessChecker {
    * child modules use their feature key, non-catalogue modules their parent module (MEP-1516).
    */
   canView(module: string): boolean;
+  /** Whether the module exists for the viewer at all; a team module only does for its people. */
+  knows(module: string): boolean;
+  /** Whether the viewer changes how the module works: its fields, its locking. */
+  configures(module: string): boolean;
+  /** Whether the module is a team module, where only its own profiles decide. */
+  isTeamModule(module: string): boolean;
+  /** Notes and files on records of a team module, which each of its profiles has or has not. */
+  childAllowed(parentModule: string, action: TeamChildAction): boolean;
   /** What the profile may do with an appointment besides editing it. */
   appointment(action: AppointmentAction): boolean;
   /**
@@ -80,7 +101,16 @@ export interface RecordAccessChecker {
     input: Readonly<Record<string, FieldValue>>,
     stored?: Readonly<Record<string, FieldValue>>,
   ): void;
+  /**
+   * Fields whose value the viewer may not read, with the calculated ones that would tell it. That
+   * includes fields they only see the mask of; `absentFields` are those they do not see at all.
+   */
   hiddenFields(module: string): ReadonlySet<string>;
+  absentFields(module: string): ReadonlySet<string>;
+  /** The masks over what the viewer gets. */
+  masksOf(module: string): ReadonlyMap<string, FieldMask>;
+  /** Also the masks a screen starts with although the viewer may lift them; one can come back. */
+  shownMasks(module: string): ReadonlyMap<string, FieldMask>;
   readOnlyFields(module: string): ReadonlySet<string>;
   /** Hidden fields in filters, sort or group-by are rejected (403 `field_forbidden`). */
   assertCriteria(module: string, criteria?: Criteria, sort?: SortSpec, groupBy?: string): void;
@@ -92,7 +122,7 @@ export interface RecordAccessChecker {
     administrator: boolean;
     managesViews: boolean;
   };
-  /** Removes hidden fields from a payload copy. */
+  /** Removes hidden fields from a payload copy and puts the masks over the others. */
   project<T extends { fields: Record<string, FieldValue> }>(module: string, record: T): T;
 }
 
@@ -105,13 +135,13 @@ export function moduleViewAllowed(snapshot: AccessSnapshot, module: string): boo
   return isCatalogueModule(name) && can(snapshot, name, "view");
 }
 
-function ownerOf(fields: Readonly<Record<string, FieldValue>>): string | null {
-  const owner = fields.Owner;
-  if (typeof owner === "string") return owner;
-  if (owner && typeof owner === "object" && "id" in owner && typeof owner.id === "string")
-    return owner.id;
+function userIdOf(value: FieldValue | undefined): string | null {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "id" in value && typeof value.id === "string")
+    return value.id;
   return null;
 }
+const ownerOf = (fields: Readonly<Record<string, FieldValue>>) => userIdOf(fields.Owner);
 
 /**
  * Resolves the level of a child record (Notes, Attachments) from its parent. `levelOf` is the
@@ -171,9 +201,24 @@ export function createRecordAccessChecker(
       ...(snapshot.fieldAccess?.get(module)?.keys() ?? []),
       ...(snapshot.withheld?.get(module) ?? []),
     ])
-      if (fieldAccess(snapshot, module, field) === mode) found.add(field);
+      if (permittedAccess(snapshot, module, field) === mode) found.add(field);
     return found;
   };
+  const maskCache = new Map<string, ReadonlyMap<string, FieldMask>>();
+  const masksOf = (module: string) => {
+    const known = maskCache.get(module);
+    if (known) return known;
+    const masks = coveringMasks(snapshot, module);
+    maskCache.set(module, masks);
+    return masks;
+  };
+  /** What the viewer may not read: hidden fields and those behind a mask they cannot lift. */
+  const unreadable = (module: string) => {
+    const hidden = collect(module, "hidden");
+    for (const name of coveringMasks(snapshot, module).keys()) hidden.add(name);
+    return hidden;
+  };
+  const absentCache = new Map<string, ReadonlySet<string>>();
   /** Whether nobody may read the record this way, or the one that a note or file belongs to. */
   const isHeld: RecordAccessChecker["visible"] = (module, fields) => {
     if (!snapshot.held?.size) return false;
@@ -192,9 +237,12 @@ export function createRecordAccessChecker(
   const levelOf = (
     module: string,
     fields: Readonly<Record<string, FieldValue>>,
-    team: AccessLevel | null,
+    dealPlace: AccessLevel | null,
   ): AccessLevel => {
     if (snapshot.profileKind === "administrator") return "read_write_delete";
+    const team = snapshot.teamModules?.get(module);
+    // A request is followed by whoever made it, also after it got another owner.
+    if (team?.requests) return userIdOf(fields.Created_By) === snapshot.userId ? "read" : "none";
     // Profile gate AND record level (ADR 0017 §1): a module the profile cannot view has no
     // readable record, on every path that reads through the record service (MEP-1516).
     if (!moduleViewAllowed(snapshot, module)) return "none";
@@ -204,19 +252,19 @@ export function createRecordAccessChecker(
     if (child) return child;
     // Never a full grant for a module outside the catalogue (MEP-1516).
     if (!isCatalogueModule(catalogueNameOf(module))) return "none";
-    const own = maxLevel(
-      recordLevel(
-        snapshot,
-        catalogueNameOf(module),
-        ownerOf(fields),
-        snapshot.territoryLevels?.size ? territoriesOf(module, fields) : undefined,
-        team ?? undefined,
-      ),
-      granted?.(module, fields, level) ?? "none",
+    const own = recordLevel(
+      snapshot,
+      catalogueNameOf(module),
+      ownerOf(fields),
+      snapshot.territoryLevels?.size ? territoriesOf(module, fields) : undefined,
+      dealPlace ?? undefined,
     );
-    return own === "none" && typeof fields.id === "string" && readable?.(module, fields.id)
+    // In a team module its own profiles decide alone: a share or the like adds nothing (ADR 0046).
+    if (team) return own;
+    const most = maxLevel(own, granted?.(module, fields, level) ?? "none");
+    return most === "none" && typeof fields.id === "string" && readable?.(module, fields.id)
       ? "read"
-      : own;
+      : most;
   };
   const checker: RecordAccessChecker = {
     level,
@@ -243,6 +291,11 @@ export function createRecordAccessChecker(
     },
     can: (module, action) => can(snapshot, catalogueNameOf(module), action),
     canView: (module) => moduleViewAllowed(snapshot, module),
+    knows: (module) => !isClosedTeamModule(snapshot, module),
+    configures: (module) => configures(snapshot, module),
+    isTeamModule: (module) => snapshot.teamModules?.has(module) === true,
+    childAllowed: (parentModule, action) =>
+      snapshot.teamModules?.get(parentModule)?.actions.has(action) ?? true,
     appointment: (action) =>
       snapshot.profileKind === "administrator" ||
       snapshot.permissions.features.appointments[action],
@@ -259,7 +312,7 @@ export function createRecordAccessChecker(
       snapshot.profileKind === "administrator" || snapshot.permissions.tools.manageDealTeam,
     hiddenByProfile: (module) => collect(module, "hidden"),
     assertWrite(module, input, stored) {
-      const hidden = checker.hiddenFields(module);
+      const hidden = checker.absentFields(module);
       const readOnly = checker.readOnlyFields(module);
       for (const [name, value] of Object.entries(input)) {
         if (hidden.has(name)) throw new ForbiddenError(undefined, "field_forbidden");
@@ -271,14 +324,22 @@ export function createRecordAccessChecker(
       const cached = hiddenCache.get(module);
       if (cached) return cached;
       const set =
-        revealing?.(
-          module,
-          (name) => collect(name, "hidden"),
-          (name) => moduleViewAllowed(snapshot, name),
-        ) ?? collect(module, "hidden");
+        revealing?.(module, unreadable, (name) => moduleViewAllowed(snapshot, name)) ??
+        unreadable(module);
       hiddenCache.set(module, set);
       return set;
     },
+    absentFields(module) {
+      const cached = absentCache.get(module);
+      if (cached) return cached;
+      const hidden = checker.hiddenFields(module);
+      const masks = coveringMasks(snapshot, module);
+      const set = masks.size ? new Set([...hidden].filter((name) => !masks.has(name))) : hidden;
+      absentCache.set(module, set);
+      return set;
+    },
+    masksOf,
+    shownMasks: (module) => coveringMasks(snapshot, module, true),
     readOnlyFields(module) {
       const cached = readOnlyCache.get(module);
       if (cached) return cached;
@@ -302,17 +363,19 @@ export function createRecordAccessChecker(
         throw new ForbiddenError(undefined, "field_forbidden");
     },
     project(module, record) {
-      const hidden = checker.hiddenFields(module);
+      const hidden = checker.absentFields(module);
       const have = level(module, record.fields);
       // Absent `$access` means full access (administrators see exactly what they saw before).
       // Full access that the record itself gives is told: the owner and the roles do not show it.
       const full = have === "read_write_delete";
       const given = full && granted?.(module, record.fields, level) === have;
       const $access = have === "none" || (full && !given) ? undefined : have;
-      const fields =
+      const fields = withMasks(
         hidden.size === 0
           ? record.fields
-          : Object.fromEntries(Object.entries(record.fields).filter(([name]) => !hidden.has(name)));
+          : Object.fromEntries(Object.entries(record.fields).filter(([name]) => !hidden.has(name))),
+        masksOf(module),
+      );
       return $access ? { ...record, fields, $access } : { ...record, fields };
     },
   };

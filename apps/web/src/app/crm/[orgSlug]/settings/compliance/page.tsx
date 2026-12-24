@@ -1,4 +1,5 @@
 import { userNameMap } from "@crm/core";
+import { closedModules } from "@crm/core/access";
 import {
   complianceOverview,
   complianceSettings,
@@ -19,13 +20,14 @@ export default async function CompliancePage({ params }: { params: Promise<{ org
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "manageCompliance");
   if (ctx.sandboxOf) return <InsideSandbox />;
-  const [settings, modules, overview, names, health, healthFields] = await Promise.all([
+  const [settings, modules, overview, names, health, healthFields, closed] = await Promise.all([
     complianceSettings(ctx),
     markableModules(ctx),
     complianceOverview(ctx),
     userNameMap(ctx),
     healthSettings(ctx),
     markedHealthFields(ctx),
+    closedModules(ctx),
   ]);
   return (
     <>
@@ -37,7 +39,7 @@ export default async function CompliancePage({ params }: { params: Promise<{ org
         overview={overview}
         users={Object.fromEntries(names)}
         health={health}
-        healthFields={healthFields}
+        healthFields={healthFields.filter(({ module }) => !closed.has(module))}
       />
     </>
   );

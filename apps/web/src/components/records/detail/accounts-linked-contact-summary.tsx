@@ -2,6 +2,7 @@
 
 import type { Criteria, RecordData, RecordId } from "@crm/core/records";
 import { useMemo } from "react";
+import { MailAddress } from "@/components/records/masked-values";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
@@ -76,14 +77,7 @@ export function AccountsLinkedContactSummary({
           {name}
         </Link>
         {email ? (
-          <Link
-            href={`mailto:${email}`}
-            variant="body"
-            laterModule="M10"
-            className="text-md text-primary hover:underline"
-          >
-            {email}
-          </Link>
+          <MailAddress address={email} className="text-md text-primary hover:underline" />
         ) : null}
       </div>
     </section>

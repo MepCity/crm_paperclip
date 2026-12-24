@@ -52,7 +52,7 @@ permission lifts it. An erasure takes the general lock of the record and its rea
 | Action stopped | What is refused |
 |---|---|
 | Edit | Every change and deletion of the record |
-| E-mail | Mail with an address of the person among its recipients |
+| E-mail | Mail with an address of the person among its recipients, whichever address field holds it |
 | Call | Logging, planning or changing a call with the record; its owner, its tags and the link to the person can still change |
 | API | Reading and writing by programs, functions, webhooks, connections, queries, widgets and scripts |
 | Export | The record is left out of files |
@@ -79,9 +79,13 @@ over a withheld field go with it. Not covered, on purpose or because it stays in
 | An export file made before the limit was set | It is finished; delete it from the export history |
 | Printing or copying a page, the forecast file | It holds what the person sees on the screen |
 | Mail merged and sent by a person | A person decides; the address is checked when it is written and again when it leaves |
-| Notifications, signals, search and audit log | Shown inside the application only, with the rights of the viewer; the mail of a reminder leaves such a title out |
+| Notifications, signals, search and audit log on our pages | Shown inside the application only, with the rights of the viewer; the mail of a reminder leaves such a title out |
 | Portals | The visitor sees their own data |
 | Requests that a signed-in person makes from our pages | See the API limit above |
+
+Approval requests, notifications, decided form submissions and the list of portal users keep names
+beside the records. A program gets none of them for a record whose processing is stopped, and a
+request in review shows it no withheld field.
 
 ### Erasure
 
@@ -93,6 +97,11 @@ Every stored export file of the organization goes, whatever its module: a file o
 name the person too. An export that is running then ends without a file. The history of imports
 loses the numbers of the erased records, and the name of a file that holds the name or the address.
 
+A further address of the person is looked for like the first one, unless it is the first address of
+somebody who stays. A chat message with an address is deleted as its author would delete it, and a
+repeating activity goes on without the person. `erase-tables.int.test.ts` lists what an erasure does
+to every table; a new table fails it until somebody decides.
+
 What stays, and why:
 
 | Stays | Why |
@@ -102,6 +111,8 @@ What stays, and why:
 | A keyed hash of the address, only when the person asked to be blocked | Otherwise the block could not work |
 | Audit entries without the name | The trail must stay whole |
 | The number of the deleted record in a connected workflow | It names nobody and leads nowhere |
+| The keyed hash of an address that unsubscribed | It keeps the wish not to be written to; no name |
+| Names of documents, comments on commissions and partners | Typed by hand and tied to no person |
 | Data backups, up to 7 days | They expire by themselves |
 | Backups of the whole installation | The operator deletes them by age, and repeats erasures after a restore ([guide](../ops/backup-and-restore.md)) |
 | Snapshots of forecasts with names of deals | A past forecast cannot be changed |

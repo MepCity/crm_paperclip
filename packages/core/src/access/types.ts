@@ -1,4 +1,8 @@
+import type { AudienceSubject } from "../audience/model";
+import type { FieldMask, MaskingSettings } from "../masking/model";
 import type { ProfilePermissions } from "./catalogue";
+import type { WayOut } from "./channel";
+import type { TeamModuleAccess, TeamProfile, TeamProfiles } from "./team-model";
 
 /** Record access level, totally ordered: none < read < read_write < read_write_delete. */
 export type AccessLevel = "none" | "read" | "read_write" | "read_write_delete";
@@ -66,6 +70,15 @@ export type AccessTerritoryRow = {
   permission: "read" | "read_write_delete";
 };
 
+/** One team module with the place of the viewer in it (ADR 0046). */
+export type AccessTeamModuleRow = {
+  module: string;
+  profile: TeamProfile | null;
+  profiles: TeamProfiles;
+  /** Who the teamspace of the module is for. */
+  teamspace: { id: string; everyone: boolean; subjects: readonly AudienceSubject[] };
+};
+
 /** Raw rows of one organisation: the input of the pure snapshot builder. */
 export type AccessData = {
   orgId: string;
@@ -80,6 +93,12 @@ export type AccessData = {
   rules: readonly AccessSharingRuleRow[];
   /** Absent or empty while the organisation does not use territories. */
   territories?: readonly AccessTerritoryRow[];
+  /** Every team module of the organisation, also those the viewer has no part in. */
+  teamModules?: readonly AccessTeamModuleRow[];
+  /** Absent while the organisation masks no field. */
+  masking?: MaskingSettings;
+  /** The production organisation of a sandbox, whose masks hold here (ADR 0043). */
+  sandboxOf?: string;
 };
 
 /** Everything the engine needs to decide for one user in one organisation (ADR 0017 §5). */
@@ -94,6 +113,14 @@ export type AccessSnapshot = {
   fieldAccess: ReadonlyMap<string, ReadonlyMap<string, FieldAccessMode>>;
   /** Fields that the way of reading leaves out for everybody, administrators too (ADR 0042). */
   withheld?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Module -> field -> the mask the viewer meets (ADR 0053); who may see the value has it open. */
+  masks?: ReadonlyMap<string, ReadonlyMap<string, FieldMask>>;
+  /** What `masks` is made from; only while the organisation masks a field. */
+  masking?: MaskingSettings;
+  /** The production organisation of a sandbox. */
+  sandboxOf?: string;
+  /** The ways out of the application that `masks` is made for. */
+  ways?: readonly WayOut[];
   /** Record module -> records that nobody reads this way, with their notes and files. */
   held?: ReadonlyMap<string, ReadonlySet<string>>;
   roleId: string;
@@ -111,6 +138,8 @@ export type AccessSnapshot = {
   territoryLevels?: ReadonlyMap<string, AccessLevel>;
   /** Territories whose records the viewer may put in and take out by hand. */
   managedTerritoryIds?: ReadonlySet<string>;
+  /** The team modules of the organisation; in them only this decides (ADR 0046). */
+  teamModules?: ReadonlyMap<string, TeamModuleAccess>;
 };
 
 /** The permission payload sent to the browser (ADR 0017 §8). No record data. */
@@ -157,9 +186,21 @@ export type ClientPermissions = {
     manageMotivator: boolean;
     manageIncentives: boolean;
     manageTeamspace: boolean;
+    createTeamModule: boolean;
     manageSandbox: boolean;
     managePartners: boolean;
     manageAbm: boolean;
   };
   onlyListSubordinates: boolean;
+  /** The viewer's profile in each team module they have a part in, and where the module is. */
+  teamModules?: Record<
+    string,
+    {
+      profile: TeamProfile;
+      teamspaceId: string;
+      asks: boolean;
+      /** Notes and files of its records that stay closed to the person. */
+      closedLists?: ("notes" | "attachments")[];
+    }
+  >;
 };

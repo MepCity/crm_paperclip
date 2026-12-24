@@ -203,7 +203,7 @@ function DeleteModuleDialog({
       open = false;
     };
   }, [orgSlug, module]);
-  const blocked = Boolean(contents?.pointers.length);
+  const blocked = Boolean(contents?.pointers.length || contents?.teamPointers);
   return (
     <TopAlignedModal
       isOpen
@@ -231,6 +231,7 @@ function DeleteModuleDialog({
                   })}
                 </li>
               ))}
+              {contents.teamPointers ? <li>{text("teamPointer")}</li> : null}
             </ul>
           </>
         ) : null}

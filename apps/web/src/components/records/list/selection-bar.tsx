@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, type MenuAction, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -18,6 +19,22 @@ export interface SelectionBarProps {
   onMassUpdate?: () => void;
 }
 
+/** How many of the buttons, from the first, stay in the row; the menu trigger takes room too. */
+export function buttonsThatFit(
+  widths: readonly number[],
+  available: number,
+  { gap, menu, hasMenu }: { gap: number; menu: number; hasMenu: boolean },
+): number {
+  if (available <= 0) return widths.length;
+  const row = (count: number, withMenu: boolean) =>
+    widths.slice(0, count).reduce((sum, width) => sum + width + gap, withMenu ? menu + gap : 0) -
+    gap;
+  if (row(widths.length, hasMenu) <= available) return widths.length;
+  let count = widths.length - 1;
+  while (count > 0 && row(count, true) > available) count -= 1;
+  return count;
+}
+
 export function SelectionBar({
   selectedCount,
   onClear,
@@ -28,7 +45,68 @@ export function SelectionBar({
   onMassUpdate,
 }: SelectionBarProps) {
   const t = useUiTranslations();
-  if (selectedCount <= 0) return null;
+  const buttons = [
+    !hideSendEmail && {
+      id: "bar-send-email",
+      label: t("records.list.sendEmail"),
+      width: "min-w-(--size-list-selection-send-email-width)",
+      laterModule: onSendEmail ? undefined : ("M10" as const),
+      onPress: onSendEmail,
+    },
+    onTags && {
+      id: "bar-tags",
+      label: t("records.list.tags"),
+      width: "min-w-(--size-list-selection-tags-width)",
+      laterModule: undefined,
+      onPress: onTags,
+    },
+    onMassUpdate && {
+      id: "bar-mass-update",
+      label: t("records.list.massUpdate"),
+      width: "min-w-(--size-list-mass-update-button-width)",
+      laterModule: undefined,
+      onPress: onMassUpdate,
+    },
+  ].filter((button) => !!button);
+  const row = useRef<HTMLDivElement>(null);
+  const [fitting, setFitting] = useState(Number.POSITIVE_INFINITY);
+  const hasMenu = actions.length > 0;
+  const shown = selectedCount > 0;
+  // Every button stays in the page, the ones without room unseen, so each can still be measured.
+  const names = buttons.map((button) => button.label).join("|");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the names say when to measure again.
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    const measure = () => {
+      const drawn = [...element.querySelectorAll<HTMLElement>("[data-bar-button]")];
+      const style = getComputedStyle(element);
+      const menu = Number.parseFloat(style.getPropertyValue("--size-list-selection-actions-width"));
+      setFitting(
+        buttonsThatFit(
+          drawn.map((button) => button.offsetWidth),
+          element.clientWidth,
+          { gap: Number.parseFloat(style.columnGap) || 0, menu: menu || 0, hasMenu },
+        ),
+      );
+    };
+    measure();
+    document.fonts?.ready.then(measure);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [shown, names, hasMenu]);
+  if (!shown) return null;
+  const menuItems: readonly MenuAction[] = [
+    ...buttons.slice(fitting).map(({ id, label, laterModule, onPress }) => ({
+      id,
+      label,
+      laterModule,
+      onAction: () => onPress?.(),
+    })),
+    ...actions,
+  ];
 
   return (
     <div
@@ -36,7 +114,7 @@ export function SelectionBar({
       data-selection-bar
     >
       <div
-        className="flex h-(--size-list-selection-counter-height) w-(--size-list-selection-counter-width) items-center justify-between text-md font-normal text-text"
+        className="flex h-(--size-list-selection-counter-height) min-w-(--size-list-selection-counter-width) shrink-0 items-center justify-between gap-2 whitespace-nowrap text-md font-normal text-text"
         data-part="selection-strip"
       >
         <span data-part="selection-count">
@@ -45,62 +123,47 @@ export function SelectionBar({
         <Button
           variant="ghost"
           size="compact"
-          className="h-(--size-list-selection-clear-height) w-(--size-list-selection-clear-width) justify-start text-md font-normal text-primary data-hovered:bg-transparent data-hovered:underline data-pressed:bg-transparent"
+          className="h-(--size-list-selection-clear-height) min-w-(--size-list-selection-clear-width) justify-start text-md font-normal text-primary data-hovered:bg-transparent data-hovered:underline data-pressed:bg-transparent"
           onPress={onClear}
         >
           {t("records.list.clear")}
         </Button>
       </div>
       <div
-        className="flex items-center gap-(--size-list-selection-button-gap)"
+        ref={row}
+        className="relative flex min-w-0 flex-1 items-center gap-(--size-list-selection-button-gap)"
         data-part="record-actions"
       >
-        {hideSendEmail ? null : (
+        {buttons.map(({ id, label, width, laterModule, onPress }, index) => (
           <Button
+            key={id}
             variant="selection"
             size="listSelection"
-            className="w-(--size-list-selection-send-email-width)"
-            laterModule={onSendEmail ? undefined : "M10"}
-            onPress={onSendEmail}
+            className={`${width} shrink-0 whitespace-nowrap ${
+              index < fitting ? "" : "invisible absolute left-0"
+            }`}
+            data-bar-button
+            laterModule={laterModule}
+            onPress={onPress}
           >
-            {t("records.list.sendEmail")}
+            {label}
           </Button>
-        )}
-        {onTags ? (
-          <Button
-            variant="selection"
-            size="listSelection"
-            className="w-(--size-list-selection-tags-width)"
-            onPress={onTags}
-          >
-            {t("records.list.tags")}
-          </Button>
-        ) : null}
-        {onMassUpdate ? (
-          <Button
-            variant="selection"
-            size="listSelection"
-            className="w-(--size-list-mass-update-button-width)"
-            onPress={onMassUpdate}
-          >
-            {t("records.list.massUpdate")}
-          </Button>
-        ) : null}
-        {actions.length > 0 ? (
+        ))}
+        {menuItems.length > 0 ? (
           <MenuTrigger>
             <Button
               variant="selection"
               size="listSelection"
-              className="w-(--size-list-selection-actions-width) px-0"
+              className="w-(--size-list-selection-actions-width) shrink-0 px-0"
               aria-label={t("records.list.actions")}
             >
               <Icons.ellipsis aria-hidden="true" className="h-4 w-4 shrink-0" />
             </Button>
             <Menu
               width="actions"
-              items={actions}
+              items={menuItems}
               onAction={(key) =>
-                actions.find((item) => item.id === key && !item.laterModule)?.onAction()
+                menuItems.find((item) => item.id === key && !item.laterModule)?.onAction()
               }
             >
               {(item) => (

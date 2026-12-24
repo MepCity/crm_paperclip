@@ -25,6 +25,7 @@ import { toast } from "@/components/ui/toast";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { useModule, useRecordList, useUserNames, useView, useViews } from "@/lib/api/client/hooks";
 import { moduleCreatePath, moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
@@ -299,7 +300,7 @@ function ListElement(props: ElementProps<"list">) {
   const t = useUiTranslations();
   const display = useMetadataDisplayAdapter();
   const permissions = usePermissions();
-  const closed = !element.module || permissions?.modules[element.module]?.view === false;
+  const closed = !element.module || !moduleAllows(permissions, element.module, "view");
   if (design || closed)
     return (
       <Rows

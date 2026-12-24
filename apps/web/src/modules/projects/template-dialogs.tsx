@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FieldInput } from "@/components/records/form/field-input";
+import { formSaveFieldErrors } from "@/components/records/form/form-save-error";
 import { Button } from "@/components/ui/button";
 import { RecordChoice } from "@/components/ui/record-choice";
 import { toast } from "@/components/ui/toast";
@@ -21,6 +22,7 @@ import {
   useAllRecordPages,
   useCreateRecord,
   useDeleteRecords,
+  useUpdateRecord,
 } from "@/lib/api/client/hooks";
 import { useClientRecordService, useOrgSlug } from "@/lib/api/client/provider";
 import { moduleRecordPath } from "@/lib/crm-paths";
@@ -62,6 +64,8 @@ export function CreateProjectDialog({
   const check = useCheck(fields);
   const create = useCreateRecord(PROJECTS);
   const remove = useDeleteRecords(PROJECT_TEMPLATES);
+  const rename = useUpdateRecord(PROJECT_TEMPLATES);
+  const templateName = useFields(PROJECT_TEMPLATES).get("Template_Name");
   const mayPlan = useModulePermission("Tasks", "create");
   const mayDelete = useModulePermission(PROJECTS, "delete");
   const failed = useChangeFailed();
@@ -75,6 +79,28 @@ export function CreateProjectDialog({
   const [chosen, setChosen] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const template = templates.find(({ id }) => id === chosen);
+  const [newName, setNewName] = useState<FieldValue | undefined>(undefined);
+  const [nameError, setNameError] = useState<string>();
+  const renaming = newName !== undefined;
+  const stopRenaming = () => {
+    setNewName(undefined);
+    setNameError(undefined);
+  };
+  const saveName = () => {
+    if (!template || rename.isPending) return;
+    setNameError(undefined);
+    rename.mutate(
+      { id: template.id, input: { Template_Name: String(newName ?? "") } },
+      {
+        onSuccess: stopRenaming,
+        onError: (error) => {
+          const refused = formSaveFieldErrors(error)?.Template_Name;
+          if (refused) setNameError(refused);
+          else failed(error);
+        },
+      },
+    );
+  };
   const input = (name: string, errors: Readonly<Record<string, string>>, busy: boolean) => {
     const field = fields.get(name);
     return field ? (
@@ -92,7 +118,7 @@ export function CreateProjectDialog({
       title={t("projects.template.create")}
       submitLabel={t("common.actions.save")}
       fields={["Project_Name", "Start_Date"]}
-      disabled={asking}
+      disabled={asking || renaming}
       onSubmit={async () => {
         check(["Project_Name", "Start_Date"], values);
         const all = { ...initial, ...values };
@@ -124,6 +150,7 @@ export function CreateProjectDialog({
               onChange={(value) => {
                 setChosen(value);
                 setAsking(false);
+                stopRenaming();
               }}
               disabled={busy}
               searchable
@@ -164,10 +191,49 @@ export function CreateProjectDialog({
                     {t("common.actions.cancel")}
                   </Button>
                 </div>
+              ) : renaming && templateName ? (
+                // Enter renames; without this it would create the project.
+                // biome-ignore lint/a11y/noStaticElementInteractions: the input inside has the focus.
+                <div
+                  className="flex w-full flex-col items-start gap-2"
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement))
+                      return;
+                    event.preventDefault();
+                    saveName();
+                  }}
+                >
+                  <div className="w-full">
+                    <FieldInput
+                      field={templateName}
+                      value={newName}
+                      onChange={setNewName}
+                      disabled={rename.isPending}
+                      {...(nameError ? { errorMessage: nameError } : {})}
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="secondary" isPending={rename.isPending} onPress={saveName}>
+                      {t("projects.template.renameSave")}
+                    </Button>
+                    <Button variant="ghost" onPress={stopRenaming}>
+                      {t("common.actions.cancel")}
+                    </Button>
+                  </div>
+                </div>
               ) : mayDelete ? (
-                <Button variant="ghost" isDisabled={busy} onPress={() => setAsking(true)}>
-                  {t("projects.template.delete")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="ghost"
+                    isDisabled={busy}
+                    onPress={() => setNewName(String(template.fields.Template_Name))}
+                  >
+                    {t("projects.template.rename")}
+                  </Button>
+                  <Button variant="ghost" isDisabled={busy} onPress={() => setAsking(true)}>
+                    {t("projects.template.delete")}
+                  </Button>
+                </div>
               ) : null}
             </div>
           ) : null}

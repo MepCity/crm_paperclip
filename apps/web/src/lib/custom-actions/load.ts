@@ -3,7 +3,7 @@ import { actionProfiles } from "@crm/core/custom-actions";
 import { isFunctionAdmin } from "@crm/core/functions";
 import { enabledKiosks } from "@crm/core/kiosks";
 import { notFound } from "next/navigation";
-import { requireSettingsOrg } from "@/lib/access/settings-gate";
+import { requireModuleConfiguration } from "@/lib/access/settings-gate";
 import { getCustomizationService } from "@/lib/customization";
 import { buttonFunctions } from "@/lib/functions";
 import { getUiComponents } from "@/lib/ui-components";
@@ -15,7 +15,7 @@ import { addressFieldsOf, layoutsOf } from "@/server/custom-actions/service";
 
 /** The gate of the settings of one module: the same as for its fields. */
 export async function requireModuleSettings(orgSlug: string, segment: string) {
-  const ctx = await requireSettingsOrg(orgSlug, "moduleCustomization");
+  const ctx = await requireModuleConfiguration(orgSlug, decodeURIComponent(segment));
   const module = await requireSettingsModule(ctx, segment);
   if (!(await getCustomizationService(ctx).prepare()).capabilities(module).fields) notFound();
   return { ctx, module };
@@ -27,7 +27,7 @@ export async function loadActionSettings(
 ): Promise<ActionSettingsData> {
   const [fields, profiles, names] = await Promise.all([
     addressFieldsOf(ctx.orgId, module),
-    actionProfiles(ctx),
+    actionProfiles(ctx, module),
     userNameMap(ctx),
   ]);
   return {

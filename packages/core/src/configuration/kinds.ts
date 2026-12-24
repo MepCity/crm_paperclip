@@ -486,6 +486,8 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "compliance_settings",
   "connections",
   "email_template_files",
+  // As with compliance, those of production hold in a sandbox.
+  "field_masking",
   "forecast_settings",
   "function_schedules",
   "incentive_plans",
@@ -510,6 +512,9 @@ export const LEFT_OUT_TABLES: readonly string[] = [
   "signal_settings",
   // Personal arrangements of lists that people share with each other.
   "split_views",
+  // Who is in a team module; the module stays with them (ADR 0046).
+  "team_module_members",
+  "team_modules",
   "translation_imports",
   "trusted_domains",
   "webform_auto_response_rules",

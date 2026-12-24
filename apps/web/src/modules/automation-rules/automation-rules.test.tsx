@@ -28,6 +28,7 @@ const { router, actions } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   useParams: () => ({ orgSlug: "acme" }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("./actions", () => actions);
 

@@ -33,6 +33,7 @@ import {
   resolveModuleScreenByApiName,
 } from "@/modules/registry";
 import { FilesInput } from "../files/files-input";
+import { enteredField, isMaskText, MaskedInput } from "../masked-values";
 import { picklistColor } from "../picklist-color";
 import { DateTimeInput } from "./datetime-input";
 import type { FormRules, LookupPickerRule, NumberLimits } from "./form-model";
@@ -184,7 +185,25 @@ export function DateField({ value, onModelChange, ...textField }: DateFieldProps
   );
 }
 
-export function FieldInput({
+/** The control of a field; a mask in its place is shown or emptied, never edited. */
+export function FieldInput(props: FieldInputProps) {
+  const { field, value } = props;
+  if (!field.masked) return <TypedFieldInput {...props} />;
+  if (!isMaskText(value)) return <TypedFieldInput {...props} field={enteredField(field)} />;
+  return (
+    <MaskedInput
+      id={props.id ?? field.apiName}
+      field={field}
+      value={value}
+      onChange={props.onChange}
+      hideLabel={props.hideLabel}
+      disabled={props.disabled}
+      errorMessage={props.errorMessage}
+    />
+  );
+}
+
+function TypedFieldInput({
   field,
   variant,
   lookupModule,

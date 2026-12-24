@@ -93,6 +93,7 @@ of erased addresses are read from production whenever they are asked (`governing
 made later holds too. The mark of a health field is part of the field and travels with it, into a
 sandbox, a deployment and a copy for another organization. In a sandbox production's marks count
 beside its own, so removing one there opens nothing. The settings cannot be opened or changed inside.
+Field masks (ADR 0053) are read from production in the same way.
 A copy for another organization brings the marks, never the settings.
 
 ### Secrets
@@ -124,6 +125,10 @@ starting. A sandbox always gets the sets, whichever pages it was made with.
 The ready document templates are made in production before the first copy, so that both sides know them
 by the same id. Images and the logo of documents are files and are not copied. A template that has
 images in production cannot be deployed: a save in the sandbox has already taken them out.
+
+Team modules (ADR 0046) stay in production, and so do their records and all that names them: a copy
+would open them to the administrators of the copy. The ready-made teamspace is copied without their
+entries; once it is deployed, they stand at the end of the menu. Copying a setup leaves them out too.
 
 ## Rights
 

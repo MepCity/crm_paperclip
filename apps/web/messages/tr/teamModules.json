@@ -1,0 +1,294 @@
+{
+  "new": "Yeni Ekip Modülü",
+  "newOrganization": "Yeni Kuruluş Modülü",
+  "title": "Ekip Modülü Oluştur",
+  "intro": "Ekip modülünü yalnızca eklediğiniz kişiler kullanır. Modülün yöneticisi siz olursunuz.",
+  "templates": {
+    "title": "Başlangıç",
+    "help": "Şablon, adları ve alanları doldurur. Modül oluşturulmadan önce hepsini değiştirebilirsiniz.",
+    "scratch": {
+      "name": "Sıfırdan",
+      "description": "Her modülde bulunan alanlarla başlayın."
+    },
+    "leave": {
+      "name": "İzin Talepleri",
+      "description": "Kim, ne zaman izinli ve izni onaylandı mı.",
+      "singular": "İzin Talebi",
+      "plural": "İzin Talepleri",
+      "fields": {
+        "kind": "İzin Türü",
+        "start": "Başlangıç Tarihi",
+        "end": "Bitiş Tarihi",
+        "days": "Gün Sayısı",
+        "status": "Durum",
+        "reason": "Gerekçe"
+      },
+      "options": {
+        "kind": "Yıllık | Hastalık | Ücretsiz | Diğer",
+        "status": "Bekliyor | Onaylandı | Reddedildi"
+      }
+    },
+    "purchase": {
+      "name": "Satın Alma Talepleri",
+      "description": "Ekibin neye ihtiyacı var, ne tutar ve ne kadar acil.",
+      "singular": "Satın Alma Talebi",
+      "plural": "Satın Alma Talepleri",
+      "fields": {
+        "item": "İhtiyaç",
+        "quantity": "Adet",
+        "cost": "Tahmini Tutar",
+        "needed": "Gereken Tarih",
+        "priority": "Öncelik",
+        "status": "Durum",
+        "reason": "Gerekçe"
+      },
+      "options": {
+        "priority": "Düşük | Normal | Yüksek",
+        "status": "Bekliyor | Onaylandı | Sipariş Verildi | Teslim Alındı | Reddedildi"
+      }
+    },
+    "support": {
+      "name": "BT Talepleri",
+      "description": "Bilgisayar, hesap ve yazılımla ilgili sorunlar ve istekler.",
+      "singular": "BT Talebi",
+      "plural": "BT Talepleri",
+      "fields": {
+        "category": "Kategori",
+        "priority": "Öncelik",
+        "status": "Durum",
+        "due": "Son Tarih",
+        "description": "Açıklama"
+      },
+      "options": {
+        "category": "Donanım | Yazılım | Hesap | Ağ | Diğer",
+        "priority": "Düşük | Normal | Yüksek",
+        "status": "Yeni | Çalışılıyor | Beklemede | Tamamlandı"
+      }
+    },
+    "event": {
+      "name": "Etkinlikler",
+      "description": "Etkinliklerin planı, tarihi ve bütçesi.",
+      "singular": "Etkinlik Planı",
+      "plural": "Etkinlik Planları",
+      "fields": {
+        "kind": "Etkinlik Türü",
+        "start": "Başlangıç",
+        "end": "Bitiş",
+        "place": "Yer",
+        "budget": "Bütçe",
+        "guests": "Beklenen Katılımcı",
+        "status": "Durum",
+        "notes": "Ayrıntılar"
+      },
+      "options": {
+        "kind": "Fuar | Seminer | Webinar | Yemek | Diğer",
+        "status": "Fikir | Planlandı | Yapıldı | İptal Edildi"
+      }
+    },
+    "content": {
+      "name": "İçerik Takvimi",
+      "description": "Neyin nerede yayımlanacağı ve kimin çalıştığı.",
+      "singular": "İçerik",
+      "plural": "İçerik Takvimi",
+      "fields": {
+        "channel": "Kanal",
+        "publish": "Yayın Tarihi",
+        "status": "Durum",
+        "link": "Bağlantı",
+        "brief": "Kısa Tarif"
+      },
+      "options": {
+        "channel": "Blog | E-posta | Sosyal Medya | Video",
+        "status": "Fikir | Yazılıyor | Kontrolde | Yayımlandı"
+      }
+    },
+    "candidate": {
+      "name": "Adaylar",
+      "description": "Açık pozisyonlara başvuranlar ve hangi aşamada oldukları.",
+      "singular": "Aday",
+      "plural": "Adaylar",
+      "fields": {
+        "position": "Pozisyon",
+        "phone": "Telefon",
+        "source": "Kaynak",
+        "interview": "Görüşme",
+        "stage": "Aşama",
+        "notes": "İzlenimler"
+      },
+      "options": {
+        "source": "Web Sitesi | Tavsiye | Ajans | Diğer",
+        "stage": "Başvurdu | Görüşme | Teklif | İşe Alındı | Olumsuz"
+      }
+    }
+  },
+  "steps": {
+    "template": "Şablon",
+    "module": "Modül"
+  },
+  "next": "Sonraki",
+  "back": "Geri",
+  "create": "Oluştur",
+  "creating": "Oluşturuluyor…",
+  "failed": "Modül oluşturulamadı. Yeniden deneyin.",
+  "names": "Adlar",
+  "fieldList": {
+    "title": "Alanlar",
+    "help": "Modülde ayrıca ad, kayıt sahibi, e-posta adresi, değişikliklerin zamanı ve yapanı bulunur. Arama (lookup) gibi diğer alan türlerini modül oluşturulduktan sonra ekleyebilirsiniz.",
+    "none": "Ek alan yok.",
+    "add": "Alan Ekle",
+    "name": "{number}. alanın adı",
+    "kind": "{name} alanının türü",
+    "options": "{name} seçenekleri, her satıra bir tane",
+    "required": "Zorunlu",
+    "remove": "{name} alanını kaldır",
+    "full": "Burada en fazla {max} alan olabilir. Diğerlerini modül oluşturulduktan sonra ekleyin.",
+    "untitled": "{number}. alan"
+  },
+  "place": {
+    "title": "Menüdeki yeri",
+    "teamspace": "Teamspace",
+    "folder": "Klasör",
+    "noFolder": "Klasörsüz",
+    "help": "Modülü yalnızca bu Teamspace'teki kişiler kullanabilir. Modül, Teamspace'inde kalır."
+  },
+  "profiles": {
+    "title": "Profilleri Yönet",
+    "help": "Bu profiller yalnızca bu modülde geçerlidir. Kişinin kuruluştaki profili burada dikkate alınmaz.",
+    "choose": "Profil",
+    "names": {
+      "administrator": "Yönetici",
+      "manager": "Müdür",
+      "member": "Üye",
+      "participant": "Katılımcı",
+      "requester": "Talep Eden"
+    },
+    "about": {
+      "administrator": "Kayıtlarda her hakka sahiptir, modülü değiştirir ve kimin kullanacağını belirler.",
+      "manager": "Modülün bütün kayıtlarıyla çalışır.",
+      "member": "Bütün kayıtları görür; yalnızca kendininkileri düzenler ve siler.",
+      "participant": "Yalnızca kendi kayıtlarını görür ve değiştirir.",
+      "requester": "Modülü görmez. Talep oluşturur ve onları \"Taleplerim\" altında izler."
+    },
+    "actions": "Eylemler",
+    "fixed": "Her zaman",
+    "action": {
+      "view": "Kayıtları görme",
+      "create": "Oluşturma",
+      "edit": "Düzenleme",
+      "delete": "Silme",
+      "import": "İçe aktarma",
+      "export": "Dışa aktarma",
+      "massUpdate": "Toplu güncelleme",
+      "massDelete": "Toplu silme",
+      "changeOwner": "Kayıt sahibini değiştirme",
+      "findAndMerge": "Yinelenenleri bulma ve birleştirme",
+      "printView": "Yazdırma",
+      "sendEmail": "E-posta gönderme",
+      "lock": "Kayıt kilitleme ve açma",
+      "notesView": "Notları görme",
+      "notesCreate": "Not ekleme",
+      "notesEdit": "Not düzenleme",
+      "notesDelete": "Not silme",
+      "attachmentsView": "Ekleri görme",
+      "attachmentsCreate": "Ek yükleme",
+      "attachmentsDelete": "Ek silme"
+    },
+    "groups": {
+      "records": "Kayıtlar",
+      "notes": "Notlar",
+      "attachments": "Ekler"
+    },
+    "childHelp": "Notlar ve ekler, siz açana kadar herkes için kapalıdır.",
+    "fields": "Alanlar",
+    "fieldsAdministrator": "Yöneticiler bütün alanları görür ve değiştirir.",
+    "field": "Alan",
+    "access": "{field} alanına erişim",
+    "accessHead": "Erişim",
+    "readWrite": "Okuma ve yazma",
+    "readOnly": "Salt okunur",
+    "hidden": "Gizli",
+    "requiredField": "Zorunlu olduğu için açık kalır",
+    "saved": "Profil kaydedildi.",
+    "leave": "Başka bir profil seçmeden önce değişikliklerinizi kaydedin ya da vazgeçin.",
+    "discard": "Vazgeç"
+  },
+  "users": {
+    "title": "Kullanıcı Erişimini Yönet",
+    "help": "Kuruluş yöneticileri dışında modülü yalnızca bu listedeki kişiler kullanır.",
+    "count": "{users} / {maxUsers} kullanıcı, {administrators} / {maxAdministrators} yönetici",
+    "add": "Kullanıcı Ekle",
+    "choose": "Kullanıcı seçin",
+    "profile": "Profil",
+    "addButton": "Ekle",
+    "outside": "Teamspace'te değil",
+    "outsideHelp": "Teamspace dışındaki kişiler yalnızca talep eden olabilir.",
+    "lost": "Teamspace'te olmadığı için modül açılmaz",
+    "allAdded": "Herkes zaten bu modülde.",
+    "user": "Kullanıcı",
+    "email": "E-posta",
+    "profileOf": "{name} için profil",
+    "remove": "Çıkar",
+    "removeNamed": "{name} kişisini çıkar",
+    "removeTitle": "Modülden çıkarılsın mı?",
+    "removeText": "{name} modüle erişimini hemen kaybeder. Sahibi olduğu kayıtlar kalır.",
+    "search": "Kullanıcı ara",
+    "none": "Kullanıcı bulunamadı."
+  },
+  "requests": {
+    "title": "Taleplerim",
+    "intro": "Diğer ekiplerin modüllerinde oluşturduğunuz talepler. Yalnızca kendinizinkileri görürsünüz.",
+    "new": "Yeni {module}",
+    "none": "Burada henüz talebiniz yok.",
+    "noModules": "Size talep yeri açan bir ekip yok.",
+    "closed": "Burada yeni talep alınmıyor.",
+    "created": "Oluşturulma",
+    "changed": "Son Değişiklik",
+    "owner": "Kayıt Sahibi",
+    "send": "Talebi Gönder",
+    "sending": "Gönderiliyor…",
+    "back": "Taleplerime Dön",
+    "failed": "Talep gönderilemedi. Yeniden deneyin.",
+    "more": "Daha fazla göster",
+    "unsupported": "Şu alanları yalnızca ekip doldurabilir: {fields}"
+  },
+  "menu": {
+    "module": "{name} ayarları",
+    "teamspace": "{name} Teamspace işlemleri",
+    "folder": "{name} klasörüne ekle",
+    "groups": {
+      "access": "Erişim",
+      "shape": "Modül",
+      "interface": "Arayüz",
+      "rules": "Kurallar",
+      "automation": "Otomasyon"
+    },
+    "profiles": "Profilleri Yönet",
+    "users": "Kullanıcı Erişimini Yönet",
+    "fields": "Alanlar",
+    "layouts": "Düzenler",
+    "buttons": "Düğmeler",
+    "canvas": "Canvas",
+    "wizards": "Sihirbazlar",
+    "webforms": "Web Formları",
+    "layoutRules": "Düzen Kuralları",
+    "validationRules": "Doğrulama Kuralları",
+    "clientScripts": "İstemci Komut Dosyası",
+    "workflowRules": "İş Akışı Kuralları",
+    "assignmentRules": "Atama Kuralları",
+    "blueprint": "Şemalar",
+    "approvals": "Onay İşlemleri",
+    "connected": "Bağlı İş Akışı",
+    "newTeamspace": "Yeni Teamspace",
+    "createFolder": "Klasör Oluştur",
+    "addModule": "Modül Ekle",
+    "manageTeamspaces": "CRM Teamspace'lerini Yönet"
+  },
+  "newConfigurations": "Yeni Yapılandırmalar",
+  "list": {
+    "filter": "Modül türü",
+    "all": "Tüm Modüller",
+    "organization": "Kuruluş Modülleri",
+    "team": "Ekip Modülleri",
+    "members": "Modülün kullanıcıları"
+  }
+}

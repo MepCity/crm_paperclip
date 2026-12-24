@@ -76,6 +76,8 @@
     "one": "Template",
     "none": "No template",
     "holds": "{milestones, plural, one {1 milestone} other {# milestones}}, {tasks, plural, one {1 task} other {# tasks}}, {days, plural, one {1 day} other {# days}}",
+    "rename": "Rename this template",
+    "renameSave": "Rename",
     "delete": "Delete this template",
     "deleteText": "Delete “{name}”? Projects made from it stay as they are.",
     "save": "Save as Template",

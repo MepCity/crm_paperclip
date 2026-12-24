@@ -1,4 +1,9 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
+import { currentChannels } from "../access/channel";
+import { getAccessSnapshot, keptRecords } from "../access/context";
+import { closedTeamModules } from "../access/evaluate";
+import { mayHearOf } from "../access/team-people";
+import { outgoingFields } from "../compliance/limits";
 import {
   ConflictError,
   errorText,
@@ -179,6 +184,15 @@ const LIST_COLUMNS = sql`r.id, r.kind, r.process_id, p.name AS process_name, p.s
 const LIST_JOINS = sql`FROM approval_requests r
   JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
   JOIN users su ON su.id = r.submitter_user_id`;
+
+/** Requests of records that may leave the way this work goes; `r` is the request. */
+async function withoutKept(ctx: OrgContext): Promise<SQL> {
+  const kept = await keptRecords(ctx);
+  return kept.length
+    ? sql`AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(${JSON.stringify(kept)}::jsonb) AS k
+        WHERE (r.record_module, r.record_id) = (k->>'module', k->>'id'))`
+    : sql``;
+}
 
 export class ApprovalService {
   readonly processes: ProcessService;
@@ -524,7 +538,7 @@ export class ApprovalService {
     tx: Transaction,
     orgId: string,
     step: ProcessStep | undefined,
-    event: Pick<RecordWriteEvent, "record">,
+    event: Pick<RecordWriteEvent, "record" | "module">,
   ): Promise<string[]> {
     if (!step) return [];
     const { kind, refs } = step.approvers;
@@ -553,7 +567,8 @@ export class ApprovalService {
     } else {
       ids = await this.directory.ownerManagers(tx, orgId, ownerOf(event.record.fields));
     }
-    return [...new Set(ids)];
+    // Nobody outside a team module decides about its records (ADR 0046).
+    return mayHearOf(tx, orgId, event.module, [...new Set(ids)]);
   }
 
   /**
@@ -693,7 +708,7 @@ export class ApprovalService {
               JOIN approval_requests r ON r.organization_id = a.organization_id AND r.id = a.request_id
               WHERE a.organization_id = ${ctx.orgId} AND a.user_id = ${ctx.userId}
                 AND a.state = 'pending' AND a.step = r.current_step AND r.status IN ${OPEN_SQL}
-                AND r.status <> 'waiting_rereview'
+                AND r.status <> 'waiting_rereview' AND ${openModule(await this.closedFor(ctx))}
               GROUP BY r.kind`,
         ),
       );
@@ -770,6 +785,7 @@ export class ApprovalService {
     const processLike = contains(params.process);
     const key = byName ? sql`lower(r.record_label)` : sql`r.submitted_at`;
     const direction = descending ? sql`DESC` : sql`ASC`;
+    const mayLeave = await withoutKept(ctx);
     return withOrg(ctx, async (tx) => {
       if (scope === "all" && !(await isAdmin(tx, ctx))) throw new ForbiddenError();
       const mine = sql`EXISTS (SELECT 1 FROM approval_request_approvers a
@@ -778,9 +794,10 @@ export class ApprovalService {
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT ${LIST_COLUMNS} ${LIST_JOINS}
-              WHERE r.organization_id = ${ctx.orgId} AND r.kind = ${params.type}
+              WHERE r.organization_id = ${ctx.orgId} AND r.kind = ${params.type} ${mayLeave}
                 AND ${exact ? sql`r.status = ${status}` : status === "pending" ? sql`r.status IN ${OPEN_SQL}` : sql`(r.status NOT IN ${OPEN_SQL} OR ${scope === "mine" ? sql`true` : sql`false`})`}
                 AND ${scope === "mine" ? mine : sql`true`}
+                AND ${openModule(await this.closedFor(ctx))}
                 ${params.module ? sql`AND r.record_module = ${params.module}` : sql``}
                 ${recordLike ? sql`AND r.record_label ILIKE ${recordLike}` : sql``}
                 ${processLike ? sql`AND p.name ILIKE ${processLike}` : sql``}
@@ -819,12 +836,18 @@ export class ApprovalService {
     });
   }
 
+  /** Team modules the person does not open: what was asked about their records is gone, too. */
+  private async closedFor(ctx: OrgContext): Promise<string[]> {
+    return closedTeamModules(await getAccessSnapshot(ctx));
+  }
+
   /** The viewer's relation to a request, or null when they must not know it exists. */
   private async relation(
     tx: Transaction,
     ctx: OrgContext,
     request: RequestRow,
   ): Promise<{ pending: boolean; involved: boolean; admin: boolean } | null> {
+    if ((await this.closedFor(ctx)).includes(request.module)) return null;
     const admin = await isAdmin(tx, ctx);
     const rows = rowsOf(
       await tx.execute(
@@ -858,6 +881,7 @@ export class ApprovalService {
 
   /** Being a current approver grants read of the record for the life of the request (§4.3). */
   async hasApproverGrant(ctx: OrgContext, module: string, recordId: string): Promise<boolean> {
+    if ((await this.closedFor(ctx)).includes(module)) return false;
     return withOrg(ctx, async (tx) => {
       const rows = await tx.execute(
         sql`SELECT 1 FROM approval_requests r
@@ -872,10 +896,13 @@ export class ApprovalService {
   }
 
   async detail(ctx: OrgContext, id: string): Promise<ApprovalDetail> {
+    const kept = await keptRecords(ctx);
     const loaded = await withOrg(ctx, async (tx) => {
       const request = await this.loadRequest(tx, ctx, id);
       const relation = await this.relation(tx, ctx, request);
       if (!relation) throw new NotFoundError();
+      if (kept.some((ref) => ref.module === request.module && ref.id === request.recordId))
+        throw new NotFoundError();
       const header = rowsOf(
         await tx.execute(
           sql`SELECT ${LIST_COLUMNS}, p.steps AS process_steps ${LIST_JOINS}
@@ -960,8 +987,12 @@ export class ApprovalService {
         const projection = await records.getModuleProjection?.(request.module);
         names = projection ? cardFields(projection) : Object.keys(record.fields).slice(0, 8);
       }
+      // The read is the system's, and an approver may have no right to the record itself: what may
+      // not leave this way is taken out here (ADR 0042) and a masked value stays masked (ADR 0053).
+      const shown = await outgoingFields(ctx, request.module, record, ...currentChannels());
+      if (!shown) return null;
       const fields: Record<string, unknown> = {};
-      for (const name of names) if (name in record.fields) fields[name] = record.fields[name];
+      for (const name of names) if (name in shown) fields[name] = shown[name];
       return { module: request.module, id: request.recordId, label: request.label, fields };
     } catch (error) {
       if (error instanceof NotFoundError) return null;
@@ -1025,7 +1056,8 @@ export class ApprovalService {
         const member = await tx.execute(
           sql`SELECT 1 FROM memberships WHERE organization_id = ${ctx.orgId} AND user_id = ${target}`,
         );
-        if (member.rows.length === 0)
+        const hears = await mayHearOf(tx, ctx.orgId, request.module, [target]);
+        if (member.rows.length === 0 || !hears.length)
           throw new ValidationError({
             targetUserId: [errorText("chooseMember", "Choose a member of this organization.")],
           });
@@ -1108,6 +1140,7 @@ export class ApprovalService {
       } else {
         const record = await this.currentRecord(ctx, request);
         const following = await this.resolveApprovers(tx, ctx.orgId, process.steps[request.step], {
+          module: request.module,
           record,
         });
         await this.openStep(tx, ctx, request, process, request.step + 1, following, ctx.userId);
@@ -1200,8 +1233,10 @@ export class ApprovalService {
   ): Promise<Page<ApprovalHistoryItem>> {
     const limit = Math.min(Math.max(params.limit ?? APPROVAL_PAGE_SIZE, 1), 50);
     const after = params.cursor ? decodeCursor(params.cursor) : null;
+    const mayLeave = await withoutKept(ctx);
     return withOrg(ctx, async (tx) => {
-      const where = this.historyFilters(ctx, await isAdmin(tx, ctx), params);
+      const where = sql`${this.historyFilters(ctx, await isAdmin(tx, ctx), params)}
+        AND ${openModule(await this.closedFor(ctx))}`;
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT x.id, x.request_id, x.step, x.action, x.comment, x.acted_at, r.kind, r.record_module,
@@ -1212,7 +1247,7 @@ export class ApprovalService {
               JOIN approval_processes p ON p.organization_id = r.organization_id AND p.id = r.process_id
               LEFT JOIN users au ON au.id = x.actor_user_id
               LEFT JOIN users tu ON tu.id = x.target_user_id
-              WHERE x.organization_id = ${ctx.orgId} AND ${where}
+              WHERE x.organization_id = ${ctx.orgId} AND ${where} ${mayLeave}
                 ${after ? sql`AND (x.acted_at, x.id) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
               ORDER BY x.acted_at DESC, x.id DESC LIMIT ${limit + 1}`,
         ),
@@ -1248,7 +1283,8 @@ export class ApprovalService {
     users: UserRef[];
   }> {
     return withOrg(ctx, async (tx) => {
-      const where = this.historyFilters(ctx, await isAdmin(tx, ctx), {});
+      const where = sql`${this.historyFilters(ctx, await isAdmin(tx, ctx), {})}
+        AND ${openModule(await this.closedFor(ctx))}`;
       const rows = rowsOf(
         await tx.execute(
           sql`SELECT DISTINCT r.record_module, x.actor_user_id, au.name AS actor_name
@@ -1311,6 +1347,10 @@ function assignedKind(kind: ProcessKind): NotificationKind {
 function subjectOf(request: Pick<RequestRow, "id" | "module" | "recordId">) {
   return { requestId: request.id, recordModule: request.module, recordId: request.recordId };
 }
+
+/** Leaves out the requests of these modules. */
+const openModule = (closed: readonly string[]) =>
+  closed.length ? sql`r.record_module <> ALL(${pgTextArray(closed)}::text[])` : sql`true`;
 
 /** A Postgres array literal built from validated scalars, safe to cast with a type suffix. */
 function pgTextArray(values: readonly string[]) {

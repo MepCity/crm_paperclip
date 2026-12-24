@@ -3,6 +3,7 @@ import { mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { sql } from "drizzle-orm";
+import { closedModules } from "../access";
 import { ZipWriter } from "../data-admin/zip-writer";
 import {
   ConflictError,
@@ -126,7 +127,8 @@ export function createDocumentMergeService(deps: MergeDeps) {
     });
   async function mine(ctx: OrgContext, id: string): Promise<DocumentMerge> {
     const merge = await read(ctx, id);
-    if (merge) return merge;
+    // A file made in a team module goes with the place in it (ADR 0046).
+    if (merge && !(await closedModules(ctx)).has(merge.module)) return merge;
     throw new NotFoundError(
       errorText("mergeGone", "This document is not available any more. Create it again."),
     );
