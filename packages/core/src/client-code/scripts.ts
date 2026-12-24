@@ -1,4 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
+import { closedModules } from "../access/team-setup";
 import { iso, isUuid, pgCode, type Row, rowsOf } from "../approvals/shared";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import { runCode } from "../functions/sandbox";
@@ -317,7 +318,7 @@ export class ClientScripts {
 
   /** What runs on one page for anybody who opens it; nothing while the switch is off. */
   async forPage(ctx: OrgContext, module: string, page: ScriptPage): Promise<PageScript[]> {
-    if (!(await clientCodeEnabled(ctx))) return [];
+    if (!(await clientCodeEnabled(ctx)) || (await closedModules(ctx)).has(module)) return [];
     return withOrg(ctx, async (tx) => {
       const scripts = rowsOf(
         await tx.execute(sql`SELECT * FROM client_scripts WHERE organization_id = ${ctx.orgId}
@@ -351,7 +352,9 @@ export class ClientScripts {
           WHERE organization_id = ${ctx.orgId} AND id = ${id} AND active`),
       ),
     );
-    return row ? { id: String(row.id), module: String(row.module) } : null;
+    return row && !(await closedModules(ctx)).has(String(row.module))
+      ? { id: String(row.id), module: String(row.module) }
+      : null;
   }
 
   /** Keeps the last failure for the administrators; anybody's browser can send one. */

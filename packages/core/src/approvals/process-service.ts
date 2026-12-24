@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import type { z } from "zod";
-import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { getAccessSnapshot } from "../access/context";
+import { assertSetupOpen, openSetups } from "../access/team-setup";
+import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import type {
   Criteria,
   FieldDefinition,
@@ -113,7 +115,7 @@ export class ProcessService {
         sql`SELECT * FROM approval_processes WHERE organization_id = ${ctx.orgId} AND kind = ${kind}
               AND deleted_at IS NULL ORDER BY position, created_at, id`,
       );
-      return rowsOf(result).map(mapProcess);
+      return openSetups(ctx, rowsOf(result).map(mapProcess));
     });
   }
 
@@ -173,6 +175,7 @@ export class ProcessService {
       ),
     )[0];
     if (!row) throw new NotFoundError();
+    await assertSetupOpen(ctx, [String(row.module)], () => new NotFoundError());
     return mapProcess(row);
   }
 
@@ -181,6 +184,11 @@ export class ProcessService {
    * otherwise surface only when an approver decides, and block the request for good.
    */
   private async assertDefinition(ctx: OrgContext, definition: Definition): Promise<void> {
+    await assertSetupOpen(
+      ctx,
+      [definition.module],
+      () => new ValidationError({ module: ["Choose an existing module."] }),
+    );
     const reader = this.metadata?.(ctx);
     if (!reader?.getModuleProjection) return;
     let fields: readonly FieldDefinition[];
@@ -250,6 +258,14 @@ export class ProcessService {
     }
   }
 
+  /** Reviews are not made for team modules, as in the reference CRM (ADR 0046). */
+  private async assertReviewable(ctx: OrgContext, kind: ProcessKind, module: string) {
+    if (kind === "review" && (await getAccessSnapshot(ctx)).teamModules?.has(module))
+      throw new ValidationError({
+        module: [errorText("teamModuleReview", "Team modules do not support review processes.")],
+      });
+  }
+
   private shape(
     kind: ProcessKind,
     value: {
@@ -276,6 +292,7 @@ export class ProcessService {
   ): Promise<ApprovalProcess> {
     const input = parseInput(createProcessSchema, rawInput);
     this.shape(kind, input);
+    await this.assertReviewable(ctx, kind, input.module);
     await this.assertDefinition(ctx, input);
     try {
       return await withOrg(ctx, async (tx) => {
@@ -328,6 +345,7 @@ export class ProcessService {
           active: input.active ?? current.active,
         };
         this.shape(kind, next);
+        await this.assertReviewable(ctx, kind, next.module);
         const definitionChanged =
           input.module || input.criteria || input.reviewFields || input.onApprove || input.onReject;
         if (definitionChanged || (next.active && !current.active))
@@ -363,6 +381,7 @@ export class ProcessService {
     if (!isUuid(id)) throw new NotFoundError();
     await withOrg(ctx, async (tx) => {
       await requireProcessAdmin(tx, ctx);
+      await this.load(tx, ctx, kind, id);
       const archived = await tx.execute(
         sql`UPDATE approval_processes SET deleted_at = now(), active = false, updated_at = now(),
               updated_by = ${ctx.userId}
@@ -400,6 +419,7 @@ export class ProcessService {
       ).map((row) => String(row.id));
       if (ids.some((id) => !existing.includes(id)))
         throw new ValidationError({ ids: ["Some processes were not found."] });
+      for (const id of ids) await this.load(tx, ctx, kind, id);
       const ordered = [...ids, ...existing.filter((id) => !ids.includes(id))];
       for (const [position, id] of ordered.entries()) {
         await tx.execute(
@@ -411,7 +431,7 @@ export class ProcessService {
         sql`SELECT * FROM approval_processes WHERE organization_id = ${ctx.orgId} AND kind = ${kind}
               AND deleted_at IS NULL ORDER BY position, created_at, id`,
       );
-      return rowsOf(result).map(mapProcess);
+      return openSetups(ctx, rowsOf(result).map(mapProcess));
     });
   }
 }

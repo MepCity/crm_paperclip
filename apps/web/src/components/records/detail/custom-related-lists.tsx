@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { usePermissions } from "@/lib/access";
+import { moduleAllows } from "@/lib/access/module-allows";
 import { moduleCreatePath, moduleRecordPath } from "@/lib/crm-paths";
 import { useCustomLookups } from "@/lib/made-modules-context";
 import { writeRecordCreatePrefill } from "@/lib/records/record-create-prefill";
@@ -54,7 +55,7 @@ export function useCustomRelatedLists(
           order: FIRST_ORDER + index,
           targetId: `related-list-${id}`,
           emptyStateText: t("records.chrome.noRecords"),
-          ...(permissions?.modules[module]?.create === false
+          ...(!moduleAllows(permissions, module, "create")
             ? {}
             : {
                 upperControls: [

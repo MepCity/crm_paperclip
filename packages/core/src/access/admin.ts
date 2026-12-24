@@ -10,7 +10,7 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
-import { madeModuleNames } from "../records/fixture/made/service";
+import { sharedMadeModules } from "../records/fixture/made/service";
 import { MAX_MADE_MODULES } from "../records/made-modules";
 import { type OrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
@@ -1177,7 +1177,7 @@ export async function getModuleDefaults(
       .from(schema.accessModuleDefaults)
       .where(eq(schema.accessModuleDefaults.organizationId, ctx.orgId));
     const byModule = new Map(rows.map((r) => [r.module, r.level as DefaultAccess]));
-    const modules = [...OWNED_MODULES, ...(await madeModuleNames(ctx))];
+    const modules = [...OWNED_MODULES, ...(await sharedMadeModules(ctx))];
     return modules.map((module) => ({ module, level: byModule.get(module) ?? "private" }));
   });
 }

@@ -8,7 +8,7 @@ import {
   type StoredWorkflowRule,
 } from "@crm/core/automation/model";
 import { formatDateTime } from "@crm/core/format";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -163,7 +163,8 @@ export function RuleList({
   const display = useMetadataDisplayAdapter();
   const modules = useWithMadeModules(AUTOMATION_MODULES);
   const triggerText = useTriggerText();
-  const [module, setModule] = useState("");
+  // The menu of a module opens the list with that module chosen.
+  const [module, setModule] = useState(useSearchParams().get("module") ?? "");
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const [order, setOrder] = useState<readonly string[] | null>(null);

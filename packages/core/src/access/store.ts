@@ -7,6 +7,7 @@ import type { OrgContext, Transaction } from "../tenancy/types";
 import { parseStoredPermissions } from "./catalogue";
 import { buildAccessSnapshot } from "./evaluate";
 import { type HierarchySettings, ROLE_HIERARCHY } from "./hierarchy";
+import { loadTeamModules } from "./team-modules";
 import type {
   AccessData,
   AccessMemberRow,
@@ -133,7 +134,7 @@ export async function loadPeople(
   return { hierarchy: organization ?? ROLE_HIERARCHY, roles, members };
 }
 
-/** Reads every row the engine needs for one user (10 small queries, one transaction). */
+/** Reads every row the engine needs for one user (11 small queries, one transaction). */
 export async function loadAccessData(
   tx: Transaction,
   orgId: string,
@@ -178,6 +179,7 @@ export async function loadAccessData(
     .from(schema.accessSharingRules)
     .where(eq(schema.accessSharingRules.organizationId, orgId));
   const territories = await loadTerritories(tx, orgId);
+  const teamModules = await loadTeamModules(tx, orgId, userId);
   const { masking, sandboxOf } = await maskingHere(tx, orgId);
   return {
     orgId,
@@ -213,6 +215,7 @@ export async function loadAccessData(
       level: r.level as SharingLevel,
     })),
     territories,
+    teamModules,
     ...(masking ? { masking } : {}),
     ...(sandboxOf ? { sandboxOf } : {}),
   };

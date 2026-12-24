@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { assertSetupOpen, openSetups } from "../access/team-setup";
 import { isAttachmentParent } from "../attachments/modules";
 import type { ActionItem, RuleAction } from "../automation/model";
 import { criteriaTree } from "../automation/model";
@@ -83,9 +84,12 @@ export class BlueprintSetup {
     return this.options.now?.() ?? new Date();
   }
 
-  private async open(ctx: OrgContext): Promise<FixtureStore> {
+  /** With the id or the module of what is asked for, which a closed team module hides. */
+  private async open(ctx: OrgContext, id?: string, module?: string): Promise<FixtureStore> {
     await this.options.assertManager(ctx);
-    return blueprintStore(ctx, () => this.now());
+    const store = await blueprintStore(ctx, () => this.now());
+    await assertSetupOpen(ctx, [module, id && store.blueprints.get(id)?.module], missing);
+    return store;
   }
 
   private async fields(ctx: OrgContext, module: string): Promise<FieldMap> {
@@ -136,7 +140,7 @@ export class BlueprintSetup {
 
   async list(ctx: OrgContext): Promise<BlueprintRow[]> {
     const store = await this.open(ctx);
-    return this.sorted(store).map((item) => this.row(store, item));
+    return (await openSetups(ctx, this.sorted(store))).map((item) => this.row(store, item));
   }
 
   /** What records did in every blueprint, from their timelines. */
@@ -160,7 +164,7 @@ export class BlueprintSetup {
       inside.set(membership.blueprintId, list);
     }
     const usage: BlueprintUsage[] = [];
-    for (const blueprint of this.sorted(store)) {
+    for (const blueprint of await openSetups(ctx, this.sorted(store))) {
       const fields = await this.fields(ctx, blueprint.module);
       usage.push(
         usageOf(
@@ -177,7 +181,7 @@ export class BlueprintSetup {
   }
 
   async get(ctx: OrgContext, id: string): Promise<BlueprintRow> {
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, id);
     return this.row(store, this.found(store, id));
   }
 
@@ -198,7 +202,7 @@ export class BlueprintSetup {
     revision: number | null,
     work: (blueprint: StoredBlueprint, store: FixtureStore) => Partial<StoredBlueprint>,
   ): Promise<BlueprintRow> {
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, id);
     return store.transact(() => {
       const blueprint = this.found(store, id);
       if (revision !== null && blueprint.revision !== revision) throw stale();
@@ -215,8 +219,8 @@ export class BlueprintSetup {
   }
 
   async create(ctx: OrgContext, input: unknown): Promise<BlueprintRow> {
-    const store = await this.open(ctx);
     const module = String((input as { module?: unknown } | null)?.module ?? "");
+    const store = await this.open(ctx, undefined, module);
     const fields = await this.fields(ctx, module).catch(() => null);
     const { criteria, continuous, pipeline, ...head } = parseNewBlueprint(
       input,
@@ -361,7 +365,7 @@ export class BlueprintSetup {
   ): Promise<{ blueprint: BlueprintRow; released: number }> {
     const head = parse(headSchema, input.head);
     const definition = parseDefinition(input.definition);
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, id);
     const target = this.found(store, id);
     const { module, field } = target;
     const fields = await this.processFields(ctx, target);
@@ -402,7 +406,7 @@ export class BlueprintSetup {
     enabled: boolean,
     existing: ExistingRecords = "keep",
   ): Promise<{ blueprint: BlueprintRow; released: number }> {
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, id);
     const target = this.found(store, id);
     const fields = await this.processFields(ctx, target);
     if (enabled) {
@@ -422,7 +426,7 @@ export class BlueprintSetup {
   }
 
   async remove(ctx: OrgContext, id: string): Promise<{ name: string; module: string }> {
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, id);
     const { name, module } = this.found(store, id);
     const fields = await this.fields(ctx, module);
     await store.transact(() => {
@@ -439,7 +443,7 @@ export class BlueprintSetup {
 
   /** A switched-off copy: the version to look at becomes the draft of the new one. */
   async copy(ctx: OrgContext, id: string, copyName: string): Promise<BlueprintRow> {
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, id);
     return store.transact(() => {
       const source = this.found(store, id);
       const siblings = this.sorted(store, source.module);
@@ -481,7 +485,7 @@ export class BlueprintSetup {
 
   /** A record that fits several blueprints of its module enters the first. */
   async reorder(ctx: OrgContext, module: string, ids: readonly string[]): Promise<void> {
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, undefined, module);
     await store.transact(() => {
       const present = this.sorted(store, module).map(({ id }) => id);
       if (present.length !== ids.length || present.some((id) => !ids.includes(id))) throw stale();
@@ -561,7 +565,7 @@ export class BlueprintSetup {
     criteria: Parameters<typeof criteriaTree>[0] = null,
     search = "",
   ): Promise<RecordChoice[]> {
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, id);
     const blueprint = this.found(store, id);
     const { module, field: name } = blueprint;
     const service = this.options.records(ctx);
@@ -610,7 +614,7 @@ export class BlueprintSetup {
 
   /** Puts existing records into the process in their present state; returns how many entered. */
   async include(ctx: OrgContext, id: string, recordIds: readonly string[]): Promise<number> {
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, id);
     const { module } = this.found(store, id);
     const fields = await this.fields(ctx, module);
     const chosen = new Set(recordIds);
@@ -659,7 +663,7 @@ export class BlueprintSetup {
 
   /** Takes records out; they stay out until somebody includes them again. */
   async exclude(ctx: OrgContext, id: string, recordIds: readonly string[]): Promise<number> {
-    const store = await this.open(ctx);
+    const store = await this.open(ctx, id);
     const { module } = this.found(store, id);
     const fields = await this.fields(ctx, module);
     const chosen = new Set(recordIds);

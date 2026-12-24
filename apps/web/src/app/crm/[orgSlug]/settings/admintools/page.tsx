@@ -1,5 +1,5 @@
 import { listMembers } from "@crm/core";
-import { getAccessSnapshot } from "@crm/core/access";
+import { closedModules, getAccessSnapshot } from "@crm/core/access";
 import { storedModuleNames } from "@crm/core/data-admin";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
@@ -13,10 +13,11 @@ export const generateMetadata = titleMetadata("shell.admin-tools");
 export default async function AdminToolsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "dataManagement");
-  const [access, members, modules] = await Promise.all([
+  const [access, members, modules, closed] = await Promise.all([
     getAccessSnapshot(ctx),
     listMembers(ctx),
     storedModuleNames(ctx),
+    closedModules(ctx),
   ]);
   return (
     <>
@@ -25,7 +26,7 @@ export default async function AdminToolsPage({ params }: { params: Promise<{ org
         orgSlug={orgSlug}
         tools={openTools(access)}
         users={members.map(({ userId, name }) => ({ id: userId, name }))}
-        modules={modules}
+        modules={modules.filter((module) => !closed.has(module))}
       />
     </>
   );

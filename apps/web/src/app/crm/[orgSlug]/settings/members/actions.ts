@@ -22,7 +22,7 @@ import { getUiTranslations } from "@/i18n/request";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import type { ActionState } from "@/lib/action";
 import { actionErrorState } from "@/lib/action-language";
-import { leaveDealTeams } from "@/lib/records";
+import { leaveRecords } from "@/lib/records";
 import { requireOrgContext } from "@/lib/session";
 import { noteSettings } from "@/server/audit-log/record";
 import { blobs } from "@/server/documents/service";
@@ -89,7 +89,7 @@ export async function removeMemberAction(
       reportsTo: readField(formData, "reportsTo") || null,
     });
     cancelled = mail.cancelled;
-    await leaveDealTeams(org, userId);
+    await leaveRecords(org, userId);
     await noteSettings(org, { area: "users", action: "deleted", ...removed });
     // The member is gone; files that could not be deleted are no reason to say otherwise.
     await releaseContentBlobs(org, blobs, mail.files).catch((error: unknown) =>

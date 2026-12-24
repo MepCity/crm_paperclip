@@ -50,6 +50,7 @@ import { getAutomationRules } from "@/lib/automation";
 import { getGlobalSetService } from "@/lib/customization";
 import { getMadeModules, moduleNameGuard } from "@/lib/made-modules";
 import { getRecordService } from "@/lib/records";
+import { getTemplateStore } from "@/server/mail/templates";
 
 let db: Database;
 beforeAll(async () => {
@@ -770,6 +771,61 @@ it("deploys a layout once the field production has deleted is gone from it too",
   const names = fields.map(({ apiName }) => apiName);
   expect(names).toContain("Region");
   expect(names).not.toContain("Channel");
+});
+
+it("leaves team modules in production, with all that names them", async () => {
+  const org = await organization();
+  const { ctx } = org;
+  const { apiName: module } = await getMadeModules(ctx).createTeam({
+    ...{ singular: "Leave", plural: "Leaves", teamspaceId: "default", folderId: null },
+  });
+  const record = await getRecordService(ctx).create(module, { Name: "Secret" });
+  const template = (name: string, of: string) =>
+    getTemplateStore(ctx).create({
+      ...{ name, module: of, subject: "S", bodyHtml: "<p>x</p>", status: "active" },
+      ...{ folderId: null, attachmentIds: [] },
+    });
+  const letters = [await template("Of the team", module), await template("Of leads", "Leads")];
+  for (const { id } of letters)
+    await getTemplateStore(ctx).setSharing(id, { visibility: "public", shares: [] });
+  const sandbox = await createSandbox(
+    ctx,
+    input(org, { kind: "partial", modules: ["Leads"], recordLimit: 100 }),
+  );
+  await expect(
+    createSandbox(
+      ctx,
+      input(org, { ...{ name: "Two", address: "two" }, kind: "partial", modules: [module] }),
+    ),
+  ).rejects.toMatchObject({ code: "validation" });
+  const inside = await enter(org, sandbox.slug);
+  expect((await getMadeModules(inside).list()).map(({ apiName }) => apiName)).not.toContain(module);
+  const held = await rows(
+    inside.orgId,
+    `SELECT data::text AS text, module, entry_key FROM record_store_entries
+     WHERE organization_id = $1 UNION ALL
+     SELECT items::text, known::text, '' FROM teamspaces WHERE organization_id = $1 UNION ALL
+     SELECT name, module, '' FROM email_templates WHERE organization_id = $1`,
+    [inside.orgId],
+  );
+  expect(JSON.stringify(held)).toContain("Of leads");
+  for (const word of [module, "Of the team", "Secret"])
+    expect(JSON.stringify(held).match(new RegExp(`\\b${word}\\b`))).toBeNull();
+  // A module made there is no team module of production, and nothing of the team is a change.
+  const made = await getMadeModules(inside).create({
+    ...{ singular: "Site", plural: "Sites", profileIds: [] },
+  });
+  expect(made.apiName).not.toBe(module);
+  const { changes } = await sandboxChanges(ctx, sandbox.id);
+  expect(JSON.stringify(changes)).not.toMatch(new RegExp(`\\b${module}\\b|Of the team`));
+  await deployChanges(
+    ctx,
+    sandbox.id,
+    { changes: changes.map(({ id, state }) => ({ id, state })), overwrite: true, note: "" },
+    { assertModuleNames: moduleNameGuard(ctx.orgId) },
+  );
+  expect((await getRecordService(ctx).get(module, record.id)).fields.Name).toBe("Secret");
+  expect((await getAccessSnapshot(ctx)).teamModules?.has(module)).toBe(true);
 });
 
 it("keeps the masks of production over the copied values, whatever profile somebody takes", async () => {

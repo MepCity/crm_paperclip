@@ -22,7 +22,7 @@ const transfer = (
   action?: "create",
 ): RoutePermission =>
   action ? { allOf: [{ moduleList, module: M }, record(action)] } : { moduleList, module: M };
-const customize: RoutePermission = { admin: "moduleCustomization" };
+const customize: RoutePermission = { configure: M };
 const manageViews: RoutePermission = { tool: "manageViews" };
 
 export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
@@ -55,7 +55,7 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "GET /crm/v2.2/settings/booking": {
     memberOnly: "Every booking window reads the opening hours and preferences.",
   },
-  "PUT /crm/v2.2/settings/booking": customize,
+  "PUT /crm/v2.2/settings/booking": { admin: "moduleCustomization" },
   "GET /crm/v2.2/{module}/{recordId}/booking_times": record("view"),
   "GET /crm/v2.2/{module}/{recordId}/pending_appointments": record("edit"),
   "POST /crm/v2.2/{module}/{recordId}/actions/retire": record("edit"),
@@ -77,7 +77,7 @@ export const OPERATION_PERMISSIONS: Record<string, PermissionSpec> = {
   "PATCH /crm/v2.2/settings/fields": customize,
   "DELETE /crm/v2.2/settings/fields": customize,
   "GET /crm/v2.2/settings/fields/uses": customize,
-  "PATCH /crm/v2.2/settings/conversion_mapping": customize,
+  "PATCH /crm/v2.2/settings/conversion_mapping": { admin: "moduleCustomization" },
   "GET /crm/v2.2/settings/map_dependency": customize,
   "POST /crm/v2.2/settings/map_dependency": customize,
   "PATCH /crm/v2.2/settings/map_dependency": customize,

@@ -91,12 +91,14 @@ export function transitionAccess(
   const own = new Map(snapshot.fieldAccess.get(module));
   if (own.get(field) === "read_only") own.delete(field);
   const level = snapshot.defaults.get(module);
+  // In a team module a transition reaches no further than the module's own profile (ADR 0046).
+  const lends = !snapshot.teamModules?.has(module) || (level ?? "none") !== "none";
   return {
     ...snapshot,
     fieldAccess: new Map(snapshot.fieldAccess).set(module, own),
     defaults: new Map(snapshot.defaults).set(
       module,
-      level === "read_write_delete" ? level : "read_write",
+      level === "read_write_delete" || !lends ? (level ?? "none") : "read_write",
     ),
   };
 }

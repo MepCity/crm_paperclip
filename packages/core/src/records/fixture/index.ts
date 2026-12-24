@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { childRecordLevel, maxLevel } from "../../access/evaluate";
+import type { TeamChildAction } from "../../access/team-model";
 import type { AccessLevel, AccessSnapshot } from "../../access/types";
 import { isAttachmentParent } from "../../attachments/modules";
 import { isAutomationModule } from "../../automation/model";
@@ -40,7 +41,11 @@ import {
   type RecordAccessGrant,
   type RecordAccessSource,
 } from "../access-policy";
-import { projectMetadataForViewer, projectViewForViewer } from "../access-projection";
+import {
+  projectMetadataForViewer,
+  projectViewForViewer,
+  withKnownTargets,
+} from "../access-projection";
 import {
   activityDate,
   activityParentIds,
@@ -277,7 +282,13 @@ import {
   validateCriteria,
   withLineItemFilterFields,
 } from "./query";
-import { fixtureRecordSharing, isInShareView, settleShares, shareGrants } from "./record-shares";
+import {
+  fixtureRecordSharing,
+  isInShareView,
+  isOpenModule,
+  settleShares,
+  shareGrants,
+} from "./record-shares";
 import { deletionOf, fixtureRecycleBinService, retainDeletions } from "./recycle-bin";
 import { type FixtureReferenceModule, resolveRecordReferences } from "./references";
 import type { FixtureModuleBundle } from "./registry";
@@ -961,8 +972,12 @@ const FIXTURE_SERVICE_SHAPE = {
     ],
   ],
   locking: ["setup", "configure", "remove", "info", "lock", "unlock", "assertAllowed"],
-  sharing: ["info", "save", "revoke"],
+  sharing: ["info", "save", "revoke", "leave"],
 } as const satisfies Record<keyof FixtureRecordService, "call" | "sync" | readonly string[]>;
+
+/** What a team module switches on or off for each profile besides its records. */
+const teamFeature = (module: string): "notes" | "attachments" | undefined =>
+  module === "Notes" ? "notes" : module === "Attachments" ? "attachments" : undefined;
 
 export function createFixtureRecordService(
   context: OrgContext,
@@ -1187,9 +1202,8 @@ export function createFixtureRecordService(
   const systemViews = (module: string, acc: RecordAccessChecker | undefined) => {
     const { views, metadata } = bundleFor(module);
     const usual = views.find((view) => view.isDefault) ?? views[0];
-    const access = acc && viewer && (viewer.snapshot.defaults.get(module) ?? "none");
-    if (!usual || !access || !isShareableModule(module) || access.startsWith("read_write"))
-      return views;
+    if (!usual || !acc || !viewer || !isShareableModule(module)) return views;
+    if (isOpenModule(viewer.snapshot, module)) return views;
     return [
       ...views,
       ...Object.entries(SHARE_VIEWS).map(
@@ -1261,10 +1275,57 @@ export function createFixtureRecordService(
     }
     const parentRecord = parent && moduleStore(parent.module).records.get(parent.id);
     if (!parent || !parentRecord) return "none";
+    const feature = teamFeature(module);
+    if (feature && reader?.childAllowed(parent.module, `${feature}View`) === false) return "none";
     const author = fields.Created_By;
     const authorId =
       typeof author === "string" ? author : isJsonObject(author) ? author.id : undefined;
     return childRecordLevel(levelOf(parent.module, parentRecord.fields), authorId === ctx.userId);
+  };
+  /** A team module answers nobody outside it, not even with its fields and views (ADR 0046). */
+  const assertKnown = (acc: RecordAccessChecker | undefined, module: string) => {
+    if (acc && !acc.knows(module))
+      throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
+  };
+  const knownTargets = <T extends { fields: readonly FieldDefinition[] }>(
+    acc: RecordAccessChecker,
+    metadata: T,
+  ): T => {
+    const fields = withKnownTargets(metadata.fields, (module) => acc.knows(module));
+    return fields === metadata.fields ? metadata : { ...metadata, fields };
+  };
+  /**
+   * The profile gate of a write inside a team module, held here because its profiles are about
+   * one module: whoever runs the write, a page, code or a wizard, comes through this service.
+   */
+  const assertTeamWrite = (
+    acc: RecordAccessChecker | undefined,
+    module: string,
+    action: "create" | "edit" | "delete",
+    fields: Readonly<Record<string, FieldValue>>,
+  ) => {
+    if (!acc) return;
+    const refuse = () => new ForbiddenError(undefined, "permission_denied");
+    if (acc.isTeamModule(module)) {
+      assertKnown(acc, module);
+      if (!acc.can(module, action)) throw refuse();
+      return;
+    }
+    const feature = teamFeature(module);
+    if (!feature) return;
+    let parent = attachmentParent(fields.Parent_Id);
+    if (parent?.module === "Notes")
+      parent = attachmentParent(
+        state.modules.get("Notes")?.records.get(parent.id)?.fields.Parent_Id,
+      );
+    if (!parent || !acc.isTeamModule(parent.module)) return;
+    const wanted = {
+      create: "Create",
+      edit: feature === "notes" ? "Edit" : "Create",
+      delete: "Delete",
+    };
+    if (!acc.childAllowed(parent.module, `${feature}${wanted[action]}` as TeamChildAction))
+      throw refuse();
   };
   /** 403 like the route gate when the profile cannot view the module (MEP-1516). */
   const assertModuleView = (acc: RecordAccessChecker | undefined, module: string) => {
@@ -1487,7 +1548,10 @@ export function createFixtureRecordService(
     // Atomic (§4.6): every selected record must pass; invisible ids count as missing.
     for (const id of ids) {
       const record = moduleStore(module).records.get(id);
-      if (record) acc.assert(module, record.fields, operation);
+      if (!record) continue;
+      acc.assert(module, record.fields, operation);
+      if (operation !== "read" && !takesTransition(module, id))
+        assertTeamWrite(acc, module, operation, record.fields);
     }
   };
   /** Refuses another owner from somebody who may write the records only as a member of the team. */
@@ -3162,7 +3226,8 @@ export function createFixtureRecordService(
     ctx,
     now: clock,
     moduleStore,
-    assertModule(module, write) {
+    async assertModule(module, write) {
+      assertKnown(await accessFor(), module);
       const bundle = bundleFor(module);
       if (!bundle.metadata.fields.some((field) => field.apiName === "Tag"))
         throw new NotFoundError(errorText("moduleNotFound", "Module not found."));
@@ -3215,6 +3280,7 @@ export function createFixtureRecordService(
   });
   const sharing = fixtureRecordSharing({
     ctx,
+    system: options?.system === true,
     now: clock,
     state,
     record: recordFor,
@@ -4750,6 +4816,10 @@ export function createFixtureRecordService(
         assertWebformCanMutate();
         return sharing.revoke(module, id);
       },
+      leave(userId) {
+        assertWebformCanMutate();
+        return sharing.leave(userId);
+      },
     },
     async bookingSettings() {
       assertWebformCanRead();
@@ -5133,18 +5203,22 @@ export function createFixtureRecordService(
     },
     async listKanbanViews(module) {
       assertWebformCanRead();
+      assertKnown(await accessFor(), module);
       return kanbanViews.list(module);
     },
     async getKanbanView(module, id) {
       assertWebformCanRead();
+      assertKnown(await accessFor(), module);
       return kanbanViews.get(module, id);
     },
     async createKanbanView(module, input) {
       assertWebformCanMutate();
+      assertKnown(await accessFor(), module);
       return kanbanViews.create(module, input);
     },
     async updateKanbanView(module, id, input) {
       assertWebformCanMutate();
+      assertKnown(await accessFor(), module);
       return kanbanViews.update(module, id, input);
     },
     async getHomeCurrency() {
@@ -5158,6 +5232,7 @@ export function createFixtureRecordService(
       const stored = await readFixtureModuleProjection(ctx.orgId, module, schema.metadata);
       const taxes = state.taxes.get("list");
       const acc = await accessFor();
+      assertKnown(acc, module);
       const lists = linkedLists.of(module, acc);
       const projection = {
         ...stored,
@@ -5167,24 +5242,30 @@ export function createFixtureRecordService(
       const views = await service.listViews(module);
       if (!acc) return { ...projection, views };
       return {
-        ...projectMetadataForViewer(projection, restrictionsOf(module, acc)),
+        ...projectMetadataForViewer(knownTargets(acc, projection), restrictionsOf(module, acc)),
         views,
       };
     },
     async getModule(module) {
       assertWebformCanRead();
       const acc = await accessFor();
+      assertKnown(acc, module);
       const metadata = bundleFor(module).metadata;
       if (!acc && options?.sharedMetadata) {
         const known = sharedMetadata.get(metadata) ?? copy(metadata);
         sharedMetadata.set(metadata, known);
         return known;
       }
-      return copy(acc ? projectMetadataForViewer(metadata, restrictionsOf(module, acc)) : metadata);
+      return copy(
+        acc
+          ? projectMetadataForViewer(knownTargets(acc, metadata), restrictionsOf(module, acc))
+          : metadata,
+      );
     },
     async listViews(module) {
       assertWebformCanRead();
       const acc = await accessFor();
+      assertKnown(acc, module);
       const system = systemViews(module, acc).map((view) =>
         acc ? viewAs(view, module, acc) : view,
       );
@@ -5192,23 +5273,31 @@ export function createFixtureRecordService(
     },
     async getView(module, id) {
       assertWebformCanRead();
-      return copy(viewFor(module, id, await accessFor()));
+      const acc = await accessFor();
+      assertKnown(acc, module);
+      return copy(viewFor(module, id, acc));
     },
     async createView(module, input) {
       assertWebformCanMutate();
-      const viewer = viewViewer(module, await accessFor());
+      const acc = await accessFor();
+      assertKnown(acc, module);
+      const viewer = viewViewer(module, acc);
       await assertSharingSubjects(input.sharing);
       return customViews.create(module, input, viewer);
     },
     async updateView(module, id, input) {
       assertWebformCanMutate();
-      const viewer = viewViewer(module, await accessFor());
+      const acc = await accessFor();
+      assertKnown(acc, module);
+      const viewer = viewViewer(module, acc);
       await assertSharingSubjects(input.sharing);
       return customViews.update(module, id, input, viewer);
     },
     async deleteView(module, id) {
       assertWebformCanMutate();
-      await customViews.remove(module, id, viewViewer(module, await accessFor()));
+      const acc = await accessFor();
+      assertKnown(acc, module);
+      await customViews.remove(module, id, viewViewer(module, acc));
     },
     async list(module, query) {
       assertWebformCanRead();
@@ -5596,6 +5685,7 @@ export function createFixtureRecordService(
       await loadBooking(module, normalized);
       const members = await membersFor(createOpts);
       const writer = await accessFor();
+      assertTeamWrite(writer, module, "create", normalized);
       writer?.assertWrite(module, normalized);
       let replayed = false;
       const created = await observedAtomic(

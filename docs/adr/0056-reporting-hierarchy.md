@@ -40,7 +40,7 @@ membership. A switch raises it, so each server process works with the new tree f
 | Home pages for managers (`managesRoles`) | with reports in the reporting hierarchy, with roles below otherwise |
 | Activities, incentives, "list subordinates only" in user pickers | `subordinateUserIds` |
 | Sharing rules and groups for "role and subordinates" | `roleAndBelow` |
-| Record sharing, deal teams | who may share or give access comes from the snapshot; what was given is personal and stays |
+| Record sharing (ADR 0054), deal teams | who may share or give access comes from the snapshot; what was given is personal, stays, and does not climb to that person's manager. Related records close when the person who shared loses them through a switch |
 | What a user manager may hand out (`rank.ts`) | compares what everybody sees before and after a change, by the chosen tree |
 | Approvals to the manager of the owner, groups as approvers | `managers`; administrators for people without one |
 | Workflow recipients that are groups | the approver directory |
@@ -52,7 +52,8 @@ membership. A switch raises it, so each server process works with the new tree f
 
 These stay with roles on purpose, because they are about a role and not about who is below somebody:
 folders, templates and layouts shared with a role, roles as recipients, territories made from roles,
-and which roles a user manager may assign.
+and which roles a user manager may assign. Records of team modules follow neither hierarchy: their own
+profiles replace it (ADR 0046). Only groups that let people into a teamspace use the tree.
 
 ## Forecasts
 

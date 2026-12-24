@@ -17,10 +17,12 @@ import {
   childRecordLevel,
   fieldAccess,
   recordLevel,
+  requestAccess,
   visibleOwnerIds,
 } from "./evaluate";
 import { assertGroupGraph, groupDepth, resolveGroupUsers } from "./groups";
 import { peopleTree } from "./hierarchy";
+import { startProfiles, type TeamProfile } from "./team-model";
 import type { AccessData, AccessGroupMemberRow, AccessRoleRow } from "./types";
 
 const ORG = "org";
@@ -355,4 +357,90 @@ it("the browser payload answers for meetings under the screens' name and the cat
   expect(modules.Events).toMatchObject({ view: true, create: false, edit: false });
   expect(modules.Meetings).toEqual(modules.Events);
   expect(modules.Calls?.create).toBe(true);
+});
+
+describe("team modules", () => {
+  const module = "CustomModule7";
+  const team = (profile: TeamProfile | null, people: string[] | null = null) => ({
+    module,
+    profile,
+    profiles: {
+      ...startProfiles(),
+      member: { actions: ["edit" as const], fields: { Email: "hidden" as const } },
+    },
+    teamspace: {
+      id: "t",
+      everyone: people === null,
+      subjects: (people ?? []).map((id) => ({ kind: "user" as const, id })),
+    },
+  });
+  /** Rights of the organization that would open the module if they counted. */
+  const wide = () => {
+    const permissions = administratorPermissions();
+    permissions.modules[module as "Leads"] = { view: true, create: true, edit: true, delete: true };
+    permissions.admin.viewAllRecords.push(module as "Leads");
+    permissions.admin.modifyAllRecords.push(module as "Leads");
+    permissions.exportModules.push(module as "Leads");
+    return permissions;
+  };
+  const who = (
+    profile: TeamProfile | null,
+    people: string[] | null = null,
+    kind: "administrator" | "custom" = "custom",
+  ) =>
+    snap("u-manager", {
+      ...{ kind, permissions: wide(), teamModules: [team(profile, people)] },
+    });
+  const level = (snapshot: ReturnType<typeof snap>, owner: string) =>
+    recordLevel(snapshot, module, owner);
+
+  it.each([
+    ["administrator", "read_write_delete", "read_write_delete"],
+    ["manager", "read_write_delete", "read_write_delete"],
+    ["member", "read", "read_write_delete"],
+    ["participant", "none", "read_write_delete"],
+    ["requester", "none", "none"],
+    [null, "none", "none"],
+  ] as const)("%s: %s of others, %s of their own", (profile, others, own) => {
+    const snapshot = who(profile);
+    // u-rep stands below in the role hierarchy, which opens nothing here.
+    expect(level(snapshot, "u-rep")).toBe(others);
+    expect(level(snapshot, "u-manager")).toBe(own);
+    expect(can(snapshot, module, "view")).toBe(profile !== null && profile !== "requester");
+    expect(snapshot.permissions.exportModules.includes(module as "Leads")).toBe(
+      profile === "administrator" || profile === "manager",
+    );
+    expect(snapshot.permissions.admin.viewAllRecords).not.toContain(module);
+  });
+
+  it("follows the module's own actions and fields", () => {
+    const member = who("member");
+    expect(can(member, module, "edit")).toBe(true);
+    expect(can(member, module, "delete")).toBe(false);
+    expect(fieldAccess(member, module, "Email")).toBe("hidden");
+    expect(fieldAccess(who("manager"), module, "Email")).not.toBe("hidden");
+  });
+
+  it("needs the teamspace as well, except for requests", () => {
+    expect(can(who("manager", ["u-manager"]), module, "view")).toBe(true);
+    expect(can(who("manager", ["u-rep"]), module, "view")).toBe(false);
+    expect(level(who("manager", ["u-rep"]), "u-manager")).toBe("none");
+    expect(requestAccess(who("requester", ["u-rep"]), module)).not.toBeNull();
+  });
+
+  it("lends a requester their own records only, and nobody else", () => {
+    const access = requestAccess(who("requester"), module);
+    if (!access) throw new Error("No access to the requests");
+    expect(level(access, "u-rep")).toBe("none");
+    expect(can(access, module, "create")).toBe(true);
+    expect(can(access, module, "edit")).toBe(false);
+    for (const profile of ["administrator", "manager", "member", "participant", null] as const)
+      expect(requestAccess(who(profile), module)).toBeNull();
+  });
+
+  it("keeps everything open to administrators of the organization", () => {
+    const admin = who(null, ["u-rep"], "administrator");
+    expect(level(admin, "u-rep")).toBe("read_write_delete");
+    expect(can(admin, module, "delete")).toBe(true);
+  });
 });

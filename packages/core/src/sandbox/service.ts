@@ -154,7 +154,9 @@ async function openModules(ctx: OrgContext): Promise<string[]> {
   await openRecordStore(ctx);
   const store = loadedStore(ctx.orgId);
   if (!store) throw new Error("Record state is unavailable");
-  return moduleNamesOf(store.made).filter((name) => !NOT_COPIED_MODULES.has(name));
+  return moduleNamesOf(store.made).filter(
+    (name) => !NOT_COPIED_MODULES.has(name) && !store.made.get(name)?.team,
+  );
 }
 
 /**
