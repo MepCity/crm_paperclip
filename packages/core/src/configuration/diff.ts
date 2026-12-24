@@ -45,8 +45,14 @@ export const SANDBOX_ID_OFFSET = 500_000_000_000n;
 const MODULE_IDS = 1_000_000_000_000n;
 export const isSandboxRecordId = (id: string): boolean =>
   /^\d{18}$/.test(id) && BigInt(id) % MODULE_IDS >= SANDBOX_ID_OFFSET;
+/** Marks of secrets, tokens and checksums: by chance one holds as many digits as a record id. */
+const HEX = /[0-9a-f]{32,}/gi;
 const namesSandboxRecord = (item: Item): boolean =>
-  (JSON.stringify(item.value).match(/(?<![0-9])\d{18}(?![0-9])/g) ?? []).some(isSandboxRecordId);
+  (
+    JSON.stringify(item.value)
+      .replace(HEX, "")
+      .match(/(?<![0-9])\d{18}(?![0-9])/g) ?? []
+  ).some(isSandboxRecordId);
 
 export interface Comparison {
   /** Fingerprints of the items when the copy was made. */
