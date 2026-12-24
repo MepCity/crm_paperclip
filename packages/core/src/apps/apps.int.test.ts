@@ -8,7 +8,7 @@ import { createFixtureRecordService } from "../records/fixture";
 import { DEAL_REGISTRATIONS, PARTNER_COMPANIES, PARTNER_CONTACTS } from "../records/partners";
 import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
-import { appInstalled, installApp, installedApps, removeApp } from ".";
+import { appInstalled, closedFields, installApp, installedApps, removeApp } from ".";
 
 const MODULES = [PARTNER_COMPANIES, PARTNER_CONTACTS, DEAL_REGISTRATIONS];
 const ALL = { viewId: "all-partner-companies", page: 1, perPage: 10 };
@@ -24,6 +24,8 @@ it("closes what an app brings, also to administrators, until it is installed", a
   expect(before.closedApps).toEqual(new Set(["abm", "incentives", "prm"]));
   expect(visibleOwnerIds(before, PARTNER_COMPANIES)).toEqual({ all: false, owners: [] });
   expect(fieldAccess(before, "Deals", "Partner_Company")).toBe("hidden");
+  expect(await closedFields(ctx, "Deals")).toEqual(new Set(["Partner_Company", "Partner_Contact"]));
+  expect(await closedFields(ctx, "Contacts")).toEqual(new Set());
   expect(configures(before, PARTNER_COMPANIES)).toBe(false);
   expect(configures(before, "Leads")).toBe(true);
   expect(await closedModules(ctx)).toEqual(new Set(MODULES));
@@ -46,6 +48,7 @@ it("closes what an app brings, also to administrators, until it is installed", a
   const after = await getAccessSnapshot(ctx);
   expect(after.closedApps).toEqual(new Set(["abm", "incentives"]));
   expect(fieldAccess(after, "Deals", "Partner_Company")).toBe("read_write");
+  expect(await closedFields(ctx, "Deals")).toEqual(new Set());
   expect(await adminPermitted(ctx, "managePartners", getAccessSnapshot)).toBe(true);
   expect(await adminPermitted(ctx, "manageIncentives", getAccessSnapshot)).toBe(false);
   expect(await closedModules(ctx)).toEqual(new Set());

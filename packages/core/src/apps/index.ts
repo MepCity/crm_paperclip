@@ -5,7 +5,7 @@ import { ForbiddenError, NotFoundError } from "../errors";
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { APP_PARTS, APPS, type AppId, type InstalledApp, isApp } from "./model";
-import { installedAppsIn } from "./store";
+import { installedAppsIn, loadClosedApps } from "./store";
 
 export * from "./model";
 
@@ -39,6 +39,12 @@ export const appInstalled = (orgId: string, app: AppId): Promise<boolean> =>
 export async function moduleInstalled(orgId: string, module: string): Promise<boolean> {
   const app = APPS.find((id) => APP_PARTS[id].modules.includes(module));
   return !app || appInstalled(orgId, app);
+}
+
+/** The fields apps that are not installed have in a module of the CRM. */
+export async function closedFields(ctx: OrgContext, module: string): Promise<Set<string>> {
+  const { fields } = await withOrg(ctx, (tx) => loadClosedApps(tx, ctx.orgId));
+  return new Set(fields.flatMap(([name, names]) => (name === module ? names : [])));
 }
 
 function appOf(ctx: OrgContext, app: string): AppId {
