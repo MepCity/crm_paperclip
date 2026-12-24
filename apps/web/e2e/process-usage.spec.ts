@@ -58,6 +58,18 @@ test("an administrator reads what blueprints, reviews and functions did", async 
   });
 
   await test.step("reviews", async () => {
+    await page.goto(`${settings}/review-processes/reasons`);
+    const reason = page.getByRole("textbox", { name: "Name of reason 4" });
+    // A click before the page is ready to answer is lost.
+    await expect(async () => {
+      if (!(await reason.isVisible()))
+        await page.getByRole("button", { name: "Add reason" }).click();
+      await expect(reason).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await reason.fill("No stamp");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("The reasons were saved.")).toBeVisible();
+    await expectNoA11yViolations(page, { include: ["main"] });
     await page.goto(`${settings}/review-processes/new`);
     await page.getByLabel("Process name").fill("Check deals");
     await page.getByRole("checkbox", { name: "Amount", exact: true }).check();
@@ -78,18 +90,27 @@ test("an administrator reads what blueprints, reviews and functions did", async 
     const dialog = page.getByRole("dialog", { name: "Reject Request" });
     await dialog.getByRole("checkbox", { name: "Amount" }).check();
     await dialog.getByRole("checkbox", { name: "Data does not match" }).check();
+    await dialog.getByRole("checkbox", { name: "No stamp" }).check();
     await expectNoA11yViolations(page, { include: ["[role=dialog]"] });
     await dialog.getByRole("textbox").fill("Too low");
     await dialog.getByRole("button", { name: "Reject", exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     await page.goto(`${settings}/review-processes`);
+    await page.getByRole("link", { name: "Rejection Reasons", exact: true }).click();
+    await page.getByRole("textbox", { name: "Name of reason 4" }).fill("Stamp missing");
+    await page.getByRole("switch", { name: "Stamp missing is open" }).press("Space");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("The reasons were saved.")).toBeVisible();
     await page.getByRole("link", { name: "Analysis", exact: true }).click();
     await expect(
       page.getByRole("row", { name: "Rejected, waits for a correction 1" }),
     ).toBeVisible();
     await expect(page.getByRole("row", { name: "Deals Amount 0 1" })).toBeVisible();
     await expect(page.getByRole("row", { name: "Data does not match 1" })).toBeVisible();
+    await expect(
+      page.getByRole("row", { name: "Stamp missing (closed) Earlier name: No stamp 1" }),
+    ).toBeVisible();
     await expectNoA11yViolations(page, { include: ["main"] });
     await chosen("Review process").selectOption({ label: "Check deals" });
     await expect(page).toHaveURL(/process=/);

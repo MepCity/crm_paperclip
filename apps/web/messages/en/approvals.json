@@ -305,6 +305,25 @@
     "average": "Average wait",
     "longest": "Longest wait",
     "open": "Waiting now",
-    "longestOpen": "Longest so far"
+    "longestOpen": "Longest so far",
+    "closedReason": "{name} (closed)",
+    "earlier": "Earlier name: {names}"
+  },
+  "reasons": {
+    "title": "Rejection Reasons",
+    "intro": "What a reviewer can choose from when a record is sent back. The order here is the order in that window.",
+    "rule": "At most {max} reasons can be open at the same time. A closed reason is no longer offered, but reports and earlier decisions keep showing it. Earlier decisions also keep the name a reason had then.",
+    "name": "Name of reason {count}",
+    "add": "Add reason",
+    "up": "Move {name} up",
+    "down": "Move {name} down",
+    "active": "{name} is open",
+    "open": "Open",
+    "closed": "Closed",
+    "new": "new reason",
+    "save": "Save",
+    "saved": "The reasons were saved.",
+    "full": "{max} reasons are open. Close one to add another.",
+    "twice": "Two reasons have the same name."
   }
 }

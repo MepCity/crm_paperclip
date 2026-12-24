@@ -4,6 +4,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import type { RecordData } from "../records/contract";
 import type { OrgContext } from "../tenancy/types";
 import { addTestMember, createTestOrganization } from "../testing";
+import { getRejectReasons, type RejectReasonInput, saveRejectReasons } from "./reject-reasons";
 import { ApprovalService } from "./service";
 import type { DecisionInput } from "./types";
 import { reviewRounds, reviewUsage } from "./usage";
@@ -148,9 +149,9 @@ describe("the analysis of reviews", () => {
     ]);
     expect(found.decisionsWithoutFields).toBe(1);
     expect(found.reasons).toEqual([
-      { reason: "invalid_entry", records: 2 },
-      { reason: null, records: 2 },
-      { reason: "data_mismatch", records: 1 },
+      { reason: "invalid_entry", name: null, earlier: [], active: true, records: 2 },
+      { reason: null, name: null, earlier: [], active: false, records: 2 },
+      { reason: "data_mismatch", name: null, earlier: [], active: true, records: 1 },
     ]);
   });
 
@@ -239,7 +240,121 @@ describe("the analysis of reviews", () => {
       ...{ rejectedFields: ["Amount"], reasons: ["data_insufficient"] },
     });
     expect(detail.actions.at(-1)).toMatchObject({
-      ...{ action: "rejected", rejectedFields: ["Amount"], reasons: ["data_insufficient"] },
+      ...{
+        action: "rejected",
+        rejectedFields: ["Amount"],
+        reasons: [{ id: "data_insufficient", name: null }],
+      },
     });
+  });
+
+  it("keeps the names reasons had, whatever the administrator does with them later", async () => {
+    const first3 = await getRejectReasons(admin);
+    expect(first3.reasons.map(({ id, active }) => [id, active])).toEqual([
+      ...[
+        ["invalid_entry", true],
+        ["data_insufficient", true],
+        ["data_mismatch", true],
+      ],
+    ]);
+    const [invalid, insufficient, mismatch] = first3.reasons;
+    if (!invalid || !insufficient || !mismatch) throw new Error("The ready reasons are missing.");
+    const added = await saveRejectReasons(admin, {
+      revision: first3.revision,
+      reasons: [...first3.reasons, { id: null, name: " No stamp ", active: true }],
+    });
+    const stamp = added.reasons.at(-1);
+    if (!stamp) throw new Error("The new reason is missing.");
+    expect(added.changes).toEqual([{ id: stamp.id, name: "No stamp", action: "created" }]);
+    await save("stamped", "create");
+    const before = await decide(first, "stamped", "reject", {
+      reasons: [stamp.id, "invalid_entry"],
+    });
+    expect(before.actions.at(-1)?.reasons).toEqual([
+      { id: stamp.id, name: "No stamp" },
+      { id: "invalid_entry", name: null },
+    ]);
+
+    // Renames two, closes one of them, and moves the new one to the top.
+    const changed = await saveRejectReasons(admin, {
+      revision: added.revision,
+      reasons: [
+        { ...stamp, name: "Stamp missing", active: false },
+        { ...invalid, name: "Typing error" },
+        ...[insufficient, mismatch],
+      ],
+    });
+    expect(changed.changes).toEqual([
+      { id: stamp.id, name: "Stamp missing", action: "updated" },
+      { id: stamp.id, name: "Stamp missing", action: "deactivated" },
+      { id: "invalid_entry", name: "Typing error", action: "updated" },
+      { id: stamp.id, name: "Stamp missing", action: "reordered" },
+    ]);
+    // The earlier decision still says what the reviewer had read.
+    const again = await service.detail(first, await requestOf("stamped"));
+    expect(again.actions.at(-1)?.reasons).toEqual(before.actions.at(-1)?.reasons);
+    const { rows } = await pool.query(
+      `SELECT a.reject_reason_names AS names FROM approval_actions a JOIN approval_requests r
+        ON r.id = a.request_id WHERE a.organization_id = $1 AND r.record_id = 'stamped'
+          AND a.action = 'rejected'`,
+      [admin.orgId],
+    );
+    expect(rows).toEqual([{ names: { [stamp.id]: "No stamp" } }]);
+    // The report shows the closed one too, with both names.
+    const { reasons } = await usage({ processId: ids[0] });
+    expect(reasons.find(({ reason }) => reason === stamp.id)).toEqual({
+      ...{ reason: stamp.id, name: "Stamp missing", earlier: ["No stamp"] },
+      ...{ active: false, records: 1 },
+    });
+    expect(reasons.find(({ reason }) => reason === "invalid_entry")).toMatchObject({
+      ...{ name: "Typing error", earlier: [null], active: true, records: 3 },
+    });
+    // A reviewer is offered the open ones, in the order of the list.
+    await save("offered", "create");
+    const offered = await service.detail(first, await requestOf("offered"));
+    expect(offered.rejectReasons).toEqual([
+      { id: "invalid_entry", name: "Typing error" },
+      { id: "data_insufficient", name: null },
+      { id: "data_mismatch", name: null },
+    ]);
+    await expect(
+      decide(first, "offered", "reject", { reasons: [stamp.id] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("keeps the list of reasons in order", async () => {
+    const { ctx } = await createTestOrganization();
+    const { ctx: member } = await addTestMember(ctx, "member");
+    const { reasons, revision } = await getRejectReasons(ctx);
+    const more = (count: number, active = true) =>
+      Array.from({ length: count }, (_, index) => ({ id: null, name: `R${index}`, active }));
+    const refused = (list: RejectReasonInput["reasons"]) =>
+      expect(saveRejectReasons(ctx, { revision, reasons: list })).rejects.toBeInstanceOf(
+        ValidationError,
+      );
+    await refused([...reasons, ...more(8)]);
+    await refused(reasons.slice(1));
+    await refused([...reasons, { id: null, name: "  ", active: true }]);
+    await refused([...reasons, ...more(1), { id: null, name: "r0", active: false }]);
+    await expect(getRejectReasons(member)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(saveRejectReasons(member, { revision, reasons })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    // Saving what is there changes nothing.
+    expect((await saveRejectReasons(ctx, { revision, reasons })).changes).toEqual([]);
+    // Ten open ones fit, and closed ones beside them.
+    const full = [...reasons, ...more(7), { id: null, name: "Closed", active: false }];
+    const both = await Promise.allSettled([
+      saveRejectReasons(ctx, { revision, reasons: full }),
+      saveRejectReasons(ctx, { revision, reasons: full }),
+    ]);
+    // Of two people who save at once one is told to load again.
+    expect(both.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((await getRejectReasons(ctx)).reasons).toHaveLength(11);
+    await expect(saveRejectReasons(ctx, { revision, reasons })).rejects.toMatchObject({
+      code: "conflict",
+    });
+    // Another organization has its own.
+    expect((await getRejectReasons(admin)).reasons.map(({ name }) => name)).not.toContain("R0");
   });
 });

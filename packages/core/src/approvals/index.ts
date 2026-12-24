@@ -1,6 +1,12 @@
 export { matchesCondition, matchesCriteria } from "./criteria";
 export { accessApproverDirectory } from "./directory";
 export { ProcessService } from "./process-service";
+export {
+  getRejectReasons,
+  type RejectReasonChange,
+  type RejectReasonInput,
+  saveRejectReasons,
+} from "./reject-reasons";
 export { seedDemoApprovals } from "./seed";
 export {
   ApprovalService,

@@ -39,6 +39,8 @@ import { type FieldUpdateValidator, mapProcess, ProcessService } from "./process
 
 export type { ApproverDirectory } from "./directory";
 
+import type { NamedReason } from "./reasons";
+import { chosenReasons, loadRejectReasons } from "./reject-reasons";
 import { isAdmin, iso, isoOrNull, isUuid, pgCode, type Row, rowsOf } from "./shared";
 import {
   type ActionKind,
@@ -55,7 +57,6 @@ import {
   type ProcessKind,
   type ProcessStep,
   type RecordApprovalStatus,
-  type RejectReason,
   type RequestStatus,
   type UserRef,
 } from "./types";
@@ -693,9 +694,10 @@ export class ApprovalService {
   ): Promise<void> {
     await tx.execute(
       sql`INSERT INTO approval_actions (organization_id, id, request_id, step, actor_user_id, action, comment,
-            target_user_id, review_fields, reject_reasons)
+            target_user_id, review_fields, reject_reasons, reject_reason_names)
           VALUES (${orgId}, coalesce(${id}::uuid, uuidv7()), ${requestId}, ${step}, ${actor}, ${action}, ${comment},
-            ${target}, ${review && JSON.stringify(review.fields)}::jsonb, ${review && pgTextArray(review.reasons)}::text[])`,
+            ${target}, ${review && JSON.stringify(review.fields)}::jsonb, ${review && pgTextArray(review.reasons.map(({ id: reason }) => reason))}::text[],
+            ${review && namesOf(review.reasons)}::jsonb)`,
     );
   }
 
@@ -926,16 +928,19 @@ export class ApprovalService {
       const actions = rowsOf(
         await tx.execute(
           sql`SELECT x.id, x.step, x.action, x.comment, x.acted_at, x.actor_user_id, au.name AS actor_name,
-                x.target_user_id, tu.name AS target_name, x.review_fields, x.reject_reasons
+                x.target_user_id, tu.name AS target_name, x.review_fields, x.reject_reasons, x.reject_reason_names
               FROM approval_actions x LEFT JOIN users au ON au.id = x.actor_user_id
               LEFT JOIN users tu ON tu.id = x.target_user_id
               WHERE x.organization_id = ${ctx.orgId} AND x.request_id = ${id}
               ORDER BY x.acted_at, x.id`,
         ),
       );
-      return { request, relation, header, approvers, actions };
+      const mayReject =
+        request.kind === "review" && relation.pending && request.status !== "waiting_rereview";
+      const reasons = mayReject ? (await loadRejectReasons(tx, ctx.orgId)).reasons : [];
+      return { request, relation, header, approvers, actions, reasons };
     });
-    const { request, relation, header, approvers, actions } = loaded;
+    const { request, relation, header, approvers, actions, reasons } = loaded;
     const steps = (header.process_steps ?? []) as ProcessStep[];
     const open = OPEN.includes(request.status);
     return {
@@ -970,9 +975,15 @@ export class ApprovalService {
         rejectedFields: ((row.review_fields ?? []) as ReviewOutcome["fields"]).flatMap(
           ({ field, approved }) => (approved ? [] : [field]),
         ),
-        reasons: (row.reject_reasons ?? []) as RejectReason[],
+        reasons: ((row.reject_reasons ?? []) as string[]).map((reason) => ({
+          id: reason,
+          name: ((row.reject_reason_names ?? {}) as Record<string, string>)[reason] ?? null,
+        })),
         actedAt: iso(row.acted_at),
       })),
+      rejectReasons: open
+        ? reasons.flatMap(({ id: reason, name, active }) => (active ? [{ id: reason, name }] : []))
+        : [],
       permissions: {
         canDecide: open && relation.pending && request.status !== "waiting_rereview",
         canRecall: open && (relation.admin || request.submitter === ctx.userId),
@@ -1109,7 +1120,12 @@ export class ApprovalService {
 
       if (action === "reject" && !comment)
         throw new ValidationError({ comment: ["A comment is required to reject."] });
-      const review = reviewOutcome(process, action === "approve", input);
+      const review = reviewOutcome(
+        process,
+        action === "approve",
+        input,
+        await chosenReasons(tx, ctx.orgId, input.reasons ?? []),
+      );
       const decided: ApproverState = action === "approve" ? "approved" : "rejected";
       await tx.execute(
         sql`UPDATE approval_request_approvers SET state = ${decided}
@@ -1346,13 +1362,18 @@ function cardFields(
 /** What one decision of a review says about its fields; a field nobody spoke of is not listed. */
 interface ReviewOutcome {
   fields: { field: string; approved: boolean }[];
-  reasons: readonly RejectReason[];
+  reasons: readonly NamedReason[];
 }
+
+/** The names that are not those of ready reasons, by the id of the reason. */
+const namesOf = (reasons: readonly NamedReason[]) =>
+  JSON.stringify(Object.fromEntries(reasons.flatMap(({ id, name }) => (name ? [[id, name]] : []))));
 
 function reviewOutcome(
   { kind, reviewFields }: Pick<ApprovalProcess, "kind" | "reviewFields">,
   approved: boolean,
-  { rejectedFields = [], reasons = [] }: DecisionInput,
+  { rejectedFields = [] }: DecisionInput,
+  reasons: readonly NamedReason[],
 ): ReviewOutcome | null {
   if ((kind !== "review" || approved) && rejectedFields.length + reasons.length > 0)
     throw new ValidationError({ reasons: ["Only a rejected review names fields and reasons."] });
@@ -1360,7 +1381,7 @@ function reviewOutcome(
   if (rejectedFields.some((field) => !reviewFields.includes(field)))
     throw new ValidationError({ rejectedFields: ["Choose fields of this review."] });
   const fields = approved ? reviewFields : [...new Set(rejectedFields)];
-  return { fields: fields.map((field) => ({ field, approved })), reasons: [...new Set(reasons)] };
+  return { fields: fields.map((field) => ({ field, approved })), reasons };
 }
 
 function noApprovers(step: number): string {

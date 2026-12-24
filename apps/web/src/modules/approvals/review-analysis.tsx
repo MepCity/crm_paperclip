@@ -18,6 +18,7 @@ import { useFormat } from "@/lib/format-context";
 import { Choice } from "@/modules/automation-rules/controls";
 import { durationText } from "@/modules/blueprints/duration-text";
 import { panelClass } from "@/modules/functions/shared";
+import { useReasonName } from "./reason-name";
 import { ReviewTabs } from "./review-tabs";
 
 function Report({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
@@ -81,6 +82,7 @@ export function ReviewAnalysis({
   const router = useRouter();
   const format = useFormat();
   const display = useMetadataDisplayAdapter();
+  const reasonName = useReasonName();
   const number = (value: number) => formatNumber(value, format);
   const time = (seconds: number | null) =>
     seconds === null ? "—" : durationText(seconds, format.language ?? format.locale);
@@ -174,10 +176,29 @@ export function ReviewAnalysis({
           <Grid
             heads={[head("reasonHead"), head("records")]}
             empty={t("approvals.analysis.noRejections")}
-            rows={usage.reasons.map(({ reason, records }) => ({
+            rows={usage.reasons.map(({ reason, name, earlier, active, records }) => ({
               id: reason ?? "",
               cells: [
-                reason ? t(`approvals.detail.reason.${reason}`) : t("approvals.analysis.noReason"),
+                reason ? (
+                  <span key="name">
+                    {active
+                      ? reasonName({ id: reason, name })
+                      : t("approvals.analysis.closedReason", {
+                          name: reasonName({ id: reason, name }),
+                        })}
+                    {earlier.length > 0 && (
+                      <span className="block text-text-muted">
+                        {t("approvals.analysis.earlier", {
+                          names: earlier
+                            .map((other) => reasonName({ id: reason, name: other }))
+                            .join(", "),
+                        })}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  t("approvals.analysis.noReason")
+                ),
                 number(records),
               ],
             }))}

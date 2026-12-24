@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { fieldUpdateValueSchema } from "../automation/model";
 import type { Criteria } from "../records/contract";
-import { REJECT_REASONS, type RejectReason } from "./reasons";
+import { MAX_REASONS, type NamedReason } from "./reasons";
 
-export { REJECT_REASONS, type RejectReason };
+export * from "./reasons";
 
 export const PROCESS_KINDS = ["approval", "review"] as const;
 export type ProcessKind = (typeof PROCESS_KINDS)[number];
@@ -211,9 +211,12 @@ export type ApprovalDetail = {
     comment: string | null;
     /** What a reviewer said besides the comment. */
     rejectedFields?: string[];
-    reasons?: RejectReason[];
+    /** With the names they had then. */
+    reasons?: NamedReason[];
     actedAt: string;
   }[];
+  /** What a review can be rejected for now; only for whoever may decide about it. */
+  rejectReasons?: NamedReason[];
   permissions: { canDecide: boolean; canRecall: boolean };
 };
 
@@ -238,7 +241,7 @@ export const decisionSchema = z.object({
   targetUserId: z.string().uuid().optional(),
   /** Rejecting a review: which of its fields are wrong, and why. */
   rejectedFields: z.array(z.string().min(1).max(120)).max(50).optional(),
-  reasons: z.array(z.enum(REJECT_REASONS)).max(REJECT_REASONS.length).optional(),
+  reasons: z.array(z.string().min(1).max(60)).max(MAX_REASONS).optional(),
 });
 export type DecisionInput = z.infer<typeof decisionSchema>;
 export type DecisionAction = "approve" | "reject" | "delegate" | "recall";

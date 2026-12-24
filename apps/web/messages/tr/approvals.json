@@ -305,6 +305,25 @@
     "average": "Ortalama bekleme",
     "longest": "En uzun bekleme",
     "open": "Şu an bekleyen",
-    "longestOpen": "Şu ana kadar en uzun"
+    "longestOpen": "Şu ana kadar en uzun",
+    "closedReason": "{name} (kapalı)",
+    "earlier": "Önceki adı: {names}"
+  },
+  "reasons": {
+    "title": "Ret Nedenleri",
+    "intro": "Bir kayıt geri gönderilirken gözden geçirenin seçebileceği nedenler. Buradaki sıra, o penceredeki sıradır.",
+    "rule": "Aynı anda en çok {max} neden açık olabilir. Kapatılan neden artık sunulmaz, ancak raporlarda ve önceki kararlarda görünmeye devam eder. Önceki kararlar, nedenin o zamanki adını da korur.",
+    "name": "{count}. nedenin adı",
+    "add": "Neden ekle",
+    "up": "{name}: yukarı taşı",
+    "down": "{name}: aşağı taşı",
+    "active": "{name} açık",
+    "open": "Açık",
+    "closed": "Kapalı",
+    "new": "yeni neden",
+    "save": "Kaydet",
+    "saved": "Nedenler kaydedildi.",
+    "full": "{max} neden açık. Yenisini eklemek için birini kapatın.",
+    "twice": "İki neden aynı adı taşıyor."
   }
 }

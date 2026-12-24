@@ -911,6 +911,13 @@
     "transferModules": "Delete the modules you made before you take over another setup.",
     "mergeGone": "This document is not available any more. Create it again.",
     "mergesPending": "Your other documents are still being prepared. Wait until one of them is done.",
-    "mergeNeedsExport": "Creating documents for several records needs the export permission of the module."
+    "mergeNeedsExport": "Creating documents for several records needs the export permission of the module.",
+    "rejectReasonList": "Check the names of the reasons and try again.",
+    "rejectReasonsChanged": "Somebody else changed the reasons. Load the page again.",
+    "rejectReasonName": "Give every reason a name.",
+    "rejectReasonKept": "A reason can be closed, but not removed.",
+    "rejectReasonTwice": "Two reasons have the same name.",
+    "rejectReasonMax": "At most {max} reasons can be open at the same time.",
+    "rejectReasonClosed": "One of the reasons was closed in the meantime. Open the record again."
   }
 }

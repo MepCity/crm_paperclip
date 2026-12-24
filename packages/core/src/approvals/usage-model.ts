@@ -1,5 +1,3 @@
-import type { RejectReason } from "./reasons";
-
 /** Where a record is in its review. `rejected` waits for a correction, `waiting_again` has one. */
 export const REVIEW_STATES = [
   "waiting",
@@ -31,6 +29,13 @@ export interface ReviewUsage {
   /** Decisions made before single fields were recorded. */
   decisionsWithoutFields: number;
   /** Records rejected for each reason, the most frequent first; null: only a comment was given. */
-  reasons: { reason: RejectReason | null; records: number }[];
+  reasons: {
+    reason: string | null;
+    /** The name it has now, and the other ones it had when it was chosen. Null: a ready name. */
+    name: string | null;
+    earlier: (string | null)[];
+    active: boolean;
+    records: number;
+  }[];
   waits: ReviewWait[];
 }

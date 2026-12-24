@@ -1,6 +1,6 @@
 "use client";
 
-import { REJECT_REASONS, type RejectReason } from "@crm/core/approvals/reasons";
+import type { NamedReason } from "@crm/core/approvals/reasons";
 import { type FormatOptions, formatDateTime } from "@crm/core/format";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { useEffect, useState } from "react";
@@ -24,6 +24,7 @@ import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { decideApprovalAction, fetchApprovalDetail } from "./api";
 import { approvalComment } from "./comment";
 import { errorText } from "./error-text";
+import { useReasonName } from "./reason-name";
 import type { ApprovalDetail, ApproverState, RequestStatus } from "./types";
 
 const OPEN_STATUSES = new Set<RequestStatus>([
@@ -136,17 +137,19 @@ function RejectDetails({
   detail: ApprovalDetail;
   fields: readonly string[];
   onFields: (next: string[]) => void;
-  reasons: readonly RejectReason[];
-  onReasons: (next: RejectReason[]) => void;
+  reasons: readonly string[];
+  onReasons: (next: string[]) => void;
 }) {
   const t = useUiTranslations();
   const nameOf = useFieldNames(detail.request.module);
+  const reasonName = useReasonName();
+  const offered = detail.rejectReasons ?? [];
   const names = Object.keys(detail.record?.fields ?? {});
-  const box = <T extends string>(
-    id: T,
+  const box = (
+    id: string,
     label: string,
-    chosen: readonly T[],
-    onChange: (next: T[]) => void,
+    chosen: readonly string[],
+    onChange: (next: string[]) => void,
   ) => (
     <label key={id} className="flex items-center gap-2 text-sm text-text">
       <input
@@ -169,14 +172,14 @@ function RejectDetails({
           {names.map((name) => box(name, nameOf(name), fields, onFields))}
         </fieldset>
       )}
-      <fieldset className="space-y-1">
-        <legend className="pb-1 text-sm font-semibold text-text">
-          {t("approvals.detail.rejectReasons")}
-        </legend>
-        {REJECT_REASONS.map((id) =>
-          box(id, t(`approvals.detail.reason.${id}`), reasons, onReasons),
-        )}
-      </fieldset>
+      {offered.length > 0 && (
+        <fieldset className="space-y-1">
+          <legend className="pb-1 text-sm font-semibold text-text">
+            {t("approvals.detail.rejectReasons")}
+          </legend>
+          {offered.map((reason) => box(reason.id, reasonName(reason), reasons, onReasons))}
+        </fieldset>
+      )}
     </>
   );
 }
@@ -189,10 +192,11 @@ function RejectedWith({
 }: {
   module: string;
   fields?: readonly string[] | undefined;
-  reasons?: readonly RejectReason[] | undefined;
+  reasons?: readonly NamedReason[] | undefined;
 }) {
   const t = useUiTranslations();
   const nameOf = useFieldNames(module);
+  const reasonName = useReasonName();
   return (
     <>
       {fields.length > 0 && (
@@ -203,7 +207,7 @@ function RejectedWith({
       {reasons.length > 0 && (
         <p className="text-text">
           {t("approvals.detail.reasonList", {
-            reasons: reasons.map((id) => t(`approvals.detail.reason.${id}`)).join(", "),
+            reasons: reasons.map(reasonName).join(", "),
           })}
         </p>
       )}
@@ -228,7 +232,7 @@ export function ItemDetailPanel({ orgSlug, approvalId, onClose, onDecided }: Ite
   const [rejectComment, setRejectComment] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [rejectedFields, setRejectedFields] = useState<string[]>([]);
-  const [reasons, setReasons] = useState<RejectReason[]>([]);
+  const [reasons, setReasons] = useState<string[]>([]);
 
   const [delegateDialogOpen, setDelegateDialogOpen] = useState(false);
   const [recallConfirmOpen, setRecallConfirmOpen] = useState(false);

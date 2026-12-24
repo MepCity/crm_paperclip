@@ -77,6 +77,7 @@ const PAGES = [
   "settings/review-processes",
   "settings/review-processes/new",
   "settings/review-processes/analysis",
+  "settings/review-processes/reasons",
   "settings/functions/analysis",
   "settings/approval-processes/new",
   "settings/templates",

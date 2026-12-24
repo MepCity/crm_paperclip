@@ -3,14 +3,15 @@
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 
-/** The list of review processes and what they did. */
-export function ReviewTabs({
-  orgSlug,
-  current,
-}: {
-  orgSlug: string;
-  current: "list" | "analysis";
-}) {
+const TABS = {
+  list: { path: "", textKey: "approvals.setup.review.title" },
+  reasons: { path: "/reasons", textKey: "approvals.reasons.title" },
+  analysis: { path: "/analysis", textKey: "approvals.analysis.tab" },
+} as const;
+type Tab = keyof typeof TABS;
+
+/** The list of review processes, the reasons for a rejection and what the processes did. */
+export function ReviewTabs({ orgSlug, current }: { orgSlug: string; current: Tab }) {
   const t = useUiTranslations();
   const base = `/crm/${orgSlug}/settings/review-processes`;
   return (
@@ -18,10 +19,10 @@ export function ReviewTabs({
       aria-label={t("approvals.analysis.tabs")}
       className="flex gap-6 border-b border-border text-md"
     >
-      {(["list", "analysis"] as const).map((tab) => (
+      {(Object.keys(TABS) as Tab[]).map((tab) => (
         <Link
           key={tab}
-          href={tab === "list" ? base : `${base}/analysis`}
+          href={`${base}${TABS[tab].path}`}
           aria-current={tab === current ? "page" : undefined}
           className={
             tab === current
@@ -29,7 +30,7 @@ export function ReviewTabs({
               : "pb-2 text-text-muted"
           }
         >
-          {t(tab === "list" ? "approvals.setup.review.title" : "approvals.analysis.tab")}
+          {t(TABS[tab].textKey)}
         </Link>
       ))}
     </nav>

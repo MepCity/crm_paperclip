@@ -51,6 +51,7 @@ export const approvalTableContracts: readonly TableContract[] = [
   { name: "approval_requests", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "approval_request_approvers", privileges: ["SELECT", "INSERT", "UPDATE"] },
   { name: "approval_actions", privileges: ["SELECT", "INSERT"] },
+  { name: "review_settings", privileges: ["SELECT", "INSERT", "UPDATE", "DELETE"] },
   { name: "notifications", privileges: ["SELECT", "INSERT", "UPDATE"] },
 ];
 

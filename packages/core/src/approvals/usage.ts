@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
 import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
+import { loadRejectReasons } from "./reject-reasons";
 import { isUuid, requireProcessAdmin, rowsOf } from "./shared";
-import type { ActionKind, RejectReason, RequestStatus } from "./types";
+import type { ActionKind, RequestStatus } from "./types";
 import { REVIEW_STATES, type ReviewState, type ReviewUsage } from "./usage-model";
 
 interface Step {
@@ -110,14 +111,22 @@ export function reviewUsage(
       await tx.execute(sql`SELECT count(*) AS n FROM ${actions}
         WHERE ${chosen} AND a.action IN ('approved', 'rejected') AND a.review_fields IS NULL`),
     );
+    const { reasons: list } = await loadRejectReasons(tx, ctx.orgId);
     const reasons = rowsOf(
-      await tx.execute(sql`SELECT reason, count(DISTINCT (r.record_module, r.record_id)) AS n
+      await tx.execute(sql`SELECT reason, count(DISTINCT (r.record_module, r.record_id)) AS n,
+          coalesce(jsonb_agg(DISTINCT a.reject_reason_names -> reason), '[]') AS names
         FROM ${actions} LEFT JOIN LATERAL unnest(a.reject_reasons) reason ON true
         WHERE ${chosen} AND a.action = 'rejected' GROUP BY 1 ORDER BY n DESC, 1 NULLS LAST`),
-    ).map((row) => ({
-      reason: (row.reason as RejectReason | null) ?? null,
-      records: Number(row.n),
-    }));
+    ).map((row) => {
+      const now = list.find(({ id }) => id === row.reason);
+      const used = row.reason ? (row.names as (string | null)[]) : [];
+      const name = now ? now.name : (used[0] ?? null);
+      return {
+        ...{ reason: row.reason ? String(row.reason) : null, name },
+        ...{ earlier: used.filter((other) => other !== name), active: now?.active ?? false },
+        records: Number(row.n),
+      };
+    });
 
     const waits = new Map<string, { ended: number[]; open: number[] }>();
     for (const row of rowsOf(
