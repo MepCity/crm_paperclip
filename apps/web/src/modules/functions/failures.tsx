@@ -1,6 +1,7 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
+import { FUNCTION_RUNS_LISTED } from "@crm/core/functions/limits";
 import type { FunctionRunSummary } from "@crm/core/functions/model";
 import { FUNCTION_PERIODS, type FunctionPeriod } from "@crm/core/functions/periods";
 import { searchKey } from "@crm/core/text";
@@ -78,6 +79,7 @@ export function FunctionFailures({ orgSlug, runs, users }: FailuresProps) {
       </div>
       <FailureTable
         orgSlug={orgSlug}
+        isCut={runs.length >= FUNCTION_RUNS_LISTED}
         runs={shown}
         users={users}
         empty={t(runs.length ? "functions.failuresNoMatch" : "functions.failuresEmpty")}
@@ -159,6 +161,7 @@ export function ScheduleFailures({ orgSlug, runs, users }: FailuresProps) {
       </div>
       <FailureTable
         orgSlug={orgSlug}
+        isCut={runs.length >= FUNCTION_RUNS_LISTED}
         runs={shown}
         users={users}
         empty={t(runs.length ? "functions.failuresNoMatch" : "functions.failuresEmpty")}
@@ -185,12 +188,15 @@ export function ScheduleFailures({ orgSlug, runs, users }: FailuresProps) {
 
 function FailureTable({
   orgSlug,
+  isCut,
   runs,
   users,
   empty,
   heads,
   cells,
 }: FailuresProps & {
+  /** There can be older failures, which neither the list nor its filters reach. */
+  isCut: boolean;
   empty: string;
   heads: readonly string[];
   cells: (run: FunctionRunSummary) => readonly ReactNode[];
@@ -200,6 +206,11 @@ function FailureTable({
   const [open, setOpen] = useState<string | null>(null);
   return (
     <>
+      {isCut && (
+        <p className="text-sm text-text-muted">
+          {t("functions.failuresCut", { count: FUNCTION_RUNS_LISTED })}
+        </p>
+      )}
       <Table>
         <TableHeader>
           <TableRow>

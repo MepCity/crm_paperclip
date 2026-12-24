@@ -171,6 +171,7 @@
   "failuresSearch": "Hatalarda ara",
   "failuresFilter": "Filtre",
   "failuresNoMatch": "Eşleşen hata yok.",
+  "failuresCut": "Yalnızca en yeni {count} hata listelenir ve aranır.",
   "entity": "Varlık",
   "failedAt": "Başarısız Olduğu Zaman",
   "failedReason": "Neden",

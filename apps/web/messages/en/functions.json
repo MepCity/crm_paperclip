@@ -171,6 +171,7 @@
   "failuresSearch": "Search failures",
   "failuresFilter": "Filter",
   "failuresNoMatch": "No failure matches.",
+  "failuresCut": "Only the newest {count} failures are listed and searched.",
   "entity": "Entity",
   "failedAt": "Failed Time",
   "failedReason": "Reason",

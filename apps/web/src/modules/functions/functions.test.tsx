@@ -305,6 +305,19 @@ it("lists failed functions with the reason, and says who they ran for in the det
   expect(dialog.getByText("Remind")).toBeTruthy();
 });
 
+it("says so when older failures are left out", () => {
+  const many = Array.from({ length: 200 }, (_, index) => failed({ id: String(index) }));
+  const note = /Yalnızca en yeni 200 hata/;
+  const { unmount } = show(
+    <FunctionFailures orgSlug="acme" users={users} runs={many.slice(1)} />,
+    "tr",
+  );
+  expect(screen.queryByText(note)).toBeNull();
+  unmount();
+  show(<FunctionFailures orgSlug="acme" users={users} runs={many} />, "tr");
+  expect(screen.getByText(note)).toBeTruthy();
+});
+
 it("lists failed schedules and keeps one of them", async () => {
   const user = userEvent.setup();
   show(
