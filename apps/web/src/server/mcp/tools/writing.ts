@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { getAccessSnapshot } from "@crm/core/access";
-import { ForbiddenError, isAppError, ValidationError } from "@crm/core/errors";
-import type { ModuleMetadata, RecordInput } from "@crm/core/records";
+import { type FieldErrors, ForbiddenError, isAppError, ValidationError } from "@crm/core/errors";
+import type { FieldDefinition, ModuleMetadata, RecordInput } from "@crm/core/records";
 import { z } from "zod";
 import { type PermissionSpec, permissionAllows, resolveSpec } from "@/lib/access/route-permission";
 import { operationDeps } from "@/lib/api/operation-route";
@@ -16,17 +16,19 @@ import { formatOf, valuesInput, wireRecord } from "./value-formats";
 export const MAX_ROWS = MAX_RECORDS_PER_REQUEST;
 
 export const rowsInput = z.array(valuesInput).min(1).max(MAX_ROWS);
-export const idInput = z.string().min(1).max(60);
+const ID_LENGTH = 60;
+export const idInput = z.string().min(1).max(ID_LENGTH);
 export const idsInput = z.array(idInput).min(1).max(MAX_ROWS);
 export const requestKeyInput = z
   .string()
   .min(8)
   .max(100)
   .describe(
-    "A new random text of yours for this call, such as a UUID. If the answer never reaches you, repeat the same call with the same key: what was stored the first time is not stored again.",
+    "A new random text for this call, such as a UUID. If no answer reaches you, repeat the call with the same key: nothing is stored twice.",
   );
 /** What the descriptions of the tools with rows say about their answer. */
-export const ROWS_ANSWER = `Up to ${MAX_ROWS} records per call. Every record is written on its own: one that is refused does not stop the others. The answer has one result per record in your order, with its id or with what to correct; send only the refused ones again.`;
+export const ROWS_ANSWER =
+  "Each record is written on its own: a refused one does not stop the others. The answer has one result per record in your order, with its id or what to correct; send only the refused ones again.";
 
 /** Refuses what the profile of the person does not allow, before anything runs. */
 export async function assertAllowed(
@@ -112,6 +114,28 @@ type Refusal = Pick<WireErrorBody, "code" | "message"> & {
   fields?: Record<string, readonly string[]>;
 };
 
+export const HIDDEN_FIELD =
+  "A field that the person may not see stands in the way. Tell them that somebody who manages the CRM has to help.";
+/** Names in errors that are no fields: parts of the input of a call. */
+const INPUT_NAMES: readonly string[] = ["id", "ids", "data", "duplicate_check_fields"];
+
+/**
+ * Errors by field without the names of fields that are hidden from the person. The rules of an
+ * organization can ask for such a field, and its name alone tells that it is there.
+ */
+export function seenErrors(
+  errors: FieldErrors,
+  known: readonly Pick<FieldDefinition, "apiName">[],
+  sent: Readonly<Record<string, unknown>> = {},
+): { fields: FieldErrors; hidden: boolean } {
+  const names = new Set([...known.map(({ apiName }) => apiName), ...INPUT_NAMES]);
+  const all = Object.entries(errors);
+  const seen = all.filter(
+    ([name]) => Object.hasOwn(sent, name) || names.has(name.split("[")[0] ?? name),
+  );
+  return { fields: Object.fromEntries(seen), hidden: seen.length < all.length };
+}
+
 /** What was wrong with one record, by the names the model used. */
 export function refusalOf(
   { apiName, fields: known }: Pick<ModuleMetadata, "apiName" | "fields">,
@@ -132,7 +156,8 @@ export function refusalOf(
         : {}),
     };
   }
-  const entries = Object.entries(details.fields ?? {}).map(([name, texts]) => [
+  const { fields, hidden } = seenErrors(details.fields ?? {}, known, sent);
+  const entries = Object.entries(fields).map(([name, texts]) => [
     name,
     texts.map((text) =>
       text === "Unknown field."
@@ -140,10 +165,14 @@ export function refusalOf(
         : text,
     ),
   ]);
-  return entries.length
-    ? { code, message, fields: Object.fromEntries(entries) }
-    : { code, message };
+  return {
+    ...{ code, message: hidden ? HIDDEN_FIELD : message },
+    ...(entries.length ? { fields: Object.fromEntries(entries) } : {}),
+  };
 }
+
+/** The record service says this of a field that no value would be right for. */
+const SYSTEM_MANAGED = "This field is system managed.";
 
 /** How the refused values should look, once per field however many records had it wrong. */
 function formatsOf({ fields }: Pick<ModuleMetadata, "fields">, results: readonly RowResult[]) {
@@ -151,7 +180,9 @@ function formatsOf({ fields }: Pick<ModuleMetadata, "fields">, results: readonly
     results.flatMap(({ code, fields: wrong }) =>
       code === "field_forbidden"
         ? []
-        : Object.keys((wrong as object | undefined) ?? {}).map((name) => name.split("[")[0]),
+        : Object.entries((wrong ?? {}) as Record<string, readonly string[]>)
+            .filter(([, texts]) => !texts.includes(SYSTEM_MANAGED))
+            .map(([name]) => name.split("[")[0]),
     ),
   );
   return Object.fromEntries(
@@ -176,6 +207,15 @@ const shortened = ({ fields, message, ...result }: RowResult): RowResult => ({
     : {}),
 });
 
+/** What is left when even the shortened errors are too long: which records were refused. */
+const bare = ({ row, id, status, code }: RowResult): RowResult => ({
+  ...{ row, status },
+  ...(id === undefined ? {} : { id }),
+  ...(code === undefined ? {} : { code }),
+});
+
+const fits = (answer: unknown) => JSON.stringify(answer).length <= ANSWER_LIMIT - 2_000;
+
 /**
  * The answer to a call with rows. It never gets too long to be sent, as the records are written by
  * then. When every row was refused the call is an error, as it is in the API.
@@ -187,15 +227,13 @@ export function rowsAnswer(
 ): unknown {
   const refused = results.filter(({ status }) => status === "refused").length;
   const formats = formatsOf(module, results);
-  const answer = {
-    done: results.length - refused,
-    refused,
-    results,
-    ...(Object.keys(formats).length ? { expected_values: formats } : {}),
-    ...more,
+  const answer = { done: results.length - refused, refused, results, ...more };
+  const whole = Object.keys(formats).length ? { ...answer, expected_values: formats } : answer;
+  const short = results.map(shortened);
+  const shown = [whole, { ...whole, results: short }, { ...answer, results: short }].find(fits) ?? {
+    ...answer,
+    results: results.map(bare),
   };
-  const fits = JSON.stringify(answer).length <= ANSWER_LIMIT - 2_000;
-  const shown = fits ? answer : { ...answer, results: results.map(shortened) };
   if (refused < results.length) return shown;
   throw new ValidationError({}, `Nothing was changed. ${JSON.stringify(shown)}`);
 }
@@ -218,7 +256,8 @@ export async function writeRows(
 ): Promise<RowResult[]> {
   const refuse = (index: number, error: WireErrorBody): RowResult => ({
     row: index + 1,
-    ...(typeof rows[index]?.id === "string" ? { id: rows[index].id } : {}),
+    // What was sent as an id can be any text; more than an id has is not worth repeating.
+    ...(typeof rows[index]?.id === "string" ? { id: rows[index].id.slice(0, ID_LENGTH) } : {}),
     status: "refused",
     ...refusalOf(module, rows[index] ?? {}, error),
   });

@@ -1,4 +1,4 @@
-import { ValidationError } from "@crm/core/errors";
+import { isAppError, ValidationError } from "@crm/core/errors";
 import type { FieldValue, ModuleApiName, ModuleMetadata, RecordData } from "@crm/core/records";
 import { z } from "zod";
 import { operations } from "@/lib/api/wire/operations";
@@ -8,7 +8,7 @@ import { recordName } from "@/server/record-name";
 import { defineTool, type ToolContext } from "../tool";
 import { readModule } from "./modules";
 import { valuesInput, wireRecord } from "./value-formats";
-import { idInput, runOperation } from "./writing";
+import { HIDDEN_FIELD, idInput, runOperation, seenErrors } from "./writing";
 
 const LEADS = "Leads";
 const NO_ROLE = "-None-";
@@ -26,7 +26,7 @@ export const getLeadConversionOptions = defineTool({
   name: "getLeadConversionOptions",
   title: "Prepare a lead conversion",
   description:
-    "What a lead can be converted into: accounts and contacts that are there already for the same company, e-mail address or name, the stages and the required fields of a deal, and the roles of a contact. Call it before convertLead, and ask the person when something fits. For a converted lead it tells what it became.",
+    "What a lead can be converted into: existing accounts and contacts with the same company, e-mail address or name, the stages and required fields of a deal, and the roles of a contact. For a converted lead it tells what it became.",
   access: "read",
   input: z.strictObject({ id: idInput.describe("Id of the lead.") }),
   module: () => LEADS,
@@ -58,8 +58,15 @@ export const getLeadConversionOptions = defineTool({
       ...(deals
         ? {
             deal: {
+              // Not what the conversion fills in itself.
               required: deals.fields
                 .filter(({ required, readOnly }) => required && !readOnly)
+                .filter(
+                  ({ apiName }) =>
+                    !["Stage", "Account_Name", ...(named.company ? ["Deal_Name"] : [])].includes(
+                      apiName,
+                    ),
+                )
                 .map(({ apiName }) => apiName),
               ...(pipelines.length > 1 ? { pipelines: pipelines.map(({ id }) => id) } : {}),
               ...{ stages: stages.map(({ storedValue }) => storedValue), first_stage: stage },
@@ -78,17 +85,15 @@ const seen = (tools: ToolContext, module: ModuleApiName): Promise<ModuleMetadata
   readModule(tools, module).catch(() => undefined);
 
 const targetInput = z.strictObject({
-  id: idInput.optional().describe("Id of an existing record. Without it a new one is created."),
-  values: valuesInput
-    .optional()
-    .describe("Values by API names of fields, on top of those that come from the lead."),
+  id: idInput.optional().describe("An existing record; without it a new one is made."),
+  values: valuesInput.optional().describe("Field values on top of those of the lead."),
 });
 
 export const convertLead = defineTool({
   name: "convertLead",
   title: "Convert a lead",
   description:
-    "Turns a lead into a contact, an account and, if you ask for it, a deal. The values of the lead come along, and so do its notes, tasks and files. It cannot be undone: call getLeadConversionOptions first and ask the person whether to use records that are there. Calling it again for a converted lead changes nothing and tells what the lead became. Values as in createRecords.",
+    "Turns a lead into a contact, an account and, if you give one, a deal. Its values, notes, tasks and files come along. It cannot be undone: call getLeadConversionOptions first and ask the person whether to use the records it finds. A converted lead is refused with what it became. Values as in createRecords.",
   access: "execute",
   effect: { destructive: true, idempotent: true },
   input: z.strictObject({
@@ -97,13 +102,11 @@ export const convertLead = defineTool({
     account: targetInput
       .nullable()
       .optional()
-      .describe(
-        "Without it: a new account named after the company of the lead, when it has one. null: no account.",
-      ),
+      .describe("Without it: a new account named after the company of the lead. null: none."),
     deal: valuesInput
       .optional()
       .describe(
-        'Values of a new deal; without it there is none. Closing_Date is needed: {"Closing_Date": "2026-12-31", "Amount": 1250.5}. The name is the company and the stage is the first one unless you give others.',
+        'Values of a new deal, for example {"Closing_Date": "2026-12-31", "Amount": 1250.5}. Its name is the company and its stage the first one unless you give others.',
       ),
     contact_role: z
       .string()
@@ -135,7 +138,11 @@ export const convertLead = defineTool({
         ...(deal ? { deal: { create: await dealValues(tools, deal, company) } } : {}),
         ...(deal && contact_role ? { contactRole: contact_role } : {}),
       },
-    })) as { accountId: string | null; contactId: string | null; dealId: string | null };
+    }).catch((error: unknown) => throwSeen(tools, error))) as {
+      accountId: string | null;
+      contactId: string | null;
+      dealId: string | null;
+    };
     return {
       converted: true,
       contact_id: result.contactId,
@@ -144,6 +151,20 @@ export const convertLead = defineTool({
     };
   },
 });
+
+/** The error of a conversion without the names of fields that are hidden from the person. */
+async function throwSeen(tools: ToolContext, error: unknown): Promise<never> {
+  if (!isAppError(error) || error.code !== "validation") throw error;
+  const { fieldErrors, message, reason } = error as ValidationError;
+  const modules = await Promise.all(
+    [LEADS, "Contacts", "Accounts", "Deals"].map((module) => seen(tools, module)),
+  );
+  const { fields, hidden } = seenErrors(
+    fieldErrors,
+    modules.flatMap((module) => module?.fields ?? []),
+  );
+  throw new ValidationError(fields, hidden ? HIDDEN_FIELD : message, reason);
+}
 
 /** A deal starts where the page of the conversion lets it start. */
 async function dealValues(
