@@ -374,7 +374,16 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     if (!added) return effective;
     const known = this.featured.get(effective);
     if (known?.added === added) return known.result;
-    const result = { ...effective, fields: [...effective.fields, ...added] };
+    // A field of the organization keeps its name, also while it is retired: ours steps aside.
+    const taken = new Set(
+      [...this.snapshot(orgId, effective.apiName).fields, ...effective.fields].map(
+        ({ apiName }) => apiName,
+      ),
+    );
+    const own = added.map((field) =>
+      taken.has(field.apiName) ? { ...field, apiName: `${field.apiName}__s` } : field,
+    );
+    const result = { ...effective, fields: [...effective.fields, ...own] };
     this.featured.set(effective, { added, result });
     return result;
   }

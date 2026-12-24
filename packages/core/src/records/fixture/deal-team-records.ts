@@ -56,6 +56,7 @@ const TEXTS = {
   dealTeamRoleTaken: "Another role already has this name.",
   dealTeamRoleNeeded: "Keep at least one active role.",
   dealTeamRoleKept: "A saved role cannot be deleted. Deactivate it instead.",
+  dealTeamFieldTaken: "The module already has a field named {field}.",
   dealTeamLayout: "Choose a layout.",
   dealTeamDefaults: "The percentages of the active roles may add up to at most {max}.",
   dealTeamPercent: "Enter a percentage from 0 to {max} with at most two decimals.",
@@ -165,6 +166,8 @@ export function fixtureDealTeams(deps: {
   now: () => Date;
   memberIds: () => Promise<readonly string[]>;
   layoutIds: () => readonly string[];
+  /** Whether the organization has, or had, a field called like the one of the team. */
+  nameTaken: () => boolean;
   record: (id: string) => RecordData;
   /** Refuses callers that are no people, such as web forms. */
   assertPerson: () => void;
@@ -202,6 +205,10 @@ export function fixtureDealTeams(deps: {
     const acc = await deps.access();
     if (acc ? !acc.admin("moduleCustomization") : !deps.administrator && !deps.system)
       throw denied();
+  };
+  const assertFree = () => {
+    if (deps.nameTaken())
+      throw new ConflictError(text("dealTeamFieldTaken", { field: DEAL_TEAM_FIELD }));
   };
   const activeRole = (settings: DealTeamSettings, id: string): TeamRole | undefined =>
     settings.roles.find((role) => role.id === id && role.active);
@@ -425,6 +432,7 @@ export function fixtureDealTeams(deps: {
       return deps.commit("deal_team_setup", () => {
         const before = state.dealTeamSettings.get(TEAM_SETTINGS);
         if ((before?.revision ?? 0) !== revision) throw new ConflictError(text("dealTeamStale"));
+        assertFree();
         const settings: DealTeamSettings = {
           ...checked(wanted, before, deps.layoutIds()),
           active: true,
@@ -451,6 +459,7 @@ export function fixtureDealTeams(deps: {
       return deps.commit("deal_team_setup", () => {
         const before = state.dealTeamSettings.get(TEAM_SETTINGS);
         if (!before) throw new ConflictError(text("dealTeamNotSetUp"));
+        if (active === true) assertFree();
         const settings = {
           ...before,
           ...{ active: active === true, revision: before.revision + 1, updatedBy: deps.userId },

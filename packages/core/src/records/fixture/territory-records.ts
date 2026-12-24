@@ -5,7 +5,6 @@ import {
   isTerritoryModule,
   type RecordTerritories,
   type RecordTerritoryService,
-  TERRITORY_FIELD,
   type TerritoryChoice,
   territoryLimit,
   territoryTree,
@@ -42,10 +41,10 @@ export function fixtureTerritoryRecords(deps: {
   const mayWrite = (acc: RecordAccessChecker | undefined, module: string) =>
     !acc ||
     (acc.can(module, "edit") &&
-      !acc.hiddenFields(module).has(TERRITORY_FIELD) &&
-      !acc.readOnlyFields(module).has(TERRITORY_FIELD));
+      !acc.hiddenFields(module).has(engine.fieldOf(module)) &&
+      !acc.readOnlyFields(module).has(engine.fieldOf(module)));
   const all = (acc: RecordAccessChecker | undefined, module: string): TerritoryChoice[] => {
-    if (!on(module) || acc?.hiddenFields(module).has(TERRITORY_FIELD)) return [];
+    if (!on(module) || acc?.hiddenFields(module).has(engine.fieldOf(module))) return [];
     const writes = mayWrite(acc, module);
     return territoryTree(state.territories.values()).map(({ node: { id, name }, depth }) => ({
       ...{ id, name, depth },
@@ -57,7 +56,7 @@ export function fixtureTerritoryRecords(deps: {
       if (!on(module)) return null;
       await deps.assertReadable(module, id);
       const acc = await deps.access();
-      if (acc?.hiddenFields(module).has(TERRITORY_FIELD)) return null;
+      if (acc?.hiddenFields(module).has(engine.fieldOf(module))) return null;
       const record = deps.record(module, id);
       const open =
         mayWrite(acc, module) &&

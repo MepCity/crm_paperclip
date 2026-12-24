@@ -24,7 +24,7 @@ import { DEAL_TEAM_FIELD } from "@crm/core/records/deal-team";
 import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
 import { isMadeModule } from "@crm/core/records/made-modules";
 import { isNoteParent } from "@crm/core/records/note-parents";
-import { TERRITORY_FIELD } from "@crm/core/records/territories";
+import { territoryFieldIn } from "@crm/core/records/territories";
 import { isTransferModule } from "@crm/core/transfer/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -468,6 +468,8 @@ function ModuleListScreenLoaded({
 
   const viewsQuery = useViews(config.module);
   const moduleQuery = useModule(config.module);
+  // The field exists only while territory management is on and for who may see it.
+  const territoryField = territoryFieldIn(moduleQuery.data?.fields ?? []);
   // The organization named the first field of a module it made.
   const linkFieldLabel = adapter.getFieldLabel(config.module, {
     apiName: config.linkField,
@@ -570,11 +572,11 @@ function ModuleListScreenLoaded({
       combineCriteriaAnd([
         appliedCriteria,
         firstLetterCriteria(config.linkField, applied.letter),
-        applied.territories
-          ? { field: TERRITORY_FIELD, comparator: "equal", value: applied.territories }
+        applied.territories && territoryField
+          ? { field: territoryField, comparator: "equal", value: applied.territories }
           : undefined,
       ]),
-    [appliedCriteria, config.linkField, applied.letter, applied.territories],
+    [appliedCriteria, config.linkField, applied.letter, applied.territories, territoryField],
   );
   // Read for the mark of locked rows; it is no column.
   const lockable = isLockable(moduleQuery.data?.fields ?? []);
@@ -723,9 +725,7 @@ function ModuleListScreenLoaded({
     [moduleQuery.data],
   );
 
-  // The field exists only while territory management is on and for who may see it.
-  const hasTerritories =
-    moduleQuery.data?.fields.some(({ apiName }) => apiName === TERRITORY_FIELD) ?? false;
+  const hasTerritories = territoryField !== undefined;
 
   const hasDealTeams =
     moduleQuery.data?.fields.some(({ apiName }) => apiName === DEAL_TEAM_FIELD) ?? false;

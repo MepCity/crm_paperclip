@@ -198,6 +198,8 @@ export function settleOwners(
   before: Modules,
   after: Modules,
   writable: () => Map<string, RecordData>,
+  /** Whether the organization has a field of its own called like the rows. */
+  named = false,
 ): void {
   const old = before.get(DEAL_TEAM_MODULE)?.records;
   const current = after.get(DEAL_TEAM_MODULE)?.records;
@@ -208,10 +210,10 @@ export function settleOwners(
     const members = storedTeam(record.fields);
     const owner = ownerOf(record.fields);
     // The rows are worked out and never stored: nothing written may pass for them.
-    const written = Object.hasOwn(record.fields, DEAL_TEAM_FIELD);
+    const written = !named && Object.hasOwn(record.fields, DEAL_TEAM_FIELD);
     if (!written && !members.some(({ user }) => user === owner)) continue;
     const fields: Record<string, FieldValue> = { ...record.fields };
-    delete fields[DEAL_TEAM_FIELD];
+    if (written) delete fields[DEAL_TEAM_FIELD];
     if (members.length)
       fields[DEAL_TEAM_KEY] = teamValue(members.filter(({ user }) => user !== owner));
     writable().set(id, { ...record, fields });

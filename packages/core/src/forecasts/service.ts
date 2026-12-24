@@ -25,7 +25,7 @@ import { currencyDecimals, homeAmount } from "../records/currencies";
 import { creditsOf, DEAL_TEAM_FIELD, type SplitKind, splitsIn } from "../records/deal-team";
 import { percentOf } from "../records/decimal";
 import { matches, validateCriteria } from "../records/fixture/query";
-import { TERRITORY_FIELD, territoryTree } from "../records/territories";
+import { TERRITORY_FIELD, territoryFieldIn, territoryTree } from "../records/territories";
 import { requireCurrentAdmin, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
@@ -430,6 +430,8 @@ export function createForecastService({
       company: administrator,
       territories: access.managedTerritoryIds ?? new Set(),
     };
+    const territoryField =
+      (people.byTerritory && territoryFieldIn(await source.fields(ctx))) || TERRITORY_FIELD;
     const sees = (field: string) => administrator || fieldAccess(access, DEALS, field) !== "hidden";
     return {
       viewer: (hierarchy: ForecastHierarchy | undefined) =>
@@ -443,7 +445,7 @@ export function createForecastService({
         split,
       }: Pick<Row, "revenueField" | "criteria" | "hierarchy" | "split">) =>
         (split === "none" || sees(DEAL_TEAM_FIELD)) &&
-        (hierarchy !== "territories" || sees(TERRITORY_FIELD)) &&
+        (hierarchy !== "territories" || sees(territoryField)) &&
         (!revenueField || sees(revenueField)) &&
         criteriaRows(criteria).every((row) => sees(row.field)),
     };
@@ -458,7 +460,9 @@ export function createForecastService({
   ): Promise<Map<string, ForecastDeal[]>> {
     const found = new Map<string, ForecastDeal[]>(rows.map((row) => [row.id, []]));
     if (!rows.length) return found;
-    const definitions = new Map((await source.fields(ctx)).map((field) => [field.apiName, field]));
+    const fields = await source.fields(ctx);
+    const territoryField = territoryFieldIn(fields) ?? TERRITORY_FIELD;
+    const definitions = new Map(fields.map((field) => [field.apiName, field]));
     const stages = new Map(
       definitions.get("Stage")?.picklist?.map((option) => [option.storedValue, option]),
     );
@@ -471,7 +475,7 @@ export function createForecastService({
     );
     const wanted = new Set([
       ...DEAL_FIELDS,
-      ...(rows.some((row) => row.hierarchy === "territories") ? [TERRITORY_FIELD] : []),
+      ...(rows.some((row) => row.hierarchy === "territories") ? [territoryField] : []),
       ...(rows.some((row) => row.split !== "none") ? [DEAL_TEAM_FIELD] : []),
       ...(rows.some((row) => row.split === "overlay" && row.revenueField === EXPECTED)
         ? [PROBABILITY]
@@ -509,7 +513,7 @@ export function createForecastService({
           name: String(deal.fields.Deal_Name ?? ""),
           owner: ownerId(deal.fields.Owner),
           ...(row.hierarchy === "territories"
-            ? { territory: territoryOf(deal.fields[TERRITORY_FIELD]) }
+            ? { territory: territoryOf(deal.fields[territoryField]) }
             : {}),
           stage: stages.get(stage)?.displayValue ?? stage,
           stageValue: stage,

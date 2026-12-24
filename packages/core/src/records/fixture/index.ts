@@ -177,9 +177,11 @@ import {
 } from "../tax";
 import {
   isTerritoryModule,
+  OWN_TERRITORY_FIELD,
   type RecordTerritoryService,
   TERRITORY_FIELD,
   TERRITORY_FIELD_ID,
+  territoryFieldOf,
 } from "../territories";
 import { DEFAULT_WEEK_START } from "../thresholds";
 import { brokenRules, isEmptyValue, ruleFields } from "../validation-rules";
@@ -541,6 +543,8 @@ interface EffectiveBundle extends FixtureModuleBundle {
   constrained: readonly FieldDefinition[];
   /** Deleted fields, whose values stay stored until the field is restored. */
   retired: ReadonlySet<string>;
+  /** Names of all fields but those that the engine works out; absent for an untouched module. */
+  own?: ReadonlySet<string>;
   conversionMapping?: EffectiveModuleDefinition["conversionMapping"];
 }
 // By definition object: a publication replaces it, and nothing else does.
@@ -650,6 +654,7 @@ function effectiveBundle(
     ],
     // Every read gives the territories and the team their value anyway (`withScores`).
     added: fields.filter((field) => !baseline.has(field.apiName) && !isEngineField(field)),
+    own: new Set(fields.flatMap((field) => (isEngineField(field) ? [] : [field.apiName]))),
     constrained: fields.filter((field) => {
       const original = baseline.get(field.apiName);
       // The engine alone writes these, and a restored record may name a deleted territory.
@@ -1545,8 +1550,20 @@ export function createFixtureRecordService(
     const scores = hasScores(bundle);
     const segment = hasSegment(bundle);
     const abm = hasAbm(bundle);
-    const placed = isTerritoryModule(module) && Object.hasOwn(record.fields, TERRITORY_FIELD);
-    const listed = module === DEAL_TEAM_MODULE && Object.hasOwn(record.fields, DEAL_TEAM_FIELD);
+    // A field of the organization with that name is none of the server's.
+    const territoryField = territorial
+      ? territories.fieldOf(module)
+      : bundle.own?.has(TERRITORY_FIELD)
+        ? OWN_TERRITORY_FIELD
+        : territoryFieldOf(record.fields);
+    const placed =
+      isTerritoryModule(module) &&
+      Object.hasOwn(record.fields, territoryField) &&
+      !bundle.own?.has(territoryField);
+    const listed =
+      module === DEAL_TEAM_MODULE &&
+      Object.hasOwn(record.fields, DEAL_TEAM_FIELD) &&
+      !bundle.own?.has(DEAL_TEAM_FIELD);
     if (!marked && !scores && !segment && !abm && !placed && !territorial && !team && !listed)
       return record;
     const points = record.fields[SCORES_KEY];
@@ -1554,8 +1571,8 @@ export function createFixtureRecordService(
     for (const name in record.fields)
       if (!SERVER_KEYS.has(name)) fields[name] = record.fields[name] as FieldValue;
     // Without the feature the field is not there, whatever is stored.
-    if (territorial) fields[TERRITORY_FIELD] = ids?.length ? [...ids] : null;
-    else if (placed) delete fields[TERRITORY_FIELD];
+    if (territorial) fields[territoryField] = ids?.length ? [...ids] : null;
+    else if (placed) delete fields[territoryField];
     if (team) fields[DEAL_TEAM_FIELD] = team;
     else if (listed) delete fields[DEAL_TEAM_FIELD];
     if (!scores && !segment && !abm) {
@@ -2798,7 +2815,10 @@ export function createFixtureRecordService(
         writable: (module) => moduleStore(module).records,
         ...(operation.territories ? { again: operation.territories } : {}),
       });
-      settleOwners(previous, state.modules, () => moduleStore(DEAL_TEAM_MODULE).records);
+      settleOwners(
+        ...([previous, state.modules, () => moduleStore(DEAL_TEAM_MODULE).records] as const),
+        bundleFor(DEAL_TEAM_MODULE).own?.has(DEAL_TEAM_FIELD),
+      );
       const commit = {
         sequence: state.sequence + 1,
         occurredAt: clock().toISOString(),
@@ -3177,6 +3197,10 @@ export function createFixtureRecordService(
     memberIds: async () =>
       options?.listMemberIds ? await options.listMemberIds() : [...state.memberIds],
     layoutIds: () => schema.read(ctx.orgId, DEAL_TEAM_MODULE).layouts.map(({ id }) => id),
+    nameTaken: () => {
+      const { own, retired } = bundleFor(DEAL_TEAM_MODULE);
+      return own?.has(DEAL_TEAM_FIELD) === true || retired.has(DEAL_TEAM_FIELD);
+    },
     record: (id) => recordFor(DEAL_TEAM_MODULE, id),
     assertPerson: () => {
       assertWebformCanMutate();

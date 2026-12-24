@@ -3,7 +3,7 @@ import { criteriaSchema } from "../automation/model";
 import { isAbmField } from "./abm";
 import { type FieldDefinition, type FieldValue, isCalculated } from "./contract";
 import { isSegmentField } from "./segmentation";
-import { TERRITORY_FIELD } from "./territories";
+import { OWN_TERRITORY_FIELD, TERRITORY_FIELD } from "./territories";
 
 /**
  * Scoring rules. Client-safe.
@@ -174,6 +174,7 @@ const NOT_STORED: ReadonlySet<string> = new Set([
   "Sales_Cycle_Duration",
   "Overall_Sales_Duration",
   TERRITORY_FIELD,
+  OWN_TERRITORY_FIELD,
 ]);
 
 /** Whether the record itself holds the value: no formula, rollup, score, segment or label. */
@@ -192,5 +193,5 @@ export const isStored = (field: FieldDefinition | undefined): boolean =>
 export const isScorable = (field: FieldDefinition): boolean =>
   COMPARED_TYPES.has(field.dataType) &&
   (!field.acceptsJsonArray || field.dataType === "multiselectpicklist") &&
-  !NOT_STORED.has(field.apiName) &&
+  (field.custom === true || !NOT_STORED.has(field.apiName)) &&
   isStored(field);

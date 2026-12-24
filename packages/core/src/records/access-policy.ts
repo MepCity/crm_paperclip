@@ -6,7 +6,7 @@ import type { Criteria, FieldValue, SortSpec } from "./contract";
 import { listedAccess } from "./deal-team";
 import { PROCESSING_STOPPED } from "./restrictions";
 import { sameValue } from "./same-value";
-import { isTerritoryModule, TERRITORY_FIELD } from "./territories";
+import { isTerritoryModule, territoryFieldOf } from "./territories";
 
 export type AdminKey =
   | "userManagement"
@@ -127,7 +127,7 @@ export const recordTerritories = (
   module: string,
   fields: Readonly<Record<string, FieldValue>>,
 ): readonly string[] => {
-  const value = isTerritoryModule(module) ? fields[TERRITORY_FIELD] : undefined;
+  const value = isTerritoryModule(module) ? fields[territoryFieldOf(fields)] : undefined;
   return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
 };
 
