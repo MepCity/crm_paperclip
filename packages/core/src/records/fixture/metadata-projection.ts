@@ -53,6 +53,10 @@ export const madeMetadataBaselines = (orgId: string): ModuleBaseline[] =>
 export const isDeletedModule = (orgId: string, module: string): boolean =>
   loadedStore(orgId)?.made.get(module)?.deletedTime !== undefined;
 
+/** The fields of a module that the system writes itself: any value sent for them is refused. */
+export const systemManagedFields = (module: string): ReadonlySet<string> =>
+  new Set([...(bundleOf(module)?.managedFields ?? []), "Tag"]);
+
 function moduleBaseline(module: string): ModuleBaseline {
   const bundle = bundleOf(module);
   if (!bundle) throw new NotFoundError("Module not found.");

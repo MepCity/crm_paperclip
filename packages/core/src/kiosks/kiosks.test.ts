@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { testOrg, testRecords } from "../blueprints/testing";
 import { ValidationError } from "../errors";
+import type { FieldDefinition } from "../records/contract";
 import {
   apiNameOf,
   type FieldsOf,
@@ -14,6 +15,7 @@ import {
 } from "./model";
 import { act, decision, fixed, input, kiosk, loop, ref, screen } from "./testing";
 import { assertKioskPublishable, parseKiosk } from "./validate";
+import { KioskValues, newState } from "./values";
 
 const service = testRecords(testOrg());
 const known = new Map(
@@ -237,5 +239,24 @@ describe("form", () => {
     );
     // Several records have no single value.
     expect(names).not.toContain("records.r1.Last_Name");
+  });
+});
+
+describe("values", () => {
+  it("make a moment out of a day by the clock of the person", async () => {
+    const definition = kiosk(screen("ask", null, [input("day", { type: "date" })]));
+    const moment = { apiName: "When", label: "When", dataType: "datetime" } as FieldDefinition;
+    for (const [timeZone, expected] of [
+      ["Europe/Istanbul", "2026-11-10T21:00:00Z"],
+      ["America/Los_Angeles", "2026-11-11T08:00:00Z"],
+    ] as const) {
+      const values = new KioskValues({
+        ctx: { ...testOrg(), timeZone },
+        ...{ definition, current: null, service, element: "ask", now: new Date() },
+        state: { ...newState(null), inputs: { day: "2026-11-11" } },
+        people: async () => new Map(),
+      });
+      expect(await values.value(ref("input.day"), moment)).toBe(expected);
+    }
   });
 });

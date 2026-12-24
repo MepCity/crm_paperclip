@@ -6,6 +6,7 @@ import {
   putFieldPermissions,
   updateProfile,
 } from "@crm/core/access";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import {
   CLASSIC_COMPONENTS,
   type HomeComponent,
@@ -212,7 +213,7 @@ describe("components of a home page", () => {
   });
 
   it("keeps the other components when one is broken, and shows open activities", async () => {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = zonedDay(new Date(), DEFAULT_ORGANIZATION_TIME_ZONE);
     await getRecordService(limited).create("Tasks", { Subject: "Call back", Due_Date: day });
     const activities: HomeComponent = { ...place, id: "a", kind: "activities" };
     const results = await runHomeComponents(limited, [
@@ -246,6 +247,24 @@ describe("components of a home page", () => {
     expect(results.t).toBeUndefined();
   });
 
+  it.each([
+    ["Europe/Istanbul", "2026-11-10T21:30:00Z", "2026-11-11", "2026-11-10"],
+    ["America/Los_Angeles", "2026-11-11T03:30:00Z", "2026-11-10", "2026-11-09"],
+  ])("calls a task late by the clock of the person: %s", async (timeZone, now, today, before) => {
+    const { ctx } = await addAccessTestMember(admin, {});
+    const person = { ...ctx, timeZone };
+    for (const Due_Date of [today, before])
+      await getRecordService(person).create("Tasks", { Subject: Due_Date, Due_Date });
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    try {
+      const { a } = await runHomeComponents(person, [{ ...place, id: "a", kind: "activities" }]);
+      if (a?.state !== "activities") throw new Error(JSON.stringify(a));
+      expect(a.items.map(({ late }) => late)).toEqual([true, false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe("with many tasks", () => {
     const activities: HomeComponent = { ...place, id: "a", kind: "activities" };
     const tasks: HomeComponent = { ...leads, id: "t", module: "Tasks", viewId: "my-open-tasks" };
@@ -270,7 +289,7 @@ describe("components of a home page", () => {
       const service = getRecordService(busy);
       for (let index = 10; index < 22; index++)
         await service.create("Tasks", { Subject: `Late ${index}`, Due_Date: `2024-03-${index}` });
-      const day = new Date().toISOString().slice(0, 10);
+      const day = zonedDay(new Date(), DEFAULT_ORGANIZATION_TIME_ZONE);
       await getRecordService(admin).create("Tasks", {
         Subject: "Undated",
         Due_Date: day,

@@ -28,7 +28,7 @@ export const MCP_SERVERS = [
   {
     name: "crm-data-operations",
     key: "operations",
-    available: false,
+    available: true,
     access: ["read", "execute"],
     tags: ["leadCapture", "dataAnalysis", "recordCreation", "recordUpdate"],
   },

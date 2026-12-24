@@ -1,5 +1,5 @@
 import { type OrgContext, userNameMap } from "@crm/core";
-import { AppError, isAppError } from "@crm/core/errors";
+import { isAppError, ValidationError } from "@crm/core/errors";
 import type { McpAccess } from "@crm/core/mcp/catalogue";
 import type { z } from "zod";
 import { encodeError } from "@/lib/api/wire/errors";
@@ -23,6 +23,13 @@ export interface McpTool<Input extends z.ZodObject = z.ZodObject> {
   description: string;
   /** `execute` for a tool that changes anything; scope and right are asked for it alone. */
   access: McpAccess;
+  /** For a tool that changes something, what clients may tell the person before they allow a call. */
+  effect?: {
+    /** It can overwrite or take away what is there. */
+    destructive: boolean;
+    /** The same call once more changes nothing further. */
+    idempotent: boolean;
+  };
   input: Input;
   run(tools: ToolContext, input: z.output<Input>): Promise<unknown>;
   /** The module a call is about, for the page of the API usage. */
@@ -57,11 +64,25 @@ export function toolContext(ctx: OrgContext): ToolContext {
 export function answerText(answer: unknown): string {
   const text = JSON.stringify(answer);
   if (text.length > ANSWER_LIMIT)
-    throw new AppError(
-      "validation",
+    throw new ValidationError(
+      {},
       `The answer has ${text.length} characters, ${ANSWER_LIMIT} are allowed. Ask for fewer fields or fewer records.`,
     );
   return text;
+}
+
+/**
+ * What a tool that changes something answers. The change is stored by then, so an answer that is too
+ * long is no error: whoever is told of a failure does it again.
+ */
+export function changedText(answer: unknown): string {
+  const text = JSON.stringify(answer);
+  return text.length > ANSWER_LIMIT
+    ? JSON.stringify({
+        done: true,
+        note: "The change is stored. Its answer is too long to show; read the records to see them.",
+      })
+    : text;
 }
 
 /**

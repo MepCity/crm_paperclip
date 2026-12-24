@@ -27,7 +27,8 @@
     },
     "operations": {
       "name": "Data Operations",
-      "text": "Creates, reads and updates records."
+      "text": "Creates, reads and updates records.",
+      "about": "It creates, reads, updates and deletes records, one by one or many at once, and updates or inserts by a duplicate-check field. It converts leads, searches by keyword, e-mail, phone and field value, adds notes and tags, and restores what was deleted from the recycle bin. Every change is made in your name and with your rights."
     },
     "customization": {
       "name": "Module Customization",
@@ -68,7 +69,21 @@
     "getRecordCount": "Counts the records that meet conditions",
     "getRelatedRecordsCount": "Counts what belongs to a record, list by list",
     "getRelatedRecords": "Lists the records that belong to a record",
-    "getCustomViews": "Lists the custom views of a module"
+    "getCustomViews": "Lists the custom views of a module",
+    "getUsers": "Lists the people you can choose as the owner of a record",
+    "getOrganization": "Tells the currency and the time zone of the organization",
+    "createRecords": "Creates records in a module",
+    "updateRecords": "Changes the fields of records",
+    "upsertRecords": "Updates the record with the same value, or creates a new one",
+    "deleteRecords": "Moves records to the recycle bin",
+    "getLeadConversionOptions": "Shows the records a lead can be converted into",
+    "convertLead": "Converts a lead into a contact, an account and, if you want, a deal",
+    "getNotes": "Lists the notes of a record",
+    "createNotes": "Adds notes to records",
+    "postAddTags": "Adds existing tags to records",
+    "postRemoveTags": "Removes tags from records",
+    "getRecycleBinRecords": "Lists the records in the recycle bin",
+    "restoreRecycleBinRecords": "Restores deleted records from the recycle bin"
   },
   "access": {
     "title": "Who can access",

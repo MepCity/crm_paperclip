@@ -1,4 +1,4 @@
-import { listFormerMembers, listMembers } from "@crm/core";
+import { listFormerMembers, listMembers, type OrgContext } from "@crm/core";
 import { getAccessSnapshot } from "@crm/core/access";
 import { NotFoundError } from "@crm/core/errors";
 import { viewUserStates } from "@crm/core/records/view-states";
@@ -12,55 +12,48 @@ import { moveLeadMailToContact } from "@/server/mail/service";
 import { errorLocalizer } from "./error-language";
 import { operationPermission } from "./route-permissions";
 import { apiRoute, errorLanguage } from "./server";
-import type { Operation } from "./wire/operations";
+import type { Operation, OperationDeps } from "./wire/operations";
+
+/** What the operations of the API work with: everything has the rights of the signed-in person. */
+export const operationDeps = (ctx: OrgContext): OperationDeps => ({
+  // A page offers to lift the masks its reader may lift; a program gets those values at once.
+  records: getPageRecords(ctx),
+  members: () => listMembers(ctx),
+  formerMembers: () => listFormerMembers(ctx),
+  pickableUserIds: () => pickableUserIds(ctx),
+  assignOwner: (module, ruleId, fields) => assignOwner(ctx, module, ruleId, fields),
+  viewStates: {
+    list: (module) => viewUserStates.list(ctx, module),
+    change: (module, viewId, change) => viewUserStates.change(ctx, module, viewId, change),
+    changeModule: (module, change) => viewUserStates.changeModule(ctx, module, change),
+    lockReady: (module, viewId, locked) => viewUserStates.lockReady(ctx, module, viewId, locked),
+    mayLockReady: async () => (await getAccessSnapshot(ctx)).profileKind === "administrator",
+  },
+  shareSubjects: () => shareSubjects(ctx),
+  customization: () => getCustomizationService(ctx),
+  localizer: async () => errorLocalizer(await errorLanguage(ctx.userId)),
+  afterLeadConvert: async (leadId, result) => {
+    // The record store commits first; the copy must not turn a committed
+    // conversion into an error response (same rule as write observers).
+    try {
+      await getAttribution().copyOnConversion(ctx, leadId, result);
+    } catch (error) {
+      console.error("Ad attribution copy on lead conversion failed", error);
+    }
+    try {
+      if (result.contactId) await moveLeadMailToContact(ctx, leadId, result.contactId);
+    } catch (error) {
+      console.error("Moving emails on lead conversion failed", error);
+    }
+  },
+});
 
 /** Binds a wire operation to the authenticated, organization-scoped services. */
 export function operationRoute(operation: Operation) {
   return apiRoute(
     async (input) => {
       if (input.params.module?.toLowerCase() === "documents") throw new NotFoundError();
-      const result = await operation.run(
-        {
-          // A page offers to lift the masks its reader may lift; a program gets those values at once.
-          records: getPageRecords(input.ctx),
-          members: () => listMembers(input.ctx),
-          formerMembers: () => listFormerMembers(input.ctx),
-          pickableUserIds: () => pickableUserIds(input.ctx),
-          assignOwner: (module, ruleId, fields) => assignOwner(input.ctx, module, ruleId, fields),
-          viewStates: {
-            list: (module) => viewUserStates.list(input.ctx, module),
-            change: (module, viewId, change) =>
-              viewUserStates.change(input.ctx, module, viewId, change),
-            changeModule: (module, change) =>
-              viewUserStates.changeModule(input.ctx, module, change),
-            lockReady: (module, viewId, locked) =>
-              viewUserStates.lockReady(input.ctx, module, viewId, locked),
-            mayLockReady: async () => {
-              const { profileKind } = await getAccessSnapshot(input.ctx);
-              return profileKind === "administrator";
-            },
-          },
-          shareSubjects: () => shareSubjects(input.ctx),
-          customization: () => getCustomizationService(input.ctx),
-          localizer: async () => errorLocalizer(await errorLanguage(input.ctx.userId)),
-          afterLeadConvert: async (leadId, result) => {
-            // The record store commits first; the copy must not turn a committed
-            // conversion into an error response (same rule as write observers).
-            try {
-              await getAttribution().copyOnConversion(input.ctx, leadId, result);
-            } catch (error) {
-              console.error("Ad attribution copy on lead conversion failed", error);
-            }
-            try {
-              if (result.contactId)
-                await moveLeadMailToContact(input.ctx, leadId, result.contactId);
-            } catch (error) {
-              console.error("Moving emails on lead conversion failed", error);
-            }
-          },
-        },
-        input,
-      );
+      const result = await operation.run(operationDeps(input.ctx), input);
       return result.status === 200 || result.status === 204
         ? result.body
         : Response.json(result.body, {

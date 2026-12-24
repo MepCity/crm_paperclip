@@ -1300,7 +1300,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
             (t) => t.from === startState.id && normalizeTriggerKind(t.trigger) === "record_created",
           );
           const recordCreatedTransition = createdTransitions.find((t) =>
-            evaluateJourneyCriteria(input.record.fields, t.criteria),
+            evaluateJourneyCriteria(input.record.fields, t.criteria, timeZone),
           );
           if (createdTransitions.length > 0 && !recordCreatedTransition) continue;
 

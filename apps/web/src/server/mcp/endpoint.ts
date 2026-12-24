@@ -18,9 +18,9 @@ import { schemaGate } from "@crm/core/schema-gate";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { maintenanceResponse } from "@/server/maintenance";
 import { instructionsOf, toolsOf } from "./servers";
-import { answerText, type McpTool, refusalText, toolContext } from "./tool";
+import { answerText, changedText, type McpTool, refusalText, toolContext } from "./tool";
 
-/** Bytes of one request. The longest honest one is a query of 10,000 characters. */
+/** Bytes of one request: a hundred records with some two thousand characters each. */
 export const REQUEST_LIMIT = 256 * 1024;
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -37,10 +37,16 @@ function refuse(status: number, message: string, headers: Record<string, string>
   );
 }
 
+/**
+ * What a client asks for when it signs in: all the server can do. The rights of the person and their
+ * answer narrow it. One that asked to read alone would never be shown the tools that change something.
+ */
+const everyScope = ({ access }: McpServerEntry) => access.map((kind) => MCP_SCOPES[kind]).join(" ");
+
 /** The header that sends a client to the sign-in, or to ask for more. */
 const challenge = (
   asked: { orgSlug: string; server: McpServerEntry },
-  scope: McpScope,
+  scope: string,
   error?: string,
 ) =>
   `Bearer ${error ? `error="${error}", ` : ""}resource_metadata="${metadataAddress(asked.orgSlug, asked.server.name)}", scope="${scope}"`;
@@ -68,7 +74,9 @@ export async function answerMcp(
   const asked = { orgSlug, server };
   const token = /^Bearer +([\w-]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
   if (!token)
-    return refuse(401, "Sign in first.", { "WWW-Authenticate": challenge(asked, MCP_SCOPES.read) });
+    return refuse(401, "Sign in first.", {
+      "WWW-Authenticate": challenge(asked, everyScope(server)),
+    });
   const body = await readBoundedBody(request, REQUEST_LIMIT);
   if (body === null)
     return refuse(413, `A request may have ${REQUEST_LIMIT} bytes at most.`, {
@@ -78,7 +86,7 @@ export async function answerMcp(
     const connection = await openConnection(request.headers, token, { orgSlug, server: name });
     if (!connection)
       return refuse(401, "The access token is not valid here, or it has ended.", {
-        "WWW-Authenticate": challenge(asked, MCP_SCOPES.read, "invalid_token"),
+        "WWW-Authenticate": challenge(asked, everyScope(server), "invalid_token"),
       });
     const { ctx } = connection;
     const [access, audiences] = await Promise.all([getAccessSnapshot(ctx), serverAudiences(ctx)]);
@@ -159,11 +167,15 @@ function mcpServer(
         annotations: {
           title: tool.title,
           readOnlyHint: tool.access === "read",
+          ...(tool.effect
+            ? { destructiveHint: tool.effect.destructive, idempotentHint: tool.effect.idempotent }
+            : {}),
           openWorldHint: false,
         },
       },
       async (input: Record<string, unknown>) => {
         const module = tool.module?.(input);
+        const toText = tool.access === "execute" ? changedText : answerText;
         const count = (ok: boolean) =>
           countApiCall(ctx, {
             method: "POST",
@@ -174,9 +186,7 @@ function mcpServer(
         try {
           // The limits for programs and for somebody else's software hold together (ADR 0042).
           const text = await throughChannel("api", () =>
-            throughChannel("external", async () =>
-              answerText(await tool.run(toolContext(ctx), input)),
-            ),
+            throughChannel("external", async () => toText(await tool.run(toolContext(ctx), input))),
           );
           count(true);
           return { content: [{ type: "text" as const, text }] };

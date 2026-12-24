@@ -16,6 +16,7 @@ import {
   NUMBER_FORMAT_IDS,
   type NumberFormatId,
   type PersonalFormat,
+  zonedDay,
 } from "../format";
 import { withOrg } from "./index";
 import type { OrgContext } from "./types";
@@ -255,6 +256,8 @@ export async function savePersonalFormat(
 export async function savePersonalProfile(
   userId: string,
   input: Partial<Record<ProfileField, string>>,
+  /** The zone this user works in; a birth date is not after their today. */
+  timeZone: string,
 ): Promise<void> {
   const profile: Record<string, string> = {};
   const errors: Record<string, ReturnType<typeof errorText>[]> = {};
@@ -272,7 +275,7 @@ export async function savePersonalProfile(
   if (!profile.lastName) errors.lastName = [errorText("requiredField", "This field is required.")];
   if (
     profile.birthDate &&
-    (!isRecordDay(profile.birthDate) || profile.birthDate > new Date().toISOString().slice(0, 10))
+    (!isRecordDay(profile.birthDate) || profile.birthDate > zonedDay(new Date(), timeZone))
   )
     errors.birthDate = [errorText("profileBirthDate", "Enter a past date.")];
   if (profile.website && !/^(https?:\/\/)?[^\s/$.?#][^\s]*\.[^\s]+$/i.test(profile.website))

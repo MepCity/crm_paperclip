@@ -13,6 +13,7 @@ import { listAudit } from "@crm/core/audit-log";
 import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
 import type { DashboardComponent } from "@crm/core/dashboards";
 import { listDeletions, noteDeletions } from "@crm/core/data-admin";
+import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import { Incentives } from "@crm/core/incentives";
 import { maskableModules, maskingSettings, saveMaskingSettings } from "@crm/core/masking";
 import type { MaskingInput } from "@crm/core/masking/model";
@@ -196,7 +197,7 @@ describe("a team module that is closed to somebody who sets up the organization"
 
   it("takes no incentive plan of somebody else, and names none", async () => {
     const incentives = new Incentives({});
-    const today = new Date().toISOString().slice(0, 10);
+    const today = zonedDay(new Date(), DEFAULT_ORGANIZATION_TIME_ZONE);
     const plan = {
       ...{ name: "Zqplan", code: "Z-1", description: "", type: "transaction", basis: "total" },
       event: {

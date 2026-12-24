@@ -27,7 +27,8 @@
     },
     "operations": {
       "name": "Veri İşlemleri",
-      "text": "Kayıtları oluşturur, okur ve günceller."
+      "text": "Kayıtları oluşturur, okur ve günceller.",
+      "about": "Kayıtları tek tek ya da topluca oluşturur, okur, günceller ve siler; yinelenen denetimi yapılan alandaki değere göre var olanı günceller ya da yenisini ekler. Müşteri adaylarını dönüştürür; anahtar kelime, e-posta, telefon ve alan değeriyle arar; not ve etiket ekler, silinenleri geri dönüşüm kutusundan kurtarır. Her değişiklik sizin adınıza ve sizin yetkilerinizle yapılır."
     },
     "customization": {
       "name": "Modül Özelleştirmesi",
@@ -68,7 +69,21 @@
     "getRecordCount": "Koşullara uyan kayıtları sayar",
     "getRelatedRecordsCount": "Bir kayda bağlı kayıtları listelerine göre sayar",
     "getRelatedRecords": "Bir kayda bağlı kayıtları listeler",
-    "getCustomViews": "Bir modülün özel görünümlerini listeler"
+    "getCustomViews": "Bir modülün özel görünümlerini listeler",
+    "getUsers": "Kayıt sahibi olarak seçebileceğiniz kişileri listeler",
+    "getOrganization": "Kuruluşun para birimini ve saat dilimini söyler",
+    "createRecords": "Bir modülde kayıtlar oluşturur",
+    "updateRecords": "Kayıtların alanlarını değiştirir",
+    "upsertRecords": "Aynı değeri taşıyan kaydı günceller, yoksa yenisini oluşturur",
+    "deleteRecords": "Kayıtları geri dönüşüm kutusuna taşır",
+    "getLeadConversionOptions": "Bir müşteri adayının dönüştürülebileceği kayıtları gösterir",
+    "convertLead": "Bir müşteri adayını kişiye, firmaya ve isterseniz satış fırsatına dönüştürür",
+    "getNotes": "Bir kaydın notlarını listeler",
+    "createNotes": "Kayıtlara not ekler",
+    "postAddTags": "Kayıtlara var olan etiketleri ekler",
+    "postRemoveTags": "Kayıtlardan etiketleri kaldırır",
+    "getRecycleBinRecords": "Geri dönüşüm kutusundaki kayıtları listeler",
+    "restoreRecycleBinRecords": "Silinen kayıtları geri dönüşüm kutusundan kurtarır"
   },
   "access": {
     "title": "Kimler erişebilir",
