@@ -18,6 +18,8 @@ SELECT m.organization_id, 'Deals', 'Big Deal Alert', 'Big deal: ${Deals.Deal_Nam
   'active', 'public', m.user_id, m.user_id
 FROM (
   SELECT DISTINCT ON (organization_id) organization_id, user_id FROM memberships
+  -- A template of its own in a sandbox would look like a change made there.
+  WHERE organization_id NOT IN (SELECT id FROM organizations WHERE sandbox_of IS NOT NULL)
   ORDER BY organization_id, role, created_at, user_id
 ) m
 WHERE NOT EXISTS (
