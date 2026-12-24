@@ -65,5 +65,6 @@
   "bellRecordShared": "{actor} sizinle bir kayıt paylaştı{module, select, none {} other { ({module})}}",
   "bellRegistration": "Bir fırsat kaydı incelemenizi bekliyor",
   "bellMergeReady": "{title} belgeniz indirilmeye hazır.",
-  "bellMergeFailed": "Posta birleştirme tamamlanamadı."
+  "bellMergeFailed": "Posta birleştirme tamamlanamadı.",
+  "bellWebformAbTest": "“{title}” A/B testinin kazananı belli oldu"
 }

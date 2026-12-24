@@ -124,6 +124,8 @@ Every handler goes through `DocumentStore`, which reads the profile capability a
 | `v2.2/settings/unsubscribe_links/**` other | manage and preview unsubscribe links | `emailSettings` |
 | `v2.2/mass_emails?module=` GET, POST; `mass_emails/audience` POST | list, create, count beforehand | profile's Mass Email list + view of the module; records through the record service, unseen ones counted like missing ones; own mailbox |
 | `v2.2/mass_emails/[massMailId]/**` GET, PATCH, DELETE | results; stop, start, time; delete | 404 without the Mass Email right of its module; change: creator; delete: creator or administrator; names of recipients through the record service |
+| `v2.1/settings/webforms/ab_tests/**` | A/B tests of web forms: list, draft, preview, start, pause, stop, publish (ADR 0060) | S + `manageWebforms` |
+| `/api/public/webforms/[publicKey]/seen` POST | visitor of an A/B test opened or began a form | signed token of the page, rate limited; answers the same whether it counted or not |
 | `/unsubscribe/[token]` GET, POST | public opt-out | token sealed by the server, rate limited; GET changes nothing, no answer names a person or record |
 | `v2.2/settings/inventory_templates/print`, `print/pdf` | a record in a template (ADR 0048) | S + "Print View" of the module + record read through the record service, hidden fields left out + visibility in `InventoryTemplateStore` |
 | `v2.2/settings/inventory_templates/images/[imageId]` GET | image of a template, or the logo | S + visibility of its template, one's own unsaved upload; the logo is for every member |

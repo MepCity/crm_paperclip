@@ -1507,7 +1507,8 @@
     "description": "Kayıtları doğrudan Adaylar, Kişiler ve Talepler modüllerine kaydetmek için gömülebilir çevrimiçi formlar oluşturun.",
     "tabs": {
       "webforms": "Web Formları",
-      "rules": "Otomatik Yanıt Kuralları"
+      "rules": "Otomatik Yanıt Kuralları",
+      "abTests": "A/B Testi"
     },
     "list": {
       "emptyHeading": "Web sitesi ziyaretçilerinizi müşterilere dönüştürün",
@@ -1534,7 +1535,7 @@
       },
       "deleteDialog": {
         "title": "Web Formunu Sil",
-        "message": "\"{name}\" formunu silmek istediğinizden emin misiniz? İlişkili tüm taslak ve yayınlanmış sürümler ile uç nokta anahtarları kaldırılacaktır.",
+        "message": "\"{name}\" formunu silmek istediğinizden emin misiniz? İlişkili tüm taslak ve yayınlanmış sürümler, A/B testleri ve uç nokta anahtarları kaldırılacaktır.",
         "confirm": "Sil",
         "cancel": "İptal"
       }
@@ -1764,7 +1765,7 @@
       "sec4Point2": "Kabul edilen, hatalı bulunan, spam veya sınır aşımı nedeniyle reddedilen gönderimler.",
       "sec4Point3": "Form dönüşüm oranları ve farklı kaynak konumlarına göre performans dağılımı.",
       "sec5Title": "5. A/B Testi",
-      "sec5Desc": "Formunuzun dönüşüm oranlarını artırmak amacıyla alan sıralaması, form başlıkları ve harekete geçirici buton metinlerinde varyasyonlar deneyerek en iyi performansı gösteren versiyonu belirleyebilirsiniz."
+      "sec5Desc": "Gömülü bir formun ziyaretçilerinin bir kısmına formun başka sürümlerini gösterin ve hangisinin daha çok gönderildiğini karşılaştırın. Bir testte orijinal form ve en fazla on varyant bulunur; test en fazla üç ay sürer ve belirli bir günde, bir süre sonunda ya da belirli bir ziyaretçi sayısında biter. Her ziyaretçi hep aynı sürümü görür. Dönüşümü en yüksek sürüm kazanır; eşitlikte daha az yarıda bırakılan, sonra daha eksiksiz doldurulan, sonra orijinal öne geçer. Kazananı elle yayımlar ya da otomatik yayımlatırsınız. İzin verilen konumlar, sınırlar, güvenlik doğrulaması, onay ve rıza kutuları her varyantta geçerlidir. Test için kişisel veri saklanmaz."
     },
     "submissions": {
       "tab": "Gönderimler",
@@ -1818,6 +1819,200 @@
       "kindAll": "Tümü",
       "kindUnique": "Benzersiz",
       "kindDuplicate": "Yinelenen"
+    },
+    "abTests": {
+      "original": "Orijinal",
+      "variantName": "Varyant {number}",
+      "create": "A/B Testi Oluştur",
+      "loadFailed": "A/B testleri yüklenemedi.",
+      "actionFailed": "İşlem yapılamadı. Yeniden deneyin.",
+      "previewFailed": "Önizleme gösterilemedi.",
+      "emptyTitle": "Deneme ile formlarınızı geliştirin",
+      "emptyText": "Ziyaretçilerinizin bir kısmına formun başka bir sürümünü gösterin, hangisinin daha çok gönderildiğini görün.",
+      "noForm": "Önce bir web formu yayımlayın, sonra varyantlarını deneyebilirsiniz.",
+      "embedOnly": "Testler yalnızca bir sayfaya gömülen (komut dosyası veya iframe) formlarda çalışır. Doğrudan bağlantıyı açanlar her zaman orijinali görür.",
+      "name": "Test adı",
+      "form": "Form",
+      "statusLabel": "Durum",
+      "variants": "Varyantlar",
+      "started": "Başlangıç",
+      "startsPlanned": "Planlanan başlangıç",
+      "ended": "Bitiş",
+      "end": "Testin bitişi",
+      "latestEnd": "En geç bitiş",
+      "result": "Sonuç",
+      "originalForm": "Orijinal form",
+      "chooseForm": "Yayımlanmış bir form seçin",
+      "next": "İleri",
+      "back": "A/B testlerine dön",
+      "deleteNamed": "{name} öğesini sil",
+      "deleteTitle": "A/B testini sil",
+      "deleteMessage": "“{name}” ve sonuçları silinir. Form olduğu gibi kalır.",
+      "version": "Sürüm",
+      "share": "Trafik payı",
+      "shareOf": "{name} payı (yüzde)",
+      "visitors": "Ziyaretçiler",
+      "submissions": "Tekil gönderimler",
+      "conversion": "Dönüşüm",
+      "improvement": "İyileşme",
+      "abandon": "Yarıda bırakma",
+      "complete": "Eksiksiz doldurma",
+      "leading": "Önde",
+      "winner": "Kazanan",
+      "preview": "Önizleme",
+      "previewOf": "{name} önizlemesi",
+      "publish": "Yayımla",
+      "publishOf": "{name} sürümünü yayımla",
+      "fieldRates": "Alanların doldurulma oranı",
+      "fieldRatesText": "Her sürümün gönderimlerinde alanın doldurulduğu pay.",
+      "field": "Alan",
+      "details": "Test ayrıntıları",
+      "sample": "Teste katılan ziyaretçiler",
+      "startedBy": "Başlatan",
+      "reason": "Bitiş nedeni",
+      "reasons": {
+        "time": "Süresi doldu",
+        "visitors": "Ziyaretçi sayısına ulaşıldı",
+        "stopped": "Elle durduruldu"
+      },
+      "launching": "Kazananı yayımlama",
+      "byHand": "Elle",
+      "automatic": "Otomatik",
+      "automaticFrom": "Dönüşüm en az {rate} ise otomatik",
+      "start": "Testi Başlat",
+      "schedule": "Testi Planla",
+      "pause": "Duraklat",
+      "resume": "Sürdür",
+      "stop": "Durdur",
+      "backToDraft": "Taslağa Döndür",
+      "pausedText": "Test duraklatıldığında herkes orijinali görür. Testin bitişi ertelenmez.",
+      "pausedByForm": "Form devre dışı olduğu için test duraklatıldı. Form etkinleştirildiğinde kendiliğinden sürer.",
+      "scheduledText": "Test {date} tarihinde kendiliğinden başlar.",
+      "counting": "Test bitti, herkes orijinali görüyor. Açık kalan formlar da gönderilebilsin diye kazanan, bitişten on dakika sonra belirlenir.",
+      "chooseLaunch": "Kazanan belli oldu. Siz bir sürüm yayımlayana kadar herkes orijinali görür.",
+      "noWinner": "Formu kimse göndermediği için kazanan yok. İstediğiniz sürümü yayımlayabilirsiniz.",
+      "launchedText": "“{name}” {date} tarihinde yayımlandı.",
+      "saved": "Taslak kaydedildi.",
+      "ofForm": "{form} formu için",
+      "setup": "Test ayarları",
+      "samplePercent": "Teste katılan ziyaretçiler (%)",
+      "sampleText": "Diğerleri orijinali görür ve sayılmaz.",
+      "firstDay": "İlk gün",
+      "firstDayText": "Hemen başlatmak için boş bırakın.",
+      "lastDay": "Son gün",
+      "duration": "Süre",
+      "unit": "Birim",
+      "units": {
+        "day": "gün",
+        "week": "hafta",
+        "month": "ay"
+      },
+      "endKinds": {
+        "duration": "Süre sonunda",
+        "date": "Belirli bir günde",
+        "visitors": "Ziyaretçi sayısında"
+      },
+      "longest": "En fazla üç ay.",
+      "endsOn": "{date} gün sonunda",
+      "endsAfterVisitors": "{number} ziyaretçiden sonra",
+      "endsAfter": {
+        "day": "{count} gün sonra",
+        "week": "{count} hafta sonra",
+        "month": "{count} ay sonra"
+      },
+      "autoLaunch": "Kazananı otomatik yayımla",
+      "minConversion": "Yalnızca en az dönüşüm sağlanırsa",
+      "minConversionRate": "En az dönüşüm (%)",
+      "notify": "Kazanan belli olunca bana bildir",
+      "variantsAndShares": "Varyantlar ve trafik",
+      "splitEvenly": "Eşit paylaştır",
+      "addVariant": "Varyant ekle",
+      "clone": "Kopyala",
+      "cloneOf": "{name} kopyasını oluştur",
+      "total": "Toplam {total}; %100 olmalı.",
+      "variantLabel": "Varyant adı",
+      "fields": "Alanlar",
+      "moveUp": "{name} alanını yukarı taşı",
+      "moveDown": "{name} alanını aşağı taşı",
+      "removeField": "{name} alanını kaldır",
+      "hiddenKept": "Gizli alan formdaki haliyle kalır.",
+      "consentKept": "Ziyaretçinin bu kutuyu işaretlemesi gerekir; her varyantta kalır.",
+      "label": "Etiket",
+      "required": "Zorunlu",
+      "addField": "Alan ekle",
+      "chooseField": "Alan seçin",
+      "look": "Düğme, yazı tipi ve renkler",
+      "changes": "Orijinalden farklar",
+      "noChanges": "Henüz yok. Testi başlatmadan önce bir şeyi değiştirin.",
+      "revert": "Geri al",
+      "revertOf": "Geri al: {change}",
+      "change": {
+        "added": "{field} eklendi",
+        "removed": "{field} kaldırıldı",
+        "label": "{field} etiketi: “{to}”",
+        "required": "{field} zorunlu",
+        "optional": "{field} isteğe bağlı",
+        "helpText": "{field} yardım metni: “{to}”",
+        "defaultValue": "{field} varsayılan değeri: “{to}”",
+        "order": "Alan sırası farklı",
+        "buttonLabel": "Düğme: “{to}”",
+        "font": "Farklı yazı tipi",
+        "background": "Farklı arka plan rengi",
+        "button": "Farklı düğme rengi"
+      },
+      "status": {
+        "draft": "Taslak",
+        "scheduled": "Planlandı",
+        "running": "Sürüyor",
+        "paused": "Duraklatıldı",
+        "completed": "Tamamlandı",
+        "launched": "Yayımlandı"
+      },
+      "problems": {
+        "start": "Test planlanan günde başlatılamadı: form ya da bir varyant artık uygun değil. Kontrol edip yeniden başlatın.",
+        "missed": "Form test süresi boyunca devre dışı olduğu için test hiç başlamadı. Başka günler seçin.",
+        "launch": "Kazanan otomatik yayımlanamadı. Formu kontrol edip buradan yayımlayın.",
+        "below_minimum": "Kazanan en az dönüşüme ulaşmadığı için otomatik yayımlanmadı."
+      },
+      "ask": {
+        "start": {
+          "title": "Test başlatılsın mı?",
+          "text": "Başladıktan sonra test ve varyantları değiştirilemez; test bitene kadar formdaki değişiklikler de yayımlanamaz."
+        },
+        "pause": {
+          "title": "Test duraklatılsın mı?",
+          "text": "Siz sürdürene kadar “{name}” testinde herkes orijinali görür. Testin bitişi ertelenmez.",
+          "confirm": "Duraklat"
+        },
+        "stop": {
+          "title": "Test durdurulsun mu?",
+          "text": "“{name}” şimdi biter ve yeniden başlatılamaz. Kazanan on dakika sonra belirlenir.",
+          "confirm": "Durdur"
+        },
+        "delete": {
+          "title": "A/B testini sil",
+          "text": "“{name}” ve sonuçları silinir. Form olduğu gibi kalır.",
+          "confirm": "Sil"
+        },
+        "publish": {
+          "title": "Bu sürüm yayımlansın mı?",
+          "text": "Bundan sonra tüm ziyaretçiler “{name}” sürümünü görür. Test böylece kapanır.",
+          "confirm": "Yayımla"
+        }
+      }
+    },
+    "style": {
+      "font": "Yazı tipi",
+      "background": "Arka plan rengi",
+      "button": "Düğme rengi",
+      "reset": "Sıfırla",
+      "title": "Sayfanın görünümü",
+      "fonts": {
+        "system": "Standart",
+        "sans": "Arial",
+        "serif": "Georgia",
+        "mono": "Courier"
+      }
     }
   },
   "cadences": {
