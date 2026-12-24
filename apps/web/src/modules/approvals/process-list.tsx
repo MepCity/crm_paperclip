@@ -14,6 +14,7 @@ import { deleteProcess, fetchProcesses, reorderProcesses, saveProcess } from "./
 import { errorText } from "./error-text";
 import { FilterCaret, FilterMenu, type FilterMenuOption } from "./filter-menu";
 import { ErrorBox, processListPath } from "./process-form";
+import { ReviewTabs } from "./review-tabs";
 import type { ApprovalProcess, ProcessKind } from "./types";
 
 type FilterName = "module" | "trigger" | "status";
@@ -169,6 +170,7 @@ export function ProcessListScreen({ orgSlug, kind }: { orgSlug: string; kind: Pr
         </div>
       </div>
 
+      {kind === "review" && <ReviewTabs orgSlug={orgSlug} current="list" />}
       {error && <ErrorBox>{error}</ErrorBox>}
 
       {nothing && !error && kind === "review" ? (

@@ -53,6 +53,7 @@ import {
   type ProcessKind,
   type ProcessStep,
   type RecordApprovalStatus,
+  type RejectReason,
   type RequestStatus,
   type UserRef,
 } from "./types";
@@ -685,10 +686,13 @@ export class ApprovalService {
     comment: string | null,
     target: string | null,
     id: string | null = null,
+    review: ReviewOutcome | null = null,
   ): Promise<void> {
     await tx.execute(
-      sql`INSERT INTO approval_actions (organization_id, id, request_id, step, actor_user_id, action, comment, target_user_id)
-          VALUES (${orgId}, coalesce(${id}::uuid, uuidv7()), ${requestId}, ${step}, ${actor}, ${action}, ${comment}, ${target})`,
+      sql`INSERT INTO approval_actions (organization_id, id, request_id, step, actor_user_id, action, comment,
+            target_user_id, review_fields, reject_reasons)
+          VALUES (${orgId}, coalesce(${id}::uuid, uuidv7()), ${requestId}, ${step}, ${actor}, ${action}, ${comment},
+            ${target}, ${review && JSON.stringify(review.fields)}::jsonb, ${review && pgTextArray(review.reasons)}::text[])`,
     );
   }
 
@@ -911,7 +915,7 @@ export class ApprovalService {
       const actions = rowsOf(
         await tx.execute(
           sql`SELECT x.id, x.step, x.action, x.comment, x.acted_at, x.actor_user_id, au.name AS actor_name,
-                x.target_user_id, tu.name AS target_name
+                x.target_user_id, tu.name AS target_name, x.review_fields, x.reject_reasons
               FROM approval_actions x LEFT JOIN users au ON au.id = x.actor_user_id
               LEFT JOIN users tu ON tu.id = x.target_user_id
               WHERE x.organization_id = ${ctx.orgId} AND x.request_id = ${id}
@@ -952,6 +956,10 @@ export class ApprovalService {
         actor: userRef(row.actor_user_id, row.actor_name),
         target: userRef(row.target_user_id, row.target_name),
         comment: row.comment ? String(row.comment) : null,
+        rejectedFields: ((row.review_fields ?? []) as ReviewOutcome["fields"]).flatMap(
+          ({ field, approved }) => (approved ? [] : [field]),
+        ),
+        reasons: (row.reject_reasons ?? []) as RejectReason[],
         actedAt: iso(row.acted_at),
       })),
       permissions: {
@@ -1089,6 +1097,7 @@ export class ApprovalService {
 
       if (action === "reject" && !comment)
         throw new ValidationError({ comment: ["A comment is required to reject."] });
+      const review = reviewOutcome(process, action === "approve", input);
       const decided: ApproverState = action === "approve" ? "approved" : "rejected";
       await tx.execute(
         sql`UPDATE approval_request_approvers SET state = ${decided}
@@ -1104,6 +1113,8 @@ export class ApprovalService {
         action === "approve" ? "approved" : "rejected",
         comment,
         null,
+        null,
+        review,
       );
       const remaining = Number(
         rowsOf(
@@ -1315,6 +1326,26 @@ function cardFields(
     .filter((field) => field.views.view && field.views.edit && field.dataType !== "profileimage")
     .slice(0, 8)
     .map((field) => field.apiName);
+}
+
+/** What one decision of a review says about its fields; a field nobody spoke of is not listed. */
+interface ReviewOutcome {
+  fields: { field: string; approved: boolean }[];
+  reasons: readonly RejectReason[];
+}
+
+function reviewOutcome(
+  { kind, reviewFields }: Pick<ApprovalProcess, "kind" | "reviewFields">,
+  approved: boolean,
+  { rejectedFields = [], reasons = [] }: DecisionInput,
+): ReviewOutcome | null {
+  if ((kind !== "review" || approved) && rejectedFields.length + reasons.length > 0)
+    throw new ValidationError({ reasons: ["Only a rejected review names fields and reasons."] });
+  if (kind !== "review") return null;
+  if (rejectedFields.some((field) => !reviewFields.includes(field)))
+    throw new ValidationError({ rejectedFields: ["Choose fields of this review."] });
+  const fields = approved ? reviewFields : [...new Set(rejectedFields)];
+  return { fields: fields.map((field) => ({ field, approved })), reasons: [...new Set(reasons)] };
 }
 
 function noApprovers(step: number): string {

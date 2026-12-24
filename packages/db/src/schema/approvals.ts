@@ -138,6 +138,8 @@ export const approvalActions = pgTable(
     action: text("action").notNull(),
     comment: text("comment"),
     targetUserId: uuid("target_user_id").references(() => users.id, { onDelete: "restrict" }),
+    reviewFields: jsonb("review_fields"),
+    rejectReasons: text("reject_reasons").array(),
     actedAt: ts("acted_at").notNull().defaultNow(),
   },
   (table) => [

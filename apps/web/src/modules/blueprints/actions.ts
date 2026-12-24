@@ -5,12 +5,16 @@ import type { AuditAction } from "@crm/core/audit-log";
 import { isAutomationModule } from "@crm/core/automation/model";
 import type { RuleCriteria } from "@crm/core/automation/pattern";
 import type {
+  BlueprintModuleUsage,
+  BlueprintRecordUsage,
   BlueprintRow,
+  BlueprintUsage,
   CreateBlueprintInput,
   ExistingRecords,
   RecordChoice,
 } from "@crm/core/blueprints";
 import { isAppError, NotFoundError, type ValidationError } from "@crm/core/errors";
+import { usagePeriod } from "@crm/core/usage-period";
 import { requireActionPermission } from "@/lib/access/action-guard";
 import { errorLocalizer } from "@/lib/api/error-language";
 import { errorLanguage } from "@/lib/api/server";
@@ -198,4 +202,26 @@ export async function moveBlueprintRecords(
     if (count) await note(ctx, "updated", await setup.get(ctx, id));
     return count;
   });
+}
+
+/** The figures of the usage tab; every call checks who asks. */
+export async function loadBlueprintUsage(
+  orgSlug: string,
+  period: string,
+): Promise<BlueprintResult<BlueprintUsage[]>> {
+  return managed(orgSlug, (ctx) => getBlueprintSetup().usage(ctx, usagePeriod(period)));
+}
+
+export async function loadBlueprintModules(
+  orgSlug: string,
+): Promise<BlueprintResult<BlueprintModuleUsage[]>> {
+  return managed(orgSlug, (ctx) => getBlueprintSetup().usageModules(ctx));
+}
+
+export async function loadBlueprintRecordUsage(
+  orgSlug: string,
+  id: string,
+  period: string,
+): Promise<BlueprintResult<BlueprintRecordUsage>> {
+  return managed(orgSlug, (ctx) => getBlueprintSetup().usageRecords(ctx, id, usagePeriod(period)));
 }

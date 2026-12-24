@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { fieldUpdateValueSchema } from "../automation/model";
 import type { Criteria } from "../records/contract";
+import { REJECT_REASONS, type RejectReason } from "./reasons";
+
+export { REJECT_REASONS, type RejectReason };
 
 export const PROCESS_KINDS = ["approval", "review"] as const;
 export type ProcessKind = (typeof PROCESS_KINDS)[number];
@@ -206,6 +209,9 @@ export type ApprovalDetail = {
     actor: UserRef | null;
     target: UserRef | null;
     comment: string | null;
+    /** What a reviewer said besides the comment. */
+    rejectedFields?: string[];
+    reasons?: RejectReason[];
     actedAt: string;
   }[];
   permissions: { canDecide: boolean; canRecall: boolean };
@@ -230,6 +236,9 @@ export type ApprovalHistoryItem = {
 export const decisionSchema = z.object({
   comment: z.string().trim().max(2000).optional(),
   targetUserId: z.string().uuid().optional(),
+  /** Rejecting a review: which of its fields are wrong, and why. */
+  rejectedFields: z.array(z.string().min(1).max(120)).max(50).optional(),
+  reasons: z.array(z.enum(REJECT_REASONS)).max(REJECT_REASONS.length).optional(),
 });
 export type DecisionInput = z.infer<typeof decisionSchema>;
 export type DecisionAction = "approve" | "reject" | "delegate" | "recall";
