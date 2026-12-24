@@ -1980,3 +1980,19 @@ Observed: the settings pages. The rest follows the public help; guesses are list
 | P2-SG-01 | Segmentation by recency, frequency and monetary value: modules, conditions, fields, scale, automatic or manual scores, up to 8 labels | Done. The reference has no other model | `segmentation.test.ts` |
 | P2-SG-02 | Publish, unpublish, count in the background, daily count, restart | Done | `segmentation.test.ts` (50,000 records), `persistence.int.test.ts` |
 | P2-SG-03 | Segment section on the record page; label and scores in filters, sorting and views | Done | `segmentation.test.ts` |
+
+## Phase 2 — Account-based marketing
+
+Not observed; it follows the public help. Guesses and what is left out are listed in
+[ADR 0050](adr/0050-account-based-marketing.md).
+
+| # | Surface | State | Verification |
+| --- | --- | --- | --- |
+| P2-AB-01 | Setup: modules and fields, who takes part, switch off | Done. Conditions of entry on accounts only | `abm.test.ts`, `e2e/abm.spec.ts` |
+| P2-AB-02 | Techniques: RFM, firmographics, engagement | Done. Website visits, surveys and social media have no source here | `abm.test.ts` |
+| P2-AB-03 | Segments from labels, results, distribution, trend | Done. No static or nested segments, no suggestions | `abm.test.ts`, `modules/abm/abm.test.tsx` |
+| P2-AB-04 | Members: filter, tags, tasks, contacts to a campaign, export | Done; 500 accounts at a time | `e2e/abm.spec.ts` |
+| P2-AB-05 | Calculation in the background, daily, after a restart | Done | `abm.test.ts` (20,000 accounts), `persistence.int.test.ts` |
+| P2-AB-06 | Labels on the account, in filters, sorting, reports and workflow conditions | Done | `modules/abm/reports.test.ts`, `e2e/abm.spec.ts` |
+| P2-AB-07 | Menu at the top left switches between CRM and this page | Done | `organization-switcher.test.tsx` |
+| P2-AB-08 | Enriched firmographics, suggested segments, journeys, voice of the customer | Planned | needs outside data or AI |
