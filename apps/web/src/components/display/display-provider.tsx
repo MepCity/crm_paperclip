@@ -36,7 +36,7 @@ const TRUST_OWN_CHANGE_MS = 10_000;
 type Display = {
   settings: DisplaySettings;
   change(patch: DisplayPatch): void;
-  adopt(userId: string, settings: DisplaySettings): void;
+  adopt(userId: string | null, settings: DisplaySettings): void;
 };
 
 const DisplayContext = createContext<Display>({
@@ -75,15 +75,25 @@ export function DisplayProvider({
   const channel = useRef<BroadcastChannel | null>(null);
   const recent = useRef<DisplayPatch>({});
 
-  const adopt = useCallback((id: string, next: DisplaySettings) => {
+  const adopt = useCallback((id: string | null, next: DisplaySettings) => {
     const same = shownFor.current === id;
     if (same && Date.now() - changedAt.current < TRUST_OWN_CHANGE_MS) return;
+    // What the person before changed is not a change of this one.
+    if (!same) {
+      waiting.current = {};
+      recent.current = {};
+      changedAt.current = 0;
+    }
     shownFor.current = id;
     setOwner(id);
     setSettings(next);
   }, []);
+  const signedIn = useRef(userId);
   useLayoutEffect(() => {
     if (userId && initial) adopt(userId, initial);
+    // Signed out without loading the document again: the next person starts without a look.
+    else if (signedIn.current) adopt(null, STANDARD);
+    signedIn.current = userId;
   }, [userId, initial, adopt]);
 
   const send = useCallback(async () => {
