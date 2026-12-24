@@ -619,3 +619,23 @@ it("opens no public door: neither a portal nor a web form", async () => {
   expect(await door(inside.orgId, `${slug}-in`)).toBeNull();
   expect(await door(org.ctx.orgId, `${slug}-out`)).toMatchObject({ orgId: org.ctx.orgId });
 });
+
+it("never takes a module of the sandbox for another one that production made since", async () => {
+  const org = await organization();
+  const sandbox = await createSandbox(org.ctx, input(org));
+  const inside = await enter(org, sandbox.slug);
+  const make = (of: typeof org.ctx, singular: string) =>
+    getMadeModules(of).create({ singular, plural: `${singular}s`, profileIds: [] });
+  await make(inside, "First");
+  await everything(org, sandbox.id);
+  const theirs = await make(org.ctx, "Their");
+  const mine = await make(inside, "Mine");
+  expect(mine.apiName).not.toBe(theirs.apiName);
+  const changes = await everything(org, sandbox.id);
+  expect(changes.filter(({ conflict }) => conflict)).toEqual([]);
+  expect((await getMadeModules(org.ctx).list()).map(({ plural }) => plural).sort()).toEqual([
+    "Firsts",
+    "Mines",
+    "Theirs",
+  ]);
+});
