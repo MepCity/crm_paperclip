@@ -441,7 +441,8 @@ html[data-spacing="widen"] body {
   word-spacing: 0.08em;
 }
 /* Buttons of a measured width grow with their words. */
-html:is([data-text-size], [data-spacing]) .record-form-strip__action {
+html:is([data-text-size], [data-spacing])
+:is(.record-form-strip__action, [data-list-module] [data-split-button] > :first-child) {
   width: auto;
   padding-inline: 0.75rem;
 }
