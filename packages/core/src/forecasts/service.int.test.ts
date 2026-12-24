@@ -624,21 +624,21 @@ it("counts the shares of a deal split, and every deal once in a total", async ()
   );
   expect(await service.splitInUse(admin)).toBe("revenue");
   add(one.userId, 100, {
-    Deal_Team: [
+    Deal_Team__s: [
       { ...share(one.userId, 66.67, 66.67), Team_Role: "owner" },
       share(two.userId, 33.33, 33.33),
     ],
   });
   add(two.userId, 10, {
     ...{ Currency: "USD", Exchange_Rate: 40.5 },
-    Deal_Team: [share(two.userId, 50, 5), share(boss.userId, 50, 5)],
+    Deal_Team__s: [share(two.userId, 50, 5), share(boss.userId, 50, 5)],
   });
   // A deal without shares is its owner's, and one without an amount counts without one.
   add(one.userId, 7);
-  add(one.userId, null, { Deal_Team: [share(one.userId, 40, null), share(two.userId, 60, null)] });
+  add(one.userId, null, { Deal_Team__s: [share(one.userId, 40, null), share(two.userId, 60, null)] });
   // Overlay shares are no part of a forecast by revenue.
   add(boss.userId, 1, {
-    Deal_Team: [share(boss.userId, 100, 1), share(one.userId, 500, 5, "overlay")],
+    Deal_Team__s: [share(boss.userId, 100, 1), share(one.userId, 500, 5, "overlay")],
   });
   const id = await service.create(admin, MAY);
   const check = async (reader: OrgContext, by = service) => {
@@ -677,7 +677,7 @@ it("counts the shares of a deal split, and every deal once in a total", async ()
 
 it("ends the revenue forecasts when what they count changes, and takes only splits that are on", async () => {
   const { admin, one, add, service, figures } = await setup(SETTINGS, TEAMS);
-  add(one.userId, 100, { Deal_Team: [share(one.userId, 40, 40)] });
+  add(one.userId, 100, { Deal_Team__s: [share(one.userId, 40, 40)] });
   const id = await service.create(admin, MAY);
   const quantity = await service.create(admin, { ...MAY, measure: "quantity" });
   expect((await figures(admin, id)).figures.closed).toEqual({ count: 1, value: 100 });

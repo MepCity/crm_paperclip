@@ -147,7 +147,7 @@ describe("the lines of a team", () => {
 
   it("tells the access of a member from a deal that was read, never from the owner's row", () => {
     const fields = {
-      Deal_Team: teamRows(
+      Deal_Team__s: teamRows(
         teamLines({
           ...{ ...base, splits: both },
           members: [member("bob", { revenue: 1 }), member("cem", { access: "read_write" })],
@@ -166,7 +166,7 @@ describe("credits for a forecast", () => {
   const deal = {
     id: "1",
     fields: {
-      Deal_Team: teamRows(
+      Deal_Team__s: teamRows(
         teamLines({
           ...{ owner: "ann", amount: 100, places: 2, splits: both },
           members: [

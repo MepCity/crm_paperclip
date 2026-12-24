@@ -104,19 +104,19 @@ describe("setting team selling up", () => {
     const fields = async (module = "Deals") =>
       (await system().getModule(module)).fields.map(({ apiName }) => apiName);
     const id = await deal();
-    expect(await fields()).not.toContain("Deal_Team");
-    expect((await system().get("Deals", id)).fields).not.toHaveProperty("Deal_Team");
+    expect(await fields()).not.toContain("Deal_Team__s");
+    expect((await system().get("Deals", id)).fields).not.toHaveProperty("Deal_Team__s");
     const { engineer } = await setUp();
-    expect(await fields()).toContain("Deal_Team");
-    expect(await fields("Leads")).not.toContain("Deal_Team");
+    expect(await fields()).toContain("Deal_Team__s");
+    expect(await fields("Leads")).not.toContain("Deal_Team__s");
     await add(id, { user: BOB, role: engineer });
     expect(await answer(as(BOB).get("Deals", id))).toBe("done");
 
     const off = await system().dealTeams.activate(false);
     expect(off.active).toBe(false);
-    expect(await fields()).not.toContain("Deal_Team");
+    expect(await fields()).not.toContain("Deal_Team__s");
     const read = await system().get("Deals", id);
-    expect(read.fields).not.toHaveProperty("Deal_Team");
+    expect(read.fields).not.toHaveProperty("Deal_Team__s");
     expect(JSON.stringify(read)).not.toContain("$team");
     expect(await answer(as(BOB).get("Deals", id))).toBe("recordNotFound");
     expect(await system().dealTeams.of(id)).toBeNull();
@@ -360,7 +360,7 @@ describe("the team of a deal", () => {
     await system().changeOwner("Deals", [id], BOB);
     const { events } = await system().history.list("Deals", id, { perPage: 50 });
     const rows = events.flatMap(({ changes }) =>
-      changes.flatMap((change) => (change.apiName === "Deal_Team" ? (change.rows ?? []) : [])),
+      changes.flatMap((change) => (change.apiName === "Deal_Team__s" ? (change.rows ?? []) : [])),
     );
     expect(rows).toEqual([
       { kind: "removed", number: 1, title: "Lead", user: BOB },
@@ -453,7 +453,7 @@ describe("access through the team", () => {
     expect(await answer(as(BOB).get("Deals", id))).toBe("done");
     const { fields } = await system().getModule("Deals");
     expect(fields.map(({ apiName }) => apiName)).toEqual(
-      expect.arrayContaining(["Deal_Team", "Territories"]),
+      expect.arrayContaining(["Deal_Team__s", "Territories"]),
     );
   });
 
@@ -464,7 +464,7 @@ describe("access through the team", () => {
     const forged = [{ id: `${EVE}:team`, Member: EVE, Team_Role: engineer, Team_Access: "read" }];
     const marks = { members: [{ user: EVE, role: engineer, access: "read_write" }] };
     for (const service of [as(CEM), system()])
-      for (const input of [{ Deal_Team: forged }, { $team: marks }])
+      for (const input of [{ Deal_Team__s: forged }, { $team: marks }])
         for (const work of [
           () => service.update("Deals", id, input as never),
           () => service.massUpdate("Deals", [id], input as never),
@@ -526,9 +526,9 @@ describe("who changes a team", () => {
     expect(view?.lines.map(({ amount }) => amount)).toEqual([null, null]);
     // The rows in reports, exports and the API would tell it.
     const read = await service.get("Deals", id);
-    expect(read.fields).not.toHaveProperty("Deal_Team");
+    expect(read.fields).not.toHaveProperty("Deal_Team__s");
     expect(read.$access).toBe("read_write");
-    const team = { fieldRows: [{ module: "Deals", field: "Deal_Team", access: "hidden" }] };
+    const team = { fieldRows: [{ module: "Deals", field: "Deal_Team__s", access: "hidden" }] };
     expect(await as(BOB, undefined, team as never).dealTeams.of(id)).toBeNull();
   });
 });

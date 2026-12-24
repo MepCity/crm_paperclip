@@ -15,7 +15,8 @@ public help. What neither shows nor documents is marked "guess".
 - No new tables. The setup (`deal_team_settings`) and the preferred team of each person
   (`preferred_deal_team`) are entries of the record store. A deal keeps its members in the hidden
   value `$team`: person, role, access, revenue share, overlay share, and who added them when.
-- A deal is read with the read-only list `Deal_Team`, one row per person and split, the owner first.
+- A deal is read with the read-only list `Deal_Team__s`, one row per person and split, the owner
+  first. No field that somebody makes can have that name; "Deal Team" as a label gives `Deal_Team`.
   It exists only while the feature is on. Reports join it like any list in a record; exports, views
   and field permissions treat it like one. Nobody can write it: input for it is ignored or refused.
 - Amounts are never stored. They follow from the amount, the currency and the shares each time a

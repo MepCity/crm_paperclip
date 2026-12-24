@@ -5,8 +5,11 @@ import { type SubformRow, subformRows } from "./subform";
 
 /** Team selling and deal splits (ADR 0049). Client-safe. */
 export const DEAL_TEAM_MODULE = "Deals";
-/** The read-only field of deals that lists the team and its shares, a row for each. */
-export const DEAL_TEAM_FIELD = "Deal_Team";
+/**
+ * The read-only field of deals that lists the team and its shares, a row for each. The ending keeps
+ * it apart from a field of an organization that is called "Deal Team".
+ */
+export const DEAL_TEAM_FIELD = "Deal_Team__s";
 export const DEAL_TEAM_FIELD_ID = `system:${DEAL_TEAM_FIELD}`;
 /** Stands for the owner in the column of the role. */
 export const OWNER_ROLE = "owner";

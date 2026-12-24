@@ -305,7 +305,7 @@ describe("a deal that only its team opens", () => {
     const reader = people.reads;
     const self = member(reader, { access: "read_write" });
     expect(await allowed(teams(reader.ctx).change(deal, self))).toBe(false);
-    expect((await put(reader, { data: [{ Deal_Team: [] }] })).status).not.toBe(200);
+    expect((await put(reader, { data: [{ Deal_Team__s: [] }] })).status).not.toBe(200);
     await teams(people.writes.ctx).change(deal, self);
     expect(await over(writing, reader)).toMatchObject({ page: true, field: true });
     await teams(people.owner.ctx).change(deal, member(reader, { access: "read" }));

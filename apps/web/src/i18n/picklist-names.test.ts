@@ -25,7 +25,7 @@ await service.dealTeams?.configure(
 );
 const [engineer] = (await service.dealTeams?.setup())?.roles ?? [];
 const teamColumns = (await service.getModule("Deals")).fields
-  .flatMap((field) => (field.apiName === "Deal_Team" ? (field.subform?.columns ?? []) : []))
+  .flatMap((field) => (field.apiName === "Deal_Team__s" ? (field.subform?.columns ?? []) : []))
   // The roles that an organization made have the names it gave them.
   .map(({ picklist, ...column }) => ({
     ...column,
