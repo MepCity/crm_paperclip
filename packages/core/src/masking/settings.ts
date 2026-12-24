@@ -11,11 +11,13 @@ import {
   parseInput,
   ValidationError,
 } from "../errors";
+import { registrationSettingsIn } from "../partners/registration-store";
 import { conversionCopies } from "../records/fixture";
 import { fieldUses } from "../records/fixture/field-uses";
 import { bundleOf, moduleNamesOf } from "../records/fixture/made/store";
 import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import { recordStoreOf } from "../records/fixture/people";
+import { DEAL_REGISTRATIONS } from "../records/partners";
 import { criteriaFields } from "../records/validation-rules";
 import { assertNotSandbox, withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
@@ -52,7 +54,7 @@ export interface MaskableField {
 export interface MaskableModule {
   module: string;
   fields: MaskableField[];
-  /** Where converting a record copies the values of these fields. */
+  /** Where converting a record, or approving a deal registration, copies these values. */
   copies: { from: string; module: string; to: string; label: string; custom: boolean }[];
 }
 
@@ -79,6 +81,10 @@ export async function maskableModules(ctx: OrgContext): Promise<MaskableModule[]
     return { label: field?.label ?? name, custom: Boolean(field?.custom) };
   };
   const found: MaskableModule[] = [];
+  const { mapping } = await withOrg(ctx, (tx) => registrationSettingsIn(tx, ctx.orgId));
+  const approved = Object.entries(mapping).flatMap(([module, pairs]) =>
+    Object.entries(pairs).map(([to, from]) => ({ from, module, to })),
+  );
   for (const module of moduleNamesOf(made)) {
     if (LEFT_OUT.has(module) || !port.hasModule(module)) continue;
     const effective = await port.readEffective(ctx.orgId, module);
@@ -101,7 +107,10 @@ export async function maskableModules(ctx: OrgContext): Promise<MaskableModule[]
       module,
       fields,
       copies: await Promise.all(
-        conversionCopies(module, effective.conversionMapping)
+        [
+          ...conversionCopies(module, effective.conversionMapping),
+          ...(module === DEAL_REGISTRATIONS ? approved : []),
+        ]
           .filter(({ from }) => names.has(from))
           .map(async (copy) => ({ ...copy, ...(await nameOf(copy.module, copy.to)) })),
       ),
@@ -148,8 +157,10 @@ export const wizardRuleFields = ({ screens }: Pick<WizardDefinition, "screens">)
 async function problemsOf(
   ctx: OrgContext,
   fields: MaskingInput["fields"],
-  before: MaskingSettings,
+  stored: MaskingSettings,
 ): Promise<{ problems: Record<string, ErrorText[]>; kept: MaskingSettings["fields"] }> {
+  // What was stored while masking was off was never checked, and nothing kept rules away from it.
+  const before = stored.enabled ? stored.fields : {};
   const modules = new Map((await maskableModules(ctx)).map((entry) => [entry.module, entry]));
   const problems: Record<string, ErrorText[]> = {};
   const kept: Record<string, Record<string, StoredMaskRule>> = {};
@@ -163,7 +174,7 @@ async function problemsOf(
     for (const [name, rule] of Object.entries(rules)) {
       const field = byName.get(name);
       if (!field) {
-        if (!before.fields[module]?.[name])
+        if (!stored.fields[module]?.[name])
           problems[`${module}.${name}`] = [
             errorText("maskingField", "This field cannot be masked."),
           ];
@@ -190,7 +201,7 @@ async function problemsOf(
     for (const [name, rule] of Object.entries(rules)) {
       const key = `${module}.${name}`;
       const id = effective.fields.find((field) => field.apiName === name)?.id;
-      const uses = before.fields[module]?.[name]
+      const uses = before[module]?.[name]
         ? []
         : (await fieldUses(ctx, module, id ?? "")).filter(({ kind }) =>
             ["validationRule", "layoutRule"].includes(kind),
@@ -212,12 +223,20 @@ async function problemsOf(
         if (copy.from !== name) continue;
         const target = kept[copy.module]?.[copy.to];
         if (target?.profiles.every((id) => rule.profiles.includes(id))) continue;
+        const place = { module: copy.module, field: copy.to };
+        const there = `${copy.module}: ${copy.label}`;
         problems[key] ??= [
-          errorText(
-            "maskingCopy",
-            `Converting copies the value to ${copy.module}: ${copy.label}. Mask that field for the same profiles, or take it out of the conversion mapping.`,
-            { module: copy.module, field: copy.to },
-          ),
+          module === DEAL_REGISTRATIONS
+            ? errorText(
+                "maskingCopyRegistration",
+                `Approving a registration copies the value to ${there}. Mask that field for the same profiles, or take it out of the registration mapping.`,
+                place,
+              )
+            : errorText(
+                "maskingCopy",
+                `Converting copies the value to ${there}. Mask that field for the same profiles, or take it out of the conversion mapping.`,
+                place,
+              ),
         ];
       }
     }

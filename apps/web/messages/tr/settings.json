@@ -1141,6 +1141,7 @@
     "remove": "Kaldır",
     "removeOf": "{field} alanının maskesini kaldır",
     "copies": "Dönüştürme bu değeri şuraya kopyalar: {fields}.",
+    "copiesRegistration": "Kaydı onaylamak bu değeri şuraya kopyalar: {fields}.",
     "styles": {
       "full": "Değerin tamamı",
       "first": "İlk karakterler",
@@ -1171,7 +1172,7 @@
     "templatesHint": "Böylece şablondan hazırlanan her ileti ve belge, kim hazırlarsa hazırlasın maskeyi taşır.",
     "openEnds": {
       "title": "Değerin yine de okunabileceği yerler",
-      "automation": "Maskeli değeri başka bir alana kopyalayan kurallar, fonksiyonlar, devreler ve onaylanan fırsat kayıtları oraya gerçek değeri yazar. O alanı da maskeleyin.",
+      "automation": "Maskeli değeri başka bir alana kopyalayan fonksiyonlar oraya gerçek değeri yazar; birim fiyatlar da belge satırlarına kopyalanır. İş akışı ise diğer alanı daha çok kişi görebiliyorsa kopyalamaz ve durur.",
       "mail": "Gönderilen ve alınan iletiler gerçek adresleri ve içeriklerini, notlar ve dosyalar da içlerine yazılanı gösterir. Portal hesapları oturum açtıkları adresi gösterir.",
       "files": "İçe aktarma dosyaları ile önceki dışa aktarmalar ve yedekler içlerindekini korur. Tam yedek yalnızca bütün alanları görenlere verilir.",
       "unique": "Yinelenmeye izin vermeyen bir alan, değer giren kişiye o değerin zaten bulunduğunu söyler. Bir adres e-posta gönderiminden çıkarılınca o adresi taşıyan bütün kayıtlar işaretlenir.",

@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { RecordLockedForApprovalError } from "../../errors";
+import { maskingSettings, saveMaskingSettings } from "../../masking";
+import { NO_MASKING } from "../../masking/model";
 import type { RecordInput } from "../../records/contract";
 import { createFixtureRecordService } from "../../records/fixture";
 import { listMembers, withOrg } from "../../tenancy";
@@ -195,6 +197,35 @@ describe("connected workflows", () => {
     expect((await records.get("Deals", parent.id)).fields.Next_Step ?? null).toBeNull();
     await records.update("Cases", b.id, { Status: "Closed" });
     expect((await records.get("Deals", parent.id)).fields.Next_Step).toBe("B");
+  });
+
+  it("does not copy a masked value into a field more people can read", async () => {
+    const { ctx, connected, publish, deal, records } = await setup();
+    const copy = (field: string) => ({
+      ...{ kind: "update_records" as const, module: "Deals", target: "current" as const },
+      ...{ criteria: null, values: [{ field, from: { kind: "field" as const, field: "Amount" } }] },
+    });
+    const { id } = await publish(flow(["Deals", [trigger({ actions: [copy("Next_Step")] })]]));
+    const { revision, ...none } = NO_MASKING;
+    const rule = { style: "full" as const, count: null, profiles: [] };
+    const save = async (fields: Record<string, typeof rule>) =>
+      saveMaskingSettings(
+        ctx,
+        { ...none, enabled: true, fields: { Deals: fields } },
+        (await maskingSettings(ctx)).revision,
+      );
+    expect(revision).toBe(0);
+    await save({ Amount: rule });
+    const kept = await deal({ Amount: 73519 });
+    expect((await records.get("Deals", kept.id)).fields.Next_Step ?? null).toBeNull();
+    expect((await connected.runs(ctx, id))[0]).toMatchObject({
+      status: "failed",
+      actions: [{ state: "failed", reason: "masked_copy" }],
+    });
+    // Masked for the same people, the copy tells nobody anything.
+    await save({ Amount: rule, Next_Step: rule });
+    const copied = await deal({ Amount: 73519 });
+    expect((await records.get("Deals", copied.id)).fields.Next_Step).toBe("73519");
   });
 
   it("follows only primary records made after it was published, and nothing while it is off", async () => {

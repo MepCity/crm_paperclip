@@ -156,9 +156,17 @@ export function maskValue(
  * Whether a value that somebody sends is a mask they were shown and not one they typed. A mask of
  * an older value counts as well: storing it would lose the value it stands for.
  */
-export const looksMasked = (type: MaskedType, value: unknown): boolean =>
-  (typeof value === "string" && (value.includes(stars(MIN_STARS)) || value === STAR)) ||
-  value === substitute(type);
+export const looksMasked = (type: MaskedType, value: unknown): boolean => {
+  if (isBlank(value)) return false;
+  if (typeof value === "string" && (value.includes(stars(MIN_STARS)) || value === STAR))
+    return true;
+  const stand = String(substitute(type));
+  // A time comes back in the time zone of the organization, whose old offset had odd seconds.
+  if (type === "datetime")
+    return Math.abs(Date.parse(String(value)) - Date.parse(stand)) < 86_400_000;
+  // A number may come back as a text.
+  return String(value) === stand;
+};
 
 /** The strictest of what several ways ask for: one inside another keeps to both. */
 export function exitRule(
@@ -237,6 +245,19 @@ export const tellingFields = (
   field: string,
 ): readonly (readonly [string, string])[] =>
   (TELLS_ON[`${module}.${field}`] ?? []).map((name) => name.split(".") as [string, string]);
+
+type FieldPlace = readonly [module: string, field: string];
+/** Whether a copy of a masked value would be shown to people who only see the mask of it. */
+export function copyTells(
+  masked: MaskingSettings["fields"] | undefined,
+  from: FieldPlace,
+  to: FieldPlace,
+): boolean {
+  const source = masked?.[from[0]]?.[from[1]];
+  if (!source) return false;
+  const target = masked?.[to[0]]?.[to[1]];
+  return !target?.profiles.every((id) => source.profiles.includes(id));
+}
 
 /** Whether a value is a mask as screens show it. */
 export const isMaskText = (value: unknown): value is string =>
