@@ -240,10 +240,10 @@ the same change.
   list, Beğen / Yorum Yap / like count, inline comment thread). Built from our
   existing tokens and components; "same by eye" parity is checked when the
   reference becomes observable.
-- **Record detail**: a "Akışlar" tab beside the Timeline tabs for modules with
-  feeds enabled (Deals by default, matching the metadata flag; others via
-  module customization later), plus a Follow / Takibi Bırak button in the
-  record header overflow menu.
+- **Record detail** (changed 2026-12-24): the reference shows neither a feed
+  tab nor Follow on a record page, so no module has them. The code stays in
+  `modules/feeds/use-record-feed.tsx`; `RECORD_FEED_MODULES` is the one list
+  that turns them on, and it is empty. Existing follows keep working in Feeds.
 - **Bell panel** in the top bar (ADR 0017 §8 gating applies).
 
 ### 9. Tests

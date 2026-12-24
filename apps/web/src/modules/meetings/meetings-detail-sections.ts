@@ -113,6 +113,24 @@ export function buildMeetingsBusinessCardFields(
   });
 }
 
+const OTHER_INFORMATION = "Meeting Additional Information";
+/** The page shows these at the head of that section, wherever the layout has them. */
+const AUDIT: readonly string[] = ["Created_By", "Modified_By"];
+/** Where somebody checked in: told only once somebody did. */
+const CHECK_IN: readonly string[] = [
+  "Check_In_By",
+  "Check_In_Comment",
+  "Check_In_Sub_Locality",
+  "Check_In_City",
+  "Check_In_State",
+  "Check_In_Country",
+  "Latitude",
+  "Longitude",
+  "ZIP_Code",
+  "Check_In_Address",
+  "Check_In_Status",
+];
+
 /**
  * Builds detail sections from service layout (Meeting Information first, single column).
  * Does not include a status ribbon. Meeting image / provider badge sections are excluded.
@@ -123,15 +141,23 @@ export function buildMeetingsDetailSections(
 ): DetailSection[] {
   const byName = new Map(module.fields.map((field) => [field.apiName, field]));
 
+  const checkedIn = Boolean(record.fields.Check_In_Time);
+  const placed = module.layout.flatMap((section) => section.columns.flat());
+  const audit = module.layout.some((section) => section.label === OTHER_INFORMATION)
+    ? AUDIT.filter((name) => placed.includes(name))
+    : [];
   return module.layout
     .filter((section) => section.label !== "Meeting Image" && section.label !== "Meeting Provider")
     .map((section) => {
       const fields: DetailFieldEntry[] = [];
+      const other = section.label === OTHER_INFORMATION;
       section.columns.forEach((column, index) => {
-        for (const name of column) {
+        const names = column.filter((name) => !audit.includes(name));
+        for (const name of other && index === 0 ? [...audit, ...names] : names) {
           const field = byName.get(name);
           if (!field?.views.view) continue;
           if (!visible(field, record)) continue;
+          if (!checkedIn && CHECK_IN.includes(name)) continue;
           const timestamp =
             name === "Created_By"
               ? record.fields.Created_Time
@@ -139,12 +165,7 @@ export function buildMeetingsDetailSections(
                 ? record.fields.Modified_Time
                 : undefined;
           fields.push({
-            column:
-              section.label === "Meeting Additional Information"
-                ? "full"
-                : index === 0
-                  ? "left"
-                  : "right",
+            column: other ? "full" : index === 0 ? "left" : "right",
             field,
             value: record.fields[name] ?? null,
             suffix: name === "What_Id" ? referenceModuleSuffix(record.fields[name]) : undefined,

@@ -332,6 +332,45 @@ test("Meeting Additional Information section fields are assigned column full", (
   expect(descFields[0]?.value).toBe("Quarterly planning notes");
 });
 
+test("the other information starts with who made the meeting; the check-in follows one", () => {
+  const metadata: ModuleMetadata = {
+    ...meetingMetadata([
+      meetingField("Event_Title", { label: "Title", dataType: "text" }),
+      meetingField("Created_By", { label: "Created By", dataType: "ownerlookup" }),
+      meetingField("Description", { label: "Description", dataType: "textarea" }),
+      meetingField("Check_In_Time", { label: "Check-In Time", dataType: "datetime" }),
+      meetingField("Check_In_City", { label: "Check-In City", dataType: "text" }),
+    ]),
+    layout: [
+      {
+        label: "Meeting Information",
+        columnCount: 1,
+        columns: [["Event_Title", "Created_By"]],
+        fields: ["Event_Title", "Created_By"],
+      },
+      {
+        label: "Meeting Additional Information",
+        columnCount: 1,
+        columns: [["Description", "Check_In_Time", "Check_In_City"]],
+        fields: ["Description", "Check_In_Time", "Check_In_City"],
+      },
+    ],
+  };
+  const shown = (time: string | null) =>
+    buildMeetingsDetailSections(
+      metadata,
+      meetingRecord({
+        Event_Title: "Q4 Planning",
+        Created_By: "admin",
+        Description: null,
+        Check_In_Time: time,
+        Check_In_City: null,
+      }),
+    ).map((section) => section.fields.map(({ field }) => field.apiName));
+  expect(shown(null)).toEqual([["Event_Title"], ["Created_By", "Description", "Check_In_Time"]]);
+  expect(shown("2026-11-01T10:00:00Z")[1]).toContain("Check_In_City");
+});
+
 // ---------------------------------------------------------------------------
 // meetingRelatedToSuffix (MD-39 module suffix helper)
 // ---------------------------------------------------------------------------

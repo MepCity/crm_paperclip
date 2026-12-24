@@ -9,8 +9,11 @@ import { FeedList } from "./feed-list";
 import { useFeedsAccess } from "./feeds-access";
 import { feedsApi } from "./feeds-api";
 
-/** Modules with a record feed tab (ADR 0018 §8: Deals by default). */
-export const RECORD_FEED_MODULES: readonly string[] = ["Deals"];
+/**
+ * Modules whose record page has a feed tab and a row to follow the record (ADR 0018 §8). The
+ * reference has neither on any page, so there are none; naming a module here brings both back.
+ */
+export const RECORD_FEED_MODULES: readonly string[] = [];
 
 export function hasRecordFeed(module: string): boolean {
   return RECORD_FEED_MODULES.includes(module);

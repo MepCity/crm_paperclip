@@ -26,10 +26,6 @@ import type { RelatedListDefinition } from "./types";
 import { vendorsScreenDefinition } from "./vendors/definition";
 
 describe("attachments card contract", () => {
-  it("calls carry notes only, as in the reference", () => {
-    expect(activityRelatedLists("Calls").map((card) => card.id)).toEqual(["notes"]);
-  });
-
   it("every supported module mounts the attachments card", () => {
     const listMap: Record<string, readonly RelatedListDefinition[]> = {
       Leads: createLeadsRelatedLists(),
@@ -54,6 +50,7 @@ describe("attachments card contract", () => {
       Projects: projectsScreenDefinition().detail.relatedLists ?? [],
       Tasks: activityRelatedLists("Tasks"),
       Events: activityRelatedLists("Events"),
+      Calls: activityRelatedLists("Calls"),
     };
 
     for (const module of ATTACHMENT_CARD_MODULES) {

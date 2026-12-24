@@ -31,7 +31,8 @@
     "addCriterion": "Add criterion",
     "selectedCount": "{count, plural, one {# record selected} other {# records selected}}",
     "previousPage": "Previous page",
-    "nextPage": "Next page"
+    "nextPage": "Next page",
+    "closedRecord": "Only open deals can be merged. This deal is closed."
   },
   "dedup": {
     "title": "Deduplicate {plural}",

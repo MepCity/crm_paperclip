@@ -1,9 +1,10 @@
 import { Icons } from "@/components/ui/icon";
 import { english } from "@/i18n/catalogs";
 import { ActivitySidePanel } from "../activity-detail";
-import { activityRelatedLists } from "../activity-related-lists";
+import { activityRail, activityRelatedLists } from "../activity-related-lists";
 import { isDealInlineEditable } from "../deals/deals-inline-edit";
 import { formatDealsLastUpdateLabel } from "../deals/deals-last-update";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import { TASKS_LIST_CURRENCY_CODE, tasksListPageConfig } from "./list-config";
 import { buildTasksFilterGroups } from "./list-filters";
@@ -11,11 +12,6 @@ import { closeTaskPatch, isCloseTaskButtonVisible } from "./tasks-closing";
 import { buildTasksBusinessCardFields, buildTasksDetailSections } from "./tasks-detail-sections";
 import { TASKS_FORM_INFORMATION_COLUMNS, tasksFormRules } from "./tasks-form-rules";
 import { tasksRecordHeaderIdentity } from "./tasks-record-header";
-import {
-  buildTasksRecordMoreMenuGroups,
-  TASKS_DELETE_CONFIRM_MESSAGE,
-  TASKS_DELETE_CONFIRM_TITLE,
-} from "./tasks-record-more-options";
 import {
   normalizeTasksEventKind,
   TASKS_TIMELINE_MODULE_OPTIONS,
@@ -70,11 +66,12 @@ export const tasksScreenDefinition: ModuleScreenDefinition = {
     inlineEditable: isDealInlineEditable,
     lastUpdate: formatDealsLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: buildTasksRecordMoreMenuGroups,
-    deleteTitle: TASKS_DELETE_CONFIRM_TITLE,
-    deleteMessage: TASKS_DELETE_CONFIRM_MESSAGE,
+    moreOptions: (handlers) => recordMoreMenu("Tasks", handlers),
+    deleteTitle: "Delete Task",
+    deleteMessage: "Are you sure you want to delete this Task?",
     SidePanel: ActivitySidePanel,
     relatedLists: activityRelatedLists("Tasks"),
+    relatedListRail: activityRail("Task"),
     timeline: {
       subtabs: TASKS_TIMELINE_SUBTABS,
       modules: TASKS_TIMELINE_MODULE_OPTIONS,

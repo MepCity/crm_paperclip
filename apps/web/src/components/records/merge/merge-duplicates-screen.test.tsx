@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { accountsScreenDefinition } from "@/modules/accounts/definition";
+import { dealsScreenDefinition } from "@/modules/deals/definition";
 import { leadsScreenDefinition } from "@/modules/leads/definition";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { MergeDuplicatesScreen } from "./merge-duplicates-screen";
@@ -224,5 +225,69 @@ describe("MergeDuplicatesScreen", () => {
 
     await user.click(screen.getByRole("button", { name: "Search" }));
     expect(nextButton.hasAttribute("disabled")).toBe(true);
+  });
+
+  const makeDeal = async (Deal_Name: string, Stage: string, Amount: number) => {
+    const account = await service.create("Accounts", { Account_Name: "Merge port" });
+    const Account_Name = { module: "Accounts", id: account.id };
+    const values = { Deal_Name, Stage, Amount, Account_Name, Closing_Date: "2027-01-01" };
+    return (await service.create("Deals", values)).id;
+  };
+  const showDeal = (recordId: string) =>
+    render(
+      <MergeDuplicatesScreen
+        orgSlug={ctx.orgSlug}
+        recordId={recordId}
+        definition={dealsScreenDefinition}
+        paths={paths}
+      />,
+      { wrapper: wrapper(service) },
+    );
+
+  it("merges open deals and offers no choice for what the master always keeps", async () => {
+    const name = `Quay ${crypto.randomUUID()}`;
+    const master = await makeDeal(name, "Qualification", 100);
+    const other = await makeDeal(name, "Needs Analysis", 250);
+    await makeDeal(name, "Closed Won", 900);
+    const merge = vi.spyOn(service, "merge");
+    const user = userEvent.setup();
+    showDeal(master);
+    const criteria = await screen.findByLabelText("Search criteria");
+    // The name alone finds them: every criterion but the first one goes.
+    for (const _ of [1, 2])
+      await user.click(
+        within(criteria).getAllByRole("button", { name: "Remove criterion" })[1] as HTMLElement,
+      );
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    const table = await screen.findByRole("table", { name: "Matching records" });
+    // The closed one is not offered.
+    await waitFor(() => expect(within(table).getAllByRole("checkbox")).toHaveLength(2));
+    for (const box of within(table).getAllByRole("checkbox"))
+      if (!(box as HTMLInputElement).checked) await user.click(box);
+    await user.click(screen.getByRole("button", { name: /^Next$/ }));
+    await screen.findByRole("heading", { name: "Merge Records" });
+    for (const fixed of ["Stage", "Closing Date", "Probability (%)", "Expected Revenue"])
+      expect(screen.queryAllByRole("radio", { name: new RegExp(`${fixed.slice(0, 11)}`) })).toEqual(
+        [],
+      );
+    const amounts = screen.getAllByRole("radio", { name: /Amount/ });
+    await user.click(amounts[1] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "Merge" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Merge" }),
+    );
+    await waitFor(() => expect(merge).toHaveBeenCalled());
+    expect(merge.mock.calls[0]?.[1]).toMatchObject({
+      ...{ masterId: master, duplicateIds: [other], sources: { Amount: other } },
+    });
+    const merged = await service.get("Deals", master);
+    expect(merged.fields).toMatchObject({ Stage: "Qualification", Amount: 250 });
+  });
+
+  it("says that a closed deal cannot be merged", async () => {
+    showDeal(await makeDeal("Lock", "Closed Lost", 1));
+    expect(
+      await screen.findByText("Only open deals can be merged. This deal is closed."),
+    ).toBeTruthy();
   });
 });

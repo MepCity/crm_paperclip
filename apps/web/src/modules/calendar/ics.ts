@@ -105,6 +105,17 @@ export function meetingsToIcs(meetings: readonly RecordData[], now: Date, host: 
   return `${lines.map(fold).join("\r\n")}\r\n`;
 }
 
+/** Saves the meetings as a calendar file on the reader's computer. */
+export function downloadIcs(meetings: readonly RecordData[], name: string): void {
+  const file = meetingsToIcs(meetings, new Date(), window.location.hostname);
+  const url = URL.createObjectURL(new Blob([file], { type: "text/calendar;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export class IcsError extends Error {
   constructor(readonly reason: "notCalendar" | "tooManyEvents") {
     super(reason);

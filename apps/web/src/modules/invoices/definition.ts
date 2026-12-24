@@ -1,16 +1,12 @@
 import { Icons } from "@/components/ui/icon";
-import { english } from "@/i18n/catalogs";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
   ACCOUNTS_TIMELINE_SOURCE_OPTIONS,
   ACCOUNTS_TIMELINE_SUBTABS,
   normalizeAccountsEventKind,
 } from "../accounts/accounts-timeline";
-import {
-  buildDocumentBusinessCardFields,
-  buildDocumentDetailSections,
-  buildDocumentMoreMenuGroups,
-} from "../document-detail";
+import { buildDocumentBusinessCardFields, buildDocumentDetailSections } from "../document-detail";
+import { recordMoreMenu } from "../record-page-table";
 import type { ModuleScreenDefinition } from "../types";
 import {
   INVOICES_DELETE_CONFIRM_MESSAGE,
@@ -46,30 +42,12 @@ export const invoicesScreenDefinition: ModuleScreenDefinition = {
     header: invoicesRecordHeaderIdentity,
     hasPortrait: false,
     recordNavigation: true,
-    buildHeaderCommands: (_record, { editHref, printHref }) => [
-      ...(printHref
-        ? [
-            {
-              id: "print-preview",
-              label: english.records.actions.printPreview,
-              variant: "secondary" as const,
-              href: printHref,
-            },
-          ]
-        : []),
-      {
-        id: "edit",
-        label: english.common.actions.edit,
-        variant: "secondary" as const,
-        href: editHref,
-      },
-    ],
     businessCard: buildDocumentBusinessCardFields,
     sections: buildDocumentDetailSections,
     inlineEditable: isInvoiceInlineEditable,
     lastUpdate: formatInvoicesLastUpdateLabel,
     lastUpdatePlacement: "tab-row",
-    moreOptions: (handlers) => buildDocumentMoreMenuGroups(handlers, "Invoice"),
+    moreOptions: (handlers) => recordMoreMenu("Invoices", handlers),
     deleteTitle: INVOICES_DELETE_CONFIRM_TITLE,
     deleteMessage: INVOICES_DELETE_CONFIRM_MESSAGE,
     relatedLists: invoicesRelatedLists,
