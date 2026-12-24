@@ -20,9 +20,12 @@ import { CurrencyService } from "@crm/core/records/currency-service";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { persistLanguage } from "@/server/personal-settings/language";
 import { fillTemplate } from "./fill";
+
+const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => requestHeaders.current }));
 
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
 const routes = path.resolve(__dirname, "../../app/crm/v2.2/settings/inventory_templates");
@@ -231,6 +234,7 @@ describe("language and money", () => {
   it("prints in the reader's language and the home currency, with the discount before the tax", async () => {
     const own = await createTestOrganization();
     await persistLanguage(own.ctx.userId, "tr");
+    requestHeaders.current = own.admin.headers;
     await new CurrencyService(own.ctx).confirmHome({
       isoCode: "EUR",
       symbol: "€",
@@ -267,6 +271,7 @@ describe("language and money", () => {
       record: await records.get("Sales_Orders", id),
       hasLogo: false,
     });
+    requestHeaders.current = new Headers();
     const blocks = flat(document);
     expect(document.language).toBe("tr");
     expect(blocks.flatMap((block) => (block.type === "address" ? [block.empty] : []))).toEqual([
