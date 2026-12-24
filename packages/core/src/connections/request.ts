@@ -201,7 +201,8 @@ export async function requestOutside(
   {
     network = internet,
     milliseconds = CONNECTION_LIMITS.milliseconds,
-  }: { network?: Network; milliseconds?: number } = {},
+    redirects = CONNECTION_LIMITS.redirects,
+  }: { network?: Network; milliseconds?: number; redirects?: number } = {},
 ): Promise<OutsideAnswer> {
   const hide = hideSecret(access);
   const headers = ownHeaders(given.headers);
@@ -246,7 +247,7 @@ export async function requestOutside(
       const { location } = response.headers;
       if (location && [301, 302, 303, 307, 308].includes(status)) {
         response.destroy();
-        if (hop >= CONNECTION_LIMITS.redirects)
+        if (hop >= redirects)
           throw refuse("connectionRedirects", "The service redirects too often.");
         const before = url;
         url = allowed(location, access.hosts, url);

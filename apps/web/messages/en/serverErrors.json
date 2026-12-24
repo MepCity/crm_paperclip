@@ -765,6 +765,7 @@
     "secondFactorWrong": "The code is wrong, or it was used already.",
     "secondFactorKept": "Your organization asks for two-step sign-in, so it stays on.",
     "secondFactorOwn": "Turn off your own two-step sign-in in your account security.",
+    "mcpNotAllowed": "You may not use this MCP server. The profile right \"API Access for MCP\" and a place on the access list of the server are needed.",
     "secondFactorOwner": "Nobody else can turn off the two-step sign-in of the organization owner.",
     "secondFactorElsewhere": "This account is also used outside this organization, so its two-step sign-in cannot be turned off from here.",
     "secondFactorNone": "This person does not use two-step sign-in.",

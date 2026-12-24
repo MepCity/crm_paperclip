@@ -48,17 +48,18 @@ organization, outside of row level security. What we need of it is small.
 | Discovery | `/.well-known/oauth-protected-resource/mcp/{organization}/{server}`, `/.well-known/oauth-authorization-server` |
 | Clients | Public ones only. Either the address of a client metadata document (read after the person signed in, over the guarded way of [ADR 0035](0035-variables-queries-connections.md)'s connections), or dynamic registration, which the protocol keeps for older clients |
 | Registration | Stores nothing: the client id holds name and redirect addresses under a keyed hash. Nobody can fill a table without signing in |
-| Redirects | https, or this computer; the exact address, except for the port of this computer |
-| Consent | Asked every time. Names client, organization, server, what it may do and where the answer goes; warns when that is this computer |
+| Redirects | https, this computer, or the scheme of an installed application (RFC 8252; the protocol names only the first two, one common editor needs the third). The exact address, except for the port of this computer |
+| Consent | Asked every time. Names client, organization, server, what it may do and where the answer goes; warns when that is this computer or when only the client itself vouches for its name |
 | Tokens | Random, stored as SHA-256. Code 1 minute, access 1 hour, refresh 30 days from its last use (guess) |
-| Rotation | Every refresh token works once. A code or refresh token that comes back ends the whole connection |
+| Rotation | Every refresh token works once. A code or refresh token that comes back ends the whole connection; a refresh token within ten seconds does not, because clients refresh side by side |
 | Binding | A connection belongs to person, organization, server and client. Its token opens nothing else |
 
 `mcp_grants` hangs on the membership with a foreign key: whoever leaves the organization loses the
 connections, and an invitation back does not revive them. Every call reads the grant and asks the same
 door as the pages (`assertEntry`: address, second factor, age of the password). A connection also ends
 
-- with a change of the password and when a second factor is set up or removed, like sessions;
+- with a change of the password, and when a second factor is set up or taken off by an administrator
+  (`users.connections_ended_at`), like sessions;
 - after the days and the idle time of the session rules, counted from consent and last use (guess);
 - beyond the number of sessions: the newest clients stay (guess).
 
