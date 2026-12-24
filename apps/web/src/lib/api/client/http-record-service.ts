@@ -656,6 +656,7 @@ export function createHttpRecordService({
           ...(body.activity_summaries === undefined
             ? {}
             : { activitySummaries: decodeActivitySummaries(body.activity_summaries) }),
+          ...(body.shared_records ? { shared: body.shared_records } : {}),
         },
         query,
       );

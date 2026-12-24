@@ -128,6 +128,14 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
     PUT: { ...lead, body: () => transition },
   },
   "v2.2/[module]/[recordId]/locking_information": { GET: lead },
+  "v2.2/[module]/[recordId]/sharing": {
+    GET: lead,
+    PUT: {
+      ...lead,
+      body: () => ({ share: { type: "public", revision: null, level: "read" }, notify: false }),
+    },
+    DELETE: lead,
+  },
   "v2.2/[module]/[recordId]/actions/lock": {
     POST: { ...lead, body: () => ({ reason: "Probe" }) },
   },

@@ -403,6 +403,8 @@
       "attachment_deleted": "Attachment deleted",
       "locked": "Locked",
       "unlocked": "Unlocked",
+      "shared": "Shared",
+      "share_revoked": "Sharing revoked",
       "password_link_created": "Password reset link created",
       "password_reset": "Password reset with a link",
       "run_started": "Run",
