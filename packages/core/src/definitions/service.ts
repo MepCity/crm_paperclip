@@ -105,6 +105,7 @@ const address = z
       .email()
       .max(320)
       .transform((v) => v.toLowerCase()),
+    profileIds: z.array(z.uuid()).min(1).max(200).nullable().default(null),
   })
   .strict();
 const key = z.string().min(1).max(200);

@@ -9,6 +9,7 @@ it("retains failed drafts and retry keys, then shows the saved unverified addres
     id: "address",
     displayName: "Support",
     address: "support@example.test",
+    profileIds: null,
     status: "unverified" as const,
     createdBy: "admin",
     createdAt: "2026-10-27",
@@ -34,6 +35,48 @@ it("retains failed drafts and retry keys, then shows the saved unverified addres
   render(<OrganizationAddresses actions={actions} />);
   expect(await screen.findByText("support@example.test")).toBeTruthy();
   expect(screen.getByText(/can be verified only once a mail provider is connected/)).toBeTruthy();
+});
+it("offers an address to chosen profiles and searches the list", async () => {
+  const add = vi.fn<OrganizationAddressActions["add"]>(async (input) => ({
+    ok: true,
+    value: {
+      id: input.address,
+      ...input,
+      profileIds: input.profileIds && [...input.profileIds],
+      status: "unverified",
+      createdBy: "admin",
+      createdAt: "2026-10-27",
+    },
+  }));
+  const user = userEvent.setup();
+  render(
+    <OrganizationAddresses
+      actions={{ list: async () => ({ ok: true, value: [] }), add }}
+      profiles={[
+        { id: "p1", name: "Sales" },
+        { id: "p2", name: "Support team" },
+      ]}
+    />,
+  );
+  const fill = async (name: string) => {
+    await user.click(await screen.findByRole("button", { name: "Add Email Address" }));
+    await user.type(screen.getByRole("textbox", { name: "Display Name" }), name);
+    await user.type(screen.getByRole("textbox", { name: "Email Address" }), `${name}@example.test`);
+  };
+  await fill("all");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("cell", { name: "All Users" })).toBeTruthy();
+  await fill("few");
+  await user.click(screen.getByRole("radio", { name: "Selected Profiles" }));
+  expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  await user.click(screen.getByRole("button", { name: /Selected Profiles/ }));
+  await user.click(screen.getByRole("option", { name: "Sales" }));
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(add.mock.lastCall?.[0].profileIds).toEqual(["p1"]);
+  expect(await screen.findByRole("cell", { name: "Sales" })).toBeTruthy();
+  await user.type(screen.getByRole("searchbox"), "all@");
+  expect(screen.queryByRole("cell", { name: "Sales" })).toBeNull();
 });
 it("shows forbidden list errors without allowing create", async () => {
   render(

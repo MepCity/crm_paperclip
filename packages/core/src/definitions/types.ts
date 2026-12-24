@@ -119,6 +119,8 @@ export interface OrganizationAddress {
   id: string;
   displayName: string;
   address: string;
+  /** The profiles that may use it; null stands for everyone. */
+  profileIds: string[] | null;
   /** Only a verified address may send (A6-13); no provider verifies one yet. */
   status: "unverified" | "verified";
   createdBy: string;
@@ -193,7 +195,7 @@ export interface OrganizationAddressPort {
   list(ctx: OrgContext): Promise<DefinitionResult<readonly OrganizationAddress[]>>;
   add(
     ctx: OrgContext,
-    input: { displayName: string; address: string },
+    input: { displayName: string; address: string; profileIds?: readonly string[] | null },
     options: CreateOptions,
   ): Promise<DefinitionResult<OrganizationAddress>>;
 }

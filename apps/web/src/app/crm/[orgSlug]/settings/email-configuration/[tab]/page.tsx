@@ -54,6 +54,7 @@ export default async function EmailConfigurationTabPage({
           accounts: accounts.map((account) => account.address),
           signatures,
           font,
+          profiles: access?.[2].map(({ id, name }) => ({ id, name })) ?? [],
           users: members.map(({ userId, name }) => ({ id: userId, name, ...accessOf(userId) })),
         }}
         saveFont={saveMailFontAction.bind(null, orgSlug)}

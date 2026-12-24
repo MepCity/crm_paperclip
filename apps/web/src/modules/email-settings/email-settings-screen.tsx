@@ -239,7 +239,9 @@ function ConfigurationContent({
   const t = useUiTranslations();
   if (tab === "email-sharing") return <Sharing data={data} />;
   if (tab === "organization-emails")
-    return <OrganizationAddresses actions={addressActions} orgSlug={orgSlug} />;
+    return (
+      <OrganizationAddresses actions={addressActions} orgSlug={orgSlug} profiles={data.profiles} />
+    );
   if (tab === "custom-email-fields-preference")
     return (
       <>

@@ -1,33 +1,42 @@
 "use client";
 
 import type { DefinitionResult, OrganizationAddress } from "@crm/core/definitions";
+import { searchKey } from "@crm/core/text";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
+import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { controlClass } from "@/modules/automation-rules/controls";
 
 const transportErrorCode = "unavailable";
 
 export interface OrganizationAddressActions {
   list?(): Promise<DefinitionResult<readonly OrganizationAddress[]>>;
   add(
-    input: { displayName: string; address: string },
+    input: { displayName: string; address: string; profileIds: readonly string[] | null },
     key: string,
   ): Promise<DefinitionResult<OrganizationAddress>>;
 }
 
+const EMPTY = { displayName: "", address: "", profileIds: null as string[] | null };
+
 export function OrganizationAddresses({
   actions,
   orgSlug,
+  profiles = [],
 }: {
   actions?: OrganizationAddressActions;
   orgSlug?: string;
+  profiles?: readonly { id: string; name: string }[];
 }) {
   const t = useUiTranslations();
   const [rows, setRows] = useState<readonly OrganizationAddress[]>([]);
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState({ displayName: "", address: "" });
+  const [draft, setDraft] = useState(EMPTY);
+  const [search, setSearch] = useState("");
   const [key, setKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(!!actions);
@@ -83,6 +92,17 @@ export function OrganizationAddresses({
       setBusy(false);
     }
   }
+  const wanted = searchKey(search.trim());
+  const shown = rows.filter((row) =>
+    [row.displayName, row.address].some((text) => searchKey(text).includes(wanted)),
+  );
+  const usableBy = ({ profileIds }: OrganizationAddress) =>
+    profileIds
+      ? profiles
+          .filter(({ id }) => profileIds.includes(id))
+          .map(({ name }) => accessName(name, t))
+          .join(", ") || t("modules.emailSettings.chosenProfiles")
+      : t("modules.emailSettings.allUsers");
   const errorText =
     error &&
     t(
@@ -100,6 +120,30 @@ export function OrganizationAddresses({
       <p className="mt-3 max-w-5xl text-md leading-relaxed">
         {t("modules.emailSettings.orgDescription")}
       </p>
+      <p className="mt-4 w-fit rounded-md border border-border bg-accent-yellow/10 p-3 text-sm">
+        {t("modules.definitionWrites.verificationPending")}
+      </p>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <input
+          type="search"
+          aria-label={t("modules.emailSettings.searchAddresses")}
+          placeholder={t("common.actions.search")}
+          className={`${controlClass} max-w-xs`}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <Button
+          isDisabled={loading || error === "forbidden"}
+          onPress={() => {
+            setDraft(EMPTY);
+            setKey(null);
+            setError(null);
+            setOpen(true);
+          }}
+        >
+          {t("modules.emailSettings.addAddress")}
+        </Button>
+      </div>
       {loading && <p role="status">{t("modules.emailSettings.loading")}</p>}
       {error && !open && (
         <div>
@@ -115,11 +159,12 @@ export function OrganizationAddresses({
             <tr className="border-b border-border">
               <th className="p-3">{t("modules.emailSettings.displayName")}</th>
               <th className="p-3">{t("modules.emailSettings.emailAddress")}</th>
-              <th className="p-3">{t("modules.assignment.status")}</th>
+              <th className="p-3">{t("modules.emailSettings.verification")}</th>
+              <th className="p-3">{t("modules.emailSettings.usableBy")}</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {shown.map((row) => (
               <tr key={row.id} className="border-b border-border">
                 <td className="p-3">{row.displayName}</td>
                 <td className="p-3">{row.address}</td>
@@ -127,33 +172,24 @@ export function OrganizationAddresses({
                   {row.status === "verified" ? (
                     <span>{t("modules.definitionWrites.verified")}</span>
                   ) : (
-                    <>
-                      <span className="text-accent-orange">
-                        {t("modules.definitionWrites.unverified")}
-                      </span>
-                      <p className="mt-1 text-sm text-text-muted">
-                        {t("modules.definitionWrites.verificationPending")}
-                      </p>
-                    </>
+                    <span className="text-accent-orange">
+                      {t("modules.definitionWrites.unverified")}
+                    </span>
                   )}
                 </td>
+                <td className="p-3">{usableBy(row)}</td>
               </tr>
             ))}
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={4} className="p-6 text-center text-text-muted">
+                  {t("modules.emailSettings.noAddress")}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       )}
-      <Button
-        className="mt-8"
-        isDisabled={loading || error === "forbidden"}
-        onPress={() => {
-          setDraft({ displayName: "", address: "" });
-          setKey(null);
-          setError(null);
-          setOpen(true);
-        }}
-      >
-        {t("modules.emailSettings.addAddress")}
-      </Button>
       <TopAlignedModal
         isOpen={open}
         onOpenChange={(value) => {
@@ -195,7 +231,41 @@ export function OrganizationAddresses({
               setKey(null);
             }}
           />
-          <p className="text-text-muted">{t("modules.definitionWrites.verificationPending")}</p>
+          {profiles.length > 0 && (
+            <fieldset className="space-y-2" disabled={busy}>
+              <legend className="text-md">{t("modules.emailSettings.usableBy")}</legend>
+              {([null, []] as const).map((start) => (
+                <label key={String(start)} className="flex items-center gap-2 text-md">
+                  <input
+                    type="radio"
+                    name="address-access"
+                    checked={(draft.profileIds === null) === (start === null)}
+                    onChange={() => {
+                      setDraft({ ...draft, profileIds: start && [...start] });
+                      setKey(null);
+                    }}
+                  />
+                  {t(
+                    start
+                      ? "modules.emailSettings.chosenProfiles"
+                      : "modules.emailSettings.allUsers",
+                  )}
+                </label>
+              ))}
+              {draft.profileIds && (
+                <MultiSelect
+                  label={t("modules.emailSettings.chosenProfiles")}
+                  placeholder={t("modules.emailSettings.chooseProfiles")}
+                  options={profiles.map(({ id, name }) => ({ id, label: accessName(name, t) }))}
+                  value={draft.profileIds}
+                  onChange={(profileIds) => {
+                    setDraft({ ...draft, profileIds });
+                    setKey(null);
+                  }}
+                />
+              )}
+            </fieldset>
+          )}
           {error && <p role="alert">{errorText}</p>}
           <div className="flex justify-end gap-3">
             <Button variant="secondary" isDisabled={busy} onPress={() => setOpen(false)}>
@@ -203,7 +273,13 @@ export function OrganizationAddresses({
             </Button>
             <Button
               type="submit"
-              isDisabled={busy || !actions || !draft.displayName.trim() || !draft.address.trim()}
+              isDisabled={
+                busy ||
+                !actions ||
+                !draft.displayName.trim() ||
+                !draft.address.trim() ||
+                draft.profileIds?.length === 0
+              }
             >
               {t("common.actions.save")}
             </Button>

@@ -162,9 +162,10 @@ it("RLS independently prevents cross-tenant reads/writes and missing-context acc
 });
 it("reads the stored verification state of an organization address (A6-13)", async () => {
   const p = createDefinitionPorts(await setup());
-  const input = { displayName: "Support", address: "Support@Example.test" };
+  const profileIds = ["019f0000-0000-7000-8000-000000000001"];
+  const input = { displayName: "Support", address: "Support@Example.test", profileIds };
   const added = unwrap(await p.organizationAddresses.add(context, input, { idempotencyKey: "v" }));
-  expect(added.status).toBe("unverified");
+  expect(added).toMatchObject({ status: "unverified", profileIds });
   // Only the owner connection (a connected mail provider's step) may verify an address.
   await admin.query("update organization_email_addresses set status='verified' where id=$1", [
     added.id,

@@ -78,7 +78,7 @@ export async function saveReport(
 
 export async function addOrganizationAddress(
   orgSlug: string,
-  input: { displayName: string; address: string },
+  input: { displayName: string; address: string; profileIds?: readonly string[] | null },
   idempotencyKey: string,
 ): Promise<DefinitionResult<OrganizationAddress>> {
   const ctx = await requireOrgContext(orgSlug);
