@@ -1978,6 +1978,7 @@ export function createFixtureRecordService(
     kind: "create" | "edit";
     record: RecordData;
     previous: RecordData | undefined;
+    merged?: readonly string[];
   };
   /** The state before an observed commit and the module map that commit produced. */
   type ObservedCommit = {
@@ -2104,12 +2105,19 @@ export function createFixtureRecordService(
         .map((moved) => ({ module: "Tasks", kind: "edit" as const, ...moved })),
     ];
   };
-  const writeEvent = ({ module, kind, record, previous }: ObservedWrite): RecordWriteEvent => ({
+  const writeEvent = ({
+    module,
+    kind,
+    record,
+    previous,
+    merged,
+  }: ObservedWrite): RecordWriteEvent => ({
     eventId: randomUUID(),
     module,
     kind,
     record: copy(withScores(module, record)),
     previous: previous && withScores(module, previous, true),
+    ...(merged ? { merged } : {}),
     ...(options?.transition && takesTransition(module, record.id)
       ? { transition: options.transition.event }
       : {}),
@@ -3624,7 +3632,7 @@ export function createFixtureRecordService(
         bundle.afterWrite?.(recordFor(module, master.id), copy(master), hookContext);
         return copy(resolveRead(module, recordFor(module, master.id), clock(), false));
       },
-      (merged) => [{ module, kind: "edit", record: merged, previous }],
+      (merged) => [{ module, kind: "edit", record: merged, previous, merged: ids }],
       undefined,
       () => ({ deleted: [duplicates], restored: [] }),
     );

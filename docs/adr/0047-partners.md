@@ -31,6 +31,9 @@ At `/settings/partner-programs`, for the new right `admin.managePartners`.
   linked to a partner, counted, added up or averaged by a date field, with a lowest and a highest
   value, in a period of a month, a quarter, half a year or a year.
 - A partner company is in one program at most (guess).
+- A company that takes over another by a merge gets its place in a program, with the tier and its
+  date, when it has none itself; of two such places the active one. So the people of the merged
+  company keep the portal. A place that is not needed stays with the company in the recycle bin.
 - Nothing is stored about how a partner stands; it is worked out from the records when the page
   opens. The page suggests to raise, lower or keep the tier. A person decides, and the history keeps
   who did and why. A period that began before the partner came to its tier is not held against it.
@@ -59,6 +62,10 @@ and with the same sign-in, tokens and sessions as customers.
   partner (`Partner_Status`) cannot be opened to a portal at all.
 - A partner changes the records of its company that its group allows, but of the contacts only its
   own (guess). It creates nothing but registrations.
+- A record under a lock or waiting for approval refuses a partner like any member without a right to
+  it, also when the person who made the portal is the approver.
+- The session answer (`/me`) names the visitor, the portal and the open modules with their fields.
+  The name and the settings of the group are not in it.
 - An e-mail address signs in once: it cannot belong to a customer and a partner (limit).
 - No mail leaves this server yet. The link of an invitation is shown to the person who invites,
   outside production only, as for customers.
@@ -71,10 +78,13 @@ and with the same sign-in, tokens and sessions as customers.
   name, e-mail, phone number or web address in Accounts, Contacts, Deals and other registrations.
   Which of them count is a setting. Matches the reviewer may not open are counted, not named.
 - Reviewers are up to twenty chosen people; everybody who manages partners decides as well. They
-  need no rights on Accounts or Deals. While nobody is chosen, those who manage partners are told.
+  need no rights on Accounts or Deals. While nobody is chosen, or nobody of the
+  chosen is a member any more, those who manage partners are told.
 - Approving makes, in one write, the deal with the partner on it, the account (new, or one the
   reviewer picks) and the new state. The mapping of fields is a setting. An existing account does not
   become the partner's. The deal starts at the first open stage (guess).
+- The deal and a new account belong to the owner of the registration; if that person has left, to the
+  owner of the partner company, and without that one to the reviewer.
 - Rejecting asks for a reason. The partner sees the reason, not the comment.
 - A decision names the last change the reviewer saw. If the partner changed the registration since,
   it is refused; of two reviewers at once one is.
