@@ -1,10 +1,11 @@
 import { getModuleDefaults, listGroups, listRoleNames, listSharingRules } from "@crm/core/access";
 import { z } from "zod";
 import { defineTool } from "../tool";
-import { moduleInput, readModule } from "./modules";
+import { moduleName } from "./module-setup";
+import { readModule } from "./modules";
 import { requireRight } from "./rights";
 
-const input = z.strictObject({ module: moduleInput.optional() });
+const input = z.strictObject({ module: moduleName.optional() });
 
 export const getDataSharing = defineTool({
   name: "getDataSharing",

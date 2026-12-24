@@ -14,15 +14,20 @@ import { loadChoices } from "@/modules/automation-rules/load";
 import type { EditorChoices } from "@/modules/automation-rules/types";
 import { noteSettings } from "@/server/audit-log/record";
 import { defineTool, fittingRows, type ToolContext } from "../tool";
-import { moduleInput, readModule } from "./modules";
+import { brief } from "./brief";
+import { moduleName } from "./module-setup";
+import { readModule } from "./modules";
 import { requireRight } from "./rights";
 import {
+  branchesBrief,
   branchesInput,
   checkPeople,
   explained,
+  ruleShapes,
   shownBranches,
   toBranches,
   toTrigger,
+  triggerBrief,
   triggerInput,
 } from "./rule-shape";
 
@@ -30,15 +35,11 @@ export const revisionInput = z
   .number()
   .int()
   .min(1)
-  .describe("The revision you read; a change somebody made since then is refused, not undone.");
+  .describe("As you read it; refused when somebody changed it since.");
 const ruleId = z.string().min(1).max(64).describe("Id of a workflow rule.");
-const ruleName = z
-  .string()
-  .trim()
-  .min(1)
-  .max(120)
-  .describe("Different from the others of the module.");
+const ruleName = z.string().trim().min(1).max(120).describe("Unique in the module.");
 const RUNS = 20;
+const AGAIN = "As in postWorkflowRule.";
 
 /** A module that rules can watch, and what its rules can choose from. */
 export async function ruleModule(tools: ToolContext, name: string): Promise<EditorChoices> {
@@ -104,25 +105,21 @@ export const getWorkflowConfigurations = defineTool({
   name: "getWorkflowConfigurations",
   title: "What rules can use",
   description:
-    "What a workflow rule of one module can be made of: the fields an action may set, date fields, and by name and id the users, roles, groups, assignment rules, email templates and saved actions; also whether webhooks are sent. Read it before you write a rule or an action that names one of them.",
+    "What a workflow rule of one module can be made of: the exact form of triggers, conditions and actions (shapes, a JSON Schema), fields to set, date fields, ids of users, roles, groups, assignment rules, templates and saved actions, and whether webhooks are sent. Read it before you write a rule.",
   access: "read",
-  input: z.strictObject({ module: moduleInput }),
+  input: z.strictObject({ module: moduleName }),
   module: ({ module }) => module,
   async run(tools, input) {
     const choices = await ruleModule(tools, input.module);
     const { module, fields, users, roles, groups, assignmentRules, emailTemplates } = choices;
-    const people = fittingRows(users, 30_000);
+    const people = fittingRows(users, 40_000);
     const options = (name: string) =>
       choices.taskFields
         .find(({ apiName }) => apiName === name)
         ?.picklist?.map(({ storedValue }) => storedValue) ?? [];
     return {
       module,
-      triggers: ["record", "field", "note", "date"],
-      actions: [
-        ...["field_update", "create_task", "add_tags", "assign_owner"],
-        ...["notification", "email", "saved"],
-      ],
+      shapes: ruleShapes(),
       fields_to_set: fields.filter(isRuleWritable).map(({ apiName }) => apiName),
       date_fields: fields.flatMap(({ apiName, dataType }) =>
         dataType === "date" || dataType === "datetime" ? [apiName] : [],
@@ -145,9 +142,9 @@ export const getWorkflowRules = defineTool({
   name: "getWorkflowRules",
   title: "List workflow rules",
   description:
-    "The workflow rules, of all modules or of one, in the order they run: id, name, whether active and what starts them. getWorkflowRuleById gives conditions and actions.",
+    "The workflow rules in the order they run: id, name, whether active and what starts them.",
   access: "read",
-  input: z.strictObject({ module: moduleInput.optional() }),
+  input: z.strictObject({ module: moduleName.optional() }),
   module: ({ module }) => module,
   async run(tools, input) {
     await requireRight(tools, "manageAutomation");
@@ -179,16 +176,16 @@ export const getWorkflowRuleById = defineTool({
 export const postWorkflowRule = defineTool({
   name: "postWorkflowRule",
   title: "Add a workflow rule",
-  description: `Makes a workflow rule: when the trigger happens to a record of the module, the first branch whose conditions it meets does its actions. The rule is active at once unless you say active: false, and it acts with system rights on every record of the module, so tell the person what it will do first. Fields and pick list values go by API name and stored value (getFields). Example: {"module":"Leads","name":"Hot leads","trigger":{"kind":"record","on":"create"},"branches":[{"when":{"conditions":[{"field":"Annual_Revenue","operator":"greater_than","value":100000}]},"actions":[{"kind":"field_update","field":"Rating","value":"Active"},{"kind":"create_task","subject":"Call \${Last_Name}","due_in_days":1}]}]}`,
+  description: `Makes a workflow rule: when the trigger happens to a record of the module, the first branch whose conditions it meets does its actions. The rule is active at once unless you say active: false, and it acts with system rights on every record of the module, so tell the person what it will do first. Pick lists go by stored value. Example: {"module":"Leads","name":"Hot leads","trigger":{"kind":"record","on":"create"},"branches":[{"when":{"conditions":[{"field":"Annual_Revenue","operator":"greater_than","value":100000}]},"actions":[{"kind":"field_update","field":"Rating","value":"Active"},{"kind":"create_task","subject":"Call \${Last_Name}","due_in_days":1}]}]}`,
   access: "execute",
   effect: { destructive: false, idempotent: false },
   input: z.strictObject({
-    module: moduleInput,
+    module: moduleName,
     name: ruleName,
     description: z.string().trim().max(4000).default(""),
     active: z.boolean().default(true),
-    trigger: triggerInput,
-    branches: branchesInput,
+    trigger: triggerBrief,
+    branches: branchesBrief,
   }),
   module: ({ module }) => module,
   async run(tools, { trigger, branches, ...head }) {
@@ -224,8 +221,8 @@ export const updateWorkflowRuleById = defineTool({
     name: ruleName.optional(),
     description: z.string().trim().max(4000).optional(),
     active: z.boolean().optional(),
-    trigger: triggerInput.optional(),
-    branches: branchesInput.optional(),
+    trigger: brief(triggerInput, z.looseObject({}), AGAIN).optional(),
+    branches: brief(branchesInput, z.array(z.looseObject({})), AGAIN).optional(),
   }),
   async run(tools, { id, revision, active, trigger, branches, ...head }) {
     await requireRight(tools, "manageAutomation");
@@ -276,8 +273,8 @@ export const reorderWorkflowRules = defineTool({
   access: "execute",
   effect: { destructive: false, idempotent: true },
   input: z.strictObject({
-    module: moduleInput,
-    ids: z.array(ruleId).min(1).max(1000).describe("All rules of the module, the first one first."),
+    module: moduleName,
+    ids: z.array(ruleId).min(1).max(1000).describe("The first one first."),
   }),
   module: ({ module }) => module,
   async run(tools, input) {
@@ -310,7 +307,7 @@ export const deleteWorkflowRuleById = defineTool({
   name: "deleteWorkflowRuleById",
   title: "Delete a workflow rule",
   description:
-    "Deletes a workflow rule for good, together with what it still had to do later. Only when the person asked for exactly this rule to be deleted; to stop it for now, set active to false with updateWorkflowRuleById.",
+    "Deletes a workflow rule for good, together with what it still had to do later. Only when the person asked for it; to stop a rule, set active to false.",
   access: "execute",
   effect: { destructive: true, idempotent: true },
   input: z.strictObject({ id: ruleId }),
@@ -327,7 +324,7 @@ export const deleteWorkflowRuleById = defineTool({
 export const getWorkflowRuleUsage = defineTool({
   name: "getWorkflowRuleUsage",
   title: "Usage of workflow rules",
-  description: `How often workflow rules ran, how many runs failed or could not send something, and when they last ran. With an id also the last ${RUNS} runs of that rule, with the reason for what was not done. Take it to find out why a rule does not do what is expected.`,
+  description: `How often workflow rules ran, failed or could not send, and when last. With an id also the last ${RUNS} runs, with the reason for what was not done.`,
   access: "read",
   input: z.strictObject({ id: ruleId.optional() }),
   async run(tools, { id }) {

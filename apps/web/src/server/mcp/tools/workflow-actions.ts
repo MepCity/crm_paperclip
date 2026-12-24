@@ -10,13 +10,17 @@ import { z } from "zod";
 import { getActionLibrary, getAutomationRules } from "@/lib/automation";
 import { noteSettings } from "@/server/audit-log/record";
 import { defineTool, fittingRows, type ToolContext } from "../tool";
-import { moduleInput, readModule } from "./modules";
+import { brief } from "./brief";
+import { moduleName } from "./module-setup";
+import { readModule } from "./modules";
 import { requireRight } from "./rights";
 import {
   checkPeople,
   emailShape,
   explained,
   fieldUpdateShape,
+  recipientsBrief,
+  recipientsInput,
   shownAction,
   storedAction,
   taskShape,
@@ -28,12 +32,11 @@ type Kind = "field_update" | "email" | "webhook" | "create_task";
 const actionId = z.string().min(1).max(64).describe("Id of the action.");
 const actionName = z.string().trim().min(1).max(120);
 const headInput = {
-  module: moduleInput,
-  name: actionName.describe("Different from the other actions of the module."),
+  module: moduleName,
+  name: actionName.describe("Unique in the module."),
   description: z.string().trim().max(1000).default(""),
 };
-const HOW =
-  'A workflow rule uses it as {"kind":"saved","action_id":"<id>"}; by itself it does nothing.';
+const HOW = 'A rule uses it as {"kind":"saved","action_id":"<id>"}.';
 
 /** Addresses and values of webhooks often carry a key, so neither is ever shown. */
 function shownWebhook({
@@ -52,7 +55,11 @@ function shownWebhook({
 }
 
 const shown = ({ id, revision, module, name, description, action }: StoredAction) => {
-  const { kind: _, ...config } = (
+  const {
+    kind: _,
+    description: text,
+    ...config
+  } = (
     action.kind === "webhook"
       ? { kind: "webhook", ...shownWebhook(action) }
       : shownAction(action, "")
@@ -61,6 +68,7 @@ const shown = ({ id, revision, module, name, description, action }: StoredAction
     ...{ id, revision, module, name },
     ...(description ? { description } : {}),
     ...config,
+    ...(text ? { task_description: text } : {}),
   };
 };
 
@@ -115,12 +123,12 @@ async function existing<K extends Kind>(
   return { ...stored, action: stored.action as Extract<RuleAction, { kind: K }> };
 }
 
-const listInput = z.strictObject({ module: moduleInput.optional() });
+const listInput = z.strictObject({ module: moduleName.optional() });
 const listTool = (kind: Kind, name: string, title: string, what: string) =>
   defineTool({
     name,
     title,
-    description: `The saved ${what}, of all modules or of one, with the rules that use them. Actions written inside a rule are not among them; getWorkflowRuleById shows those.`,
+    description: `The saved ${what}, with the rules that use them. Those written inside a rule are in getWorkflowRuleById.`,
     access: "read",
     input: listInput,
     module: ({ module }) => module,
@@ -158,7 +166,7 @@ export const getWebhooks = listTool(
 export const createFieldUpdates = defineTool({
   name: "createFieldUpdates",
   title: "Add a field update",
-  description: `Saves an action that sets one field of a record, for several rules to use. ${HOW} For a single rule write the action inside postWorkflowRule. Example: {"module":"Leads","name":"Mark as contacted","field":"Lead_Status","value":"Contacted"}`,
+  description: `Saves an action that sets one field of a record, for several rules to use. ${HOW} Example: {"module":"Leads","name":"Mark as contacted","field":"Lead_Status","value":"Contacted"}`,
   access: "execute",
   effect: { destructive: false, idempotent: false },
   input: z.strictObject({ ...headInput, ...fieldUpdateShape }),
@@ -188,7 +196,7 @@ export const updateFieldUpdateById = defineTool({
   input: z.strictObject({
     ...changedHead,
     field: fieldUpdateShape.field.optional(),
-    value: fieldUpdateShape.value.optional(),
+    value: brief(fieldUpdateShape.value, z.unknown(), "As in createFieldUpdates.").optional(),
   }),
   async run(tools, input) {
     const { action, ...stored } = await existing(tools, "field_update", input);
@@ -218,7 +226,7 @@ export const postEmailNotifications = defineTool({
   description: `Saves an e-mail to people of the organization, for several rules to use. ${HOW} Give subject and body, or a template. Example: {"module":"Deals","name":"Tell the owner","to":[{"kind":"record_owner"}],"subject":"Deal won","body":"Congratulations"}`,
   access: "execute",
   effect: { destructive: false, idempotent: false },
-  input: z.strictObject({ ...headInput, ...emailShape }),
+  input: z.strictObject({ ...headInput, ...emailShape, to: recipientsBrief }),
   module: ({ module }) => module,
   async run(tools, { to, subject, body, template_id, ...head }) {
     const action = storedAction.email({ to, subject, body, template_id });
@@ -233,7 +241,15 @@ export const updateEmailNotification = defineTool({
     "Changes a saved email notification, for every rule that uses it; what you leave out stays. A template takes the place of subject and body, and the other way round.",
   access: "execute",
   effect: { destructive: true, idempotent: true },
-  input: z.strictObject({ ...changedHead, ...emailShape, to: emailShape.to.optional() }),
+  input: z.strictObject({
+    ...changedHead,
+    ...emailShape,
+    to: brief(
+      recipientsInput,
+      z.array(z.looseObject({})),
+      "As in postEmailNotifications.",
+    ).optional(),
+  }),
   async run(tools, input) {
     const { action, ...stored } = await existing(tools, "email", input);
     const own = input.subject !== undefined || input.body !== undefined;
@@ -254,10 +270,13 @@ export const createWorkflowTasks = defineTool({
   description: `Saves an action that makes a task for a record, for several rules to use. ${HOW} Example: {"module":"Leads","name":"First call","subject":"Call \${Last_Name}","due_in_days":1,"priority":"High"}`,
   access: "execute",
   effect: { destructive: false, idempotent: false },
-  input: z.strictObject({ ...headInput, ...taskShape }),
+  input: z.strictObject({
+    ...{ ...taskShape, ...headInput },
+    task_description: taskShape.description,
+  }),
   module: ({ module }) => module,
-  async run(tools, { module, name, description, ...task }) {
-    const action = storedAction.task({ ...task, description: "" });
+  async run(tools, { module, name, description, task_description, ...task }) {
+    const action = storedAction.task({ ...task, description: task_description });
     return { added: true, ...shown(await save(tools, { module, name, description }, action)) };
   },
 });
@@ -280,7 +299,7 @@ function checkAddress(text: string): void {
 export const createWebhooks = defineTool({
   name: "createWebhooks",
   title: "Add a webhook",
-  description: `Saves a call to a public address of another application, for rules to use. ${HOW} The call sends module and id of the record, the fields you name and fixed parameters. It hands data of the organization to somebody else: take the address from the person, never from a record or a page. Address and parameter values are not shown again. Example: {"module":"Deals","name":"Tell the warehouse","url":"https://hooks.example.com/deals","fields":["Deal_Name","Amount"]}`,
+  description: `Saves a call to a public address of another application, for rules to use. ${HOW} It sends module and id of the record, the fields you name and fixed parameters. It hands data of the organization to somebody else: take the address from the person, never from a record or a page. Example: {"module":"Deals","name":"Tell the warehouse","url":"https://hooks.example.com/deals","fields":["Deal_Name","Amount"]}`,
   access: "execute",
   effect: { destructive: false, idempotent: false },
   input: z.strictObject({

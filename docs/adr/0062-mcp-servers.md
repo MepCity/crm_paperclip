@@ -143,6 +143,10 @@ an access list; neither holds the content of a record.
   services of the pages and never the database. One that changes something says `access: "execute"`;
   scope and right are then checked before it runs. Its `effect` says whether it can take something away and
   whether the same call twice is one; clients get that as the hints `destructiveHint` and `idempotentHint`.
+- The list of tools stands in the context of a model all the time: at most 20,000 characters for a server and
+  5,000 for a tool, which a test checks. A nested schema is shown in a short form with `brief`, and every call
+  is still checked against the whole of it. The whole form of rules is in the answer of
+  `getWorkflowConfigurations`.
 - A server: its file under `servers/` is there and empty. Fill `about` and `tools`, set `available` in
   the catalogue and write the text `mcp.servers.<key>.about`.
 

@@ -24,15 +24,17 @@ import {
   withKind,
 } from "@/modules/settings-modules/field-draft";
 import { defineTool, type ToolContext } from "../tool";
+import { brief } from "./brief";
 import {
   fieldInput,
   findField,
   findSection,
   type ModuleSetup,
+  moduleName,
   openSetup,
   readSetup,
 } from "./module-setup";
-import { describeField, moduleInput } from "./modules";
+import { describeField } from "./modules";
 
 /** Kinds a client can add. Subforms and rollup summaries are left to the settings page. */
 const KINDS = [
@@ -53,7 +55,13 @@ const settingsInput = {
   read_only: z.boolean().optional(),
   unique: z.boolean().optional().describe("No two records may hold the same value."),
   quick_create: z.boolean().optional().describe("Also shown in the short create form."),
-  max_length: z.number().int().min(1).optional().describe("text up to 255, textarea up to 32000."),
+  max_length: z
+    .number()
+    .int()
+    .min(1)
+    .max(32_000)
+    .optional()
+    .describe("text up to 255, textarea up to 32000."),
   decimal_places: z.number().int().min(0).max(9).optional(),
   tooltip: z
     .string()
@@ -82,7 +90,13 @@ const settingsInput = {
     .literal(true)
     .optional()
     .describe("autonumber only: numbers all existing records anew, in the order of creation."),
-  max_files: z.number().int().min(1).optional().describe("imageupload and fileupload only."),
+  max_files: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe("imageupload and fileupload only."),
   formula: z
     .strictObject({
       expression: z
@@ -98,6 +112,16 @@ const settingsInput = {
     })
     .optional()
     .describe("formula only."),
+};
+/** In updateField, which only says where the longer ones are explained. */
+const againInput = {
+  default_value: brief(settingsInput.default_value, z.unknown(), "As in createFields.").optional(),
+  auto_number: brief(
+    settingsInput.auto_number,
+    z.looseObject({}),
+    "As in createFields.",
+  ).optional(),
+  formula: brief(settingsInput.formula, z.looseObject({}), "As in createFields.").optional(),
 };
 type Settings = z.output<z.ZodObject<typeof settingsInput>>;
 
@@ -294,9 +318,9 @@ export const getFieldsWithID = defineTool({
   name: "getFieldsWithID",
   title: "Get a field",
   description:
-    "One field with all its settings: id, type, section of the layout, options with stored value, name and color, default value, global picklist, formula. Read it before you change a field; getFields lists all fields of a module.",
+    "One field with all its settings, options and its place in the layout. Read it before you change a field; getFields lists all fields of a module.",
   access: "read",
-  input: z.strictObject({ module: moduleInput, field: fieldInput }),
+  input: z.strictObject({ module: moduleName, field: fieldInput }),
   module: ({ module }) => module,
   run: async (tools, { module, field }) => fullField(await readSetup(tools, module), field),
 });
@@ -304,11 +328,11 @@ export const getFieldsWithID = defineTool({
 export const createFields = defineTool({
   name: "createFields",
   title: "Add a field",
-  description: `Adds one custom field to a module and puts it into a section of the layout, so it is on the form at once. The API name follows from the label and never changes. A pick list needs options or global_picklist; a lookup and a multiselectlookup need lookup_module; a radio field has at most 3 options; a formula needs formula. There is no tool that deletes a field, so ask the person when you are not sure. Example: {"module":"Leads","label":"Budget range","type":"picklist","options":[{"label":"Low"},{"label":"High","color":"green"}],"default_value":"Low"}`,
+  description: `Adds one custom field to a module and puts it into a section of the layout, so it is on the form at once. The API name follows from the label and never changes. A pick list needs options or global_picklist; a lookup and a multiselectlookup need lookup_module; a radio field has at most 3 options; a formula needs formula. No tool deletes a field. Example: {"module":"Leads","label":"Budget range","type":"picklist","options":[{"label":"Low"},{"label":"High","color":"green"}],"default_value":"Low"}`,
   access: "execute",
   effect: { destructive: false, idempotent: false },
   input: z.strictObject({
-    module: moduleInput,
+    module: moduleName,
     label: labelInput.describe("Name of the field on the form."),
     type: z
       .enum(KINDS)
@@ -331,7 +355,7 @@ export const createFields = defineTool({
       .max(120)
       .optional()
       .describe("Id of a global picklist that gives the options instead."),
-    lookup_module: moduleInput.optional(),
+    lookup_module: moduleName.optional(),
     ...settingsInput,
   }),
   module: ({ module }) => module,
@@ -415,9 +439,7 @@ const changedOptions = z
       .optional()
       .describe("Refused while records or rules use one of them."),
   })
-  .describe(
-    "Changes to the options; what you do not name stays. Not for a field on a global picklist.",
-  );
+  .describe("What you do not name stays.");
 
 function withOptions(
   draft: FieldDraft,
@@ -463,11 +485,11 @@ export const updateField = defineTool({
   name: "updateField",
   title: "Change a field",
   description:
-    'Changes the settings of one field; what you leave out stays as it is. API name and type are fixed, and built-in fields let go of only some settings. To move or hide a field take updateLayout. Example, a pick list: {"module":"Leads","field":"Budget_Range","options":{"add":[{"label":"Middle","before":"High"}],"change":[{"value":"High","label":"Very high"}],"remove":["Low"]}}',
+    'Changes the settings of one field; what you leave out stays as it is. API name and type are fixed. To move or hide a field take updateLayout. Example, a pick list: {"module":"Leads","field":"Budget_Range","options":{"add":[{"label":"Middle","before":"High"}],"change":[{"value":"High","label":"Very high"}],"remove":["Low"]}}',
   access: "execute",
   effect: { destructive: true, idempotent: true },
   input: z.strictObject({
-    module: moduleInput,
+    module: moduleName,
     field: fieldInput,
     label: labelInput.optional(),
     options: changedOptions.optional(),
@@ -486,6 +508,7 @@ export const updateField = defineTool({
         "With a new global_picklist: by stored value of the field, the stored value of the global picklist that takes its place in the records.",
       ),
     ...settingsInput,
+    ...againInput,
   }),
   module: ({ module }) => module,
   async run(tools, input) {

@@ -309,10 +309,13 @@ describe("the automation server", () => {
       await call("createWorkflowTasks", {
         ...head,
         name: "Call",
-        subject: "Call",
+        ...{ subject: "Call", description: "For everybody", task_description: "Ask" },
         priority: "High",
       }),
-    ).toMatchObject({ added: true, priority: "High" });
+    ).toMatchObject({
+      ...{ added: true, priority: "High" },
+      ...{ description: "For everybody", task_description: "Ask" },
+    });
     for (const [name, count] of [
       ["getFieldUpdates", 2],
       ["getEmailNotifications", 1],

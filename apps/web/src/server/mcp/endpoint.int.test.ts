@@ -25,6 +25,7 @@ import { english, turkish } from "@/i18n/catalogs";
 import { getRecordLinks, getRecordService } from "@/lib/records";
 import { answerMcp, appOrigin, REQUEST_LIMIT } from "./endpoint";
 import { toolsOf } from "./servers";
+import { askServer, connectClient } from "./test-client";
 
 const SERVER = "crm-data-insights";
 const REDIRECT = "https://client.example/cb";
@@ -370,6 +371,18 @@ describe("what a person may not see", () => {
 });
 
 describe("the list of servers", () => {
+  // The list stands in the context of a model as long as a client is connected.
+  it.each(MCP_SERVERS.filter(({ available }) => available).map(({ name }) => name))(
+    "%s has a list of tools that is short enough",
+    async (server) => {
+      const token = await connectClient(ctx, server, [MCP_SCOPES.read, MCP_SCOPES.execute]);
+      const answer = await askServer({ orgSlug: ctx.orgSlug, server, token }, "tools/list");
+      const { tools } = answer.message.result as { tools: { name: string }[] };
+      for (const tool of tools) expect(JSON.stringify(tool).length, tool.name).toBeLessThan(5_000);
+      expect(JSON.stringify(tools).length, "all").toBeLessThan(20_000);
+    },
+  );
+
   it("offers exactly the servers that have tools", () => {
     for (const { name, key, available, access } of MCP_SERVERS) {
       expect(toolsOf(name).length > 0, name).toBe(available);

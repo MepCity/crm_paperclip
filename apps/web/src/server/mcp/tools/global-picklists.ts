@@ -20,8 +20,8 @@ import {
 import { noteSettings } from "@/server/audit-log/record";
 import { defineTool, type ToolContext } from "../tool";
 import { colorInput } from "./fields";
-import { fieldInput, findField, openSetup } from "./module-setup";
-import { moduleInput } from "./modules";
+import { fieldInput, findField, moduleName, openSetup } from "./module-setup";
+
 import { requireRight } from "./rights";
 
 const t = (key: MessageKey) => translator("en")(key);
@@ -112,7 +112,7 @@ export const createGlobalPicklist = defineTool({
       .min(1)
       .max(1000)
       .optional(),
-    from_field: z.strictObject({ module: moduleInput, field: fieldInput }).optional(),
+    from_field: z.strictObject({ module: moduleName, field: fieldInput }).optional(),
     description: z.string().trim().max(500).optional().describe("Not together with from_field."),
     alphabetical: z
       .boolean()

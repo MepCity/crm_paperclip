@@ -19,11 +19,10 @@ import type { ToolContext } from "../tool";
 import { readModule } from "./modules";
 import { missingRight } from "./rights";
 
-export const fieldInput = z
-  .string()
-  .min(1)
-  .max(120)
-  .describe("API name of the field as getFields gives it, or its id.");
+/** As the instructions of every server say it: by API name. Said once, not in every tool. */
+export const moduleName = z.string().min(1).max(60);
+
+export const fieldInput = z.string().min(1).max(120).describe("API name or id.");
 
 /** A module as this person sees it, together with the layout and the definition behind it. */
 export interface ModuleSetup {

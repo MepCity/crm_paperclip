@@ -4,6 +4,7 @@ import { type FieldErrors, isAppError, ValidationError } from "@crm/core/errors"
 import { z } from "zod";
 import { type MessageKey, translator } from "@/i18n/catalogs";
 import type { EditorChoices } from "@/modules/automation-rules/types";
+import { brief } from "./brief";
 
 /**
  * Rules and actions as clients write and read them. The two forms are the same, so that a model can
@@ -105,6 +106,16 @@ export const recipientsInput = z
   .min(1)
   .max(20)
   .describe("People of the organization; ids from getWorkflowConfigurations.");
+export const recipientsBrief = brief(
+  recipientsInput,
+  z.array(
+    z.looseObject({
+      kind: z.enum(["record_owner", "trigger_user", "user", "role", "group"]),
+      id: z.string().optional(),
+    }),
+  ),
+  "People of the organization. user, role and group need an id (getWorkflowConfigurations).",
+);
 
 /** The parts of the actions that also have tools of their own. */
 export const fieldUpdateShape = {
@@ -119,10 +130,7 @@ export const emailShape = {
   to: recipientsInput,
   subject: z.string().trim().max(255).optional(),
   body: z.string().max(10_000).optional(),
-  template_id: z
-    .uuid()
-    .optional()
-    .describe("Email template of the module, instead of subject and body."),
+  template_id: brief(z.uuid(), z.string(), "Instead of subject and body.").optional(),
 };
 const merge = `Values of the record can stand in it as \${API_Name}.`;
 export const taskShape = {
@@ -212,6 +220,33 @@ export const branchesInput = z
   .min(1)
   .max(20)
   .describe("The first branch whose conditions a record meets is done, the others are not.");
+
+/** How clients see the two in the tools that write rules; the whole of it is in `ruleShapes`. */
+export const triggerBrief = brief(
+  triggerInput,
+  z.looseObject({ kind: z.enum(["record", "field", "note", "date"]) }),
+  'One of {"kind":"record","on":"create"} (or edit, create_or_edit, delete), {"kind":"field","fields":[{"field":"City"}]}, {"kind":"note"}, {"kind":"date","field":"Closing_Date","direction":"before","amount":2,"unit":"days"}.',
+);
+export const branchesBrief = brief(
+  branchesInput,
+  z.array(
+    z.looseObject({
+      when: z.looseObject({}).nullable().optional(),
+      actions: z.array(z.looseObject({ kind: z.string() })).optional(),
+      scheduled: z.array(z.looseObject({})).optional(),
+    }),
+  ),
+  "Only the first branch whose conditions (when) a record meets is done. Actions have a kind: field_update, create_task, add_tags, assign_owner, notification, email, saved or kept. Every key is under shapes in getWorkflowConfigurations.",
+);
+
+/** The exact form of trigger and branches, made from the schemas that check them. */
+export const ruleShapes = () => {
+  const { $schema: _, ...shapes } = z.toJSONSchema(
+    z.strictObject({ trigger: triggerInput, branches: branchesInput }),
+    { io: "input", reused: "ref" },
+  );
+  return shapes;
+};
 type BranchInput = z.output<typeof branchesInput>[number];
 
 const placeName = (branch: number, scheduled: number | null, index: number) =>

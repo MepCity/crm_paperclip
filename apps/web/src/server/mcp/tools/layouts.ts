@@ -22,11 +22,12 @@ import {
   findField,
   findSection,
   type ModuleSetup,
+  moduleName,
   openSetup,
   readSetup,
   shownSections,
 } from "./module-setup";
-import { moduleInput, readModule, visibleModules } from "./modules";
+import { readModule, visibleModules } from "./modules";
 
 const layoutInput = z
   .string()
@@ -62,7 +63,7 @@ export const getLayouts = defineTool({
   description:
     "The layout of one module, that is the arrangement of its form and record page: id, name and sections with the number of fields. getLayoutById gives the fields of each section.",
   access: "read",
-  input: z.strictObject({ module: moduleInput }),
+  input: z.strictObject({ module: moduleName }),
   module: ({ module }) => module,
   async run(tools, { module }) {
     const setup = await readSetup(tools, module);
@@ -93,7 +94,7 @@ export const getLayoutById = defineTool({
   description:
     "One layout with its sections and, per column from top to bottom, the API names of the fields. unused_fields are on no form; they keep their values.",
   access: "read",
-  input: z.strictObject({ module: moduleInput, layout: layoutInput }),
+  input: z.strictObject({ module: moduleName, layout: layoutInput }),
   module: ({ module }) => module,
   async run(tools, input) {
     const setup = await readSetup(tools, input.module);
@@ -233,7 +234,7 @@ export const updateLayout = defineTool({
   access: "execute",
   effect: { destructive: true, idempotent: false },
   input: z.strictObject({
-    module: moduleInput,
+    module: moduleName,
     layout: layoutInput,
     changes: z.array(changeInput).min(1).max(50),
   }),
@@ -256,9 +257,9 @@ export const getModuleByApiName = defineTool({
   name: "getModuleByApiName",
   title: "Get a module",
   description:
-    "One module: its names, whether the organization made it, how many fields it has and which of them were added, its layout, rules that check or change the form, and the modules whose lookups lead to it. getFields and getLayoutById give the details.",
+    "One module in short: names, number of fields, fields that were added, layout, number of rules on the form, and the lookups that lead to it.",
   access: "read",
-  input: z.strictObject({ module: moduleInput }),
+  input: z.strictObject({ module: moduleName }),
   module: ({ module }) => module,
   async run(tools, input) {
     const { apiName } = await readModule(tools, input.module);
