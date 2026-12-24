@@ -195,6 +195,9 @@ export const isEmptyResult = (component: DashboardComponent, result: ComponentRe
   (result.state === "cohort" && result.rows.length === 0) ||
   (result.state === "stage" && result.summary.rows.every((row) => row.total === 0)) ||
   (result.state === "ready" &&
-    (component.type === "kpi" || component.type === "target"
-      ? result.count === 0 && !result.previous?.count
-      : result.points.length === 0));
+    // A number that is not compared with another period says 0.
+    (component.type === "kpi"
+      ? result.count === 0 && result.previous?.count === 0
+      : component.type === "target"
+        ? result.count === 0
+        : result.points.length === 0));
