@@ -10,7 +10,7 @@ import { loadAuditLogAction } from "@/modules/settings-security/actions";
 import { AuditLogScreen } from "@/modules/settings-security/audit-log-screen";
 import { AUDITED_MODULES, userOptions } from "@/modules/settings-security/options";
 
-export const generateMetadata = titleMetadata("shell.audit-log");
+export const generateMetadata = titleMetadata("setup.items.audit-log");
 
 export default async function AuditLogPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;

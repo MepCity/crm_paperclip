@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { PreferenceProvider, resetPreferenceStoreForTests } from "@/lib/preferences";
+import { SetupScreen } from "@/modules/setup/setup-screen";
 import { AppShell } from "./app-shell";
 import { isNavLinkActive, type NavConfig, navLinkIconClassName, shellNav } from "./nav";
 import { Navigation } from "./navigation";
@@ -329,13 +330,13 @@ function groupedLink(name: string): HTMLElement {
   return screen.getAllByRole("link", { name }).at(-1) as HTMLElement;
 }
 
-test("Settings navigation links to Users and keeps General exact", () => {
+test("Settings navigation links to Users and marks nothing else", () => {
   navigation.path = "/crm/example/settings/users";
   render(<SettingsNavigation orgSlug="example" />);
   const members = groupedLink("Users");
   expect(members.getAttribute("href")).toBe("/crm/example/settings/users");
   expect(members.getAttribute("aria-current")).toBe("page");
-  expect(groupedLink("General").getAttribute("aria-current")).toBeNull();
+  expect(groupedLink("Personal Settings").getAttribute("aria-current")).toBeNull();
 });
 
 test("Settings navigation marks only the current page with fill and bold", () => {
@@ -343,24 +344,24 @@ test("Settings navigation marks only the current page with fill and bold", () =>
   const view = render(<SettingsNavigation orgSlug="example" />);
 
   const members = classes(groupedLink("Users"));
-  const general = classes(groupedLink("General"));
+  const company = classes(groupedLink("Company Settings"));
   expect(members.has("bg-primary-subtle")).toBe(true);
   expect(members.has("font-semibold")).toBe(true);
   expect(members.has("text-text-muted")).toBe(false);
-  expect(general.has("bg-primary-subtle")).toBe(false);
-  expect(general.has("font-semibold")).toBe(false);
-  expect(general.has("text-text-muted")).toBe(true);
-  expect(general.has("data-hovered:bg-surface-hover")).toBe(true);
-  for (const link of [members, general]) {
+  expect(company.has("bg-primary-subtle")).toBe(false);
+  expect(company.has("font-semibold")).toBe(false);
+  expect(company.has("text-text-muted")).toBe(true);
+  expect(company.has("data-hovered:bg-surface-hover")).toBe(true);
+  for (const link of [members, company]) {
     expect(link.has("px-3")).toBe(true);
     expect(link.has("py-2")).toBe(true);
   }
 
-  navigation.path = "/crm/example/settings";
+  navigation.path = "/crm/example/settings/holidays";
   view.rerender(<SettingsNavigation orgSlug="example" />);
-  const activeGeneral = classes(groupedLink("General"));
-  expect(activeGeneral.has("bg-primary-subtle")).toBe(true);
-  expect(activeGeneral.has("font-semibold")).toBe(true);
+  const activeCompany = classes(groupedLink("Company Settings"));
+  expect(activeCompany.has("bg-primary-subtle")).toBe(true);
+  expect(activeCompany.has("font-semibold")).toBe(true);
   expect(classes(groupedLink("Users")).has("bg-primary-subtle")).toBe(false);
 });
 
@@ -389,6 +390,23 @@ test("Skip to content transfers focus to the main landmark", async () => {
   expect(document.activeElement).toBe(screen.getByRole("main"));
 });
 
+test("Settings navigation shows the groups and entries of the settings home", () => {
+  navigation.path = "/crm/example/settings/users";
+  const side = render(<SettingsNavigation orgSlug="example" />);
+  const entries = (root: HTMLElement) =>
+    [...root.querySelectorAll("a[href*='/settings/'], span[title]")].map((entry) => [
+      entry.textContent?.replace("✨", ""),
+      entry.getAttribute("href") ?? entry.getAttribute("title"),
+    ]);
+  const menu = entries(side.container);
+  const groups = [...side.container.querySelectorAll("button")].map((one) => one.textContent);
+  side.unmount();
+  const home = render(<SetupScreen orgSlug="example" />);
+  expect(menu).toEqual(entries(home.container));
+  expect(groups).toEqual([...home.container.querySelectorAll("h2")].map((one) => one.textContent));
+  expect(menu.length).toBeGreaterThan(70);
+});
+
 test("Settings navigation searches, collapses groups and lists the pages opened most", async () => {
   resetPreferenceStoreForTests();
   const user = userEvent.setup();
@@ -399,11 +417,16 @@ test("Settings navigation searches, collapses groups and lists the pages opened 
   expect(frequent?.querySelector("a")?.textContent).toBe("Users");
 
   await user.click(screen.getByRole("button", { name: "General" }));
-  expect(screen.queryByRole("link", { name: "Company Details" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Company Settings" })).toBeNull();
 
-  await user.type(screen.getByRole("searchbox", { name: "Search settings" }), "company");
-  expect(screen.getByRole("link", { name: "Company Details" })).toBeTruthy();
+  // A tab is found under its own name, with the entry it belongs to.
+  const search = screen.getByRole("searchbox", { name: "Search" });
+  await user.type(search, "holid");
+  expect(screen.getByRole("link", { name: /^Holidays/ })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Webforms" })).toBeNull();
+  await user.clear(search);
+  await user.type(search, "fatura yok böyle");
+  expect(screen.getByText("No settings match your search.")).toBeTruthy();
   resetPreferenceStoreForTests();
 });
 

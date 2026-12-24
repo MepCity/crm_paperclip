@@ -35,7 +35,7 @@ describe("SetupScreen", () => {
     const personalLink = screen.getByRole("link", { name: "Personal Settings" });
     expect(personalLink.getAttribute("href")).toBe("/crm/demo/settings/personal-settings");
 
-    const companyLink = screen.getByRole("link", { name: "Company Details" });
+    const companyLink = screen.getByRole("link", { name: "Company Settings" });
     expect(companyLink.getAttribute("href")).toBe("/crm/demo/settings/company-details");
 
     const emailLink = screen.getByRole("link", { name: "Email" });
@@ -112,7 +112,7 @@ describe("SetupScreen", () => {
     );
     expect(screen.getByRole("link", { name: "Personal Settings" })).toBeDefined();
     for (const name of [
-      "Company Details",
+      "Company Settings",
       "Profiles",
       "Templates",
       "Approval Processes",

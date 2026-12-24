@@ -23,7 +23,7 @@ test("administrator manages profiles, roles, groups and sharing", async ({
 
   // Navigation entries exist for an administrator.
   await page.goto(`${base}/users`);
-  for (const name of ["Profiles", "Roles and Sharing", "Field Permissions"]) {
+  for (const name of ["Profiles", "Roles and Sharing"]) {
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   }
   // Groups and Data Sharing Settings are tabs, not menu entries; the old route redirects.

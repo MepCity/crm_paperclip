@@ -1,37 +1,63 @@
 "use client";
 
-import {
-  Building2,
-  Database,
-  History,
-  MessagesSquare,
-  Settings,
-  ShieldCheck,
-  Workflow,
-} from "lucide-react";
+import { foldCase } from "@crm/core/text";
+import { History } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentType, type SVGProps, useEffect, useRef, useState } from "react";
 import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
+import { type MessageKey, translator } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useSettingsLabel } from "@/i18n/settings-labels";
-import { useShellLabel } from "@/i18n/shell-labels";
-import { usePermissions } from "@/lib/access";
 import { usePreference } from "@/lib/preferences";
-import { isNavLinkActive, isNavLinkAllowed, type NavLink, settingsNavFor } from "./nav";
+import { type SetupLinkItem, setupCategories } from "@/modules/setup/setup-data";
+import { useClosedReason } from "@/modules/setup/use-closed-reason";
+import { isNavLinkActive, settingsNav } from "./nav";
 
 const itemClasses = "inline-flex rounded-md px-3 py-2 text-md";
-const GROUP_ICONS: Readonly<Record<string, typeof Building2>> = {
-  General: Building2,
-  Channels: MessagesSquare,
-  "Data Administration": Database,
-  Customization: Settings,
-  Automation: Workflow,
-  "Process Management": Workflow,
-  "Users and Control": ShieldCheck,
-};
 const FREQUENT = "frequentlyUsed";
-const FREQUENT_LIMIT = 3;
+const FREQUENT_LIMIT = 5;
+
+/** One page of the settings: an entry of the list or a tab of it. */
+interface Page {
+  path: string;
+  name: MessageKey;
+  parent: MessageKey;
+  item: SetupLinkItem;
+}
+
+const root = (orgSlug: string) => `/crm/${orgSlug}/settings/`;
+const itemName = (id: string) => `setup.items.${id}` as MessageKey;
+
+function pagesOf(item: SetupLinkItem): Page[] {
+  const parent = itemName(item.id);
+  const own = item.href?.("").slice(root("").length) ?? item.id;
+  return item.pages
+    ? item.pages.map(({ id, path }) => ({
+        path,
+        name: `setup.pages.${id}` as MessageKey,
+        parent,
+        item,
+      }))
+    : [{ path: own, name: parent, parent, item }];
+}
+
+const allPages = setupCategories.flatMap(({ items }) => items.flatMap(pagesOf));
+
+/** The page an address shows: the exact one, else the closest one above it. */
+function pageAt(orgSlug: string, pathname: string, search: string): Page | undefined {
+  const at = pathname.slice(root(orgSlug).length);
+  const exact = allPages.find(({ path }) => path === `${at}${search}`);
+  if (exact) return exact;
+  return allPages
+    .filter(({ path }) => {
+      const start = path.split("?")[0];
+      return at === start || at.startsWith(`${start}/`);
+    })
+    .reduce<Page | undefined>(
+      (best, page) => (!best || page.path.length > best.path.length ? page : best),
+      undefined,
+    );
+}
 
 /** Preference strings hold small JSON values; anything unreadable counts as nothing stored. */
 function stored<T>(raw: string, fallback: T): T {
@@ -42,18 +68,14 @@ function stored<T>(raw: string, fallback: T): T {
   }
 }
 
-export function SettingsNavigation({
-  orgSlug,
-  canManageAccess = true,
-}: {
-  orgSlug: string;
-  canManageAccess?: boolean;
-}) {
+/** Both languages find a page, whichever the interface shows. */
+const texts = [translator("en"), translator("tr")];
+
+/** The settings home as a side menu: the same groups, names, order and entries. */
+export function SettingsNavigation({ orgSlug }: { orgSlug: string }) {
   const t = useUiTranslations();
-  const copy = useSettingsLabel();
-  const label = useShellLabel();
+  const closedReason = useClosedReason();
   const pathname = usePathname();
-  const permissions = usePermissions();
   const navRef = useRef<HTMLElement>(null);
   const activeLinkRef = useRef<HTMLAnchorElement>(null);
 
@@ -66,48 +88,59 @@ export function SettingsNavigation({
     nav.scrollTop = link.offsetTop - nav.clientHeight / 2 + link.offsetHeight / 2;
   }, [pathname]);
 
-  const visibleLinks = settingsNavFor(canManageAccess).filter((link) =>
-    isNavLinkAllowed(link, permissions),
-  );
   const [search, setSearch] = useState("");
   const [visitsRaw, setVisits] = usePreference("settings.navigation.visits", "{}");
   const [collapsedRaw, setCollapsed] = usePreference("settings.navigation.collapsed", "[]");
   const visits = stored<Record<string, number>>(visitsRaw, {});
   const collapsed = stored<string[]>(collapsedRaw, []);
-  const activeId = visibleLinks.find((link) => isNavLinkActive(link, orgSlug, pathname))?.id;
+  const activeId = settingsNav.find((link) => isNavLinkActive(link, orgSlug, pathname))?.id;
 
   // Count each page opened from this device; the most opened ones head the menu. A hydrating
   // render still carries the empty default, so the stored counts are read a tick later.
   const latestVisits = useRef(visitsRaw);
   latestVisits.current = visitsRaw;
   useEffect(() => {
-    if (!activeId || !pathname) return;
+    if (!pathname) return;
     const timer = setTimeout(() => {
+      const path = pageAt(orgSlug, pathname, window.location.search)?.path;
+      if (!path) return;
       const counts = stored<Record<string, number>>(latestVisits.current, {});
-      setVisits(JSON.stringify({ ...counts, [activeId]: (counts[activeId] ?? 0) + 1 }));
+      setVisits(JSON.stringify({ ...counts, [path]: (counts[path] ?? 0) + 1 }));
     });
     return () => clearTimeout(timer);
-  }, [activeId, pathname, setVisits]);
+  }, [orgSlug, pathname, setVisits]);
 
-  const query = search.trim().toLocaleLowerCase();
-  const matching = visibleLinks.filter((link) =>
-    label(link.id, link.label).toLocaleLowerCase().includes(query),
-  );
-  const frequent = query
-    ? []
-    : visibleLinks
-        .filter((link) => (visits[link.id] ?? 0) > 0)
-        .sort((a, b) => (visits[b.id] ?? 0) - (visits[a.id] ?? 0))
-        .slice(0, FREQUENT_LIMIT);
-  const groups = [...new Set(matching.map((link) => link.group ?? ""))];
+  const query = foldCase(search.trim());
+  const found = (page: Page) =>
+    [page.name, page.parent].some((key) =>
+      [t(key), ...texts.map((text) => text(key))].some((name) => foldCase(name).includes(query)),
+    );
+  const frequent = allPages
+    .filter((page) => (visits[page.path] ?? 0) > 0 && !closedReason(page.item))
+    .sort((a, b) => (visits[b.path] ?? 0) - (visits[a.path] ?? 0))
+    .slice(0, FREQUENT_LIMIT);
 
-  const renderLink = (link: NavLink, inFrequent = false) => {
-    const active = isNavLinkActive(link, orgSlug, pathname);
+  const renderEntry = (item: SetupLinkItem) => {
+    const reason = closedReason(item);
+    const name = t(itemName(item.id));
+    if (!item.href || reason) {
+      return (
+        <span
+          key={item.id}
+          title={reason ?? undefined}
+          className={`${itemClasses} cursor-default text-text-muted/70`}
+        >
+          {name}
+          <span className="sr-only"> ({reason})</span>
+        </span>
+      );
+    }
+    const active = item.id === activeId;
     return (
       <Link
-        key={link.id}
-        ref={active && !inFrequent ? activeLinkRef : undefined}
-        href={link.href(orgSlug)}
+        key={item.id}
+        ref={active ? activeLinkRef : undefined}
+        href={item.href(orgSlug)}
         aria-current={active ? "page" : undefined}
         className={
           active
@@ -115,11 +148,31 @@ export function SettingsNavigation({
             : `${itemClasses} text-text-muted data-hovered:bg-surface-hover`
         }
       >
-        {label(link.id, link.label)}
+        {name}
       </Link>
     );
   };
-  const renderGroup = (key: string, title: string, Icon: typeof Building2, links: NavLink[]) => {
+  const renderPage = (page: Page) => {
+    if (closedReason(page.item)) return renderEntry(page.item);
+    return (
+      <Link
+        key={page.path}
+        href={`${root(orgSlug)}${page.path}`}
+        className={`${itemClasses} flex-col items-start text-text-muted data-hovered:bg-surface-hover`}
+      >
+        <span>{t(page.name)}</span>
+        {query && page.name !== page.parent ? (
+          <span className="text-sm">{t(page.parent)}</span>
+        ) : null}
+      </Link>
+    );
+  };
+  const renderGroup = (
+    key: string,
+    title: string,
+    Icon: ComponentType<SVGProps<SVGSVGElement>>,
+    rows: React.ReactNode[],
+  ) => {
     // A search shows its matches whatever is collapsed.
     const open = Boolean(query) || !collapsed.includes(key);
     return (
@@ -140,10 +193,21 @@ export function SettingsNavigation({
           <span className="flex-1">{title}</span>
           <Icons.chevronDown aria-hidden className={`size-3 ${open ? "rotate-180" : ""}`} />
         </button>
-        {open ? links.map((link) => renderLink(link, key === FREQUENT)) : null}
+        {open ? rows : null}
       </div>
     );
   };
+  const groups = setupCategories.flatMap(({ id, icon, items }) => {
+    const rows = query
+      ? items
+          .flatMap((item) => pagesOf(closedReason(item) ? { ...item, pages: undefined } : item))
+          .filter(found)
+          .map(renderPage)
+      : items.map(renderEntry);
+    return rows.length > 0
+      ? [renderGroup(id, t(`setup.categories.${id}` as MessageKey), icon, rows)]
+      : [];
+  });
 
   return (
     <nav
@@ -166,18 +230,11 @@ export function SettingsNavigation({
         placeholder={t("shell.settingsSearch")}
         className="w-52 rounded-md border border-border bg-surface px-3 py-1.5 text-md focus:border-primary focus:outline-hidden"
       />
-      {frequent.length > 0
-        ? renderGroup(FREQUENT, t("shell.frequentlyUsed"), History, frequent)
+      {!query && frequent.length > 0
+        ? renderGroup(FREQUENT, t("shell.frequentlyUsed"), History, frequent.map(renderPage))
         : null}
-      {groups.map((group) =>
-        renderGroup(
-          group,
-          label(group, copy(group)),
-          GROUP_ICONS[group] ?? Settings,
-          matching.filter((link) => (link.group ?? "") === group),
-        ),
-      )}
-      {matching.length === 0 ? (
+      {groups}
+      {query && groups.length === 0 ? (
         <p className="px-3 py-2 text-sm text-text-muted">{t("shell.settingsNoMatch")}</p>
       ) : null}
     </nav>

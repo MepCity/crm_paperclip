@@ -15,12 +15,10 @@ export function RecordFormClientScriptTab() {
       size="md"
       laterModule="M11"
       className="record-form-client-script-tab"
-      aria-label={t("modules.setup.items.client-script")}
+      aria-label={t("setup.items.client-script")}
     >
       <Icons.chevronLeft className="record-form-client-script-tab__icon" aria-hidden />
-      <span className="record-form-client-script-tab__label">
-        {t("modules.setup.items.client-script")}
-      </span>
+      <span className="record-form-client-script-tab__label">{t("setup.items.client-script")}</span>
     </Button>
   );
 }

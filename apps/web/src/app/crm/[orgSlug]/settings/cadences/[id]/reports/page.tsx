@@ -20,7 +20,7 @@ export default async function CadenceReportPage({
 
   return (
     <>
-      <PageTitle title={t("shell.cadences")} />
+      <PageTitle title={t("setup.items.cadences")} />
       <CadenceReportScreen orgSlug={orgSlug} cadenceId={id} />
     </>
   );

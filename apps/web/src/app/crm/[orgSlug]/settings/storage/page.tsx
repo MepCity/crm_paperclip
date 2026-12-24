@@ -7,7 +7,7 @@ import { shellPageTitle } from "@/lib/shell-page-title";
 import { StorageScreen } from "@/modules/data-admin/storage-screen";
 import { mutateRecycleBinAction } from "../recycle-bin/actions";
 
-export const generateMetadata = titleMetadata("shell.storage");
+export const generateMetadata = titleMetadata("setup.items.storage");
 
 const TABS = ["data", "file", "mail"] as const;
 

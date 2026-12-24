@@ -14,7 +14,7 @@ import { shellPageTitle } from "@/lib/shell-page-title";
 import { ComplianceScreen } from "@/modules/compliance/compliance-screen";
 import { InsideSandbox } from "@/modules/sandbox/inside-sandbox";
 
-export const generateMetadata = titleMetadata("shell.compliance");
+export const generateMetadata = titleMetadata("setup.items.compliance-settings");
 
 export default async function CompliancePage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;

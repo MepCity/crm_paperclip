@@ -14,9 +14,20 @@ import {
 } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 
+/** One page below a settings entry, usually a tab of it. */
+export interface SetupPage {
+  /** Text key under `setup.pages`. */
+  id: string;
+  path: string;
+}
+
 export interface SetupLinkItem {
   id: string;
   href?: (orgSlug: string) => string;
+  /** Address starts, after `/settings/`, that also belong to this entry. */
+  also?: readonly string[];
+  /** Its pages, found by the search of the side menu under their own names. */
+  pages?: readonly SetupPage[];
   disabled?: boolean;
   badge?: "sparkles" | "new";
   aliases?: string[];
@@ -28,6 +39,10 @@ export interface SetupCategory {
   items: SetupLinkItem[];
 }
 
+/**
+ * The one list of settings: the settings home, the side menu, the command window and the sandbox
+ * all read it, so an entry is added, named, moved or removed here only.
+ */
 export const setupCategories: readonly SetupCategory[] = [
   {
     id: "general",
@@ -36,24 +51,36 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "personal-settings",
         href: (slug) => `/crm/${slug}/settings/personal-settings`,
+        also: ["accessibility"],
+        pages: [
+          { id: "personal-settings", path: "personal-settings" },
+          { id: "accessibility", path: "accessibility" },
+        ],
       },
       {
         id: "users",
         href: (slug) => `/crm/${slug}/settings/users`,
+        also: ["groups", "activate-users"],
+        pages: [
+          { id: "users", path: "users" },
+          { id: "groups", path: "groups" },
+          { id: "activate-users", path: "activate-users" },
+        ],
         aliases: ["Members"],
       },
       {
         id: "company-details",
         href: (slug) => `/crm/${slug}/settings/company-details`,
+        also: ["fiscal-year", "business-hours", "holidays", "currencies", "hierarchy"],
+        pages: [
+          { id: "company-details", path: "company-details" },
+          { id: "fiscal-year", path: "fiscal-year" },
+          { id: "business-hours", path: "business-hours" },
+          { id: "holidays", path: "holidays" },
+          { id: "currencies", path: "currencies" },
+          { id: "hierarchy", path: "hierarchy" },
+        ],
         aliases: ["Company Settings", "Organization Details"],
-      },
-      {
-        id: "currencies",
-        href: (slug) => `/crm/${slug}/settings/currencies`,
-      },
-      {
-        id: "taxes",
-        href: (slug) => `/crm/${slug}/settings/taxes`,
       },
       {
         id: "calendar-booking",
@@ -81,6 +108,11 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "roles-sharing",
         href: (slug) => `/crm/${slug}/settings/roles`,
+        also: ["data-sharing"],
+        pages: [
+          { id: "roles", path: "roles" },
+          { id: "data-sharing", path: "data-sharing" },
+        ],
       },
       { id: "mail-addon-users", disabled: true },
       {
@@ -111,6 +143,17 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "email",
         href: (slug) => `/crm/${slug}/settings/email-configuration`,
+        also: ["email-parser", "bcc-dropbox", "unsubscribe-link"],
+        pages: [
+          { id: "email-compose", path: "email-configuration/email-compose-settings" },
+          { id: "email-settings", path: "email-configuration/email-settings" },
+          { id: "email-sharing", path: "email-configuration/email-sharing" },
+          { id: "organization-emails", path: "email-configuration/organization-emails" },
+          { id: "custom-email-fields", path: "email-configuration/custom-email-fields-preference" },
+          { id: "email-parser", path: "email-parser" },
+          { id: "bcc-dropbox", path: "bcc-dropbox" },
+          { id: "unsubscribe-link", path: "unsubscribe-link" },
+        ],
       },
       { id: "telephony", disabled: true },
       { id: "business-messaging", disabled: true },
@@ -138,6 +181,21 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "modules-and-fields",
         href: (slug) => `/crm/${slug}/settings/modules`,
+        also: [
+          "web-tabs",
+          "global-sets",
+          "field-masking",
+          "team-selling",
+          "field-permissions",
+          "taxes",
+        ],
+        pages: [
+          { id: "modules", path: "modules" },
+          { id: "web-tabs", path: "web-tabs" },
+          { id: "global-sets", path: "global-sets" },
+          { id: "field-masking", path: "field-masking" },
+          { id: "team-selling", path: "team-selling" },
+        ],
       },
       {
         id: "pipelines",
@@ -164,6 +222,11 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "templates",
         href: (slug) => `/crm/${slug}/settings/templates?type=email`,
+        pages: [
+          { id: "email-templates", path: "templates?type=email" },
+          { id: "inventory-templates", path: "templates?type=inventory" },
+          { id: "mail-merge-templates", path: "templates?type=merge" },
+        ],
       },
       {
         id: "teamspace",
@@ -179,12 +242,18 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "workflow-rules",
         href: (slug) => `/crm/${slug}/settings/workflow-rules`,
+        pages: [{ id: "rules", path: "workflow-rules" }],
       },
       { id: "actions", href: (slug) => `/crm/${slug}/settings/actions` },
       { id: "schedules", href: (slug) => `/crm/${slug}/settings/schedules` },
       {
         id: "assignment-rules",
         href: (slug) => `/crm/${slug}/settings/assignment-rules`,
+        also: ["assignment-thresholds"],
+        pages: [
+          { id: "rules", path: "assignment-rules" },
+          { id: "thresholds", path: "assignment-thresholds" },
+        ],
         aliases: ["Assignment", "Thresholds"],
       },
       {
@@ -225,6 +294,7 @@ export const setupCategories: readonly SetupCategory[] = [
       {
         id: "commandcenter",
         href: (slug) => `/crm/${slug}/settings/commandcenter/journey-builder`,
+        also: ["commandcenter", "journeys"],
       },
       { id: "segmentation", href: (slug) => `/crm/${slug}/settings/segmentation` },
     ],
@@ -288,9 +358,22 @@ export const setupCategories: readonly SetupCategory[] = [
       { id: "functions", href: (slug) => `/crm/${slug}/settings/functions` },
       { id: "widgets", href: (slug) => `/crm/${slug}/settings/widgets` },
       { id: "data-model", href: (slug) => `/crm/${slug}/settings/data-model` },
-      { id: "ui-builder", href: (slug) => `/crm/${slug}/settings/ui-builder` },
+      {
+        id: "ui-builder",
+        href: (slug) => `/crm/${slug}/settings/ui-builder`,
+        badge: "sparkles",
+        aliases: ["UI Builder", "Arayüz Oluşturucu"],
+      },
       { id: "queries", href: (slug) => `/crm/${slug}/settings/queries` },
-      { id: "client-script", href: (slug) => `/crm/${slug}/settings/client-script` },
+      {
+        id: "client-script",
+        href: (slug) => `/crm/${slug}/settings/client-script`,
+        also: ["static-resource"],
+        pages: [
+          { id: "client-script", path: "client-script" },
+          { id: "static-resource", path: "static-resource" },
+        ],
+      },
       { id: "cloud-solutions", disabled: true },
     ],
   },
@@ -298,15 +381,15 @@ export const setupCategories: readonly SetupCategory[] = [
     id: "smart-ai",
     icon: Bot,
     items: [
-      { id: "ai-assistant-agents", disabled: true },
+      { id: "ai-assistant-agents", disabled: true, badge: "sparkles" },
+      { id: "ai-models", disabled: true },
       { id: "data-enrichment", disabled: true },
       { id: "prediction", disabled: true },
       { id: "recommendation", disabled: true },
       { id: "communication", disabled: true },
       { id: "vision", disabled: true },
       { id: "notifications", disabled: true },
-      { id: "voice-of-customer", disabled: true },
-      { id: "ai-models", disabled: true },
+      { id: "voice-of-customer", disabled: true, badge: "sparkles" },
       { id: "custom-ai-studio", disabled: true },
       { id: "competitors", disabled: true },
       { id: "usage-data", disabled: true },
