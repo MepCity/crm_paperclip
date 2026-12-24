@@ -4101,6 +4101,12 @@ export function createFixtureRecordService(
           await assertRecordLevel(targetModule, [target.reuseId], "edit");
           await assertHandOver(targetModule, [target.reuseId]);
           const stored = moduleStore(targetModule).records.get(target.reuseId);
+          // The notes and files of the lead move there, so another owner would get the lead.
+          await assertOwnerFree(
+            "Leads",
+            [leadId],
+            target.update?.Owner ?? stored?.fields.Owner ?? null,
+          );
           if (
             target.update &&
             Object.hasOwn(target.update, "Owner") &&
@@ -4116,6 +4122,8 @@ export function createFixtureRecordService(
         } else {
           if (!convertAccess.can(targetModule, "create"))
             throw new ForbiddenError(undefined, "permission_denied");
+          if (target.create.Owner !== undefined)
+            await assertOwnerFree("Leads", [leadId], target.create.Owner);
           // The typed values only; the lead's mapped values are the server's own.
           convertAccess.assertWrite(targetModule, target.create);
         }
