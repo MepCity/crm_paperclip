@@ -132,9 +132,13 @@ function readSnapshot<T extends PreferenceValue>(
 }
 
 /** A choice an older version stored in this browser, or null when it holds none. */
-export function readStoredPreference(scope: PreferenceScope, key: string): string | null {
+export function readStoredPreference<T extends PreferenceValue>(
+  scope: PreferenceScope,
+  key: string,
+  kind: T,
+): T | null {
   const raw = safeGetItem(buildStorageKey(scope, key));
-  return raw === null ? null : parseStoredValue(raw, "");
+  return raw === null ? null : parseStoredValue(raw, kind);
 }
 
 /** Takes choices that live with the account now out of this browser. */

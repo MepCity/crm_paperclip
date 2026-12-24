@@ -189,6 +189,7 @@ export type WireView = {
   tab_time?: string | null;
   user_sort?: SortSpec | null;
   tabs_as_dropdown?: boolean;
+  list_settings?: Readonly<Record<string, unknown>>;
 };
 export type WireInfo = {
   revision?: string;

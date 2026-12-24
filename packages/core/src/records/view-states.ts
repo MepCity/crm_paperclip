@@ -1,9 +1,11 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { ValidationError } from "../errors";
 import { withOrg } from "../tenancy";
 import type { SortSpec } from "./contract";
 import {
+  ALL_MODULES,
   ALL_VIEWS,
+  type ListSettings,
   MAX_SAVED_FILTERS,
   MAX_SAVED_FILTERS_SIZE,
   type SavedListFilter,
@@ -37,6 +39,10 @@ function readSort(stored: unknown): SortSpec | null {
   const at = stored.lastIndexOf(":");
   return { field: stored.slice(0, at), order: stored.endsWith(":desc") ? "desc" : "asc" };
 }
+/** Named settings replace the stored ones and a null takes one off. */
+const changedSettings = (change: object) =>
+  sql`jsonb_strip_nulls(state.settings || ${JSON.stringify(change)}::jsonb)`;
+const newSettings = (change: object) => sql`jsonb_strip_nulls(${JSON.stringify(change)}::jsonb)`;
 const time = (stored: unknown) => (stored ? new Date(String(stored)).toISOString() : null);
 
 /** What users chose for views; every statement carries the organization and the user. */
@@ -44,10 +50,23 @@ export const viewUserStates: ViewUserStateRepository = {
   list: (ctx, module) =>
     withOrg(ctx, async (tx) => {
       const { rows } = await tx.execute(sql`
-        SELECT view_id, favorite, is_default, last_used_at, filters, tab, tab_at, sort, as_dropdown
+        SELECT module, view_id, favorite, is_default, last_used_at, filters, tab, tab_at, sort,
+          as_dropdown, settings
         FROM custom_view_user_state
-        WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId} AND module = ${module}`);
-      return rows.map((row) => ({
+        WHERE organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}
+          AND (module = ${module} OR (module = ${ALL_MODULES} AND view_id = ${ALL_VIEWS}))`);
+      const everywhere = rows.find((row) => row.module === ALL_MODULES);
+      const own = rows.filter((row) => row !== everywhere);
+      if (everywhere) {
+        const ofModule = own.find((row) => row.view_id === ALL_VIEWS);
+        if (ofModule)
+          ofModule.settings = {
+            ...(everywhere.settings as ListSettings),
+            ...(ofModule.settings as ListSettings),
+          };
+        else own.push(everywhere);
+      }
+      return own.map((row) => ({
         viewId: String(row.view_id),
         favorite: row.favorite === true,
         isDefault: row.is_default === true,
@@ -57,6 +76,7 @@ export const viewUserStates: ViewUserStateRepository = {
         tabAt: time(row.tab_at),
         sort: readSort(row.sort),
         asDropdown: row.as_dropdown === true,
+        settings: row.settings as ListSettings,
       }));
     }),
   change: (ctx, module, viewId, change) =>
@@ -74,17 +94,19 @@ export const viewUserStates: ViewUserStateRepository = {
       await tx.execute(sql`
         INSERT INTO custom_view_user_state AS state
           (organization_id, user_id, module, view_id, favorite, is_default, last_used_at,
-          tab, tab_at, sort)
+          tab, tab_at, sort, settings)
         VALUES (${ctx.orgId}, ${ctx.userId}, ${module}, ${viewId},
           coalesce(${favorite}::boolean, false), coalesce(${isDefault}::boolean, false), ${usedAt},
-          ${tab}::text, CASE WHEN ${tab}::text IS NOT NULL THEN now() END, ${sort}::text)
+          ${tab}::text, CASE WHEN ${tab}::text IS NOT NULL THEN now() END, ${sort}::text,
+          ${newSettings(change.settings ?? {})})
         ON CONFLICT (organization_id, user_id, module, view_id) DO UPDATE SET
           favorite = coalesce(${favorite}::boolean, state.favorite),
           is_default = coalesce(${isDefault}::boolean, state.is_default),
           last_used_at = coalesce(excluded.last_used_at, state.last_used_at),
           tab = coalesce(excluded.tab, state.tab),
           tab_at = coalesce(excluded.tab_at, state.tab_at),
-          sort = ${change.sort === undefined ? sql`state.sort` : sql`excluded.sort`}`);
+          sort = ${change.sort === undefined ? sql`state.sort` : sql`excluded.sort`},
+          settings = ${change.settings ? changedSettings(change.settings) : sql`state.settings`}`);
       if (!change.saveFilter && !change.deleteFilter) return;
       // The row is locked by the statement above until the end of the transaction.
       const own = sql`organization_id = ${ctx.orgId} AND user_id = ${ctx.userId}
@@ -96,8 +118,29 @@ export const viewUserStates: ViewUserStateRepository = {
       await tx.execute(sql`
         UPDATE custom_view_user_state SET filters = ${JSON.stringify(next)}::jsonb WHERE ${own}`);
     }),
-  changeModule: (ctx, module, { asDropdown, carried = [] }) =>
+  changeModule: (ctx, module, { asDropdown, settings, carried = [], carriedSettings }) =>
     withOrg(ctx, async (tx) => {
+      const keep = (place: string, change: object, stored: SQL) =>
+        Object.keys(change).length
+          ? tx.execute(sql`
+              INSERT INTO custom_view_user_state AS state
+                (organization_id, user_id, module, view_id, settings)
+              VALUES (${ctx.orgId}, ${ctx.userId}, ${place}, ${ALL_VIEWS}, ${newSettings(change)})
+              ON CONFLICT (organization_id, user_id, module, view_id)
+                DO UPDATE SET settings = ${stored}`)
+          : undefined;
+      if (settings) {
+        const { perPage, ...ofModule } = settings;
+        await keep(module, ofModule, changedSettings(ofModule));
+        if (perPage !== undefined)
+          await keep(ALL_MODULES, { perPage }, changedSettings({ perPage }));
+      }
+      if (carriedSettings) {
+        const { perPage, ...ofModule } = carriedSettings;
+        const missing = sql`excluded.settings || state.settings`;
+        await keep(module, ofModule, missing);
+        if (perPage !== undefined) await keep(ALL_MODULES, { perPage }, missing);
+      }
       if (asDropdown !== undefined)
         await tx.execute(sql`
           INSERT INTO custom_view_user_state (organization_id, user_id, module, view_id, as_dropdown)
@@ -107,24 +150,26 @@ export const viewUserStates: ViewUserStateRepository = {
       if (!carried.length) return;
       // One row per view: a statement cannot change the same one twice.
       const byView = new Map(carried.map((item) => [item.viewId, item]));
-      const rows = [...byView.values()].map(({ viewId, tab, sort }) => ({
+      const rows = [...byView.values()].map(({ viewId, tab, sort, settings: own }) => ({
         id: viewId,
         tab: tab ?? null,
         sort: sort ? storedSort(sort) : null,
+        settings: own ?? {},
       }));
       // Older than any tab opened from now on, in the order they stood in.
       await tx.execute(sql`
         INSERT INTO custom_view_user_state AS state
-          (organization_id, user_id, module, view_id, tab, tab_at, sort)
+          (organization_id, user_id, module, view_id, tab, tab_at, sort, settings)
         SELECT ${ctx.orgId}, ${ctx.userId}, ${module}, item.value->>'id', item.value->>'tab',
           CASE WHEN item.value->>'tab' IS NOT NULL
             THEN now() - interval '1 day' + item.place * interval '1 second' END,
-          item.value->>'sort'
+          item.value->>'sort', item.value->'settings'
         FROM jsonb_array_elements(${JSON.stringify(rows)}::jsonb)
           WITH ORDINALITY AS item(value, place)
         ON CONFLICT (organization_id, user_id, module, view_id) DO UPDATE SET
           tab_at = CASE WHEN state.tab IS NULL THEN excluded.tab_at ELSE state.tab_at END,
           tab = coalesce(state.tab, excluded.tab),
-          sort = coalesce(state.sort, excluded.sort)`);
+          sort = coalesce(state.sort, excluded.sort),
+          settings = excluded.settings || state.settings`);
     }),
 };

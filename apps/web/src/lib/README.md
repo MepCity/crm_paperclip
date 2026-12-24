@@ -4,7 +4,7 @@ Utilities and client helpers used across routes and components under `apps/web/s
 
 ## User preferences (`preferences.ts`)
 
-`usePreference` is the single entry point for **temporary** client-side UI preferences (for example related-list rail visibility or list page size). Values persist in the browser when a `PreferenceProvider` supplies `orgSlug` and `userId`; wrap the organization layout once. Without the provider the hook keeps state in memory only for the current tab.
+`usePreference` is the single entry point for **temporary** client-side UI preferences (for example related-list rail visibility). Values persist in the browser when a `PreferenceProvider` supplies `orgSlug` and `userId`; wrap the organization layout once. Without the provider the hook keeps state in memory only for the current tab.
 
 Server-side preference storage is deferred until ADR 0002; the hook signature stays stable when persistence moves to the API.
 

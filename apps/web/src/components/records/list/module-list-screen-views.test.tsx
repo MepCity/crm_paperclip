@@ -214,12 +214,13 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     );
     // Keeps the saved filters as the server does.
     let filters: SavedListFilter[] = [];
-    const keep = (viewId: string, { tab, sort }: ViewUserStateChange) => {
+    const keep = (viewId: string, { tab, sort, settings }: ViewUserStateChange) => {
       clock += 1000;
       kept[viewId] = {
         ...kept[viewId],
         ...(tab ? { tab, tabAt: new Date(clock).toISOString() } : {}),
         ...(sort === undefined ? {} : { userSort: sort }),
+        ...(settings ? { settings: { ...kept[viewId]?.settings, ...settings } as object } : {}),
       };
     };
     const changeViewState = vi.fn(
@@ -237,6 +238,8 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     const changeModuleViews = vi.fn(async (_module: string, change: ModuleViewsChange) => {
       for (const { viewId, ...choice } of change.carried ?? []) keep(viewId, choice);
       if (change.asDropdown !== undefined) kept["*"] = { asDropdown: change.asDropdown };
+      const settings = { ...change.carriedSettings, ...change.settings } as object;
+      kept["*"] = { ...kept["*"], settings: { ...kept["*"]?.settings, ...settings } };
     });
     const base = createClientRecordService(records, {
       listUsers: async () => [{ userId: ctx.userId, name: "Ayşe", email: "a@example.test" }],
@@ -254,6 +257,7 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
           ...view,
           ...kept["*"],
           ...kept[view.id],
+          settings: { ...kept["*"]?.settings, ...kept[view.id]?.settings },
           ...(view.id === options.viewId ? { savedFilters: filters } : {}),
         })),
     };
@@ -325,8 +329,10 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
       sharing: { access: "everyone", userIds: [], roleIds: [] },
     } as const;
     const { id } = await owner.createView("Leads", { ...input, locked: true });
-    localStorage.setItem(`crm:pref:org-1:user-1:list.columns.${id}`, JSON.stringify("Company"));
-    kept[id] = { userSort: { field: "Company", order: "asc" } };
+    kept[id] = {
+      userSort: { field: "Company", order: "asc" },
+      settings: { columns: ["Company"] },
+    };
     const user = userEvent.setup();
     screenOf({ userId: "other", viewId: id });
     const table = await screen.findByRole("table", { name: "Records" });
@@ -454,6 +460,54 @@ describe("ModuleListScreen Custom View Dialog Integration", () => {
     const again = screenOf({ viewId: "my-leads" });
     await screen.findByRole("button", { name: "Options of Today's Leads" });
     expect(again.changeModuleViews).not.toHaveBeenCalled();
+  });
+
+  it("takes over what the browser held of the list settings and keeps new ones", async () => {
+    const stored = {
+      "list.columns.my-leads": "Full_Name,Company",
+      "list.fixed.my-leads": "Company",
+      "list-column-widths:Leads:my-leads": '{"Company":300}',
+      "list.wrap-text.my-leads": false,
+      "list.per-page": 10,
+      "list.presentation.Leads": "table",
+    };
+    for (const [key, value] of Object.entries(stored))
+      localStorage.setItem(`crm:pref:org-1:user-1:${key}`, JSON.stringify(value));
+    const { changeModuleViews, changeViewState } = screenOf({ viewId: "my-leads" });
+    const table = await screen.findByRole("table", { name: "Records" });
+    await waitFor(() => expect(changeModuleViews).toHaveBeenCalledTimes(1));
+    expect(changeModuleViews.mock.calls[0]?.[1]).toMatchObject({
+      carriedSettings: { presentation: "table", perPage: 10 },
+      carried: [
+        {
+          viewId: "my-leads",
+          settings: {
+            columns: ["Full_Name", "Company"],
+            fixed: ["Company"],
+            widths: { Company: 300 },
+            wrapText: false,
+          },
+        },
+      ],
+    });
+    await waitFor(() =>
+      expect(within(table).queryByRole("columnheader", { name: /Email/ })).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(localStorage.getItem("crm:pref:org-1:user-1:list.per-page")).toBeNull(),
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /^Company column options/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Hide Column" }));
+    await waitFor(() =>
+      expect(changeViewState).toHaveBeenLastCalledWith("Leads", "my-leads", {
+        settings: { columns: ["Full_Name"] },
+      }),
+    );
+    cleanup();
+    screenOf({ viewId: "my-leads" });
+    const again = await screen.findByRole("table", { name: "Records" });
+    expect(within(again).queryByRole("columnheader", { name: /Company/ })).toBeNull();
   });
 
   it("saves the applied filter under a name, opens, changes, renames and deletes it", async () => {

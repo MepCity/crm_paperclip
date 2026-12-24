@@ -19,6 +19,7 @@ import type {
 } from "./cpq/model";
 import type {
   CustomViewInput,
+  ListSettings,
   SavedListFilter,
   ViewCategory,
   ViewDetails,
@@ -432,6 +433,8 @@ export interface ListView {
   userSort?: SortSpec | null;
   /** The viewer chose a dropdown instead of tabs; the same for every view of a module. */
   asDropdown?: boolean;
+  /** How the viewer set up this view, the lists of the module and lists as a whole. */
+  settings?: ListSettings;
   /** Whether the viewer may change, share and delete the view. */
   editable?: boolean;
   /** The view filters by a field the viewer may not read; `criteria` is null here. */

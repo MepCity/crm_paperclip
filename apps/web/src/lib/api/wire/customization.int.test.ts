@@ -353,6 +353,7 @@ describe("customization HTTP authorization and publication", () => {
         user_sort: unknown;
         tabs_as_dropdown: boolean;
         locked?: boolean;
+        list_settings: object;
       }[];
     const [one, two, three] = (await listed(mine)).map(({ id }) => id) as [string, string, string];
     const state = (viewId: string, body: unknown, options: object = mine) =>
@@ -433,9 +434,14 @@ describe("customization HTTP authorization and publication", () => {
       403,
     );
     expect((await state(locked.id, { sort })).status).toBe(403);
+    expect((await state(locked.id, { settings: { columns: ["Email"] } })).status).toBe(403);
+    expect((await state(locked.id, { settings: { wrap_text: false } })).status).toBe(200);
     expect((await state(locked.id, { tab: "open", favorite: true })).status).toBe(200);
-    await all({ carried: [{ id: locked.id, sort }] });
-    expect(await of(locked.id)).toMatchObject({ user_sort: null });
+    await all({ carried: [{ id: locked.id, sort, settings: { columns: ["Email"] } }] });
+    expect(await of(locked.id)).toMatchObject({
+      user_sort: null,
+      list_settings: { wrap_text: false },
+    });
     expect((await state(locked.id, { sort }, contacts)).status).toBe(200);
     // A caller that does not know about locks leaves it alone; a private view has none.
     const update = async (extra: object) =>
@@ -451,6 +457,64 @@ describe("customization HTTP authorization and publication", () => {
         .status,
     ).toBe(400);
     await call(operations.deleteView, {}, { ...contacts, viewId: locked.id });
+  });
+
+  it("keeps the list settings of a view, of a module and of every list with the person", async () => {
+    const contacts = { headers: member.headers, module: "Contacts" };
+    const state = (viewId: string, settings: unknown) =>
+      call(operations.viewState, { settings }, { ...contacts, viewId });
+    const all = (body: unknown) => call(operations.viewStates, body, contacts);
+    const listed = async (options: object = contacts) =>
+      (await (await call(operations.views, undefined, options)).json()).custom_views as {
+        id: string;
+        list_settings: object;
+      }[];
+    const [one, two] = (await listed()).map(({ id }) => id) as [string, string];
+    const of = async (id: string, options?: object) =>
+      (await listed(options)).find((item) => item.id === id)?.list_settings;
+    // What a browser held fills only what the account does not know.
+    expect((await state(one, { columns: ["Email"], wrap_text: false })).status).toBe(200);
+    expect((await all({ settings: { filter_open: false } })).status).toBe(200);
+    const carried = [{ id: one, settings: { columns: ["Phone"], fixed: ["Phone"] } }];
+    const carried_settings = { filter_open: true, presentation: "sheet", per_page: 50 };
+    expect((await all({ carried, carried_settings })).status).toBe(200);
+    const ofModule = { filter_open: false, presentation: "sheet", per_page: 50 };
+    expect(await of(one)).toEqual({
+      ...ofModule,
+      columns: ["Email"],
+      fixed: ["Phone"],
+      wrap_text: false,
+    });
+    expect(await of(two)).toEqual(ofModule);
+    // Only the page size counts in another module, and nothing for anybody else.
+    const leads = await listed({ headers: member.headers, module: "Leads" });
+    expect(leads[0]?.list_settings).toEqual({ per_page: 50 });
+    expect(await of(one, { module: "Contacts" })).toEqual({});
+
+    expect((await state(one, { widths: { Email: 120 }, columns: null })).status).toBe(200);
+    expect(await of(one)).toEqual({
+      ...ofModule,
+      fixed: ["Phone"],
+      widths: { Email: 120 },
+      wrap_text: false,
+    });
+    for (const wrong of [
+      { columns: [] },
+      { columns: ["a b"] },
+      { widths: { Email: "wide" } },
+      { wrap_text: 1 },
+      { per_page: 10 },
+      "all",
+      null,
+    ])
+      expect((await state(one, wrong)).status).toBe(400);
+    for (const wrong of [
+      { settings: { columns: ["Email"] } },
+      { settings: { per_page: 0 } },
+      { carried_settings: { per_page: null } },
+      { carried: [{ id: one, settings: { columns: null } }] },
+    ])
+      expect((await all(wrong)).status).toBe(400);
   });
 
   it("applies a validation rule to the records of its own organization only", async () => {

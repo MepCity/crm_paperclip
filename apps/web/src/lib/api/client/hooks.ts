@@ -10,8 +10,10 @@ import type {
   KanbanView,
   KanbanViewInput,
   ListQuery,
+  ListSettings,
   MergeInput,
   ModuleApiName,
+  ModuleListSettings,
   ModuleMetadata,
   ModuleReadProjection,
   ModuleRecordReference,
@@ -21,7 +23,9 @@ import type {
   RecordInput,
   SavedListFilter,
   SearchQuery,
+  SettingsChange,
   SummaryQuery,
+  ViewListSettings,
   ViewUserStateChange,
 } from "@crm/core/records";
 import { RESTRICTED_PREFIX } from "@crm/core/records/restricted";
@@ -182,19 +186,22 @@ export function useChangeModuleViews(module: ModuleApiName) {
   return useMemo(
     () =>
       changeModuleViews
-        ? async ({ asDropdown, carried }: ModuleViewsChange) => {
+        ? async ({ asDropdown, carried, carriedSettings }: ModuleViewsChange) => {
             const key = apiKeys.views(orgSlug, module);
             const at = (index: number) =>
               new Date(Date.now() - 86_400_000 + index * 1000).toISOString();
             queryClient.setQueryData<readonly ViewSummary[]>(key, (views) =>
               views?.map((view) => {
                 const index = carried?.findIndex((item) => item.viewId === view.id) ?? -1;
-                const { tab, sort } = carried?.[index] ?? {};
+                const { tab, sort, settings } = carried?.[index] ?? {};
                 return {
                   ...view,
                   ...(asDropdown === undefined ? {} : { asDropdown }),
                   ...(tab && !view.tab ? { tab, tabAt: at(index) } : {}),
                   ...(sort && !view.userSort ? { userSort: sort } : {}),
+                  ...(settings || carriedSettings
+                    ? { settings: { ...carriedSettings, ...settings, ...view.settings } }
+                    : {}),
                 };
               }),
             );
@@ -202,6 +209,7 @@ export function useChangeModuleViews(module: ModuleApiName) {
               await changeModuleViews(module, {
                 ...(asDropdown === undefined ? {} : { asDropdown }),
                 ...(carried ? { carried } : {}),
+                ...(carriedSettings ? { carriedSettings } : {}),
               });
             } catch (error) {
               void queryClient.invalidateQueries({ queryKey: key });
@@ -212,6 +220,80 @@ export function useChangeModuleViews(module: ModuleApiName) {
     [changeModuleViews, module, orgSlug, queryClient],
   );
 }
+
+const settingsAfter = (settings: ListSettings = {}, change: SettingsChange<ListSettings>) =>
+  Object.fromEntries(
+    Object.entries({ ...settings, ...change }).filter(([, value]) => value !== null),
+  ) as ListSettings;
+
+/** Sends one change at a time, so the last one stays; what gathers meanwhile goes as one. */
+function inTurn<T extends object>(send: (change: T) => Promise<unknown>, onFailed: () => void) {
+  let waiting: T | undefined;
+  let last: Promise<void> = Promise.resolve();
+  return (change: T) => {
+    const joins = waiting !== undefined;
+    waiting = { ...waiting, ...change } as T;
+    if (joins) return;
+    last = last.then(async () => {
+      const next = waiting as T;
+      waiting = undefined;
+      await send(next).catch(onFailed);
+    });
+  };
+}
+
+/**
+ * How the person set up the lists of a module. A change shows at once and is stored with the
+ * account behind it; the settings arrive with the list of views, so reading them asks for nothing.
+ */
+export function useListSettings(module: ModuleApiName, viewId: string) {
+  const orgSlug = useOrgSlug();
+  const { changeViewState, changeModuleViews } = useClientRecordService();
+  const queryClient = useQueryClient();
+  const views = useViews(module).data;
+  const settings = (views?.find(({ id }) => id === viewId) ?? views?.[0])?.settings ?? NO_SETTINGS;
+  const change = useMemo(() => {
+    const key = apiKeys.views(orgSlug, module);
+    const withPatch =
+      (patch: SettingsChange<ListSettings>, id?: string) =>
+      (known: readonly ViewSummary[] | undefined) =>
+        known?.map((view) =>
+          id === undefined || view.id === id
+            ? { ...view, settings: settingsAfter(view.settings, patch) }
+            : view,
+        );
+    const reload = () => void queryClient.invalidateQueries({ queryKey: key });
+    const sendView = inTurn<SettingsChange<ViewListSettings>>(
+      async (patch) => changeViewState?.(module, viewId, { settings: patch }),
+      reload,
+    );
+    const sendModule = inTurn<SettingsChange<ModuleListSettings>>(
+      async (patch) => changeModuleViews?.(module, { settings: patch }),
+      reload,
+    );
+    return {
+      ofView(patch: SettingsChange<ViewListSettings>) {
+        queryClient.setQueryData(key, withPatch(patch, viewId));
+        sendView(patch);
+      },
+      ofModule(patch: SettingsChange<ModuleListSettings>) {
+        queryClient.setQueryData(key, withPatch(patch));
+        // The page size counts for the lists of the other modules too.
+        if (patch.perPage !== undefined)
+          queryClient.setQueriesData(
+            {
+              predicate: ({ queryKey: [, org, , , part, ...rest] }) =>
+                org === orgSlug && part === "views" && rest.length === 0,
+            },
+            withPatch({ perPage: patch.perPage }),
+          );
+        sendModule(patch);
+      },
+    };
+  }, [orgSlug, module, viewId, queryClient, changeViewState, changeModuleViews]);
+  return { settings, change };
+}
+const NO_SETTINGS: ListSettings = {};
 
 export function useRecordList(
   module: ModuleApiName,

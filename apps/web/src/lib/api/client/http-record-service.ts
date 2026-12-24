@@ -61,6 +61,7 @@ import {
   encodeKanbanViewInput,
   type WireKanbanViewsResponse,
 } from "@/lib/api/wire/kanban-views";
+import { encodeListSettings } from "@/lib/api/wire/list-settings";
 import { operationPath, operations } from "@/lib/api/wire/operations";
 import {
   decodeTimelinesPage,
@@ -618,20 +619,31 @@ export function createHttpRecordService({
             ...(change.deleteFilter ? { delete_filter: change.deleteFilter } : {}),
             ...(change.tab ? { tab: change.tab } : {}),
             ...(change.sort === undefined ? {} : { sort: change.sort }),
+            ...(change.settings ? { settings: encodeListSettings(change.settings) } : {}),
           },
         }),
       );
     },
 
-    async changeModuleViews(module, { asDropdown, carried }) {
+    async changeModuleViews(module, { asDropdown, settings, carried, carriedSettings }) {
       const path = operationPath(operations.viewStates);
       await viewChange(
         request(`${path}${queryString({ module })}`, {
           method: operations.viewStates.method,
           body: {
             ...(asDropdown === undefined ? {} : { as_dropdown: asDropdown }),
+            ...(settings ? { settings: encodeListSettings(settings) } : {}),
             ...(carried
-              ? { carried: carried.map(({ viewId, ...item }) => ({ id: viewId, ...item })) }
+              ? {
+                  carried: carried.map(({ viewId, settings: own, ...item }) => ({
+                    id: viewId,
+                    ...item,
+                    ...(own ? { settings: encodeListSettings(own) } : {}),
+                  })),
+                }
+              : {}),
+            ...(carriedSettings && Object.keys(carriedSettings).length
+              ? { carried_settings: encodeListSettings(carriedSettings) }
               : {}),
           },
         }),
