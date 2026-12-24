@@ -146,3 +146,18 @@ describe("record-store modules outside the catalogue", () => {
     expect(permissionAllows(denied, declared, request("Unknown_Module"))).toBe(false);
   });
 });
+
+describe("renaming a project template", () => {
+  it("needs the right to delete projects, as deleting the template does", () => {
+    const perms = standardPermissions();
+    perms.modules.Projects = { view: true, create: true, edit: true, delete: false };
+    const access = { ...snapshot("standard"), permissions: perms };
+    const may = (module: string, action: "edit" | "delete") =>
+      permissionAllows(access, { module, action });
+    expect(may("Projects", "edit")).toBe(true);
+    expect(may("Project_Templates", "delete")).toBe(false);
+    expect(may("Project_Templates", "edit")).toBe(false);
+    perms.modules.Projects = { view: true, create: false, edit: false, delete: true };
+    expect(may("Project_Templates", "edit")).toBe(true);
+  });
+});
