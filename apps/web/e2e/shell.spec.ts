@@ -272,6 +272,8 @@ test("keyboard navigation starts with skip and operates both menus", async ({ pa
   }
   await expect(userMenu).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "Day" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeFocused();
   await expectNoA11yViolations(page);
   await page.keyboard.press("Enter");
