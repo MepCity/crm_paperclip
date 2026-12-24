@@ -539,6 +539,7 @@
     "queryParam": "The value of \"{found}\" is missing. (line {line}, column {column})",
     "connectionNotFound": "Connection not found.",
     "connectionLimit": "You can keep {max} connections at most.",
+    "logoNotFound": "There is no company logo.",
     "signalNotFound": "Signal not found.",
     "signalLimit": "You can keep {max} signals of your own at most.",
     "signalNamespace": "There is no signal with this namespace.",

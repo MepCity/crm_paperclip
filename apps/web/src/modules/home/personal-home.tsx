@@ -14,6 +14,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { usePermissions } from "@/lib/access";
 import type { ActionState } from "@/lib/action";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { logoPath } from "@/lib/logo-path";
 import { FULL_SCREEN_CLASS, useFullScreen } from "@/lib/use-full-screen";
 import { HomeWidgets } from "@/modules/client-code/offered-widgets";
 import { reorderHomePage } from "@/modules/home-pages/actions";
@@ -196,10 +197,13 @@ export function PersonalHome({
   orgSlug,
   userName,
   home,
+  logo = null,
 }: {
   orgSlug: string;
   userName: string;
   home: Home;
+  /** Of the company; null while it has none. */
+  logo?: { version: string; company: string } | null;
 }) {
   const t = useUiTranslations();
   const router = useRouter();
@@ -230,6 +234,16 @@ export function PersonalHome({
       >
         {current.id !== "start" && (
           <header className="flex flex-wrap items-center gap-3 border-b border-border px-8 py-3">
+            {logo && (
+              <span className="flex h-12 max-w-32 items-center rounded-lg border border-border bg-white px-2 py-1">
+                {/* biome-ignore lint/performance/noImgElement: a small picture from an access-checked route. */}
+                <img
+                  src={logoPath(orgSlug, logo.version)}
+                  alt={t("homePages.logo", { name: logo.company })}
+                  className="max-h-full max-w-full object-contain"
+                />
+              </span>
+            )}
             <p className="grow text-lg font-semibold">
               {t("homePages.welcome", { name: userName })}
             </p>

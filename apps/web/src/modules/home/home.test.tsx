@@ -130,6 +130,20 @@ const show = (value: Home, language: "en" | "tr" = "en") =>
   );
 
 describe("the home page of a person", () => {
+  it("shows the logo of the company next to the greeting", () => {
+    render(
+      <PermissionsProvider permissions={may(false)}>
+        <PersonalHome
+          orgSlug="acme"
+          userName="Ada"
+          home={home({})}
+          logo={{ version: "7", company: "Acme" }}
+        />
+      </PermissionsProvider>,
+    );
+    expect(screen.getByAltText("Logo of Acme").getAttribute("src")).toContain("org=acme&v=7");
+  });
+
   it("shows the setup introduction only where it is a page of its own", async () => {
     show(home({ current: { id: "start", components: [] } }));
     expect(screen.getByTestId("home-onboarding")).toBeTruthy();

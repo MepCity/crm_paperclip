@@ -1222,5 +1222,14 @@
     "saved": "Kaydedildi.",
     "maskCopies": "Orada da maskele",
     "maskCopiesOf": "{field} kopyalarını da maskele"
+  },
+  "companyLogo": {
+    "menu": "Şirket logosu",
+    "change": "Şirket Logosunu Değiştir",
+    "remove": "Şirket Logosunu Kaldır",
+    "removeText": "Şirket logosu herkesin ana sayfasından kaldırılacak.",
+    "confirm": "Kaldır",
+    "picture": "PNG, JPEG, GIF veya WebP biçiminde bir resim seçin.",
+    "size": "Logo en fazla 1 MB olabilir."
   }
 }

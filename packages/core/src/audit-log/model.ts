@@ -8,6 +8,7 @@ export const AUDIT_AREAS = [
   "groups",
   "data_sharing",
   "company_details",
+  "company_logo",
   "apps",
   "fiscal_year",
   "hierarchy",

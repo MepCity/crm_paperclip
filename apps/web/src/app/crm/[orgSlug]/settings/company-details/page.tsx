@@ -1,4 +1,5 @@
 import { getOrganizationCompanyDetails, getOrganizationTimeZone } from "@crm/core";
+import { getOrganizationLogoVersion } from "@crm/core/tenancy/logo";
 import { PageTitle } from "@/components/shell/page-title";
 import { requireSettingsOrg } from "@/lib/access/settings-gate";
 import { titleMetadata } from "@/lib/page-language";
@@ -17,9 +18,10 @@ export default async function CompanyDetailsPage({
 }) {
   const { orgSlug } = await params;
   const org = await requireSettingsOrg(orgSlug, "userManagement");
-  const [timeZone, company] = await Promise.all([
+  const [timeZone, company, logo] = await Promise.all([
     getOrganizationTimeZone(org.orgId),
     getOrganizationCompanyDetails(org),
+    getOrganizationLogoVersion(org),
   ]);
   // A6-10: the organization's own details, not demonstration data.
   const details = {
@@ -41,6 +43,7 @@ export default async function CompanyDetailsPage({
         timeZone={timeZone}
         onSaveTimeZone={saveOrganizationTimeZoneAction.bind(null, orgSlug)}
         details={details}
+        logo={logo}
         onSaveDetails={saveCompanyDetailsAction.bind(null, orgSlug)}
       />
     </>
