@@ -11,7 +11,7 @@ export interface SandboxStripProps {
   changeSet: string | null;
 }
 
-/** Shown on every page of a sandbox (ADR 0043). */
+/** Shown on every page of a sandbox (ADR 0043). Its ground is the same by day and night, and so is its ink. */
 export function SandboxStrip({ name, production, changeSet }: SandboxStripProps) {
   const t = useUiTranslations();
   return (
@@ -24,12 +24,16 @@ export function SandboxStrip({ name, production, changeSet }: SandboxStripProps)
         <Link
           href={`/crm/${production}/settings/sandbox/${changeSet}`}
           variant="body"
-          className="underline"
+          className="text-(--color-on-accent)! underline"
         >
           {t("dataAdmin.sandbox.changeSet")}
         </Link>
       )}
-      <Link href={`/crm/${production}`} variant="body" className="underline">
+      <Link
+        href={`/crm/${production}`}
+        variant="body"
+        className="text-(--color-on-accent)! underline"
+      >
         {t("dataAdmin.sandbox.leave")}
       </Link>
     </section>
