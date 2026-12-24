@@ -1,3 +1,4 @@
+import type { HierarchySettings } from "@crm/core/access";
 import { ValidationError } from "@crm/core/errors";
 import { readFixtureModuleProjection } from "@crm/core/records/fixture/metadata-projection";
 import { onlyKeys } from "@/lib/api/only-keys";
@@ -28,6 +29,10 @@ export function accessRoute(
 ) {
   return apiRoute<Record<string, string>>(handler, { permission: { admin: "userManagement" } });
 }
+
+/** Hierarchy body (snake_case wire) to the service input, which checks the words. */
+export const hierarchyFrom = (body: Record<string, unknown>) =>
+  ({ kind: body.kind, unmanaged: body.unmanaged_people }) as HierarchySettings;
 
 /** Sharing-rule body (snake_case wire) to the service input. */
 export async function ruleFrom(request: Request) {

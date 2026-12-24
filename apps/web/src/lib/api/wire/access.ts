@@ -2,6 +2,8 @@ import type {
   DefaultAccess,
   FieldPermissionRow,
   GroupDetail,
+  HierarchyEffect,
+  HierarchyPreference,
   MemberAccessRow,
   ProfileDetail,
   ProfileSummary,
@@ -23,6 +25,8 @@ export type AccessEnvelopes = {
   sharingRule: { sharing_rule: SharingRuleDetail };
   members: { members: MemberAccessRow[] };
   member: { member: MemberAccessRow };
+  hierarchy: { hierarchy: HierarchyPreference };
+  hierarchyPreview: { effect: HierarchyEffect };
 };
 
 export const ACCESS_PATHS = {
@@ -38,4 +42,6 @@ export const ACCESS_PATHS = {
   sharingRule: "/crm/v9/settings/sharing_rules/{ruleId}",
   members: "/crm/v9/settings/member_access",
   member: "/crm/v9/settings/member_access/{userId}",
+  hierarchy: "/crm/v9/settings/hierarchy",
+  hierarchyPreview: "/crm/v9/settings/hierarchy/preview",
 } as const;

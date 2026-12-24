@@ -3,6 +3,7 @@ import type { AuditAction, AuditArea, SettingChange } from "@crm/core/audit-log"
 /** Setting behind the first part of a `/crm/v…/settings/<part>` address. */
 const AREAS: Readonly<Record<string, AuditArea>> = {
   member_access: "users",
+  hierarchy: "hierarchy",
   profiles: "profiles",
   roles: "roles",
   groups: "groups",

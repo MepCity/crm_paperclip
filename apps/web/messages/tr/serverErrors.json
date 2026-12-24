@@ -898,6 +898,10 @@
     "transferModules": "Başka bir kurulumu almadan önce oluşturduğunuz modülleri silin.",
     "mergeGone": "Bu belge artık yok. Yeniden oluşturun.",
     "mergesPending": "Diğer belgeleriniz hâlâ hazırlanıyor. Biri bitene kadar bekleyin.",
-    "mergeNeedsExport": "Birden çok kayıt için belge oluşturmak, modülün dışa aktarma iznini gerektirir."
+    "mergeNeedsExport": "Birden çok kayıt için belge oluşturmak, modülün dışa aktarma iznini gerektirir.",
+    "managerUnknown": "Bu organizasyonun bir üyesini seçin.",
+    "managerSelf": "Kimse kendisine bağlı olamaz.",
+    "managerCircle": "Seçtiğiniz kişi zaten bu kullanıcıya doğrudan veya başkaları aracılığıyla bağlı. Başka birini seçin.",
+    "hierarchyChanged": "Bu sırada kullanıcılar veya roller değişti. Etkileri yeniden inceleyin."
   }
 }
