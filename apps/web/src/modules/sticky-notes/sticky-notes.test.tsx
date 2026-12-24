@@ -203,3 +203,16 @@ test("a note moved in a small window keeps its size for the large one", async ()
   expect(stored[0]).toMatchObject({ width: 1_100, height: 700 });
   vi.unstubAllGlobals();
 });
+
+test("does not ask about a text of its own whose answer was lost", async () => {
+  render(<StickyNotesTool orgSlug="o" />);
+  const text = await screen.findByRole("textbox", { name: "Text of the note" });
+  // The first save arrived, but its answer did not: the next try finds the text already there.
+  stored = [note("a", "Mine", { revision: 2 })];
+  vi.mocked(apiFetch).mockRejectedValueOnce(new ConflictError("Changed."));
+  text.innerHTML = "<p>Mine</p>";
+  fireEvent.input(text);
+  await waitFor(() => expect(changes()).toHaveLength(2), { timeout: 3_000 });
+  expect(changes()[1]).toEqual(["a", { body: "<p>Mine</p>", revision: 2 }]);
+  expect(screen.queryByRole("button", { name: "Use the other one" })).toBeNull();
+});

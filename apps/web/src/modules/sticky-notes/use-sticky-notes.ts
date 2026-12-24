@@ -131,11 +131,11 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
       const note = known.current.find((one) => one.id === id);
       if (!change || !note || note.other) return Promise.resolve();
       waiting.current.delete(id);
-      const again = () => {
+      const again = (after = RETRY_MS) => {
         clearTimeout(timers.current.get(id));
         timers.current.set(
           id,
-          setTimeout(() => void flush(id), RETRY_MS),
+          setTimeout(() => void flush(id), after),
         );
       };
       const work = (async () => {
@@ -146,7 +146,15 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
           })) as StickyNote;
           touch(id);
           const { revision, text, z } = saved;
-          update(id, (one) => ({ ...one, revision, text, z, unsaved: null }));
+          // Words typed since then are counted already.
+          const typed = waiting.current.get(id)?.body !== undefined;
+          update(id, (one) => ({
+            ...one,
+            revision,
+            text: typed ? one.text : text,
+            z,
+            unsaved: null,
+          }));
         } catch (error) {
           const code = isAppError(error) ? error.code : null;
           // Typed since then: the newer value wins.
@@ -159,7 +167,11 @@ export function useStickyNotes(orgSlug: string): StickyNotesState {
               () => null,
             )) as { notes?: StickyNote[] } | null;
             const other = answer?.notes?.find((one) => one.id === id);
-            if (other) update(id, (one) => ({ ...one, other }));
+            if (other && other.body === change.body) {
+              // Our own save, whose answer was lost.
+              update(id, (one) => ({ ...one, revision: other.revision }));
+              again(0);
+            } else if (other) update(id, (one) => ({ ...one, other }));
             else {
               update(id, (one) => ({ ...one, unsaved: "" }));
               again();
